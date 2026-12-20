@@ -23,6 +23,7 @@ import pytest
 from sift import main
 from sift.kernel import lanes, lifecycle, media, sampling, wiring
 from sift.kernel.config import ConfigError, Settings
+from sift.kernel.connections import BoundedProtocol
 from sift.kernel.db import DatabaseError, readers_for
 from sift.kernel.db_damage import DamageWatch
 from sift.kernel.hardware import HardwareReport
@@ -76,20 +77,6 @@ class _Hub:
     async def get_app(self, key: str) -> Any:
         self.asked.append(key)
         return self.answers.get(key, False)
-
-
-class _Content:
-    """The content store, reduced to the two calls the settings reaction makes."""
-
-    def __init__(self, needing: list[str] | None = None) -> None:
-        self.needing = needing or []
-        self.dropped: list[Any] = []
-
-    async def needing_remux(self, _threshold: int, _limit: int) -> list[str]:
-        return self.needing
-
-    async def drop_derivatives(self, kind: Any) -> None:
-        self.dropped.append(kind)
 
 
 class _QueueWithABoard:
@@ -152,41 +139,6 @@ def _storage(content: Any = None, library: Any = None) -> Any:
 
 
 # --- the groupers: whichever way pictures arrive, whether they become a set is asked in one place
-
-
-async def test_a_folder_of_pictures_becomes_a_set_when_the_preference_says_to(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    made: list[Any] = []
-
-    async def set_from_folder(folder_id: str, **kwargs: Any) -> None:
-        made.append((folder_id, kwargs["name"]))
-
-    monkeypatch.setattr(photo_sets, "set_from_folder", set_from_folder)
-    monkeypatch.setattr(wiring, "part_of_app", lambda app, part: None)
-    hub = _Hub(**{photo_sets.FOLDER_SETS_KEY: True})
-
-    settled = imports._folder_grouper(None, _storage(), hub)  # type: ignore[arg-type]
-    await settled("folder-1", "Holiday")
-
-    assert made == [("folder-1", "Holiday")]
-
-
-async def test_a_folder_makes_no_set_when_the_preference_is_off(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Asked per folder, so the switch takes effect on the next scan, not the next restart."""
-
-    async def refuse(*_args: Any, **_kwargs: Any) -> None:
-        raise AssertionError("a set was made with the preference off")
-
-    monkeypatch.setattr(photo_sets, "set_from_folder", refuse)
-    hub = _Hub(**{photo_sets.FOLDER_SETS_KEY: False})
-
-    settled = imports._folder_grouper(None, _storage(), hub)  # type: ignore[arg-type]
-    await settled("folder-1", "Holiday")
-
-    assert hub.asked == [photo_sets.FOLDER_SETS_KEY]
 
 
 async def test_an_archive_becomes_a_set_when_the_preference_says_to(
@@ -268,7 +220,6 @@ def _capture_import_handlers(
     monkeypatch.setattr(
         imports, "provide", lambda _app, _part, value: caught.setdefault("policy", value)
     )
-    monkeypatch.setattr(imports, "_folder_grouper", lambda *a: None)
     monkeypatch.setattr(imports, "_archive_grouper", lambda *a: None)
 
     # The job registry, restored as found: registering a type twice raises, and a test that wants
@@ -317,7 +268,6 @@ def _capture_settings_reaction(
     monkeypatch: pytest.MonkeyPatch,
     hub: _Hub,
     *,
-    needing: list[str] | None = None,
     faces_ready: bool = False,
 ) -> tuple[Any, dict[str, Any]]:
     """Build the settings reaction; return it and the things it may touch."""
@@ -328,7 +278,6 @@ def _capture_settings_reaction(
 
     monkeypatch.setattr(reactions, "provide", provide)
     parts = {
-        "content": _Content(needing),
         "queue": _Queue(),
         "watcher": _Watcher(),
         "understanding": _Understanding(faces_ready=faces_ready),
@@ -336,7 +285,6 @@ def _capture_settings_reaction(
     }
     reactions.build_settings_reactions(
         None,  # type: ignore[arg-type]
-        _storage(parts["content"]),
         parts["queue"],  # type: ignore[arg-type]
         hub,  # type: ignore[arg-type]
         parts["watcher"],  # type: ignore[arg-type]
@@ -547,7 +495,6 @@ async def test_a_setting_nothing_reacts_to_moves_nothing(
     assert parts["watcher"].refreshed == 0
     assert parts["understanding"].faces.released == 0
     assert parts["understanding"].semantic.released == 0
-    assert parts["content"].dropped == []
     assert parts["queue"].enqueued == []
 
 
@@ -665,66 +612,33 @@ async def test_turning_searching_by_meaning_off_gives_its_memory_back_and_keeps_
     await react({semantic.ENABLED_KEY})
 
     assert parts["understanding"].semantic.released == 1
-    assert parts["content"].dropped == []
 
 
 async def test_turning_the_playback_repair_off_keeps_every_copy(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The switch stops Sift MAKING copies and deletes none; `Settings > Maintenance` deletes them
-    (`kernel.tidy.RepackagedCopies`)."""
+    """The switch stops Sift creating copies and deletes none: the reaction holds no store, and
+    `Settings > Maintenance` deletes them (`kernel.tidy.RepackagedCopies`)."""
     react, parts = _capture_settings_reaction(
         monkeypatch, _Hub(**{performance.REPAIR_PLAYBACK_KEY: False})
     )
 
     await react({performance.REPAIR_PLAYBACK_KEY})
 
-    assert parts["content"].dropped == []
     assert parts["queue"].enqueued == []
 
 
-async def test_turning_the_playback_repair_back_on_asks_for_the_work_again(
+async def test_turning_the_playback_repair_on_asks_for_no_copy_ahead(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Turning repair back on asks for it: the finding pass looks only at unmeasured files."""
+    """A repaired copy is created when its file is played, so turning the repair on asks for none."""
     react, parts = _capture_settings_reaction(
-        monkeypatch,
-        _Hub(**{performance.REPAIR_PLAYBACK_KEY: True}),
-        needing=["a1", "a2"],
+        monkeypatch, _Hub(**{performance.REPAIR_PLAYBACK_KEY: True})
     )
 
     await react({performance.REPAIR_PLAYBACK_KEY})
 
-    assert parts["queue"].enqueued == [
-        (media_jobs.REMUX, {"asset_id": "a1"}),
-        (media_jobs.REMUX, {"asset_id": "a2"}),
-    ]
-    assert parts["content"].dropped == []
-
-
-async def test_turning_the_playback_repair_on_asks_for_every_file_in_batches(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Every file the rule covers whose copy is missing, one write per queue-sized batch."""
-    from sift.wiring import reactions
-
-    monkeypatch.setattr(reactions, "_REPAIRS_AT_ONCE", 2)
-    react, parts = _capture_settings_reaction(
-        monkeypatch,
-        _Hub(**{performance.REPAIR_PLAYBACK_KEY: True}),
-        needing=["a1", "a2", "a3", "a4", "a5"],
-    )
-
-    await react({performance.REPAIR_PLAYBACK_KEY})
-
-    assert parts["queue"].batches == [2, 2, 1]
-    assert [payload["asset_id"] for _type, payload in parts["queue"].enqueued] == [
-        "a1",
-        "a2",
-        "a3",
-        "a4",
-        "a5",
-    ]
+    assert parts["queue"].enqueued == []
 
 
 async def test_turning_photo_details_on_asks_for_the_pass_over_the_waiting_files(
@@ -1174,6 +1088,29 @@ def test_the_server_is_handed_the_host_and_port_that_were_configured(
     assert uvicorn.ran["port"] == settings.port
     # And started: a server built and never run boots, says nothing and exits.
     assert uvicorn.started == 1
+
+
+def test_the_same_server_is_given_a_second_listener_for_what_comes_from_outside(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from sift.kernel import listener
+
+    settings = Settings(
+        data_dir=tmp_path / "data",
+        cache_dir=tmp_path / "cache",
+        host="0.0.0.0",  # noqa: S104 (handed to a stub, never bound)
+        port=5180,
+    )
+    uvicorn = _stub_start(monkeypatch, settings)
+    also: list[tuple[Any, str, int]] = []
+    monkeypatch.setattr(listener, "also_listen", lambda *given: also.append(given))
+
+    main.main()
+
+    # This computer only, whatever the first listens on. The one server, so the one protocol:
+    # the second listener is bounded as the first is.
+    assert also == [(uvicorn, "127.0.0.1", 5181)]
+    assert uvicorn.ran["http"] is BoundedProtocol
 
 
 def test_every_start_says_which_version_of_sift_it_is(
@@ -1873,3 +1810,20 @@ async def test_the_loops_failure_handler_hands_a_closed_listener_to_the_listener
         assert heard == [listener.ACCEPT_FAILED]
     finally:
         loop.set_exception_handler(before)
+
+
+def test_a_start_removes_saved_cookies_a_download_cut_short_left_as_a_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from sift.slices.download import jar
+
+    settings = Settings(data_dir=tmp_path / "data", cache_dir=tmp_path / "cache")
+    workspace = settings.cache_dir / jar.JOB_WORKSPACES / "a-paused-job"
+    workspace.mkdir(parents=True)
+    left = jar.write(workspace, "a saved sign-in")
+    _stub_start(monkeypatch, settings)
+
+    main.main()
+
+    assert not left.exists()
+    assert workspace.is_dir()

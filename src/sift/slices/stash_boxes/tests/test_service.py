@@ -313,8 +313,8 @@ async def test_a_key_that_will_not_unseal_is_a_box_that_cannot_be_asked(
     answers = await service.search("a name", b"1" * 32)
 
     assert [one.problem for one in answers] == [
-        "This stash-box's key is locked because Sift restarted. Enter your password under "
-        "Unlock in Settings > Stash-boxes."
+        "This stash-box's key is locked because Sift restarted. In Settings > Stash-boxes, press "
+        "Unlock and enter your password."
     ]
     assert adapter.asked == 0
 

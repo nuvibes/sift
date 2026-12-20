@@ -59,7 +59,7 @@ def _service(request: Request) -> SemanticService:
 def _off() -> HTTPException:
     return HTTPException(
         status_code=status.HTTP_409_CONFLICT,
-        detail="Search by meaning is switched off.",
+        detail="Search by meaning is turned off.",
     )
 
 
@@ -258,7 +258,9 @@ async def fetch_models(
     job_id = (
         live.pop()
         if live
-        else await queue.enqueue(SEMANTIC_FETCH_MODELS, {"again": again}, dedupe=True)
+        else await queue.enqueue(
+            SEMANTIC_FETCH_MODELS, {"again": again}, dedupe=True, requested_by=viewer.id
+        )
     )
     log.info("semantic.models.requested", job_id=job_id)
     return ModelsFetchStarted(job_id=job_id)

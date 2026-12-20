@@ -96,7 +96,7 @@ async def list_usernames(
     # Refused rather than quietly ignored, as every sibling of this route does: a word nobody
     # declared would otherwise be answered in whatever order the statement liked.
     if sort not in ENTITY_SORT_KEYS:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"unknown sort {sort!r}")
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"unknown sort {sort!r}")
     if start is not None:
         at = await access.position_of_username(
             viewer,

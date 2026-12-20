@@ -28,6 +28,7 @@
 {#if read?.running}
 	<PerformanceWait
 		left={read.seconds_left}
+		{read}
 		jobId={read.job_id}
 		stop="skip"
 		onstopped={() => void look()}

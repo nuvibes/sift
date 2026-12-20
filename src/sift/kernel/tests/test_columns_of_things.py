@@ -26,6 +26,7 @@ from sift.kernel.access import visibility_by_media as bm
 from sift.kernel.access import visibility_by_thing as bt
 from sift.kernel.access.repository.asset_facets import BY_THING_COLUMNS, BY_THING_PRESENCE
 from sift.kernel.access.repository.read_files import FileReads
+from sift.kernel.access.repository.their_facets import stored_for
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
 from sift.kernel.sorting import sort_key
@@ -176,7 +177,12 @@ async def test_the_columns_under_a_thing_read_the_kept_counts_and_no_file(
             ("person", Where("people", (things.people[1],))),
         ):
             sent = await _sent(temp_db, viewer, term)
-            missing = [f for f in _PANEL if BY_THING_COLUMNS[thing][f] not in sent]
+            theirs = not viewer.is_admin
+            missing = [
+                f
+                for f in _PANEL
+                if stored_for(BY_THING_COLUMNS[thing][f], theirs=theirs) not in sent
+            ]
             assert not missing, (thing, viewer.role, viewer.show_hidden, missing)
             presence = [one for one in BY_THING_PRESENCE[thing].values() if one is not None]
             assert all(one in sent for one in presence)

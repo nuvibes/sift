@@ -57,18 +57,17 @@ SELECT f.*,
 _FOLDER_FILES = "permitted - CASE WHEN :reveal = 1 THEN 0 ELSE concealed END"
 _FOLDER_BYTES = "permitted_bytes - CASE WHEN :reveal = 1 THEN 0 ELSE concealed_bytes END"
 
-# The files and their bytes off the kept count, so the tile, a move and the wall agree; in one walk
-# the newest arrival (NULL for an empty folder) and the copies present on disk, what a delete
-# removes. CROSS JOIN starts the walk at the folder, not at the user's every row.
+# The files and their bytes off the kept count, so the properties, a move and the wall agree; and
+# in one walk the copies present on disk, what a delete removes. CROSS JOIN starts the walk at the
+# folder, not at the user's every row.
 _COUNT_FILES_UNDER = splice(
     """
 SELECT COALESCE(c.files, 0) AS files, COALESCE(c.bytes, 0) AS bytes,
-       w.newest AS newest, COALESCE(w.copies_on_disk, 0) AS copies_on_disk
-  FROM (SELECT MAX(a.added_at) AS newest, SUM(l.status = 'present') AS copies_on_disk
+       COALESCE(w.copies_on_disk, 0) AS copies_on_disk
+  FROM (SELECT SUM(l.status = 'present') AS copies_on_disk
           FROM folder_ancestry an
           CROSS JOIN asset_locations l ON l.folder_id = an.folder_id
           CROSS JOIN viewer_assets v ON v.asset_id = l.asset_id AND v.user_id = :viewer
-          CROSS JOIN assets a ON a.id = l.asset_id
          WHERE an.ancestor_id = :folder_id
            AND (:reveal = 1 OR v.concealed = 0)) w
   LEFT JOIN (SELECT {{FILES}} AS files, {{BYTES}} AS bytes FROM viewer_entity_counts
@@ -97,6 +96,31 @@ SELECT object_id AS folder_id, {{FILES}} AS files
 """,
     FILES=_FOLDER_FILES,
 )
+
+# What a size order of folders needs, off the kept counts alone: a row per folder holding a file.
+_FOLDER_FACTS = splice(
+    """
+SELECT object_id AS folder_id, {{FILES}} AS files, {{BYTES}} AS bytes
+  FROM viewer_entity_counts
+ WHERE user_id = :viewer AND kind = 'folder'
+   AND object_id IN (SELECT value FROM json_each(:folder_ids))
+""",
+    FILES=_FOLDER_FILES,
+    BYTES=_FOLDER_BYTES,
+)
+
+# When the newest file under each folder was imported (NULL for an empty one): a walk of its files,
+# so read only for an order by time. One walk per folder, which a GROUP BY over them all is not.
+_NEWEST_UNDER = """
+SELECT f.value AS folder_id,
+       (SELECT MAX(a.added_at)
+          FROM folder_ancestry an
+          CROSS JOIN asset_locations l ON l.folder_id = an.folder_id
+          CROSS JOIN viewer_assets v ON v.asset_id = l.asset_id AND v.user_id = :viewer
+          CROSS JOIN assets a ON a.id = l.asset_id
+         WHERE an.ancestor_id = f.value AND (:reveal = 1 OR v.concealed = 0)) AS newest
+  FROM json_each(:folder_ids) f
+"""
 
 #: The folders above each of these, nearest or not: one seek per folder named.
 FOLDERS_ABOVE = """

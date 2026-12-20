@@ -227,7 +227,8 @@ describe('a row whose entries were in library folders', () => {
 	const gone = {
 		name: 'gone-files',
 		title: 'Files gone from disk',
-		detail: 'Gone. Deleting takes their tags.',
+		detail: 'Gone. A scan looks for each file first.',
+		lost: 'Their tags go with them.',
 		noun: 'entry',
 		nouns: 'entries',
 		count: 69_770,
@@ -243,6 +244,7 @@ describe('a row whose entries were in library folders', () => {
 		);
 
 	it('says how many were in each, on the row and before the delete', async () => {
+		// The confirm says what is deleted and what goes with it; where, and what these are, folded.
 		ran.extra = [gone];
 		await groups();
 		// Which folders the count is in is folded under the row; the count stays beside Delete.
@@ -253,9 +255,14 @@ describe('a row whose entries were in library folders', () => {
 		row()?.querySelector<HTMLButtonElement>('button')?.click();
 		flushSync();
 		await vi.waitFor(() =>
-			expect(
-				document.querySelector('[role="alertdialog"], [role="dialog"]')?.textContent
-			).toContain('69,770 entries are deleted permanently. 69,768 in Pictures, 2 in Videos.')
+			expect(document.querySelector('[role="alertdialog"] .consequence')?.textContent).toBe(
+				'69,770 entries are deleted permanently. Their tags go with them.'
+			)
+		);
+		const folded = document.querySelector('[role="alertdialog"] details');
+		expect(folded?.hasAttribute('open')).toBe(false);
+		expect(folded?.textContent).toContain(
+			'69,768 in Pictures, 2 in Videos. Gone. A scan looks for each file first.'
 		);
 	});
 

@@ -130,7 +130,6 @@ class TestAWithheldSiteHasNoPicture:
 
         for address, name in (("larkspur.example", None), (None, "Larkspur Studios")):
             assert site_icons.icon_for(address, name) is None
-            assert site_icons.tone_for(address, name) is None
             assert site_icons.icon_token(address, name) is None
         assert site_icons.icon_for(None, "Studio") is None
 
@@ -271,16 +270,19 @@ TONED_PACK: list[dict[str, object]] = [
 
 
 class TestTheToneOfAMark:
-    """`tone_for` answers for the picture `icon_for` finds, by the same keys in the same order."""
+    """Each mark's tone as the build recorded it."""
 
     def test_each_recorded_tone_is_read(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         _pack(tmp_path, monkeypatch, TONED_PACK)
 
-        assert site_icons.tone_for("https://quillhouse.example/") == "light"
-        assert site_icons.tone_for(None, "Marrowvale") == "dark"
-        assert site_icons.tone_for("sunsetter.example") == "colour"
+        tones = {one.slug: one.tone for one in site_icons.every()}
+        assert [tones[slug] for slug in ("quillhouse", "marrowvale", "sunsetter")] == [
+            "light",
+            "dark",
+            "colour",
+        ]
 
     def test_a_missing_or_unknown_tone_reads_as_colour(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -289,26 +291,8 @@ class TestTheToneOfAMark:
         a pack written before tones existed (or with a word nobody taught this) gets."""
         _pack(tmp_path, monkeypatch, TONED_PACK)
 
-        assert site_icons.tone_for("larkspur.example") == "colour"
-        assert site_icons.tone_for("nightjar.example") == "colour"
-
-    def test_the_address_wins_over_the_name_exactly_as_the_picture_does(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """A tone from one entry beside a picture from another would put a mark on the wrong
-        ground, so the two are read through one match."""
-        _pack(tmp_path, monkeypatch, TONED_PACK)
-
-        found = site_icons.icon_for("marrowvale.example", "Quillhouse")
-        assert found is not None and found.stem == "marrowvale"
-        assert site_icons.tone_for("marrowvale.example", "Quillhouse") == "dark"
-
-    def test_no_picture_is_no_tone(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-        _pack(tmp_path, monkeypatch, TONED_PACK)
-        (tmp_path / "icons" / "quillhouse.png").unlink()
-
-        assert site_icons.tone_for("unknown.example", "Nobody") is None
-        assert site_icons.tone_for("quillhouse.example") is None, "a tone for a missing picture"
+        tones = {one.slug: one.tone for one in site_icons.every()}
+        assert (tones["larkspur"], tones["nightjar"]) == ("colour", "colour")
 
     def test_the_shipped_pack_records_one_of_the_three_words_for_every_mark(self) -> None:
         raw = json.loads(site_icons.MANIFEST.read_text(encoding="utf-8"))
@@ -385,10 +369,6 @@ class TestFindingOne:
         )
 
         assert found is not None and found.stem == "marrowvale"
-        assert (
-            site_icons.tone_for("https://quillhouse.example/sites/x", "Marrowvale Studios")
-            is not None
-        )
 
     def test_a_page_with_no_name_to_go_by_draws_nothing(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch

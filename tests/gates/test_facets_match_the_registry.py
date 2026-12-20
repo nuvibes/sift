@@ -16,6 +16,7 @@ import inspect
 import pytest
 
 from sift.kernel.access.constraints import ENTITY_FACETS
+from sift.kernel.access.entity_facets import ENTITY_SPANS
 from sift.kernel.access.repository.assets import FACETS
 from sift.kernel.records import Subject, every_field, field
 from sift.slices.collections.router import CollectionsNarrowing
@@ -31,15 +32,29 @@ pytestmark = [pytest.mark.gate, pytest.mark.unit]
 FILE_TOKENS = {"release_date": "released"}
 
 #: The facets that are not fields: questions about a ROW's relationships (a stash-box attached, a
-#: cover, whose it is, what is shared, which box made or enriched it) that no form could fill.
+#: cover, whose it is, what is shared, which box made or enriched it and when one was last asked)
+#: that no form could fill.
 #: `disagrees` is not in the database at all: the reconcile slice works its ids out (`_disagrees`).
 PRESENCE = frozenset(
-    {"linked", "enriched", "cover", "usernames", "mine", "sharing", "created", "disagrees"}
+    {
+        "linked",
+        "enriched",
+        "enrichment",
+        "cover",
+        "usernames",
+        "mine",
+        "sharing",
+        "created",
+        "disagrees",
+    }
 )
 
 #: Tags on a wall whose record declares no tag field, counted from their own tables
 #: (`collection_tags`, `photo_set_tags`).
 OWN_TAGS = frozenset({("collection", "tags"), ("photo_set", "tags")})
+
+#: Each viewer's own opinion of a row, kept per User beside it (`*_user_state`), not on its record.
+OPINIONS = frozenset({"rating", "fav"})
 
 #: The parameter declarations each wall's two routes read, by the noun the wall is of.
 NARROWINGS = {
@@ -80,7 +95,7 @@ def test_every_entity_facet_names_a_faceted_field_or_is_a_presence() -> None:
     for noun, facets in ENTITY_FACETS.items():
         subject = Subject(noun) if noun in {one.value for one in Subject} else None
         for key in facets:
-            if key in PRESENCE or (noun, key) in OWN_TAGS:
+            if key in PRESENCE or key in OPINIONS or (noun, key) in OWN_TAGS:
                 continue
             if subject is None:
                 stray.append(f"{noun}.{key} is not a presence facet and {noun} has no record")
@@ -106,7 +121,8 @@ def test_every_wall_reads_exactly_the_parameters_its_facets_are_keyed_by() -> No
     for noun, narrowing in NARROWINGS.items():
         declared = set(inspect.signature(narrowing.__init__).parameters) - {"self"}
         carried = set(narrowing().picks)
-        keyed = set(ENTITY_FACETS[noun])
+        # A span (`added`) is read as a parameter and never counted, so it is no facet.
+        keyed = set(ENTITY_FACETS[noun]) | set(ENTITY_SPANS[noun])
         if declared != keyed:
             apart.append(f"{noun}: route reads {sorted(declared)}, facets are {sorted(keyed)}")
         if carried != declared:

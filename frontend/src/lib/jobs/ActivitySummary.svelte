@@ -10,6 +10,7 @@
 	} from '$lib/components/common';
 	import Icon from '$lib/components/Icon.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
+	import Hint from '$lib/components/common/Hint.svelte';
 	import SectionHeading from '$lib/components/common/SectionHeading.svelte';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import TasksLeftOut from '$lib/settings-ui/TasksLeftOut.svelte';
@@ -18,6 +19,7 @@
 		ACTIVITY_CARD,
 		ACTIVITY_COLUMNS,
 		nowState,
+		SUB_TASK_OFF,
 		type ChoreView,
 		type Pass,
 		type PassPart
@@ -138,13 +140,14 @@
 				<DataRow><SectionHeading>{line.title}</SectionHeading></DataRow>
 			{:else if line.kind === 'heads'}
 				<DataRow
-					cells={{ status: headStatus, left: headLeft, bar: headLast }}
+					cells={{ name: headTask, bar: headLast, left: headLeft, status: headStatus }}
 					spans={{ bar: 'count' }}
 					{compact}
 				/>
-				{#snippet headStatus()}<span class="col-head">{COPY.columns.status}</span>{/snippet}
+				{#snippet headTask()}<span class="col-head">{COPY.columns.task}</span>{/snippet}
+				{#snippet headLast()}<span class="col-head">{COPY.columns.last}</span>{/snippet}
 				{#snippet headLeft()}<span class="col-head">{COPY.columns.left}</span>{/snippet}
-				{#snippet headLast()}<span class="col-head end">{COPY.columns.last}</span>{/snippet}
+				{#snippet headStatus()}<span class="col-head">{COPY.columns.status}</span>{/snippet}
 			{:else if line.kind === 'part'}
 				<!-- One kind of a pass that is several: under the pass, its own bar and count. -->
 				<DataRow
@@ -231,14 +234,24 @@
 				{#snippet lineCard()}
 					<span class="card">
 						<span class="card-head">{@render title()}{@render lineActions()}</span>
-						<span class="card-facts">
-							{@render nowWord()}{@render timeLeft()}{#if line.kind === 'pass'}{@render passCount()}{:else}{@render lastRun()}{/if}
-						</span>
 						{#if line.kind === 'pass'}{@render passBar()}{/if}
+						<span class="card-facts">
+							{#if line.kind === 'pass'}{@render passCount()}{:else}{@render lastRun()}{/if}{@render timeLeft()}{@render nowWord()}
+						</span>
 						{#if line.kind === 'pass' && line.pass.pace}{@render paceLine()}{/if}
 					</span>
 				{/snippet}
-				{#snippet title()}<span class="pass-title">{one.title}</span>{/snippet}
+				{#snippet title()}
+					{#if line.kind === 'pass' && line.pass.id in COPY.taskHint}
+						<Hint
+							heading={one.title}
+							sentence={COPY.taskHint[line.pass.id as keyof typeof COPY.taskHint]}
+							shrinks
+						>
+							<span class="pass-title">{one.title}</span>
+						</Hint>
+					{:else}<span class="pass-title">{one.title}</span>{/if}
+				{/snippet}
 				<!-- The state as a pill, the shape Done and Failed wear on the rows under it: up to
 			     date is done's, waiting on something is blocked's, work under way is the In
 			     progress chip the job rows under it wear (blue, its mark turning), anything else
@@ -248,26 +261,36 @@
 				{#snippet nowWord()}
 					<span class="now-cell">
 						{#if line.kind === 'pass' && line.pass.why}
-							<Tooltip label={COPY.failedWhy(line.pass.why)} shrinks>
+							<Hint heading={one.now} sentence={COPY.failedWhy(line.pass.why)} shrinks>
 								<Button tone="quiet" onclick={showFailed}>
 									<Badge state={nowState(one.tone)} label={one.now} />
 								</Button>
-							</Tooltip>
+							</Hint>
 						{:else}
-							<Tooltip label={one.now} shrinks>
-								<Badge state={nowState(one.tone)} label={one.now} />
-							</Tooltip>
-						{/if}
-						<!-- What its products left out, beside the state and never in its place: a
-						     quieter chip that opens those files with why. -->
-						{#if line.kind === 'pass' && line.pass.leftOut > 0}
-							<TasksLeftOut
-								products={leftOut.named(line.pass.leftOutOf)}
-								title={one.title}
-								tone="quiet"
+							<Hint
+								heading={one.now}
+								sentence={COPY.stateHint[one.now === SUB_TASK_OFF ? 'off' : one.tone]}
+								shrinks
 							>
-								<Badge state="queued" label={COPY.leftOut(line.pass.leftOut)} />
-							</TasksLeftOut>
+								<Badge state={nowState(one.tone)} label={one.now} />
+							</Hint>
+						{/if}
+						<!-- The files its products gave up on, beside the state and never in its place:
+						     a Failed chip that says why on the hover and opens those files. -->
+						{#if line.kind === 'pass' && line.pass.leftOut > 0}
+							<Hint
+								heading={COPY.failedFiles(line.pass.leftOut)}
+								sentence={COPY.failedFilesWhy(line.pass.leftOut)}
+								shrinks
+							>
+								<TasksLeftOut
+									products={leftOut.named(line.pass.leftOutOf)}
+									title={one.title}
+									tone="quiet"
+								>
+									<Badge state="failed" label={COPY.failedFiles(line.pass.leftOut)} />
+								</TasksLeftOut>
+							</Hint>
 						{/if}
 					</span>
 				{/snippet}
@@ -303,11 +326,11 @@
 				{#snippet lastRun()}
 					{#if line.kind === 'chore' && line.chore.why}
 						<span class="pass-last">
-							<Tooltip label={COPY.failedWhy(line.chore.why)}>
+							<Hint heading={COPY.failed} sentence={COPY.failedWhy(line.chore.why)}>
 								<Button tone="link" size="small" class="failed-run" onclick={showFailed}>
 									{line.chore.last}
 								</Button>
-							</Tooltip>
+							</Hint>
 						</span>
 					{:else if line.kind === 'chore'}<span class="pass-last">{line.chore.last}</span>{/if}
 				{/snippet}
@@ -342,20 +365,14 @@
 		gap: var(--space-3);
 	}
 
-	/* Words on a card start where the name starts: the Done column's end edge is not there. */
-	.card .pass-last {
-		text-align: start;
-	}
-
 	.pass-title {
 		color: var(--sift-ink-2);
 		font: var(--text-body-sm);
 	}
 
-	/* How the last run went spans Progress and Done, ending on Done's edge as the counts do. */
+	/* How the last run went, where a pass draws its bar and count. */
 	.pass-last {
 		display: block;
-		text-align: end;
 		color: var(--sift-ink-3);
 		font: var(--text-body-sm);
 	}
@@ -369,7 +386,7 @@
 	}
 
 	/* The row's own line under its cells: what sets its pace, quiet, and clear of the next row,
-	   under the Status column to the row's end rather than under the name. */
+	   from the Progress column to the row's end rather than under the name. */
 	.pass-pace {
 		display: block;
 		grid-column: 2 / -1;
@@ -416,11 +433,7 @@
 		font: var(--text-body-sm);
 	}
 
-	.col-head.end {
-		text-align: end;
-	}
-
-	/* The count column is declared `end`; this is only its colour and face. */
+	/* The count beside its bar. */
 	.pass-count {
 		color: var(--sift-ink-3);
 		font: var(--text-data);

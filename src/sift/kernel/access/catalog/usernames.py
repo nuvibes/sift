@@ -39,6 +39,22 @@ _INSERT_SITE_ADDRESS = (
     " ON CONFLICT(site_id, url) DO NOTHING"
 )
 
+_INSERT_SITE_ALIAS = (
+    "INSERT INTO site_aliases (id, site_id, alias, alias_sort, added_at) VALUES (?, ?, ?, ?, ?)"
+    " ON CONFLICT(site_id, alias COLLATE NOCASE) DO NOTHING"
+)
+
+
+async def add_site_alias_on(connection: Connection, *, site_id: str, alias: str) -> bool:
+    """Record another name this Site goes by. False when there was nothing to add."""
+    cleaned = clean_token_text(alias).strip()
+    if not cleaned:
+        return False
+    cursor = await connection.execute(
+        _INSERT_SITE_ALIAS, (new_id(), site_id, cleaned, sort_key(cleaned), int(time.time()))
+    )
+    return bool(cursor.rowcount)
+
 
 def site_home(address: str | None) -> str | None:
     """The site's own address out of any address on it: the scheme and the host, nothing else.

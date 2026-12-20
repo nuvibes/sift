@@ -2,11 +2,9 @@
 	/* A setting that holds a folder, chosen by pointing at it rather than typed. */
 	import { Button } from '$lib/components/common';
 	import LabelledRow from '$lib/components/common/LabelledRow.svelte';
-	import Modal from '$lib/components/common/Modal.svelte';
 	import PathText from '$lib/components/PathText.svelte';
-	import FolderPicker from '$lib/library/FolderPicker.svelte';
-	import { Picker } from '$lib/library/picker.svelte';
-	import { bridge } from '$lib/bridge';
+	import FolderSheet from '$lib/library/FolderSheet.svelte';
+	import type { Scope } from '$lib/library/picker.svelte';
 	import type { SettingEntry } from '$lib/settings-ui/settings';
 
 	interface Props {
@@ -18,49 +16,24 @@
 		empty: string;
 		/** The press that goes back to the default place, where there is one. */
 		reset?: string;
+		/** The sheet's title, where "Choose the" and the row's name do not read as one. */
+		title?: string;
+		/** Where the sheet's list starts: the folders Sift has, or that computer's drives. */
+		scope?: Scope;
 		onchange: (folder: string) => void;
 	}
 
-	let { entry, value, empty, reset, onchange }: Props = $props();
+	let { entry, value, empty, reset, title, scope = 'granted', onchange }: Props = $props();
 
 	const COPY = {
 		choose: 'Choose\u2026',
 		title: (name: string) => `Choose the ${name.toLowerCase()}`,
-		list: 'Folders Sift has',
-		help: 'Click through to the folder you want, then choose it.',
-		use: 'Use this folder',
-		cancel: 'Cancel',
-		atTop: 'Click into a folder first. This is the list of folders Sift has, not a folder itself.'
+		help: 'Click the folder you want, or open one to choose a folder inside.',
+		use: 'Use this folder'
 	} as const;
 
-	const picker = new Picker();
+	let sheet = $state<FolderSheet>();
 	let open = $state(false);
-	let pressedAtTop = $state(false);
-	const uid = $props.id();
-	const listId = `folder-choice-${uid}`;
-
-	async function choose(): Promise<void> {
-		if (bridge.canChooseFolder()) {
-			const chosen = await bridge.chooseFolder();
-			// Closing the dialog without choosing is not an error and changes nothing.
-			if (chosen !== null) onchange(chosen);
-			return;
-		}
-		pressedAtTop = false;
-		await picker.open();
-		open = true;
-	}
-
-	function use(event: SubmitEvent): void {
-		event.preventDefault();
-		const chosen = picker.selected;
-		if (picker.atTopLevel || !chosen) {
-			pressedAtTop = true;
-			return;
-		}
-		onchange(chosen.path);
-		open = false;
-	}
 </script>
 
 <LabelledRow
@@ -76,25 +49,18 @@
 	{#if value && reset}
 		<Button tone="ghost" onclick={() => onchange('')}>{reset}</Button>
 	{/if}
-	<Button tone="secondary" icon="folder" onclick={() => void choose()}>{COPY.choose}</Button>
+	<Button tone="secondary" icon="folder" onclick={() => void sheet?.show()}>{COPY.choose}</Button>
 </LabelledRow>
 
-<Modal bind:open title={COPY.title(entry.label ?? entry.key)}>
-	<form class="folder-choice" onsubmit={use}>
-		<div class="body">
-			<span class="label" id={listId}>{COPY.list}</span>
-			<FolderPicker {picker} labelledBy={listId} describedBy="{listId}-help" />
-			<p class="help" id="{listId}-help">{COPY.help}</p>
-			{#if pressedAtTop && picker.atTopLevel}
-				<p class="warn" role="alert">{COPY.atTop}</p>
-			{/if}
-		</div>
-		<div class="dialog-actions">
-			<Button onclick={() => (open = false)}>{COPY.cancel}</Button>
-			<Button type="submit" tone="primary" icon="check">{COPY.use}</Button>
-		</div>
-	</form>
-</Modal>
+<FolderSheet
+	bind:this={sheet}
+	bind:open
+	title={title ?? COPY.title(entry.label ?? entry.key)}
+	{scope}
+	help={COPY.help}
+	use={COPY.use}
+	onchoose={({ path }) => onchange(path)}
+/>
 
 <style>
 	/* The folder, as long as it is, cut at the start of the column rather than widening it. */
@@ -107,45 +73,5 @@
 		color: var(--sift-ink-2);
 		font: var(--text-body);
 		text-align: end;
-	}
-
-	.folder-choice {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-4);
-		margin-block-start: var(--space-4);
-	}
-
-	.body {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-2);
-	}
-
-	.label {
-		font: var(--text-label);
-		color: var(--sift-ink-2);
-	}
-
-	.help {
-		margin: 0;
-		font: var(--text-body-sm);
-		color: var(--sift-ink-3);
-	}
-
-	.warn {
-		margin: 0;
-		font: var(--text-body-sm);
-		color: var(--sift-warn);
-	}
-
-	/* The way out, then the act, at the sheet's far edge, as every sheet's foot. */
-	.dialog-actions {
-		display: flex;
-		gap: var(--space-2);
-	}
-
-	.dialog-actions > :global(:first-child) {
-		margin-inline-start: auto;
 	}
 </style>

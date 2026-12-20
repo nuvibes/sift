@@ -119,7 +119,7 @@ const SOURCE = WHOLE_FILE.replace(/\/\*[\s\S]*?\*\//g, ' ')
 
 /** Where the dimensions are declared. See the span test below for why it is read as text. */
 const DIMENSIONS = readFileSync(
-	join(dirname(fileURLToPath(import.meta.url)), 'facet-labels.ts'),
+	join(dirname(fileURLToPath(import.meta.url)), 'filter-types.ts'),
 	'utf8'
 );
 
@@ -138,10 +138,13 @@ describe('what the panel asks the server for', () => {
 		await Promise.resolve();
 		await Promise.resolve();
 		const sent = Object.fromEntries(
-			vi.mocked(api.get).mock.calls.map(([, options]) => {
-				const query = (options as { query: Record<string, unknown> }).query;
-				return [String(query.facet), query];
-			})
+			vi
+				.mocked(api.get)
+				.mock.calls.filter(([path]) => String(path).includes('facet'))
+				.map(([, options]) => {
+					const query = (options as { query: Record<string, unknown> }).query;
+					return [String(query.facet), query];
+				})
 		);
 
 		expect(sent.media?.media, 'the Media column counts within the cell').toBe('video|gif');
@@ -625,7 +628,10 @@ describe('the People and Photo Sets boxes, which ask the server too', () => {
 		expect(searchedOnTheServer('person', 'tags')).toBe(true);
 		expect(searchedOnTheServer('site', 'parent')).toBe(true);
 		expect(searchedOnTheServer('song', 'artists')).toBe(true);
-		for (const facet of ['hair_color', 'country', 'created', 'usernames', 'category']) {
+		// A country is searched by the codes its typed name finds (`CODED`), on People alone.
+		expect(searchedOnTheServer('person', 'country')).toBe(true);
+		expect(searchedOnTheServer('site', 'country')).toBe(false);
+		for (const facet of ['hair_color', 'created', 'usernames', 'category']) {
 			expect(searchedOnTheServer('person', facet), facet).toBe(false);
 			expect(searchedOnTheServer('site', facet), facet).toBe(false);
 			expect(searchedOnTheServer('tag', facet), facet).toBe(false);

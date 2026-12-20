@@ -823,8 +823,7 @@ class _Live(AddedFacts, _Figures):
         self.armed = True
         self.spawn(self.watch(), "watch")
         self._ping = self.spawn(self.ping(control), "ping")
-        if not self.code_matched.done() or not self.peer_matched.done():  # pragma: no branch
-            self.spawn(self._remember_when_matched(peer), "remember")
+        self.spawn(self._remember_when_matched(peer), "remember")
         self.settle(self.connected, None)
 
     async def _remember_when_matched(self, peer: str) -> None:

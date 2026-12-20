@@ -8,7 +8,7 @@
 		name: 'FaceMark',
 		category: 'primitive',
 		role: "a small accent glyph saying where a face's name came from, beside the name or on the face's card",
-		basis: 'composes:Tooltip',
+		basis: 'composes:Hint',
 		states: ['asking', 'recognized', 'recognized, a reference', 'small', 'announced', 'decorative']
 	} satisfies DesignEntry;
 
@@ -22,7 +22,7 @@
 	import Icon from '$lib/components/Icon.svelte';
 	import { facetValueIcon } from '$lib/components/shell/facet-labels';
 	import type { IconName } from '$lib/design/icons';
-	import Tooltip from './Tooltip.svelte';
+	import Hint from './Hint.svelte';
 
 	interface Shared {
 		/** `small` beside a name, `medium` on a card at the selection tick's size. */
@@ -52,10 +52,16 @@
 		recognized: 'Recognized by Sift'
 	};
 
+	/* What each state means, the Hint's sentence where the caller has none of its own. */
+	const MEANS: Record<FaceMarkKind, string> = {
+		asking: 'Sift found this face and needs you to say who it is.',
+		recognized: 'Sift named this face from the faces you have already named.'
+	};
+
 	const said = $derived(label ?? WORDS[kind]);
 </script>
 
-<Tooltip label={said} placement="top">
+<Hint heading={WORDS[kind]} sentence={label ?? MEANS[kind]}>
 	<span class="face-mark" aria-hidden={decorative ? 'true' : undefined}>
 		<Icon
 			name={GLYPH[kind]}
@@ -63,7 +69,7 @@
 			label={decorative ? undefined : said}
 		/>
 	</span>
-</Tooltip>
+</Hint>
 
 <style>
 	/* The glyph and a half-step round it; it takes the pointer back for its tooltip. */

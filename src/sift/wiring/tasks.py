@@ -136,10 +136,10 @@ TASK_ORDER: tuple[str, ...] = (
     "music-lookup",
     "duplicates",
     "suggestions",
-    "shoots",
     "enrichment",
     "backup",
     "quarantine-prune",
+    "unplayed-copies",
     "search-records-prune",
     "update-check",
 )
@@ -207,10 +207,10 @@ def _governs(queue: JobQueue, hub: settings_hub.SettingsService) -> dict[str, tu
         # that is the lookup task's When, like a stash-box's question about a new file.
         music.LOOKUP_TASK: (music.MUSIC_LOOKUP,),
     }
-    # AND REFUSED under Only when you press it, at the enqueue and again at the claim, as the shoots
-    # pass is: the starter queues nothing then (`LookupStarter.consider`), and a lookup nobody
-    # pressed that was already waiting is cancelled rather than sent. A press, and every lookup a
-    # press of the task queues under itself, is never refused (`Switchboard.refusal`).
+    # AND REFUSED under Only when you press it, at the enqueue and again at the claim: the starter
+    # queues nothing then (`LookupStarter.consider`), and a lookup nobody pressed that was already
+    # waiting is cancelled rather than sent. A press, and every lookup a press of the task queues
+    # under itself, is never refused (`Switchboard.refusal`).
     queue.switchboard.declare(
         Switch(
             key=when_key(music.LOOKUP_TASK),

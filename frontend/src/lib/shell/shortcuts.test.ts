@@ -143,6 +143,12 @@ describe('which press is which shortcut', () => {
 		expect(matches(press('5'), 'theater.cell')).toBe(false);
 		expect(matches(press('0'), 'theater.cell')).toBe(false);
 	});
+
+	it('takes Ctrl + A on the Theater for every cell, and leaves it to a text field', () => {
+		expect(matches(press('a', { ctrlKey: true }), 'theater.selectAll')).toBe(true);
+		expect(matches(press('a'), 'theater.selectAll'), 'a bare A chose every cell').toBe(false);
+		expect(matches(press('a', { ctrlKey: true }, box('INPUT')), 'theater.selectAll')).toBe(false);
+	});
 });
 
 /* Ctrl and an arrow is the file either side whatever is on screen; only a clip seeks on a bare one. */

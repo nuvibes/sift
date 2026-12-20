@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Asking a VPN provider for a public port through the tunnel itself (NAT-PMP, RFC 6886).
 
-Asked of `127.0.0.1`, relayed by the client; three tries over three and a half seconds, renewed.
+Asked of `127.0.0.1`, relayed by the client; eleven tries for a new port, three for a renewal.
 Each request is one `tunnel.port` line: when, how long, and the answer's lifetime or the hop where
 it died; never the address or the port, which say where a swap's host is reached."""
 

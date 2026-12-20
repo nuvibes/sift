@@ -14,7 +14,6 @@ const SCAN_KEY = 'importing.scan';
 
 /** What a scan decides while it reads a folder: the parts that are optional. */
 export const SCAN_KEYS = [
-	'photo_sets.from_folders',
 	'photo_sets.from_archives',
 	'suggestions.scan',
 	'suggestions.file_from_filenames',

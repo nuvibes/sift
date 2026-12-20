@@ -145,6 +145,13 @@ SELECT s.subject_id AS id, COALESCE(u.name, s.name) AS name, u.person_id AS pers
  ORDER BY d.decided_at, s.name
 """
 _SITE_NAMED = "SELECT id, name FROM sites WHERE name = ? COLLATE NOCASE"
+#: The same among the Sites this viewer may be shown, walked from theirs: the name is tied to
+#: the row, so no index finds one they may not be shown first.
+_SHOWN_SITE_NAMED = (
+    "SELECT s.id, s.name FROM viewer_entity_counts nm CROSS JOIN sites s ON s.id = nm.object_id"
+    " WHERE nm.user_id = ? AND nm.kind = 'site' AND nm.permitted > 0"
+    " AND CASE WHEN s.id = nm.object_id THEN s.name = ? COLLATE NOCASE END"
+)
 
 
 #: The record's column for a field key where the two differ; every other key is its own column.
@@ -221,11 +228,13 @@ async def _single(
     if key in _WORD_ONLY:
         return None if agreeing else FilledField(label)
     if key == "parent":
-        found = await held.database.fetch_all(_SITE_NAMED, (str(theirs),))
-        shown = await shown_of(
-            held.database, held.viewer, "site", [str(one["id"]) for one in found]
+        viewer = held.viewer
+        found = await (
+            held.database.fetch_all(_SITE_NAMED, (str(theirs),))
+            if viewer is None or viewer.is_admin
+            else held.database.fetch_all(_SHOWN_SITE_NAMED, (viewer.id, str(theirs)))
         )
-        site = next((one for one in found if str(one["id"]) in shown), None)
+        site = found[0] if found else None
         same = site is not None and held.value("parent") == site["id"]
         value: Line = (
             say.said(say.thing("site", str(site["id"]), str(site["name"])))
@@ -459,6 +468,7 @@ def box_filled_in(
     whose: str,
     again: bool = False,
     named: Sequence[FilledField] | None = None,
+    presser: tuple[Actor, str | None] | None = None,
 ) -> Event:
     """A stash-box that knows this thing, and what its last ask filled in, as ONE line that opens.
 
@@ -481,17 +491,21 @@ def box_filled_in(
 
     `named` is every field WITH WHAT IT HOLDS (`filled_named`): the line names the values where it
     names the fields, and the fold under a counted line lists each field with its values.
+    `presser` is who pressed, named as `history_actors` names them to this viewer.
     """
     folded = say.filled_folded(filled)
-    who, line = say.box_line(
-        box, pressed, filled, whose, again, whom="them" if whose == "their" else "it", named=named
-    )
+    by = None if presser is None else say.by_word(presser[0].value, presser[1])
+    whom = "them" if whose == "their" else "it"
+    who, line = say.box_line(box, pressed, filled, whose, again, whom=whom, named=named, by=by)
     shown = (
         [(one.label, say.text_of(say.filled_field(one, most=None))) for one in named]
         if named and filled is not None and len(named) == len(filled)
         else [(one, one) for one in filled or ()]
     )
     actor = {say.YOU: Actor.YOU, SIFT: Actor.SIFT, "": Actor.SOMEBODY}.get(who, Actor.STASH_BOX)
+    by_presser = presser is not None and by is not None and who == by
+    if presser is not None and by_presser:
+        actor = presser[0]
     detail = (
         (
             Detail(
@@ -506,7 +520,11 @@ def box_filled_in(
     return Event(
         at=at,
         actor=actor,
-        actor_name=box if actor is Actor.STASH_BOX else None,
+        actor_name=box
+        if actor is Actor.STASH_BOX
+        else presser[1]
+        if by_presser and presser
+        else None,
         kind="enriched",
         pieces=line,
         detail=detail,
@@ -523,6 +541,7 @@ def enriched_by_box(
     *,
     again: bool = False,
     named: Sequence[FilledField] | None = None,
+    presser: tuple[Actor, str | None] | None = None,
 ) -> Event:
     """One `enriched` event that names its box, as that box's line for this one press.
 
@@ -546,6 +565,7 @@ def enriched_by_box(
         whose="their" if kind == "person" else "its",
         again=again,
         named=named,
+        presser=presser if event.actor_kind == "user" else None,
     )
 
 

@@ -12,6 +12,7 @@ from contextvars import ContextVar
 from dataclasses import dataclass
 
 from sift.kernel.jobs.families import Family
+from sift.kernel.jobs.schedules import is_a_when
 from sift.kernel.log import get_logger
 
 log = get_logger(__name__)
@@ -34,6 +35,11 @@ class Switch:
     on: Callable[[], Awaitable[bool]]
     """Whether it is switched on right now. Read per request, never held, so a change takes effect
     on the next job rather than the next restart."""
+
+    @property
+    def is_a_when(self) -> bool:
+        """Whether off is only "starts on a press": refused unpressed, never switched off."""
+        return is_a_when(self.key)
 
 
 @dataclass(frozen=True, slots=True)
@@ -63,6 +69,9 @@ class QuietHold:
 NOTHING_HELD = QuietHold()
 
 AskQuiet = Callable[[], Awaitable[QuietHold]]
+
+#: Whether the disk Sift works on has room for new background work (`room.RoomOnDisk`).
+AskRoom = Callable[[], Awaitable[bool]]
 
 
 @dataclass(slots=True)
@@ -102,6 +111,7 @@ class Switchboard:
         self._asks: dict[Family, Ask] = {}
         self._windows: dict[Family, Opens] = {}
         self._quiet: AskQuiet | None = None
+        self._room: AskRoom | None = None
         self._asking: asyncio.Future[dict[Family, Readiness]] | None = None
 
     def declare(self, switch: Switch, *job_types: str) -> None:
@@ -116,7 +126,7 @@ class Switchboard:
 
     async def shown_off(self, job_type: str) -> bool:
         """Whether Activity reads this type as switched off; unreadable reads as on."""
-        if await self.refusal(job_type) is not None:
+        if await self.switched_off(job_type):
             return True
         ask = self._shown.get(job_type)
         if ask is None:
@@ -127,6 +137,13 @@ class Switchboard:
         except Exception as exc:
             log.warning("switchboard.unreadable", job_type=job_type, error=str(exc))
             return False
+
+    async def switched_off(self, job_type: str) -> bool:
+        """Whether its switch is off; a When that only a press runs is not."""
+        switch = self._switches.get(job_type)
+        if switch is None or switch.is_a_when:
+            return False
+        return await self.refusal(job_type) is not None
 
     def switch_of(self, job_type: str) -> Switch | None:
         """This type's switch, or None for work nobody can turn off."""
@@ -193,6 +210,30 @@ class Switchboard:
         except Exception as exc:
             log.warning("switchboard.quiet_unreadable", error=str(exc))
             return NOTHING_HELD
+
+    def declare_room(self, ask: AskRoom) -> None:
+        """Say how to read whether the disk Sift works on has room for new background work."""
+        self._room = ask
+
+    async def room(self) -> bool:
+        """Whether there is room for new background work; undeclared or unreadable is room."""
+        if self._room is None:
+            return True
+        try:
+            return await self._room()
+        except Exception as exc:
+            log.warning("switchboard.room_unreadable", error=str(exc))
+            return True
+
+    async def unpressed_hold(self) -> QuietHold:
+        """What the claim holds back of the work nobody pressed: quiet hours' types, and every
+        type while the disk has no room. A press (`now`) is held by neither."""
+        quiet = await self.quiet_hold()
+        if await self.room():
+            return quiet
+        from sift.kernel.jobs.worker_pool import registered_families
+
+        return QuietHold(open=False, types=quiet.types | frozenset(registered_families()))
 
     async def window_opens(self, family: Family) -> str | None:
         """When this family's window opens, or None when undeclared or unreadable."""

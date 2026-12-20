@@ -213,7 +213,7 @@ class FolderFacts(Wire):
     id: str
     file_count: int
     size_bytes: int
-    #: Absent for an empty folder, which sorts last both ways.
+    #: Absent for an empty folder, which sorts last both ways, and where `newest` was not asked.
     newest_at: int | None
 
 

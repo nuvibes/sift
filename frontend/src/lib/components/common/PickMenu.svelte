@@ -538,8 +538,14 @@
 
 		{#if filterAt === 'bottom'}{@render narrowing()}{/if}
 
-		<!-- The second gesture, said once at the foot. -->
+		<!-- The second gesture, said once at the foot, and once it is in use the way to finish. -->
 		<p class="hint">Right-click or Shift+click to select more than one</p>
+		{#if picked.length > 0}
+			<ContextMenu.Item class="item" data-finish onSelect={() => {}}>
+				<Icon name="check" size={16} />
+				<span class="name">Done</span>
+			</ContextMenu.Item>
+		{/if}
 	</div>
 {/snippet}
 

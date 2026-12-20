@@ -7,6 +7,13 @@ import json
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
+from sift.kernel.access.catalog.holding import (
+    GOES_WITH,
+    HOLDS,
+    POINTING_AT,
+    SHELL_TABLES,
+    held_among,
+)
 from sift.kernel.access.stamps import bump_stamps_for_object
 from sift.kernel.access.viewer import ObjectType
 from sift.kernel.audience import NOBODY
@@ -194,134 +201,9 @@ async def take_off_filed_on(connection: Connection, rows: Sequence[Filed]) -> li
     return went
 
 
-#: The table a shell's own row is in, by the kind a caller names.
-SHELL_TABLES: Mapping[str, str] = {
-    "person": "people",
-    "username": "usernames",
-    "site": "sites",
-    "tag": "tags",
-}
-
-#: Everything in this library that points at a person, a username, a Site or a tag, and what a
-#: shell may let go with it. `HOLDS` holds the row: a file, a face somebody confirmed or Sift recognized in a file,
-#: a username still filed, a folder read as hers, an opinion, a download, a studio somebody
-#: answered. Anything else is what a stash-box brings with a row it made, and goes with the row
-#: and comes back with its Undo: every row of that table (`None`), or the rows a condition picks
-#: (a starter face is a picture her box keeps of her; a face somebody confirmed holds her).
-#:
-#: A Site is held by a child Site, a username still on it, a tag, a connection, a person's link, a
-#: download, an opinion or a watermark read; a tag by anything it is on, a child tag or an opinion.
-#: A Site's nameless row (what files are filed under when no username is known) goes with the Site
-#: once nothing is filed under it (`_GOES_WITH`).
-#:
-#: Held to the database by a test (`test_a_refusal_takes_back_what_it_filed`): a table added
-#: tomorrow that points at one of these fails it until it is placed here, so nothing holding a row
-#: is let go by omission.
-HOLDS = "holds"
-POINTING_AT: Mapping[str, tuple[tuple[str, str, str | None], ...]] = {
-    "people": (
-        ("asset_people", "person_id", HOLDS),
-        ("asset_person_refusals", "person_id", HOLDS),
-        ("downloads", "person_id", HOLDS),
-        ("face_asset_people", "person_id", HOLDS),
-        ("face_confirmations", "person_id", HOLDS),
-        ("face_pile_proposals", "person_id", HOLDS),
-        ("face_references", "person_id", "origin = 'seed'"),
-        ("face_rejected", "person_id", HOLDS),
-        ("face_rejections", "person_id", HOLDS),
-        ("face_starter_refusals", "person_id", None),
-        ("face_tracks", "person_id", HOLDS),
-        ("folder_claims", "person_id", HOLDS),
-        ("folder_people", "person_id", HOLDS),
-        ("folder_refusals", "person_id", HOLDS),
-        ("pack_entries", "claimed_person_id", HOLDS),
-        ("people_aliases", "person_id", None),
-        ("people_links", "person_id", None),
-        ("person_stash_box_links", "person_id", None),
-        ("person_tags", "person_id", HOLDS),
-        ("person_user_state", "person_id", HOLDS),
-        ("shoot_proposals", "person_id", HOLDS),
-        ("usernames", "person_id", HOLDS),
-    ),
-    "usernames": (
-        ("asset_usernames", "username_id", HOLDS),
-        ("creator_studios", "username_id", HOLDS),
-        ("site_art", "username_id", None),
-    ),
-    "sites": (
-        ("download_sites", "site_id", HOLDS),
-        ("downloads", "site_id", HOLDS),
-        ("people_links", "site_id", HOLDS),
-        ("site_aliases", "site_id", None),
-        ("site_connections", "site_id", HOLDS),
-        ("site_links", "site_id", None),
-        ("site_stash_box_links", "site_id", None),
-        ("site_tags", "site_id", HOLDS),
-        ("site_user_state", "site_id", HOLDS),
-        ("sites", "parent_id", HOLDS),
-        (
-            "usernames",
-            "site_id",
-            "name = '' AND NOT EXISTS"
-            " (SELECT 1 FROM asset_usernames x WHERE x.username_id = usernames.id)",
-        ),
-        ("watermark_reads", "site_id", HOLDS),
-    ),
-    "tags": (
-        ("asset_tags", "tag_id", HOLDS),
-        ("collection_tags", "tag_id", HOLDS),
-        ("loop_tags", "tag_id", HOLDS),
-        ("person_tags", "tag_id", HOLDS),
-        ("photo_set_tags", "tag_id", HOLDS),
-        ("site_tags", "tag_id", HOLDS),
-        ("tag_aliases", "tag_id", None),
-        ("tag_stash_box_links", "tag_id", None),
-        ("tag_user_state", "tag_id", HOLDS),
-        ("tags", "parent_id", HOLDS),
-    ),
-}
-
-#: A brought row a delete would only clear, removed with its shell instead: a Site's nameless row
-#: names nothing once its Site is gone, so it goes, and its Undo puts it back after the Site.
+#: A brought row a delete would only clear, removed with its shell instead (`GOES_WITH`).
 _GOES_WITH: Mapping[tuple[str, str], str] = {
-    ("usernames", "site_id"): "DELETE FROM usernames WHERE id = ?",
-}
-
-#: What holds a Site or a tag and is no foreign key: a grant names its object by kind and id. The
-#: grants are the access layer's own table, there before any of these rows can be, so it is asked
-#: without first looking for the table as `_HOLDING` does.
-_ALSO_HOLDING: Mapping[str, tuple[tuple[str, str], ...]] = {
-    "sites": (
-        (
-            "acl_grants",
-            "SELECT 1 FROM acl_grants WHERE object_type = 'site' AND object_id = ? LIMIT 1",
-        ),
-    ),
-    "tags": (
-        (
-            "acl_grants",
-            "SELECT 1 FROM acl_grants WHERE object_type = 'tag' AND object_id = ? LIMIT 1",
-        ),
-    ),
-}
-
-#: Whether anything that holds it is there, per table: one statement each, written out of the
-#: list above at import (`splice`), so nothing that arrives at run time reaches the text.
-_HOLDING: Mapping[str, tuple[tuple[str, str], ...]] = {
-    table: tuple(
-        (
-            other,
-            splice(
-                "SELECT 1 FROM {{TABLE}} WHERE {{COLUMN}} = ?{{UNLESS}} LIMIT 1",
-                TABLE=other,
-                COLUMN=column,
-                UNLESS="" if rule == HOLDS else f" AND NOT ({rule})",
-            ),
-        )
-        for other, column, rule in pointing
-        if rule is not None
-    )
-    for table, pointing in POINTING_AT.items()
+    pair: splice("DELETE FROM {{TABLE}} WHERE id = ?", TABLE=pair[0]) for pair in GOES_WITH
 }
 
 #: What a shell's box brought, whole, per table: the rows its Undo puts back.
@@ -362,16 +244,6 @@ _SHELL_ITSELF: Mapping[str, str] = {
     "tag": "SELECT 1 FROM tags WHERE id = ? AND created_by_kind = 'box' AND description IS NULL",
 }
 
-#: Whether a person ever did something to it, off the ledger: a link made by hand, a cover or a note
-#: set, a name typed. Each sought on its own index (`ix_workbench_subject`, `ix_workbench_object`).
-_TOUCHED_BY_A_PERSON = (
-    "SELECT 1 FROM workbench_decision_subjects s JOIN workbench_decisions d"
-    " ON d.id = s.decision_id WHERE s.kind = ? AND s.subject_id = ? AND d.actor_kind = 'user'"
-    " LIMIT 1",
-    "SELECT 1 FROM workbench_decisions WHERE object_kind = ? AND object_id = ?"
-    " AND actor_kind = 'user' LIMIT 1",
-)
-
 #: Every foreign key in this library that points at one table: the table-valued pragma, with the
 #: table bound, so a schema read is never a statement built from a name.
 POINTERS_AT = """
@@ -392,34 +264,15 @@ async def _here(connection: Connection, table: str) -> bool:
 async def holds_nothing_on(connection: Connection, kind: str, row_id: str) -> bool:
     """Whether this person, username, Site or tag is a shell: made by a source, holding nothing.
 
-    Nothing but what the box itself brought points at it (`POINTING_AT`), and no person has ever
-    done anything to it (the ledger). Asked after the filings have come off, so a username still
-    filed under another file holds, and a person a username still names holds.
+    Nothing but what the box itself brought points at it (`holding.held_among`), and no person
+    has ever done anything to it (the ledger). Asked after the filings have come off, so a
+    username still filed under another file holds, and a person a username still names holds.
     """
-    table = SHELL_TABLES.get(kind)
-    if table is None or not row_id:
+    if SHELL_TABLES.get(kind) is None or not row_id:
         return False
     if await (await connection.execute(_SHELL_ITSELF[kind], (row_id,))).fetchone() is None:
         return False
-    if await _held(connection, table, row_id):
-        return False
-    if await _here(connection, "workbench_decisions"):
-        for statement in _TOUCHED_BY_A_PERSON:
-            if await (await connection.execute(statement, (kind, row_id))).fetchone() is not None:
-                return False
-    return True
-
-
-async def _held(connection: Connection, table: str, row_id: str) -> bool:
-    for other, statement in _HOLDING[table]:
-        if not await _here(connection, other):
-            continue
-        if await (await connection.execute(statement, (row_id,))).fetchone() is not None:
-            return True
-    for _table, statement in _ALSO_HOLDING.get(table, ()):
-        if await (await connection.execute(statement, (row_id,))).fetchone() is not None:
-            return True
-    return False
+    return not await held_among(connection, kind, [row_id])
 
 
 async def remove_shell_on(

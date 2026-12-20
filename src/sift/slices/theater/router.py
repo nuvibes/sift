@@ -153,7 +153,7 @@ async def save_arrangement(
     except NameTaken as taken:
         raise HTTPException(status.HTTP_409_CONFLICT, name_taken(str(taken))) from taken
     except Unusable as unusable:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(unusable)) from unusable
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(unusable)) from unusable
     return _out(saved)
 
 
@@ -182,7 +182,7 @@ async def update_arrangement(
     except NameTaken as taken:
         raise HTTPException(status.HTTP_409_CONFLICT, name_taken(str(taken))) from taken
     except Unusable as unusable:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(unusable)) from unusable
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(unusable)) from unusable
     if changed is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "not found")
     return _out(changed)

@@ -33,6 +33,6 @@
 		<VerbButtons {ids} verbs={shape.named} />
 	{/snippet}
 	{#snippet overflow()}
-		<VerbMore {ids} verbs={shape.rest} noun="file" />
+		<VerbMore {ids} verbs={shape.rest} noun="file" door={shape.door} />
 	{/snippet}
 </ActionBar>

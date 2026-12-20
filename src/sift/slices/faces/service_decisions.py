@@ -421,14 +421,15 @@ class DecisionsMixin(PicturesMixin):
             and track.person_id is not None
             and track.attribution is not Attribution.CONFIRMED
         ]
-        landed: list[StoredTrack] = []
-        # A turn at the writer per batch, never per face.
+        landed = 0
+        # A turn at the writer per batch, never per face, its files settled before the next.
         for start in range(0, len(agreeing), _AGREED_PER_WRITE):
-            landed += await self._confirm_together(
+            done = await self._confirm_together(
                 agreeing[start : start + _AGREED_PER_WRITE], taught=taught
             )
-        await self._settle_all([track.asset_id for track in landed])
-        return len(landed)
+            await self._settle_all([track.asset_id for track in done])
+            landed += len(done)
+        return landed
 
     async def _confirm_together(
         self, tracks: Sequence[StoredTrack], *, taught: Taught | None

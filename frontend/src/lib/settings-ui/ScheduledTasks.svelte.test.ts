@@ -240,6 +240,60 @@ it('gives every task its row, addressed by its own When key', async () => {
 it("draws a task's own settings under its row, and nothing a task claims twice", async () => {
 	await draw(
 		tasks(
+			task('tidy', {
+				setting_keys: ['tidy.every_days', 'tidy.at'],
+				drawn_keys: ['tidy.every_days', 'tidy.at']
+			})
+		),
+		[
+			{
+				name: SECTION,
+				settings: [
+					entry('tidy.every_days', { value: 1, default: 1 }),
+					entry('tidy.at', { value: '03:00', default: '03:00' }),
+					entry('tasks.tidy.when', { value: 'work', default: 'press' })
+				]
+			}
+		]
+	);
+
+	expect(host.querySelectorAll('[id="tidy.every_days"]')).toHaveLength(1);
+	expect(host.querySelectorAll('[id="tidy.at"]')).toHaveLength(1);
+	// The When is the task's row, never also a plain setting row under "Other settings".
+	expect(host.querySelectorAll('[id="tasks.tidy.when"]')).toHaveLength(1);
+	expect(host.textContent).not.toContain('Other settings');
+});
+
+it('draws only the settings the server says mean something under the When', async () => {
+	/* During quiet hours the range's opening is the time, so the task's Time of day is not
+	   drawn; and a row the task claims but does not draw never falls through to Other settings. */
+	await draw(
+		tasks(
+			task('tidy', {
+				when: 'quiet',
+				setting_keys: ['tidy.every_days', 'tidy.at'],
+				drawn_keys: ['tidy.every_days']
+			})
+		),
+		[
+			{
+				name: SECTION,
+				settings: [
+					entry('tidy.every_days', { value: 7, default: 1 }),
+					entry('tidy.at', { value: '03:00', default: '03:00' })
+				]
+			}
+		]
+	);
+
+	expect(host.querySelector('[id="tidy.every_days"]')).not.toBeNull();
+	expect(host.querySelector('[id="tidy.at"]')).toBeNull();
+	expect(host.textContent).not.toContain('Other settings');
+});
+
+it("draws the backup task's row with a link to Backup and restore, and none of its settings", async () => {
+	await draw(
+		tasks(
 			task('backup', {
 				setting_keys: ['backup.every_days', 'backup.at'],
 				drawn_keys: ['backup.every_days', 'backup.at']
@@ -257,37 +311,14 @@ it("draws a task's own settings under its row, and nothing a task claims twice",
 		]
 	);
 
-	expect(host.querySelectorAll('[id="backup.every_days"]')).toHaveLength(1);
-	expect(host.querySelectorAll('[id="backup.at"]')).toHaveLength(1);
-	// The When is the task's row, never also a plain setting row under "Other settings".
-	expect(host.querySelectorAll('[id="tasks.backup.when"]')).toHaveLength(1);
-	expect(host.textContent).not.toContain('Other settings');
-});
-
-it('draws only the settings the server says mean something under the When', async () => {
-	/* During quiet hours the range's opening is the time, so the backup's Time of day is not
-	   drawn; and a row the task claims but does not draw never falls through to Other settings. */
-	await draw(
-		tasks(
-			task('backup', {
-				when: 'quiet',
-				setting_keys: ['backup.every_days', 'backup.at'],
-				drawn_keys: ['backup.every_days']
-			})
-		),
-		[
-			{
-				name: SECTION,
-				settings: [
-					entry('backup.every_days', { value: 7, default: 1 }),
-					entry('backup.at', { value: '03:00', default: '03:00' })
-				]
-			}
-		]
-	);
-
-	expect(host.querySelector('[id="backup.every_days"]')).not.toBeNull();
+	const row = host.querySelector('[id="tasks.backup.when"]');
+	expect(row).not.toBeNull();
+	const link = row?.querySelector('[data-fact="set-on"] a');
+	expect(link?.textContent?.trim()).toBe('Backup and restore');
+	expect(link?.getAttribute('href')).toBe('/settings/backup#tasks.backup.when');
+	expect(host.querySelector('[id="backup.every_days"]')).toBeNull();
 	expect(host.querySelector('[id="backup.at"]')).toBeNull();
+	// Claimed by the task all the same: neither falls through to "Other settings".
 	expect(host.textContent).not.toContain('Other settings');
 });
 

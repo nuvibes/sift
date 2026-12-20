@@ -32,9 +32,10 @@ Right-click a card, or select several, to open the menu. Most rows, such as **Hi
 - **Add to**: **Tag** puts a tag on the person, and **Favorites** adds them to your Favorites.
 - **Merge**: folds the people you picked into one. You choose which one stays.
 - **Don't enrich** or **Allow enrichment**: stops or allows sending the person to any stash-box.
+- **Don't swap** or **Allow swapping**: keeps the person out of a swap, or offers them again.
 - **Delete**: takes the person off every file they're on and forgets their other names. The files themselves aren't touched.
 
-Only an admin sees Tag under Add to, Merge, Rename, the three stash-box rows, Share, Visibility and Delete.
+Only an admin sees Tag under Add to, Merge, Rename, the three stash-box rows, Don't swap, Share and Delete.
 
 ## A person's page
 
@@ -73,7 +74,7 @@ On the **Files** tab, **Choose as the cover** on a tile makes that file the pers
 
 ## Options
 
-**Options** at the top of a person's page holds the stash-box rows, **Edit sharing**, **Visibility** and **Delete**, as on the wall, and these:
+**Options** at the top of a person's page holds the stash-box rows, **Don't swap**, **Edit sharing** and **Delete**, as on the wall, and these:
 
 - **Merge into&hellip;**: folds this person into another one you pick. Their files, usernames, aliases, links and confirmed faces move across, and empty fields are filled in. You can't undo a merge.
 - **Hide them**: moves the person into Hidden. On a hidden person the row reads **Stop hiding them**.

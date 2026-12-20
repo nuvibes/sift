@@ -20,6 +20,7 @@ from sift.kernel.tidy import (
     size_of,
 )
 from sift.slices.faces.store import Store
+from sift.slices.faces.store_pack_removal import HELD_PICTURES
 
 log = get_logger(__name__)
 
@@ -28,6 +29,8 @@ _NAMED_PICTURES = (
     "SELECT crop_path FROM face_detections",
     "SELECT crop_path FROM face_references WHERE crop_path IS NOT NULL",
     "SELECT crop_path FROM pack_entry_faces WHERE crop_path IS NOT NULL",
+    # A removed file's pictures, held for its Undo.
+    HELD_PICTURES,
 )
 
 # Covers have no table: one is reachable while its face exists.
@@ -49,9 +52,9 @@ class LeftoverFacePictures:
     nouns = "pictures"
     detail = (
         "Cropped faces left behind when a file was scanned again or removed from your "
-        "library. No screen shows these pictures any more. The faces you can see are "
-        "untouched, and so is every reference picture."
+        "library. No screen shows these pictures any more."
     )
+    lost = "The faces you can see are untouched, and so is every reference picture."
 
     def __init__(self, resources: Resources) -> None:
         self._db = resources.database
@@ -62,7 +65,7 @@ class LeftoverFacePictures:
     async def _orphans(self) -> list[Path]:
         named: set[str] = set()
         live: list[str] = []
-        # One lane block for all four reads, so they describe one moment before anything is deleted.
+        # One lane block for every read, so they describe one moment before anything is deleted.
         async with self._db.sweep("leftover face pictures") as connection:
             for query in _NAMED_PICTURES:
                 for row in await connection.execute_fetchall(query, ()):
@@ -91,6 +94,7 @@ class LeftoverFacePictures:
             name=self.name,
             title=self.title,
             detail=self.detail,
+            lost=self.lost,
             noun=self.noun,
             nouns=self.nouns,
             count=len(orphans),

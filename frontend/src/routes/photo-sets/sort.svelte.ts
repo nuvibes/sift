@@ -6,7 +6,7 @@ import { WallSort } from '$lib/grid/wall-sort.svelte';
 
 const KEY = 'sift.photo-sets.sort';
 
-/** What the wall is in until somebody says otherwise: the biggest shoots first. */
+/** What the wall is in until somebody says otherwise: the biggest sets first. */
 export const PHOTO_SETS_DEFAULT_SORT = 'largest';
 
 /* The orders this wall offers, taken from the list the entity walls share rather than written

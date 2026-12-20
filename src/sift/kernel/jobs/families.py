@@ -85,12 +85,13 @@ def own_estimate(job_type: str) -> OwnEstimate | None:
 HOUSEKEEPING: tuple[Chore, ...] = (
     Chore("dedup_scan", "Near duplicates", task="duplicates"),
     Chore("suggestion_scan", "Folder suggestions", task="suggestions"),
-    Chore("shoots_look", "Shoots", task="shoots"),
     Chore("stash_box_scan", "Enrichment", task="enrichment"),
     Chore("download", "Downloads"),
     Chore("transcode", "Transcodes"),
     # A swap, watched like a download.
     Chore("swap_session", "Swaps", priced=False, waiting="Waiting for them"),
+    # Pressed or on its schedule, one row; its time is its own run's pace.
+    Chore("backup_run", "Backups", task="backup", priced=False),
 )
 
 

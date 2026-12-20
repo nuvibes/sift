@@ -17,6 +17,7 @@ from typing import Any
 
 import pytest
 
+from sift.slices.swap import sending
 from sift.slices.swap import session as swap
 from sift.slices.swap.handshake import WATCHDOG_SECONDS
 from sift.slices.swap.models import Diff, Offer, OfferedFile, OfferScreen
@@ -125,12 +126,23 @@ async def test_a_forty_chunk_file_over_eight_streams_lands_whole_and_verified(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     data = os.urandom(CHUNK_SIZE * 39 + 1234)
+    shares: list[int] = []
+    cut = sending._Sending._cut
+
+    def recorded(self: sending._Sending) -> Any:
+        taken = cut(self)
+        if taken is not None and taken[1]:
+            shares.append(len(taken[1]))
+        return taken
+
+    monkeypatch.setattr(sending._Sending, "_cut", recorded)
     landed, carriers, sent, host_row, guest_row = await _a_real_swap(tmp_path, data, monkeypatch)
 
     assert landed == {"big": data}
     assert sorted(carriers) == list(range(40)) and set(sent.values()) == {1}, "each chunk once"
-    streams = set().union(*carriers.values())
-    assert len(streams) >= swap.STREAMS_START, "every stream carried a share of the one file"
+    # Dealt in shares small enough for every stream a transfer opens with to take one; which
+    # stream takes which is the scheduler's, so a slow stream finding none left is not a fault.
+    assert sum(shares) == 40 and max(shares) <= -(-40 // swap.STREAMS_START), shares
     assert (host_row.state, host_row.sent_files, host_row.sent_bytes) == ("done", 1, len(data))
     assert (guest_row.state, guest_row.sent_bytes) == ("done", len(data))
 

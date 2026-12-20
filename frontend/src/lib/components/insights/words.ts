@@ -123,5 +123,11 @@ export const KIND_WORDS: Record<string, string> = {
 	gif: 'GIFs',
 	theater: 'Theater',
 	all: 'Viewed',
-	added: 'Imported'
+	added: 'Imported',
+	/* The kinds of device a visit to Sift was on, as Settings > Profile names them. */
+	app: 'Sift app',
+	computer: 'Computer',
+	phone: 'Phone',
+	tablet: 'Tablet',
+	remote: 'Remote'
 };

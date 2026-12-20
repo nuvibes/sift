@@ -313,6 +313,16 @@ def test_a_song_that_came_with_a_swapped_file_says_it_came_from_a_swap() -> None
     assert said_line.what == "Sift named the song Blue on this file from a swap"
 
 
+def test_a_song_named_line_with_no_song_says_a_song_once() -> None:
+    """A payload that lost its song reads "named a song", never "named the song a song"."""
+    for source in (None, "swap", "acoustid", "shared"):
+        said_line = say.event_said(
+            "song_named", by="Sift", here=say.VANTAGE_FILE, payload={"source": source}
+        )
+        assert said_line is not None and "named a song" in said_line.what
+        assert "the song a song" not in said_line.what
+
+
 def test_a_song_a_swap_brought_names_the_device_it_came_from() -> None:
     """The act names the device, as the file's own `added` act does, so the line says which swap."""
     said_line = say.event_said(

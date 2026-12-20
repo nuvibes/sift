@@ -44,7 +44,7 @@ def why_not(version: Version) -> str:
     shown = ".".join(str(part) for part in version)
     return (
         f"SQLite {shown} has the write-ahead log reset bug, which can lose part of a committed "
-        "transaction; 3.51.3 or later (or 3.50.7, 3.44.6 on those lines) fixes it."
+        "transaction. 3.51.3 or later (or 3.50.7, 3.44.6 on those lines) fixes it."
     )
 
 

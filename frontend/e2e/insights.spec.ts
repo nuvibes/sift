@@ -296,6 +296,11 @@ test('a figure says what it counts on a hover, and Alongside under its floor say
 	// A press holds it, and it is the mark's own: the tile does not open Stats.
 	await browser.getByRole('button', { name: 'What counts' }).nth(1).click();
 	await expect(browser.getByRole('tooltip')).toContainText('What sessions counts.');
+	// Held: the pointer going away leaves it up.
+	await browser.mouse.move(1, 1);
+	await expect(
+		browser.getByRole('tooltip').filter({ hasText: 'What sessions counts.' })
+	).toBeVisible();
 	await expect(browser).toHaveURL(/\/insights\?period=week/);
 	await expect(browser.locator('li.tile[data-slot="alongside"]')).toContainText(
 		'Not enough yet to say.'

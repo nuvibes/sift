@@ -88,6 +88,11 @@ def today(now: float | None = None) -> date:
     return day_of(time.time() if now is None else now)
 
 
+def week_of(day: date) -> date:
+    """The Monday that starts `day`'s week: a week runs Monday to Sunday, as an ISO week does."""
+    return day - timedelta(days=day.weekday())
+
+
 def day_number(at: float) -> int:
     """The day `at` falls on as days since 1970, the same number `LOCAL_DAY_SQL` gives."""
     return (day_of(at) - _EPOCH).days

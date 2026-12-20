@@ -140,10 +140,15 @@ export { default as KeyEcho } from './KeyEcho.svelte';
 export { default as Pager } from './Pager.svelte';
 export { default as RatingChoices } from './RatingChoices.svelte';
 export { default as Tooltip } from './Tooltip.svelte';
+export { default as Hint } from './Hint.svelte';
+export { default as TipCard } from './TipCard.svelte';
+export { default as Notice } from './Notice.svelte';
+export { default as GuideStep } from './GuideStep.svelte';
 export { default as Veil } from './Veil.svelte';
 export { default as Withheld } from './Withheld.svelte';
 export { default as Covered } from './Covered.svelte';
 export { default as DropOffer } from './DropOffer.svelte';
+export { default as TargetEdge } from './TargetEdge.svelte';
 export { default as PageShield } from './PageShield.svelte';
 export { default as Separator } from './Separator.svelte';
 /* The heading over a group of a page, and its hairline. */

@@ -20,6 +20,7 @@ from sift.kernel.db import Database, PointRead, Row, point_read
 from sift.kernel.ids import new_id
 from sift.kernel.ledger import Actor, Object, record_event
 from sift.kernel.log import get_logger
+from sift.kernel.public_net import refusal_of
 from sift.kernel.records import SourceAnswer, SourceLink, Subject
 from sift.kernel.secret_store import SecretStore
 from sift.kernel.urls import stash_box_page
@@ -60,6 +61,19 @@ _SET_KEY = "UPDATE stash_boxes SET secret_id = ? WHERE id = ?"
 _DROP_CACHE = "DELETE FROM stash_box_answers WHERE box_id = ?"
 
 _DROP_EVERY_ANSWER = "DELETE FROM stash_box_answers"
+
+#: What an address the public-only rule refuses says, by its reason; anything else is not a web
+#: address at all.
+_REFUSED = {
+    "private_address": (
+        "That address is on a private or local network. Enter the stash-box's public address."
+    ),
+}
+_NOT_AN_ADDRESS = "That doesn't look like a web address. Enter one that starts with https://."
+
+
+class AddressRefused(ValueError):
+    """A box's address that Sift would never ask. The message is meant to be read."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -252,7 +266,10 @@ class ConfiguredBoxes:
         route: str | None = None,
         requests_per_minute: int = DEFAULT_REQUESTS_PER_MINUTE,
     ) -> str:
-        """Configure a box. Returns its id."""
+        """Configure a box. Returns its id. A name is checked where it is resolved, as it is asked."""
+        reason = refusal_of(endpoint.strip())
+        if reason is not None:
+            raise AddressRefused(_REFUSED.get(reason, _NOT_AN_ADDRESS))
         secret_id = None
         if api_key and master_key:
             secret_id = await self._secrets.seal(api_key.encode("utf-8"), master_key)
@@ -345,8 +362,8 @@ class ConfiguredBoxes:
         if row is None:
             return "This stash-box is no longer set up."
         return (
-            "This stash-box's key is locked because Sift restarted. Enter your password under "
-            "Unlock in Settings > Stash-boxes."
+            "This stash-box's key is locked because Sift restarted. In Settings > Stash-boxes, press "
+            "Unlock and enter your password."
         )
 
     async def _unsealed(self, box_id: str, master_key: bytes | None) -> Box | None:

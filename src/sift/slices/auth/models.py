@@ -41,6 +41,15 @@ class AgainState(Wire):
     seconds_ago: int
 
 
+class MasterKeyChanged(Wire):
+    """What changing the master key did."""
+
+    #: Saved secrets sealed again under the new key.
+    sealed: int
+    #: Saved secrets the old key did not open, left as they were.
+    unreadable: int
+
+
 class CodesResponse(Wire):
     on: bool
     backup_codes_left: int

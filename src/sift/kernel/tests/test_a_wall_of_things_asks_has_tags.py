@@ -28,12 +28,13 @@ LINKS = {
 
 
 def _counted(access: Repository, subject: str) -> Callable[..., Awaitable[list[Any]]]:
-    return {
+    readers: dict[str, Callable[..., Awaitable[list[Any]]]] = {
         "person": access.people_facets,
         "site": access.site_facets,
         "collection": access.collection_facets,
         "photo_set": access.photo_set_facets,
-    }[subject]
+    }
+    return readers[subject]
 
 
 async def _wall(access: Repository, viewer: Viewer, subject: str, *picked: str) -> int:

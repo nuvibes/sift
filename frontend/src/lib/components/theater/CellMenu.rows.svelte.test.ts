@@ -83,13 +83,18 @@ function row(label: string): HTMLElement {
 	return found;
 }
 
-async function openMenu(): Promise<{ wall: Wall; picked: ReturnType<typeof vi.fn> }> {
+async function openMenu(): Promise<{
+	wall: Wall;
+	picked: ReturnType<typeof vi.fn>;
+	filled: ReturnType<typeof vi.fn>;
+}> {
 	const wall = new Wall();
 	const cell = wall.all[0];
 	cell.playing = playable('a');
 	cell.plan = PLAN;
 	cell.state = 'ready';
 	const picked = vi.fn();
+	const filled = vi.fn();
 	host = document.createElement('div');
 	document.body.append(host);
 	running = mount(CellView, {
@@ -102,7 +107,7 @@ async function openMenu(): Promise<{ wall: Wall; picked: ReturnType<typeof vi.fn
 			chromeUp: true,
 			numbered: true,
 			onpick: picked,
-			onfullscreen: () => {},
+			onfullscreen: filled,
 			place: '1 / 1 / span 1 / span 1'
 		}
 	});
@@ -111,7 +116,7 @@ async function openMenu(): Promise<{ wall: Wall; picked: ReturnType<typeof vi.fn
 		.querySelector('[data-context-menu-trigger]')
 		?.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: 40, clientY: 40 }));
 	await vi.waitFor(() => expect(rows().length).toBeGreaterThan(0), { timeout: 5000 });
-	return { wall, picked };
+	return { wall, picked, filled };
 }
 
 describe("a cell's menu", () => {
@@ -128,6 +133,29 @@ describe("a cell's menu", () => {
 			'Copy filename'
 		])
 			expect(row(label)).toBeTruthy();
+	});
+
+	it('puts Randomize, Hear only this and Full screen first, then a line, then the rest', async () => {
+		await openMenu();
+		const named = rows().map((one) => one.querySelector('.said > span')?.textContent?.trim() ?? '');
+		expect(named.slice(0, 3)).toEqual(['Randomize', 'Hear only this', 'Full screen']);
+		const first = rows()[2].closest('.menu-group');
+		expect(first?.contains(rows()[3]), 'no line after the first three').toBe(false);
+	});
+
+	it('draws another file at random on Randomize', async () => {
+		const { wall } = await openMenu();
+		const drawn = vi.spyOn(wall.all[0], 'somethingElse').mockResolvedValue();
+		rows()[0].click();
+		expect(drawn).toHaveBeenCalledTimes(1);
+	});
+
+	it('fills the screen on Full screen, having chosen the cell', async () => {
+		const { wall, filled } = await openMenu();
+		wall.focused = 1;
+		row('Full screen').click();
+		expect(filled).toHaveBeenCalledTimes(1);
+		expect(wall.focused).toBe(0);
 	});
 
 	it('hears only this cell', async () => {

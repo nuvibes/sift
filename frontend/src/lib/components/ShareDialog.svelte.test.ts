@@ -14,6 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick } from 'svelte';
 import ShareDialog from './ShareDialog.svelte';
 import type { Grant, ShareableUser, ShareTarget } from '$lib/library/sharing';
+import { ONE_GUEST_EACH } from '$lib/library/sharing-marks';
 
 const mocks = vi.hoisted(() => ({
 	fetchUsers: vi.fn(),
@@ -210,6 +211,16 @@ describe('the three words', () => {
 		expect(notes[0]).toContain('never sees this');
 		expect(notes[1]).toContain('take the restriction off the folder first');
 		expect(panel()?.querySelector('.rows-box ~ .note')).not.toBeNull();
+	});
+
+	it('says that people using the same guest see and control each other\u2019s players', async () => {
+		await open([ADMIN, GUEST], [[]]);
+
+		const notes = [...(panel()?.querySelectorAll('.note') ?? [])].map((one) => one.textContent);
+		expect(notes).toContain(ONE_GUEST_EACH);
+		expect(ONE_GUEST_EACH).toBe(
+			"Give each person their own guest, because people using the same guest see and control each other's players."
+		);
 	});
 
 	/* Both answers on screen at the same time, as a pair of buttons, and no menu to open. */

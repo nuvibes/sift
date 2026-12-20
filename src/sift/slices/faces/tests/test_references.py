@@ -25,6 +25,7 @@ from sift.slices.faces.service_references import band_of
 from sift.slices.faces.tests.conftest import (
     FakeDetector,
     FakeRecognizer,
+    Looks,
     draw_face,
     noisy_frame,
     person_vector,
@@ -262,7 +263,7 @@ def described(name: str, vector: tuple[float, ...], quality: float = 0.5) -> Can
     return Candidate(path=Path(name), findings=(), vector=vector, quality=quality)
 
 
-def test_a_near_duplicate_is_reported_but_still_usable() -> None:
+def test_a_near_duplicate_is_left_out() -> None:
     """Redundant rather than wrong: it adds nothing and lengthens every comparison."""
     report = PersonReport(name="Ada")
     report.candidates = [
@@ -275,7 +276,8 @@ def test_a_near_duplicate_is_reported_but_still_usable() -> None:
 
     assert report.candidates[0].findings == ()
     assert report.candidates[1].findings == (Finding.NEAR_DUPLICATE,)
-    assert report.candidates[1].usable is True
+    assert report.candidates[1].usable is False
+    assert report.candidates[1].left_out_for is Finding.NEAR_DUPLICATE
     assert report.candidates[2].findings == ()
 
 
@@ -316,7 +318,7 @@ def test_the_odd_one_out_check_says_nothing_when_there_is_too_little_to_compare(
 # --- the tally: every picture in exactly one bucket ------------------------------------------------
 
 
-async def test_a_near_duplicate_is_counted_as_used_and_never_as_left_out(
+async def test_a_near_duplicate_is_left_out_and_counted_once(
     monkeypatch: pytest.MonkeyPatch,
     auditor: Auditor,
     detector: FakeDetector,
@@ -324,11 +326,7 @@ async def test_a_near_duplicate_is_counted_as_used_and_never_as_left_out(
     portrait: tuple[np.ndarray, Box],
     tmp_path: Path,
 ) -> None:
-    """Read = used + left out, with a near-copy among the used.
-
-    Counted with the refusals too, the near-copies (which are used) would make "left out" larger
-    than the difference between "read" and "used".
-    """
+    """Read = used + left out, with a near-copy among the left out: it adds nothing to matching."""
     frame, box = portrait
     folder = tmp_path / "Esme Wrenfield"
     folder.mkdir()
@@ -350,14 +348,13 @@ async def test_a_near_duplicate_is_counted_as_used_and_never_as_left_out(
         (Finding.UNREADABLE,),
         (),
     ]
-    assert len(report.usable) == 3
-    assert report.near_duplicates == 1
-    assert report.left_out == {Finding.UNREADABLE: 1}
+    assert len(report.usable) == 2
+    assert report.left_out == {Finding.UNREADABLE: 1, Finding.NEAR_DUPLICATE: 1}
     assert len(report.candidates) == len(report.usable) + report.left_out.total()
 
 
 def test_a_picture_with_two_findings_is_left_out_once_for_the_one_that_refuses_it() -> None:
-    """A near-copy is still looked at by the odd-one-out check, and can be marked by it too."""
+    """A picture marked by a refusal and as a near-copy is left out for the refusal."""
     report = PersonReport(name="Esme Wrenfield")
     report.candidates = [
         described("a.jpg", person_vector(0)),
@@ -371,13 +368,12 @@ def test_a_picture_with_two_findings_is_left_out_once_for_the_one_that_refuses_i
 
     assert report.candidates[1].left_out_for is Finding.ODD_ONE_OUT
     assert report.candidates[1].usable is False
-    assert report.near_duplicates == 0, "a refused near-copy was not kept, so it is not a note"
     assert report.left_out == {Finding.ODD_ONE_OUT: 1, Finding.TOO_BLURRED: 1}
     assert len(report.candidates) == len(report.usable) + report.left_out.total()
 
 
 def test_marking_a_near_duplicate_keeps_the_size_the_face_was_measured_at() -> None:
-    """A near-copy is still imported, so what was measured about it has to survive the marking."""
+    """The marking adds a finding and keeps everything measured about the picture."""
     report = PersonReport(name="Esme Wrenfield")
     report.candidates = [
         Candidate(path=Path("a.jpg"), findings=(), vector=person_vector(0), pixels=180),
@@ -394,6 +390,7 @@ async def test_a_person_with_too_few_pictures_is_reported(
     monkeypatch: pytest.MonkeyPatch,
     auditor: Auditor,
     detector: FakeDetector,
+    recognizer: FakeRecognizer,
     portrait: tuple[np.ndarray, Box],
     tmp_path: Path,
 ) -> None:
@@ -407,6 +404,7 @@ async def test_a_person_with_too_few_pictures_is_reported(
         names.append(name)
     with_pictures(monkeypatch, dict.fromkeys(names, frame))
     detector.placed = {0: [(box, 0.9)]}
+    recognizer.rule = Looks()
 
     report = await auditor.person(folder)
 

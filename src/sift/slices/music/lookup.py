@@ -600,8 +600,8 @@ class LookupSettings:
             return False, "No AcoustID key is set."
         if master_key is None:
             return False, (
-                "The AcoustID key is locked because Sift restarted. Enter your password under "
-                "Unlock in Settings > Stash-boxes."
+                "The AcoustID key is locked because Sift restarted. In Settings > Stash-boxes, press "
+                "Unlock and enter your password."
             )
         opened = await self._secrets.open(secret_id, master_key)
         if opened is None:

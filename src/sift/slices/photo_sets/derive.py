@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The rules that make a photo set without anybody asking: a folder of pictures, or an archive."""
+"""The rules that make a photo set without anybody asking: an archive, a post, a Stash gallery."""
 
 from __future__ import annotations
 
@@ -13,26 +13,6 @@ from sift.kernel.vocabulary import VIA_STASH_LIBRARY
 from sift.slices.photo_sets.service import PhotoSet, PhotoSetService
 
 log = get_logger(__name__)
-
-
-async def set_from_shoot(
-    asset_ids: Sequence[str],
-    *,
-    name: str,
-    content: ContentStore,
-    service: PhotoSetService,
-) -> str | None:
-    """A proposed shoot somebody agreed is one, as a set: the id of the set, or None."""
-    made = await _one_set(
-        asset_ids,
-        name=name,
-        origin="shoot",
-        url=None,
-        content=content,
-        service=service,
-        why="photo_sets.derived_from_shoot",
-    )
-    return None if made is None else made.id
 
 
 async def set_from_stash_library(
@@ -84,7 +64,7 @@ async def _one_set(
     service: PhotoSetService,
     why: str,
 ) -> PhotoSet | None:
-    """The body both sequence rules share: guard, create, fill, cover; the guards are the rule."""
+    """The body the sequence rules share: guard, create, fill, cover; the guards are the rule."""
     if len(asset_ids) < MIN_PICTURES:
         return None
     stills = await content.stills_among(asset_ids)
@@ -96,23 +76,6 @@ async def _one_set(
     await service.set_cover(photo_set.id, stills[0], actor=Actor.sift(origin))
     log.info(why, photo_set=photo_set.id, pictures=len(stills))
     return photo_set
-
-
-async def set_from_folder(
-    folder_id: str,
-    *,
-    name: str,
-    content: ContentStore,
-    service: PhotoSetService,
-) -> str | None:
-    """A folder of pictures and nothing else as a set: the id, or None; one video refuses it."""
-    media = await content.folder_media(folder_id)
-    if media.moving or len(media.still_ids) < MIN_PICTURES:
-        return None
-    photo_set, added = await service.from_folder(folder_id, name, media.still_ids)
-    if added:
-        log.info("photo_sets.derived_from_folder", photo_set=photo_set.id, pictures=added)
-    return photo_set.id
 
 
 async def set_from_archive(

@@ -9,6 +9,7 @@ from dataclasses import dataclass
 
 #: What a mark is; these words are what `watermark_reads.kind` stores.
 SITE = "site"
+STUDIO = "studio"
 NOTICE = "notice"
 CHANNEL = "channel"
 USERNAME = "username"
@@ -18,6 +19,20 @@ SIGNATURES: tuple[tuple[str, str], ...] = (
     ("OnlyFans", "onlyfans.com"),
     ("Fansly", "fansly.com"),
 )
+
+#: Studios' addresses, each filed under the Studio's own name with the address as an alias. Matched
+#: whole and exactly, one lookup per address on the line, so the table's length costs nothing.
+STUDIOS: dict[str, str] = {
+    "blacked.com": "Blacked",
+    "blackedraw.com": "BlackedRaw",
+    "vixen.com": "Vixen",
+    "tushy.com": "Tushy",
+    "tushyraw.com": "TushyRaw",
+    "deeper.com": "Deeper",
+    "slayed.com": "Slayed",
+    "milfy.com": "Milfy",
+    "wifey.com": "Wifey",
+}
 
 #: Distributor bands: the written phrase, its tidied form, and the site the distributor re-hosts.
 NOTICES: tuple[tuple[str, str, str], ...] = (
@@ -42,6 +57,9 @@ _KEPT = re.compile(r"[^a-z0-9./_-]")
 
 #: No hyphen: it would let a caption's tail run into the username.
 _USERNAME = re.compile(r"[a-z0-9_.]{3,30}")
+
+#: A whole address on the raw line: `notblacked.com` and `blacked.com.au` are other addresses.
+_ADDRESS = re.compile(r"(?<![a-z0-9.-])[a-z0-9-]+(?:\.[a-z0-9-]+)+(?![a-z0-9-])")
 
 #: Read off the raw line: tidying drops the `@` (see `_username_in`).
 _AT_USERNAME = re.compile(r"@([a-z0-9_.]{3,30})")
@@ -128,7 +146,12 @@ def mark_in(line: str) -> Mark | None:
     """The best mark of any kind in one line of read text, or None."""
     text, breaks = _tidied(line)
     best = _site_in(text, breaks)
-    for found in (_notice_in(text), _channel_in(text, breaks), _username_in(line)):
+    for found in (
+        _studio_in(line),
+        _notice_in(text),
+        _channel_in(text, breaks),
+        _username_in(line),
+    ):
         if found is not None and _better(found, best):
             best = found
     return best
@@ -163,7 +186,7 @@ def _site_in(text: str, breaks: set[int]) -> Mark | None:
 
 
 #: Kind before distance: an address read off this copy outranks a band's inference.
-_KIND_ORDER = {SITE: 0, NOTICE: 1, CHANNEL: 2, USERNAME: 3}
+_KIND_ORDER = {SITE: 0, STUDIO: 0, NOTICE: 1, CHANNEL: 2, USERNAME: 3}
 
 
 def _rank(mark: Mark) -> tuple[int, int, int, int]:
@@ -197,6 +220,16 @@ def _tail_in(text: str, breaks: set[int], site: str, host: str) -> Mark | None:
                     truncated=True,
                 )
             at = text.find(tail, at + 1)
+    return None
+
+
+def _studio_in(line: str) -> Mark | None:
+    """A Studio's address standing whole on the raw line, or None; never a near miss."""
+    for found in _ADDRESS.finditer(line.lower()):
+        host = found.group(0)
+        studio = STUDIOS.get(host)
+        if studio is not None:
+            return Mark(kind=STUDIO, site=studio, host=host, username=None, distance=0, text=host)
     return None
 
 

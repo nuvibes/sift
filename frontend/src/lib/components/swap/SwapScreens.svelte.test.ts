@@ -484,7 +484,7 @@ describe('the progress', () => {
 		expect(text).toContain('3.0 GB of 6.0 GB');
 		expect(text).toContain('Receive');
 		// Answered here, nothing moving yet: the first file is on its way.
-		expect(text).toContain('Starting');
+		expect(text).toContain('In progress');
 		// 3 GB left at 80 Mbit/s, the one direction moving: five minutes, as every estimate says it.
 		expect(text).toContain('Under 5 minutes left');
 		expect(text).not.toMatch(ADDRESS);

@@ -50,6 +50,7 @@ function page(jobs: Job[], total = 9): JobsPage {
 		step_back_for: null,
 		step_back_over: [],
 		turbo_mode: false,
+		working: 0,
 		password_wanted: 0,
 		paused: false
 	};
@@ -288,7 +289,7 @@ describe('the steps behind the tabs, under the strip', () => {
 		await open();
 		// In progress and Blocked, three and two tasks, are thirty and twenty rows; Failed is done.
 		expect(host.querySelector('.folding')?.textContent).toContain(
-			'5 tasks still to finish, 50 with their steps.'
+			'5 runs still to finish, 50 with their steps.'
 		);
 	});
 
@@ -305,6 +306,6 @@ describe('the steps behind the tabs, under the strip', () => {
 		await open();
 		// The failed count is still said there: only the steps sentence goes.
 		expect(host.querySelector('.folding')?.textContent).not.toContain('still to finish');
-		expect(host.querySelector('.folding')?.textContent).toContain('4 tasks failed.');
+		expect(host.querySelector('.folding')?.textContent).toContain('4 runs failed.');
 	});
 });

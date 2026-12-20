@@ -349,8 +349,6 @@ class SwapSessions(GuestTunnelMixin):
         self._by_job: dict[str, str] = {}
         #: What the session view reads once per session: earlier swaps with the device, the tunnel.
         self.said: dict[str, tuple[int | None, str | None]] = {}
-        #: The swaps whose Undo is running, so a second press waits for the first.
-        self.undoing: set[str] = set()
         #: Ends pressed and still adding what was received, held so none is collected mid-way.
         self._ending: set[asyncio.Task[None]] = set()
         self.joined = leftovers.JoinedTokens()
@@ -928,6 +926,7 @@ SESSIONS: Part[SwapSessions] = Part("swap_sessions")
 
 def register_handlers(sessions: SwapSessions) -> None:
     """The session task. Family `OTHER` with a place among Activity's housekeeping (`Swaps`,
-    `kernel/jobs/families.py`), like a download: it is not a pass over the library."""
-    register_handler(SWAP_SESSION, sessions.task, name="Swapping with another Sift")
+    `kernel/jobs/families.py`), like a download: it is not a pass over the library. Watched:
+    a pause of every task pressed once a swap has started leaves it to run."""
+    register_handler(SWAP_SESSION, sessions.task, name="Swapping with another Sift", watched=True)
     estimate_itself(SWAP_SESSION, sessions.time_left)

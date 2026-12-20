@@ -101,7 +101,7 @@ describe('the toast after Run during quiet hours', () => {
 		mocks.quiet = { starts: '06:00', ends: '06:30', open: false, opens_at: opens };
 		await taskList.load();
 		mocks.answer = { ...answered(true), starts_at: opens, waits: true };
-		await pressTask('shoots', 'quiet');
+		await pressTask('suggestions', 'quiet');
 		expect(mocks.shown.at(-1)).toBe(COPY.when.startsAt('6 AM'));
 	});
 

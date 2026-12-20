@@ -2,7 +2,7 @@
 	/* Whether this library answers the rest of the network, and what Windows has to allow for
 	 * it. */
 	import { onMount } from 'svelte';
-	import { Button, Empty, Modal, Note, Switch } from '$lib/components/common';
+	import { Button, Empty, Modal, MoreAbout, Note, Switch } from '$lib/components/common';
 	import LabelledRow from '$lib/components/common/LabelledRow.svelte';
 	import { bridge, type FirewallReport, type FirewallScope, type Sharing } from '$lib/bridge';
 	import { copyText } from '$lib/shell/clipboard';
@@ -115,7 +115,7 @@
 	open={sharingBusy}
 	onOpenChange={() => undefined}
 	title="Changing network sharing"
-	description="Sift is restarting on a different network address. It takes a few seconds. Nothing is lost, and this page comes back by itself."
+	description="Sift is restarting on a different network address, which takes a few seconds. Nothing is lost, and this page comes back by itself."
 >
 	{#snippet children()}
 		<Empty scope="block" busy>
@@ -146,6 +146,7 @@
 			</LabelledRow>
 			{#if !shared.enabled}
 				<Note>{NETWORK_SHARING.prompts}</Note>
+				<MoreAbout text={NETWORK_SHARING.promptsMore} />
 			{/if}
 
 			{#if shared.enabled && shared.address}

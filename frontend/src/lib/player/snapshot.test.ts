@@ -124,13 +124,43 @@ describe('a screenshot', () => {
 		expect(mocks.show.mock.calls[0]?.[0]).toMatch(/can't copy pictures here/);
 	});
 
-	it('in the app, never goes to the download folder: refused the clipboard, it saves into the library', async () => {
-		window.sift = { captureWindow: vi.fn() };
+	/* The shell's own write, which no page rule refuses; the browser's is not even tried. */
+	it('in the app, is copied through the shell and nothing is saved', async () => {
+		clipboardAllowed();
+		const writeClipboard = vi.fn(async () => true);
+		window.sift = { captureWindow: vi.fn(), writeClipboard };
+		await deliver(PICTURE, 'screenshot-a.png');
+		expect(writeClipboard).toHaveBeenCalledOnce();
+		expect(written).toHaveLength(0);
+		expect(mocks.request).not.toHaveBeenCalled();
+		expect(mocks.download).not.toHaveBeenCalled();
+		expect(mocks.show).toHaveBeenCalledWith('Screenshot copied', { tone: 'success' });
+	});
+
+	it('in the app, says the copy failed when it saves into the library instead', async () => {
+		window.sift = { captureWindow: vi.fn(), writeClipboard: vi.fn(async () => false) };
+		mocks.request.mockResolvedValue({});
 		await deliver(PICTURE, 'screenshot-a.png');
 		expect(mocks.download).not.toHaveBeenCalled();
 		expect(mocks.request).toHaveBeenCalledWith('POST', '/capture/import/file', {
 			body: expect.any(FormData)
 		});
+		expect(mocks.show).toHaveBeenCalledWith(
+			"The screenshot couldn't be copied, so it was saved to your library",
+			{ tone: undefined }
+		);
+	});
+
+	it('in the app, for somebody who may not save into the library, says so and downloads', async () => {
+		mocks.admin = false;
+		window.sift = { captureWindow: vi.fn(), writeClipboard: vi.fn(async () => false) };
+		await deliver(PICTURE, 'screenshot-a.png');
+		expect(mocks.request).not.toHaveBeenCalled();
+		expect(mocks.download).toHaveBeenCalledWith('blob:picture', 'screenshot-a.png');
+		expect(mocks.show).toHaveBeenCalledWith(
+			"The screenshot couldn't be copied, so screenshot-a.png was downloaded",
+			{ tone: 'error' }
+		);
 	});
 
 	it('is saved into the folder the setting names when Save is chosen', async () => {

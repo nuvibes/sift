@@ -284,7 +284,7 @@ test('the hover lift is not clipped by the top of the scrolling body', async ({ 
 
 	const scroller = (await page.locator('.frame-body').first().boundingBox())!;
 	await card.hover();
-	await page.waitForTimeout(400);
+	await settled(card);
 	const lifted = (await card.boundingBox())!;
 
 	expect(

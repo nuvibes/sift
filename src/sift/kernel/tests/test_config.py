@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 import stat
 import sys
@@ -13,6 +14,7 @@ from pydantic import BaseModel, Field, SecretStr, ValidationError
 
 from sift.kernel import config
 from sift.kernel.config import (
+    LIBRARIES_HOME,
     LIBRARIES_MARK,
     MAX_WORKER_CONCURRENCY,
     RETIRED_VARIABLES,
@@ -682,6 +684,44 @@ def test_the_first_library_and_every_member_share_one_store(tmp_path: Path) -> N
     assert models_folder(member) == device / "models"
 
 
+def test_a_library_kept_in_a_folder_of_its_own_finds_the_libraries_folder_it_came_from(
+    tmp_path: Path,
+) -> None:
+    """Its way back to the other libraries, and the one store of models, are the home folder's."""
+    device = tmp_path / "Sift"
+    folder = libraries_folder(device / "data")
+    folder.mkdir(parents=True)
+    (folder / LIBRARIES_MARK).write_bytes(b"{}")
+    kept = tmp_path / "elsewhere" / "Work"
+    kept.mkdir(parents=True)
+    (kept / LIBRARIES_HOME).write_text(json.dumps({"libraries": str(folder)}), encoding="utf-8")
+
+    assert libraries_folder(kept / "data") == folder
+    assert models_folder(kept / "data") == device / "models"
+
+
+@pytest.mark.parametrize("written", ["not json", '{"libraries": 3}', '{"libraries": "relative"}'])
+def test_a_home_note_that_names_no_libraries_folder_is_not_followed(
+    tmp_path: Path, written: str
+) -> None:
+    kept = tmp_path / "elsewhere" / "Work"
+    kept.mkdir(parents=True)
+    (kept / LIBRARIES_HOME).write_text(written, encoding="utf-8")
+
+    assert libraries_folder(kept / "data") == kept / "libraries"
+
+
+def test_a_home_note_naming_an_unmarked_folder_is_not_followed(tmp_path: Path) -> None:
+    """A folder that is no libraries folder, or no longer one, is never taken for it."""
+    unmarked = tmp_path / "Somewhere"
+    unmarked.mkdir()
+    kept = tmp_path / "elsewhere" / "Work"
+    kept.mkdir(parents=True)
+    (kept / LIBRARIES_HOME).write_text(json.dumps({"libraries": str(unmarked)}), encoding="utf-8")
+
+    assert libraries_folder(kept / "data") == kept / "libraries"
+
+
 def test_a_copy_started_on_another_folder_keeps_its_own_store(tmp_path: Path) -> None:
     """A test copy of a library must never download over, or delete, what the real one loaded."""
     assert models_folder(tmp_path / "copy" / "data") == tmp_path / "copy" / "models"
@@ -692,3 +732,15 @@ def test_a_data_folder_with_nothing_above_it_keeps_the_store_inside(tmp_path: Pa
     """A drive root or a container's `/data`: never a folder on somebody's drive root."""
     root = Path(tmp_path.anchor)
     assert models_folder(root / "data") == root / "data" / "models"
+
+
+def test_the_outside_listener_is_the_port_after_sifts_own_unless_one_is_named(
+    tmp_path: Path,
+) -> None:
+    data, cache = tmp_path / "data", tmp_path / "cache"
+    plain = Settings(data_dir=data, cache_dir=cache)
+    assert plain.outside_listener_port == 5172
+    assert plain.outside_host == "127.0.0.1"
+    assert Settings(data_dir=data, cache_dir=cache, port=5199).outside_listener_port == 5200
+    named = Settings(data_dir=data, cache_dir=cache, port=5199, outside_port=7000)
+    assert named.outside_listener_port == 7000

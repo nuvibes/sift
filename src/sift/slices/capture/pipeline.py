@@ -18,10 +18,11 @@ from sift.kernel import landing, lanes, places
 from sift.kernel.config import Settings
 from sift.kernel.content import Asset, LocationStatus, Root
 from sift.kernel.content.hashing import identity_file
-from sift.kernel.destination import resolve_destination
+from sift.kernel.destination import Destination, resolve_destination
 from sift.kernel.ingress import IngressResult, Kind, NoDestination, Origin, verify_ingress
 from sift.kernel.jobs import DEFAULT_PRIORITY, JobContext
 from sift.kernel.jobs.retrying import WaitingForSpace, is_disk_full
+from sift.kernel.library_write import LibraryWriteRefused, check_folder_may_change
 from sift.kernel.log import get_logger
 from sift.kernel.paths import PathEscape, confine
 from sift.kernel.seams import ReindexSeam
@@ -127,9 +128,7 @@ async def import_file(
         log.info("capture.already_here", asset_id=known.asset_id, origin=str(origin))
         return known
 
-    rel_path = await asyncio.to_thread(
-        _copy_into_folder, path, destination.root, destination.rel_dir
-    )
+    rel_path = await _copied_in(path, destination)
     # Stamped from the copy, or the first rescan would gate and digest every import again.
     copied = Path(destination.root.abs_path) / rel_path
     landed = await asyncio.to_thread(copied.stat)
@@ -143,14 +142,16 @@ async def import_file(
     )
 
     if ingested.asset_is_new:
-        ctx.arrived(1)
         # While the bytes are still local: the one affordable chance to read the whole file. Only
         # for new bytes.
         await landing.landed(
             path, ingested.asset.identity, settings=settings, root_id=destination.root.id
         )
         await _kept_for_the_passes(ctx, path, copied, ingested.asset, settings)
-        await ctx.enqueue_child(PROBE, {"asset_id": ingested.asset.id}, priority=probe_priority)
+        # Counted new by its probe, which counts it as a file.
+        await ctx.enqueue_child(
+            PROBE, {"asset_id": ingested.asset.id, "new": True}, priority=probe_priority
+        )
         # So a new file can be found by its name before anything rebuilds the index.
         await reindexer.touched(ingested.asset.id)
 
@@ -245,6 +246,26 @@ def screenshot_name(of: str, taken: str) -> str:
     return safe_name(f"{stem}{SCREENSHOT_MARK}.{extension}")
 
 
+async def _copied_in(source: Path, destination: Destination) -> str:
+    """`_copy_into_folder`, once the write door allows the folder; refused with its sentence."""
+    root_path = Path(destination.root.abs_path)
+    try:
+        await check_folder_may_change(
+            await asyncio.to_thread(_nearest_folder, root_path, destination.rel_dir)
+        )
+    except LibraryWriteRefused as refusal:
+        raise NoDestination(str(refusal)) from refusal
+    return await asyncio.to_thread(_copy_into_folder, source, destination.root, destination.rel_dir)
+
+
+def _nearest_folder(root_path: Path, rel_dir: str) -> Path:
+    """The destination folder, or the nearest folder above it that is there. Blocking."""
+    here = root_path / rel_dir if rel_dir else root_path
+    while here != root_path and not here.is_dir():
+        here = here.parent
+    return here
+
+
 def _copy_into_folder(source: Path, root: Root, rel_dir: str) -> str:
     """Copy verified bytes into a root's folder without overwriting anything; return the relative
     path."""
@@ -288,8 +309,8 @@ ROOM_TO_SPARE = 256 * 1024**2
 
 def _no_room(folder: str) -> str:
     return (
-        f'Waiting for space: the disk the folder "{folder}" is on has no room for this file. '
-        "Free some space and it carries on; the file is kept until then."
+        f'Waiting for space, because the disk the folder "{folder}" is on has no room for this file. '
+        "Free some space and it carries on, with the file kept until then."
     )
 
 

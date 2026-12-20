@@ -12,6 +12,7 @@ import os
 import time
 from collections.abc import AsyncIterator
 from dataclasses import replace
+from functools import partial
 from pathlib import Path
 from typing import Annotated, Literal
 
@@ -44,6 +45,7 @@ from sift.slices.player.router_common import _CACHE_PRIVATE, _missing, _open, _p
 from sift.slices.player.router_sittings import _resume_where
 from sift.slices.player.service import (
     ByteRange,
+    OpenMarks,
     PlayerService,
     byte_range,
     capped,
@@ -60,12 +62,15 @@ router.include_router(router_sittings.router)
 #: A stream whose first bytes took longer than this, in seconds, says where the time went.
 
 
+def _needs_repair(asset: Asset) -> bool:
+    """Whether this file's audio sits so far from its video that skipping through it stutters."""
+    gap = asset.interleave_gap
+    return gap is not None and gap >= NEEDS_REPAIR_BYTES
+
+
 def _why_the_copy(asset: Asset) -> policy.Copy:
     """Which problem this file's second copy was written for, read off the stored asset."""
-    gap = asset.interleave_gap
-    if gap is not None and gap >= NEEDS_REPAIR_BYTES:
-        return policy.Copy.REPAIRED
-    return policy.Copy.REPACKAGED
+    return policy.Copy.REPAIRED if _needs_repair(asset) else policy.Copy.REPACKAGED
 
 
 class Capabilities(Wire):
@@ -158,9 +163,7 @@ async def plan_playback(
 
     served = policy.as_served(asset, repaired=repaired is not None)
 
-    # The remux tier, asked of the stored file: a copy is built in the background.
-    if repaired is None and policy.needs_repackaging(asset, client):
-        await _repackage(request, asset.id)
+    await _second_copy(request, content, asset, client, repaired=repaired is not None)
 
     copy = _why_the_copy(asset) if repaired is not None else None
     plan = policy.decide(
@@ -313,10 +316,28 @@ async def _read(request: Request, asset_id: str) -> None:
         log.info("player.read_not_queued", asset_id=asset_id, detail=str(error))
 
 
-async def _repackage(request: Request, asset_id: str) -> None:
-    """Ask for a repackaged copy of this file, unless one is already being made; fire and forget."""
+async def _second_copy(
+    request: Request,
+    content: ContentStore,
+    asset: Asset,
+    client: policy.ClientCapabilities,
+    *,
+    repaired: bool,
+) -> None:
+    """A second copy is created the first time it is wanted, in the background, and kept while it
+    is played: one nobody plays is dropped (`media_jobs.UNPLAYED_COPIES`)."""
+    if repaired:
+        await content.copy_played(asset.id)
+    elif _needs_repair(asset):
+        await _repackage(request, asset.id, media_jobs.BECAUSE_INTERLEAVE)
+    elif policy.needs_repackaging(asset, client):
+        await _repackage(request, asset.id, media_jobs.BECAUSE_CONTAINER)
+
+
+async def _repackage(request: Request, asset_id: str, because: str) -> None:
+    """Ask for a second copy of this file, unless one is already being created; fire and forget."""
     queue = part_of(request, QUEUE)
-    payload = {"asset_id": asset_id, "because": media_jobs.BECAUSE_CONTAINER}
+    payload = {"asset_id": asset_id, "because": because}
     try:
         # `is_live` covers a copy already running, which `dedupe` does not.
         if await queue.is_live(media_jobs.REMUX, payload):
@@ -506,9 +527,12 @@ async def stream(
     """
     asked = time.perf_counter()
     asset = await _open(access, viewer, asset_id)
+    opened = time.perf_counter()
     # A file whose audio sits far from its video is served from its repaired copy.
     repaired = await access.locate_derivative(viewer, asset.id, DerivativeKind.REMUX)
-    path = repaired or await access.locate(viewer, asset.id)
+    derived = time.perf_counter()
+    listed: list[float] = []
+    path = repaired or await access.locate(viewer, asset.id, listed=listed)
     if path is None:
         raise _missing()
     # From here, so the size asked of a share is not behind an import's reads either.
@@ -516,10 +540,11 @@ async def stream(
     located = time.perf_counter()
 
     try:
-        stat = await on_serving_thread(path.stat)
-    except OSError:
+        stat = await lanes.answer(path, partial(on_serving_thread, path.stat))
+    except (OSError, lanes.StoppedAnswering):
         raise _missing() from None
-    marks = (asked, located, time.perf_counter())
+    found = listed[0] if listed else located
+    marks = OpenMarks(asked, opened, derived, found, located, time.perf_counter())
 
     blanks, copy = (None, None) if viewer.is_admin else await _unplaced(request, path, stat)
     if copy is not None:

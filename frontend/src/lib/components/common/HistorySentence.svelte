@@ -173,8 +173,9 @@
 				{piece.text}
 			</a>{:else}{piece.text}{/if}{/each}{/snippet}
 
-<span class="line" class:quiet>{@render runs(drawn)}</span>
-{#if detail.length > 0}
+<!-- The blocks after the line are joined to it with no space between, so a line drawn inside a
+     sentence ("Added by Northlight.") takes no space before the words that follow it. -->
+<span class="line" class:quiet>{@render runs(drawn)}</span>{#if detail.length > 0}
 	<details class="each">
 		<summary>Show each</summary>
 		{#each detail as group, index (index)}
@@ -206,8 +207,7 @@
 			</div>
 		{/if}
 	</details>
-{/if}
-{#if away && !quiet}
+{/if}{#if away && !quiet}{' '}
 	<!-- Somebody else's page, so a new tab: `noopener` so it cannot reach back into this one,
 	     `noreferrer` so the address of this library is not handed to the box. -->
 	<a class="away" href={webHref(away.href)} target="_blank" rel="noopener noreferrer external">

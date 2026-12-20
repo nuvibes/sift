@@ -42,7 +42,7 @@ test('Add a folder lists every folder Sift has, and the rest of the device a pre
 
 		await expect(dialog.getByText('Folders Sift already has')).toBeVisible();
 		// Added by its path, never through a folder dialog: still one of the folders Sift has.
-		await dialog.getByRole('button', { name: '.chooser-typed', exact: true }).click();
+		await dialog.getByRole('button', { name: '.chooser-typed', exact: true }).dblclick();
 		await expect(dialog.getByRole('button', { name: 'inside', exact: true })).toBeVisible();
 
 		await dialog.getByRole('button', { name: 'Browse the computer running Sift' }).click();

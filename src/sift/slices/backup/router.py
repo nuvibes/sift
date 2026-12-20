@@ -6,7 +6,7 @@ from __future__ import annotations
 import asyncio
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile, status
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile, status
 from fastapi.responses import FileResponse
 
 from sift.kernel.access import Viewer
@@ -16,29 +16,39 @@ from sift.kernel.wiring import QUEUE, part_of
 from sift.slices.auth import SERVICE as AUTH
 from sift.slices.auth import csrf_protect, require_admin, token_from
 from sift.slices.backup.jobs import ask_to_save
+from sift.slices.backup.keeping import Keeping, KeptBackup
 from sift.slices.backup.models import (
+    MAX_KEEP,
     BackupStarted,
     ContentPart,
     ContentsView,
+    KeepingView,
+    KeptBackupView,
+    PruneRequest,
     RestoreResult,
     ScheduleUpdate,
     ScheduleView,
     UnmarkedBackupsView,
     UnmarkedBackupView,
 )
+from sift.slices.backup.retention import Reason, Tiers
 from sift.slices.backup.service import (
     AT_KEY,
+    DAILY_KEY,
     EVERY_DAYS_KEY,
     FOLDER_KEY,
-    KEEP_DAYS_KEY,
     KEEP_KEY,
+    MAX_KEEP_DAYS,
+    MAX_KEEP_MONTHS,
+    MAX_KEEP_WEEKS,
+    MONTHLY_KEY,
     SERVICE,
+    WEEKLY_KEY,
     BackupError,
     BackupService,
     Busy,
     DestinationRefused,
     NotThere,
-    keep_days_from,
 )
 
 router = APIRouter(prefix="/backup", tags=["backup"])
@@ -57,7 +67,7 @@ def _refusal(error: BackupError) -> HTTPException:
         return HTTPException(status.HTTP_409_CONFLICT, str(error))
     if isinstance(error, NotThere):
         return HTTPException(status.HTTP_404_NOT_FOUND, str(error))
-    return HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(error))
+    return HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(error))
 
 
 @router.post(
@@ -160,7 +170,9 @@ async def _schedule_view(service: BackupService) -> ScheduleView:
         every_days=int(await service.setting(EVERY_DAYS_KEY)),
         at=str(await service.setting(AT_KEY)),
         keep=int(await service.setting(KEEP_KEY)),
-        keep_days=keep_days_from(await service.setting(KEEP_DAYS_KEY)),
+        daily=int(await service.setting(DAILY_KEY)),
+        weekly=int(await service.setting(WEEKLY_KEY)),
+        monthly=int(await service.setting(MONTHLY_KEY)),
         folder=folder,
         beside_sift_data=not folder.strip(),
         working=service.working,
@@ -176,10 +188,19 @@ async def update_schedule(
     """Save the schedule, checking the folder now as well as at run time."""
     service = _service(request)
     try:
+        figures = {
+            key: value
+            for key, value in (
+                (KEEP_KEY, body.keep),
+                (DAILY_KEY, body.daily),
+                (WEEKLY_KEY, body.weekly),
+                (MONTHLY_KEY, body.monthly),
+            )
+            if value is not None
+        }
         await service.set_schedule(
             admin,
-            keep=body.keep,
-            keep_days=body.keep_days,
+            figures=figures,
             folder=body.folder,
             every_days=body.every_days,
             at=body.at,
@@ -187,7 +208,7 @@ async def update_schedule(
     except BackupError as error:
         raise _refusal(error) from error
     except SettingError as error:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(error)) from error
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(error)) from error
 
     await reschedule("backup")
     # Read back rather than echoed: a field left out kept what was stored.
@@ -238,3 +259,65 @@ async def delete_unmarked(
     except BackupError as error:
         raise _refusal(error) from error
     return await _unmarked_view(service)
+
+
+def _kept_view(one: KeptBackup, reason: Reason | None) -> KeptBackupView:
+    return KeptBackupView(
+        name=one.name,
+        taken_at=int(one.taken_at),
+        size_bytes=one.size_bytes,
+        reason=None if reason is None else reason.value,
+    )
+
+
+def _keeping_view(keeping: Keeping) -> KeepingView:
+    return KeepingView(
+        folder=keeping.folder,
+        readable=keeping.readable,
+        kept=[_kept_view(one, reason) for one, reason in keeping.kept],
+        going=[_kept_view(one, None) for one in keeping.going],
+        going_bytes=keeping.going_bytes,
+    )
+
+
+@router.get("/kept", response_model=KeepingView)
+async def kept(
+    request: Request,
+    _admin: Annotated[Viewer, Depends(require_admin)],
+    daily: Annotated[int | None, Query(ge=1, le=MAX_KEEP_DAYS)] = None,
+    weekly: Annotated[int | None, Query(ge=0, le=MAX_KEEP_WEEKS)] = None,
+    monthly: Annotated[int | None, Query(ge=0, le=MAX_KEEP_MONTHS)] = None,
+    keep: Annotated[int | None, Query(ge=1, le=MAX_KEEP)] = None,
+) -> KeepingView:
+    """What these figures would keep and delete in the backup folder now; a figure left out is
+    the saved one. Reads only: nothing is deleted here."""
+    service = _service(request)
+    saved = await service.tiers()
+    tiers = Tiers(
+        daily=saved.daily if daily is None else daily,
+        weekly=saved.weekly if weekly is None else weekly,
+        monthly=saved.monthly if monthly is None else monthly,
+        newest=saved.newest if keep is None else keep,
+    )
+    return _keeping_view(await service.keeping(tiers))
+
+
+@router.post("/kept", response_model=KeepingView, dependencies=[Depends(csrf_protect)])
+async def prune(
+    body: PruneRequest,
+    request: Request,
+    admin: Annotated[Viewer, Depends(require_admin)],
+) -> KeepingView:
+    """Save the figures and delete the backups they let go, only those the screen listed.
+
+    409 while a backup or a restore runs, or when the folder holds other backups than were shown;
+    404 when the folder cannot be read. Nothing is deleted on any refusal."""
+    service = _service(request)
+    tiers = Tiers(daily=body.daily, weekly=body.weekly, monthly=body.monthly, newest=body.keep)
+    try:
+        keeping = await service.prune(admin, tiers, body.going)
+    except BackupError as error:
+        raise _refusal(error) from error
+    except SettingError as error:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(error)) from error
+    return _keeping_view(keeping)

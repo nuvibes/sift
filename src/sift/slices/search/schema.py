@@ -20,7 +20,7 @@ from sift.slices.search.stored import TYPED, entity_values, swapped
 log = get_logger(__name__)
 
 COMPONENT = "search_history"
-VERSION = 11
+VERSION = 12
 
 # The box's memory: `subject` identifies the row (an id, or a value), `label` is only shown.
 _CREATE_SEARCH_HISTORY = """
@@ -53,9 +53,18 @@ CREATE TABLE IF NOT EXISTS saved_searches (
   name       TEXT NOT NULL,
   query      TEXT NOT NULL,
   created_at INTEGER NOT NULL,
+  opens_with INTEGER NOT NULL DEFAULT 0,
   UNIQUE(user_id, kind, name)
 )
 """
+
+# The filter a wall opens with: a mark on the row, so a rename or an update keeps it and a delete
+# takes it; at most one per user and wall.
+_ADD_OPENS_WITH = "ALTER TABLE saved_searches ADD COLUMN opens_with INTEGER NOT NULL DEFAULT 0"
+_ONE_OPENS_WITH = (
+    "CREATE UNIQUE INDEX IF NOT EXISTS ux_saved_searches_opens_with"
+    " ON saved_searches(user_id, kind) WHERE opens_with = 1"
+)
 
 _SAVED_INDEXES = (
     "CREATE INDEX IF NOT EXISTS ix_saved_searches_user ON saved_searches(user_id, created_at)",
@@ -387,15 +396,27 @@ async def initialize(connection: Connection, on_disk: int) -> None:
         rewritten, left = await _cells_by_id(connection)
         log.info("theater.cells.kept_by_id", rewritten=rewritten, names_left=left)
     if on_disk < 10:
-        # Each column only where it is missing: a new library made them in the table above.
-        for column, statement in _ADD_CLIENT:
-            if not await column_exists(connection, "search_events", column):
-                await connection.execute(statement)
-        for statement in (_CREATE_SEARCH_OPENS, *_OPEN_INDEXES):
-            await connection.execute(statement)
+        await _client_and_opens(connection)
     if 0 < on_disk < 11:
         rewritten, left = await _refusals_respelled(connection)
         log.info("search.refusals_respelled", rewritten=rewritten, left=left)
+    if on_disk < 12:
+        await _opens_with(connection)
+
+
+async def _client_and_opens(connection: Connection) -> None:
+    # Each column only where it is missing: a new library made them in the table above.
+    for column, statement in _ADD_CLIENT:
+        if not await column_exists(connection, "search_events", column):
+            await connection.execute(statement)
+    for statement in (_CREATE_SEARCH_OPENS, *_OPEN_INDEXES):
+        await connection.execute(statement)
+
+
+async def _opens_with(connection: Connection) -> None:
+    if not await column_exists(connection, "saved_searches", "opens_with"):
+        await connection.execute(_ADD_OPENS_WITH)
+    await connection.execute(_ONE_OPENS_WITH)
 
 
 # The record of renames belongs to a slice this component must not require, so it is asked for.

@@ -109,6 +109,10 @@
 			: null
 	);
 
+	/* What the joining side needs, said where its tunnel is chosen. */
+	const JOINS_THROUGH =
+		'You can join through any working tunnel, a free VPN plan included \u2014 only the side that starts needs port forwarding.';
+
 	const destinations = new Destinations();
 	destinations.follow();
 	onMount(() => void destinations.load());
@@ -205,6 +209,8 @@
 			<p class="lands">
 				{exchange ? 'An exchange' : 'A swap'} goes through one of your tunnels, and there are none yet.
 			</p>
+		{:else if tunnels !== null}
+			<p class="lands">{JOINS_THROUGH}</p>
 		{/if}
 		<Problem message={saidUnder(null)} />
 		<div class="finish">

@@ -4,6 +4,8 @@
 A new library deletes automatic backups older than seven days. A library made before that rule kept
 the newest few and nothing else, and an upgrade must not start deleting its files: it gets "never"
 (zero) written, which the Backup pane shows and anybody can change. A new library has no row.
+Version 20 then carries the age rule into the days kept (`test_backup_kept_by_period_step`), so a
+library stepped from here ends with what that step makes of "never".
 """
 
 from __future__ import annotations
@@ -42,13 +44,13 @@ async def _stepped(database: Database, on_disk: int = BEFORE) -> dict[str, str]:
 async def test_a_library_that_already_existed_keeps_its_backups_however_old(
     temp_db: Database,
 ) -> None:
-    await _made(temp_db, {"backup.keep": "7"})
-    assert await _stepped(temp_db) == {"backup.keep": "7", KEY: "0"}
+    await _made(temp_db, {"backup.keep": "5"})
+    assert await _stepped(temp_db) == {"backup.keep": "5", "backup.keep_daily": "5"}
 
 
 async def test_a_number_of_days_already_chosen_is_left_alone(temp_db: Database) -> None:
     await _made(temp_db, {KEY: "14"})
-    assert (await _stepped(temp_db))[KEY] == "14"
+    assert (await _stepped(temp_db))["backup.keep_daily"] == "14"
 
 
 async def test_a_new_library_stores_nothing_and_takes_the_default(temp_db: Database) -> None:

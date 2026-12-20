@@ -147,6 +147,14 @@ class NamedList(Wire):
     rows: list[NamedRow]
 
 
+class BlockVoice(Wire):
+    """What a tile of the block leads with, as its recap card would: a headline and a context."""
+
+    kind: Literal["headline", "compared"]
+    headline: list[HistoryPiece]
+    context: list[HistoryPiece]
+
+
 class InsightsBlock(Wire):
     """One block of the page; below its floor, one line and no figures, chart or lists."""
 
@@ -154,6 +162,8 @@ class InsightsBlock(Wire):
     title: str
     floor_reached: bool
     statements: list[list[HistoryPiece]]
+    #: The overview's tiles in the recap's voice, past its floor; none where nothing is true yet.
+    voices: list[BlockVoice] = Field(default_factory=list)
     figures: list[Figure] = Field(default_factory=list)
     chart: Chart | None = None
     lists: list[NamedList] = Field(default_factory=list)

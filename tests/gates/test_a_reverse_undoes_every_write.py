@@ -92,7 +92,6 @@ _CATALOG = tuple(
         "makers",
         "numbers",
         "people",
-        "pictures",
         "posts",
         "refusals",
         "take_back",
@@ -230,6 +229,11 @@ DECISIONS: dict[str, Decision] = {
             *_CATALOG,
         ),
     ),
+    "slices.faces.service_pack_removal:RemovedPackRecords": Decision(
+        accept=("slices.faces.service_pack_removal:PackRemovalMixin.remove_pack",),
+        reverse=("slices.faces.service_pack_removal:RemovedPackRecords.reverse",),
+        within=("slices.faces.store_pack_removal", *_CATALOG),
+    ),
     "slices.music.names:SharedNameReceipts": Decision(
         accept=("slices.music.names:SongNames.spread",),
         reverse=("slices.music.names:SharedNameReceipts.reverse",),
@@ -252,18 +256,11 @@ DECISIONS: dict[str, Decision] = {
         reverse=("slices.people.queue:UsernameQueue.reverse",),
         within=_PEOPLE,
     ),
-    "slices.shoots.queue:ShootQueue": Decision(
-        accept=(
-            "slices.shoots.service:ShootService._make",
-            "slices.shoots.service:ShootService.name_the_rest",
-        ),
-        reverse=("slices.shoots.queue:ShootQueue.reverse",),
-        within=(
-            "slices.shoots.service",
-            "slices.shoots.store",
-            "slices.photo_sets.service",
-            *_CATALOG,
-        ),
+    # Sets a person created from folders; the Undo deletes the ones nobody has changed since.
+    "slices.photo_sets.by_hand:SetsByHand": Decision(
+        accept=("slices.photo_sets.by_hand:SetsByHand.from_folders",),
+        reverse=("slices.photo_sets.by_hand:SetsByHand.reverse",),
+        within=("slices.photo_sets.service", *_CATALOG),
     ),
     # A Site a stash-box made, filed as a username or kept as a Site: by a person on the stash-box
     # page, or by the catalog's own repair; every move is put back from its receipt.
@@ -366,6 +363,12 @@ LEFT_ON_PURPOSE: dict[str, dict[str, str]] = {
             " run is the record of a pass that happened"
         ),
     },
+    "slices.photo_sets.by_hand:SetsByHand": {
+        "photo_set_before": (
+            "the cover the press chose keeps what it replaced against the set: a set the Undo"
+            " deletes takes the row with it by its cascade, and a set changed since keeps it"
+        ),
+    },
     "slices.suggestions.queue:FolderQueue": {"sites": _SITE_STAYS, "site_links": _SITE_STAYS},
     "slices.suggestions.queue:FiledFromFilenamesQueue": {
         "sites": _SITE_STAYS,
@@ -378,6 +381,10 @@ LEFT_ON_PURPOSE: dict[str, dict[str, str]] = {
     "slices.watermarks.queue:WatermarkFilings": {
         "sites": _SITE_STAYS,
         "site_links": _SITE_STAYS,
+        "site_aliases": (
+            "the address a watermark carried is another name of the site, which stays: taking the"
+            " name back would leave the site unfindable by the address its files show"
+        ),
         "usernames": "the username may be somebody's own, and a filing is all the reading decided",
         "tags": (
             "a watermark tag is a fact about the copy that stands whether or not the frame also"

@@ -26,6 +26,7 @@
 	} from '$lib/components/common';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import Withheld from '$lib/components/common/Withheld.svelte';
+	import TargetEdge from '$lib/components/common/TargetEdge.svelte';
 	import EntityCounts from './EntityCounts.svelte';
 	import NetworkMark from './NetworkMark.svelte';
 	import type { CountCell } from './entity-counts';
@@ -299,6 +300,7 @@
 		<!-- What the card says while something is held over it, since a ring alone says nothing of what. -->
 		{#if dropping}
 			<span class="taking" aria-hidden="true">
+				<TargetEdge radius="tile" />
 				<span>{droppingKind ? dropOffer(droppingKind) : 'Drop to add'}</span>
 			</span>
 		{/if}
@@ -472,12 +474,10 @@
 		box-shadow: none;
 	}
 
-	/* The drop target: a 2px outline at -1px, not clipped like an inset shadow. */
+	/* The drop target: the moving dashed edge (`TargetEdge`, in `.taking`), the window-wide offer at a
+	   card's size; a solid ring is what a selected card wears. */
 	.card.dropping {
 		border-color: transparent;
-		/* DASHED, the window-wide offer at a card's size; solid is what a selected card wears. */
-		outline: 2px dashed var(--sift-accent);
-		outline-offset: -1px;
 	}
 
 	/* Selected: the ring, the picture pulled in, the tick. */

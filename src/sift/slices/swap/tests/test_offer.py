@@ -630,7 +630,7 @@ def test_the_chosen_list_takes_one_saved_filter_and_folds_repeats() -> None:
     with pytest.raises(ValueError):
         chosen_list([{"kind": "filter", "id": "a"}, {"kind": "filter", "id": "b"}])
     with pytest.raises(ValueError):
-        chosen_list([{"kind": "folder", "id": "a"}])
+        chosen_list([{"kind": "username", "id": "a"}])
 
 
 def test_face_descriptions_travel_as_the_pack_stores_them_best_first() -> None:

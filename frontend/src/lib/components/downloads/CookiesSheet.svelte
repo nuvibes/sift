@@ -260,7 +260,7 @@
 <Modal
 	bind:open
 	title="Cookies"
-	description="Some Sites show their files only to a browser they recognize. Cookies are what your browser holds for that Site once it does. Sift locks them with your password and never shows the cookies again."
+	description="Cookies are what your browser holds for a Site that shows its files only to a browser it recognizes. Sift locks the cookies with your password and never shows them again."
 	sheetClass="cookies-sheet"
 	onback={adding === null ? undefined : back}
 >

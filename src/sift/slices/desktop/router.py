@@ -32,6 +32,7 @@ from sift.kernel.machine_acts import record_act
 from sift.kernel.wire import Wire
 from sift.kernel.wiring import DATABASE, SETTINGS, part_of
 from sift.slices.auth import csrf_protect, require_admin
+from sift.slices.desktop.firewall_kept import kept_for
 from sift.slices.desktop.models import (
     ActTaken,
     AppLog,
@@ -179,12 +180,17 @@ async def read_firewall(
     request: Request,
     _admin: Annotated[Viewer, Depends(require_admin)],
 ) -> FirewallView:
-    """Says whether Windows there lets other computers reach Sift. A plain read; it opens nothing."""
+    """Says whether Windows there lets other computers reach Sift. A plain read; it opens nothing.
+    Answered from the app's last answer, asked again behind it (`firewall_kept`)."""
+    link = _link(request)
+
+    async def ask() -> FirewallView:
+        return _firewall(await link.firewall())
+
     try:
-        report = await _link(request).firewall()
+        return await kept_for(link.url).read(ask)
     except (NoShell, ShellUnreachable) as error:
         raise _unanswered(error) from error
-    return _firewall(report)
 
 
 @router.post("/firewall", response_model=FirewallView, dependencies=[Depends(csrf_protect)])
@@ -206,7 +212,7 @@ async def open_firewall(
     except (NoShell, ShellUnreachable) as error:
         raise _unanswered(error) from error
     log.info("desktop.open_firewall", scope=body.scope, state=report.get("state"))
-    opened = _firewall(report)
+    opened = kept_for(_link(request).url).keep(_firewall(report))
     # Only where it is open afterwards: a prompt nobody approved changed nothing there.
     if opened.state == "open":
         await record_act(_database(request), admin, "firewall_opened", device)

@@ -464,7 +464,9 @@ describe('the cards on the strip', () => {
 			?.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerType: 'mouse' }));
 		await new Promise((done) => setTimeout(done, 400));
 		flushSync();
-		expect(document.querySelector('[role="tooltip"]')?.textContent?.trim()).toBe('Not in a group');
+		expect(document.querySelector('[role="tooltip"]')?.textContent?.trim()).toBe(
+			'Not grouped yet \u2014 the next Identify run puts it in a group'
+		);
 	});
 
 	it('stretches every card to the tallest, so the presses stand on one line', () => {

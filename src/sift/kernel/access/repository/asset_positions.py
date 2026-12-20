@@ -34,6 +34,7 @@ from sift.kernel.access.repository.assets import (
     DRIVE_VERDICT,
     _ordered_by,
     assets_count_query,
+    ranked_by_its_list,
 )
 
 #: How many rows of a sort one probe of a shuffled position costs.
@@ -147,6 +148,7 @@ def member_count_query(where: str) -> str:
     )
 
 
+@ranked_by_its_list
 def position_query(sort: str, where: str, *, arranged: bool = True) -> str:
     """Where one file sits in the order this query puts its rows in, from one, or no row: the
     page's own statement ranked, so a file this viewer may not see has no position, as a file
@@ -201,17 +203,17 @@ def position_counts(sort: str, where: str) -> tuple[str, str, str]:
     )
 
 
-def library_before_query(sort: str, *, before: bool = True) -> str | None:
+def library_before_query(sort: str, *, before: bool = True) -> str:
     """How many of the library's files come before one under `sort` (after it, `before` False),
     every file, counting no further than `:cap` off the order's own index alone, which walks that
-    side's files whatever the filter keeps, so this says which side is the shorter walk. None
-    where the count is not walked on the library (`position_counts`)."""
+    side's files whatever the filter keeps, so this says which side is the shorter walk. An order
+    no index walks, the shuffle, is refused: its place is counted in memory."""
     if sort in _ID_ORDERED:
         at = "\n  FROM assets a"
     elif sort in _INDEX_ORDERED:
         at = "\n  FROM assets a INDEXED BY " + ORDER_INDEXES[sort]
     else:
-        return None
+        raise ValueError(f"{sort!r} is not walked on an index")
     side = seek_sides(sort)[1 if before else 0]
     return (
         "SELECT COUNT(*) AS total_count FROM (SELECT 1"  # noqa: S608 (the module's own fragments)

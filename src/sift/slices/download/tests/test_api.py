@@ -143,6 +143,28 @@ def test_the_filter_panel_counts_the_queue_by_site(client: TestClient) -> None:
     assert client.get("/api/downloads/facets", params={"facet": "state"}).status_code == 422
 
 
+def test_a_download_says_how_many_rows_stand_before_it(client: TestClient) -> None:
+    """By its own id or its job's, newest first; a row the list does not hold has no place."""
+    sign_in(client, "admin")
+    made = [
+        client.post("/api/downloads", json={"url": f"https://www.tiktok.com/@a/video/{n}"}).json()
+        for n in range(3)
+    ]
+    listed = [one["id"] for one in client.get("/api/downloads").json()["downloads"]]
+
+    def before(pointer: str) -> int | None:
+        answer = client.get("/api/downloads/place", params={"row": pointer})
+        assert answer.status_code == 200
+        place: int | None = answer.json()["before"]
+        return place
+
+    assert [before(one) for one in listed] == [0, 1, 2]
+    by_job = {one["id"]: one["job_id"] for one in client.get("/api/downloads").json()["downloads"]}
+    assert all(by_job[one["id"]] for one in made)
+    assert [before(by_job[one]) for one in listed] == [0, 1, 2]
+    assert before("01M0NOSUCHDOWNLOAD00000000") is None
+
+
 def test_a_bad_page_is_refused(client: TestClient) -> None:
     sign_in(client, "admin")
     assert client.get("/api/downloads", params={"limit": 0}).status_code == 422
@@ -506,7 +528,7 @@ def test_the_queue_reports_how_much_is_still_to_happen(client: TestClient) -> No
     summary = client.get("/api/downloads").json()["summary"]
     assert summary["queued"] == 1
     assert summary["running"] == 0
-    assert summary["bytes_per_second"] == 0
+    assert set(summary) == {"running", "queued", "by_state"}
 
 
 def test_a_row_carries_the_site_key_from_the_moment_it_is_queued(client: TestClient) -> None:

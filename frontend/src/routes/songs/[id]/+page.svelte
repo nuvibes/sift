@@ -55,7 +55,6 @@
 	import SongArtists from '$lib/components/entity/SongArtists.svelte';
 	import ArtistRenameDialog from '$lib/components/entity/ArtistRenameDialog.svelte';
 	import ShareDialog from '$lib/components/ShareDialog.svelte';
-	import VisibilityDialog from '$lib/components/VisibilityDialog.svelte';
 	import type { ShareTarget } from '$lib/library/sharing';
 	import { setHidden } from '$lib/library/hiding';
 	import EntityDropZone from '$lib/components/entity/EntityDropZone.svelte';
@@ -112,7 +111,6 @@
 	/* Sharing a song shares every file carrying it, and keeps doing so as more files are set to
 	   it: the point of sharing a subject rather than a folder. */
 	let shareOpen = $state(false);
-	let reachOpen = $state(false);
 	const shareTarget = $derived<ShareTarget | null>(
 		song ? { type: 'song', id: song.id, label: song.name } : null
 	);
@@ -130,14 +128,6 @@
 						label: 'Edit sharing',
 						icon: 'group' as const,
 						run: () => (shareOpen = true)
-					},
-					/* What the sharing above it comes to: who can actually reach this song,
-					   however the reach was arranged. */
-					{
-						id: 'visibility',
-						label: 'Visibility',
-						icon: 'policy' as const,
-						run: () => (reachOpen = true)
 					},
 					{
 						id: 'merge',
@@ -354,7 +344,7 @@
 	]);
 </script>
 
-<svelte:head><title>{song?.name ?? 'Song'}</title></svelte:head>
+<svelte:head><title>Song</title></svelte:head>
 
 <!-- A link dropped anywhere on this page is fetched and put on this song, as one dropped on its
      card on the Music wall is. Only while there IS one: a page still settling has no id to aim
@@ -374,11 +364,14 @@
 {:else}
 	{@const held = song}
 	{#snippet tabStrip()}
-		<Tabs
-			tabs={tabsCarryingPicks(tabs, page.url)}
-			current={showingHistory ? HISTORY : shown}
-			label="What to show for {held.name}"
-		/>
+		<!-- Drawn with its numbers, so a number landing never widens a tab under the hand. -->
+		{#if counts.answered}
+			<Tabs
+				tabs={tabsCarryingPicks(tabs, page.url)}
+				current={showingHistory ? HISTORY : shown}
+				label="What to show for {held.name}"
+			/>
+		{/if}
 		<PickedFilter />
 	{/snippet}
 
@@ -526,9 +519,9 @@
 	<ConfirmDialog
 		bind:open={confirmVault}
 		title={`Hide "${held.name}"?`}
-		consequence={'It disappears from every list, count and search box, on your screens ' +
-			'\u2014 and so does every file carrying it. Unlock Hidden with your PIN to bring it ' +
-			'back. Nothing is deleted or moved.'}
+		consequence={'It disappears from every list, count and search box on your screens, and so ' +
+			'does every file carrying it. Nothing is deleted or moved: unlock Hidden with your PIN to ' +
+			'bring it back.'}
 		confirmLabel="Hide it"
 		onconfirm={conceal}
 	/>
@@ -545,7 +538,6 @@
 <ShareDialog bind:open={shareOpen} targets={shareTarget ? [shareTarget] : []} />
 <!-- Renaming an artist on every song, from the right-click on an artist under the name. -->
 <ArtistRenameDialog />
-<VisibilityDialog bind:open={reachOpen} target={shareTarget} />
 
 <!-- No button of its own: the row in the Options menu opens it. -->
 {#if song}

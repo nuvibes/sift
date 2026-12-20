@@ -36,7 +36,6 @@ from sift.slices.suggestions.tests.conftest import (
     ONE_JANE,
     SOMEBODY_KNOWN,
     FakeFaces,
-    FakePreferences,
     Library,
 )
 from sift.testing.fixtures import hide
@@ -1845,45 +1844,6 @@ class TestTheLibraryRecognisingItselfInFilenames:
 
 
 class TestWhatAnAnswerAsksFor:
-    async def test_an_answer_that_filed_files_tells_the_passes_that_read_them(
-        self,
-        store: Store,
-        access: Repository,
-        faces: FakeFaces,
-        preferences: FakePreferences,
-        library: Library,
-        add_file: Callable[..., Any],
-        name_folders: Callable[[], Any],
-        admin: Viewer,
-    ) -> None:
-        """The shoots pass reads who has loose pictures, and a folder answer is what makes them:
-        the answer that filed files says so, once, after its own write; one that filed nothing
-        says nothing."""
-        told: list[int] = []
-
-        async def after_filing() -> None:
-            told.append(1)
-
-        service = SuggestionService(
-            store=store,
-            access=access,
-            faces=faces,
-            preferences=preferences,
-            after_filing=after_filing,
-        )
-        for i in range(5):
-            await add_file(library, f"Instagram/harlowquin/clip{i}.mp4")
-        await name_folders()
-        faces.looked = {"harlowquin": (5, 5)}
-        faces.piles_here = {"harlowquin": {"pile-1": 5}}
-        await service.rebuild()
-        claim = (await service.pending(admin)).items[0]
-
-        applied = await service.confirm(admin, claim.id)
-
-        assert applied.files == 5
-        assert told == [1]
-
     async def test_a_pending_claim_takes_the_spelling_the_reader_uses_now(
         self,
         service: SuggestionService,

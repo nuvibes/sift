@@ -1,4 +1,4 @@
-/* A benchmark's wait: the time left counts down every second to the run's end and never climbs,
+/* A benchmark's wait: the time left counts down every second between the server's answers,
  * and the press beside the bar cancels the run's job (Cancel, or Skip on a first folder). */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
@@ -15,7 +15,12 @@ import { COPY } from './Performance.search';
 
 let host: HTMLElement;
 let instance: ReturnType<typeof mount> | null = null;
-const props = $state<{ left: number | null; jobId: string | null; stop: 'cancel' | 'skip' }>({
+const props = $state<{
+	left: number | null;
+	read?: unknown;
+	jobId: string | null;
+	stop: 'cancel' | 'skip';
+}>({
 	left: 90,
 	jobId: 'job-1',
 	stop: 'cancel'
@@ -34,7 +39,7 @@ const press = () => [...host.querySelectorAll('button')].find((one) => one.textC
 beforeEach(() => {
 	vi.useFakeTimers();
 	post.mockReset();
-	Object.assign(props, { left: 90, jobId: 'job-1', stop: 'cancel' });
+	Object.assign(props, { left: 90, read: undefined, jobId: 'job-1', stop: 'cancel' });
 });
 
 afterEach(() => {
@@ -44,22 +49,36 @@ afterEach(() => {
 	vi.useRealTimers();
 });
 
-it('counts down every second and never climbs when the server says more', () => {
+it('counts down every second, and each answer of the server sets it again', () => {
 	draw();
-	expect(left()).toBe('1:30 left.');
-	vi.advanceTimersByTime(3000);
+	expect(left()).toBe('2 minutes left.');
+	vi.advanceTimersByTime(31_000);
 	flushSync();
-	expect(left()).toBe('1:27 left.');
-	props.left = 200; // a later read that says more is not believed
+	expect(left()).toBe('Under a minute left.');
+	props.left = 200;
 	flushSync();
-	expect(left()).toBe('1:27 left.');
-	props.left = 20; // one that says less is
+	expect(left()).toBe('4 minutes left.');
+	props.left = 20;
 	flushSync();
-	expect(left()).toBe('0:20 left.');
+	expect(left()).toBe('Under a minute left.');
 	vi.advanceTimersByTime(25_000);
 	flushSync();
-	expect(left()).toBe('Almost done.');
-	expect(host.textContent).toContain(COPY.measure.quiet);
+	expect(left()).toBe('Under a minute left.');
+	expect(host.textContent).not.toContain(COPY.measure.quiet);
+});
+
+it('takes the same figure said again as a correction, and says Calculating without one', () => {
+	props.read = 1;
+	draw();
+	vi.advanceTimersByTime(40_000);
+	flushSync();
+	expect(left()).toBe('Under a minute left.');
+	props.read = 2;
+	flushSync();
+	expect(left()).toBe('2 minutes left.');
+	props.left = null;
+	flushSync();
+	expect(left()).toBe('Time left: Calculating');
 });
 
 it("cancels the run's job, and Skip says what it does", async () => {

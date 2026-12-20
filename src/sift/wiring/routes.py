@@ -46,7 +46,6 @@ from sift.slices import (
     semantic,
     settings_hub,
     sharing,
-    shoots,
     songs,
     stash_boxes,
     stash_migration,
@@ -162,7 +161,6 @@ def _mount_slices(app: FastAPI) -> None:
     app.include_router(collections.router, prefix=API_PREFIX)
     app.include_router(photo_sets.router, prefix=API_PREFIX)
     app.include_router(songs.router, prefix=API_PREFIX)
-    app.include_router(shoots.router, prefix=API_PREFIX)
     app.include_router(music.router, prefix=API_PREFIX)
     app.include_router(loops.router, prefix=API_PREFIX)
     app.include_router(records.router, prefix=API_PREFIX)

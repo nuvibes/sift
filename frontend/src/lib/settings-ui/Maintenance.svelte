@@ -53,13 +53,20 @@
 		if (tidying) await tidy.run(tidying);
 	}
 
-	/* The sentence in front of an irreversible button. */
+	/* The two sentences in front of an irreversible button: what is deleted, and what goes with it.
+	   Which folders, and what these are, are folded under More about this. */
 	const tidyConsequence = $derived.by(() => {
 		if (!tidying) return '';
-		const frees = tidying.frees_bytes ? COPY.tidy.frees(formatBytes(tidying.frees_bytes)) : '';
-		const places = tidying.places?.length ? ` ${COPY.tidy.places(tidying.places)}.` : '';
-		return `${COPY.tidy.consequence(tidying.count ?? 0, tidying.noun, tidying.nouns)}${places} ${tidying.detail}${frees}`;
+		const frees = tidying.frees_bytes ? formatBytes(tidying.frees_bytes) : null;
+		return `${COPY.tidy.consequence(tidying.count ?? 0, tidying.noun, tidying.nouns, frees)} ${tidying.lost}`;
 	});
+	const tidyMore = $derived(
+		tidying
+			? [tidying.places?.length ? `${COPY.tidy.places(tidying.places)}.` : '', tidying.detail]
+					.filter(Boolean)
+					.join(' ')
+			: ''
+	);
 
 	let problem = $state<string | undefined>(undefined);
 
@@ -260,9 +267,10 @@
 					<!-- The count stays beside Delete; what the last run did and which folders the
 					     count is in are read when wanted, so they are folded with the rest. -->
 					{@const lastNote = run && isFinished(run.state) ? run.note : null}
-					{#if said.more || lastNote || one.places?.length}
+					{#if said.more || one.lost || lastNote || one.places?.length}
 						<MoreAbout>
 							{#if said.more}<p>{said.more}</p>{/if}
+							{#if one.lost}<p>{one.lost}</p>{/if}
 							{#if lastNote}<p>{lastNote}</p>{/if}
 							{#if one.places?.length}<p>{COPY.tidy.places(one.places)}</p>{/if}
 						</MoreAbout>
@@ -295,6 +303,7 @@
 	bind:open={rebuildOpen}
 	title={COPY.rebuild.title}
 	consequence={COPY.rebuild.consequence(tidy.rebuildable ?? 0)}
+	more={COPY.rebuild.consequenceMore}
 	confirmLabel={COPY.rebuild.action}
 	onconfirm={doRebuild}
 />
@@ -303,6 +312,7 @@
 	bind:open={restyleOpen}
 	title={COPY.restyle.title}
 	consequence={COPY.restyle.consequence(tidy.restyleable ?? 0)}
+	more={COPY.restyle.consequenceMore}
 	confirmLabel={COPY.restyle.action}
 	onconfirm={doRestyle}
 />
@@ -311,6 +321,7 @@
 	bind:open={tidyOpen}
 	title={tidying ? COPY.tidy.title(tidying.title.toLowerCase()) : ''}
 	consequence={tidyConsequence}
+	more={tidyMore}
 	confirmLabel={COPY.tidy.confirm}
 	destructive
 	onconfirm={doTidy}

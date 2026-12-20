@@ -40,7 +40,7 @@ describe('the address an entity is drawn by', () => {
 		expect(drawn.glyph).toBe('music_note_2');
 		expect(glyphOf('song')).toBe('music_note_2');
 		// Every other kind keeps its letter.
-		expect(entityPicture('photo_set', 'p1', 'Shoot').glyph).toBeUndefined();
+		expect(entityPicture('photo_set', 'p1', 'Beach').glyph).toBeUndefined();
 		expect(glyphOf('person')).toBeUndefined();
 	});
 });

@@ -197,7 +197,7 @@
 	const glance = $derived(queueGlance(queue.page, queue.folded));
 
 	/* What the waiting mark on Blocked says, to a pointer and to anybody reading the page out. */
-	const BLOCKED_WAITS = 'Waiting on you \u2014 these run once what they need is in place';
+	const BLOCKED_WAITS = 'Blocked \u2014 these run once what they need is in place';
 
 	/* What the list under the strip is called, so each tab can say it controls it. */
 	const listId = $props.id();

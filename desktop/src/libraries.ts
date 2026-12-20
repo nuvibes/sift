@@ -25,15 +25,34 @@ export const SWITCH_NOTE = 'library-switch.json';
  * mark naming the library chosen to open when Sift starts. */
 export const LIBRARIES_MARK = 'sift-libraries.json';
 export const LIBRARIES_FOLDER = 'libraries';
+/** Beside the data folder of a library kept in a folder of its own: the libraries folder it came
+ * from. `LIBRARIES_HOME` in sift/kernel/config.py. */
+export const LIBRARIES_HOME = 'sift-libraries-home.json';
 export const OPENS_AT_START = 'opens_at_start';
 
 /** The folder libraries are made in, found from a library's data folder the way the backend finds
  * it (`libraries_folder` in sift/kernel/config.py): the folder two above a member's data folder
- * when it carries the mark, and `libraries` beside the data folder otherwise. */
+ * when it carries the mark, the marked folder a library kept on its own names, and `libraries`
+ * beside the data folder otherwise. */
 export function librariesFolderOf(dataDir: string): string {
 	const above = path.dirname(path.dirname(dataDir));
 	if (fs.existsSync(path.join(above, LIBRARIES_MARK))) return above;
-	return path.join(path.dirname(dataDir), LIBRARIES_FOLDER);
+	return homeNamedBeside(dataDir) ?? path.join(path.dirname(dataDir), LIBRARIES_FOLDER);
+}
+
+function homeNamedBeside(dataDir: string): string | null {
+	let written: unknown;
+	try {
+		written = JSON.parse(fs.readFileSync(path.join(path.dirname(dataDir), LIBRARIES_HOME), 'utf8'));
+	} catch {
+		return null;
+	}
+	const named =
+		typeof written === 'object' && written !== null
+			? (written as Record<string, unknown>).libraries
+			: null;
+	if (typeof named !== 'string' || !path.isAbsolute(named)) return null;
+	return fs.existsSync(path.join(named, LIBRARIES_MARK)) ? named : null;
 }
 
 export function holdsLibrary(dataDir: string): boolean {

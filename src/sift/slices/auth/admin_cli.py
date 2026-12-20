@@ -81,7 +81,7 @@ async def _resolve_username(database: Database, requested: str | None) -> str:
         raise ResetError("there are no users yet — open Sift in a browser to create one")
     if len(admins) > 1:
         names = ", ".join(str(row["username"]) for row in admins)
-        raise ResetError(f"there is more than one admin; pass --username (one of: {names})")
+        raise ResetError(f"there's more than one admin, so add --username (one of: {names})")
     return str(admins[0]["username"])
 
 

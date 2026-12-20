@@ -250,7 +250,7 @@
 	}
 
 	/* Not state: writing it would make the effect below depend on what it writes. */
-	let shownLast = show;
+	let shownLast = untrack(() => show);
 
 	$effect(() => {
 		void personId;
@@ -419,7 +419,8 @@
 		body: RunWrite
 	): Promise<{ changed: number; decisionId: string | null }> {
 		if (show === 'matched' && yes) {
-			return { changed: (await confirmMatches(personId, body)).confirmed, decisionId: null };
+			const agreed = await confirmMatches(personId, body);
+			return { changed: agreed.confirmed, decisionId: agreed.decision_id ?? null };
 		}
 		const answer =
 			show === 'matched'
@@ -568,7 +569,7 @@
 	);
 </script>
 
-<svelte:head><title>{personName ?? 'Identified'}</title></svelte:head>
+<svelte:head><title>Identified</title></svelte:head>
 
 <!-- `known-people`, the queue's name, so the trail can step back to the tab pressed. -->
 <PageFrame
@@ -612,11 +613,11 @@
 		</Empty>
 	{:else if failed}
 		<Problem
-			message="Those faces couldn't be loaded. They are still there. Try again in a moment."
+			message="Those faces couldn't be loaded, and they're still there. Try again in a moment."
 		/>
 	{:else if total === 0}
 		<!-- An empty TAB, which is not an empty person. -->
-		<Empty scope="page" icon="person" title={show === 'suggested' ? 'Nothing waiting' : 'None yet'}>
+		<Empty scope="page" icon="person" title={show === 'suggested' ? 'Up to date' : 'None yet'}>
 			{show === 'suggested'
 				? 'Sift has nothing to suggest for them. Faces Sift is unsure about appear here.'
 				: showing.blurb}
@@ -712,8 +713,9 @@
 <ConfirmDialog
 	bind:open={confirmAside}
 	title="Discard these?"
-	consequence={"They lose their name first, because a face can't be both named and discarded. " +
-		'They move to Discarded, where you can restore them. Nothing is deleted and no file is touched.'}
+	consequence={'They lose their name and move to Discarded, where you can restore them. Nothing is ' +
+		'deleted and no file is touched.'}
+	more="A face can't be both named and discarded, so it loses its name first."
 	confirmLabel="Discard"
 	destructive={false}
 	onconfirm={() => void setAside()}
@@ -723,7 +725,8 @@
 	bind:open={confirmRemove}
 	title={acting.length === 1 ? 'Delete this face?' : `Delete ${counted(acting.length)} faces?`}
 	consequence={"These faces are deleted permanently, and Sift won't find them again in the same " +
-		"file. Use this for a crop too poor to be useful. This can't be undone. No file is deleted."}
+		"file. This can't be undone, and no file is deleted."}
+	more="Use this for a crop too poor to be useful."
 	confirmLabel="Delete permanently"
 	destructive
 	onconfirm={() => void remove()}
@@ -753,7 +756,7 @@
 	consequence={(pendingNo?.count === 1
 		? "The face loses the name, and Sift won't suggest it for this face again. "
 		: "Every one of them loses the name, and Sift won't suggest it for them again. ") +
-		'You can undo this from History. Nothing is deleted and no file is touched.'}
+		'Nothing is deleted, no file is touched, and you can undo this from History.'}
 	confirmLabel={personName ? `Remove ${personName} from this` : 'Remove the name from this'}
 	destructive={false}
 	onconfirm={() => {

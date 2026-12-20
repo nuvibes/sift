@@ -210,6 +210,7 @@ _cov_jobs() {
     src/sift/kernel/tests/test_waiting_for_password.py src/sift/kernel/tests/test_history_pressed.py \
     src/sift/kernel/tests/test_jobs_carry_forward.py src/sift/kernel/tests/test_jobs_give_way.py \
     src/sift/kernel/tests/test_jobs_rollup.py src/sift/kernel/tests/test_jobs_weight.py \
+    src/sift/kernel/tests/test_room_on_disk.py \
     --cov=sift.kernel.jobs --cov=sift.kernel.paging --cov=sift.kernel.foreground
 }
 # What Sift is running on. Its own gate, because measured as part of the queue's it would be
@@ -275,7 +276,9 @@ _access_tests() { grep -lE 'sift\.kernel\.access' src/sift/kernel/tests/test_*.p
 _cov_access() {
   _cov $(_access_tests) src/sift/slices/people/tests/test_site_merge.py \
     src/sift/slices/people/tests/test_merge.py src/sift/slices/people/tests/test_enrich.py \
+    src/sift/slices/people/tests/test_merge_task.py \
     src/sift/slices/people/tests/test_facets.py src/sift/slices/sharing/tests/test_sharing.py \
+    src/sift/slices/people/tests/test_facets_every_wall.py \
     src/sift/slices/sharing/tests/test_sharing_filed.py \
     src/sift/slices/swap/tests/test_weight.py src/sift/slices/swap/tests/test_refusal.py \
     src/sift/slices/stash_boxes/tests/test_creator_studios.py \
@@ -297,7 +300,7 @@ _cov_access() {
 # scheduling setting that was assembled and quietly never applied. Both look like success.
 _cov_mp4() { _cov src/sift/kernel/tests/test_mp4.py --cov=sift.kernel.mp4; }
 
-_cov_subprocess() { _cov src/sift/kernel/tests/test_subprocess.py src/sift/kernel/tests/test_background_priority.py src/sift/kernel/tests/test_a_background_child_is_behind.py src/sift/kernel/tests/test_subprocess_confine.py --cov=sift.kernel.subprocess --cov=sift.kernel.subprocess_priority --cov=sift.kernel.long_lived --cov=sift.kernel.subprocess_jobs --cov=sift.kernel.subprocess_policy --cov=sift.kernel.subprocess_confine --cov=sift.kernel.subprocess_capture; }
+_cov_subprocess() { _cov src/sift/kernel/tests/test_subprocess.py src/sift/kernel/tests/test_background_priority.py src/sift/kernel/tests/test_a_background_child_is_behind.py src/sift/kernel/tests/test_subprocess_confine.py src/sift/kernel/tests/test_a_tool_lets_go_of_its_input.py src/sift/kernel/tests/test_file_holders.py --cov=sift.kernel.file_holders --cov=sift.kernel.subprocess --cov=sift.kernel.subprocess_priority --cov=sift.kernel.long_lived --cov=sift.kernel.subprocess_jobs --cov=sift.kernel.subprocess_policy --cov=sift.kernel.subprocess_confine --cov=sift.kernel.subprocess_capture; }
 # The proxy every download tool goes out through. A branch here that lets a private address past
 # is a tool reaching into the home network on a stranger's say-so, and it looks like a download.
 _cov_public_net() { _cov src/sift/kernel/tests/test_public_net.py --cov=sift.kernel.public_net; }
@@ -314,6 +317,7 @@ _cov_serving() { _cov src/sift/kernel/tests/test_serving.py --cov=sift.kernel.se
 _cov_covers() {
   _cov src/sift/kernel/tests/test_covers.py src/sift/kernel/tests/test_cover_frame.py \
     src/sift/kernel/tests/test_covers_history.py src/sift/slices/people/tests/test_cover_one_read.py \
+    src/sift/kernel/tests/test_covers_sweep.py \
     src/sift/slices/workbench/tests/test_ledger_lines.py --cov=sift.kernel.covers
 }
 # The site logos that ship with Sift, and finding one by host or by name. A branch here that lets a
@@ -449,10 +453,6 @@ _cov_dedup() { _cov src/sift/slices/dedup/tests --cov=sift.slices.dedup; }
 # report the size of a set somebody was not shown. The rest is the promise that grouping pictures
 # moves none of them, and the grants a deleted set has to take with it.
 _cov_photo_sets() { _cov src/sift/slices/photo_sets/tests --cov=sift.slices.photo_sets; }
-# Proposing a Photo Set out of pictures nobody grouped. The lines that matter are the ones that
-# decide NOT to propose (the distance, the fewest and the most), and a lost branch in any of them
-# is a card proposing a grouping nobody can check, on somebody else's library.
-_cov_shoots() { _cov src/sift/slices/shoots/tests --cov=sift.slices.shoots; }
 # The music in a file: the fingerprint, which files share a song (`matching.py`), the names Sift
 # spreads through them and takes back (`names.py`), and the AcoustID lookup (`acoustid.py`,
 # `lookup.py`). The lines that matter are the ones that decide NOT to act: the fingerprint a scan
@@ -645,8 +645,9 @@ _cov_db() {
     src/sift/kernel/tests/test_baseline_refusal.py src/sift/kernel/tests/test_db_inline_schema.py \
     src/sift/kernel/tests/test_db_damage.py src/sift/kernel/tests/test_db_statistics_together.py \
     src/sift/kernel/tests/test_db_behind_start.py src/sift/kernel/tests/test_db_close_while_opening.py \
-    src/sift/kernel/tests/test_db_statistics_behind_start.py \
-    --cov=sift.kernel.db --cov=sift.kernel.db_inline_reads --cov=sift.kernel.db_base --cov=sift.kernel.db_boot --cov=sift.kernel.db_library \
+    src/sift/kernel/tests/test_db_statistics_behind_start.py src/sift/kernel/tests/test_db_functions.py \
+    src/sift/kernel/tests/test_db_first_open.py \
+    --cov=sift.kernel.db_functions --cov=sift.kernel.db --cov=sift.kernel.db_inline_reads --cov=sift.kernel.db_base --cov=sift.kernel.db_boot --cov=sift.kernel.db_library \
     --cov=sift.kernel.db_readers --cov=sift.kernel.db_schema --cov=sift.kernel.db_judged --cov=sift.kernel.db_statistics --cov=sift.kernel.db_capabilities --cov=sift.kernel.db_hooks --cov=sift.kernel.db_upkeep \
     --cov=sift.kernel.db_damage --cov=sift.kernel.db_engine --cov=sift.kernel.db_repair \
     --cov=sift.kernel.db_repair_run
@@ -777,6 +778,10 @@ _cov_paths() { _cov src/sift/kernel/tests/test_paths.py --cov=sift.kernel.paths;
 # halfway: a dropped connection, a server that ignores a range, somebody pressing stop. None of
 # them is reachable by running it once on a good connection.
 _cov_fetch() { _cov src/sift/kernel/tests/test_fetch.py --cov=sift.kernel.fetch; }
+# The proxy this computer is set to use, as the environment and Windows say: Sift's own feeds go
+# through it and nothing else, and Windows' own answer to a configuration script is part of it.
+_cov_system_proxy() { _cov src/sift/kernel/tests/test_system_proxy.py --cov=sift.kernel.system_proxy --cov=sift.kernel.system_proxy_windows; }
+_cov_connections() { _cov src/sift/kernel/tests/test_connections.py --cov=sift.kernel.connections; }
 # Which moments of a video are looked at. Two ladders that must not be merged: a fingerprint
 # wants the same count whatever the length, and a face pass wants one that never falls.
 _cov_sampling() { _cov src/sift/kernel/tests/test_sampling.py --cov=sift.kernel.sampling; }
@@ -797,7 +802,9 @@ _cov_threads() { _cov src/sift/kernel/tests/test_threads.py --cov=sift.kernel.th
 # How many files may be read from one storage at the same time. A share that has stopped coping reads as a
 # healthy loop and healthy pools with every job slow; an untested branch here is a reader the cap
 # cannot see.
-_cov_lanes() { _cov src/sift/kernel/tests/test_lanes.py --cov=sift.kernel.lanes; }
+_cov_lanes() { _cov src/sift/kernel/tests/test_lanes.py src/sift/kernel/tests/test_lanes_a_read_given_up.py src/sift/kernel/tests/test_lanes_no_progress.py src/sift/kernel/tests/test_lanes_which_storage.py --cov=sift.kernel.lanes; }
+# Which storage a folder is on, kept so a library's folders are not each asked again.
+_cov_storage_memory() { _cov src/sift/kernel/tests/test_storage_memory.py --cov=sift.kernel.storage_memory; }
 # An answer kept until the change bus says it moved. Exercised through the search-by-meaning memo,
 # which is the one reader it has.
 _cov_memo() { _cov src/sift/kernel/tests/test_memo.py src/sift/slices/semantic/tests/test_search.py --cov=sift.kernel.memo; }
@@ -894,7 +901,6 @@ COV_LABELS=(
   "coverage: people slice gate"
   "coverage: collections slice gate"
   "coverage: photo sets slice gate"
-  "coverage: shoots slice gate"
   "coverage: music slice gate"
   "coverage: songs gate"
   "coverage: swap slice gate"
@@ -952,12 +958,15 @@ COV_LABELS=(
   "coverage: identifiers gate"
   "coverage: path confinement gate"
   "coverage: resumable fetch gate"
+  "coverage: system proxy gate"
+  "coverage: connection bounds gate"
   "coverage: frame sampling gate"
   "coverage: seams gate"
   "coverage: settings registry gate"
   "coverage: text folding gate"
   "coverage: thread pools gate"
   "coverage: storage lanes gate"
+  "coverage: storage memory gate"
   "coverage: answer memo gate"
   "coverage: animated webp gate"
   "coverage: field registry gate"
@@ -1031,7 +1040,6 @@ COV_FNS=(
   _cov_people
   _cov_collections
   _cov_photo_sets
-  _cov_shoots
   _cov_music
   _cov_songs
   _cov_swap
@@ -1089,12 +1097,15 @@ COV_FNS=(
   _cov_ids
   _cov_paths
   _cov_fetch
+  _cov_system_proxy
+  _cov_connections
   _cov_sampling
   _cov_seams
   _cov_settings_registry
   _cov_text
   _cov_threads
   _cov_lanes
+  _cov_storage_memory
   _cov_memo
   _cov_webp
   _cov_kernel_records

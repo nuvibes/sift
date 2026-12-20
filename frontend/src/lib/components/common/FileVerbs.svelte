@@ -21,6 +21,7 @@
 	import { goto } from '$app/navigation';
 	import { likeWall } from '$lib/search/like';
 	import { openAsset } from '$lib/player/asset-view';
+	import { showing } from '$lib/theater/wall.svelte';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import { vaultPrompt } from '$lib/shell/vault.svelte';
 	import { enrichFiles, lookUpSongs } from '$lib/entity/enrich-many.svelte';
@@ -39,6 +40,7 @@
 	import FileMatches from '$lib/components/organize/FileMatches.svelte';
 	import { session } from '$lib/shell/session.svelte';
 	import { keptFromSwaps, setKeptFromSwaps } from '$lib/components/swap/swap';
+	import { FOLDERS_UNREAD } from '$lib/library/destinations.svelte';
 	import { movable } from '$lib/library/movable.svelte';
 	import { tags as tagStore } from '$lib/entity/tags.svelte';
 	import { collections as collectionStore } from '$lib/library/collections.svelte';
@@ -55,6 +57,7 @@
 	import {
 		fileVerbs,
 		menuVerbs,
+		picturesLeftOut,
 		type FileVerbHandlers,
 		type Verb,
 		type VerbId
@@ -84,7 +87,6 @@
 	import type { EditableAsset } from '$lib/edit/edit.svelte';
 	import DeleteDialog from '$lib/components/DeleteDialog.svelte';
 	import ShareDialog from '$lib/components/ShareDialog.svelte';
-	import VisibilityDialog from '$lib/components/VisibilityDialog.svelte';
 	import type { ShareTarget } from '$lib/library/sharing';
 	import type { Snippet } from 'svelte';
 
@@ -123,9 +125,9 @@
 		children
 	}: Props<Actionable> = $props();
 
-	/* Play: the files in the order given, opened on the first in the player over this screen; the
-	 * pick stays, so closing returns to it. Held in memory, never in the address, which a pick of
-	 * a whole query would not fit. A locked tile is left out: it plays nothing. */
+	/* Play: the files in the order given, opened on the first in the player over this screen, and
+	 * the pick let go as every verb lets it go. Held in memory, never in the address, which a pick
+	 * of a whole query would not fit. A locked tile is left out: it plays nothing. */
 	function playInTurn(ids: string[]): void {
 		const among = ids.flatMap((id) => {
 			const held = lookup(id);
@@ -134,7 +136,27 @@
 			// A still has no end, so a run steps over it, as on every wall (`asNeighbour`).
 			return [{ id, runs: media === 'video' || media === 'gif' }];
 		});
-		if (among.length > 0) openAsset(among[0].id, among);
+		if (among.length === 0) return;
+		openAsset(among[0].id, among);
+		around.selection.clear();
+	}
+
+	/* A picture has no end and a Theater cell does not play it, so it stays out of the hand-over. */
+	function isPicture(id: string): boolean {
+		const media = lookup(id)?.media_type ?? mediaOf?.(id);
+		return media !== undefined && media !== 'video' && media !== 'gif';
+	}
+
+	/* Across the Theater's cells in the order picked, carried in memory, never in the address. */
+	function openInTheater(ids: string[]): void {
+		const among = ids.filter((id) => !lookup(id)?.concealed && !isPicture(id));
+		if (among.length === 0) return;
+		showing.hand(among);
+		around.selection.clear();
+		// Said after the press too: the selection bar draws no note under its buttons.
+		const left = picturesLeftOut(ids.filter(isPicture).length);
+		if (left) toasts.show(left);
+		void goto('/theater');
 	}
 
 	const lookup = (id: string) => around.lookup?.(id) ?? items.find((one) => one.id === id);
@@ -146,6 +168,8 @@
 		},
 		setState: (id, state, keep) => around.setState?.(id, state, keep),
 		forget: (id) => around.forget?.(id),
+		forgetMany: (ids) =>
+			around.forgetMany ? around.forgetMany(ids) : ids.forEach((id) => around.forget?.(id)),
 		refresh: () => around.refresh?.(),
 		stillBelongs: (item) => around.stillBelongs?.(item) ?? true,
 		showingHidden: () => around.showingHidden?.() ?? false
@@ -171,9 +195,6 @@
 	let deleteOpen = $state(false);
 	let sharing = $state<ShareTarget[]>([]);
 	let shareOpen = $state(false);
-	/* The visibility report, on one file only. */
-	let reaching = $state<ShareTarget | null>(null);
-	let reachOpen = $state(false);
 
 	/* Every list's rows by `pickRow`, so a row wears its card's picture. */
 	const tagRow = (tag: Drawable) => pickRow('tag', tag);
@@ -449,7 +470,7 @@
 		acting = ids;
 		await movable.ensure();
 		if (movable.foldersRead === 'failed') {
-			toasts.show("Sift couldn't read your folders", { tone: 'error' });
+			toasts.show(FOLDERS_UNREAD, { tone: 'error' });
 			return;
 		}
 		if (!movable.possible) {
@@ -503,12 +524,6 @@
 	function askToShare(ids: string[]) {
 		sharing = actions.shareTargets(ids);
 		if (sharing.length > 0) shareOpen = true;
-	}
-
-	/* The report off the sharing panel's own target. */
-	function askAboutReach(ids: string[]) {
-		reaching = actions.shareTargets(ids.slice(0, 1))[0] ?? null;
-		if (reaching) reachOpen = true;
 	}
 
 	function askToDelete(ids: string[]) {
@@ -574,8 +589,8 @@
 		/* The similar-files wall (`likeWall`). */
 		similar: (ids: string[]) => void goto(likeWall(ids[0])),
 		play: (ids: string[]) => playInTurn(ids),
+		theater: (ids: string[]) => openInTheater(ids),
 		share: (ids: string[]) => askToShare(ids),
-		visibility: (ids: string[]) => askAboutReach(ids),
 		hide: (ids: string[]) => void actions.hide(ids, !unhides(ids)),
 		unlock: () => vaultPrompt.ask(),
 		save: (ids: string[]) => void actions.save(ids),
@@ -708,6 +723,7 @@
 						}
 					: null,
 				count: ids.length,
+				pictures: ids.filter(isPicture).length,
 				rating: sharedRating(ids),
 				allHidden: unhides(ids),
 				allLocked: allLocked(ids),
@@ -779,7 +795,6 @@
 />
 
 <ShareDialog bind:open={shareOpen} targets={sharing} onapplied={() => around.selection.clear()} />
-<VisibilityDialog bind:open={reachOpen} target={reaching} />
 
 <!-- What the stash-boxes make of one file, mounted once chosen. -->
 {#if matching}

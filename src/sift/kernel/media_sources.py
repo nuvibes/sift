@@ -6,6 +6,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING
 from zipfile import BadZipFile
@@ -23,10 +24,6 @@ if TYPE_CHECKING:
 
 log = get_logger("sift.kernel.media")
 
-
-#: How long a copy's drive or share may take to say whether the file is there, in seconds. A share
-#: that stopped answering otherwise holds the job, and a thread, for the client's own timeout.
-ANSWER_WITHIN = 20.0
 
 #: How long a job whose copies are all out of reach waits before it looks again, attempt handed back.
 AWAY_WAIT = 600.0
@@ -107,9 +104,8 @@ async def resolve(store: ContentStore, asset_id: str) -> Source:
 async def _answered(store: ContentStore, location: Location) -> Path | str | None:
     """`_where`, `_AWAY` where it stopped answering, or None where the location cannot be used."""
     try:
-        async with asyncio.timeout(ANSWER_WITHIN):
-            return await _where(store, location)
-    except TimeoutError:
+        return await _where(store, location)
+    except lanes.StoppedAnswering:
         log.warning("media.copy_stopped_answering", location_id=location.id)
         return _AWAY
     except (LookupError, ValueError) as exc:
@@ -123,13 +119,18 @@ async def _where(store: ContentStore, location: Location) -> Path | str:
         container = await store.container_path_of(location)
     else:
         container = await store.path_of(location)
-    if await asyncio.to_thread(container.is_file):
+    if await _asked(container, container.is_file):
         return container
     depth = len(PurePosixPath(location.archive_rel_path or location.rel_path).parts)
     root = container.parents[depth - 1] if 0 < depth <= len(container.parents) else None
-    if root is not None and await asyncio.to_thread(root.is_dir):
+    if root is not None and await _asked(root / "any", root.is_dir):
         return _GONE
     return _AWAY
+
+
+async def _asked(path: Path, question: Callable[[], bool]) -> bool:
+    """A yes or no about `path` from its drive or share, given up on as every read of it is."""
+    return await lanes.answer(path, partial(asyncio.to_thread, question))
 
 
 async def _opened(store: ContentStore, location: Location, container: Path) -> Path | None:

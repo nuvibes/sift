@@ -9,6 +9,12 @@ import type { components } from '$lib/api/schema';
 
 export type Entry = components['schemas']['BrowseEntry'];
 
+/** What a chooser's grey press waits for, on the list of folders with none pointed at. */
+export const PICK_A_FOLDER = 'Click a folder in the list to choose it.';
+
+/** The same line once a folder is pointed at: it stays, so the list does not move. */
+export const chosenSays = (name: string): string => `${name} is chosen.`;
+
 export type Listing = components['schemas']['BrowseView'];
 
 export interface Chosen {
@@ -40,6 +46,9 @@ export class Picker {
 	loading = $state(true);
 	failed = $state<string | null>(null);
 
+	/** A folder in the list pointed at without going inside it, as a file dialog highlights one. */
+	highlighted = $state<Entry | null>(null);
+
 	/** The folders ticked to be added, so folders in different places can be chosen together. */
 	chosen = $state<Chosen[]>([]);
 
@@ -60,6 +69,11 @@ export class Picker {
 		return this.breadcrumb.at(-1) ?? null;
 	}
 
+	/** The folder a press of Use takes: the one highlighted, else the one stood in. None on the list. */
+	get target(): Entry | null {
+		return this.highlighted ?? this.selected;
+	}
+
 	/* Standing on the LIST of folders Sift was given, rather than inside one of them. */
 	get atTopLevel(): boolean {
 		return this.breadcrumb.length === 0;
@@ -67,6 +81,8 @@ export class Picker {
 
 	async open(path?: string): Promise<void> {
 		this.loading = true;
+		// A folder pointed at belongs to the listing being left, so nothing is taken from it meanwhile.
+		this.highlighted = null;
 		try {
 			/* The address and what filters it, kept apart. */
 			const query = { scope: this.scope, ...(path ? { path } : {}) };
@@ -110,6 +126,11 @@ export class Picker {
 		if (this.scope === scope) return;
 		this.scope = scope;
 		await this.open();
+	}
+
+	/** Point at a folder in the list without going inside it. */
+	highlight(entry: Entry): void {
+		this.highlighted = entry;
 	}
 
 	/** Choose a file, in a chooser of a file. */

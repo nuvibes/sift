@@ -148,6 +148,9 @@
 	);
 	let testing = $state(false);
 	let testProblem = $state<string | undefined>(undefined);
+	let canceling = $state(false);
+	/* After a Cancel, whether a result was on file to carry on from; null when none was pressed. */
+	let canceled = $state<boolean | null>(null);
 	let applying = $state(false);
 
 	/* The run going's rungs (`progress`, never the result), and whether another can start. */
@@ -173,6 +176,7 @@
 
 	async function measure() {
 		testProblem = undefined;
+		canceled = null;
 		testing = true;
 		try {
 			selfTest = await startSelfTest();
@@ -180,6 +184,23 @@
 		} catch (error) {
 			testProblem = error instanceof Error ? error.message : COPY.measure.cannotStart;
 			testing = false;
+		}
+	}
+
+	/* Activity's own cancel of the run's job, once, then the run read back. */
+	async function cancel(): Promise<void> {
+		const job = selfTest?.job_id;
+		if (!job || canceling) return;
+		canceling = true;
+		testProblem = undefined;
+		try {
+			await api.post(`/jobs/${job}/cancel`);
+			canceled = selfTest?.measured ?? false;
+			await refresh();
+		} catch {
+			testProblem = COPY.measure.cannotCancel;
+		} finally {
+			canceling = false;
 		}
 	}
 
@@ -330,14 +351,13 @@
 		<div class="block" data-testid="self-test">
 			<SectionHeading id={MEASURE_ANCHOR}>{COPY.measure.name}</SectionHeading>
 			<div class="self-test">
-				<!-- While it runs, what helps it; before the first, what waits on it. `measured`, not
-				     `finished`, as rates outlive a restart. -->
-				{#snippet waiting()}
-					{#if selfTest?.running || testing}
-						<span data-testid="self-test-quiet">{COPY.measure.quiet}</span>
-					{:else}
+				<!-- Before a run: what helps it, and before the first, what waits on it. `measured`,
+				     not `finished`, as rates outlive a restart. -->
+				{#snippet before()}
+					{#if !selfTest?.measured}
 						<span data-testid="self-test-unmeasured">{COPY.measure.unmeasured}</span>
 					{/if}
+					<span data-testid="self-test-quiet">{COPY.measure.quiet}</span>
 				{/snippet}
 				<!-- A suggestion as a row: the change at the end, the server's reason folded. Only one
 				     that changes something; the rest are listed under the fold. -->
@@ -370,20 +390,35 @@
 					label={COPY.measure.row}
 					help={COPY.measure.help}
 					disclosure={COPY.measure.about(selfTest.whole_seconds, selfTest.whole_timed)}
-					foot={selfTest.running || testing || !selfTest.measured ? waiting : undefined}
+					foot={selfTest.running || testing ? undefined : before}
 				>
-					<Button
-						tone="secondary"
-						icon="play_arrow"
-						onclick={measure}
-						busy={selfTest.running || testing}
-						disabled={applying || selfTest.running || testing}
-					>
-						{selfTest.finished || selfTest.measured ? COPY.measure.again : COPY.measure.run}
-					</Button>
+					<span class="presses">
+						<Button
+							tone="secondary"
+							icon="play_arrow"
+							onclick={measure}
+							busy={selfTest.running || testing}
+							disabled={applying || selfTest.running || testing}
+						>
+							{selfTest.finished || selfTest.measured ? COPY.measure.again : COPY.measure.run}
+						</Button>
+						{#if (selfTest.running || testing) && selfTest.job_id && !held()}
+							<Button
+								tone="secondary"
+								busy={canceling}
+								disabled={canceling}
+								onclick={() => void cancel()}
+							>
+								{COPY.measure.cancel}
+							</Button>
+						{/if}
+					</span>
 				</LabelledRow>
 
 				<Problem message={testProblem} />
+				{#if canceled !== null && !(selfTest.running || testing)}
+					<p class="verdict" data-testid="self-test-canceled">{COPY.measure.canceled(canceled)}</p>
+				{/if}
 
 				{#if selfTest.running || testing}
 					<!-- The bar is the run's fixed time; the rounds say where in it the run is. -->
@@ -402,9 +437,9 @@
 						<PerformanceWait
 							bar={false}
 							left={selfTest.seconds_left}
-							jobId={held() ? null : selfTest.job_id}
+							read={selfTest}
+							jobId={null}
 							stop="cancel"
-							onstopped={() => void refresh()}
 						/>
 					</div>
 				{/if}
@@ -588,6 +623,13 @@
 	.machine,
 	.block {
 		margin-block-end: var(--space-8);
+	}
+
+	/* Run and, while it goes, Cancel, side by side on the row. */
+	.presses {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-2);
 	}
 
 	.verdict {

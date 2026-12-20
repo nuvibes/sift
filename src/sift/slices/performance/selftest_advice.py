@@ -221,7 +221,7 @@ def recommend_share_reads(
 
 
 ONE_FOR_EVERY_SHARE = (
-    "Automatic reads each share at its own measured number; a number here is used for every share "
+    "Automatic reads each share at its own measured number, while a number here is used for every share "
     "instead."
 )
 SAME_AS_MEASURED = (

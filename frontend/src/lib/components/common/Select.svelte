@@ -1,5 +1,6 @@
 <script lang="ts" module>
 	import type { DesignEntry } from '$lib/design/entry';
+	import { FIRST_FEW } from './first-few';
 
 	export const design = {
 		name: 'Select',
@@ -23,8 +24,10 @@
 	import { strokes } from '$lib/components/player/swipe';
 	import { Select } from 'bits-ui';
 	import Icon from '$lib/components/Icon.svelte';
+	import { counted } from '$lib/entity/entity-counts';
 	import Tooltip from './Tooltip.svelte';
 	import { fromBar } from '$lib/shell/motion.svelte';
+	import { matches } from '$lib/shell/shortcuts';
 	import { untrack, type Snippet } from 'svelte';
 	import type { IconName } from '$lib/design/icons';
 
@@ -36,6 +39,8 @@
 		/** A small second line under the name; it wraps and never widens the list. */
 		note?: string;
 		disabled?: boolean;
+		/** Dimmed and never chosen, yet reached by the keys like any row, so its `note` is read. */
+		unavailable?: boolean;
 		/** A press rather than an answer (`Shuffle again`): it fires `onAction`, never `value`. */
 		action?: boolean;
 		/** Words shown when the row is pointed at, for a label too short to say it (`1x2 (P)`). */
@@ -88,6 +93,8 @@
 		sizeTo?: readonly string[];
 		/** Hang from the top bar, coming out from under it as the Filter panel does. */
 		fromTheBar?: boolean;
+		/** A pin on every row, which the caller keeps and orders by; a key pins the highlighted row. */
+		pins?: { pinned: (value: string) => boolean; toggle: (value: string) => void };
 	}
 
 	let {
@@ -110,6 +117,7 @@
 		onListPointer,
 		preview,
 		optionLabel,
+		pins,
 		searchable,
 		sizeTo = [],
 		fromTheBar = false
@@ -125,6 +133,24 @@
 	const heading = $derived(
 		label ?? (trigger as HTMLButtonElement | null)?.labels?.[0]?.textContent?.trim() ?? ''
 	);
+
+	/* Named by its label and then its answer, so a reader says what it holds; a field's own label
+	 * is found through the trigger and given an id when it has none. */
+	const uid = $props.id();
+	const nameId = `${uid}-name`;
+	const valueId = `${uid}-value`;
+	let namedBy = $state<string | undefined>(undefined);
+	$effect(() => {
+		if (label !== undefined) {
+			namedBy = `${nameId} ${valueId}`;
+			return;
+		}
+		const labels = [...((trigger as HTMLButtonElement | null)?.labels ?? [])];
+		namedBy =
+			labels.length === 0
+				? undefined
+				: [...labels.map((one, at) => (one.id ||= `${uid}-label-${at}`)), valueId].join(' ');
+	});
 
 	/* The opening tap must not also choose a row (`menu-touch.ts`). */
 	const sheet = sheetPresses();
@@ -160,13 +186,24 @@
 	const inward = $derived(options.map((o) => (o.value === '' ? { ...o, value: NOTHING } : o)));
 	/* Typed into the box while open; cleared on close. */
 	let typed = $state('');
+	/* How many never-chosen rows are shown, stepped by "Show N more"; folded again on close. Typing
+	 * searches every row. */
+	let unfolded = $state(FIRST_FEW);
+	const MORE = 'show more of this list';
+	const folded = $derived.by(() => {
+		let seen = 0;
+		const rows = inward.filter((one) => !one.unavailable || ++seen <= unfolded);
+		return { rows, hidden: Math.max(0, seen - unfolded) };
+	});
 	const listed = $derived(
 		typed.trim() === ''
-			? inward
+			? folded.rows
 			: inward.filter((one) =>
 					one.label.toLocaleLowerCase().includes(typed.trim().toLocaleLowerCase())
 				)
 	);
+	/** What the "Show N more" row will reveal, or 0 when it is not drawn. */
+	const reveals = $derived(typed.trim() === '' ? Math.min(FIRST_FEW, folded.hidden) : 0);
 	const shown = $derived(value === '' && answerable ? NOTHING : value);
 	/** Whether the filtering box is drawn: the length of the list, unless a caller said not to. */
 	const narrowing = $derived(searchable !== false && options.length > NARROW_PAST);
@@ -182,8 +219,49 @@
 		)
 	);
 
+	/** The rows that can be read and never chosen, by value. See `unavailable` on an option. */
+	const closed = $derived(
+		new Set(options.filter((one) => one.unavailable).map((one) => one.value))
+	);
+
+	/** The value of the row bits-ui highlights inside `list`, if any. */
+	function highlightedIn(list: ParentNode | null | undefined): string | null {
+		return (
+			list?.querySelector('[data-highlighted][data-value]')?.getAttribute('data-value') ?? null
+		);
+	}
+
+	/** Enter or Space on a row that is never chosen leaves the list open on it, whoever has focus;
+	 * on "Show N more" it also shows them. */
+	function heldOpen(event: KeyboardEvent, value: string | null): boolean {
+		if (value === null || (!closed.has(value) && value !== MORE)) return false;
+		if (event.key !== 'Enter' && event.key !== ' ') return false;
+		event.preventDefault();
+		event.stopImmediatePropagation();
+		if (value === MORE) unfolded += FIRST_FEW;
+		return true;
+	}
+
+	/** The keys on the trigger while its list is open: the list is found by the trigger's own link. */
+	function triggerKey(event: KeyboardEvent): void {
+		if (!open || (closed.size === 0 && reveals === 0)) return;
+		const list = document.getElementById(trigger?.getAttribute('aria-controls') ?? '');
+		heldOpen(event, highlightedIn(list));
+	}
+
+	/** The pin key on the open list: it pins the row bits-ui highlights, and chooses nothing. */
+	function pinKey(event: KeyboardEvent): void {
+		const value = highlightedIn(event.currentTarget as HTMLElement);
+		if (value == null || heldOpen(event, value)) return;
+		if (!pins || closed.has(value) || value === MORE || !matches(event, 'select.pin')) return;
+		event.preventDefault();
+		event.stopPropagation();
+		pins.toggle(value);
+	}
+
 	/* Every pick arrives here (click, Enter, typeahead), so action rows work from the keyboard. */
 	function chose(next: string): void {
+		if (closed.has(next) || next === MORE) return;
 		/* A press never becomes the value, so the row can be pressed again. */
 		if (acting.has(next)) {
 			onAction?.(next === NOTHING ? '' : next);
@@ -209,16 +287,23 @@
 			pointerDriven = false;
 			trigger?.blur();
 		}
-		if (!open) typed = '';
+		if (!open) {
+			typed = '';
+			unfolded = FIRST_FEW;
+		}
 		onOpenChange?.(open);
 	}}
 >
+	<!-- The label's words for the trigger's name; never drawn. -->
+	{#if label !== undefined}<span id={nameId} hidden>{label}</span>{/if}
 	<Select.Trigger
 		{id}
 		bind:ref={trigger}
 		onpointerdown={() => (pointerDriven = true)}
+		onkeydowncapture={triggerKey}
 		class={`ui-select ${klass ?? ''}`}
 		aria-label={label}
+		aria-labelledby={namedBy}
 		aria-describedby={describedBy}
 		aria-invalid={invalid || undefined}
 		data-invalid={invalid ? '' : undefined}
@@ -226,7 +311,7 @@
 		{#if icon}
 			<Icon name={icon} size={18} />
 			<!-- Announced, not drawn. -->
-			<span class="ui-select-said"><Select.Value {placeholder} /></span>
+			<span class="ui-select-said" id={valueId}><Select.Value {placeholder} /></span>
 		{:else}
 			<!-- The chosen row's mark on the trigger, by the list's own snippet, where one is given. -->
 			{#if preview && chosen}
@@ -234,7 +319,7 @@
 			{/if}
 			<span class="ui-select-answers">
 				<!-- The chosen option's words as the caller draws them, else the primitive's. -->
-				<span class="ui-select-value">
+				<span class="ui-select-value" id={valueId}>
 					{#if optionLabel && chosen}
 						{@render optionLabel(chosen)}
 					{:else}
@@ -272,6 +357,7 @@
 			DRESSED BY: .menu-sheet (ContextMenu styles the sheet every menu is at a phone width)
 			DRESSED BY: .menu-sheet-head (ContextMenu styles the sheet's head beside the sheet) -->
 			<Select.ContentStatic
+				onkeydowncapture={pinKey}
 				class="ui-select-content ui-menu menu-sheet"
 				onpointerdowncapture={sheet.down}
 				onpointerupcapture={sheet.up}
@@ -290,6 +376,7 @@
 			<!-- Held in the document so it can be seen going back under the bar. -->
 			<Select.Content
 				forceMount
+				onkeydowncapture={pinKey}
 				class="ui-select-content from-bar"
 				sideOffset={6}
 				onmouseenter={() => onListPointer?.(true)}
@@ -307,6 +394,7 @@
 			</Select.Content>
 		{:else}
 			<Select.Content
+				onkeydowncapture={pinKey}
 				class="ui-select-content"
 				sideOffset={6}
 				onmouseenter={() => onListPointer?.(true)}
@@ -336,6 +424,27 @@
 		{/if}
 	</span>
 	{#if selected}<Icon name="check" size={16} />{/if}
+	{#if pins && !option.unavailable}
+		{@const pinned = pins.pinned(option.value)}
+		<!-- A mouse's way to the pin; the keyboard's is `select.pin` on the highlighted row, so the
+		     option stays one control and a press here never also chooses it. -->
+		<Tooltip label={pinned ? 'Unpin' : 'Pin to the top'} placement="right">
+			<span
+				class="ui-select-pin"
+				class:pinned
+				aria-hidden="true"
+				onpointerdown={(event) => event.stopPropagation()}
+				onpointerup={(event) => event.stopPropagation()}
+				onclick={(event) => {
+					event.preventDefault();
+					event.stopPropagation();
+					pins.toggle(option.value);
+				}}
+			>
+				<Icon name={pinned ? 'keep' : 'keep_off'} size={16} filled={pinned} />
+			</span>
+		</Tooltip>
+	{/if}
 {/snippet}
 
 <!-- The list itself, drawn in the floating box or in a phone's sheet. -->
@@ -363,6 +472,11 @@
 					value={option.value}
 					label={option.label}
 					disabled={option.disabled}
+					aria-disabled={option.unavailable || undefined}
+					data-unavailable={option.unavailable || undefined}
+					onpointerup={(event: PointerEvent) => {
+						if (option.unavailable) event.preventDefault();
+					}}
 					class="ui-select-item"
 				>
 					{#snippet children({ selected, highlighted })}
@@ -383,6 +497,20 @@
 					{/snippet}
 				</Select.Item>
 			{/each}
+			{#if reveals > 0}
+				<!-- A row, so the keys reach it; a press shows the next few and the list stays open. -->
+				<Select.Item
+					value={MORE}
+					label="Show {counted(reveals)} more"
+					onpointerup={(event: PointerEvent) => {
+						event.preventDefault();
+						unfolded += FIRST_FEW;
+					}}
+					class="ui-select-item ui-select-more"
+				>
+					Show {counted(reveals)} more
+				</Select.Item>
+			{/if}
 			{#if narrowing && listed.length === 0}
 				<p class="ui-select-none">Nothing is called that</p>
 			{/if}
@@ -397,6 +525,33 @@
 		flex: none;
 		align-items: center;
 		color: var(--sift-ink-2);
+	}
+
+	/* Quiet until pointed at or pinned, so an unpinned list reads as before. */
+	.ui-select-pin {
+		display: inline-flex;
+		flex: none;
+		margin-inline-start: auto;
+		border-radius: var(--radius-sm);
+		color: var(--sift-ink-3);
+		opacity: 0;
+		cursor: pointer;
+	}
+
+	:global(.ui-select-item:hover) .ui-select-pin,
+	:global(.ui-select-item[data-highlighted]) .ui-select-pin,
+	.ui-select-pin.pinned {
+		opacity: 1;
+	}
+
+	.ui-select-pin.pinned {
+		color: var(--foreground);
+	}
+
+	/* A press of its own inside the row, so it steps a ground of its own. */
+	.ui-select-pin:hover {
+		color: var(--foreground);
+		background-color: color-mix(in srgb, currentColor var(--layer-hover), transparent);
 	}
 
 	/* Read out, never drawn, so not `display: none`. */
@@ -552,7 +707,8 @@
 	}
 
 	/* The one disabled strength, as every control takes it. */
-	:global(.ui-select-item[data-disabled]) {
+	:global(.ui-select-item[data-disabled]),
+	:global(.ui-select-item[data-unavailable]) {
 		opacity: var(--disabled-opacity);
 		cursor: default;
 	}
@@ -601,6 +757,12 @@
 		padding: var(--space-2);
 		margin-block-end: var(--space-1);
 		border-block-end: 1px solid var(--sift-line);
+	}
+
+	/* A footnote to the list, quieter than its answers. */
+	:global(.ui-select-more) {
+		color: var(--sift-ink-2);
+		font: var(--text-body-sm);
 	}
 
 	.ui-select-none {

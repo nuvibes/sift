@@ -28,9 +28,9 @@ _MESSAGE_JOB_MEMORY_LIMIT = 10
 _NO_MEMORY_STATUS = 0xC0000017
 
 
-def _kill_on_close_limits(memory_limit: int | None = None, processes: int | None = None) -> Any:
-    """`JOBOBJECT_EXTENDED_LIMIT_INFORMATION` with `KILL_ON_JOB_CLOSE` set, and the memory limit
-    and the most processes the job may hold together with it when there are such."""
+@cache
+def _extended_limits() -> Any:
+    """`JOBOBJECT_EXTENDED_LIMIT_INFORMATION`: a job's limits, set, and its peaks, read back."""
     import ctypes
     from ctypes import wintypes
 
@@ -70,7 +70,13 @@ def _kill_on_close_limits(memory_limit: int | None = None, processes: int | None
             ("PeakJobMemoryUsed", ctypes.c_size_t),
         )
 
-    limits = Extended()
+    return Extended
+
+
+def _kill_on_close_limits(memory_limit: int | None = None, processes: int | None = None) -> Any:
+    """`JOBOBJECT_EXTENDED_LIMIT_INFORMATION` with `KILL_ON_JOB_CLOSE` set, and the memory limit
+    and the most processes the job may hold together with it when there are such."""
+    limits = _extended_limits()()
     limits.BasicLimitInformation.LimitFlags = _KILL_ON_JOB_CLOSE
     if memory_limit is not None:
         limits.BasicLimitInformation.LimitFlags |= _JOB_MEMORY
@@ -233,6 +239,18 @@ def _job_time(api: Any, job: int) -> int:
     ):
         return 0
     return int(info.TotalUserTime + info.TotalKernelTime)
+
+
+def _job_peak(api: Any, job: int) -> int | None:
+    """The most memory the job's processes committed together, in bytes; None when unreadable."""
+    import ctypes
+
+    info = _extended_limits()()
+    if not api.QueryInformationJobObject(
+        job, _EXTENDED_LIMIT_INFORMATION, ctypes.byref(info), ctypes.sizeof(info), None
+    ):
+        return None
+    return int(info.PeakJobMemoryUsed)
 
 
 def _job_ids(api: Any, job: int) -> list[int]:

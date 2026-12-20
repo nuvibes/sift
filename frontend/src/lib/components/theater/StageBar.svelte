@@ -13,6 +13,10 @@
 		quiet?: boolean;
 		tall?: number;
 		room?: number;
+		wide?: number;
+		/** Kept clear at one end for something standing beside the bar; the bar moves over by half. */
+		aside?: number;
+		asideAt?: 'start' | 'end';
 		/** The picker first: "to what" before "do this". */
 		lead?: Snippet;
 		overLead?: Snippet;
@@ -27,8 +31,19 @@
 		children,
 		quiet = false,
 		tall = $bindable(0),
-		room = $bindable(0)
+		room = $bindable(0),
+		wide = $bindable(0),
+		aside = 0,
+		asideAt = 'start'
 	}: Props = $props();
+
+	/* The gap between the two is the bar's own token. */
+	const asideRoom = $derived(aside > 0 ? `calc(${aside}px + var(--space-3))` : '0px');
+
+	/* A shut bar is no width, whatever it last measured. */
+	$effect(() => {
+		if (!open) wide = 0;
+	});
 
 	let bar = $state<HTMLElement | null>(null);
 	let widest = $state(0);
@@ -45,13 +60,17 @@
 </script>
 
 {#if open}
-	<div class="widest" aria-hidden="true" bind:clientWidth={widest}></div>
+	<div class="widest" aria-hidden="true" bind:clientWidth={widest} style:--aside={asideRoom}></div>
 	<!-- A region, not a dialog: nothing is trapped. -->
 	<div
 		bind:this={bar}
 		class="stage-bar"
 		class:led={lead !== undefined}
+		class:aside-start={aside > 0 && asideAt === 'start'}
+		class:aside-end={aside > 0 && asideAt === 'end'}
+		style:--aside={asideRoom}
 		bind:offsetHeight={tall}
+		bind:offsetWidth={wide}
 		class:quiet
 		role="region"
 		aria-label={label}
@@ -74,7 +93,7 @@
 	.stage-bar {
 		position: absolute;
 		inset-block-end: var(--space-4);
-		inset-inline-start: 50%;
+		inset-inline-start: calc(50% + var(--shift, 0px));
 		translate: -50% 0;
 		z-index: var(--z-bar);
 		display: grid;
@@ -82,7 +101,7 @@
 		grid-template-rows: [scrubber] auto [transport] auto;
 		column-gap: var(--space-3);
 		inline-size: max-content;
-		max-inline-size: calc(100% - var(--space-8));
+		max-inline-size: calc(100% - var(--space-8) - var(--aside));
 		padding: var(--space-2) var(--space-3);
 		border: 1px solid var(--sift-line);
 		border-radius: var(--radius-xl);
@@ -91,12 +110,25 @@
 		backdrop-filter: blur(var(--blur-glass));
 		transition:
 			translate var(--dur-slow) var(--ease),
-			opacity var(--dur-slow) var(--ease);
+			opacity var(--dur-slow) var(--ease),
+			inset-inline-start var(--dur-base) var(--ease);
+	}
+
+	.aside-start {
+		--shift: calc(var(--aside) / 2);
+	}
+
+	.aside-end {
+		--shift: calc(var(--aside) / -2);
+	}
+
+	:global(:root[data-motion='reduce']) .stage-bar {
+		transition: none;
 	}
 
 	.widest {
 		position: absolute;
-		inset-inline: calc(var(--space-8) / 2);
+		inset-inline: calc(var(--space-8) / 2 + var(--aside) / 2);
 		inset-block-end: 0;
 		block-size: 0;
 		visibility: hidden;

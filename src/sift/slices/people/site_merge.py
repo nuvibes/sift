@@ -150,13 +150,25 @@ SELECT COUNT(DISTINCT au.asset_id) AS n
 # --- the site's own row -------------------------------------------------------------------------
 
 #: What the site going knew that the survivor lacks; `parent_id` sets the order (`_one_into`).
-_FILL_BLANKS_FROM = """
-UPDATE sites
-   SET kind      = COALESCE(kind,      (SELECT kind      FROM sites WHERE id = :losing)),
-       notes     = COALESCE(notes,     (SELECT notes     FROM sites WHERE id = :losing)),
-       parent_id = COALESCE(parent_id, (SELECT parent_id FROM sites WHERE id = :losing))
- WHERE id = :keeping
-"""
+#: A statement a column, each writing only where it fills a blank: a parent written again, even
+#: unchanged, counts every file of the survivor again.
+_FILL_BLANKS_FROM: tuple[str, ...] = (
+    """
+UPDATE sites SET kind = (SELECT kind FROM sites WHERE id = :losing)
+ WHERE id = :keeping AND kind IS NULL
+   AND (SELECT kind FROM sites WHERE id = :losing) IS NOT NULL
+""",
+    """
+UPDATE sites SET notes = (SELECT notes FROM sites WHERE id = :losing)
+ WHERE id = :keeping AND notes IS NULL
+   AND (SELECT notes FROM sites WHERE id = :losing) IS NOT NULL
+""",
+    """
+UPDATE sites SET parent_id = (SELECT parent_id FROM sites WHERE id = :losing)
+ WHERE id = :keeping AND parent_id IS NULL
+   AND (SELECT parent_id FROM sites WHERE id = :losing) IS NOT NULL
+""",
+)
 
 #: The cover, its frame and `cover_by_default` moved as one set, and only onto a survivor with none.
 _TAKE_COVER_FROM = """
@@ -448,7 +460,8 @@ async def _one_into(
     await connection.execute(_MOVE_CONNECTION, (keeping, losing))
     # Labels, then the survivor's row, then any self-parent those made.
     await connection.execute(_REPARENT_CHILDREN, (keeping, losing))
-    await connection.execute(_FILL_BLANKS_FROM, where)
+    for fill in _FILL_BLANKS_FROM:
+        await connection.execute(fill, where)
     await connection.execute(_CLEAR_SELF_PARENT, (keeping, keeping))
     # Stores naming a Site by id and kind: the person merge's list (`kernel/access/merged.py`).
     await follow(connection, kind="site", losing=losing, keeping=keeping, name=name)
@@ -471,6 +484,36 @@ async def merge_many(
     """Fold several sites into one, in one transaction; `BothHaveALogin` is checked for the whole set
     first.
     """
+    ready = await prepare(database, access, losing=losing, keeping=keeping)
+    if ready is None:
+        return None
+    async with telling(database, EVERY_ADMIN, About.LIBRARY) as connection:
+        for one in ready.going:
+            name = ready.names[one]
+            if not await _one_into(connection, losing=one, keeping=keeping, name=name):
+                # Raising rolls the whole set back; returning would commit part of it.
+                raise _PartialMerge(one)
+        await record_merged(connection, ready, keeping=keeping, actor=actor)
+
+    log.info("sites.merged_many", sites=len(ready.going), files=ready.weighed.files)
+    return ready.weighed
+
+
+@dataclass(frozen=True, slots=True)
+class Prepared:
+    """A merge weighed and ready to write: which Sites go, in fold order, and what each brings."""
+
+    going: tuple[str, ...]
+    weighed: Weighed
+    names: dict[str, str]
+    brought: dict[str, str]
+
+
+async def prepare(
+    database: Database, access: Repository, *, losing: Sequence[str], keeping: str
+) -> Prepared | None:
+    """Weigh a merge, refuse two logins, and forget the grants of the Sites going; None where an
+    id names nothing."""
     going = [one for one in dict.fromkeys(losing) if one != keeping]
     if not going:
         return None
@@ -494,24 +537,23 @@ async def merge_many(
     brought = await _what_each_brings(database, going=going, keeping=keeping)
     if brought is None:  # pragma: no cover (weighed above resolved every one of them)
         return None
+    return Prepared(going=tuple(going), weighed=weighed, names=names, brought=brought)
 
-    async with telling(database, EVERY_ADMIN, About.LIBRARY) as connection:
-        for one in going:
-            if not await _one_into(connection, losing=one, keeping=keeping, name=names[one]):
-                # Raising rolls the whole set back; returning would commit part of it.
-                raise _PartialMerge(one)
-            # The site that went is the subject; what came over rides in the payload.
-            await record_event(
-                connection,
-                actor=actor,
-                verb="merged",
-                subject=Subject(kind="site", id=one, name=names[one]),
-                object=Object(kind="site", id=keeping, name=weighed.into_name),
-                payload=brought[one],
-            )
 
-    log.info("sites.merged_many", sites=len(going), files=weighed.files)
-    return weighed
+async def record_merged(
+    connection: Connection, ready: Prepared, *, keeping: str, actor: Actor
+) -> None:
+    """One event per Site folded in: the Site that went is the subject, and what came over rides
+    in the payload."""
+    for one in ready.going:
+        await record_event(
+            connection,
+            actor=actor,
+            verb="merged",
+            subject=Subject(kind="site", id=one, name=ready.names[one]),
+            object=Object(kind="site", id=keeping, name=ready.weighed.into_name),
+            payload=ready.brought[one],
+        )
 
 
 async def _names_of(database: Database, going: Sequence[str]) -> dict[str, str] | None:

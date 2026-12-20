@@ -417,6 +417,26 @@ describe('the panel the row drops open', () => {
 
 		expect(host?.querySelector('.bar-panel')).not.toBeNull();
 	});
+
+	it("holds the chips' row open while it is open, so the first pick moves nothing", async () => {
+		/* jsdom lays nothing out, so what is asserted is the fold the row's height keys on: the
+		   same before the first pick and once its chip is drawn. */
+		const row = () => [
+			host?.querySelector('.bar-fold')?.className,
+			host?.querySelector('.bar')?.className
+		];
+		draw();
+		await openPanel();
+		const before = row();
+		unmount(drawn!);
+		host?.remove();
+
+		draw('?tags=runway');
+		await openPanel();
+
+		expect(before[0]).not.toContain('folded');
+		expect(row()).toEqual(before);
+	});
 });
 
 /*
@@ -1500,6 +1520,44 @@ describe('the words a wall is searched by', () => {
 	it('draws no second chip for `q` words where the wall names none of its own', () => {
 		draw('?called=dusk');
 		expect(barChips().some((chip) => chip.startsWith('words:'))).toBe(false);
+	});
+
+	it("leaves a wall of people's typed words to its own field: no chip, and the bar stays down", async () => {
+		vi.mocked(api.get).mockImplementationOnce(async () => ({
+			text: 'mel',
+			clauses: [],
+			terms: {},
+			problems: []
+		}));
+		drawOverPeople('?q=mel');
+		for (let turn = 0; turn < 4; turn += 1) await Promise.resolve();
+		flushSync();
+
+		expect(barChips().some((chip) => chip.startsWith('words:'))).toBe(false);
+		expect(
+			host?.querySelector('.bar-fold.folded'),
+			'the typed words dropped the bar'
+		).not.toBeNull();
+	});
+
+	it("keeps a wall of people's typed words when its filters are cleared", async () => {
+		vi.mocked(api.get).mockImplementationOnce(async () => ({
+			text: 'mel',
+			clauses: [],
+			terms: {},
+			problems: []
+		}));
+		drawOverPeople('?q=mel&hair_color=RED');
+		for (let turn = 0; turn < 4; turn += 1) await Promise.resolve();
+		flushSync();
+		[...(host?.querySelectorAll<HTMLButtonElement>('button') ?? [])]
+			.find((one) => one.textContent?.trim() === 'Clear all')
+			?.click();
+		flushSync();
+
+		const went = new URL(held.gone.at(-1) ?? '', 'http://x');
+		expect(went.searchParams.get('hair_color')).toBeNull();
+		expect(went.searchParams.get('q')).toBe('mel');
 	});
 
 	it('takes the typed words off `q` with their cross, keeping every clause', async () => {

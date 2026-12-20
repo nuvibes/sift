@@ -5,6 +5,8 @@ import type { components } from '$lib/api/schema';
 
 /** What a mark's tooltip ends with, because a mark that can be pressed says so. */
 export const CLICK_THROUGH = 'Press to see what decides this.';
+/** The same press, at the end of a Hint's one sentence. */
+const CLICK_THROUGH_AFTER = '\u2014 press to see what decides this.';
 
 /* What each answer means, as the tooltip's sentence after the status word. */
 const SHARED_WORDS = 'guests you chose can see this';
@@ -28,6 +30,13 @@ export const HIDDEN_WORDS = `${HIDDEN_VERB} ${HIDDEN_REST}`;
 /** The same fact as a sentence that stands on its own. */
 export const HIDDEN_EXPLAINS = 'Visible to you only when you unhide with your PIN.';
 
+/** Hidden as a Hint's sentence on a mark that can be pressed. */
+export const HIDDEN_HINT = `${HIDDEN_EXPLAINS.replace(/\.$/, '')} ${CLICK_THROUGH_AFTER}`;
+
+/** Said where a guest is created and where one is shared with: one sign-in is one audience. */
+export const ONE_GUEST_EACH =
+	"Give each person their own guest, because people using the same guest see and control each other's players.";
+
 type MarkKind = 'shared' | 'restricted' | 'both';
 
 export interface Mark {
@@ -43,6 +52,8 @@ export interface Mark {
 	rest: string;
 	/** The mark as one plain sentence, for an accessible name, which cannot be two elements. */
 	words: string;
+	/** The Hint's one sentence under the status word, ending with what a press does. */
+	sentence: string;
 }
 
 type MarkFacts = Partial<
@@ -87,7 +98,8 @@ export function markFor(facts: MarkFacts, { file = false } = {}): Mark | null {
 		// An em dash between the status word and its sentence, the one mark the words on screen use
 		// for a pause (`COUNTS_SEPARATOR` in `entity-counts`).
 		rest: `\u2014 ${said}, ${switchedAt}. ${CLICK_THROUGH}`,
-		words: `${name}, ${switchedAt}`
+		words: `${name}, ${switchedAt}`,
+		sentence: `${said.charAt(0).toUpperCase()}${said.slice(1)}, ${switchedAt} ${CLICK_THROUGH_AFTER}`
 	});
 
 	if (shared && restricted)

@@ -685,85 +685,20 @@ async def test_where_a_grant_was_made_is_answered_for_every_kind_of_object(
     assert await access.grant_sources(ObjectType.FOLDER, None) == []
 
 
-async def test_an_entity_s_reach_is_explained_through_the_files_under_it(
+async def test_an_entity_is_seen_through_a_file_under_it_with_nothing_said_about_it(
     access: Repository, actors: Actors, world: World, temp_db: Database
 ) -> None:
-    """The gap the reach report leaves, and the read that closes it.
-
-    A person is on a guest's wall because ONE file under her can be reached, and what let that file
-    through was said about the folder it sits in. So the yes is true and there is no grant naming
-    the person to put beside it, which is the state this asserts first, because a read that
-    explained a yes nobody could get would be explaining the wrong thing.
-    """
+    """A share on the folder puts a person on a guest's wall, though no grant names the person."""
     await temp_db.execute(
         "INSERT INTO asset_people (asset_id, person_id) VALUES (?, ?)",
         (world.twin, world.person),
     )
+    assert world.person not in await access.visible_people(actors.guest, [world.person])
+
     await access.grant(ObjectType.FOLDER, world.leaf, actors.guest.id, Effect.SHARE)
 
-    # The state: a true yes, and nothing said about the person to explain it with.
-    reaches = await access.reach_of(ObjectType.PERSON, world.person)
-    assert {one.user_id: one.sees for one in reaches}[actors.guest.id] is True
+    assert world.person in await access.visible_people(actors.guest, [world.person])
     assert await access.grant_sources(ObjectType.PERSON, world.person) == []
-
-    explained = await access.reach_through_files(ObjectType.PERSON, world.person, actors.guest.id)
-    # Both of her files sit in the shared folder, so one reason covers both, which is the whole
-    # shape of the answer: reasons, not files.
-    assert [
-        (one.source_type, one.source_id, one.source_name, one.files) for one in explained.reasons
-    ] == [(ObjectType.FOLDER, world.leaf, "leaf", 2)]
-    assert (explained.files, explained.complete) == (2, True)
-
-
-async def test_the_explanation_says_how_much_of_the_entity_it_looked_at(
-    access: Repository, actors: Actors, world: World, temp_db: Database
-) -> None:
-    """A count under a ceiling is only readable beside the number it is out of.
-
-    The ceiling is what makes this its own read rather than something the reach report works out
-    for every user together, so the answer carries what it saw. A reason found in a page is a
-    true reason; a page reported as a total would be a number that means one thing on a person with
-    three files and another on a person with three thousand.
-    """
-    await temp_db.execute(
-        "INSERT INTO asset_people (asset_id, person_id) VALUES (?, ?)",
-        (world.twin, world.person),
-    )
-    await access.grant(ObjectType.FOLDER, world.leaf, actors.guest.id, Effect.SHARE)
-
-    partial = await access.reach_through_files(
-        ObjectType.PERSON, world.person, actors.guest.id, ceiling=1
-    )
-    assert (partial.files, partial.complete) == (1, False)
-    assert [one.files for one in partial.reasons] == [1]
-
-
-async def test_a_reach_explanation_has_nothing_to_add_where_the_chain_is_already_whole(
-    access: Repository, actors: Actors, world: World, temp_db: Database
-) -> None:
-    """The three physical kinds, a user with no reach, and an id that is not one.
-
-    A file, a folder and a library each have a chain of their own that `grant_sources` gives whole,
-    so this is a question with nothing to add to them rather than one with a different answer. An
-    user that can reach nothing under the entity has no page and therefore no reasons, and that
-    is a complete answer rather than a truncated one.
-    """
-    await access.grant(ObjectType.FOLDER, world.leaf, actors.guest.id, Effect.SHARE)
-
-    for object_type, object_id in (
-        (ObjectType.ITEM, world.solo),
-        (ObjectType.FOLDER, world.leaf),
-        (ObjectType.ROOT, world.root),
-    ):
-        whole = await access.reach_through_files(object_type, object_id, actors.guest.id)
-        assert (whole.reasons, whole.files, whole.complete) == ((), 0, True)
-
-    stranger = await create_user(temp_db, Role.GUEST)
-    unreached = await access.reach_through_files(ObjectType.PERSON, world.person, stranger.id)
-    assert (unreached.reasons, unreached.files, unreached.complete) == ((), 0, True)
-
-    junk = await access.reach_through_files(ObjectType.PERSON, world.person, "not-an-id")
-    assert junk.reasons == ()
 
 
 async def test_what_is_hiding_something_is_nothing_when_there_is_nothing_to_ask_about(
@@ -1007,6 +942,30 @@ def _expected(asset: str, grants: list[tuple[str, Effect]]) -> bool:
     return any(Effect.SHARE in held.get(name, set()) for chain in _CHAINS[asset] for name in chain)
 
 
+#: A database at this build's schema, as its files' bytes: made by the first example and written
+#: out for each later one, so an example pays for its own rows and not for every schema step.
+_MADE: dict[str, bytes] = {}
+
+
+async def _a_library_of_its_own(directory: str) -> Database:
+    home = Path(directory)
+    if not _MADE:
+        first = Database(home / "prop.sqlite3")
+        await first.connect()
+        try:
+            await first.initialize_schema()
+        finally:
+            await first.close()
+        _MADE.update(
+            {one.name: one.read_bytes() for one in home.iterdir() if not one.name.endswith("-shm")}
+        )
+    for name, content in _MADE.items():
+        (home / name).write_bytes(content)
+    database = Database(home / "prop.sqlite3")
+    await database.connect()
+    return database
+
+
 @given(
     asset=st.sampled_from(["solo", "twin", "loose"]),
     grants=st.lists(
@@ -1027,8 +986,7 @@ async def test_the_resolver_agrees_with_the_rule_on_any_set_of_grants(
     that accumulates grants across examples stops testing what it says it does.
     """
     with tempfile.TemporaryDirectory() as directory:
-        database = Database(Path(directory) / "prop.sqlite3")
-        await database.connect()
+        database = await _a_library_of_its_own(directory)
         try:
             await database.initialize_schema()
             access = Repository(database, ContentStore(database, _prop_settings(directory)))

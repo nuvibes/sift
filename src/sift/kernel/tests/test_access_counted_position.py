@@ -100,7 +100,6 @@ async def test_a_counted_place_is_the_ranked_place(
     await _marked(temp_db, files, actors.admin.id)
     await _marked(temp_db, files[3:], actors.guest.id)
     every = [str(row["id"]) for row in await temp_db.fetch_all("SELECT id FROM assets")]
-    monkeypatch.setattr(read_file_positions, "_FIRST_CAP", 2)
 
     async def ranked(**asked: Any) -> int | None:
         with monkeypatch.context() as patched:
@@ -168,10 +167,10 @@ async def test_a_counted_place_reads_no_window(
         # files off their moments' index: neither walks the library in another order.
         for order in [*sorted(SEEKABLE_SORTS - {"random"}), "id_desc", "id_asc"]:
             raw = library_before_query(order)
-            assert raw is not None, order
             plan = _plan(connection, raw, {"after_key": 0, "after_id": files[0], "cap": 9})
             assert "TEMP B-TREE" not in plan and ("INDEX" in plan or "PRIMARY KEY" in plan), plan
-        assert library_before_query("random") is None
+        with pytest.raises(ValueError, match="random"):
+            library_before_query("random")
         edited = edited_before_query("1")
         plan = _plan(
             connection,
@@ -273,11 +272,7 @@ async def test_the_rows_counted_after_a_file_do_not_grow_with_the_files_before_i
 
 
 async def test_a_place_near_the_top_costs_the_same_however_many_files_follow(
-    access: Repository,
-    actors: Actors,
-    world: World,
-    temp_db: Database,
-    monkeypatch: pytest.MonkeyPatch,
+    access: Repository, actors: Actors, world: World, temp_db: Database
 ) -> None:
     """Counted from the nearer end: a file at the top of a wall reads as many rows at two sizes of
     the files after it, for a seekable sort and for one led by the viewer's own key."""
@@ -288,7 +283,6 @@ async def test_a_place_near_the_top_costs_the_same_however_many_files_follow(
     await temp_db.execute(
         "INSERT OR REPLACE INTO asset_edits (asset_id, edited_at) VALUES (?, 9999999999)", (top,)
     )
-    monkeypatch.setattr(read_file_positions, "_FIRST_CAP", 4)
     steps: list[int] = []
     for _size in range(2):
         for _index in range(80):
@@ -310,3 +304,17 @@ async def test_a_place_near_the_top_costs_the_same_however_many_files_follow(
             heard.connection.close()
         steps.append(counted)
     assert files and steps[0] == steps[1], steps
+
+
+def test_every_order_counted_off_the_library_is_walked_on_an_index() -> None:
+    """A place is counted off the library's own index for every seekable order and every keyed
+    sort's rest: an order with no such walk is refused rather than counted some slower way."""
+    for order in {*SEEKABLE_SORTS - {"random"}, *(rest for _, rest in KEYED_FIRST.values())}:
+        assert library_before_query(order) and library_before_query(order, before=False), order
+
+
+def test_no_row_numbers_are_no_rows() -> None:
+    """A vault the kept count says holds files and whose rows are gone reads as none held."""
+    for row in (None, {"row_numbers": None}, {"row_numbers": ""}):
+        assert read_file_positions._row_numbers(cast(Any, row)).size == 0
+    assert read_file_positions._row_numbers(cast(Any, {"row_numbers": "3,1"})).tolist() == [3, 1]

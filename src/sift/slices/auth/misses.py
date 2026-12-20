@@ -14,10 +14,13 @@ _HOUR = 3600
 KEEP_SECONDS = 30 * 24 * _HOUR
 #: How far back the admin is told.
 SHOWN_SECONDS = 7 * 24 * _HOUR
+#: How long a sign-in stopped where the code is asked may take to give it before it is counted.
+STOPPED_SECONDS = 600
 
 _COUNT = """
-INSERT INTO failed_sign_ins (hour, outside, password_right, tries, last_at) VALUES (?, ?, ?, 1, ?)
-ON CONFLICT(hour, outside, password_right) DO UPDATE SET tries = tries + 1, last_at = excluded.last_at
+INSERT INTO failed_sign_ins (hour, outside, password_right, tries, last_at) VALUES (?, ?, ?, ?, ?)
+ON CONFLICT(hour, outside, password_right) DO UPDATE
+   SET tries = tries + excluded.tries, last_at = MAX(last_at, excluded.last_at)
 """
 _DROP_OLD = "DELETE FROM failed_sign_ins WHERE hour < ?"
 _READ = """
@@ -38,11 +41,37 @@ class FailedSignIns:
     last_at: int | None
 
 
-async def note_failed(database: Database, *, outside: bool, password_right: bool, now: int) -> None:
+async def note_failed(
+    database: Database, *, outside: bool, password_right: bool, now: int, tries: int = 1
+) -> None:
     hour = now // _HOUR
     async with database.write() as connection:
         await connection.execute(_DROP_OLD, (hour - KEEP_SECONDS // _HOUR,))
-        await connection.execute(_COUNT, (hour, int(outside), int(password_right), now))
+        await connection.execute(_COUNT, (hour, int(outside), int(password_right), tries, now))
+
+
+class StoppedAtTheCode:
+    """Sign-ins from outside whose password was right and that stopped where the code is asked.
+
+    An honest sign-in stops there too, then gives its code, so a stop is counted only once
+    `STOPPED_SECONDS` pass with no sign-in from outside by that User. Kept for this run, as the
+    waits are."""
+
+    def __init__(self) -> None:
+        #: By User: how many stops, and when the last one was.
+        self._waiting: dict[str, tuple[int, int]] = {}
+
+    def stopped(self, user_id: str, *, now: int) -> None:
+        tries, _last = self._waiting.get(user_id, (0, now))
+        self._waiting[user_id] = (tries + 1, now)
+
+    def passed(self, user_id: str) -> None:
+        self._waiting.pop(user_id, None)
+
+    def overdue(self, *, now: int) -> list[tuple[int, int]]:
+        """The stops nothing followed in time, as (tries, when), each handed out once."""
+        late = [user for user, (_n, last) in self._waiting.items() if now - last > STOPPED_SECONDS]
+        return [self._waiting.pop(user) for user in late]
 
 
 async def failed_lately(database: Database, *, now: int) -> FailedSignIns:

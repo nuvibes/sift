@@ -35,6 +35,7 @@ from sift.kernel.http import CSRF_HEADER_NAME, SESSION_COOKIE_NAME
 from sift.kernel.jobs.worker_pool import WorkerPool
 from sift.main import create_app
 from sift.slices.auth.crypto import hash_token
+from sift.slices.live import tuning as live_tuning
 from sift.slices.live.router import REPAIRED, _rest
 from sift.slices.live.tuning import BEAT_SECONDS
 from sift.slices.remote import tuning
@@ -48,6 +49,7 @@ from sift.slices.remote.screens import (
     refusal,
 )
 from sift.testing.auth import establish_session
+from sift.testing.eventually import EVENTUALLY_SECONDS
 from sift.testing.library import hide_for, seed_asset, seed_root, write_rows
 
 pytestmark = [pytest.mark.integration]
@@ -375,12 +377,16 @@ def test_a_command_rides_the_live_connection_to_the_users_tabs(client: TestClien
     }
 
 
-def test_a_command_does_not_wait_for_the_next_beat(client: TestClient) -> None:
-    """The connection is woken by the command, not found by its next look a second later.
+def test_a_command_does_not_wait_for_the_next_beat(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The connection is woken by the command, not found by its next look.
 
-    The command is sent a moment after the connection has settled into a rest, so a beat that was
-    not woken would hold it for most of a second; a woken one sends it immediately.
+    The command is sent a moment after the connection has settled into a rest whose beat is as
+    long as the command lives, so only a wake can send it before the beat ends.
     """
+    beat = COMMAND_SECONDS - 0.5
+    monkeypatch.setattr(live_tuning, "BEAT_SECONDS", beat)
     sign_in(client)
     report(client)
     with client.websocket_connect("/api/live/stream") as socket:
@@ -389,7 +395,7 @@ def test_a_command_does_not_wait_for_the_next_beat(client: TestClient) -> None:
         command(client, "player.playPause", 0)
         socket.receive_json()
         took = time.monotonic() - started
-    assert took < BEAT_SECONDS / 2
+    assert took < beat / 2
 
 
 def test_a_command_is_not_repeated_to_a_connection_that_opens_later(client: TestClient) -> None:
@@ -493,17 +499,16 @@ class _Closing:
         return {"type": "websocket.disconnect"}
 
 
-def test_a_wake_ends_the_beat_early() -> None:
-    async def run() -> tuple[bool, float]:
+def test_a_wake_ends_the_beat_early(monkeypatch: pytest.MonkeyPatch) -> None:
+    # A beat longer than the wait: only the wake can end the rest inside it.
+    monkeypatch.setattr(live_tuning, "BEAT_SECONDS", 2 * EVENTUALLY_SECONDS)
+
+    async def run() -> bool:
         wake = asyncio.Event()
         asyncio.get_running_loop().call_later(0.05, wake.set)
-        started = time.monotonic()
-        still_there = await _rest(cast(Any, _Quiet()), wake)
-        return still_there, time.monotonic() - started
+        return await asyncio.wait_for(_rest(cast(Any, _Quiet()), wake), EVENTUALLY_SECONDS)
 
-    still_there, took = asyncio.run(run())
-    assert still_there is True
-    assert took < BEAT_SECONDS / 2
+    assert asyncio.run(run()) is True
 
 
 def test_a_rest_with_a_wake_still_ends_on_a_frame_and_on_the_beat() -> None:

@@ -81,6 +81,7 @@ MEANS: Mapping[str, str] = {
     "update_started": "A newer Sift started installing on the computer running it",
     "library_opened": "Another library opened on the computer running Sift",
     "restarted": "Sift restarted on the computer running it",
+    "signed_in_outside": "An admin signed in from outside your network",
 }
 
 #: What the VERB that made a copy means, where the row says which verb it was.

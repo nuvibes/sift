@@ -5,7 +5,7 @@
 	 * in the `enriched:` filter's own glyphs and words.
 	 */
 	import Icon from '$lib/components/Icon.svelte';
-	import Tooltip from '$lib/components/common/Tooltip.svelte';
+	import Hint from '$lib/components/common/Hint.svelte';
 	import {
 		afterWords,
 		boxIcon,
@@ -47,7 +47,13 @@
 		created: 'Created by'
 	};
 
-	/* Every tooltip is a whole sentence: nothing announces the group to a pointer. */
+	/* The Hint's sentence: what the mark means, by which line it is on. */
+	const MEANS: Record<Said, string> = {
+		enriched: 'Details shown here were filled in from this source.',
+		created: 'This names what created this file.'
+	};
+
+	/* The mark's whole name: nothing announces the group to a pointer. */
 	function words(one: Source): string {
 		return `${SAID[said]} ${afterWords(row(one))}`;
 	}
@@ -59,11 +65,11 @@
 		{#each sources as one, at (`${at}:${one.via}:${one.name ?? ''}`)}
 			{@const glyph = boxIcon(one.box) ?? madeIcon(one.via, one.act)}
 			{#if glyph}
-				<Tooltip label={words(one)} placement="bottom">
+				<Hint heading={words(one)} sentence={MEANS[said]} placement="bottom">
 					<span class="mark" role="img" aria-label={words(one)}>
 						<Icon name={glyph} size={padded ? 20 : 18} />
 					</span>
-				</Tooltip>
+				</Hint>
 			{/if}
 		{/each}
 	</span>

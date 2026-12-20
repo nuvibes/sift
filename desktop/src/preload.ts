@@ -9,6 +9,7 @@ const CHOOSE_FOLDER = 'sift:chooseFolder';
 const CHOOSE_FILE = 'sift:chooseFile';
 const START_DRAG = 'sift:startDrag';
 const READ_CLIPBOARD = 'sift:readClipboard';
+const WRITE_CLIPBOARD = 'sift:writeClipboard';
 const CAPTURE_WINDOW = 'sift:captureWindow';
 const DRAG_PROGRESS = 'sift:dragProgress';
 const SETUP_PROGRESS = 'sift:setupProgress';
@@ -189,6 +190,10 @@ const api = {
 	readClipboard: (): Promise<{ text: string; image: string | null } | null> =>
 		ipcRenderer.invoke(READ_CLIPBOARD),
 
+	/* A picture onto the clipboard, as PNG or JPEG bytes; only bytes cross. */
+	writeClipboard: (picture: Uint8Array): Promise<boolean> =>
+		ipcRenderer.invoke(WRITE_CLIPBOARD, picture instanceof Uint8Array ? picture : new Uint8Array()),
+
 	/* A picture of this window, or of one area of it, as PNG bytes. */
 	captureWindow: (area: CaptureArea | null): Promise<Uint8Array | null> =>
 		ipcRenderer.invoke(CAPTURE_WINDOW, areaOf(area)),
@@ -359,6 +364,7 @@ const CHANNEL_OF: Record<Exclude<keyof typeof api, 'isDesktop'>, string> = {
 	startDrag: START_DRAG,
 	onDragProgress: DRAG_PROGRESS,
 	readClipboard: READ_CLIPBOARD,
+	writeClipboard: WRITE_CLIPBOARD,
 	captureWindow: CAPTURE_WINDOW,
 	saveServer: SAVE_SERVER,
 	lastServer: LAST_SERVER,

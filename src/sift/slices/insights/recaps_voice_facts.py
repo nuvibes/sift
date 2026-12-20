@@ -83,6 +83,11 @@ def _long(total: int) -> str | None:
     return None if found is None else f"about {found}"
 
 
+def _a_length(ms: int) -> bool:
+    """Whether a part is long enough to be said as a length rather than "under a minute"."""
+    return 2 * ms >= _MINUTE
+
+
 def _headline(card: Card) -> Facts | None:
     total = card.get("viewed_ms")
     if total <= 0:
@@ -110,9 +115,10 @@ def _headline(card: Card) -> Facts | None:
     return Facts(
         slots,
         _story(
-            ("theater", 2 * parts[THEATER] >= total),
-            ("video", 5 * parts["video"] >= 3 * total),
-            ("pictures", 5 * parts["image"] >= 3 * total),
+            # Each names a second part by its length, so that part has to have one.
+            ("theater", 2 * parts[THEATER] >= total and _a_length(total - parts[THEATER])),
+            ("video", 5 * parts["video"] >= 3 * total and _a_length(parts["image"])),
+            ("pictures", 5 * parts["image"] >= 3 * total and _a_length(parts["video"])),
             ("even", 10 * second_ms >= 9 * lead_ms and 3 * second_ms >= total),
             ("long", total >= _LONG[card.period.kind]),
         ),
@@ -769,8 +775,10 @@ def voice(
     period: Period,
     today: date,
 ) -> Voice | None:
-    """What a card of this kind leads with, over these figures; None for a kind with no voice."""
+    """What a card of this kind leads with, over these figures; None for a kind with no voice.
+    A period that has not ended yet says only what its days so far make true."""
     read = FACTS.get(kind)
     if read is None:
         return None
-    return spoken_by(kind, read(Card(kind, words, figures, recipe, period, today)), period)
+    facts = read(Card(kind, words, figures, recipe, period, today))
+    return spoken_by(kind, facts, period, so_far=today <= period.last)

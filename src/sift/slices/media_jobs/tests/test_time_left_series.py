@@ -16,6 +16,14 @@ pytestmark = pytest.mark.integration
 HOUR = 3600.0
 #: The share of ranged minutes whose range holds the finish, next hour and next three hours.
 BAR = 89
+#: Each family's share of ranged minutes held over the next hour, and its median width, as the
+#: replay reads them: the same at every replay.
+DAY = {
+    "scan": (90.9, 1.70),
+    "fingerprint": (94.7, 1.70),
+    "identify": (90.5, 2.06),
+    "semantic": (91.2, 1.70),
+}
 
 
 def _held(said: list[series.Said], day: series.Day, over: float | None) -> dict[str, int | None]:
@@ -61,6 +69,10 @@ async def test_each_family_says_its_own_time_and_calculating_while_the_walk_coun
     # Held by its width, not by a range wide enough to hold anything: the high end at most three
     # times the low at the median minute.
     assert all((one["width"] or 0) <= 3 for one in scored.values())
+    # A ratchet on the next hour: held no less often, and no wider at the median minute.
+    for family, (right, wide) in DAY.items():
+        assert (scored[family]["held"] or 0) >= right, (family, scored[family])
+        assert (scored[family]["width"] or 0) <= wide, (family, scored[family])
     # The passes with a window each say their own: on that day every one said the same; replayed,
     # none share a window at any of 342 reads.
     windows: dict[float, dict[str, tuple[int | None, int | None]]] = {}

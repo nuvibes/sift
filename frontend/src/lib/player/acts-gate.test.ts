@@ -158,6 +158,14 @@ function readsThrough(value: string, code: string, needle: string): boolean {
 	return (end < 0 ? body : body.slice(0, end + 1)).includes(needle);
 }
 
+/* Players whose keys are never answered where they are drawn, so a key in a tooltip would lie:
+   the Audio player beside Theater's bar, where the wall owns every key. */
+const KEYLESS = ['lib/components/player/AudioBeside.svelte'];
+
+function isKeyless(path: string): boolean {
+	return KEYLESS.includes(path.replaceAll('\\', '/'));
+}
+
 /** Rule 4: a tooltip's key written by hand, or missing where the act it names has one. */
 function keysByHand(code: string): string[] {
 	const plain = uncommented(code);
@@ -239,8 +247,19 @@ describe('the players', () => {
 	});
 
 	it('read every tooltip key from the act table, and show one wherever the act has one', () => {
-		const faults = players.flatMap((path) => keysByHand(read(path)).map((f) => `${path} ${f}`));
+		const faults = players.flatMap((path) =>
+			keysByHand(read(path))
+				.filter((f) => !(isKeyless(path) && f.includes('shows no key')))
+				.map((f) => `${path} ${f}`)
+		);
 		expect(faults).toEqual([]);
+		// A file excused from showing keys still exists and still names an act with a key.
+		for (const path of KEYLESS) {
+			expect(
+				keysByHand(read(path)).some((f) => f.includes('shows no key')),
+				path
+			).toBe(true);
+		}
 	});
 });
 

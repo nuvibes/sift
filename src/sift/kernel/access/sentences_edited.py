@@ -291,8 +291,8 @@ def _ran_line(by: str, run: Line, payload: Mapping[str, object]) -> Line:
     took, how many files it went through, how many of them were new (a scan) and how many of its
     jobs failed. "Sift ran Scan in 42 s: 1,203 files, 12 new, 3 failed". "Sift ran Scan" alone says nothing a reader could use.
     A run somebody stopped says it ended early rather than guessing why. A dry run says what it
-    found, which is the only thing it did: "You did a dry run in 3 s: Find shoots would suggest
-    4 shoots, of 2 people. Nothing was changed."
+    found, which is the only thing it did: "You did a dry run in 3 s: Look up new files on
+    stash-boxes would ask StashDB about 40 files. Nothing was changed."
     """
     seconds = _count_in(payload, "seconds")
     reported = _dry_run_said(payload)

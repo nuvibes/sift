@@ -6,8 +6,6 @@
 	import type { Library } from '$lib/library/library.svelte';
 	import type { Picker } from '$lib/library/picker.svelte';
 	import type { Grants } from '$lib/library/grants-state.svelte';
-	import { bridge } from '$lib/bridge';
-	import { toasts } from '$lib/shell/toasts.svelte';
 	import LabelledRow from '$lib/components/common/LabelledRow.svelte';
 
 	/* `offer` is where it stands. In Settings it is one row of a pane: the name and its sentence
@@ -32,58 +30,33 @@
 	let addOpen = $state(false);
 	let addError = $state<string | undefined>(undefined);
 
-	/* Add pressed while the picker stands on a list rather than in a folder. */
-	let pressedAtTop = $state(false);
-	const warnAtTop = $derived(pressedAtTop && picker.atTopLevel);
-
 	async function openAdd() {
 		addError = undefined;
-		pressedAtTop = false;
-		if (grants.canAdd) {
-			await addByDialog();
-			return;
-		}
 		// Opened fresh each time, so the dialog starts at the top of the media area rather than
 		// wherever it was left after the last folder was added.
 		await picker.open();
 		addOpen = true;
 	}
 
-	/* The desktop's one gesture. `scan` goes to `addRoot` as the screen decided it: `false` here
-	 * is a folder added and NOT read, so it must never be passed for any other meaning. */
-	async function addByDialog() {
-		const chosen = await bridge.chooseFolder();
-		// Closing the dialog without choosing is not an error and must not draw one.
-		if (chosen === null) return;
-		await grants.ensure(chosen);
-		const refusal = await library.addRoot(chosen, scan);
-		if (refusal) {
-			// A toast rather than a line under a picker: there is no picker on screen in this flow,
-			// and the folder they chose is gone from view the moment the dialog closes.
-			toasts.show(refusal, { tone: 'error' });
-			return;
-		}
-		await picker.open();
-	}
-
-	async function add(event: SubmitEvent) {
+	function add(event: SubmitEvent) {
 		event.preventDefault();
 		// The picker stands in a pressed folder only once it has opened: until then, the one above.
-		if (picker.loading) return;
+		const chosen = picker.target;
+		if (picker.loading || !chosen) return;
+		void addPath(chosen.path, picker.scope === 'machine');
+	}
+
+	/* `scan` goes to `addRoot` as the screen decided it: `false` here is a folder added and NOT
+	 * read, so it must never be passed for any other meaning. */
+	async function addPath(path: string, outside: boolean) {
 		addError = undefined;
-		if (picker.atTopLevel) {
-			pressedAtTop = true;
-			return;
-		}
-		const chosen = picker.selected;
-		if (!chosen) return;
+		/* A folder picked off the machine or in its dialog has never been handed over, so it is
+		   handed over here, silently, because the grant and the add read as one job to the person
+		   doing them, and `ensure` says nothing when the folder was already granted or sits inside
+		   one that was. */
+		if (outside) await grants.ensure(path);
 
-		/* A folder picked off the machine has never been handed over, so it is handed over here,
-		   silently, because the grant and the add read as one job to the person doing them, and
-		   `ensure` says nothing when the folder was already granted or sits inside one that was. */
-		if (picker.scope === 'machine') await grants.ensure(chosen.path);
-
-		const refusal = await library.addRoot(chosen.path, scan);
+		const refusal = await library.addRoot(path, scan);
 		if (refusal) {
 			// Under the picker, not in a toast that slides away.
 			addError = refusal;
@@ -125,33 +98,25 @@
 				<div class="field">
 					<FolderPicker
 						{picker}
-						device={!grants.canAdd}
+						device
+						explorer={(path) => void addPath(path, true)}
 						labelledBy="picker-label"
 						describedBy={addError ? 'picker-help picker-error' : 'picker-help'}
 					/>
 					<p class="help" id="picker-help">
-						Click through to the folder you want. The files inside it are imported.
+						Click the folder you want, or open one to choose a folder inside. Its files are
+						imported.
 					</p>
 					{#if addError}
 						<Problem id="picker-error" message={addError} />
 					{/if}
 				</div>
 
-				<!-- Fired by an Add pressed on the list itself, the moment it matters, never standing
-				     above the picker before anything was pressed. -->
-				{#if warnAtTop}
-					<p class="warn" role="alert">
-						{picker.scope === 'machine'
-							? 'These are drives, not folders. Click into one and pick a folder inside it.'
-							: 'This is the list of folders Sift already has, not a folder itself. Pick one of them, or click into it and pick a folder inside.'}
-					</p>
-				{/if}
-
 				<!--
 					Only where the folder cannot be written, and only as a fact: there is no switch to
 					turn on.
 				-->
-				{#if picker.selected && !picker.writable}
+				{#if picker.selected && !picker.highlighted && !picker.writable}
 					<p class="quiet">
 						{picker.readOnlyMount
 							? "This folder was handed to Sift as read-only. Sift can read everything in it and won't be able to delete or move anything there."
@@ -163,7 +128,12 @@
 
 		<div class="dialog-actions">
 			<Button onclick={() => (addOpen = false)}>Cancel</Button>
-			<Button type="submit" tone="primary" icon="add" disabled={library.busy || picker.loading}>
+			<Button
+				type="submit"
+				tone="primary"
+				icon="add"
+				disabled={library.busy || picker.loading || !picker.target}
+			>
 				Add folder
 			</Button>
 		</div>
@@ -245,14 +215,6 @@
 
 	/* The picker's own list height is declared ONCE, by the picker itself: `.picker
 	   :global(.scroll-root)` in `FolderPicker.svelte`. */
-
-	/* The refusal that fires at the moment of picking, rather than prose standing above the
-	   picker that nobody reads until it is too late. */
-	.warn {
-		margin: 0;
-		color: var(--sift-warn);
-		font: var(--text-body-sm);
-	}
 
 	/* The row of answers at the foot of the add dialog: apart from the scrolling body above
 	   them, and against the far end so the primary is where it is in every other sheet, not two

@@ -7,6 +7,8 @@
 	 * the row; every press always drawn, dimmed when it cannot act.
 	 */
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
+	import Hint from '$lib/components/common/Hint.svelte';
+	import { MORE_CONTROLS, sentenceOf } from '$lib/tips/hints';
 	import type { Snippet } from 'svelte';
 	import { onDestroy } from 'svelte';
 	import { getStage } from './stage.svelte';
@@ -374,8 +376,9 @@
 					onpointermove={(event) => onhold?.(event)}
 				>
 					<!-- The key only while the control can act. -->
-					<Tooltip
-						label={sound ? (muted ? ACTS.unmute : ACTS.mute) : soundWhy}
+					<Hint
+						heading={muted ? ACTS.unmute : ACTS.mute}
+						sentence={sound ? '' : sentenceOf(soundWhy)}
 						shortcut={sound ? keyOf(muted ? 'unmute' : 'mute', keyboard) : undefined}
 					>
 						<Button
@@ -385,7 +388,7 @@
 							disabled={!sound}
 							onclick={onmute}
 						/>
-					</Tooltip>
+					</Hint>
 					<!-- Hover and focus both. -->
 					<div class="level-pop">
 						<span class="reading" aria-hidden="true">{volume}%</span>
@@ -434,9 +437,9 @@
 					{/if}
 				</div>
 			{:else}
-				<Tooltip label={trayWhy}>
+				<Hint heading={MORE_CONTROLS} sentence={sentenceOf(trayWhy)}>
 					<Button tone="ghost" icon="home_storage" aria-label={trayWhy} disabled />
-				</Tooltip>
+				</Hint>
 			{/if}
 
 			{@render trailing?.()}

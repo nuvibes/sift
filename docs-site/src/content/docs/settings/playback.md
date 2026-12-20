@@ -47,7 +47,7 @@ Shorter videos always start at the beginning, and so does one you watched to the
 
 ### Include photos on a playthrough
 
-Show each photo for two seconds during Play through, then move on.
+Show each photo for two seconds during Repeat all, then move on.
 
 A GIF plays once.
 

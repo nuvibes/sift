@@ -15,7 +15,9 @@ export const NETWORK_SHARING = {
 		"Connections on your home network aren't encrypted. For an encrypted connection, reach the computer running Sift through a VPN into your home network.",
 	/* What a person sees when it goes on, said before they press it. */
 	prompts:
-		'Turning this on restarts Sift, which takes a few seconds. Windows then keeps other devices out until you allow them. Sift offers to ask Windows for you, and Windows shows its own prompt asking for your permission. Sift opens only its own port, and only on private networks.'
+		'Turning this on restarts Sift, which takes a few seconds. Windows then keeps other devices out until you allow them.',
+	promptsMore:
+		'Sift offers to ask Windows for you, and Windows shows its own prompt asking for your permission. Sift opens only its own port, and only on private networks.'
 };
 
 export const SEARCHABLE: Searchable[] = [

@@ -13,6 +13,7 @@ from sift.kernel.access.repository.asset_facets import (
     BY_VIEWED_TOTAL,
 )
 from sift.kernel.access.repository.read_files import FileReads
+from sift.kernel.access.repository.their_facets import stored_for
 from sift.kernel.access.visibility_by_viewed import VIEWED_KINDS
 from sift.kernel.content.schema import initialize_user_state
 from sift.kernel.db import Database
@@ -89,10 +90,12 @@ async def test_a_column_of_views_reads_the_viewers_counts_and_walks_no_view(
     for viewer in (actors.admin, actors.guest):
         for facet in BY_VIEWED_COLUMNS:
             sent = await _sent(temp_db, viewer, facet)
-            assert BY_VIEWED_COLUMNS[facet] in sent
+            theirs = not viewer.is_admin
+            assert stored_for(BY_VIEWED_COLUMNS[facet], theirs=theirs) in sent
             # Every statement that reads a user's file state is a kept read, or the walk of the
             # columns kept by no count, which carries no column of views nor their total.
-            kept = {*BY_VIEWED_COLUMNS.values(), *BY_VIEWED_PRESENCE.values(), BY_VIEWED_TOTAL}
+            kept = {stored_for(one, theirs=theirs) for one in BY_VIEWED_COLUMNS.values()}
+            kept |= {*BY_VIEWED_PRESENCE.values(), BY_VIEWED_TOTAL}
             walked = [one for one in sent if "asset_user_state" in one and one not in kept]
             assert len(walked) == 1 and _COUNTED_TOTAL not in walked[0], walked
             assert not any("'" + facet + "'" in one for one in walked), facet

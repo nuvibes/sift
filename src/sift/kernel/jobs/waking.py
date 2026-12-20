@@ -29,6 +29,8 @@ class Waking:
         self._kept = 0
         #: Set by `retime`: every idle worker reads the next due moment again, claiming nothing.
         self._retimed = asyncio.Event()
+        #: Set by every arrival, for the worker kept for watched work.
+        self._watching = asyncio.Event()
         self._woken_by = tuple(woken_by)
         self._unwake: list[Callable[[], None]] = []
 
@@ -52,6 +54,7 @@ class Waking:
 
     def work_arrived(self) -> None:
         """One job a worker could take now: one idle worker claims, not every one."""
+        self._watching.set()
         if self._idle:
             self._idle.pop(0).set()
         else:
@@ -60,6 +63,7 @@ class Waking:
     def wake_all(self) -> None:
         """Work of no known kind may be claimable (a resume, a retry, a cap raised): every idle
         worker claims."""
+        self._watching.set()
         for idle in self._idle:
             idle.set()
         self._idle = []
@@ -88,6 +92,12 @@ class Waking:
             if woken in self._idle:
                 self._idle.remove(woken)
         return woken.is_set() or not retimed.is_set()
+
+    async def idle_watching(self, stops: Iterable[asyncio.Event], within: float) -> None:
+        """The kept worker's wait: any arrival ends it, and it takes no idle worker's wake."""
+        if not self._watching.is_set():
+            await first_of((*stops, self._watching, self._retimed), within)
+        self._watching.clear()
 
 
 async def first_of(events: Iterable[asyncio.Event], within: float) -> None:

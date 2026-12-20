@@ -7,7 +7,7 @@
 	 * component (see `$lib/components/AssetGrid`). */
 	import { onMount } from 'svelte';
 	import { ANCHOR } from '$lib/grid/anchor';
-	import { bareWord, cleared, filteredBy, questionIn } from './question';
+	import { bareWord, cleared, emptyFolderSays, filteredBy, questionIn } from './question';
 	import { clearWallSays, emptyWallSays } from '$lib/components/shell/wall-words';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
@@ -24,7 +24,10 @@
 	import RecapLine from '$lib/components/insights/RecapLine.svelte';
 	import PageFrame from '$lib/components/shell/PageFrame.svelte';
 	import PageHeader from '$lib/components/shell/PageHeader.svelte';
+	import { nothingYet } from '$lib/shell/nothing-yet';
 	import { session } from '$lib/shell/session.svelte';
+	import { guide } from '$lib/tips/guide.svelte';
+	import { isNewLibrary } from '$lib/tips/tours';
 	import { Library } from '$lib/library/library.svelte';
 	import { benchmarkRun } from '$lib/shell/toasts-benchmark.svelte';
 	import AddFolder from '$lib/library/AddFolder.svelte';
@@ -112,6 +115,11 @@
 			// No recommendation rather than a wrong one.
 		}
 	}
+
+	/* The first look around is for a library with no folder yet; only this page has asked. */
+	$effect(() => {
+		if (isNewLibrary(library)) void guide.offer('tour.first_run');
+	});
 
 	onMount(() => {
 		void library.load();
@@ -226,9 +234,8 @@
 			beside={backToTiles}
 			tools={folderTools}
 			background={folderGround}
-			empty={insideThisOne.length > 0
-				? 'Nothing loose in this folder. What is here is in the folders above.'
-				: 'Nothing in this folder that you can see.'}
+			empty={emptyFolderSays(typedWords, filters, insideThisOne.length > 0)}
+			emptyAction={filtered ? clearSearch : undefined}
 		>
 			{#snippet beneath()}
 				<FolderExplorer
@@ -267,7 +274,6 @@
 		<FolderGround
 			onnew={() => explorer?.newFolder()}
 			onproperties={() => explorer?.showProperties()}
-			onvisibility={() => explorer?.showVisibility()}
 			marks={explorer?.groundMarks()}
 		/>
 	{/snippet}
@@ -347,9 +353,7 @@
 					? emptyWallSays('files', typedWords, filters, 'Nothing here matches.')
 					: folderless
 						? 'Sift has no folders yet. Add one and its files will appear here.'
-						: session.isAdmin
-							? 'Nothing here yet. Add some files and they will appear.'
-							: 'Nothing has been shared with you yet.'}
+						: nothingYet(session.isAdmin)}
 		emptyAction={held
 			? benchmarkWait
 			: unread

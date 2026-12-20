@@ -872,10 +872,20 @@ def test_agreeing_with_every_match_for_one_person_answers_both_numbers(
     answer = client.post(f"/api/faces/people/{scene.person}/confirm-matches")
 
     assert answer.status_code == 200
-    assert answer.json() == {"confirmed": 1, "references": 1}
+    receipt = answer.json().pop("decision_id")
+    assert answer.json() | {"decision_id": None} == {
+        "confirmed": 1,
+        "references": 1,
+        "decision_id": None,
+    }
     assert "face_rematch" in queued_types(client)
     listed = client.get(f"/api/faces/identified/people/{scene.person}").json()["items"]
     assert [item["attribution"] for item in listed] == ["confirmed"]
+    # The press says which receipt it wrote, and that receipt takes it back.
+    assert isinstance(receipt, str) and receipt
+    assert client.post(f"/api/workbench/decisions/{receipt}/undo").status_code == 200
+    listed = client.get(f"/api/faces/identified/people/{scene.person}").json()["items"]
+    assert [item["attribution"] for item in listed] == ["matched"]
 
 
 def test_a_person_with_nothing_matched_is_agreed_with_and_nothing_happens(
@@ -889,7 +899,8 @@ def test_a_person_with_nothing_matched_is_agreed_with_and_nothing_happens(
     answer = client.post(f"/api/faces/people/{scene.person}/confirm-matches")
     unknown = client.post(f"/api/faces/people/{NEVER_EXISTED}/confirm-matches")
 
-    assert answer.json() == unknown.json() == {"confirmed": 0, "references": 0}
+    nothing = {"confirmed": 0, "references": 0, "decision_id": None}
+    assert answer.json() == unknown.json() == nothing
     assert "face_rematch" not in queued_types(client)
 
 
@@ -967,7 +978,7 @@ def test_a_scoped_yes_acts_on_the_faces_it_names_and_on_nothing_else(
     theirs = client.post(door, json={"scope": scope, "track_ids": [scene.track]})
 
     assert stranger.status_code == 200
-    assert stranger.json() == {"confirmed": 0, "references": 0}
+    assert stranger.json() == {"confirmed": 0, "references": 0, "decision_id": None}
     assert theirs.json()["confirmed"] == 1
     listed = client.get(f"/api/faces/identified/people/{scene.person}").json()["items"]
     assert [item["attribution"] for item in listed] == ["confirmed"]

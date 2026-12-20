@@ -20,6 +20,7 @@ import { DEFAULT_ASPECT, isAspect, ratioOf, type AspectId } from './aspects';
 import { anotherRound, showingOrder } from './orders';
 import type { SpriteSheet } from '$lib/player/trickplay';
 import { keptFile } from './kept';
+import { listedPage } from './listed';
 import type { components } from '$lib/api/schema';
 
 /* LIVE: followed by routes/theater/+page.svelte (the wall opened again on the settings bell) */
@@ -49,6 +50,9 @@ export interface CellSitting {
 	readonly file: string;
 	readonly id: string;
 	reported: number | null;
+	/** How long the file took to start here, until its first piece carries it (`StartClock`). */
+	started: number | null;
+	startSent: boolean;
 }
 
 export const MEDIA_KINDS = ['video_gif', 'all'] as const;
@@ -192,6 +196,22 @@ export class Cell {
 	/** The file the element last started, which proves its codec once the facts say which. */
 	#startedOn: string | null = null;
 
+	/* Files handed over in order (`Wall.playList`), played instead of the filter until one is set. */
+	#list: string[] | null = null;
+
+	/** Whether this cell plays files handed to it rather than its filter. */
+	get listed(): boolean {
+		return this.#list !== null;
+	}
+
+	/** Play these files in their order; the cell's end rule says what happens after the last. */
+	async playList(ids: readonly string[]): Promise<void> {
+		this.#pending = null;
+		this.#list = [...ids];
+		this.orderBy(null);
+		await this.restart();
+	}
+
 	/** The order this cell draws in; a fresh cell is Random with its own seed. */
 	sort = $state<string | null>(RANDOM);
 
@@ -216,6 +236,7 @@ export class Cell {
 
 	/** What the wall asks the random route for, or null under any order but Random. */
 	get drawQuery(): Record<string, string> | null {
+		if (this.#list !== null) return null;
 		if (this.sort !== null && this.sort !== RANDOM) return null;
 		const narrowing = { ...this.query };
 		delete narrowing.sort;
@@ -229,7 +250,14 @@ export class Cell {
 
 	/** One file on screen in one cell is one view however often it repeats or is redrawn. */
 	sittingWith(file: string): CellSitting {
-		if (this.#sitting?.file !== file) this.#sitting = { file, id: newSittingId(), reported: null };
+		if (this.#sitting?.file !== file)
+			this.#sitting = {
+				file,
+				id: newSittingId(),
+				reported: null,
+				started: null,
+				startSent: false
+			};
 		return this.#sitting;
 	}
 
@@ -303,6 +331,7 @@ export class Cell {
 	}
 
 	#narrow(params: URLSearchParams): Promise<void> {
+		this.#list = null;
 		this.#written = params.toString();
 		this.source = savedQuery(this.#written);
 		// Through `orderBy`, so Random gets a seed; a search by meaning goes with its filter.
@@ -346,6 +375,11 @@ export class Cell {
 		await this.startOn(file, at);
 	}
 
+	/** Whether the source changed or the cell emptied since `era` was read: its answer is dropped. */
+	#outdated(era: number): boolean {
+		return era !== this.#era;
+	}
+
 	/** Open on one file and find the rest from the top; the era bump keeps old answers out. */
 	async startOn(file: Playable, at = 0): Promise<void> {
 		const era = ++this.#era;
@@ -369,12 +403,12 @@ export class Cell {
 			plan = await this.#planOr(file.id);
 		} catch {
 			// The ask failed, not the file: the pressed file stays, and a press asks again.
-			if (era !== this.#era) return;
+			if (this.#outdated(era)) return;
 			this.problem = PLAN_UNASKED;
 			this.state = 'failed';
 			return;
 		}
-		if (era !== this.#era) return;
+		if (this.#outdated(era)) return;
 		if (plan === null) {
 			await this.restart();
 			return;
@@ -392,12 +426,13 @@ export class Cell {
 		// Out of `empty` now, or the wall's opening draw fills this cell too (`Wall.open`).
 		this.state = 'loading';
 		const file = await keptFile(id);
-		if (era !== this.#era) return;
+		if (this.#outdated(era)) return;
 		await (file === null ? this.restart() : this.startOn(file, at));
 	}
 
 	#take(saved: SavedCell): void {
 		this.#pending = null;
+		this.#list = null;
 		this.source = saved.source;
 		this.mediaKind = isMediaKind(saved.media_kind) ? saved.media_kind : 'video_gif';
 		this.endBehaviour = isLoopMode(saved.end_behaviour) ? saved.end_behaviour : 'loop_all';
@@ -431,13 +466,14 @@ export class Cell {
 		this.repair = null;
 		this.state = 'loading';
 		await this.#fill();
-		if (era !== this.#era) return;
+		if (this.#outdated(era)) return;
 		this.#leaveOut(avoiding);
 		await this.advance();
 	}
 
 	/** Somewhere else out of this cell's source, never the file on screen: the casino control. */
 	async somethingElse(): Promise<void> {
+		if (this.#list !== null) this.#list = shuffled(this.#list);
 		await this.restart(this.playing?.id ?? null);
 	}
 
@@ -499,15 +535,15 @@ export class Cell {
 		}
 
 		if (this.#queue.length <= REFILL_AT && this.#more) await this.#fill();
-		if (era !== this.#era) return;
+		if (this.#outdated(era)) return;
 
 		let next = await this.#nextPlayable();
-		if (era !== this.#era) return;
+		if (this.#outdated(era)) return;
 
 		/* The run has ended and this cell plays through; only after something played. */
 		if (next === null && this.endBehaviour === 'loop_all' && this.#history.length > 0) {
 			next = await this.#startOver(era);
-			if (era !== this.#era) return;
+			if (this.#outdated(era)) return;
 		}
 
 		if (next === null) {
@@ -532,7 +568,7 @@ export class Cell {
 		this.#more = true;
 		if (this.sort === RANDOM) this.seed = mintSeed();
 		await this.#fill();
-		if (era !== this.#era) return null;
+		if (this.#outdated(era)) return null;
 		// A fresh seed over a source of a few files can deal the round just played again.
 		if (this.sort === RANDOM && before !== null && !this.#more) {
 			const ended = this.#history.at(-1)?.id ?? null;
@@ -573,9 +609,9 @@ export class Cell {
 	async #find(era: number): Promise<void> {
 		try {
 			if (this.#queue.length <= REFILL_AT && this.#more) await this.#fill();
-			if (era !== this.#era) return;
+			if (this.#outdated(era)) return;
 			const next = await this.#nextPlayable();
-			if (era !== this.#era || next === null) return;
+			if (this.#outdated(era) || next === null) return;
 			this.#ahead = { era, file: next.file, plan: next.plan };
 		} catch {
 			// A failed early lookup must not stop the cell.
@@ -593,12 +629,12 @@ export class Cell {
 		try {
 			plan = await this.#planOr(previous.id);
 		} catch {
-			if (era !== this.#era) return;
+			if (this.#outdated(era)) return;
 			this.problem = PLAN_UNASKED;
 			this.state = 'failed';
 			return;
 		}
-		if (era !== this.#era) return;
+		if (this.#outdated(era)) return;
 		if (plan === null) {
 			this.state = 'failed';
 			return;
@@ -653,7 +689,7 @@ export class Cell {
 		} catch {
 			converted = null;
 		}
-		if (era !== this.#era || this.playing?.id !== file.id) return;
+		if (this.#outdated(era) || this.playing?.id !== file.id) return;
 		if (converted === null || converted.route !== 'transcode') {
 			await this.failed();
 			return;
@@ -701,7 +737,7 @@ export class Cell {
 			const detail = await api.get<
 				{ sprite?: SpriteSheet | null; playback_repair?: string | null } & FileFacts
 			>(`/assets/${id}`);
-			if (era !== this.#era || this.playing?.id !== id) return;
+			if (this.#outdated(era) || this.playing?.id !== id) return;
 			this.sheet = detail.sprite ?? null;
 			this.repair = detail.playback_repair ?? null;
 			this.facts = {
@@ -736,7 +772,7 @@ export class Cell {
 		chosen ??= fallback;
 		if (chosen === null && held !== null) {
 			const plan = await this.#planOr(held.id).catch(() => null);
-			if (era !== this.#era) return null;
+			if (this.#outdated(era)) return null;
 			if (plan !== null && plan.route !== 'unread') chosen = { file: held, plan };
 		}
 		if (chosen === null) return null;
@@ -766,7 +802,7 @@ export class Cell {
 				held ??= file;
 				looked.push(file);
 				if (this.#queue.length <= REFILL_AT && this.#more) await this.#fill();
-				if (era !== this.#era) return null;
+				if (this.#outdated(era)) return null;
 				continue;
 			}
 			let plan: PlaybackPlan | null;
@@ -774,11 +810,11 @@ export class Cell {
 				plan = await this.#planOr(file.id);
 			} catch {
 				// An unattended run steps over a file the server would not answer about.
-				if (era !== this.#era) return null;
+				if (this.#outdated(era)) return null;
 				this.#note(false);
 				continue;
 			}
-			if (era !== this.#era) return null;
+			if (this.#outdated(era)) return null;
 			// A file Sift has not read is stepped over; the ask itself queues the read.
 			if (plan === null || plan.route === 'unread') {
 				this.#note(plan === null);
@@ -796,7 +832,7 @@ export class Cell {
 			converted += 1;
 			if (converted >= DIRECT_TRIES) break;
 			if (this.#queue.length <= REFILL_AT && this.#more) await this.#fill();
-			if (era !== this.#era) return null;
+			if (this.#outdated(era)) return null;
 		}
 		return { chosen, fallback, held, looked };
 	}
@@ -813,6 +849,25 @@ export class Cell {
 		}
 	}
 
+	/** The next page of what this cell plays: its handed files, or its filter's. */
+	async #page(): Promise<{ items: Playable[]; read: number; total: number }> {
+		if (this.#list !== null) {
+			if (this.#offset === 0 && this.sort === RANDOM) this.#list = shuffled(this.#list);
+			const page = await listedPage(this.#list, this.#offset, this.mediaKind);
+			return { ...page, total: this.#list.length };
+		}
+		const asked = this.query;
+		const from: Record<string, string> =
+			this.#last !== null && continuable(asked)
+				? { after: this.#last }
+				: { offset: String(this.#offset) };
+		const page = await api.get<components['schemas']['AssetPageResponse']>('/assets', {
+			query: { ...asked, limit: String(PAGE), ...from },
+			signal: AbortSignal.timeout(PAGE_TIMEOUT_MS)
+		});
+		return { items: page.items, read: page.items.length, total: page.total };
+	}
+
 	/** Add the source's next page to the run; a shuffle's pages are already shuffled. */
 	async #fill(): Promise<void> {
 		const era = this.#era;
@@ -824,19 +879,11 @@ export class Cell {
 			this.#shownRound = [];
 		}
 		try {
-			const asked = this.query;
-			const from: Record<string, string> =
-				this.#last !== null && continuable(asked)
-					? { after: this.#last }
-					: { offset: String(this.#offset) };
-			const page = await api.get<components['schemas']['AssetPageResponse']>('/assets', {
-				query: { ...asked, limit: String(PAGE), ...from },
-				signal: AbortSignal.timeout(PAGE_TIMEOUT_MS)
-			});
-			if (era !== this.#era) return;
-			this.#offset += page.items.length;
+			const page = await this.#page();
+			if (this.#outdated(era)) return;
+			this.#offset += page.read;
 			this.#last = page.items.at(-1)?.id ?? this.#last;
-			this.#more = page.items.length > 0 && this.#offset < page.total;
+			this.#more = page.read > 0 && this.#offset < page.total;
 			this.#queue.push(...page.items);
 			if (opening) {
 				this.#round = this.#more ? null : page.items.map((one) => one.id);
@@ -851,4 +898,14 @@ export class Cell {
 			if (this.#filling === era) this.#filling = null;
 		}
 	}
+}
+
+/* A handed list in another order, for Randomize and Shuffle on a cell that plays one. */
+function shuffled(ids: readonly string[]): string[] {
+	const out = [...ids];
+	for (let at = out.length - 1; at > 0; at -= 1) {
+		const other = Math.floor(Math.random() * (at + 1));
+		[out[at], out[other]] = [out[other], out[at]];
+	}
+	return out;
 }

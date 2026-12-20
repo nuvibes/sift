@@ -140,4 +140,27 @@ describe('the check for a newer yt-dlp', () => {
 
 		expect(host.querySelector('[role="status"]')?.textContent).toContain('the newest yt-dlp');
 	});
+
+	it.each([
+		[null, "Couldn't reach yt-dlp's release list. Try again later."],
+		['proxy_sign_in', 'the proxy the computer running Sift is set to use asks for a sign-in.'],
+		['proxy_unreachable', "the proxy the computer running Sift is set to use didn't answer."]
+	])('says the proxy kept the list out, when it did (%s)', async (problem, said) => {
+		const answer = Promise.resolve({
+			key: 'yt-dlp',
+			running: '2026.08.19',
+			latest: null,
+			newer: false,
+			problem
+		});
+		vi.spyOn(api, 'post').mockReturnValue(answer as never);
+		await show();
+
+		checkButton().click();
+		await answer;
+		await Promise.resolve();
+		flushSync();
+
+		expect(host.querySelector('[role="status"]')?.textContent).toContain(said);
+	});
 });

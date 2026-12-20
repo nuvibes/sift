@@ -20,6 +20,6 @@ def test_a_guest_is_told_a_username_and_a_tag_and_nothing_about_either(
     lines = client.get(f"/api/people/{one.person}/history").json()
 
     assert [line["what"] for line in lines if line["kind"] == "enriched"] == [
-        "StashDB filled in their usernames (a username) and tags (a tag)"
-        " when you applied its answer"
+        # Nobody is named: no record says who pressed, and it was not this guest.
+        "StashDB filled in their usernames (a username) and tags (a tag) by hand"
     ]

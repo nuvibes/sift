@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The schema steps run while the start's check reads the file, and are committed only once it
-has found the file sound: a damaged file, in a table the steps touch or in one they do not, rolls
-every step back and leaves the file as it was."""
+"""The schema steps begin only once the start's check has found the file sound, and the writer is
+free while it reads, the start saying meanwhile that it checks after an update: a damaged file, in
+a table the steps touch or in one they do not, is refused with no step begun."""
 
 from __future__ import annotations
 
@@ -14,6 +14,7 @@ import pytest
 from sift.kernel import db as db_module
 from sift.kernel import db_damage
 from sift.kernel.db import Connection, Database, register_schema_initializer
+from sift.kernel.db_boot import checking_after_update
 from sift.kernel.db_damage import DamageWatch, LibraryDamaged, QuickCheck
 from sift.kernel.tests.test_db_damage import _damage_an_index_page
 
@@ -103,20 +104,23 @@ async def _start_with_the_check_held(
     return database, answered, stepped, starting
 
 
-async def test_the_steps_run_beside_the_check_and_commit_once_it_answers(
+async def test_the_steps_wait_for_the_check_with_the_writer_free(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     path = tmp_path / "sift.sqlite3"
     await _library(path)
     database, answered, stepped, starting = await _start_with_the_check_held(path, monkeypatch)
     try:
-        await asyncio.wait_for(stepped.wait(), timeout=10)
-        await asyncio.sleep(0.05)
-        assert not starting.done(), "the steps committed before the check answered"
-        assert _stepped(path) == (1, False, 0), "a step reached the file before the check"
+        await asyncio.sleep(0.2)
+        assert not stepped.is_set(), "a step began before the check answered"
+        assert checking_after_update()
+        async with asyncio.timeout(2):
+            async with database.write() as connection:
+                await connection.execute("INSERT INTO u (name) VALUES ('beside the check')")
         answered.set()
         await asyncio.wait_for(starting, timeout=10)
         assert _stepped(path) == (2, True, 1)
+        assert not checking_after_update()
     finally:
         await database.close()
 
@@ -128,14 +132,14 @@ async def test_damage_anywhere_rolls_every_step_back(
     path = tmp_path / "sift.sqlite3"
     await _library(path)
     _damage_an_index_page(path, index=f"ix_{table}_name")
-    database, answered, _step_ran, starting = await _start_with_the_check_held(path, monkeypatch)
+    database, answered, stepped, starting = await _start_with_the_check_held(path, monkeypatch)
     try:
-        # Let the step run (or meet the damage itself) while the check is held.
         await asyncio.sleep(0.2)
         answered.set()
-        with pytest.raises((LibraryDamaged, sqlite3.DatabaseError)):
+        with pytest.raises(LibraryDamaged):
             await asyncio.wait_for(starting, timeout=10)
         assert database.damage.writing_stopped
+        assert not stepped.is_set(), "a step began in a damaged file"
     finally:
         await database.close()
     assert _stepped(path) == (1, False, 0), "a step was committed into a damaged file"

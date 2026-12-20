@@ -608,7 +608,7 @@ def test_a_large_selection_is_handed_to_a_task_and_followed_until_it_ends(
         asyncio.run(asyncio.sleep(0.05))
     assert followed["state"] == "done"
     assert followed["gone"] == [AN_ASSET]
-    assert followed["note"] == "Removed 1 file from Sift. They stay on disk."
+    assert followed["note"] == "Removed 1 file from Sift. It stays on disk."
     assert (library / "clip.mp4").exists()
 
 

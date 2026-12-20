@@ -210,7 +210,7 @@ describe('an address landed on cold', () => {
  * A RUN THAT REACHES PAST THE PAGE IT WAS OPENED FROM.
  *
  * The wall is paged: it draws sixty-five files out of eight thousand, and the sequence handed to
- * the panel is that page. "Play through" must not stop at the bottom of it. These are the two
+ * the panel is that page. "Repeat all" must not stop at the bottom of it. These are the two
  * halves that make it go end to end: whether it goes on at all, which has to be answered without
  * a request, and where it goes, which may be a page away.
  */
@@ -257,7 +257,7 @@ describe('a run that reaches past the loaded page', () => {
 		openAsset('b', [CLIP('a'), CLIP('b')], undefined, undefined, reader);
 
 		expect(await playOnAfter('b')).toBe('c');
-		// Now genuinely at the end. Play through means play through, so it starts again.
+		// Now genuinely at the end. Repeat all means play through, so it starts again.
 		expect(await playOnAfter('c')).toBe('a');
 	});
 
@@ -402,7 +402,7 @@ describe('Shuffle', () => {
 
 	it('walks the shuffled list once under Stop at the end, and stops where it runs out', async () => {
 		/* Stop at the end under Shuffle is the end of the SHUFFLED LIST, not of the file: the run
-		 * moves on through every file once and then has nowhere to go, where Play through goes
+		 * moves on through every file once and then has nowhere to go, where Repeat all goes
 		 * round again from the file it began on. */
 		dwell.repeats('once');
 		try {

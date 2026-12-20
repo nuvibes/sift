@@ -1764,6 +1764,17 @@ def test_the_root_keeps_only_the_queue_and_a_new_start_closes_the_old_files(
     assert log_module._listener is None
 
 
+def test_a_new_start_closes_the_files_the_root_itself_held(tmp_path: Path) -> None:
+    """Written inline, the root holds the file handler itself: a second start closes it."""
+    try:
+        configure_logging(log_file=tmp_path / "a.log", max_bytes=1 << 20, backups=1)
+        first = [h for h in logging.getLogger().handlers if isinstance(h, RotatingFileHandler)]
+        configure_logging(log_file=tmp_path / "b.log", max_bytes=1 << 20, backups=1)
+        assert first and all(h.stream is None for h in first)
+    finally:
+        configure_logging()
+
+
 def test_the_shell_hears_its_word_in_one_write(monkeypatch: pytest.MonkeyPatch) -> None:
     """One write carries the word and its newline, so a line from the writing thread cannot land
     between them and hide the word from the shell."""

@@ -28,7 +28,7 @@ afterEach(() => {
 });
 
 describe('the order the Photo Sets wall is in', () => {
-	it('starts at the biggest shoots when nothing has been chosen', async () => {
+	it('starts at the biggest sets when nothing has been chosen', async () => {
 		const { sort, fallback } = await opened();
 		expect(sort.value).toBe(fallback);
 		expect(fallback).toBe('largest');

@@ -6,6 +6,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import subprocess
+from collections.abc import Callable
 from typing import IO
 
 
@@ -20,6 +21,37 @@ def _release(process: subprocess.Popen[bytes]) -> None:
     from sift.kernel import subprocess as tools
 
     tools._release(process)
+
+
+def started_contained(start: Callable[[int], subprocess.Popen[bytes]]) -> subprocess.Popen[bytes]:
+    """`start(flags)` a child held still, put it in a kill-on-close job of its own, then let it go,
+    so a launcher's real program starts inside the job. One the job refuses still runs."""
+    from sift.kernel import subprocess as tools
+
+    paused = tools._paused_start()
+    child = start(paused)
+    try:
+        _contain(child)
+    finally:
+        if paused:
+            tools._let_go(child)
+    return child
+
+
+def in_a_job(process: subprocess.Popen[bytes]) -> bool:
+    """Whether the child's job is open: its processor time is then counted with the tools'."""
+    from sift.kernel import subprocess as tools
+
+    return tools._job_of(process) is not None
+
+
+def let_go(process: subprocess.Popen[bytes]) -> int | None:
+    """Close an ended child's job: the most memory it committed, in bytes, or None if unread."""
+    from sift.kernel import subprocess as tools
+
+    peak = tools.read_peak(process)
+    _release(process)
+    return peak
 
 
 class LongLivedChild:

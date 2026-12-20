@@ -19,6 +19,7 @@ from sift.kernel.access import (
 from sift.kernel.audience import EVERY_ADMIN, NOBODY
 from sift.kernel.changes import About, announce, who_may_see_a_file
 from sift.kernel.db import Connection, Row, in_clause
+from sift.kernel.db_writer import PRESS_HOLD_TARGET_MS, PRESS_MOST_PAGE, PagePacer
 from sift.kernel.ids import new_id
 from sift.slices.faces import recognize
 from sift.slices.faces.models import (
@@ -38,6 +39,13 @@ from sift.slices.faces.store_records import (
     now_ms,
 )
 from sift.slices.faces.store_tracks import TracksStore
+
+#: Files the first write of a No, or of its Undo, reaches: each costs the writer about 1.5 ms.
+#: Later writes are sized by `PagePacer`.
+FILED_FIRST = 100
+
+#: Writes a No's receipt in the write of each page it takes off: every row so far, and the page's.
+OnPage = Callable[[Connection, Sequence[FiledOff], Sequence[FiledOff]], Awaitable[None]]
 
 #: The kept disagreements for one model with their faces, in the tab's order. `?` bounds them.
 _KEPT_FILED = """
@@ -101,27 +109,58 @@ class RemovalsStore(TracksStore):
             for row in rows
         ]
 
-    async def take_filed_off(self, person_id: str, asset_ids: Sequence[str]) -> list[FiledOff]:
+    async def take_filed_off(
+        self,
+        person_id: str,
+        asset_ids: Sequence[str],
+        taken: list[FiledOff] | None = None,
+        *,
+        receipt: OnPage | None = None,
+    ) -> list[FiledOff]:
         """Take a person off files a PASS filed her under, and remember that somebody did.
 
         Only a pass's filing (`FILED_BY_A_PASS`). Each row is remembered as refused in the same
         transaction (`refuse_person_on`), or a folder read again would put her straight back.
-        Answers the rows as they were, for an Undo (`put_filed_back`).
+        Answers the rows as they were, for an Undo (`put_filed_back`). A paced page of files a
+        write: each file taken off stays refused, so a stop between two writes leaves no half,
+        and `taken` holds the rows of every write that landed. `receipt` writes the caller's
+        receipt of every row so far in each page's own write, so no row is off without one.
         """
         wanted = list(dict.fromkeys(asset_ids))
-        taken: list[FiledOff] = []
-        if not wanted:
-            return taken
+        taken = [] if taken is None else taken
         now = int(time.time())
+        pacer = PagePacer(FILED_FIRST, most=PRESS_MOST_PAGE, target_ms=PRESS_HOLD_TARGET_MS)
+        done = 0
+        while done < len(wanted):
+            if done:
+                await asyncio.sleep(pacer.pause)
+            page = wanted[done : done + pacer.size]
+            done += len(page)
+            began = time.monotonic()
+            taken += await self._take_page_off(person_id, page, now, receipt=receipt, before=taken)
+            pacer.held((time.monotonic() - began) * 1000)
+        return taken
+
+    async def _take_page_off(
+        self,
+        person_id: str,
+        page: Sequence[str],
+        now: int,
+        *,
+        receipt: OnPage | None,
+        before: Sequence[FiledOff],
+    ) -> list[FiledOff]:
+        """One write of `take_filed_off`, its receipt in it."""
+        taken: list[FiledOff] = []
         async with self._db.write() as connection:
-            for start in range(0, len(wanted), _PILES_PER_READ):
+            for start in range(0, len(page), _PILES_PER_READ):
                 sql, _ = in_clause(
                     "SELECT asset_id, source, decided_at, box_id FROM asset_people "
                     "WHERE person_id = ? AND asset_id IN (?*) ORDER BY asset_id",
-                    wanted[start : start + _PILES_PER_READ],
+                    page[start : start + _PILES_PER_READ],
                 )
                 rows = await connection.execute_fetchall(
-                    sql, (person_id, *wanted[start : start + _PILES_PER_READ])
+                    sql, (person_id, *page[start : start + _PILES_PER_READ])
                 )
                 for row in rows:
                     source = row["source"]
@@ -150,6 +189,8 @@ class RemovalsStore(TracksStore):
                 # what somebody may see. In the same transaction, as every filing does.
                 told = await bump_stamps_for_object(connection, ObjectType.PERSON, person_id)
                 announce(told | await who_may_see_a_file(connection), About.LIBRARY)
+                if receipt is not None:
+                    await receipt(connection, [*before, *taken], taken)
         return taken
 
     async def put_filed_back(self, person_id: str, rows: Sequence[FiledOff]) -> list[str]:
@@ -157,13 +198,26 @@ class RemovalsStore(TracksStore):
 
         A file somebody has since put her on again keeps the row it has now (`DO NOTHING`): the
         later answer stands. The refusal written beside each row goes, since the decision it
-        remembered is the one being taken back.
+        remembered is the one being taken back. A paced page of rows a write.
         """
         back: list[str] = []
-        if not rows:
-            return back
+        pacer = PagePacer(FILED_FIRST, most=PRESS_MOST_PAGE, target_ms=PRESS_HOLD_TARGET_MS)
+        done = 0
+        while done < len(rows):
+            if done:
+                await asyncio.sleep(pacer.pause)
+            page = rows[done : done + pacer.size]
+            done += len(page)
+            began = time.monotonic()
+            back += await self._put_page_back(person_id, page)
+            pacer.held((time.monotonic() - began) * 1000)
+        return back
+
+    async def _put_page_back(self, person_id: str, page: Sequence[FiledOff]) -> list[str]:
+        """One write of `put_filed_back`."""
+        back: list[str] = []
         async with self._db.write() as connection:
-            for row in rows:
+            for row in page:
                 cursor = await connection.execute(
                     "INSERT INTO asset_people (asset_id, person_id, source, decided_at, box_id) "
                     # An existence guard on the file, not a read of it: nothing of the row comes back.
@@ -191,13 +245,32 @@ class RemovalsStore(TracksStore):
     async def remove_faces(self, track_ids: Sequence[str]) -> int:
         """Take these appearances away, and remember enough that a rescan does not raise them again:
         one description per appearance (its best), its file and what its quality measured. The
-        pictures go too. Returns how many appearances went."""
-        if not track_ids:
-            return 0
+        pictures go too. Returns how many appearances went. A paced page of faces a write: each
+        one that goes is remembered in the same write, so a stop between two leaves no half."""
+        wanted = list(dict.fromkeys(track_ids))
         stamp = now_ms()
         pictures: list[Path] = []
-        removed = 0
+        removed = done = 0
+        pacer = PagePacer(FILED_FIRST, most=PRESS_MOST_PAGE, target_ms=PRESS_HOLD_TARGET_MS)
+        try:
+            while done < len(wanted):
+                if done:
+                    await asyncio.sleep(pacer.pause)
+                page = wanted[done : done + pacer.size]
+                done += len(page)
+                began = time.monotonic()
+                went, theirs = await self._remove_page(page, stamp)
+                # Only a page that landed: a write rolled back keeps its faces, and their pictures.
+                removed += went
+                pictures += theirs
+                pacer.held((time.monotonic() - began) * 1000)
+        finally:
+            await asyncio.to_thread(_remove_pictures, pictures)
+        return removed
 
+    async def _remove_page(self, track_ids: list[str], stamp: int) -> tuple[int, list[Path]]:
+        """One write of `remove_faces`: how many went, and their pictures, to remove after."""
+        pictures: list[Path] = []
         async with self._db.write() as connection:
             sql, params = in_clause(
                 "SELECT t.id AS track_id, t.asset_id AS asset_id, d.embedding AS embedding, "
@@ -209,7 +282,7 @@ class RemovalsStore(TracksStore):
                 "FROM face_tracks AS t JOIN face_detections AS d ON d.track_id = t.id "
                 "LEFT JOIN face_scans AS s ON s.asset_id = t.asset_id "
                 "WHERE t.id IN (?*) ORDER BY t.id, d.quality DESC, d.id",
-                list(track_ids),
+                track_ids,
             )
             rows = list(await connection.execute_fetchall(sql, params))
 
@@ -243,14 +316,11 @@ class RemovalsStore(TracksStore):
             # Resolved inside the transaction, so `resolve` refusing a path can abandon the delete.
             pictures.extend(await asyncio.to_thread(self._resolve_all, stored))
 
-            gone, params = in_clause("DELETE FROM face_tracks WHERE id IN (?*)", list(track_ids))
+            gone, params = in_clause("DELETE FROM face_tracks WHERE id IN (?*)", track_ids)
             cursor = await connection.execute(gone, params)
-            removed = max(cursor.rowcount, 0)
             # Faces > Groups and a file's faces on every admin's other tabs lose these faces.
             announce(EVERY_ADMIN, About.LIBRARY)
-
-        await asyncio.to_thread(_remove_pictures, pictures)
-        return removed
+        return max(cursor.rowcount, 0), pictures
 
     async def assets_of(self, track_ids: Sequence[str]) -> list[str]:
         """Which files these appearances are in, each once: asked before a removal, whose rows
@@ -497,6 +567,29 @@ async def _named_and_claimed(
     return believed, claimed
 
 
+# `decided_at` in SECONDS, as the shared table holds every decision; only the face tables are in
+# milliseconds. A person already on the file by hand is not added, so not claimed either. Each
+# statement takes a JSON list of `[file, person]` pairs.
+_ADD = (
+    "INSERT INTO asset_people (asset_id, person_id, decided_at)"
+    " SELECT value ->> 0, value ->> 1, ? FROM json_each(?) WHERE true"
+    " ON CONFLICT(asset_id, person_id) DO NOTHING RETURNING asset_id, person_id"
+)
+_CLAIM = (
+    "INSERT INTO face_asset_people (asset_id, person_id, created_at)"
+    " SELECT value ->> 0, value ->> 1, ? FROM json_each(?) WHERE true"
+    " ON CONFLICT(asset_id, person_id) DO NOTHING"
+)
+_DROP = (
+    "DELETE FROM asset_people WHERE (asset_id, person_id) IN"
+    " (SELECT value ->> 0, value ->> 1 FROM json_each(?))"
+)
+_UNCLAIM = (
+    "DELETE FROM face_asset_people WHERE (asset_id, person_id) IN"
+    " (SELECT value ->> 0, value ->> 1 FROM json_each(?))"
+)
+
+
 async def _bring_into_line(
     connection: Connection,
     wanted: Sequence[str],
@@ -504,43 +597,31 @@ async def _bring_into_line(
     claimed: Mapping[str, set[str]],
 ) -> dict[str, tuple[list[str], list[str]]]:
     """The write half of `reconcile_people_of`: each file's People made to agree with the faces
-    that name somebody in it, and every admin told once over everybody who moved."""
-    moved_by: dict[str, tuple[list[str], list[str]]] = {}
+    that name somebody in it, one statement per step over every file, each person's addresses
+    moved once, and every admin told once over everybody who moved."""
     now = now_ms()
+    adding = [[one, who] for one in wanted for who in sorted(believed[one] - claimed[one])]
+    dropping = [[one, who] for one in wanted for who in sorted(claimed[one] - believed[one])]
+    added: dict[str, list[str]] = {one: [] for one in wanted}
+    removed: dict[str, list[str]] = {one: [] for one in wanted}
+    if adding:
+        rows = await connection.execute_fetchall(_ADD, (now // 1000, json.dumps(adding)))
+        landed = sorted((str(row[0]), str(row[1])) for row in rows)
+        for asset_id, person_id in landed:
+            added[asset_id].append(person_id)
+        if landed:
+            await connection.execute(_CLAIM, (now, json.dumps(landed)))
+    if dropping:
+        await connection.execute(_DROP, (json.dumps(dropping),))
+        await connection.execute(_UNCLAIM, (json.dumps(dropping),))
+        for asset_id, person_id in dropping:
+            removed[asset_id].append(person_id)
     moved = NOBODY
-    for asset_id in wanted:
-        added: list[str] = []
-        removed: list[str] = []
-        for person_id in sorted(believed[asset_id] - claimed[asset_id]):
-            # `decided_at` in SECONDS, as the shared table holds every decision; only the
-            # face tables are in milliseconds.
-            cursor = await connection.execute(
-                "INSERT INTO asset_people (asset_id, person_id, decided_at) "
-                "VALUES (?, ?, ?) ON CONFLICT(asset_id, person_id) DO NOTHING",
-                (asset_id, person_id, now // 1000),
-            )
-            if cursor.rowcount < 1:
-                continue
-            await connection.execute(
-                "INSERT INTO face_asset_people (asset_id, person_id, created_at) "
-                "VALUES (?, ?, ?) ON CONFLICT(asset_id, person_id) DO NOTHING",
-                (asset_id, person_id, now),
-            )
-            added.append(person_id)
-            moved |= await bump_stamps_for_object(connection, ObjectType.PERSON, person_id)
-        for person_id in sorted(claimed[asset_id] - believed[asset_id]):
-            await connection.execute(
-                "DELETE FROM asset_people WHERE asset_id = ? AND person_id = ?",
-                (asset_id, person_id),
-            )
-            await connection.execute(
-                "DELETE FROM face_asset_people WHERE asset_id = ? AND person_id = ?",
-                (asset_id, person_id),
-            )
-            removed.append(person_id)
-            moved |= await bump_stamps_for_object(connection, ObjectType.PERSON, person_id)
-        moved_by[asset_id] = (added, removed)
+    for person_id in sorted(
+        {who for names in (*added.values(), *removed.values()) for who in names}
+    ):
+        moved |= await bump_stamps_for_object(connection, ObjectType.PERSON, person_id)
     # Once, over everybody who moved, in the transaction: who is on a file moves what
     # somebody may see.
     announce(moved | await who_may_see_a_file(connection), About.LIBRARY)
-    return moved_by
+    return {one: (added[one], removed[one]) for one in wanted}

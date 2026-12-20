@@ -49,6 +49,10 @@ from sift.testing.tools import POSIX_ONLY
 
 pytestmark = pytest.mark.anyio
 
+#: Only the newest count decides: one day, no week and no month kept, so a test of the count is
+#: not answered by the periods.
+NO_PERIODS = {"backup.keep_daily": 1, "backup.keep_weekly": 0, "backup.keep_monthly": 0}
+
 
 def rows_in(path: Path, sql: str) -> list[tuple[object, ...]]:
     """Read a file directly, as a stranger with a SQLite client would. No Sift involved."""
@@ -437,7 +441,7 @@ async def test_rotation_keeps_exactly_the_last_n(
     which three is checked rather than merely how many. A rotation that kept the wrong end would
     pass a count.
     """
-    await preferences.apply(actors.admin, {FOLDER_KEY: str(elsewhere), KEEP_KEY: 3})
+    await preferences.apply(actors.admin, {FOLDER_KEY: str(elsewhere), KEEP_KEY: 3, **NO_PERIODS})
 
     written = []
     for _ in range(5):
@@ -457,7 +461,7 @@ async def test_the_plan_names_what_the_run_writes_and_deletes_and_does_neither(
 ) -> None:
     """A dry run reads `plan` and the run carries the same plan out, so the file it names is the
     file written and the old ones it names are the ones deleted. Planning writes nothing."""
-    await preferences.apply(actors.admin, {FOLDER_KEY: str(elsewhere), KEEP_KEY: 2})
+    await preferences.apply(actors.admin, {FOLDER_KEY: str(elsewhere), KEEP_KEY: 2, **NO_PERIODS})
     written = [await backup.run_scheduled()]
     fake_clock.advance(24 * 3600)
     written.append(await backup.run_scheduled())
@@ -501,7 +505,7 @@ async def test_rotation_never_touches_a_file_this_feature_did_not_write(
     lookalike = elsewhere / "sift-backup-notes.txt"
     lookalike.write_text("also not a backup")
 
-    await preferences.apply(actors.admin, {FOLDER_KEY: str(elsewhere), KEEP_KEY: 1})
+    await preferences.apply(actors.admin, {FOLDER_KEY: str(elsewhere), KEEP_KEY: 1, **NO_PERIODS})
     for _ in range(3):
         await backup.run_scheduled()
         fake_clock.advance(24 * 3600)
@@ -578,7 +582,7 @@ async def test_saving_while_only_a_press_runs_it_does_not_ask_where_the_backups_
     making it fail, and there is no way out of it from the screen.
     """
     gone = a_full_path("somewhere", "unmounted")
-    await backup.set_schedule(actors.admin, keep=3, folder=gone, every_days=2)
+    await backup.set_schedule(actors.admin, figures={"backup.keep": 3}, folder=gone, every_days=2)
 
     assert await preferences.get_app("backup.every_days") == 2
     assert await preferences.get_app("backup.folder") == gone
@@ -618,7 +622,7 @@ async def test_each_backup_the_rotation_deletes_is_on_history(
     """A backup is the way back to a day, and one the rotation deleted went with nothing saying
     so. Each deletion is a `deleted` line naming the backup by its day, Sift's backup task the
     actor."""
-    await preferences.apply(actors.admin, {FOLDER_KEY: str(elsewhere), KEEP_KEY: 2})
+    await preferences.apply(actors.admin, {FOLDER_KEY: str(elsewhere), KEEP_KEY: 2, **NO_PERIODS})
     for _ in range(3):
         await backup.run_scheduled()
         fake_clock.advance(24 * 3600)

@@ -1118,6 +1118,7 @@ def test_a_file_that_vanishes_between_being_listed_and_being_asked_about_is_skip
             raise OSError(2, "No such file or directory")
         return real_stat(self, **kwargs)
 
+    monkeypatch.setattr(walking, "_LISTER", walking._scanned)  # the stub below is scandir's
     monkeypatch.setattr(os.DirEntry, "stat", stat_that_loses_one)
 
     assert [walked.rel_path for walked in walking._walk_confined(root, root).files] == [
@@ -1319,7 +1320,7 @@ async def test_a_file_the_walk_missed_but_which_is_really_there_is_left_alone(
     monkeypatch.setattr(
         jobs,
         "_walk_confined",
-        lambda base, start: _without(real_walk(base, start), "hidden.mp4"),
+        lambda base, start, moved=None: _without(real_walk(base, start, moved), "hidden.mp4"),
     )
     again = await context_for(jobs.SCAN, {"root_id": root.id})
     await jobs.scan(again, settings=settings, service=service, reindexer=reindexer)
@@ -1566,42 +1567,6 @@ async def test_a_file_that_has_already_been_read_is_not_read_again(
     assert await probes_waiting(job_queue) == []
 
 
-# --- telling whoever is listening which folders a pass went through ------------------------------
-#
-# One call per DIRECTORY, after the sweep, so a folder is judged on what is really still in it. What
-# is listening is the rule that turns a folder of pictures into a shoot; nothing here knows that.
-
-
-async def test_every_folder_a_pass_walked_is_offered_once(
-    context_for: Context,
-    root: Root,
-    root_path: Path,
-    settings: Settings,
-    service: LibraryService,
-    reindexer: RecordingReindexer,
-) -> None:
-    """Per directory rather than per file: three pictures in one folder are one offer, not three."""
-    for name in ("a.png", "b.png", "c.png"):
-        draw(root_path / "shoot" / name, "testsrc2=size=64x48:rate=1")
-    offered: list[tuple[str, str]] = []
-
-    async def settled(folder_id: str, name: str) -> None:
-        offered.append((folder_id, name))
-
-    context = await context_for(jobs.SCAN, {"root_id": root.id})
-    await jobs.scan(
-        context,
-        settings=settings,
-        service=service,
-        reindexer=reindexer,
-        folder_settled=settled,
-    )
-
-    # Once each, and the library's own folder is one of them: the walk started there, so it saw it.
-    assert [name for _, name in offered].count("shoot") == 1
-    assert len({folder_id for folder_id, _ in offered}) == len(offered)
-
-
 async def test_a_folder_that_indexed_nothing_is_still_a_folder_sift_knows(
     context_for: Context,
     root: Root,
@@ -1609,60 +1574,22 @@ async def test_a_folder_that_indexed_nothing_is_still_a_folder_sift_knows(
     settings: Settings,
     service: LibraryService,
     reindexer: RecordingReindexer,
+    library_store: LibraryStore,
 ) -> None:
-    """A folder Sift took no file from is still a folder on the disk, and is offered like any other.
+    """A folder Sift took no file from is a folder on the disk, and has its row like any other.
 
     A folder is not a by-product of indexing a file: a folder somebody has just made, or one
     holding only files Sift will not open, has to exist in the application, or it could not be
-    shared, downloaded into, or browsed to. What decides whether such a folder becomes anything is
-    the listener, which asks how many pictures are in it and answers none.
+    shared, downloaded into, or browsed to.
     """
     refused_file(root_path / "rejects" / "not-really.mp4")
     draw(root_path / "shoot" / "a.png", "testsrc2=size=64x48:rate=1")
-    offered: list[str] = []
-
-    async def settled(_folder_id: str, name: str) -> None:
-        offered.append(name)
 
     context = await context_for(jobs.SCAN, {"root_id": root.id})
-    await jobs.scan(
-        context,
-        settings=settings,
-        service=service,
-        reindexer=reindexer,
-        folder_settled=settled,
-    )
+    await jobs.scan(context, settings=settings, service=service, reindexer=reindexer)
 
-    assert sorted(offered).count("rejects") == 1
-    assert sorted(offered).count("shoot") == 1
-
-
-async def test_a_listener_that_falls_over_does_not_take_the_scan_down(
-    context_for: Context,
-    root: Root,
-    root_path: Path,
-    settings: Settings,
-    service: LibraryService,
-    reindexer: RecordingReindexer,
-    temp_db: Database,
-) -> None:
-    """A scan that indexed a library and then failed on the way out would be re-run, re-walking
-    everything, for the sake of a grouping that is a convenience. The files stay indexed."""
-    draw(root_path / "shoot" / "a.png", "testsrc2=size=64x48:rate=1")
-
-    async def settled(_folder_id: str, _name: str) -> None:
-        raise RuntimeError("no")
-
-    context = await context_for(jobs.SCAN, {"root_id": root.id})
-    await jobs.scan(
-        context,
-        settings=settings,
-        service=service,
-        reindexer=reindexer,
-        folder_settled=settled,
-    )
-
-    assert await assets_in(temp_db) == 1
+    for name in ("rejects", "shoot"):
+        assert await library_store.folder_at(root.id, name) is not None, name
 
 
 # --- ageing the quarantine directory out, on a schedule ----------------------------------------

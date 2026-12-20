@@ -26,6 +26,8 @@ access layer because a grant can name a person or a site and the resolver has to
 from __future__ import annotations
 
 from sift.slices.people.enrich import PersonWriter, SiteWriter
+from sift.slices.people.merge_task import register as register_handlers
+from sift.slices.people.merge_task import resume as resume_merges
 from sift.slices.people.queue import UsernameQueue
 from sift.slices.people.router import router
 from sift.slices.people.service import (
@@ -49,5 +51,7 @@ __all__ = [
     "SiteWriter",
     "Username",
     "UsernameQueue",
+    "register_handlers",
+    "resume_merges",
     "router",
 ]

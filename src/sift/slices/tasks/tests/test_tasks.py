@@ -457,6 +457,47 @@ async def test_a_task_whose_work_is_a_product_reads_its_own_runs_not_its_familys
     assert not (await running())["faces"], "closed: the row says when it finished"
 
 
+async def test_a_run_with_nothing_left_is_said_as_just_run_while_it_waits_to_close(
+    queue: JobQueue, temp_db: Database, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A run closes a gap after its last task, in case more comes; with nothing left in that gap
+    the row says it just finished, never In progress and never the run before it."""
+    from sift.kernel.jobs.families import Family
+    from sift.kernel.jobs.ledger import Ledger
+
+    monkeypatch.setattr(ledger_module, "RUN_GAP_SECONDS", 120.0)
+    book = Ledger(
+        temp_db, families_of={"face_scan": Family.IDENTIFY}, products_of={"face_scan": ("faces",)}
+    )
+    service = TasksService(
+        queue=queue,
+        read=Settings().get,
+        database=temp_db,
+        ledger=book,
+        governs={},
+        starters={one: _nothing for one in _STARTERS},
+        keep_awake=KeepAwake(Calls()),
+        order=TASK_ORDER,
+        products={"faces": ("faces",)},
+    )
+    viewer = Viewer(id="admin-1", role=Role.ADMIN)
+
+    async def faces() -> TaskState:
+        return {s.task.id: s for s in await service.states(viewer)}["faces"]
+
+    book.started("face_scan")
+    book.finished("face_scan", duration_ms=5.0, ok=True)
+    await book.settle({"face_scan": 1}, settings={})
+    assert (await faces()).running, "work left: in progress"
+
+    await book.settle({}, settings={})
+    assert book.open_run(Family.IDENTIFY) is not None, "the run is still waiting out its gap"
+    closing = await faces()
+    assert not closing.running
+    assert closing.last is not None and closing.last.outcome == "done"
+    assert closing.last.seconds is not None
+
+
 async def test_activity_and_tasks_say_one_last_run_for_a_chore_that_is_a_task(
     queue: JobQueue, temp_db: Database
 ) -> None:
@@ -692,7 +733,7 @@ async def test_a_task_with_a_run_under_way_says_it_is_running(
     states = {s.task.id: s for s in await service.states(viewer)}
 
     assert states["duplicates"].running is True
-    assert states["shoots"].running is False
+    assert states["suggestions"].running is False
 
 
 @pytest.mark.parametrize(("hour", "shut"), [(13, True), (1, False)])
@@ -1279,8 +1320,8 @@ async def test_a_row_counting_files_never_counts_the_run_that_walks_for_them(
     faces = (await _rows(service))["faces"]
     assert (faces.waiting, faces.held) == (1, 1)
 
-    shoots = get_schedule("shoots")
-    assert shoots is not None and shoots.unit == ("run", "runs")
+    folders = get_schedule("suggestions")
+    assert folders is not None and folders.unit == ("run", "runs")
 
 
 @pytest.mark.regression

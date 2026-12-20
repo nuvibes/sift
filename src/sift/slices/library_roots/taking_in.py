@@ -70,6 +70,8 @@ log = get_logger(__name__)
 
 #: What `probe` is enqueued as: a slice does not import another slice; the fan-out test holds it.
 PROBE = "probe"
+#: A probe's payload field for a file this scan brought into the library.
+NEW_FILE = "new"
 
 
 #: No archive remembered whole: every one is opened.
@@ -131,7 +133,7 @@ class UnansweredFolder(Exception):
 
 
 async def _unless_its_folder_went(item: Walked) -> None:
-    if await asyncio.to_thread(_root_answer, item.path.parent) is not None:
+    if await lanes.read(item.path, lambda: _root_answer(item.path.parent)) is not None:
         raise UnansweredFolder(item.path.parent)
 
 
@@ -405,8 +407,10 @@ async def _read_once(
         copy = scratch / item.path.name
         try:
             with timing_hook("library.take_in.copy", file_size=item.size):
-                async with lanes.reading(item.path):
-                    copied = await asyncio.to_thread(copy_settled, item.path, copy, size=item.size)
+                copied = await lanes.read_moving(
+                    item.path,
+                    lambda moved: copy_settled(item.path, copy, size=item.size, moved=moved),
+                )
         except CopyChanged:
             log.info("library.file_still_changing", root_id=context.payload.get("root_id"))
             yield _NOT_READ
@@ -469,10 +473,11 @@ async def _through_the_gate(
             return await asyncio.to_thread(
                 verify_ingress, copy, origin=Origin.SCAN, settings=settings
             )
-        async with lanes.reading(item.path):
-            return await asyncio.to_thread(
-                verify_ingress, item.path, origin=Origin.SCAN, settings=settings
-            )
+        return await lanes.read(
+            item.path, partial(verify_ingress, item.path, origin=Origin.SCAN, settings=settings)
+        )
+    except lanes.StoppedAnswering:
+        raise UnansweredFolder(item.path.parent) from None
     except IngressRejected as rejection:
         if rejection.reason is Reason.UNREADABLE:
             await _unless_its_folder_went(item)
@@ -683,7 +688,7 @@ async def _offer_the_set(
     """The archive's pictures offered to the grouping as one set, once every picture is in."""
     if archive_settled is not None and inside:
         # After every picture, never per picture: a set is the archive. A listener that refuses must
-        # not take the scan down with it (see `_settle_folders`).
+        # not take the scan down with it: the scan would be re-run for a grouping, a convenience.
         try:
             await archive_settled(root_id, rel_path, Path(rel_path).stem, inside)
         except Exception as refused:  # a grouping is a convenience; a scan is not
@@ -705,8 +710,9 @@ async def _archive_members(
         return None
 
     try:
-        async with lanes.reading(item.path):
-            members = await asyncio.to_thread(inspect_archive, item.path, wanted=_STILL_EXTENSIONS)
+        members = await lanes.read(
+            item.path, partial(inspect_archive, item.path, wanted=_STILL_EXTENSIONS)
+        )
     except ArchiveRefused as refused:
         await _unless_its_folder_went(item)
         # Remembered the same way a rejected file is, against the ARCHIVE's own path, so a bomb or a
@@ -830,7 +836,9 @@ async def _member_taken_in(context: JobContext, ingested: Ingested, taken_in: li
     """A member's probe asked for where it is new or was never probed; its asset id."""
     if ingested.asset_is_new:
         await context.enqueue_child(
-            PROBE, _probe_payload(context, ingested.asset.id), priority=context.job.priority
+            PROBE,
+            _probe_payload(context, ingested.asset.id, new=True),
+            priority=context.job.priority,
         )
         taken_in.append(ingested.asset.id)
     elif ingested.asset.probed_at is None:
@@ -851,15 +859,17 @@ async def _extracted(
     """One member written to `scratch`, or False where the archive refused it."""
     try:
         with timing_hook("library.take_in.member", file_size=size_bytes):
-            async with lanes.reading(archive):
-                written = await asyncio.to_thread(
-                    extract_member,
+            written = await lanes.read_moving(
+                archive,
+                lambda moved: extract_member(
                     archive,
                     member,
                     scratch,
                     cache_dir=settings.cache_dir,
                     opened=opened,
-                )
+                    moved=moved,
+                ),
+            )
         lanes.note_read(archive, written)
     except ArchiveRefused as refused:
         log.info("library.archive_member_refused", root_id=root_id, reason=str(refused))
@@ -953,17 +963,21 @@ async def _probe_if_it_never_was(context: JobContext, *, root_id: str, rel_path:
     await _probe_unless_already_coming(context, asset.id)
 
 
-def _probe_payload(context: JobContext, asset_id: str) -> dict[str, object]:
+def _probe_payload(context: JobContext, asset_id: str, *, new: bool = False) -> dict[str, object]:
     """What to ask `probe` for, carrying whether this scan wants anything BUILT from the file.
 
     Everything after the reading (the pictures, the faces, the descriptions) is handed out by
     `probe`, which is right for a file ARRIVING and wrong for somebody who pressed Scan: they asked
     for one stage. `scan_only`, set by that button and nothing else, says so. One function, because
-    the flag has to reach every probe a scan hands out.
+    the flag has to reach every probe a scan hands out. `new`: the file came into the library
+    with this scan, and is counted new where its probe counts it.
     """
+    payload: dict[str, object] = {"asset_id": asset_id}
     if context.payload.get("scan_only"):
-        return {"asset_id": asset_id, "scan_only": True}
-    return {"asset_id": asset_id}
+        payload["scan_only"] = True
+    if new:
+        payload[NEW_FILE] = True
+    return payload
 
 
 async def _probe_unless_already_coming(context: JobContext, asset_id: str) -> None:
@@ -974,10 +988,14 @@ async def _probe_unless_already_coming(context: JobContext, asset_id: str) -> No
     check covers the running case the collapse will not, and the collapse covers two scans racing
     between the check and the enqueue.
     """
-    # BOTH SHAPES, because `is_live` matches the payload exactly and a scan-only probe carries a
-    # field an ordinary one does not: one question (is anything already reading this file?), so a
-    # third shape would have to be added here.
-    for shape in ({"asset_id": asset_id}, {"asset_id": asset_id, "scan_only": True}):
+    # EVERY SHAPE, because `is_live` matches the payload exactly and a scan-only probe, or one of
+    # a new file, carries a field an ordinary one does not: one question (is anything already
+    # reading this file?), so a new field would have to be added here.
+    for shape in (
+        {"asset_id": asset_id, **scan_only, **new}
+        for scan_only in ({}, {"scan_only": True})
+        for new in ({}, {NEW_FILE: True})
+    ):
         if await context.queue.is_live(PROBE, shape):
             return
     await context.enqueue_child(

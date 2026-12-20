@@ -38,6 +38,7 @@ vi.mock('$lib/api/client', () => ({
 }));
 
 import CellView from './CellView.svelte';
+import { session } from '$lib/shell/session.svelte';
 import { api } from '$lib/api/client';
 import { Cell, type Playable } from '$lib/theater/cell.svelte';
 import { Wall } from '$lib/theater/wall.svelte';
@@ -45,6 +46,7 @@ import { fileFacts } from '$lib/design/testing.svelte';
 import { ASSUMED } from '$lib/theater/fit';
 import { STALL_MS, STALLED_WORDS } from '$lib/theater/stall';
 import { REPAIRED_WORDS } from '$lib/player/facts';
+import { CHOOSE_WORDS } from './CellSays.svelte';
 
 /** A plan, as the server answers for a file that plays as it is. */
 const PLAN = {
@@ -125,6 +127,33 @@ afterEach(() => {
 	if (running) void unmount(running);
 	host?.remove();
 	vi.useRealTimers();
+});
+
+describe('a cell that found nothing', () => {
+	function said(source: string, admin: boolean): string {
+		session.viewer = { role: admin ? 'admin' : 'guest' } as typeof session.viewer;
+		const { cell } = show('video');
+		cell.playing = null;
+		cell.plan = null;
+		cell.source = source;
+		cell.state = 'nothing_here';
+		flushSync();
+		return host.textContent ?? '';
+	}
+
+	it('tells a guest with nothing shared so, and does not blame the cell', () => {
+		const words = said('', false);
+		expect(words).toContain('Nothing has been shared with you yet.');
+		expect(words).not.toContain('Nothing here matches what this cell is set to.');
+	});
+
+	it('tells an admin with no files to add some', () => {
+		expect(said('', true)).toContain('Nothing here yet. Add some files and they will appear.');
+	});
+
+	it('still names the setting when the cell is set to something', () => {
+		expect(said('tags:beach', false)).toContain('Nothing here matches what this cell is set to.');
+	});
 });
 
 describe('a file the element refuses', () => {
@@ -544,6 +573,8 @@ describe('pressing a cell with nothing in it', () => {
 
 	it("says Sift can't reach the files, not that the setting matched nothing, when that is why", () => {
 		const { cell } = nothing('nothing_here');
+		cell.source = 'tags:beach';
+		flushSync();
 		expect(sentence().textContent).toContain('Nothing here matches what this cell is set to.');
 
 		cell.unreachable = true;
@@ -872,13 +903,13 @@ describe('holding a GIF this browser cannot drive', () => {
 });
 
 /*
- * What an empty cell says, which is two different things. "Nothing chosen yet: pick what this cell
- * should play" is right for a cell somebody emptied and wrong for a cell the wall has not finished
- * choosing for, where it would read as an instruction about a wall that is busy.
+ * What an empty cell says, which is three different things. "Choose what plays here" is right for a
+ * cell somebody left empty, wrong for a cell the wall has not finished choosing for, and unsaid on a
+ * wall waiting for its start, whose opening state speaks for every cell.
  */
 describe('a cell with nothing in it', () => {
 	/** An empty cell, drawn into the document. */
-	function empty() {
+	function empty(chosen: () => void = () => {}) {
 		const wall = new Wall();
 		const cell = wall.all[0];
 
@@ -894,6 +925,7 @@ describe('a cell with nothing in it', () => {
 				chromeUp: true,
 				numbered: true,
 				onpick: () => {},
+				onchoose: chosen,
 				onfullscreen: () => {},
 				place: '1 / 1 / span 1 / span 1'
 			}
@@ -905,7 +937,33 @@ describe('a cell with nothing in it', () => {
 	it('asks to be pointed at something when the wall is not opening', () => {
 		empty();
 
-		expect(host.textContent).toContain('Nothing chosen yet');
+		expect(host.textContent).toContain(CHOOSE_WORDS);
+		expect(CHOOSE_WORDS).toBe('Choose what plays here');
+	});
+
+	it('opens the filter panel on this cell when pressed, by pointer or by Enter', () => {
+		let chose = 0;
+		const { wall } = empty(() => (chose += 1));
+		wall.focused = 1;
+		const press = host.querySelector<HTMLButtonElement>('button.say-press');
+
+		press?.click();
+		flushSync();
+		expect(chose, 'a press on an empty cell opened nothing').toBe(1);
+		expect(wall.focused, 'the panel opened on another cell').toBe(0);
+		/* A real button, so Enter and Space press it as the browser does, with no chrome of its own. */
+		expect(press?.tagName).toBe('BUTTON');
+		expect(press?.getAttribute('aria-label')).toBe(`${CHOOSE_WORDS}, cell 1`);
+	});
+
+	it('says nothing on a wall waiting for its start', async () => {
+		const { wall } = empty();
+
+		await wall.open();
+		flushSync();
+
+		expect(wall.waiting, 'the fixture is not a waiting wall').toBe(true);
+		expect(host.textContent).not.toContain(CHOOSE_WORDS);
 	});
 
 	it('says it is looking while the wall is still opening', () => {
@@ -917,7 +975,7 @@ describe('a cell with nothing in it', () => {
 		expect(
 			host.textContent,
 			'a cell mid-opening told somebody to go and pick something'
-		).not.toContain('Nothing chosen yet');
+		).not.toContain(CHOOSE_WORDS);
 		expect(host.textContent).toContain('Finding something to play');
 	});
 });
@@ -972,7 +1030,7 @@ describe("the chosen cell's edge", () => {
 		flushSync();
 
 		const cell = host.querySelector('section.cell');
-		const edge = host.querySelector('.picked');
+		const edge = host.querySelector('.edge [data-target-edge]');
 		expect(edge, 'the cell drew no edge').not.toBeNull();
 		expect(
 			edge?.closest('.stage'),
@@ -985,28 +1043,18 @@ describe("the chosen cell's edge", () => {
 		expect(cell?.classList.contains('chosen'), 'a cell that is not chosen is lit').toBe(false);
 	});
 
-	it('is lit by the chosen class, and goes with the chrome', () => {
-		/* The rule, read off the source: jsdom paints nothing, and the edge is drawn at nought
-		   opacity on every cell and lifted only on the chosen one. */
+	it('goes with the chrome, and is drawn for a pointed-at or aimed-at cell too', () => {
+		/* The rule, read off the source: one edge for every reason, so two never walk out of step. */
 		const here = dirname(fileURLToPath(import.meta.url));
-		const source = readFileSync(join(here, 'CellMarks.svelte'), 'utf8').replace(/\t/g, '');
-		expect(source).toContain('.picked.chosen {\nopacity: 1;\n}');
-		expect(source).toContain('.picked.chosen.quiet {\nopacity: 0;\n}');
+		const source = readFileSync(join(here, 'CellMarks.svelte'), 'utf8');
+		expect(source).toContain('const edged = $derived(aimed || hovered || (chosen && !quiet));');
 	});
 
-	it("is the drop target's dashed line, the one the aiming mark draws, not a solid ring", () => {
-		/*
-		 * The same outline as a download dragged onto a person tile: one rule draws the edge for
-		 * both marks, so they cannot drift apart.
-		 */
+	it("is the shared moving edge, the drop target's, never a line of its own", () => {
 		const here = dirname(fileURLToPath(import.meta.url));
-		const source = readFileSync(join(here, 'CellMarks.svelte'), 'utf8').replace(/\t/g, '');
-		expect(source).toContain(
-			'.picked,\n.aimed {\nposition: absolute;\ninset: 0;\nborder: 2px dashed var(--sift-accent);'
-		);
-		expect(source, 'the chosen edge went back to a solid ring').not.toMatch(
-			/\.picked[^{]*\{[^}]*solid/
-		);
+		const source = readFileSync(join(here, 'CellMarks.svelte'), 'utf8');
+		expect(source).toContain('<TargetEdge radius="stage" wash={aimed} />');
+		expect(source, 'the cell drew a dashed line of its own').not.toMatch(/dashed/);
 	});
 });
 

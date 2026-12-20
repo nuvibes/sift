@@ -154,8 +154,8 @@
 	const heading = $derived(one ? 'Rename this file' : `Rename ${filesSaid(files.length)}`);
 	const lede = $derived(
 		one
-			? 'This file gets a name made from the words below. Only the name changes; the file stays in its folder.'
-			: 'Each file gets a name made from the words below. Only the names change; every file stays in its folder.'
+			? 'This file gets a name made from the words below. Only the name changes, and the file stays in its folder.'
+			: 'Each file gets a name made from the words below. Only the names change, and every file stays in its folder.'
 	);
 
 	const ready = $derived(plan !== null && plan.renaming > 0 && !busy && !problem);

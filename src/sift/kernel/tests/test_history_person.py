@@ -24,7 +24,7 @@ import sift.slices.faces.schema
 import sift.slices.stash_boxes.schema
 import sift.slices.suggestions.schema
 import sift.slices.workbench.schema  # noqa: F401
-from sift.kernel.access import Repository, Viewer
+from sift.kernel.access import Repository, Viewer, history_person
 from sift.kernel.access.history import DEFAULT_LIMIT, MAX_LIMIT, Actor, Event
 from sift.kernel.access.history_person import history_of_person
 from sift.kernel.access.viewer import Effect, ObjectType
@@ -254,9 +254,7 @@ async def test_a_person_s_link_says_whether_somebody_pressed_it(
     await link_box(temp_db)
     await record_the_ask(temp_db, applied='["height"]', automatic=0)
 
-    assert await _linked_line(temp_db, access, actors) == (
-        "StashDB filled in their height when you applied its answer"
-    )
+    assert await _linked_line(temp_db, access, actors) == ("StashDB filled in their height by hand")
 
 
 async def test_somebody_with_one_of_everything_comes_back_oldest_first(
@@ -782,6 +780,33 @@ async def test_the_count_and_the_range_are_the_receipts_own_words(
     )
 
     assert decided.what == "Sift matched 1 more face to Neve Alder, 94% sure"
+
+
+async def test_only_the_judgements_the_page_can_draw_are_read(
+    temp_db: Database, access: Repository, actors: Actors, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Somebody judged thousands of times draws the newest few: the older are not read, worded or
+    folded into."""
+    await make_person(temp_db)
+    for index in range(3):
+        await decide_about(temp_db, by=None, decision_id=f"{DECISION[:-1]}{index}")
+        await temp_db.execute(
+            "UPDATE workbench_decisions SET decided_at = ? WHERE id = ?",
+            (DECIDED_AT + index, f"{DECISION[:-1]}{index}"),
+        )
+    read: list[int] = []
+    real = history_person.files_of_decisions  # type: ignore[attr-defined]
+
+    async def counted(database: Database, decided: list[object]) -> object:
+        read.append(len(decided))
+        return await real(database, decided)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(history_person, "files_of_decisions", counted)
+
+    drawn = await history_of_person(temp_db, actors.admin, PERSON, limit=2)
+
+    assert [one.at for one in drawn if one.kind == "decided"] == [DECIDED_AT + 1, DECIDED_AT + 2]
+    assert read == [2]
 
 
 async def test_an_admin_is_offered_the_way_to_take_the_whole_run_back(

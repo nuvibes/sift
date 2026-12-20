@@ -75,6 +75,7 @@ import struct
 import tempfile
 from collections.abc import Iterable
 from dataclasses import dataclass, replace
+from functools import partial
 from pathlib import Path
 
 from blake3 import blake3
@@ -671,8 +672,8 @@ async def strip(source: Path, workdir: Path, *, settings: Settings) -> Path:
         # streams a place of their own (`lanes.whole_file`): two strips at the same time on a
         # two-place share would have every stream wait out both copies.
         if kind.name in _PICTURE_STRIPS:
-            async with lanes.whole_file(source), lanes.reading(source):
-                await asyncio.to_thread(_strip_picture, source, destination, kind.name)
+            async with lanes.whole_file(source):
+                await lanes.read(source, partial(_strip_picture, source, destination, kind.name))
         elif kind.name in _MUXERS:
             limit = _strip_limit(size)
             try:
@@ -733,8 +734,7 @@ async def _digest_original(source: Path, stamp: tuple[int, int]) -> str:
     hasher = blake3()
     size = stamp[0]
     for index in range(chunk_count(size)):
-        async with lanes.reading(source):
-            block = await asyncio.to_thread(read_original_chunk, source, index, stamp)
+        block = await lanes.read(source, partial(read_original_chunk, source, index, stamp))
         hasher.update(block)
     return hasher.hexdigest()
 
@@ -750,18 +750,18 @@ def read_original_chunk(path: Path, index: int, stamp: tuple[int, int]) -> bytes
 async def read_ready_chunk(ready: Prepared, index: int) -> bytes:
     """One chunk of a file ready to send, through its storage's lane, the place let go before the
     chunk goes anywhere. An original is checked against its stamp; a copy is this slice's own."""
-    async with lanes.reading(ready.path):
-        if ready.copy or ready.stamp is None:
-            return await asyncio.to_thread(read_chunk, ready.path, index, ready.size)
-        return await asyncio.to_thread(read_original_chunk, ready.path, index, ready.stamp)
+    if ready.copy or ready.stamp is None:
+        return await lanes.read(ready.path, partial(read_chunk, ready.path, index, ready.size))
+    return await lanes.read(
+        ready.path, partial(read_original_chunk, ready.path, index, ready.stamp)
+    )
 
 
 async def prepare(source: Path, workdir: Path, *, settings: Settings) -> Prepared:
     """Make a file ready to send: LOOK at it first, and send it as it is when it carries no place
     (no copy; its size and stamp read from the original), else strip it into a copy and measure
     that. Nothing here reads a file whole. See the module docstring."""
-    async with lanes.reading(source):
-        as_it_is, stamp = await asyncio.to_thread(_look, source)
+    as_it_is, stamp = await lanes.read(source, partial(_look, source))
     if as_it_is:
         return Prepared(path=source, size=stamp[0], copy=False, stamp=stamp)
     path = await strip(source, workdir, settings=settings)

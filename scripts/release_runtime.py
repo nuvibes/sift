@@ -7,10 +7,20 @@ import json
 import os
 import re
 import shutil
+import sqlite3  # nosemgrep: sift-no-database-driver-outside-kernel
 import subprocess
 from pathlib import Path
 
-from release_common import DESKTOP, MANIFEST, PYTHON_VERSION, ROOT, RUNTIME, ReleaseFailed, _sha256
+from release_common import (
+    DESKTOP,
+    MANIFEST,
+    PYTHON_BUILD,
+    PYTHON_VERSION,
+    ROOT,
+    RUNTIME,
+    ReleaseFailed,
+    _sha256,
+)
 
 
 def _interpreter_behind(environment: Path) -> Path:
@@ -24,6 +34,37 @@ def _interpreter_behind(environment: Path) -> Path:
                 raise ReleaseFailed(f"{config} names {base}, which has no python.exe in it.")
             return base
     raise ReleaseFailed(f"{config} does not say which interpreter it was built on.")
+
+
+def prove_the_interpreter_is_the_pinned_build(base: Path) -> None:
+    """Refuse an interpreter that is not the build `.python-build` pins (uv writes it in `BUILD`)."""
+    marker = base / "BUILD"
+    found = marker.read_text(encoding="utf-8").strip() if marker.is_file() else "no build"
+    if found != PYTHON_BUILD:
+        raise ReleaseFailed(
+            f"{base} is build {found}, and .python-build pins {PYTHON_BUILD}: run "
+            f"`uv python install` with UV_PYTHON_CPYTHON_BUILD={PYTHON_BUILD}, then build again."
+        )
+
+
+def prove_the_runtime_ships_the_tested_sqlite(
+    python: Path = RUNTIME / "python.exe", tested: str = sqlite3.sqlite_version
+) -> str:
+    """The SQLite the runtime carries, refused unless it is the one this machine's suite ran on."""
+    said = subprocess.run(
+        [str(python), "-I", "-c", "import sqlite3; print(sqlite3.sqlite_version)"],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+    shipped = said.stdout.strip()
+    if said.returncode != 0 or shipped != tested:
+        raise ReleaseFailed(
+            f"the runtime carries SQLite {shipped or 'nothing'} and the suite here ran on {tested}."
+        )
+    print(f"    runtime: Python {PYTHON_VERSION} build {PYTHON_BUILD}, SQLite {shipped}")
+    return shipped
 
 
 def prove_runtime_is_self_contained() -> None:

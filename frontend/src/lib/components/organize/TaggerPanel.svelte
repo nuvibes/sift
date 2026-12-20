@@ -264,7 +264,7 @@
 			title={show === 'answered'
 				? 'Nothing answered yet'
 				: answeredFiles > 0
-					? 'Nothing waiting'
+					? 'Up to date'
 					: 'Nothing to review'}
 		>
 			{#if show === 'answered'}

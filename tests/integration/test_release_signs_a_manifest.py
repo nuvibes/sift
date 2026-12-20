@@ -11,8 +11,10 @@ Every case runs against a temp directory built here, with minisign and the build
 
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import json
+import re
 import sys
 from pathlib import Path
 from types import ModuleType
@@ -81,6 +83,7 @@ def test_both_files_are_signed_in_one_call_in_the_form_the_application_reads(
 
     monkeypatch.setattr(release, "run", minisign)
     monkeypatch.setattr(release, "tool", lambda _name: "minisign")
+    monkeypatch.setattr(release, "check_the_signing_program", lambda _program: None)
     monkeypatch.setattr(release, "MINISIGN_KEY", key)
 
     signatures = release.sign(sums, manifest)
@@ -100,10 +103,34 @@ def test_a_signature_that_did_not_appear_stops_the_release(
     key.write_text("stand-in", encoding="utf-8")
     monkeypatch.setattr(release, "run", lambda *_args, **_kwargs: "")
     monkeypatch.setattr(release, "tool", lambda _name: "minisign")
+    monkeypatch.setattr(release, "check_the_signing_program", lambda _program: None)
     monkeypatch.setattr(release, "MINISIGN_KEY", key)
 
     with pytest.raises(release.ReleaseFailed):
         release.sign(sums, manifest)
+
+
+def test_an_unsigned_build_is_refused_over_a_signed_release_of_its_version(tmp_path: Path) -> None:
+    release.refuse_over_a_signed_release(release.VERSION, tmp_path)  # nothing signed: allowed
+    manifest = tmp_path / f"Sift-{release.VERSION}-x64-setup.exe.manifest.json"
+    manifest.with_name(f"{manifest.name}.minisig").write_text("signed", encoding="utf-8")
+    with pytest.raises(release.ReleaseFailed, match="already holds a signed release"):
+        release.refuse_over_a_signed_release(release.VERSION, tmp_path)
+    # Another version's signature refuses nothing.
+    release.refuse_over_a_signed_release("0.0.1", tmp_path)
+
+
+def test_the_unsigned_build_asks_before_it_builds(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(release, "ARTIFACTS", tmp_path)
+    manifest = tmp_path / f"Sift-{release.VERSION}-x64-setup.exe.manifest.json"
+    manifest.with_name(f"{manifest.name}.minisig").write_text("signed", encoding="utf-8")
+    packed: list[str] = []
+    monkeypatch.setattr(release, "build_client", lambda **_: packed.append("client"))
+    with pytest.raises(release.ReleaseFailed, match="already holds a signed release"):
+        release.build(skip_vendor=True, no_sign=True)
+    assert packed == []
 
 
 @pytest.mark.parametrize("unsigned", [True, False])
@@ -132,6 +159,7 @@ def test_an_unsigned_build_carries_no_manifest(
     monkeypatch.setattr(release, "check_the_tree", lambda **_kwargs: None)
     monkeypatch.setattr(release, "check_the_notices", lambda: None)
     monkeypatch.setattr(release, "VENDOR", tmp_path / "vendor")
+    monkeypatch.setattr(release, "ARTIFACTS", tmp_path)
     monkeypatch.setattr(release, "pack", lambda: installer)
     monkeypatch.setattr(release, "prune_old_releases", lambda: 0)
     monkeypatch.setattr(
@@ -228,6 +256,7 @@ def test_a_wrong_password_is_asked_again_and_the_third_stops_the_release(
 
     monkeypatch.setattr(release, "run", minisign)
     monkeypatch.setattr(release, "tool", lambda _name: "minisign")
+    monkeypatch.setattr(release, "check_the_signing_program", lambda _program: None)
     monkeypatch.setattr(release, "MINISIGN_KEY", key)
 
     assert len(release.sign(sums, manifest)) == 2
@@ -273,3 +302,36 @@ def test_no_build_signs_a_release_an_earlier_run_built_and_left_unsigned(
 
     assert signed == [tmp_path / f"{installer.name}.manifest.json"], "signed once, never twice"
     assert handed[0][:3] == [installer.name, sums.name, f"{installer.name}.manifest.json"]
+
+
+def test_only_the_recorded_signing_program_is_handed_the_key(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A different file under minisign's name is refused before the key's password is asked."""
+    installer, sums = _built(tmp_path)
+    manifest = release.write_manifest(installer, sums)
+    key = tmp_path / "sift.key"
+    key.write_text("stand-in", encoding="utf-8")
+    another = tmp_path / "minisign.exe"
+    another.write_bytes(b"not the recorded program")
+    ran: list[list[str]] = []
+    monkeypatch.setattr(release, "run", lambda command, **_given: ran.append(command) or "")
+    monkeypatch.setattr(release, "tool", lambda _name: str(another))
+    monkeypatch.setattr(release, "MINISIGN_KEY", key)
+
+    with pytest.raises(release.ReleaseFailed, match="is not the signing program recorded"):
+        release.sign(sums, manifest)
+    assert ran == []
+
+    monkeypatch.setattr(release, "tool", lambda _name: str(tmp_path / "gone.exe"))
+    with pytest.raises(release.ReleaseFailed, match="is not a file"):
+        release.sign(sums, manifest)
+    assert ran == []
+
+
+def test_the_recorded_signing_program_is_a_whole_digest_and_is_let_through(tmp_path: Path) -> None:
+    assert re.fullmatch(r"[0-9a-f]{64}", release.release_signing.MINISIGN_SHA256)
+    program = tmp_path / "minisign.exe"
+    program.write_bytes(b"the recorded program")
+    recorded = hashlib.sha256(b"the recorded program").hexdigest()
+    release.release_signing.refuse_another_program(program, release.ReleaseFailed, recorded)

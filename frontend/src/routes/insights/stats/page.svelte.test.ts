@@ -67,6 +67,7 @@ function sent(fields: Pick<InsightsBlock, 'id' | 'title'> & Partial<InsightsBloc
 		calendar: null,
 		lists: [],
 		notes: [],
+		voices: [],
 		...fields
 	};
 }
@@ -271,6 +272,11 @@ describe('the Stats view', () => {
 		flushSync();
 		await vi.waitFor(() => expect(bubble()).not.toBeNull());
 		expect(words(bubble())).toContain('Viewed Time a file was in front of you.');
+		press.closest('.wrap')!.dispatchEvent(new PointerEvent('pointerleave'));
+		flushSync();
+		expect(words(bubble()), 'the pointer leaving let go').toContain(
+			'Time a file was in front of you.'
+		);
 		press.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
 		flushSync();
 		await vi.waitFor(() => expect(bubble()).toBeNull());

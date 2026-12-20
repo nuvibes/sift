@@ -76,7 +76,7 @@ async def test_a_copy_that_fills_the_cache_holds_the_walk_and_leaves_nothing_hal
 ) -> None:
     _picture(root_path)
 
-    def fills(source: Path, target: Path, *, size: int) -> int:
+    def fills(source: Path, target: Path, *, size: int, moved: object = None) -> int:
         target.write_bytes(source.read_bytes()[: size // 2])
         _full()
         return size

@@ -214,7 +214,7 @@ def test_a_decision_s_card_is_named_without_a_survey() -> None:
     bench.register(FakeQueue("seen", band=Band.RECORD, group="faces"))
     bench.register(FakeQueue("suggested", group="faces", group_title="Faces"))
     bench.register(FakeQueue("to-name", group="faces"))
-    bench.register(FakeQueue("shoots"))
+    bench.register(FakeQueue("folders"))
     bench.register_reverser(Receipts("identified", "faces"))
     bench.register_reverser(Receipts("starters", grouped=False))
     bench.register_reverser(Receipts("loose"))
@@ -222,7 +222,7 @@ def test_a_decision_s_card_is_named_without_a_survey() -> None:
     assert bench.recorded_under("faces") == ["seen", "suggested", "to-name", "identified"]
     assert bench.card_of("identified") == Card("suggested", "Faces")
     assert bench.card_of("seen") == Card("suggested", "Faces")
-    assert bench.card_of("shoots") == Card("shoots", "Shoots")
+    assert bench.card_of("folders") == Card("folders", "Folders")
     for nobody in ("starters", "loose", "retired"):
         assert bench.card_of(nobody) is None
 

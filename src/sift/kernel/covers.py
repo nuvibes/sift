@@ -26,12 +26,13 @@ from sift.kernel import media, svg_raster
 from sift.kernel.access import Repository, ShownCover, Viewer
 from sift.kernel.access.default_covers import standing
 from sift.kernel.config import Settings
-from sift.kernel.content.identity import DerivativeKind
+from sift.kernel.content.identity import ContentStore, Derivative, DerivativeKind, params_key
 from sift.kernel.cover_frame import CoverFrame, frame_of, picture_named, stored_frame
 from sift.kernel.db import Database, Row
 from sift.kernel.ids import new_id
 from sift.kernel.ledger import Actor, Object
 from sift.kernel.log import get_logger
+from sift.kernel.paths import PathEscape, confine
 from sift.kernel.records import Subject
 from sift.kernel.serving import ART_KEY, CAREFUL, face_version, keeps, serve_file
 from sift.kernel.site_icons import token_of
@@ -149,6 +150,23 @@ _FRAMED_DIR = "framed"
 #: Framed cuts made together, so a wall opened for the first time is not one ffmpeg per card.
 _CUTTING_AT_A_TIME = 2
 
+_EVERY_UPLOAD = "SELECT id, rel_cache_path FROM cover_pictures"
+
+#: Every cover drawn through a window, of each kind that carries a cover.
+_FRAMED_COVERS = """
+SELECT cover_asset_id, cover_at_ms, cover_upload_id, cover_frame FROM people WHERE cover_frame IS NOT NULL
+UNION ALL
+SELECT cover_asset_id, cover_at_ms, cover_upload_id, cover_frame FROM sites WHERE cover_frame IS NOT NULL
+UNION ALL
+SELECT cover_asset_id, cover_at_ms, cover_upload_id, cover_frame FROM tags WHERE cover_frame IS NOT NULL
+UNION ALL
+SELECT cover_asset_id, cover_at_ms, cover_upload_id, cover_frame FROM collections WHERE cover_frame IS NOT NULL
+UNION ALL
+SELECT cover_asset_id, cover_at_ms, cover_upload_id, cover_frame FROM photo_sets WHERE cover_frame IS NOT NULL
+UNION ALL
+SELECT cover_asset_id, cover_at_ms, cover_upload_id, cover_frame FROM songs WHERE cover_frame IS NOT NULL
+"""
+
 
 class CoverPictureRefused(Exception):
     """The bytes could not be made into a cover; carries the sentence to show."""
@@ -156,6 +174,9 @@ class CoverPictureRefused(Exception):
 
 class CoverPictures:
     """The store for cover pictures somebody uploaded: one row, one file, one re-encode."""
+
+    #: The folder under the cache that holds them and their framed cuts.
+    FOLDER = _COVERS_DIR
 
     def __init__(self, database: Database, settings: Settings) -> None:
         self._db = database
@@ -251,7 +272,7 @@ class CoverPictures:
         identity = await asyncio.to_thread(_identity_of, source)
         if identity is None:
             return None
-        name = hashlib.blake2s(f"{identity}|{frame.token}".encode(), digest_size=16).hexdigest()
+        name = _cut_name(identity, frame)
         folder = self._root / _FRAMED_DIR
         destination = folder / f"{name}.jpg"
         if await asyncio.to_thread(_size_of, destination) is not None:
@@ -272,8 +293,32 @@ class CoverPictures:
             # A zero exit is not proof there is a picture.
             await asyncio.to_thread(_unlink_quietly, scratch)
             return None
-        await asyncio.to_thread(os.replace, scratch, destination)
+        try:
+            await asyncio.to_thread(os.replace, scratch, destination)
+        except OSError:
+            # The leftovers sweep took the scratch file mid-cut; the whole picture is sent instead.
+            return None
         return destination
+
+    async def kept(self) -> set[str]:
+        """Every cache path a cover still draws on: each upload, and each cut of a window a cover
+        is drawn through. For the leftovers sweep, as no derivative row names them."""
+        uploads = {
+            str(row["id"]): str(row["rel_cache_path"])
+            for row in await self._db.sweep_all(_EVERY_UPLOAD, (), what="cover pictures")
+        }
+        framed = await self._db.sweep_all(_FRAMED_COVERS, (), what="framed covers")
+        stills = await ContentStore(self._db, self._settings).derivatives_of(
+            [str(row["cover_asset_id"]) for row in framed if row["cover_asset_id"] is not None]
+        )
+        cuts: list[tuple[str, bool, CoverFrame]] = []
+        for row in framed:
+            chosen = chosen_from_row(row)
+            source = None if chosen.frame is None else _source_of(chosen, uploads, stills)
+            if chosen.frame is not None and source is not None:
+                cuts.append((source, chosen.upload_id is not None, chosen.frame))
+        named = await asyncio.to_thread(_cuts_named, self._settings.cache_dir, cuts)
+        return set(uploads.values()) | {f"{_COVERS_DIR}/{_FRAMED_DIR}/{one}.jpg" for one in named}
 
     async def forget(self, upload_id: str) -> None:
         """Drop an uploaded picture no cover names any more: the row first, then the file."""
@@ -294,6 +339,42 @@ def _cutting() -> asyncio.Semaphore:
     if bound is None:
         bound = _CUTTING[loop] = asyncio.Semaphore(_CUTTING_AT_A_TIME)
     return bound
+
+
+def _cut_name(identity: str, frame: CoverFrame) -> str:
+    """A cut's file name: the source's identity and the frame's token, so nothing is invalidated."""
+    return hashlib.blake2s(f"{identity}|{frame.token}".encode(), digest_size=16).hexdigest()
+
+
+def _source_of(
+    chosen: ChosenCover, uploads: Mapping[str, str], stills: Mapping[str, Sequence[Derivative]]
+) -> str | None:
+    """The cache path of the picture a framed cover is cut from, as the cover route finds it."""
+    if chosen.upload_id is not None:
+        return uploads.get(chosen.upload_id)
+    wanted = params_key(None if chosen.at_ms is None else {"at_ms": chosen.at_ms})
+    for still in stills.get(chosen.asset_id or "", ()):
+        if still.kind is DerivativeKind.THUMB and still.params == wanted:
+            return still.rel_cache_path
+    return None
+
+
+def _cuts_named(cache: Path, cuts: Sequence[tuple[str, bool, CoverFrame]]) -> set[str]:
+    """The file name each cut has while its source is as it is now; blocking, as it reads the
+    disk. A source is found as `path_of` or `derivative_at` finds it, so the names agree."""
+    named = set()
+    for relative, uploaded, frame in cuts:
+        if uploaded:
+            source = _confined(cache / relative, cache)
+        else:
+            try:
+                source = confine(cache, cache / relative)
+            except PathEscape:
+                continue
+        identity = None if source is None else _identity_of(source)
+        if identity is not None:
+            named.add(_cut_name(identity, frame))
+    return named
 
 
 def _identity_of(path: Path) -> str | None:

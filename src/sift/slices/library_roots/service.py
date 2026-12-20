@@ -146,6 +146,9 @@ _REASON_AT = "SELECT reason FROM scan_rejections WHERE root_id = ? AND rel_path 
 # Every file removed from Sift, in every folder, brought back in one write.
 _FORGET_EVERY_REMOVED = "DELETE FROM scan_rejections WHERE reason = ?"
 
+#: How many files Skipped lists, read from their own index.
+SKIPPED_COUNT = "SELECT COUNT(*) AS total FROM scan_rejections WHERE on_disk = 1"
+
 # Per folder, how many of the files Skipped lists were removed from Sift.
 _REMOVED_COUNTS = """
 SELECT root_id, COUNT(*) AS n FROM scan_rejections
@@ -635,9 +638,7 @@ class LibraryService:
 
     async def rejection_count(self) -> int:
         """How many files the scanner is walking past, across every folder, in one `COUNT`."""
-        (row,) = await self._db.fetch_all(
-            "SELECT COUNT(*) AS total FROM scan_rejections WHERE on_disk = 1", ()
-        )
+        (row,) = await self._db.fetch_all(SKIPPED_COUNT, ())
         return int(row["total"])
 
     async def removed_counts(self, root_ids: Sequence[str]) -> dict[str, int]:

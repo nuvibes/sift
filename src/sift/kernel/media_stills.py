@@ -614,7 +614,7 @@ async def open_still(
     The file is read through its storage's lane; the asks must all want `PIXELS`, and where there
     are several, each must say its `size`."""
     async with lanes.reading(source):
-        data = await asyncio.to_thread(_read, source)
+        data = await lanes.read(source, lambda: _read(source))
         shape = None if data is None else plain_jpeg(data)
         planned = None if shape is None else _plan(requests, shape)
         if data is None or planned is None or planned[1] > MOST_PIXEL_BYTES:

@@ -23,7 +23,9 @@ from sift.slices.swap import diff as swap_diff
 from sift.slices.swap import ingest as swap_ingest
 from sift.slices.swap import models as swap_models
 from sift.slices.swap import offer as swap_offer
+from sift.slices.swap import receipt as swap_receipt
 from sift.slices.swap import transfer as swap_transfer
+from sift.slices.swap import undo_task as swap_undo
 from sift.slices.swap import weight as swap_weight
 from sift.wiring.built import Downloads, Storage, Understanding
 
@@ -149,5 +151,16 @@ async def build_swap(
     )
     await sessions.settle_after_restart()
     swap.register_handlers(sessions)
+    swap_undo.register(
+        sessions=sessions,
+        parts=lambda: (
+            store.library,
+            store.access,
+            wiring.part_of_app(app, swap_receipt.REMOVER),
+        ),
+    )
+    if not store.database.damage.writing_stopped:
+        # An Undo a stop cut short is handed back to its task.
+        await swap_undo.resume(queue, sessions)
     queue.listen_for_settled(swap.SWAP_SESSION, sessions.on_settled)
     provide(app, swap.SESSIONS, sessions)

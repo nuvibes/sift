@@ -19,7 +19,7 @@
 	import { untrack } from 'svelte';
 	import type { components } from '$lib/api/schema';
 	import { primedOr, readingAbout } from '$lib/entity/subject.svelte';
-	import { Meter, Tooltip } from '$lib/components/common';
+	import { Hint, Meter } from '$lib/components/common';
 	import { counted } from '$lib/entity/entity-counts';
 	import Icon from '$lib/components/Icon.svelte';
 
@@ -120,18 +120,22 @@
 		return `From ${said ?? many(now.references, 'picture', 'pictures')}.${turned}`;
 	}
 
+	/** The meter's name, and the heading of its Hint. */
+	const MEANS = 'How reliably Sift can recognize this person';
+
+	/** The Hint's one sentence: the share where there is one, then when the meter is drawn. */
 	function rateSaid(now: Reading): string {
-		const floor = `Drawn once Sift has ${many(now.floor, 'picture', 'pictures')} of them.`;
-		if (now.rate === null || now.rate === undefined) return floor;
-		return `${Math.round(now.rate * 100)}% of the faces Sift named as them were right, by your answers. ${floor}`;
+		const floor = `drawn once Sift has ${many(now.floor, 'picture', 'pictures')} of them.`;
+		if (now.rate === null || now.rate === undefined) return `D${floor.slice(1)}`;
+		return `${Math.round(now.rate * 100)}% of the faces Sift named as them were right by your answers \u2014 ${floor}`;
 	}
 </script>
 
 {#if strength && strength.strong > 0 && !(strength.verdict === 'none' && strength.references === 0)}
 	<div class="block">
 		<!-- The shared meter: a reading, not a task. -->
-		<Tooltip label={rateSaid(strength)} wide stretch>
-			<Meter value={strength.rate ?? 0} max={1} label="How reliably Sift can recognize this person">
+		<Hint heading={MEANS} sentence={rateSaid(strength)} stretch>
+			<Meter value={strength.rate ?? 0} max={1} label={MEANS}>
 				{#snippet fill(fraction)}
 					<!--
 					The band is the server's `verdict`; each band its own short gradient, the length
@@ -144,7 +148,7 @@
 					></div>
 				{/snippet}
 			</Meter>
-		</Tooltip>
+		</Hint>
 		<div class="said">
 			<p class="count" data-band={strength.verdict}>
 				<Icon name="person_check" size={16} /><span class="words">

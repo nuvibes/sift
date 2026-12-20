@@ -109,7 +109,7 @@
 	bind:open={discardOpen}
 	title="Delete this file?"
 	consequence={discarding
-		? `${discarding.original_name} is deleted from the computer running Sift. It was never imported, so your library doesn't change. This is the only copy Sift has, and deleting it can't be undone.`
+		? `${discarding.original_name} is deleted from the computer running Sift, and this can't be undone because it's the only copy Sift has. It was never imported, so your library doesn't change.`
 		: ''}
 	confirmLabel="Delete permanently"
 	destructive

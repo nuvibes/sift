@@ -2,12 +2,14 @@
  * Keeping a piece of what plays: the last seconds as a clip (`clipTheStretch`), or a screenshot of
  * the frame, the player or the window (those two in the app only). Where it goes is
  * `playback.screenshot`: the clipboard by default, or the library; never the machine's Downloads.
- * Where a browser refuses the clipboard, it downloads.
+ * Where a browser refuses the clipboard, it downloads; a copy that fails says so.
  */
 
 import { stampForAFileName } from '$lib/shell/when';
 import { bridge, type CaptureArea } from '$lib/bridge';
 import { triggerDownload } from '$lib/capture/copy-out';
+import { shutter, type Box } from '$lib/capture/shutter';
+import { copyPicture } from '$lib/shell/clipboard';
 import { request, ApiError } from '$lib/api/client';
 import { fetchSettingValues } from '$lib/settings-ui/settings';
 import { session } from '$lib/shell/session.svelte';
@@ -129,27 +131,15 @@ async function asked(): Promise<{ action: ShotAction; folder: string }> {
 	}
 }
 
-function canCopyPictures(): boolean {
-	return (
-		typeof window !== 'undefined' &&
-		window.isSecureContext === true &&
-		typeof ClipboardItem !== 'undefined' &&
-		navigator.clipboard != null &&
-		typeof navigator.clipboard.write === 'function'
-	);
-}
-
-async function copyPicture(picture: Blob): Promise<boolean> {
-	if (!canCopyPictures()) return false;
-	try {
-		await navigator.clipboard.write([new ClipboardItem({ [picture.type]: picture })]);
-		return true;
-	} catch {
-		return false;
-	}
-}
-
 const SAVED = 'Screenshot saved to your library';
+const NOT_COPIED = "The screenshot couldn't be copied";
+
+/** What the toast says once a saved screenshot is in the library, and how. */
+interface Saying {
+	said: string;
+	tone?: 'success';
+}
+const SAVED_AS_ASKED: Saying = { said: SAVED, tone: 'success' };
 
 /** Soon, then less often, for as long as a small picture could take. */
 const LANDED_WAITS_MS = [250, 250, 500, 1000] as const;
@@ -160,7 +150,7 @@ type JobRow = components['schemas']['JobView'];
 /*
  * THE TOAST OPENS THE NEW FILE, so it waits for the import's first step to name it (`subject_id`).
  */
-async function sayWhereItLanded(jobId: string, name: string): Promise<void> {
+async function sayWhereItLanded(jobId: string, name: string, saying: Saying): Promise<void> {
 	const job = encodeURIComponent(jobId);
 	for (let tried = 0, waited = 0; waited < LANDED_FOR_MS; tried += 1) {
 		try {
@@ -170,7 +160,7 @@ async function sayWhereItLanded(jobId: string, name: string): Promise<void> {
 			const landed = steps.jobs.find((step) => step.subject_id)?.subject_id;
 			if (landed) {
 				const called = await landedName(landed, name);
-				toasts.show([`${SAVED} as `, thing('asset', landed, called)], { tone: 'success' });
+				toasts.show([`${saying.said} as `, thing('asset', landed, called)], { tone: saying.tone });
 				return;
 			}
 			const page = await request<{ jobs: JobRow[] }>('GET', '/jobs', {
@@ -192,7 +182,7 @@ async function sayWhereItLanded(jobId: string, name: string): Promise<void> {
 		await new Promise((wake) => setTimeout(wake, wait));
 		waited += wait;
 	}
-	toasts.show(SAVED, { tone: 'success' });
+	toasts.show(saying.said, { tone: saying.tone });
 }
 
 /* The import decides the name (`<name>-ss.png`, numbered). */
@@ -213,7 +203,8 @@ async function saveToLibrary(
 	picture: Blob,
 	name: string,
 	folder: string,
-	of: string | null
+	of: string | null,
+	saying: Saying = SAVED_AS_ASKED
 ): Promise<boolean> {
 	const form = new FormData();
 	form.set('file', new File([picture], name, { type: picture.type || 'image/png' }));
@@ -223,8 +214,8 @@ async function saveToLibrary(
 		const accepted = await request<{ job_id?: string | null }>('POST', '/capture/import/file', {
 			body: form
 		});
-		if (accepted?.job_id) void sayWhereItLanded(accepted.job_id, name);
-		else toasts.show(SAVED, { tone: 'success' });
+		if (accepted?.job_id) void sayWhereItLanded(accepted.job_id, name, saying);
+		else toasts.show(saying.said, { tone: saying.tone });
 		return true;
 	} catch (failure) {
 		toasts.show(
@@ -244,17 +235,26 @@ export async function deliver(
 	of: string | null = null
 ): Promise<void> {
 	const { action, folder } = await asked();
-	const inTheApp = bridge.canCaptureWindow();
 	if (action === 'save' && session.isAdmin && (await saveToLibrary(picture, name, folder, of)))
 		return;
 	if (await copyPicture(picture)) {
 		toasts.show('Screenshot copied', { tone: 'success' });
 		return;
 	}
-	// The app saves into the library; a browser downloads.
-	if (inTheApp && session.isAdmin && (await saveToLibrary(picture, name, folder, of))) return;
+	if (!bridge.canWriteClipboard()) {
+		download(picture, name);
+		toasts.show(`This browser can't copy pictures here, so ${name} was downloaded`);
+		return;
+	}
+	// The app never drops the picture: an admin's goes into the library, anyone else's downloads.
+	if (session.isAdmin) {
+		await saveToLibrary(picture, name, folder, of, {
+			said: `${NOT_COPIED}, so it was saved to your library`
+		});
+		return;
+	}
 	download(picture, name);
-	toasts.show(`This browser can't copy pictures here, so ${name} was downloaded`);
+	toasts.show(`${NOT_COPIED}, so ${name} was downloaded`, { tone: 'error' });
 }
 
 /** `stage` for the player as drawn, `still` for a picture, `of` to name a saved one. */
@@ -280,8 +280,6 @@ export async function takeShot(
 	shutter(shutterArea(shot, video ?? still, stage));
 	await deliver(taken.picture, taken.name, of);
 }
-
-type Box = Pick<DOMRectReadOnly, 'left' | 'top' | 'width' | 'height'>;
 
 /* WHAT THE SHUTTER COVERS IS WHAT WAS PHOTOGRAPHED; null is the whole screen. */
 function shutterArea(shot: Shot, source: Pictured | null, stage: HTMLElement | null): Box | null {
@@ -314,26 +312,6 @@ export function drawnBox(source: Pictured): Box {
 		width,
 		height
 	};
-}
-
-/*
- * The shutter, after the picture, inside whatever fills the screen (`sift-shutter` in `app.css`).
- */
-function shutter(area: Box | null): void {
-	if (typeof document === 'undefined') return;
-	const veil = document.createElement('div');
-	veil.className = 'sift-shutter';
-	veil.setAttribute('aria-hidden', 'true');
-	if (area !== null) {
-		veil.style.inset = 'auto';
-		veil.style.left = `${area.left}px`;
-		veil.style.top = `${area.top}px`;
-		veil.style.width = `${area.width}px`;
-		veil.style.height = `${area.height}px`;
-	}
-	veil.addEventListener('animationend', () => veil.remove(), { once: true });
-	setTimeout(() => veil.remove(), 1000);
-	(document.fullscreenElement ?? document.body).append(veil);
 }
 
 async function pictureOf(

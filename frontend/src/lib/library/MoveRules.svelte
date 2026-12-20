@@ -36,23 +36,25 @@
 		open = true;
 	}
 
-	async function next() {
-		if (picker.atTopLevel || !picker.path) return;
-		from = picker.path;
+	/* The second step opens where the first stood, so a target beside the source is one click away. */
+	async function next(chosen = picker.target?.path) {
+		if (!chosen) return;
+		from = chosen;
 		step = 'to';
-		await picker.open();
+		await picker.open(picker.path || undefined);
 	}
 
-	async function save() {
-		if (picker.atTopLevel || !picker.path) return;
-		problem = await rules.put(from, picker.path, timing, checked);
+	async function save(chosen = picker.target?.path) {
+		if (!chosen) return;
+		problem = await rules.put(from, chosen, timing, checked);
 		if (problem === null) open = false;
 	}
 
 	/* The folder to move to isn't a library folder yet: added the way Folders adds one, then saved. */
 	async function addTarget() {
-		if (picker.atTopLevel || !picker.path) return;
-		problem = await rules.addTargetAndPut(from, picker.path, timing, checked);
+		const chosen = picker.target?.path;
+		if (!chosen) return;
+		problem = await rules.addTargetAndPut(from, chosen, timing, checked);
 		if (problem === null) open = false;
 	}
 
@@ -117,9 +119,14 @@
 		<p class="quiet" id="move-rule-help">
 			{step === 'from' ? MOVE_COPY.fromHelp : MOVE_COPY.toHelp}
 		</p>
-		<FolderPicker {picker} labelledBy="move-rule-picker" describedBy="move-rule-help" />
+		<FolderPicker
+			{picker}
+			labelledBy="move-rule-picker"
+			describedBy="move-rule-help"
+			explorer={(path) => void (step === 'from' ? next(path) : save(path))}
+		/>
 		{#if step === 'from'}
-			<MoreAbout text={MOVE_COPY.held} />
+			<MoreAbout text={`${MOVE_COPY.held} ${MOVE_COPY.kept}`} />
 		{:else}
 			<Field label={MOVE_COPY.when}>
 				{#snippet control({ id, describedBy })}
@@ -151,14 +158,14 @@
 					<Button
 						tone="secondary"
 						icon="create_new_folder"
-						disabled={rules.busy || picker.atTopLevel}
+						disabled={rules.busy || !picker.target}
 						onclick={() => void addTarget()}
 					>
 						{MOVE_COPY.addTarget}
 					</Button>
 				{/if}
 				<Button
-					disabled={rules.busy || picker.atTopLevel}
+					disabled={rules.busy || !picker.target}
 					busy={rules.busy}
 					onclick={() => void save()}
 				>
@@ -166,7 +173,7 @@
 				</Button>
 			{:else}
 				<Cancel class="cancel">Cancel</Cancel>
-				<Button disabled={picker.atTopLevel} onclick={() => void next()}>
+				<Button disabled={!picker.target} onclick={() => void next()}>
 					{MOVE_COPY.next}
 				</Button>
 			{/if}

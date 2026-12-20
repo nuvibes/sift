@@ -12,6 +12,7 @@ import { calendarDay } from '$lib/shell/when';
 import { ratingScale } from '$lib/library/rating.svelte';
 import type { IconName } from '$lib/design/icons';
 import type { EntityKind } from '$lib/entity/related.svelte';
+import { BY_SUBJECT, type Facet, type Subject } from './filter-types';
 
 // Stash-boxes Sift has a word for, by the server's slug, spelled as each spells itself.
 const BOX_NAMES: Record<string, string> = {
@@ -38,8 +39,8 @@ const LABELS: Record<string, Record<string, string>> = {
 		/* `yes` stays the wide word, which Recently viewed is built on. */
 		done: 'Viewed',
 		none: 'Not viewed',
-		finished: 'Finished',
-		started: 'Started',
+		finished: 'Done',
+		started: 'In progress',
 		/* Said as the act, since it is the list the Continue watching wall is made of. */
 		continue: 'Continue watching'
 	},
@@ -88,6 +89,7 @@ const LABELS: Record<string, Record<string, string>> = {
 		mirror: 'Sift: from a mirror folder',
 		produced: 'Sift: from a file it made',
 		archive: 'Sift: from an archive',
+		/* Retired: a Photo Set Sift created from a proposed shoot carries it still. */
 		shoot: 'Sift: from a shoot',
 		/* A song made from what AcoustID answered; never a value of the facet. */
 		music_lookup: 'Sift: from AcoustID',
@@ -312,6 +314,7 @@ export function facetValueLabel(facet: string, value: string): string {
 	if (facet === 'o_count') return oCountLabel(value);
 	if (facet === 'duration') return durationBandLabel(value);
 	if (facet === 'size') return sizeBandLabel(value);
+	if (facet === 'added') return addedLabel(value);
 	const said = LABELS[facet]?.[value];
 	if (said !== undefined) return said;
 	const named = NAMED_BY_THE_SERVER.get(nameKey(facet, value));
@@ -321,6 +324,20 @@ export function facetValueLabel(facet: string, value: string): string {
 	if (HEIGHT_BANDS.has(facet)) return heightBand(value, appearance.units);
 	if (TITLE_CASED.has(facet)) return titleCased(value);
 	return value;
+}
+
+/* A calendar day as `added:` writes one; a span counted back from today is no day. */
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/** An `added:` span of calendar days as said: one day, a range, from a day, or until one. */
+function addedLabel(value: string): string {
+	const [from = '', to = '', ...rest] = value.split('..');
+	if (rest.length > 0 || !value.includes('..')) return value;
+	if (![from, to].every((end) => end === '' || DAY.test(end)) || (!from && !to)) return value;
+	if (from && to) {
+		return from === to ? calendarDay(from) : `${calendarDay(from)} \u2014 ${calendarDay(to)}`;
+	}
+	return from ? `from ${calendarDay(from)}` : `until ${calendarDay(to)}`;
 }
 
 // "Never" for nought; an older cut's ranges still come from kept links.
@@ -405,203 +422,7 @@ function ratingLabel(value: string): string {
 	return stars === null ? value : `${stars} ${stars === 1 ? 'star' : 'stars'}`;
 }
 
-/** One dimension a column can show: its token, what it is called, and the mark it wears. */
-export interface Facet {
-	/** The query language's own word for it, which is also the parameter a pick writes. */
-	key: string;
-	label: string;
-	/** The glyph on the chooser's row and on the chip. The same one the search dropdown draws. */
-	icon: IconName;
-	/** A range rather than a set of values to tick, so the panel draws a calendar. */
-	span?: boolean;
-	/** Only an admin may ask about it, so it is left out rather than drawn and refused. */
-	admin?: boolean;
-	/** What the values are ids of, so the chip can ask that page for a name. */
-	names?: 'site' | 'tag';
-	/** Still filtered by on the server but no longer a column: drawn only as a chip. */
-	retired?: boolean;
-}
-
-// The file dimensions; the server refuses a token not on its own copy of the list.
-export const FACETS = [
-	{ key: 'media', label: 'Media', icon: 'camera_roll' },
-	{ key: 'tags', label: 'Tags', icon: 'shoppingmode' },
-	{ key: 'people', label: 'People', icon: 'person' },
-	{ key: 'in', label: 'Folder', icon: 'folder' },
-	{ key: 'rating', label: 'Rating', icon: 'star' },
-	/* Whether this account hearted the file: the heart's own glyph, as on the Favorites wall. */
-	{ key: 'fav', label: 'Favorites', icon: 'favorite' },
-	/* The O counter, one row per count, in ascending order (see `countsUp`). */
-	{ key: 'o_count', label: 'O count', icon: 'water_drop' },
-	/* "View status": a heading that is one of the answers reads as a filter for it. */
-	{ key: 'viewed', label: 'View status', icon: 'undereye' },
-	/* Whether a Loop has been marked in the file: the Loops screen's own glyph. */
-	{ key: 'loops', label: 'Loops', icon: 'all_inclusive' },
-	{ key: 'resolution', label: 'Resolution', icon: '4k' },
-	{ key: 'duration', label: 'Duration', icon: 'schedule' },
-	/* Bands, because no two files share a byte count, as for Duration, Resolution and Height. */
-	{ key: 'size', label: 'File size', icon: 'hard_disk' },
-	{ key: 'sites', label: 'Sites', icon: 'public' },
-	{ key: 'collections', label: 'Collections', icon: 'box' },
-	/* The pictures that arrived together, beside the other way a library is grouped. */
-	{ key: 'photo_sets', label: 'Photo Sets', icon: 'photo_library' },
-	/* The song a file carries: the Music page's own glyph and word. */
-	{ key: 'songs', label: 'Music', icon: 'music_note_2' },
-	{ key: 'filetype', label: 'File type', icon: 'file_png' },
-	{ key: 'vcodec', label: 'Video codec', icon: 'av1' },
-	{ key: 'acodec', label: 'Audio codec', icon: 'audio_file' },
-	/* Retired: the Music column groups the same files; kept so old links still narrow. */
-	{ key: 'music', label: 'Music', icon: 'music_note_2', retired: true },
-	{ key: 'orientation', label: 'Orientation', icon: 'mobile_rotate' },
-	/* Who wrote without a person; Enrich's glyph, as `auto_fix_high` is one of its rows'. */
-	{ key: 'enriched', label: 'Enriched by', icon: 'backlight_low' },
-	/* Who made the file, in the column every wall carries; rows wear each maker's mark. */
-	{ key: 'created', label: 'Created by', icon: 'inventory_2' },
-	/*
-	 * A span (`span`, read by both the column and the fetch so nothing groups files by a date), in
-	 * the chooser with the rest, and called "Added" as the query language calls it.
-	 */
-	{ key: 'added', label: 'Added', icon: 'calendar_clock', span: true },
-	// Left out, not disabled: the server refuses it to anybody else.
-	{ key: 'sharing', label: 'Sharing status', icon: 'group', admin: true },
-	/*
-	 * The file's dates and network, then the person's facets asked through the people on it. The
-	 * `enrichment` rows (when asked) stay apart from `enriched` (who wrote), which would overlap.
-	 */
-	{ key: 'enrichment', label: 'Asked a stash-box', icon: 'backlight_low' },
-	/* What Sift could not make for the file, as the Importing pane counts it. */
-	{ key: 'left_out', label: 'Left out', icon: 'hide_image' },
-	{ key: 'released', label: 'Released', icon: 'event' },
-	/* No `produced` column: almost no file has a production date. */
-	{ key: 'network', label: 'Network', icon: 'hub' },
-	{ key: 'gender', label: 'Gender', icon: 'wc' },
-	{ key: 'hair', label: 'Hair color', icon: 'face_3' },
-	{ key: 'eyes', label: 'Eye color', icon: 'visibility' },
-	{ key: 'ethnicity', label: 'Ethnicity', icon: 'diversity_2' },
-	{ key: 'nationality', label: 'Nationality', icon: 'flag' },
-	{ key: 'breasts', label: 'Breast type', icon: 'eyeglasses_3' },
-	{ key: 'height', label: 'Height', icon: 'people_size_increase' },
-	{ key: 'age', label: 'Age', icon: 'cake' }
-] as const;
-
-/** Retired: `enriched` replaced it, but a saved `?linked=yes` must still filter. */
-const LINKED_FACET: Facet = {
-	key: 'linked',
-	label: 'Stash-box link',
-	icon: 'link',
-	retired: true
-};
-
-/* Admin-only, on all five walls whose rows can be shared, placed before the disagreements. */
-const SHARING_FACET: Facet = {
-	key: 'sharing',
-	label: 'Sharing status',
-	icon: 'group',
-	admin: true
-};
-
-const PERSON_FACETS: readonly Facet[] = [
-	{ key: 'gender', label: 'Gender', icon: 'wc' },
-	{ key: 'hair_color', label: 'Hair color', icon: 'face_3' },
-	{ key: 'eye_color', label: 'Eye color', icon: 'visibility' },
-	{ key: 'ethnicity', label: 'Ethnicity', icon: 'diversity_2' },
-	// Labelled Nationality rather than Country: it is the person's own, not where a file came from.
-	{ key: 'country', label: 'Nationality', icon: 'flag' },
-	{ key: 'breast_type', label: 'Breast type', icon: 'eyeglasses_3' },
-	{ key: 'height_cm', label: 'Height', icon: 'people_size_increase' },
-	// Worked out from the birth date by the server, in bands, because an exact age is not a set.
-	{ key: 'age', label: 'Age', icon: 'cake' },
-	/* "Career start", since "Career" over a list of years reads as how long one lasted. */
-	{ key: 'career_start_year', label: 'Career start', icon: 'work_history' },
-	/* The glyph of the mark beside their name, so the column, the chip and the badge are one. */
-	{ key: 'pmv_creator', label: 'PMV creator', icon: 'cinematic_blur' },
-	{ key: 'tags', label: 'Tags', icon: 'shoppingmode', names: 'tag' },
-	/* One row per box that wrote to it, as boxes may disagree. */
-	{ key: 'enriched', label: 'Enriched by', icon: 'backlight_low' },
-	/* The nearest picture glyph, shared with a column never on one panel with this. */
-	{ key: 'cover', label: 'Has a cover photo', icon: 'photo_library' },
-	/* Which box made the row, apart from which described it since. */
-	{ key: 'created', label: 'Created by', icon: 'inventory_2' },
-	SHARING_FACET,
-	/* Last and admin-only: settling one is an admin's to do. */
-	{ key: 'disagrees', label: 'Stash-box disagreements', icon: 'data_info_alert', admin: true },
-	// Last, and never drawn: the panel is built from the columns and this is not one.
-	LINKED_FACET
-];
-
-const SITE_FACETS: readonly Facet[] = [
-	/* "Network", not "Parent", which describes the data's shape. */
-	{ key: 'parent', label: 'Network', icon: 'hub', names: 'site' },
-	{ key: 'tags', label: 'Tags', icon: 'shoppingmode', names: 'tag' },
-	/* As on the People wall. */
-	{ key: 'enriched', label: 'Enriched by', icon: 'backlight_low' },
-	{ key: 'usernames', label: 'Usernames', icon: 'alternate_email' },
-	{ key: 'cover', label: 'Has a cover photo', icon: 'photo_library' },
-	/* As on the People wall. */
-	{ key: 'created', label: 'Created by', icon: 'inventory_2' },
-	SHARING_FACET,
-	/* As on the People wall. */
-	{ key: 'disagrees', label: 'Stash-box disagreements', icon: 'data_info_alert', admin: true },
-	// Last, and never drawn: the panel is built from the columns and this is not one.
-	LINKED_FACET
-];
-
-const TAG_FACETS: readonly Facet[] = [
-	{ key: 'category', label: 'Category', icon: 'category' },
-	/* The tag this one is filed under, named in the record's word. */
-	{ key: 'parent', label: 'Part of', icon: 'shoppingmode', names: 'tag' },
-	/* As on the People wall. */
-	{ key: 'enriched', label: 'Enriched by', icon: 'backlight_low' },
-	{ key: 'cover', label: 'Has a cover photo', icon: 'photo_library' },
-	{ key: 'created', label: 'Created by', icon: 'inventory_2' },
-	SHARING_FACET,
-	/* As on the People wall. */
-	{ key: 'disagrees', label: 'Stash-box disagreements', icon: 'data_info_alert', admin: true },
-	// Last, and never drawn: the panel is built from the columns and this is not one.
-	LINKED_FACET
-];
-
-/* Only a collection has Whose: a photo set has no column for it. */
-const COLLECTION_FACETS: readonly Facet[] = [
-	{ key: 'mine', label: 'Whose', icon: 'person' },
-	{ key: 'tags', label: 'Tags', icon: 'shoppingmode', names: 'tag' },
-	{ key: 'cover', label: 'Has a cover photo', icon: 'photo_library' },
-	{ key: 'created', label: 'Created by', icon: 'inventory_2' },
-	SHARING_FACET
-];
-const PHOTO_SET_FACETS: readonly Facet[] = [
-	{ key: 'tags', label: 'Tags', icon: 'shoppingmode', names: 'tag' },
-	{ key: 'cover', label: 'Has a cover photo', icon: 'photo_library' },
-	{ key: 'created', label: 'Created by', icon: 'inventory_2' },
-	SHARING_FACET
-];
-/* A song's own column is who it credits, answered with the artist's name. */
-const SONG_FACETS: readonly Facet[] = [
-	{ key: 'artists', label: 'Artists', icon: 'artist' },
-	{ key: 'cover', label: 'Has a cover photo', icon: 'photo_library' },
-	{ key: 'created', label: 'Created by', icon: 'inventory_2' },
-	SHARING_FACET
-];
-
-/* The download queue's one column, its Site; the state is the tab strip. */
-const DOWNLOAD_FACETS: readonly Facet[] = [
-	{ key: 'site', label: 'Site', icon: 'public', admin: true }
-];
-
-/** Which noun a wall is showing, which is what decides the panel's columns. */
-export type Subject =
-	'asset' | 'person' | 'site' | 'tag' | 'collection' | 'photo_set' | 'song' | 'download';
-
-const BY_SUBJECT: Record<Subject, readonly Facet[]> = {
-	asset: FACETS,
-	person: PERSON_FACETS,
-	site: SITE_FACETS,
-	tag: TAG_FACETS,
-	collection: COLLECTION_FACETS,
-	photo_set: PHOTO_SET_FACETS,
-	song: SONG_FACETS,
-	download: DOWNLOAD_FACETS
-};
+export type { Facet, Subject } from './filter-types';
 
 /** Every COLUMN this noun has, in the fixed order its panel draws them, without the retired. */
 export function facetsFor(subject: Subject): readonly Facet[] {
@@ -645,14 +466,7 @@ export type FacetValue = components['schemas']['FacetValue'];
 export type FacetCounts = components['schemas']['FacetCounts'];
 
 /** Every facet, across every noun, for the two lookups that are given a key and nothing else. */
-const EVERY_FACET: readonly Facet[] = [
-	...FACETS,
-	...PERSON_FACETS,
-	...SITE_FACETS,
-	...TAG_FACETS,
-	...COLLECTION_FACETS,
-	...DOWNLOAD_FACETS
-];
+const EVERY_FACET: readonly Facet[] = Object.values(BY_SUBJECT).flat();
 
 /** What a dimension is called, so both spellings (`hair`, `hair_color`) read the same. */
 export function facetLabel(key: string, subject?: Subject): string {

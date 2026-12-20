@@ -223,7 +223,7 @@ async def _read(request: Request) -> SelfTestView:
     runner = part_of(request, SELF_TEST_RUNNER)
     newest = await part_of(request, QUEUE).newest_of(BENCHMARK, limit=3)
     live = [job for job in newest if job.state in (JobState.QUEUED, JobState.RUNNING)]
-    left, whole = runner.left(), await runner.whole_length()
+    left, whole = await runner.estimated_left(), await runner.whole_length()
     on = {one.storage: one for one in await runner.storages()}
     return _view(
         runner.state,
@@ -406,7 +406,7 @@ async def read_accelerator(
 @router.post("/performance/accelerator", dependencies=[Depends(csrf_protect)])
 async def install_accelerator(
     request: Request,
-    _admin: Annotated[Viewer, Depends(require_admin)],
+    admin: Annotated[Viewer, Depends(require_admin)],
 ) -> AcceleratorView:
     """Start fetching the card's runtime. Hands back the job doing it.
 
@@ -416,7 +416,7 @@ async def install_accelerator(
     """
     report = part_of(request, HARDWARE)
     if not report.cuda and report.dml_device is not None:
-        return await _install_dml(request)
+        return await _install_dml(request, admin)
     if not report.cuda:
         raise HTTPException(
             status.HTTP_409_CONFLICT,
@@ -445,12 +445,12 @@ async def install_accelerator(
             f"{free / 1_000_000_000:.1f} GB. Free some room and try again.",
         )
     queue = part_of(request, QUEUE)
-    job_id = await queue.enqueue(ACCEL_INSTALL, {})
+    job_id = await queue.enqueue(ACCEL_INSTALL, {}, requested_by=admin.id)
     log.info("performance.accel.requested", job_id=job_id)
     return _accelerator(request, job_id=job_id)
 
 
-async def _install_dml(request: Request) -> AcceleratorView:
+async def _install_dml(request: Request, admin: Viewer) -> AcceleratorView:
     """The AMD card's support: refused while this version has no checked digest for it."""
     settings = part_of(request, SETTINGS)
     if dml.installed(settings):
@@ -461,7 +461,9 @@ async def _install_dml(request: Request) -> AcceleratorView:
             "GPU support for this card isn't available in this version of Sift yet, so nothing "
             "was downloaded. The features run on the CPU.",
         )
-    job_id = await part_of(request, QUEUE).enqueue(ACCEL_INSTALL, {"kind": "amd"})
+    job_id = await part_of(request, QUEUE).enqueue(
+        ACCEL_INSTALL, {"kind": "amd"}, requested_by=admin.id
+    )
     log.info("performance.accel.requested", job_id=job_id, kind="amd")
     return _accelerator(request, job_id=job_id)
 

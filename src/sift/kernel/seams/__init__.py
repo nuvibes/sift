@@ -293,17 +293,13 @@ class PackSourceSeam(Protocol):
 
 @runtime_checkable
 class PhotoSetSeam(Protocol):
-    """Making a Photo Set from pictures somebody agreed belong together; `forget` undoes it."""
+    """Making a Photo Set of a gallery a Stash library kept."""
 
-    async def make(
-        self, asset_ids: Sequence[str], *, name: str, origin: str = "shoot"
-    ) -> str | None: ...
+    async def make(self, asset_ids: Sequence[str], *, name: str) -> str | None: ...
 
     async def holding(self, asset_ids: Sequence[str]) -> str | None:
         """The set already holding every one of these pictures, where they are most of it."""
         ...
-
-    async def forget(self, photo_set_id: str, *, by: Viewer) -> None: ...
 
 
 class Narrowed(Protocol):

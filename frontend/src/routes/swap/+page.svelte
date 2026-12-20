@@ -25,6 +25,7 @@
 	import SwapProgress from '$lib/components/swap/SwapProgress.svelte';
 	import SwapReceipt from '$lib/components/swap/SwapReceipt.svelte';
 	import SwapToken from '$lib/components/swap/SwapToken.svelte';
+	import { LABELS } from '$lib/components/common/Badge.svelte';
 	import {
 		deviceWords,
 		reachingWords,
@@ -314,7 +315,7 @@
 						<Button tone="quiet" {busy} onclick={() => void end()}>End the {noun}</Button>
 					</div>
 				{:else if stage === 'starting'}
-					{@render waiting('Starting')}
+					{@render waiting(LABELS.running)}
 				{:else if stage === 'progress'}
 					<SwapProgress {session} {busy} onend={() => void end()} />
 				{:else if stage === 'cut-off'}

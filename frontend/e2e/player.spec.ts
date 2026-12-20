@@ -258,7 +258,7 @@ test('a view is still recorded when the tab closes, and only once', async ({ pag
 });
 
 test('carrying on to the next file is what the player starts on', async ({ page }) => {
-	// Play through by default, as a Theater cell starts: stopping after each short clip is a chore.
+	// Repeat all by default, as a Theater cell starts: stopping after each short clip is a chore.
 	await serveLibrary(page, { ...TRANSCODE, route: 'direct', url: '/api/assets/p1/stream' });
 	await page.route('**/api/assets/p1/stream', (route) => route.fulfill({ status: 404 }));
 
@@ -267,9 +267,9 @@ test('carrying on to the next file is what the player starts on', async ({ page 
 	await page.locator('.stage').hover({ position: { x: 40, y: 40 } });
 	await openControls(page);
 
-	await expect(page.getByRole('button', { name: 'Play through' })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Repeat all' })).toBeVisible();
 	await expect(page.getByRole('button', { name: 'Stop at the end' })).toHaveCount(0);
-	await expect(page.getByRole('button', { name: 'Repeat this' })).toHaveCount(0);
+	await expect(page.getByRole('button', { name: 'Repeat one' })).toHaveCount(0);
 });
 
 test('the volume control is a slider rather than a stub', async ({ page }) => {
@@ -644,7 +644,8 @@ test("the progress line takes the bar's place when the controls fade", async ({ 
 	await page.locator('.stage').hover();
 	await page.locator('.player-bar').getByRole('button', { name: 'Full screen' }).click();
 	await expect(page.locator('.stage.fullscreen')).toBeVisible();
-	await expect(page.locator('.stage.resting')).toBeVisible({ timeout: 5000 });
+	// The suite's own eventual bound: the idle clock plus what a loaded runner adds.
+	await expect(page.locator('.stage.resting')).toBeVisible();
 	await expect.poll(() => opacity(bar)).toBe('0');
 	await expect
 		.poll(() => opacity(line), 'the fullscreen case is the one that gets forgotten')
@@ -914,7 +915,7 @@ test('the panel shows a play control under the pointer, and then puts it away', 
 	await expect(controls, 'they went while the pointer was still on them').toBeVisible();
 
 	await page.mouse.move(5, 5);
-	await expect(controls).toBeHidden({ timeout: 4000 });
+	await expect(controls).toBeHidden();
 });
 
 test('pressing a key does not light an accent ring around the whole dialog', async ({ page }) => {
@@ -1132,4 +1133,55 @@ test('a bare arrow on a video seeks rather than stepping', async ({ page }) => {
 	await page.waitForTimeout(200);
 
 	await expect(page, 'a bare arrow stepped off the clip it was playing').toHaveURL(/\/asset\/p1/);
+});
+
+test('Play from the selection bar opens the player and clears the selection', async ({ page }) => {
+	// Every other verb on the bar clears the selection when it is done; Play does too.
+	await serveLibrary(page, TRANSCODE);
+	await page.setViewportSize({ width: 1400, height: 900 });
+	await page.goto('/browse');
+	await page
+		.locator('.tile')
+		.first()
+		.click({ modifiers: ['Control'] });
+	const selection = page.getByRole('region', { name: 'Selection' });
+	await expect(selection).toBeVisible();
+
+	await selection.getByRole('button', { name: 'Play', exact: true }).click();
+	await expect(page.locator('.sheet'), 'Play opened nothing').toBeVisible();
+	await expect(selection, 'the selection bar stayed up under the player').toHaveCount(0);
+});
+
+test('a selection made while the Audio player is up sits above it, never under it', async ({
+	page
+}) => {
+	// One rule for what stands at the foot of the window: the player, then the selection bar.
+	await serveLibrary(page, {
+		...TRANSCODE,
+		route: 'direct',
+		url: '/api/assets/p1/stream',
+		reason: 'Your browser can play this file as it is.'
+	});
+	await page.route('**/api/assets/p1/stream', (route) => route.fulfill({ status: 404 }));
+	await page.setViewportSize({ width: 1400, height: 900 });
+	await page.goto('/browse');
+	await page.locator('.tile').first().click();
+	await page.locator('.stage').hover({ position: { x: 40, y: 40 } });
+	await page.keyboard.press('a');
+	const player = page.locator('section.mini.bar');
+	await expect(player).toBeVisible();
+
+	await page
+		.locator('.tile')
+		.first()
+		.click({ modifiers: ['Control'] });
+	const selection = page.getByRole('region', { name: 'Selection' });
+	await expect(selection).toBeVisible();
+	await expect
+		.poll(async () => {
+			const bar = (await selection.boundingBox())!;
+			const under = (await player.boundingBox())!;
+			return bar.y + bar.height - under.y;
+		}, 'the selection bar overlaps the Audio player')
+		.toBeLessThanOrEqual(0);
 });

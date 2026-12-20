@@ -89,7 +89,7 @@ async def _read_folder_form(request: Request) -> AsyncIterator[FolderUpload]:
     except StarletteHTTPException as error:
         if "too many files" in str(error.detail).casefold():
             raise HTTPException(
-                status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                status.HTTP_413_CONTENT_TOO_LARGE,
                 _too_many_files(),
             ) from error
         raise
@@ -238,7 +238,7 @@ async def import_reference_folder(
             status.HTTP_400_BAD_REQUEST, "one of those files isn't inside the folder you chose"
         )
     if len(claimed) > folder_import.MAX_FOLDER_FILES:
-        raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, _too_many_files())
+        raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, _too_many_files())
 
     sent_paths = [path for path, _ in claimed if path is not None]
     paths = _drop_the_chosen_folder(sent_paths)
@@ -260,7 +260,7 @@ async def import_reference_folder(
             written += len(body)
             if written > folder_import.MAX_FOLDER_BYTES:
                 raise HTTPException(
-                    status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                    status.HTTP_413_CONTENT_TOO_LARGE,
                     "that folder is larger than Sift will take in one go. Import it in parts",
                 )
             # Off the loop: a request that writes a gallery from the loop stops every other
@@ -286,11 +286,10 @@ class LeftOutFiles(Wire):
 
 
 class FolderLeftOut(Wire):
-    """Which pictures a folder import left out, most common reason first, and the near copies it
-    kept. Each path is inside the chosen folder."""
+    """Which pictures a folder import left out, most common reason first. Each path is inside the
+    chosen folder."""
 
     left_out: list[LeftOutFiles]
-    near_copies: list[str]
 
 
 @router.get("/faces/references/folder/{job_id}/left-out")
@@ -303,12 +302,10 @@ async def folder_left_out(
     by_reason: dict[str, list[str]] = {}
     for file, reason in await LeftOutStore(database).of(job_id):
         by_reason.setdefault(reason, []).append(file)
-    near = by_reason.pop(Finding.NEAR_DUPLICATE.value, [])
     ordered = sorted(by_reason.items(), key=lambda item: -len(item[1]))
     return FolderLeftOut(
         left_out=[
             LeftOutFiles(reason=reason, words=worded(Finding(reason)), files=files)
             for reason, files in ordered
-        ],
-        near_copies=near,
+        ]
     )

@@ -633,6 +633,32 @@ async def test_a_folder_holds_only_its_own_files_that_are_there(
     assert held == FolderMedia(still_ids=[own.asset.id], moving=0)
 
 
+async def test_two_copies_of_one_file_in_a_folder_count_once(
+    temp_db: Database, content_store: ContentStore, library_root: LibraryRoot, settings: Any
+) -> None:
+    """Byte-identical copies are one asset, so a folder of four pictures and their four copies is
+    four pictures, and a clip copied twice is one moving file."""
+    folder_id = new_id()
+    await temp_db.execute(
+        "INSERT INTO folders (id, root_id, parent_id, rel_path, name) VALUES (?, ?, NULL, ?, ?)",
+        (folder_id, library_root.id, "shoot", "shoot"),
+    )
+    placed = {}
+    for name in ("a.jpg", "b.jpg", "c.mp4", "d.mp4"):
+        source = "accepted.jpg" if name.endswith(".jpg") else "accepted.mp4"
+        placed[name] = await content_store.ingest(
+            checked(place(source, library_root, f"shoot/{name}"), settings),
+            root_id=library_root.id,
+            rel_path=f"shoot/{name}",
+            folder_id=folder_id,
+        )
+    assert placed["a.jpg"].asset.id == placed["b.jpg"].asset.id
+
+    held = await content_store.folder_media(folder_id)
+
+    assert held == FolderMedia(still_ids=[placed["a.jpg"].asset.id], moving=1)
+
+
 @pytest.mark.integration
 async def test_many_copies_are_marked_missing_in_one_write_and_one_already_missing_is_not_counted(
     content_store: ContentStore, library_root: LibraryRoot, settings: Any, temp_db: Database

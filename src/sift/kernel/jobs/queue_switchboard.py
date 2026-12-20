@@ -38,11 +38,12 @@ class SwitchboardReads(QueueCore):
     """What the board and quiet hours hold back, kept for a few seconds between asks."""
 
     async def _held(self) -> QuietHold:
-        """What quiet hours hold back right now, kept for `READINESS_FRESH_FOR_SECONDS`."""
+        """What the claim holds back of the work nobody pressed right now (quiet hours, and a disk
+        with no room), kept for `READINESS_FRESH_FOR_SECONDS`."""
         now = self._now()
         if self._quiet_seen is not None and now - self._quiet_seen[0] < READINESS_FRESH_FOR_SECONDS:
             return self._quiet_seen[1]
-        answer = await self._switchboard.quiet_hold()
+        answer = await self._switchboard.unpressed_hold()
         self._quiet_seen = (now, answer)
         return answer
 
@@ -68,7 +69,7 @@ class SwitchboardReads(QueueCore):
         """Quiet-hours work not yet finished, by type, open or not; `due_before` leaves out rows due
         from then on, `waiting_only` what has started."""
         if types is None:
-            types = (await self._held()).types
+            types = (await self._switchboard.quiet_hold()).types
         listed = json.dumps(sorted(types))
         # Kept like the Tasks page's other long reads: exact on a small queue, answered from the
         # last reading and read again behind it on a large one.

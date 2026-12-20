@@ -153,7 +153,7 @@ def test_the_step_back_share_is_a_quarter_on_every_install_and_lives_on_performa
     assert "eco mode" in declared.help
     assert declared.disclosure is not None
     assert (
-        "eco mode while you're working, a video is playing or other programs are busy"
+        "eco mode while you're working or using Sift, a video is playing or other programs are busy"
         in declared.disclosure
     )
 

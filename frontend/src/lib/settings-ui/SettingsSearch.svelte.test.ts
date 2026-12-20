@@ -1,6 +1,6 @@
 /* The settings search box. */
 
-import { afterEach, beforeEach, expect, it } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import SettingsSearch from './SettingsSearch.svelte';
 
@@ -161,14 +161,19 @@ it('lets Escape over an EMPTY box through to the panel, which closes', () => {
 
 /* A pasted path opens its row and empties the box immediately, which alone reads as the paste having
    been dropped: the box says where it went while the shell holds `landed`, and to a screen reader. */
-it('says where a pasted path went, and goes back to its own words after', () => {
+it('says where a pasted path went, and goes back to its own words after', async () => {
 	props.landed = 'How often';
 	flushSync();
 	expect(box().placeholder).toBe('Opened How often');
 	expect(host.querySelector('[aria-live]')?.textContent).toBe('Opened How often');
 	expect(host.querySelector('.landed')).not.toBeNull();
-	// A long name is cut in the box, so the whole of it is on the box's tooltip.
-	expect(box().title).toBe('Opened How often');
+	// A long name is cut in the box, so the whole of it is on the box's Label, never a native title.
+	box().focus();
+	await vi.waitFor(() => {
+		flushSync();
+		expect(document.querySelector('[role="tooltip"]')?.textContent).toContain('Opened How often');
+	});
+	expect(box().hasAttribute('title')).toBe(false);
 
 	props.landed = undefined;
 	flushSync();

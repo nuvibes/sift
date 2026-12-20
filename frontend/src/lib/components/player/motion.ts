@@ -145,6 +145,45 @@ export function screenChanges(
 	};
 }
 
+/* --- A box whose end moves while it travels */
+
+/** The translate and two scales that draw `to` `k` of the way back from `from`, about `to`'s top left. */
+export function between(from: DOMRect, to: DOMRect, k: number) {
+	return {
+		x: (from.left - to.left) * (1 - k),
+		y: (from.top - to.top) * (1 - k),
+		sx: (from.width + (to.width - from.width) * k) / to.width,
+		sy: (from.height + (to.height - from.height) * k) / to.height
+	};
+}
+
+/** Eases from `from` on `pace`, `draw` measuring the target anew each frame (a grid redrawn as
+ *  the window fills), until it answers false. Returns the stop, which `done` also hears. */
+export function followEachFrame(
+	from: DOMRect,
+	pace: { duration: number; curve: number[] },
+	draw: (from: DOMRect, k: number) => boolean,
+	done: () => void
+): () => void {
+	const eased = bezier(pace.curve);
+	const start = performance.now();
+	let frame = 0;
+	let running = true;
+	const stop = () => {
+		if (!running) return;
+		running = false;
+		cancelAnimationFrame(frame);
+		done();
+	};
+	const step = () => {
+		const k = pace.duration > 0 ? Math.min(1, (performance.now() - start) / pace.duration) : 1;
+		if (running && draw(from, eased(k))) frame = requestAnimationFrame(step);
+		else stop();
+	};
+	step();
+	return stop;
+}
+
 /* --- A picture handed from one player to another */
 
 let handed: DOMRect | null = null;

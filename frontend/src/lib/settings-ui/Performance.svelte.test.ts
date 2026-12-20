@@ -8,6 +8,7 @@ import DrilldownPage from './DrilldownPage.svelte';
 import { COPY } from './Performance.search';
 import { drilldown } from './drilldown.svelte';
 import { readFileSync } from 'node:fs';
+import { api } from '$lib/api/client';
 import { applyStyles, removeStyles } from '$lib/design/testing-styles';
 
 /* The Performance screen: the device, the benchmark, whether Sift is keeping up, and the figures
@@ -914,8 +915,8 @@ describe('testing this machine', () => {
 		expect(said()).toContain(
 			'Encoding rounds done: 6 of up to 6. Now timing each installed model.'
 		);
-		expect(left()?.trim()).toBe('1:40 left.');
-		expect(panel()?.textContent).toContain(COPY.measure.quiet);
+		expect(left()?.trim()).toBe('2 minutes left.');
+		expect(panel()?.textContent).not.toContain(COPY.measure.quiet);
 		const buttons = [...(panel()?.querySelectorAll('button') ?? [])];
 		expect(buttons.some((one) => one.textContent?.trim() === 'Cancel')).toBe(true);
 
@@ -930,7 +931,7 @@ describe('testing this machine', () => {
 		expect(said()).toContain(
 			'Encoding rounds done: 5 of up to 6. Now one more round, between the two quickest.'
 		);
-		expect(left()?.trim()).toBe('Almost done.');
+		expect(left()?.trim()).toBe('Under a minute left.');
 		const after = [...(panel()?.querySelectorAll('button') ?? [])];
 		expect(after.some((one) => one.textContent?.trim() === 'Cancel')).toBe(false);
 	});
@@ -941,16 +942,51 @@ describe('testing this machine', () => {
 		expect(about?.textContent).toContain(
 			'On the computer running Sift it took 4 min last time, and never takes more than 10 min.'
 		);
-		expect(about?.textContent).toContain(COPY.measure.quiet);
-		expect(panel()?.querySelector('[data-testid="self-test-quiet"]')).toBeNull();
-		await withTest({ ...MEASURED, running: true });
 		expect(panel()?.querySelector('[data-testid="self-test-quiet"]')?.textContent).toBe(
 			COPY.measure.quiet
 		);
+		await withTest({ ...MEASURED, running: true });
+		expect(panel()?.querySelector('[data-testid="self-test-quiet"]')).toBeNull();
 		await withTest({ ...MEASURED, whole_seconds: 600, whole_timed: false });
 		expect(panel()?.textContent).toContain(
 			'It takes up to 10 min and keeps the computer running Sift busy'
 		);
+	});
+
+	/* Cancel stands by Run while a run goes, cancels the job the way Activity does, once, and
+	   says in one sentence what the run kept; Run stays to start again. */
+	it.each([
+		[true, COPY.measure.again],
+		[false, COPY.measure.run]
+	])('puts Cancel by Run and says what was kept (a result on file: %s)', async (measured, run) => {
+		const post = vi.spyOn(api, 'post').mockResolvedValue(undefined as never);
+		try {
+			const was = { ...MEASURED, measured, finished: measured };
+			await withTest({ ...was, running: true, job_id: 'job-9', seconds_left: null });
+			const left = panel()?.querySelector('[data-testid="benchmark-left"]')?.textContent?.trim();
+			expect(left).toBe('Time left: Calculating');
+			const row = panel()?.querySelector('[id="performance.benchmark"]');
+			const cancel = [...(row?.querySelectorAll('button') ?? [])].find(
+				(one) => one.textContent?.trim() === COPY.measure.cancel
+			);
+			expect(cancel).toBeDefined();
+			fetchSelfTest.mockResolvedValue({ ...was, measurement: null, progress: null });
+			cancel?.click();
+			cancel?.click();
+			await vi.waitFor(() =>
+				expect(panel()?.querySelector('[data-testid="self-test-canceled"]')?.textContent).toBe(
+					COPY.measure.canceled(measured)
+				)
+			);
+			expect(post.mock.calls).toEqual([['/jobs/job-9/cancel']]);
+			const presses = [...(row?.querySelectorAll('button') ?? [])].map((one) =>
+				one.textContent?.trim()
+			);
+			expect(presses).toHaveLength(1);
+			expect(presses[0]).toContain(run);
+		} finally {
+			post.mockRestore();
+		}
 	});
 
 	/* Right after a press the run is queued or pausing work: no rung of it is measured yet, and

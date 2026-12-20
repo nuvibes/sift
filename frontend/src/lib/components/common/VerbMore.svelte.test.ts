@@ -38,3 +38,28 @@ describe('the More door on a selection bar', () => {
 		expect(labelFor(['a', 'b', 'c'], 'file')).toBe('More for 3 files');
 	});
 });
+
+describe('the door the bar joins to it', () => {
+	it('draws Add to and the dots as one control, the dots still named for the picks', () => {
+		const host = document.createElement('div');
+		document.body.append(host);
+		const door: Verb = {
+			id: 'add',
+			label: 'Add to',
+			icon: 'add',
+			leads: true,
+			children: [{ id: 'tag', label: 'Tag', icon: 'shoppingmode', run: () => {} }]
+		};
+		instance = mount(VerbMore, {
+			target: host,
+			props: { verbs, ids: ['a', 'b'], noun: 'file', door }
+		});
+		flushSync();
+		const presses = [...host.querySelectorAll('button')];
+		expect(presses).toHaveLength(2);
+		expect(presses[0].textContent).toContain('Add to');
+		expect(presses[1].getAttribute('aria-label')).toBe('More for 2 files');
+		const one = host.querySelector('[role="group"]');
+		expect(one?.contains(presses[0]) && one.contains(presses[1])).toBe(true);
+	});
+});

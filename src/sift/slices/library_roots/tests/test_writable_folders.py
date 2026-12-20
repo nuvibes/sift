@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 import sys
-import time
+import threading
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -15,8 +15,8 @@ from fastapi.testclient import TestClient
 from sift.kernel.config import get_settings
 from sift.kernel.http import CSRF_HEADER_NAME, SESSION_COOKIE_NAME
 from sift.main import create_app
-from sift.slices.library_roots.router import _REACHABLE_TIMEOUT
 from sift.testing.auth import establish_session
+from sift.testing.eventually import EVENTUALLY_SECONDS
 
 pytestmark = [pytest.mark.integration]
 
@@ -77,14 +77,18 @@ def test_a_library_that_does_not_answer_reads_as_not_writable_without_holding_th
 ) -> None:
     libraries(client, tmp_path, "silent")
 
+    let_go, answered = threading.Event(), threading.Event()
+
     def slowly(_path: Path) -> bool:
-        time.sleep(_REACHABLE_TIMEOUT * 2)
+        let_go.wait(EVENTUALLY_SECONDS)
+        answered.set()
         return True
 
     monkeypatch.setattr(sys.modules[ROUTER], "is_writable", slowly)
-    started = time.monotonic()
-
-    asked = client.get(FOLDERS, params={"writable": "true"}).json()["folders"]
+    try:
+        asked = client.get(FOLDERS, params={"writable": "true"}).json()["folders"]
+        assert not answered.is_set(), "the list waited for the library's answer"
+    finally:
+        let_go.set()
 
     assert [folder["writable"] for folder in asked] == [False]
-    assert time.monotonic() - started < _REACHABLE_TIMEOUT * 2

@@ -38,6 +38,7 @@ from release_changelog import UNRELEASED, changelog_covers, notes_for, read_chan
 from release_common import (
     DESKTOP,
     MANIFEST,
+    PYTHON_BUILD,
     PYTHON_VERSION,
     ROOT,
     RUNTIME,
@@ -48,11 +49,10 @@ from release_common import (
 from release_cpp import (
     CPP_COMPANIONS,
     CPP_RUNTIME,
-    _parts,
-    _visual_studio_redist,
     carry_the_cpp_runtime,
-    cpp_runtime_source,
+    cpp_runtime_pin,
     file_version,
+    linked_newer_than,
     linker_version,
     newest_linked,
     whole_cpp_runtime,
@@ -83,10 +83,12 @@ from release_runtime import (
     _pinned_wheels,
     prove_runtime_is_self_contained,
     prove_the_built_programs_are_pinned,
+    prove_the_interpreter_is_the_pinned_build,
     prove_the_runtime_carries_the_pinned_wheels,
     prove_the_runtime_ignores_other_pythons,
     prove_the_runtime_ships_no_tests,
     prove_the_runtime_ships_the_site_icons,
+    prove_the_runtime_ships_the_tested_sqlite,
     wheel_dlls_refused,
 )
 
@@ -97,9 +99,9 @@ __all__ = [
     "OURS",
     "ShellRun",
     "_check_a_gpl_tool_declares_its_source",
-    "_visual_studio_redist",
-    "cpp_runtime_source",
+    "cpp_runtime_pin",
     "linker_version",
+    "newest_linked",
     "release_notes",
     "wheel_dlls_refused",
     "whole_cpp_runtime",
@@ -228,8 +230,10 @@ def build_runtime() -> None:
     RUNTIME.parent.mkdir(parents=True, exist_ok=True)
 
     # Its `pyvenv.cfg` then names the interpreter uv chose; asking uv again could disagree.
+    os.environ["UV_PYTHON_CPYTHON_BUILD"] = PYTHON_BUILD
     run([uv, "venv", "--python", PYTHON_VERSION, str(staging)], where=ROOT)
     base = _interpreter_behind(staging)
+    prove_the_interpreter_is_the_pinned_build(base)
     _install_the_locked_packages(uv, staging)
     packages = _copy_into_the_runtime(base, staging)
     _refuse_an_editable_install(packages)
@@ -242,6 +246,7 @@ def build_runtime() -> None:
     prove_the_runtime_ships_the_site_icons()
     prove_the_runtime_carries_the_pinned_wheels(packages)
     prove_the_runtime_carries_the_cpp_runtime()
+    prove_the_runtime_ships_the_tested_sqlite()
 
 
 def _install_the_locked_packages(uv: str, staging: Path) -> None:
@@ -328,8 +333,8 @@ def prove_the_runtime_carries_the_cpp_runtime(folder: Path | None = None) -> str
         found = ", ".join(f"{name} {version}" for name, version in versions.items())
         raise ReleaseFailed(f"the runtime's C++ runtime is not one release: {found}.")
     carried = str(versions["msvcp140.dll"])
-    newest = newest_linked(where)
-    if newest is not None and _parts(carried)[:2] < newest[0]:
+    newest = linked_newer_than(where.rglob("*"), carried)
+    if newest is not None:
         (major, minor), library = newest
         raise ReleaseFailed(
             f"the runtime carries C++ runtime {carried}, older than {library.relative_to(where)} "
@@ -383,9 +388,14 @@ def write_manifest(installer: Path, sums: Path) -> Path:
     return manifest
 
 
+def check_the_signing_program(program: Path) -> None:
+    release_signing.refuse_another_program(program, ReleaseFailed)
+
+
 def sign(sums: Path, manifest: Path) -> list[Path]:
     """Minisign over the hash file and the manifest, three tries at the password."""
     minisign = tool("minisign")
+    check_the_signing_program(Path(minisign))
     return release_signing.sign(
         sums, manifest, minisign=minisign, key=MINISIGN_KEY, run=run, failed=ReleaseFailed
     )
@@ -501,6 +511,17 @@ def release_repository() -> str:
     if found is None:
         raise ReleaseFailed(f"the shell's feed {feed} is not a GitHub repository's latest release.")
     return found.group(1)
+
+
+def refuse_over_a_signed_release(version: str = VERSION, folder: Path | None = None) -> None:
+    """An unsigned build writes the installer's own name, so it would replace a signed one."""
+    held = folder or ARTIFACTS
+    manifest = held / f"Sift-{version}-x64-setup.exe.manifest.json"
+    if manifest.with_name(f"{manifest.name}.minisig").is_file():
+        raise ReleaseFailed(
+            f"{held} already holds a signed release of {version}, and an unsigned build would "
+            "replace its installer and remove its signatures. Raise the version first."
+        )
 
 
 def signed_release(version: str = VERSION, folder: Path = ARTIFACTS) -> list[Path]:
@@ -718,6 +739,8 @@ def check_the_tree(*, signed: bool, repo: Path = ROOT) -> None:
 
 def build(*, skip_vendor: bool, no_sign: bool) -> None:
     """The installer, its hash and, unless `no_sign`, the manifest and the two signatures."""
+    if no_sign:
+        refuse_over_a_signed_release()
     print(f"\n  Building Sift {VERSION}")
     if not no_sign:
         if skip_vendor:

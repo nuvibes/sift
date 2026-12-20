@@ -15,7 +15,15 @@
 	import type { IconName } from '$lib/design/icons';
 
 	export type BadgeState =
-		'queued' | 'running' | 'paused' | 'done' | 'blocked' | 'quarantined' | 'canceled' | 'failed';
+		| 'queued'
+		| 'running'
+		| 'paused'
+		| 'done'
+		| 'blocked'
+		| 'quarantined'
+		| 'canceled'
+		| 'failed'
+		| 'skipped';
 
 	// Amber wants a person, red is failure only, grey asks nothing: canceled is grey on purpose.
 	// Exported for the Activity state chips, so a chip and a badge use one word per state.
@@ -27,7 +35,8 @@
 		blocked: 'Blocked',
 		quarantined: 'Quarantined',
 		canceled: 'Canceled',
-		failed: 'Failed'
+		failed: 'Failed',
+		skipped: 'Skipped'
 	};
 
 	/* A glyph per state, so the shape says what the colour says; endings are rings, filled is final.
@@ -47,7 +56,9 @@
 		 * nobody's.
 		 */
 		canceled: { name: 'stop_circle', filled: false },
-		failed: { name: 'cancel', filled: true }
+		failed: { name: 'cancel', filled: true },
+		/* Grey like a cancel, with its own mark: a step past, which nobody called off. */
+		skipped: { name: 'skip_next', filled: false }
 	};
 </script>
 

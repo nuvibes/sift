@@ -237,6 +237,34 @@ def test_a_disabled_account_loses_its_live_session_on_the_next_request(client: T
     assert client.get("/api/auth/me").status_code == 401
 
 
+@pytest.fixture
+def heard() -> Iterator[list[Any]]:
+    """Every statement run from here on. Asked for before `client`: a connection is heard only if
+    it was opened while the budget listens."""
+    from sift.kernel.db import statement_budget
+
+    runs: list[Any] = []
+    statement_budget().heard = runs
+    yield runs
+    statement_budget().heard = None
+
+
+def test_a_request_reads_its_session_and_its_user_in_one_statement(
+    heard: list[Any], client: TestClient
+) -> None:
+    """The viewer is rebuilt on every request, so its cost is every request's: one seek for the
+    session and the user together, never a second statement for the user."""
+    _setup(client)
+    client.get("/api/assets/0/thumb")
+    before = len(heard)
+
+    client.get("/api/assets/0/thumb")
+    names = [run.name for run in heard[before:]]
+
+    assert names.count("auth.session_by_token") == 1
+    assert "access.user_by_id" not in names
+
+
 # --- Session fixation (A07) ------------------------------------------------------------------
 
 

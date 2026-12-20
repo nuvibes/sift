@@ -5,6 +5,7 @@ Errors here are read by somebody self-hosting: say what is wrong, where, and wha
 
 from __future__ import annotations
 
+import json
 import os
 import sys
 import tempfile
@@ -139,6 +140,10 @@ LIBRARIES_FOLDER = "libraries"
 #: The mark naming a libraries folder; written by the backup slice only.
 LIBRARIES_MARK = "sift-libraries.json"
 
+#: Beside the data folder of a library kept in a folder of its own: the libraries folder it came
+#: from, so it finds the others and the one store of models. Written by the backup slice only.
+LIBRARIES_HOME = "sift-libraries-home.json"
+
 #: The device's one store of models and the graphics-card runtime, beside the libraries.
 MODELS_FOLDER = "models"
 
@@ -148,7 +153,23 @@ def libraries_folder(data_dir: Path) -> Path:
     above = data_dir.parent.parent
     if (above / LIBRARIES_MARK).is_file():
         return above
+    home = _home_named_beside(data_dir)
+    if home is not None:
+        return home
     return data_dir.parent / LIBRARIES_FOLDER
+
+
+def _home_named_beside(data_dir: Path) -> Path | None:
+    """The libraries folder a library kept on its own names, if the note names a marked one."""
+    try:
+        written = json.loads((data_dir.parent / LIBRARIES_HOME).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    named = written.get("libraries") if isinstance(written, dict) else None
+    if not isinstance(named, str) or not Path(named).is_absolute():
+        return None
+    home = Path(named)
+    return home if (home / LIBRARIES_MARK).is_file() else None
 
 
 def models_folder(data_dir: Path) -> Path:
@@ -256,6 +277,14 @@ class Settings(BaseSettings):
     it replaces, so it cannot be left on unnoticed.
     """
 
+    attention_fake_used_ms: int | None = Field(default=None, ge=0)
+    """A stand-in for how long ago a person last used Sift from any device, in milliseconds.
+
+    For measuring the step-back lever only (`kernel.attention`), as `attention_fake_input_ms` is for
+    the keyboard: 0 holds that cause on, 600000 holds it off whatever browsers beat. Unset (the
+    default), the beats are read. Logged once on the first reading it replaces.
+    """
+
     attention_fake_input_file: Path | None = None
     """A file holding the stand-in above, read afresh on every reading, so it can move while Sift runs.
 
@@ -341,6 +370,17 @@ class Settings(BaseSettings):
     """
 
     port: int = Field(default=5171, gt=0, lt=65536)
+
+    outside_host: str = "127.0.0.1"
+    outside_port: int = Field(default=0, ge=0, lt=65536)
+    """Where a tunnel or proxy hands Sift the requests it carries in from outside: a listener of
+    its own, so that a request is from outside by the socket it came in on and not by what the
+    proxy wrote on it. 0 is the port after `port`. This computer only, unless the proxy runs on
+    another one."""
+
+    @property
+    def outside_listener_port(self) -> int:
+        return self.outside_port or self.port + 1
 
     cors_allowed_origins: str = ""
     """Browser origins allowed to call the API from a different origin, comma-separated.

@@ -189,7 +189,7 @@ def _said_by_its_own(
     if verb == "pressed":
         return Said(said(by, " had Sift ", pressed_act(passes_of(payload), word)))
     if verb == "song_named":
-        song = non_empty_str(payload.get("song")) or "a song"
+        song = non_empty_str(payload.get("song"))
         source = payload.get("source")
         if from_object:
             return Said(
@@ -246,7 +246,15 @@ def _said_built(
             return merged_line(
                 by, others=others, here=word, into=None, brought=payload or None, kind=object_kind
             )
-        return merged_line(by, others=(), here=word, into=obj, brought=None, kind=None)
+        return merged_line(
+            by,
+            others=(),
+            here=word,
+            into=obj,
+            brought=None,
+            kind=None,
+            files_brought=payload.get("files"),
+        )
     if verb == "removed" and object_kind == "box" and not from_object:
         taken = _took_back_line(by, payload, said(word))
         if taken is not None:
@@ -319,7 +327,13 @@ def _said_from_template(
         template = FEED["renamed"].line if was else FEED["renamed"].alone or template
     line = _fill(template, {**slots, "by": said(by), "was": said(was or "")})
     return Said(
-        _arrived_by_swap(_with_task(line, by, verb, task, payload), by, verb, task, payload)
+        _arrived_by_swap(
+            _with_task(line, by, verb, task, payload, object_kind=object_kind),
+            by,
+            verb,
+            task,
+            payload,
+        )
     )
 
 
@@ -456,7 +470,7 @@ def _feed_own_words(
         file = listed([(one,) for one in pieces]) or said(A_THING["asset"])
         return Said(said(by, " had Sift ", pressed_act(passes_of(payload), file)))
     if verb == "song_named":
-        song = non_empty_str(payload.get("song")) or "a song"
+        song = non_empty_str(payload.get("song"))
         return Said(
             _song_line(
                 by,
@@ -536,7 +550,15 @@ def _feed_built_lines(
             )
         )
     if verb == "merged":
-        return merged_line(by, others=pieces, here=None, into=object_piece, brought=None, kind=None)
+        return merged_line(
+            by,
+            others=pieces,
+            here=None,
+            into=object_piece,
+            brought=None,
+            kind=None,
+            files_brought=payload.get("files"),
+        )
     return None
 
 
@@ -610,5 +632,11 @@ def _feed_template_line(
         },
     )
     return Said(
-        _arrived_by_swap(_with_task(line, by, verb, task, payload), by, verb, task, payload)
+        _arrived_by_swap(
+            _with_task(line, by, verb, task, payload, object_kind=object_kind),
+            by,
+            verb,
+            task,
+            payload,
+        )
     )

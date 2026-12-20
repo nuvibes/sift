@@ -386,7 +386,8 @@
 <ConfirmDialog
 	bind:open={switchingNow}
 	title="Switch to the new models now?"
-	consequence={`${COPY.switchOver.nowHelp} The old descriptions are deleted, so there's no going back.`}
+	consequence={COPY.switchOver.nowSays}
+	more={COPY.switchOver.nowMore}
 	confirmLabel={COPY.switchOver.now}
 	onconfirm={() => void pressSwitch(switchSemanticNow, COPY.switchOver.couldNotSwitch)}
 />
@@ -402,7 +403,7 @@
 <ConfirmDialog
 	bind:open={removing}
 	title="Delete the Smart Search index?"
-	consequence={'Every description Sift has made is deleted. Nothing else in your library ' +
+	consequence={'Every description Sift has made is deleted, and nothing else in your library ' +
 		'changes. Describing the library again opens every file again.'}
 	confirmLabel="Delete index"
 	onconfirm={() => void removeIndex()}

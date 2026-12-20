@@ -6,7 +6,6 @@ import { expect, it } from 'vitest';
 import card from './DecisionCard.svelte?raw';
 import answers from './Answers.svelte?raw';
 import filed from './FiledPanel.svelte?raw';
-import shoots from './ShootsPanel.svelte?raw';
 
 /** The declarations of the one rule `selector` names in a component's stylesheet. */
 function ruleOf(source: string, selector: string): string {
@@ -30,5 +29,4 @@ it('has every button line inside a card read the card, keeping the end outside o
 		'margin-inline-start: var(--card-actions-push, auto)'
 	);
 	expect(ruleOf(filed, '.fold')).toContain('var(--card-actions-justify, flex-end)');
-	expect(ruleOf(shoots, '.rest')).toContain('var(--card-actions-justify, flex-end)');
 });

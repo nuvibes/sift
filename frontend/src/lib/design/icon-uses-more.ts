@@ -11,7 +11,7 @@ export const MORE_ICON_USES = {
 	view_array: {
 		what: 'How the wall is divided',
 		where:
-			'The theater bar, on the panel that chooses the arrangement of cells. Columns side by side, which is what a layout IS here; the tile grid beside it in the rail is a wall of files.'
+			'The theater bar, on the panel that chooses the arrangement of cells. Columns side by side, which is what a layout IS here. The tile grid beside it in the rail is a wall of files.'
 	},
 	table_view: {
 		what: 'Your Saved Layouts',
@@ -30,11 +30,6 @@ export const MORE_ICON_USES = {
 	group: {
 		what: 'People, and shared with',
 		where: 'The sharing panel, the appearances on a file, and the People verbs.'
-	},
-	policy: {
-		what: 'A check on who can see something, rather than a decision about it',
-		where:
-			"The Visibility row, beside Share in every menu that offers it. The shield says it's about access, and the magnifier says it's a report. The sharing itself is decided by the two figures above it."
 	},
 	hide_image: {
 		what: 'No picture',
@@ -193,7 +188,7 @@ export const MORE_ICON_USES = {
 	swap_horiz: {
 		what: 'A swap with another Sift',
 		where:
-			'Settings > Tasks and Activity > App History, on the lines where a swap with another Sift started and where it ended and where something was kept out of swaps or let back in; the swap row of the Created by column; the Swap door in the Downloads header; the heading of the swap screen itself; and the top bar control that enters swap mode. The arrows pass each other because files can go across both ways; two arrows pointing at each other mean two answers that disagree.'
+			"Settings > Tasks and Activity > App History, on the lines where a swap with another Sift starts or ends. Also the lines where something is kept out of swaps or let back in. It also marks the Created by column's swap row, the Swap door in Downloads, the swap screen's heading and the top bar's swap mode control. The arrows cross because files can go both ways. Two arrows pointing at each other mean two answers that disagree."
 	},
 	swap_horizontal_circle: {
 		what: 'Picked for a swap',
@@ -286,7 +281,7 @@ export const MORE_ICON_USES = {
 	checklist: {
 		what: 'Choose several',
 		where:
-			'The multi-select mode on the library screen; and the learning path, on its card and on the Get to know Sift settings section.'
+			'The multi-select mode on the library screen. Also the learning path, on its card and on the Get to know Sift settings section.'
 	},
 	arrow_split: {
 		what: 'Any one of these will do',
@@ -306,7 +301,7 @@ export const MORE_ICON_USES = {
 		where: "The player's loop mode: repeat this file forever."
 	},
 	stop_circle: {
-		what: 'Stopped',
+		what: 'Canceled',
 		where: 'A download that was canceled, on its row and on its badge.'
 	},
 	hearing: {
@@ -404,7 +399,7 @@ export const MORE_ICON_USES = {
 	remove: {
 		what: 'Discard it',
 		where:
-			'The Discard verb on a face and on a face group, and the Discarded tab under Organize > Faces. Not the bin, which deletes for good; a discarded face stays listed and can be restored.'
+			'The Discard verb on a face and on a face group, and Organize > Faces > Discarded. Not the bin, which deletes permanently. A discarded face stays listed, and you can restore it.'
 	},
 	volume_off: {
 		what: 'Muted',
@@ -474,7 +469,7 @@ export const MORE_ICON_USES = {
 	clock_arrow_up: {
 		what: 'Newest first',
 		where:
-			'The Sort menu on every wall. A clock is WHEN a file was imported; the arrow is which end of that you want, so the four time orders are one family read by shape and direction rather than four clocks to learn.'
+			'The Sort menu on every wall. A clock is WHEN a file was imported. The arrow is which end of that you want. So the four time orders are one family, read by shape and direction, not four clocks to learn.'
 	},
 	clock_arrow_down: {
 		what: 'Oldest first',
@@ -510,7 +505,7 @@ export const MORE_ICON_USES = {
 	upgrade: {
 		what: 'Updates and Info',
 		where:
-			"Settings > Updates and Info, in the list of sections. And the desktop app's title bar, left of minimise, for an admin while an update is available; it opens that section."
+			"Settings > Updates and Info, in the list of sections. And the desktop app's title bar, left of minimize, for an admin while an update is available. It opens that section."
 	},
 	menu_book: {
 		what: 'Documentation',

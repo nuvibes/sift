@@ -23,6 +23,12 @@ import {
   type Stub,
 } from "../test/main-scene";
 
+/* A sign-out removes the session cookie under both of its names. */
+const SIGNED_OUT = [
+  [LOCAL, "sift_session"],
+  [LOCAL, "__Host-sift_session"],
+];
+
 /* The real session has permission handlers; the scene's stand-in does not. */
 vi.mock("./permissions", () => ({ guardPermissions: vi.fn() }));
 vi.mock("./verbs", async (original) =>
@@ -200,7 +206,7 @@ describe("first run", () => {
 
     expect(scene.backends[0]?.locations).toEqual(scene.offered.locations);
     /* The stale sign-in goes, or every saved secret is quietly sealed behind a live session. */
-    expect(electron.cookiesRemoved).toEqual([[LOCAL, "sift_session"]]);
+    expect(electron.cookiesRemoved).toEqual(SIGNED_OUT);
     expect(windowOf(electron).loaded.at(-1)).toBe(LOCAL);
     expect(scene.uninstaller.at(-1)).toEqual(scene.offered.locations);
     /* Recorded where a library is OPENED, so the switcher can go back to it. */
@@ -324,7 +330,7 @@ describe("a copy set up for its own library", () => {
 
     expect(scene.backends).toHaveLength(1);
     expect(scene.backends[0]?.sharing).toBe(false);
-    expect(electron.cookiesRemoved).toEqual([[LOCAL, "sift_session"]]);
+    expect(electron.cookiesRemoved).toEqual(SIGNED_OUT);
     expect(windowOf(electron).loaded).toEqual([LOCAL]);
     expect(scene.uninstaller).toEqual([LIBRARY]);
   });
@@ -780,6 +786,33 @@ describe("a copy pointed at another computer", () => {
     expect(lastSaved().lastServer).toBeNull();
   });
 
+  /* A share a server was allowed to name is kept with that server, and goes when it does. */
+  it("keeps a share allowed for a server, and drops it when the server is forgotten", async () => {
+    const other = "http://192.168.1.30:5171";
+    const share = "\\\\nas\\media";
+    await boot({
+      mode: "client",
+      lastServer: SERVER,
+      servers: [
+        { label: "a", origin: SERVER },
+        { label: "b", origin: other },
+      ],
+    });
+
+    expect(scene.hooks.shares.answer(SERVER, share)).toBeNull();
+    scene.hooks.shares.keep(SERVER, share, true);
+    scene.hooks.shares.keep(other, share, true);
+    expect(scene.hooks.shares.answer(SERVER, share)).toBe(true);
+    expect(lastSaved().allowedShares).toEqual([
+      { origin: SERVER, share },
+      { origin: other, share },
+    ]);
+
+    scene.hooks.servers.forget(SERVER);
+    expect(lastSaved().allowedShares).toEqual([{ origin: other, share }]);
+    expect(scene.hooks.shares.answer(SERVER, share)).toBeNull();
+  });
+
   it("trusts the shell's own pages and the server it was pointed at, and nothing else", async () => {
     await boot({
       mode: "client",
@@ -999,7 +1032,7 @@ describe("switching library", () => {
     expect(scene.backends[0]?.stopped).toBe(1);
     expect(scene.backends.at(-1)?.locations).toEqual(OTHER);
     expect(lastSaved().dataDir).toBe(OTHER.dataDir);
-    expect(electron.cookiesRemoved).toHaveLength(2);
+    expect(electron.cookiesRemoved).toHaveLength(4);
     expect(windowOf(electron).loaded.at(-1)).toBe(LOCAL);
   });
 
@@ -1016,7 +1049,7 @@ describe("switching library", () => {
     expect(scene.backends.at(-1)?.locations).toEqual(OTHER);
     expect(lastSaved().dataDir).toBe(OTHER.dataDir);
     /* Signed out, as every switch is: the master key belonged to the backend that stopped. */
-    expect(electron.cookiesRemoved).toHaveLength(2);
+    expect(electron.cookiesRemoved).toHaveLength(4);
     expect(windowOf(electron).loaded.at(-1)).toBe(LOCAL);
   });
 
@@ -1755,7 +1788,7 @@ describe("the door at start", () => {
     await settle();
 
     /* Signed in already: the old sign-in went first, the new one is in the jar, then the page. */
-    expect(electron.cookiesRemoved).toEqual([[LOCAL, "sift_session"]]);
+    expect(electron.cookiesRemoved).toEqual(SIGNED_OUT);
     expect(electron.cookiesSet.map((one) => one.name)).toEqual(["sift_session"]);
     expect(windowOf(electron).loaded).toEqual([LOCAL]);
     expect(fs.readFileSync(path.join(home, "door.json"), "utf8")).toContain("true");

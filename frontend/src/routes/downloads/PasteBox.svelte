@@ -2,7 +2,7 @@
 	/* Where a download starts: one box, one button, and the line saying which way it goes out. */
 	import { onMount, tick } from 'svelte';
 	import { Button, Chip, ChipRow, Field, TextArea } from '$lib/components/common';
-	import { Destinations } from '$lib/library/destinations.svelte';
+	import { Destinations, FOLDERS_UNREAD } from '$lib/library/destinations.svelte';
 	import { filesSaid } from '$lib/entity/entity-counts';
 	import type { components } from '$lib/api/schema';
 	import { lines, type BulkPreview } from './queue.svelte';
@@ -107,7 +107,7 @@
 			return;
 		}
 		if (where.foldersRead === 'failed') {
-			asking = "Sift couldn't read your folders.";
+			asking = FOLDERS_UNREAD;
 			void where.load();
 			return;
 		}

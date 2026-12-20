@@ -27,6 +27,7 @@ from sift.kernel.access import (
 from sift.kernel.access.repository.asset_facets import BY_KIND_COLUMNS, BY_KIND_PRESENCE
 from sift.kernel.access.repository.assets import FACETS
 from sift.kernel.access.repository.read_files import FileReads
+from sift.kernel.access.repository.their_facets import stored_for
 from sift.kernel.content.schema import initialize_user_state
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
@@ -233,7 +234,7 @@ async def test_a_column_of_kinds_reads_the_counts_kept_per_kind_and_no_file(
     for viewer in (actors.admin, actors.guest):
         for facet in ("people", "in"):
             sent = await _sent(temp_db, viewer, facet, ("image", "video"))
-            assert BY_KIND_COLUMNS[facet] in sent
+            assert stored_for(BY_KIND_COLUMNS[facet], theirs=not viewer.is_admin) in sent
             assert not any("asset_people" in one or "asset_locations" in one for one in sent)
     sent = await _sent(temp_db, actors.admin, "people", ("image",))
     assert BY_KIND_PRESENCE["people"] in sent
@@ -515,4 +516,5 @@ async def test_a_library_at_version_twenty_keeps_its_counts_and_fills_the_kinds_
     await visibility_by_media.fill_in_background(temp_db)
     await _nothing_differs(temp_db)
     await columns_agree(access, actors)
-    assert BY_KIND_COLUMNS["in"] in await _sent(temp_db, actors.guest, "in", ("image",))
+    theirs = stored_for(BY_KIND_COLUMNS["in"], theirs=True)
+    assert theirs in await _sent(temp_db, actors.guest, "in", ("image",))

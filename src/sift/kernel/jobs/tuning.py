@@ -36,6 +36,9 @@ DEFAULT_PRIORITY = 100
 #: Ahead of whole-library passes, so a person waits for at most one job.
 WAITED_ON_PRIORITY = 50
 
+#: What changed while Sift was off: ahead of the passes' per-file work, behind a person's.
+CATCH_UP_PRIORITY = 75
+
 BACKGROUND_PRIORITY = 200
 
 DEFAULT_MAX_ATTEMPTS = 3

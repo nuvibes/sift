@@ -17,14 +17,14 @@ vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 
 function queue(over: Record<string, unknown> = {}) {
 	return {
-		name: 'shoots',
-		title: 'Shoots',
+		name: 'studios',
+		title: 'Sites',
 		decision: 'Say whether pictures belong together.',
-		purpose: 'Photos that look like one shoot, for you to create a Photo Set from.',
+		purpose: 'Sites that look like one creator, for you to file.',
 		icon: 'photo_library',
 		count: 4,
-		verb: 'shoots to review',
-		verb_one: 'shoot to review',
+		verb: 'sites to review',
+		verb_one: 'site to review',
 		band: 'decision',
 		group: null,
 		group_title: null,
@@ -80,10 +80,10 @@ describe('the card, top to bottom', () => {
 			'foot'
 		]);
 		expect(words(host.querySelector('.purpose') as HTMLElement)).toBe(
-			'Photos that look like one shoot, for you to create a Photo Set from.'
+			'Sites that look like one creator, for you to file.'
 		);
 		expect(host.querySelector('.n')?.textContent).toBe('4');
-		expect(host.querySelector('.verb')?.textContent).toBe('shoots to review');
+		expect(host.querySelector('.verb')?.textContent).toBe('sites to review');
 	});
 
 	it('leads with the count in the display face and what it counts beside it', () => {
@@ -95,7 +95,7 @@ describe('the card, top to bottom', () => {
 	it('names the pile in plain words, never a link of its own', async () => {
 		await draw(queue());
 
-		expect(words(host.querySelector('.section-heading') as HTMLElement)).toContain('Shoots');
+		expect(words(host.querySelector('.section-heading') as HTMLElement)).toContain('Sites');
 		expect(host.querySelector('a')).toBeNull();
 	});
 
@@ -111,7 +111,7 @@ describe('the card, top to bottom', () => {
 	it('reads the singular at one', async () => {
 		await draw(queue({ count: 1 }));
 
-		expect(host.querySelector('.verb')?.textContent).toBe('shoot to review');
+		expect(host.querySelector('.verb')?.textContent).toBe('site to review');
 	});
 
 	it('says a group of queues that are work as waiting, their counts added up, and no chips', async () => {
@@ -172,9 +172,9 @@ describe('the one button', () => {
 		const buttons = [...host.querySelectorAll<HTMLButtonElement>('.board-card button')];
 		expect(buttons).toHaveLength(1);
 		expect(words(buttons[0])).toContain(REVIEW);
-		expect(buttons[0].getAttribute('aria-label')).toBe('Review Shoots');
+		expect(buttons[0].getAttribute('aria-label')).toBe('Review Sites');
 		buttons[0].click();
-		expect(goto).toHaveBeenCalledWith('/organize/shoots');
+		expect(goto).toHaveBeenCalledWith('/organize/studios');
 		expect(goto).toHaveBeenCalledTimes(1);
 	});
 
@@ -243,7 +243,7 @@ describe('the press and the state layer', () => {
 		await draw(queue());
 
 		host.querySelector<HTMLElement>('.purpose')?.click();
-		expect(goto).toHaveBeenCalledWith('/organize/shoots');
+		expect(goto).toHaveBeenCalledWith('/organize/studios');
 		expect(host.querySelector('.card.opens')?.hasAttribute('tabindex')).toBe(false);
 	});
 });
@@ -261,7 +261,7 @@ describe('which piles are settled', () => {
 		await draw(queue({ count: 0 }));
 
 		expect(host.querySelector('.n')?.textContent).toBe('0');
-		expect(host.querySelector('.verb')?.textContent).toBe('shoots to review');
+		expect(host.querySelector('.verb')?.textContent).toBe('sites to review');
 		expect(words(host.querySelector('.caught-up') as HTMLElement)).toBe(CAUGHT_UP);
 		expect(host.querySelector('.strip')).toBeNull();
 		expect(host.querySelector('.door button')).not.toBeNull();
@@ -280,8 +280,8 @@ describe('a card still being counted', () => {
 			queue({ count: null, settled: false, icon: '', verb: '', verb_one: '', decision: '' })
 		);
 
-		expect(words(host.querySelector('.section-heading') as HTMLElement)).toContain('Shoots');
-		expect(words(host.querySelector('.purpose') as HTMLElement)).toContain('one shoot');
+		expect(words(host.querySelector('.section-heading') as HTMLElement)).toContain('Sites');
+		expect(words(host.querySelector('.purpose') as HTMLElement)).toContain('one creator');
 		expect(host.querySelector('.counting[aria-busy="true"] .bone')).not.toBeNull();
 		expect(host.querySelector('.n')).toBeNull();
 		expect(host.querySelector('.caught-up')).toBeNull();

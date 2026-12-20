@@ -77,13 +77,18 @@ class _Group:
         joined = "".join(f"{int(word):0{_WORD_HEX}x}" for word in self.words[row])
         return joined[-self.length :]
 
-    def within(self, value: str) -> tuple[npt.NDArray[np.int64], npt.NDArray[np.int64]]:
-        """The slots of the rows within the near edge of `value`, and their differing bits."""
+    def within(
+        self, value: str, among: npt.NDArray[np.int64] | None = None
+    ) -> tuple[npt.NDArray[np.int64], npt.NDArray[np.int64]]:
+        """The slots of the rows within the near edge of `value`, and their differing bits; only
+        `among` slots where given, chosen before any is looked at one by one."""
         size = self.size
         query = np.array(_words(value), np.uint64)
         bits = np.bitwise_count(self.words[:size] ^ query).sum(axis=1, dtype=np.int64)
         edge = int(perceptual.NEAR_SHARE * self.length * 4)
         keep = (bits <= edge) & (self.owners[:size] >= 0)
+        if among is not None:
+            keep &= np.isin(self.owners[:size], among)
         return self.owners[:size][keep], bits[keep]
 
     @property
@@ -156,36 +161,50 @@ class Held:
         held = self.rows.get(name, {}).get(slot)
         return None if held is None else self.groups[name, held[0]].value(held[1])
 
-    def near(self, asset_id: str) -> dict[str, float]:
-        """Every file within the near edge of this one, by share, as `similar._apart` measures."""
+    def near(self, asset_id: str, among: frozenset[str] | None = None) -> dict[str, float]:
+        """Every file within the near edge of this one, by share, as `similar._apart` measures;
+        only those `among` where given, so no other file costs anything."""
         slot = self.slot(asset_id)
         if slot is None:
             return {}
+        slots = None
+        if among is not None:
+            held = (self.slot(one) for one in among)
+            slots = np.fromiter((one for one in held if one is not None), np.int64)
         found: dict[str, float] = {}
         for name in _FIELDS:
             mine = self.value(slot, name)
             if mine:
-                self._near_by(name, mine, found)
+                self._near_by(name, mine, found, slots)
         found.pop(asset_id, None)
         return found
 
-    def _near_by(self, name: str, mine: str, found: dict[str, float]) -> None:
+    def _near_by(
+        self,
+        name: str,
+        mine: str,
+        found: dict[str, float],
+        among: npt.NDArray[np.int64] | None,
+    ) -> None:
         form = prints.comparable_form(mine)
         if form == "":
             return
+        allowed = None if among is None else set(among.tolist())
         for other, value in self.odd.get(name, {}).items():
-            prints.closer(found, self.asset(other), perceptual.apart(mine, value))
+            if allowed is None or other in allowed:
+                prints.closer(found, self.asset(other), perceptual.apart(mine, value))
         group = self.groups.get((name, len(mine)))
         if group is None:
             return
         if form is None:
             # A number that does not fit: each held value measured one at a time.
             for row in range(group.size):
-                if group.owners[row] >= 0:
+                owner = int(group.owners[row])
+                if owner >= 0 and (allowed is None or owner in allowed):
                     share = perceptual.apart(mine, group.value(row))
                     prints.closer(found, self.asset(int(group.owners[row])), share)
             return
-        slots, bits = group.within(form)
+        slots, bits = group.within(form, among)
         whole = len(mine) * 4
         for one, differing in zip(slots.tolist(), bits.tolist(), strict=True):
             prints.closer(found, self.asset(one), differing / whole)
@@ -227,7 +246,10 @@ class KeptPrints:
             self._refused = False
             self.allowance.aside = 0
 
-    async def near(self, database: Database, asset_id: str) -> dict[str, float] | None:
+    async def near(
+        self, database: Database, asset_id: str, among: frozenset[str] | None = None
+    ) -> dict[str, float] | None:
+        """See `Held.near`; None until the copy is whole."""
         held = self._held
         if held is None:
             self._load(database)
@@ -241,14 +263,20 @@ class KeptPrints:
                 self.reset()
                 self._load(database)
                 return None
-        return await asyncio.to_thread(self._near, held, changes, asset_id)
+        return await asyncio.to_thread(self._near, held, changes, asset_id, among)
 
-    def _near(self, held: Held, changes: Sequence[Row], asset_id: str) -> dict[str, float] | None:
+    def _near(
+        self,
+        held: Held,
+        changes: Sequence[Row],
+        asset_id: str,
+        among: frozenset[str] | None = None,
+    ) -> dict[str, float] | None:
         with self._lock:
             if held is not self._held:
                 return None
             _apply(held, changes)
-            return held.near(asset_id)
+            return held.near(asset_id, among)
 
     def _load(self, database: Database) -> None:
         if self._loading is not None or self._refused:

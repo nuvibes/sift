@@ -32,6 +32,7 @@ import {
 import { SHOW_FILE } from './channels';
 import { notePress } from './gesture';
 import type { Reach } from './origins';
+import { shareBook } from './shareask';
 import { registerVerbs, verbsFor } from './verbs';
 
 const HERE = 'http://127.0.0.1:5171';
@@ -47,7 +48,13 @@ beforeEach(() => {
 	resetElectronStub();
 	shareAnswers.reached.clear();
 	temp = fs.mkdtempSync(path.join(os.tmpdir(), 'sift-showfile-'));
-	registerVerbs(reachOf);
+	/* The share was allowed for that server before; the asking has tests of its own. */
+	registerVerbs(reachOf, {
+		shares: shareBook(
+			() => [{ origin: AWAY, share: '\\\\nas\\media' }],
+			() => undefined
+		)
+	});
 });
 
 afterEach(() => {

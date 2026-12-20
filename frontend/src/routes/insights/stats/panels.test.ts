@@ -66,6 +66,7 @@ function block(id: string, fields: Partial<InsightsBlock> = {}): InsightsBlock {
 		calendar: null,
 		lists: [],
 		notes: [],
+		voices: [],
 		...fields
 	};
 }

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Rebuild a damaged library database into a fresh file, proven whole before it takes the place
-of the old one, which is moved aside under a dated name and never deleted.
+of the old one, which is moved aside under a dated name until two backups are taken after it.
 
 Run with Sift stopped: `python -m sift.kernel.db_repair <path to sift.sqlite3>`. The steps: a copy
 through SQLite's backup (the log's pending writes included), `REINDEX` there (every index built
@@ -12,12 +12,14 @@ and the schema the same; only then the swap.
 from __future__ import annotations
 
 import hashlib
+import re
 import shutil
 import sqlite3
 import sys
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
+from datetime import datetime
 from pathlib import Path
 
 from sift.kernel.db_library import _read_only_uri
@@ -31,6 +33,15 @@ _FACTS = ("PRAGMA user_version", "PRAGMA application_id")
 _COUNT_ONE = 'SELECT count(*) FROM "{table}" NOT INDEXED'
 #: The side files a database in write-ahead mode keeps beside it.
 _SIDE_FILES = ("-wal", "-shm")
+#: The folder the damaged database is set aside in: the prefix, then the local moment and offset.
+SET_ASIDE_PREFIX = "damaged-"
+_LOCAL_STAMP = "%Y-%m-%d-%H%M%S"
+_SET_ASIDE_STAMP = _LOCAL_STAMP + "%z"
+_SET_ASIDE_NAME = re.compile(
+    rf"^{SET_ASIDE_PREFIX}(?P<stamp>\d{{4}}-\d{{2}}-\d{{2}}-\d{{6}})(?P<offset>[+-]\d{{4}})?$"
+)
+#: Backups taken after a set-aside database before it is removed.
+SET_ASIDE_OUTLIVED_BY = 2
 
 
 class RepairFailed(RuntimeError):
@@ -290,6 +301,34 @@ def _prove(copy: Path, rebuilt: Path) -> tuple[dict[str, int | None], list[str]]
     return after, problems
 
 
+def set_aside_name(at: float) -> str:
+    """The name of the folder a repair at `at` sets the damaged database aside in."""
+    return SET_ASIDE_PREFIX + machine_stamp(at, _SET_ASIDE_STAMP)
+
+
+def set_aside_moment(name: str) -> float | None:
+    """When a repair set this folder aside, from its name; None for any other name. A name without
+    its offset is local time, read as the later of an hour said twice."""
+    found = _SET_ASIDE_NAME.match(name)
+    if found is None:
+        return None
+    if found["offset"]:
+        return datetime.strptime(found["stamp"] + found["offset"], _SET_ASIDE_STAMP).timestamp()
+    return datetime.strptime(found["stamp"], _LOCAL_STAMP).replace(fold=1).timestamp()
+
+
+def outlived_set_asides(folder: Path, backups: Sequence[float]) -> list[Path]:
+    """The set-aside databases in `folder` with two backups taken after them. Blocking."""
+    outlived: list[Path] = []
+    for entry in sorted(folder.iterdir()):
+        moment = set_aside_moment(entry.name)
+        if moment is None or not entry.is_dir():
+            continue
+        if sum(one > moment for one in backups) >= SET_ASIDE_OUTLIVED_BY:
+            outlived.append(entry)
+    return outlived
+
+
 def repair_database(
     database: Path, *, now: float | None = None, step: Callable[[str], None] = _quietly
 ) -> Repaired:
@@ -299,8 +338,9 @@ def repair_database(
     began = time.monotonic()
     if not database.is_file():
         raise FileNotFoundError(f"there is no database at {database}")
-    stamp = machine_stamp(now if now is not None else time.time(), "%Y-%m-%d-%H%M%S")
-    aside = database.parent / f"damaged-{stamp}"
+    at = now if now is not None else time.time()
+    stamp = machine_stamp(at, _LOCAL_STAMP)
+    aside = database.parent / set_aside_name(at)
     if aside.exists():
         raise FileExistsError(f"{aside} is already there")
     work = database.parent / f"repair-{stamp}"
@@ -311,7 +351,7 @@ def repair_database(
     counts, problems = _prove(copy, rebuilt)
     if problems:
         raise RepairFailed(
-            f"The rebuilt database is not whole ({'; '.join(problems)}). Nothing was moved; the "
+            f"The rebuilt database isn't whole ({'; '.join(problems)}). Nothing was moved, and the "
             f"work is in {work}."
         )
     step("swapping")

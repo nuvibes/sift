@@ -108,5 +108,9 @@ def test_a_rename_back_to_a_name_taken_since_is_refused(client: TestClient) -> N
     (renamed,) = _renames(client, tag)
     make_tag(client, "poolside")
     undo = str(renamed["undo"]["id"])
-    assert client.post(f"/api/tags/renames/{undo}/undo").status_code == 409
+    refused = client.post(f"/api/tags/renames/{undo}/undo")
+    assert refused.status_code == 409
+    # The words a rename on the wall says for a name in use, said as they stand.
+    assert refused.json()["detail"] == 'There\'s already a tag called "poolside"'
+    assert refused.headers.get("Sift-Said") == "words"
     assert client.get(f"/api/tags/{tag}").json()["name"] == "lakeside"

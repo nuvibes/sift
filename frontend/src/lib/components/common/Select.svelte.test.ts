@@ -699,3 +699,28 @@ describe('a chooser a form refuses', () => {
 		expect(trigger?.hasAttribute('aria-invalid')).toBe(false);
 	});
 });
+
+describe("the closed control's name", () => {
+	/* The name a reader computes from `aria-labelledby`: each named element's words, in order. */
+	function nameOf(control: Element | null): string {
+		const ids = control?.getAttribute('aria-labelledby')?.split(' ') ?? [];
+		return ids
+			.map((one) => document.getElementById(one)?.textContent?.replace(/\s+/g, ' ').trim() ?? '')
+			.join(' ');
+	}
+
+	it('is its label and then what it holds', () => {
+		show({ value: 't1' });
+		expect(nameOf(host.querySelector('.ui-select'))).toBe('Way out Sweden');
+	});
+
+	it("is a field's label and then what it holds", () => {
+		const label = document.createElement('label');
+		label.htmlFor = 'way-out';
+		label.textContent = 'Download folder';
+		document.body.append(label);
+		show({ value: 't1', label: undefined, id: 'way-out' });
+		expect(nameOf(host.querySelector('.ui-select'))).toBe('Download folder Sweden');
+		label.remove();
+	});
+});

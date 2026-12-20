@@ -458,6 +458,8 @@ class MergeWeighed(Wire):
     faces_from: list[MergeCounted] = Field(default_factory=list)
     children_named: list[MergeNamed] = Field(default_factory=list)
     filled: list[MergeFilled] = Field(default_factory=list)
+    #: The task carrying out a large merge, begun and not yet done; None when it is done.
+    job_id: str | None = None
 
 
 class MergeSeveral(Wire):

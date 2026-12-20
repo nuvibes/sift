@@ -23,8 +23,8 @@ WHOLE = {
         "import-with-hold.csv.gz",
         {
             "scan": (100, [100, 100, 100], 91, 0, 34, 57, 8),
-            "generate": (100, [100, 100, 100], 78, 0, 31, 77, 8),
-            "fingerprint": (98, [86, 100, 100], 79, 0, 21, 38, 8),
+            "generate": (100, [100, 100, 100], 78, 0, 34, 92, 10),
+            "fingerprint": (98, [86, 100, 100], 79, 0, 27, 49, 11),
         },
     ),
     # Recorded under the family hold, which no longer exists: the passes' first third waited for
@@ -33,16 +33,16 @@ WHOLE = {
         "import-stall-and-eco.csv.gz",
         {
             "scan": (100, [None, 100, 100], 62, 0, 28, 0, 29),
-            "generate": (94, [None, 87, 100], 63, 0, 25, 51, 9),
-            "fingerprint": (94, [None, 88, 100], 64, 0, 19, 60, 9),
+            "generate": (94, [None, 87, 100], 63, 0, 34, 70, 11),
+            "fingerprint": (94, [None, 88, 100], 64, 0, 22, 68, 10),
         },
     ),
     "import-stall-and-eco.csv.gz": (
         "import-without-hold.csv.gz",
         {
             "scan": (97, [88, 100, 100], 90, 0, 39, 49, 5),
-            "generate": (87, [100, 74, 100], 66, 1, 31, 2, 4),
-            "fingerprint": (91, [100, 90, 91], 69, 0, 30, 44, 4),
+            "generate": (87, [100, 74, 100], 66, 1, 42, 5, 12),
+            "fingerprint": (94, [100, 88, 100], 69, 0, 35, 70, 15),
         },
     ),
 }
@@ -67,10 +67,78 @@ async def test_a_recorded_import_is_said_as_it_really_went(temp_db: Database, na
     assert {family: _whole(one) for family, one in scored.items()} == expected
     assert replay.marked(record, said) == MARKED[name]
     assert replay.flips(said) == {family: 0 for family in _rows(said)}
+    _no_worse(replay.ranged(record, said), RANGED[name])
 
 
 def _rows(said: list[replay.Said]) -> set[str]:
     return {one.family for one in said}
+
+
+#: Each recording's rows: the share of minutes whose words held the real finish, and the median
+#: width of those words (high end over low). A ratchet: either getting worse fails.
+RANGED = {
+    "import-without-hold.csv.gz": {
+        "scan": (100, 3.0),
+        "generate": (100, 4.0),
+        "fingerprint": (100, 3.0),
+    },
+    "import-with-hold.csv.gz": {
+        "scan": (100, 5.0),
+        "generate": (93, 5.0),
+        "fingerprint": (93, 4.0),
+    },
+    "import-stall-and-eco.csv.gz": {
+        "scan": (95, 4.0),
+        "generate": (87, 5.0),
+        "fingerprint": (88, 5.0),
+    },
+    "import-share-medium.csv.gz": {
+        "scan": (100, 3.0),
+        "generate": (100, 3.0),
+        "fingerprint": (100, 3.0),
+    },
+    "share-hour.csv.gz": {
+        "scan": (82, 3.0),
+        "generate": (77, 3.0),
+        "fingerprint": (63, 3.0),
+        "identify": (70, 3.0),
+        "semantic": (88, 3.0),
+    },
+    "identify-press-local.csv.gz": {"identify": (100, 5.0)},
+}
+
+
+async def test_a_pass_left_alone_on_a_full_pool_ends_at_the_whole_pool_s_rate(
+    temp_db: Database,
+) -> None:
+    """Generate ends first; Fingerprint then has every worker. Its own pace, measured while it
+    shared them, priced its last two minutes at over ten; at the pool's rate its words hold its
+    finish and say under five minutes."""
+    record = replay.load("import-stall-and-eco.csv.gz")
+    said = await replay.replay(
+        record, temp_db, workers=12, after=replay.load("import-without-hold.csv.gz")
+    )
+    ends = replay.ends(record)
+    alone = [
+        (one.at, time_left.window_of(one.quick, one.slow))
+        for one in said
+        if one.family == "fingerprint"
+        and ends["generate"] <= one.at < ends["fingerprint"]
+        and one.quick is not None
+        and one.slow is not None
+    ]
+    assert len(alone) >= 6
+    for at, (low, high) in alone:
+        truth = ends["fingerprint"] - at
+        assert low - time_left.TOLERANCE <= truth <= high + time_left.TOLERANCE, (at, truth)
+        assert high <= 300, (at, high)
+
+
+def _no_worse(found: dict[str, tuple[int, float]], floor: dict[str, tuple[int, float]]) -> None:
+    assert set(found) == set(floor)
+    for family, (right, width) in floor.items():
+        assert found[family][0] >= right, (family, found[family], "right less often")
+        assert found[family][1] <= width, (family, found[family], "wider")
 
 
 def _mark(
@@ -100,18 +168,18 @@ MARKED = {
     },
     "import-without-hold.csv.gz": {
         "scan": _mark(15, 100, 87, 87, 0, 0, 0),
-        "generate": _mark(17, 88, 35, 35, 12, 0, 0),
-        "fingerprint": _mark(17, 88, 35, 35, 12, 0, 0),
+        "generate": _mark(17, 88, 71, 71, 12, 0, 0),
+        "fingerprint": _mark(17, 88, 88, 88, 12, 0, 0),
     },
     "import-with-hold.csv.gz": {
         "scan": _mark(2, 100, 100, 100, 0, 0, 0),
-        "generate": _mark(19, 68, 37, 32, 26, 0, 2),
-        "fingerprint": _mark(19, 68, 26, 21, 26, 0, 1),
+        "generate": _mark(19, 68, 74, 68, 26, 0, 2),
+        "fingerprint": _mark(19, 68, 74, 68, 26, 0, 1),
     },
     "import-stall-and-eco.csv.gz": {
         "scan": _mark(19, 95, 84, 79, 0, 0, 1),
-        "generate": _mark(19, 68, 32, 21, 21, 0, 0),
-        "fingerprint": _mark(21, 71, 24, 14, 19, 0, 0),
+        "generate": _mark(19, 68, 42, 32, 21, 0, 0),
+        "fingerprint": _mark(21, 71, 48, 38, 19, 0, 0),
     },
 }
 
@@ -131,6 +199,7 @@ async def test_an_import_read_from_a_share_is_held_to_the_bar(temp_db: Database)
     )
     assert replay.marked(record, said) == MARKED[name]
     assert replay.flips(said) == {family: 0 for family in _rows(said)}
+    _no_worse(replay.ranged(record, said), RANGED[name])
     # Held is the bar: words that hold the end are true. Tightness is a floor at what each family
     # reaches today, which may rise but not fall: a pass beside others says true bounds, wide
     # while its share of the workers is not known.
@@ -165,6 +234,7 @@ async def test_an_hour_of_a_share_paced_import_holds_its_words_and_its_files(
     )
     held = {n: round(replay.horizon(record, said, "scan", n) or 0) for n in (100, 300, 500)}
     assert held == {100: 64, 300: 59, 500: 59}
+    _no_worse(replay.ranged(record, said), RANGED["share-hour.csv.gz"])
     steady = {family: replay.steadiness(said, family) for family in ("scan", "generate")}
     assert {family: round(one["changes_an_hour"] or 0) for family, one in steady.items()} == {
         "scan": 10,
@@ -211,6 +281,7 @@ async def test_an_identify_press_whose_videos_come_first_is_priced_by_kind(
     assert _held_strictly(record, said) == PRESSED[counted]
     if counted:
         assert replay.marked(record, said)["identify"] == _mark(10, 80, 80, 80, 20, 0, 0)
+        _no_worse(replay.ranged(record, said), RANGED["identify-press-local.csv.gz"])
 
 
 #: The same press's files played as a Fingerprint pass, which runs one job a file of its own.

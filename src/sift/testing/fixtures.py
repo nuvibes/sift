@@ -221,6 +221,7 @@ JOB_REGISTRIES = (
     "_COUNTS",
     "_UNLISTED",
     "_BY_ITSELF",
+    "_WATCHED",
 )
 
 

@@ -214,7 +214,7 @@ class ManagedUsers:
                 await self._user_event(connection, by, "added", user_id, username)
                 break
             else:
-                raise UsernameTaken("could not invent a free username; add one by hand")
+                raise UsernameTaken("couldn't invent a free username, so add one by hand")
 
         log.info("auth.guest_created", user_id=user_id)
         return GeneratedUser(

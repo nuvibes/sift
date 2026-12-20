@@ -1,7 +1,7 @@
 /* A run moving on by itself keeps the element somebody pressed play on.
  *
  * Safari lets a video start with its sound on by itself only on an element somebody has already
- * pressed play on, and a run moving on (Play through, Shuffle or not) asks for the next file after
+ * pressed play on, and a run moving on (Repeat all, Shuffle or not) asks for the next file after
  * an await, outside any press. A new element for every file would land paused on every one of them.
  * These drive the end of a file and ask for the next file playing in the SAME element.
  */

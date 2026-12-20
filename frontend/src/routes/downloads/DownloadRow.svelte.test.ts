@@ -519,7 +519,7 @@ describe('cancelling asks only where something is lost', () => {
 			expect(document.body.textContent).toContain('Cancel this download?');
 		});
 		expect(document.body.textContent).toContain(
-			'148.0 MB of clip.mp4 is downloaded. Canceling drops it; Try again starts from nothing.'
+			'148.0 MB of clip.mp4 is downloaded. Canceling drops it, and Try again starts from nothing.'
 		);
 		expect(HANDLERS.oncancel).not.toHaveBeenCalled();
 	});

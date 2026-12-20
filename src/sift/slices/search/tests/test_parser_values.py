@@ -298,11 +298,14 @@ def test_every_one_of_them_reads_its_own_value() -> None:
         Field.BREASTS,
         Field.HEIGHT,
         Field.AGE,
+        Field.CAREER,
+        Field.USERNAMES,
+        Field.ARTISTS,
         Field.RELEASED,
         Field.NETWORK,
     ):
         value = {Field.HEIGHT: "160-169", Field.AGE: "27"}.get(token)
-        value = value or ("2021" if token is Field.RELEASED else "blonde")
+        value = value or ("2021" if token in (Field.RELEASED, Field.CAREER) else "blonde")
         assert scalar(Term(token, value), now=NOW) != AnyOf(), token
 
 
@@ -331,6 +334,9 @@ _TYPED = frozenset(
         Field.BREASTS,
         Field.HEIGHT,
         Field.AGE,
+        Field.CAREER,
+        Field.USERNAMES,
+        Field.ARTISTS,
         Field.RELEASED,
         Field.NETWORK,
         Field.SAME_MUSIC,

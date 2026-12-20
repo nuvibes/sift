@@ -29,8 +29,10 @@ from sift.kernel.public_net import (
     REFUSED_STATUS,
     Refusal,
     ToolProxy,
+    UrlRejected,
     address_is_public,
     literal_address,
+    refusal_of,
 )
 
 PUBLIC = "93.184.216.34"
@@ -237,6 +239,36 @@ def test_a_literal_address_is_read_in_every_spelling_a_client_accepts(
 ) -> None:
     found = literal_address(host)
     assert (str(found) if found is not None else None) == literal
+
+
+@pytest.mark.parametrize(
+    ("url", "reason"),
+    [
+        ("https://media.example.com/a", None),
+        ("http://93.184.216.34/a", None),
+        ("ftp://media.example.com/a", "scheme"),
+        ("media.example.com/a", "scheme"),
+        ("https:///a", "no_host"),
+        ("http://[::1/a", "no_host"),
+        ("http://10.0.0.5/a", "private_address"),
+        ("http://2130706433/a", "private_address"),
+        ("http://box.localhost/a", "private_address"),
+    ],
+)
+def test_a_url_is_refused_for_its_scheme_its_host_or_a_private_address(
+    url: str, reason: str | None
+) -> None:
+    assert refusal_of(url) == reason
+
+
+def test_a_name_is_judged_by_every_address_it_is_given() -> None:
+    assert refusal_of("https://mixed.example.com/a", NAMES.__getitem__) == "private_address"
+    assert refusal_of("https://flaky.example.com/a", NAMES.__getitem__) is None
+
+
+def test_a_refusal_carries_its_reason_beside_a_sentence() -> None:
+    refused = UrlRejected("Sift can't fetch that.", reason="private_address")
+    assert (str(refused), refused.reason) == ("Sift can't fetch that.", "private_address")
 
 
 # --- direct ---------------------------------------------------------------------------------------

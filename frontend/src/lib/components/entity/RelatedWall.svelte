@@ -9,7 +9,7 @@
 	import EntityGrid from '$lib/components/entity/EntityGrid.svelte';
 	import Pager from '$lib/components/common/Pager.svelte';
 	import { CardPaging } from '$lib/grid/cards.svelte';
-	import { screenBar } from '$lib/components/shell/screen-bar.svelte';
+	import { screenBar, type Narrowing } from '$lib/components/shell/screen-bar.svelte';
 	import { wallHeld } from '$lib/components/entity/TabLayer.svelte';
 	import { untrack, type Snippet } from 'svelte';
 	import type { IconName } from '$lib/design/icons';
@@ -134,14 +134,42 @@
 	const order = $derived(tabSort(showing));
 	const sort = $derived(order.value);
 
+	/*
+	 * The tab's filter, written by the panel as the wall of its kind's is, and kept with the tab
+	 * rather than in the address, which the page's other tabs read their own filters from.
+	 */
+	let picked = $state(new URLSearchParams());
+	let pickedFor = untrack(() => `${on}/${id}/${showing}`);
+	$effect.pre(() => {
+		const tab = `${on}/${id}/${showing}`;
+		untrack(() => {
+			if (tab === pickedFor) return;
+			pickedFor = tab;
+			picked = new URLSearchParams();
+		});
+	});
+	const tabFilter: Narrowing = {
+		read: () => new URLSearchParams(picked),
+		write: (next) => (picked = new URLSearchParams(next)),
+		/* The page this tab is of, and the tab's own box: every count is within both. */
+		within: () => {
+			const held = narrowingFor(on, id, showing);
+			if (words) {
+				held.set('prefix', words);
+				held.set('anywhere', 'true');
+			}
+			return held;
+		}
+	};
+
 	/* What the wall is asked: a different one starts at the top and is read loudly. */
 	function here() {
-		return { on, id, showing, words, sort };
+		return { on, id, showing, words, sort, narrowed: picked.toString() };
 	}
 	type Where = ReturnType<typeof here>;
 
 	function keyOf(where: Where): string {
-		return `${where.on}/${where.id}/${where.showing}\n${where.sort}\n${where.words}`;
+		return `${where.on}/${where.id}/${where.showing}\n${where.sort}\n${where.words}\n${where.narrowed}`;
 	}
 
 	/* What one row is called, for the bar's sentence and the pager; not the tab's heading. */
@@ -178,7 +206,8 @@
 						limit: ask.limit,
 						offset,
 						words: where.words,
-						sort: where.sort
+						sort: where.sort,
+						narrowed: where.narrowed
 					});
 					return { ...got, offset };
 				},
@@ -260,8 +289,14 @@
 		}
 		if (leaving()) return;
 		const chosen = order;
+		const kind = kindOf(showing);
 		screenBar.publish(mine, {
-			filterable: `This wall is ${title.toLowerCase()}, not files`,
+			filterable: true,
+			subject: kind ?? undefined,
+			count: settled ? total : undefined,
+			narrowing: tabFilter,
+			/* A network's or a tag's own: every card here is under it. */
+			fixed: showing === 'sites_within' || showing === 'tags_within' ? ['parent'] : undefined,
 			resizable: true,
 			playable: 'A card is a picture and a name, and neither plays',
 			sorts: ordersFor(showing),
@@ -362,18 +397,22 @@
 		return undefined;
 	}
 
-	/* Whether the Enrich rows are refused, from the holder the handlers refuse from. */
+	/* Whether the Enrich and Don't swap rows are refused or reversed, from the holders the handlers
+	   write through. */
 	function enrichState(ids: string[]): {
 		keptLocal?: boolean;
+		keptFromSwaps?: boolean;
 		enrichRefused?: boolean;
 		enrichWhy?: string;
 		enrichBoxes?: readonly { word: string; name: string }[];
 	} {
+		const keptFromSwaps = verbs.keptFromSwaps(ids);
 		const asking = verbs.facts.enrichAs;
-		if (!asking) return {};
+		if (!asking) return { keptFromSwaps };
 		const stands = verbs.enrichment(asking);
 		const why = stands.why(ids);
 		return {
+			keptFromSwaps,
 			keptLocal: stands.allKeptLocal(ids),
 			enrichRefused: stands.anyRefused(ids),
 			...(why ? { enrichWhy: why } : {}),

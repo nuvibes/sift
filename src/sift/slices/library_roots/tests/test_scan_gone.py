@@ -289,6 +289,7 @@ async def test_a_folder_gone_before_its_own_listing_keeps_its_row_and_its_files(
             shutil.move(root_path / "sub", tmp_path / "moved")
         return real(directory)
 
+    monkeypatch.setattr(walking, "_LISTER", walking._scanned)  # the stub below is os.scandir
     monkeypatch.setattr(os, "scandir", scandir)
     await _scan(context_for, root, settings, service, reindexer)
 

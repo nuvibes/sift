@@ -10,6 +10,7 @@ from sift.kernel.access.sentences_feed import (
     _TASK_SAID_BY_THE_ACT,
     FEED,
     MACHINE_ACTS,
+    NO_TAIL_INTO,
     TASK_TAIL,
     _template,
     machine_line,
@@ -223,7 +224,7 @@ def _folded_own_words(
         # ONE SONG FROM ONE PLACE: the fold's key holds the song and what it was named from
         # (`history_events._FOLD_KEY`), so the newest act's song and the one object are the whole
         # press's. The files named are counted and open under "Show each".
-        song = non_empty_str(payload.get("song")) or "a song"
+        song = non_empty_str(payload.get("song"))
         named = said(_counted("asset", counts.get("asset", 0) or acts))
         return Said(
             _song_line(
@@ -262,6 +263,21 @@ def _pressed(
     return Said(
         said(by, " had Sift ", pressed_act(passes_of(payload), file_line)),
         groups=groups_of(["asset"]),
+    )
+
+
+def _tailed(
+    by: str, task: str | None, verb: str, object_kind: str | None, *, recognized: bool
+) -> bool:
+    """Whether the task that wrote a fold is said at its back. "recognized" already says it was a
+    face: not "Sift recognized 4 people in 8 files from a face", as one match's own line says no
+    task."""
+    return (
+        by == SIFT
+        and task is not None
+        and verb not in _TASK_SAID_BY_THE_ACT
+        and not recognized
+        and (task, object_kind) not in NO_TAIL_INTO
     )
 
 
@@ -333,10 +349,8 @@ def _folded_from_template(
                 "the username {subjects}", "{subjects}"
             )
         line = _fill(template, {"by": said(by), "subjects": subject_line, "object": object_line})
-    # "recognized" already says it was a face: not "Sift recognized 4 people in 8 files from a
-    # face", as one match's own line says no task.
-    if by == SIFT and task is not None and verb not in _TASK_SAID_BY_THE_ACT and not recognized:
-        line = said(line, TASK_TAIL_MANY.get(task) or TASK_TAIL.get(task, ""))
+    if _tailed(by, task, verb, object_kind, recognized=recognized):
+        line = said(line, TASK_TAIL_MANY.get(task or "") or TASK_TAIL.get(task or "", ""))
     # ONE SWAP'S ARRIVALS FOLD APART FROM ANOTHER'S (the fold key holds the session), so the newest
     # act's device is the whole press's: "Sift added 38 files to the library by swap from device".
     line = _arrived_by_swap(line, by, verb, task, payload)

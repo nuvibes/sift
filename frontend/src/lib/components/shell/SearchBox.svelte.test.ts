@@ -1037,6 +1037,27 @@ describe('putting the list away', () => {
 		door.remove();
 	});
 
+	it('puts it away when Tab moves focus to something outside', async () => {
+		await listUp();
+		const door = outside();
+
+		field().dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: door }));
+		flushSync();
+
+		expect(up()).toBe(false);
+		door.remove();
+	});
+
+	it('keeps it up while focus moves inside the box, or goes nowhere', async () => {
+		await listUp();
+
+		field().dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: field() }));
+		field().dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: null }));
+		flushSync();
+
+		expect(up()).toBe(true);
+	});
+
 	it('keeps it up for a press inside the box', async () => {
 		await listUp();
 

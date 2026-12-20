@@ -20,6 +20,7 @@ from sift.kernel.db_schema import (
     _INVARIANTS,
     SchemaComponent,
     _ordered_components,
+    invariants_in_order,
     too_old_to_bring_forward,
 )
 from sift.kernel.db_statistics import (
@@ -45,6 +46,15 @@ _AFTER_BOOT: list[Callable[[Database], Coroutine[Any, Any, None]]] = []
 #: Whether a piece of that work has anything to do, asked by the start itself before it says it is
 #: up: work with nothing owed never starts, so no pass behind the start reads the schema.
 _OWED: dict[Callable[..., Any], Callable[[Database], Coroutine[Any, Any, bool]]] = {}
+
+
+#: Set while a start waits on the file check before it brings the schema forward after an update.
+_CHECKING_AFTER_UPDATE: set[Database] = set()
+
+
+def checking_after_update() -> bool:
+    """Whether a start is checking its library before an update's steps, for the start screen."""
+    return bool(_CHECKING_AFTER_UPDATE)
 
 
 def after_boot(
@@ -238,15 +248,16 @@ class SchemaAtStart(LogUpkeep):
             return {str(row["component"]): int(row["version"]) for row in rows}
 
     async def _step(self, due: Sequence[SchemaComponent], recorded: dict[str, int]) -> None:
-        """Every due component brought to its version in one transaction, committed only once the
-        first check of the file has found it sound.
-
-        The steps run while the check reads. The check reads the file as it was committed when it
-        began, which none of this transaction's pages reach before the commit, so it checks the
-        file the steps would write into. A damaged file rolls every step back, leaving the file as
-        it was, and the start refuses it. No step is half applied either way.
-        """
-        self.damage.refuse()
+        """Every due component brought to its version in one transaction, begun only once the
+        first check of the file has found it sound: the writer is not held while the check reads
+        the whole file, and a damaged file is refused with no step begun."""
+        database = cast("Database", self)
+        _CHECKING_AFTER_UPDATE.add(database)
+        try:
+            await self.checked()
+        finally:
+            _CHECKING_AFTER_UPDATE.discard(database)
+        # A damaged file is refused by the write itself, before the step's transaction begins.
         applied: list[tuple[SchemaComponent, int]] = []
         async with self.write() as connection:
             # Explicit, as the driver opens a transaction for row changes only: a step's CREATE or
@@ -267,8 +278,6 @@ class SchemaAtStart(LogUpkeep):
                     await component.initialize(connection, on_disk)
                     await connection.execute(_RECORD_VERSION, (component.name, component.version))
                 applied.append((component, on_disk))
-            await self.checked()
-            self.damage.refuse()
         for component, on_disk in applied:
             recorded[component.name] = component.version
             log.info(
@@ -281,7 +290,7 @@ class SchemaAtStart(LogUpkeep):
     async def _settle_after_steps(self, *, stepped: bool) -> None:
         """The invariants, the statistics, the inline schema, then the work behind start-up."""
         try:
-            for name in sorted(_INVARIANTS):
+            for name in invariants_in_order():
                 with timing_hook("db.invariant", component=name):
                     async with self.write() as connection:
                         await _INVARIANTS[name](connection)

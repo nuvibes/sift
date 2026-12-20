@@ -3,8 +3,6 @@
 
 from __future__ import annotations
 
-import asyncio
-
 from sift.kernel import lanes
 from sift.kernel.config import Settings
 from sift.kernel.content import (
@@ -90,8 +88,7 @@ async def _reclassify_one(context: JobContext, asset_id: str, *, settings: Setti
         return None
 
     try:
-        async with lanes.reading(source.path):
-            head, tail, _ = await asyncio.to_thread(read_ends, source.path)
+        head, tail, _ = await lanes.read(source.path, lambda: read_ends(source.path))
     except OSError as exc:
         log.warning("classify.unreadable", asset_id=asset_id, reason=str(exc))
         return None
@@ -174,10 +171,10 @@ async def _reidentify_one(store: ContentStore, asset_id: str, *, settings: Setti
         )
         return None
     try:
-        async with lanes.reading(source.original):
-            checked = await asyncio.to_thread(
-                verify_ingress, source.original, origin=Origin.SCAN, settings=settings
-            )
+        checked = await lanes.read(
+            source.original,
+            lambda: verify_ingress(source.original, origin=Origin.SCAN, settings=settings),
+        )
         digest = await hashing.identity_file(checked)
     except IngressRejected as exc:
         log.info("identity.reidentify_skipped", asset_id=asset_id, reason=str(exc))

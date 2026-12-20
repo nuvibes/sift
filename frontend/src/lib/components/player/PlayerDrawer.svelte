@@ -6,8 +6,12 @@
 	 * row, so each opens above the drawer; then Randomize, what happens at the end and Shuffle, the
 	 * three about what comes next; then the loop and the facts. Three rows of three.
 	 */
-	import { Button, Popover } from '$lib/components/common';
+	import { Button } from '$lib/components/common';
+	import MenuButton from '$lib/components/common/MenuButton.svelte';
+	import ContextMenuItem from '$lib/components/common/ContextMenuItem.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
+	import Hint from '$lib/components/common/Hint.svelte';
+	import { LOOP_SAVES, QUALITY_CHOOSES, RANDOM_OPENS, sentenceOf } from '$lib/tips/hints';
 	import { ACTS } from '$lib/player/acts';
 	import type { PlaybackPlan, Quality } from '$lib/player/playback';
 	import ClipButton from './ClipButton.svelte';
@@ -101,19 +105,21 @@
 	portalTo={frame?.isFullscreen ? frame.element : null}
 />
 
-<!-- The size it is watched at, beside the button and painted inside a filled screen. `qualities?.`:
-     a plan that arrives without the field must not take the bar down. -->
-<Popover
-	bind:open={qualityOpen}
+<!-- The size it is watched at, a menu of one-of rows like the drawer's other doors, painted inside
+     a filled screen. `qualities?.`: a plan that arrives without the field must not take the bar down. -->
+<MenuButton
 	label={ACTS.quality}
 	side="top"
-	align="center"
-	width="auto"
-	inset="sm"
+	bind:open={qualityOpen}
 	portalTo={frame?.isFullscreen ? frame.element : null}
+	disabled={!choosable}
 >
 	{#snippet trigger({ props })}
-		<Tooltip label={qualityLabel} placement="top">
+		<Hint
+			heading={ACTS.quality}
+			sentence={choosable ? QUALITY_CHOOSES : sentenceOf(qualityLabel)}
+			placement="top"
+		>
 			<Button
 				{...props}
 				tone="ghost"
@@ -122,27 +128,30 @@
 				disabled={!choosable}
 				pressed={choosable && qualityOpen}
 			/>
-		</Tooltip>
+		</Hint>
 	{/snippet}
 	<!-- The menu is portalled, so walking the pointer into it leaves the stage: it holds the bar up
 	     itself, or the bar, the drawer and this menu would fade from under the hand. -->
 	<!-- svelte-ignore a11y_no_static_element_interactions -->
 	<div class="qualities" onpointerenter={onhold} onpointermove={onhold} onpointerleave={onrelease}>
 		{#each plan?.qualities ?? [] as quality (quality.url)}
-			<Button
-				tone="ghost"
-				pressed={(chosen?.url ?? plan?.url) === quality.url}
-				onclick={() => onquality(quality)}
-			>
-				<!-- A rung's name is its size; the file's own entry says what it comes to as well. -->
-				{quality.label}{quality.detail ? ` (${quality.detail})` : ''}
-			</Button>
+			<!-- A rung's name is its size; the file's own entry says what it comes to as well. -->
+			<ContextMenuItem
+				label={`${quality.label}${quality.detail ? ` (${quality.detail})` : ''}`}
+				oneOf
+				checked={(chosen?.url ?? plan?.url) === quality.url}
+				onselect={() => onquality(quality)}
+			/>
 		{/each}
 	</div>
-</Popover>
+</MenuButton>
 
 <!-- Somewhere else, out of the whole library; dimmed where nothing here can open what it finds. -->
-<Tooltip label={randomLabel} placement="top">
+<Hint
+	heading={ACTS.randomize}
+	sentence={canOpen ? RANDOM_OPENS : sentenceOf(randomLabel)}
+	placement="top"
+>
 	<Button
 		tone="ghost"
 		icon="casino"
@@ -150,7 +159,7 @@
 		disabled={!canOpen}
 		onclick={onrandom}
 	/>
-</Tooltip>
+</Hint>
 
 <RunControls {repeat} {shuffle} keyboard="player" />
 
@@ -166,7 +175,11 @@
 </Tooltip>
 
 <!-- Keep the marked stretch as a Loop, dimmed until both ends are marked. -->
-<Tooltip label={saveLabel} placement="top">
+<Hint
+	heading={ACTS.saveLoop}
+	sentence={savable ? LOOP_SAVES : sentenceOf(saveLabel)}
+	placement="top"
+>
 	<Button
 		tone="ghost"
 		icon="bookmark_add"
@@ -174,7 +187,7 @@
 		disabled={!savable}
 		onclick={onsave}
 	/>
-</Tooltip>
+</Hint>
 
 <!-- The facts, a panel somebody opens, never on screen by default. -->
 <Tooltip label={ACTS.stats} placement="top">
@@ -188,10 +201,8 @@
 </Tooltip>
 
 <style>
-	/* The sizes, a column, each filling it so the whole row is the target. */
+	/* A box for the hold on the bar, stacking the menu's own rows as the menu does. */
 	.qualities {
 		display: grid;
-		gap: var(--space-1);
-		justify-items: stretch;
 	}
 </style>

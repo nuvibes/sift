@@ -45,6 +45,11 @@ _DACL_SECURITY_INFORMATION = 0x4
 _UNPROTECTED_DACL_SECURITY_INFORMATION = 0x20000000
 #: A list of rights with no entries of its own: given unprotected, a file takes its folder's.
 _NO_RIGHTS_OF_ITS_OWN = "D:"
+_PROTECTED_DACL_SECURITY_INFORMATION = 0x80000000
+#: Every right to one account, and nothing handed down by the folder.
+_ONE_ACCOUNT_ONLY = "D:P(A;;FA;;;{sid})"
+_TOKEN_QUERY = 0x0008
+_TOKEN_USER = 1
 _SDDL_REVISION = 1
 _DISABLE_MAX_PRIVILEGE = 0x1
 _LUA_TOKEN = 0x4
@@ -112,6 +117,8 @@ def _signatures(ctypes: Any, w: Any) -> dict[str, dict[str, tuple[list[Any], Any
             "ConvertStringSidToSidW": ([w.LPCWSTR, ref(p)], ok),
             "GetLengthSid": ([p], d),
             "SetTokenInformation": ([h, ctypes.c_int, p, d], ok),
+            "GetTokenInformation": ([h, ctypes.c_int, p, d, ref(d)], ok),
+            "ConvertSidToStringSidW": ([p, ref(w.LPWSTR)], ok),
             "CreateProcessAsUserW": ([h, w.LPCWSTR, w.LPWSTR, p, p, ok, d, p, w.LPCWSTR, p, p], ok),
             "ConvertStringSecurityDescriptorToSecurityDescriptorW": ([w.LPCWSTR, d, ref(p), p], ok),
             "GetSecurityDescriptorSacl": ([p, ref(ok), ref(p), ref(ok)], ok),
@@ -446,6 +453,50 @@ def inherit_rights(path: Path) -> bool:
         _NO_RIGHTS_OF_ITS_OWN,
         _DACL_SECURITY_INFORMATION | _UNPROTECTED_DACL_SECURITY_INFORMATION,
     )
+
+
+def only_this_account(path: Path) -> bool:
+    """Close `path` to every account but the one Sift runs as; False where that cannot be done
+    (its volume keeps no rights, or this is not Windows, where the file's mode says it)."""
+    sid = _own_account() if _api() is not None else None
+    if sid is None:
+        return False
+    return _set_security(
+        path,
+        _ONE_ACCOUNT_ONLY.format(sid=sid),
+        _DACL_SECURITY_INFORMATION | _PROTECTED_DACL_SECURITY_INFORMATION,
+    )
+
+
+@cache
+def _own_account() -> str | None:
+    """The account this process runs as, the way a list of rights names it."""
+    import ctypes
+    from ctypes import wintypes as w
+
+    kernel32, adv = _api()
+    own = w.HANDLE()
+    if not adv.OpenProcessToken(kernel32.GetCurrentProcess(), _TOKEN_QUERY, ctypes.byref(own)):
+        return None
+    try:
+        size = w.DWORD()
+        adv.GetTokenInformation(own, _TOKEN_USER, None, 0, ctypes.byref(size))
+        # The account's identifier is the first field of what comes back.
+        held = ctypes.create_string_buffer(max(size.value, 1))
+        named = w.LPWSTR()
+        if not (
+            adv.GetTokenInformation(own, _TOKEN_USER, held, size, ctypes.byref(size))
+            and adv.ConvertSidToStringSidW(
+                ctypes.cast(held, ctypes.POINTER(ctypes.c_void_p)).contents, ctypes.byref(named)
+            )
+        ):
+            return None
+        try:
+            return str(named.value)
+        finally:
+            kernel32.LocalFree(ctypes.cast(named, ctypes.c_void_p))
+    finally:
+        kernel32.CloseHandle(own)
 
 
 def _set_security(path: Path, sddl: str, information: int) -> bool:

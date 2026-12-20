@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+from typing import Literal
+
 from pydantic import Field, field_validator
 
 from sift.kernel.content.user_state import MAX_RATING, MIN_RATING
@@ -69,6 +71,37 @@ class ItemsWrite(Wire):
     """Pictures to put in or take out, by id."""
 
     asset_ids: list[str] = Field(min_length=1, max_length=MAX_BULK_ITEMS)
+
+
+class FoldersWrite(Wire):
+    """The folders to create a Photo Set from, one set each, by id."""
+
+    folder_ids: list[str] = Field(min_length=1, max_length=MAX_BULK_ITEMS)
+
+
+class SetFromFolder(Wire):
+    """One set a press created, and the folder it was created from."""
+
+    id: str
+    name: str
+    folder_id: str
+
+
+class FolderLeft(Wire):
+    """A folder a press created no set from, and why: `already` a set, `no_photos` directly in
+    it, or `not_found` (gone, or out of this viewer's reach, said alike)."""
+
+    folder_id: str
+    name: str
+    why: Literal["already", "no_photos", "not_found"]
+
+
+class SetsFromFolders(Wire):
+    """What one press came to, and the receipt that takes back the sets it created."""
+
+    created: list[SetFromFolder] = Field(default=[])
+    left: list[FolderLeft] = Field(default=[])
+    receipt: str | None = None
 
 
 class CoverWrite(Wire):

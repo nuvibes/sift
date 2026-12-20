@@ -75,7 +75,7 @@ export const COPY = {
 		unverified:
 			"That release didn't match Sift's signature, so nothing was installed. Try again, and if it happens twice, don't install it by hand.",
 		none: "That release isn't newer than this copy of Sift, so nothing was installed.",
-		failed: "The installer downloaded but wouldn't open"
+		failed: "The installer downloaded but wouldn't open. Try again."
 	},
 	opening: 'The installer is opening. Follow it and Sift restarts on the new version.',
 	/* The version, for whoever the check's answer is not drawn for, while it is being read. */

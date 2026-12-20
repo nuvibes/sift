@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Mapping
+from dataclasses import replace
 from typing import Any
 
 import pytest
@@ -617,3 +618,29 @@ async def test_an_answer_settled_by_another_press_while_its_fields_came_off_is_l
     assert taken is None
     assert await _people(db, "file-5") == {"p-wren"}
     assert await _receipts(db) == []
+
+
+async def test_a_person_and_a_tag_that_stay_without_the_file_have_the_line_on_their_page(
+    db: Database, admin: Viewer
+) -> None:
+    """Ilsa keeps file-2 by hand and the harbor tag keeps Ilsa, so both stay: each page still
+    says what came off it."""
+    from sift.kernel.access.history_entity import history_of_tag
+    from sift.kernel.access.history_person import history_of_person
+
+    await _refused_file(db)
+    await _repaired(db)
+    # The admin may see the file the line is about.
+    await _run(
+        db, "INSERT INTO viewer_assets (user_id, asset_id) VALUES (?, ?)", (admin.id, "file-1")
+    )
+    assert await _there(db, "people", "p-ilsa") and await _there(db, "tags", "t-held")
+
+    # With Hidden open: a tag left on no file the admin sees is held back from a closed read.
+    opened = replace(admin, show_hidden=True)
+    for read in (
+        history_of_person(db, opened, "p-ilsa"),
+        history_of_tag(db, opened, "t-held"),
+    ):
+        said = ["".join(piece.text for piece in event.pieces) for event in await read]
+        assert any("took back what fansdb said" in one.lower() for one in said), said

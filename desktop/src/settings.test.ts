@@ -138,6 +138,15 @@ describe('load', () => {
 		expect(load().libraries).toEqual([]);
 	});
 
+	/* A share named here is one a server may send this computer to, so the shape is trusted nowhere. */
+	it('drops an allowed share that is not one, and reads a field that is not a list as none', () => {
+		const good = { origin: 'http://192.168.1.20:5171', share: '\\\\nas\\media' };
+		write(JSON.stringify({ allowedShares: [good, 'nonsense', null, { origin: 7, share: 'x' }] }));
+		expect(load().allowedShares).toEqual([good]);
+		write(JSON.stringify({ allowedShares: '\\\\nas\\media' }));
+		expect(load().allowedShares).toEqual([]);
+	});
+
 	it('answers with the current version whatever the file claims', () => {
 		write(JSON.stringify({ version: 99, mode: 'standalone' }));
 		expect(load().version).toBe(1);
@@ -159,7 +168,8 @@ describe('save', () => {
 		keepRunningWhenClosed: true,
 		libraries: [],
 		signingOffFromSift: true,
-		signingKeptOff: true
+		signingKeptOff: true,
+		allowedShares: [{ origin: 'http://192.168.1.20:5171', share: '\\\\nas\\media' }]
 	};
 
 	it('writes what load then reads', () => {

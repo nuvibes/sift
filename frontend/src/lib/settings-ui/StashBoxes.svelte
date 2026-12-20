@@ -201,8 +201,8 @@
 					</div>
 					{#if box.has_key && !box.key_ready}
 						<Problem
-							message="This key is locked because Sift restarted. Enter your password in Unlock at
-								the top of this page to use it again. Nothing was lost."
+							message="This key is locked because Sift restarted, and nothing was lost. Enter your
+								password in Unlock at the top of this page to use it again."
 						/>
 					{/if}
 					<Problem message={checked[box.id]} />

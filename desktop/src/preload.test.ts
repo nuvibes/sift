@@ -57,6 +57,8 @@ describe('the preload', () => {
 			'startDrag',
 			'onDragProgress',
 			'readClipboard',
+			/* A picture onto the clipboard, which a page over plain http cannot write. */
+			'writeClipboard',
 			/* A picture of the window or one area of it, for the player's screenshot. */
 			'captureWindow',
 			'saveServer',
@@ -127,7 +129,7 @@ describe('the preload', () => {
 			'isDesktop',
 			'startDrag',
 			'onDragProgress',
-			'readClipboard',
+			'writeClipboard',
 			'captureWindow',
 			'lastServer',
 			'connectState',
@@ -141,11 +143,8 @@ describe('the preload', () => {
 			'downloadFolder',
 			'chooseDownloadFolder',
 			'showFile',
-			'forgetMode',
 			'keepRunningWhenClosed',
 			'keepRunning',
-			'startsWithWindows',
-			'startWithWindows',
 			'setTitleBar',
 			'windowStage'
 		]);
@@ -204,6 +203,9 @@ describe('what each verb sends across', () => {
 		['chooseFile', channels.CHOOSE_FILE, []],
 		['startDrag', channels.START_DRAG, ['01HX0000000000000000000001']],
 		['readClipboard', channels.READ_CLIPBOARD, []],
+		['writeClipboard', channels.WRITE_CLIPBOARD, [new Uint8Array([1])]],
+		/* Only bytes cross; anything else is the empty picture, which the shell refuses. */
+		['writeClipboard', channels.WRITE_CLIPBOARD, ['C:\\x'], [new Uint8Array()]],
 		['captureWindow', channels.CAPTURE_WINDOW, [null]],
 		['captureWindow', channels.CAPTURE_WINDOW, [{ x: 1, y: 2, width: 3, height: 4 }]],
 		/* Only the four numbers cross: anything else riding on the area is left behind, and

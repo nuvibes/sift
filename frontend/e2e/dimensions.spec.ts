@@ -1,6 +1,7 @@
 import { type Locator, type Page } from '@playwright/test';
 import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
+import { settled } from './settled';
 
 /* The same app at every size: the furniture keeps its pixels, nothing floating reaches under
  * the rail, and the pager touches the last row (`PageFrame`). Four widths, from the forced
@@ -168,7 +169,7 @@ test.describe('the pager', () => {
 		const bar = page.locator('[role="region"][aria-label="Selection"]');
 		await heldUntilPicked(page, tile, bar);
 		// Settled: the bar rises as it arrives.
-		await page.waitForTimeout(400);
+		await settled(bar);
 		const barBox = (await bar.boundingBox())!;
 
 		expect(
@@ -198,7 +199,7 @@ test.describe('the selection bar holds still while a page arrives', () => {
 		const tile = page.locator('.tile-frame').first();
 		const bar = page.locator('[role="region"][aria-label="Selection"]');
 		await heldUntilPicked(page, tile, bar);
-		await page.waitForTimeout(300);
+		await settled(bar);
 		const resting = Math.round((await bar.boundingBox())!.y);
 
 		const sampling = page.evaluate(async () => {

@@ -22,6 +22,7 @@ from sift.slices.semantic import settings as semantic_settings
 from sift.slices.semantic.jobs import SEMANTIC_FETCH_MODELS
 from sift.slices.semantic.service import Readiness, SemanticService
 from sift.testing.auth import establish_session
+from sift.testing.jobs import pressed_by
 from sift.testing.library import seed_asset, seed_root
 from sift.testing.settings import set_app_setting
 
@@ -105,7 +106,7 @@ def test_status_says_the_models_are_missing_once_it_is_switched_on(client: TestC
 
     assert body["enabled"] is True
     assert body["ready"] is False
-    assert "have not been obtained" in body["problem"]
+    assert "aren't downloaded yet" in body["problem"]
 
 
 def test_status_counts_the_files_not_read_yet_once_it_can_describe(
@@ -248,6 +249,8 @@ def test_fetching_the_models_queues_a_job_once_it_is_on(client: TestClient) -> N
     # A second press joins it: two downloads would append to one partial file.
     again = client.post("/api/semantic/models/fetch", params={"again": "true"})
     assert again.json()["job_id"] == answer.json()["job_id"]
+    database = client.app.state.database.path  # type: ignore[attr-defined]
+    assert [who is not None for who in pressed_by(database, SEMANTIC_FETCH_MODELS)] == [True]
     assert SEMANTIC_FETCH_MODELS in registered_alone()
 
 
@@ -595,7 +598,7 @@ def test_the_switch_over_is_not_begun_while_the_feature_is_off(client: TestClien
     refused = client.post("/api/semantic/switch")
 
     assert refused.status_code == 409
-    assert refused.json()["detail"] == "Search by meaning is switched off."
+    assert refused.json()["detail"] == "Search by meaning is turned off."
 
 
 def test_models_already_on_the_device_are_not_fetched_again_for_the_switch_over(

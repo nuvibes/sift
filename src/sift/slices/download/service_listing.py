@@ -16,6 +16,7 @@ from sift.kernel.access import (
 from sift.kernel.access.sites import site_names_for_keys_on
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, announce_now
+from sift.kernel.db_functions import fold_case
 from sift.kernel.jobs import Workspaces
 from sift.kernel.sorting import sort_key
 from sift.slices.download.service_base import (
@@ -247,7 +248,7 @@ shown AS (
                 instr(replace(replace(substr(d.url, instr(d.url, '://') + 3), '?', '/'), '#', '/')
                       || '/', '/') - 1)
          END) AS host,
-         lower(COALESCE(d.filename, '') || ' ' || COALESCE(d.url, '') || ' '
+         casefold(COALESCE(d.filename, '') || ' ' || COALESCE(d.url, '') || ' '
                || COALESCE(d.site, '') || ' ' || COALESCE(d.username, '') || ' '
                || COALESCE(d.error, '') || ' ' || COALESCE(d.via, '')) AS words
     FROM downloads d
@@ -286,7 +287,7 @@ shown AS (
                 instr(replace(replace(substr(d.url, instr(d.url, '://') + 3), '?', '/'), '#', '/')
                       || '/', '/') - 1)
          END) AS host,
-         lower(COALESCE(d.filename, '') || ' ' || COALESCE(d.url, '') || ' '
+         casefold(COALESCE(d.filename, '') || ' ' || COALESCE(d.url, '') || ' '
                || COALESCE(d.site, '') || ' ' || COALESCE(d.username, '') || ' '
                || COALESCE(d.error, '') || ' ' || COALESCE(d.via, '')) AS words
     FROM downloads d
@@ -325,6 +326,19 @@ SELECT d.id, d.state, d.dest_folder_id,
  LIMIT :limit OFFSET :offset
 """
 
+#: How many rows stand before one in the newest-first order with nothing narrowed, the row named by
+#: its own id or by its job's. The order is `_LIST_DOWNLOADS`'s.
+_ROWS_BEFORE = """
+SELECT (SELECT COUNT(*) FROM downloads o
+         WHERE o.hidden_at IS NULL
+           AND (COALESCE(o.finished_at, o.created_at) > k.at
+                OR (COALESCE(o.finished_at, o.created_at) = k.at AND o.id > k.id))) AS before
+  FROM (SELECT d.id, COALESCE(d.finished_at, d.created_at) AS at
+          FROM downloads d
+         WHERE d.hidden_at IS NULL AND (d.id = :pointer OR d.job_id = :pointer)
+         ORDER BY d.id DESC LIMIT 1) k
+"""
+
 #: Every row the narrowing keeps, with only what an order worked out in Python needs: the name,
 #: the Site and the size are not columns this statement can sort by (the size and the file's own
 #: name are on a permission-carrying table, the Site is the catalog's answer about a host). Read
@@ -345,7 +359,7 @@ WITH shown AS (
                 instr(replace(replace(substr(d.url, instr(d.url, '://') + 3), '?', '/'), '#', '/')
                       || '/', '/') - 1)
          END) AS host,
-         lower(COALESCE(d.filename, '') || ' ' || COALESCE(d.url, '') || ' '
+         casefold(COALESCE(d.filename, '') || ' ' || COALESCE(d.url, '') || ' '
                || COALESCE(d.site, '') || ' ' || COALESCE(d.username, '') || ' '
                || COALESCE(d.error, '') || ' ' || COALESCE(d.via, '')) AS words
     FROM downloads d
@@ -384,7 +398,7 @@ WITH shown AS (
                 instr(replace(replace(substr(d.url, instr(d.url, '://') + 3), '?', '/'), '#', '/')
                       || '/', '/') - 1)
          END) AS host,
-         lower(COALESCE(d.filename, '') || ' ' || COALESCE(d.url, '') || ' '
+         casefold(COALESCE(d.filename, '') || ' ' || COALESCE(d.url, '') || ' '
                || COALESCE(d.site, '') || ' ' || COALESCE(d.username, '') || ' '
                || COALESCE(d.error, '') || ' ' || COALESCE(d.via, '')) AS words
     FROM downloads d
@@ -427,7 +441,7 @@ WITH shown AS (
                 instr(replace(replace(substr(d.url, instr(d.url, '://') + 3), '?', '/'), '#', '/')
                       || '/', '/') - 1)
          END) AS host,
-         lower(COALESCE(d.filename, '') || ' ' || COALESCE(d.url, '') || ' '
+         casefold(COALESCE(d.filename, '') || ' ' || COALESCE(d.url, '') || ' '
                || COALESCE(d.site, '') || ' ' || COALESCE(d.username, '') || ' '
                || COALESCE(d.error, '') || ' ' || COALESCE(d.via, '')) AS words
     FROM downloads d
@@ -466,7 +480,7 @@ WITH shown AS (
                 instr(replace(replace(substr(d.url, instr(d.url, '://') + 3), '?', '/'), '#', '/')
                       || '/', '/') - 1)
          END) AS host,
-         lower(COALESCE(d.filename, '') || ' ' || COALESCE(d.url, '') || ' '
+         casefold(COALESCE(d.filename, '') || ' ' || COALESCE(d.url, '') || ' '
                || COALESCE(d.site, '') || ' ' || COALESCE(d.username, '') || ' '
                || COALESCE(d.error, '') || ' ' || COALESCE(d.via, '')) AS words
     FROM downloads d
@@ -507,7 +521,7 @@ WITH shown AS (
                 instr(replace(replace(substr(d.url, instr(d.url, '://') + 3), '?', '/'), '#', '/')
                       || '/', '/') - 1)
          END) AS host,
-         lower(COALESCE(d.filename, '') || ' ' || COALESCE(d.url, '') || ' '
+         casefold(COALESCE(d.filename, '') || ' ' || COALESCE(d.url, '') || ' '
                || COALESCE(d.site, '') || ' ' || COALESCE(d.username, '') || ' '
                || COALESCE(d.error, '') || ' ' || COALESCE(d.via, '')) AS words
     FROM downloads d
@@ -588,7 +602,7 @@ class DownloadListing(DownloadBase):
         wanted = narrowing or DownloadNarrowing()
         show = wanted.show if wanted.show in DOWNLOAD_SHOWS else "all"
         sort = wanted.sort if wanted.sort in DOWNLOAD_SORTS else "newest"
-        search = wanted.search.strip().lower()
+        search = fold_case(wanted.search.strip())
         by_host = await self._host_counts(show)
         hosts, refused = await self._site_filters(wanted, show, by_host)
         narrowed = {"show": show, "hosts": hosts, "refused": refused, "q": search}
@@ -837,6 +851,12 @@ class DownloadListing(DownloadBase):
 
             rows = sorted(rows, key=by_size)
         return [str(row["id"]) for row in rows]
+
+    async def rows_before(self, pointer: str) -> int | None:
+        """How many rows the newest-first list shows before this one, or None when it shows it
+        nowhere. `pointer` is a download's id or its job's."""
+        found = await self._db.fetch_one(_ROWS_BEFORE, {"pointer": pointer})
+        return int(found["before"]) if found is not None else None
 
     async def get(self, download_id: str) -> DownloadView | None:
         """One ledger row by id, or None. Reads the job alongside it for the display status."""

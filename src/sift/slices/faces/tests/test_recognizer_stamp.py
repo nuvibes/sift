@@ -215,17 +215,17 @@ async def test_a_model_swap_carries_the_stamp_onto_the_decision_it_rewrites(
 async def test_every_read_that_decides_a_scan_is_stale_asks_the_two_code_versions(
     store: Store, clip: Ingested, temp_db: Database
 ) -> None:
-    """All four copies of the settled rule, held in step by one test.
+    """All three copies of the settled rule, held in step by one test.
 
-    The rule is written out in four places (`settled_ids`, `unsettled_among`, `lack` and
-    `settled_count`) because each asks it of a different shape of statement, and four copies is
-    four chances to add a term to three of them.
+    The rule is written out in three places (`unsettled_among`, `lack` and `settled_count`)
+    because each asks it of a different shape of statement, and three copies is three chances to
+    add a term to two of them.
 
     The state built here cannot arise from the code as it stands: the tuning fingerprint folds both
     versions, so a row scored by older code already has a different digest. That is exactly why it
     is built by hand. The columns exist so that a change to either one is a set a pass can be
     pointed at rather than a fingerprint that differs, and the day the fingerprint stops folding
-    them the term in these four statements is the only thing left saying so.
+    them the term in these three statements is the only thing left saying so.
     """
     await _scanned(store, clip.asset.id)
     async with temp_db.write() as connection:
@@ -235,7 +235,6 @@ async def test_every_read_that_decides_a_scan_is_stale_asks_the_two_code_version
         )
 
     digest = "abcd1234"
-    assert await store.settled_ids(digest) == set()
     assert await store.settled_count(digest) == 0
     assert await store.unsettled_among([clip.asset.id], digest) == {clip.asset.id}
 

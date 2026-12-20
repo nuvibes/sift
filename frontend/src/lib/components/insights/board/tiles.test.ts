@@ -42,6 +42,7 @@ function block(id: string, over: Partial<InsightsBlock> = {}): InsightsBlock {
 		calendar: null,
 		lists: [],
 		notes: [],
+		voices: [],
 		...over
 	};
 }
@@ -295,5 +296,39 @@ describe("the board's tiles", () => {
 		expect(of(past, 'alongside')?.card?.statement[0].text).toBe('Not enough yet to say.');
 		const quiet = tilesOf(answer('month', [block('overview', { floor_reached: false }), below]));
 		expect(of(quiet, 'alongside')).toBeUndefined();
+	});
+});
+
+describe('the period still going, in the recap voice', () => {
+	const voiced = (kind: 'headline' | 'compared', head: string, context: string) => ({
+		kind,
+		headline: [plain(head)],
+		context: [plain(context)]
+	});
+
+	it('leads the headline and Viewed tiles with the voice, the fact sentence under it', () => {
+		const tiles = tilesOf(
+			answer('week', [
+				block('overview', {
+					voices: [
+						voiced('headline', 'A Theater week', '14 hours on the wall, 8 hours off it.'),
+						voiced('compared', 'A big Wednesday', '5 hours of viewing.')
+					]
+				})
+			])
+		);
+		const headline = of(tiles, 'headline')?.card;
+		expect(headline?.headline.map((one) => one.text)).toEqual(['A Theater week']);
+		expect(headline?.context.map((one) => one.text)).toEqual([
+			'14 hours on the wall, 8 hours off it.'
+		]);
+		expect(headline?.statement.map((one) => one.text)).toEqual(['The cover line.']);
+		expect(of(tiles, 'viewed')?.card?.headline.map((one) => one.text)).toEqual(['A big Wednesday']);
+	});
+
+	it('says the fact sentence alone while nothing is true yet', () => {
+		const tiles = tilesOf(answer('week', [block('overview')]));
+		expect(of(tiles, 'headline')?.card?.headline).toEqual([]);
+		expect(of(tiles, 'viewed')?.card?.context).toEqual([]);
 	});
 });

@@ -5,43 +5,44 @@
     "access": 5,
     "benchmarks": 3,
     "library": 7,
-    "content": 40,
-    "catalog": 99,
+    "content": 41,
+    "catalog": 100,
     "dedup": 8,
     "jobs": 23,
-    "download": 39,
-    "faces": 51,
+    "download": 40,
+    "faces": 52,
     "file_moves": 5,
     "importing": 1,
     "user_state": 9,
     "music": 6,
-    "visibility": 30,
+    "visibility": 32,
     "player": 7,
     "theater": 8,
     "ledger": 8,
-    "insights": 8,
+    "insights": 9,
     "ml_tuned": 1,
-    "performance": 2,
+    "performance": 3,
     "photo_set_undo": 1,
     "placeless": 1,
     "produced_files": 1,
     "save_log": 1,
-    "scan_memory": 6,
-    "search_history": 11,
+    "scan_memory": 7,
+    "search_history": 12,
     "semantic": 8,
     "sessions": 7,
-    "settings": 19,
-    "shoots": 1,
+    "settings": 21,
+    "shoots": 2,
     "stash_boxes": 21,
     "stash_migration": 3,
     "stored_twice": 1,
-    "suggestions": 11,
-    "swap": 11,
+    "suggestions": 12,
+    "swap": 12,
     "tidy": 1,
     "tunnels": 1,
-    "watermarks": 8,
+    "watermarks": 9,
     "file_transfers": 1,
-    "move_rules": 2
+    "move_rules": 2,
+    "viewer_words": 1
   },
   "tables": {
     "acl_grants": {
@@ -405,6 +406,16 @@
       ],
       "options": "without rowid"
     },
+    "benchmark_failed": {
+      "columns": {
+        "profile": "text primary key",
+        "failed": "text not null",
+        "folders": "text not null",
+        "failed_at": "integer not null"
+      },
+      "constraints": [],
+      "options": ""
+    },
     "browse_grants": {
       "columns": {
         "id": "text primary key",
@@ -604,7 +615,8 @@
         "size_bytes": "integer",
         "content_hash": "text",
         "created_at": "integer not null",
-        "recipe_version": "integer not null default 0"
+        "recipe_version": "integer not null default 0",
+        "played_at": "integer"
       },
       "constraints": [
         "unique ( asset_id , kind , params )"
@@ -1499,6 +1511,21 @@
       "constraints": [],
       "options": ""
     },
+    "merging": {
+      "columns": {
+        "kind": "text not null",
+        "losing_id": "text not null",
+        "keeping_id": "text not null",
+        "name": "text not null",
+        "place": "integer not null",
+        "rows": "integer not null",
+        "started_at": "integer not null"
+      },
+      "constraints": [
+        "primary key ( kind , losing_id )"
+      ],
+      "options": "without rowid"
+    },
     "ml_tuned": {
       "columns": {
         "weight_id": "text not null",
@@ -1974,7 +2001,8 @@
         "kind": "text not null default 'asset'",
         "name": "text not null",
         "query": "text not null",
-        "created_at": "integer not null"
+        "created_at": "integer not null",
+        "opens_with": "integer not null default 0"
       },
       "constraints": [
         "unique ( user_id , kind , name )"
@@ -2185,46 +2213,6 @@
         "proved_at": "integer not null default 0",
         "outside": "integer not null default 0",
         "device_name": "text"
-      },
-      "constraints": [],
-      "options": ""
-    },
-    "shoot_proposal_items": {
-      "columns": {
-        "proposal_id": "text not null references shoot_proposals ( id ) on delete cascade",
-        "asset_id": "text not null references assets ( id ) on delete cascade",
-        "position": "integer not null",
-        "named": "integer not null"
-      },
-      "constraints": [
-        "primary key ( proposal_id , asset_id )"
-      ],
-      "options": ""
-    },
-    "shoot_proposals": {
-      "columns": {
-        "id": "text primary key",
-        "person_id": "text not null references people ( id ) on delete cascade",
-        "name": "text not null",
-        "found_at": "integer not null"
-      },
-      "constraints": [],
-      "options": ""
-    },
-    "shoot_refusals": {
-      "columns": {
-        "asset_id": "text primary key references assets ( id ) on delete cascade",
-        "created_at": "integer not null"
-      },
-      "constraints": [],
-      "options": ""
-    },
-    "shoot_sets": {
-      "columns": {
-        "proposal_id": "text primary key",
-        "photo_set_id": "text not null",
-        "decision_id": "text",
-        "made_at": "integer not null"
       },
       "constraints": [],
       "options": ""
@@ -3040,6 +3028,15 @@
       "constraints": [],
       "options": ""
     },
+    "visibility_by_measure": {
+      "columns": {
+        "id": "integer primary key check ( id = 1 )",
+        "upto": "text not null",
+        "done": "integer not null"
+      },
+      "constraints": [],
+      "options": ""
+    },
     "visibility_by_media": {
       "columns": {
         "id": "integer primary key check ( id = 1 )",
@@ -3162,6 +3159,13 @@
       "constraints": [],
       "options": "without rowid"
     },
+    "visibility_undecided": {
+      "columns": {
+        "asset_id": "text not null"
+      },
+      "constraints": [],
+      "options": ""
+    },
     "visibility_triggers_made": {
       "columns": {
         "id": "integer primary key check ( id = 1 )",
@@ -3281,7 +3285,7 @@
         "touched": "integer",
         "client_kind": "text",
         "device_id": "text",
-        "fold_key": "text generated always as ( case when verb in ( 'ran' , 'merged' , 'renamed' , 'forgot' , 'swap_started' , 'swap_ended' ) then id when verb in ( 'sharing_turned_on' , 'sharing_turned_off' , 'start_with_windows_on' , 'start_with_windows_off' , 'firewall_opened' , 'storage_moved' , 'update_started' , 'library_opened' , 'restarted' ) then id when ( case when verb = 'added' and json_valid ( payload ) then json_extract ( payload , '$.backfilled' ) end ) then 'added|backfilled|' || coalesce ( object_kind , '' ) else verb || '|' || queue || '|' || coalesce ( actor_kind , '' ) || '|' || coalesce ( actor_id , '' ) || '|' || coalesce ( object_kind , '' ) || '|' || case when verb = 'edited' then coalesce ( ( case when verb = 'edited' and object_kind is null and json_valid ( payload ) then json_extract ( payload , '$.key' ) end ) , id ) when verb = 'decided' then title when verb = 'song_named' then coalesce ( object_id , '' ) || '|' || coalesce ( ( case when verb = 'song_named' and json_valid ( payload ) then json_extract ( payload , '$.song' ) end ) , '' ) when ( case when verb = 'added' and actor_kind = 'sift' and actor_id = 'swap' and json_valid ( payload ) then json_extract ( payload , '$.session' ) end ) is not null then ( case when verb = 'added' and actor_kind = 'sift' and actor_id = 'swap' and json_valid ( payload ) then json_extract ( payload , '$.session' ) end ) when ( case when verb = 'pressed' and json_valid ( payload ) then json_extract ( payload , '$.passes' ) end ) is not null then ( case when verb = 'pressed' and json_valid ( payload ) then json_extract ( payload , '$.passes' ) end ) when actor_kind is null or actor_kind = 'user' then coalesce ( object_id , '' ) else '' end || '|' || coalesce ( ( case when verb = 'deleted' and json_valid ( payload ) then json_extract ( payload , '$.from' ) end ) , '' ) end ) virtual",
+        "fold_key": "text generated always as ( case when verb in ( 'ran' , 'merged' , 'renamed' , 'forgot' , 'swap_started' , 'swap_ended' ) then id when verb in ( 'sharing_turned_on' , 'sharing_turned_off' , 'start_with_windows_on' , 'start_with_windows_off' , 'firewall_opened' , 'storage_moved' , 'update_started' , 'library_opened' , 'restarted' , 'signed_in_outside' ) then id when ( case when verb = 'added' and json_valid ( payload ) then json_extract ( payload , '$.backfilled' ) end ) then 'added|backfilled|' || coalesce ( object_kind , '' ) else verb || '|' || queue || '|' || coalesce ( actor_kind , '' ) || '|' || coalesce ( actor_id , '' ) || '|' || coalesce ( object_kind , '' ) || '|' || case when verb = 'edited' then coalesce ( ( case when verb = 'edited' and object_kind is null and json_valid ( payload ) then json_extract ( payload , '$.key' ) end ) , id ) when verb = 'decided' then title when verb = 'song_named' then coalesce ( object_id , '' ) || '|' || coalesce ( ( case when verb = 'song_named' and json_valid ( payload ) then json_extract ( payload , '$.song' ) end ) , '' ) when ( case when verb = 'added' and actor_kind = 'sift' and actor_id = 'swap' and json_valid ( payload ) then json_extract ( payload , '$.session' ) end ) is not null then ( case when verb = 'added' and actor_kind = 'sift' and actor_id = 'swap' and json_valid ( payload ) then json_extract ( payload , '$.session' ) end ) when ( case when verb = 'pressed' and json_valid ( payload ) then json_extract ( payload , '$.passes' ) end ) is not null then ( case when verb = 'pressed' and json_valid ( payload ) then json_extract ( payload , '$.passes' ) end ) when actor_kind is null or actor_kind = 'user' then coalesce ( object_id , '' ) else '' end || '|' || coalesce ( ( case when verb = 'deleted' and json_valid ( payload ) then json_extract ( payload , '$.from' ) end ) , '' ) end ) virtual",
         "fold_gap": "integer generated always as ( case when ( case when verb = 'edited' and object_kind is null and json_valid ( payload ) then json_extract ( payload , '$.key' ) end ) is not null then 600 else 60 end ) virtual",
         "opens": "integer not null default 1",
         "closes": "integer not null default 1",
@@ -3360,11 +3364,61 @@
       },
       "constraints": [],
       "options": ""
+    },
+    "swap_undo_made": {
+      "columns": {
+        "session_id": "text not null references swap_undoing ( session_id ) on delete cascade",
+        "place": "integer not null",
+        "kind": "text not null check ( kind in ( 'username' , 'person' , 'site' ) )",
+        "row_id": "text not null"
+      },
+      "constraints": [
+        "primary key ( session_id , place , row_id )"
+      ],
+      "options": "without rowid"
+    },
+    "swap_undoing": {
+      "columns": {
+        "session_id": "text primary key references swap_sessions ( id ) on delete cascade",
+        "actor_id": "text not null",
+        "started_at": "integer not null",
+        "files": "integer not null default 0",
+        "in_use": "integer not null default 0",
+        "changed": "integer not null default 0",
+        "people": "integer not null default 0",
+        "sites": "integer not null default 0"
+      },
+      "constraints": [],
+      "options": "without rowid"
+    },
+    "viewer_word_slots": {
+      "columns": {
+        "slot": "integer primary key check ( slot between 1 and 16 )",
+        "user_id": "text not null unique"
+      },
+      "constraints": [],
+      "options": ""
     }
   },
   "virtual": {
     "asset_titles_fts": "create virtual table asset_titles_fts using fts5 ( title , tokenize = 'trigram' )",
-    "assets_fts": "create virtual table assets_fts using fts5 ( asset_id unindexed , title , filename , path , tags , people , usernames , collections , sites , music , tokenize = 'trigram' )"
+    "assets_fts": "create virtual table assets_fts using fts5 ( asset_id unindexed , title , filename , path , tags , people , usernames , collections , sites , music , tokenize = 'trigram' )",
+    "viewer_words_1": "create virtual table viewer_words_1 using fts5 ( asset_id unindexed , title , filename , tags , people , usernames , collections , sites , music , tokenize = 'trigram' )",
+    "viewer_words_10": "create virtual table viewer_words_10 using fts5 ( asset_id unindexed , title , filename , tags , people , usernames , collections , sites , music , tokenize = 'trigram' )",
+    "viewer_words_11": "create virtual table viewer_words_11 using fts5 ( asset_id unindexed , title , filename , tags , people , usernames , collections , sites , music , tokenize = 'trigram' )",
+    "viewer_words_12": "create virtual table viewer_words_12 using fts5 ( asset_id unindexed , title , filename , tags , people , usernames , collections , sites , music , tokenize = 'trigram' )",
+    "viewer_words_13": "create virtual table viewer_words_13 using fts5 ( asset_id unindexed , title , filename , tags , people , usernames , collections , sites , music , tokenize = 'trigram' )",
+    "viewer_words_14": "create virtual table viewer_words_14 using fts5 ( asset_id unindexed , title , filename , tags , people , usernames , collections , sites , music , tokenize = 'trigram' )",
+    "viewer_words_15": "create virtual table viewer_words_15 using fts5 ( asset_id unindexed , title , filename , tags , people , usernames , collections , sites , music , tokenize = 'trigram' )",
+    "viewer_words_16": "create virtual table viewer_words_16 using fts5 ( asset_id unindexed , title , filename , tags , people , usernames , collections , sites , music , tokenize = 'trigram' )",
+    "viewer_words_2": "create virtual table viewer_words_2 using fts5 ( asset_id unindexed , title , filename , tags , people , usernames , collections , sites , music , tokenize = 'trigram' )",
+    "viewer_words_3": "create virtual table viewer_words_3 using fts5 ( asset_id unindexed , title , filename , tags , people , usernames , collections , sites , music , tokenize = 'trigram' )",
+    "viewer_words_4": "create virtual table viewer_words_4 using fts5 ( asset_id unindexed , title , filename , tags , people , usernames , collections , sites , music , tokenize = 'trigram' )",
+    "viewer_words_5": "create virtual table viewer_words_5 using fts5 ( asset_id unindexed , title , filename , tags , people , usernames , collections , sites , music , tokenize = 'trigram' )",
+    "viewer_words_6": "create virtual table viewer_words_6 using fts5 ( asset_id unindexed , title , filename , tags , people , usernames , collections , sites , music , tokenize = 'trigram' )",
+    "viewer_words_7": "create virtual table viewer_words_7 using fts5 ( asset_id unindexed , title , filename , tags , people , usernames , collections , sites , music , tokenize = 'trigram' )",
+    "viewer_words_8": "create virtual table viewer_words_8 using fts5 ( asset_id unindexed , title , filename , tags , people , usernames , collections , sites , music , tokenize = 'trigram' )",
+    "viewer_words_9": "create virtual table viewer_words_9 using fts5 ( asset_id unindexed , title , filename , tags , people , usernames , collections , sites , music , tokenize = 'trigram' )"
   },
   "indexes": {
     "ix_acl_object": "create index ix_acl_object on acl_grants ( object_type , object_id )",
@@ -3413,10 +3467,13 @@
     "ix_dedup_asset_b": "create index ix_dedup_asset_b on dedup_candidates ( asset_b )",
     "ix_dedup_shown": "create index ix_dedup_shown on dedup_candidates ( status , method , distance , duration_gap_ms , id )",
     "ix_dedup_status": "create index ix_dedup_status on dedup_candidates ( status , distance )",
+    "ix_derivatives_copies": "create index ix_derivatives_copies on derivatives ( id ) where kind = 'remux'",
     "ix_derivatives_preview": "create index ix_derivatives_preview on derivatives ( asset_id , params ) where kind = 'preview'",
     "ix_download_sites_site": "create index ix_download_sites_site on download_sites ( site_id )",
     "ix_downloads_asset": "create index ix_downloads_asset on downloads ( asset_id ) where asset_id is not null",
     "ix_downloads_job": "create index ix_downloads_job on downloads ( job_id )",
+    "ix_downloads_person": "create index ix_downloads_person on downloads ( person_id )",
+    "ix_downloads_site": "create index ix_downloads_site on downloads ( site_id )",
     "ix_downloads_urlhash": "create index ix_downloads_urlhash on downloads ( url_hash )",
     "ix_enrichment_runs_at": "create index ix_enrichment_runs_at on enrichment_runs ( subject , at desc )",
     "ix_enrichment_runs_subject": "create index ix_enrichment_runs_subject on enrichment_runs ( subject , local_id , box_id , at desc )",
@@ -3430,6 +3487,7 @@
     "ix_face_ignored_asset": "create index ix_face_ignored_asset on face_ignored ( asset_id )",
     "ix_face_packs_library": "create unique index ix_face_packs_library on face_packs ( library ) where library is not null",
     "ix_face_pile_proposals_folder": "create index ix_face_pile_proposals_folder on face_pile_proposals ( folder_id , person_id )",
+    "ix_face_pile_proposals_person": "create index ix_face_pile_proposals_person on face_pile_proposals ( person_id )",
     "ix_face_pile_seen_open": "create index ix_face_pile_seen_open on face_pile_seen ( user_id , status , open desc , pile_id )",
     "ix_face_pile_seen_pile": "create index ix_face_pile_seen_pile on face_pile_seen ( pile_id )",
     "ix_face_pile_seen_shut": "create index ix_face_pile_seen_shut on face_pile_seen ( user_id , status , shut desc , pile_id )",
@@ -3443,6 +3501,7 @@
     "ix_face_references_person": "create index ix_face_references_person on face_references ( person_id )",
     "ix_face_references_track": "create index ix_face_references_track on face_references ( track_id )",
     "ix_face_rejected_asset": "create index ix_face_rejected_asset on face_rejected ( asset_id )",
+    "ix_face_rejected_person": "create index ix_face_rejected_person on face_rejected ( person_id )",
     "ix_face_rejections_person": "create index ix_face_rejections_person on face_rejections ( person_id , created_at , track_id )",
     "ix_face_removals_asset": "create index ix_face_removals_asset on face_removals ( asset_id )",
     "ix_face_scans_status": "create index ix_face_scans_status on face_scans ( asset_id , status )",
@@ -3466,8 +3525,10 @@
     "ix_file_verdicts_product": "create index ix_file_verdicts_product on file_verdicts ( product , transient )",
     "ix_folder_ancestry_ancestor": "create index ix_folder_ancestry_ancestor on folder_ancestry ( ancestor_id , folder_id )",
     "ix_folder_claims_name": "create index ix_folder_claims_name on folder_claims ( name_key )",
+    "ix_folder_claims_person": "create index ix_folder_claims_person on folder_claims ( person_id )",
     "ix_folder_claims_state_by_id": "create index ix_folder_claims_state_by_id on folder_claims ( state , id )",
     "ix_folder_people_person": "create index ix_folder_people_person on folder_people ( person_id )",
+    "ix_folder_refusals_person": "create index ix_folder_refusals_person on folder_refusals ( person_id )",
     "ix_folders_kept_from_swaps": "create index ix_folders_kept_from_swaps on folders ( id ) where keep_from_swaps = 1",
     "ix_folders_kept_local": "create index ix_folders_kept_local on folders ( id ) where keep_local = 1",
     "ix_folders_parent": "create index ix_folders_parent on folders ( parent_id )",
@@ -3503,6 +3564,7 @@
     "ix_music_pairs_b": "create index ix_music_pairs_b on music_pairs ( b_id )",
     "ix_opinions_subject": "create index ix_opinions_subject on opinions ( subject_kind , subject_id , at )",
     "ix_opinions_user": "create index ix_opinions_user on opinions ( user_id , at )",
+    "ix_pack_entries_claimed": "create index ix_pack_entries_claimed on pack_entries ( claimed_person_id )",
     "ix_pack_entries_unclaimed": "create index ix_pack_entries_unclaimed on pack_entries ( name collate nocase ) where claimed_person_id is null",
     "ix_pack_entry_faces_entry": "create index ix_pack_entry_faces_entry on pack_entry_faces ( entry_id )",
     "ix_page_visits_sitting": "create index ix_page_visits_sitting on page_visits ( app_session_id , opened_at_ms )",
@@ -3535,6 +3597,7 @@
     "ix_said_times_run": "create index ix_said_times_run on said_times ( run_id , at )",
     "ix_save_user": "create index ix_save_user on save_log ( user_id , saved_at )",
     "ix_saved_searches_user": "create index ix_saved_searches_user on saved_searches ( user_id , created_at )",
+    "ix_scan_rejections_listed": "create index ix_scan_rejections_listed on scan_rejections ( root_id , rel_path ) where on_disk = 1",
     "ix_scan_rejections_removed": "create index ix_scan_rejections_removed on scan_rejections ( size_bytes , identity ) where identity is not null",
     "ix_scan_rejections_root": "create index ix_scan_rejections_root on scan_rejections ( root_id , rel_path )",
     "ix_search_events_subject": "create index ix_search_events_subject on search_events ( user_id , subject )",
@@ -3548,9 +3611,6 @@
     "ix_semantic_revision": "create index ix_semantic_revision on semantic_indexed ( revision )",
     "ix_sessions_expires": "create index ix_sessions_expires on sessions ( expires_at )",
     "ix_sessions_user": "create index ix_sessions_user on sessions ( user_id )",
-    "ix_shoot_items_order": "create index ix_shoot_items_order on shoot_proposal_items ( proposal_id , position )",
-    "ix_shoot_proposals_found": "create index ix_shoot_proposals_found on shoot_proposals ( found_at desc , id desc )",
-    "ix_shoot_sets_made": "create index ix_shoot_sets_made on shoot_sets ( photo_set_id )",
     "ix_similar_prints_block0": "create index ix_similar_prints_block0 on similar_prints ( substr ( phash , 1 , 4 ) ) where length ( phash ) = 16 and phash not glob '*[^0-9a-f]*'",
     "ix_similar_prints_block1": "create index ix_similar_prints_block1 on similar_prints ( substr ( phash , 5 , 4 ) ) where length ( phash ) = 16 and phash not glob '*[^0-9a-f]*'",
     "ix_similar_prints_block2": "create index ix_similar_prints_block2 on similar_prints ( substr ( phash , 9 , 4 ) ) where length ( phash ) = 16 and phash not glob '*[^0-9a-f]*'",
@@ -3604,6 +3664,7 @@
     "ix_viewer_pair_counts_b": "create index ix_viewer_pair_counts_b on viewer_pair_counts ( user_id , kind_b , id_b , kind_a , id_a , permitted , concealed )",
     "ix_viewer_pair_counts_empty": "create index ix_viewer_pair_counts_empty on viewer_pair_counts ( user_id ) where permitted <= 0",
     "ix_visibility_owed_now": "create index ix_visibility_owed_now on visibility_owed ( asset_id ) where owed = 0",
+    "ix_watermark_reads_site": "create index ix_watermark_reads_site on watermark_reads ( site_id )",
     "ix_watermark_revision": "create index ix_watermark_revision on watermark_scans ( revision )",
     "ix_work_runs_family": "create index ix_work_runs_family on work_runs ( family , started_at desc )",
     "ix_work_runs_recent": "create index ix_work_runs_recent on work_runs ( started_at desc )",
@@ -3623,6 +3684,7 @@
     "ux_acl_global": "create unique index ux_acl_global on acl_grants ( object_type , subject_user_id , effect ) where object_id is null",
     "ux_artists_name": "create unique index ux_artists_name on artists ( name collate nocase )",
     "ux_plays_sitting": "create unique index ux_plays_sitting on plays ( user_id , asset_id , sitting ) where sitting is not null",
+    "ux_saved_searches_opens_with": "create unique index ux_saved_searches_opens_with on saved_searches ( user_id , kind ) where opens_with = 1",
     "ux_search_history_subject": "create unique index ux_search_history_subject on search_history ( user_id , kind , subject )",
     "ux_songs_recording": "create unique index ux_songs_recording on songs ( recording_id ) where recording_id is not null",
     "ux_tunnels_name": "create unique index ux_tunnels_name on tunnels ( name collate nocase )",
@@ -3845,6 +3907,14 @@
     "stored_twice_listed": "stored_twice",
     "stored_twice_unlisted": "stored_twice",
     "undo_rows_go_with_their_receipt": "workbench_decisions",
+    "viewer_words_shown": "viewer_assets",
+    "viewer_words_unshown": "viewer_assets",
+    "viewer_words_unwritten": "assets_fts_rows",
+    "viewer_words_user_added": "users",
+    "viewer_words_user_narrowed": "users",
+    "viewer_words_user_removed": "users",
+    "viewer_words_user_widened": "users",
+    "viewer_words_written": "assets_fts_rows",
     "vis_acl_grants_delete_collection": "acl_grants",
     "vis_acl_grants_delete_folder": "acl_grants",
     "vis_acl_grants_delete_global": "acl_grants",
@@ -3891,24 +3961,12 @@
     "vis_asset_locations_insert_before": "asset_locations",
     "vis_asset_locations_update": "asset_locations",
     "vis_asset_locations_update_before": "asset_locations",
-    "vis_asset_people_delete": "asset_people",
     "vis_asset_people_delete_before": "asset_people",
-    "vis_asset_people_delete_plain": "asset_people",
-    "vis_asset_people_insert": "asset_people",
     "vis_asset_people_insert_before": "asset_people",
-    "vis_asset_people_insert_plain": "asset_people",
-    "vis_asset_people_update": "asset_people",
     "vis_asset_people_update_before": "asset_people",
-    "vis_asset_people_update_plain": "asset_people",
-    "vis_asset_tags_delete": "asset_tags",
     "vis_asset_tags_delete_before": "asset_tags",
-    "vis_asset_tags_delete_plain": "asset_tags",
-    "vis_asset_tags_insert": "asset_tags",
     "vis_asset_tags_insert_before": "asset_tags",
-    "vis_asset_tags_insert_plain": "asset_tags",
-    "vis_asset_tags_update": "asset_tags",
     "vis_asset_tags_update_before": "asset_tags",
-    "vis_asset_tags_update_plain": "asset_tags",
     "vis_asset_user_state_delete": "asset_user_state",
     "vis_asset_user_state_delete_before": "asset_user_state",
     "vis_asset_user_state_delete_hidden": "asset_user_state",
@@ -3927,15 +3985,9 @@
     "vis_assets_delete_before": "assets",
     "vis_assets_size": "assets",
     "vis_assets_size_before": "assets",
-    "vis_collection_items_delete": "collection_items",
     "vis_collection_items_delete_before": "collection_items",
-    "vis_collection_items_delete_plain": "collection_items",
-    "vis_collection_items_insert": "collection_items",
     "vis_collection_items_insert_before": "collection_items",
-    "vis_collection_items_insert_plain": "collection_items",
-    "vis_collection_items_update": "collection_items",
     "vis_collection_items_update_before": "collection_items",
-    "vis_collection_items_update_plain": "collection_items",
     "vis_collection_user_state_delete": "collection_user_state",
     "vis_collection_user_state_insert": "collection_user_state",
     "vis_collection_user_state_update": "collection_user_state",
@@ -3982,6 +4034,7 @@
     "vis_photo_set_user_state_insert": "photo_set_user_state",
     "vis_photo_set_user_state_update": "photo_set_user_state",
     "vis_recompute_answers": "visibility_step_answers",
+    "vis_recompute_decide": "visibility_step_decide",
     "vis_recompute_fold": "visibility_step_fold",
     "vis_recompute_fold_answers": "visibility_step_fold_answers",
     "vis_recompute_fold_answers_things": "visibility_step_fold_answers_things",
@@ -4050,6 +4103,7 @@
   },
   "views": {
     "visibility_step_answers": "create view visibility_step_answers ( user_id ) as select null where 0",
+    "visibility_step_decide": "create view visibility_step_decide ( user_id ) as select null where 0",
     "visibility_step_fold": "create view visibility_step_fold ( user_id ) as select null where 0",
     "visibility_step_fold_answers": "create view visibility_step_fold_answers ( user_id ) as select null where 0",
     "visibility_step_fold_answers_things": "create view visibility_step_fold_answers_things ( user_id ) as select null where 0",
@@ -4151,6 +4205,13 @@
         "done": 1
       }
     ],
+    "visibility_by_measure": [
+      {
+        "id": 1,
+        "upto": "",
+        "done": 1
+      }
+    ],
     "visibility_by_media": [
       {
         "id": 1,
@@ -4168,7 +4229,7 @@
     "visibility_triggers_made": [
       {
         "id": 1,
-        "digest": "96384c85e68c2788fccb2abcdc11c3b4bd1fb05bbbc5fbe70769517fdae26d09"
+        "digest": "f68f80f4c611919407c5c36516fcecf6f51fbb070d74ea1659c426fb55b733e5"
       }
     ]
   }

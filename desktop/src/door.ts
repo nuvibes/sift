@@ -22,6 +22,8 @@ export type DoorKind = 'sign-in' | 'starting';
 export const DOOR_SIGN_IN = 'sift:doorSignIn';
 /** How the press is getting on, shell to page. Written out in `door-preload.ts` too. */
 export const DOOR_STATE = 'sift:doorState';
+/** What the start itself is doing, shell to page. Written out in `door-preload.ts` too. */
+export const DOOR_START = 'sift:doorStart';
 
 /* The display strings' ellipsis, by its code point: the source stays ASCII. */
 const ELLIPSIS = String.fromCodePoint(0x2026);
@@ -35,6 +37,7 @@ export const DOOR_WORDS = {
 	codeHelp: 'From your authenticator app, or one of your backup codes.',
 	action: 'Sign in',
 	starting: `Starting Sift${ELLIPSIS}`,
+	libraryCheck: `Checking your library after an update${ELLIPSIS}`,
 	refused: 'Incorrect username or password.',
 	busy: 'A sign-in for that username is already being checked. Try again in a moment.',
 	unreached: 'Sift did not answer. Try again in a moment.'
@@ -42,6 +45,10 @@ export const DOOR_WORDS = {
 
 /** What a press waits in: the server starting, or the server checking it. */
 export type DoorState = 'starting' | 'checking';
+
+/** What the start is doing while the door waits: starting, or checking the library after an
+ *  update. Not a press's state: `DoorState` 'checking' is the server checking what was typed. */
+export type StartState = 'starting' | 'library-check';
 
 /** The answer to a press: nothing more to do, or the sentence to show under the fields, with
  *  `code` when the server asks for a code as well. */
@@ -103,13 +110,13 @@ function form(): string {
 		`<label>${w.password}<input id="door-password" name="password" type="password" autocomplete="current-password" required maxlength="${MOST_TYPED}"></label>` +
 		`<label id="door-code-row" hidden>${w.code}<input id="door-code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" spellcheck="false" maxlength="${MOST_CODE}"><span class="help">${w.codeHelp}</span></label>` +
 		`<p class="problem" id="door-problem" role="alert"></p>` +
-		`<button id="door-action" type="submit" data-action="${w.action}" data-starting="${w.starting}">${w.action}</button>` +
+		`<button id="door-action" type="submit" data-action="${w.action}" data-starting="${w.starting}" data-library-check="${w.libraryCheck}">${w.action}</button>` +
 		`</form>`
 	);
 }
 
 function starting(): string {
-	return `<div class="card">${LOGO}<p class="starting" role="status">${DOOR_WORDS.starting}</p></div>`;
+	return `<div class="card">${LOGO}<p class="starting" id="door-starting" role="status" data-starting="${DOOR_WORDS.starting}" data-library-check="${DOOR_WORDS.libraryCheck}">${DOOR_WORDS.starting}</p></div>`;
 }
 
 /** The whole page and the policy it is served under: its one style block named by hash, no
@@ -342,6 +349,12 @@ export class Door {
 		const page = this.page();
 		if (page !== null && !page.isDestroyed()) page.send(DOOR_STATE, state);
 	}
+}
+
+/** Tell the door's page what the start is doing; both doors say it in place of their starting
+ *  words. A page that is not a door hears nothing it listens for. */
+export function tellStart(page: WebContents | null, state: StartState): void {
+	if (page !== null && !page.isDestroyed()) page.send(DOOR_START, state);
 }
 
 /** A press as the page sent it: two strings of a sane length and maybe a code, or null. */

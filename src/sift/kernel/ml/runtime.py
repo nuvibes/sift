@@ -120,7 +120,7 @@ if set(_OFFERED) - set(_DEVICES) != {"cpu", AUTO}:  # pragma: no cover - same
 _ANONYMOUS = "This feature"
 
 #: Where to turn the card on, shared by the disclosure and the refusal so they point alike.
-_WHERE_TO_TURN_IT_ON = "under GPU in Settings > Performance"
+_WHERE_TO_TURN_IT_ON = "in Settings > Performance"
 
 DEVICE_DISCLOSURE = (
     "Automatic uses the GPU once its runtime is here, never one built into the CPU. If the GPU "

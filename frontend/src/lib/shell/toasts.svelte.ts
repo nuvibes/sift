@@ -66,6 +66,8 @@ interface Toast {
 	message: string;
 	tone: ToastTone;
 	action?: ToastAction;
+	/** What the x does instead of hiding the toast: stopping the work it reports. */
+	close?: ToastAction;
 	/* Does NOT leave on its own: the message must outlast the work. See `settle`. */
 	progress?: ToastProgress;
 	pieces: HistoryPiece[];
@@ -95,6 +97,7 @@ class Toasts {
 		options: {
 			tone?: ToastTone;
 			action?: ToastAction;
+			close?: ToastAction;
 			progress?: ToastProgress;
 			icon?: IconName;
 		} = {}
@@ -105,6 +108,7 @@ class Toasts {
 			...piecesOf(words),
 			tone,
 			action: options.action,
+			close: options.close,
 			progress: options.progress,
 			icon: options.icon
 		};
@@ -121,6 +125,11 @@ class Toasts {
 		return toast.id;
 	}
 
+	/** Whether the toast is still up, or was hidden or replaced. */
+	has(id: number): boolean {
+		return this.#items.some((toast) => toast.id === id);
+	}
+
 	/** Ignored for a toast already gone. */
 	advance(id: number, progress: ToastProgress, words?: ToastWords): void {
 		this.#items = this.#items.map((toast) =>
@@ -130,10 +139,20 @@ class Toasts {
 		);
 	}
 
+	/** The work is over: its presses go with the bar, since there is nothing left to stop. */
 	settle(id: number, words: ToastWords, tone: ToastTone = 'info'): void {
 		if (!this.#items.some((toast) => toast.id === id)) return;
 		this.#items = this.#items.map((toast) =>
-			toast.id === id ? { ...toast, ...piecesOf(words), tone, progress: undefined } : toast
+			toast.id === id
+				? {
+						...toast,
+						...piecesOf(words),
+						tone,
+						progress: undefined,
+						action: undefined,
+						close: undefined
+					}
+				: toast
 		);
 		this.#expire(id, tone);
 	}

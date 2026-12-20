@@ -16,14 +16,11 @@ export const COPY = {
 	folderMore:
 		'A folder outside your library is added to your library, and whatever is already in it is imported.',
 	choose: 'Choose a folder',
-	/** The sheet a browser chooses the folder in: the folders Sift has, as Add a folder offers. */
+	/** The one folder sheet, as every chooser of a folder opens it. */
 	picker: {
 		title: 'Choose the download folder',
-		list: 'Folders Sift has',
-		help: 'Click through to the folder you want, then choose it.',
-		use: 'Use this folder',
-		cancel: 'Cancel',
-		atTop: 'Click into a folder first. This is the list of folders Sift has, not a folder itself.'
+		help: 'Click the folder you want, or open one to choose a folder inside.',
+		use: 'Use this folder'
 	},
 	siteFolder: 'Download folder',
 	defaultFolder: 'Download folder',

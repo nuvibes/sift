@@ -43,7 +43,7 @@ import ts from 'typescript';
 /**
  * How a string reads from where it sits (see `classify`).
  *
- * @typedef {{ strength: 'position' | 'shape', kind: string, control: boolean, offWhen?: string }} Reading
+ * @typedef {{ strength: 'position' | 'shape', kind: string, control: boolean, offWhen?: string, named?: boolean }} Reading
  */
 
 /** @typedef {{ offset: number, text: string, kind: string, control: boolean }} CodeString A copy string, by its offset into the code it was found in. */
@@ -180,6 +180,9 @@ const NOT_COPY_CALL =
 const FUNCTION_WORD =
 	/\b(?:the|a|an|of|to|in|is|for|and|or|on|with|this|that|it|not|from|by|your|you|be|are|was|has|have|can|will|no|any|all|at|as|its|yet|than|when|what|who|how)\b/i;
 
+/** Prose that looks like code: a semicolon between words, a breadcrumb's spaced `>`. */
+const PROSE_MARKS = /(?<=\w); (?=\w)| > (?=[A-Z])/g;
+
 /** Characters prose does not use and code does. */
 const CODE_SHAPE =
 	/[{}<>=;\\|`$#]|\w\/\w|^\s*[-.:/]|^\s*[a-z-]+:\s*\S+;?$|\bvar\(|\d(?:px|rem|em|ms|s|%)\b/;
@@ -199,7 +202,7 @@ const IDENTIFIER = /^(?![A-Za-z]+\.{2,}$)[\w-]*[_./:@][\w./:@-]*$|^[a-z]+[A-Z]\w
  */
 export function sentenceShaped(text) {
 	const plain = text.trim();
-	if (!/\s/.test(plain) || CODE_SHAPE.test(plain)) return false;
+	if (!/\s/.test(plain) || CODE_SHAPE.test(plain.replace(PROSE_MARKS, ' '))) return false;
 	if (/^[A-Z][a-z\s']/.test(plain)) return true;
 	return FUNCTION_WORD.test(plain) && /[a-z]{2,}\s+[a-z]{2,}/i.test(plain);
 }
@@ -435,6 +438,12 @@ function offWhenOf(object) {
 	return undefined;
 }
 
+/** A style or key name in a pane's copy module holds words, read by their shape. @param {ts.Node} at @param {string} name @returns {Reading | null} */
+const inACopyModule = (at, name) =>
+	insideCopyModule(at)
+		? { strength: 'shape', kind: `field:${name}`, control: false, named: true }
+		: null;
+
 /**
  * How one string literal reads, from where it sits: `null` for never copy, else
  * `{ strength: 'position' | 'shape', kind, control }`.
@@ -489,7 +498,7 @@ function classify(literal, top) {
 	if (ts.isPropertyAssignment(at)) {
 		if (child !== at.initializer) return null;
 		const name = nameOf(at);
-		if (NOT_COPY_NAMES.has(name)) return null;
+		if (NOT_COPY_NAMES.has(name)) return inACopyModule(at, name);
 		// A lookup table's value is copy when the TABLE is named for words: `LABELS.canceled`.
 		let table = ts.isObjectLiteralExpression(at.parent) ? at.parent.parent : null;
 		while (table && TRANSPARENT.has(table.kind)) table = table.parent;
@@ -594,7 +603,7 @@ function stringsInCode(code, top) {
 		const text = textOf(node);
 		if (text !== null) {
 			let reading = classify(node, top);
-			if (reading && reading.strength === 'shape' && insideCopyModule(node))
+			if (reading && reading.strength === 'shape' && !reading.named && insideCopyModule(node))
 				reading = { ...reading, strength: 'position' };
 			if (reading) {
 				const keep = reading.strength === 'position' ? hasWords(text) : sentenceShaped(text);

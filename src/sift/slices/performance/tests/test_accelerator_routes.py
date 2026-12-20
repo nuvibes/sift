@@ -22,7 +22,9 @@ from sift.kernel.http import CSRF_HEADER_NAME, SESSION_COOKIE_NAME
 from sift.kernel.ml import accel
 from sift.main import create_app
 from sift.slices.auth.crypto import derive_csrf_token
+from sift.slices.performance.jobs import ACCEL_INSTALL
 from sift.testing.auth import establish_session
+from sift.testing.jobs import pressed_by
 
 pytestmark = pytest.mark.integration
 
@@ -153,6 +155,9 @@ def test_a_download_hands_back_the_job_doing_it(client: TestClient) -> None:
     body = _as(client, "admin").post("/api/performance/accelerator").json()
 
     assert body["job_id"]
+    # History names who pressed it.
+    database = client.app.state.database.path  # type: ignore[attr-defined]
+    assert [who is not None for who in pressed_by(database, ACCEL_INSTALL)] == [True]
 
 
 def test_a_guest_may_not_start_a_download_or_read_the_machine(client: TestClient) -> None:

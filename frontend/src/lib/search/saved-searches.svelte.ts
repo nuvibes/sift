@@ -11,9 +11,10 @@ import { asNamedFilters } from '$lib/search/query-parts';
 
 type KeptName = components['schemas']['KeptNameOut'];
 
-/* The notes are optional here: only this store reads them. */
-export type SavedSearch = Omit<components['schemas']['SavedSearchOut'], 'named'> & {
+/* The notes and the opening mark are optional here: absent reads as none. */
+export type SavedSearch = Omit<components['schemas']['SavedSearchOut'], 'named' | 'opens_with'> & {
 	named?: KeptName[];
+	opens_with?: boolean;
 };
 
 /*
@@ -135,6 +136,18 @@ class SavedSearches {
 
 	async update(name: string, query: string, kind: string = ASSET_WALL): Promise<void> {
 		await this.save(name, query, kind);
+	}
+
+	/** The filter this wall opens with, if one is set. */
+	opening(kind: string): SavedSearch | undefined {
+		return this.on(kind).find((item) => item.opens_with);
+	}
+
+	/** Open its wall with this filter, or stop; the wall's others let go of it on the server. */
+	async openWith(id: string, on: boolean): Promise<void> {
+		this.#writes += 1;
+		await api.put(`/search/saved/${id}/opens-with`, { body: { opens_with: on } });
+		await this.reload();
 	}
 
 	async remove(id: string): Promise<void> {

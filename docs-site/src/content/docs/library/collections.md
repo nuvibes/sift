@@ -31,9 +31,9 @@ Each card shows the collection's cover, how many files it holds and how much roo
 
 ## A collection's menu on the wall
 
-Right-click a card, or select several, for the menu. It has the rows of a person's menu on [People](/library/people/#a-persons-menu-on-the-wall), with no stash-box rows, because no stash-box knows a collection. **Add to filter** opens Browse on the files, keeping any filter you already have. With several picked, **Add any of them** finds files with at least one, and **Add all of them** files with every one. **Hide** or **Unhide** works as it does there. **Delete** deletes the collection and leaves its files where they are.
+Right-click a card, or select several, for the menu. It has the rows of a person's menu on [People](/library/people/#a-persons-menu-on-the-wall), with no stash-box rows, because no stash-box knows a collection. **Add to filter** opens Browse on the files, keeping any filter you already have. With several picked, **Add any of them** finds files with at least one, and **Add all of them** files with every one. **Hide** or **Unhide** works as it does there. **Don't swap** or **Allow swapping** keeps it out of a swap, or offers it again. **Delete** deletes the collection and leaves its files where they are.
 
-Only an admin sees Tag under Add to, Share and Visibility. Rename and Delete are an admin's, and a guest's on their own collections.
+Only an admin sees Tag under Add to and Share. Rename and Delete are an admin's, and a guest's on their own collections.
 
 ## A collection's page
 

@@ -41,6 +41,7 @@ from sift.slices.faces.tests.test_routes import (
     turn_on,
     write,
 )
+from sift.testing.jobs import pressed_by
 from sift.testing.library import seed_face, seed_grant
 from sift.testing.settings import set_app_setting
 
@@ -88,6 +89,8 @@ def test_a_fetch_somebody_pressed_goes_in_front_of_the_library_wide_work(
     answer = client.post("/api/faces/weights/fetch")
 
     assert priority_of(db_path(client), answer.json()["job_id"]) == WAITED_ON_PRIORITY
+    fetches = pressed_by(db_path(client), faces_jobs.FACE_FETCH_WEIGHTS)
+    assert [who is not None for who in fetches] == [True]
     assert WAITED_ON_PRIORITY < DEFAULT_PRIORITY, "a press would run LAST"
 
 

@@ -6,11 +6,13 @@ import { describe, expect, it } from 'vitest';
 
 import {
 	PUBLIC_KEY_BASE64,
+	SECOND_PUBLIC_KEY_BASE64,
 	compareVersions,
 	feedAddress,
 	DEFAULT_FEED_URL,
 	manifestFrom,
-	signatureIsGood
+	signatureIsGood,
+	trustedKeys
 } from './update';
 
 /* A minisign key, in the published form: two bytes naming the algorithm, eight of key id, then
@@ -59,6 +61,28 @@ describe('signatureIsGood', () => {
 		const theirs = aKeyPair();
 
 		expect(signatureIsGood(CONTENT, signatureFile(CONTENT, theirs), mine.published)).toBe(false);
+	});
+
+	it('accepts a signature by any key it is given, and by no other', () => {
+		const first = aKeyPair();
+		const second = aKeyPair();
+		const stranger = aKeyPair();
+		const both = [first.published, second.published];
+		expect(signatureIsGood(CONTENT, signatureFile(CONTENT, first), both)).toBe(true);
+		expect(signatureIsGood(CONTENT, signatureFile(CONTENT, second), both)).toBe(true);
+		expect(signatureIsGood(CONTENT, signatureFile(CONTENT, stranger), both)).toBe(false);
+		expect(signatureIsGood(CONTENT, signatureFile(CONTENT, second), [first.published])).toBe(false);
+		expect(signatureIsGood(CONTENT, signatureFile(CONTENT, first), [])).toBe(false);
+	});
+
+	it('trusts its own key and a second one only once it is named', () => {
+		expect(trustedKeys(null)).toEqual([PUBLIC_KEY_BASE64]);
+		expect(trustedKeys('RWsecond')).toEqual([PUBLIC_KEY_BASE64, 'RWsecond']);
+		expect(trustedKeys()).toEqual(
+			SECOND_PUBLIC_KEY_BASE64 === null
+				? [PUBLIC_KEY_BASE64]
+				: [PUBLIC_KEY_BASE64, SECOND_PUBLIC_KEY_BASE64]
+		);
 	});
 
 	/* A PREHASHED minisign signature (algorithm "ED") signs a BLAKE2b digest of the file, not
@@ -498,6 +522,202 @@ describe('applyUpdate', () => {
 		).toEqual({
 			ok: false,
 			reason: 'unreachable'
+		});
+	});
+});
+
+/* --- what is refused, and the sentence a person reads for it ---------------------------------- */
+
+/* The words the Updates pane shows for each refusal, read from the client so the two cannot part. */
+const CLIENT_COPY = nodePath.join(
+	__dirname,
+	'..',
+	'..',
+	'frontend',
+	'src',
+	'lib',
+	'settings-ui',
+	'Updates.search.ts'
+);
+
+describe('an update that is not a newer, signed, whole release of Sift', () => {
+	const SAID: Record<string, string> = {
+		unverified:
+			"That release didn't match Sift's signature, so nothing was installed. Try again, and if it happens twice, don't install it by hand.",
+		incomplete: 'That release has no installer yet. Try again shortly.',
+		unreachable: "Sift couldn't reach the release page. Check your connection and try again.",
+		none: "That release isn't newer than this copy of Sift, so nothing was installed."
+	};
+	const GENUINE = Buffer.from('the installer the release built');
+	const OTHER = Buffer.from('an installer somebody else built');
+
+	function serve({
+		feed = releaseFeed(),
+		described,
+		signedOver = described,
+		signer,
+		installer
+	}: {
+		feed?: ReturnType<typeof releaseFeed>;
+		described: Buffer;
+		signedOver?: Buffer;
+		signer: ReturnType<typeof aKeyPair>;
+		installer: Response;
+	}) {
+		fetchAnswers.push(reply(feed));
+		fetchAnswers.push(reply(described.toString('utf8')));
+		fetchAnswers.push(reply(signatureFile(signedOver, signer)));
+		fetchAnswers.push(installer);
+	}
+
+	function cutShort(bytes: Buffer, how: 'error' | 'end'): Response {
+		return {
+			ok: true,
+			body: new ReadableStream<Uint8Array>({
+				start(controller) {
+					controller.enqueue(bytes.subarray(0, 10));
+					if (how === 'error') controller.error(new Error('the connection dropped'));
+					else controller.close();
+				}
+			})
+		} as unknown as Response;
+	}
+
+	const CASES: [string, (sift: ReturnType<typeof aKeyPair>) => void, string, string][] = [
+		[
+			'a manifest whose hash was changed after it was signed',
+			(sift) =>
+				serve({
+					described: manifest(OTHER),
+					signedOver: manifest(GENUINE),
+					signer: sift,
+					installer: reply(OTHER.toString('utf8'))
+				}),
+			'0.2.0',
+			'unverified'
+		],
+		[
+			'a manifest signed with a key that is not Sift',
+			() =>
+				serve({
+					described: manifest(OTHER),
+					signer: aKeyPair(),
+					installer: reply(OTHER.toString('utf8'))
+				}),
+			'0.2.0',
+			'unverified'
+		],
+		[
+			'an installer whose bytes were changed',
+			(sift) => {
+				const changed = Buffer.from(GENUINE);
+				changed[0] = (changed[0] as number) ^ 0x01;
+				serve({
+					described: manifest(GENUINE),
+					signer: sift,
+					installer: reply(changed.toString('utf8'))
+				});
+			},
+			'0.2.0',
+			'unverified'
+		],
+		[
+			'a release with no .minisig',
+			() => {
+				const feed = releaseFeed();
+				feed.assets = feed.assets.filter((asset) => !asset.name.endsWith('.minisig'));
+				fetchAnswers.push(reply(feed));
+			},
+			'0.2.0',
+			'incomplete'
+		],
+		[
+			'no feed at all',
+			() => {
+				fetchAnswers.push(reply({ message: 'Not Found' }, { ok: false, status: 404 }));
+			},
+			'0.2.0',
+			'unreachable'
+		],
+		[
+			'an older version offered as an update',
+			(sift) =>
+				serve({
+					feed: releaseFeed('v0.1.9'),
+					described: manifest(GENUINE, '0.1.9'),
+					signer: sift,
+					installer: reply(GENUINE.toString('utf8'))
+				}),
+			'0.2.0',
+			'none'
+		],
+		[
+			'a download cut mid-way',
+			(sift) =>
+				serve({
+					described: manifest(GENUINE),
+					signer: sift,
+					installer: cutShort(GENUINE, 'error')
+				}),
+			'0.2.0',
+			'unreachable'
+		],
+		[
+			'a download that ends early without an error',
+			(sift) =>
+				serve({
+					described: manifest(GENUINE),
+					signer: sift,
+					installer: cutShort(GENUINE, 'end')
+				}),
+			'0.2.0',
+			'unverified'
+		]
+	];
+
+	it.each(CASES)(
+		'refuses %s, runs nothing, keeps nothing and says why',
+		async (_what, queueIt, running, reason) => {
+			const sift = aKeyPair();
+			queueIt(sift);
+			let stopped = 0;
+			let left = 0;
+
+			const outcome = await applyUpdate('https://feed', sift.published, {
+				running,
+				beforeLaunch: async () => {
+					stopped += 1;
+				},
+				afterLaunch: () => {
+					left += 1;
+				}
+			});
+
+			expect(outcome).toEqual({ ok: false, reason });
+			expect(openedPaths).toEqual([]);
+			expect([stopped, left]).toEqual([0, 0]);
+			await new Promise((resolve) => setTimeout(resolve, 50));
+			const staged = nodePath.join(temp, 'sift-update');
+			expect(fs.existsSync(staged) ? fs.readdirSync(staged) : []).toEqual([]);
+			const { COPY } = (await import(CLIENT_COPY)) as {
+				COPY: { refusals: Record<string, string> };
+			};
+			expect(COPY.refusals[reason]).toBe(SAID[reason]);
+		}
+	);
+
+	/* The same feed with the genuine pieces is installed, so each refusal above is its own fault. */
+	it('installs the genuine release those cases were made from', async () => {
+		const sift = aKeyPair();
+		serve({
+			described: manifest(GENUINE),
+			signer: sift,
+			installer: reply(GENUINE.toString('utf8'))
+		});
+
+		expect(await applyUpdate('https://feed', sift.published, { running: '0.2.0' })).toEqual({
+			ok: true,
+			version: '0.2.1'
 		});
 	});
 });

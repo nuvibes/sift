@@ -25,9 +25,9 @@ describe('the Now tab', () => {
 		const from = markup.indexOf('{#snippet nowWord()}');
 		const said = markup.slice(from, markup.indexOf('{/snippet}', from));
 		// The pill inside the app's tooltip, which says the whole of words the column cuts short.
-		expect(said).toMatch(/<Tooltip label=\{one\.now\} shrinks>\s*<Badge/);
+		expect(said).toMatch(/<Hint\s+heading=\{one\.now\}[^>]*shrinks\s*>\s*<Badge/);
 		expect(said).toMatch(
-			/label=\{COPY\.failedWhy\(line\.pass\.why\)\} shrinks>\s*<Button[^>]*>\s*<Badge/
+			/sentence=\{COPY\.failedWhy\(line\.pass\.why\)\} shrinks>\s*<Button[^>]*>\s*<Badge/
 		);
 		expect(style).not.toMatch(/\.pass-now/);
 	});

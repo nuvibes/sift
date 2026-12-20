@@ -34,8 +34,11 @@ from sift.kernel.content import ContentStore
 from sift.kernel.db import LIBRARY_SIZED_TABLES, Database, StatementRun, statement_budget
 from sift.kernel.db_base import DATABASE_FILENAME
 from sift.kernel.http import CSRF_HEADER_NAME, SESSION_COOKIE_NAME
-from sift.kernel.wiring import DATABASE, part_of_app
+from sift.kernel.jobs.families import Family
+from sift.kernel.jobs.tuning import PRIORITY_MIN
+from sift.kernel.wiring import DATABASE, QUEUE, part_of_app
 from sift.main import create_app
+from sift.slices.importing.jobs import RUNS
 from sift.testing.auth import TEST_PIN, establish_session, give_pin
 from sift.testing.authz import _conditions
 from sift.testing.fixture_library import FixtureLibrary, fixture_library, questions
@@ -496,6 +499,7 @@ def walk(
                     answer = client.request(ask.method, ask.path, json=ask.body, headers=headers)
                     statuses[f"{ask.who} {ask.label}"] = answer.status_code
                     client.portal.call(_pages_done)
+                client.portal.call(_a_job_step, app)
             asyncio.run(_ask_the_probe(where, lib))
         seen = _tallied(heard.by_request)
         for one in seen.values():
@@ -536,6 +540,27 @@ async def _pages_done() -> None:
     statement is counted for the request that started it."""
     while behind := [t for t in asyncio.all_tasks() if t.get_name() in _BEHIND_ANSWER]:
         await asyncio.gather(*behind, return_exceptions=True)
+
+
+#: The label of the walk's job step: the pool never runs, so its writes are priced here.
+STEP = "job a weighed run's step"
+_WORKER = "statement-ledger"
+
+
+async def _a_job_step(app: Any) -> None:
+    """A Build run claimed as a worker claims it, its weight raised by work handed out beyond it
+    (`JobContext.add_to_weight`), then finished: the queue's writes no request makes."""
+    queue = part_of_app(app, QUEUE)
+    token = _DURING.set(STEP)
+    try:
+        run_type = RUNS[Family.GENERATE][0]
+        top = await queue.enqueue(run_type, {"each": {"thumbnails": 1}}, priority=PRIORITY_MIN)
+        job = await queue.claim(_WORKER)
+        assert job is not None and job.id == top, "the walk's run was not the one claimed"
+        assert await queue.add_to_weight(job.id, _WORKER, {"thumbnails": 2})
+        assert await queue.complete(job.id, _WORKER)
+    finally:
+        _DURING.reset(token)
 
 
 async def _ask_the_probe(where: Path, lib: FixtureLibrary) -> None:
@@ -584,30 +609,50 @@ def _tallied(runs: list[tuple[str, StatementRun]]) -> dict[str, Seen]:
 
 # --- the plans: a library-sized table walked end to end, outside the sweep lane ----------------
 
-_ALIASED = re.compile(
-    r"\b(?:FROM|JOIN)\s+([A-Za-z_][A-Za-z0-9_]*)\s+(?:AS\s+)?([A-Za-z_][A-Za-z0-9_]*)\b",
-    re.IGNORECASE,
-)
+#: A source in a FROM list: a table, or a table-valued function with its arguments.
+_SOURCE = re.compile(r"(?:\b(?:FROM|JOIN)\b|,)\s*([A-Za-z_][A-Za-z0-9_]*)\s*(\()?", re.IGNORECASE)
+_ALIAS = re.compile(r"\s+(?:AS\s+)?([A-Za-z_][A-Za-z0-9_]*)\b", re.IGNORECASE)
 _NOT_AN_ALIAS = frozenset(
     {"on", "where", "group", "order", "limit", "union", "left", "join", "inner", "cross", "using"}
 )
 
 
+def _closing(sql: str, opened: int) -> int:
+    """Just past the parenthesis that closes the one before `opened`."""
+    depth = 1
+    for at in range(opened, len(sql)):
+        depth += {"(": 1, ")": -1}.get(sql[at], 0)
+        if depth == 0:
+            return at + 1
+    return len(sql)
+
+
+def _tables_by_alias(sql: str) -> dict[str, set[str]]:
+    """Each alias with every source the statement names by it: one alias may name a table in one
+    scope and a table-valued function in another."""
+    tables: dict[str, set[str]] = {}
+    for source in _SOURCE.finditer(sql):
+        name = source.group(1).lower()
+        if name in _NOT_AN_ALIAS:
+            continue
+        rest = _closing(sql, source.end()) if source.group(2) else source.end(1)
+        alias = _ALIAS.match(sql, rest)
+        named = alias.group(1).lower() if alias else name
+        tables.setdefault(name if named in _NOT_AN_ALIAS else named, set()).add(name)
+    return tables
+
+
 def scanned(plan: list[str], sql: str) -> list[str]:
     """Which library-sized tables a plan walks end to end. A SEARCH is a seek, and an automatic
-    index is named too: it is a walk to build one."""
-    names = {table: table for table in LIBRARY_SIZED_TABLES}
-    for table, alias in _ALIASED.findall(sql):
-        if table.lower() in LIBRARY_SIZED_TABLES and alias.lower() not in _NOT_AN_ALIAS:
-            names[alias] = table.lower()
+    index is named too: it is a walk to build one. A virtual table's walk is no table's."""
+    tables = _tables_by_alias(sql)
     found: set[str] = set()
     for step in plan:
-        if not step.startswith("SCAN "):
+        walked = step.split()[1:] if step.startswith("SCAN ") else []
+        if not walked or " VIRTUAL TABLE " in step:
             continue
-        walked = step[len("SCAN ") :].split()
-        table = names.get(walked[0]) if walked else None
-        if table is not None:
-            found.add(table)
+        named = tables.get(walked[0].lower(), {walked[0].lower()})
+        found |= named & LIBRARY_SIZED_TABLES
     return sorted(found)
 
 

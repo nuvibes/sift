@@ -63,16 +63,15 @@ class Candidate:
 
     @property
     def usable(self) -> bool:
-        """Whether this picture can be a reference: nothing left it out (a near-copy is used)."""
+        """Whether this picture can be a reference: nothing left it out."""
         return self.left_out_for is None
 
     @property
     def left_out_for(self) -> Finding | None:
         """The one reason this picture was left out, or None when used: a refusal outranks a
-        near-copy, so the totals add up."""
-        return next(
-            (finding for finding in self.findings if finding is not Finding.NEAR_DUPLICATE), None
-        )
+        near-copy, which adds nothing to matching, so the totals add up."""
+        refused = (finding for finding in self.findings if finding is not Finding.NEAR_DUPLICATE)
+        return next(refused, Finding.NEAR_DUPLICATE if self.findings else None)
 
 
 @dataclass(slots=True)
@@ -106,13 +105,6 @@ class PersonReport:
     def turned(self) -> int:
         """Pictures kept for the person although turned past the bar's angle (`Candidate.turned`)."""
         return sum(1 for item in self.candidates if item.turned)
-
-    @property
-    def near_duplicates(self) -> int:
-        """Pictures used although almost the same as another of this person's; never refused."""
-        return sum(
-            1 for item in self.candidates if item.usable and Finding.NEAR_DUPLICATE in item.findings
-        )
 
 
 @dataclass(frozen=True, slots=True)

@@ -171,7 +171,13 @@
 	<Problem message={problem} />
 
 	<div class="finish">
-		<Button tone="primary" {busy} disabled={blocked !== null} onclick={() => void start()}>
+		<Button
+			tone="primary"
+			data-tip="swap-start"
+			{busy}
+			disabled={blocked !== null}
+			onclick={() => void start()}
+		>
 			Start
 		</Button>
 	</div>

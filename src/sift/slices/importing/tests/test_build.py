@@ -139,7 +139,7 @@ class Unmeasured:
         self.is_measured = False
         self.stays_unmeasured = False
 
-    async def measured(self) -> bool:
+    async def answered(self) -> bool:
         return self.is_measured
 
     async def measure(self) -> None:
@@ -999,7 +999,7 @@ async def test_a_registry_handed_no_self_test_treats_the_machine_as_measured() -
     composition root hands it the real self-test: measured already, and measuring does nothing."""
     registry = registry_of()
     await registry.machine.measure()
-    assert await registry.machine.measured() is True
+    assert await registry.machine.answered() is True
 
 
 async def test_a_page_asked_about_a_product_nothing_registers_skips_it(

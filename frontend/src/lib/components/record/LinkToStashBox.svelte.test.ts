@@ -319,3 +319,34 @@ it('ticks every row from one box, clears them all again, and reads half-ticked i
 	expect(cleared).not.toContain('on');
 	expect(cleared).not.toContain('partly');
 });
+
+it('ticks each of their usernames alone, and sends only the ones kept', async () => {
+	/* Two addresses for one person: one is kept and one dropped. The usernames field is not one a
+	   person types, so it is offered address by address rather than as one row. */
+	mocks.all = [field({ key: 'accounts', label: 'Usernames', kind: 'accounts', editable: false })];
+	mocks.search.mockResolvedValue([
+		answer({
+			accounts: [
+				{ site: 'SiteOne', handle: 'first_handle', url: 'https://one.example/first_handle' },
+				{ site: 'SiteTwo', handle: 'second_handle', url: 'https://two.example/second_handle' }
+			]
+		})
+	]);
+	draw({});
+	await pick();
+
+	const boxes = () => [...document.querySelectorAll<HTMLButtonElement>('.addresses button.box')];
+	expect(boxes().map((one) => one.getAttribute('aria-label'))).toEqual([
+		'Add first_handle on SiteOne from StashDB',
+		'Add second_handle on SiteTwo from StashDB'
+	]);
+	expect(boxes().every((one) => one.classList.contains('on'))).toBe(true);
+
+	boxes()[1].click();
+	flushSync();
+	await keep();
+
+	expect(mocks.post).toHaveBeenCalledWith('/stash-boxes/links/person/person-1/box-1/take', {
+		body: { keys: [], accounts: [{ site: 'SiteOne', handle: 'first_handle' }] }
+	});
+});

@@ -58,7 +58,7 @@
 				: [
 						{
 							name: 'Size on disk',
-							said: disk === null ? 'Reading\u2026' : inBytes(disk.size_bytes)
+							said: disk === null ? 'Reading\u2026' : (facts.size(disk.size_bytes) ?? facts.size(0))
 						},
 						{
 							name: 'Contains',
@@ -81,12 +81,6 @@
 			{ name: 'Hidden', said: folder.hidden ? 'Yes' : 'No' }
 		];
 	});
-
-	/** The exact byte count beside the round one (`facts.size`, the app's one formatter): one is read,
-	 *  the other compared. */
-	function inBytes(many: number): string {
-		return `${facts.size(many) ?? '0 B'} (${many.toLocaleString()} bytes)`;
-	}
 
 	/** When it was made, in the reader's own zone. Seconds from the server, milliseconds to `Date`. */
 	function onDay(seconds: number): string {

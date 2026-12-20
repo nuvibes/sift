@@ -406,7 +406,9 @@ describe('a file stored in more than one place', () => {
 			expect(document.querySelectorAll('[role="radio"]')).toHaveLength(2);
 		});
 		expect(answers.preflight.mock.calls.at(-1)?.[0].location_id).toBe('l1');
-		expect(document.body.textContent).toContain('The smaller copy is saved in the same folder');
+		expect(document.body.textContent).toContain(
+			'the smaller copy is saved in the same folder as the copy you choose'
+		);
 
 		(document.querySelectorAll('[role="radio"]')[1] as HTMLElement).click();
 		await vi.waitFor(() => expect(answers.preflight.mock.calls.at(-1)?.[0].location_id).toBe('l2'));

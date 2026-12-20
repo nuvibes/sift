@@ -1095,30 +1095,33 @@ async def test_a_row_the_pass_gave_up_on_stops_costing_every_import_a_whole_read
     assert not await content_store.legacy_identities_remain()
 
 
-async def test_files_already_measured_as_needing_repair_can_be_found_again(
-    content_store: ContentStore, library_root: LibraryRoot, temp_db: Database
+async def test_a_copy_goes_once_neither_its_creation_nor_its_last_play_is_since_the_cutoff(
+    content_store: ContentStore, settings: Any, temp_db: Database
 ) -> None:
-    """What a switch being turned back ON has to find.
-
-    Everything here was measured when it was read, and nothing reads a file again for it, so
-    without this turning the repair off and on again leaves exactly the files it exists for
-    permanently unrepaired, and nothing anywhere says so.
-    """
     video = next(media for media in ALLOWED_MEDIA if media.kind is Kind.VIDEO)
-    bad, _ = await content_store.upsert_asset(digest="bad", media=video, size_bytes=1)
-    fine, _ = await content_store.upsert_asset(digest="fine", media=video, size_bytes=1)
-    nowhere, _ = await content_store.upsert_asset(digest="nowhere", media=video, size_bytes=1)
-    for asset_id, gap in ((bad.id, 900_000), (fine.id, 0), (nowhere.id, 900_000)):
-        await temp_db.execute("UPDATE assets SET interleave_gap = ? WHERE id = ?", (gap, asset_id))
-
-    # Only the first has somewhere to read the bytes from. A file with no readable copy is left
-    # out: there is nothing to copy, so queueing one would be a job that can only fail.
-    for asset_id in (bad.id, fine.id):
-        await content_store.add_location(
-            asset_id=asset_id, root_id=library_root.id, rel_path=f"{asset_id}.mp4"
+    kept_by_play, _ = await content_store.upsert_asset(digest="played", media=video, size_bytes=1)
+    gone, _ = await content_store.upsert_asset(digest="gone", media=video, size_bytes=1)
+    swept, _ = await content_store.upsert_asset(digest="swept", media=video, size_bytes=1)
+    on_disk = []
+    for asset in (kept_by_play, gone, swept):
+        copy = await content_store.add_derivative(
+            asset.id, DerivativeKind.REMUX, extension="mp4", size_bytes=1000
         )
+        on_disk.append(settings.cache_dir / copy.rel_cache_path)
+    for path in on_disk[:2]:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b"x")
+    await temp_db.execute("UPDATE derivatives SET created_at = 100")
+    await content_store.copy_played(kept_by_play.id)
 
-    assert await content_store.needing_remux(500_000, 10) == [bad.id]
+    assert await content_store.drop_copies_unplayed_since(100) == (0, 0)
+    # The third copy's file is already gone: its row goes, and nothing was freed by it.
+    assert await content_store.drop_copies_unplayed_since(101) == (2, 1000)
+    assert on_disk[0].exists() and not on_disk[1].exists()
+    assert [d.kind for d in await content_store.derivatives(kept_by_play.id)] == [
+        DerivativeKind.REMUX
+    ]
+    assert await content_store.derivatives(swept.id) == []
 
 
 async def test_dropping_a_kind_of_derivative_takes_the_files_with_the_rows(

@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+import re
 import time
 from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass
@@ -17,6 +18,7 @@ from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, telling
 from sift.kernel.config import Settings
 from sift.kernel.content import ContentStore, DerivativeKind, LibraryStore
+from sift.kernel.covers import CoverPictures
 from sift.kernel.db import Connection, Database, register_schema_initializer
 from sift.kernel.log import get_logger
 from sift.kernel.seams import SettingsSeam
@@ -67,6 +69,8 @@ class Leftovers:
     name: str
     title: str
     detail: str
+    #: What deleting them loses, in one sentence: the confirm says it beside the count.
+    lost: str
     #: What one counted thing is called, and more than one ("134 jobs").
     noun: str
     nouns: str
@@ -91,6 +95,9 @@ class Tidying(Protocol):
 
     @property
     def detail(self) -> str: ...
+
+    @property
+    def lost(self) -> str: ...
 
     @property
     def noun(self) -> str: ...
@@ -183,6 +190,7 @@ async def _current(resources: Resources, tidying: Tidying) -> Leftovers:
         name=tidying.name,
         title=tidying.title,
         detail=tidying.detail,
+        lost=tidying.lost,
         noun=tidying.noun,
         nouns=tidying.nouns,
         count=None if row is None else int(row["count"]),
@@ -203,6 +211,7 @@ async def remember_survey(resources: Resources, tidying: Tidying) -> Leftovers:
         name=found.name,
         title=found.title,
         detail=found.detail,
+        lost=found.lost,
         noun=found.noun,
         nouns=found.nouns,
         count=found.count,
@@ -257,10 +266,20 @@ async def in_thread_files(root: Path) -> list[Path]:
     return await asyncio.to_thread(walk_files, root)
 
 
+#: Where a derivative is written: two folders of two characters, off the end of its file's id.
+_SHARDED = re.compile(r"[0-9A-Za-z]{2}/[0-9A-Za-z]{2}/")
+
+
+def _swept(rel: str) -> bool:
+    """Whether a cache path is in a folder this sweep owns. Uploads being staged, downloads in
+    flight and the kept copies share the cache and each has its own keeper."""
+    return bool(_SHARDED.match(rel)) or rel.startswith(CoverPictures.FOLDER + "/")
+
+
 def unrecorded(
     files: Sequence[Path], cache: Path, known: Collection[str], apart: Path
 ) -> list[Path]:
-    """The cache files no row names, `apart`'s left out. Blocking, as there are hundreds of
+    """The derivative and cover files no row names. Blocking, as there are hundreds of
     thousands: compared as text, since a path's own parents cost many times as much. What is not
     plainly inside the cache is left alone."""
     inside, skipped = (os.path.normcase(os.path.join(one, "")) for one in (cache, apart))
@@ -269,9 +288,9 @@ def unrecorded(
         whole = os.path.normcase(path)
         if not whole.startswith(inside) or whole.startswith(skipped):
             continue
-        # Rows use slashes everywhere; a file in the cache's root is Sift's own.
+        # Rows use slashes everywhere.
         rel = str(path)[len(inside) :].replace(os.sep, "/")
-        if "/" in rel and rel not in known:
+        if _swept(rel) and rel not in known:
             found.append(path)
     return found
 
@@ -290,12 +309,12 @@ class StrandedAssets:
     nouns = "files"
     detail = (
         "Sift still holds a record of these, but every folder they were in has been "
-        "removed from your library, so there's nothing left to open. Removing them takes "
-        "their tags, ratings, people and favorites with them, permanently. If a drive is "
+        "removed from your library, so there's nothing left to open. If a drive is "
         "unplugged, plug it back in first \u2014 these will disappear on their own. A "
         f"folder removed in the last {STRANDED_KEEP_DAYS} days isn't counted here: adding it "
         "back brings everything with it, and this waits for that."
     )
+    lost = "Their tags, ratings, people and favorites go with them."
 
     def __init__(self, resources: Resources) -> None:
         self._db = resources.database
@@ -311,6 +330,7 @@ class StrandedAssets:
             name=self.name,
             title=self.title,
             detail=self.detail,
+            lost=self.lost,
             noun=self.noun,
             nouns=self.nouns,
             count=len(await self._content.stranded_asset_ids(self._stranded_before())),
@@ -345,12 +365,12 @@ class GoneFiles:
     nouns = "entries"
     detail = (
         "Sift still lists these, but a scan found their files gone from your library folders. "
-        "Deleting an entry takes its tags, ratings, people and favorites with it. "
         "Sift looks for each file again first and keeps the entry if the file is there. A library "
         "folder that doesn't answer, or holds nothing, is skipped. If you moved files to a folder "
         "Sift doesn't have, add that folder and scan it first \u2014 the entries find their files "
         "by themselves. A file that comes back after this is imported as new."
     )
+    lost = "Their tags, ratings, people and favorites go with them."
 
     def __init__(self, resources: Resources) -> None:
         self._content = ContentStore(resources.database, resources.settings)
@@ -364,6 +384,7 @@ class GoneFiles:
             name=self.name,
             title=self.title,
             detail=self.detail,
+            lost=self.lost,
             noun=self.noun,
             nouns=self.nouns,
             count=await self._content.gone_count() if held else 0,
@@ -386,16 +407,19 @@ class LeftoverDerivatives:
     nouns = "files"
     detail = (
         "Pictures Sift made from files it no longer has. They aren't shown anywhere and "
-        "nothing can reach them. Anything still in use is rebuilt from the original file "
-        "the next time it's needed."
+        "nothing can reach them."
+    )
+    lost = (
+        "Nothing is lost: anything still in use is rebuilt from the original file when it's needed."
     )
 
     def __init__(self, resources: Resources) -> None:
         self._settings = resources.settings
         self._content = ContentStore(resources.database, resources.settings)
+        self._covers = CoverPictures(resources.database, resources.settings)
 
     async def _orphans(self) -> list[Path]:
-        known = await self._content.derivative_paths()
+        known = await self._content.derivative_paths() | await self._covers.kept()
         files = await in_thread_files(self._settings.cache_dir)
         # The transcode cache has its own lifetime and no rows here; never swept from this.
         return await asyncio.to_thread(
@@ -408,6 +432,7 @@ class LeftoverDerivatives:
             name=self.name,
             title=self.title,
             detail=self.detail,
+            lost=self.lost,
             noun=self.noun,
             nouns=self.nouns,
             count=len(orphans),
@@ -432,10 +457,8 @@ class SettledFailures:
     title = "Tasks that won't be retried"
     noun = "job"
     nouns = "jobs"
-    detail = (
-        "Work that ran out of attempts and stopped being retried. Clearing these loses the "
-        "reason each one gives for failing, and nothing else \u2014 it doesn't retry them."
-    )
+    detail = "Work that ran out of attempts and stopped being retried."
+    lost = "The reason each one gives for failing goes with it, and none is retried."
 
     def __init__(self, resources: Resources) -> None:
         self._db = resources.database
@@ -446,6 +469,7 @@ class SettledFailures:
             name=self.name,
             title=self.title,
             detail=self.detail,
+            lost=self.lost,
             noun=self.noun,
             nouns=self.nouns,
             count=int(rows[0]["total"]) if rows else 0,
@@ -474,9 +498,9 @@ class RepackagedCopies:
     nouns = "copies"
     detail = (
         "Whole second copies of videos, kept so they skip smoothly or play in your browser. "
-        "Offered here while Repair videos that stutter when skipping is off. Your own files are "
-        "never changed, and a video that needs its copy to play gets it again when it's played."
+        "Offered here while Repair videos that stutter when skipping is off."
     )
+    lost = "Your own files never change, and a video that needs its copy gets it again when played."
 
     def __init__(self, resources: Resources) -> None:
         self._db = resources.database
@@ -501,6 +525,7 @@ class RepackagedCopies:
             name=self.name,
             title=self.title,
             detail=self.detail,
+            lost=self.lost,
             noun=self.noun,
             nouns=self.nouns,
             count=count,

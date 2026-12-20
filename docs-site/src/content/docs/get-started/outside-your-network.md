@@ -18,7 +18,7 @@ Until your sign-in codes are on, your admin sign-in is refused from outside. The
 
 ## Set the address
 
-1. Set up a tunnel or a proxy on the computer running Sift. It serves Sift over HTTPS and hands each request to `http://127.0.0.1:5171`.
+1. Set up a tunnel or a proxy on the computer running Sift. It serves Sift over HTTPS and hands each request to `http://127.0.0.1:5172`. Sift keeps that port for requests from outside, so point nothing else at it. At home you open Sift on port 5171 as before.
 2. In Sift on the computer running Sift, open [Settings > Privacy and Security](/settings/privacy).
 3. Under **Public address**, type the address, such as `sift.example.com`.
 

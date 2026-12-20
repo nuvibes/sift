@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import bisect
 import gzip
+import math
 import statistics
 from collections.abc import Iterator
 from dataclasses import dataclass, field
@@ -18,7 +19,7 @@ from sift.kernel.jobs import ledger as ledger_module
 from sift.kernel.jobs import ledger_estimates, ledger_run, register_handler, time_left
 from sift.kernel.jobs.queue_rows import FilesToRead
 from sift.kernel.jobs.switchboard import Switchboard
-from sift.slices.media_jobs import pooled
+from sift.slices.media_jobs import activity_families, pooled
 from sift.slices.media_jobs.activity_families import _families
 from sift.slices.media_jobs.router import KindOfWork
 from sift.slices.media_jobs.tests.replay import DATA, FAMILIES, TICK, WALKS, Clock, _nothing, _Pool
@@ -162,9 +163,21 @@ async def play(day: Day, database: Database) -> list[Said]:
     for job_type, family in FAMILIES.items():
         register_handler(job_type, _nothing, name=job_type, family=family)
     clock = Clock()
-    timed = (vars(ledger_module), vars(ledger_estimates), vars(ledger_run), vars(pooled))
+    timed = (
+        vars(ledger_module),
+        vars(ledger_estimates),
+        vars(ledger_run),
+        vars(pooled),
+        vars(activity_families),
+    )
     kept = [one["time"] for one in timed]
     steady = pooled._STEADY
+    # What an earlier play in this process left would move this one's figures.
+    pooled.LAST_RAN.clear()
+    pooled.FIRST_PRICED.clear()
+    pooled.POOL_HELD[0] = False
+    pooled.READ_LEFT.clear()
+    pooled.READ_FELL[0] = -math.inf
     for one in timed:
         one["time"] = clock
     said: list[Said] = []

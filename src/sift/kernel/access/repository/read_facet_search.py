@@ -35,12 +35,26 @@ from sift.kernel.access.repository.read_file_counts import (
 )
 from sift.kernel.access.repository.views import FacetCount
 from sift.kernel.access.viewer import Viewer
-from sift.kernel.access.visibility_by_media import FILE_WHOLE_NOW, THING_WHOLE_NOW, WHOLE_NOW
+from sift.kernel.access.visibility_by_media import THING_WHOLE_NOW, WHOLE_NOW
 from sift.kernel.access.visibility_by_thing import THING_TERMS
 from sift.kernel.paging import MAX_PAGE_SIZE
 
 # Whether this user hides any folder, which a shut vault's placeholders leave its name out for.
 HIDES_A_FOLDER = "SELECT 1 FROM folder_user_state WHERE user_id = ? AND hidden = 1 LIMIT 1"
+
+# The files the viewer's kept counts hold under the names holding `:match`, each name once: a
+# searched column's walk from those names costs about this many (`_from_names`).
+_NAMES_FILES = """
+SELECT COALESCE(SUM(c.permitted), 0) AS files
+  FROM <<TABLE>> fxn
+  CROSS JOIN viewer_entity_counts c
+    ON c.user_id = :viewer AND c.kind = '<<KIND>>' AND c.object_id = fxn.id
+ WHERE instr(LOWER(fxn.name), LOWER(:match)) > 0
+"""
+NAMES_FILES = {
+    facet: _NAMES_FILES.replace("<<TABLE>>", table).replace("<<KIND>>", kind)
+    for facet, table, kind in (("tags", "tags", "tag"), ("photo_sets", "photo_sets", "photo_set"))
+}
 
 
 class FacetSearch(FileCounts):
@@ -92,11 +106,9 @@ class FacetSearch(FileCounts):
             params["thing"] = thing[1]
         else:
             joins, value = FACETS[facet]
-            # Under no narrowing the files under a matching name are fewer than the library; under
-            # a filter, the files it keeps bound the walk and a broad name's list would not.
-            held = name_holds(SEARCHED_NAMES[facet][0]) + (
-                "" if _constrains(asset_filter.where) else searched_files(facet)
-            )
+            held = name_holds(SEARCHED_NAMES[facet][0])
+            if await self._from_names(viewer, facet, match.strip(), asset_filter, stored):
+                held += searched_files(facet)
             query = facet_query(
                 where, joins=joins, value=value, label=label, extra=concealed_value(facet) + held
             )
@@ -112,6 +124,27 @@ class FacetSearch(FileCounts):
             if str(row["facet_value"]).lower() not in PRESENCE_WORDS
         ]
 
+    async def _from_names(
+        self,
+        viewer: Viewer,
+        facet: str,
+        match: str,
+        asset_filter: AssetFilter,
+        stored: Sequence[_Count | None],
+    ) -> bool:
+        """Whether a searched column's walk starts from the files under a matching name rather
+        than from the files the filter keeps: under no narrowing, or where the names hold fewer
+        files than a stored count says one of the filter's terms does. Each walk costs the files
+        it starts from; the answer is the same either way."""
+        if not _constrains(asset_filter.where):
+            return True
+        counted = NAMES_FILES.get(facet)
+        bounds = [0 if row is None else int(row["permitted"]) for row in stored]
+        if counted is None or not bounds:
+            return False
+        named = await self._db.fetch_one(counted, {"viewer": viewer.id, "match": match})
+        return named is not None and int(named["files"]) < min(bounds)
+
     async def _stored_column(
         self,
         viewer: Viewer,
@@ -126,7 +159,7 @@ class FacetSearch(FileCounts):
         stored = (
             (not _constrains(asset_filter.where) or cut is not None)
             and facet in STORED_COLUMNS
-            and (facet not in FILLED_LATER or await self._whole(FILE_WHOLE_NOW))
+            and (facet not in FILLED_LATER or await self._whole(FILLED_LATER[facet]))
         )
         if stored and facet == "in" and locked:
             return await self._db.fetch_one(HIDES_A_FOLDER, (viewer.id,)) is None
@@ -178,5 +211,5 @@ class FacetSearch(FileCounts):
         hides = facet == "in" and locked
         if hides and await self._db.fetch_one(HIDES_A_FOLDER, (viewer.id,)) is not None:
             return None
-        whole = await self._whole(FILE_WHOLE_NOW if facet in FILLED_LATER else WHOLE_NOW)
+        whole = await self._whole(FILLED_LATER.get(facet, WHOLE_NOW))
         return kinds if whole else None

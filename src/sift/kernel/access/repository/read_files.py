@@ -9,6 +9,7 @@ import json
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 
+from sift.kernel.access import viewer_words
 from sift.kernel.access.constraints import (
     NO_FILTER,
     AllOf,
@@ -17,6 +18,8 @@ from sift.kernel.access.constraints import (
     Node,
     Not,
     Where,
+    fts_contains,
+    fts_match,
 )
 from sift.kernel.access.repository.asset_orders import walks_order
 from sift.kernel.access.repository.asset_positions import (
@@ -27,6 +30,8 @@ from sift.kernel.access.repository.asset_positions import (
 )
 from sift.kernel.access.repository.assets import (
     DEFAULT_SORT,
+    DRIVE_LIBRARY,
+    DRIVE_VERDICT,
     KEYED_FIRST,
     ORDER_DRIVES,
     SEEKABLE_SORTS,
@@ -41,6 +46,7 @@ from sift.kernel.access.repository.read_file_counts import (
     _ENTITY_COUNT,
     _VIEWER_STATS,
     _Asked,
+    _asks_rows,
     _constrains,
     _Count,
     _drive_permitted,
@@ -52,6 +58,7 @@ from sift.kernel.access.repository.read_file_counts import (
     _walk_library,
 )
 from sift.kernel.access.repository.read_file_counts import WordMatches as WordMatches
+from sift.kernel.access.repository.read_file_counts import things_of as things_of
 from sift.kernel.access.repository.read_file_counts import words_of as words_of
 from sift.kernel.access.repository.read_file_facets import FileFacets
 from sift.kernel.access.repository.read_file_positions import FilePositions
@@ -76,9 +83,35 @@ _WORDS_STAND_ON = point_read(
 
 _WORD_IDS = "SELECT a.id FROM assets a WHERE "
 
+#: The most files a list stands for conditions alone with: a list costs each column about six
+#: hundred steps a file, a walk of the viewer's files a fixed million or more (measured).
+THINGS_LISTED = 2_000
+#: ...and where one stored count answers the whole filter, whose columns are read from kept
+#: counts for less than a longer list.
+STORED_LISTED = 500
+
+#: The files of a list that pass more conditions, in the list's order.
+_AMONG = (
+    "SELECT a.id FROM json_each(:among) listed CROSS JOIN assets a ON a.id = listed.value WHERE "
+)
+
+_WORD_SLOT = point_read("access.word_slot", viewer_words.SLOT_OF)
+
 
 def _word_ids(where: str) -> str:
     return _WORD_IDS + where
+
+
+def _only(asset_filter: AssetFilter, things: tuple[Node, ...]) -> tuple[str, dict[str, object]]:
+    """The filter's own text and values with `things` as all it asks."""
+    return replace(asset_filter, where=AllOf(things)).predicate()
+
+
+def _passing_ids(where: str, *, among: bool) -> str:
+    """The files passing a filter's own text: those of `:among` in its order, or `:most`."""
+    if among:
+        return _AMONG + where + " ORDER BY listed.key"
+    return _word_ids(where) + " LIMIT :most"
 
 
 def _page_size(limit: int, offset: int) -> int:
@@ -105,6 +138,31 @@ def _drive_of(stats: Row | None, *, hidden: bool = False, reveal: int = 1) -> st
             shown = _library_of(stats)
         return hidden_drive_for(shown, _library_of(stats))
     return drive_for(_drive_permitted(stats), _library_of(stats))
+
+
+#: A filter under which a walk of the library asks the verdict first, so a file the viewer is not
+#: shown costs the same whatever it would have passed.
+_VERDICT_ASKED_FIRST = "CASE WHEN v.concealed IN (0, 1) THEN ({where}) ELSE 0 END"
+
+
+def _theirs_first(
+    viewer: Viewer,
+    asset_filter: AssetFilter,
+    where: str,
+    bound: Mapping[str, object],
+    drive: str,
+    *,
+    members: bool,
+) -> tuple[str, str]:
+    """The filter and the side a page reads for anybody but an admin whose filter asks a file's
+    own row: their own files first where the page is sorted from its members, else the walk of
+    the library with the verdict asked before the filter. A page off a kept list is left alone."""
+    listed = bound.get("word_ids") is not None or bound.get("word_ranked") is not None
+    if viewer.is_admin or drive != DRIVE_LIBRARY or listed or not _asks_rows(asset_filter.where):
+        return where, drive
+    if members:
+        return where, DRIVE_VERDICT
+    return _VERDICT_ASKED_FIRST.format(where=where), drive
 
 
 #: The conditions whose files sit together in every order, a photo set shot together and named in
@@ -194,14 +252,72 @@ class FileReads(FileFacets, FilePositions):
     async def word_matches(self, viewer: Viewer, asset_filter: AssetFilter) -> WordMatches | None:
         """The files among this viewer's own that hold the filter's words, for reads to take as
         `words`; None for an admin, whose words the index answers."""
-        words = words_of(asset_filter)
-        if viewer.is_admin or words is None:
+        words, things = words_of(asset_filter), things_of(asset_filter)
+        if viewer.is_admin or (words is None and not things):
             return None
-        text, leaves = words
-        where, bound = AssetFilter(where=AllOf(tuple(map(Where, leaves))), text=text).predicate()
-        rows = await self._db.fetch_all(_word_ids(where), bound | {"viewer": viewer.id})
-        ids = [str(row["id"]) for row in rows]
-        return WordMatches(viewer.id, words, json.dumps(ids), len(ids))
+        ids: list[str] | None = None
+        ranked = False
+        if words is not None:
+            ids, ranked = await self._their_words(viewer, *words)
+        if things:
+            if words is None and await self._keeps_many(viewer, asset_filter):
+                return None
+            ids = await self._passing(viewer, asset_filter, things, ids)
+            if ids is None:
+                return None
+        listed = ids or []
+        return WordMatches(
+            viewer.id, words, json.dumps(listed), len(listed), ranked=ranked, things=things
+        )
+
+    async def _keeps_many(self, viewer: Viewer, asset_filter: AssetFilter) -> bool:
+        """Whether one stored count answers the whole filter with more files than a list stands
+        for there (`STORED_LISTED`), so none is read to find that out."""
+        asked = _Asked(DEFAULT_SORT, None, None, None, False, False, None)
+        stored, whole, _ = await self._stored_terms(viewer, asset_filter, asked)
+        if not whole or len(stored) != 1 or stored[0] is None:
+            return False
+        return int(stored[0]["permitted"]) > STORED_LISTED
+
+    async def _their_words(
+        self, viewer: Viewer, text: str, leaves: tuple[str, ...]
+    ) -> tuple[list[str], bool]:
+        """The viewer's files holding the words, and whether best first: from their own index
+        where they hold one, else from their own rows."""
+        held = await self._db.fetch_one(_WORD_SLOT, (viewer.id,))
+        if held is None:
+            asked = AssetFilter(where=AllOf(tuple(map(Where, leaves))), text=text)
+            where, bound = asked.predicate()
+            rows = await self._db.fetch_all(_word_ids(where), bound | {"viewer": viewer.id})
+        else:
+            indexed, short = "text_match" in leaves, "text_contains" in leaves
+            terms = {"text_match": fts_match(text)} if indexed else {}
+            rows = await self._db.fetch_all(
+                viewer_words.matches(int(held["slot"]), indexed=indexed, short=short),
+                terms | ({"text_contains": fts_contains(text)} if short else {}),
+            )
+        return [str(row["id"]) for row in rows], held is not None
+
+    async def _passing(
+        self,
+        viewer: Viewer,
+        asset_filter: AssetFilter,
+        things: tuple[Node, ...],
+        among: list[str] | None,
+    ) -> list[str] | None:
+        """The viewer's files passing `things`, each read from their own rows once; of `among`
+        and in its order where words were matched first. None for more than `THINGS_LISTED`
+        with no words, read no further than that."""
+        where, bound = _only(asset_filter, things)
+        more: dict[str, object] = {"most": THINGS_LISTED + 1}
+        if among is not None:
+            more = {"among": json.dumps(among)}
+        rows = await self._db.fetch_all(
+            _passing_ids(where, among=among is not None), bound | {"viewer": viewer.id} | more
+        )
+        if among is None and len(rows) > THINGS_LISTED:
+            return None
+        return [str(row["id"]) for row in rows]
 
     async def visible_assets(
         self,
@@ -416,6 +532,7 @@ class FileReads(FileFacets, FilePositions):
             outer=page.outer,
             narrowed=_constrains(page.asset_filter.where),
             members=page.few,
+            asset_filter=page.asset_filter,
             positions=positions,
             start=start,
         )
@@ -493,8 +610,11 @@ class FileReads(FileFacets, FilePositions):
         """The pinned files of a wall that floats them, in the sort's order, and the filter the walk
         after them reads: the index with them excluded, so between them exactly what is counted."""
         pins_where, _, pins_bound = _narrowed(viewer, asset_filter, words, Where("pinned"))
+        pins_where, pins_drive = _theirs_first(
+            viewer, asset_filter, pins_where, pins_bound, drive, members=True
+        )
         pinned = await self._db.fetch_all(
-            assets_query(asked.sort, pins_where, arranged=False, counted=False, drive=drive),
+            assets_query(asked.sort, pins_where, arranged=False, counted=False, drive=pins_drive),
             self._asked_params(
                 viewer,
                 asked,
@@ -559,7 +679,10 @@ class FileReads(FileFacets, FilePositions):
                 pinned_first=False,
                 bound=count_bound,
             )
-            counted = await self._db.fetch_all(assets_count_query(count_where), params)
+            theirs = not viewer.is_admin and _asks_rows(asset_filter.where)
+            counted = await self._db.fetch_all(
+                assets_count_query(count_where, theirs=theirs), params
+            )
             ahead = int(counted[0]["total_count"])
         where, outer, bound = _narrowed(
             viewer, asset_filter, words, AllOf((*pins, Not(Where(mark))))
@@ -578,6 +701,7 @@ class FileReads(FileFacets, FilePositions):
             outer=outer,
             narrowed=_constrains(asset_filter.where),
             members=few,
+            asset_filter=asset_filter,
         )
         return [*first, *then]
 
@@ -618,6 +742,7 @@ class FileReads(FileFacets, FilePositions):
                 outer=outer,
                 narrowed=True,
                 members=True,
+                asset_filter=asset_filter,
             )
         # The drive walks the keyed files alone, so a term asking for them would only list them.
         asset_filter = _less(asset_filter, Where(mark))
@@ -636,6 +761,7 @@ class FileReads(FileFacets, FilePositions):
             outer=outer,
             narrowed=_constrains(asset_filter.where),
             members=few,
+            asset_filter=asset_filter,
         )
 
     async def _walk(
@@ -656,12 +782,16 @@ class FileReads(FileFacets, FilePositions):
         members: bool = True,
         positions: bool = False,
         start: int | None = None,
+        asset_filter: AssetFilter = NO_FILTER,
     ) -> list[Row]:
         """The rows of a page past its pins, walked in the sort's order; none for no room left.
         `positions` reads a shuffled page position by position (`shuffled_query`), from `start`
-        where the position of its first row is known (`_shuffle_start`)."""
+        where the position of its first row is known (`_shuffle_start`). `asset_filter` is the
+        filter `where` was written from (`_theirs_first`)."""
         if limit <= 0:
             return []
+        if not positions:
+            where, drive = _theirs_first(viewer, asset_filter, where, bound, drive, members=members)
         params = self._asked_params(
             viewer,
             asked,

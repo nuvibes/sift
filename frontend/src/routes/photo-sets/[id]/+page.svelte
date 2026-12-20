@@ -33,7 +33,6 @@
 	import RelatedWall from '$lib/components/entity/RelatedWall.svelte';
 	import TabHold, { wallOfTab } from '$lib/components/entity/TabHold.svelte';
 	import ShareDialog from '$lib/components/ShareDialog.svelte';
-	import VisibilityDialog from '$lib/components/VisibilityDialog.svelte';
 	import type { ShareTarget } from '$lib/library/sharing';
 	import {
 		showing as chosenTab,
@@ -107,11 +106,10 @@
 	let busy = $state(false);
 	let confirmDelete = $state(false);
 
-	/* Sharing a set shares the shoot, and keeps doing so as more of it arrives, which is the
+	/* Sharing a set shares its pictures, and keeps doing so as more of them arrive, which is the
 	   point of sharing a subject rather than a folder: it reaches next month's pictures without
 	   anybody going back to it. */
 	let shareOpen = $state(false);
-	let reachOpen = $state(false);
 	const shareTarget = $derived<ShareTarget | null>(
 		set ? { type: 'photo_set', id: set.id, label: set.name } : null
 	);
@@ -128,13 +126,6 @@
 						label: 'Edit sharing',
 						icon: 'group' as const,
 						run: () => (shareOpen = true)
-					},
-					/* What the sharing above it comes to. */
-					{
-						id: 'visibility',
-						label: 'Visibility',
-						icon: 'policy' as const,
-						run: () => (reachOpen = true)
 					},
 					{
 						id: 'delete',
@@ -251,7 +242,7 @@
 		}
 	}
 
-	/* What somebody wrote about the shoot. */
+	/* What somebody wrote about the set. */
 	async function saveNotes(event: SubmitEvent) {
 		event.preventDefault();
 		if (!set || busy) return;
@@ -288,7 +279,7 @@
 	}
 
 	/* A picture from OUTSIDE the album, which is the one thing "chosen from the set itself"
-	   above could not answer: an album of a shoot may have no single picture that stands for it. */
+	   above could not answer: an album may have no single picture that stands for it. */
 	async function uploadCover(file: File) {
 		if (!set) return;
 		const form = new FormData();
@@ -335,7 +326,7 @@
 	]);
 </script>
 
-<svelte:head><title>{set?.name ?? 'Photo Set'}</title></svelte:head>
+<svelte:head><title>Photo Set</title></svelte:head>
 
 <!-- A link dropped anywhere on this page is fetched and filed under it, exactly as one
      dropped on its card on the wall is. Only while there IS one: a page still settling
@@ -355,11 +346,14 @@
 {:else}
 	{@const shot = set}
 	{#snippet tabStrip()}
-		<Tabs
-			tabs={tabsCarryingPicks(tabs, page.url)}
-			current={showingHistory ? HISTORY : shown}
-			label="What to show for {shot.name}"
-		/>
+		<!-- Drawn with its numbers, so a number landing never widens a tab under the hand. -->
+		{#if counts.answered}
+			<Tabs
+				tabs={tabsCarryingPicks(tabs, page.url)}
+				current={showingHistory ? HISTORY : shown}
+				label="What to show for {shot.name}"
+			/>
+		{/if}
 		<!-- The cards picked on the tabs, counted, and the press that filters the Files tab to
 		     them. Draws nothing while nothing is picked. See `picks.ts`. -->
 		<PickedFilter />
@@ -512,7 +506,6 @@
 
 	{#if shareTarget}
 		<ShareDialog bind:open={shareOpen} targets={[shareTarget]} />
-		<VisibilityDialog bind:open={reachOpen} target={shareTarget} />
 	{/if}
 
 	<ConfirmDialog

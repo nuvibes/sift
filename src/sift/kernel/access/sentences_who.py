@@ -55,6 +55,7 @@ FROM_PASS: Mapping[str, str] = {
     "stash": "from a stash-box answer",
     "produced": "from a file it created",
     "archive": "from an archive",
+    # Reads old rows: proposing shoots is retired.
     "shoot": "from a shoot",
     # A file that arrived from another install, and the People, Sites and Usernames it arrived
     # under (`vocabulary.VIA_SWAP`). "by", not "from": the phrase says how it came, and where it

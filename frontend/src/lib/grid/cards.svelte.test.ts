@@ -9,9 +9,10 @@
  * is what happens before anything has been measured, which is every first render.
  */
 
+import { untrack } from 'svelte';
 import { describe, expect, it } from 'vitest';
 
-import { CardPaging } from './cards.svelte';
+import { CardPaging, scrollParent } from './cards.svelte';
 import { PAGE_SCREENS } from './justify';
 
 /**
@@ -468,5 +469,123 @@ describe('a page emptied under the wall', () => {
 		const page = await paging.fill('', () => [], ask, read);
 		expect(asked).toHaveLength(1);
 		expect(page?.offset).toBe(0);
+	});
+});
+
+describe('coming back to a wall at its anchored row', () => {
+	/* An anchored answer, served from the place `near` named, as the server resolves `from`. */
+	function anchored(at: number) {
+		const asked: unknown[] = [];
+		const ask = async (query: unknown) => {
+			asked.push(query);
+			return { rows: Array.from({ length: 12 }, (_x, i) => at + i), total: 100, offset: at };
+		};
+		return { asked, ask };
+	}
+	const read = (answer: { rows: number[]; total: number; offset: number }) => answer;
+
+	it('reads the place it left until the anchored page lands', () => {
+		const paging = new CardPaging(12);
+		paging.arrive({ from: 'p7', near: 24 });
+
+		expect(paging.asPager(0, 100, 'people').offset).toBe(24);
+		expect(paging.place).toBe(24);
+		expect(paging.query).toEqual({ limit: 12, from: 'p7', near: 24 });
+
+		paging.land(36);
+		expect(paging.place).toBe(36);
+	});
+
+	it('turns the page from the place it reads', () => {
+		const paging = new CardPaging(12);
+		paging.arrive({ from: 'p7', near: 24 });
+
+		paging.step(1, 100);
+
+		expect(paging.query).toEqual({ limit: 12, offset: 36 });
+	});
+
+	it('asks once for an anchored page that lands where it already stood', async () => {
+		const paging = new CardPaging(12);
+		const { asked, ask } = anchored(0);
+		paging.arrive({ from: 'p7', near: 0 });
+		let rows: number[] = [];
+		const page = await paging.fill('q', () => rows, ask, read);
+		rows = page!.rows;
+		paging.land(page!.offset);
+
+		await paging.fill('q', () => rows, ask, read);
+
+		expect(asked).toHaveLength(1);
+	});
+
+	it('still asks on a re-read after the landing has settled', async () => {
+		const paging = new CardPaging(12);
+		const { asked, ask } = anchored(0);
+		paging.arrive({ from: 'p7', near: 0 });
+		let rows: number[] = [];
+		const page = await paging.fill('q', () => rows, ask, read);
+		rows = page!.rows;
+		paging.land(page!.offset);
+		await Promise.resolve();
+
+		await paging.fill('q', () => rows, ask, read);
+
+		expect(asked).toHaveLength(2);
+	});
+
+	it("skips the re-ask a wall's own effect makes as the rows land", async () => {
+		/* A wall's shape: the effect re-runs on the store's `loaded`, and asks unless the rows held
+		   already answer it. */
+		const paging = new CardPaging(12);
+		const { asked, ask } = anchored(0);
+		const store = $state({ rows: [] as number[], loaded: false });
+		paging.arrive({ from: 'p7', near: 0 });
+		const stop = $effect.root(() => {
+			$effect(() => {
+				void paging.offset;
+				void store.loaded;
+				untrack(() => {
+					void paging
+						.fill('q', () => store.rows, ask, read)
+						.then((page) => {
+							if (page === null) return;
+							store.rows = page.rows;
+							store.loaded = true;
+							paging.land(page.offset);
+						});
+				});
+			});
+		});
+		for (let turn = 0; turn < 10; turn += 1) await Promise.resolve();
+		stop();
+
+		expect(asked).toHaveLength(1);
+	});
+});
+
+describe('the box a wall scrolls in', () => {
+	it('is the scroller around it before the scroller has been given its overflow', () => {
+		/* A wall drawn from held rows mounts in the turn its scroller does, a moment before the
+		 * scroller's style lands: measured against the window it would ask for a taller page. */
+		const viewport = document.createElement('div');
+		viewport.setAttribute('data-scroll-area-viewport', '');
+		const wall = document.createElement('div');
+		viewport.append(wall);
+		document.body.append(viewport);
+
+		expect(scrollParent(wall)).toBe(viewport);
+		viewport.remove();
+	});
+
+	it('is the nearest box that scrolls, where no scroller holds it', () => {
+		const box = document.createElement('div');
+		box.style.overflowY = 'auto';
+		const wall = document.createElement('div');
+		box.append(wall);
+		document.body.append(box);
+
+		expect(scrollParent(wall)).toBe(box);
+		box.remove();
 	});
 });

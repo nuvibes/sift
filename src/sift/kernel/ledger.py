@@ -81,6 +81,7 @@ VERBS: Final = frozenset(
         "update_started",
         "library_opened",
         "restarted",
+        "signed_in_outside",
         "recounted",
     }
 )
@@ -175,12 +176,15 @@ class Reversal:
     detail: str
 
 
+# A User removed while their act ran is written as one removed after it: no account, and the
+# actor's id kept, so the act and the work it records still stand.
 _RECORD = (
     "INSERT INTO workbench_decisions"
     " (id, queue, user_id, title, detail, payload, decided_at, reversed_at,"
     " verb, actor_kind, actor_id, object_kind, object_id, object_name, touched,"
     " client_kind, device_id)"
-    " VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+    " VALUES (?, ?, (SELECT id FROM users WHERE id = ?), ?, ?, ?, ?, NULL,"
+    " ?, ?, ?, ?, ?, ?, ?, ?, ?)"
 )
 
 # `OR IGNORE`: a subject handed twice is the same true thing said twice.

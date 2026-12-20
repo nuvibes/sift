@@ -70,3 +70,11 @@ class NotAGuestUser(AuthError):
 
 class MasterKeyCorrupted(AuthError):
     """The password verified but did not open the wrapped key: refuse rather than mint a new one."""
+
+
+class NoMasterKey(AuthError):
+    """This user holds no master key, so there is none of theirs to change."""
+
+
+class MasterKeyShared(AuthError):
+    """A second user holds the key under a password not given: changing it would lock them out."""

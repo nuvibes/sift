@@ -34,10 +34,11 @@ class StrandedSamples:
     noun = "sample"
     nouns = "samples"
     detail = (
-        "A short sample made while you were choosing how much to compress a file. Each one is "
-        "shown for as long as its job is on the Activity screen and never afterwards; these "
-        "belong to jobs that have since been swept. Removing them changes nothing about your files."
+        "A short sample created while you chose how much to compress a file. Each one is shown "
+        "only while its task is on the Activity screen, but these belong to tasks that have since "
+        "been cleared."
     )
+    lost = "Removing them changes nothing about your files."
 
     def __init__(self, resources: Resources) -> None:
         self._resources = resources
@@ -69,6 +70,7 @@ class StrandedSamples:
             name=self.name,
             title=self.title,
             detail=self.detail,
+            lost=self.lost,
             noun=self.noun,
             nouns=self.nouns,
             count=len(stranded),

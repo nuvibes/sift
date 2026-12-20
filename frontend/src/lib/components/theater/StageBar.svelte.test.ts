@@ -82,7 +82,7 @@ it('is reachable again the moment it is not quiet', () => {
 it('is visible immediately on the way up, so the Tab that raises it can enter it', () => {
 	const source = stageBarSource.replace(/\t/g, '');
 	expect(source, 'the bar stayed hidden while it faded in').toContain(
-		'transition:\ntranslate var(--dur-slow) var(--ease),\nopacity var(--dur-slow) var(--ease);\n}'
+		'transition:\ntranslate var(--dur-slow) var(--ease),\nopacity var(--dur-slow) var(--ease),\ninset-inline-start var(--dur-base) var(--ease);\n}'
 	);
 	expect(source).toContain('visibility var(--dur-slow) var(--ease-in);');
 });
@@ -186,4 +186,43 @@ it('tells its caller the widest its contents can grow, inside its own padding an
 	} finally {
 		vi.restoreAllMocks();
 	}
+});
+
+/* Something standing at one end (the Audio player on Theater): the bar keeps it that room plus the
+   gap, off its own widest, and stands that far toward the other end, so the two are centred as one
+   and never overlap. */
+it('keeps the room something standing at one end takes, and moves over by half of it', () => {
+	draw({ aside: 300, asideAt: 'start' });
+	const bar = host.querySelector('.stage-bar') as HTMLElement;
+	expect(bar.style.getPropertyValue('--aside')).toBe('calc(300px + var(--space-3))');
+	expect(bar.classList.contains('aside-start')).toBe(true);
+	const widest = host.querySelector('.widest') as HTMLElement;
+	expect(widest.style.getPropertyValue('--aside')).toBe('calc(300px + var(--space-3))');
+
+	const source = readFileSync(resolve('src/lib/components/theater/StageBar.svelte'), 'utf8');
+	expect(source).toContain('inset-inline-start: calc(50% + var(--shift, 0px));');
+	expect(source).toContain('--shift: calc(var(--aside) / 2);');
+	expect(source).toContain('--shift: calc(var(--aside) / -2);');
+	expect(source).toContain('max-inline-size: calc(100% - var(--space-8) - var(--aside));');
+});
+
+it('keeps no room and stays centred when nothing stands beside it', () => {
+	draw({});
+	const bar = host.querySelector('.stage-bar') as HTMLElement;
+	expect(bar.style.getPropertyValue('--aside')).toBe('0px');
+	expect(bar.className).not.toMatch(/aside-/);
+});
+
+/* Shut, it is no width at all, whatever it measured while it was drawn: something standing at its
+   end goes back to its own place rather than keeping a gap for a bar that is not there. */
+it('says it is no width once it is shut', () => {
+	const props = reactiveProps({
+		open: false,
+		label: 'Wall controls',
+		children: words('controls'),
+		wide: 50
+	});
+	mounted = mount(StageBar, { target: host, props }) as Record<string, unknown>;
+	flushSync();
+	expect(props.wide).toBe(0);
 });

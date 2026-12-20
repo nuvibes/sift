@@ -4,7 +4,7 @@
 	   a copy that can drift from the real one and is looked at instead of it. The place to review
 	   the shell is the shell. */
 
-	import { Button, Scroller, Separator } from '$lib/components/common';
+	import { Button, Scroller, Separator, TargetEdge } from '$lib/components/common';
 	import { carriesALink, readLink } from '$lib/components/common/drag-assign.svelte';
 	import { fetchOnto } from '$lib/library/aimed-drop.svelte';
 	import { capture } from '$lib/capture/capture.svelte';
@@ -13,6 +13,7 @@
 	import Icon from '$lib/components/Icon.svelte';
 	import Logo from '$lib/components/Logo.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
+	import Hint from '$lib/components/common/Hint.svelte';
 	import ContextMenu from '$lib/components/common/ContextMenu.svelte';
 	import ContextMenuItem from '$lib/components/common/ContextMenuItem.svelte';
 	import ContextMenuGroup from '$lib/components/common/ContextMenuGroup.svelte';
@@ -26,6 +27,7 @@
 	import {
 		currentTurboMode,
 		TURBO_MODE_COPY,
+		turboModeHeading,
 		turboModeTip,
 		leafDimmed,
 		pressTurboMode
@@ -388,6 +390,7 @@
 			class:active
 			aria-current={active ? 'page' : undefined}
 			data-rail-row={item.id}
+			data-tip="rail-{item.id}"
 			aria-label={isDownloads
 				? `${item.label}${downloadsActive ? ', downloading' : ''}${DOWNLOAD_STATUS_LABEL[downloadStatus]}${
 						cookiesWanted > 0 ? `, ${cookiesWanted} waiting for cookies` : ''
@@ -436,6 +439,9 @@
 		ondragleave={(event) => linkOut(event, item)}
 		ondrop={(event) => endDrop(event, item)}
 	>
+		{#if takingALink === item.id}
+			<TargetEdge radius="md" layer={1} />
+		{/if}
 		<ContextMenu label="{item.label} row" triggerClass="trigger">
 			{#snippet items()}
 				<!-- What this destination offers (`nav.ts`), first; the arranging below is the same on
@@ -544,7 +550,11 @@
 				<!-- The leaf in eco mode, the bolt for turbo mode (`turbo-mode.ts`); not while arranging. -->
 				{#if turboMode !== null && !rail.editing}
 					<div class="turbo-mode">
-						<Tooltip label={turboModeTip(turboMode)} placement="right">
+						<Hint
+							heading={turboModeHeading(turboMode)}
+							sentence={turboModeTip(turboMode)}
+							placement="right"
+						>
 							<Button
 								tone="ghost"
 								shape="circle"
@@ -556,7 +566,7 @@
 								pressed={turboMode === 'full'}
 								onclick={() => void press()}
 							/>
-						</Tooltip>
+						</Hint>
 					</div>
 				{/if}
 				<Separator class="rail-rule" />
@@ -851,11 +861,9 @@
 		opacity: 0.4;
 	}
 
-	/* A link held over a destination: the window-wide offer at one row's size, as an outline. */
+	/* A link held over a destination: the window-wide offer at one row's size (`TargetEdge`). */
 	.row.taking {
 		border-radius: var(--radius-md);
-		outline: 2px dashed var(--sift-accent);
-		outline-offset: -2px;
 		background: var(--sift-accent-wash);
 	}
 

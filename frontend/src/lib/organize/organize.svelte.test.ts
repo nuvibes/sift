@@ -85,15 +85,15 @@ describe('the held board', () => {
 		/* A merge keeps only the queues already held, so a pile that has just become available
 		   would never appear, and its own page would say no queue has that name. */
 		const queue = (name: string, count: number) => ({ name, count }) as Board['queues'][number];
-		const whole = { queues: [queue('folders', 1), queue('shoots', 2)] };
+		const whole = { queues: [queue('folders', 1), queue('sites', 2)] };
 		mocked.get
 			.mockResolvedValueOnce({ queues: [queue('folders', 1)] })
-			.mockResolvedValueOnce({ queues: [queue('shoots', 2)] })
+			.mockResolvedValueOnce({ queues: [queue('sites', 2)] })
 			.mockResolvedValueOnce(whole);
 		const store = new Held();
 		await store.refresh();
 
-		const after = await store.refreshOnly(['shoots']);
+		const after = await store.refreshOnly(['sites']);
 
 		expect(mocked.get).toHaveBeenLastCalledWith('/workbench');
 		expect(after).toEqual(whole);

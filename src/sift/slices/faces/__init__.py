@@ -93,6 +93,7 @@ from sift.slices.faces.service import (
 from sift.slices.faces.service_box import BoxQuestionRecords
 from sift.slices.faces.service_fingerprints import FingerprintRecords
 from sift.slices.faces.service_learning import RetiredPickRecords
+from sift.slices.faces.service_pack_removal import RemovedPackRecords
 from sift.slices.faces.service_waiting import RemovedFingerprintRecords
 from sift.slices.faces.settings import (
     BUDGET_KEY,
@@ -177,6 +178,7 @@ __all__ = [
     "PileStatus",
     "Recognition",
     "RemovedFingerprintRecords",
+    "RemovedPackRecords",
     "RetiredPickRecords",
     "ScanStatus",
     "SetAsideQueue",

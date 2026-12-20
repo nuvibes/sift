@@ -24,6 +24,7 @@
 	import { runWords, type RunOnRecord } from '$lib/jobs/last-run';
 	import ActionRow from './ActionRow.svelte';
 	import FromStash from './FromStash.svelte';
+	import FolderChoice from './FolderChoice.svelte';
 	import {
 		DUPLICATE_JOB,
 		readDuplicatePlan,
@@ -68,6 +69,8 @@
 	/* What the server is starting on, while this page waits for it. */
 	let switchingTo = $state<string | null>(null);
 	let newName = $state('');
+	/* Where the next library is kept; empty is the libraries folder. */
+	let newFolder = $state('');
 	let importing = $state<File | null>(null);
 	let importName = $state('');
 	/* The library whose delete is being confirmed, by id, and the name typed to confirm it. */
@@ -162,9 +165,13 @@
 		return !one.current && (one.verdict === 'current' || one.verdict === 'older');
 	}
 
+	/* An older library is checked before its update's steps, which takes longer than a start. */
+	let checkingFirst = $state(false);
+
 	/** Wait until a DIFFERENT run of the server answers, then load the page it serves. */
-	async function followTheSwitch(before: string | null, name: string) {
+	async function followTheSwitch(before: string | null, name: string, checking: boolean) {
 		switchingTo = name;
+		checkingFirst = checking;
 		if (await followSwitch(before)) return;
 		switchingTo = null;
 		busy = null;
@@ -188,7 +195,7 @@
 			busy = null;
 			return;
 		}
-		await followTheSwitch(before, name);
+		await followTheSwitch(before, name, answer.checking);
 	}
 
 	function open(one: ServerLibrary) {
@@ -214,7 +221,10 @@
 	function make() {
 		const name = newName.trim();
 		if (name === '') return;
-		void switchBy(MAKE, name, () => api.post<SwitchView>('/libraries', { body: { name } }));
+		const folder = newFolder || undefined;
+		void switchBy(MAKE, name, () =>
+			api.post<SwitchView>('/libraries', { body: { name, ...(folder ? { folder } : {}) } })
+		);
 	}
 
 	const IMPORT = 'import';
@@ -443,7 +453,9 @@
 	{/if}
 
 	{#if switchingTo !== null}
-		<p class="note" role="status">{COPY.starting(switchingTo)}</p>
+		<p class="note" role="status">
+			{checkingFirst ? COPY.checking(switchingTo) : COPY.starting(switchingTo)}
+		</p>
 	{/if}
 
 	{#if server}
@@ -562,7 +574,7 @@
 	{#if server}
 		<!-- Rows, each with its control on the right where every press on the pane is: the name box
 	     and Create for a new library, Duplicate, and the file to import. -->
-		{@const folder = server.folder}
+		{@const folder = newFolder || server.folder}
 		{#snippet createdIn()}{COPY.createdIn}<span class="inline-path">
 				<PathText path={folder} />
 			</span>.{/snippet}
@@ -585,6 +597,20 @@
 				{COPY.create}
 			</Button>
 		</LabelledRow>
+		<FolderChoice
+			entry={{
+				key: 'general.new_library_folder',
+				value: newFolder,
+				label: COPY.where.label,
+				help: COPY.where.help
+			}}
+			value={newFolder}
+			empty={COPY.where.default}
+			reset={COPY.where.reset}
+			title={COPY.where.title}
+			scope="machine"
+			onchange={(chosen) => (newFolder = chosen)}
+		/>
 
 		{#snippet copyState()}<span role="status">{copyStatus}</span>{/snippet}
 		{#snippet copyLast()}<span role="status">
@@ -713,6 +739,7 @@
 		bind:open={asking.value}
 		title={COPY.remove.ask(asked.name)}
 		consequence={COPY.remove.says(asked.name)}
+		more={COPY.remove.more}
 		confirmLabel={COPY.remove.confirm}
 		confirmDisabled={busy !== null || typedName.trim() !== asked.name}
 		onconfirm={() => void deleteNow(asked)}

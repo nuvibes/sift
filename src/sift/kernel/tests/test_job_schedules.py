@@ -184,7 +184,7 @@ def test_identify_runs_as_files_arrive_once_its_switch_is_on() -> None:
 
 def test_every_task_the_plan_names_is_declared_with_a_when() -> None:
     """Scan, Generate, recognition, Smart Search, music fingerprints, duplicates, suggestions,
-    shoots, the stash-box lookups, the backup, the two clean-ups and the update check."""
+    the stash-box lookups, the backup, the two clean-ups and the update check."""
     expected = {
         "scan",
         "generate",
@@ -194,7 +194,6 @@ def test_every_task_the_plan_names_is_declared_with_a_when() -> None:
         "music",
         "duplicates",
         "suggestions",
-        "shoots",
         "enrichment",
         "backup",
         "quarantine-prune",
@@ -235,10 +234,15 @@ def test_the_three_stages_name_their_press_and_every_other_task_says_run_now() -
 
 
 def test_upkeep_nobody_times_is_on_no_pane_and_still_has_its_when() -> None:
-    """The two prunes and the update check keep a When at its default and run on it; they are
-    left out of what a pane draws."""
+    """The prunes and the update check keep a When at its default and run on it; they are left
+    out of what a pane draws."""
     unshown = {task.id for task in registered_schedules().values() if not task.shown}
-    assert unshown == {"quarantine-prune", "search-records-prune", "update-check"}
+    assert unshown == {
+        "quarantine-prune",
+        "search-records-prune",
+        "unplayed-copies",
+        "update-check",
+    }
     assert not unshown & set(shown_schedules())
     for task_id in unshown:
         assert get_registered(when_key(task_id)) is not None, task_id

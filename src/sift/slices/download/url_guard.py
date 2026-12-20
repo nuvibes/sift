@@ -10,17 +10,21 @@ import socket
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import NoReturn
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import urljoin
 
 import aiohttp
 
 from sift.kernel.log import get_logger, hashed, security_event
 from sift.kernel.paths import PathEscape, confine
-from sift.kernel.public_net import address_is_public, literal_address
+from sift.kernel.public_net import (
+    SAFE_SCHEMES,
+    UrlRejected,
+    address_is_public,
+    named_here,
+    refusal_of,
+)
 
 log = get_logger(__name__)
-
-SAFE_SCHEMES = frozenset({"http", "https"})
 
 #: A longer chain is broken or trying to exhaust the check.
 MAX_REDIRECT_HOPS = 10
@@ -30,14 +34,6 @@ _REDIRECT_TIMEOUT = aiohttp.ClientTimeout(total=10.0)
 _REDIRECT_STATUSES = frozenset({301, 302, 303, 307, 308})
 
 Follower = Callable[[str], Awaitable[str | None]]
-
-
-class UrlRejected(Exception):
-    """A URL may not be fetched; the message names no address, `reason` is a stable code."""
-
-    def __init__(self, message: str, *, reason: str) -> None:
-        super().__init__(message)
-        self.reason = reason
 
 
 class LookupFailedForNow(Exception):
@@ -93,33 +89,27 @@ def _resolve(host: str) -> list[str]:
     return [str(info[4][0]) for info in infos]
 
 
-def _check_address(url: str, *, here: bool = True) -> None:
-    """Check a URL's scheme and every address its host offers; not `here`, only literal ones."""
-    parts = urlsplit(url)
-    scheme = parts.scheme.lower()
-    if scheme not in SAFE_SCHEMES:
-        _refuse(url, "scheme", "Sift downloads only http and https links.")
-
-    host = parts.hostname
-    if not host:
-        _refuse(url, "no_host", "That doesn't look like a web address.")
-
-    for address in _resolve(host) if here else _named_here(host):
-        if not address_is_public(address):
-            _refuse(
-                url,
-                "private_address",
-                "That link points to a private or local address, which Sift can't download.",
-            )
+#: What a download refusal says, by `UrlRejected.reason`.
+_REFUSED = {
+    "scheme": "Sift downloads only http and https links.",
+    "no_host": "That doesn't look like a web address.",
+    "private_address": "That link points to a private or local address, which Sift can't download.",
+}
 
 
-def _named_here(host: str) -> list[str]:
-    """The address a host names without asking a resolver, the way the tool proxy reads it."""
-    literal = literal_address(host)
-    if literal is not None:
-        return [str(literal)]
-    name = host.rstrip(".").lower()
-    return ["127.0.0.1"] if name == "localhost" or name.endswith(".localhost") else []
+def _check_address(url: str, *, here: bool = True) -> tuple[str, ...]:
+    """Check a URL's scheme and every address its host offers; not `here`, only literal ones.
+    Returns the addresses looked up here and passed, for the fetch to connect to and no other."""
+    passed: list[str] = []
+
+    def offered(host: str) -> list[str]:
+        passed.extend(_resolve(host))
+        return passed
+
+    reason = refusal_of(url, offered if here else named_here)
+    if reason is not None:
+        _refuse(url, reason, _REFUSED[reason])
+    return tuple(dict.fromkeys(passed))
 
 
 def _refuse(url: str, reason: str, message: str) -> NoReturn:
@@ -157,18 +147,18 @@ async def guard_url(
     _refuse(url, "too_many_redirects", "That link redirects too many times to be downloaded.")
 
 
-def check_url(url: str, *, here: bool = True) -> None:
-    """Refuse a URL by scheme and resolved address, for a caller that never follows redirects.
+def check_url(url: str, *, here: bool = True) -> tuple[str, ...]:
+    """Refuse a URL by scheme and resolved address, for a caller that never follows redirects, and
+    return the addresses it looked up and passed (none through a tunnel, which resolves the name).
     Blocking where it resolves: from the event loop, `vet_url`."""
-    _check_address(url, here=here)
+    return _check_address(url, here=here)
 
 
-async def vet_url(url: str, *, here: bool = True) -> None:
+async def vet_url(url: str, *, here: bool = True) -> tuple[str, ...]:
     """`check_url` on a thread, so a resolver that is not answering never holds the event loop."""
     if here:
-        await asyncio.to_thread(_check_address, url, here=here)
-    else:
-        _check_address(url, here=here)
+        return await asyncio.to_thread(_check_address, url, here=here)
+    return _check_address(url, here=here)
 
 
 def confine_to(root: Path, candidate: Path) -> Path:

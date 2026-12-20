@@ -9,13 +9,22 @@ templates, every value bound, one conjunct under fixed permission rules.
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from datetime import date
 
-from sift.kernel.access.filter_parts import AGE_YEARS, HEIGHT_BAND, ConstraintError, guest_shelf
+from sift.kernel.access.filter_parts import (
+    AGE_YEARS,
+    ASKED_BANDS,
+    HEIGHT_BAND,
+    ConstraintError,
+    guest_shelf,
+)
 from sift.kernel.access.sites import SITE_CONCEALED
 from sift.kernel.access.viewer import Viewer, reveals_existence
 from sift.kernel.content.library import MAX_NAME_LENGTH
+from sift.kernel.when import day_bounds
 
 
 @dataclass(frozen=True, slots=True)
@@ -31,6 +40,8 @@ class EntityFacet:
     narrow: str
     joins: str = ""
     label: str | None = None
+    #: Values are codes the client names (a country), so its box sends the codes it matched.
+    coded: bool = False
 
     def __post_init__(self) -> None:
         if self.narrow.count("{}") != 1:
@@ -38,11 +49,12 @@ class EntityFacet:
 
 
 # `noqa: S608` below: a column or table named at the call site is spliced, never a value.
-def _word(column: str) -> EntityFacet:
+def _word(column: str, *, coded: bool = False) -> EntityFacet:
     """A stash-box word, folded so `BLONDE` from a box and `Blonde` typed in are one row."""
     return EntityFacet(
         value=f"UPPER({column})",
         narrow=f"UPPER({column}) IN (SELECT UPPER(value) FROM json_each({{}}))",  # noqa: S608
+        coded=coded,
     )
 
 
@@ -141,6 +153,44 @@ def _own_tags(table: str, key: str, alias: str) -> EntityFacet:
     )
 
 
+def _usernames(column: str, alias: str) -> EntityFacet:
+    """Whether the thing has a username this viewer is shown: one on a file they may see, under a
+    Site the vault is not holding back. Binds what `tag_seen` binds."""
+    return _presence(
+        f"EXISTS (SELECT 1 FROM usernames fxu WHERE fxu.{column} = {alias}.id"  # noqa: S608
+        " AND (:reveal_named = 1 OR NOT " + SITE_CONCEALED.format(site="fxu.site_id") + ")"
+        " AND (:is_admin = 1 OR EXISTS (SELECT 1 FROM viewer_entity_counts fxue"
+        " WHERE fxue.user_id = :viewer AND fxue.kind = 'username' AND fxue.object_id = fxu.id"
+        " AND fxue.permitted - CASE WHEN :reveal = 1 THEN 0 ELSE fxue.concealed END > 0)))"
+    )
+
+
+def _favorite(table: str, key: str, alias: str) -> EntityFacet:
+    """Whether this viewer hearted the thing; another User's heart is theirs."""
+    return _presence(
+        f"EXISTS (SELECT 1 FROM {table} fxf WHERE fxf.{key} = {alias}.id"  # noqa: S608
+        " AND fxf.user_id = :viewer AND fxf.favorite = 1)"
+    )
+
+
+def _rating(table: str, key: str, alias: str) -> EntityFacet:
+    """This viewer's stars, one row per rating given, as the file wall's Rating column."""
+    return EntityFacet(
+        value="CAST(fxr.rating AS TEXT)",
+        joins=f"\n  LEFT JOIN {table} fxr ON fxr.{key} = {alias}.id AND fxr.user_id = :viewer",
+        narrow=(
+            f"EXISTS (SELECT 1 FROM {table} nr WHERE nr.{key} = {alias}.id"  # noqa: S608
+            " AND nr.user_id = :viewer AND CAST(nr.rating AS TEXT) IN"
+            " (SELECT value FROM json_each({})))"
+        ),
+    )
+
+
+def _opinions(table: str, key: str, alias: str) -> dict[str, EntityFacet]:
+    """The two columns every wall shares with the file wall, read from the viewer's own row."""
+    return {"rating": _rating(table, key, alias), "fav": _favorite(table, key, alias)}
+
+
 def _linked(table: str, key: str, alias: str) -> EntityFacet:
     """Whether a stash-box is attached; its link tables exist on every install."""
     return _presence(f"EXISTS (SELECT 1 FROM {table} fxl WHERE fxl.{key} = {alias}.id)")  # noqa: S608
@@ -151,6 +201,21 @@ DISAGREEING = "disagreeing"
 
 #: The one facet whose values are NOT in the database. See `_disagrees`.
 DISAGREES = "disagrees"
+
+
+def _asked(table: str, key: str, alias: str) -> EntityFacet:
+    """When a box was last read for this row, in the file wall's bands. No `never` or `local`:
+    a row no box knows has no link to date, and nothing keeps a row from the boxes."""
+
+    def band(link: str) -> str:
+        return (
+            f"(SELECT CASE WHEN MAX({link}.fetched_at) IS NULL THEN NULL"  # noqa: S608
+            + ASKED_BANDS.format(at=f"MAX({link}.fetched_at)")
+            + f" FROM {table} {link} WHERE {link}.{key} = {alias}.id)"
+        )
+
+    narrow = band("nk") + " IN (SELECT value FROM json_each({}))"  # noqa: S608
+    return EntityFacet(value=band("fxk"), narrow=narrow)
 
 
 def _disagrees(alias: str) -> EntityFacet:
@@ -278,7 +343,7 @@ ENTITY_FACETS: dict[str, dict[str, EntityFacet]] = {
         "eye_color": _word("p.eye_color"),
         "ethnicity": _word("p.ethnicity"),
         # The ISO code; the client names the country in the reader's language.
-        "country": _word("p.country"),
+        "country": _word("p.country", coded=True),
         "breast_type": _word("p.breast_type"),
         "height_cm": _band(HEIGHT_BAND.format(col="p.height_cm")),
         "age": _age(AGE_YEARS.format(col="p.birth_date")),
@@ -288,10 +353,13 @@ ENTITY_FACETS: dict[str, dict[str, EntityFacet]] = {
         "tags": _own_tags("person_tags", "person_id", "p"),
         "linked": _linked("person_stash_box_links", "person_id", "p"),
         "enriched": _enriched_by_box("person_stash_box_links", "person_id", "p"),
+        "enrichment": _asked("person_stash_box_links", "person_id", "p"),
         "created": _created_by("p"),
         DISAGREES: _disagrees("p"),
         "cover": _cover("p"),
         "sharing": _sharing("person", "p"),
+        "usernames": _usernames("person_id", "p"),
+        **_opinions("person_user_state", "person_id", "p"),
     },
     "site": {
         # No `kind` facet: nothing fills it. `parent` is the network, by id with its name.
@@ -308,11 +376,13 @@ ENTITY_FACETS: dict[str, dict[str, EntityFacet]] = {
         "tags": _own_tags("site_tags", "site_id", "pl"),
         "linked": _linked("site_stash_box_links", "site_id", "pl"),
         "enriched": _enriched_by_box("site_stash_box_links", "site_id", "pl"),
+        "enrichment": _asked("site_stash_box_links", "site_id", "pl"),
         "created": _created_by("pl"),
         DISAGREES: _disagrees("pl"),
-        "usernames": _presence("EXISTS (SELECT 1 FROM usernames fxac WHERE fxac.site_id = pl.id)"),
+        "usernames": _usernames("site_id", "pl"),
         "cover": _cover("pl"),
         "sharing": _sharing("site", "pl"),
+        **_opinions("site_user_state", "site_id", "pl"),
     },
     "tag": {
         # The tag this one is filed under; a hidden parent is no value.
@@ -329,10 +399,12 @@ ENTITY_FACETS: dict[str, dict[str, EntityFacet]] = {
         "category": _word("t.category"),
         "linked": _linked("tag_stash_box_links", "tag_id", "t"),
         "enriched": _enriched_by_box("tag_stash_box_links", "tag_id", "t"),
+        "enrichment": _asked("tag_stash_box_links", "tag_id", "t"),
         "created": _created_by("t"),
         DISAGREES: _disagrees("t"),
         "cover": _cover("t"),
         "sharing": _sharing("tag", "t"),
+        **_opinions("tag_user_state", "tag_id", "t"),
     },
     "collection": {
         "mine": _whose("c"),
@@ -340,12 +412,14 @@ ENTITY_FACETS: dict[str, dict[str, EntityFacet]] = {
         "cover": _cover("c"),
         "created": _created_by("c", boxes=False),
         "sharing": _sharing("collection", "c"),
+        **_opinions("collection_user_state", "collection_id", "c"),
     },
     "photo_set": {
         "tags": _own_tags("photo_set_tags", "photo_set_id", "ps"),
         "cover": _cover("ps"),
         "created": _created_by("ps", boxes=False),
         "sharing": _sharing("photo_set", "ps"),
+        **_opinions("photo_set_user_state", "photo_set_id", "ps"),
     },
     # A song's artists by id, which a filter keeps when a name is corrected.
     "song": {
@@ -364,8 +438,58 @@ ENTITY_FACETS: dict[str, dict[str, EntityFacet]] = {
         "cover": _cover("sg"),
         "created": _created_by("sg", boxes=False),
         "sharing": _sharing("song", "sg"),
+        **_opinions("song_user_state", "song_id", "sg"),
     },
 }
+
+
+#: The spans a wall is narrowed by and never counted along, as the file wall's `added:`: the
+#: column holding the time, written in the wall's alias.
+ENTITY_SPANS: dict[str, dict[str, str]] = {
+    "person": {"added": "p.created_at"},
+    "site": {"added": "pl.created_at"},
+    "tag": {"added": "t.created_at"},
+    "collection": {"added": "c.created_at"},
+    "photo_set": {"added": "ps.created_at"},
+    "song": {"added": "sg.created_at"},
+}
+
+#: A day as the calendar writes it; a span is one day, or two joined by `..` with either open.
+_DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
+
+#: What an unreadable span reads as: a range nothing falls in, as the file wall's filter does.
+_NO_SPAN = "[1, 0]"
+
+
+def day_span(text: str) -> str:
+    """A span of whole days on the server's clock as `[first second, last second]`, an open end
+    as null."""
+    start, dots, end = text.strip().partition("..")
+    if not dots:
+        end = start
+    if not (start or end) or any(one and not _DAY.fullmatch(one) for one in (start, end)):
+        return _NO_SPAN
+    try:
+        low = day_bounds(date.fromisoformat(start))[0] if start else None
+        high = day_bounds(date.fromisoformat(end))[1] - 1 if end else None
+    except ValueError:
+        return _NO_SPAN
+    return json.dumps([low, high])
+
+
+def _within(column: str) -> str:
+    """A span narrowing: the time falls in any of the bound spans; a row with none falls in none."""
+    return (
+        "EXISTS (SELECT 1 FROM json_each({}) nv WHERE"  # noqa: S608
+        f" {column} >= COALESCE(json_extract(nv.value, '$[0]'), {column})"
+        f" AND {column} <= COALESCE(json_extract(nv.value, '$[1]'), {column}))"
+    )
+
+
+def _narrow(subject: str, key: str) -> str:
+    """The one template a wall's key narrows by, a counted dimension's or a span's."""
+    facet = ENTITY_FACETS[subject].get(key)
+    return facet.narrow if facet is not None else _within(ENTITY_SPANS[subject][key])
 
 
 #: Admin-only facets, as `ADMIN_FACETS` on the wall of files; settling what a box wrote is an
@@ -376,12 +500,26 @@ ADMIN_ENTITY_FACETS = frozenset({"sharing", DISAGREES})
 ENTITY_MATCH_LENGTH = MAX_NAME_LENGTH
 
 
-def entity_askable(subject: str, facet: str, *, is_admin: bool, match: str | None) -> bool:
-    """Whether a wall's facet may be asked: declared, an admin's only for an admin, and searched
-    by name (`match`) only where its values are named (`label`)."""
+#: The most codes a box may send: more than there are countries.
+ENTITY_AMONG_MOST = 300
+
+
+def entity_askable(
+    subject: str,
+    facet: str,
+    *,
+    is_admin: bool,
+    match: str | None,
+    among: Sequence[str] | None = None,
+) -> bool:
+    """Whether a wall's facet may be asked: declared, an admin's only for an admin, searched by
+    name (`match`) only where its values are named (`label`), and by codes (`among`) only where
+    its values are codes, never both at once."""
     declared = ENTITY_FACETS[subject].get(facet)
     if declared is None or (facet in ADMIN_ENTITY_FACETS and not is_admin):
         return False
+    if among is not None:
+        return match is None and declared.coded and len(among) <= ENTITY_AMONG_MOST
     return match is None or declared.label is not None
 
 
@@ -413,10 +551,11 @@ class EntityNarrowing:
         facets = ENTITY_FACETS.get(subject)
         if facets is None:
             raise ConstraintError(f"{subject!r} is not a wall of things")
+        spans = ENTITY_SPANS[subject]
         chosen: list[tuple[str, tuple[str, ...]]] = []
         refused: list[tuple[str, tuple[str, ...]]] = []
         impossible = False
-        for key in facets:
+        for key in (*facets, *spans):
             values = picks.get(key)
             if not values:
                 continue
@@ -425,15 +564,13 @@ class EntityNarrowing:
                 continue
             if key == DISAGREES and disagreeing is None:
                 raise ConstraintError("a disagreement pick needs the records that disagree")
-            read = [read_pick(one) for one in values]
-            wanted = [name for refused, name in read if not refused]
-            unwanted = [name for refused, name in read if refused]
+            wanted, unwanted = _sides(values, span=key in spans)
             if wanted:
-                chosen.append((key, tuple(sorted(dict.fromkeys(wanted)))))
+                chosen.append((key, wanted))
             if unwanted:
-                refused.append((key, tuple(sorted(dict.fromkeys(unwanted)))))
+                refused.append((key, unwanted))
         for key in picks:
-            if key not in facets:
+            if key not in facets and key not in spans:
                 raise ConstraintError(f"{key!r} is not a facet of {subject}")
         return cls(
             subject=subject,
@@ -453,16 +590,26 @@ class EntityNarrowing:
         for index, (key, values) in enumerate(self.picks):
             name = f"e{index}"
             bound[name] = json.dumps(list(values))
-            parts.append("(" + ENTITY_FACETS[self.subject][key].narrow.format(f":{name}") + ")")
+            parts.append("(" + _narrow(self.subject, key).format(f":{name}") + ")")
         for index, (key, values) in enumerate(self.refused):
             name = f"x{index}"
             bound[name] = json.dumps(list(values))
             # COALESCE: a row with no value is not a refused value, and NOT NULL would drop it.
-            matched = ENTITY_FACETS[self.subject][key].narrow.format(f":{name}")
+            matched = _narrow(self.subject, key).format(f":{name}")
             parts.append(f"NOT COALESCE(({matched}), 0)")
         if not parts:
             return "1", bound
         return " AND ".join(parts), bound
+
+
+def _sides(values: Sequence[str], *, span: bool) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """A key's values as (wanted, refused), each once and in order; a span's read as seconds."""
+    read = [read_pick(one) for one in values]
+    if span:
+        read = [(refused, day_span(name)) for refused, name in read]
+    wanted = [name for refused, name in read if not refused]
+    unwanted = [name for refused, name in read if refused]
+    return tuple(sorted(dict.fromkeys(wanted))), tuple(sorted(dict.fromkeys(unwanted)))
 
 
 def is_refusal(value: str) -> bool:

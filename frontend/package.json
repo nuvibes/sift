@@ -6,7 +6,7 @@
 	"repository": "github:nuvibes/sift",
 	"scripts": {
 		"dev": "npm run fonts && npm run docs && vite dev",
-		"build": "npm run fonts && npm run docs && vite build && node scripts/mark_build.js",
+		"build": "npm run fonts && npm run docs && vite build && node scripts/check_one_build.js && node scripts/mark_build.js",
 		"build:ifstale": "node scripts/build_if_stale.js",
 		"preview": "vite preview",
 		"prepare": "(svelte-kit sync || echo '') && npm run fonts && npm run docs",

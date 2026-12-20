@@ -9,7 +9,7 @@ from typing import Final
 from sift.kernel.access import Viewer
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, telling
-from sift.kernel.db import Database
+from sift.kernel.db import Connection, Database
 from sift.kernel.hardware import machine_name
 from sift.kernel.ledger import Actor, record_event
 from sift.kernel.vocabulary import Subject
@@ -41,12 +41,19 @@ async def record_act(
     database: Database, viewer: Viewer, verb: str, device: str | None, **more: str
 ) -> None:
     """Write one act on the computer running Sift into History, told to every admin."""
-    machine = machine_name()
     async with telling(database, EVERY_ADMIN, About.LIBRARY) as connection:
-        await record_event(
-            connection,
-            actor=Actor.user(viewer.id),
-            verb=verb,
-            subject=Subject(kind="computer", id=machine or UNNAMED, name=machine),
-            payload=act_payload(device, machine, **more),
-        )
+        await record_act_on(connection, viewer.id, verb, device, **more)
+
+
+async def record_act_on(
+    connection: Connection, user_id: str, verb: str, device: str | None, **more: str
+) -> None:
+    """The same line on the caller's own write; the caller tells whoever draws History."""
+    machine = machine_name()
+    await record_event(
+        connection,
+        actor=Actor.user(user_id),
+        verb=verb,
+        subject=Subject(kind="computer", id=machine or UNNAMED, name=machine),
+        payload=act_payload(device, machine, **more),
+    )

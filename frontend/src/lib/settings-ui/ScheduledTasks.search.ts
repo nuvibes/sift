@@ -59,17 +59,20 @@ export const COPY = {
 		dryReport: 'What the dry run found',
 		lastDryFailed: (when: string) => `Dry run failed ${when}`,
 		mixed: 'Mixed',
-		off: (title: string) => `${title} is off.`,
+		off: 'Turned off.',
 		turnOn: 'Turn it on under',
-		lastRan: (when: string) => `Last finished ${when}`,
-		/* A run open now, on the In progress chip: from its first task until a little after its last. */
-		runningNow: 'Running now',
+		/* A task whose schedule is another pane's: the row says where, before the link. */
+		setOn: 'Change when it runs on',
+		/* With how long it took where that is known, as Activity's Other tasks say it. */
+		lastRan: (when: string, took: string | null) =>
+			took ? `Last finished ${when}, ${took}` : `Last finished ${when}`,
 		lastFailed: (when: string) => `Last run failed ${when}`,
 		lastCanceled: (when: string) => `Last run canceled ${when}`,
 		next: (when: string) => `Next ${when}`,
-		/* The count says what it counts: "3 files waiting", "1 run waiting". */
-		waiting: (n: number, unit: string) => `${counted(n)} ${unit} waiting`,
-		held: (n: number, unit: string) => `${counted(n)} ${unit} waiting for quiet hours`,
+		/* The count says what it counts: "3 files queued", "1 run queued". */
+		waiting: (n: number, unit: string) => `${counted(n)} ${unit} queued`,
+		held: (n: number, unit: string) =>
+			`${counted(n)} ${unit} queued \u2014 runs during quiet hours`,
 		said: (exact: string, said: string) => `${exact}. ${said}`,
 		started: 'Started. Follow it in',
 		/* A press on work somebody paused queues it, and it waits for their Resume: the lead of a
@@ -77,9 +80,9 @@ export const COPY = {
 		paused: "Queued, but it's paused. It starts when you resume it in",
 		/* The upkeep Activity does not list (the backup): its run is read on its own row. */
 		startedHere: 'Started. How it went shows on this row when it ends.',
-		nothingToDo: "There's nothing to run for this task right now.",
-		startsAt: (at: string) => `Queued for quiet hours. It starts at ${at}.`,
-		startsNow: 'Queued for quiet hours, which are on now.',
+		nothingToDo: 'This task is up to date.',
+		startsAt: (at: string) => `Queued \u2014 runs during quiet hours, which begin at ${at}.`,
+		startsNow: 'Queued \u2014 runs during quiet hours, which are on now.',
 		cannotLoad: "Couldn't load this task.",
 		cannotRun: "Couldn't start the task. Check that Sift is still running."
 	}

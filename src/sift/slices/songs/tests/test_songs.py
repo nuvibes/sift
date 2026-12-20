@@ -167,7 +167,12 @@ def test_merging_songs_moves_their_files_and_keeps_the_recording(
     blue = named_by_acoustid(client, clips.first, "Blue", "rec-1")
     client.post(f"/api/songs/{typed}/files", json={"asset_ids": [clips.second]})
     weighed = client.post("/api/songs/weigh-merge", json={"into": typed, "songs": [blue]})
-    assert weighed.json() == {"into_name": "Blue (typed)", "from_names": ["Blue"], "files": 1}
+    assert weighed.json() == {
+        "into_name": "Blue (typed)",
+        "from_names": ["Blue"],
+        "files": 1,
+        "job_id": None,
+    }
     merged = client.post("/api/songs/merge", json={"into": typed, "songs": [typed, blue]})
     assert merged.status_code == 200, merged.text
     assert client.get(f"/api/songs/{blue}").status_code == 404

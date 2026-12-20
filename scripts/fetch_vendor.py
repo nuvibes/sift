@@ -41,6 +41,12 @@ MIRROR = "https://github.com/nuvibes/sift/releases/download/vendor-archives/"
 #: module it is built from, and the wheel compiles two libraries.
 RECIPE_TIMEOUT_S = 3600
 
+#: A file or folder is written under its name plus this, then renamed into place, so a program
+#: started during a fetch finds the old release or the new one whole, never a file being written.
+STAGED = ".fetching"
+#: Where a program folder is moved while its replacement is renamed in.
+ASIDE = ".replaced"
+
 
 def digest(path: Path) -> str:
     h = hashlib.sha256()
@@ -59,8 +65,7 @@ def fetch(url: str, dest: Path, expected: str) -> None:
     seed = os.environ.get("VENDOR_SEED")
     if not dest.exists() and seed and (Path(seed) / dest.name).is_file():
         print(f"    seeded  {dest.name}")
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(Path(seed) / dest.name, dest)
+        copy_whole(Path(seed) / dest.name, dest)
     if dest.exists():
         got = digest(dest)
         if got == expected:
@@ -141,6 +146,44 @@ def _members(archive: Path):
     return zipped, zipped.namelist(), zipped.open
 
 
+def copy_whole(src: Path, dest: Path) -> None:
+    """Copy beside `dest`, then rename over it."""
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    staged = dest.with_name(dest.name + STAGED)
+    try:
+        shutil.copyfile(src, staged)
+        swap_in([(staged, dest)])
+    finally:
+        staged.unlink(missing_ok=True)
+
+
+def swap_in(staged: list[tuple[Path, Path]]) -> None:
+    """Rename each written file over its destination, all together once every one is written."""
+    for done, (written, dest) in enumerate(staged):
+        try:
+            written.replace(dest)
+        except OSError as exc:
+            before = ", ".join(_shown(one) for _, one in staged[:done])
+            raise SystemExit(
+                f"\n  in use, so {_shown(dest)} was not replaced ({exc.strerror})"
+                + (f"; already replaced: {before}" if before else "")
+                + "\n  Stop every Sift running from this folder, then fetch again.\n"
+            ) from None
+
+
+def _shown(path: Path) -> str:
+    return path.relative_to(VENDOR).as_posix() if path.is_relative_to(VENDOR) else path.name
+
+
+def clear_leftovers() -> None:
+    """What a fetch stopped part way left staged or aside: vendor/bin ships as it is on disk."""
+    for path in sorted(VENDOR.rglob(f"*{STAGED}")) + sorted(VENDOR.rglob(f"*{ASIDE}")):
+        if path.is_dir():
+            shutil.rmtree(path)
+        elif path.exists():
+            path.unlink()
+
+
 def refuse_while_in_use(*, checking_only: bool) -> None:
     """Stop before anything is replaced while a program in vendor/ is running: Windows will not
     open one for writing, and a fetch stopped part way leaves a mixture of two releases."""
@@ -164,22 +207,39 @@ def refuse_while_in_use(*, checking_only: bool) -> None:
 def unpack(archive: Path, mapping: dict[str, str]) -> None:
     """Pull named members out by pattern; a destination ending in `/` takes every match."""
     bundle, names, open_member = _members(archive)
-    with bundle:
-        for dest_rel, pattern in mapping.items():
-            hits = [n for n in names if fnmatch.fnmatch(n, pattern)]
-            if not hits:
-                raise SystemExit(f"\n  {archive.name} contains nothing matching {pattern!r}\n")
-            many = dest_rel.endswith("/")
-            if len(hits) > 1 and not many:
-                raise SystemExit(f"\n  {pattern!r} is ambiguous in {archive.name}: {hits[:5]}\n")
-            for hit in sorted(hits):
-                # `PurePosixPath(...).name` and never the member's path: an archive can name a member
-                # `../../anything`, and joining that onto the destination writes outside it.
-                dest = VENDOR / dest_rel / PurePosixPath(hit).name if many else VENDOR / dest_rel
-                dest.parent.mkdir(parents=True, exist_ok=True)
-                with open_member(hit) as src, dest.open("wb") as fh:
-                    shutil.copyfileobj(src, fh)
-                print(f"    -> {dest.relative_to(VENDOR).as_posix()}")
+    staged: list[tuple[Path, Path]] = []
+    try:
+        with bundle:
+            for dest_rel, pattern in mapping.items():
+                hits = [n for n in names if fnmatch.fnmatch(n, pattern)]
+                if not hits:
+                    raise SystemExit(f"\n  {archive.name} contains nothing matching {pattern!r}\n")
+                many = dest_rel.endswith("/")
+                if len(hits) > 1 and not many:
+                    raise SystemExit(
+                        f"\n  {pattern!r} is ambiguous in {archive.name}: {hits[:5]}\n"
+                    )
+                for hit in sorted(hits):
+                    # `PurePosixPath(...).name`, never the member's path: an archive can name a
+                    # member `../../anything`, and joining that onto the destination escapes it.
+                    dest = (
+                        VENDOR / dest_rel / PurePosixPath(hit).name if many else VENDOR / dest_rel
+                    )
+                    staged.append((_write_beside(open_member, hit, dest), dest))
+        swap_in(staged)
+    finally:
+        for written, _ in staged:
+            written.unlink(missing_ok=True)
+    for _, dest in staged:
+        print(f"    -> {_shown(dest)}")
+
+
+def _write_beside(open_member: Any, member: str, dest: Path) -> Path:
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    staged = dest.with_name(dest.name + STAGED)
+    with open_member(member) as src, staged.open("wb") as fh:
+        shutil.copyfileobj(src, fh)
+    return staged
 
 
 def unpack_tree(archive: Path, mapping: dict[str, str]) -> None:
@@ -203,14 +263,37 @@ def unpack_tree(archive: Path, mapping: dict[str, str]) -> None:
                     raise SystemExit(f"\n  {archive.name} member {hit!r} is not a plain path\n")
                 laid_out.append((hit, parts))
             root = VENDOR / dest_rel
-            if root.exists():
-                shutil.rmtree(root)
-            for hit, parts in laid_out:
-                dest = root.joinpath(*parts)
-                dest.parent.mkdir(parents=True, exist_ok=True)
-                with open_member(hit) as src, dest.open("wb") as fh:
-                    shutil.copyfileobj(src, fh)
-            print(f"    -> {root.relative_to(VENDOR).as_posix()}/  ({len(hits)} files)")
+            staging = root.with_name(root.name + STAGED)
+            try:
+                for hit, parts in laid_out:
+                    dest = staging.joinpath(*parts)
+                    dest.parent.mkdir(parents=True, exist_ok=True)
+                    with open_member(hit) as src, dest.open("wb") as fh:
+                        shutil.copyfileobj(src, fh)
+                _swap_folder(staging, root)
+            finally:
+                if staging.exists():
+                    shutil.rmtree(staging)
+            print(f"    -> {_shown(root)}/  ({len(hits)} files)")
+
+
+def _swap_folder(staging: Path, root: Path) -> None:
+    """The old folder aside, the new one in its place, then the old one gone: a folder that a
+    running program holds a file of cannot be moved, and the fetch stops with the old one in place."""
+    aside = root.with_name(root.name + ASIDE)
+    try:
+        if root.exists():
+            root.rename(aside)
+        staging.rename(root)
+    except OSError as exc:
+        if aside.exists() and not root.exists():
+            aside.rename(root)
+        raise SystemExit(
+            f"\n  in use, so {_shown(root)} was not replaced ({exc.strerror})\n"
+            "  Stop every Sift running from this folder, then fetch again.\n"
+        ) from None
+    if aside.exists():
+        shutil.rmtree(aside)
 
 
 def check_ytdlp_finds_its_partners(ffmpeg_version: str | None) -> None:
@@ -341,8 +424,7 @@ def check_wheel(
         # A seed is a copy of the pinned wheel, so any other is passed over and the recipe builds.
         if digest(seeded) == wheel["sha256"]:
             print(f"    seeded  {path.name}")
-            path.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(seeded, path)
+            copy_whole(seeded, path)
         else:
             print(f"    seeded copy has the WRONG hash, not used  {path.name}")
     if not path.is_file() and build_missing and not verify_only:
@@ -374,11 +456,10 @@ def check_wheel(
         # The recipe and the files it reads ship beside the sources: the scripts that control
         # compilation are part of the source a library under the LGPL travels with.
         dest = VENDOR / "bin" / "sources" / recipe.name
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(recipe, dest)
+        copy_whole(recipe, dest)
         inputs = wheel.get("recipe_inputs")
         for one in inputs if isinstance(inputs, list) else []:
-            shutil.copyfile(ROOT / str(one), dest.parent / Path(str(one)).name)
+            copy_whole(ROOT / str(one), dest.parent / Path(str(one)).name)
         print(f"    -> {dest.relative_to(VENDOR).as_posix()}")
 
 
@@ -448,6 +529,8 @@ def main() -> int:
         ap.error("--verify-only checks what is here and builds nothing")
 
     refuse_while_in_use(checking_only=args.verify_only)
+    if not args.verify_only:
+        clear_leftovers()
     manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
     for tool in manifest["tools"]:
         _one_tool(tool, verify_only=args.verify_only)
@@ -470,6 +553,8 @@ def main() -> int:
             by_contents=args.wheel_by_contents,
         )
 
+    fetch_cpp_runtime(manifest.get("cpp_runtime"), verify_only=args.verify_only)
+
     if not args.verify_only:
         pinned = {tool["name"]: tool["version"] for tool in manifest["tools"]}
         check_ytdlp_finds_its_partners(pinned.get("ffmpeg"))
@@ -483,11 +568,8 @@ def _one_tool(tool: dict[str, Any], *, verify_only: bool) -> None:
     print(f"\n{tool['name']} {tool['version']}")
     archive = CACHE / tool["archive"]
     if verify_only:
-        if not archive.exists():
-            print(f"    MISSING from the cache: {archive.name}")
+        if not _cached(archive, tool["sha256"]):
             return
-        got = digest(archive)
-        print("    " + ("hash OK" if got == tool["sha256"] else f"HASH MISMATCH ({got})"))
     else:
         fetch(tool["url"], archive, tool["sha256"])
         unpack(archive, tool["extract"])
@@ -498,6 +580,32 @@ def _one_tool(tool: dict[str, Any], *, verify_only: bool) -> None:
             fetch(extra["url"], dest, extra["sha256"])
     if tool["name"] == "ffmpeg" and not verify_only:
         check_ffmpeg_configuration(tool["must_have_config"])
+
+
+def _cached(archive: Path, expected: str) -> bool:
+    """Say whether the cache holds the archive and whether it is the pinned one."""
+    if not archive.exists():
+        print(f"    MISSING from the cache: {archive.name}")
+        return False
+    got = digest(archive)
+    print("    " + ("hash OK" if got == expected else f"HASH MISMATCH ({got})"))
+    return True
+
+
+def fetch_cpp_runtime(entry: dict[str, Any] | None, *, verify_only: bool) -> None:
+    """Microsoft's C++ runtime package into the cache, for the release to carry. An unset pin is
+    said here and refused by the release, which is the step that needs it."""
+    if entry is None:
+        return
+    print(f"\n{entry['name']} {entry['version']}")
+    if not entry.get("url") or not entry.get("sha256"):
+        print("    NOT SET: record its url and sha256 in scripts/vendor_manifest.json")
+        return
+    archive = CACHE / str(entry["archive"])
+    if verify_only:
+        _cached(archive, str(entry["sha256"]))
+    else:
+        fetch(str(entry["url"]), archive, str(entry["sha256"]))
 
 
 if __name__ == "__main__":

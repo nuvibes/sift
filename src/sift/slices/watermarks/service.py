@@ -45,7 +45,10 @@ FROM_WATERMARK = "watermark"
 #: What an Undo reaches these filings through.
 QUEUE = "watermarks"
 
-_HOSTS: dict[str, str] = dict(signatures.SIGNATURES)
+_HOSTS: dict[str, str] = {
+    **dict(signatures.SIGNATURES),
+    **{studio: host for host, studio in signatures.STUDIOS.items()},
+}
 
 
 async def _every_folder_wants_it() -> Within | None:
@@ -122,8 +125,8 @@ class WatermarkService:
         models = await self.models()
         if not models.installed():
             return False, (
-                "The models have not been obtained yet. Sift does not include them; they are "
-                "fetched once, from their publisher, when you ask for them."
+                "The models aren't downloaded yet. Sift doesn't include them, so they're downloaded "
+                "once, from their publisher, when you ask for them."
             )
         broken = models.broken
         if broken is not None:
@@ -295,7 +298,11 @@ class WatermarkService:
             named_site = ""
             if mark.site is not None and mark.exact:
                 named_site = await self._file(
-                    connection, asset_id=asset_id, site=mark.site, username=mark.username
+                    connection,
+                    asset_id=asset_id,
+                    site=mark.site,
+                    username=mark.username,
+                    alias=mark.host if mark.kind == signatures.STUDIO else None,
                 )
             elif mark.site is not None:
                 named_site, _ = await self._site_now(connection, mark.site)
@@ -316,9 +323,16 @@ class WatermarkService:
         return site, key
 
     async def _file(
-        self, connection: Connection, *, asset_id: str, site: str, username: str | None
+        self,
+        connection: Connection,
+        *,
+        asset_id: str,
+        site: str,
+        username: str | None,
+        alias: str | None = None,
     ) -> str:
-        """File under the mark's site and a matching username, or none; returns the Site's name."""
+        """File under the mark's site and a matching username, or none; returns the Site's name.
+        A Studio's address is kept as its alias, so a search for either finds it."""
         site, key = await self._site_now(connection, site)
         known = await self._store.usernames_on(connection, site)
         named = signatures.nearest_username(username, known) if username is not None else None
@@ -333,6 +347,8 @@ class WatermarkService:
             )
             if key is not None:
                 await keep_site_key_on(connection, key, site_id)
+            if alias is not None:
+                await catalog.add_site_alias_on(connection, site_id=site_id, alias=alias)
             where = site
             username_id = None
         else:

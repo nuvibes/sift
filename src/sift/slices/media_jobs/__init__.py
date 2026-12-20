@@ -16,6 +16,8 @@ original, and deleting the lot costs nothing but the CPU to build them again.
 
 from __future__ import annotations
 
+from sift.kernel.jobs.quiet_hours import WHEN_QUIET
+from sift.kernel.jobs.schedules import ScheduledTask, register_schedule
 from sift.kernel.sampling import sample_frames, sprite_frames
 from sift.slices.media_jobs.jobs import (
     BECAUSE_CONTAINER,
@@ -35,6 +37,7 @@ from sift.slices.media_jobs.jobs import (
     REMUX,
     SPRITE,
     THUMBNAIL,
+    UNPLAYED_COPIES,
     build_picture,
     fingerprint_one,
     picture_lack,
@@ -53,7 +56,26 @@ from sift.slices.media_jobs.one_pass import (
     picture_frames,
     sprite_tile_frames,
 )
+from sift.slices.media_jobs.repairs import UNPLAYED_COPY_DAYS
 from sift.slices.media_jobs.router import router
+
+#: Upkeep nobody times, drawn on no pane: once a day at the opening of quiet hours, as deleting is.
+register_schedule(
+    ScheduledTask(
+        id="unplayed-copies",
+        title="Delete copies nobody plays",
+        explain=(
+            "Delete the copies of videos Sift created for playback that nobody has played for "
+            f"{UNPLAYED_COPY_DAYS} days."
+        ),
+        job_type=UNPLAYED_COPIES,
+        when_default=WHEN_QUIET,
+        every=lambda _values: 86_400,
+        set_in="maintenance",
+        records_runs=True,
+        shown=False,
+    )
+)
 
 __all__ = [
     "BECAUSE_CONTAINER",
@@ -73,6 +95,7 @@ __all__ = [
     "REMUX",
     "SPRITE",
     "THUMBNAIL",
+    "UNPLAYED_COPIES",
     "OnePassReader",
     "build_picture",
     "fingerprint_frames",

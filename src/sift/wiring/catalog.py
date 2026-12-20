@@ -66,3 +66,23 @@ def build_loops(app: FastAPI, store: Storage, queue: JobQueue) -> loops.LoopServ
     provide(app, loops.SERVICE, service)
     loops.register_handlers(service=service)
     return service
+
+
+async def build_merges(app: FastAPI, store: Storage, queue: JobQueue) -> None:
+    """The tasks that carry out a large merge of people, Sites or songs, claimed once the search
+    index can be told; a merge a stop cut short is handed back to one, and nothing is written
+    where none is under way."""
+    reindexer = wiring.part_of_app(app, wiring.REINDEXER)
+    people.register_handlers(
+        database=store.database,
+        service=wiring.part_of_app(app, people.SERVICE),
+        reindexer=reindexer,
+    )
+    songs.register_handlers(
+        database=store.database,
+        service=wiring.part_of_app(app, songs.SERVICE),
+        reindexer=reindexer,
+    )
+    if not store.database.damage.writing_stopped:
+        await people.resume_merges(queue, store.database)
+        await songs.resume_merges(queue, store.database)

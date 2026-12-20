@@ -1,7 +1,6 @@
 <script lang="ts">
 	/* Import tasks, on the Tasks tab of Tasks and Activity: Scan, Generate and Identify. */
 	import { onMount, type Snippet } from 'svelte';
-	import { counted } from '$lib/entity/entity-counts';
 	import {
 		fetchSettings,
 		refusalOf,
@@ -43,9 +42,6 @@
 	/* What is in a hover clip. Owned by the server's performance module, a question about the
 	   way in. */
 	const PREVIEW_SHAPE_KEY = 'performance.preview_shape';
-
-	/* Whether a proposed shoot becomes a Photo Set by itself. */
-	const SHOOTS_KEY = 'shoots.auto_file';
 
 	interface Props {
 		/** The settings a task's When leaves meaningful, drawn under its row by the Tasks pane. */
@@ -173,7 +169,7 @@
 	const scanNote = $derived.by(() => {
 		if (sheet === null) return undefined;
 		if (sheet.unread === 0) return COPY.scan.nothingWaiting;
-		return COPY.scan.waiting(counted(sheet.unread));
+		return COPY.scan.waiting(sheet.unread);
 	});
 
 	/* Each stage's Edit page. Opened by its row's Edit, and by a deep link to any row on it: the
@@ -187,7 +183,7 @@
 	function openIdentify(): void {
 		drilldown.open(COPY.identify.pageTitle, identifyPage, COPY.edit);
 	}
-	$effect(() => drilldown.own([...SCAN_KEYS, SHOOTS_KEY], openScan));
+	$effect(() => drilldown.own([...SCAN_KEYS], openScan));
 	$effect(() => drilldown.own([...GENERATE_KEYS, PREVIEW_SHAPE_KEY], openGenerate));
 	/* Identify's page says where each recognition feature stands, as one group the search finds by
 	   name. Each switch is on its feature's own pane (`sections.ts` sends a link to one there). */
@@ -196,7 +192,7 @@
 </script>
 
 {#snippet scanPage()}
-	{#each rowsFor([...SCAN_KEYS, SHOOTS_KEY]) as entry (entry.key)}
+	{#each rowsFor([...SCAN_KEYS]) as entry (entry.key)}
 		<SettingRow {entry} value={entry.value} onchange={(value) => save(entry.key, value)} />
 	{/each}
 {/snippet}
@@ -274,14 +270,14 @@
 	{#each cannotIn(products) as row (row.key)}
 		<!-- A sentence, so it wraps like one: only a fact (a count, a time) keeps to one line.
 		     DRESSED BY: .sentence (the foot line holds every fact but this one to one line) -->
-		{@const words = said(row.cannot === 1, row.label.toLocaleLowerCase())}
+		{@const words = said(row.label.toLocaleLowerCase())}
 		{@const lastBreak = words.lastIndexOf(' ')}
 		<!-- The sentence's last word rides with the press, so a narrow line breaks inside the
 		     sentence and never leaves the press alone under it. -->
 		<span class="sentence">
 			<span data-left-out={row.key}>
 				<TasksLeftOut products={[row]} title={row.label}>
-					{COPY.leftOut(row.cannot, row.cannot === 1)}
+					{COPY.leftOut(row.cannot)}
 				</TasksLeftOut>
 			</span>
 			{words.slice(0, lastBreak + 1)}<span class="with-press">

@@ -1,15 +1,3 @@
-<script module lang="ts">
-	/** The translate and two scales that draw `to` `k` of the way back from `from`, about `to`'s top left. */
-	export function between(from: DOMRect, to: DOMRect, k: number) {
-		return {
-			x: (from.left - to.left) * (1 - k),
-			y: (from.top - to.top) * (1 - k),
-			sx: (from.width + (to.width - from.width) * k) / to.width,
-			sy: (from.height + (to.height - from.height) * k) / to.height
-		};
-	}
-</script>
-
 <script lang="ts">
 	/*
 	 * The wall: the grid, and a cell in each of its places, on the Theater screen and in the corner
@@ -18,6 +6,7 @@
 	import { flushSync } from 'svelte';
 	import CellView from './CellView.svelte';
 	import StallBar, { LEAST_FOR_THE_BAR } from './StallBar.svelte';
+	import TheaterStart from './TheaterStart.svelte';
 	import type { CellEcho } from '$lib/theater/echoes';
 	import { area, template } from '$lib/theater/layouts';
 	import { feedHeight } from '$lib/theater/fit';
@@ -26,8 +15,10 @@
 	import { mini } from '$lib/player/mini.svelte';
 	import { AUDIBLE_MARK_MS, showing, type Wall } from '$lib/theater/wall.svelte';
 	import { wallChrome } from '$lib/theater/chrome.svelte';
-	import { screenChanges } from '$lib/components/player/motion';
-	import { bezier, durationToken, easingToken, motion } from '$lib/shell/motion.svelte';
+	import { beside } from '$lib/theater/beside.svelte';
+	import { theaterAudioEnd } from '$lib/shell/interface-state.svelte';
+	import { between, followEachFrame, screenChanges } from '$lib/components/player/motion';
+	import { durationToken, easingToken, motion } from '$lib/shell/motion.svelte';
 	import { matches } from '$lib/shell/shortcuts';
 	import { api, isMissing } from '$lib/api/client';
 	import { arrivals, libraryChanges, whenChanged } from '$lib/library/changes.svelte';
@@ -95,7 +86,7 @@
 	let sentAway = $state(false);
 
 	/** The three rows of chrome, which come and go together, so resting on any holds all. */
-	const BARS = '.stage-bar, .bar-row, .topbar';
+	const BARS = '.stage-bar, .bar-row, .topbar, [data-beside-bar]';
 
 	/** What a bar opens, portalled outside it. */
 	const OPENED = "[role='menu'], [role='listbox'], [role='dialog']";
@@ -225,6 +216,8 @@
 	const chromeUp = $derived.by(() => {
 		if (mini.wall) return mini.chromeUp;
 		if (sentAway) return false;
+		// A wall waiting for its start keeps its bars, which hold the other ways in.
+		if (wall.waiting) return true;
 		// On the bar, by pointer or keyboard, or in anything it opened: somebody is using it.
 		if (overTheBar || focusHeld || screenBar.open !== null) return true;
 		/* `stirred` too, so a parked pointer still lets the chrome go. */
@@ -251,6 +244,38 @@
 	/** The band kept under the pictures for the bar: its height, its float, and the top's gap again. */
 	const band = $derived(roomForTheBar ? barRoom + STEP + GAP : 0);
 
+	/* Where the wall's foot and its bar are, for the Audio player at one end (`beside`); none while
+	   the wall fills the screen, where nothing outside it is drawn. */
+	let barWide = $state(0);
+	let footAt = $state<{ centre: number; below: number } | null>(null);
+
+	function measureFoot() {
+		const box = filled() ? undefined : frame?.getBoundingClientRect();
+		footAt = box
+			? { centre: box.left + box.width / 2, below: window.innerHeight - box.bottom }
+			: null;
+	}
+
+	$effect(() => {
+		if (frame === null || mini.wall) return;
+		measureFoot();
+		const seen = new ResizeObserver(measureFoot);
+		seen.observe(frame);
+		window.addEventListener('resize', measureFoot);
+		return () => {
+			seen.disconnect();
+			window.removeEventListener('resize', measureFoot);
+			beside.foot = null;
+		};
+	});
+
+	$effect(() => {
+		if (mini.wall) return;
+		const barTall = barRoom;
+		const spare = boxWide - LEAST_FOR_THE_BAR;
+		beside.foot = footAt && { ...footAt, barWide: roomForTheBar ? barWide : 0, barTall, spare };
+	});
+
 	/* The grid holds the band itself while the bar is up. */
 	const held = $derived(!mini.wall && roomForTheBar && chromeUp);
 
@@ -261,7 +286,7 @@
 	let pictures = $state<HTMLElement | null>(null);
 	let stood: DOMRect | null = null;
 	let following = $state(false);
-	let nextFrame = 0;
+	let stopFollowing: (() => void) | null = null;
 	let wasFilled = false;
 
 	/** As styled now: `document.fullscreenElement` can lag a frame. */
@@ -308,7 +333,8 @@
 	}
 
 	function stop() {
-		cancelAnimationFrame(nextFrame);
+		stopFollowing?.();
+		stopFollowing = null;
 		following = false;
 		if (frame) frame.style.translate = frame.style.scale = frame.style.transformOrigin = '';
 	}
@@ -331,18 +357,15 @@
 		// Somebody changed the screen, so the chrome comes up, and holds still while the cells move.
 		raise();
 		if (from === null || motion.reduced) return measure();
-		const duration = durationToken('--dur-slow', 320);
-		const curve = bezier(
-			entering ? easingToken('--ease', [0.2, 0, 0, 1]) : easingToken('--ease-in', [0.4, 0, 1, 1])
-		);
-		const start = performance.now();
-		following = true;
-		const step = () => {
-			const k = Math.min(1, (performance.now() - start) / duration);
-			if (place(from, curve(k))) nextFrame = requestAnimationFrame(step);
-			else stop();
+		// The bars' own pace, so the cells and the chrome keep one clock.
+		const pace = {
+			duration: durationToken('--dur-slow', 320),
+			curve: entering
+				? easingToken('--ease', [0.2, 0, 0, 1])
+				: easingToken('--ease-in', [0.4, 0, 1, 1])
 		};
-		step();
+		following = true;
+		stopFollowing = followEachFrame(from, pace, place, stop);
 	}
 
 	/* Taken before anything a press or a key does, and whenever the room changes. */
@@ -396,6 +419,12 @@
 		screenBar.showByHover(FILTERS_PANEL);
 	}
 
+	/* The same panel from a press on an empty cell, held open for the choice. */
+	function chooseFor(index: number) {
+		wall.focus(index);
+		screenBar.show(FILTERS_PANEL);
+	}
+
 	$effect(() => {
 		wall.soundMovedAt;
 		marksUp = true;
@@ -437,13 +466,27 @@
 					echo={echoes[cell.key] ?? null}
 					place={area(wall.shape.slots[index])}
 					onpick={() => openFilters(index)}
+					onchoose={() => chooseFor(index)}
+					pointing={stirred}
 					onfullscreen={onfullscreen ?? (() => {})}
 				/>
 			{/each}
 		</div>
 
+		{#if wall.waiting && !mini.wall}
+			<TheaterStart {wall} />
+		{/if}
+
 		<!-- One bar for the whole wall, positioned against it. -->
-		<StallBar {wall} up={roomForTheBar} quiet={!chromeUp} bind:tall={barRoom} />
+		<StallBar
+			{wall}
+			up={roomForTheBar}
+			quiet={!chromeUp}
+			bind:tall={barRoom}
+			bind:wide={barWide}
+			aside={mini.wall ? 0 : beside.wide}
+			asideAt={theaterAudioEnd() === 'left' ? 'start' : 'end'}
+		/>
 	</div>
 </div>
 

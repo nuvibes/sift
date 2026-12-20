@@ -9,8 +9,13 @@ import dataclasses
 import pytest
 
 from sift.kernel.config import Settings
-from sift.kernel.content import ContentStore
-from sift.slices.importing.products import FinishedFiles, unfinished_among
+from sift.kernel.content import ContentStore, Within, wanted_outside
+from sift.slices.importing.products import (
+    FinishedFiles,
+    ProductRegistry,
+    lacking_on_page,
+    unfinished_among,
+)
 from sift.testing.fixtures import LibraryRoot
 
 from .test_build import Made, a_probed_file, registry_of
@@ -73,3 +78,45 @@ async def test_work_a_folder_refuses_is_not_waited_for(
 
     assert await unfinished_among(registry, content_store, [a, b], wanted=policy.allows) == {b}
     assert sorted(policy.asked) == sorted([("face_scan", a), ("face_scan", b)])
+
+
+async def test_a_folder_that_turns_work_on_is_waited_for_while_the_library_has_it_off(
+    content_store: ContentStore, library_root: LibraryRoot, settings: Settings
+) -> None:
+    """The policy answers per file: the library's switch is only its word for silent folders."""
+    a, b = [await a_probed_file(library_root, content_store, settings, f"{n}.mp4") for n in "ab"]
+    registry = registry_of(Made("faces", {a, b}, on=False))
+    faces = registry.get("faces")
+    assert faces is not None
+    registry._products["faces"] = dataclasses.replace(faces, governed_by="face_scan")
+    policy = _Policy(refused=("face_scan", b))
+
+    assert await unfinished_among(registry, content_store, [a, b], wanted=policy.allows) == {a}
+
+
+class _Refusing:
+    """A folder policy whose folders refuse one job type."""
+
+    def __init__(self, job_type: str, roots: list[str]) -> None:
+        self.job_type, self.roots = job_type, roots
+
+    async def folder_term(self, job_type: str) -> Within | None:
+        return wanted_outside([self.roots]) if job_type == self.job_type else None
+
+
+async def test_a_page_walked_for_one_product_offers_no_other_its_folder_refuses(
+    content_store: ContentStore, library_root: LibraryRoot, settings: Settings
+) -> None:
+    """The page and the count name the same files: work a folder refuses is not handed out."""
+    a = await a_probed_file(library_root, content_store, settings, "a.mp4")
+    made = registry_of(Made("pictures", {a}), Made("faces", {a}))
+    registry = ProductRegistry(
+        night_start=made.night_start, policy=_Refusing("face_scan", [library_root.id])
+    )
+    for product in made:
+        governed = "face_scan" if product.key == "faces" else None
+        registry.register(dataclasses.replace(product, governed_by=governed))
+
+    lacking = await lacking_on_page(registry, ["pictures", "faces"], [a], content_store)
+
+    assert lacking.by_file == {a: ["pictures"]}

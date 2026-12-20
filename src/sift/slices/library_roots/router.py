@@ -25,6 +25,7 @@ from sift.kernel.changes import About, announce
 from sift.kernel.config import Settings
 from sift.kernel.content import FolderRow, LibraryError, LibraryStore, Root, RootKind
 from sift.kernel.db import Database
+from sift.kernel.front_door import came_from_outside
 from sift.kernel.hardware import machine_name
 from sift.kernel.jobs import WAITED_ON_PRIORITY, JobQueue
 from sift.kernel.ledger import Actor
@@ -112,12 +113,14 @@ def _root_view(
     presence: Presence | None = None,
     machine: str | None = None,
     scanning: bool = False,
+    placed: bool = True,
 ) -> RootView:
-    """A root as a screen sees it: `hidden` is the asker's own, `mark` comes from its top folder."""
+    """A root as a screen sees it: `hidden` is the asker's own, `mark` comes from its top folder.
+    Not `placed`, it is named without where it sits on this computer."""
     return RootView(
         id=root.id,
         name=Path(root.abs_path).name or str(root.abs_path),
-        path=blurred(str(root.abs_path), profile),
+        path=blurred(str(root.abs_path), profile) if placed else "",
         kind=root.kind,
         vault=hidden,
         created_at=root.created_at,
@@ -127,7 +130,7 @@ def _root_view(
         restricted_here=mark.restricted_here if mark else False,
         reachable=reachable,
         presence=presence,
-        machine=machine,
+        machine=machine if placed else None,
         scanning=scanning,
     )
 
@@ -254,13 +257,15 @@ async def _places(library: LibraryStore) -> list[Path]:
 
 @router.get("/roots")
 async def list_roots(
+    request: Request,
     library: Annotated[LibraryStore, Depends(wiring.library)],
     access: Annotated[Repository, Depends(wiring.access)],
     preferences: Annotated[SettingsSeam, Depends(wiring.settings_hub)],
     queue: Annotated[JobQueue, Depends(wiring.queue)],
     viewer: Annotated[Viewer, Depends(require_admin)],
 ) -> RootsView:
-    """Every library root. Admin-only: the list describes the server's disk."""
+    """Every library root. Admin-only: the list describes the server's disk, and from outside
+    it names each root without its path or this computer."""
     hidden = await library.hidden_roots(viewer.id)
     # Whose folders may still arrive: a scan of the root or of a folder in it, waiting or running.
     scanning = {str(payload.get("root_id")) for payload in await queue.live_payloads(SCAN)}
@@ -297,6 +302,7 @@ async def list_roots(
                 presence=where.get(root.id),
                 machine=None if root.kind == RootKind.NAS else here,
                 scanning=root.id in scanning,
+                placed=not came_from_outside(request),
             )
             for root in roots
         ]
@@ -624,23 +630,23 @@ async def folder_facts(
     access: Annotated[Repository, Depends(wiring.access)],
     viewer: Annotated[Viewer, Depends(require_admin)],
     parent: Annotated[str | None, Query()] = None,
+    newest: Annotated[bool, Query()] = False,
 ) -> FoldersFacts:
-    """What the folders directly inside one hold, so a screen can order them. Admin-only."""
+    """What the folders directly inside one hold, so a screen can order them. Admin-only.
+    `newest` asks when each one's newest file was imported, which an order by time alone needs."""
     folders = await access.visible_folders(viewer, parent_id=parent, top_level=parent is None)
-    facts = []
-    for folder in folders:
-        under = await access.folder_contents(viewer, folder)
-        if under is None:
-            continue
-        facts.append(
+    facts = await access.folder_facts(viewer, folders, newest=newest) or []
+    return FoldersFacts(
+        folders=[
             FolderFacts(
-                id=folder.id,
-                file_count=under.files,
-                size_bytes=under.bytes,
-                newest_at=under.newest_at,
+                id=one.folder_id,
+                file_count=one.files,
+                size_bytes=one.bytes,
+                newest_at=one.newest_at,
             )
-        )
-    return FoldersFacts(folders=facts)
+            for one in facts
+        ]
+    )
 
 
 @router.get("/folders/{folder_id}")
@@ -665,6 +671,7 @@ async def get_folder(
 @router.get("/folders/{folder_id}/properties")
 async def folder_properties(
     folder_id: str,
+    request: Request,
     access: Annotated[Repository, Depends(wiring.access)],
     library: Annotated[LibraryStore, Depends(wiring.library)],
     viewer: Annotated[Viewer, Depends(require_admin)],
@@ -685,10 +692,11 @@ async def folder_properties(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "not found") from None
 
     contents = await access.folder_contents(viewer, folder)
-    counted = contents or FolderContents(files=0, bytes=0, folders=0, newest_at=None)
+    counted = contents or FolderContents(files=0, bytes=0, folders=0)
 
     return FolderProperties(
-        location=str(directory),
+        # From outside, where it sits within the library and never on this computer.
+        location=(folder.rel_path or folder.name) if came_from_outside(request) else str(directory),
         size_bytes=counted.bytes,
         file_count=counted.files,
         folder_count=counted.folders,

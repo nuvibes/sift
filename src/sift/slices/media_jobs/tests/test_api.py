@@ -1338,7 +1338,7 @@ async def test_a_family_says_it_is_switched_off_and_why_it_cannot_run() -> None:
         return Readiness(ready=False, problem="The graphics card runtime is not installed.")
 
     board = Switchboard()
-    board.declare(Switch(key="importing.scan", refusal="Scanning is off.", on=off), "walking")
+    board.declare(Switch(key="feature.enabled", refusal="Scanning is off.", on=off), "walking")
     board.declare_ready(Family.IDENTIFY, cannot)
 
     families = await _families({}, None, board)
@@ -1520,7 +1520,7 @@ async def test_a_build_narrowed_to_one_product_is_that_products_familys_work() -
     families = await _families(work, None, Switchboard(), None, Queue())  # type: ignore[arg-type]
 
     assert families["semantic"].reason is None, "the meaning task is Smart Search's work, running"
-    assert families["identify"].reason == "Nothing waiting", "and none of it is Identify's"
+    assert families["identify"].reason == "Up to date", "and none of it is Identify's"
     assert (families["semantic"].outstanding, families["identify"].outstanding) == (1, 0)
     assert families["semantic"].waiting == 1
 

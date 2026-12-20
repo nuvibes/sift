@@ -503,6 +503,11 @@
 			wall.focusEvery();
 			return true;
 		},
+		// Select all, on a wall: every cell; a text field keeps its own (`matches`).
+		'theater.selectAll': () => {
+			wall.focusEvery();
+			return true;
+		},
 		'theater.muteAll': ({ key, value }) => {
 			if (key === null && value !== null && wall.masterMuted === (value === 1)) return true;
 			wall.toggleMaster();

@@ -12,8 +12,8 @@
 
 <script lang="ts">
 	/* Right-click a thing, get what can be done to it, on the library's menu. A hold never opens
-	 * it (a hold selects; see menu-touch.ts). At a phone's width it is a sheet from the foot, put
-	 * away by a stroke down its head. */
+	 * it (a hold selects; see menu-touch.ts), except on a thing nothing selects (`holdOpens`). At a
+	 * phone's width it is a sheet from the foot, put away by a stroke down its head. */
 	import type { Snippet } from 'svelte';
 	import { ContextMenu } from 'bits-ui';
 	import Scroller from './Scroller.svelte';
@@ -39,6 +39,8 @@
 		onOpenChange?: (open: boolean) => void;
 		/** Where the open menu is drawn: the filled box while a screen fills the window. */
 		portalTo?: Element | null;
+		/** A hold opens it, on a thing a hold cannot select and that wears no three dots. */
+		holdOpens?: boolean;
 	}
 
 	let {
@@ -47,7 +49,8 @@
 		label = 'Actions',
 		triggerClass,
 		onOpenChange,
-		portalTo
+		portalTo,
+		holdOpens = false
 	}: Props = $props();
 
 	/*
@@ -86,10 +89,10 @@
 				{...props}
 				onpointerdown={(event: PointerEvent) => {
 					press.down(event);
-					if (libraryMaySee(event)) handOn(props.onpointerdown, event);
+					if (holdOpens || libraryMaySee(event)) handOn(props.onpointerdown, event);
 				}}
 				oncontextmenu={(event: MouseEvent) => {
-					if (refusesTheHold(event, press.kind)) return;
+					if (!holdOpens && refusesTheHold(event, press.kind)) return;
 					handOn(props.oncontextmenu, event);
 				}}
 			>

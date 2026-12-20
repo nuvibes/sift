@@ -366,6 +366,8 @@ describe('landing an anchored page', () => {
 		const first = await paging.fill('', () => held, stand.ask, stand.read);
 		held = first?.rows ?? [];
 		paging.land(first?.offset ?? 0);
+		// Later: the turn that landed the page is over.
+		await Promise.resolve();
 		await paging.fill('', () => held, stand.ask, stand.read);
 		expect(stand.asks).toHaveLength(2);
 	});

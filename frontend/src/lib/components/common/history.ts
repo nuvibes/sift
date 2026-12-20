@@ -105,7 +105,8 @@ const MARKS: Record<string, IconName> = {
 	storage_moved: 'drive_file_move',
 	update_started: 'download',
 	library_opened: 'photo_library',
-	restarted: 'sync'
+	restarted: 'sync',
+	signed_in_outside: 'public'
 };
 
 /** The glyph for the verb that made a copy, before `copied_*`, which unknowns fall to. */
@@ -216,55 +217,6 @@ export function hrefOfPiece(piece: HistoryPiece): string | null {
 	if (piece.gone) return null;
 	if (piece.kind === null) return piece.href ?? null;
 	return piece.href ?? DRAWN[piece.kind]?.page(piece.id ?? '') ?? null;
-}
-
-/* History lines arrive as server-built pieces; `sentenceParts` is for the Organize cards. */
-
-/** One run of an Organize card's sentence: plain words, or words that stand for something. */
-interface SentencePart {
-	text: string;
-	link: HistoryLink | null;
-}
-
-/* A letter or a digit in any script: what may not touch a name for it to count as said. */
-const WORD = /[\p{L}\p{N}]/u;
-
-/** Whether `name` sits at `at` in `what` as a whole name: nothing of a word touching either end. */
-function standsAlone(what: string, name: string, at: number): boolean {
-	if (!what.startsWith(name, at)) return false;
-	const before = what[at - 1];
-	const after = what[at + name.length];
-	return !(before && WORD.test(before)) && !(after && WORD.test(after));
-}
-
-/** One sentence cut into named and plain runs: the longest name wins, whole names only. */
-export function sentenceParts(
-	what: string,
-	links: readonly HistoryLink[] = []
-): readonly SentencePart[] {
-	// Longest first; empty names dropped, since one would match everywhere and loop.
-	const named = links
-		.filter((one) => one.name.length > 0)
-		.sort((a, b) => b.name.length - a.name.length);
-	if (named.length === 0) return [{ text: what, link: null }];
-
-	const parts: SentencePart[] = [];
-	let plain = '';
-	let at = 0;
-	while (at < what.length) {
-		const found = named.find((one) => standsAlone(what, one.name, at));
-		if (found === undefined) {
-			plain += what[at];
-			at += 1;
-			continue;
-		}
-		if (plain) parts.push({ text: plain, link: null });
-		plain = '';
-		parts.push({ text: found.name, link: found });
-		at += found.name.length;
-	}
-	if (plain) parts.push({ text: plain, link: null });
-	return parts;
 }
 
 /** When it happened, as a person reads it; null predates the recording, said in words. */

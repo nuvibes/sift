@@ -13,7 +13,8 @@ import {
 	fetchToTemp,
 	localFile,
 	reachedHere,
-	type Arriving
+	type Arriving,
+	type LocalFile
 } from './assets';
 import { PORT } from './backend';
 import { WINDOW_STAGE } from './opening';
@@ -53,6 +54,7 @@ import {
 	MACHINE_NAME,
 	OPEN_FIREWALL,
 	READ_CLIPBOARD,
+	WRITE_CLIPBOARD,
 	SAVE_SERVER,
 	SET_BROWSER,
 	SET_DOWNLOAD_DIR,
@@ -70,12 +72,13 @@ import {
 	BRIDGE_VERBS
 } from './channels';
 import * as channels from './channels';
-import { readClipboard, type ClipboardContents } from './clipboard';
+import { readClipboard, writeClipboardPicture, type ClipboardContents } from './clipboard';
 import { firewallState, openFirewall, type FirewallReport, type FirewallScope } from './firewall';
-import { takeGesture, type PressKind } from './gesture';
+import { GESTURE_WINDOW_MS, takeGesture } from './gesture';
 import { linesAsked, log, setDetail, setHidePersonal, tail as tailShellLog } from './log';
 import { isHomeNetworkAddress, type Reach } from './origins';
 import { machineName, thisMachine, type LocalMachine } from './machine';
+import { mayUseShare, shareOf, type ShareBook } from './shareask';
 import { isHomeNetworkHost, isSharePath } from './shares';
 import { registerShowFile } from './showfile';
 import { registerSigning, type SigningMemory } from './signing';
@@ -122,6 +125,7 @@ export {
 	OPEN_FIREWALL,
 	OPEN_LIBRARY,
 	READ_CLIPBOARD,
+	WRITE_CLIPBOARD,
 	SAVE_SERVER,
 	SET_KEEP_RUNNING,
 	SET_SHARING,
@@ -151,11 +155,12 @@ export type {
 /** How far a page at this URL may reach: this machine's own Sift, a saved server, or not at all. */
 export type ReachCheck = (url: string) => Reach | null;
 
-/** The verbs a page served by ANOTHER computer may use. */
+/** The verbs a page served by ANOTHER computer may use. Reading the clipboard is not one: a
+ * paste in the page hands it what was pasted. Nor is how this copy starts or is set up. */
 export const REMOTE_VERBS: ReadonlySet<string> = new Set([
 	START_DRAG,
 	DRAG_PROGRESS,
-	READ_CLIPBOARD,
+	WRITE_CLIPBOARD,
 	CAPTURE_WINDOW,
 	LAST_SERVER,
 	CONNECT_STATE,
@@ -169,9 +174,6 @@ export const REMOTE_VERBS: ReadonlySet<string> = new Set([
 	SET_TITLE_BAR,
 	GET_KEEP_RUNNING,
 	SET_KEEP_RUNNING,
-	GET_START_WITH_WINDOWS,
-	SET_START_WITH_WINDOWS,
-	FORGET_MODE,
 	SAVE_LOG_ARCHIVE,
 	APPLY_UPDATE,
 	WINDOW_STAGE,
@@ -282,17 +284,20 @@ function dragArriving(at: Arriving, name: string, total: number | null): void {
 /** The frame that asked, or null when it may not ask: EVERY HANDLER GOES THROUGH THIS, at the
  * moment of the call. */
 /** Whether a page from another computer asks just after a real press here; a refusal is logged. */
-function pressed(
-	event: IpcMainInvokeEvent,
-	reachOf: ReachCheck,
-	what: string,
-	kind: PressKind = 'any'
-): boolean {
-	const ok =
-		reachOf(event.senderFrame?.url ?? '') !== 'remote' ||
-		takeGesture(event.sender, undefined, kind);
+function pressed(event: IpcMainInvokeEvent, reachOf: ReachCheck, what: string): boolean {
+	const ok = reachOf(event.senderFrame?.url ?? '') !== 'remote' || takeGesture(event.sender);
 	if (!ok) log.warning(`${what}.refused`, { why: 'no-recent-press' });
 	return ok;
+}
+
+/* When a window last captured itself on a press, so the copy of that picture needs no second one. */
+const capturedAt = new WeakMap<object, number>();
+
+/** Whether this window captured itself just now; used up by asking. */
+function tookACapture(contents: object, now: number = performance.now()): boolean {
+	const at = capturedAt.get(contents);
+	capturedAt.delete(contents);
+	return at !== undefined && now >= at && now - at <= GESTURE_WINDOW_MS;
 }
 
 /** Whether ANY page, this machine's own included, asks just after a real press here. */
@@ -324,6 +329,25 @@ export function isShareFromElsewhere(named: string): boolean {
 	if (host === 'localhost' || host === hostname().toLowerCase()) return false;
 	if (ownAddresses().includes(host)) return false;
 	return !named.split('\\').some((part) => part === '..' || part === '.');
+}
+
+/** What this machine uses of a file a server elsewhere described: never a local path, and its
+ * share path only on a share somebody here allowed. `unasked` is a share nobody was asked about. */
+function fromElsewhere(
+	answered: LocalFile | null,
+	origin: string,
+	shares: ShareBook | null
+): { file: LocalFile | null; unasked: string | null } {
+	if (answered === null) return { file: null, unasked: null };
+	const named = answered.shared_path;
+	const usable =
+		typeof named === 'string' && answered.size_bytes !== null && isShareFromElsewhere(named);
+	const share = usable ? shareOf(named) : null;
+	const known = share === null || shares === null ? false : shares.answer(origin, share);
+	return {
+		file: { ...answered, path: null, shared_path: known === true ? (named ?? null) : null },
+		unasked: known === null ? share : null
+	};
 }
 
 /* Whether a page's path names a Sift backup as Sift names one, a whole path ending in
@@ -422,6 +446,8 @@ export interface ShellHooks {
 	startup?: StartWithWindows | null;
 	/* Whether SMB signing was turned off from Sift on this PC (signing.ts); null where not kept. */
 	signing?: SigningMemory | null;
+	/* The shares a server elsewhere may send this computer to; null allows none. */
+	shares?: ShareBook | null;
 }
 
 /** Wire the verbs up. Called once, after the app is ready. */
@@ -441,10 +467,11 @@ export function registerVerbs(reachOf: ReachCheck, hooks: ShellHooks = {}): void
 		closing = null,
 		libraries = null,
 		startup = null,
-		signing = null
+		signing = null,
+		shares = null
 	} = hooks;
 
-	registerShowFile(reachOf);
+	registerShowFile(reachOf, shares);
 	if (signing !== null) registerSigning(reachOf, { memory: signing });
 	/* SYNCHRONOUS, the one verb that is: the preload asks while the page loads, before its
 	   scripts run. */
@@ -516,19 +543,15 @@ export function registerVerbs(reachOf: ReachCheck, hooks: ShellHooks = {}): void
 		const answered = await localFile(origin, assetId);
 		/* A server elsewhere describes its file but never names one of this machine's. */
 		const remote = reachOf(frame.url) === 'remote';
-		const file =
-			answered === null || !remote
-				? answered
-				: {
-						...answered,
-						path: null,
-						shared_path:
-							typeof answered.shared_path === 'string' &&
-							answered.size_bytes !== null &&
-							isShareFromElsewhere(answered.shared_path)
-								? answered.shared_path
-								: null
-					};
+		const { file, unasked } = remote
+			? fromElsewhere(answered, origin, shares)
+			: { file: answered, unasked: null };
+		/* A share nobody has allowed is not touched: this file is fetched, and the question follows
+		 * the drag, which holds the mouse until the drop. */
+		const askAfter = (): void => {
+			if (unasked !== null && shares !== null)
+				void mayUseShare(shares, event.sender, origin, unasked);
+		};
 		if (file === null) {
 			/* The server would not say where the file is: gone, hidden, or nobody signed in. */
 			log.warning('drag.refused', {
@@ -551,6 +574,7 @@ export function registerVerbs(reachOf: ReachCheck, hooks: ShellHooks = {}): void
 		const cached = alreadyFetched(assetId, file);
 		if (cached !== null) {
 			dragFile(cached, 'cached');
+			askAfter();
 			return 'dragged';
 		}
 
@@ -585,6 +609,7 @@ export function registerVerbs(reachOf: ReachCheck, hooks: ShellHooks = {}): void
 		});
 
 		dragArriving(arrivingAt(assetId, file), file.filename, file.size_bytes);
+		askAfter();
 		return 'dragged';
 	});
 
@@ -648,7 +673,7 @@ export function registerVerbs(reachOf: ReachCheck, hooks: ShellHooks = {}): void
 
 	ipcMain.handle(READ_CLIPBOARD, async (event): Promise<ClipboardContents | null> => {
 		const frame = askingFrame(event, reachOf, READ_CLIPBOARD);
-		if (frame === null || !pressed(event, reachOf, 'clipboard', 'button')) return null;
+		if (frame === null) return null;
 		return readClipboard();
 	});
 
@@ -656,7 +681,18 @@ export function registerVerbs(reachOf: ReachCheck, hooks: ShellHooks = {}): void
 	ipcMain.handle(CAPTURE_WINDOW, async (event, area: unknown): Promise<Uint8Array | null> => {
 		const frame = askingFrame(event, reachOf, CAPTURE_WINDOW);
 		if (frame === null || !pressed(event, reachOf, 'capture')) return null;
-		return captureWindow(event.sender, area);
+		const picture = await captureWindow(event.sender, area);
+		if (picture !== null) capturedAt.set(event.sender, performance.now());
+		return picture;
+	});
+
+	/* A picture onto the clipboard, never text. From another computer, only on a press, or for the
+	   one capture that press just took. */
+	ipcMain.handle(WRITE_CLIPBOARD, async (event, picture: unknown): Promise<boolean> => {
+		const frame = askingFrame(event, reachOf, WRITE_CLIPBOARD);
+		if (frame === null) return false;
+		if (!tookACapture(event.sender) && !pressed(event, reachOf, 'clipboard-write')) return false;
+		return writeClipboardPicture(picture);
 	});
 
 	ipcMain.handle(GET_SHARING, async (event): Promise<Sharing | null> => {
@@ -812,7 +848,7 @@ export function registerVerbs(reachOf: ReachCheck, hooks: ShellHooks = {}): void
 	/* Forgetting is a write and nothing else; the next launch asks the first question again. */
 	ipcMain.handle(FORGET_MODE, async (event): Promise<boolean> => {
 		const frame = askingFrame(event, reachOf, FORGET_MODE);
-		if (frame === null || storage === null || !pressed(event, reachOf, 'forget_mode')) return false;
+		if (frame === null || storage === null) return false;
 		storage.forget();
 		return true;
 	});
@@ -862,7 +898,6 @@ export function registerVerbs(reachOf: ReachCheck, hooks: ShellHooks = {}): void
 	ipcMain.handle(SET_START_WITH_WINDOWS, async (event, on: unknown): Promise<boolean | null> => {
 		const frame = askingFrame(event, reachOf, SET_START_WITH_WINDOWS);
 		if (frame === null || startup === null) return null;
-		if (!pressed(event, reachOf, 'start_with_windows')) return startup.read();
 		/* Checked against `true`, like close-to-tray; it answers Windows' state after the write. */
 		return startup.write(on === true);
 	});

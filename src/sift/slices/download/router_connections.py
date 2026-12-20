@@ -3,9 +3,10 @@
 
 from __future__ import annotations
 
-import re
 import time
-from typing import Annotated
+from dataclasses import dataclass
+from typing import Annotated, Any
+from urllib.parse import urljoin, urlsplit
 
 from fastapi import APIRouter, Depends, HTTPException, status
 
@@ -31,8 +32,10 @@ from sift.slices.download.service import (
 )
 from sift.slices.download.sources import cookie_health
 from sift.slices.download.sources.cookies import CookieInvalid, header_for, understand
+from sift.slices.download.sources.hosts import host_matches
 from sift.slices.download.sources.net import guarded_session
 from sift.slices.download.sources.sites import catalog
+from sift.slices.download.url_guard import MAX_REDIRECT_HOPS
 
 router = APIRouter()
 
@@ -147,7 +150,8 @@ async def check_connection(
     router_: Annotated[EgressRouter, Depends(_egress)],
     key: Annotated[bytes | None, Depends(master_key)],
 ) -> ConnectionCheck:
-    """Ask one Site now, the way its downloads go out, whether it still accepts its cookies."""
+    """Ask one Site now, the way its downloads go out, whether its cookies sign Sift in: its front
+    page asked with them and without them."""
     if key is None:
         raise HTTPException(
             status.HTTP_409_CONFLICT,
@@ -166,16 +170,6 @@ async def check_connection(
         )
     host = record.hosts[0]
     called = site_name_of(f"https://{host}/") or saved.site
-    proof = record.signed_in
-    if proof is None:
-        # Any page a site serves to a stranger serves to made-up cookies too: no request is proof.
-        return ConnectionCheck(
-            accepted=False,
-            said=(
-                f"Sift can't tell whether {called} accepts these cookies. It knows of no page "
-                f"{called} shows only to a signed-in visitor."
-            ),
-        )
     site_key = record.key
     now = time.monotonic()
     last = _CHECKED_AT.get(site_key)
@@ -187,7 +181,7 @@ async def check_connection(
 
     header = await _header_of(service, saved.secret_id, key, saved.site, host)
     _CHECKED_AT[site_key] = now
-    verdict = await _signed_in(router_, f"https://{host}{proof.path}", header, proof.pattern)
+    verdict = await _signed_in(router_, f"https://{host}/", header, record.hosts)
     return await _answer(service, saved.site, called, verdict)
 
 
@@ -234,48 +228,112 @@ async def _answer(
         # Released too, or the killswitch would keep the cookies off however often they work.
         await service.record_login_health(site, cookie_health.SAVED)
         cookie_health.clear_for_site(site)
-        return ConnectionCheck(accepted=True, said=f"{called} still accepts these cookies")
+        return ConnectionCheck(
+            accepted=True,
+            said=(
+                f"{called} let Sift in with these cookies and kept it out without them, so they "
+                "sign you in."
+            ),
+        )
+    if verdict == _SAME:
+        return ConnectionCheck(
+            accepted=False,
+            said=(
+                f"{called} showed Sift the same page with these cookies and without them, so Sift "
+                "can't tell whether they sign you in \u2014 try downloading a link that needs a "
+                "sign-in."
+            ),
+        )
     await service.record_login_health(site, cookie_health.NEEDS_COOKIES)
     return ConnectionCheck(
         accepted=False,
         said=(
-            f"{called} turned these cookies away. Sign in again in your browser and export a "
-            "fresh file."
+            f"{called} didn't let Sift in with these cookies \u2014 they've expired or are for "
+            "another account, so export them again from your browser."
         ),
     )
 
 
 _SIGNED_IN = "signed_in"
+_SAME = "same"
 _REFUSED = "refused"
 _UNCLEAR = "unclear"
 
-#: Enough of a page to find its signed-in mark; the rest is never read.
-_READ_AT_MOST = 256 * 1024
+_LET_IN = "in"
+_KEPT_OUT = "out"
+
+_REDIRECTS = frozenset({301, 302, 303, 307, 308})
+_WALLS = frozenset({status.HTTP_401_UNAUTHORIZED, status.HTTP_403_FORBIDDEN})
 
 
-async def _signed_in(router_: EgressRouter, url: str, header: str, pattern: str) -> str | None:
-    """Whether the site took these cookies as a signed-in visitor; None if it was not reached.
+@dataclass(frozen=True, slots=True)
+class _Visit:
+    """How one visit ended: let in, kept out or unclear, and the address it ended at."""
 
-    Signed in only when the page carries the mark; refused on 401, 403 or a page without it;
-    unclear on any other answer, which says nothing about the cookies."""
+    outcome: str
+    ended_at: str
+
+
+async def _signed_in(
+    router_: EgressRouter, url: str, header: str, hosts: tuple[str, ...]
+) -> str | None:
+    """Whether these cookies sign Sift in to the Site at `url`; None if it was not reached.
+
+    The page is asked twice on the Site's own route: with the cookies, then without. Signed in only
+    when the first is let in and the second is not; the same either way says nothing."""
     try:
-        async with (
-            router_.route_for(url) as proxy,
-            guarded_session(proxy=proxy) as session,
-            session.get(url, headers={"Cookie": header}) as response,
-        ):
-            if response.status in (status.HTTP_401_UNAUTHORIZED, status.HTTP_403_FORBIDDEN):
-                return _REFUSED
-            if not 200 <= response.status < 300:
-                return _UNCLEAR
-            page = (await response.content.read(_READ_AT_MOST)).decode("utf-8", "replace")
-            return _SIGNED_IN if re.search(pattern, page) else _REFUSED
+        async with router_.route_for(url) as proxy:
+            # A session each: what the Site set on the first visit would sign in the second.
+            async with guarded_session(proxy=proxy) as session:
+                with_them = await _visit(session, url, header, hosts)
+            async with guarded_session(proxy=proxy) as session:
+                without = await _visit(session, url, "", hosts)
     except TunnelError as exc:
         raise _refused(exc) from exc
     except Exception as exc:
-        # Nothing a network does here says anything about the cookies.
-        log.info("download.cookie_check_unreachable", detail=str(exc))
+        # Nothing a network does here says anything about the cookies. The type only: a message
+        # can carry the address, and a hop's address can carry anything.
+        log.info("download.cookie_check_unreachable", error=type(exc).__name__)
         return None
+    return _verdict(with_them, without, url)
+
+
+async def _visit(session: Any, url: str, header: str, hosts: tuple[str, ...]) -> _Visit:
+    """One visit, redirects followed here so the cookies go to the Site's own hosts and no other.
+    Let in: a 2xx at the address asked. Kept out: 401, 403, or sent on to another address. Nothing
+    of a page is read."""
+    current = url
+    for _ in range(MAX_REDIRECT_HOPS):
+        own = host_matches((urlsplit(current).hostname or "").lower(), hosts)
+        sent = {"Cookie": header} if header and own else {}
+        async with session.get(current, headers=sent, allow_redirects=False) as response:
+            answered, location = response.status, response.headers.get("Location")
+        if answered in _REDIRECTS and location:
+            current = urljoin(current, location)
+            continue
+        if answered in _WALLS or (200 <= answered < 300 and not _same_page(current, url)):
+            return _Visit(_KEPT_OUT, current)
+        return _Visit(_LET_IN if 200 <= answered < 300 else _UNCLEAR, current)
+    return _Visit(_UNCLEAR, current)
+
+
+def _same_page(one: str, other: str) -> bool:
+    """The same address, by host and path: a query or a scheme change is not another page."""
+    a, b = urlsplit(one), urlsplit(other)
+    return (a.hostname, a.path.rstrip("/")) == (b.hostname, b.path.rstrip("/"))
+
+
+def _verdict(with_them: _Visit, without: _Visit, url: str) -> str:
+    """Signed in only when the cookies are let in and a visitor without them is not."""
+    if _UNCLEAR in (with_them.outcome, without.outcome):
+        return _UNCLEAR
+    if with_them.outcome == _LET_IN:
+        return _SIGNED_IN if without.outcome == _KEPT_OUT else _SAME
+    sent_alike = _same_page(with_them.ended_at, without.ended_at)
+    if without.outcome == _KEPT_OUT and sent_alike and not _same_page(with_them.ended_at, url):
+        # Both sent on to one other page: a wall and a page that moved for everyone look alike.
+        return _SAME
+    return _REFUSED
 
 
 @router.delete(

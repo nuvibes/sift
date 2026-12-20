@@ -21,16 +21,21 @@ from sift.kernel.wiring import part_of
 from sift.slices.auth import csrf_protect, current_viewer, require_admin
 from sift.slices.delete.service import (
     DELETER,
+    IN_USE,
     INSIDE_AN_ARCHIVE,
     INSIDE_AN_ARCHIVE_MANY,
+    NOT_DELETED,
     Deleter,
     DeleteRefused,
     Mode,
+    Moved,
     NotAllowed,
     NotFound,
+    Removal,
 )
-from sift.slices.delete.task import DELETE_FILES, MOST_WHILE_WAITING
+from sift.slices.delete.task import DELETE_FILES, MOST_WHILE_WAITING, record
 from sift.slices.delete.task import start as start_task
+from sift.slices.delete.unlinking import held_open
 
 log = get_logger(__name__)
 
@@ -59,16 +64,34 @@ def _refusal(error: DeleteRefused) -> HTTPException:
 async def delete_asset(
     asset_id: str,
     deleter: Annotated[Deleter, Depends(_deleter)],
+    queue: Annotated[JobQueue, Depends(wiring.queue)],
     viewer: Annotated[Viewer, Depends(current_viewer)],
     _csrf: Annotated[None, Depends(csrf_protect)],
     mode: Mode = "sift",
     location_id: str | None = None,
 ) -> None:
     """Forget a file, or, on a folder Sift may write to, delete it from disk. Admin-only."""
+    started_at = queue.now()
     try:
         await deleter.remove(asset_id, mode=mode, actor=viewer, location_id=location_id)
     except DeleteRefused as refused:
+        # A file this admin can see and could not remove is a run that failed; an unseen one or
+        # a refused person is nothing on Activity.
+        if viewer.is_admin and not isinstance(refused, (NotFound, NotAllowed)):
+            moved = int(isinstance(refused, Moved))
+            kept = Removal(0, 1, str(refused), str(refused), False, moved=moved)
+            await record(queue, kept, mode=mode, actor=viewer, total=1, started_at=started_at)
         raise _refusal(refused) from refused
+    except OSError as error:
+        # The disk refused: a file another program holds, or one Sift could not remove. The run
+        # failed, and the person is told in words rather than answered with a fault.
+        held = held_open(error)
+        said = IN_USE if held else NOT_DELETED
+        kept = Removal(0, 1, said, said, False, in_use=int(held))
+        await record(queue, kept, mode=mode, actor=viewer, total=1, started_at=started_at)
+        raise HTTPException(status.HTTP_409_CONFLICT, said) from error
+    gone = Removal(1, 0, None, None, False)
+    await record(queue, gone, mode=mode, actor=viewer, total=1, started_at=started_at)
 
 
 #: The most files one press deletes, as one delete: a whole selection, within the size of a request.
@@ -108,7 +131,11 @@ async def delete_several(
         log.info("delete.handed_to_task", files=len(wanted), mode=body.mode)
         return DeleteDone(job_id=job_id)
     # Checked at the door: a guest's `NotAllowed` would otherwise be counted into a 200.
+    started_at = queue.now()
     done = await deleter.remove_many(wanted, mode=body.mode, actor=viewer)
+    await record(
+        queue, done, mode=body.mode, actor=viewer, total=len(wanted), started_at=started_at
+    )
     removed, skipped, reason, locked = done.removed, done.skipped, done.reason, done.vault_locked
     log.info("delete.many", removed=removed, skipped=skipped, locked=locked, mode=body.mode)
     return DeleteDone(

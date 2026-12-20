@@ -9,6 +9,7 @@ import { fetchSettingValues, onSettingsSaved } from '$lib/settings-ui/settings';
 import { vault } from '$lib/shell/vault.svelte';
 import { session as signedIn } from '$lib/shell/session.svelte';
 import { storeWall, takeStoredWall, type KeptWall } from './kept';
+import { dealt, MOST_HANDED } from './listed';
 import { loudness } from '$lib/player/loudness.svelte';
 import type { InsidePiece } from '$lib/player/inside';
 import {
@@ -89,8 +90,53 @@ export class Wall {
 	keyed = $state(false);
 	autoplay = $state(false);
 
-	/** Still choosing what to put in its cells, so a cell does not say `Nothing chosen yet`. */
+	/** Still choosing what to put in its cells, so a cell does not say what it waits for. */
 	opening = $state(false);
+
+	/* Whether an empty cell is filled at random on its own. Off on a wall opened with nothing
+	   chosen, so the person says how it starts (`waiting`); on once they draw at random. */
+	#draws = $state(true);
+	/* Something was put on the wall before it opened, so arriving keeps it. */
+	#chosen = false;
+	#handedFirst = false;
+
+	/** Opened on nothing and not started yet: the wall offers its starts instead of cells. */
+	get waiting(): boolean {
+		return !this.#draws && !this.opening && this.cells.every((cell) => cell.state === 'empty');
+	}
+
+	/** The first start: one file each out of the whole library, as an arrival with autoplay draws. */
+	async drawAtRandom(): Promise<void> {
+		this.#chosen = true;
+		this.#draws = true;
+		this.#play();
+		this.opening = true;
+		try {
+			await this.#openSomewhere();
+		} finally {
+			this.opening = false;
+		}
+	}
+
+	/** Files handed over in order: cell k plays the k-th, then every C-th after it, C the cells. */
+	playList(ids: readonly string[]): void {
+		this.#chosen = true;
+		this.#draws = false;
+		if (!this.#opened) this.#handedFirst = true;
+		this.#play();
+		const cells = this.cells;
+		cells.forEach((cell, at) => {
+			const mine = dealt(ids, at, cells.length);
+			if (mine.length > 0) void cell.playList(mine);
+			else cell.release();
+		});
+	}
+
+	/* A start is a press, so the wall plays; the sound stays as it was. */
+	#play(): void {
+		this.paused = false;
+		this.all.forEach((cell) => (cell.paused = false));
+	}
 
 	/** Every cell drawn: one for each place of the shape, and nothing beside it. */
 	get cells(): Cell[] {
@@ -318,6 +364,7 @@ export class Wall {
 	/** Take up a wall put away: the same shape, each cell on its file from where it reached. */
 	resume(kept: KeptWall): void {
 		this.#shaped = true;
+		this.#chosen = true;
 		this.shape = readShape(kept.preset.shape) ?? layoutNamed(kept.preset.layout).shape;
 		const wanted = this.cells;
 		this.focused = Math.min(Math.max(kept.focused, 0), wanted.length - 1);
@@ -354,9 +401,13 @@ export class Wall {
 			// The wall opens on its shipped defaults.
 		}
 		// Muted either way: no browser grants sound to a page nobody has touched.
-		if (arriving) this.paused = !this.autoplay;
+		if (arriving) {
+			this.paused = this.#handedFirst ? false : !this.autoplay;
+			// With nothing chosen and autoplay off, the person starts it (`waiting`).
+			if (!this.#chosen) this.#draws = this.autoplay;
+		}
 		try {
-			await (arriving ? this.#openSomewhere() : this.#startMissing());
+			await (arriving && this.#draws ? this.#openSomewhere() : this.#startMissing());
 		} finally {
 			this.opening = false;
 		}
@@ -393,6 +444,7 @@ export class Wall {
 
 	/** The vault locked or unlocked: on a lock every drawn cell empties now, then refills. */
 	vaultChanged(locked: boolean): void {
+		if (this.waiting) return;
 		for (const cell of this.cells) {
 			if (locked) cell.release('loading');
 			void cell.restart();
@@ -400,6 +452,7 @@ export class Wall {
 	}
 
 	async #startMissing(): Promise<void> {
+		if (!this.#draws) return;
 		await Promise.all(this.cells.filter((cell) => cell.state === 'empty').map((c) => c.restart()));
 	}
 
@@ -468,6 +521,8 @@ export class Wall {
 
 	adopt(saved: { id?: string; layout: string; shape?: unknown; cells: SavedCell[] }): void {
 		this.#savedWall = saved.id ?? null;
+		this.#chosen = true;
+		this.#draws = true;
 		this.all.forEach((cell) => cell.release());
 		// The stored shape when it can be drawn, otherwise the layout an older wall was saved as.
 		this.shape = readShape(saved.shape) ?? layoutNamed(saved.layout).shape;
@@ -480,11 +535,15 @@ export class Wall {
 }
 
 /** Report what a cell gave one file: no position, and a sitting sent in pieces is one view. */
+/** A cell's start, on the sitting's first piece that carries it (`StartClock`). */
+export type CellStart = Partial<Pick<components['schemas']['ViewReport'], 'started_ms' | 'cell'>>;
+
 export async function countView(
 	sitting: CellSitting,
 	watchMs: number,
 	session: string | null,
-	inside: InsidePiece = {}
+	inside: InsidePiece = {},
+	start: CellStart = {}
 ): Promise<void> {
 	const before = sitting.reported;
 	/* Moved before the request, since the next piece may be sent first; put back on failure. */
@@ -500,7 +559,8 @@ export async function countView(
 				sitting: sitting.id,
 				screen: 'theater',
 				theater_session: session,
-				...inside
+				...inside,
+				...start
 			},
 			keepalive: true
 		});
@@ -521,6 +581,16 @@ class Showing {
 	wall = $state<Wall | null>(null);
 
 	#kept: KeptWall | null = null;
+
+	/** The files last handed over (Open in Theater), in memory only: never in the address. */
+	handed = $state<string[] | null>(null);
+
+	/** Put these files on the wall now, or on the one the Theater opens next. */
+	hand(ids: readonly string[]): void {
+		this.handed = ids.slice(0, MOST_HANDED);
+		const wall = this.ensure();
+		wall.playList(this.handed);
+	}
 
 	/** The wall, made if missing or taken up again from memory or the tab's storage. */
 	ensure(): Wall {

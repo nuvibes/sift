@@ -97,9 +97,9 @@ A share slows down when too many files are read together. Automatic reads each s
 
 ### Use less system resources while you're working
 
-Give background tasks less of the computer running Sift while you type, move the mouse or watch in Sift.
+Give background tasks less of the computer running Sift while you type, watch or use Sift from any device.
 
-Sift is then in eco mode, so the computer running Sift stays quick. Sift checks every few seconds. After a minute with no keyboard, mouse or video playing in Sift, it goes back to its usual number of tasks. Reading the keyboard and mouse works only on Windows.
+Sift is then in eco mode, so the computer running Sift stays quick. Sift checks every few seconds. After a minute with no keyboard, mouse, video or use of Sift from any device, it goes back to its usual number of tasks. Reading the keyboard and mouse works only on Windows.
 
 - **Path**: [Settings > Performance > Use less system resources while you're working](/settings/performance#performance.step_back_while_used)
 - **Default**: On
@@ -123,7 +123,7 @@ Sift is then in eco mode. Sift checks every few seconds how busy the CPU and GPU
 
 Choose how much of the computer running Sift background tasks use in eco mode.
 
-Sift is in eco mode while you're working, a video is playing or other programs are busy, as the two settings above choose. Every kind of task shares this amount. A task's own share, such as the one for recognizing faces, is a share of it.
+Sift is in eco mode while you're working or using Sift, a video is playing or other programs are busy. The two settings above choose which. Every kind of task shares this amount. A task's own share, such as the one for recognizing faces, is a share of it.
 
 - **Path**: [Settings > Performance > System resource usage in eco mode](/settings/performance#performance.step_back_share)
 - **Default**: 25 %

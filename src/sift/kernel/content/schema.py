@@ -14,7 +14,7 @@ LIBRARY_COMPONENT = "library"
 LIBRARY_VERSION = 7
 
 CONTENT_COMPONENT = "content"
-CONTENT_VERSION = 40
+CONTENT_VERSION = 41
 
 USER_STATE_COMPONENT = "user_state"
 USER_STATE_VERSION = 9
@@ -272,9 +272,17 @@ CREATE TABLE IF NOT EXISTS derivatives (
   content_hash   TEXT,
   created_at     INTEGER NOT NULL,
   recipe_version INTEGER NOT NULL DEFAULT 0,
+  -- When a second copy was last opened in the player, so one nobody plays is dropped.
+  played_at      INTEGER,
   UNIQUE(asset_id, kind, params)
 )
 """
+
+#: Content version 41: when a copy was last played, and the copies found without reading the rest.
+_ADD_PLAYED_AT = "ALTER TABLE derivatives ADD COLUMN played_at INTEGER"
+_INDEX_COPIES = (
+    "CREATE INDEX IF NOT EXISTS ix_derivatives_copies ON derivatives(id) WHERE kind = 'remux'"
+)
 
 # The grid's orders, each ending in the id tiebreaker; the name index is on the ordered expression.
 _SORT_INDEXES = (
@@ -389,6 +397,7 @@ _CONTENT_INDEXES = (
     # Near-duplicate search sorts on this.
     "CREATE INDEX IF NOT EXISTS ix_assets_phash ON assets(phash)",
     *_SORT_INDEXES,
+    _INDEX_COPIES,
     # Only rows still waiting to be re-identified.
     "CREATE INDEX IF NOT EXISTS ix_assets_legacy_identity"
     " ON assets(identity_version) WHERE identity_version = 0",
@@ -609,6 +618,7 @@ _STEPS: tuple[tuple[int, tuple[str, ...]], ...] = (
         ),
     ),
     (40, (_INDEX_MISSING_COPIES,)),
+    (41, (_INDEX_COPIES,)),
 )
 
 
@@ -632,6 +642,9 @@ async def initialize_content(connection: Connection, on_disk: int) -> None:
             *FOLDER_TRIGGER_STATEMENTS,
         ):
             await connection.execute(statement)
+    # Version 41, before its index; checked, as version 32's column below is.
+    if 0 < on_disk < 41 and not await column_exists(connection, "derivatives", "played_at"):
+        await connection.execute(_ADD_PLAYED_AT)
     for version, statements in _STEPS:
         if 0 < on_disk < version:
             for statement in statements:

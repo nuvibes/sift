@@ -40,6 +40,7 @@ from sift.kernel import device_load
 from sift.kernel.config import Settings
 from sift.kernel.hardware import HardwareReport
 from sift.kernel.log import get_logger, level_name, redacts_personal, timing_hook
+from sift.kernel.long_lived import in_a_job, let_go, started_contained
 from sift.kernel.ml import tuned
 from sift.kernel.ml.runtime import (
     _ANONYMOUS,
@@ -258,6 +259,12 @@ class ChildStopped(DeviceUnavailable):
             "It starts again the next time it's needed."
         )
         self.how = how
+
+
+def _count_as_own(child: subprocess.Popen[bytes], pid: int | None = None) -> None:
+    """A child its job holds is counted with the tools; counting it here too would be twice."""
+    if not in_a_job(child):
+        device_load.own_child(child, pid)
 
 
 class ChildRunner:
@@ -576,16 +583,21 @@ class ChildRunner:
         that works for nobody who is waiting."""
         runs_on = self._settled()
         argv = [*launch_prefix(Priority.BACKGROUND), *worker_command()]
-        try:
-            child = subprocess.Popen(  # noqa: S603 (a list, never a shell; our own interpreter)
+
+        def start(paused: int) -> subprocess.Popen[bytes]:
+            return subprocess.Popen(  # noqa: S603 (a list, never a shell; our own interpreter)
                 argv,
                 stdin=subprocess.PIPE,
                 stdout=subprocess.PIPE,
                 # Relayed into this process's log, which is the one the Logs page reads.
                 stderr=subprocess.PIPE,
                 env=worker_environment(),
-                creationflags=creation_flags(Priority.BACKGROUND),
+                creationflags=creation_flags(Priority.BACKGROUND) | paused,
             )
+
+        try:
+            # In a job of its own, so it cannot outlive Sift and its peak is read when it ends.
+            child = started_contained(start)
         except OSError as error:
             raise DeviceUnavailable(f"The model process couldn't be started ({error}).") from error
         threading.Thread(
@@ -596,7 +608,7 @@ class ChildRunner:
         ).start()
         _RUNNING.add(self)
         self._aside = False
-        device_load.own_child(child)
+        _count_as_own(child)
         self._child = child
         stdin, stdout = _pipes(child)
         try:
@@ -625,7 +637,7 @@ class ChildRunner:
             why = "it exited" if answer is None else str(answer["error"])
             raise DeviceUnavailable(f"The model process couldn't start ({why}).")
         self._pid = int(answer.get("pid") or child.pid)
-        device_load.own_child(child, self._pid)
+        _count_as_own(child, self._pid)
         self._runs_on = runs_on
         log.info("ml.child.started", pid=child.pid, device=runs_on, feature=self._feature)
         return child
@@ -667,9 +679,15 @@ class ChildRunner:
             child.kill()
             child.wait(timeout=5)
         device_load.child_ended(child)
+        peak = let_go(child)
         with contextlib.suppress(OSError):
             stdout.close()
-        log.info("ml.child.stopped", pid=child.pid, feature=self._feature)
+        log.info(
+            "ml.child.stopped",
+            pid=child.pid,
+            feature=self._feature,
+            peak_memory_mb=None if peak is None else peak >> 20,
+        )
 
 
 def answer_within(pipe: IO[bytes], seconds: float) -> dict[str, Any] | None:

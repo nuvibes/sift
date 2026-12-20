@@ -1,10 +1,6 @@
 /*
- * What a history sentence NAMES, and which mark a row wears.
- *
- * Both are pure functions over what the server sent, and both are the kind of thing that is wrong
- * in a way nobody notices: a link drawn over the wrong run of characters still reads as a sentence,
- * and a mark that fell back to its kind still draws a mark. So the two ways the cutting goes wrong
- * (a name that is a prefix of another, and a name that appears twice) are asserted by name.
+ * Where a history sentence's names go, and which mark a row wears: pure functions over what the
+ * server sent, wrong in a way nobody notices, since a mark that fell back to its kind still draws.
  */
 
 import { describe, expect, it } from 'vitest';
@@ -15,7 +11,6 @@ import {
 	markOf,
 	markOfLinkKind,
 	markWords,
-	sentenceParts,
 	sinceOf,
 	spanText,
 	whenText,
@@ -26,101 +21,6 @@ import {
 function link(over: Partial<HistoryLink> = {}): HistoryLink {
 	return { kind: 'person', id: 'p1', name: 'Ada Lumen', href: null, gone: false, ...over };
 }
-
-describe('cutting a sentence into what it names', () => {
-	it('is the whole sentence when nothing is named', () => {
-		expect(sentenceParts('Added to the library', [])).toEqual([
-			{ text: 'Added to the library', link: null }
-		]);
-	});
-
-	it('leaves every character where it was, so a client with no links reads the same words', () => {
-		const parts = sentenceParts('Ada Lumen was named in this file', [link()]);
-
-		expect(parts.map((part) => part.text).join('')).toBe('Ada Lumen was named in this file');
-	});
-
-	it('wraps the name and leaves the rest as words', () => {
-		const named = link();
-		const parts = sentenceParts('Ada Lumen was named in this file', [named]);
-
-		expect(parts).toEqual([
-			{ text: 'Ada Lumen', link: named },
-			{ text: ' was named in this file', link: null }
-		]);
-	});
-
-	it('takes the LONGEST name at a position, so a prefix does not win', () => {
-		// A library with both `Ada` and `Ada Lumen` in it. Replacing the shorter first would link
-		// `Ada` and leave the stray word `Lumen` behind it: a sentence naming a different person.
-		const shorter = link({ id: 'p2', name: 'Ada' });
-		const longer = link({ id: 'p1', name: 'Ada Lumen' });
-
-		const parts = sentenceParts('Ada Lumen was named in this file', [shorter, longer]);
-
-		expect(parts[0]).toEqual({ text: 'Ada Lumen', link: longer });
-	});
-
-	it('links EVERY occurrence of a name that appears twice', () => {
-		// A sentence that named the same thing twice and linked one of them would read as two
-		// different things sharing a word, which is the opposite of what it says.
-		const tag = link({ kind: 'tag', id: 't1', name: 'beach' });
-
-		const parts = sentenceParts('beach was merged into beach', [tag]);
-
-		expect(parts.filter((part) => part.link !== null)).toHaveLength(2);
-		expect(parts.map((part) => part.text).join('')).toBe('beach was merged into beach');
-	});
-
-	it('links a name only where it stands WHOLE, never inside a word of the line', () => {
-		// A collection called `d`: "Added to d" must not be drawn as three links inside "Added" and
-		// a fourth on its own. A letter or a digit touching the run means it is a piece of another
-		// word.
-		const one = link({ kind: 'collection', id: 'c1', name: 'd' });
-
-		const parts = sentenceParts('Added to d', [one]);
-
-		expect(parts).toEqual([
-			{ text: 'Added to ', link: null },
-			{ text: 'd', link: one }
-		]);
-	});
-
-	it('still links a name with a space in it, and one beside punctuation', () => {
-		const spaced = link({ kind: 'collection', id: 'c2', name: 'no face' });
-		const tag = link({ kind: 'tag', id: 't3', name: 'Ada' });
-
-		expect(sentenceParts('Added to no face', [spaced])[1]).toEqual({
-			text: 'no face',
-			link: spaced
-		});
-		expect(sentenceParts('Ada, Adam and Ada', [tag]).filter((p) => p.link)).toHaveLength(2);
-	});
-
-	it('treats a name as characters and not as a pattern', () => {
-		// A name is arbitrary text somebody typed. As a regular expression `A.B (x)` matches almost
-		// anything; as characters it matches itself.
-		const odd = link({ kind: 'tag', id: 't2', name: 'A.B (x)' });
-
-		const parts = sentenceParts('Tagged A.B (x)', [odd]);
-
-		expect(parts[1]).toEqual({ text: 'A.B (x)', link: odd });
-	});
-
-	it('ignores a link with an empty name rather than looping on it', () => {
-		// It would match at every position and consume nothing. Nothing sends one; the guard is what
-		// makes that a property of this function rather than of the server.
-		expect(sentenceParts('Tagged beach', [link({ name: '' })])).toEqual([
-			{ text: 'Tagged beach', link: null }
-		]);
-	});
-
-	it('leaves a name the sentence does not contain out of the parts entirely', () => {
-		expect(sentenceParts('Added to the library', [link()])).toEqual([
-			{ text: 'Added to the library', link: null }
-		]);
-	});
-});
 
 describe('where a named thing lives', () => {
 	it('is the entity page for each kind that has one', () => {

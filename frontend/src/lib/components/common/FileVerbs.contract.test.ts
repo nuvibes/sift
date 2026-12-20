@@ -111,6 +111,12 @@ describe('the file verbs are declared and wired in one place', () => {
 		const host = files.find((file) => file.where === HOST);
 		expect(/\bfileVerbs\s*\(/.test(host?.source ?? '')).toBe(true);
 	});
+
+	it('offers no Visibility report: Share already says who a file is shared with', () => {
+		const host = files.find((file) => file.where === HOST)?.source ?? '';
+		expect(host).not.toMatch(/\bvisibility:|VisibilityDialog/);
+		expect(files.filter((file) => /['"`]\/sharing\/reach/.test(file.source))).toEqual([]);
+	});
 });
 
 describe('every endpoint that changes a file has a named caller', () => {
@@ -137,6 +143,8 @@ describe('every endpoint that changes a file has a named caller', () => {
 
 /** Shared components that rightly have one user, each with why. */
 const ONE_USER_IS_RIGHT: Record<string, string> = {
+	'GuideStep.svelte':
+		"the one step every tour draws, by the shell's one host, so two tours cannot come to look or walk differently; it is in common beside the Notice and the card it is built on",
 	'PressSize.svelte':
 		"the one holder that draws two kinds of press in one form (a form's answers beside its small rows); every other holder gives one size from its own script, and a second holder with two kinds would be the second user",
 	'Meter.svelte':

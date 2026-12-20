@@ -49,13 +49,46 @@ beforeEach(() => {
 });
 
 describe('which verbs a kind has', () => {
-	it.each(EVERY_KIND)('%s can be renamed, shared, reported on, hidden and deleted', (kind) => {
-		/* The five every named thing has, on every wall. */
+	it.each(EVERY_KIND)('%s can be renamed, shared, hidden and deleted', (kind) => {
+		/* The four every named thing has, on every wall. */
 		const { verbs } = wall(kind);
 		const handlers = verbs.handlers;
 		expect(Object.keys(handlers)).toEqual(
-			expect.arrayContaining(['rename', 'share', 'visibility', 'hide', 'remove'])
+			expect.arrayContaining(['rename', 'share', 'hide', 'remove'])
 		);
+		expect(handlers).not.toHaveProperty('visibility');
+	});
+
+	/* Swaps are told about people, Sites and tags, so those three are the ones kept out of them. */
+	it("offers Don't swap exactly where swaps know the kind", () => {
+		for (const kind of EVERY_KIND) {
+			const handlers = wall(kind).verbs.handlers;
+			expect(handlers.keepFromSwaps !== undefined, kind).toBe(
+				['person', 'site', 'tag'].includes(kind)
+			);
+		}
+	});
+
+	it("Don't swap writes each row and the menu reads the answer back", async () => {
+		mocked.get.mockResolvedValue({
+			id: 'p1',
+			subject: 'person',
+			kept_out: false,
+			kept_out_here: false
+		});
+		mocked.put.mockImplementation(async (_path, init) => {
+			const kept = (init?.body as { kept_out?: boolean } | undefined)?.kept_out ?? false;
+			return { id: 'p1', subject: 'person', kept_out: kept, kept_out_here: kept };
+		});
+		const { verbs, clear } = wall('person', [{ id: 'p1', name: 'Marla Quist' }]);
+		expect(verbs.keptFromSwaps(['p1'])).toBe(false);
+		verbs.handlers.keepFromSwaps?.(['p1'], true);
+		await vi.waitFor(() => expect(verbs.keptFromSwaps(['p1'])).toBe(true));
+		expect(mocked.put).toHaveBeenCalledWith('/swap/keep-out/person/p1', {
+			body: { kept_out: true }
+		});
+		await vi.waitFor(() => expect(clear).toHaveBeenCalled());
+		expect(wall('collection').verbs.keptFromSwaps(['c1'])).toBe(false);
 	});
 
 	it('a tag carries no tag and no merge', () => {
@@ -69,15 +102,13 @@ describe('which verbs a kind has', () => {
 		expect(handlers.lookUp).toBeDefined();
 	});
 
-	it('a song is shared, reported on and hidden like every other named thing, and merges', () => {
-		/* The grant and hide tables know a song, so its card offers Share, Visibility and Hide
-		   as a tag's does, and the share panel opens on it as a `song`. Two songs can be one
+	it('a song is shared and hidden like every other named thing, and merges', () => {
+		/* The grant and hide tables know a song, so its card offers Share and Hide as a tag's does, and the share panel opens on it as a `song`. Two songs can be one
 		   piece of music, so the merge is offered; no stash-box knows a song and it carries no
 		   tag. */
 		const { verbs } = wall('song', [{ id: 's1', name: 'Lantern Hum', count: 4 }]);
 		const handlers = verbs.handlers;
 		expect(handlers.share).toBeDefined();
-		expect(handlers.visibility).toBeDefined();
 		expect(handlers.hide).toBeDefined();
 		expect(handlers.tag).toBeUndefined();
 		expect(handlers.enrich).toBeUndefined();
@@ -134,7 +165,7 @@ describe('which verbs a kind has', () => {
 			'enrich',
 			'lookUp',
 			'share',
-			'visibility',
+			'keepFromSwaps',
 			'hide',
 			'merge',
 			'remove'
@@ -399,9 +430,7 @@ describe('the two that go somewhere else', () => {
 });
 
 describe('what the sheets are opened on', () => {
-	it('sharing names every picked row, and the report names one', () => {
-		/* Two questions about the same thing, so they take the same targets: two copies of that
-		   mapping is two chances for the panels to disagree about what a row is called. */
+	it('sharing names every picked row', () => {
 		const rows: WallRow[] = [
 			{ id: 'r1', name: 'Alex Vane' },
 			{ id: 'r2', name: 'Ines Dray' }
@@ -412,8 +441,6 @@ describe('what the sheets are opened on', () => {
 			{ type: 'person', id: 'r1', label: 'Alex Vane' },
 			{ type: 'person', id: 'r2', label: 'Ines Dray' }
 		]);
-		verbs.reachOf(['r1', 'r2']);
-		expect(verbs.reaching).toEqual({ type: 'person', id: 'r1', label: 'Alex Vane' });
 	});
 
 	it('the Hidden mark opens the "why is this hidden" panel on that one row', () => {

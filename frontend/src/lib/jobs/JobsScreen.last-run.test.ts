@@ -1,11 +1,11 @@
-/* A housekeeping row's last run is the Done column's fact. */
+/* A housekeeping row's last run stands where a pass draws its progress. */
 import { compile } from 'svelte/compiler';
 import { expect, it } from 'vitest';
 
 import source from './JobsScreen.svelte?raw';
 import summary from './ActivitySummary.svelte?raw';
 
-it("ends a chore's last run under the Done heading", () => {
+it("starts a chore's last run under its heading, as every column does", () => {
 	const css = compile(summary, { filename: 'ActivitySummary.svelte', css: 'external' })
 		.css!.code.replace(/\/\*[\s\S]*?\*\//g, '')
 		.replace(/\.svelte-[\w-]+/g, '');
@@ -13,7 +13,10 @@ it("ends a chore's last run under the Done heading", () => {
 		(one) => one[1].trim() === '.pass-last'
 	);
 	expect(rule?.[2]).toContain('display: block');
-	expect(rule?.[2]).toContain('text-align: end');
+	expect(rule?.[2]).not.toContain('text-align');
+	expect(summary).toContain(
+		'cells={{ name: headTask, bar: headLast, left: headLeft, status: headStatus }}'
+	);
 });
 
 /* A failed run's phrase sends the reader to the failed ones in the list. */

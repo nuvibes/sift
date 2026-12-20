@@ -157,7 +157,8 @@
 	}
 
 	const TURNED = 'Turned away from the camera';
-	const NOT_IN_A_GROUP = 'Not in a group';
+	/* An unnamed face waits for the grouping an Identify run ends with, never in no group for good. */
+	const NOT_IN_A_GROUP = 'Not grouped yet \u2014 the next Identify run puts it in a group';
 	const NOT_NAMED = 'Not named yet';
 	const SHOW_PERSON = 'Show this person';
 	const NOT_LOOKED = 'Not looked at for faces yet';

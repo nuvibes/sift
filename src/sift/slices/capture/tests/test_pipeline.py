@@ -214,7 +214,9 @@ async def test_a_file_handed_over_twice_lands_once_and_says_where_it_is(
     locations = await content_store.locations(first.asset_id)
     assert [location.rel_path for location in locations] == ["clip.mp4"]
     assert not (Path(root.abs_path) / "clip-1.mp4").exists()
-    assert len(await first_ctx.queue.children(first_ctx.job.id)) == 1
+    (probe,) = await first_ctx.queue.children(first_ctx.job.id)
+    # Counted new by that probe, which counts it as a file.
+    assert probe.payload.get("new") is True
     assert await second_ctx.queue.children(second_ctx.job.id) == []
     assert reindexer.told == [first.asset_id]
 

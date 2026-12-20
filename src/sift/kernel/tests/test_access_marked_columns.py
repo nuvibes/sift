@@ -135,7 +135,10 @@ async def test_the_marked_columns_answer_as_the_walk_for_every_viewer(
             walked.setattr(read_file_facets, "_MARKED_REST", {})
             assert marked == await _both(access, viewer, asked, hidden), (label, named, hidden)
         # A wall of hidden files alone is empty where nothing is hidden, and reads no column.
-        assert read["rest"] - before == len(_MARKED) or (hidden and not marked["fav"])
+        # The files with a Loop are listed from every Loop there is, which only an admin's read
+        # does: anybody else's column of Loops is counted over their own files.
+        rests = len(_MARKED) - (not viewer.is_admin)
+        assert read["rest"] - before == rests or (hidden and not marked["fav"])
     shown = await _both(access, actors.admin, NO_FILTER, False)
     assert {one.value for one in shown["viewed"]} == {"done", "none"}
     resuming = await _both(access, actors.admin, AssetFilter(resume_min_ms=1000), False)

@@ -13,6 +13,7 @@ import os
 import stat
 import uuid
 import zipfile
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -160,6 +161,10 @@ class OpenArchive:
             self._zip = None
 
 
+def _unwatched() -> None:
+    """Told of each block read where nobody watches the read's progress."""
+
+
 def extract_member(
     archive: Path,
     member: str,
@@ -167,9 +172,10 @@ def extract_member(
     *,
     cache_dir: Path,
     opened: OpenArchive | None = None,
+    moved: Callable[[], object] = _unwatched,
 ) -> int:
     """Write one member out, re-checking its name and measuring it; a liar is deleted. `opened`
-    reads it through an archive already open, and leaves it open."""
+    reads it through an archive already open, and leaves it open. `moved` is told of each block."""
     _safe_name(member, archive)
     target = _cache_place(destination, cache_dir)
     part = _part_of(target)
@@ -183,6 +189,7 @@ def extract_member(
             declared = zipped.getinfo(member).file_size
             with zipped.open(member) as inside, part.open("wb") as out:
                 for chunk in iter(lambda: inside.read(_CHUNK), b""):
+                    moved()
                     written += len(chunk)
                     if written > MAX_MEMBER_BYTES:
                         raise ArchiveRefused(
@@ -207,7 +214,9 @@ class CopyChanged(OSError):
     """The file changed while it was being copied, so the copy describes nothing."""
 
 
-def copy_settled(source: Path, destination: Path, *, size: int) -> int:
+def copy_settled(
+    source: Path, destination: Path, *, size: int, moved: Callable[[], object] = _unwatched
+) -> int:
     """Copy a file whole in the share's own read size, refusing one that is not the size the walk
     saw or that moves while it is read, as the identity read does. Blocking. Bytes copied.
 
@@ -229,6 +238,7 @@ def copy_settled(source: Path, destination: Path, *, size: int) -> int:
                     chunk = handle.read(min(COPY_CHUNK, size - copied))
                     if not chunk:
                         break
+                    moved()
                     out.write(chunk)
                     copied += len(chunk)
             after = os.fstat(handle.fileno())

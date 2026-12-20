@@ -46,16 +46,17 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
-import functools
 import time
 from collections import deque
-from collections.abc import AsyncIterator, Callable, Iterator, Mapping
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterator, Mapping
 from contextlib import asynccontextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
-from sift.kernel.content.mounts import Storage, seek_penalty_of, storage_of
+from sift.kernel import storage_memory
+from sift.kernel.content.mounts import Storage, seek_penalty_of
 from sift.kernel.log import get_logger, note_opened, note_storage_wait
 
 log = get_logger(__name__)
@@ -96,13 +97,66 @@ ACHIEVED_MINUTES = 10
 #: would put that range's first bytes behind a whole file again.
 VIEWING_LINGERS_SECONDS = 10.0
 
+#: How long a read may wait for its storage's first answer, in seconds: a sleeping disk in a NAS
+#: takes up to half a minute to spin up, and a share connects again after a quiet spell, first.
+FIRST_ANSWER_SECONDS = 60.0
 
-@functools.lru_cache(maxsize=4096)
+#: How long a read under way may go with nothing moving, in seconds: a block takes a fraction of a
+#: second from a share that answers, and the longest honest pause is a second disk of a spanned
+#: volume spinning up partway through a file.
+NO_PROGRESS_SECONDS = 45.0
+
+#: How long a tool killed while it reads may take to be gone, in seconds.
+KILLED_GONE_SECONDS = 10.0
+
+#: Reads given up on and still out, by storage key: that storage answers nothing new until they
+#: return.
+_STUCK: dict[str, int] = {}
+
+#: What a job held for a storage that stopped answering says on its row.
+STOPPED_ANSWERING = (
+    "Waiting for the library folder to answer. It stopped answering during a read, so nothing was"
+    " marked missing or unreadable."
+)
+
+
+class StoppedAnswering(Exception):
+    """A read of `path` went unanswered past its allowance, or its storage has one still out."""
+
+    def __init__(self, path: Path, storage: str) -> None:
+        super().__init__(STOPPED_ANSWERING)
+        self.path = path
+        self.storage = storage
+
+
+class Moved:
+    """Handed to a read that reports progress, which calls it as bytes move (`where`: what it is
+    reading now). Before the first call the read has `FIRST_ANSWER_SECONDS`; after each, `gap`."""
+
+    __slots__ = ("abandoned", "at", "gap", "moved", "where")
+
+    def __init__(self, gap: float) -> None:
+        self.at = time.monotonic()
+        self.gap = gap
+        self.moved = False
+        self.where: object = None
+        #: Given up on: a read that can stop early does.
+        self.abandoned = False
+
+    def __call__(self, where: object = None) -> None:
+        self.at = time.monotonic()
+        self.moved = True
+        if where is not None:
+            self.where = where
+
+    def deadline(self) -> float:
+        return self.at + (self.gap if self.moved else FIRST_ANSWER_SECONDS)
+
+
 def _storage_of_directory(directory: str) -> Storage:
-    """Which storage a directory is on, remembered. Asked per read, so it is not asked of the
-    operating system per read: a library of a million files has hundreds of folders, not a
-    million, and a folder does not move storages while Sift runs."""
-    return storage_of(Path(directory))
+    """Which storage a directory is on, remembered per storage (`storage_memory`): asked per read,
+    so never put to the operating system per read."""
+    return storage_memory.storage_of_folder(directory)
 
 
 def storage_for(path: Path) -> Storage:
@@ -643,9 +697,10 @@ def _say_room(storage: str) -> None:
 
 
 def full_storages() -> set[str]:
-    """The storages whose lane is full now; none where no lanes are installed."""
+    """The storages whose lane is full now, or that stopped answering (`StoppedAnswering`): work
+    that gave way on one waits until it has a place or answers again."""
     lanes = _LANES
-    return set() if lanes is None else lanes.full()
+    return set(_STUCK) | (set() if lanes is None else lanes.full())
 
 
 #: How many files one reader keeps open on a local disk nobody has measured: enough to keep an
@@ -728,6 +783,12 @@ async def watching(path: Path) -> AsyncIterator[None]:
     if lanes is None:
         yield
         return
+    try:
+        await _know_storage(path)
+    except StoppedAnswering:
+        # The stream's own reads say so; nobody gives way to a stream that is not reading.
+        yield
+        return
     async with lanes.watching(path):
         yield
 
@@ -772,15 +833,199 @@ async def reading(path: Path) -> AsyncIterator[None]:
     the reads are spread across the kernel's hashing, the media helpers and three slices' frame
     readers, and threading a lanes object through all of them would put a storage parameter on
     every function in Sift that opens a library file.
+
+    A storage that stopped answering is refused at once (`StoppedAnswering`), and so is whatever
+    a tool killed in here and still not gone was reading (`outlasting`).
     """
+    _refuse_if_stuck(path)
     if path not in _OWN_COPIES:
         note_opened(path)
-    lanes = _LANES
-    if lanes is None:
-        yield
+    here = _Reading(path)
+    token = _OUT.set(here)
+    try:
+        lanes = _LANES
+        if lanes is None:
+            yield
+        else:
+            await _know_storage(path)
+            async with lanes.reading(path):
+                yield
+    except Exception as error:
+        if here.left and not isinstance(error, StoppedAnswering):
+            raise StoppedAnswering(path, storage_for(path).key) from error
+        raise
+    finally:
+        _OUT.reset(token)
+
+
+@dataclass
+class _Reading:
+    """The read a task is inside (`reading`), and whether something of it was left out."""
+
+    path: Path
+    left: bool = False
+
+
+#: The innermost `reading` of this task, or None outside every one.
+_OUT: ContextVar[_Reading | None] = ContextVar("lanes_out", default=None)
+
+
+def _asked_key(folder: Path) -> str:
+    """A name for a folder's storage before the system has said which: its drive or share, read
+    from the path's text."""
+    return f"asked:{folder.anchor or folder}"
+
+
+async def _know_storage(path: Path) -> None:
+    """Have which storage `path` is on in hand. The system is asked on a thread, and a drive or
+    share that does not say within `FIRST_ANSWER_SECONDS` is held like any read left out."""
+    folder = path.parent
+    if storage_memory.known(str(folder)):
         return
-    async with lanes.reading(path):
-        yield
+    key = _asked_key(folder)
+    if key in _STUCK:
+        raise StoppedAnswering(path, key)
+    asking = asyncio.ensure_future(storage_memory.learn(str(folder)))
+    asking.add_done_callback(_retrieved)
+    done, _ = await asyncio.wait({asking}, timeout=FIRST_ANSWER_SECONDS)
+    if done:
+        asking.result()
+        return
+    # One question out for a drive or share, whoever asks: the check above refuses the rest.
+    _STUCK[key] = 1
+    log.warning("lanes.read_stopped_answering", storage=key)
+
+    def returned(_done: asyncio.Future[None]) -> None:
+        del _STUCK[key]
+        log.info("lanes.storage_answers_again", storage=key)
+        _say_room(key)
+
+    asking.add_done_callback(returned)
+    raise StoppedAnswering(path, key)
+
+
+def stopped_answering(folder: Path) -> bool:
+    """Whether the storage holding `folder` has a read out that it never answered."""
+    held = stuck()
+    if not held:
+        return False
+    return _asked_key(folder) in held or storage_for(folder / "any").key in held
+
+
+def _refuse_if_stuck(path: Path) -> None:
+    if _STUCK:
+        if _asked_key(path.parent) in _STUCK:
+            raise StoppedAnswering(path, _asked_key(path.parent))
+        key = storage_for(path).key
+        if key in _STUCK:
+            raise StoppedAnswering(path, key)
+
+
+async def read[T](path: Path, work: Callable[[], T]) -> T:
+    """`work`, a read of `path` that is one call to its storage (a `stat`, a listing, a file's
+    ends), as `read_moving` runs it: given up when it has not answered in `FIRST_ANSWER_SECONDS`."""
+    return await read_moving(path, lambda _moved: work())
+
+
+async def read_moving[T](path: Path, work: Callable[[Moved], T], *, gap: float = 0.0) -> T:
+    """`work`, a blocking read of `path`, on a thread and in its storage's lane, handed a `Moved`
+    it calls as bytes move. Given up with `StoppedAnswering` when nothing answers in
+    `FIRST_ANSWER_SECONDS`, or after that nothing moves for `gap` (`NO_PROGRESS_SECONDS`).
+
+    A thread blocked on a share cannot be stopped, so one given up keeps its place until it
+    returns, and its storage refuses new reads at once meanwhile: a hung share costs one wait, and
+    reads of every other storage go on. A read already holding a place there takes no second."""
+    _refuse_if_stuck(path)
+    moved = Moved(gap or NO_PROGRESS_SECONDS)
+    out = _OUT.get()
+    within = out is not None and storage_for(out.path) == storage_for(path)
+    async with contextlib.nullcontext() if within else reading(path):
+        return await answer(path, lambda: asyncio.to_thread(work, moved), moved)
+
+
+async def answer[T](path: Path, start: Callable[[], Awaitable[T]], moved: Moved | None = None) -> T:
+    """What `start` answers, a blocking read of `path` it starts on a thread, waited for as
+    `read_moving` waits but outside the lane: a stream's reads, which never take a place."""
+    _refuse_if_stuck(path)
+    await _know_storage(path)
+    if moved is None:
+        moved = Moved(NO_PROGRESS_SECONDS)
+    running = asyncio.ensure_future(start())
+    try:
+        while not running.done():
+            left = moved.deadline() - time.monotonic()
+            if left <= 0:
+                moved.abandoned = True
+                _left_out(path, running, stuck=True)
+                # What it was reading when it stopped: a walk names its folder.
+                at = moved.where if isinstance(moved.where, Path) else path
+                raise StoppedAnswering(at, storage_for(path).key)
+            await asyncio.wait((running,), timeout=left)
+    except asyncio.CancelledError:
+        # One that finished as it was cancelled is let go at once by the same callback.
+        _left_out(path, running, stuck=False)
+        raise
+    return running.result()
+
+
+async def outlasting(gone: asyncio.Future[Any]) -> None:
+    """After a tool reading in this task is killed: `gone` is its end. One not gone in
+    `KILLED_GONE_SECONDS` is left out as a read given up on is, against what this task reads."""
+    gone.add_done_callback(_retrieved)
+    out = _OUT.get()
+    try:
+        done, _ = await asyncio.wait((gone,), timeout=KILLED_GONE_SECONDS)
+    except asyncio.CancelledError:
+        if out is not None:
+            _left_out(out.path, gone, stuck=False)
+        raise
+    if done:
+        return
+    log.warning("lanes.killed_tool_still_there", reading=out is not None)
+    if out is not None:
+        _left_out(out.path, gone, stuck=True)
+
+
+def _retrieved(done: asyncio.Future[Any]) -> None:
+    """Take a finished thread's or tool's outcome, which nobody waits for any more."""
+    if not done.cancelled():
+        done.exception()
+
+
+def _left_out(path: Path, running: asyncio.Future[Any], *, stuck: bool) -> None:
+    """Hold a place in `path`'s storage until the thread or tool still out returns; while `stuck`,
+    the storage refuses every new read too."""
+    key = storage_for(path).key
+    lanes = _LANES
+    lane = lanes.lane_for(path) if lanes is not None else None
+    if lane is not None and lane.capped:
+        lane._occupy()
+    else:
+        lane = None
+    out = _OUT.get()
+    if stuck:
+        if out is not None:
+            out.left = True
+        _STUCK[key] = _STUCK.get(key, 0) + 1
+        log.warning("lanes.read_stopped_answering", storage=key)
+
+    def returned(done: asyncio.Future[Any]) -> None:
+        _retrieved(done)
+        if lane is not None:
+            lane.give_back()
+        if stuck:
+            _STUCK[key] -= 1
+            if not _STUCK[key]:
+                del _STUCK[key]
+                log.info("lanes.storage_answers_again", storage=key)
+                _say_room(key)
+
+    running.add_done_callback(returned)
+
+
+def stuck() -> dict[str, int]:
+    """The storages that stopped answering, and how many reads of each are still out."""
+    return dict(_STUCK)
 
 
 @asynccontextmanager

@@ -8,7 +8,6 @@ import { resolve } from 'node:path';
 import { expect, it } from 'vitest';
 import wall from './CardWall.svelte?raw';
 import filed from './FiledPanel.svelte?raw';
-import shoots from './ShootsPanel.svelte?raw';
 import studios from './StudiosPanel.svelte?raw';
 import suggestions from './SuggestionsPanel.svelte?raw';
 import identified from './IdentifiedPanel.svelte?raw';
@@ -22,7 +21,6 @@ const tokens = readFileSync(resolve('src/app.css'), 'utf8');
 it('lays every Organize wall of cards on the one wall, with no grid of its own', () => {
 	for (const [name, source] of Object.entries({
 		filed,
-		shoots,
 		studios,
 		suggestions,
 		identified,

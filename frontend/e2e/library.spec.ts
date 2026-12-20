@@ -74,7 +74,7 @@ async function dismissFirstRun(page: Page): Promise<void> {
 	if (showed) await skip.click();
 }
 
-/** Add a folder by clicking through the picker; the folder must exist before the screen opens. */
+/** Add a folder by opening it in the picker; the folder must exist before the screen opens. */
 async function addFolder(page: Page, path: string): Promise<void> {
 	await handOverTheMediaArea(page);
 	await dismissFirstRun(page);
@@ -82,10 +82,10 @@ async function addFolder(page: Page, path: string): Promise<void> {
 
 	// Scoped: the first-run dialog can draw a second picker with the same buttons.
 	const picker = page.getByRole('dialog', { name: 'Add a folder' });
-	await picker.getByRole('button', { name: MEDIA_NAME, exact: true }).click();
+	await picker.getByRole('button', { name: MEDIA_NAME, exact: true }).dblclick();
 	const segments = relative(MEDIA, path).split(sep).filter(Boolean);
 	for (const segment of segments) {
-		await picker.getByRole('button', { name: segment, exact: true }).click();
+		await picker.getByRole('button', { name: `Open ${segment}`, exact: true }).click();
 	}
 	const answered = page.waitForResponse(
 		(response) =>
@@ -176,8 +176,11 @@ test('a folder is added by clicking, and there is nothing left to type a path in
 	await expect(form.getByRole('textbox')).toHaveCount(0);
 	await expect(page.getByPlaceholder('/media/videos')).toHaveCount(0);
 
-	await page.getByRole('button', { name: MEDIA_NAME, exact: true }).click();
-	await page.getByRole('button', { name: folder, exact: true }).click();
+	// A click points at a folder without going inside it, as a file dialog does.
+	await page.getByRole('button', { name: MEDIA_NAME, exact: true }).dblclick();
+	const pointed = page.getByRole('button', { name: folder, exact: true });
+	await pointed.click();
+	await expect(pointed).toHaveAttribute('aria-pressed', 'true');
 	await page.getByRole('button', { name: 'Add folder' }).click();
 
 	await expect(rootRow(page, folder)).toBeVisible();
@@ -313,12 +316,13 @@ async function takingClicksAgain(page: Page) {
 		.toBe(true);
 }
 
+/** The toast's own four seconds, and a loaded runner's share on top. */
+const A_TOAST_LEAVES_WITHIN_MS = 20_000;
+
 test('a toast says the folder was taken, and then takes itself away', async ({ page }) => {
-	// Red on the hosted Windows runner while green on four pinned cores: the toast outlives
-	// twenty seconds there. Read from its photograph on that runner before it returns.
-	test.fixme(!!process.env.CI, 'the hosted runner keeps the toast past twenty seconds');
-	// That the strip renders, and that a non-error leaves on the real four-second clock; the
-	// wait allows a loaded runner its share on top of the four seconds.
+	// That the strip renders, and that a non-error leaves on the real four-second clock. The
+	// benchmark's own toasts say "benchmark" too: its running one stays while it runs and its
+	// stopped one is an error, so only the folder's success toast is the one read.
 	await signInAsAdmin(page);
 	const directory = aFolderWith(['holiday.mp4'], 'Announced');
 
@@ -326,9 +330,11 @@ test('a toast says the folder was taken, and then takes itself away', async ({ p
 	await addFolder(page, directory);
 
 	// The first folder on a device never benchmarked says what it waits for instead.
-	const toast = page.locator('.toast', { hasText: /Sift is reading Announced|benchmark/ }).first();
+	const toast = page
+		.locator('.toast.success', { hasText: /Sift is reading Announced|benchmark/ })
+		.first();
 	await expect(toast).toBeVisible();
-	await expect(toast).toBeHidden({ timeout: 20000 });
+	await expect(toast).toBeHidden({ timeout: A_TOAST_LEAVES_WITHIN_MS });
 });
 
 test('a toast about a failure stays until it is dismissed', async ({ page }) => {

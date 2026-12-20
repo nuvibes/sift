@@ -11,17 +11,14 @@
 	interface Props {
 		/** Make a folder inside the one being looked at. Absent where there is nowhere to make one. */
 		onnew?: () => void;
-		/* Say what the folder being looked at IS, and who can reach it. */
+		/* Say what the folder being looked at IS. */
 		onproperties?: () => void;
-		onvisibility?: () => void;
 		marks?: FolderMarks;
 	}
 
-	let { onnew, onproperties, onvisibility, marks }: Props = $props();
+	let { onnew, onproperties, marks }: Props = $props();
 
-	const parts = $derived(
-		folderMenuParts({ isAdmin: session.isAdmin, handlers: { visibility: onvisibility } }, marks)
-	);
+	const parts = $derived(folderMenuParts({ isAdmin: session.isAdmin, handlers: {} }, marks));
 </script>
 
 <!-- Making a folder is a write into somebody's library, so it is an admin's, and it is withheld

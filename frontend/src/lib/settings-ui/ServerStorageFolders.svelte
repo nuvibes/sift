@@ -3,9 +3,7 @@
 	 * computer. */
 	import { onMount } from 'svelte';
 	import { Button, Note, Problem, Spinner } from '$lib/components/common';
-	import Modal from '$lib/components/common/Modal.svelte';
-	import FolderPicker from '$lib/library/FolderPicker.svelte';
-	import { Picker } from '$lib/library/picker.svelte';
+	import FolderSheet from '$lib/library/FolderSheet.svelte';
 	import {
 		actThere,
 		moveServerStorage,
@@ -31,13 +29,9 @@
 		$props();
 
 	const WORDS = COPY.server;
-	const picker = new Picker();
-	const uid = $props.id();
-	const listId = `server-storage-${uid}`;
-
 	let report = $state<ServerStorage | null>(null);
 	let choosing = $state(false);
-	let pressedAtTop = $state(false);
+	let sheet = $state<FolderSheet>();
 	let moving = $state(false);
 	let problem = $state<string | null>(null);
 
@@ -63,31 +57,14 @@
 	);
 
 	async function choose() {
-		pressedAtTop = false;
 		problem = null;
-		/* That computer's drives, from the top each time: the folders Sift was given are where
-		   the media is, and the empty folder a library moves into is usually somewhere else. */
-		picker.scope = 'machine';
-		await picker.open();
-		choosing = true;
+		await sheet?.show();
 	}
 
-	async function moveHere(event: SubmitEvent) {
-		event.preventDefault();
-		const chosen = picker.selected;
-		if (picker.atTopLevel || !chosen) {
-			pressedAtTop = true;
-			return;
-		}
-		choosing = false;
+	async function moveHere(path: string) {
 		moving = true;
 		problem = null;
-		const outcome = await actThere(
-			() => moveServerStorage(chosen.path),
-			WORDS.cannot,
-			WORDS.slow,
-			wait
-		);
+		const outcome = await actThere(() => moveServerStorage(path), WORDS.cannot, WORDS.slow, wait);
 		/* On ok the page is already loading again from the new run; nothing here is put back. */
 		if (outcome.ok) return;
 		moving = false;
@@ -130,62 +107,14 @@
 {/if}
 <Problem message={problem ?? lastFailed} />
 
-<Modal bind:open={choosing} title={WORDS.title}>
-	<form class="folder-choice" onsubmit={moveHere}>
-		<div class="body">
-			<span class="label" id={listId}>{WORDS.drives}</span>
-			<FolderPicker {picker} labelledBy={listId} describedBy="{listId}-help" />
-			<p class="help" id="{listId}-help">{WORDS.pickerHelp}</p>
-			{#if pressedAtTop && picker.atTopLevel}
-				<p class="warn" role="alert">{WORDS.atTop}</p>
-			{/if}
-		</div>
-		<div class="dialog-actions">
-			<Button onclick={() => (choosing = false)}>{WORDS.cancel}</Button>
-			<Button type="submit" tone="primary" icon="check">{WORDS.here}</Button>
-		</div>
-	</form>
-</Modal>
-
-<style>
-	/* The sheet `FolderChoice` draws for a folder setting: the list, its help, and the foot. */
-	.folder-choice {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-4);
-		margin-block-start: var(--space-4);
-	}
-
-	.body {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-2);
-	}
-
-	.label {
-		font: var(--text-label);
-		color: var(--sift-ink-2);
-	}
-
-	.help {
-		margin: 0;
-		font: var(--text-body-sm);
-		color: var(--sift-ink-3);
-	}
-
-	.warn {
-		margin: 0;
-		font: var(--text-body-sm);
-		color: var(--sift-warn);
-	}
-
-	/* The way out, then the act, at the sheet's far edge, as every sheet's foot. */
-	.dialog-actions {
-		display: flex;
-		gap: var(--space-2);
-	}
-
-	.dialog-actions > :global(:first-child) {
-		margin-inline-start: auto;
-	}
-</style>
+<!-- That computer's drives, from the top each time: the folders Sift was given are where the
+     media is, and the empty folder a library moves into is usually somewhere else. -->
+<FolderSheet
+	bind:this={sheet}
+	bind:open={choosing}
+	scope="machine"
+	title={WORDS.title}
+	help={WORDS.pickerHelp}
+	use={WORDS.here}
+	onchoose={({ path }) => void moveHere(path)}
+/>

@@ -3,7 +3,7 @@
 import { api, type ApiPath } from '$lib/api/client';
 import { readStored, writeStored } from '$lib/shell/remembered.svelte';
 import type { components } from '$lib/api/schema';
-import type { OpinionPatch } from '$lib/library/changes.svelte';
+import { filesLeaving, type OpinionPatch } from '$lib/library/changes.svelte';
 import { SvelteSet } from 'svelte/reactivity';
 import {
 	CAPTION_HEIGHT,
@@ -338,6 +338,12 @@ function knownFrom(answer: AssetPage): Known {
 }
 
 /** A block's rows not already collected: a search by meaning can answer overlapping blocks. */
+/** A read's rows less the files a delete under way took off (`filesLeaving`). */
+function stillListed(items: GridItem[]): GridItem[] {
+	if (filesLeaving.size === 0) return items;
+	return items.filter((item) => !filesLeaving.has(item.asset_id ?? item.id));
+}
+
 function takeFresh(
 	items: GridItem[],
 	taken: Set<string>,
@@ -680,11 +686,13 @@ export class Grid {
 			}
 
 			const landed = this.#landedAt(fromEnd, endAt, collected, began);
+			const shown = stillListed(collected);
+			known = { ...known, total: known.total - (collected.length - shown.length) };
 
 			const answer: AssetPage = {
-				items: collected,
+				items: shown,
 				total: known.total,
-				limit: collected.length,
+				limit: shown.length,
 				offset: landed,
 				complete: known.complete,
 				problems: known.problems,
@@ -693,7 +701,7 @@ export class Grid {
 				// Kept by seed as each page arrives (`heardWidth`), not on the pages put together.
 				shuffle_width: null
 			};
-			this.#land(query, answer, known, { collected, fromEnd, quiet: options.quiet });
+			this.#land(query, answer, known, { collected: shown, fromEnd, quiet: options.quiet });
 		} catch (error) {
 			if (generation !== this.#generation) return;
 			this.#fail(error, options);
@@ -793,11 +801,11 @@ export class Grid {
 	): void {
 		if (read.attempt > 0 || read.fromEnd || read.quiet || collected.length === 0) return;
 		this.#fromEnd = false;
-		this.items = [...collected];
+		this.items = stillListed([...collected]);
 		this.offset = began;
 		this.#show(query, began, known.total);
-		this.loaded = collected.length;
-		this.total = known.total;
+		this.loaded = this.items.length;
+		this.total = known.total - (collected.length - this.items.length);
 		this.totalBytes = known.totalBytes;
 		this.complete = known.complete;
 		this.problems = known.problems;
@@ -892,11 +900,18 @@ export class Grid {
 
 	/* The optimistic echo of a delete; the next load reconciles. */
 	forget(id: string): void {
-		const remaining = this.items.filter((item) => item.id !== id);
-		if (remaining.length === this.items.length) return;
+		this.forgetMany([id]);
+	}
+
+	/** Several rows off in one update, however many: a selection leaves at once. */
+	forgetMany(ids: Iterable<string>): void {
+		const going = new Set(ids);
+		const remaining = this.items.filter((item) => !going.has(item.id));
+		const dropped = this.items.length - remaining.length;
+		if (dropped === 0) return;
 		this.items = remaining;
 		this.loaded = remaining.length;
-		this.total = Math.max(0, this.total - 1);
+		this.total = Math.max(0, this.total - dropped);
 		this.totalBytes = null;
 	}
 }

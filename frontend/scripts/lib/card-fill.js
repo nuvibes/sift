@@ -66,6 +66,7 @@ export const EXCUSED = {
 	'lib/components/organize/TaggerPanel.svelte': 'a bar held at the foot of the panel',
 	'lib/components/shell/FilterBar.svelte': 'the bar and its floating editor',
 	'lib/components/shell/SearchSuggestions.svelte': 'a popover',
+	'lib/components/common/TipCard.svelte': 'a popover: a Notice or a tour step over the page',
 	'lib/components/theater/CellControls.svelte': "a bar's floating panel",
 	'lib/library/FolderPicker.svelte': 'a chooser inside a sheet',
 	'lib/settings-ui/ApplicationLog.svelte': 'a well holding the log, and its pinned day',

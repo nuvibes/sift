@@ -111,6 +111,11 @@ describe('Join a swap', () => {
 		expect(where.textContent).toContain('Tunnel server');
 		expect(where.textContent).toContain('198');
 
+		// What this side needs, said under the choice.
+		expect(where.textContent).toContain(
+			'You can join through any working tunnel, a free VPN plan included \u2014 only the side that starts needs port forwarding.'
+		);
+
 		// Only the tunnels this library has, each by its name.
 		expect(api.swapTunnels).toHaveBeenCalledTimes(1);
 		expect(joined).not.toHaveBeenCalled();

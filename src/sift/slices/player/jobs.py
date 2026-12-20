@@ -12,8 +12,8 @@ from sift.kernel.content import ContentStore, DerivativeKind
 from sift.kernel.jobs import JobContext, register_handler
 from sift.kernel.log import get_logger
 from sift.kernel.media import Encoder, resolve
-from sift.slices.player import policy, tuning
-from sift.slices.player.service import TRANSCODE, PlayerService
+from sift.slices.player import policy
+from sift.slices.player.service import TRANSCODE, PlayerService, segments_at_once
 
 log = get_logger(__name__)
 
@@ -55,8 +55,5 @@ def register_handlers(*, service: PlayerService) -> None:
 
 
 def job_limits(encoder: Encoder = Encoder.CPU) -> dict[str, int]:
-    """How many segments may be built together: one on the processor, which ffmpeg saturates,
-    three on hardware, whose throughput is flat with parallel jobs."""
-    if encoder is Encoder.CPU:
-        return {TRANSCODE: 1}
-    return {TRANSCODE: tuning.HARDWARE_SEGMENT_JOBS}
+    """How many segments may be built together (`segments_at_once`), as the queue's limit."""
+    return {TRANSCODE: segments_at_once(encoder)}

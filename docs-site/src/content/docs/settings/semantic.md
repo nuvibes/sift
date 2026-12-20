@@ -42,7 +42,7 @@ A small AI model runs on the computer running Sift. Sift ships no search models.
 
 Choose whether the GPU or the CPU does the work.
 
-Automatic uses the GPU once its runtime is here, never one built into the CPU. If the GPU fails or runs out of memory, Sift carries on with the CPU and says so. Sift can download the GPU's runtime under GPU in [Settings > Performance](/settings/performance), about 1.3 GB for NVIDIA or 25 MB for AMD. It's kept next to your libraries so an update doesn't remove it, and needs only a current driver.
+Automatic uses the GPU once its runtime is here, never one built into the CPU. If the GPU fails or runs out of memory, Sift carries on with the CPU and says so. Sift can download the GPU's runtime in [Settings > Performance](/settings/performance), about 1.3 GB for NVIDIA or 25 MB for AMD. It's kept next to your libraries so an update doesn't remove it, and needs only a current driver.
 
 - **Path**: [Settings > Smart Search > Run descriptions on](/settings/semantic#semantic.device)
 - **Default**: Automatic

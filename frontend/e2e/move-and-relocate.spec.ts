@@ -98,14 +98,16 @@ test.beforeEach(async ({ page }) => {
 	await page.setViewportSize({ width: 1400, height: 1000 });
 });
 
-/** Walk the sheet's folder picker from the list of folders Sift has to one inside the media area. */
-async function pick(sheet: Locator, folder: string): Promise<void> {
-	const entries = sheet.locator('ul.entries');
-	await entries.getByRole('button', { name: MEDIA_NAME, exact: true }).click();
-	await entries.getByRole('button', { name: folder, exact: true }).click();
-	await expect(
-		sheet.getByRole('navigation', { name: 'Where you are' }).locator('[aria-current="true"]')
-	).toHaveText(folder);
+/** Point at a folder in the sheet's picker without going inside it, as a file dialog does. */
+async function point(sheet: Locator, folder: string): Promise<void> {
+	const row = sheet.locator('ul.entries').getByRole('button', { name: folder, exact: true });
+	await row.click();
+	await expect(row).toHaveAttribute('aria-pressed', 'true');
+}
+
+/** The folder the sheet's picker stands in. */
+function standingIn(sheet: Locator): Locator {
+	return sheet.getByRole('navigation', { name: 'Where you are' }).locator('[aria-current="true"]');
 }
 
 test('a rule is added through its sheet, says when copies go unchecked, and is removed', async ({
@@ -120,10 +122,21 @@ test('a rule is added through its sheet, says when copies go unchecked, and is r
 
 	// First the folder whose files move, then where they go.
 	await expect(sheet.getByText('Folder whose files move')).toBeVisible();
-	await pick(sheet, SOURCE);
-	await sheet.getByRole('button', { name: 'Next' }).click();
+	const next = sheet.getByRole('button', { name: 'Next' });
+	// On the list of folders nothing is chosen yet, and the sheet says what Next waits for.
+	await expect(next).toBeDisabled();
+	await expect(sheet.getByText('Click a folder in the list to choose it.')).toBeVisible();
+	await sheet
+		.locator('ul.entries')
+		.getByRole('button', { name: MEDIA_NAME, exact: true })
+		.dblclick();
+	await expect(standingIn(sheet)).toHaveText(MEDIA_NAME);
+	await point(sheet, SOURCE);
+	await next.click();
 	await expect(sheet.getByText('Folder they go to')).toBeVisible();
-	await pick(sheet, TARGET);
+	// The second step opens where the first stood.
+	await expect(standingIn(sheet)).toHaveText(MEDIA_NAME);
+	await point(sheet, TARGET);
 
 	// The check is on unless turned off; off is said on the rule's own row.
 	const check = sheet.getByRole('switch', {
@@ -175,7 +188,13 @@ test('a folder inside a library folder refuses a new place inside a library fold
 	await expect(sheet).toContainText(`${INNER} becomes a library folder of its own`);
 
 	// A place inside a library folder is refused in words, and the sheet stays to choose again.
-	await sheet.getByLabel('New place').fill(join(MEDIA, SOURCE, 'moved'));
+	await sheet.getByRole('button', { name: 'New place' }).click();
+	const chooser = page.getByRole('dialog', { name: 'New place' });
+	await chooser.getByRole('button', { name: 'Back to the folders Sift has' }).click();
+	await chooser.getByRole('button', { name: MEDIA_NAME, exact: true }).dblclick();
+	await point(chooser, SOURCE);
+	await chooser.getByRole('button', { name: 'Use this folder' }).click();
+	await expect(chooser).toBeHidden();
 	await sheet.getByRole('button', { name: 'Change location' }).click();
 	await expect(sheet).toContainText(
 		`That place overlaps the library folder '${SOURCE}'. Choose a place outside every library folder.`

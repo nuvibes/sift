@@ -24,8 +24,8 @@ function folder(at: number, over: Record<string, unknown> = {}) {
 		person_id: 'p-1',
 		person: 'Neve Arbogast',
 		folder_id: `f-${at}`,
-		folder: `Shoot ${at}`,
-		path: `Pictures/Shoot ${at}`,
+		folder: `Beach ${at}`,
+		path: `Pictures/Beach ${at}`,
 		files: 3,
 		art: null,
 		cover_asset_id: null,
@@ -119,7 +119,7 @@ it("links each row's count to the person's page, narrowed to that folder's filin
 	expect(count).not.toBeNull();
 	const href = new URL(count?.getAttribute('href') ?? '', 'http://localhost');
 	expect(href.pathname).toBe('/people/p-1');
-	expect(href.searchParams.get('in')).toBe('Pictures/Shoot 1');
+	expect(href.searchParams.get('in')).toBe('Pictures/Beach 1');
 	expect(href.searchParams.get('enriched')).toBe('folder');
 	expect(count?.textContent?.trim()).toBe(`${(7007).toLocaleString()} files`);
 });
@@ -163,7 +163,7 @@ it("takes a row's folder back from its person and offers the Undo", async () => 
 	);
 	expect(presses).toHaveLength(2);
 	expect(presses[1].getAttribute('aria-label')).toBe(
-		'Undo adding Pictures/Shoot 2 to Neve Arbogast'
+		'Undo adding Pictures/Beach 2 to Neve Arbogast'
 	);
 	presses[1].click();
 	await tick();

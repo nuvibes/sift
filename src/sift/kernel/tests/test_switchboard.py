@@ -14,9 +14,11 @@ front of the enqueue.
 from __future__ import annotations
 
 import asyncio
+from typing import Any
 
 import pytest
 
+from sift.kernel import settings_registry
 from sift.kernel.jobs import (
     JobContext,
     JobQueue,
@@ -27,14 +29,18 @@ from sift.kernel.jobs import (
     Switchboard,
     WorkerPool,
     register_handler,
+    schedules,
 )
 from sift.kernel.jobs.families import Family, products_of
+from sift.kernel.jobs.schedules import ScheduledTask
 from sift.kernel.jobs.switchboard import QuietHold, one_reading, one_reading_now
 
 pytestmark = pytest.mark.usefixtures("clean_handlers")
 
 
-def _switch(on: bool, *, key: str = "importing.scan", refusal: str = "Scanning is off.") -> Switch:
+def _switch(
+    on: bool, *, key: str = "scanning.enabled", refusal: str = "Scanning is off."
+) -> Switch:
     async def answer() -> bool:
         return on
 
@@ -345,3 +351,38 @@ def test_a_passes_products_and_a_sub_tasks_one() -> None:
     assert products_of(Family.GENERATE) == ["previews", "sprites", "thumbnails"]
     assert products_of(job_type="face_scan") == ["faces"]
     assert products_of(job_type="no_such_type") == []
+
+
+async def test_a_when_refuses_unpressed_work_and_is_never_switched_off(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A task's When, or a switch retired into Whens, says only whether work starts on its own: a
+    press still runs it, so it is never read as off. Any other switch is."""
+    task = ScheduledTask(id="sweep", title="Sweep", explain="Sweeps.", job_type="sweep")
+    monkeypatch.setitem(schedules._REGISTRY, task.id, task)
+
+    def retired(key: str, read: Any) -> None:
+        monkeypatch.setitem(
+            settings_registry._RETIRED,
+            key,
+            settings_registry.Retired(
+                key=key, into=(task.when_key,), read=read, write=lambda v, _o: (v,), why="test"
+            ),
+        )
+
+    retired("sweep.enabled", schedules._still_starts)
+    retired("sweep.renamed", lambda values: values[0])
+    board = Switchboard()
+    for job_type, key in (
+        ("when", task.when_key),
+        ("retired_when", "sweep.enabled"),
+        ("renamed", "sweep.renamed"),
+        ("switch", "feature.enabled"),
+    ):
+        board.declare(_switch(False, key=key), job_type)
+
+    for job_type in ("when", "retired_when", "renamed", "switch"):
+        assert await board.refusal(job_type) is not None, "unpressed work is refused"
+    assert [await board.shown_off(one) for one in ("when", "retired_when")] == [False, False]
+    assert [await board.switched_off(one) for one in ("renamed", "switch")] == [True, True]
+    assert await board.switched_off("undeclared") is False

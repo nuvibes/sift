@@ -19,6 +19,7 @@ from sift.kernel.access.sentences import and_then
 from sift.kernel.access.sentences import people as people_counted
 from sift.kernel.jobs import JobContext, JobFailedPermanently, JobPaused, JobQueue
 from sift.kernel.log import get_logger
+from sift.slices.faces import tuning
 from sift.slices.faces.models import Finding
 from sift.slices.faces.references import PersonReport, folders_in, images_in
 from sift.slices.faces.service import FaceService
@@ -51,6 +52,7 @@ LEFT_OUT_WORDS: dict[Finding, str] = {
     Finding.TURNED_AWAY: "facing away",
     Finding.RUNS_OFF_EDGE: "cut off at the edge",
     Finding.ODD_ONE_OUT: "looking like someone else",
+    Finding.NEAR_DUPLICATE: "almost the same as another",
 }
 
 
@@ -123,7 +125,8 @@ class Tally:
     people: int = 0
     added: int = 0
     left_out: Counter[Finding] = field(default_factory=Counter)
-    near_copies: int = 0
+    #: Folders whose faces were kept though fewer than a person is recognized well by.
+    thin: int = 0
     #: Kept for their person though turned past the bar's angle, never compared with anybody.
     turned: int = 0
     to_check: list[str] = field(default_factory=list)
@@ -137,9 +140,10 @@ class Tally:
         self.people += 1
         self.added += report.added
         self.left_out.update(report.left_out)
-        self.near_copies += report.near_duplicates
         self.turned += report.turned
-        if not report.usable or report.left_out or report.near_duplicates:
+        thin = bool(report.usable) and Finding.BELOW_MINIMUM in report.findings
+        self.thin += thin
+        if not report.usable or report.left_out or thin:
             self.to_check.append(report.name)
 
     def said(self) -> str:
@@ -157,9 +161,16 @@ class Tally:
         if self.turned:
             photos = "1 photo" if self.turned == 1 else f"{self.turned:,} photos"
             parts.append(f"{photos} facing away kept for their person, never matched.")
-        if self.near_copies:
-            photos = "1 photo" if self.near_copies == 1 else f"{self.near_copies:,} photos"
-            parts.append(f"{photos} kept though almost the same as another.")
+        if self.thin:
+            folders, whom = (
+                ("1 folder", "that person")
+                if self.thin == 1
+                else (f"{self.thin:,} folders", "those people")
+            )
+            parts.append(
+                f"{folders} with fewer than {tuning.MIN_REFERENCES} usable photos: Sift needs a few"
+                f" more faces of {whom}."
+            )
         if self.already:
             folders = "1 folder" if self.already == 1 else f"{self.already:,} folders"
             parts.append(f"{folders} imported before, not read again.")
@@ -172,13 +183,11 @@ class Tally:
 
 
 def left_out_files(report: PersonReport, root: Path) -> list[tuple[str, str]]:
-    """Each picture of a person's folder that was left out or kept as a near copy, as
-    `(path inside the chosen folder, reason)`."""
+    """Each picture of a person's folder that was left out, as `(path inside the chosen folder,
+    reason)`."""
     rows: list[tuple[str, str]] = []
     for item in report.candidates:
         reason = item.left_out_for
-        if reason is None and Finding.NEAR_DUPLICATE in item.findings:
-            reason = Finding.NEAR_DUPLICATE
         if reason is not None:
             rows.append((_inside(item.path, root), reason.value))
     return rows
@@ -214,7 +223,7 @@ async def import_folder(
     try:
         if not await service.enabled():
             raise JobFailedPermanently(
-                "Face recognition is switched off, so the folder wasn't imported."
+                "Face recognition is turned off, so the folder wasn't imported."
             )
         root = await _folder_of(context, service)
         await context.set_note(READING)

@@ -93,7 +93,6 @@ NOT_AN_ACT: dict[str, str] = {
     # A held download's reason, cleared when it runs: the disk's state, not an act.
     "slices.download.service_ledger.mark_waiting": "why a held download waits, shown on its row and cleared once it runs: the state of a disk, not an act",
     # A derived set re-tied to its folder or archive that came back; its making and filling record.
-    "slices.photo_sets.service.from_folder": "a derived set re-tied to the folder that came back: nobody decided it; its making and filling record their events",
     "slices.photo_sets.service.from_archive": "a derived set re-tied to the archive that came back: nobody decided it; its making and filling record their events",
     # The upsert writers, each answered.
     "kernel.content.user_state.record_view": "a view counted: a measurement of what happened, not an act on the library, and it has a table of its own, `plays`",
@@ -104,7 +103,8 @@ NOT_AN_ACT: dict[str, str] = {
     "kernel.content.identity_probes.keep_probe": "what ffprobe said about a file, kept; Sift read it rather than deciding it",
     # `_on` helpers: the caller opened the transaction and knows who acted, so the event is theirs.
     "kernel.access.default_covers.faces_back_to_the_rule": "a one-time step of catalog 79 run by the schema: it restates the cover rule over covers the faces store had taken, and the ledger keeps the covers' own acts",
-    "slices.faces.store_removals.take_filed_off": "a helper on the caller's connection; the disagreements' No writes the receipt and its record",
+    "slices.faces.store_removals._take_page_off": "one page of a No; the disagreements' No writes the receipt in the first page's write and extends it in each later one",
+    "slices.songs.service.fold": "a helper on the caller's connection; the merge records itself once (`record_merged`), in the same write or at the task's press",
     "kernel.access.catalog.people.give_person_a_cover_on": "a helper on the caller's connection; the act and its record are the caller's",
     "kernel.access.catalog.people.detach_person_on": "a helper on the caller's connection; the act and its record are the caller's",
     "kernel.access.catalog.people.remove_person_on": "a helper on the caller's connection; the act and its record are the caller's",
@@ -169,6 +169,7 @@ NOT_AN_ACT: dict[str, str] = {
     "slices.people.service_sites._rewrite_site_links": "the link rows of a merge, which the merge itself records",
     "slices.auth.service.set_pin": "a credential, not an act on the library",
     "slices.auth.service.change_password": "a credential, not an act on the library",
+    "slices.auth.rekey.change": "a credential, not an act on the library",
     "slices.auth.managed_users._replace_password": "a credential, not an act on the library",
     "slices.auth.admin_cli.reset_password": "a credential, from the console, with no session behind it",
     "slices.auth.managed_users._record_rename": "the daily rename allowance; a counter, not an act",

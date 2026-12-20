@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { chooserSide, rootLength } from './menu-whole';
+import { chooserSide, rootLength, sheetCeiling } from './menu-whole';
 
 const room = (top: number, ceiling = 480) => ({
 	top,
@@ -52,5 +52,15 @@ describe('the shared ceiling', () => {
 		expect(rootLength('--menu-max-height', Infinity)).toBe(Infinity);
 		document.documentElement.style.setProperty('--menu-max-height', '480px');
 		expect(rootLength('--menu-max-height', Infinity)).toBe(480);
+	});
+});
+
+describe('sheetCeiling', () => {
+	it('is the room under what the sheet was opened from', () => {
+		expect(sheetCeiling({ bottom: 517, window: 844, row: 44 })).toBe(327);
+	});
+
+	it('never goes under the head and two rows', () => {
+		expect(sheetCeiling({ bottom: 620, window: 640, row: 44 })).toBe(132);
 	});
 });

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A file's pictures and edits, semantic search, shoots, music, swap, dedup and the suggestions."""
+"""A file's pictures and edits, semantic search, music, swap, dedup and the suggestions."""
 
 from __future__ import annotations
 
@@ -142,29 +142,6 @@ ROWS: dict[tuple[str, str], Case] = {
     ("POST", "/api/semantic/switch"): Case(Policy.ADMIN),
     ("POST", "/api/semantic/switch/now"): Case(Policy.ADMIN),
     ("DELETE", "/api/semantic/switch"): Case(Policy.ADMIN),
-    # Watermark reads and proposed shoots are admin-only. A proposal holding a file this user may
-    # not see answers the 404 a missing one does.
-    ("GET", "/api/shoots"): Case(Policy.ADMIN),
-    ("GET", "/api/shoots/{proposal_id}"): Case(
-        Policy.ADMIN,
-        params={"proposal_id": "no-such-shoot"},
-        answers_anyway=404,
-    ),
-    ("POST", "/api/shoots/{proposal_id}/make"): Case(
-        Policy.ADMIN,
-        params={"proposal_id": "no-such-shoot"},
-        answers_anyway=404,
-    ),
-    ("POST", "/api/shoots/{proposal_id}/refuse"): Case(
-        Policy.ADMIN,
-        params={"proposal_id": "no-such-shoot"},
-        answers_anyway=404,
-    ),
-    ("POST", "/api/shoots/{proposal_id}/name-the-rest"): Case(
-        Policy.ADMIN,
-        params={"proposal_id": "no-such-shoot"},
-        answers_anyway=404,
-    ),
     # A way of browsing, like the lookalikes; every file in a group is scoped.
     ("GET", "/api/assets/{asset_id}/same-music"): Case(
         Policy.AUTHENTICATED, params={"asset_id": AN_ASSET}

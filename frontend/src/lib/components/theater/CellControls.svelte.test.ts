@@ -358,13 +358,13 @@ describe('the drawer keeps one shape', () => {
 		const all = drawer().map((one) => one.getAttribute('aria-label'));
 		expect(all.slice(4, 7)).toEqual([
 			'Randomize in all cells',
-			'Play through',
+			'Repeat all',
 			'Shuffle in all cells'
 		]);
 
 		const was = wall.cells[0].ordering;
 		control('Shuffle in all cells').click();
-		control('Play through').click();
+		control('Repeat all').click();
 		flushSync();
 		const flipped = was === 'shuffle' ? 'in_order' : 'shuffle';
 		expect(wall.cells.map((one) => one.ordering)).toEqual(wall.cells.map(() => flipped));

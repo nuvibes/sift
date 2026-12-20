@@ -168,7 +168,11 @@ SAID: tuple[tuple[str, str | None, say.Line], ...] = (
         A_BOX,
         say.box_line(A_BOX, True, ["birthday"], "their", whom="them")[1],
     ),
-    ("person: linked to a box", "You", say.box_line(A_BOX, True, None, "their", whom="them")[1]),
+    (
+        "person: linked to a box",
+        "You",
+        say.box_line(A_BOX, True, None, "their", whom="them", by=say.YOU)[1],
+    ),
     (
         "person: a box, nobody recorded",
         None,
@@ -1160,6 +1164,15 @@ SAID: tuple[tuple[str, str | None, say.Line], ...] = (
         "feed: a restart from the computer's own screen",
         "You",
         _feed("restarted", subjects=[("computer", COMPUTER)], payload={"here": True}),
+    ),
+    (
+        "feed: an admin signed in from outside, with the device",
+        "You",
+        _feed(
+            "signed_in_outside",
+            subjects=[("computer", COMPUTER)],
+            payload={"from": "Chrome on Android", "here": False},
+        ),
     ),
     ("feed: you started a swap", "You", _feed("swap_started", payload={"role": "host"})),
     (

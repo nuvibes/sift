@@ -16,6 +16,7 @@
 	// The insistent flavour: it takes the role that says it interrupted on purpose.
 	import type { Snippet } from 'svelte';
 	import Modal from './Modal.svelte';
+	import MoreAbout from './MoreAbout.svelte';
 	// Enter in a box of `extra` answers a question that destroys nothing (`enter-presses`).
 	import { SHEET_ACT } from './enter-presses';
 
@@ -23,8 +24,11 @@
 		open?: boolean;
 		/** What is about to happen, as a question. "Delete 12 files from disk?" */
 		title: string;
-		/** Required: the consequence and the count, never "Are you sure?". */
+		/** Required: the consequence and the count, never "Are you sure?". Two sentences at most:
+		 * what happens and what is lost (`check_message_length.js`). */
 		consequence: string;
+		/** Anything else worth knowing, folded under "More about this". */
+		more?: string;
 		/** Say the verb. "Delete", never "OK": a button called OK is a button nobody read. */
 		confirmLabel: string;
 		/** Red and the whole weight of it. Off only when the action does not destroy anything. */
@@ -46,6 +50,7 @@
 		open = $bindable(false),
 		title,
 		consequence,
+		more,
 		confirmLabel,
 		destructive = true,
 		extra,
@@ -64,6 +69,7 @@
 
 <Modal bind:open {title} description={consequence} descriptionClass={consequenceClass} insistent>
 	{#snippet children({ Cancel, Act })}
+		{#if more}<MoreAbout text={more} />{/if}
 		{#if extra}{@render extra()}{/if}
 
 		<div class="buttons">

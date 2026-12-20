@@ -63,7 +63,9 @@ async function serveLibrary(page: Page) {
 	 * parallel test picks into another, and a pin would stop a pick being read back. */
 	const mine: Record<string, unknown> = {
 		'theater.layout': 'side_by_side',
-		'theater.autoplay': false,
+		/* On, so a wall opens on its draw: with it off a wall waits for a start, which no test here is
+		   about. */
+		'theater.autoplay': true,
 		'theater.end_behaviour': 'loop_all',
 		'theater.timer_seconds': 0
 	};
@@ -150,7 +152,7 @@ test.beforeEach(async ({ page }) => {
 
 /* Choosing a shape through the screen bar's menu, which shuts on the choice. */
 async function chooseLayout(page: Page, named: string) {
-	await page.getByRole('combobox', { name: 'Choose layout', exact: true }).click();
+	await page.getByRole('combobox', { name: /^Choose layout( |$)/ }).click();
 	await page.getByRole('option', { name: named, exact: true }).click();
 }
 
@@ -187,7 +189,7 @@ test('a feed is removed from its own menu, and the last one stays', async ({ pag
 test('the controls survive filling the screen, and stay above it', async ({ page }) => {
 	/* Fullscreen draws only the fullscreen element, so the shared bar has to be inside it. */
 	await page.goto('/theater');
-	const layout = page.getByRole('combobox', { name: 'Choose layout', exact: true });
+	const layout = page.getByRole('combobox', { name: /^Choose layout( |$)/ });
 	await expect(layout).toBeVisible();
 
 	const before = await layout.boundingBox();
@@ -218,7 +220,7 @@ test('the bar goes quiet while filled, and reaching for it brings it back', asyn
 	await page.keyboard.press('f');
 	await expect.poll(() => page.evaluate(() => document.fullscreenElement !== null)).toBe(true);
 
-	const layout = page.getByRole('combobox', { name: 'Choose layout', exact: true });
+	const layout = page.getByRole('combobox', { name: /^Choose layout( |$)/ });
 	/* The wall, not a cell: a width-limited cell does not grow with the wall. */
 	const wall = page.locator('.wall');
 
@@ -234,6 +236,11 @@ test('the bar goes quiet while filled, and reaching for it brings it back', asyn
 		tallWithBar
 	);
 
+	await page.keyboard.press('b');
+	await expect(layout, 'B did not bring the bars back').toBeVisible();
+	await page.keyboard.press('b');
+	await expect(layout).toBeHidden();
+
 	await reachFor(page, 'top', layout);
 	await expect(layout).toBeVisible();
 });
@@ -243,7 +250,7 @@ test('the cells ease down with the top bar rather than jump', async ({ page }) =
 	await expect(cells(page)).toHaveCount(2);
 	await page.keyboard.press('f');
 	await expect.poll(() => page.evaluate(() => document.fullscreenElement !== null)).toBe(true);
-	const layout = page.getByRole('combobox', { name: 'Choose layout', exact: true });
+	const layout = page.getByRole('combobox', { name: /^Choose layout( |$)/ });
 	await page.keyboard.press('b');
 	await expect(layout).toBeHidden();
 	await settled(page);
@@ -313,7 +320,7 @@ test('a layout is chosen from the menu and applies immediately', async ({ page }
 	await expect(cells(page)).toHaveCount(2);
 
 	/* Retired shapes stay accepted by the server, since saved walls are filed under them. */
-	await page.getByRole('combobox', { name: 'Choose layout', exact: true }).click();
+	await page.getByRole('combobox', { name: /^Choose layout( |$)/ }).click();
 	for (const gone of ['One', 'Stacked', 'Stacked three', 'One above two', 'Two above one']) {
 		await expect(page.getByRole('option', { name: gone, exact: true })).toHaveCount(0);
 	}
@@ -698,14 +705,17 @@ test('pointing at a facet value washes the cell it will narrow, and only that on
 	await expect(value).toBeVisible();
 
 	await value.hover();
-	await expect(cells(page).nth(0).locator('.aimed'), 'the chosen cell was not lit').toHaveCount(1);
 	await expect(
-		cells(page).nth(1).locator('.aimed'),
+		cells(page).nth(0).locator('[data-aimed]'),
+		'the chosen cell was not lit'
+	).toHaveCount(1);
+	await expect(
+		cells(page).nth(1).locator('[data-aimed]'),
 		'a cell the panel is not editing was lit'
 	).toHaveCount(0);
 
 	await page.mouse.move(1, 1);
-	await expect(cells(page).nth(0).locator('.aimed')).toHaveCount(0);
+	await expect(cells(page).nth(0).locator('[data-aimed]')).toHaveCount(0);
 });
 
 test('at a laptop width the screen row holds the menus, drawn and pressable with the pointer off the wall', async ({
@@ -736,7 +746,7 @@ test('the keyboard is told Portrait and Landscape, as the pointer is', async ({ 
 	await expect(cells(page)).toHaveCount(2);
 	await page.mouse.move(1, 1);
 
-	await page.getByRole('combobox', { name: 'Choose layout', exact: true }).focus();
+	await page.getByRole('combobox', { name: /^Choose layout( |$)/ }).focus();
 	await page.keyboard.press('Enter');
 	await page.keyboard.press('Home');
 	const highlighted = page.locator('[role=option][data-highlighted]');
@@ -760,7 +770,9 @@ test('the bar leads with the transport and keeps Shuffle in its drawer', async (
 		.evaluateAll((buttons) =>
 			buttons.map((one) => one.getAttribute('aria-label') ?? one.textContent?.trim() ?? '')
 		);
-	expect(labels.slice(0, 2)).toEqual(['Nothing before this', 'Play']);
+	expect(labels[0]).toMatch(/^(Nothing before this|Previous)/);
+	// Play or Pause, by whether the wall is playing.
+	expect(labels[1]).toMatch(/^(Play|Pause)/);
 	expect(labels).not.toContain('Shuffle');
 });
 
@@ -780,7 +792,7 @@ test('a filled 1x1 Portrait cell rises as the bars leave and never dips first', 
 
 	await page.keyboard.press('f');
 	await expect.poll(() => page.evaluate(() => document.fullscreenElement !== null)).toBe(true);
-	await reachFor(page, 'top', page.getByRole('combobox', { name: 'Choose layout', exact: true }));
+	await reachFor(page, 'top', page.getByRole('combobox', { name: /^Choose layout( |$)/ }));
 	await settled(page);
 	await stopped(page, cells(page).first());
 
@@ -808,6 +820,51 @@ test('a filled 1x1 Portrait cell rises as the bars leave and never dips first', 
 	expect(away, `the cell went ${away.toFixed(1)}px down before rising`).toBeLessThanOrEqual(0.5);
 });
 
+test('leaving full screen from a 1x1 Portrait cell, the cell moves one way only', async ({
+	page
+}) => {
+	await page.goto('/theater');
+	await expect(cells(page)).toHaveCount(2);
+	await chooseLayout(page, 'Grid 1x1');
+	await expect(cells(page)).toHaveCount(1);
+	await cells(page).first().click({ button: 'right' });
+	await page.getByRole('menuitem', { name: 'Shape' }).hover();
+	await page
+		.getByRole('menuitem', { name: /Portrait/ })
+		.first()
+		.click();
+	await page.keyboard.press('f');
+	await expect.poll(() => page.evaluate(() => document.fullscreenElement !== null)).toBe(true);
+	await settled(page);
+	await stopped(page, cells(page).first());
+
+	/* Read after each paint, so a frame that draws the cell back up is seen. */
+	const sampling = page.evaluate(
+		() =>
+			new Promise<number[]>((resolve) => {
+				const tops: number[] = [];
+				const frame = () =>
+					setTimeout(() => {
+						const cell = document.querySelector('section[aria-label="Cell 1"]')!;
+						tops.push(cell.getBoundingClientRect().top);
+						const moved = tops.some((top) => top !== tops[0]);
+						const still = moved && tops.slice(-30).every((top) => top === tops.at(-1));
+						if (still || tops.length > 600) resolve(tops);
+						else requestAnimationFrame(frame);
+					});
+				requestAnimationFrame(frame);
+			})
+	);
+	await page.keyboard.press('f');
+	const tops = await sampling;
+
+	const back = tops.slice(1).map((top, at) => top - tops[at]);
+	expect(
+		Math.min(...back),
+		`a step moved the cell back: ${back.join(', ')}`
+	).toBeGreaterThanOrEqual(-0.5);
+});
+
 test('a refused folder is asked for on the token, and a name beginning with a minus is a name', async ({
 	page
 }) => {
@@ -830,6 +887,8 @@ test('a refused folder is asked for on the token, and a name beginning with a mi
 	});
 	await page.goto('/theater');
 	await expect(cells(page)).toHaveCount(2);
+	// Paused, so a pick is asked for now: a cell that is playing takes it at the end of its file.
+	await page.keyboard.press('Control+Space');
 	await page.getByRole('button', { name: 'Filter', exact: true }).click();
 
 	// A tag named with a leading minus, picked: asked for in quotes, and its chip is not refused.
@@ -876,7 +935,6 @@ test('a file the window refuses is asked for again as a conversion, and the cell
 	await page.route('**/api/assets/t1/hls/**', (route) => route.fulfill({ status: 404 }));
 	await page.goto('/theater');
 	await expect(cells(page)).toHaveCount(2);
-	await page.getByRole('button', { name: 'Play everything', exact: true }).first().click();
 
 	await expect.poll(() => fallbacks.length).toBeGreaterThan(0);
 	await expect(

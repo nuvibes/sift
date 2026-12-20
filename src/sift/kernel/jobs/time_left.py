@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import math
-import statistics
 from collections import deque
 from collections.abc import Hashable, Mapping, Sequence
 from contextvars import ContextVar
@@ -148,11 +147,8 @@ RATE_FEWEST = 20
 RISING_AT_MOST = 2.0
 #: Minutes older than this are not evidence of the pace now, however little of them was busy.
 RATE_MINUTES_HELD = 60
-#: A minute is a point of the spread only with this much of it busy.
-SPREAD_BUSY_AT_LEAST = 20.0
-#: How far either side of the figure the window reaches: one plus the spread of the minutes' rates.
-SPREAD_LEAST = 1.25
-SPREAD_MOST = 3.0
+#: A minute's own rate is read only with this much of it busy.
+MINUTE_BUSY_AT_LEAST = 20.0
 #: A family idle this long has finished its batch: the next one's pace is its own, so a share's
 #: import is not quoted the pace of a local one before it.
 BATCH_GAP_SECONDS = 120.0
@@ -173,16 +169,11 @@ def rate_over(seconds: float) -> float:
 @dataclass(frozen=True, slots=True)
 class Rate:
     """What a family finished per second of the time it had work due (items, bytes or worker
-    seconds), and the spread of its minutes."""
+    seconds)."""
 
     per_second: float
-    spread: float
     items: float
     seconds: float
-
-    def window(self, left: float) -> tuple[float, float]:
-        seconds = left / self.per_second
-        return seconds / self.spread, seconds * self.spread
 
 
 class Throughput:
@@ -234,8 +225,7 @@ class Throughput:
             return None
         if not due and filling and len(rates) >= 2 and rates[0] > RISING_AT_MOST * max(rates[1:]):
             return None
-        spread = 1.0 + (statistics.pstdev(rates) / mean if len(rates) >= 2 else 1.0)
-        return Rate(mean, min(SPREAD_MOST, max(SPREAD_LEAST, spread)), items, busy)
+        return Rate(mean, items, busy)
 
     def _over(self, now: float, of: int, over: float) -> tuple[float, float, float, list[float]]:
         """Busy seconds, items and amount over the newest `over` busy seconds, and the minutes'
@@ -250,18 +240,19 @@ class Throughput:
             busy += seconds
             items += minute[2]
             amount += minute[2 + of]
-            if seconds >= SPREAD_BUSY_AT_LEAST:
+            if seconds >= MINUTE_BUSY_AT_LEAST:
                 rates.append(minute[2 + of] / seconds)
         return busy, items, amount, rates
 
     def worked_over(self, now: float, over: float) -> tuple[float, float]:
-        """Worker seconds finished over the newest `over` wall seconds, and the wall seconds of
-        them the minutes held reach back over. Only read: no minute is opened."""
+        """Worker seconds finished over the newest `over` wall seconds, the minute they begin in
+        counted whole, and the wall seconds the minutes held reach back over. Only read: no
+        minute is opened."""
         since = (now - over) // 60
-        held = [minute for minute in self._minutes if minute[0] > since]
+        held = [minute for minute in self._minutes if minute[0] >= since]
         if not held:
             return 0.0, 0.0
-        return sum(minute[4] for minute in held), min(over, now - held[0][0] * 60)
+        return sum(minute[4] for minute in held), now - held[0][0] * 60
 
     def ready_in(self, now: float) -> float | None:
         """Seconds until `rate` quotes one, never more than the last answer less the time since,
@@ -398,17 +389,15 @@ class Steady:
         return quick, slow
 
     def contain(self, key: Hashable, now: float, fast: float, slow: float) -> tuple[float, float]:
-        """True bounds, steadied: the range shown stays while its words still hold both ends, and
-        otherwise moves to the bounds immediately. Nothing is counted down or stepped: the bounds are
-        the facts, and words that hold them are not wrong."""
+        """True bounds, steadied: the range shown stays while the bounds' own words are its words,
+        and otherwise moves to the bounds immediately, narrower or wider. Nothing is counted down
+        or stepped: the bounds are the facts, and words looser than theirs say less than is known."""
         shown = self._shown.get(key)
-        if shown is not None:
-            low, high = window_of(shown[1], shown[2])
-            if low <= fast and slow <= high:
-                # Held from now: a poll whose figure drops out counts down from here, not from
-                # when the words were first said, and does not turn them over.
-                self._shown[key] = (now, shown[1], shown[2])
-                return shown[1], shown[2]
+        if shown is not None and window_of(fast, slow) == window_of(shown[1], shown[2]):
+            # Held from now: a poll whose figure drops out counts down from here, not from when
+            # the words were first said, and does not turn them over.
+            self._shown[key] = (now, shown[1], shown[2])
+            return shown[1], shown[2]
         self._shown[key] = (now, fast, slow)
         self._off_since.pop(key, None)
         return fast, slow

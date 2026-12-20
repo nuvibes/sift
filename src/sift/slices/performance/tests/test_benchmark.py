@@ -78,7 +78,9 @@ from sift.slices.performance.tests.test_runner import (
 )
 from sift.slices.settings_hub.service import SettingsService
 from sift.testing.auth import establish_session
+from sift.testing.eventually import EVENTUALLY_SECONDS
 from sift.testing.fixtures import create_user, png_bytes
+from sift.testing.recorded_asyncio import RecordedAsyncio
 
 pytestmark = [pytest.mark.integration, pytest.mark.usefixtures("first_folder_benchmarks")]
 
@@ -1152,7 +1154,7 @@ async def test_a_run_pauses_what_is_running_and_starts_it_again_after(
 
     assert sorted(drained.asked) == sorted([listens, ignores])
     assert drained.paused == 1 and drained.kept_running == ["Ignoring a pause"]
-    assert 0.3 <= drained.waited < 3
+    assert 0.3 <= drained.waited < EVENTUALLY_SECONDS
     assert drained.said() == [
         f"Sift paused 1 task while it measured, waited {round(drained.waited)} s for the ones "
         "running to stop, and started it again after.",
@@ -1240,7 +1242,11 @@ async def test_a_finished_run_keeps_its_length_and_one_that_failed_does_not(
     assert (benchmark.WHOLE_RUN in runner.lengths) is finished
 
 
-async def test_a_run_with_nothing_running_waits_for_nothing(job_queue: JobQueue) -> None:
+async def test_a_run_with_nothing_running_waits_for_nothing(
+    job_queue: JobQueue, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    recorded = RecordedAsyncio()
+    monkeypatch.setattr(benchmark, "asyncio", recorded)
     register_handler(
         BENCHMARK, _nothing, name="Benchmarking the computer running Sift", exclusive=True
     )
@@ -1250,7 +1256,7 @@ async def test_a_run_with_nothing_running_waits_for_nothing(job_queue: JobQueue)
 
     drained = await drain(JobContext(job=bench, worker_id="worker-c", queue=job_queue))
 
-    assert drained.asked == [] and drained.said() == [] and drained.waited < 1
+    assert drained.asked == [] and drained.said() == [] and recorded.slept == []
 
 
 # --- a first folder's first part, and the full run once nothing waits ----------------------------

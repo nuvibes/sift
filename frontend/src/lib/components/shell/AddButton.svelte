@@ -14,7 +14,7 @@
 	} from '$lib/components/common';
 	import SplitButton from '$lib/components/common/SplitButton.svelte';
 	import { canReadClipboard } from '$lib/shell/clipboard';
-	import { Destinations } from '$lib/library/destinations.svelte';
+	import { Destinations, FOLDERS_UNREAD } from '$lib/library/destinations.svelte';
 	import { noteFolderUse, recallInterfaceState } from '$lib/shell/interface-state.svelte';
 	import { carriesALink } from '$lib/components/common/drag-assign.svelte';
 	import { session } from '$lib/shell/session.svelte';
@@ -144,6 +144,7 @@
 			{#if pasteHere}
 				<SplitButton
 					{...props}
+					data-tip="add"
 					aria-label="Add"
 					tone="primary"
 					icon="add"
@@ -154,7 +155,7 @@
 					Add
 				</SplitButton>
 			{:else}
-				<Button {...props} aria-label="Add" tone="primary" icon="add">Add</Button>
+				<Button {...props} data-tip="add" aria-label="Add" tone="primary" icon="add">Add</Button>
 			{/if}
 		{/snippet}
 
@@ -193,6 +194,8 @@
 				<p class="hint">
 					Sift has no folder to save a download in yet. Add a folder to your library first.
 				</p>
+			{:else if destinations.foldersRead === 'failed'}
+				<p class="hint">{FOLDERS_UNREAD}</p>
 			{/if}
 
 			<!-- Swap mode ends the last row; pressing it closes the panel for its drawer. -->

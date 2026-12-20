@@ -392,3 +392,40 @@ async def test_the_withdrawn_hint_keys_are_refused_like_any_other_unknown_key(
     with pytest.raises(SettingError):
         await service.arrange(users.admin, {f"path.hint.{hint}.seen": "seen"})
     assert await service.interface(users.admin) == {}
+
+
+async def test_each_wall_keeps_its_own_pinned_filter_types_in_the_order_pinned(
+    service: SettingsService, users: Users
+) -> None:
+    await service.arrange(users.admin, {"filters.pinned.person": "rating,tags"})
+    await service.arrange(users.admin, {"filters.pinned.asset": "size"})
+    assert await service.interface(users.admin) == {
+        "filters.pinned.person": "rating,tags",
+        "filters.pinned.asset": "size",
+    }
+    with pytest.raises(UnknownSetting):
+        await service.arrange(users.admin, {"filters.pinned.folder": "size"})
+    with pytest.raises(SettingError):
+        await service.arrange(users.admin, {"filters.pinned.tag": "size; drop"})
+
+
+THEATER_AUDIO = "theater.audio_side"
+
+
+@pytest.mark.parametrize("value", ["left", "right"])
+async def test_which_end_of_theater_s_bar_the_audio_player_stands_at_is_remembered(
+    service: SettingsService, users: Users, value: str
+) -> None:
+    await service.arrange(users.admin, {THEATER_AUDIO: value})
+
+    assert await service.interface(users.admin) == {THEATER_AUDIO: value}
+    assert await service.interface(users.guest_a) == {}
+
+
+@pytest.mark.parametrize("value", ["top", "Left", "middle", "left,right", "on"])
+async def test_any_word_but_left_or_right_is_refused_for_the_audio_player_s_end(
+    service: SettingsService, users: Users, value: str
+) -> None:
+    with pytest.raises(SettingError):
+        await service.arrange(users.admin, {THEATER_AUDIO: value})
+    assert await service.interface(users.admin) == {}

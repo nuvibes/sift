@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from typing import Any
 
 from sift.kernel.db import in_clause
@@ -99,6 +99,11 @@ SELECT type, COUNT(*) AS lately FROM jobs INDEXED BY ix_jobs_done_by_updated
 _LIVE_LIKE = (
     "SELECT id FROM jobs WHERE type = ? AND payload IN (SELECT value FROM json_each(?))"
     " AND state IN ('queued', 'running', 'blocked', 'paused') LIMIT 1"
+)
+
+#: Does any job of these kinds wait to be taken?
+_WAITING_AMONG = (
+    "SELECT 1 FROM jobs WHERE state = 'queued' AND type IN (SELECT value FROM json_each(?)) LIMIT 1"
 )
 
 #: The live jobs of some kinds for some files: `live_payloads` and `queued_payloads` for a page of
@@ -224,6 +229,18 @@ SELECT type, SUM(n) AS pending FROM (
  HAVING SUM(n) > 0
 """
 
+# Queued and running rows of every kind but those named, less those put off to a later moment:
+# the tallies, less the few `ix_jobs_queued_later` holds, as `_DUE_BY_TYPE` reads them.
+_WORKING = """
+SELECT COALESCE(SUM(n), 0) AS working FROM (
+  SELECT type, n FROM job_tallies WHERE state IN ('queued', 'running')
+  UNION ALL
+  SELECT type, -COUNT(*) FROM jobs INDEXED BY ix_jobs_queued_later
+   WHERE state = 'queued' AND run_after IS NOT NULL AND run_after > :now GROUP BY type
+)
+ WHERE type NOT IN (SELECT value FROM json_each(:leaving_out))
+"""
+
 # Every live row by type AND state: what the Tasks rows say of each kind of work.
 _LIVE_BY_TYPE = (
     "SELECT type, state, n FROM job_tallies"
@@ -292,6 +309,14 @@ SELECT EXISTS(
 
 class Reads(QueueCore):
     """The queue read as a whole, by type, state and payload."""
+
+    async def any_waiting(self, job_types: Iterable[str]) -> bool:
+        """Whether a job of any of these types waits to be taken: a read, for a worker that takes
+        only those."""
+        wanted = sorted(job_types)
+        if not wanted:
+            return False
+        return await self._db.fetch_one(_WAITING_AMONG, (json.dumps(wanted),)) is not None
 
     async def is_live(self, job_type: str, payload: Mapping[str, Any] | None = None) -> bool:
         """Whether this exact job is waiting or under way, its payload serialised as `enqueue` writes
@@ -494,6 +519,15 @@ class Reads(QueueCore):
         """Unfinished work by kind, in one query: what the machine's budget divides on."""
         rows = await self._db.fetch_all(_UNFINISHED_BY_TYPE)
         return {row["type"]: row["pending"] for row in rows}
+
+    async def working(self, leaving_out: Sequence[str]) -> int:
+        """How many rows of the whole queue, of every kind but these, are queued for now or
+        running (`_WORKING`)."""
+        row = await self._db.fetch_one(
+            _WORKING,
+            {"now": int(self._now()), "leaving_out": json.dumps(sorted(set(leaving_out)))},
+        )
+        return 0 if row is None else int(row["working"])
 
     async def due_by_type(self) -> dict[str, int]:
         """Unfinished work due now by kind (`_DUE_BY_TYPE`), for the ledger on the pool's timer."""

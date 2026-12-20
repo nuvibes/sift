@@ -1,0 +1,69 @@
+/* A delete carried out while its request waited is a row like a task's: its confirm's words for a
+ * title, its note, and on a failure the count of files that stayed, with no Try again. */
+import { afterEach, expect, it } from 'vitest';
+import { flushSync, mount, unmount } from 'svelte';
+import type { Job } from './family';
+import type { Queue } from './queue.svelte';
+import { COLUMNS, type Declared } from '$lib/components/common/DataRows.svelte';
+import JobRow from './JobRow.svelte';
+
+let host: HTMLElement | undefined;
+let drawn: ReturnType<typeof mount> | undefined;
+
+afterEach(() => {
+	if (drawn) unmount(drawn);
+	drawn = undefined;
+	host?.remove();
+});
+
+function deleted(state: Job['state'], error: string | null, maxAttempts: number): Job {
+	return {
+		...{ id: 'd1', state, name: 'Delete 3 files from disk', type: 'delete_files', attempts: 1 },
+		...{ max_attempts: maxAttempts, created_at: 1_700_000_000, updated_at: 1_700_000_000 },
+		...{ error, note: 'Deleted 1 file from disk.', parent_id: null, position: null, progress: 1 },
+		...{ run_after: null, subject: null, subject_id: null, steps: null },
+		...{ waits_for_password: false, reason: error }
+	};
+}
+
+const DECLARED: Declared = {
+	columns: ['name', 'status', 'left', 'bar', 'count'].map((id) => ({ id, width: '1fr' })),
+	actions: '4rem'
+};
+
+function draw(job: Job): HTMLElement {
+	host = document.createElement('div');
+	document.body.append(host);
+	const queue = { folded: false, isOpen: () => false } as unknown as Queue;
+	drawn = mount(JobRow, {
+		target: host,
+		props: {
+			...{ job, step: false, queue, compact: false, now: 1_700_000_100, unlocking: null },
+			...{ onunlock: () => {}, onretry: () => {}, oncancel: () => {} }
+		},
+		context: new Map<unknown, unknown>([[COLUMNS, DECLARED]])
+	});
+	flushSync();
+	return host;
+}
+
+function said(drawnRow: HTMLElement): string {
+	return drawnRow.querySelector('.subject')?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+}
+
+it('titles a finished delete in its confirm words and says what it did', () => {
+	expect(said(draw(deleted('done', null, 0)))).toBe(
+		'Delete 3 files from disk Deleted 1 file from disk.'
+	);
+});
+
+it('says how many files failed on a delete that kept some, with no Try again', () => {
+	const row = draw(deleted('failed', '2 files failed.', 0));
+	expect(said(row)).toBe('Delete 3 files from disk 2 files failed.');
+	expect(row.querySelector('[aria-label^="Try again"]')).toBeNull();
+});
+
+it('still offers Try again on a failed run that may be attempted', () => {
+	const row = draw(deleted('failed', '2 files failed.', 3));
+	expect(row.querySelector('[aria-label^="Try again"]')).not.toBeNull();
+});

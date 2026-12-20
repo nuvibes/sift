@@ -19,6 +19,7 @@ from pathlib import Path
 import pytest
 from structlog.testing import capture_logs
 
+from sift.kernel import log as sift_log
 from sift.kernel.archives import ArchiveRefused, extract_member
 from sift.kernel.config import Settings
 from sift.kernel.content import ContentStore, LocationStatus, Root
@@ -667,6 +668,33 @@ async def test_a_member_the_ingress_gate_refuses_is_dropped_and_the_shoot_is_not
     await _scan(context_for, root, settings, service, reindexer)
 
     assert len(reindexer.told) == 1
+
+
+async def test_members_refused_for_what_they_are_are_one_line_for_the_archive_never_a_warning_each(
+    monkeypatch: pytest.MonkeyPatch,
+    context_for: Context,
+    root: Root,
+    root_path: Path,
+    tmp_path: Path,
+    settings: Settings,
+    service: LibraryService,
+    reindexer: RecordingReindexer,
+) -> None:
+    good = tmp_path / "good.png"
+    draw(good, "testsrc2=size=64x48:rate=1")
+    with zipfile.ZipFile(root_path / "shoot.zip", "w") as writing:
+        writing.write(good, "01.png")
+        for index in range(3):
+            writing.writestr(f"{index:02d}-plain.png", f"plain words {index} ".encode() * 40)
+    uncached_log(monkeypatch, taking_in)
+    monkeypatch.setattr(sift_log, "_security_log", None)
+
+    with capture_logs() as logs:
+        await _scan(context_for, root, settings, service, reindexer)
+
+    assert [one for one in logs if one["event"] == "security.ingress_rejected"] == []
+    (line,) = [one for one in logs if one["event"] == "library.archive_indexed"]
+    assert (line["passed_over"], sum(line["refused"].values())) == (3, 3)
 
 
 async def test_the_same_picture_twice_in_one_archive_is_one_asset_still_waiting_to_be_probed(

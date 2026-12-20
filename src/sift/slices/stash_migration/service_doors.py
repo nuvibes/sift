@@ -10,7 +10,6 @@ from typing import Any
 
 from sift.kernel.jobs import JobCanceled, JobContext
 from sift.kernel.ledger import Actor
-from sift.kernel.vocabulary import VIA_STASH_LIBRARY
 from sift.slices.stash_migration import reader
 from sift.slices.stash_migration.deciding import Known, Stashed, _master_key
 from sift.slices.stash_migration.ports import LinkOn, OpinionOn
@@ -67,9 +66,7 @@ class DoorsMixin(StashBase):
         elif self._photo_sets is not None:
             photo_set_id = await self._photo_sets.holding(list(pictures))
             if photo_set_id is None:
-                photo_set_id = await self._photo_sets.make(
-                    list(pictures), name=kept.name, origin=VIA_STASH_LIBRARY
-                )
+                photo_set_id = await self._photo_sets.make(list(pictures), name=kept.name)
                 tally.photo_sets += photo_set_id is not None
         await self._waiting.keep_gallery(
             source, gallery_id, KeptGallery(kept.name, photo_set_id, pictures)

@@ -486,7 +486,7 @@ describe('what happens at the end of a file', () => {
 	});
 
 	/*
-	 * "Repeat this" has to DO something.
+	 * "Repeat one" has to DO something.
 	 *
 	 * The element's own `loop` is deliberately off (only the cell knows whether "again" means
 	 * this file or the next), so a cell that answered `loop_one` by returning without doing
@@ -538,8 +538,8 @@ describe('what happens at the end of a file', () => {
 	});
 
 	/*
-	 * Play through at the end of the source goes round again. Stopping is one way to avoid a black
-	 * rectangle, but it would make "Play through" and "Stop at the end" the same thing, and a wall
+	 * Repeat all at the end of the source goes round again. Stopping is one way to avoid a black
+	 * rectangle, but it would make "Repeat all" and "Stop at the end" the same thing, and a wall
 	 * left running a wall of still frames. The guard that matters (a cell never goes quiet with
 	 * nothing on screen saying why) is the case below it.
 	 */

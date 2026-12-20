@@ -194,10 +194,12 @@ SELECT b.name AS box, l.box_id AS box_id, l.fetched_at AS at,
  WHERE l.person_id = ?
 """
 
-#: Every bulk judgement that named this person, never an event (`LEDGER_QUEUE`), and only where
-#: every file is one this viewer may be shown, since the stored title's count cannot be scoped.
+#: The newest `:kept` bulk judgements that named this person, never an event (`LEDGER_QUEUE`), and
+#: only where every file is one this viewer may be shown, since the stored title's count cannot be
+#: scoped. An older one could not be drawn, so no line is folded into it.
 _DECIDED = splice(
     """
+SELECT * FROM (
 SELECT d.id AS id, d.title AS title, d.queue AS queue, d.user_id AS user_id,
        d.actor_kind AS actor_kind, d.actor_id AS actor_id,
        d.decided_at AS decided_at, d.reversed_at AS reversed_at, d.verb AS verb,
@@ -208,7 +210,8 @@ SELECT d.id AS id, d.title AS title, d.queue AS queue, d.user_id AS user_id,
  WHERE s.kind = 'person' AND s.subject_id = :subject AND d.queue <> :ledger
 {{NAMES_A_FILE}}
 {{NOTHING_HIDDEN}}
- ORDER BY d.decided_at ASC, d.id ASC
+ ORDER BY d.decided_at DESC, d.id DESC LIMIT :kept
+) ORDER BY decided_at ASC, id ASC
 """,
     NAMES_A_FILE=NAMES_A_FILE,
     NOTHING_HIDDEN=NOTHING_HIDDEN,
@@ -274,7 +277,8 @@ async def history_of_person(
     decided = (
         list(
             await database.fetch_all(
-                _DECIDED, {**verdict_of(viewer), "subject": person_id, "ledger": LEDGER_QUEUE}
+                _DECIDED,
+                {**verdict_of(viewer), "subject": person_id, "ledger": LEDGER_QUEUE, "kept": kept},
             )
         )
         if {"workbench_decisions", "workbench_decision_subjects"} <= here

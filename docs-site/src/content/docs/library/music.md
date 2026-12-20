@@ -30,15 +30,15 @@ Each card shows the song's cover, or a music note, and how many files carry it, 
 
 ## A song's menu on the wall
 
-Right-click a card, or select several, to open the menu. It has the rows of a person's menu on [People](/library/people/#a-persons-menu-on-the-wall), such as **Hide** or **Unhide**. A song carries no tags of its own and no stash-box knows one, so it has no Tag or stash-box rows. **Merge** folds songs into one, such as a name you typed and the one AcoustID gave. **Delete** takes the song off every file carrying it and leaves their Music field empty, and the files themselves aren't touched.
+Right-click a card, or select several, to open the menu. It has the rows of a person's menu on [People](/library/people/#a-persons-menu-on-the-wall), such as **Hide** or **Unhide**. A song carries no tags of its own and no stash-box knows one, so it has no Tag or stash-box rows. **Merge** folds songs into one, such as a name you typed and the one AcoustID gave. **Don't swap** or **Allow swapping** keeps it out of a swap, or offers it again. **Delete** takes the song off every file carrying it and leaves their Music field empty, and the files themselves aren't touched.
 
-Only an admin sees Merge, Rename, Share, Visibility and Delete.
+Only an admin sees Merge, Rename, Share and Delete.
 
 ## A song's page
 
 The page shows every file that carries the song, with the tabs **Files**, **Loops**, **People**, **Tags**, **Sites**, **Collections** and **History**. Its **Tags** tab shows the tags on its files.
 
-A file's menu on this page has two more rows, **Remove from this song** and **Choose as this song's cover**. **Options** at the top of the page holds **Edit sharing**, **Visibility**, **Merge into&hellip;**, **Delete**, and **Hide it** or **Stop hiding it**.
+A file's menu on this page has two more rows, **Remove from this song** and **Choose as this song's cover**. **Options** at the top of the page holds **Edit sharing**, **Merge into&hellip;**, **Delete**, and **Hide it** or **Stop hiding it**.
 
 ## Same music on a file
 

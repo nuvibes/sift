@@ -15,6 +15,7 @@
 	import { watching } from '$lib/player/watching.svelte';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import { matches } from '$lib/shell/shortcuts';
+	import { onInput } from '$lib/shell/person-input';
 	import { settingChanges, whenChanged } from '$lib/library/changes.svelte';
 	import {
 		APP_LOCK_AFTER_IDLE_KEY,
@@ -142,11 +143,8 @@
 	});
 
 	onMount(() => {
-		/*
-		 * `scroll` does not bubble and the document never scrolls, so it is caught in the capture
-		 * phase.
-		 */
-		window.addEventListener('scroll', onActivity, { capture: true, passive: true });
+		/* A key, a press or a scroll is somebody being here (`person-input.ts`). */
+		const unlisten = onInput(onActivity);
 
 		void (async () => {
 			/* The launch lock is the layout's (`lockOnLaunch`). */
@@ -162,7 +160,7 @@
 			clearTimeout(idleTimer);
 			clearTimeout(appLockTimer);
 			clearInterval(inUseTimer);
-			window.removeEventListener('scroll', onActivity, { capture: true });
+			unlisten();
 		};
 	});
 
@@ -184,18 +182,10 @@
 		if (matches(event, 'vault.panicLock')) {
 			event.preventDefault();
 			void lockNow('Hidden items hidden.', { always: true });
-			return;
 		}
-		// Any other key is somebody being here.
-		onActivity();
 	}
 </script>
 
 <!-- `blur` too: switching to another application leaves the tab visible. -->
-<svelte:window
-	onkeydown={onKeydown}
-	onpointerdown={onActivity}
-	onpagehide={onPageHide}
-	onblur={onLeft}
-/>
+<svelte:window onkeydown={onKeydown} onpagehide={onPageHide} onblur={onLeft} />
 <svelte:document onvisibilitychange={onVisibilityChange} />

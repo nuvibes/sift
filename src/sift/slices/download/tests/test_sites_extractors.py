@@ -1282,12 +1282,11 @@ def test_the_site_name_comes_off_a_title_only_at_its_end(title: str, bare: str) 
 
 
 def test_a_title_built_to_be_slow_is_read_in_well_under_a_second() -> None:
-    import time
-
     from sift.slices.download.sources.sites.extractors import hqporner_title, pmvhaven_title
+    from sift.testing.linear import LINEAR_PASSES, passes_over
 
-    page = "<title>a" + " " * 1_000_000 + "-x</title>"
-    started = time.perf_counter()
-    hqporner_title(page)
-    pmvhaven_title(page)
-    assert time.perf_counter() - started < 2.0
+    def read(page: str) -> None:
+        hqporner_title(page)
+        pmvhaven_title(page)
+
+    assert passes_over(read, "<title>a" + " " * 1_000_000 + "-x</title>") < LINEAR_PASSES

@@ -202,6 +202,11 @@ def _moved() -> None:
     _WRITES[0] += 1
 
 
+def _scoped(asker: Viewer | None) -> bool:
+    """Anybody but an admin, whose ranking may cost nothing more for files they may not see."""
+    return asker is not None and not asker.is_admin
+
+
 class VectorStoreUnavailable(RuntimeError):
     """The vector store cannot be used on this machine. The message says why, in words."""
 
@@ -315,9 +320,9 @@ class VectorStore:
         """Raise unless the store can be used, with the reason a person needs to act on it."""
         if not self.available:
             raise VectorStoreUnavailable(
-                "Search by meaning needs an add-on that the copy of SQLite on the computer running "
-                "Sift can't load. Everything else in Sift works without it. The container image "
-                "ships a copy that can, so running Sift in its container is the usual answer."
+                "Search by meaning needs an add-on that the SQLite on the computer running Sift "
+                "can't load, and everything else in Sift works without it. Running Sift in its "
+                "container image, which ships a copy that can, is the usual answer."
             )
 
     async def ensure_ready(self) -> None:
@@ -409,6 +414,7 @@ class VectorStore:
             frames=wanted,
             among=None if among is None else partial(self._seen_by, among),
             shown=await self._shown(among),
+            scoped=_scoped(asker),
         )
         if rows is None:
             rows = await self._nearest_frames_by_table(vector, revision, wanted, among)
@@ -459,6 +465,7 @@ class VectorStore:
             limit=min(limit, K_LIMIT),
             among=None if among is None else partial(self._seen_by, among),
             shown=await self._shown(among),
+            scoped=_scoped(asker),
         )
         if kept is not None:
             return kept

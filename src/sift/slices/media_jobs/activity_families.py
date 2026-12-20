@@ -36,6 +36,7 @@ from sift.kernel.jobs.holding import Pause
 from sift.kernel.jobs.ledger import Estimate, Ledger
 from sift.kernel.jobs.queue import LiveProducts, LiveWork
 from sift.kernel.jobs.queue_rows import FilesToRead
+from sift.kernel.jobs.room import ROOM_FLOOR_BYTES
 from sift.kernel.jobs.switchboard import Readiness, Switch, Switchboard
 from sift.slices.media_jobs.activity_wire import FamilyOfWork, KindOfWork, PartOfWork
 from sift.slices.media_jobs.jobs import PROBE
@@ -51,7 +52,7 @@ from sift.slices.media_jobs.router_controls import (
 )
 
 #: What a pass that is not running says, in one sentence each: only the server can tell them apart.
-NOTHING_WAITING = "Nothing waiting"
+NOTHING_WAITING = "Up to date"
 WAITING_FOR_WINDOW = "Waiting for quiet hours."
 #: With the hour the window opens, where the family declared it (`Switchboard.declare_window`).
 WAITING_FOR_WINDOW_AT = "Waiting for quiet hours, which begin at {opens}."
@@ -70,13 +71,22 @@ _CALCULATING: dict[str, object] = {
 }
 #: What sets the pace of the passes reading now, by the library folders on the share.
 PACED_BY_SHARE = "Reading is limited by the network share that holds {folders}."
+#: Said instead while a storage holding library folders has stopped answering (`lanes.stuck`).
+NOT_ANSWERING = (
+    "The drive or network share that holds {folders} stopped answering. Work that reads it waits"
+    " until it answers again."
+)
 #: How many of a share's folders its sentence names before the rest are counted.
 NAMED_FOLDERS = 2
 #: A pass with work waiting and none of it running while every worker is on the passes named.
 WAITING_FOR_PASSES = "Waiting for {tasks}."
 #: A pass whose every waiting task is put off until its library folder answers again.
-WAITING_FOR_FOLDER = "Waiting for the library folder to answer."
-WAITING_FOR_FOLDERS = "Waiting for {folders:,} library folders to answer."
+WAITING_FOR_FOLDER = "Waiting for the library folder."
+WAITING_FOR_FOLDERS = "Waiting for {folders:,} library folders."
+#: Work nobody pressed that waits for space on the disk Sift works on (`kernel/jobs/room.py`).
+NO_ROOM = (
+    f"Blocked \u2014 less than {ROOM_FLOOR_BYTES // 1024**3} GB free on the disk Sift works on."
+)
 
 
 async def _held_for_quiet_hours(board: Switchboard, queue: JobQueue | None) -> Mapping[str, int]:
@@ -158,10 +168,11 @@ def _counted(
 async def _switched_on(
     board: Switchboard, types: Sequence[str], switches: Mapping[str, Switch]
 ) -> bool:
-    """One switch for the family, reported only where every switched type agrees; on otherwise."""
+    """One switch for the family, reported only where every switched type agrees; on otherwise.
+    A When is not a switch: a task only a press runs is on."""
     switched = [job_type for job_type in sorted(types) if job_type in switches]
     distinct = {switches[job_type].key for job_type in switched}
-    return True if len(distinct) != 1 else await board.refusal(switched[0]) is None
+    return True if len(distinct) != 1 else not await board.switched_off(switched[0])
 
 
 def _held_for_quiet(
@@ -228,6 +239,7 @@ async def _families(
         # would say "Running" over a family whose every job is held at the claim.
         held_rows=held if held is not None else await _held_for_quiet_hours(board, queue),
         benchmark=benchmark,
+        room=await board.room(),
         standing=standing or {},
         arriving=arriving or {},
     )
@@ -306,6 +318,7 @@ class _Reads:
     carriers: frozenset[str]
     held_rows: Mapping[str, int]
     benchmark: bool = False
+    room: bool = True
     standing: Mapping[str, int] = field(default_factory=dict)
     arriving: Mapping[str, Mapping[str, float]] = field(default_factory=dict)
 
@@ -356,8 +369,7 @@ async def _family(
     alone = outstanding > 0 and not carried_outstanding.get(family) and not (press and press.going)
     estimate, standing = await _estimate(reads, family, priced, priced_mix, left, at_once, alone)
     on = await _switched_on(reads.board, types, reads.switches)
-    state = reads.readiness.get(family)
-    ready = True if state is None else state.ready
+    ready = True if (state := reads.readiness.get(family)) is None else state.ready
     # A coordinator's cap is its press's, not the family's window: "held" asks of its own types.
     own = [one for one in types if one not in reads.carriers]
     held_now = _held(reads.pool, own)
@@ -404,6 +416,7 @@ async def _family(
             opens=await reads.board.window_opens(family) if held_now else None,
             quiet=held_by(held_rows=reads.held_rows),
             by_benchmark=reads.benchmark and outstanding > 0 and not running,
+            no_room=not reads.room and outstanding > 0 and not running,
         ),
         task=FAMILY_TASKS.get(family),
         runs=runs(family, off),
@@ -825,6 +838,14 @@ async def _paced_by(library: LibraryStore | None) -> str | None:
     installed = lanes.installed()
     if installed is None:
         return None
+    if library is not None and lanes.stuck():
+        quiet = sorted(
+            root.name
+            for root in await library.roots()
+            if lanes.stopped_answering(Path(root.abs_path))
+        )
+        if quiet:
+            return NOT_ANSWERING.format(folders=_joined(quiet))
     readings = installed.readings()
     busiest = _SHARE_WAITS.busiest(readings, time.monotonic())
     if busiest is None or library is None:
@@ -901,6 +922,7 @@ def _reason(
     opens: str | None = None,
     quiet: bool = False,
     by_benchmark: bool = False,
+    no_room: bool = False,
 ) -> str | None:
     """Why this pass is not running, in one sentence, or None while it is."""
     if not on or not ready:
@@ -908,6 +930,8 @@ def _reason(
         return None
     if by_benchmark:
         return PAUSED_FOR_THE_BENCHMARK
+    if no_room:
+        return NO_ROOM
     if held:
         return WAITING_FOR_WINDOW if opens is None else WAITING_FOR_WINDOW_AT.format(opens=opens)
     if quiet:

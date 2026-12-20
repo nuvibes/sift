@@ -89,6 +89,9 @@ _SAYS = (*_ANNOUNCES, *_WRAPPERS)
 #: screen draws it, which is the question that has no other way of being asked. A screen left stale
 #: is never an entry: the write announces, or its caller does, and the reason names which.
 SILENT: dict[str, str] = {
+    "auth.rekey.change": "saved secrets sealed again under a new key and the key locked again; no screen draws a sealed value or the key",
+    "kernel.content.identity_derivatives.copy_played": "the time a repaired copy was last played, read only by the task that deletes unplayed copies; no screen draws it",
+    "performance.rates.remember_failed": "why a benchmark failed and for which folders, read only to decide whether a Build asks for another; no screen draws it",
     "kernel.content.transfers.begin": "a move between disks written down before its first byte; no screen draws it, and the move's repoint announces",
     "kernel.content.transfers.verified": "a step of a move between disks; no screen draws it, and the move's repoint announces",
     "kernel.content.transfers.placed": "a step of a move between disks; no screen draws it, and the move's repoint announces",
@@ -163,6 +166,10 @@ SILENT: dict[str, str] = {
     ),
     # Work whose result the job queue reports, which announces for itself.
     "backup.service._restore": "replaces the database wholesale; nothing survives to be told",
+    "backup.service.prune": (
+        "the kept counts, saved through the settings writer (`SettingsService.apply`), which"
+        " announces on the settings bell; each backup it deletes announces in `_drop`"
+    ),
     "backup.service.set_schedule": (
         "the Backup preferences, saved through the settings writer it is handed"
         " (`SettingsService.apply`), which announces on the settings bell; a folder given back"
@@ -486,6 +493,9 @@ SILENT: dict[str, str] = {
     "kernel.jobs.queue_plans.forget_plan": "a canceled or failed walk's plan rows removed; no screen draws a plan",
     "swap.store.drop_manifest": "a finished or abandoned file's chunk ledger removed; no screen lists it",
     "swap.ingest.record_folder": "the id of the folder a swap made, kept on its session row for the folder pass; no screen draws it",
+    "swap.receipt._counted": "an Undo's running count of files removed, read by its task alone; the receipt is told when it says undone",
+    "swap.receipt.removed": "an Undo's running count of files removed, read by its task alone; the receipt is told when it says undone",
+    "swap.receipt._take_files": "what an Undo's file pass left in use or changed, read by its task alone; the receipt is told when it says undone",
     "swap.leftovers.intend": "a landing's intent, written before its copy and removed with its lines; no screen lists it",
     # Scheduled tasks.
     # Watermarks. A file gaining a tag announces through the store's `tag_on`.

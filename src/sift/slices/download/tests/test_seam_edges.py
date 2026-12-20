@@ -156,33 +156,6 @@ async def test_a_downloader_reads_its_preferences_when_one_is_wired() -> None:
     assert await Downloader(read_policy=read)._policy() is chosen
 
 
-# --- the arithmetic above the list ---------------------------------------------------------------
-
-
-def test_a_queue_with_one_unknown_total_reports_no_time_left_at_all() -> None:
-    """One unknown total makes the whole queue report no time left."""
-    from sift.slices.download.router import _summary
-
-    live = {
-        "a": progress.Progress(done_bytes=50, total_bytes=100, bytes_per_second=10, seconds_left=5),
-        "b": progress.Progress(done_bytes=50, bytes_per_second=10),  # no total, so no ending
-    }
-    summary = _summary(running=2, queued=0, live=live, by_state={})
-    assert summary.bytes_per_second == 20
-    assert summary.seconds_left is None
-
-
-def test_a_queue_where_everything_knows_its_size_reports_the_longest_one() -> None:
-    """The longest, not the sum: they run at the same time, so the queue ends when the slowest does."""
-    from sift.slices.download.router import _summary
-
-    live = {
-        "a": progress.Progress(done_bytes=1, total_bytes=2, bytes_per_second=1, seconds_left=4),
-        "b": progress.Progress(done_bytes=1, total_bytes=2, bytes_per_second=1, seconds_left=9),
-    }
-    assert _summary(running=2, queued=3, live=live, by_state={}).seconds_left == 9
-
-
 # --- how much a failure's sentence is worth -------------------------------------------------------
 
 

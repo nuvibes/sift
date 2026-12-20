@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+import re
 import time
 from collections.abc import Sequence
 
@@ -40,6 +41,35 @@ SITE_CONCEALED = (
     " JOIN site_user_state hl ON hl.site_id = reach.ancestor_id"
     " WHERE reach.site_id = {site} AND hl.user_id = :viewer AND hl.hidden = 1)"
 )
+
+
+#: A Site and everything above it, walked up from that one Site: no other Site is read.
+_ABOVE = (
+    "WITH RECURSIVE above(id) AS (SELECT {site}"
+    " UNION SELECT up.parent_id FROM above ab"
+    " CROSS JOIN sites up INDEXED BY sqlite_autoindex_sites_1 ON up.id = ab.id"
+    " WHERE up.parent_id IS NOT NULL)"
+)
+
+_SITE_CONCEALED_ABOVE = (
+    "EXISTS (" + _ABOVE + " SELECT 1 FROM above ab"  # noqa: S608
+    " CROSS JOIN site_user_state hl ON hl.site_id = ab.id AND hl.user_id = :viewer"
+    " WHERE hl.hidden = 1)"
+)
+
+#: Whether a Site or anything above it is kept local.
+SITE_KEPT_LOCAL_ABOVE = (
+    "EXISTS (" + _ABOVE + " SELECT 1 FROM above ab"  # noqa: S608
+    " CROSS JOIN sites pl INDEXED BY sqlite_autoindex_sites_1 ON pl.id = ab.id"
+    " WHERE +pl.keep_local = 1)"
+)
+
+_CONCEALED_OF = re.compile(re.escape(SITE_CONCEALED).replace(re.escape("{site}"), r"([\w.]+)"))
+
+
+def concealed_from_above(text: str) -> str:
+    """`text` with each `SITE_CONCEALED` in it asked by walking up from its one Site."""
+    return _CONCEALED_OF.sub(lambda found: _SITE_CONCEALED_ABOVE.format(site=found[1]), text)
 
 
 #: A Site's address: the first of its links by id, a scalar subquery so it never multiplies a row.

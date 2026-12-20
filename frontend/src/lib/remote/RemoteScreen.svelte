@@ -66,6 +66,7 @@
 		Empty,
 		Fold,
 		Heart,
+		Hint,
 		MenuButton,
 		Panel,
 		Problem,
@@ -96,6 +97,7 @@
 		whatPlays
 	} from './copy';
 	import { remoteList } from './screens.svelte';
+	import { sentenceOf } from '$lib/tips/hints';
 	import type { ScreenOut } from './wire';
 
 	onMount(() => remoteList.watch());
@@ -112,6 +114,8 @@
 	const wall = $derived(screen?.surface === 'theater');
 
 	let layoutsOpen = $state(false);
+	/* The wall's bar: its Saved Layouts sheet stays under it, so Layouts is still in reach. */
+	let wallBar = $state<HTMLElement | null>(null);
 
 	/* A value the thumb set, shown until the screen reports it back (or HOLD_MS passes). Keyed by the
 	   screen, so picking another screen never shows the last one's drag. */
@@ -216,7 +220,7 @@
 	options: { lit?: boolean; filled?: boolean; why?: string } = {}
 )}
 	{@const able = action !== null && offers.has(action)}
-	<Tooltip label={able ? word : (options.why ?? COPY.notHere)} stretch>
+	<Hint heading={word} sentence={able ? '' : sentenceOf(options.why ?? COPY.notHere)} stretch>
 		<Button
 			tone="ghost"
 			{icon}
@@ -228,7 +232,7 @@
 		>
 			{word}
 		</Button>
-	</Tooltip>
+	</Hint>
 {/snippet}
 
 <!-- A drawer's press that opens a list (a size, a length of clip, a timer): the list is a sheet at a
@@ -237,11 +241,11 @@
 	icon: IconName,
 	word: string,
 	action: RemoteAction,
-	options: { why?: string; lit?: boolean },
+	options: { why?: string; lit?: boolean; under?: Element | null },
 	rows: Snippet
 )}
 	{#if offers.has(action) && !options.why}
-		<MenuButton label={word}>
+		<MenuButton label={word} under={options.under}>
 			{#snippet trigger({ props })}
 				<Button {...props} tone="ghost" {icon} iconSize={20} pressed={options.lit}>{word}</Button>
 			{/snippet}
@@ -451,7 +455,7 @@
 
 				{#if wall}
 					<!-- THE WALL'S BAR: its hold, its silence, and the two lists it chooses from. -->
-					<div class="verbs" role="group" aria-label={COPY.wall}>
+					<div class="verbs" role="group" aria-label={COPY.wall} bind:this={wallBar}>
 						{@render verb(
 							screen.playing ? 'autostop' : 'autoplay',
 							screen.playing ? COPY.pauseAll : COPY.playAll,
@@ -477,7 +481,13 @@
 								{/each}
 							</ContextMenuGroup>
 						{/snippet}
-						{@render chooser('table_view', COPY.presets, 'theater.preset', {}, presetRows)}
+						{@render chooser(
+							'table_view',
+							COPY.presets,
+							'theater.preset',
+							{ under: wallBar },
+							presetRows
+						)}
 					</div>
 
 					<!-- THE CELLS, as a strip: Every cell first, then each cell with what it shows. -->

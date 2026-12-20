@@ -83,11 +83,7 @@ class ScanningMixin(WeightsMixin, MatchingMixin, BoxQuestionsMixin):
         """Find, describe and attribute every face in one file. `run` names the sweep whose tuning
         it runs under (`Configured.pinned`); `again` is a press to look again (`_resume_point`)."""
         await self._require_enabled()
-        configured = await self.configuration()
-        if run is not None:
-            configured = await self._as_the_run_started(configured, run)
-        if depth is not None:
-            configured = _with_depth(configured, depth)
+        configured = await self._configured_for(run, depth)
 
         try:
             source = await resolve_decodable(self._content, asset_id, settings=self._settings)
@@ -528,6 +524,28 @@ class ScanningMixin(WeightsMixin, MatchingMixin, BoxQuestionsMixin):
         if claimed:
             log.info("faces.scan.grouped_again", asset_id=asset_id, faces=len(claimed))
         return claimed
+
+    async def wants_a_look(
+        self, asset_id: str, *, depth: Depth | None = None, run: str | None = None
+    ) -> bool:
+        """Whether `scan` under these settings would look at this file at all: a scan queued
+        before the file was looked at under them (another one, a sweep run twice) is not done
+        again. The settled rule is `unsettled_among`'s."""
+        configured = await self._configured_for(run, depth)
+        return bool(
+            await self._store.unsettled_among(
+                [asset_id], configured.digest, shape=configured.shape, density=configured.density
+            )
+        )
+
+    async def _configured_for(self, run: str | None, depth: Depth | None) -> Configured:
+        """The settings in force, as the sweep `run` began under them, at `depth` if asked."""
+        configured = await self.configuration()
+        if run is not None:
+            configured = await self._as_the_run_started(configured, run)
+        if depth is not None:
+            configured = _with_depth(configured, depth)
+        return configured
 
     async def _resume_point(
         self, asset_id: str, configured: Configured, *, again: bool = False

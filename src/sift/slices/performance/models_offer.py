@@ -28,6 +28,7 @@ from sift.kernel.log import get_logger
 from sift.kernel.ml import accel, dml, tuned
 from sift.kernel.ml.offers import Offer, offers
 from sift.kernel.ml.runtime import AUTO, runs_on_words, settle
+from sift.slices.performance.megabytes import megabytes_of
 
 log = get_logger(__name__)
 
@@ -162,9 +163,7 @@ class _Tally:
             await asyncio.sleep(_PROGRESS_TICK)
             got = min(self.done + self.now, self.total)
             await context.set_progress(min(got / self.total, 1.0))
-            await context.set_note(
-                f"{self.what}: {got // 1_000_000} MB of {self.total // 1_000_000} MB"
-            )
+            await context.set_note(f"{self.what}: {megabytes_of(got, self.total)}")
             try:
                 await context.raise_if_canceled()
             except BaseException:

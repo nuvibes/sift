@@ -89,10 +89,11 @@
 				</button>
 			{/if}
 
+			<!-- The x hides the toast, or stops the work where the toast reports some. -->
 			<button
 				class="close"
-				aria-label="Dismiss: {toast.message}"
-				onclick={() => toasts.dismiss(toast.id)}
+				aria-label="{toast.close?.label ?? 'Dismiss'}: {toast.message}"
+				onclick={() => (toast.close ? toast.close.run() : toasts.dismiss(toast.id))}
 			>
 				<Icon name="close" size={16} />
 			</button>
@@ -119,7 +120,8 @@
 	.toaster {
 		position: fixed;
 		right: var(--space-4);
-		bottom: var(--space-4);
+		/* Above the Audio player and the selection bar (`foot-stack`). */
+		bottom: calc(var(--space-4) + var(--foot-under-toasts, 0px));
 		z-index: var(--z-toast);
 		display: flex;
 		flex-direction: column;
@@ -210,7 +212,7 @@
 		.toaster {
 			right: var(--space-3);
 			left: var(--space-3);
-			bottom: calc(56px + var(--space-3));
+			bottom: calc(56px + var(--space-3) + var(--foot-under-toasts, 0px));
 		}
 
 		.toast {

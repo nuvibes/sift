@@ -23,7 +23,7 @@ The logos come from a pack that ships with Sift, with one for each of hundreds o
 
 ## A Site's menu on the wall
 
-Right-click a card, or select several, to open the menu. It has the same rows as a person's menu on [People](/library/people/#a-persons-menu-on-the-wall). **Add to filter** opens Browse on the files, keeping any filter you already have. With several picked, **Add any of them** finds files with at least one, and **Add all of them** files with every one. **Add to**, **Rename**, **Auto-enrich**, **Enrich**, **Don't enrich** or **Allow enrichment**, **Hide** or **Unhide**, and **Share** work as they do there. **Delete** forgets the Site and where its files came from, and the people and the files stay.
+Right-click a card, or select several, to open the menu. It has the same rows as a person's menu on [People](/library/people/#a-persons-menu-on-the-wall). **Add to filter** opens Browse on the files, keeping any filter you already have. With several picked, **Add any of them** finds files with at least one, and **Add all of them** files with every one. **Add to**, **Rename**, **Auto-enrich**, **Enrich**, **Don't enrich** or **Allow enrichment**, **Don't swap** or **Allow swapping**, **Hide** or **Unhide**, and **Share** work as they do there. **Delete** forgets the Site and where its files came from, and the people and the files stay.
 
 ## A Site's page
 
@@ -41,7 +41,7 @@ When you download from a Site, Sift adds the username in the link too. [Settings
 
 ## Options
 
-**Options** at the top of a Site's page holds the stash-box rows, **Edit sharing**, **Visibility** and **Delete**, as on the wall, and **Merge into&hellip;**. A merge moves the Site's files, usernames, aliases and links into the Site you pick, with the Sites published under it. You can't undo a merge.
+**Options** at the top of a Site's page holds the stash-box rows, **Don't swap**, **Edit sharing** and **Delete**, as on the wall, and **Merge into&hellip;**. A merge moves the Site's files, usernames, aliases and links into the Site you pick, with the Sites published under it. You can't undo a merge.
 
 ## Tunnels and cookies
 

@@ -212,14 +212,32 @@ export const shell = {
 /* The clipboard, with settable contents. `readImage` answers an object shaped like a NativeImage
  * in the two ways the code actually uses (`isEmpty` and `toDataURL`) because those are the two
  * that decide whether a picture is offered at all. */
-export const clipboardContents = { text: '', image: null as string | null };
+export const clipboardContents = {
+	text: '',
+	image: null as string | null,
+	/** The bytes of the last picture written, or null. */
+	written: null as number[] | null
+};
+
+/* A picture decodes when it starts as a PNG does; anything else is the empty image Electron gives. */
+const PNG_START = [137, 80, 78, 71];
+
+export const nativeImage = {
+	createFromBuffer: (bytes: Buffer) => ({
+		bytes: [...bytes],
+		isEmpty: (): boolean => !PNG_START.every((one, at) => bytes[at] === one)
+	})
+};
 
 export const clipboard = {
 	readText: (): string => clipboardContents.text,
 	readImage: () => ({
 		isEmpty: (): boolean => clipboardContents.image === null,
 		toDataURL: (): string => clipboardContents.image ?? ''
-	})
+	}),
+	writeImage: (image: { bytes: number[] }): void => {
+		clipboardContents.written = image.bytes;
+	}
 };
 
 /* What `session.defaultSession.fetch` will answer, oldest first, keyed by nothing: a test queues
@@ -543,6 +561,7 @@ export function resetElectronStub(): void {
 	protocolHandlers.clear();
 	clipboardContents.text = '';
 	clipboardContents.image = null;
+	clipboardContents.written = null;
 	sender.senderFrame = { url: 'http://127.0.0.1:5171/browse', parent: null };
 	contextBridge.exposed = {};
 	trays.length = 0;

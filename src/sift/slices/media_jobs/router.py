@@ -7,9 +7,9 @@ from __future__ import annotations
 import asyncio
 import contextlib
 from collections.abc import Awaitable, Collection, Mapping, Sequence
-from typing import Annotated, TypeVar
+from typing import Annotated, NamedTuple, TypeVar
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from pydantic import Field
 
 from sift.kernel import attention, device_load, wiring
@@ -49,7 +49,7 @@ from sift.kernel.sampling import PREVIEW_SHAPE_SETTING, preview_shape
 from sift.kernel.seams import SettingsSeam
 from sift.kernel.wire import Wire
 from sift.kernel.wiring import ACCESS, DATABASE, LEDGER, LIBRARY, part_or_none
-from sift.slices.auth import csrf_protect, require_admin
+from sift.slices.auth import csrf_protect, current_viewer, require_admin
 from sift.slices.media_jobs import pooled
 from sift.slices.media_jobs.activity_chores import _housekeeping as _housekeeping
 from sift.slices.media_jobs.activity_families import (
@@ -214,6 +214,14 @@ async def _subjects(
     return named
 
 
+class _Holds(NamedTuple):
+    """What quiet hours hold, what waits for the password, and whether the disk has room."""
+
+    held: Mapping[str, int]
+    sealed: dict[str, int]
+    room: bool
+
+
 async def _families_and_holds(
     queue: JobQueue,
     work: dict[str, KindOfWork],
@@ -223,8 +231,8 @@ async def _families_and_holds(
     counted: Ahead,
     library: LibraryStore | None = None,
     unread: FilesToRead | None = None,
-) -> tuple[dict[str, FamilyOfWork], Mapping[str, int], dict[str, int]]:
-    """The long passes' rows, with what quiet hours hold and what waits for the password."""
+) -> tuple[dict[str, FamilyOfWork], _Holds]:
+    """The long passes' rows, with what holds their work back."""
     held = await _held_for_quiet_hours(queue.switchboard, queue)
     sealed = await queue.waiting_for_password()
     presses, live = await read_presses(
@@ -255,7 +263,7 @@ async def _families_and_holds(
     roots = None if library is None else {root.id for root in await library.roots()}
     for key, (failed, why) in (await _failed_runs(queue, roots)).items():
         families[key] = families[key].model_copy(update={"failed": failed, "last_error": why})
-    return families, held, sealed
+    return families, _Holds(held, sealed, await queue.switchboard.room())
 
 
 def _run_types() -> dict[Family, list[str]]:
@@ -402,6 +410,9 @@ async def _timed(name: str, read: Awaitable[_T]) -> _T:
         return await read
 
 
+#: The downloads' kind, written out: a slice never imports another.
+_DOWNLOAD = "download"
+
 #: A part of the page's read slower than this is said at Normal detail.
 PAGE_PART_SLOW_MS = 250.0
 _T = TypeVar("_T")
@@ -428,8 +439,7 @@ async def _page(
     upkeep = unlisted_job_types()
     unnamed = job_type is None and parent_id is None
     quiet = sorted((by_itself_job_types() | BACKGROUND) - upkeep) if unnamed else []
-    # The whole queue's shape, read first: "Older tasks" are its kinds no handler claims (a
-    # press's head is no kind of work).
+    # The queue's shape first: "Older tasks" are kinds no handler claims (a press is no kind).
     summary = await _timed("summary", queue.work_summary())
     claimed = registered_job_names()
     gone = sorted(kind for kind in summary.states if kind not in {*claimed, *upkeep, PRESS})
@@ -461,13 +471,12 @@ async def _page(
         older=gone if older else None,
         parent_id=parent_id,
     )
-    in_line = [job.id for job in page.jobs if job.state is JobState.QUEUED]
-    places = await _timed("places", queue.positions_of(in_line))
+    places = await _timed("places", queue.positions_of(_in_line(page.jobs)))
     unread = await _timed("unread", work_ahead.unread_now(counted))
-    families, held, sealed = await _timed(
+    families, holds = await _timed(
         "families", _families_and_holds(queue, work, ledger, pool, listed, counted, library, unread)
     )
-    chores = await _timed("housekeeping", _housekeeping(queue, summary, ledger, pool, held, sealed))
+    chores = await _timed("housekeeping", _housekeeping(queue, summary, ledger, pool, *holds))
     return JobsPage(
         jobs=held_views(_views(page.jobs, subjects, assets, places, folded), page.jobs, pool),
         total=page.total,
@@ -484,9 +493,15 @@ async def _page(
         step_back_share=attention.ATTENTION.share,
         step_back_for=attention.ATTENTION.cause,
         step_back_over=device_load.READER.over if attention.ATTENTION.cause == "others" else [],
-        password_wanted=sum(sealed.values()),
+        working=await _timed("working", queue.working([_DOWNLOAD, *upkeep])),
+        password_wanted=sum(holds.sealed.values()),
         paused=pool is not None and pool.holding.held_all,
     )
+
+
+def _in_line(jobs: Sequence[Job]) -> list[str]:
+    """The ids of the rows waiting their turn, whose places in the line the page shows."""
+    return [job.id for job in jobs if job.state is JobState.QUEUED]
 
 
 def _tallies(
@@ -790,6 +805,21 @@ async def press_turbo_mode(
     return StepBack(
         stepping_back=reading.holding, turbo_mode=reading.turbo_mode, pressed=reading.pressed
     )
+
+
+@router.post(
+    "/in-use",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(current_viewer), Depends(csrf_protect)],
+)
+async def in_use() -> Response:
+    """A person gave a page of Sift input lately, on any device: background work steps back.
+
+    Sent at most every 20 seconds while there is input, never by an idle page. Only the moment is
+    kept, in memory, and nothing is written or logged per beat.
+    """
+    attention.USED.now()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 class Rebuilding(Wire):

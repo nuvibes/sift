@@ -35,8 +35,8 @@ const SCREEN: Screen = {
 	unfiled_files: 1,
 	unfiled_bytes: 1000,
 	held: [
-		{ key: 'same-1', title: 'Clip one', reason: 'same' },
-		{ key: 'look-1', title: 'Clip two', reason: 'near' }
+		{ key: 'same-1', title: 'clip one', reason: 'same' },
+		{ key: 'look-1', title: 'clip two', reason: 'near' }
 	]
 };
 
@@ -75,15 +75,15 @@ describe('a file that only looks like one here', () => {
 		);
 		press('Show the 2 you have');
 
-		expect(box('Clip one, not taken').disabled).toBe(true);
-		const look = box('Take Clip two');
+		expect(box('clip one, not taken').disabled).toBe(true);
+		const look = box('Take clip two');
 		expect(look.disabled).toBe(false);
 		expect(look.getAttribute('aria-checked')).toBe('false');
 
 		press('Take these');
 		look.click();
 		flushSync();
-		expect(box('Take Clip two').getAttribute('aria-checked')).toBe('true');
+		expect(box('Take clip two').getAttribute('aria-checked')).toBe('true');
 		await Promise.resolve();
 		expect(api.weighAnswer).toHaveBeenLastCalledWith('S1', [], [], [], ['look-1']);
 		press('Take these');

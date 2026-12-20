@@ -26,7 +26,6 @@ from sift.kernel.content.identity_paths import (
     params_key,
 )
 from sift.kernel.content.identity_store import StoreCore
-from sift.kernel.content.presence import HAS_A_PRESENT_COPY
 from sift.kernel.db import Row, in_clause
 from sift.kernel.ids import new_id
 from sift.kernel.log import get_logger
@@ -126,17 +125,16 @@ SELECT a.id AS id, d.created_at AS copied_at
 
 #: Videos measured as needing repair with no repaired copy: what a switch turned back ON must find,
 #: as the backfill pass only looks at unmeasured files.
-_NEEDING_REMUX = splice(
-    """
-SELECT a.id FROM assets a
-WHERE a.interleave_gap >= ?
-  AND NOT EXISTS (SELECT 1 FROM derivatives d WHERE d.asset_id = a.id AND d.kind = 'remux')
-  AND {{PRESENT}}
-ORDER BY a.added_at, a.id
-LIMIT ?
-""",
-    PRESENT=HAS_A_PRESENT_COPY,
-)
+_DELETE_DERIVATIVES = "DELETE FROM derivatives WHERE id IN (?*) RETURNING id"
+
+_COPY_PLAYED = "UPDATE derivatives SET played_at = ? WHERE asset_id = ? AND kind = 'remux'"
+
+# A copy is as fresh as its last play or its creation, whichever is later: one created again keeps
+# an older play.
+_COPIES_UNPLAYED = """
+SELECT * FROM derivatives INDEXED BY ix_derivatives_copies
+ WHERE kind = 'remux' AND MAX(created_at, COALESCE(played_at, 0)) < ?
+"""
 
 #: What counts as a still: a GIF too, as a folder of GIFs is a set of pictures. Video is not.
 _STILL_TYPES = frozenset({"image", "gif"})
@@ -244,11 +242,9 @@ class Derivatives(StoreCore):
         )
         return derivative_from_row(rows[0])
 
-    async def needing_remux(self, gap: int, limit: int) -> list[str]:
-        """Files needing repair with no repaired copy, for a switch turned back on; a file with no
-        readable copy is left out, as its job could only fail."""
-        rows = await self._db.fetch_all(_NEEDING_REMUX, (gap, limit))
-        return [row["id"] for row in rows]
+    async def copy_played(self, asset_id: str) -> None:
+        """Stamp this file's second copy as played now. Not a picture: no tile redraws."""
+        await self._db.execute(_COPY_PLAYED, (self._now(), asset_id))
 
     async def lacking_derivative(self, kind: DerivativeKind, asset_ids: Sequence[str]) -> set[str]:
         """Which of these files have no derivative of this kind."""
@@ -318,8 +314,12 @@ class Derivatives(StoreCore):
         """What one folder directly holds: its stills in name order (a shoot's numbering), and how
         much of it moves. Unscoped: a background pass asks it, and nothing here is served."""
         rows = await self._db.fetch_all(_FOLDER_MEDIA, (folder_id,))
-        stills = [str(row["id"]) for row in rows if row["media_type"] in _STILL_TYPES]
-        return FolderMedia(still_ids=stills, moving=len(rows) - len(stills))
+        # One file however many copies of it the folder holds, at its first name.
+        kinds: dict[str, str] = {}
+        for row in rows:
+            kinds.setdefault(str(row["id"]), str(row["media_type"]))
+        stills = [asset_id for asset_id, kind in kinds.items() if kind in _STILL_TYPES]
+        return FolderMedia(still_ids=stills, moving=len(kinds) - len(stills))
 
     async def derivatives(self, asset_id: str) -> list[Derivative]:
         rows = await self._db.fetch_all(_DERIVATIVES_OF_ASSET, (asset_id,))
@@ -348,3 +348,22 @@ class Derivatives(StoreCore):
                 "content.derivatives_dropped", kind=kind.value, count=len(removed), bytes=freed
             )
         return len(removed), freed
+
+    async def drop_copies_unplayed_since(self, cutoff: int) -> tuple[int, int]:
+        """Remove every second copy neither created nor played since `cutoff`, returning how many
+        and their bytes. Files first, as `drop_derivatives`."""
+        rows = await self._db.fetch_all(_COPIES_UNPLAYED, (cutoff,))
+        ids: list[str] = []
+        freed = 0
+        for row in rows:
+            derivative = derivative_from_row(row)
+            path = await self.derivative_at(derivative.rel_cache_path)
+            if path is not None:
+                freed += derivative.size_bytes or 0
+                await asyncio.to_thread(path.unlink, True)
+            ids.append(derivative.id)
+        removed = 0
+        for start in range(0, len(ids), MAX_PAGE_SIZE):
+            sql, params = in_clause(_DELETE_DERIVATIVES, ids[start : start + MAX_PAGE_SIZE])
+            removed += len(await self._write_pictures(sql, tuple(params)))
+        return removed, freed

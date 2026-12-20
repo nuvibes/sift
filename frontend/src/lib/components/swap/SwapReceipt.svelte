@@ -1,8 +1,9 @@
 <script lang="ts">
 	/*
 	 * A swap's receipt, read by its session: the Done screen, and what History opens for the swap.
-	 * Undo asks once, then takes every file the swap landed out of the library, and off the disk
-	 * where they sit in the swap's own folder.
+	 * Undo asks once, then hands the swap's Undo to a task on Activity: every file the swap landed
+	 * leaves the library, and the disk where they sit in the swap's own folder. The receipt is read
+	 * again as the task moves, until it says undone.
 	 *
 	 * NOT ON THE GALLERY: it reads a receipt by its session; the card it draws, SwapReceiptCard, is.
 	 */
@@ -10,8 +11,10 @@
 	import { goto } from '$app/navigation';
 	import { ApiError, isMissing } from '$lib/api/client';
 	import { ConfirmDialog, Empty, Skeleton } from '$lib/components/common';
+	import { jobChanges, whenChanged } from '$lib/library/changes.svelte';
+	import { toasts } from '$lib/shell/toasts.svelte';
 	import SwapReceiptCard from './SwapReceiptCard.svelte';
-	import { readReceipt, undoQuestion, undoSwap, type SwapReceipt } from './receipt';
+	import { readReceipt, undoingWords, undoQuestion, undoSwap, type SwapReceipt } from './receipt';
 
 	interface Props {
 		sessionId: string;
@@ -21,7 +24,7 @@
 
 	/* The id as a value: a page that reads its session again hands the same id over and over, and
 	   only a different swap reads a receipt again. An ended swap's receipt changes only by its own
-	   Undo, whose answer replaces it here. */
+	   Undo: its press answers here, and its task is followed on the queue's bell. */
 	const id = $derived(sessionId);
 
 	/** How long to wait for a receipt the swap's end is still writing, and how often to look. */
@@ -63,6 +66,18 @@
 		};
 	});
 
+	/* While the Undo's task runs, each move of the queue reads the receipt again. */
+	whenChanged(jobChanges, () => {
+		const shown = receipt;
+		if (!shown?.undoing) return;
+		void readReceipt(shown.session_id).then(
+			(read) => {
+				if (receipt?.session_id === read.session_id) receipt = read;
+			},
+			() => undefined
+		);
+	});
+
 	const question = $derived(receipt ? undoQuestion(receipt) : null);
 	const undoLabel = $derived(receipt?.two_way ? 'Undo this exchange' : 'Undo this swap');
 
@@ -72,6 +87,7 @@
 		problem = null;
 		try {
 			receipt = await undoSwap(receipt.session_id);
+			if (receipt.undoing) toasts.show(undoingWords(receipt));
 		} catch (error) {
 			problem =
 				error instanceof ApiError

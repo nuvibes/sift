@@ -2,6 +2,7 @@
 /* The words `JobsScreen.svelte` adds to Tasks and Activity; each tab's contents bring their own. */
 
 import { currentShare, turboModeSays } from '$lib/components/shell/turbo-mode';
+import { counted, filesSaid } from '$lib/entity/entity-counts';
 
 /* What starts a pass's waiting files, by its task's When (`quiet_hours.WHENS`). */
 const RUNS: Readonly<Record<string, string>> = {
@@ -23,14 +24,14 @@ export const COPY = {
 	pausedAll: 'All tasks are paused: none starts until you resume them.',
 	cancelPass: (title: string) => `Cancel ${title}?`,
 	cancelPassSays:
-		"Every task of it that hasn't finished is canceled. Work already done is kept, and you can run it again afterwards.",
+		"Every run of it that hasn't finished is canceled. Work already done is kept, and you can run it again afterwards.",
 	/* The heads of the Activity tab's columns, over Library tasks and the queue. */
 	columns: {
-		status: 'Status',
-		left: 'Time left',
+		task: 'Task',
 		progress: 'Progress',
-		done: 'Done',
-		/* Over Other tasks, whose last two columns say how the last run went. */
+		left: 'Time left',
+		status: 'Status',
+		/* Over Other tasks, where Progress says how the last run went. */
 		last: 'Last run'
 	},
 	/* The group headings inside the one list, as the Tasks tab names its own groups. */
@@ -41,30 +42,46 @@ export const COPY = {
 	list: {
 		heading: 'Task Queue',
 		/* The fold the queue waits behind, counting what is in it, as every fold on a pane does. */
-		fold: (n: number) => (n < 2 ? 'Show the tasks' : `Show all ${n.toLocaleString()} tasks`),
+		fold: (n: number) => (n < 2 ? 'Show the runs' : `Show all ${counted(n)} runs`),
 		/* Said over the queue whether it is open or shut: a failure is never folded away. */
-		failed: (n: number) => (n === 1 ? 'One task failed.' : `${n.toLocaleString()} tasks failed.`),
-		showFailed: 'Show the failed tasks',
-		type: { label: 'Type', help: 'Show only one type of task.' },
+		failed: (n: number) => (n === 1 ? 'One run failed.' : `${counted(n)} runs failed.`),
+		showFailed: 'Show the failed runs',
+		type: { label: 'Type', help: 'Show only one type of run.' },
 		everything: 'Everything',
 		/* Every kind this version no longer runs, as one choice. */
-		older: 'Older tasks',
-		noneOfType: 'No tasks of this type.',
-		noneOfTypeInState: 'No tasks of this type in this state.'
+		older: 'Older runs',
+		noneOfType: 'No runs of this type.',
+		noneOfTypeInState: 'No runs of this type in this state.'
 	},
 	/* Beside the running count in eco mode or turbo mode: the sidebar leaf's words. */
 	steppingBack: (state: 'less' | 'full') => `${turboModeSays(state, currentShare())}.`,
-	/* A pass with nothing queued: what waits and, by its task's When, what starts it. */
+	/* A pass with nothing under way: what is queued and, by its task's When, what starts it. */
 	waiting: (n: number, when: string | undefined): string | null => {
 		const starts = when ? RUNS[when] : undefined;
-		if (n > 0)
-			return starts ? `${n.toLocaleString()} waiting, ${starts}` : `${n.toLocaleString()} waiting`;
+		if (n > 0) return starts ? `${counted(n)} queued \u2014 ${starts}` : `${counted(n)} queued`;
 		return starts ? starts.charAt(0).toUpperCase() + starts.slice(1) : null;
 	},
-	leftOut: (n: number) => `${n.toLocaleString()} left out`,
+	/* The files a pass's products gave up on, on the Failed chip beside its state. */
+	failedFiles: (n: number) => `${filesSaid(n)} failed`,
+	failedFilesWhy: (n: number) =>
+		`Sift couldn't finish ${n === 1 ? 'this file' : 'these files'} for this task \u2014 press to see each one and why.`,
 	/* More of a family's steps than the first page held. */
 	moreSteps: 'Show more steps',
 	/* Why a task failed, on the hover of what says so. */
 	failedWhy: (why: string) =>
-		`Why it failed: ${why.replace(/\.$/, '')}. Press to see it with the other failed tasks.`
+		`${why.replace(/\.$/, '')} \u2014 press to see it with the other failed runs.`,
+	/* The Hint's heading on a failed run. */
+	failed: 'Failed',
+	/* The Hint on a task's name, where the name alone does not say what it does. */
+	taskHint: {
+		identify: 'Looks inside each file for what is turned on: faces, Smart Search and watermarks.'
+	},
+	/* The Hint on a task's state chip: what the state means, by the chip's tone. */
+	stateHint: {
+		good: 'This task is up to date.',
+		accent: 'This task is working through your files now.',
+		warn: 'This task is held up \u2014 the sentence beside it says why.',
+		plain: 'This task has files queued \u2014 the sentence beside it says when it runs.',
+		off: 'This task is turned off and does nothing until you turn it on.'
+	}
 } as const;

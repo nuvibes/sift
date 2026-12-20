@@ -12,6 +12,20 @@ export async function importPack(file: File): Promise<PackImported> {
 	return api.post<PackImported>('/faces/packs/import', { body: form });
 }
 
+/** A file taken in, as Settings > Faces lists it. */
+export type InstalledPack = components['schemas']['InstalledPackView'];
+type PackRemoved = components['schemas']['PackRemovedView'];
+
+/* Every file taken in, newest first. Admin only, as the pane is. */
+export async function installedPacks(): Promise<InstalledPack[]> {
+	return (await api.get<components['schemas']['InstalledPacks']>('/faces/packs')).items;
+}
+
+/* Take out one file and only what it brought; History holds the Undo. */
+export async function removePack(packId: string): Promise<PackRemoved> {
+	return api.del<PackRemoved>(`/faces/packs/${encodeURIComponent(packId)}`);
+}
+
 /* Build the file from People here and people waiting for a matching face; neither list is
  * everybody. */
 export async function exportPack(

@@ -1,6 +1,6 @@
 ---
 title: Organize
-description: The board where Sift's questions about your folders, faces, duplicates, usernames and shoots wait for your answer.
+description: The board where Sift's questions about your folders, faces, duplicates and usernames wait for your answer.
 ---
 
 Organize is the board where Sift's questions about your library wait for your answer, one card per group of questions. To open it, click [Organize](/organize) in the sidebar.
@@ -56,10 +56,6 @@ The same three choices are in [Settings > Maintenance > Which copy to keep](/set
 ## Usernames to assign
 
 Usernames to assign lists the usernames Sift couldn't give a person, because two people share the name or nobody has it yet. Click **Choose person** to name who posts under a username, or **Open the files** to look at them first.
-
-## Shoots
-
-Shoots holds runs of one creator's photos that look like one shoot and are in no Photo Set. **Create Photo Set** makes one from the shoot. The arrow offers **Create with a name**, **Discard**, and **Name the rest** where some photos have no person yet.
 
 ## Music
 

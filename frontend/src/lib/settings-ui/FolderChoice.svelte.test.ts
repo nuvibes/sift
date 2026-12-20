@@ -1,8 +1,8 @@
-/* A folder setting is chosen by pointing at it: the operating system's folder dialog where the
- * application offers one, never a box to type a path into. */
-import { afterEach, expect, it, vi } from 'vitest';
+/* A folder setting is chosen by pointing at it in the one folder sheet, never typed. */
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 
+import { api } from '$lib/api/client';
 import FolderChoice from './FolderChoice.svelte';
 import type { SettingEntry } from '$lib/settings-ui/settings';
 
@@ -16,7 +16,24 @@ const entry = {
 
 let drawn: Record<string, unknown> | null = null;
 
+beforeEach(() => {
+	vi.spyOn(api, 'get').mockImplementation(async (_path: string, init?: unknown) => {
+		const inside = (init as { query?: { path?: string } } | undefined)?.query?.path;
+		return {
+			entries: inside ? [] : [{ name: 'Backups', path: 'D:\\Backups' }],
+			breadcrumb: inside ? [{ name: 'Backups', path: inside }] : [],
+			path: inside ?? '',
+			file_count: 0,
+			nothing_granted: false,
+			writable: true,
+			read_only_mount: false,
+			files: []
+		};
+	});
+});
+
 afterEach(() => {
+	vi.restoreAllMocks();
 	if (drawn) unmount(drawn);
 	drawn = null;
 	document.body.innerHTML = '';
@@ -45,16 +62,41 @@ it('draws no box to type into, and says what an empty folder means', () => {
 	expect(press(host, 'Use the default')).toBeUndefined();
 });
 
-it("chooses through the operating system's folder dialog where the application has one", async () => {
-	(window as { sift?: unknown }).sift = { chooseFolder: vi.fn().mockResolvedValue('D:\\Backups') };
+it('chooses a folder pointed at in the sheet, without going inside it', async () => {
 	const onchange = vi.fn();
 	const host = draw('', onchange);
 
 	press(host, 'Choose')?.click();
-	await tick();
+	await vi.waitFor(() => {
+		flushSync();
+		expect(document.querySelector('.entry')).not.toBeNull();
+	});
+	const use = press(document.body, 'Use this folder')!;
+	expect(use.disabled).toBe(true);
+	document.querySelector<HTMLButtonElement>('.entry')!.click();
+	flushSync();
+	expect(use.disabled).toBe(false);
+	use.click();
+
+	await vi.waitFor(() => expect(onchange).toHaveBeenCalledWith('D:\\Backups'));
+});
+
+it("offers this computer's own folder dialog in the sheet where the app has one", async () => {
+	(window as { sift?: unknown }).sift = {
+		chooseFolder: vi.fn().mockResolvedValue('E:\\Elsewhere')
+	};
+	const onchange = vi.fn();
+	const host = draw('', onchange);
+
+	press(host, 'Choose')?.click();
+	await vi.waitFor(() => {
+		flushSync();
+		expect(press(document.body, 'Choose in Explorer')).toBeDefined();
+	});
+	press(document.body, 'Choose in Explorer')!.click();
 	await tick();
 
-	expect(onchange).toHaveBeenCalledWith('D:\\Backups');
+	await vi.waitFor(() => expect(onchange).toHaveBeenCalledWith('E:\\Elsewhere'));
 });
 
 it('offers the way back to the default place once a folder is chosen', () => {

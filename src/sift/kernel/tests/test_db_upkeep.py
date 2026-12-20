@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 
 from sift.kernel import db as db_module
-from sift.kernel import db_writer
+from sift.kernel import db_upkeep, db_writer
 from sift.kernel.db import (
     Database,
     DatabaseError,
@@ -519,6 +519,10 @@ async def test_a_closed_database_is_whole_in_its_own_file(tmp_path: Path) -> Non
         connection.close()
 
 
+#: How long a statement waits on a busy file: a fold that waited for a reader takes all of it.
+_BUSY_SECONDS = int(db_upkeep._BUSY_TIMEOUT.rpartition("=")[2]) / 1000
+
+
 @pytest.mark.unit
 async def test_a_fold_never_holds_the_writer_waiting_for_a_reader(tmp_path: Path) -> None:
     """Starting the log over needs every reader on the newest picture; one on an older picture
@@ -536,7 +540,8 @@ async def test_a_fold_never_holds_the_writer_waiting_for_a_reader(tmp_path: Path
             await database.execute("INSERT INTO wide (blob) VALUES (?)", ("y" * 4000,))
         began = time.monotonic()
         folded, remaining = await database.fold_the_log_back()
-        assert time.monotonic() - began < 2.0, "the writer waited for the reader"
+        # A wait for the reader, who never lets go here, would last the file's whole busy wait.
+        assert time.monotonic() - began < _BUSY_SECONDS, "the writer waited for the reader"
         assert not folded and remaining > 0
     finally:
         reader.close()

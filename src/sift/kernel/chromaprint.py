@@ -23,7 +23,7 @@ ALGORITHM = 1
 #: Raw little-endian integers: only the Chromaprint library reads the compressed form.
 FP_FORMAT_RAW = "0"
 
-#: A constant, since the ledger and the music card's price both read this name.
+#: The stage a read's time is logged under.
 READ_STAGE = "chromaprint.read"
 
 #: Fixed by the algorithm: 11,025 Hz, a value every 1,365 samples.

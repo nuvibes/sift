@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /* Import tasks' words, and what somebody can type to find them. */
-import { counted } from '$lib/entity/entity-counts';
+import { counted, filesSaid } from '$lib/entity/entity-counts';
 import { COPY as PERFORMANCE, MEASURE_ANCHOR } from './Performance.search';
 import type { Searchable } from './search';
 
@@ -8,7 +8,7 @@ export const COPY = {
 	/* The benchmark not run yet, and the row it runs from, drawn as a settings link after the
 	   sentence. */
 	notMeasured: {
-		said: "The computer running Sift hasn't been benchmarked yet. Adding your first folder benchmarks it, and so does the first run if it still hasn't been. It takes up to 5 minutes, so Sift can make the best use of it. You can run it from",
+		said: "The computer running Sift hasn't been benchmarked yet, which takes up to 5 minutes. Adding your first folder benchmarks it, or run it from",
 		link: `Settings > Performance > ${PERFORMANCE.measure.row}`,
 		section: 'performance',
 		setting: MEASURE_ANCHOR
@@ -19,34 +19,32 @@ export const COPY = {
 	scan: {
 		heading: 'Scan',
 		pageTitle: 'Scan settings',
-		nothingWaiting: 'Nothing waiting to be scanned',
-		waiting: (n: string) => `${n} waiting to be scanned`
+		nothingWaiting: 'Up to date',
+		waiting: (n: number) => `${filesSaid(n)} queued`
 	},
-	/** The head of a line of files a product gave up on: "24 files", the press that lists them,
-	 * each with why. */
-	leftOut: (n: number, one: boolean) => `${counted(n)} ${one ? 'file' : 'files'}`,
+	/** The head of a line of files a product gave up on: "24 files failed", the press that lists
+	 * them, each with why. */
+	leftOut: (n: number) => `${filesSaid(n)} failed`,
 	generate: {
 		heading: 'Generate',
 		pageTitle: 'Generate settings',
-		cannot: (one: boolean, what: string) =>
-			`couldn't have ${what} generated and ${one ? 'is' : 'are'} left out.`
+		cannot: (what: string) => `\u2014 couldn't have ${what} generated.`
 	},
 	identify: {
 		heading: 'Identify',
 		pageTitle: 'Identify settings',
-		cannot: (one: boolean, what: string) =>
-			`couldn't be checked for ${what} and ${one ? 'is' : 'are'} left out.`
+		cannot: (what: string) => `\u2014 couldn't be checked for ${what}.`
 	},
-	/* The page a left-out count opens: each file, and why. */
-	leftOutPage: (what: string) => `Left out: ${what}`,
-	leftOutDoor: 'Left out',
+	/* The page a failed count opens: each file, and why. */
+	leftOutPage: (what: string) => `Failed: ${what}`,
+	leftOutDoor: 'Failed',
 	leftOutAll: (n: number) => `Show all ${counted(n)} in Browse`,
-	leftOutCannotLoad: "Couldn't load the files that were left out.",
+	leftOutCannotLoad: "Couldn't load the files that failed.",
 	aFile: 'A file',
-	noReason: 'Sift gave up on it.',
+	noReason: 'Failed with no reason recorded.',
 	tryAgain: 'Try again',
 	tryingAgain: 'Trying again\u2026',
-	nothingMissing: 'Nothing missing',
+	nothingMissing: 'Up to date',
 	about: (parts: string, about: string) => `${parts}, ${about}`,
 	/* A count whose pass cannot say a range: its row's sentence, such as "Calculating: 1:05". */
 	untimed: (parts: string, said: string) => `${parts}. ${said}`

@@ -136,6 +136,13 @@ function sameLine(one: Line | undefined, other: Line): boolean {
 	return one !== undefined && text(one) === text(other);
 }
 
+/** A tile's lines in its recap card's voice, where the overview carries them: the fact sentence
+ *  is then the small line under them, as on a card. */
+function voiceOf(overview: InsightsBlock | undefined, kind: 'headline' | 'compared') {
+	const voice = overview?.voices.find((one) => one.kind === kind);
+	return voice ? { headline: voice.headline, context: voice.context } : {};
+}
+
 /** What a block says below its floor, as a tile's card: its one line. */
 function quiet(id: string, kind: Kind, block: InsightsBlock): RecapCard {
 	return cardOf(id, kind, { statement: block.statements[0] ?? [] });
@@ -150,6 +157,7 @@ function overviewCards(
 ): void {
 	const said = overview.statements[0];
 	const viewed = cardOf('viewed', 'compared', {
+		...voiceOf(overview, 'compared'),
 		figure: overview.figures[0] ?? null,
 		chart: overview.chart,
 		statement: sameLine(said, headline) ? (overview.chart?.caption ?? []) : (said ?? [])
@@ -204,7 +212,10 @@ function firstCards(answer: InsightsPage, by: Map<string, InsightsBlock>): Map<s
 	const overview = by.get('overview');
 	const out = new Map<string, RecapCard>();
 	const headline = answer.first_sentences[0] ?? overview?.statements[0] ?? [];
-	out.set('headline', cardOf('headline', 'headline', { statement: headline }));
+	out.set(
+		'headline',
+		cardOf('headline', 'headline', { ...voiceOf(overview, 'headline'), statement: headline })
+	);
 	if (overview) overviewCards(answer, overview, headline, out);
 	listCards(by.get('most_viewed'), out);
 	counted('imported', 'sift_did', by.get('arrived'), out);
@@ -212,6 +223,55 @@ function firstCards(answer: InsightsPage, by: Map<string, InsightsBlock>): Map<s
 	const when = by.get('when');
 	if (when) out.set('when', whenCard(when));
 	return out;
+}
+
+/** A block about using Sift as its card: the voice's two lines, its first figure as the heavy
+ *  number, and whatever it draws (its days, its share bar, its first rows), the fact sentence under. */
+function voicedCard(id: string, kind: Kind, block: InsightsBlock): RecapCard {
+	const voice = block.voices[0];
+	return cardOf(id, kind, {
+		headline: voice?.headline ?? [],
+		context: voice?.context ?? [],
+		figure: block.figures[0] ?? null,
+		chart: block.chart,
+		calendar: block.calendar ?? null,
+		rows: block.lists[0]?.rows.slice(0, 5) ?? [],
+		statement: block.statements[0] ?? []
+	});
+}
+
+/** The tiles about using Sift itself: the visits, where files were opened from, the devices and
+ *  the screens. Below its floor the visits tile says so in its one line; the others are left out. */
+function useTiles(
+	by: Map<string, InsightsBlock>,
+	add: (block: InsightsBlock | undefined, tile: Omit<Tile, 'block' | 'title'>) => void
+): void {
+	const visits = by.get('use_visits');
+	if (visits && !visits.floor_reached) {
+		add(visits, {
+			slot: 'use_visits',
+			shape: '2x1',
+			family: 'viewing',
+			card: quiet('use_visits', 'session', visits)
+		});
+	} else if (visits) {
+		add(visits, {
+			slot: 'use_visits',
+			shape: '4x2',
+			family: 'viewing',
+			card: voicedCard('use_visits', 'session', visits)
+		});
+	}
+	for (const id of ['opened_from', 'devices', 'screens']) {
+		const block = by.get(id);
+		if (!block?.floor_reached || block.voices.length === 0) continue;
+		add(block, {
+			slot: id,
+			shape: '2x2',
+			family: 'viewing',
+			card: voicedCard(id, 'headline', block)
+		});
+	}
 }
 
 /** The families' tiles, in the board's order: viewing, People, Sites, organizing, Theater, the
@@ -326,6 +386,7 @@ function familyTiles(answer: InsightsPage, by: Map<string, InsightsBlock>): Tile
 		family: 'downloads',
 		card: facts('machine', 'sift_did', machine, { rows: machine?.lists[0]?.rows ?? [] })
 	});
+	useTiles(by, add);
 	/* Alongside is looked for by name while the viewing is past its floor, so below its own floor
 	   it says so in its one tile. */
 	const alongside = by.get('overview')?.floor_reached ? by.get('alongside') : undefined;

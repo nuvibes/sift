@@ -20,13 +20,15 @@
 	import { settle } from '$lib/theater/element';
 	import { STALLED_WORDS, stallLimit, watchForStalls } from '$lib/theater/stall';
 	import { ASSUMED } from '$lib/theater/fit';
-	import { countView, type Wall } from '$lib/theater/wall.svelte';
+	import { countView, type CellStart, type Wall } from '$lib/theater/wall.svelte';
+	import { StartClock } from '$lib/theater/start-clock';
 	import { FilledClock, SpeedTimes } from '$lib/player/inside';
 	import type { CellSitting } from '$lib/theater/cell.svelte';
 	import ContextMenu from '$lib/components/common/ContextMenu.svelte';
 	import { stage } from '$lib/components/shell/stage.svelte';
 	import CellMenu from './CellMenu.svelte';
 	import CellMarks from './CellMarks.svelte';
+	import CellSays from './CellSays.svelte';
 
 	interface Props {
 		wall: Wall;
@@ -44,6 +46,10 @@
 		echo?: CellEcho | null;
 		/** Open the picker that sets this cell's source. */
 		onpick: () => void;
+		/** The same, from a press on an empty cell: the panel stays open for the choice. */
+		onchoose?: () => void;
+		/** Whether the pointer has moved lately, so a parked one stops lighting a cell (`TheaterWall`). */
+		pointing?: boolean;
 		/** Fill the screen, or stop. The shell's box, so the controls come with it. */
 		onfullscreen: () => void;
 		/** Where the wall's shape puts this cell, as a `grid-area`. See `TheaterWall`. */
@@ -59,9 +65,17 @@
 		numbered,
 		echo = null,
 		onpick,
+		onchoose,
+		pointing = true,
 		onfullscreen,
 		place
 	}: Props = $props();
+
+	/* Whether a pointer is over this cell; lit only while it is also moving (`pointing`). */
+	let over = $state(false);
+	const hovered = $derived(over && pointing);
+	/* A cell chosen by a key: every cell says its number for a moment (`CellMarks`). */
+	let told = $state<number | null>(null);
 
 	/** The cell's own box: what the menu hangs off, and what the marks are positioned against. */
 	let frame = $state<HTMLElement | null>(null);
@@ -105,6 +119,7 @@
 	$effect(() => {
 		const times = wall.chosenTimes;
 		if (times === 0) return;
+		told = times;
 		if (!untrack(() => wall.everyCell || wall.focused === index)) return;
 		flashing = times;
 	});
@@ -316,7 +331,7 @@
 		timer = setTimeout(() => void cell.advance(), seconds * 1000);
 	});
 
-	/* A GIF's end, its length twice through (`restFor`); `ended`, so Repeat this works. */
+	/* A GIF's end, its length twice through (`restFor`); `ended`, so Repeat one works. */
 	$effect(() => {
 		const playing = cell.playing;
 		const held = wall.paused || cell.paused;
@@ -439,6 +454,34 @@
 		cell.started();
 		if (id === undefined) return;
 		onScreen(id);
+		const took = startClock.playing(id);
+		if (took !== null && sitting !== null && sitting.started === null) sitting.started = took;
+	}
+
+	/* From a video's poster on screen in this cell to its first `playing`: the file put here, not
+	   when it was planned (`Cell.#ahead` is not on screen), with holds and a hidden tab left out. */
+	const startClock = new StartClock();
+	let clocked: string | null = null;
+	$effect(() => {
+		const id = video && !still ? (cell.playing?.id ?? null) : null;
+		if (id === clocked) return;
+		clocked = id;
+		if (id !== null) untrack(() => startClock.shown(id, wall.paused || cell.paused));
+	});
+	$effect(() => startClock.held(wall.paused || cell.paused));
+	$effect(() => {
+		const left = () => {
+			if (document.visibilityState === 'hidden') startClock.hidden();
+		};
+		document.addEventListener('visibilitychange', left);
+		return () => document.removeEventListener('visibilitychange', left);
+	});
+
+	/** The start, on the first piece of a sitting that is sent; never again for that sitting. */
+	function startOf(piece: CellSitting): CellStart {
+		if (piece.started === null || piece.startSent) return {};
+		piece.startSent = true;
+		return { started_ms: piece.started, cell: number };
 	}
 
 	/* A file is on screen in this cell: a different file finishes the last sitting first. The clock
@@ -486,7 +529,7 @@
 		sitting = null;
 		watchedMs = 0;
 		if (piece === null || spent <= 0) return;
-		void countView(piece, spent, wall.session?.id ?? null, inside);
+		void countView(piece, spent, wall.session?.id ?? null, inside, startOf(piece));
 	}
 
 	/* A hold stops the clock. A wall paused overnight is not a wall that watched all night, and the
@@ -527,7 +570,7 @@
 		return { video, still, stage: frame };
 	}
 
-	/* Play this file again from the top (Repeat this): an ENDED element is paused, so seek to zero
+	/* Play this file again from the top (Repeat one): an ENDED element is paused, so seek to zero
 	   and then play, not awaited, or one engine loses the user activation. */
 	function replay() {
 		if (!video) return;
@@ -564,7 +607,10 @@
 	style:grid-area={place}
 	style:--shape={shape}
 	aria-label="Cell {number}"
+	data-tip="theater-cell"
 	bind:this={frame}
+	onpointerenter={() => (over = true)}
+	onpointerleave={() => (over = false)}
 >
 	<!-- The cell's menu, inside the cell because the section is the grid item; `portalTo` draws it
 	     in whatever fills the window. The browser's own menu is refused, and a cell has no
@@ -574,6 +620,7 @@
 		label="Cell {number}"
 		triggerClass="cell-trigger"
 		portalTo={stage.whatFillsTheWindow}
+		holdOpens
 	>
 		<MediaStage notice={markWords ? cellNotice : undefined}>
 			{#snippet media()}
@@ -634,37 +681,15 @@
 					</Pressable>
 				{/if}
 
-				{#if cell.state !== 'ready'}
-					<!-- What the cell is doing, on a button (styled via `.cell`). -->
-					<Pressable
-						class="say-press"
-						feedback="none"
-						radius="sm"
-						onclick={pressed}
-						ondblclick={pressedTwice}
-					>
-						<span class="say">
-							<!-- An empty cell while the wall is opening is busy rather than unchosen, so it falls
-							     through to the loading sentence. See `Wall.opening`. -->
-							{#if cell.state === 'empty' && !wall.opening}
-								Nothing chosen yet — pick what this cell should play.
-							{:else if cell.state === 'loading' || cell.state === 'empty'}
-								Finding something to play&hellip;
-							{:else if cell.state === 'waiting'}
-								Waiting for the converter — this install converts one file at a time.
-							{:else if cell.state === 'stopped'}
-								Stopped at the end.
-							{:else if cell.state === 'nothing_here' && cell.unreachable}
-								Sift can't reach the files this cell found. A drive may not be mounted, or a folder
-								may have moved.
-							{:else if cell.state === 'nothing_here'}
-								Nothing here matches what this cell is set to.
-							{:else}
-								{cell.problem ?? "That file couldn't be played."}
-							{/if}
-						</span>
-					</Pressable>
-				{/if}
+				<!-- What the cell says while nothing plays in it, the whole cell its press. -->
+				<CellSays
+					{wall}
+					{cell}
+					{number}
+					onchoose={onchoose ?? onpick}
+					onpress={pressed}
+					onpressTwice={pressedTwice}
+				/>
 
 				<CellMarks
 					{number}
@@ -673,6 +698,8 @@
 					{marked}
 					chosen={wall.focused === index}
 					aimed={wall.aimedAt(index)}
+					{hovered}
+					{told}
 					{flashing}
 					onflashed={() => (flashing = null)}
 					waits={cell.narrowingWaits}
@@ -705,7 +732,7 @@
 <!-- What the menu SAYS, handed to it as rows. Its own file, because a cell has a dozen verbs and
      the list of them is worth reading on its own. -->
 {#snippet cellMenu()}
-	<CellMenu {wall} {cell} {index} {onpick} ontimer={() => (cell.timing = true)} />
+	<CellMenu {wall} {cell} {index} {onpick} {onfullscreen} ontimer={() => (cell.timing = true)} />
 {/snippet}
 
 <style>
@@ -786,8 +813,8 @@
 		opacity: 1;
 	}
 
-	/* The overlay saying what the cell is doing, on the shared `Pressable` (`:global` under
-	   `.cell`): the button is the box, the sentence keeps the type and the fade. */
+	/* The overlay saying what the cell is doing (`CellSays`), on the shared `Pressable` (`:global`
+	   under `.cell`): the button is the box, over the whole cell. */
 	.cell :global(.say-press) {
 		position: absolute;
 		inset: 0;
@@ -795,13 +822,5 @@
 		display: grid;
 		place-items: center;
 		padding: var(--space-5);
-	}
-
-	.say {
-		animation: appear var(--dur-fast) var(--ease);
-		margin: 0;
-		color: var(--sift-ink-2);
-		font: var(--text-body);
-		text-align: center;
 	}
 </style>

@@ -11,6 +11,7 @@ from typing import Literal
 from urllib.parse import quote
 
 from sift.kernel.access.sentences import Line, Piece, and_then, many, plural, said, thing
+from sift.kernel.when import week_of
 
 #: A Theater wall is one sitting.
 SITTINGS_FLOOR = 10
@@ -100,7 +101,7 @@ def period_of(span: str, at: date, today: date, first: date | None) -> Period:
     if span == "day":
         return Period(span, at, at, today)
     if span == "week":
-        start = at - timedelta(days=at.weekday())
+        start = week_of(at)
         return Period(span, start, start + timedelta(days=6), today)
     if span == "month":
         last = calendar.monthrange(at.year, at.month)[1]

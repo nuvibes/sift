@@ -170,10 +170,6 @@ describe('the resolver behind every settings address', () => {
 	it('lands Importing, and every row and stage it drew, on Tasks', () => {
 		expect(resolveAddress('importing')).toEqual({ section: 'tasks' });
 		expect(labelFor('importing')).toBe('Tasks and Activity');
-		expect(resolveAddress('importing', 'shoots.auto_file')).toEqual({
-			section: 'tasks',
-			key: 'shoots.auto_file'
-		});
 		for (const stage of ['scan', 'generate', 'identify']) {
 			for (const old of [`importing.${stage}-stage`, `importing.${stage}-now`]) {
 				expect(resolveAddress('importing', old), old).toEqual({

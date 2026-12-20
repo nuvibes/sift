@@ -13,6 +13,7 @@ import pytest
 
 from sift.kernel.settings_registry import Setting, get_registered
 from sift.slices.player.router import LOOP_MODE_KEY
+from sift.slices.player.router_sittings import MOST_THEATER_CELLS
 from sift.slices.theater import END_BEHAVIOURS, LAYOUT_CELLS, LAYOUT_KEY
 from sift.slices.theater.service import MOST_CELLS
 
@@ -110,6 +111,8 @@ def test_a_wall_holds_only_its_grid_and_streams_within_the_connections() -> None
     assert max(drawn.values()) == MOST_CELLS
     assert max(LAYOUT_CELLS.values()) == MOST_CELLS
     assert MOST_CELLS < _CONNECTIONS
+    # And the number the player's log holds a cell to.
+    assert MOST_THEATER_CELLS == MOST_CELLS
 
 
 def test_the_browser_knows_the_same_three_end_behaviours() -> None:

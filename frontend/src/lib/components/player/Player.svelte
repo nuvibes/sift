@@ -88,7 +88,7 @@
 		onopen?: (id: string, runs: boolean) => void;
 		/** The file's own facts, for the panel somebody opens. */
 		file?: FileFacts | null;
-		/** Where a clip goes at its end with Play through on: the next that PLAYS, not merely Next. */
+		/** Where a clip goes at its end with Repeat all on: the next that PLAYS, not merely Next. */
 		onplayedthrough?: () => void;
 		/** Where to go, in milliseconds: a NEW object each time, so one face pressed twice goes again. */
 		seekTo?: { ms: number } | null;

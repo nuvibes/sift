@@ -25,9 +25,6 @@ class Stage {
 	/** The screen (Theater) decides when the bar is up, so it and the wall's bar keep one clock. */
 	driven = $state(false);
 
-	/** Set by `B` while `driven`: the wall re-asserts only on change, so it reads this. */
-	dismissed = $state(false);
-
 	#idle: ReturnType<typeof setTimeout> | null = null;
 	// Read once. On touch the bar never hides: a bar that waits for a hover would never come back.
 	#canHover = false;
@@ -83,11 +80,8 @@ class Stage {
 	/** Send the bar away, or bring it back. Means nothing unless the shell is filled. */
 	toggleBar(): void {
 		if (!this.filling) return;
-		// A screen that drives its own chrome is told, not overwritten; see `dismissed`.
-		if (this.driven) {
-			this.dismissed = !this.dismissed;
-			return;
-		}
+		// A screen that drives its own chrome answers the key itself.
+		if (this.driven) return;
 		this.barHidden = !this.barHidden;
 		// Restarting the clock would bring the bar back on the movement that reached the control.
 		if (this.barHidden) this.#stopClock();

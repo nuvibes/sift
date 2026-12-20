@@ -7,7 +7,7 @@ import * as path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { wireDoor, type DoorIpc } from './door-preload';
-import { DOOR_SIGN_IN, DOOR_STATE, DOOR_WORDS } from './door';
+import { DOOR_SIGN_IN, DOOR_START, DOOR_STATE, DOOR_WORDS, doorPage } from './door';
 
 /** A field whose value only the person types; any write from the code is counted. */
 class Field {
@@ -29,16 +29,25 @@ class Field {
 	}
 }
 
-function scene({ button: drawn = true } = {}) {
+function scene({ button: drawn = true, plain = false } = {}) {
 	const username = new Field();
 	const password = new Field();
 	const problem = { textContent: '' };
 	const attributes = new Map<string, string>();
 	const button = {
 		textContent: DOOR_WORDS.action as string,
-		dataset: { action: DOOR_WORDS.action, starting: DOOR_WORDS.starting } as Record<string, string>,
+		dataset: {
+			action: DOOR_WORDS.action,
+			starting: DOOR_WORDS.starting,
+			libraryCheck: DOOR_WORDS.libraryCheck
+		} as Record<string, string>,
 		setAttribute: (name: string, value: string) => attributes.set(name, value),
 		removeAttribute: (name: string) => attributes.delete(name)
+	};
+	/* The plain starting door's one line, with the words the page carries for it. */
+	const line = {
+		textContent: DOOR_WORDS.starting as string,
+		dataset: { starting: DOOR_WORDS.starting, libraryCheck: DOOR_WORDS.libraryCheck } as Record<string, string>
 	};
 	const code = new Field();
 	const codeRow = { hidden: true };
@@ -48,7 +57,8 @@ function scene({ button: drawn = true } = {}) {
 		'door-code': code,
 		'door-code-row': codeRow,
 		'door-problem': problem,
-		...(drawn ? { 'door-action': button } : {})
+		...(drawn ? { 'door-action': button } : {}),
+		...(plain ? { 'door-starting': line } : {})
 	};
 	let submit: ((event: { preventDefault(): void }) => void) | null = null;
 	const doc = {
@@ -62,6 +72,7 @@ function scene({ button: drawn = true } = {}) {
 	let answer: (value: unknown) => void = () => {};
 	let refuse: (error: Error) => void = () => {};
 	let state: ((event: unknown, ...args: unknown[]) => void) | null = null;
+	let start: ((event: unknown, ...args: unknown[]) => void) | null = null;
 	const ipc: DoorIpc = {
 		invoke: (channel, ...args) => {
 			asked.push([channel, ...args]);
@@ -72,6 +83,7 @@ function scene({ button: drawn = true } = {}) {
 		},
 		on: (channel, listener) => {
 			if (channel === DOOR_STATE) state = listener;
+			if (channel === DOOR_START) start = listener;
 		}
 	};
 	wireDoor(doc, ipc);
@@ -88,6 +100,8 @@ function scene({ button: drawn = true } = {}) {
 		prevented: () => prevented,
 		press: () => submit?.({ preventDefault: () => (prevented += 1) }),
 		tell: (said: string) => state?.(null, said),
+		line,
+		tellStart: (said: string) => start?.(null, said),
 		answer: async (value: unknown) => {
 			answer(value);
 			await new Promise((done) => setImmediate(done));
@@ -105,6 +119,45 @@ describe('the door preload', () => {
 		const imported = [...source.matchAll(/^\s*import\s[^;]*?from\s+'([^']+)'/gm)].map((one) => one[1]);
 		expect(imported).toEqual(['electron']);
 		expect(source).not.toMatch(/\brequire\(/);
+	});
+});
+
+describe('the library check after an update', () => {
+	it('is said on the plain starting door for as long as the start says it, then the starting words return', () => {
+		const door = scene({ plain: true });
+		door.tellStart('library-check');
+		expect(door.line.textContent).toBe(DOOR_WORDS.libraryCheck);
+		door.tellStart('starting');
+		expect(door.line.textContent).toBe(DOOR_WORDS.starting);
+	});
+
+	it('is said on a held press, and never over a press the server is checking', () => {
+		const door = scene();
+		/* Before any press the button keeps its own words. */
+		door.tellStart('library-check');
+		expect(door.button.textContent).toBe(DOOR_WORDS.action);
+		door.username.type('alex');
+		door.password.type('correct horse');
+		door.press();
+		door.tell('starting');
+		expect(door.button.textContent).toBe(DOOR_WORDS.libraryCheck);
+		door.tellStart('starting');
+		expect(door.button.textContent).toBe(DOOR_WORDS.starting);
+		door.tellStart('library-check');
+		expect(door.button.textContent).toBe(DOOR_WORDS.libraryCheck);
+		/* The password check is the press's own state: the start's words leave the button. */
+		door.tell('checking');
+		expect(door.button.textContent).toBe(DOOR_WORDS.action);
+		door.tellStart('library-check');
+		expect(door.button.textContent).toBe(DOOR_WORDS.action);
+	});
+
+	it('finds its words on both doors as the shell draws them', () => {
+		const words = `data-library-check="${DOOR_WORDS.libraryCheck}"`;
+		expect(doorPage('starting', '0a0b10').html).toContain(`id="door-starting"`);
+		expect(doorPage('starting', '0a0b10').html).toContain(words);
+		expect(doorPage('sign-in', '0a0b10').html).toContain(words);
+		expect(DOOR_WORDS.libraryCheck).toBe(`Checking your library after an update${String.fromCodePoint(0x2026)}`);
 	});
 });
 

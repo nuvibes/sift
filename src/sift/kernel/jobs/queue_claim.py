@@ -199,8 +199,9 @@ SELECT state FROM jobs
    AND (state = 'running' OR run_after IS NULL OR run_after <= ?)
 """
 
-# The claim while such a job is waiting: that type only. `+priority` keeps the planner on the type's
-# own waiting rows rather than every waiting row in claim order, inside the write lock.
+# The claim of named types only: an exclusive one waiting, or what a pause of everything leaves to
+# run (`registry._WATCHED`). `+priority` keeps the planner on the types' own waiting rows rather than
+# every waiting row in claim order, inside the write lock.
 _CLAIM_ONLY = """
 UPDATE jobs
    SET state = 'running',
@@ -237,6 +238,15 @@ UPDATE jobs SET state = 'paused', stop_wanted = ?, updated_at = ?
  )
 RETURNING id
 """
+
+
+async def _claim_only(
+    connection: Connection, worker_id: str, now: int, types: Sequence[str], hold: tuple[bool, str]
+) -> Job | None:
+    """`_CLAIM_ONLY` for these types."""
+    sql, params = in_clause(_CLAIM_ONLY, types)
+    rows = await _fetch(connection, sql, (worker_id, now, now, now, now, *params, *hold))
+    return _claimed(rows, worker_id)
 
 
 def _claimed(rows: Sequence[Row], worker_id: str) -> Job | None:
@@ -302,9 +312,11 @@ class Claiming(SwitchboardReads):
         *,
         limits: Mapping[str, int] | None = None,
         held_products: Collection[str] = (),
+        only: Collection[str] | None = None,
     ) -> Job | None:
         """Take the next job, atomically. Returns None when there is nothing to take. A job whose
-        payload names products, every one of them in `held_products`, is passed over: paused.
+        payload names products, every one of them in `held_products`, is passed over: paused. With
+        `only`, nothing but those types is taken, by the same caps, readiness and quiet hours.
 
         The count and the claim share one short `write()` block, so no other writer starts a capped
         type between them; readiness and quiet hours are asked BEFORE the lock.
@@ -348,13 +360,14 @@ class Claiming(SwitchboardReads):
                     if not wanted:
                         self.claim_stopped = STOPPED_EXCLUSIVE
                         return None
-                    sql, params = in_clause(_CLAIM_ONLY, wanted)
-                    rows = await _fetch(
-                        connection, sql, (worker_id, now, now, now, now, *params, *hold)
-                    )
-                    return _claimed(rows, worker_id)
+                    return await _claim_only(connection, worker_id, now, wanted, hold)
 
             self._full = (now, frozenset(at_capacity))
+            if only is not None:
+                wanted = sorted(set(only) - at_capacity)
+                if not wanted:
+                    return None
+                return await _claim_only(connection, worker_id, now, wanted, hold)
             beside = await self._beside_the_cap(connection, at_capacity - held_back, limits)
             rows = list(
                 await connection.execute_fetchall(

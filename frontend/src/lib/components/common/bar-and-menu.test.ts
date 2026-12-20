@@ -41,7 +41,8 @@ const SOURCE = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..'
 /** Every id the BAR can reach, doors opened, so a verb cannot be hidden from it inside a group. */
 function barIds(verbs: readonly Verb[]): string[] {
 	const shape = barShape(verbs);
-	return flatVerbs([...shape.named, ...shape.rest]).map((verb) => verb.id);
+	const door = shape.door ? [shape.door] : [];
+	return flatVerbs([...shape.named, ...door, ...shape.rest]).map((verb) => verb.id);
 }
 
 /** Every id the MENU can reach, the same way. */
@@ -89,7 +90,6 @@ function handlersForFiles(): FileVerbHandlers {
 		edit: noop,
 		gif: noop,
 		share: noop,
-		visibility: noop,
 		hide: noop,
 		save: noop,
 		link: noop,
@@ -147,7 +147,6 @@ const PAGES: { page: string; verbs: Verb[] }[] = [
 				pin: noop,
 				rate: noop,
 				share: noop,
-				visibility: noop,
 				enrich: noop,
 				lookUp: noop,
 				hide: noop,
@@ -209,6 +208,18 @@ describe('the bar and the menu offer the same verbs', () => {
  * move under "Add to" would otherwise be reachable from a bar over forty files. So the rule is
  * asked directly, of a list built here. Nothing in it names anything real.
  */
+describe('the bar over a selection of files', () => {
+	it('names Play and Delete, joins Add to to the dots, and puts the rest behind them', () => {
+		const shape = barShape(PAGES[0].verbs, Number.POSITIVE_INFINITY, true);
+		expect(shape.door?.label).toBe('Add to');
+		const named = shape.named.map((verb) => verb.id);
+		expect(named).toContain('delete');
+		const behind = shape.rest.map((verb) => verb.id);
+		for (const id of behind) expect(named).not.toContain(id);
+		for (const id of ['rate', 'auto-enrich', 'enrich']) expect(behind).toContain(id);
+	});
+});
+
 describe('barShape, asked about cases the application does not have yet', () => {
 	const stub = (id: string, extra: Partial<Verb> = {}): Verb => ({
 		id,
@@ -222,7 +233,7 @@ describe('barShape, asked about cases the application does not have yet', () => 
 		const shape = barShape([
 			stub('put', { children: [stub('one', { singleOnly: true }), stub('many')] })
 		]);
-		const group = shape.named.find((verb) => verb.id === 'put');
+		const group = shape.rest.find((verb) => verb.id === 'put');
 		expect(group?.children?.map((child) => child.id)).toEqual(['many']);
 	});
 
@@ -230,20 +241,40 @@ describe('barShape, asked about cases the application does not have yet', () => 
 		// A group emptied by the prune is a button that opens onto nothing, which reads as broken.
 		expect(barShape([stub('put', { children: [stub('one', { singleOnly: true })] })])).toEqual({
 			named: [],
-			rest: []
+			rest: [],
+			door: null
 		});
 	});
 
-	it('names a group, the stars and the destructive one without being told', () => {
-		const shape = barShape([
-			stub('put', { children: [stub('one')] }),
-			stub('plain'),
-			stub('rate', { stars: true }),
-			stub('wanted', { primary: true }),
-			stub('remove', { destructive: true })
-		]);
-		expect(shape.named.map((verb) => verb.id)).toEqual(['put', 'rate', 'wanted', 'remove']);
-		expect(shape.rest.map((verb) => verb.id)).toEqual(['plain']);
+	it('names the wanted and the destructive one; a group and the stars go behind the dots', () => {
+		const shape = barShape(
+			[
+				stub('put', { children: [stub('one')] }),
+				stub('plain'),
+				stub('rate', { stars: true }),
+				stub('wanted', { primary: true }),
+				stub('remove', { destructive: true })
+			],
+			Number.POSITIVE_INFINITY,
+			true
+		);
+		expect(shape.named.map((verb) => verb.id)).toEqual(['wanted', 'remove']);
+		expect(shape.rest.map((verb) => verb.id)).toEqual(['put', 'plain', 'rate']);
+		expect(shape.door).toBeNull();
+	});
+
+	it('joins the door to the dots on a wide window, and names it as a column on a phone', () => {
+		const verbs = [
+			stub('add', { primary: true, leads: true, children: [stub('one')] }),
+			stub('play', { primary: true }),
+			stub('plain')
+		];
+		const wide = barShape(verbs, Number.POSITIVE_INFINITY, true);
+		expect(wide.door?.id).toBe('add');
+		expect(wide.named.map((verb) => verb.id)).toEqual(['play']);
+		const phone = barShape(verbs, 4, false);
+		expect(phone.door).toBeNull();
+		expect(phone.named.map((verb) => verb.id)).toEqual(['add', 'play']);
 	});
 });
 
@@ -263,6 +294,14 @@ const NOT_FROM_A_LIST: Record<string, string> = {
 		'one verb, agreeing to the names proposed for the people picked, and there is no right-click menu on that list for it to drift from: a declared list of one would be a claim to two surfaces that does not exist',
 	'lib/components/organize/SkippedPanel.svelte':
 		'one verb, Try again over the removed files picked, and no right-click menu on that list for it to drift from; the only other door is the same press on one row'
+};
+
+/** A bar whose verbs never carry the door, and why. */
+const NO_DOOR: Record<string, string> = {
+	'lib/components/organize/IdentifiedForPerson.svelte':
+		'its verbs are about faces and names, and none of them puts files anywhere',
+	'routes/downloads/+page.svelte':
+		'its verbs act on downloads, and none of them puts files anywhere'
 };
 
 function everySvelteFile(from: string): string[] {
@@ -320,6 +359,12 @@ describe('every screen that raises a bar feeds it from the shared split', () => 
 			// arriving through the fix for it.
 			expect(door).toHaveLength(1);
 			expect(door[0]).toMatch(/\bbarShape\(|\bshape\.rest\b/);
+		});
+
+		it(`hands the dots the door the split took out: ${at}`, () => {
+			if (excuse !== undefined || at in NO_DOOR) return;
+			// Without it, Add to would be on no press of the bar at all.
+			expect(text).toMatch(/<VerbMore[^>]*door=\{shape\.door\}/);
 		});
 	}
 });

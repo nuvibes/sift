@@ -83,8 +83,10 @@ class _WaitsSaid:
 #: at most about twice this, since a page's cost moves with the files in it.
 PAGE_HOLD_TARGET_MS = 25.0
 
-#: A press's page: aimed at a fifth of a second, the first one a route's whole selection.
-PRESS_HOLD_TARGET_MS = 200.0
+#: A press's page: aimed at two fifths of the budget a held write is reported over, since a page
+#: grown twofold after a light one can hold the writer for about twice its aim. The first page is
+#: a route's whole selection.
+PRESS_HOLD_TARGET_MS = WRITE_HELD_BUDGET_MS * 0.4
 PRESS_FIRST_PAGE = 500
 PRESS_MOST_PAGE = 5000
 

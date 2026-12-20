@@ -97,7 +97,14 @@ if set(_WALLS) != set(ENTITY_FACETS):  # pragma: no cover (a wall or a facet tab
     raise RuntimeError("the walls and the facets they are counted along name different nouns")
 
 
-def _facet_statement(wall: _Wall, facet: EntityFacet, matched: bool = False) -> str:
+#: A coded dimension searched by its box: the values among the codes the client matched. The value
+#: is the facet's own expression, never text a caller wrote.
+_AMONG = "\n   AND ({value}) IN (SELECT value FROM json_each(:among))"
+
+
+def _facet_statement(
+    wall: _Wall, facet: EntityFacet, matched: bool = False, among: bool = False
+) -> str:
     """One wall, projected onto one dimension.
 
     `COUNT(DISTINCT <alias>.id)` because a dimension reached through a join multiplies rows (a
@@ -135,6 +142,7 @@ def _facet_statement(wall: _Wall, facet: EntityFacet, matched: bool = False) -> 
         + ") <> ''"
         # A named dimension searched by its box: the values whose name holds `:match`.
         + (f"\n   AND instr(LOWER({label}), LOWER(:match)) > 0" if matched else "")
+        + (_AMONG.format(value=facet.value) if among else "")
         + "\n GROUP BY facet_value, facet_label"
         + "\n ORDER BY facet_count DESC, facet_value ASC"
         + "\n LIMIT :limit\n"
@@ -171,12 +179,8 @@ _STORED_FACET_STATEMENTS: dict[tuple[str, str], str] = {
 
 
 def _filter_spliced(statement: str, where: str) -> str:
-    """A whole statement with a file filter at its seam: what `_filtered` does to two halves."""
-    if not _narrowed(where):  # pragma: no cover (asked only with a narrowed filter)
-        return statement
-    found = statement.count(_FILTER_AT)
-    if found != 1:  # pragma: no cover (reaching this means a statement was edited across the cut)
-        raise RuntimeError(f"a facet statement has {found} filter seams, expected exactly one")
+    """A whole statement with a file filter at its seam: what `_filtered` does to two halves. Each
+    live statement has exactly one seam (`test_every_live_facet_statement_has_one_filter_seam`)."""
     return statement.replace(_FILTER_AT, "\n     AND (" + where + ")\n", 1)
 
 
@@ -191,19 +195,39 @@ _MATCHED_STATEMENTS: dict[tuple[bool, str, str], str] = {
     if facet.label is not None
 }
 
+#: The coded dimensions again, kept to the values among `:among`: live and stored.
+_AMONG_STATEMENTS: dict[tuple[bool, str, str], str] = {
+    (stored, subject, key): _facet_statement(
+        (_STORED_WALLS if stored else _WALLS)[subject], facet, among=True
+    )
+    for stored in (False, True)
+    for subject, facets in ENTITY_FACETS.items()
+    for key, facet in facets.items()
+    if facet.coded
+}
+
 
 def entity_facet_query(
-    subject: str, facet: str, where: str, rows: str = _NOTHING, *, matched: bool = False
+    subject: str,
+    facet: str,
+    where: str,
+    rows: str = _NOTHING,
+    *,
+    matched: bool = False,
+    among: bool = False,
 ) -> str:
     """How many of the things this wall reaches carry each value of one dimension.
 
     `subject` and `facet` are validated keys, never text a caller wrote: the route refuses a
     dimension `ENTITY_FACETS` does not declare, exactly as the file facet route does, so nothing
     typed reaches the statement text. Both filters apply: the panel describes the wall as it
-    is being looked at, not the library. `matched`: a named dimension searched by `:match`.
+    is being looked at, not the library. `matched`: a named dimension searched by `:match`;
+    `among`: a coded one kept to the codes in `:among`.
     """
     stored = not _narrowed(where)
-    if matched:
+    if among:
+        statement = _AMONG_STATEMENTS[(stored, subject, facet)]
+    elif matched:
         statement = _MATCHED_STATEMENTS[(stored, subject, facet)]
     else:
         statement = (_STORED_FACET_STATEMENTS if stored else _FACET_STATEMENTS)[(subject, facet)]

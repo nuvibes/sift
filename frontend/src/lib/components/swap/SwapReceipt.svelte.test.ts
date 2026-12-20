@@ -9,6 +9,8 @@ import SwapReceiptCard from './SwapReceiptCard.svelte';
 import { ApiError } from '$lib/api/client';
 import type { SwapReceipt as Receipt } from './receipt';
 import { UNDO } from './samples';
+import { jobChanges } from '$lib/library/changes.svelte';
+import { toasts } from '$lib/shell/toasts.svelte';
 
 const api = vi.hoisted(() => ({ readReceipt: vi.fn(), undoSwap: vi.fn(), goto: vi.fn() }));
 
@@ -85,6 +87,7 @@ function guestReceipt(over: Partial<Receipt> = {}): Receipt {
 		refused: 1,
 		held: 203,
 		undo: null,
+		undoing: false,
 		can_undo: true,
 		...over
 	};
@@ -146,17 +149,13 @@ describe('the guest card', () => {
 		]);
 		const link = card.querySelector<HTMLAnchorElement>('a.named');
 		expect(link?.getAttribute('href')).toBe('/people/person-1');
-		expect([...card.querySelectorAll('.badge .word')].map(said)).toEqual([
-			'Landed',
-			'Landed',
-			'Landed'
-		]);
+		expect([...card.querySelectorAll('.badge .word')].map(said)).toEqual(['Done', 'Done', 'Done']);
 	});
 
 	it('says what was not taken and why, and where it landed', () => {
 		const card = draw(SwapReceiptCard, { receipt: guestReceipt() });
 		expect(said(card)).toContain(
-			'Not taken Summer edits (51) skipped \u00b7 1 refused on import \u00b7 203 already here'
+			'Not taken Summer edits (51) skipped \u00b7 1 refused on import \u00b7 203 already in library'
 		);
 		expect(said(card)).toContain('Where Swaps/Swap-825HYGXC');
 	});
@@ -188,7 +187,11 @@ describe('the guest card', () => {
 			onopen: vi.fn()
 		});
 		expect(said(card)).toContain(
-			'Undone: 1,065 files removed from the library and deleted from disk. 1 person the swap created went with them.'
+			'Undone: 1,065 files removed from the library and deleted from disk.'
+		);
+		// What else went with them is folded under the line.
+		expect(card.querySelector('details')?.textContent).toContain(
+			'1 person the swap created went with them.'
 		);
 		expect(() => button(card, 'Undo this swap')).toThrow();
 		expect(() => button(card, 'Open the folder')).toThrow();
@@ -290,8 +293,9 @@ describe('the numbers agree with each other', () => {
 			onundo: vi.fn()
 		});
 		expect(said(card)).toContain(
-			'Undone: 30 files removed from the library and deleted from disk. 1 kept: already in the library. 11 still in use: Undo again later.'
+			'Undone: 30 files removed from the library and deleted from disk. 11 still in use: Undo again later.'
 		);
+		expect(card.querySelector('details')?.textContent).toContain('1 kept: already in the library.');
 		expect(button(card, 'Undo this swap')).toBeTruthy();
 	});
 });
@@ -374,7 +378,7 @@ describe('the receipt read by its session', () => {
 		flushSync();
 		const dialog = document.querySelector('[role="alertdialog"]') as HTMLElement;
 		expect(said(dialog)).toContain(
-			"1,065 files are removed from the library, with the People and Sites the swap created that nothing else uses. They are deleted from disk in Swaps/Swap-825HYGXC. This can't be undone."
+			"1,065 files are removed from the library, with the People and Sites the swap created that nothing else uses, and this can't be undone. They are deleted from disk in Swaps/Swap-825HYGXC."
 		);
 		expect(api.undoSwap).not.toHaveBeenCalled();
 		(document.querySelector('.confirm') as HTMLButtonElement).click();
@@ -383,6 +387,47 @@ describe('the receipt read by its session', () => {
 		expect(said(where)).toContain(
 			'Undone: 1,065 files removed from the library and deleted from disk.'
 		);
+	});
+
+	it('hands the Undo to a task: one toast, the card says so, and the bell of the queue reads it again', async () => {
+		toasts.clear();
+		api.readReceipt.mockResolvedValue(guestReceipt());
+		api.undoSwap.mockResolvedValue(guestReceipt({ undoing: true, can_undo: false }));
+		const where = draw(SwapReceipt, { sessionId: 'session-1' });
+		await settle();
+		button(where, 'Undo this swap').click();
+		flushSync();
+		(document.querySelector('.confirm') as HTMLButtonElement).click();
+		await settle();
+		const begun = 'Undoing this swap. Open Activity to follow it.';
+		expect(toasts.items.map((one) => one.message)).toEqual([begun]);
+		expect(said(where)).toContain(begun);
+		expect(said(where)).not.toContain('Undo this swap');
+
+		api.readReceipt.mockResolvedValue(
+			guestReceipt({
+				undo: {
+					...UNDO,
+					at: 1_790_002_000,
+					files: 1065,
+					from_disk: true,
+					people: 0,
+					sites: 0,
+					in_use: 0,
+					kept: 0
+				},
+				can_undo: false
+			})
+		);
+		jobChanges.changed();
+		await settle();
+		expect(said(where)).toContain(
+			'Undone: 1,065 files removed from the library and deleted from disk.'
+		);
+		jobChanges.changed();
+		await settle();
+		expect(api.readReceipt).toHaveBeenCalledTimes(2);
+		expect(toasts.items).toHaveLength(1);
 	});
 
 	it('says a refused Undo under its press', async () => {

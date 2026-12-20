@@ -1,7 +1,7 @@
 // How long the client and the desktop shell are, how their functions branch, and how much of them
 // is comment: ratchets that may only fall.
 //
-// Every `.svelte` and `.ts` module over 800 code lines (not blank, not only comment), every function in one whose cyclomatic
+// Every `.svelte`, `.ts` and JavaScript module over 800 code lines (not blank, not only comment), every function in one whose cyclomatic
 // complexity is over 20, every test file over 2,000, every module or
 // test file of fifty or more non-blank lines whose comments are over a quarter of them, and the count of loose
 // files at the top of `src/lib`, recorded under `code-shape` in `gate-baselines.json`. A number
@@ -21,14 +21,18 @@ import { BASELINES, everyFile, FRONTEND, RATCHET_FELL, recording, SOURCE } from 
 const REPO = join(FRONTEND, '..');
 const GATE = 'code-shape';
 const PLANTED = 'GateFixture';
-const A_TEST = /\.(test|spec)\.(ts|svelte)$/;
+const A_TEST = /\.(test|spec)\.(ts|svelte|js|mjs|cjs)$/;
 /** Far below the real count: it catches a walk that has stopped finding files. */
 const AT_LEAST = 1000;
 
+const JS = ['.js', '.mjs', '.cjs'];
 const trees = [
-	{ dir: SOURCE, extensions: ['.svelte', '.ts'], tests: false },
-	{ dir: join(FRONTEND, 'e2e'), extensions: ['.ts'], tests: true },
-	{ dir: join(REPO, 'desktop', 'src'), extensions: ['.ts'], tests: false }
+	{ dir: SOURCE, extensions: ['.svelte', '.ts', ...JS], tests: false },
+	{ dir: join(FRONTEND, 'e2e'), extensions: ['.ts', ...JS], tests: true },
+	{ dir: join(FRONTEND, 'scripts'), extensions: JS, tests: false },
+	{ dir: join(REPO, 'desktop', 'src'), extensions: ['.ts', ...JS], tests: false },
+	{ dir: join(REPO, 'desktop', 'test'), extensions: ['.ts', ...JS], tests: true },
+	{ dir: join(REPO, 'desktop', 'scripts'), extensions: JS, tests: false }
 ];
 
 const COMPONENTS = 'frontend/src/lib/components/';

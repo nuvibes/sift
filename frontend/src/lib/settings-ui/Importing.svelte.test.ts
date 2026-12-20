@@ -131,7 +131,6 @@ const TASKS = [
 	'identify',
 	'suggestions',
 	'duplicates',
-	'shoots',
 	'music',
 	'faces',
 	'smart-search',
@@ -382,7 +381,7 @@ it('says so plainly when a stage has nothing left to do', async () => {
 
 	await draw();
 
-	expect(await noteOf(IDENTIFY)).toContain('Nothing missing');
+	expect(await noteOf(IDENTIFY)).toContain('Up to date');
 });
 
 it("draws each stage as its task's row, its Edit before Run now and the When said on the foot", async () => {
@@ -473,16 +472,16 @@ async function drawAndOpen(key: string): Promise<void> {
 	flushSync();
 }
 
-it('files "Create Photo Sets from shoots" on the Scan page beside its sisters', async () => {
+it('files "Create Photo Sets from ZIP files" on the Scan page beside its sisters', async () => {
 	mocks.fetchSettings.mockResolvedValue([
 		{
 			name: 'Importing',
-			settings: [setting('photo_sets.from_folders'), setting('shoots.auto_file', { value: false })]
+			settings: [setting('photo_sets.from_archives'), setting('dedup.scan', { value: false })]
 		}
 	]);
-	await drawAndOpen('shoots.auto_file');
-	expect(host.querySelector('[id="shoots.auto_file"]')).not.toBeNull();
-	expect(host.querySelector('[id="photo_sets.from_folders"]')).not.toBeNull();
+	await drawAndOpen('photo_sets.from_archives');
+	expect(host.querySelector('[id="photo_sets.from_archives"]')).not.toBeNull();
+	expect(host.querySelector('[id="dedup.scan"]')).not.toBeNull();
 });
 
 it("sends a link to a recognition switch to its feature's own pane, and the group to Identify's page", async () => {
@@ -524,11 +523,11 @@ it('lets a sentence about files left out wrap, where the facts beside it keep to
 	await draw();
 	const facts = await vi.waitFor(() => {
 		const found = stageRow('generate').querySelector<HTMLElement>('.facts');
-		expect(found?.textContent).toContain('left out');
+		expect(found?.textContent).toContain('failed');
 		return found!;
 	});
 	applyStyles(taskWhen, facts);
-	const sentence = [...facts.children].find((one) => one.textContent?.includes('left out'));
+	const sentence = [...facts.children].find((one) => one.textContent?.includes('failed'));
 	expect(sentence?.classList.contains('sentence')).toBe(true);
 	expect(getComputedStyle(sentence!).whiteSpace).not.toBe('nowrap');
 	removeStyles();
@@ -545,18 +544,20 @@ it('keeps Try again on the line with the last word of its sentence', async () =>
 	await draw();
 	const sentence = await vi.waitFor(() => {
 		const found = [...stageRow('generate').querySelectorAll<HTMLElement>('.sentence')].find((one) =>
-			one.textContent?.includes('left out')
+			one.textContent?.includes('failed')
 		);
-		expect(found?.textContent).toContain('left out');
+		expect(found?.textContent).toContain('failed');
 		return found!;
 	});
 	const joined = sentence.querySelector<HTMLElement>('.with-press')!;
 	applyStyles(importing, joined);
 	expect(joined.querySelector('button')?.textContent?.trim()).toBe('Try again');
-	expect(joined.textContent?.trim().startsWith('out.')).toBe(true);
+	expect(joined.textContent?.trim().startsWith('generated.')).toBe(true);
 	expect(getComputedStyle(joined).whiteSpace).toBe('nowrap');
 	/* The rest of the sentence is still free to wrap. */
-	expect(sentence.textContent?.replace(/\s+/g, ' ')).toContain('are left out. Try again');
+	expect(sentence.textContent?.replace(/\s+/g, ' ')).toContain(
+		"couldn't have thumbnails generated. Try again"
+	);
 	removeStyles();
 });
 
@@ -577,14 +578,14 @@ it('makes the count of files a product left out open them, each with why, beside
 		expect(found).not.toBeNull();
 		return found!;
 	});
-	expect(count.textContent?.trim()).toBe('24 files');
+	expect(count.textContent?.trim()).toBe('24 files failed');
 	const sentence = count.closest('.sentence')!;
 	expect(sentence.textContent?.replace(/\s+/g, ' ').trim()).toBe(
-		"24 files couldn't have thumbnails generated and are left out. Try again"
+		"24 files failed \u2014 couldn't have thumbnails generated. Try again"
 	);
 	const one = stageRow('identify').querySelector('[data-left-out="faces"] button')!;
 	expect(one.closest('.sentence')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
-		"1 file couldn't be checked for faces and is left out. Try again"
+		"1 file failed \u2014 couldn't be checked for faces. Try again"
 	);
 
 	const tasks = mocks.get.getMockImplementation();
@@ -606,12 +607,12 @@ it('makes the count of files a product left out open them, each with why, beside
 		expect(found.length).toBe(2);
 		return found;
 	});
-	expect(drilldown.title).toBe('Left out: Thumbnails');
+	expect(drilldown.title).toBe('Failed: Thumbnails');
 	expect(asked).toEqual([{ left_out: 'thumbnails', limit: 100 }]);
 	expect(page[0].getAttribute('href')).toBe('/asset/A1');
 	expect([...host.querySelectorAll('.why')].map((why) => why.textContent)).toEqual([
 		"It wouldn't open.",
-		'Sift gave up on it.'
+		'Failed with no reason recorded.'
 	]);
 	expect(page[1].textContent).toBe('A file');
 	const all = host.querySelector<HTMLAnchorElement>('.more a')!;
@@ -635,7 +636,7 @@ it('says so when the left-out files cannot be read', async () => {
 	mount(DrilldownPage, { target: host, props: { behind: 'Importing' } });
 	count.click();
 	await vi.waitFor(() =>
-		expect(host.textContent).toContain("Couldn't load the files that were left out.")
+		expect(host.textContent).toContain("Couldn't load the files that failed.")
 	);
 });
 
@@ -655,6 +656,6 @@ it('links the benchmark sentence to the row it runs from, by its breadcrumb', as
 	);
 	expect(link.getAttribute('href')).toContain('performance.measure');
 	expect(link.parentElement?.textContent?.replace(/\s+/g, ' ')).toContain(
-		"The computer running Sift hasn't been benchmarked yet."
+		"The computer running Sift hasn't been benchmarked yet, which takes up to 5 minutes."
 	);
 });

@@ -280,7 +280,7 @@ def ships_a_good_one(address: str | None, name: str | None = None) -> bool:
 
 
 def _slug_of(address: str | None, name: str | None) -> str | None:
-    """The one match `icon_for` and `tone_for` share: a root address first, then the name."""
+    """The one match every lookup by site shares: a root address first, then the name."""
     slug = slug_for(address) if address and is_a_sites_own(address) else None
     if slug is None and name:
         slug = slug_for_name(name)
@@ -292,15 +292,6 @@ def is_a_sites_own(address: str) -> bool:
     cleaned = address.strip()
     path = urlsplit(cleaned if "//" in cleaned else f"//{cleaned}").path
     return path in ("", "/")
-
-
-def tone_for(address: str | None, name: str | None = None) -> str | None:
-    """The tone of the picture `icon_for` answers with, recorded by the build; None without one."""
-    slug = _slug_of(address, name)
-    if slug is None or path_of(slug) is None:
-        return None
-    entry = _by_slug().get(slug)
-    return None if entry is None else entry.tone
 
 
 @cache
@@ -339,6 +330,5 @@ __all__ = [
     "slug_for",
     "slug_for_name",
     "token_of",
-    "tone_for",
     "withheld",
 ]

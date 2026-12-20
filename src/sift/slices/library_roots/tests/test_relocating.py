@@ -197,6 +197,36 @@ async def test_a_moved_library_keeps_every_file_the_same_file_and_reads_nothing_
     assert await _tables(temp_db) == before
 
 
+def _on_disk(top: Path) -> dict[str, tuple[bytes, int]]:
+    return {
+        str(path.relative_to(top)): (path.read_bytes(), path.stat().st_mtime_ns)
+        for path in sorted(top.rglob("*"))
+        if path.is_file()
+    }
+
+
+async def test_a_change_of_location_removes_renames_and_writes_no_file_at_either_place(
+    library_store: LibraryStore,
+    relocations: Relocations,
+    temp_db: Database,
+    tmp_path: Path,
+    scan: Callable[[Root], Awaitable[None]],
+) -> None:
+    """Only the record moves: the old place keeps every file it had, and the new place is read,
+    never written."""
+    root, old = await _library(library_store, temp_db, tmp_path, scan)
+    new = tmp_path / "new" / "Stash"
+    shutil.copytree(old, new, copy_function=shutil.copy2)
+    before = {"old": _on_disk(old), "new": _on_disk(new)}
+    assert before["old"], "the library has files to keep"
+
+    check_id = await _checked(relocations, root, old, new)
+    (moved,) = await relocations.apply(check_id, [root.id], go_on=False, moved_by=None)
+    await scan(moved)
+
+    assert {"old": _on_disk(old), "new": _on_disk(new)} == before
+
+
 async def test_without_the_check_a_copy_that_lost_its_dates_is_read_again_by_fingerprint_only(
     library_store: LibraryStore,
     temp_db: Database,
@@ -387,6 +417,10 @@ async def test_an_existing_library_gains_the_record_of_changes_and_the_step_runs
 ) -> None:
     """Versions 5 and 6 of the scan memory, on a library made before them, and again over
     themselves: the record of changes, and what a change still owes."""
+    # A library at version 4 holds everything up to it: later steps index those tables.
+    await temp_db.execute("CREATE TABLE IF NOT EXISTS library_roots (id TEXT PRIMARY KEY)")
+    async with temp_db.write() as connection:
+        await initialize_scan_memory(connection, on_disk=0)
     await temp_db.execute("DROP TABLE IF EXISTS library_root_moves_owed")
     await temp_db.execute("DROP TABLE IF EXISTS library_root_moves")
     for _ in range(2):

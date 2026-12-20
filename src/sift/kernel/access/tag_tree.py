@@ -19,6 +19,15 @@ TAGS_UNDER = (
     " SELECT id FROM tag_down"
 )
 
+#: Whether the tag in `{tag}` is at or under a tag the array names, walked up from it: the cost
+#: follows that tag's own parents, never the tags filed under the named ones.
+TAG_REACHES = (
+    "EXISTS (WITH RECURSIVE tag_up(id) AS (SELECT {tag}"
+    " UNION SELECT p.parent_id FROM tags p JOIN tag_up u ON p.id = u.id"
+    " WHERE p.parent_id IS NOT NULL)"
+    " SELECT 1 FROM tag_up WHERE tag_up.id IN (SELECT value FROM json_each({})))"
+)
+
 #: The tags above one tag, nearest first, for refusing a parent that would make a loop.
 TAGS_ABOVE = (
     "WITH RECURSIVE tag_up(id, depth) AS ("

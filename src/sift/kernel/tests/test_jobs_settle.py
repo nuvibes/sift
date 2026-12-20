@@ -762,6 +762,20 @@ async def test_an_orderly_stop_cut_short_charges_no_attempt_and_the_next_claim_c
 
 
 @pytest.mark.integration
+async def test_a_stop_an_earlier_version_marked_is_handed_back_too(temp_db: Database) -> None:
+    """The mark is matched by how it begins, so a reworded note strands no attempt over an update."""
+    queue = JobQueue(temp_db)
+    await temp_db.initialize_schema()
+    job_id = await queue.enqueue(noop_handler())
+    await queue.claim(WORKER)
+    earlier = "Sift was stopping while this ran; if it did not finish, it is queued again."
+    async with temp_db.write() as connection:
+        await connection.execute("UPDATE jobs SET note = ? WHERE id = ?", (earlier, job_id))
+
+    assert await queue.refund_stopped() == [job_id]
+
+
+@pytest.mark.integration
 async def test_boot_recovery_leaves_finished_and_waiting_jobs_alone(job_queue: JobQueue) -> None:
     done = await job_queue.enqueue(noop_handler())
     await job_queue.claim(WORKER)

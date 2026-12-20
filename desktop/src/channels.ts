@@ -13,6 +13,9 @@ export const START_DRAG = 'sift:startDrag';
 
 export const READ_CLIPBOARD = 'sift:readClipboard';
 
+/** A picture onto the clipboard: a page over plain http has no clipboard write of its own. */
+export const WRITE_CLIPBOARD = 'sift:writeClipboard';
+
 export const CAPTURE_WINDOW = 'sift:captureWindow';
 
 export const SAVE_SERVER = 'sift:saveServer';

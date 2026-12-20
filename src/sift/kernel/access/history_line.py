@@ -222,6 +222,7 @@ KINDS = (
     "update_started",
     "library_opened",
     "restarted",
+    "signed_in_outside",
 )
 
 #: Which of two acts in the same second came first: the cause before what it caused.
@@ -253,6 +254,7 @@ CAUSE_ORDER: tuple[tuple[str, ...], ...] = (
         "update_started",
         "library_opened",
         "restarted",
+        "signed_in_outside",
     ),
     ("asked", "enriched", "kept_mine"),
     ("face_run",),

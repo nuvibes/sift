@@ -7,9 +7,11 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 from sift.kernel.access.sentences_pieces import (
+    ANOTHER_USER,
     HERE,
     THE_TOP,
     VANTAGE_FILE,
+    YOU,
     Line,
     Part,
     Piece,
@@ -133,7 +135,7 @@ def named_sentence(
     if by is None:
         return said(who, f" {_were(count)} named here")
     if folder is not None:
-        # "Sift named Neve Alder in this file from the folder Shoots": the folder itself, never
+        # "Sift named Neve Alder in this file from the folder Beach": the folder itself, never
         # "a folder name" where the caller knows which.
         where = f" in {HERE[VANTAGE_FILE]}" if count == 1 else " here"
         return said(by, " named ", who, where, " from the folder ", folder)
@@ -193,16 +195,22 @@ def filed_sentence(
     )
 
 
-def _as_asked(pressed: bool | None) -> str:
+def _as_asked(pressed: bool | None, by: str | None = None) -> str:
     """Whether somebody pressed it, said in words at the end of a box's line, or nothing.
 
     Silence on an older row is the honest drawing: every match applied before this was recorded
     says nothing about who set it going. Words, not a dash before "by hand": no dash bolts a second
-    fact onto the line.
+    fact onto the line. `by` is who pressed, as this viewer is told it (`by_word`); where no record
+    says who, nobody is named.
     """
     if pressed is None:
         return ""
-    return " when you applied its answer" if pressed else " automatically"
+    if not pressed:
+        return " automatically"
+    if by is None:
+        return " by hand"
+    who = "you" if by == YOU else "another user" if by == ANOTHER_USER else by
+    return f" when {who} applied its answer"
 
 
 #: HOW SURE A STASH-BOX MATCH WAS, by the grade Sift stored beside it (`asset_stash_box_matches`):

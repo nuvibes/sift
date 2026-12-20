@@ -12,17 +12,12 @@
 	import Icon from '$lib/components/Icon.svelte';
 	import PickMark from '$lib/components/common/PickMark.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
+	import Hint from '$lib/components/common/Hint.svelte';
 	import Withheld from '$lib/components/common/Withheld.svelte';
 	import { length } from '$lib/library/facts';
 	import { letGo } from '$lib/player/let-go';
 	import type { components } from '$lib/api/schema';
-	import {
-		CLICK_THROUGH,
-		HIDDEN_REST,
-		HIDDEN_VERB,
-		HIDDEN_WORDS,
-		markFor
-	} from '$lib/library/sharing-marks';
+	import { HIDDEN_HINT, HIDDEN_VERB, HIDDEN_WORDS, markFor } from '$lib/library/sharing-marks';
 	import {
 		DURATION_MARK,
 		GIF_MARK,
@@ -290,10 +285,10 @@
 			{/snippet}
 			{#snippet sharingMark()}
 				{#if mark}
-					<Tooltip
-						lead={mark.verb}
+					<Hint
+						heading={mark.verb}
 						tone={mark.kind === 'restricted' ? 'restrict' : mark.kind === 'both' ? 'both' : 'share'}
-						label={mark.rest}
+						sentence={mark.sentence}
 						placement="bottom"
 					>
 						<button
@@ -306,17 +301,12 @@
 						>
 							<Icon name={mark.icon} size={16} filled={mark.filled} />
 						</button>
-					</Tooltip>
+					</Hint>
 				{/if}
 			{/snippet}
 			{#snippet hiddenMark()}
 				{#if showsHidden}
-					<Tooltip
-						lead={HIDDEN_VERB}
-						tone="hidden"
-						label="{HIDDEN_REST}. {CLICK_THROUGH}"
-						placement="bottom"
-					>
+					<Hint heading={HIDDEN_VERB} tone="hidden" sentence={HIDDEN_HINT} placement="bottom">
 						<button
 							type="button"
 							class="mark tile-badge tile-badge-square vaulted {tileMarks.revealed(HIDDEN_MARK)}"
@@ -326,7 +316,7 @@
 							<!-- Solid on this very file, hollow inherited (`hidden_here`). -->
 							<Icon name="visibility_off" size={16} filled={item.hidden_here === true} />
 						</button>
-					</Tooltip>
+					</Hint>
 				{/if}
 			{/snippet}
 			{#each tileMarks.restingFirst(TOP_ROW) as key (key)}

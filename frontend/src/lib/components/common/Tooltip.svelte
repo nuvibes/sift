@@ -28,10 +28,11 @@
 	 * appearing under a still pointer fires enter, so a rebuilt control would be labelled with
 	 * nobody hovering. A short label on hover and keyboard focus; it labels, never explains.
 	 * */
-	import { keysFor } from '$lib/shell/shortcuts';
+	import { keyAt, keysFor } from '$lib/shell/shortcuts';
 	import type { Snippet } from 'svelte';
 	import { motion } from '$lib/shell/motion.svelte';
 	import { untrack } from 'svelte';
+	import { placeTip, windowRoom, type TipSide } from './tip-place';
 
 	interface Props {
 		/** The words, a few. Empty only when `detail` is the whole bubble. */
@@ -43,7 +44,9 @@
 		/** Which colour the lead wears. */
 		tone?: 'share' | 'restrict' | 'both' | 'hidden';
 		/** Which side of the control to sit on. */
-		placement?: 'top' | 'bottom' | 'right';
+		placement?: TipSide;
+		/** A heading above the words: what makes it a Hint. Set by `Hint` alone. */
+		heading?: string;
 		/**
 		 * A second line of markup (chips, marks, a swatch); never anything that can be operated.
 		 */
@@ -56,6 +59,8 @@
 		shrinks?: boolean;
 		/** The id of a shortcut this control answers to; its keys are looked up and appended. */
 		shortcut?: string;
+		/** Which of the shortcut's keys is this control's own, where one shortcut spans several. */
+		shortcutAt?: number;
 		/** Keep the label up on a press, for a control whose answer is the label ("Copied"). */
 		staysOnPress?: boolean;
 		/** Shown while true, whatever the pointer and focus do: a list row the keyboard highlighted. */
@@ -71,14 +76,19 @@
 		stretch = false,
 		shrinks = false,
 		shortcut,
+		shortcutAt,
 		staysOnPress = false,
 		held = false,
 		children,
 		detail,
-		wide = false
+		wide = false,
+		heading
 	}: Props = $props();
 
-	const keys = $derived(shortcut ? keysFor(shortcut) : null);
+	const keys = $derived.by(() => {
+		if (!shortcut) return null;
+		return shortcutAt === undefined ? keysFor(shortcut) : keyAt(shortcut, shortcutAt);
+	});
 
 	let open = $state(false);
 	let id = $props.id();
@@ -89,6 +99,8 @@
 	let x = $state(0);
 	let y = $state(0);
 	let placed = $state(false);
+	let side = $state<TipSide>('top');
+	let arrow = $state(0);
 
 	/* Into body, or into the screen filling the window, asked at mount. */
 	function portal(node: HTMLElement) {
@@ -101,37 +113,15 @@
 		};
 	}
 
-	const GAP = 8; // matches --space-2, the resting offset from the control
-	const EDGE = 4; // keep the bubble this far off the viewport edge
-
+	/* The window's title strip sits above this layer, so the usable top is its foot. */
 	function place() {
 		if (!wrapEl || !bubbleEl) return;
-		const t = wrapEl.getBoundingClientRect();
 		const b = bubbleEl.getBoundingClientRect();
-		let left: number;
-		let top: number;
-		// The window's title strip sits above this layer, so the usable top is its foot.
-		const chrome =
-			parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--window-chrome')) ||
-			0;
-		const ceiling = chrome + EDGE;
-		const floor = window.innerHeight - b.height - EDGE;
-		let side = placement;
-		// A side with no room flips before anything is clamped.
-		if (side === 'top' && t.top - b.height - GAP < ceiling) side = 'bottom';
-		else if (side === 'bottom' && t.bottom + GAP > floor) side = 'top';
-		if (side === 'right') {
-			left = t.right + GAP;
-			top = t.top + (t.height - b.height) / 2;
-		} else if (side === 'bottom') {
-			top = t.bottom + GAP;
-			left = t.left + (t.width - b.width) / 2;
-		} else {
-			top = t.top - b.height - GAP;
-			left = t.left + (t.width - b.width) / 2;
-		}
-		x = Math.max(EDGE, Math.min(left, window.innerWidth - b.width - EDGE));
-		y = Math.max(ceiling, Math.min(top, floor));
+		const at = placeTip(wrapEl.getBoundingClientRect(), b, placement, windowRoom());
+		x = at.x;
+		y = at.y;
+		side = at.side;
+		arrow = at.arrow;
 		placed = true;
 	}
 
@@ -146,11 +136,17 @@
 		void keys;
 		place();
 		const follow = () => place();
+		/* Escape dismisses one opened by a pointer too, wherever focus is. */
+		const escape = (event: KeyboardEvent) => {
+			if (event.key === 'Escape' && !held) hide();
+		};
 		window.addEventListener('scroll', follow, true);
 		window.addEventListener('resize', follow);
+		window.addEventListener('keydown', escape);
 		return () => {
 			window.removeEventListener('scroll', follow, true);
 			window.removeEventListener('resize', follow);
+			window.removeEventListener('keydown', escape);
 		};
 	});
 
@@ -174,6 +170,11 @@
 		const holding = held;
 		untrack(() => (holding ? show(0) : hide()));
 	});
+
+	/* A held label stays when the pointer goes: its owner lets go, on a press elsewhere or Escape. */
+	function onLeave() {
+		if (!held) hide();
+	}
 
 	/** What a press does: take the label away, unless the label is what the press is FOR. */
 	function onPress() {
@@ -239,7 +240,7 @@
 	onpointermove={(event: PointerEvent) => {
 		if (event.pointerType !== 'touch') show(180);
 	}}
-	onpointerleave={hide}
+	onpointerleave={onLeave}
 	onfocusin={onFocus}
 	onfocusout={onFocusOut}
 	onkeydown={onKeydown}
@@ -258,12 +259,17 @@
 			role="tooltip"
 			class="bubble"
 			class:placed
+			class:hint={heading !== undefined}
+			data-tip-side={side}
 			style:left="{x}px"
 			style:top="{y}px"
+			style:--tip-arrow="{arrow}px"
 		>
-			{#if lead}<span class="lead" data-tone={tone}>{lead}</span>{' '}{/if}{label}{#if keys}<span
-					class="keys"
-				>
+			{#if heading !== undefined}<span class="heading lead" data-tone={tone}>
+					{heading}
+				</span>{/if}{#if lead}<span class="lead" data-tone={tone}>
+					{lead}
+				</span>{' '}{/if}{label}{#if keys}<span class="keys">
 					{keys}
 				</span>{/if}{#if detail}<span class="detail" class:wide class:alone={!label && !lead}>
 					{@render detail()}
@@ -353,6 +359,22 @@
 		/* It labels the thing under the pointer; it must never be the thing under the pointer. */
 		pointer-events: none;
 		visibility: hidden;
+	}
+
+	/* A Hint: its heading on its own line, the sentence quieter and narrower than a label. */
+	.bubble.hint {
+		max-width: min(30ch, calc(100vw - var(--space-8)));
+		padding: var(--space-2) var(--space-3);
+		border-radius: var(--radius-md);
+		color: var(--sift-ink-2);
+		overflow-wrap: normal;
+	}
+
+	.heading {
+		display: block;
+		margin-block-end: var(--space-1);
+		color: var(--sift-ink);
+		font: var(--text-h3);
 	}
 
 	/* Rises in, leaves immediately: a press usually removes it. */

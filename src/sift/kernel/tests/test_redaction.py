@@ -140,15 +140,12 @@ _LONG = 256 * 1024
     ["a", "Z/", "a@", "a@a.", "a.", "x" * 40 + "/", "@", "a@" + "b" * 50 + ".", "\t", "0/"],
 )
 def test_a_long_hostile_value_is_redacted_in_well_under_a_second(chunk: str, size: int) -> None:
-    import time
-
     from sift.kernel.redaction import redact
+    from sift.testing.linear import LINEAR_PASSES, passes_over
 
     # A word every secret rule waits for, then the run, then an at sign the run can reach.
     value = "token " + (chunk * (size // len(chunk) + 1))[:size] + "@!"
-    started = time.perf_counter()
-    redact(value, personal=True)
-    assert time.perf_counter() - started < 0.5
+    assert passes_over(lambda text: redact(text, personal=True), value) < LINEAR_PASSES
 
 
 @pytest.mark.parametrize(

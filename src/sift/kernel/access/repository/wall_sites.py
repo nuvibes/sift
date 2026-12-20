@@ -215,6 +215,8 @@ SELECT pl.id, CASE WHEN {{LOCKED}} THEN '' ELSE pl.name END AS name,
    -- Narrowing rows and not files: it never touches the filter seam, so it composes with a wall
    -- that is also narrowed by a person or a tag rather than competing with one.
    AND (:parent_id IS NULL OR pl.parent_id = :parent_id)
+   -- A Site being merged away is on no wall and behind no id from the press on.
+   AND NOT EXISTS (SELECT 1 FROM merging mg WHERE mg.kind = 'site' AND mg.losing_id = pl.id)
    -- The name OR one of its other names, exactly as a person and a tag are matched: a site filed
    -- as one spelling is found under another, as its FILES are, which is what the site's own record
    -- promises ("any of them finds it").

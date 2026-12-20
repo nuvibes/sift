@@ -493,8 +493,8 @@ def _read_edit(context: JobContext) -> _Edit:
             quarter_turns=int(payload.get("quarter_turns") or 0),
             mirrored=bool(payload.get("mirrored")),
         ),
-        # Older jobs lack the field or used its older name; `gif` is what they meant.
-        gif_format=str(payload.get("gif_format") or payload.get("animation_format") or "gif"),
+        # Older jobs lack the field; `gif` is what they meant.
+        gif_format=str(payload.get("gif_format") or "gif"),
         as_loop=bool(payload.get("as_loop")),
         filename=context.require_str("filename", "this job needs a name for the file it makes"),
         location_id=str(payload["location_id"]) if payload.get("location_id") else None,

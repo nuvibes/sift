@@ -53,6 +53,14 @@ vi.mock('$lib/library/changes.svelte', async () => ({
 	reloadOnLibraryChange: () => {}
 }));
 
+function plain(text: string) {
+	return { text, kind: null, id: null, href: null, gone: false, rest: [] };
+}
+
+function folder(name: string, id: string) {
+	return { text: name, kind: 'folder', id, href: `/browse?folders=${id}`, gone: false, rest: [] };
+}
+
 const PEOPLE = [
 	{
 		person_id: 'p1',
@@ -60,10 +68,14 @@ const PEOPLE = [
 		count: 3,
 		source: 'folder',
 		filed: 'Added from the names of 4 folders: Summer, Beach, Archive and 1 more',
-		filed_links: [
-			{ kind: 'folder', id: 'Summer', name: 'Summer', href: '/browse?folders=f1', gone: false },
-			{ kind: 'folder', id: 'Beach', name: 'Beach', href: '/browse?folders=f2', gone: false },
-			{ kind: 'folder', id: 'Archive', name: 'Archive', href: '/browse?folders=f3', gone: false }
+		filed_pieces: [
+			plain('Added from the names of 4 folders: '),
+			folder('Summer', 'f1'),
+			plain(', '),
+			folder('Beach', 'f2'),
+			plain(', '),
+			folder('Archive', 'f3'),
+			plain(' and 1 more')
 		]
 	},
 	{ person_id: 'p2', person_name: 'Rasha Emberlin', count: 1, source: 'stash_box' },
@@ -73,7 +85,7 @@ const PEOPLE = [
 		count: 1,
 		source: 'stash_box',
 		filed: 'Added by Northlight',
-		filed_links: []
+		filed_pieces: []
 	}
 ];
 

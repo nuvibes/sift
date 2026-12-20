@@ -19,8 +19,8 @@ from sift.kernel.seams import SettingsSeam
 from sift.kernel.wire import HistoryPiece, pieces_of
 from sift.kernel.workbench import Workbench
 from sift.slices.auth import current_viewer
+from sift.slices.insights import recaps_live, store
 from sift.slices.insights import statements as st
-from sift.slices.insights import store
 from sift.slices.insights.metrics import ADMIN_ONLY
 from sift.slices.insights.models import (
     InsightsBlock,
@@ -36,6 +36,7 @@ from sift.slices.insights.router_blocks import (
     _organizing,
     _viewing_blocks,
 )
+from sift.slices.insights.router_use import USE_METRICS, use_blocks
 
 __all__ = [
     "CLOCK_KEY",
@@ -157,7 +158,7 @@ async def insights_page(
     today = store.local_today()
     first = await _first_day(database, viewer.id)
     within = st.period_of(period, min(at or today, today), today, first)
-    metrics = PAGE_METRICS | ADMIN_ONLY if viewer.is_admin else PAGE_METRICS
+    metrics = (PAGE_METRICS | ADMIN_ONLY if viewer.is_admin else PAGE_METRICS) | USE_METRICS
     figures = await store.rows(database, viewer.id, within.start, within.end, metrics)
     book = Book.of(figures.rows, locked=not viewer.show_hidden)
     page = Page(
@@ -173,6 +174,10 @@ async def insights_page(
     blocks.append(await _arrived(access, database, page))
     if viewer.is_admin:
         blocks.append(_machine(page))
+    blocks.extend(use_blocks(within, book))
+    overview = next((one for one in blocks if one.id == "overview"), None)
+    if overview is not None and overview.floor_reached:
+        overview.voices = await recaps_live.voices(database, viewer, period, within.start, today)
 
     ever = await _ever_sat(database, viewer.id) or any(
         day.get(("sittings", ""), 0) > 0 for day in book.daily.values()

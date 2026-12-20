@@ -17,6 +17,7 @@
 		pressFilesOn,
 		undoHistoryEvent
 	} from '$lib/api/history';
+	import { ApiError } from '$lib/api/client';
 	import type { HistoryEvent } from '$lib/components/common/history';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import { rereadOnHistoryChange } from '$lib/library/changes.svelte';
@@ -144,10 +145,14 @@
 		if (!door || undoing) return;
 		undoing = door.id;
 		try {
-			await undoHistoryEvent(event);
+			// Part of it could not come back (a file deleted since): said, not left to be noticed.
+			const short = await undoHistoryEvent(event);
+			if (short) toasts.show(short);
 			await read();
-		} catch {
-			toasts.show("That couldn't be undone", { tone: 'error' });
+		} catch (error) {
+			// The server's own sentence where it wrote one, as for a name another thing holds now.
+			const said = error instanceof ApiError && error.said ? error.message : null;
+			toasts.show(said ?? "That couldn't be undone", { tone: 'error' });
 		} finally {
 			undoing = null;
 		}

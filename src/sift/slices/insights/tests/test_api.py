@@ -34,6 +34,7 @@ from sift.slices.insights import definitions, store
 from sift.slices.insights import router as page
 from sift.slices.insights import router_blocks as blocks
 from sift.slices.insights import statements as st
+from sift.slices.insights.router_use import USE_TITLES
 from sift.slices.insights.store import local_today
 from sift.slices.theming import CLOCK_KEY as REGISTERED_CLOCK_KEY
 from sift.testing.fixtures import World, build_world, create_user, hide
@@ -223,7 +224,7 @@ async def test_the_page_is_its_periods_statements_in_pieces(
     assert said(body["first_sentences"][0]) == (
         f"You viewed 41 hours {st.when(month)}: 29 of videos, 9 of pictures, 3 of GIFs."
     )
-    assert [one["id"] for one in body["blocks"]] == list(page.TITLES)
+    assert [one["id"] for one in body["blocks"]] == [*page.TITLES, *USE_TITLES]
     most = block(body, "most_viewed")
     (person,) = [piece for piece in most["statements"][0] if piece["kind"]]
     assert (person["kind"], person["id"], person["text"]) == ("person", library.person, "person")

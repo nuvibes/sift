@@ -300,6 +300,8 @@ RUN_OUT_OF_BAND = {
     # It asks the vulnerability database and the source's release list about the tunnel client
     # built here, so its answer changes with the day and not with a commit; a scheduled run asks.
     "check_tunnel_client.py": "needs the network and the built tunnel client; a scheduled run asks",
+    # OSV's answer about the pinned tools changes with the day, not with a commit.
+    "check_shipped_advisories.py": "needs the network; the weekly advisories run asks",
 }
 
 #: What is allowed to run a check.
@@ -505,10 +507,12 @@ GATES = REPO / "tests" / "gates"
 #: detected, so a new gate is placed on purpose: marked `unit`, or named here.
 WHOLE_RUN_ONLY: dict[str, str] = {
     "test_a_guest_never_reads_an_admins_notes.py": "builds a library and asks every route",
+    "test_not_yours_is_the_same_404.py": "builds the application and asks its routes as a guest",
     "test_a_cover_write_answers_with_the_row.py": "builds the application",
     "test_a_guest_is_told_no_name_off_what_was_not_shared.py": "asks every read of a built library",
     "test_live_writes.py": "builds a library and its services for every write kind",
     "test_statement_ledger.py": "builds two libraries and walks every screen, about a minute",
+    "test_every_undeclared_pointer_is_placed.py": "builds a library and deletes through its tables",
     "test_a_kept_filter_names_things_by_id.py": "builds a library and runs its schema steps",
     "test_a_point_read_is_not_a_library_read.py": "opens a database",
     "test_a_refusal_takes_back_what_it_filed.py": "builds a library from every component",

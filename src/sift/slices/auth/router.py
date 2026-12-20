@@ -15,7 +15,7 @@ from sift.kernel.access import Viewer
 from sift.kernel.client import client_of
 from sift.kernel.config import Settings
 from sift.kernel.front_door import address_outside, came_from_outside
-from sift.kernel.http import SESSION_COOKIE_NAME, reached_over_the_local_network
+from sift.kernel.http import reached_over_the_local_network, session_token_in
 from sift.slices.auth.crypto import derive_csrf_token
 from sift.slices.auth.errors import (
     CodeNeeded,
@@ -58,7 +58,9 @@ from sift.slices.auth.sessions import (
     can_save_to_device,
     csrf_protect,
     current_viewer,
+    forget_session_cookie,
     give_device,
+    keep_across_names,
     may_change_sign_in,
     own_sign_in,
     require_admin,
@@ -111,7 +113,7 @@ async def setup(
     except SetupAlreadyDone as exc:
         raise HTTPException(status.HTTP_409_CONFLICT, "setup has already been completed") from exc
     except PasswordPolicyError as exc:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
     set_session_cookie(request, response, settings, result.session_token, seconds)
     await service.signed_in_here(
         result.session_token,
@@ -190,8 +192,8 @@ async def logout(
 ) -> Response:
     """Sign out, revoking the session in the database; reachable from a locked session."""
     # `current_viewer` resolved a session, so the handle is there.
-    await service.logout(request.cookies.get(SESSION_COOKIE_NAME) or "")
-    response.delete_cookie(SESSION_COOKIE_NAME, path="/")
+    await service.logout(token_from(request))
+    forget_session_cookie(response)
     response.headers["Clear-Site-Data"] = CLEAR_CACHE_ON_SIGN_OUT
     response.status_code = status.HTTP_204_NO_CONTENT
     return response
@@ -206,8 +208,9 @@ async def me(
     service: Annotated[AuthService, Depends(service_of)],
 ) -> ViewerResponse:
     """Who the caller is and the CSRF token, read from the row; answered while locked too."""
-    token = request.cookies.get(SESSION_COOKIE_NAME)
+    token = session_token_in(request.cookies)
     csrf = derive_csrf_token(token) if token is not None else ""
+    keep_across_names(request, response, settings, await session_seconds(request))
     if client_of(request).device is None:
         await service.note_device(token or "", give_device(request, response, settings))
     username = await service.username_of(viewer.id) or ""
@@ -253,7 +256,7 @@ async def change_password(
     service: Annotated[AuthService, Depends(service_of)],
 ) -> Response:
     """Change your own password, the old one required; every other session is revoked."""
-    current = request.cookies.get(SESSION_COOKIE_NAME)
+    current = session_token_in(request.cookies)
     try:
         await service.change_password(
             viewer.id, body.old_password, body.new_password, current_token=current
@@ -261,7 +264,7 @@ async def change_password(
     except InvalidCredentials as exc:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "old password is incorrect") from exc
     except PasswordPolicyError as exc:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
     except MasterKeyCorrupted as exc:
         raise HTTPException(
             status.HTTP_500_INTERNAL_SERVER_ERROR, "that user's key couldn't be updated"
@@ -281,7 +284,7 @@ async def set_pin(
     except InvalidCredentials as exc:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "password is incorrect") from exc
     except PasswordPolicyError as exc:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -344,7 +347,7 @@ async def create_guest(
     except UsernameTaken as exc:
         raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
     except PasswordPolicyError as exc:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
     return _user_response(user)
 
 
@@ -427,7 +430,7 @@ async def reset_user_password(
     except NotAGuestUser as exc:
         raise _not_a_guest() from exc
     except PasswordPolicyError as exc:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -461,7 +464,7 @@ PIN_NEEDS_THE_LOCAL_NETWORK = (
 
 def _over_the_local_network(request: Request) -> bool:
     """Whether this request may be answered with a PIN. See `reached_over_the_local_network`."""
-    return reached_over_the_local_network(
+    return not came_from_outside(request) and reached_over_the_local_network(
         request.client.host if request.client is not None else None, request.headers.keys()
     )
 
@@ -478,7 +481,7 @@ async def lock_app(
     second press is not worse than the first; it never fails.
     """
     del viewer
-    outcome = await service.lock_app(request.cookies.get(SESSION_COOKIE_NAME) or "")
+    outcome = await service.lock_app(token_from(request))
     return LockResponse(outcome=outcome.value)
 
 
@@ -513,7 +516,7 @@ async def unlock_app(
     if not _over_the_local_network(request):
         raise HTTPException(status.HTTP_403_FORBIDDEN, PIN_NEEDS_THE_LOCAL_NETWORK)
     try:
-        ok = await service.unlock_app(request.cookies.get(SESSION_COOKIE_NAME) or "", body.pin)
+        ok = await service.unlock_app(token_from(request), body.pin)
     except LockedOut as exc:
         raise HTTPException(
             status.HTTP_429_TOO_MANY_REQUESTS, "too many attempts, try again later"

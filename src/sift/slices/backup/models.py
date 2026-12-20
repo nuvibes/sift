@@ -7,7 +7,12 @@ from pydantic import ConfigDict, Field
 
 from sift.kernel.wire import Wire
 from sift.slices.backup.libraries import MAX_NAME
-from sift.slices.backup.service import MAX_EVERY_DAYS, MAX_KEEP_DAYS
+from sift.slices.backup.service import (
+    MAX_EVERY_DAYS,
+    MAX_KEEP_DAYS,
+    MAX_KEEP_MONTHS,
+    MAX_KEEP_WEEKS,
+)
 
 #: Repeated from the setting's declaration: a body is checked before preferences are read.
 MAX_KEEP = 60
@@ -17,14 +22,32 @@ MAX_FOLDER = 1024
 
 MAX_AT = 5
 
+#: A folder of backups holds a few hundred at most; past this a request is not from the screen.
+MAX_SHOWN = 10_000
 
-class ScheduleUpdate(Wire):
-    """The automatic-backup settings, saved together; how often and when are the task's."""
+
+class KeptFigures(Wire):
+    """How many days, weeks and months keep their newest automatic backup, and the floor of newest
+    kept whatever their day. A day is never below one: the newest backup is always kept."""
 
     model_config = ConfigDict(extra="forbid")
 
+    daily: int = Field(ge=1, le=MAX_KEEP_DAYS)
+    weekly: int = Field(ge=0, le=MAX_KEEP_WEEKS)
+    monthly: int = Field(ge=0, le=MAX_KEEP_MONTHS)
     keep: int = Field(ge=1, le=MAX_KEEP)
-    keep_days: int | None = Field(default=None, ge=0, le=MAX_KEEP_DAYS)
+
+
+class ScheduleUpdate(Wire):
+    """The automatic-backup settings, saved together; how often and when are the task's. A figure
+    left out keeps what is stored."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    keep: int | None = Field(default=None, ge=1, le=MAX_KEEP)
+    daily: int | None = Field(default=None, ge=1, le=MAX_KEEP_DAYS)
+    weekly: int | None = Field(default=None, ge=0, le=MAX_KEEP_WEEKS)
+    monthly: int | None = Field(default=None, ge=0, le=MAX_KEEP_MONTHS)
     folder: str = Field(default="", max_length=MAX_FOLDER)
     every_days: int | None = Field(default=None, ge=1, le=MAX_EVERY_DAYS)
     at: str | None = Field(default=None, max_length=MAX_AT)
@@ -36,10 +59,40 @@ class ScheduleView(Wire):
     every_days: int
     at: str
     keep: int
-    keep_days: int
+    daily: int
+    weekly: int
+    monthly: int
     folder: str
     beside_sift_data: bool
     working: str | None = None
+
+
+class KeptBackupView(Wire):
+    """One of this library's backups in the folder. `reason` says why it is kept: by_hand, month,
+    week, day or newest; null where the figures delete it."""
+
+    name: str
+    taken_at: int
+    size_bytes: int
+    reason: str | None = None
+
+
+class KeepingView(Wire):
+    """What a set of figures keeps and deletes in the backup folder now, newest first. Nothing is
+    deleted while `readable` is false: the folder could not be reached or read whole."""
+
+    folder: str
+    readable: bool
+    kept: list[KeptBackupView]
+    going: list[KeptBackupView]
+    going_bytes: int
+
+
+class PruneRequest(KeptFigures):
+    """Save these figures and delete what they let go now: refused unless `going` names exactly
+    the backups they delete, which is what the screen showed."""
+
+    going: list[str] = Field(max_length=MAX_SHOWN)
 
 
 class UnmarkedBackupView(Wire):
@@ -123,11 +176,13 @@ class LibrariesView(Wire):
 
 
 class NewLibrary(Wire):
-    """A library to make, by name. The folder it goes in is the server's."""
+    """A library to make, by name, in the libraries folder or in a folder chosen on the computer
+    running Sift."""
 
     model_config = ConfigDict(extra="forbid")
 
     name: str = Field(min_length=1, max_length=MAX_NAME)
+    folder: str | None = Field(default=None, min_length=1, max_length=MAX_FOLDER)
 
 
 class OpenLibrary(Wire):
@@ -169,6 +224,9 @@ class SwitchView(Wire):
 
     switching: bool
     library: str
+    #: The library was last opened by an older Sift, so its start checks it before bringing it
+    #: forward, which on a large library takes a while.
+    checking: bool = False
 
 
 class DuplicatePlan(Wire):

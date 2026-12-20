@@ -59,6 +59,10 @@ DEFINITIONS: Mapping[str, str] = {
         "From opening Sift to closing it on one device, including time the window was left open."
     ),
     "Downloaded": "The size of the downloads that finished.",
+    "Your visit": "From opening Sift to closing it on one device.",
+    "Usual visit": (
+        "The middle length of your visits, each from opening Sift to closing it on one device."
+    ),
 }
 
 

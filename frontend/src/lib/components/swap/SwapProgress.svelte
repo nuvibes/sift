@@ -46,6 +46,7 @@
 	import { counted } from '$lib/entity/entity-counts';
 	import { elapsedWords, joined, rateWords, refusedWords } from './manifest';
 	import SwapManifest from './SwapManifest.svelte';
+	import { LABELS } from '$lib/components/common/Badge.svelte';
 	import { size, sizeOf } from '$lib/library/facts';
 	import {
 		ADDING_RECEIVED,
@@ -132,7 +133,7 @@
 			verb: 'received',
 			bar: 'How much of what you receive is here',
 			direction: session.receiving,
-			waiting: session.answered ? 'Starting' : 'Waiting for what they offer'
+			waiting: session.answered ? LABELS.running : 'Waiting for what they offer'
 		}
 	]);
 

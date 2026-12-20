@@ -49,10 +49,11 @@ class KeptFiles(Kept):
         limit: int,
         among: Among | None,
         shown: int | None = None,
+        scoped: bool = False,
     ) -> tuple[tuple[str, float], ...] | None:
         """The `limit` files nearest `vector`, among `among`'s; None until the copy is whole."""
         ranked = await self._nearest_rows(
-            database, vector, revision=revision, want=limit, among=among, shown=shown
+            database, vector, revision=revision, want=limit, among=among, shown=shown, scoped=scoped
         )
         if ranked is None:
             return None
@@ -93,11 +94,18 @@ class KeptFrames(Kept):
         frames: int,
         among: Among | None,
         shown: int | None = None,
+        scoped: bool = False,
     ) -> list[tuple[str, int, float]] | None:
         """The `frames` frames nearest `vector` among `among`'s files, nearest first, as (file,
-        moment, distance); None until the copy is whole. `shown`: see `Kept._nearest_rows`."""
+        moment, distance); None until the copy is whole. `shown`, `scoped`: see `_nearest_rows`."""
         return await self._nearest_rows(
-            database, vector, revision=revision, want=frames, among=among, shown=shown
+            database,
+            vector,
+            revision=revision,
+            want=frames,
+            among=among,
+            shown=shown,
+            scoped=scoped,
         )
 
     async def _ready_to_read(self, database: Database) -> bool:

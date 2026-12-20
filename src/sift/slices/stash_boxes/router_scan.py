@@ -126,7 +126,7 @@ async def _scan_named(
     """
     if len(wanted) > MOST_NAMED_FILES:
         raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
             f"Enrich takes up to {MOST_NAMED_FILES:,} files at a time. Select fewer and try again.",
         )
     # `open_asset`, the same read the job makes, so the two cannot disagree about which files go.

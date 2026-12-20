@@ -383,7 +383,7 @@
 	}
 
 	.row:hover {
-		background: var(--sift-surface-3);
+		background-color: color-mix(in srgb, currentColor var(--layer-hover), transparent);
 	}
 
 	.row.selected {

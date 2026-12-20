@@ -8,6 +8,7 @@ import { api } from '$lib/api/client';
 import type { components } from '$lib/api/schema';
 import type { ReadonlyURLSearchParams } from '$app/state';
 import { quoted, valuesIn } from '$lib/search/quoting';
+import { FIRST_FEW } from '$lib/components/common/first-few';
 
 export { quoted };
 
@@ -86,9 +87,6 @@ export type Row =
 
 export type Group = 'match' | 'filter' | 'recent';
 
-/* Rows of a band drawn at first, and how many "show more" adds: one number for one promise. */
-const FIRST = 5;
-
 const EMPTY: Suggestions = {
 	token: null,
 	filters: [],
@@ -101,7 +99,11 @@ const EMPTY: Suggestions = {
 
 export class SearchBox {
 	#suggestions = $state<Suggestions>(EMPTY);
-	#shown = $state<Record<Group, number>>({ match: FIRST, filter: FIRST, recent: FIRST });
+	#shown = $state<Record<Group, number>>({
+		match: FIRST_FEW,
+		filter: FIRST_FEW,
+		recent: FIRST_FEW
+	});
 
 	get suggestions(): Suggestions {
 		return this.#suggestions;
@@ -113,7 +115,7 @@ export class SearchBox {
 	 */
 	set suggestions(next: Suggestions) {
 		this.#suggestions = next;
-		this.#shown = { match: FIRST, filter: FIRST, recent: FIRST };
+		this.#shown = { match: FIRST_FEW, filter: FIRST_FEW, recent: FIRST_FEW };
 	}
 	highlighted = $state(-1);
 	open = $state(false);
@@ -245,12 +247,12 @@ export class SearchBox {
 		/* `reveals` is what pressing it WILL show, so the label needs no arithmetic of its own. */
 		return [
 			...rows.slice(0, shown),
-			{ kind: 'more', group, reveals: Math.min(FIRST, rows.length - shown) }
+			{ kind: 'more', group, reveals: Math.min(FIRST_FEW, rows.length - shown) }
 		];
 	}
 
 	showMore(group: Group): void {
-		this.#shown = { ...this.#shown, [group]: this.#shown[group] + FIRST };
+		this.#shown = { ...this.#shown, [group]: this.#shown[group] + FIRST_FEW };
 	}
 
 	/* The typed words, FIRST since they are what Enter does; never inside a token. */
@@ -409,6 +411,10 @@ export const FIELDS = [
 	'breasts',
 	'height',
 	'age',
+	'career',
+	/* By name, as the column groups them. */
+	'usernames',
+	'artists',
 	'pmv',
 	/* By a file's ID: a file has no name a person would type. */
 	'same_music',
@@ -425,6 +431,7 @@ export const FIELDS = [
 	'file_type',
 	'favorites',
 	'sharing_status',
+	'failed',
 	'file_size',
 	'video_codec',
 	'audio_codec',
@@ -441,7 +448,10 @@ export const FIELDS = [
 	'eye_color',
 	'country',
 	'height_cm',
+	'career_start_year',
 	'pmv_creator',
+	'career_start',
+	'artist',
 	'release_date',
 	'view_status',
 	'similar_to_this',

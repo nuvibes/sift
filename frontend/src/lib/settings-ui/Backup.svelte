@@ -22,7 +22,8 @@
 	import { COPY } from './Backup.search';
 	import TaskWhen from './TaskWhen.svelte';
 	import { onRecord } from '$lib/shell/when';
-	import type { UnmarkedBackup } from './backup-state.svelte';
+	import type { KeptFigure, UnmarkedBackup } from './backup-state.svelte';
+	import KeptBackupList from './KeptBackupList.svelte';
 	import { filesSaid } from '$lib/entity/entity-counts';
 	import LastRun from '$lib/jobs/LastRun.svelte';
 	import { taskList } from '$lib/jobs/tasks.svelte';
@@ -76,8 +77,13 @@
 	/* The rows' declarations; their values stay on the view, which saves all three on each change. */
 	const declarations = new SettingsPanel();
 
-	const KEEP_KEY = 'backup.keep';
-	const KEEP_DAYS_KEY = 'backup.keep_days';
+	/* The kept figures, in the order they are read: days, weeks, months, then the floor. */
+	const FIGURES: [string, KeptFigure][] = [
+		['backup.keep_daily', 'daily'],
+		['backup.keep_weekly', 'weekly'],
+		['backup.keep_monthly', 'monthly'],
+		['backup.keep', 'keep']
+	];
 	const FOLDER_KEY = 'backup.folder';
 	const INCLUDE_DETECTED_KEY = 'backup.include_detected_faces';
 
@@ -95,7 +101,11 @@
 		void view.load();
 		void view.loadContents();
 		void view.loadUnmarked();
+		void view.loadKeeping();
 	});
+
+	/* The automatic backups the saved figures keep; the ones saved by hand are listed below. */
+	const keptNow = $derived((view.keeping?.kept ?? []).filter((one) => one.reason !== 'by_hand'));
 
 	/* The backup a Delete was pressed on, while its confirm is open. */
 	let deleting = $state<UnmarkedBackup | null>(null);
@@ -251,7 +261,8 @@
 		<Problem message={COPY.notLoaded} />
 	{:else}
 		<!-- When it runs first, then what is about the file: how many to keep and where. The When
-		     and its two rows are the task's own, the same controls Tasks draws under the task. -->
+		     and its two rows are the task's own, changed here and nowhere else: its row on Tasks
+		     runs it and links here. -->
 		<p class="hint"><LastRun task={BACKUP_TASK} words={LAST_BACKUP} /></p>
 		<SettingGroup>
 			<TaskWhen task={BACKUP_TASK} label={COPY.when} help="" press={false} />
@@ -265,25 +276,19 @@
 					/>
 				{/if}
 			{/each}
-			{@const keep = declarations.entry(KEEP_KEY)}
-			{#if keep}
-				<!-- About the file whatever the When, so never greyed by it. -->
-				<SettingRow
-					entry={keep}
-					value={view.keep}
-					disabled={view.busy}
-					onchange={(next: unknown) => void view.saveRules({ keep: Number(next) })}
-				/>
-			{/if}
-			{@const keepDays = declarations.entry(KEEP_DAYS_KEY)}
-			{#if keepDays}
-				<SettingRow
-					entry={keepDays}
-					value={view.keepDays}
-					disabled={view.busy}
-					onchange={(next: unknown) => void view.saveRules({ keepDays: Number(next) || 0 })}
-				/>
-			{/if}
+			<!-- About the file whatever the When, so never greyed by it. A lowered figure shows here
+			     until its Delete is pressed or cancelled. -->
+			{#each FIGURES as [key, field] (key)}
+				{@const entry = declarations.entry(key)}
+				{#if entry}
+					<SettingRow
+						{entry}
+						value={view.pending?.[field] ?? view[field]}
+						disabled={view.busy}
+						onchange={(next: unknown) => void view.changeFigure(field, Number(next))}
+					/>
+				{/if}
+			{/each}
 			{@const folder = declarations.entry(FOLDER_KEY)}
 			{#if folder}
 				<!-- Chosen by pointing at it, never typed: the folder picker, or in the application
@@ -297,6 +302,42 @@
 				/>
 			{/if}
 		</SettingGroup>
+
+		{#if view.pending && view.preview}
+			{@const preview = view.preview}
+			<!-- Before anything goes: how many, how large, and which, then the one press that does it. -->
+			<div class="going" role="region" aria-label={COPY.kept.name}>
+				{#if preview.readable}
+					<!-- The one destructive treatment every pane has: the row draws the press. -->
+					<ActionRow
+						label={COPY.kept.going(preview.going.length, preview.going_bytes)}
+						help={COPY.kept.says}
+						action={COPY.kept.delete(preview.going.length)}
+						actionLabel={COPY.kept.deleteLabel(preview.going.length)}
+						destructive
+						busy={view.busy}
+						disabled={view.busy}
+						onclick={() => void view.deleteListed()}
+					/>
+					<KeptBackupList
+						backups={preview.going}
+						label={COPY.kept.going(preview.going.length, preview.going_bytes)}
+					/>
+				{:else}
+					<p class="lead">{COPY.kept.unreadable}</p>
+				{/if}
+				<div class="acts">
+					<Button tone="secondary" onclick={() => view.dropPending()}>{COPY.kept.cancel}</Button>
+				</div>
+			</div>
+		{/if}
+
+		<SectionHeading id="backup.kept">{COPY.kept.name}</SectionHeading>
+		{#if keptNow.length === 0}
+			<p class="hint">{COPY.kept.none}</p>
+		{:else}
+			<KeptBackupList backups={keptNow} label={COPY.kept.name} />
+		{/if}
 
 		{#if view.besideSiftData}
 			<!-- True only because a chosen folder is confined to the folders Sift has been given, and
@@ -416,6 +457,28 @@
 		margin: 0;
 		min-inline-size: 0;
 		overflow-wrap: anywhere;
+	}
+
+	/* What lowered figures would delete, under the figures, before anything is. */
+	.going {
+		display: grid;
+		gap: var(--space-2);
+		margin: var(--space-3) 0 0;
+		padding: var(--space-3);
+		border: 1px solid var(--sift-line);
+		border-radius: var(--radius-md);
+	}
+
+	.going .lead {
+		margin: 0;
+		color: var(--sift-ink);
+		font: var(--text-body);
+	}
+
+	.acts {
+		display: flex;
+		justify-content: var(--row-pack, flex-end);
+		gap: var(--space-2);
 	}
 
 	.hint {

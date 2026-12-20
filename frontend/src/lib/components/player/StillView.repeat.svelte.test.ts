@@ -1,10 +1,10 @@
 /* What happens at the end, on a picture.
  *
- * A run set to Play through moves off a picture after its rest, so the answer moving the run has to
+ * A run set to Repeat all moves off a picture after its rest, so the answer moving the run has to
  * be changeable from the screen it is moving, not drawn dimmed there ("A picture has no end to
  * repeat"). The answer is one, held where every player reads it
  * (`dwell.mode`), and a picture moves a run on by the same rule a clip's end does
- * (`run.movesOnAfter`): Repeat this and Stop at the end stay on it, Play through rests and moves on.
+ * (`run.movesOnAfter`): Repeat one and Stop at the end stay on it, Repeat all rests and moves on.
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -60,7 +60,7 @@ function endControl(): HTMLButtonElement {
 		flushSync();
 	}
 	const glyph = host.querySelector(
-		'.panel [aria-label^="Stop at"], .panel [aria-label^="Repeat"], .panel [aria-label^="Play through"]'
+		'.panel [aria-label^="Stop at"], .panel [aria-label^="Repeat"], .panel [aria-label^="Repeat all"]'
 	);
 	return glyph?.closest('button') as HTMLButtonElement;
 }
@@ -80,14 +80,14 @@ afterEach(() => {
 });
 
 describe('a picture moves a run on by the rule a clip end follows', () => {
-	it('stays on the picture under Repeat this, however long it is looked at', () => {
+	it('stays on the picture under Repeat one, however long it is looked at', () => {
 		answers('loop_one');
 		const next = vi.fn();
 		picture(next);
 
 		vi.advanceTimersByTime(PICTURE_SECONDS * 1000 * 30);
 
-		expect(next, 'Repeat this moved the run off a picture').not.toHaveBeenCalled();
+		expect(next, 'Repeat one moved the run off a picture').not.toHaveBeenCalled();
 	});
 
 	it('stays on the picture under Stop at the end, and walks on under Shuffle as a clip does', () => {
@@ -103,7 +103,7 @@ describe('a picture moves a run on by the rule a clip end follows', () => {
 		expect(next).toHaveBeenCalledTimes(1);
 	});
 
-	it('rests and moves on under Play through', () => {
+	it('rests and moves on under Repeat all', () => {
 		answers('loop_all');
 		const next = vi.fn();
 		picture(next);
@@ -142,7 +142,7 @@ describe('the control on a picture', () => {
 		const control = endControl();
 
 		expect(control.disabled, 'the repeat control is dimmed on a picture').toBe(false);
-		expect(control.getAttribute('aria-label')).toBe('Play through');
+		expect(control.getAttribute('aria-label')).toBe('Repeat all');
 		expect(control.getAttribute('aria-pressed')).toBe('true');
 
 		control.click();
@@ -150,7 +150,7 @@ describe('the control on a picture', () => {
 
 		expect(dwell.mode).toBe('loop_one');
 		expect(saveSettings).toHaveBeenCalledWith({ 'playback.loop_mode': 'loop_one' });
-		expect(host.querySelector('.panel [aria-label="Repeat this"]')).not.toBeNull();
+		expect(host.querySelector('.panel [aria-label="Repeat one"]')).not.toBeNull();
 		vi.advanceTimersByTime(PICTURE_SECONDS * 1000 * 30);
 		expect(next, 'the press did not reach the run this picture is in').not.toHaveBeenCalled();
 	});
@@ -160,7 +160,7 @@ describe('the bar on a picture in a run', () => {
 	/** The bar's presses, left to right, by their glyph: the shape under the hand. The end's control
 	    says its answer, which is the thing changing here, so it is read as the one control it is. */
 	function barShape(): string[] {
-		const ends = new Set(['Play through', 'Repeat this', 'Stop at the end']);
+		const ends = new Set(['Repeat all', 'Repeat one', 'Stop at the end']);
 		return [...host.querySelectorAll('.player-bar button')].map((one) => {
 			if (one.classList.contains('play')) return 'play';
 			const name = one.getAttribute('aria-label') ?? '';
@@ -178,9 +178,7 @@ describe('the bar on a picture in a run', () => {
 			expect(play, `no Play on the bar under ${mode}`).not.toBeNull();
 			expect(play?.disabled).toBe(mode !== 'loop_all');
 			if (mode !== 'loop_all') {
-				expect(play?.getAttribute('aria-label')).toBe(
-					'A picture plays through only on Play through'
-				);
+				expect(play?.getAttribute('aria-label')).toBe('A picture plays through only on Repeat all');
 			}
 		}
 		expect(shapes[0].length).toBeGreaterThan(2);
@@ -208,7 +206,7 @@ describe('R and S on a picture', () => {
 		key('r');
 		expect(dwell.mode).toBe('loop_one');
 		expect(host.querySelector('.key-echoes [role="status"]')?.getAttribute('aria-label')).toBe(
-			'Repeat this'
+			'Repeat one'
 		);
 
 		key('s');

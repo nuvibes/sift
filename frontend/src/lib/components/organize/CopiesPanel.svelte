@@ -125,7 +125,7 @@
 	);
 	/* "the marked copy", which may be a hand's choice. */
 	const pageConsequence = $derived(
-		`Across ${counted(view.redundancies.length)} ${view.redundancies.length === 1 ? 'file' : 'files'}, Sift keeps the marked copy of each and permanently deletes the other ${pageGoing.length} from your disk, freeing ${pageFrees}. Every file keeps its tags and rating. This can't be undone.`
+		`Across ${counted(view.redundancies.length)} ${view.redundancies.length === 1 ? 'file' : 'files'}, Sift keeps the marked copy of each and permanently deletes the other ${pageGoing.length} from your disk, freeing ${pageFrees}. This can't be undone, and every file keeps its tags and rating.`
 	);
 
 	async function releasePage() {
@@ -284,7 +284,7 @@
 	bind:open={releaseOpen}
 	title="Delete this copy?"
 	consequence={releasing
-		? `${releasing.copy.path ?? releasing.copy.filename} is deleted from your disk, freeing ${releaseFrees}. The file stays in its other ${releasing.asset.copies.length - 1 === 1 ? 'place' : 'places'} and keeps its tags and rating. This can't be undone.`
+		? `${releasing.copy.path ?? releasing.copy.filename} is deleted from your disk, freeing ${releaseFrees}, and this can't be undone. The file stays in its other ${releasing.asset.copies.length - 1 === 1 ? 'place' : 'places'} and keeps its tags and rating.`
 		: ''}
 	confirmLabel="Delete copy"
 	destructive

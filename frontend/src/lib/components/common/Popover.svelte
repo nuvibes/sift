@@ -22,7 +22,7 @@
 	import { phoneWidth } from './phone-width.svelte';
 	import { sheetPresses } from './menu-touch';
 	import { strokes } from '$lib/components/player/swipe';
-	import { closesWhenThePointerLeaves } from './popover-leave.svelte';
+	import { LEAVE_MS, closesWhenThePointerLeaves } from './popover-leave.svelte';
 
 	interface Props {
 		/** Whether it is showing. Bindable. */
@@ -115,7 +115,7 @@
 </script>
 
 <Popover.Root bind:open {onOpenChange}>
-	<Popover.Trigger openOnHover={hover} openDelay={0} closeDelay={120}>
+	<Popover.Trigger openOnHover={hover} openDelay={0} closeDelay={LEAVE_MS}>
 		{#snippet child({ props })}
 			{@render trigger({ props: noted(props) })}
 		{/snippet}

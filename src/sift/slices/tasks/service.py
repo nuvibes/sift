@@ -25,7 +25,7 @@ from sift.kernel.jobs import (
 from sift.kernel.jobs.failure_words import in_plain_words
 from sift.kernel.jobs.families import LONG_PASSES, Family
 from sift.kernel.jobs.holding import Pause
-from sift.kernel.jobs.ledger import Ledger, RunRecord
+from sift.kernel.jobs.ledger import Ledger, Run, RunRecord
 from sift.kernel.jobs.queue import LiveProducts
 from sift.kernel.jobs.quiet_hours import (
     AT_NOW,
@@ -153,6 +153,19 @@ def _last_line(event: LedgerEvent | None) -> LastRun | None:
         outcome=str(said.get("outcome") or "done"),
         seconds=int(seconds) if isinstance(seconds, int) else None,
         said=str(said["said"]) if said.get("said") else None,
+    )
+
+
+def _just_ran(run: Run, ended: int) -> LastRun:
+    """An open run with nothing left, said as the run that just finished: its close waits out a
+    gap for more work, and the row says what is true now rather than the run before it."""
+    outcome = "done"
+    if run.stopped:
+        outcome = "canceled"
+    elif run.jobs_failed and not run.jobs_done:
+        outcome = "failed"
+    return LastRun(
+        ended_at=ended, outcome=outcome, seconds=max(0, ended - run.started_at), said=None
     )
 
 
@@ -366,6 +379,8 @@ class TasksService:
                 per_file=task.unit[0] == "file" and task.id in self._products,
             )
             waiting, held_now = work.waiting, work.held
+            run = self._open_run(task)
+            ended = None if run is None else self._ended(run)
             # A timed task's queued next run is said as "Next", not as work waiting.
             moment = due.get(task.job_type or "")
             if task.every is not None and moment is not None:
@@ -378,11 +393,13 @@ class TasksService:
                     on=task.is_on(values),
                     cadence=task.cadence(values),
                     labels=task.when_labels(values),
-                    last=lasts.get(task.id),
+                    last=_just_ran(run, ended)
+                    if run is not None and ended is not None and not work.running
+                    else lasts.get(task.id),
                     next_run=self._next(task, values, quiet, work.holding, moment),
                     waiting=waiting,
                     held=held_now,
-                    running=work.running or self._run_open(task),
+                    running=work.running or (run is not None and ended is None),
                     switched_off=task.switched_off(values),
                     drawn_keys=task.drawn_keys(values),
                     dry_run=rehearsed.get(task.id),
@@ -543,19 +560,24 @@ class TasksService:
             lasts[task.id] = _last_job_of(finished.get(task.job_type or ""))
         return lasts
 
-    def _run_open(self, task: ScheduledTask) -> bool:
-        """Whether a run of this task's pass is open: from its first task until the ledger closes
-        it, a little after its last, so the row says it is running rather than when the run before
-        it ended. A task making products owns an open run that is making one of them, as its last
-        run is read (`_lasts`); any other, its pass's."""
+    def _open_run(self, task: ScheduledTask) -> Run | None:
+        """The open run of this task's pass, from its first task until the ledger closes it. A
+        task making products owns an open run that is making one of them, as its last run is read
+        (`_lasts`); any other, its pass's."""
         ledger = self._ledger
         if ledger is None or task.records_runs or task.job_type is None:
-            return False
+            return None
         if products := set(self._products.get(task.id, ())):
             opened = (ledger.open_run(family) for family in LONG_PASSES)
-            return any(run is not None and products & run.made_for for run in opened)
+            return next(
+                (run for run in opened if run is not None and products & run.made_for), None
+            )
         family = family_of(task.job_type)
-        return family in LONG_PASSES and ledger.open_run(family) is not None
+        return ledger.open_run(family) if family in LONG_PASSES else None
+
+    def _ended(self, run: Run) -> int | None:
+        """When an open run's work ran out, if it has: from then it is said as just run."""
+        return None if self._ledger is None else self._ledger.nothing_left_since(run.family)
 
     # --- running one -------------------------------------------------------------------------
 

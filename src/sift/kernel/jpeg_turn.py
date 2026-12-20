@@ -192,11 +192,8 @@ async def _read_in_lane(path: Path, limit: int = -1) -> bytes:
         with path.open("rb") as source:
             return source.read(limit)
 
-    if lanes.holding(path):
-        data = await asyncio.to_thread(read)
-    else:
-        async with lanes.reading(path):
-            data = await asyncio.to_thread(read)
+    # Already holding a place there, the read takes no second one (`lanes.read_moving`).
+    data = await lanes.read(path, read)
     lanes.note_read(path, len(data))
     return data
 

@@ -38,6 +38,7 @@ from sift.kernel.hardware import HardwareReport
 from sift.kernel.jobs import JobQueue, WorkerPool
 from sift.kernel.jobs.clock import TaskClock
 from sift.kernel.jobs.clock import install as install_task_clock
+from sift.kernel.jobs.room import RoomOnDisk
 from sift.kernel.log import (
     LOG_FILENAME,
     apply_log_preferences,
@@ -67,7 +68,7 @@ from sift.slices.media_jobs.router import say_while_running
 from sift.slices.semantic.kept_files import prints_kept_for
 from sift.wiring.backups import build_backup, build_libraries
 from sift.wiring.built import Diagnostics, Downloads, Storage, Understanding
-from sift.wiring.catalog import build_catalog, build_loops
+from sift.wiring.catalog import build_catalog, build_loops, build_merges
 from sift.wiring.catch_up import catch_up
 from sift.wiring.diagnostics import start_diagnostics
 from sift.wiring.downloads import build_download_handlers, build_downloads
@@ -264,6 +265,7 @@ async def _build_features(
     landing.install(store.database)
     library_service = build_catalog(app, store)
     queue = await open_the_queue(store)
+    queue.switchboard.declare_room(RoomOnDisk((settings.data_dir, settings.cache_dir)).has_room)
     marks = build_loops(app, store, queue)
 
     # The unwrapped master keys, in memory while a user is logged in; built before the worker pool.
@@ -284,6 +286,7 @@ async def _build_features(
     workbench_store = workbench.Store(store.database)
     provide(app, wiring.RECORDER, workbench_store)
     build_file_actions(app, settings, store, queue, hub, workbench_store)
+    await build_merges(app, store, queue)
     build_self_test(app, settings, hardware, store, hub)
     understanding = build_understanding(app, settings, hardware, store, hub, workbench_store, queue)
     build_benchmark(app, store, queue, hub, understanding.workbench)
@@ -351,9 +354,7 @@ async def _after_the_workers(
 ) -> None:
     watcher = await start_watching(app, store, built.queue, built.hub)
     teardown.push_async_callback(watcher.stop)
-    build_settings_reactions(
-        app, store, built.queue, built.hub, watcher, built.understanding, task_clock
-    )
+    build_settings_reactions(app, built.queue, built.hub, watcher, built.understanding, task_clock)
     staying_awake = asyncio.Event()
     staying_awake_task = asyncio.create_task(
         task_service.keep_awake(staying_awake), name="tasks.keep_awake"

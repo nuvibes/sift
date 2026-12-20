@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { appearance } from '$lib/theme/appearance.svelte';
+import { calendarDay } from '$lib/shell/when';
 
 import {
 	boxIcon,
@@ -76,6 +77,19 @@ describe('a facet is called one thing, under either spelling', () => {
 });
 
 describe('what a value reads as', () => {
+	it('says an Added span as a person would, in the calendar words', () => {
+		const first = calendarDay('2026-03-01');
+		const last = calendarDay('2026-03-31');
+		expect(first).not.toContain('2026-03');
+		expect(facetValueLabel('added', '2026-03-01..2026-03-01')).toBe(first);
+		expect(facetValueLabel('added', '2026-03-01..2026-03-31')).toBe(`${first} \u2014 ${last}`);
+		expect(facetValueLabel('added', '2026-03-01..')).toBe(`from ${first}`);
+		expect(facetValueLabel('added', '..2026-03-31')).toBe(`until ${last}`);
+		// A span counted back from today is not a calendar day, and keeps its own words.
+		expect(facetValueLabel('added', '7d')).toBe('7d');
+		expect(facetValueLabel('added', '2026..2027')).toBe('2026..2027');
+	});
+
 	it('title-cases the enum word a stash-box sends', () => {
 		expect(facetValueLabel('hair_color', 'BLONDE')).toBe('Blonde');
 		expect(facetValueLabel('hair', 'BLONDE')).toBe('Blonde');
@@ -328,6 +342,10 @@ describe('the columns belong to the noun', () => {
 			'usernames',
 			'cover',
 			'created',
+			'enrichment',
+			'added',
+			'rating',
+			'fav',
 			'sharing',
 			'disagrees',
 			'linked'
@@ -338,18 +356,43 @@ describe('the columns belong to the noun', () => {
 			'enriched',
 			'cover',
 			'created',
+			'enrichment',
+			'added',
+			'rating',
+			'fav',
 			'sharing',
 			'disagrees',
 			'linked'
 		]);
 		// A photo set has no owner column, so 'mine' is a question the server refuses for it. The
 		// columns every wall's rows share come in one order on every wall: tags, a cover, the maker,
-		// sharing.
-		expect(facetKeys('collection')).toEqual(['mine', 'tags', 'cover', 'created', 'sharing']);
-		expect(facetKeys('photo_set')).toEqual(['tags', 'cover', 'created', 'sharing']);
-		expect(facetKeys('person').slice(-5)).toEqual([
+		// the viewer's stars and heart, sharing.
+		expect(facetKeys('collection')).toEqual([
+			'mine',
+			'tags',
 			'cover',
 			'created',
+			'added',
+			'rating',
+			'fav',
+			'sharing'
+		]);
+		expect(facetKeys('photo_set')).toEqual([
+			'tags',
+			'cover',
+			'created',
+			'added',
+			'rating',
+			'fav',
+			'sharing'
+		]);
+		expect(facetKeys('person').slice(-9)).toEqual([
+			'cover',
+			'created',
+			'enrichment',
+			'added',
+			'rating',
+			'fav',
 			'sharing',
 			'disagrees',
 			'linked'
@@ -517,6 +560,9 @@ describe('songs on the walls', () => {
 			'artists',
 			'cover',
 			'created',
+			'added',
+			'rating',
+			'fav',
 			'sharing'
 		]);
 		expect(facetsFor('song').find((one) => one.key === 'sharing')?.admin).toBe(true);

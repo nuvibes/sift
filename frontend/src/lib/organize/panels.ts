@@ -7,7 +7,6 @@ import SuggestionsPanel from '$lib/components/organize/SuggestionsPanel.svelte';
 import DisagreementsPanel from '$lib/components/organize/DisagreementsPanel.svelte';
 import FaceGroupsPanel from '$lib/components/organize/FaceGroupsPanel.svelte';
 import ChainDetail from '$lib/components/organize/ChainDetail.svelte';
-import ShootDetail from '$lib/components/organize/ShootDetail.svelte';
 import IdentifiedForPerson from '$lib/components/organize/IdentifiedForPerson.svelte';
 import FiledPanel from '$lib/components/organize/FiledPanel.svelte';
 import FilenamesPanel from '$lib/components/organize/FilenamesPanel.svelte';
@@ -17,7 +16,6 @@ import CopiesPanel from '$lib/components/organize/CopiesPanel.svelte';
 import DuplicatesPanel from '$lib/components/organize/DuplicatesPanel.svelte';
 import UsernamePanel from '$lib/components/organize/UsernamePanel.svelte';
 import QuarantinePanel from '$lib/components/organize/QuarantinePanel.svelte';
-import ShootsPanel from '$lib/components/organize/ShootsPanel.svelte';
 import SkippedPanel from '$lib/components/organize/SkippedPanel.svelte';
 import TaggerPanel from '$lib/components/organize/TaggerPanel.svelte';
 import LinkedPanel from '$lib/components/organize/LinkedPanel.svelte';
@@ -62,8 +60,6 @@ const WAS_TO_CHECK = 'to-check';
 const WAS_IGNORED_FACES = 'ignored-faces';
 
 const COPIES = 'copies';
-/* Runs of one creator's loose pictures that the meaning index puts in one sitting. */
-const SHOOTS = 'shoots';
 const QUARANTINE = 'quarantine';
 const SKIPPED = 'skipped';
 
@@ -84,7 +80,6 @@ const PANELS: Record<string, Component> = {
 	[STUDIOS]: StudiosPanel,
 	[DUPLICATES]: DuplicatesPanel,
 	[COPIES]: CopiesPanel,
-	[SHOOTS]: ShootsPanel,
 	[QUARANTINE]: QuarantinePanel,
 	[SKIPPED]: SkippedPanel
 };
@@ -123,9 +118,7 @@ const DETAILS: Record<string, Component> = {
 	[WAS_IGNORED]: PileDetail,
 	[WAS_IDENTIFIED]: IdentifiedForPerson,
 	/* A chain (a group past the cap) opened on a screen of its own. */
-	[DUPLICATES]: ChainDetail,
-	/* One proposed shoot opened up: every picture of it as a wall, with the card's question. */
-	[SHOOTS]: ShootDetail
+	[DUPLICATES]: ChainDetail
 };
 
 /** Where a queue that has been renamed lives now, or null for one that has not. */

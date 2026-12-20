@@ -24,7 +24,15 @@ const put = vi.hoisted(() => vi.fn());
 const serverBootId = vi.hoisted(() => vi.fn());
 
 vi.mock('$lib/bridge', () => ({
-	bridge: { canSwitchLibrary, libraries, openLibrary, addLibrary, forgetLibrary, machineName }
+	bridge: {
+		canSwitchLibrary,
+		libraries,
+		openLibrary,
+		addLibrary,
+		forgetLibrary,
+		machineName,
+		canChooseFolder: () => false
+	}
 }));
 
 vi.mock('$lib/api/client', () => {
@@ -278,6 +286,18 @@ it('opens a library by the id the server handed out, then follows the server to 
 	expect(wentTo).toEqual(['/']);
 });
 
+it('says the library is being checked first when the server says an update will check it', async () => {
+	vi.useFakeTimers();
+	post.mockResolvedValue({ switching: true, library: 'id-work', checking: true });
+	await draw();
+
+	button('Open', 1).click();
+	await settle();
+
+	expect(said()).toContain('Sift is checking Work after an update');
+	expect(said()).not.toContain('Sift is starting on Work');
+});
+
 it('says it is still switching when no new run of the server answers within the limit', async () => {
 	/* The follow gives up after its limit and the row says so, instead of a spinner for ever. */
 	vi.useFakeTimers();
@@ -345,6 +365,47 @@ it('makes a new library by NAME, never by a folder', async () => {
 	await settle();
 
 	expect(post).toHaveBeenCalledWith('/libraries', { body: { name: 'Evenings' } });
+});
+
+it('makes a new library in the folder chosen for it, and says where', async () => {
+	const listed = get.getMockImplementation();
+	get.mockImplementation(async (url: string, init?: { query?: { path?: string } }) =>
+		url === '/library/browse'
+			? {
+					entries: init?.query?.path ? [] : [{ name: 'E:', path: 'E:\\' }],
+					breadcrumb: init?.query?.path ? [{ name: 'E:', path: 'E:\\' }] : [],
+					path: init?.query?.path ?? '',
+					file_count: 0,
+					nothing_granted: false,
+					writable: true,
+					read_only_mount: false,
+					files: []
+				}
+			: listed
+				? listed(url, init)
+				: structuredClone(SERVER)
+	);
+	await draw();
+	expect(said()).toContain(COPY.where.default);
+
+	button(/Choose/).click();
+	await vi.waitFor(() => {
+		flushSync();
+		expect(document.querySelector('.entry')).not.toBeNull();
+	});
+	document.querySelector<HTMLButtonElement>('.entry')!.click();
+	flushSync();
+	[...document.querySelectorAll<HTMLButtonElement>('button')]
+		.find((one) => one.textContent?.includes('Use this folder'))!
+		.click();
+	await settle();
+	expect(said()).toContain('Created in E:');
+
+	type(host.querySelector<HTMLInputElement>('#switcher-new-name')!, 'Evenings');
+	button('Create and open').click();
+	await settle();
+
+	expect(post).toHaveBeenCalledWith('/libraries', { body: { name: 'Evenings', folder: 'E:\\' } });
 });
 
 it('turns everything off, and says why, where nothing would start the server again', async () => {

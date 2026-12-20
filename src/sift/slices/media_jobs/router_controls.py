@@ -101,18 +101,13 @@ def held_views(views: list[JobView], jobs: Sequence[Job], pool: WorkerPool | Non
     """A waiting row of paused work says Paused: it is not in the line while the pause holds."""
     if pool is None or not (pool.holding.held_all or pool.holding.held or pool.holding.products):
         return views
+    pause = pool.holding.pause
     made = {job.id: (job.payload or {}).get("products") for job in jobs}
     shown: list[JobView] = []
     for one in views:
         products = made.get(one.id)
-        held = (
-            pool.holding.held_all
-            or one.type in pool.holding.held
-            or (
-                isinstance(products, list)
-                and bool(products)
-                and set(products) <= pool.holding.products
-            )
+        held = pause.holds(
+            one.type, [str(it) for it in products] if isinstance(products, list) else []
         )
         if held and one.steps is not None and one.steps.state is JobState.QUEUED:
             steps = one.steps.model_copy(update={"state": JobState.PAUSED})

@@ -272,23 +272,23 @@ it('is one line: the press on the right with the choice inside it, the facts und
 	}
 });
 
-it('says work held for quiet hours is waiting FOR them, and when the next run is', async () => {
+it('says work held for quiet hours is queued FOR them, and when the next run is', async () => {
 	await draw(list(task({ waiting: 1200, held: 1200, next_run: NOW + 3600 })));
 
 	const facts = host.querySelector('.facts')?.textContent ?? '';
-	expect(facts).toContain('1,200 files waiting for quiet hours');
+	expect(facts).toContain('1,200 files queued \u2014 runs during quiet hours');
 	expect(facts).toContain('Next in an hour');
 });
 
-/* Never "1 waiting": a number with nothing it counts. */
-it('says what a waiting count counts, one run', async () => {
+/* Never "1 queued": a number with nothing it counts. */
+it('says what a queued count counts, one run', async () => {
 	await draw(list(task({ waiting: 1, ...({ unit: 'run', units: 'runs' } as object) })));
-	expect(host.querySelector('.facts')?.textContent).toContain('1 run waiting');
+	expect(host.querySelector('.facts')?.textContent).toContain('1 run queued');
 });
 
-it('says what a waiting count counts, several files', async () => {
+it('says what a queued count counts, several files', async () => {
 	await draw(list(task({ waiting: 3, when: 'work' })));
-	expect(host.querySelector('.facts')?.textContent).toContain('3 files waiting');
+	expect(host.querySelector('.facts')?.textContent).toContain('3 files queued');
 });
 
 it("takes the owning pane's label, and the task's own words where none is given", async () => {
@@ -445,7 +445,7 @@ it('says which switch is off and where to turn it on, and offers no press that w
 	await draw(list(task({ off: { key: 'faces.enabled', section: 'Identify' } })));
 
 	const said = host.querySelector('.facts .off')?.textContent?.replace(/\s+/g, ' ').trim();
-	expect(said).toBe('Recognize faces is off. Turn it on under Faces.');
+	expect(said).toBe('Turned off. Turn it on under Faces.');
 	expect(host.querySelector('.facts .off a')?.getAttribute('href')).toBe(
 		'/settings/faces#faces.enabled'
 	);
@@ -601,13 +601,13 @@ it('asks for a dry run through the same route, and says its report on the row', 
 
 it('says a run going now on the In progress chip, and not when the run before it ended', async () => {
 	/* Not a grey phrase among the facts: Activity's rows and Downloads draw the same state as the
-	   blue In progress chip, its word saying it is this task's run. While a run is open, the last
+	   blue In progress chip, in that chip's own word. While a run is open, the last
 	   one's "Last finished 4 hours ago" is not the news. */
 	const last = { ended_at: NOW - 4 * 3600, outcome: 'done', seconds: 3, said: null, report: null };
 	await draw(list(task({ running: true, last })));
 	const chip = host.querySelector('[data-fact="running"] .badge');
 	expect(chip, 'the In progress chip').not.toBeNull();
-	expect(chip?.textContent).toContain('Running now');
+	expect(chip?.textContent?.trim()).toBe('In progress');
 	expect(host.querySelector('.facts')?.textContent).not.toContain('Last finished');
 });
 
@@ -616,6 +616,18 @@ it('says when the last run finished once no run is open', async () => {
 	await draw(list(task({ running: false, last })));
 	expect(host.querySelector('.facts')?.textContent).toContain('Last finished 4 hours ago');
 	expect(host.querySelector('[data-fact="running"]')).toBeNull();
+});
+
+it('says how long the last run took on its Last finished line, as Activity does', async () => {
+	const last = {
+		ended_at: NOW - 4 * 3600,
+		outcome: 'done',
+		seconds: 420,
+		said: null,
+		report: null
+	};
+	await draw(list(task({ running: false, last })));
+	expect(host.querySelector('.facts')?.textContent).toContain('Last finished 4 hours ago, 7 min');
 });
 
 it('says a dry run is under way until its report lands, and follows the jobs bell to it', async () => {
@@ -734,4 +746,20 @@ it('puts every way to run at the top, and filters the parts and folders with the
 	box!.dispatchEvent(new Event('input', { bubbles: true }));
 	svelte.flushSync();
 	expect(document.querySelector('[role="menu"]')?.textContent).toContain(COPY.when.nothingMatches);
+});
+
+it('leaves the schedule out of its menu and links to the pane that holds it', async () => {
+	await draw(list(task()), {
+		task: 'faces',
+		setOn: { section: 'backup', setting: 'tasks.backup.when' }
+	});
+
+	const link = host.querySelector('.facts [data-fact="set-on"] a');
+	expect(link?.textContent?.trim()).toBe('Backup and restore');
+	expect(host.querySelector('.facts [data-fact="set-on"]')?.textContent).toContain(
+		'Change when it runs on'
+	);
+	await openMenu();
+	expect(() => item('Only when you press it')).toThrow();
+	expect(() => item('Run during quiet hours')).not.toThrow();
 });

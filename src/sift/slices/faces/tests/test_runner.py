@@ -69,7 +69,7 @@ def test_a_card_with_no_software_to_drive_it_fails_differently() -> None:
     assert "not installed" in message
     assert "Sift can fetch it for you" in message
     assert "Set the device back to the processor" not in message
-    assert "under GPU in Settings > Performance" in message
+    assert "in Settings > Performance" in message
 
 
 def test_a_device_sift_does_not_know_about_is_refused_with_the_list_of_ones_it_does() -> None:

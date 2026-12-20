@@ -205,6 +205,33 @@ async def test_a_long_start_says_it_is_still_starting_and_stops_once_it_listens(
 
 
 @pytest.mark.unit
+async def test_a_start_checking_after_an_update_says_so_beside_the_beat(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(sift_main, "STARTING_BEAT_SECONDS", 0.001)
+    monkeypatch.setattr(sift_main, "checking_after_update", lambda: True)
+    told: list[str] = []
+    heard = asyncio.Event()
+
+    def tell(line: str) -> None:
+        told.append(line)
+        if len(told) == 2:
+            heard.set()
+
+    class Slow(_Server):
+        async def startup(self, sockets: Any = None) -> None:
+            await heard.wait()
+            await super().startup(sockets)
+
+    server = Slow(starts=True)
+    sift_main.say_when_listening(server, tell)
+    await server.startup()
+
+    assert told[:2] == [sift_main.STARTING_LINE, sift_main.CHECKING_LINE]
+    assert told[-1] == sift_main.READY_LINE
+
+
+@pytest.mark.unit
 async def test_a_start_that_failed_tells_the_shell_nothing() -> None:
     told: list[str] = []
     server = _Server(starts=False)

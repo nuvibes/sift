@@ -7,6 +7,9 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
 	assertPortIsFree,
 	BackendStartError,
+	beatReader,
+	CHECKING_LINE,
+	STARTING_LINE,
 	exitCodeWords,
 	HOST,
 	INTERPRETER_ARGS,
@@ -113,5 +116,29 @@ describe('the exit code, in words', () => {
 	it('marks a start error as a crash only when it is told', () => {
 		expect(new BackendStartError('m', 'd').crashed).toBe(false);
 		expect(new BackendStartError('m', 'd', true).crashed).toBe(true);
+	});
+});
+
+/* The start's beats: `STARTING_LINE` on each, `CHECKING_LINE` after it while the library is checked. */
+describe('the start beats', () => {
+	const read = (pieces: string[]): boolean[] => {
+		const told: boolean[] = [];
+		const take = beatReader((checking) => told.push(checking));
+		for (const piece of pieces) take(piece);
+		return told;
+	};
+	const beat = `${STARTING_LINE}\n`;
+	const checking = `${CHECKING_LINE}\n`;
+
+	it('says the library is being checked while each beat says so, and stops one beat after the last', () => {
+		expect(read([beat + checking, beat + checking, beat, beat])).toEqual([false, true, true, false]);
+	});
+
+	it('reads a checking line that comes in a later piece than its beat, and one cut in two', () => {
+		expect(read([beat, checking, beat, 'sift.chec', 'king\r\n', beat, beat])).toEqual([false, true, true, false]);
+	});
+
+	it('takes only whole lines for either word', () => {
+		expect(read([`x ${CHECKING_LINE}\n`, `${CHECKING_LINE} y\n`, 'other\n'])).toEqual([]);
 	});
 });

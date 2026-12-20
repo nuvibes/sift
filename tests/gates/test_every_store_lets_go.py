@@ -19,6 +19,7 @@ from pathlib import Path
 import pytest
 
 import sift.main  # noqa: F401 (imported for its side effect: every store registers itself)
+from sift.kernel.access import viewer_words
 from sift.kernel.db import Database
 from sift.kernel.forgetting import declared_tables
 
@@ -114,6 +115,15 @@ CLEARED_BY_TRIGGERS: dict[str, str] = {
     ),
 }
 
+CLEARED_BY_TRIGGERS |= {
+    viewer_words.table(slot): (
+        "One viewer's own word index, a row per file they are shown: deleted with the file's "
+        "verdict in the write that removes it (`viewer_words_unshown`), and with the word "
+        "index's row for the file, which goes with it too (`viewer_words_unwritten`)."
+    )
+    for slot in range(1, viewer_words.SLOTS + 1)
+}
+
 #: Tables that hold an asset id only inside one write: staged and emptied before it commits. The
 #: module that creates one must also hold an unconditional `DELETE FROM` it.
 SCRATCH: dict[str, str] = {
@@ -130,6 +140,11 @@ SCRATCH: dict[str, str] = {
         "The files whose place in somebody's Hidden moved in this write, their covers picked "
         "again when it ends and the table emptied (`_CLEAR_OWED` in "
         "kernel/access/default_covers.py)."
+    ),
+    "visibility_undecided": (
+        "The files a write filed under a thing granted or hidden, their answers decided when it "
+        "ends and the table emptied (`CLEAR_UNDECIDED` in kernel/access/visibility_settled.py); "
+        "a file that went meanwhile is passed over by the join on `assets`."
     ),
 }
 
@@ -197,13 +212,15 @@ _DELETE_TRIGGERS = (
 
 async def cleared_by_a_trigger(database: Database) -> set[str]:
     """Tables an `AFTER DELETE` trigger in this database deletes from by the asset id of the row
-    it saw go (`old.id` on `assets`, `old.asset_id` on a table keyed to it)."""
+    it saw go (`old.id` on `assets`, `old.asset_id` on a table keyed to it), or by the word
+    index's row for the file (`old.fts_rowid` on `assets_fts_rows`, which goes with the file)."""
     bodies = [str(row["sql"]) for row in await database.fetch_all(_DELETE_TRIGGERS)]
     return {
         table
         for body in bodies
         for table in re.findall(
-            r"DELETE\s+FROM\s+(\w+)\s+WHERE\s+asset_id\s*=\s*old\.(?:id|asset_id)\b",
+            r"DELETE\s+FROM\s+(\w+)\s+WHERE\s+"
+            r"(?:asset_id\s*=\s*old\.(?:id|asset_id)|rowid\s*=\s*old\.fts_rowid)\b",
             body,
             re.IGNORECASE,
         )

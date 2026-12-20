@@ -214,10 +214,10 @@ def test_a_quiet_hours_press_says_whether_it_waits_for_the_range(client: TestCli
     assert shut["starts_at"] is not None and shut["waits"] is True, shut
 
     quiet_hours(at(-1), at(2))
-    opened = client.post(f"{TASKS}/shoots/run", json={"at": "quiet"}).json()
+    opened = client.post(f"{TASKS}/suggestions/run", json={"at": "quiet"}).json()
     assert opened["starts_at"] is not None and opened["waits"] is False, opened
 
-    assert client.post(f"{TASKS}/suggestions/run", json={"at": "now"}).json()["waits"] is False
+    assert client.post(f"{TASKS}/duplicates/run", json={"at": "now"}).json()["waits"] is False
 
 
 def test_run_now_refuses_a_task_that_does_not_exist(client: TestClient) -> None:
@@ -280,7 +280,7 @@ def test_a_task_says_its_parts_and_a_press_on_a_part_it_lacks_is_refused(
     # A task whose run decides and writes in one pass has a dry run once its feature splits it.
     assert all(
         answered[one]["dry"]
-        for one in ("scan", "duplicates", "suggestions", "shoots", "enrichment", "backup")
+        for one in ("scan", "duplicates", "suggestions", "enrichment", "backup")
     )
     assert [one["key"] for one in answered["identify"]["parts"]] == [
         "faces",

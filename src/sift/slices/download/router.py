@@ -53,6 +53,7 @@ from sift.slices.download.models import (
     DownloadFiles,
     DownloadFolder,
     DownloadItem,
+    DownloadPlace,
     DownloadProgress,
     DownloadsAtAGlance,
     DownloadSiteCount,
@@ -273,12 +274,12 @@ async def _resolve_aim(
     if kind == "favorite":
         if target_id is not None:
             raise HTTPException(
-                status.HTTP_422_UNPROCESSABLE_ENTITY, "favorites is a place, not a thing to name"
+                status.HTTP_422_UNPROCESSABLE_CONTENT, "favorites is a place, not a thing to name"
             )
         return
     if not target_id:
         raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_ENTITY, "that kind of drop names what it landed on"
+            status.HTTP_422_UNPROCESSABLE_CONTENT, "that kind of drop names what it landed on"
         )
     found: object | None
     if kind == "person":
@@ -310,12 +311,12 @@ async def submit_download(
     url = body.url.strip()
     problem = _not_an_address(url)
     if problem is not None:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, problem)
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, problem)
     if body.aimed_kind is not None:
         await _resolve_aim(access, viewer, body.aimed_kind, body.aimed_id)
     elif body.aimed_id is not None:
         raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_ENTITY, "an aimed id needs the kind of thing it names"
+            status.HTTP_422_UNPROCESSABLE_CONTENT, "an aimed id needs the kind of thing it names"
         )
     download_id = await service.submit_url(
         url=url,
@@ -509,6 +510,16 @@ async def mark_downloads_seen(
     await service.mark_seen()
 
 
+@router.get("/downloads/place")
+async def place_of_a_download(
+    service: Annotated[DownloadService, Depends(_service)],
+    viewer: Annotated[Viewer, Depends(require_admin)],
+    row: Annotated[str, Query(min_length=1, max_length=64)],
+) -> DownloadPlace:
+    """Where a download stands in the list, so a link to one row can open the page holding it."""
+    return DownloadPlace(before=await service.rows_before(row))
+
+
 @router.get("/downloads/facets")
 async def download_facets(
     service: Annotated[DownloadService, Depends(_service)],
@@ -518,7 +529,7 @@ async def download_facets(
 ) -> FacetCounts:
     """The queue's counts along one dimension; declared before `/downloads/{download_id}`."""
     if facet not in DOWNLOAD_FACETS:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"unknown facet {facet!r}")
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"unknown facet {facet!r}")
     counted = await service.site_counts(show)
     return FacetCounts(
         facet=facet,
@@ -568,24 +579,10 @@ async def list_downloads(
     return DownloadsPage(
         downloads=[_item(view, live, files, kept, folders, names) for view in page.downloads],
         total=page.total,
-        summary=_summary(page.running, page.queued, live, page.by_state),
+        summary=QueueSummary(running=page.running, queued=page.queued, by_state=page.by_state),
         matched=page.matched,
         counts=page.counts,
         sites=[DownloadSiteCount(name=one.name, count=one.count) for one in page.sites],
-    )
-
-
-def _summary(
-    running: int, queued: int, live: dict[str, progress.Progress], by_state: dict[str, int]
-) -> QueueSummary:
-    """The line above the list; time left only when every running download knows its total."""
-    rate = sum(one.bytes_per_second or 0.0 for one in live.values())
-    remaining = [one.seconds_left for one in live.values()]
-    left = max((one for one in remaining if one is not None), default=None)
-    if any(one is None for one in remaining):
-        left = None
-    return QueueSummary(
-        running=running, queued=queued, bytes_per_second=rate, seconds_left=left, by_state=by_state
     )
 
 

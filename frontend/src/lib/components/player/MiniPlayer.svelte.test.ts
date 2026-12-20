@@ -35,13 +35,14 @@ vi.mock('$app/paths', () => ({ resolve: (path: string) => path }));
 /** What `page.state` says. A test about leaving the full-size view sets it; every other test has
  *  nothing there, which is "no panel is open at full size". */
 const pageState = vi.hoisted(() => ({ current: {} as Record<string, unknown> }));
+const pageAt = vi.hoisted(() => ({ path: '/browse' }));
 vi.mock('$app/state', () => ({
 	page: {
 		get state() {
 			return pageState.current;
 		},
 		get url() {
-			return new URL('http://localhost/browse');
+			return new URL(`http://localhost${pageAt.path}`);
 		},
 		/* The screen the panel was opened over, which opening a file reads (a search's open, and
 		   what a sitting was opened from): the library, as the address above says. */
@@ -109,11 +110,13 @@ vi.mock('$lib/settings-ui/settings', () => ({
 import MiniPlayer from './MiniPlayer.svelte';
 import { handover, mini } from '$lib/player/mini.svelte';
 import { api } from '$lib/api/client';
-import { openAsset, reopenAsset, stepBack, stepForward } from '$lib/player/asset-view';
+import { lookAhead, openAsset, reopenAsset, stepBack, stepForward } from '$lib/player/asset-view';
 import { run } from '$lib/player/run.svelte';
 import { dwell, PICTURE_SECONDS } from '$lib/player/dwell.svelte';
 import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 import { libraryChanges } from '$lib/library/changes.svelte';
+import { beside } from '$lib/theater/beside.svelte';
+import { rememberTheaterAudioEnd, theaterAudioEnd } from '$lib/shell/interface-state.svelte';
 
 /** The panel's source and its two children's, read as one: the rules these hold moved with the
  *  markup they style. */
@@ -348,7 +351,14 @@ describe('the panel-s own chrome', () => {
 
 	it('says what it is holding rather than saying every file is playing', async () => {
 		await show({ id: 'asset-1', mediaType: 'video' });
+		const video = host.querySelector('video');
+		video?.dispatchEvent(new Event('play'));
+		flushSync();
 		expect(host.querySelector('.what')?.textContent).toBe('Playing');
+		video?.dispatchEvent(new Event('pause'));
+		flushSync();
+		// "Playing" over a paused clip is not true either.
+		expect(host.querySelector('.what')?.textContent).toBe('Paused');
 
 		await show({ id: 'asset-7', mediaType: 'image' });
 		// "Playing" over a photograph is a sentence that is not true.
@@ -490,20 +500,28 @@ describe('docked above the tabs at a phone width', () => {
 		expect(strip('Open mini player')).toBeNull();
 	});
 
-	it('says its height while it is there, so the selection bar rises above it', async () => {
+	it('stands at the foot while it is there, so the selection bar rises above it', async () => {
 		phoneWidth.yes = true;
-		await show({ id: 'asset-1', mediaType: 'video' });
-		const root = document.documentElement;
-		/* The strip's own height and a gap: the same number the strip stands at, so a strip that
-		   grows (by its timeline, say) moves the selection bar with it. */
-		const strip = (host.querySelector('section.mini') as HTMLElement).style.getPropertyValue(
-			'--docked-strip'
-		);
-		expect(strip).toBe('calc(2 * var(--touch-target) + var(--space-2))');
-		expect(root.style.getPropertyValue('--mini-docked')).toBe(`calc(${strip} + var(--space-2))`);
+		/* jsdom lays nothing out: the strip is told its height. */
+		const height = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight');
+		Object.defineProperty(HTMLElement.prototype, 'offsetHeight', {
+			configurable: true,
+			get(this: HTMLElement) {
+				return this.matches('section.mini') ? 96 : 0;
+			}
+		});
+		try {
+			await show({ id: 'asset-1', mediaType: 'video' });
+			const root = document.documentElement;
+			expect(root.style.getPropertyValue('--foot-under-selection')).toBe(
+				'calc(96px + 1 * var(--space-2))'
+			);
 
-		takeDown();
-		expect(root.style.getPropertyValue('--mini-docked')).toBe('');
+			takeDown();
+			expect(root.style.getPropertyValue('--foot-under-selection')).toBe('0px');
+		} finally {
+			if (height) Object.defineProperty(HTMLElement.prototype, 'offsetHeight', height);
+		}
 	});
 
 	it('has no play for a picture', async () => {
@@ -550,7 +568,30 @@ describe('docked above the tabs at a phone width', () => {
 		await show({ id: 'asset-1', mediaType: 'video' });
 
 		expect(host.querySelector('section.mini')?.classList.contains('docked')).toBe(false);
-		expect(document.documentElement.style.getPropertyValue('--mini-docked')).toBe('');
+		expect(document.documentElement.style.getPropertyValue('--foot-under-selection')).not.toContain(
+			'calc('
+		);
+	});
+
+	it('stands at the foot as the Audio player on a wide window, and not as the corner panel', async () => {
+		const height = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight');
+		Object.defineProperty(HTMLElement.prototype, 'offsetHeight', {
+			configurable: true,
+			get(this: HTMLElement) {
+				return this.matches('section.mini') ? 72 : 0;
+			}
+		});
+		try {
+			await show({ id: 'asset-1', mediaType: 'video' });
+			const under = () => document.documentElement.style.getPropertyValue('--foot-under-selection');
+			expect(under()).not.toContain('calc(');
+
+			mini.toBar();
+			flushSync();
+			expect(under()).toBe('calc(72px + 1 * var(--space-2))');
+		} finally {
+			if (height) Object.defineProperty(HTMLElement.prototype, 'offsetHeight', height);
+		}
 	});
 
 	it('stands on the tab bar by the one height the tab bar is drawn at', () => {
@@ -666,6 +707,28 @@ describe('stepping onto a file that is hidden', () => {
 		await stepToHidden();
 
 		expect(host.querySelector('.what')?.textContent).toBe('Hidden');
+	});
+
+	it('reads again a file the library changed under after the panel looked ahead to it', async () => {
+		openAsset('asset-1', ['asset-0', 'asset-1', 'asset-9', 'asset-10'].map(CLIP));
+		served.detail = { id: 'asset-9', media_type: 'video', concealed: false, added_at: 0 };
+		await show({ id: 'asset-1', mediaType: 'video' });
+		lookAhead('asset-1');
+		await vi.waitFor(() =>
+			expect(vi.mocked(api.get).mock.calls.map(([path]) => path)).toContain('/assets/asset-9')
+		);
+		for (let turn = 0; turn < 5; turn += 1) await Promise.resolve();
+
+		/* Hidden since: the library's bell rings, and the server now answers the placeholder. */
+		served.detail = { id: 'asset-9', media_type: '', concealed: true, added_at: 0 };
+		libraryChanges.changed();
+		button('Next')?.click();
+
+		await vi.waitFor(() => {
+			flushSync();
+			expect(host.querySelector('.what')?.textContent).toBe('Hidden');
+		});
+		expect(host.querySelector('video')).toBeNull();
 	});
 });
 
@@ -1169,7 +1232,7 @@ describe('the audio-only bar keeps one shape', () => {
 
 		expect(after.length).toBe(before.length);
 		/* Repeat first, then the step pair, as on every player bar. */
-		expect(before.slice(0, 2)).toEqual(['Play through', 'Previous']);
+		expect(before.slice(0, 2)).toEqual(['Repeat all', 'Previous']);
 		expect(after[1]).toBe('Nothing before this (dimmed)');
 		expect([after[0], ...after.slice(2)]).toEqual([before[0], ...before.slice(2)]);
 	});
@@ -1179,14 +1242,14 @@ describe('the audio-only bar keeps one shape', () => {
 		   it reads and writes `dwell.mode`, the answer a picture's drawer and the full-size player
 		   read too. */
 		await bar();
-		const control = button('Play through') as HTMLButtonElement;
+		const control = button('Repeat all') as HTMLButtonElement;
 		expect(control.disabled).toBe(false);
 
 		control.click();
 		flushSync();
 
 		expect(dwell.mode).toBe('loop_one');
-		expect(button('Repeat this')).not.toBeNull();
+		expect(button('Repeat one')).not.toBeNull();
 		dwell.mode = 'loop_all';
 	});
 
@@ -1284,7 +1347,7 @@ describe('the corner at the end of a clip', () => {
 	});
 });
 
-describe('a picture in the corner under Play through', () => {
+describe('a picture in the corner under Repeat all', () => {
 	const PICTURE = (id: string) => ({ id, runs: false });
 
 	beforeEach(() => {
@@ -1340,5 +1403,91 @@ describe('a picture in the corner under Play through', () => {
 		await vi.advanceTimersByTimeAsync(PICTURE_SECONDS * 1000 * 3);
 		await turns();
 		expect(mini.asset?.id, 'a picture stepped to by a press moved on by itself').toBe('asset-2');
+	});
+});
+
+/* On Theater the Audio player stands at one end of the wall's bar, condensed, and is back in its own
+   place everywhere else and wherever the wall draws no bar. */
+describe('the Audio player on Theater', () => {
+	const FOOT = { centre: 1000, below: 40, barWide: 600, barTall: 64, spare: 900 };
+
+	async function onTheBar() {
+		await show({ id: 'asset-1', mediaType: 'video' });
+		const video = host.querySelector('video');
+		button('Open audio player')?.click();
+		flushSync();
+		return { video, section: () => host.querySelector('section.mini') as HTMLElement };
+	}
+
+	beforeEach(() => {
+		pageAt.path = '/theater';
+		beside.foot = FOOT;
+	});
+
+	afterEach(() => {
+		pageAt.path = '/browse';
+		beside.foot = null;
+		rememberTheaterAudioEnd('left');
+	});
+
+	it('stands condensed at the left end of the bar, the same player still playing', async () => {
+		const { video, section } = await onTheBar();
+		expect(section().classList.contains('beside')).toBe(true);
+		expect(section().hasAttribute('data-beside-bar')).toBe(true);
+		expect(section().querySelector('.bar-timeline'), 'the full strip is drawn too').toBeNull();
+		expect(button('Move to the right end')).not.toBeNull();
+		expect(button('Pause') ?? button('Play')).not.toBeNull();
+		expect(button('Close')).not.toBeNull();
+		expect(host.querySelector('video'), 'the sound stopped with the picture').toBe(video);
+		expect(beside.wide, 'the bar was not told the room it takes').toBe(section().offsetWidth);
+	});
+
+	it('goes to the other end on a press, and that end is remembered', async () => {
+		const { section } = await onTheBar();
+		button('Move to the right end')?.click();
+		flushSync();
+		expect(theaterAudioEnd()).toBe('right');
+		expect(vi.mocked(api.put)).toHaveBeenCalledWith('/settings/interface', {
+			body: { state: { 'theater.audio_side': 'right' } }
+		});
+		expect(section().style.getPropertyValue('--side')).toBe('1');
+		expect(button('Move to the left end')).not.toBeNull();
+	});
+
+	it('leaves its picture and the ways up out where the wall cannot spare the room', async () => {
+		beside.foot = { ...FOOT, spare: 300 };
+		const { video, section } = await onTheBar();
+		expect(section().classList.contains('tight')).toBe(true);
+		const parts = section().querySelector('.beside-parts') as HTMLElement;
+		expect(parts.querySelector('[aria-label="Open mini player"]')).toBeNull();
+		expect(parts.querySelector('[aria-label="Back to full size"]')).toBeNull();
+		expect(button('Close')).not.toBeNull();
+		expect(host.querySelector('video'), 'the sound stopped with the picture').toBe(video);
+	});
+
+	it('is back in its own place off Theater', async () => {
+		pageAt.path = '/browse';
+		const { section } = await onTheBar();
+		expect(section().classList.contains('beside')).toBe(false);
+		expect(section().querySelector('.bar-timeline')).not.toBeNull();
+		expect(button('Move to the right end')).toBeNull();
+	});
+
+	it('is back in its own place where the wall draws no bar', async () => {
+		beside.foot = { ...FOOT, barWide: 0 };
+		const { section } = await onTheBar();
+		expect(section().classList.contains('beside')).toBe(false);
+		expect(beside.wide, 'the bar keeps room for nothing').toBe(0);
+	});
+
+	it('is placed beside the bar by its ends, never over it, and fades with the bar', () => {
+		const source = panelSource();
+		expect(source).toMatch(
+			/var\(--wall-centre, 50%\) \+ var\(--side, -1\) \* \(var\(--bar-wide, 0px\) \+ var\(--space-3\)\) \/ 2 -\s+var\(--beside-wide, 0px\) \/ 2/
+		);
+		expect(source).toMatch(/\.mini\.bar\.beside\.quiet \{\s*opacity: 0;/);
+		expect(source).toMatch(
+			/:global\(:root\[data-motion='reduce'\]\) \.mini\.bar\.beside,[^{]*\{\s*transition: none;/
+		);
 	});
 });

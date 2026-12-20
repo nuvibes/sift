@@ -10,16 +10,19 @@ import { flushSync, mount, unmount } from 'svelte';
 import EnrichmentMarks from './EnrichmentMarks.svelte';
 import marksSource from './EnrichmentMarks.svelte?raw';
 import headerSource from './EntityAbout.svelte?raw';
-import heartSource from '$lib/components/common/Heart.svelte?raw';
+import { readFileSync } from 'node:fs';
 import ratingSource from '$lib/components/common/RatingChip.svelte?raw';
 import generated from '$lib/generated/icon-codepoints.json';
 
 /** The character the icon font draws for one glyph name, which is what `Icon` renders. */
 const codepoints = generated as Record<string, string>;
 
+/* The heart's box is the shared press's; read off the disk, since `?raw` CSS comes back empty. */
+const appCss = readFileSync('src/app.css', 'utf8');
+
 /** The value one rule of a stylesheet gives one property, or null where the rule does not. */
 function declared(source: string, selector: string, property: string): string | null {
-	const style = source.slice(source.indexOf('<style>'));
+	const style = source.includes('<style>') ? source.slice(source.indexOf('<style>')) : source;
 	const at = style.indexOf(`${selector} {`);
 	if (at === -1) return null;
 	const body = style.slice(at, style.indexOf('}', at));
@@ -41,7 +44,7 @@ afterEach(() => {
 });
 
 it("gives a padded mark the heart's box and the star's box, to the token", () => {
-	const heart = declared(heartSource, '.heart', 'padding');
+	const heart = declared(appCss, 'button:is(.btn, .heart).mark-press', 'padding');
 	expect(heart).toBe('var(--space-1) var(--space-2)');
 	expect(declared(marksSource, '.padded .mark', 'padding')).toBe(heart);
 	expect(ratingSource).toContain(`padding: ${heart};`);

@@ -25,6 +25,7 @@ from sift.kernel.attention import ATTENTION_SECONDS, Attention, elapsed_seconds
 from sift.kernel.changes import About
 from sift.kernel.config import Settings
 from sift.kernel.jobs import JobContext, JobQueue, JobState, WorkerPool, register_handler
+from sift.testing.eventually import EVENTUALLY_SECONDS
 from sift.testing.logs import uncached_log
 
 #: The module's own reading, kept before the suite's fixture swaps it for a stand-in.
@@ -479,7 +480,9 @@ class _Held:
             self.active -= 1
 
 
-async def _until(predicate: Callable[[], bool], *, give_up_after: float = 5.0) -> None:
+async def _until(
+    predicate: Callable[[], bool], *, give_up_after: float = EVENTUALLY_SECONDS
+) -> None:
     deadline = time.monotonic() + give_up_after
     while time.monotonic() < deadline:
         if predicate():
@@ -528,7 +531,7 @@ async def test_the_pool_follows_the_reading_and_the_press_and_finishes_every_tas
         reader.press(full=False)
         await _until(lambda: pool.concurrency == 2)
         held.release.set()
-        deadline = time.monotonic() + 10
+        deadline = time.monotonic() + EVENTUALLY_SECONDS
         while time.monotonic() < deadline:
             counts = await job_queue.counts()
             if not counts.get("queued") and not counts.get("running"):
@@ -593,12 +596,11 @@ async def test_a_press_takes_effect_immediately_not_at_the_next_reconfigure(
     await pool.start()
     try:
         await _until(lambda: held.active == 2)
-        started = time.monotonic()
+        # Both well inside the minute: only the press's wake can move the pool.
         reader.press(full=True)
-        await _until(lambda: pool.concurrency == 4, give_up_after=1.0)
-        assert time.monotonic() - started < 0.1
+        await _until(lambda: pool.concurrency == 4)
         reader.press(full=False)
-        await _until(lambda: pool.concurrency == 2, give_up_after=1.0)
+        await _until(lambda: pool.concurrency == 2)
     finally:
         held.release.set()
         await pool.stop()
@@ -614,13 +616,12 @@ async def test_work_arriving_is_claimed_now_not_at_the_next_poll(job_queue: JobQ
     pool = WorkerPool(job_queue, concurrency=2, poll_interval=60.0, watchdog=False)
     await pool.start()
     try:
-        await asyncio.sleep(0.05)  # both workers find nothing and go idle for a minute
+        # Both workers find nothing and go idle for a minute.
+        await _until(lambda: pool._waking.idle_workers == 2)
         await job_queue.enqueue("probe", {"asset_id": "a0"})
-        started = time.monotonic()
         pool.work_arrived()
-        await _until(lambda: held.active == 1, give_up_after=1.0)
-        # Well under the minute's poll; a loaded runner takes longer than a tenth to get there.
-        assert time.monotonic() - started < 1.0
+        # Well inside the minute's poll: only the wake can have claimed it.
+        await _until(lambda: held.active == 1)
     finally:
         held.release.set()
         await pool.stop()

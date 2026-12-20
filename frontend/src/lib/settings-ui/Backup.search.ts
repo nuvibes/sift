@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /* The Backup pane's words, and what somebody can type to find them. */
 import { counted } from '$lib/entity/entity-counts';
+import { size } from '$lib/library/facts';
 import type { Searchable } from './search';
 
 export const COPY = {
@@ -58,6 +59,31 @@ export const COPY = {
 			`${name} is deleted permanently, because the backup folder's drive has no Recycle Bin.`,
 		confirm: 'Delete backup'
 	},
+	/** Which automatic backups the figures keep, and what lowering one would delete first. */
+	kept: {
+		name: 'Backups kept now',
+		/* Why each is kept: a word beside its day, never a colour alone. Strongest first. */
+		reasons: {
+			by_hand: 'Saved by you',
+			month: 'Monthly',
+			week: 'Weekly',
+			day: 'Daily',
+			newest: 'Newest'
+		} as Record<string, string>,
+		none: 'There are no automatic backups in the backup folder yet.',
+		unreadable:
+			"Sift can't read the backup folder right now, so it can't say what these figures would delete. Nothing was saved.",
+		going: (n: number, bytes: number) =>
+			`${counted(n)} older ${n === 1 ? 'backup' : 'backups'} would be deleted \u{2014} ${size(bytes) ?? ''}`,
+		says: 'Nothing is deleted until you press Delete, and backups you saved yourself stay.',
+		delete: (n: number) => `Delete ${counted(n)} ${n === 1 ? 'backup' : 'backups'}`,
+		deleteLabel: (n: number) => `Delete ${counted(n)} older ${n === 1 ? 'backup' : 'backups'}`,
+		cancel: 'Cancel',
+		more: (n: number) => `Show ${counted(n)} more`,
+		fewer: 'Show fewer',
+		deleted: (n: number, bytes: number) =>
+			`Deleted ${counted(n)} older ${n === 1 ? 'backup' : 'backups'}, ${size(bytes) ?? ''} in all.`
+	},
 	restore: {
 		name: 'Restore from a backup',
 		row: 'A backup file',
@@ -79,6 +105,7 @@ export const COPY = {
 		byHand:
 			"This copy of Sift was started by hand, so it can't restart itself on another library. Open the library the way this copy was started.",
 		starting: (name: string) => `Sift is starting on ${name}\u2026`,
+		checking: (name: string) => `Sift is checking ${name} after an update\u2026`,
 		open: 'Open',
 		marks: {
 			current: 'Open right now',
@@ -105,7 +132,8 @@ export const COPY = {
 			begin: 'Delete\u2026',
 			ask: (name: string) => `Delete ${name}?`,
 			says: (name: string) =>
-				`${name} goes to the Recycle Bin, with its database, the faces you confirmed, the covers you uploaded and every picture Sift made for it. The media files it shows you are yours, and they stay exactly where they are.`,
+				`${name} goes to the Recycle Bin with everything Sift keeps for it, and your media files stay where they are.`,
+			more: "That's its database, the faces you confirmed, the covers you uploaded and every picture Sift created for it.",
 			typeLabel: (name: string) => `Type ${name} to delete it`,
 			confirm: 'Delete library',
 			done: (name: string) => `${name} is in the Recycle Bin. You can put it back from there.`,
@@ -119,6 +147,14 @@ export const COPY = {
 		create: 'Create and open',
 		createdHelp: 'It starts empty, with you as its admin and the same password.',
 		createdIn: 'Created in ',
+		/** Where a new library is kept: the libraries folder unless another is chosen. */
+		where: {
+			label: 'Where to keep it',
+			help: 'Choose a folder on the computer running Sift for the next library you create.',
+			default: 'In the libraries folder',
+			reset: 'Use the libraries folder',
+			title: 'Choose where to keep the new library'
+		},
 		chooseFile: 'Choose a database file\u2026',
 		chooseSays:
 			"A library's own sift.sqlite3 opens where it is. Any other Sift database, such as a backup, is copied into a new library folder beside it, named after the file. The file itself isn't changed.",
@@ -299,6 +335,13 @@ export const SEARCHABLE: Searchable[] = [
 		keywords: 'new create make add empty fresh another second library start over'
 	},
 	{
+		name: COPY.switcher.where.label,
+		key: 'general.new_library_folder',
+		section: 'general',
+		help: COPY.switcher.where.help,
+		keywords: 'new library folder where place drive location keep store create elsewhere'
+	},
+	{
 		name: COPY.switcher.duplicate.name,
 		key: 'general.duplicate',
 		section: 'general',
@@ -323,7 +366,14 @@ export const SEARCHABLE: Searchable[] = [
 		key: 'backup.automatic',
 		section: 'backup',
 		keywords:
-			'automatic backups schedule when how often time of day rotate keep how many every day week'
+			'automatic backups schedule when how often time of day rotate keep how many every day week month daily weekly monthly retention grandfather father son older'
+	},
+	{
+		name: COPY.kept.name,
+		key: 'backup.kept',
+		section: 'backup',
+		keywords:
+			'kept backups which why daily weekly monthly newest delete older prune clean up free space size'
 	},
 	{
 		name: COPY.switcher.importLibrary,

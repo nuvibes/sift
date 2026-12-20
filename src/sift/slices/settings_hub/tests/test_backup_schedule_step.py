@@ -18,8 +18,8 @@ BEFORE = 12
 OLD = "backup.schedule"
 DAYS = "backup.every_days"
 WHEN = "tasks.backup.when"
-#: A neighbour on the same table, which the step must not touch.
-KEPT = "backup.keep"
+#: A neighbour on the same table, which no step touches.
+KEPT = "download.remember"
 #: The rows this step can write or must leave alone. A later step that seeds a key of its own
 #: runs in the same upgrade and is that step's test to read, not this one's.
 READ = (OLD, DAYS, WHEN, KEPT)

@@ -130,18 +130,16 @@ class _ScanPass:
 
     async def stopped_answering(self, directory: Path) -> None:
         base = self.root_abs / self.answers_for
-        quiet = (await asyncio.to_thread(_quiet_from, base, directory)).relative_to(self.root_abs)
+        try:
+            found = await lanes.read(directory, lambda: _quiet_from(base, directory))
+        except lanes.StoppedAnswering:
+            # Its storage answers nothing at all: the folder is the most that can be said.
+            found = directory
+        quiet = found.relative_to(self.root_abs)
         here = ROOT_REL_PATH if quiet == Path() else quiet.as_posix()
         self.went_quiet.add(here)
         self.unjudged.add(subtree_prefix(here))
         log.warning("library.folder_stopped_answering", root_id=self.root_id, whole=self.ended)
-
-    def walked_dirs(self) -> set[str]:
-        # Turned into folder rows once at the end, not per file.
-        walked = {self.prefix + one for one in self.walk.directories}
-        # The starting folder, which `walk.directories` leaves out; the library's own is ".".
-        walked.add("." if self.under == ROOT_REL_PATH else self.under)
-        return walked
 
     async def settle_moved_folders(self) -> None:
         """Settle the folder rows BEFORE anything is taken in, so a renamed folder costs one
@@ -331,7 +329,8 @@ class _ScanPass:
         batch = self.to_probe[:]
         del self.to_probe[:]
         await self.write_unread()
-        payloads = [_probe_payload(self.context, asset_id) for asset_id in batch]
+        # Every file handed out here is new: one already known goes to `to_check`.
+        payloads = [_probe_payload(self.context, asset_id, new=True) for asset_id in batch]
         await self.context.enqueue_children(PROBE, payloads, priority=self.context.job.priority)
 
     async def index_arrivals(self) -> None:
@@ -369,6 +368,8 @@ class _ScanPass:
                     self.opened += verdict.reads
             except UnansweredFolder as quiet:
                 await self.stopped_answering(quiet.directory)
+            except lanes.StoppedAnswering as quiet:
+                await self.stopped_answering(quiet.path.parent)
             self.seen.update(claimed)
             self.finished += 1
             if verdict.reads:

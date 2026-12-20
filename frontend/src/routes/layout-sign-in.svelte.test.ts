@@ -127,11 +127,13 @@ it('asks the settings, the benchmark and the live mark once each after a sign-in
 	await settle(40);
 	/* The window coming back to the front asks who this is again. */
 	window.dispatchEvent(new Event('focus'));
+	const once = ['/api/settings', '/api/performance/benchmark', '/api/live', '/api/jobs'];
+	await vi.waitFor(() => expect(asked).toEqual(expect.arrayContaining(once)));
 	await settle(40);
 
 	const counts = new Map<string, number>();
 	for (const path of asked) counts.set(path, (counts.get(path) ?? 0) + 1);
-	for (const path of ['/api/settings', '/api/performance/benchmark', '/api/live', '/api/jobs']) {
+	for (const path of once) {
 		expect(counts.get(path), path).toBe(1);
 	}
 	/* Nothing at all is asked twice, the focus's own question included. */

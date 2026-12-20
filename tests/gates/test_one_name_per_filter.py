@@ -135,8 +135,8 @@ def test_the_facet_panel_offers_dimensions_that_exist() -> None:
     knows, by token or any spelling, is held to the language's label; one it does not know
     (`linked`, `cover`, `mine`) has nothing to agree with.
     """
-    # `facet-labels.ts`, which the filter chip reads too. `assert listed` catches the list moving.
-    source = (FRONTEND / "lib" / "components" / "shell" / "facet-labels.ts").read_text()
+    # `filter-types.ts`, which the filter chip reads too. `assert listed` catches the list moving.
+    source = (FRONTEND / "lib" / "components" / "shell" / "filter-types.ts").read_text()
     listed = _PANEL_ENTRY.findall(source)
     assert listed, "the facet list could not be read"
 

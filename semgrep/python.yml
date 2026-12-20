@@ -87,6 +87,7 @@ rules:
         # readers, the judged statements.
         - src/sift/kernel/db_base.py
         - src/sift/kernel/db_boot.py
+        - src/sift/kernel/db_functions.py
         - src/sift/kernel/db_statistics.py
         - src/sift/kernel/db_capabilities.py
         - src/sift/kernel/db_hooks.py

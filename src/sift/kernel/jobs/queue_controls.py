@@ -103,14 +103,15 @@ UPDATE jobs
        claimed_by = NULL,
        heartbeat_at = NULL,
        updated_at = ?
- WHERE id = ? AND state IN ('failed', 'canceled')
+ WHERE id = ? AND state IN ('failed', 'canceled') AND max_attempts > 0
 RETURNING id, parent_id
 """
 
+# A row allowed no attempt (`record_settled`) ran inside a request and is never put back.
 # What a retry of every failure takes. `failed` only, deliberately: a cancelled job was stopped by
 # somebody on purpose, and sweeping those back into the queue would undo a decision rather than
 # recover from a fault.
-_RETRY_ALL_FAILED = "SELECT id FROM jobs WHERE state = 'failed'"
+_RETRY_ALL_FAILED = "SELECT id FROM jobs WHERE state = 'failed' AND max_attempts > 0"
 
 # The same for work somebody STOPPED: a separate statement, so retrying failures can never sweep a
 # deliberate cancel back in.

@@ -23,6 +23,8 @@ import { toasts } from '$lib/shell/toasts.svelte';
 import { vault } from '$lib/shell/vault.svelte';
 import { addedToFilter, type FilterField } from '$lib/search/add-to-filter';
 import { filesWallSearch } from '$lib/shell/navigation.svelte';
+import { setKeptFromSwaps, type RefusalSubject } from '$lib/components/swap/swap';
+import { SwapStanding } from '$lib/components/swap/kept-out.svelte';
 import type { EntityVerbHandlers } from './verbs';
 
 /**
@@ -34,6 +36,13 @@ const FILTERED_AS: Partial<Record<EntityKind, FilterField>> = {
 	tag: 'tags',
 	site: 'sites',
 	collection: 'collections'
+};
+
+/** What swaps call each kind that can be kept out of them. */
+const SWAPPED_AS: Partial<Record<EntityKind, RefusalSubject>> = {
+	person: 'person',
+	site: 'site',
+	tag: 'tag'
 };
 
 /** The word one of these kinds is spelled with in an address. */
@@ -74,9 +83,7 @@ interface KindFacts {
 	mergeable: MergeableKind | null;
 	/** What a delete takes with it, in the words each wall's own confirmation already used. */
 	consequence: (rows: WallRow[]) => string;
-	/**
-	 * The word the share and hide routes call it, or null; Share, Visibility and Hide follow it.
-	 */
+	/** The word the share and hide routes call it, or null; Share and Hide follow it. */
 	reach: ShareableType | null;
 	/** The longest name the server takes for this kind (a tag's is 64, the others 120). */
 	nameLimit: number;
@@ -182,6 +189,14 @@ export const KIND_FACTS: Record<EntityKind, KindFacts> = {
 	}
 };
 
+/** What a refused rename says, on a wall or on the thing's own page: a 409 is a name in use,
+ * perhaps in another capitalisation. */
+export function renameRefusal(one: string, wanted: string, error: unknown): string {
+	return error instanceof ApiError && error.status === 409
+		? `There's already a ${one} called "${wanted}"`
+		: "That name couldn't be saved";
+}
+
 /** Renaming sends the name alone; a tag's goes through the tag store. */
 async function writeName(
 	kind: EntityKind,
@@ -243,10 +258,6 @@ export class WallVerbs {
 	sharing = $state<ShareTarget[]>([]);
 	shareOpen = $state(false);
 
-	/** What the reach report is open on. One thing, never a list. See the verb. */
-	reaching = $state<ShareTarget | null>(null);
-	reachOpen = $state(false);
-
 	/** What is about to be deleted, held so the sentence can name it after the menu has gone. */
 	confirming = $state<WallRow[]>([]);
 	confirmOpen = $state(false);
@@ -284,7 +295,7 @@ export class WallVerbs {
 			.filter((row): row is WallRow => row !== undefined);
 	}
 
-	/** What the Sharing and Visibility panels are open on, named once for both. */
+	/** What the Sharing and Hidden panels are open on, named once for both. */
 	targetsOf(ids: string[]): ShareTarget[] {
 		const type = this.facts.reach;
 		// A kind with no sharing of its own has nothing for either panel to be open on.
@@ -348,10 +359,9 @@ export class WallVerbs {
 			rename: (ids) => this.askToRename(ids),
 			remove: (ids) => this.askToDelete(ids)
 		};
-		/* Sharing, the reach report and Hidden, where the kind has them. */
+		/* Sharing and Hidden, where the kind has them. */
 		if (facts.reach) {
 			handlers.share = (ids) => this.askToShare(ids);
-			handlers.visibility = (ids) => this.reachOf(ids);
 			handlers.hide = (ids, wanted) => void this.hideAll(ids, wanted);
 		}
 		const tagPick = this.tagPick;
@@ -401,6 +411,25 @@ export class WallVerbs {
 				several: true
 			};
 		}
+		const swapped = SWAPPED_AS[this.#around.kind()];
+		if (swapped) {
+			const standing = this.swapStanding(swapped);
+			handlers.keepFromSwaps = (ids, kept) => {
+				const each = ids.map((id) =>
+					setKeptFromSwaps(swapped, id, kept).then(
+						(state) => {
+							standing.mark(state);
+							return true;
+						},
+						() => false
+					)
+				);
+				lettingGoOn(
+					Promise.all(each).then((went) => went.every(Boolean)),
+					letGo
+				);
+			};
+		}
 		if (facts.mergeable) handlers.merge = (ids) => this.askToMerge(ids);
 		if (this.#around.pins) handlers.pin = (ids, wanted) => void this.pinAll(ids, wanted);
 		return handlers;
@@ -413,6 +442,20 @@ export class WallVerbs {
 		const held = this.#standing.get(subject) ?? new EntityEnrichment(subject);
 		this.#standing.set(subject, held);
 		return held;
+	}
+
+	#swaps = new Map<RefusalSubject, SwapStanding>();
+
+	swapStanding(subject: RefusalSubject): SwapStanding {
+		const held = this.#swaps.get(subject) ?? new SwapStanding(subject);
+		this.#swaps.set(subject, held);
+		return held;
+	}
+
+	/** Whether every one of these is kept out of swaps, for the Don't swap row; asks as it reads. */
+	keptFromSwaps(ids: string[]): boolean {
+		const swapped = SWAPPED_AS[this.#around.kind()];
+		return swapped ? this.swapStanding(swapped).allKeptOut(ids) : false;
 	}
 
 	// --- the flows ----------------------------------------------------------------------------
@@ -445,24 +488,13 @@ export class WallVerbs {
 			this.#around.changed();
 		} catch (error) {
 			putBack();
-			// 409: the name is taken, perhaps in another capitalisation.
-			toasts.show(
-				error instanceof ApiError && error.status === 409
-					? `There's already a ${facts.one} called "${wanted}"`
-					: "That name couldn't be saved",
-				{ tone: 'error' }
-			);
+			toasts.show(renameRefusal(facts.one, wanted, error), { tone: 'error' });
 		}
 	}
 
 	askToShare(ids: string[]): void {
 		this.sharing = this.targetsOf(ids);
 		if (this.sharing.length > 0) this.shareOpen = true;
-	}
-
-	reachOf(ids: string[]): void {
-		this.reaching = this.targetsOf(ids)[0] ?? null;
-		if (this.reaching) this.reachOpen = true;
 	}
 
 	/** Every pick reaches the merge sheet by id, held here or not, so the merge is not reversed. */

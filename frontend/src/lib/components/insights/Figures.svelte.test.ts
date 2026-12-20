@@ -178,6 +178,11 @@ describe('what a figure counts', () => {
 		expect(words(bubble())).toContain(INSIGHTS_WORDS.defines);
 		expect(words(bubble())).toContain('One for each view outside Theater.');
 		expect(document.querySelector('[role="dialog"]'), 'a panel opened').toBeNull();
+		press?.closest('.wrap')?.dispatchEvent(new PointerEvent('pointerleave'));
+		flushSync();
+		expect(words(bubble()), 'the pointer leaving let go').toContain(
+			'One for each view outside Theater.'
+		);
 		press?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
 		flushSync();
 		await vi.waitFor(() => expect(bubble()).toBeNull());

@@ -403,26 +403,12 @@
 	});
 
 	async function showRow(pointer: string) {
-		const isIt = (item: { id: string; job_id: string | null }) =>
-			item.id === pointer || item.job_id === pointer;
 		/* Everything that could hide the row is put back BEFORE the read, and in the queue
 		   itself rather than by way of the address: the address effect below runs after this
 		   one, so a read asked here with the old tab still set would be answered for the wrong
-		   tab. */
-		if (
-			!queue.items.some(isIt) ||
-			queue.filter !== 'all' ||
-			queue.search ||
-			queue.siteNames.length > 0
-		) {
-			queue.filter = 'all';
-			queue.search = '';
-			queue.siteNames = [];
-			queue.offset = 0;
-			typed = '';
-			await queue.refresh();
-		}
-		const found = queue.items.find(isIt);
+		   tab. The queue also turns to the page that holds the row. */
+		typed = '';
+		const found = await queue.turnTo(pointer);
 		if (!found) return;
 		const id = found.id;
 		selection.clear();
@@ -612,7 +598,7 @@
 
 	{#if queue.total === 0}
 		<Empty scope="page" icon="download" title="Nothing downloading">
-			Paste a link to download it. Sift finds who posted it and adds the file to their Username.
+			Paste a link, and Sift downloads it and files it under the Username who posted it.
 			{#if familiar.length > 0 && alsoWorks > 0}
 				<br />
 				Works with {familiar.map((site) => site.name).join(', ')} and {counted(alsoWorks)} more.

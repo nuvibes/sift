@@ -1212,3 +1212,17 @@ async def test_a_library_at_content_version_25_loses_the_index_over_the_unmeasur
         assert "ix_assets_still_unmeasured" not in {
             str(row[0]) for row in await connection.execute_fetchall(listed)
         }
+
+
+async def test_a_library_at_content_version_40_gains_when_a_copy_was_last_played(
+    temp_db: Database, content_store: ContentStore
+) -> None:
+    """The step adds the column to a library made before it, and leaves one that has it alone."""
+    _ = content_store
+    async with temp_db.write() as connection:
+        await connection.execute("DROP INDEX IF EXISTS ix_derivatives_copies")
+        await connection.execute("ALTER TABLE derivatives DROP COLUMN played_at")
+        await schema.initialize_content(connection, on_disk=40)
+        columns = await connection.execute_fetchall("PRAGMA table_info(derivatives)")
+        assert "played_at" in {str(row[1]) for row in columns}
+        await schema.initialize_content(connection, on_disk=40)

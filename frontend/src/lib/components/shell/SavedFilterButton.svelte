@@ -25,11 +25,22 @@
 		onedit?: (kept: SavedSearch) => void;
 		onrename?: (kept: SavedSearch) => void;
 		onremove?: (kept: SavedSearch) => void;
+		/** Open this page with it, or stop. */
+		onopenwith?: (kept: SavedSearch) => void;
 		/** A write against this one is in flight. See `KeptPill.busy`, which is what draws it. */
 		busy?: boolean;
 	}
 
-	let { kept, onapply, onupdate, onedit, onrename, onremove, busy = false }: Props = $props();
+	let {
+		kept,
+		onapply,
+		onupdate,
+		onedit,
+		onrename,
+		onremove,
+		onopenwith,
+		busy = false
+	}: Props = $props();
 
 	const parts = $derived(partsOf(kept.query));
 
@@ -71,6 +82,19 @@
 				group: 'change',
 				singleOnly: true,
 				run: () => onupdate(kept)
+			});
+		}
+		if (onopenwith) {
+			rows.push({
+				id: 'opens-with',
+				label: kept.opens_with
+					? "Don't open this page with this filter"
+					: 'Open this page with this filter',
+				icon: 'flag',
+				filled: kept.opens_with,
+				group: 'keep',
+				singleOnly: true,
+				run: () => onopenwith(kept)
 			});
 		}
 		if (onremove) {

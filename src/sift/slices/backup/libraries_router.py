@@ -68,7 +68,7 @@ def _refusal(error: LibraryError | BackupError) -> HTTPException:
     elif isinstance(error, Busy):
         code = status.HTTP_409_CONFLICT
     else:
-        code = status.HTTP_422_UNPROCESSABLE_ENTITY
+        code = status.HTTP_422_UNPROCESSABLE_CONTENT
     return HTTPException(code, str(error))
 
 
@@ -156,14 +156,14 @@ async def create_library(
     request: Request,
     admin: Annotated[Viewer, Depends(require_admin)],
 ) -> SwitchView:
-    """Make an empty library in the libraries folder and start Sift on it.
+    """Make an empty library in the libraries folder, or the folder chosen, and start Sift on it.
 
     202: the switch is ARRANGED, not done: the server finishes what it is serving, this reply
     included, and then stops to be started on the new library. The screen waits for a different
     run of the server to answer, as the restart on the Performance screen does.
     """
     try:
-        made = await _service(request).create(body.name, admin)
+        made = await _service(request).create(body.name, admin, place=body.folder)
     except (LibraryError, BackupError) as error:
         raise _refusal(error) from error
     return SwitchView(switching=True, library=made.id)
@@ -193,13 +193,14 @@ async def open_library(
     service = _service(request)
     try:
         called = await service.name_of(body.library)
+        checking = await service.brought_forward(body.library)
         switching = await service.open(body.library, upgrade=body.upgrade)
     except (LibraryError, BackupError) as error:
         raise _refusal(error) from error
     if switching:
         named = {"library": called} if called else {}
         await record_act(part_of(request, DATABASE), admin, "library_opened", device, **named)
-    return SwitchView(switching=switching, library=body.library)
+    return SwitchView(switching=switching, library=body.library, checking=switching and checking)
 
 
 @router.post(
@@ -232,7 +233,9 @@ async def import_library(
         raise _refusal(error) from error
     finally:
         await backup.discard(staged)
-    return SwitchView(switching=True, library=made.id)
+    return SwitchView(
+        switching=True, library=made.id, checking=await service.brought_forward(made.id)
+    )
 
 
 @router.get("/duplicate", response_model=DuplicatePlan)

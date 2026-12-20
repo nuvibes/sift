@@ -36,9 +36,9 @@ def bulk_site(url: str) -> SiteRecord:
         )
     if not record.bulk:
         raise BulkRefused(
-            f"Sift doesn't ask {record.site} for a whole profile. That Site watches for it and "
-            "locks the username instead of refusing the download. Open the posts you want and "
-            "paste those links instead."
+            f"Sift doesn't ask {record.site} for a whole profile, because that Site locks the "
+            "username instead of refusing the download. Open the posts you want and paste those "
+            "links instead."
         )
     if not can_count(record):
         raise BulkRefused(

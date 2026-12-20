@@ -25,6 +25,7 @@ from sift.kernel.attention import Played
 from sift.kernel.config import Settings
 from sift.kernel.ids import new_id
 from sift.kernel.jobs import DEFAULT_PRIORITY, WAITED_ON_PRIORITY
+from sift.kernel.mp4 import NEEDS_REPAIR_BYTES
 from sift.kernel.wiring import QUEUE, part_of_app
 from sift.slices.player import policy, tuning
 from sift.slices.player.tests.conftest import (
@@ -48,11 +49,26 @@ pytestmark = [pytest.mark.integration]
 _ROUTES = importlib.import_module("sift.slices.player.router")
 _HLS = importlib.import_module("sift.slices.player.router_hls")
 
-#: From measurement, and not from a guess. The worst *streamable* file measured (HEVC
-#: 10-bit 1080p at 60 fps on two cores) took 1.68 s, and 2.5 s adds about 50% headroom to cover
-#: the gap between a throttled fast core and a genuinely modest one. Deliberately not the 4-core
-#: number (0.93 s), which would fail on the hardware this is supposed to run on.
-FIRST_SEGMENT_BUDGET_SECONDS = 2.5
+_SERVICE = importlib.import_module("sift.slices.player.service")
+
+
+@pytest.fixture
+def renders(monkeypatch: pytest.MonkeyPatch) -> list[list[str]]:
+    """Every segment command the service builds, in order; ffmpeg still runs each one."""
+    made: list[list[str]] = []
+    real = _SERVICE.segment_args
+
+    def recorded(spec: object, *, settings: Settings) -> list[str]:
+        argv: list[str] = real(spec, settings=settings)
+        made.append(argv)
+        return argv
+
+    monkeypatch.setattr(_SERVICE, "segment_args", recorded)
+    return made
+
+
+def _option(argv: list[str], name: str) -> str:
+    return argv[argv.index(name) + 1]
 
 
 def _plan(
@@ -386,6 +402,27 @@ def test_the_plan_is_carried_all_the_way_to_the_segment(
     assert 'URI="' in body and f"route={route}" in body.split('URI="')[1].split('"')[0]
 
 
+def test_a_segment_is_asked_for_in_the_share_of_the_user_asking(
+    client: TestClient, library: Library, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from sift.slices.player.service import PlayerService, SegmentUnavailable
+
+    asked: list[str] = []
+
+    async def refuses(self: object, asset: object, *, index: int, plan: object, who: str) -> None:
+        asked.append(who)
+        raise SegmentUnavailable("not built in this test")
+
+    monkeypatch.setattr(PlayerService, "segment", refuses)
+    sign_in(client)
+    me = client.get("/api/auth/me").json()["id"]
+
+    answer = client.get(f"/api/assets/{library.id_of('hevc_mkv')}/hls/0.m4s")
+
+    assert answer.status_code == 503
+    assert asked == [me]
+
+
 def test_segments_declare_the_duration_they_actually_contain(
     client: TestClient, library: Library
 ) -> None:
@@ -540,31 +577,28 @@ def test_a_segment_read_is_heard_as_playing(
     assert played.seconds_since() == 0.0
 
 
-def test_the_first_segment_arrives_inside_the_measured_budget(
-    client: TestClient, library: Library
+def test_the_first_segment_decodes_one_segment_and_not_the_file(
+    client: TestClient, library: Library, renders: list[list[str]]
 ) -> None:
-    """The startup-latency promise.
+    """The startup-latency promise, held by its cause rather than by this machine's clock.
 
-    2.5 s, covering the worst streamable file measured plus headroom for real modest
-    hardware. The fixture here is far smaller than that corpus, so this has enormous margin
-    in practice: what it guards against is a regression that makes startup pathological, such as
-    the `-ss` ordering mistake below or an accidental full-file decode.
+    Startup turns pathological when segment zero decodes more than its own length, such as the
+    whole file; one run of ffmpeg bounded to one segment costs the same on a file of any length.
     """
     sign_in(client)
     asset_id = library.id_of("hevc")
 
-    started = time.monotonic()
     response = client.get(f"/api/assets/{asset_id}/hls/0{tuning.SEGMENT_SUFFIX}")
-    elapsed = time.monotonic() - started
 
     assert response.status_code == 200
-    assert elapsed < FIRST_SEGMENT_BUDGET_SECONDS, (
-        f"the first segment took {elapsed:.2f}s against a {FIRST_SEGMENT_BUDGET_SECONDS}s budget"
-    )
+    assert len(renders) == 1, "one run of ffmpeg for one segment"
+    _, length = policy.segment_bounds(0, CLIP_SECONDS * 1000)
+    assert length < CLIP_SECONDS, "the fixture must be longer than a segment"
+    assert _option(renders[0], "-t") == f"{length:.3f}", "decoded past the first segment"
 
 
 def test_a_second_request_for_the_same_segment_is_served_from_the_cache(
-    client: TestClient, library: Library
+    client: TestClient, library: Library, renders: list[list[str]]
 ) -> None:
     """Which is what makes seeking back cheap.
 
@@ -576,19 +610,17 @@ def test_a_second_request_for_the_same_segment_is_served_from_the_cache(
     url = f"/api/assets/{asset_id}/hls/0{tuning.SEGMENT_SUFFIX}"
 
     first = client.get(url)
-    started = time.monotonic()
     second = client.get(url)
-    cached_time = time.monotonic() - started
 
     assert first.content == second.content
-    assert cached_time < 0.5, "a cache hit should not be re-transcoding"
+    assert len(renders) == 1, "a cache hit should not be re-transcoding"
 
 
 # --- seeking: the silent ten-second mistake ----------------------------------------------
 
 
 def test_seeking_deep_into_a_file_costs_about_what_starting_at_zero_does(
-    client: TestClient, library: Library
+    client: TestClient, library: Library, renders: list[list[str]]
 ) -> None:
     """The regression test for a one-argument mistake.
 
@@ -597,31 +629,24 @@ def test_seeking_deep_into_a_file_costs_about_what_starting_at_zero_does(
     checks the output would ever notice, and the wrong order costs several times the right one
     at 5% into a 30-minute file, growing linearly from there.
 
-    This asserts the shape of that curve rather than an absolute number: the last segment must cost
-    about what the first one does. Under the wrong ordering it costs proportionally more, and on a
-    long file it costs minutes.
+    So this reads the command the last segment was cut with: the seek sits before the input and
+    the decode is one segment long, which is what keeps its cost flat in the offset.
     """
     sign_in(client)
     asset_id = library.id_of("hevc")
     last = policy.segment_count(CLIP_SECONDS * 1000) - 1
     assert last >= 2, "the fixture must be long enough for a deep seek to mean anything"
 
-    started = time.monotonic()
     first = client.get(f"/api/assets/{asset_id}/hls/0{tuning.SEGMENT_SUFFIX}")
-    at_zero = time.monotonic() - started
-
-    started = time.monotonic()
     deep = client.get(f"/api/assets/{asset_id}/hls/{last}{tuning.SEGMENT_SUFFIX}")
-    at_depth = time.monotonic() - started
 
     assert first.status_code == 200
     assert deep.status_code == 200
-    # A generous factor: what is being caught is linear-in-offset growth, not a small difference.
-    # The floor stops a fast machine's timing noise from failing it.
-    assert at_depth < max(at_zero * 4, 1.5), (
-        f"seeking to the end took {at_depth:.2f}s against {at_zero:.2f}s at the start: "
-        "this is what `-ss` after `-i` looks like"
-    )
+    start, length = policy.segment_bounds(last, CLIP_SECONDS * 1000)
+    argv = renders[-1]
+    assert _option(argv, "-ss") == f"{start:.3f}"
+    assert argv.index("-ss") < argv.index("-i"), "this is what `-ss` after `-i` looks like"
+    assert _option(argv, "-t") == f"{length:.3f}"
 
 
 def test_a_mid_file_segment_holds_the_video_from_that_point(
@@ -708,6 +733,46 @@ def test_a_repaired_matroska_file_is_planned_from_the_copy_that_will_be_sent(
     assert plan["route"] == "remux"
     assert str(plan["url"]).endswith("/stream")
     assert plan["copy_kind"] == "repackaged"
+
+
+def test_a_file_that_stutters_asks_for_its_repaired_copy_when_it_is_first_played(
+    idle_workers: None, client: TestClient, library: Library
+) -> None:
+    """The copy is created on the first play, not ahead of it; a second play asks for no second."""
+    sign_in(client)
+    asset_id = library.id_of("hevc")
+    write(
+        db_path(client),
+        [("UPDATE assets SET interleave_gap = ? WHERE id = ?", (NEEDS_REPAIR_BYTES, asset_id))],
+    )
+
+    _plan(client, asset_id, MODERN)
+    _plan(client, asset_id, MODERN)
+
+    rows = read(
+        db_path(client),
+        "SELECT json_extract(payload, '$.because') AS because FROM jobs WHERE type = 'remux'"
+        " AND state IN ('queued','running') AND json_extract(payload, '$.asset_id') = ?",
+        (asset_id,),
+    )
+    assert [row["because"] for row in rows] == ["interleave"]
+
+
+def test_playing_a_copy_stamps_when_it_was_played(client: TestClient, library: Library) -> None:
+    """What keeps a copy somebody plays from being deleted as one nobody plays."""
+    sign_in(client)
+    asset_id = library.id_of("hevc_mkv")
+    _install_repair(client, asset_id, b"the plan never opens this")
+    before = int(time.time())
+
+    _plan(client, asset_id, NO_MATROSKA)
+
+    (row,) = read(
+        db_path(client),
+        "SELECT played_at FROM derivatives WHERE asset_id = ? AND kind = 'remux'",
+        (asset_id,),
+    )
+    assert row["played_at"] is not None and row["played_at"] >= before
 
 
 def test_a_copy_is_named_only_when_it_is_what_plays(client: TestClient, library: Library) -> None:

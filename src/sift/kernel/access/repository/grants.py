@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 from sift.kernel.access.sites import SITE_REACH
-from sift.kernel.access.viewer import ObjectType
 from sift.kernel.access.visibility_verdict import (
     ITEM_BITS,
     LOGICAL_BITS,
@@ -220,74 +219,6 @@ SELECT g.subject_user_id, u.username, g.effect,
     TOUCHING=TOUCHING_ASSETS,
 )
 
-#: The six kinds of thing whose reach is explained through the files under them.
-ENTITY_REACH_KINDS = frozenset(
-    {
-        ObjectType.TAG,
-        ObjectType.PERSON,
-        ObjectType.COLLECTION,
-        ObjectType.PHOTO_SET,
-        ObjectType.SITE,
-        ObjectType.SONG,
-    }
-)
-
-#: How many of an entity's files are looked at to work out why it is reachable; the answer says
-#: whether that was all.
-ENTITY_REACH_CEILING = 200
-
-#: The files under one entity one user can reach, a page of them, driven from the membership.
-#: Ordered by id.
-_FILES_UNDER_ENTITY_FOR_USER = splice(
-    """
-SELECT m.asset_id FROM asset_tags m
-  JOIN viewer_assets v ON v.asset_id = m.asset_id AND v.user_id = :subject
- WHERE :object_type = 'tag' AND m.tag_id = :object_id
-UNION
-SELECT m.asset_id FROM asset_people m
-  JOIN viewer_assets v ON v.asset_id = m.asset_id AND v.user_id = :subject
- WHERE :object_type = 'person' AND m.person_id = :object_id
-UNION
-SELECT m.asset_id FROM collection_items m
-  JOIN viewer_assets v ON v.asset_id = m.asset_id AND v.user_id = :subject
- WHERE :object_type = 'collection' AND m.collection_id = :object_id
-UNION
-SELECT m.asset_id FROM photo_set_items m
-  JOIN viewer_assets v ON v.asset_id = m.asset_id AND v.user_id = :subject
- WHERE :object_type = 'photo_set' AND m.photo_set_id = :object_id
-UNION
-SELECT m.asset_id FROM song_files m
-  JOIN viewer_assets v ON v.asset_id = m.asset_id AND v.user_id = :subject
- WHERE :object_type = 'song' AND m.song_id = :object_id
-UNION
-SELECT m.asset_id FROM asset_usernames m
-  JOIN usernames ac ON ac.id = m.username_id
-  JOIN ({{SITE_REACH}}) reach ON reach.site_id = ac.site_id
-  JOIN viewer_assets v ON v.asset_id = m.asset_id AND v.user_id = :subject
- WHERE :object_type = 'site' AND reach.ancestor_id = :object_id
- ORDER BY 1
- LIMIT :ceiling
-""",
-    SITE_REACH=SITE_REACH,
-)
-
-#: Why those files are reachable, one row per reason. Shares only: every file here is one the user
-#: sees.
-_REACH_THROUGH_FILES = splice(
-    """
-WITH RECURSIVE
-{{TOUCHING}}
-SELECT t.object_type AS source_type, t.object_id AS source_id, t.name AS source_name,
-       COUNT(DISTINCT t.asset_id) AS files
-  FROM acl_grants g
-  JOIN touching t ON t.object_type = g.object_type AND t.object_id IS g.object_id
- WHERE g.subject_user_id = :subject AND g.effect = 'share'
- GROUP BY t.object_type, t.object_id, t.name
- ORDER BY files DESC, t.object_type, t.name
-""",
-    TOUCHING=TOUCHING_ASSETS,
-)
-
 #: The grants that reach something that is not a file: its own, the global one, and for a site the
 #: networks above it. The type is compared, never interpolated.
 _GRANT_SOURCES_FOR_OBJECT = splice(
@@ -479,52 +410,6 @@ SELECT 'song', sg.id, sg.name, 1
   FROM songs sg JOIN song_user_state h ON h.song_id = sg.id
  WHERE :object_type = 'song' AND sg.id = :object_id
    AND h.user_id = :viewer AND h.hidden = 1
-""",
-    SITE_REACH=SITE_REACH,
-)
-
-#: Who can see this, one row per user, read off the stored verdict so it agrees with each user's
-#: next request. EXISTS per arm; a disabled user's flag rides along. Ordered by id.
-_REACH_OF_OBJECT = splice(
-    """
-SELECT u.id AS user_id, u.username, u.role, u.disabled,
-       CASE WHEN u.disabled = 1 THEN 0 WHEN
-         EXISTS (SELECT 1 FROM viewer_assets v
-                  WHERE :object_type = 'item'
-                    AND v.user_id = u.id AND v.asset_id = :object_id)
-      OR EXISTS (SELECT 1 FROM asset_tags m
-                  JOIN viewer_assets v ON v.asset_id = m.asset_id AND v.user_id = u.id
-                 WHERE :object_type = 'tag' AND m.tag_id = :object_id)
-      OR EXISTS (SELECT 1 FROM asset_people m
-                  JOIN viewer_assets v ON v.asset_id = m.asset_id AND v.user_id = u.id
-                 WHERE :object_type = 'person' AND m.person_id = :object_id)
-      OR EXISTS (SELECT 1 FROM collection_items m
-                  JOIN viewer_assets v ON v.asset_id = m.asset_id AND v.user_id = u.id
-                 WHERE :object_type = 'collection' AND m.collection_id = :object_id)
-      OR EXISTS (SELECT 1 FROM photo_set_items m
-                  JOIN viewer_assets v ON v.asset_id = m.asset_id AND v.user_id = u.id
-                 WHERE :object_type = 'photo_set' AND m.photo_set_id = :object_id)
-      OR EXISTS (SELECT 1 FROM song_files m
-                  JOIN viewer_assets v ON v.asset_id = m.asset_id AND v.user_id = u.id
-                 WHERE :object_type = 'song' AND m.song_id = :object_id)
-      OR EXISTS (SELECT 1 FROM asset_usernames m
-                  JOIN usernames ac ON ac.id = m.username_id
-                  JOIN ({{SITE_REACH}}) reach ON reach.site_id = ac.site_id
-                  JOIN viewer_assets v ON v.asset_id = m.asset_id AND v.user_id = u.id
-                 WHERE :object_type = 'site' AND reach.ancestor_id = :object_id)
-      OR EXISTS (SELECT 1 FROM asset_locations l
-                  JOIN folder_ancestry fa ON fa.folder_id = l.folder_id
-                                         AND fa.ancestor_id = :object_id
-                  JOIN viewer_assets v ON v.asset_id = l.asset_id AND v.user_id = u.id
-                 WHERE :object_type = 'folder')
-      OR EXISTS (SELECT 1 FROM asset_locations l
-                  JOIN viewer_assets v ON v.asset_id = l.asset_id AND v.user_id = u.id
-                 WHERE :object_type = 'root' AND l.root_id = :object_id)
-      OR EXISTS (SELECT 1 FROM viewer_assets v
-                  WHERE :object_type = 'global' AND v.user_id = u.id)
-       THEN 1 ELSE 0 END AS sees
-  FROM users u
- ORDER BY u.id
 """,
     SITE_REACH=SITE_REACH,
 )

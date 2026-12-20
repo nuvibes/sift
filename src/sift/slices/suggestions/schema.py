@@ -7,7 +7,7 @@ from __future__ import annotations
 from sift.kernel.db import Connection, register_schema_initializer
 
 COMPONENT = "suggestions"
-VERSION = 11
+VERSION = 12
 
 # `kind` is person, site (a shared filename word) or username; a NULL `group_id` means no face.
 _CREATE_CLAIMS = """
@@ -95,6 +95,14 @@ _INDEXES = (
 )
 
 
+#: Who a row names, read by an index: a person or a Site let go is asked of it, and its delete
+#: checks it.
+POINTER_INDEXES = (
+    "CREATE INDEX IF NOT EXISTS ix_folder_claims_person ON folder_claims(person_id)",
+    "CREATE INDEX IF NOT EXISTS ix_folder_refusals_person ON folder_refusals(person_id)",
+)
+
+
 async def initialize(connection: Connection, on_disk: int) -> None:
     if on_disk < 1:
         for statement in (
@@ -109,6 +117,9 @@ async def initialize(connection: Connection, on_disk: int) -> None:
             await connection.execute(statement)
     if on_disk < 11:
         await connection.execute(_CREATE_FOLDER_REFUSALS)
+    if on_disk < 12:
+        for statement in POINTER_INDEXES:
+            await connection.execute(statement)
 
 
 # SQLite resolves a foreign key's parent when a row is written, so no dependency is declared.

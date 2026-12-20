@@ -79,6 +79,17 @@ class Recording:
         self.agains.append(again)
         return self.status
 
+    #: The files already looked at under the settings a scan would run under.
+    looked_at: frozenset[str] = frozenset()
+    #: What each `wants_a_look` was asked, in order: file, depth, run.
+    asked_wanted: list[tuple[str, Depth | None, str | None]] = field(default_factory=list)
+
+    async def wants_a_look(
+        self, asset_id: str, *, depth: Depth | None = None, run: str | None = None
+    ) -> bool:
+        self.asked_wanted.append((asset_id, depth, run))
+        return asset_id not in self.looked_at
+
     #: Whether each scan was told it was a press ("look again"), in order. Beside `asked` for the
     #: reason `runs` is.
     agains: list[bool] = field(default_factory=list)
@@ -277,6 +288,22 @@ async def test_scanning_one_file_runs_it_and_reports_it_finished() -> None:
 
     assert service.asked == [("scan", ("asset-1", None))]
     assert context.progress == 1.0
+
+
+@pytest.mark.parametrize(("payload", "scanned"), [({}, False), ({AGAIN: True}, True)])
+async def test_a_queued_scan_of_a_file_already_looked_at_is_not_done_again_unless_pressed(
+    payload: dict[str, Any], scanned: bool
+) -> None:
+    """Another scan, or the sweep run twice, looked at it since it was queued; a press looks."""
+    service = Recording(looked_at=frozenset({"asset-1"}), status=ScanStatus.NONE_IDENTIFIED)
+    context = Context(payload={"asset_id": "asset-1", "depth": "deep", "run": "r", **payload})
+
+    await face_jobs.scan(context, service=service)  # type: ignore[arg-type]
+
+    assert service.asked == ([("scan", ("asset-1", Depth.DEEP))] if scanned else [])
+    assert service.asked_wanted == ([] if scanned else [("asset-1", Depth.DEEP, "r")])
+    assert context.progress == 1.0
+    assert bool(context.queue.queued) is scanned
 
 
 @dataclass

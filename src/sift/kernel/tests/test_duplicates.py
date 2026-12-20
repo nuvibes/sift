@@ -5,9 +5,6 @@ assets have nothing to compare, and a missing location frees no space."""
 from __future__ import annotations
 
 import asyncio
-import itertools
-import time
-from typing import Any
 
 import pytest
 
@@ -17,6 +14,7 @@ from sift.kernel.content.identity import LocationStatus
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
 from sift.kernel.paging import MAX_PAGE_SIZE
+from sift.testing.loop_free import answered_while
 
 pytestmark = pytest.mark.unit
 
@@ -172,30 +170,14 @@ async def test_the_fingerprints_are_made_off_the_loop(
     read would hold every page and video while "Similar to this" or a duplicate pass asked for
     them."""
     await add_asset(db, "probed")
-    make = duplicates._fingerprints_of
+    heard: list[bool] = []
+    made = answered_while(duplicates._fingerprints_of, asyncio.get_running_loop(), heard)
+    monkeypatch.setattr(duplicates, "_fingerprints_of", made)
 
-    def slow(rows: Any) -> Any:
-        time.sleep(0.3)
-        return make(rows)
+    found = await reads.fingerprints()
 
-    monkeypatch.setattr(duplicates, "_fingerprints_of", slow)
-    ticks: list[float] = []
-
-    async def tick() -> None:
-        while True:
-            ticks.append(time.perf_counter())
-            await asyncio.sleep(0.005)
-
-    ticker = asyncio.create_task(tick())
-    await asyncio.sleep(0.02)
-    try:
-        found = await reads.fingerprints()
-        await asyncio.sleep(0.02)
-    finally:
-        ticker.cancel()
     assert [row.asset_id for row in found] == ["probed"]
-    longest = max(later - earlier for earlier, later in itertools.pairwise(ticks))
-    assert longest < 0.15, f"the loop was held for {longest:.3f} s making the fingerprints"
+    assert heard == [True], "the loop was held making the fingerprints"
 
 
 async def test_an_image_keeps_its_null_videohash(db: Database, reads: DuplicateReads) -> None:

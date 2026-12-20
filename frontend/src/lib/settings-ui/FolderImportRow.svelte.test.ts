@@ -16,6 +16,7 @@ vi.mock('$lib/api/client', async (actual) => ({
 import FolderImportRow from './FolderImportRow.svelte';
 import { ApiError } from '$lib/api/client';
 import { endedWith, folderImport } from '$lib/people/folder-import.svelte';
+import { PICK_A_FOLDER } from '$lib/library/picker.svelte';
 
 let drawn: Record<string, unknown> | null = null;
 let rows: Record<string, unknown>[] = [];
@@ -72,6 +73,18 @@ function pressOf(host: HTMLElement): HTMLButtonElement {
 	return button;
 }
 
+/** In the app: the row's press opens the one folder sheet, and its Explorer press the dialog. */
+async function chooseInTheApp(host: HTMLElement): Promise<void> {
+	pressOf(host).click();
+	await settle();
+	const explorer = [...document.querySelectorAll('button')].find((one) =>
+		one.textContent?.includes('Choose in Explorer')
+	);
+	if (!explorer) throw new Error('no Explorer press in the sheet');
+	explorer.click();
+	await settle();
+}
+
 async function settle(): Promise<void> {
 	for (let turn = 0; turn < 6; turn += 1) await tick();
 	flushSync();
@@ -93,8 +106,7 @@ it('sends only the path the desktop dialog chose and follows the task it answers
 	(window as { sift?: unknown }).sift = { chooseFolder: vi.fn().mockResolvedValue('D:\\Gallery') };
 	const host = draw();
 
-	pressOf(host).click();
-	await settle();
+	await chooseInTheApp(host);
 
 	expect(calls.post).toHaveBeenCalledWith('/library/grants', { body: { path: 'D:\\Gallery' } });
 	expect(calls.post).toHaveBeenCalledWith('/faces/references/folder/path', {
@@ -115,8 +127,7 @@ it('sends only the path the desktop dialog chose and follows the task it answers
 it("says the task's report on the row when it ends", async () => {
 	(window as { sift?: unknown }).sift = { chooseFolder: vi.fn().mockResolvedValue('D:\\Gallery') };
 	const host = draw();
-	pressOf(host).click();
-	await settle();
+	await chooseInTheApp(host);
 
 	rows = [row('done', { progress: 1, note: 'Kept 12 faces from 3 people.' })];
 	await vi.advanceTimersByTimeAsync(2100);
@@ -130,8 +141,7 @@ it("says the task's report on the row when it ends", async () => {
 it('folds the files under each count of the report, as many as the report says', async () => {
 	(window as { sift?: unknown }).sift = { chooseFolder: vi.fn().mockResolvedValue('D:\\Gallery') };
 	const host = draw();
-	pressOf(host).click();
-	await settle();
+	await chooseInTheApp(host);
 	const said = 'Kept 0 faces from 2 people. 3 photos left out: 2 with no face in it, 1 too small.';
 	const left = {
 		left_out: [
@@ -141,8 +151,7 @@ it('folds the files under each count of the report, as many as the report says',
 				files: ['Bryn Calloway/a.jpg', 'Elina Sorrel/b.jpg']
 			},
 			{ reason: 'too_small', words: 'too small', files: ['Bryn Calloway/c.jpg'] }
-		],
-		near_copies: []
+		]
 	};
 	const reads = calls.get.getMockImplementation();
 	calls.get.mockImplementation(async (path: string, ...rest: unknown[]) =>
@@ -168,8 +177,7 @@ it('folds the files under each count of the report, as many as the report says',
 it('draws no fold when the files cannot be read', async () => {
 	(window as { sift?: unknown }).sift = { chooseFolder: vi.fn().mockResolvedValue('D:\\Gallery') };
 	const host = draw();
-	pressOf(host).click();
-	await settle();
+	await chooseInTheApp(host);
 	const reads = calls.get.getMockImplementation();
 	calls.get.mockImplementation(async (path: string, ...rest: unknown[]) => {
 		if (path.endsWith('/left-out')) throw new Error('offline');
@@ -201,8 +209,7 @@ it("wears the import's upload glyph on the press that sends a folder from this d
 it('cancels the task from the row, and says what a cancel keeps', async () => {
 	(window as { sift?: unknown }).sift = { chooseFolder: vi.fn().mockResolvedValue('D:\\Gallery') };
 	const host = draw();
-	pressOf(host).click();
-	await settle();
+	await chooseInTheApp(host);
 	expect(host.textContent).toContain('Canceling keeps every face already imported.');
 
 	pressOf(host).click();
@@ -229,8 +236,7 @@ it("shows a refused folder in the server's words and follows nothing", async () 
 	});
 	const host = draw();
 
-	pressOf(host).click();
-	await settle();
+	await chooseInTheApp(host);
 
 	expect(folderImport.jobId).toBeNull();
 	expect(host.textContent).toContain("Sift hasn't been given that folder.");
@@ -243,7 +249,7 @@ it('opens the folders Sift has in a browser, with a way to send a folder from th
 	await settle();
 
 	expect(calls.post).not.toHaveBeenCalled();
-	expect(document.body.textContent).toContain('Folders Sift has');
+	expect(document.body.textContent).toContain('Folders Sift already has');
 	expect(document.body.querySelector('input[webkitdirectory]')).not.toBeNull();
 	expect(document.body.textContent).toContain('Every photo is sent to Sift first');
 });
@@ -280,22 +286,38 @@ it('says a failed task in its own words and a cap in the words the server chose'
 async function openTheSheet(host: HTMLElement): Promise<HTMLFormElement> {
 	pressOf(host).click();
 	await settle();
-	const form = document.body.querySelector<HTMLFormElement>('form.folder-import');
+	const form = document.body.querySelector<HTMLFormElement>('form.folder-sheet');
 	if (!form) throw new Error('the folder sheet did not open');
 	return form;
 }
 
-it('refuses Import this folder on the list of folders Sift has, and says to click into one first', async () => {
+it('keeps Import this folder grey on the list of folders Sift has, and says what it waits for', async () => {
+	calls.get.mockImplementation(async (path: string) => {
+		if (path === '/jobs') return { jobs: rows, total: rows.length };
+		if (path === '/library/browse') {
+			const gallery = { name: 'Gallery', path: 'D:\\Gallery' };
+			return { path: '', entries: [gallery], breadcrumb: [], file_count: 0 };
+		}
+		return { grants: [] };
+	});
 	const host = draw();
 	const form = await openTheSheet(host);
+	const use = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
 
+	expect(use.disabled).toBe(true);
+	expect(form.textContent).toContain(PICK_A_FOLDER);
 	form.dispatchEvent(new SubmitEvent('submit', { bubbles: true, cancelable: true }));
 	await settle();
-
-	expect(document.body.querySelector('[role="alert"]')?.textContent).toContain(
-		'Click into a folder first'
-	);
 	expect(calls.post).not.toHaveBeenCalled();
+
+	form.querySelector<HTMLButtonElement>('.entry')!.click();
+	await settle();
+	expect(use.disabled).toBe(false);
+	form.dispatchEvent(new SubmitEvent('submit', { bubbles: true, cancelable: true }));
+	await settle();
+	expect(calls.post).toHaveBeenCalledWith('/faces/references/folder/path', {
+		body: { path: 'D:\\Gallery' }
+	});
 });
 
 it('imports the folder the browser picker stands in, by its path on the machine Sift runs on', async () => {
@@ -329,7 +351,7 @@ it("says it is reading the folder once the device's dialog gives focus back, and
 	window.dispatchEvent(new Event('focus'));
 	await settle();
 	expect(host.querySelector('p.status')?.textContent).toBe('Reading the folder\u2026');
-	expect(document.body.querySelector('form.folder-import [role="status"]')?.textContent).toBe(
+	expect(document.body.querySelector('form.folder-sheet [role="status"]')?.textContent).toBe(
 		'Reading the folder\u2026'
 	);
 
@@ -343,8 +365,7 @@ it("says it is reading the folder once the device's dialog gives focus back, and
 it('says a refused cancel in words that point to Activity', async () => {
 	(window as { sift?: unknown }).sift = { chooseFolder: vi.fn().mockResolvedValue('D:\\Gallery') };
 	const host = draw();
-	pressOf(host).click();
-	await settle();
+	await chooseInTheApp(host);
 	calls.post.mockRejectedValueOnce(new ApiError(500, 'boom', 'no'));
 
 	pressOf(host).click();

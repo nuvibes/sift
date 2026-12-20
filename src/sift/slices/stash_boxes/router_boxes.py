@@ -13,6 +13,7 @@ from sift.kernel.access import Repository, Viewer
 from sift.kernel.covers import SubjectCovers
 from sift.kernel.ledger import Actor, Object
 from sift.slices.auth import csrf_protect, master_key, require_admin
+from sift.slices.stash_boxes.configured import AddressRefused
 from sift.slices.stash_boxes.models import (
     AddBox,
     BoxList,
@@ -72,14 +73,17 @@ async def add_box(
     viewer: Annotated[Viewer, Depends(require_admin)],
 ) -> BoxResponse:
     """Configure a stash-box. The key is sealed on the way in and never comes back out."""
-    box_id = await service.add(
-        name=body.name,
-        endpoint=body.endpoint,
-        api_key=body.api_key,
-        master_key=_needs_a_key(key) if body.api_key else None,
-        route=body.route,
-        requests_per_minute=body.requests_per_minute,
-    )
+    try:
+        box_id = await service.add(
+            name=body.name,
+            endpoint=body.endpoint,
+            api_key=body.api_key,
+            master_key=_needs_a_key(key) if body.api_key else None,
+            route=body.route,
+            requests_per_minute=body.requests_per_minute,
+        )
+    except AddressRefused as refused:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(refused)) from None
     for one in await service.boxes():
         if one.id == box_id:
             return BoxResponse(**asdict(one))

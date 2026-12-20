@@ -58,6 +58,9 @@ export const COPY = {
 		now: 'Switch now',
 		nowHelp:
 			"Smart Search uses the new models from now on. Files they haven't described yet wait to be described, like new files.",
+		nowSays:
+			"Smart Search uses the new models from now on. The old descriptions are deleted, so there's no going back.",
+		nowMore: "Files they haven't described yet wait to be described, like new files.",
 		stop: 'Stop and delete',
 		stopHelp:
 			'Stops describing and deletes what the new models made. Smart Search keeps the models it uses now.',
@@ -140,7 +143,7 @@ export function switchProgress(going: SemanticSwitch): { fraction: number | null
 /** The pass has walked its last and files Smart Search finds now are still not described with
  * the new models: Sift never switches past them by itself. */
 export function switchHeldBack(files: number): string {
-	return `${counted(files)} ${files === 1 ? 'file' : 'files'} Smart Search finds now couldn't be described with the new models \u2014 they may be on a drive that isn't connected. Switch now to use the new models anyway; those files are described once they can be opened.`;
+	return `${counted(files)} ${files === 1 ? 'file' : 'files'} Smart Search finds now couldn't be described with the new models \u2014 they may be on a drive that isn't connected. Switch now to use the new models anyway, and those files are described once Sift can open them.`;
 }
 
 /** After the switch, while the old descriptions are cleared a little at a time. */

@@ -58,6 +58,9 @@ interface NativeBridge {
 	canReadClipboard(): boolean;
 	/** A link, a picture, or neither; null in a browser, where plain http has no clipboard read. */
 	readClipboard(): Promise<{ text: string; image: string | null } | null>;
+	canWriteClipboard(): boolean;
+	/** A PNG or JPEG onto the clipboard through the app, which no browser rule can refuse. */
+	writeClipboard(picture: Blob): Promise<boolean>;
 	canCaptureWindow(): boolean;
 	/** This window as a PNG, or one area of it in page pixels; a browser cannot read the page. */
 	captureWindow(area: CaptureArea | null): Promise<Blob | null>;
@@ -273,6 +276,7 @@ interface InjectedBridge {
 	onSetupProgress?: (listen: (step: SetupStep) => void) => () => void;
 	setupBack?: () => Promise<Settled>;
 	readClipboard?: () => Promise<{ text: string; image: string | null } | null>;
+	writeClipboard?: (picture: Uint8Array) => Promise<boolean>;
 	captureWindow?: (area: CaptureArea | null) => Promise<Uint8Array | null>;
 	getSharing?: () => Promise<Sharing | null>;
 	setSharing?: (on: boolean) => Promise<Sharing | null>;
@@ -359,6 +363,18 @@ export const bridge: NativeBridge = {
 
 	async readClipboard() {
 		return (await injected()?.readClipboard?.()) ?? null;
+	},
+
+	canWriteClipboard: () => typeof injected()?.writeClipboard === 'function',
+
+	async writeClipboard(picture: Blob) {
+		const write = injected()?.writeClipboard;
+		if (write === undefined) return false;
+		try {
+			return (await write(new Uint8Array(await picture.arrayBuffer()))) === true;
+		} catch {
+			return false;
+		}
 	},
 
 	canCaptureWindow: () => typeof injected()?.captureWindow === 'function',

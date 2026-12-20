@@ -23,7 +23,6 @@ from sift.slices import (
     dedup,
     library_roots,
     music,
-    shoots,
     stash_boxes,
     suggestions,
     tasks,
@@ -122,7 +121,6 @@ _PARTS = {
     "scanning": library_roots.SERVICE,
     "duplicates": dedup.SERVICE,
     "suggesting": suggestions.SERVICE,
-    "shoots": shoots.SERVICE,
     "boxes": stash_boxes.SERVICE,
     "songs": music.LOOKUP_STARTER,
     "backups": backup.SERVICE,
@@ -148,7 +146,7 @@ class _Plans:
 
 @pytest.mark.parametrize(
     "task",
-    ["scan", "duplicates", "suggestions", "shoots", "enrichment", music.LOOKUP_TASK, "backup"],
+    ["scan", "duplicates", "suggestions", "enrichment", music.LOOKUP_TASK, "backup"],
 )
 async def test_a_task_whose_feature_is_not_running_here_says_so_and_plans_nothing(
     task: str,
@@ -316,30 +314,6 @@ async def test_suggestions_names_the_changed_folders_the_viewer_may_see(by_names
         == f"would read 3 folders that changed since it last looked{tail if by_names else ''}"
     )
     assert planned.idle.startswith("has no changed folders" if by_names else "has nothing to do")
-
-
-async def test_find_shoots_refuses_with_nothing_described_and_otherwise_says_what_it_makes() -> (
-    None
-):
-    store = _store(access=_Access(files={"p1", "p2"}), content=_Content(named={"p1": "p1.jpg"}))
-    blank = SimpleNamespace(can_compare=False)
-    refused = await _planners(store, shoots=_Plans(blank))["shoots"](EVERYTHING, VIEWER)
-    assert refused.refusals == (
-        "Nothing has been described for Smart Search yet, so there's nothing to compare.",
-    )
-
-    found = [SimpleNamespace(groups=[SimpleNamespace(asset_ids=["p1", "p2"])])]
-    for automatic, made in ((True, "would make 2 Photo Sets"), (False, "would suggest 2 shoots")):
-        planned_by = SimpleNamespace(
-            can_compare=True, shoots=2, found=found, creators=3, automatic=automatic
-        )
-        planned = await _planners(store, shoots=_Plans(planned_by))["shoots"](EVERYTHING, VIEWER)
-        assert planned.doing.startswith(made) and planned.doing.endswith("of 1 person")
-        assert planned.names == ("p1.jpg",)
-
-    none_found = SimpleNamespace(can_compare=True, shoots=0, found=[], creators=0, automatic=True)
-    idle = await _planners(store, shoots=_Plans(none_found))["shoots"](EVERYTHING, VIEWER)
-    assert idle.names == ()
 
 
 class _Boxes:

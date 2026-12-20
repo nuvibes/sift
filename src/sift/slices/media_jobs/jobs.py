@@ -48,6 +48,7 @@ from sift.slices.media_jobs.job_types import (
     REMUX,
     SPRITE,
     THUMBNAIL,
+    UNPLAYED_COPIES,
     ChosenShape,
     FollowOnJobs,
     FollowOnPayloads,
@@ -79,6 +80,8 @@ from sift.slices.media_jobs.registration import (
     register_handlers,
 )
 from sift.slices.media_jobs.repairs import (
+    UNPLAYED_COPY_DAYS,
+    drop_unplayed_copies,
     remux,
 )
 from sift.slices.media_jobs.shared import (
@@ -130,6 +133,8 @@ __all__ = [
     "STILL_FRACTIONS",
     "STILL_LEVEL_SIZE",
     "THUMBNAIL",
+    "UNPLAYED_COPIES",
+    "UNPLAYED_COPY_DAYS",
     "ChosenShape",
     "FollowOnJobs",
     "FollowOnPayloads",
@@ -143,6 +148,7 @@ __all__ = [
     "Unusable",
     "broken_bytes",
     "build_picture",
+    "drop_unplayed_copies",
     "fingerprint_arrival",
     "fingerprint_one",
     "fingerprint_stash_box",

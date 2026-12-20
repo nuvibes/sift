@@ -15,7 +15,9 @@ const SCHEDULE: ScheduleView = {
 	every_days: 1,
 	at: '03:00',
 	keep: 5,
-	keep_days: 0,
+	daily: 7,
+	weekly: 4,
+	monthly: 6,
 	folder: '/media/nas/backups',
 	beside_sift_data: false,
 	working: null
@@ -215,44 +217,48 @@ describe('saving the schedule', () => {
 	it('reports back what the server stored rather than what was typed', async () => {
 		/* The server is what decides: it may refuse a folder, and the screen has to show the
 		   state that really took rather than the one somebody was in the middle of. */
-		answers({ ok: true, body: { ...SCHEDULE, keep: 3, keep_days: 7 } });
+		answers({ ok: true, body: { ...SCHEDULE, keep: 3, monthly: 12 } });
 		const view = new Backup();
 		view.keep = 99;
-		view.keepDays = 0;
+		view.monthly = 0;
 
 		await view.saveSchedule();
 
 		expect(view.keep).toBe(3);
-		expect(view.keepDays).toBe(7);
+		expect(view.monthly).toBe(12);
 		/* Only what this pane draws: How often and the time of day are the task's rows on Tasks,
 		   and a body without them keeps what is stored there. */
 		const sent = JSON.parse(String(fetchMock.mock.calls[0][1].body));
-		expect(Object.keys(sent).sort()).toEqual(['folder', 'keep', 'keep_days']);
-		expect(sent.keep_days).toBe(0);
+		expect(Object.keys(sent).sort()).toEqual(['daily', 'folder', 'keep', 'monthly', 'weekly']);
+		expect(sent.monthly).toBe(0);
 		// Saved quietly, as every other setting is.
 		expect(view.done).toBeNull();
 	});
 
 	it('saves a rule the moment it changes, each save carrying the values of its own moment', async () => {
+		const nothing = { folder: '', readable: true, kept: [], going: [], going_bytes: 0 };
 		answers(
 			{ ok: true, body: { ...SCHEDULE, keep: 6 } },
 			{ ok: true, body: { backups: [], recycle_bin: false } },
-			{ ok: true, body: { ...SCHEDULE, keep: 6, keep_days: 3 } },
-			{ ok: true, body: { backups: [], recycle_bin: false } }
+			{ ok: true, body: nothing },
+			{ ok: true, body: { ...SCHEDULE, keep: 6, daily: 30 } },
+			{ ok: true, body: { backups: [], recycle_bin: false } },
+			{ ok: true, body: nothing }
 		);
 		const view = new Backup();
 		view.keep = 5;
 
 		const first = view.saveRules({ keep: 6 });
-		const second = view.saveRules({ keepDays: 3 });
+		const second = view.saveRules({ daily: 30 });
 		await Promise.all([first, second]);
 
 		const puts = fetchMock.mock.calls.filter(([, init]) => init?.method === 'PUT');
+		const figures = { weekly: 4, monthly: 6, folder: '' };
 		expect(puts.map(([, init]) => JSON.parse(String(init.body)))).toEqual([
-			{ keep: 6, keep_days: 7, folder: '' },
-			{ keep: 6, keep_days: 3, folder: '' }
+			{ keep: 6, daily: 7, ...figures },
+			{ keep: 6, daily: 30, ...figures }
 		]);
-		expect(view.keepDays).toBe(3);
+		expect(view.daily).toBe(30);
 	});
 
 	it('says the refusal in the server-s words and goes back to what is stored', async () => {
@@ -345,5 +351,81 @@ describe('the backups no rule deletes', () => {
 
 		expect(view.problem).toBe("That backup isn't in the backup folder any more.");
 		expect(view.done).toBeNull();
+	});
+});
+
+describe('lowering a kept figure', () => {
+	const going = [
+		{ name: 'sift-backup-b.zip', taken_at: 1_700_000_000, size_bytes: 300, reason: null },
+		{ name: 'sift-backup-a.zip', taken_at: 1_699_900_000, size_bytes: 200, reason: null }
+	];
+	const preview = { folder: 'D:\\backups', readable: true, kept: [], going, going_bytes: 500 };
+	const methods = () =>
+		fetchMock.mock.calls.map(([url, init]) => `${init?.method ?? 'GET'} ${url}`);
+
+	it('lists what it would delete and saves nothing until the press', async () => {
+		answers({ ok: true, body: preview });
+		const view = new Backup();
+
+		await view.changeFigure('daily', 2);
+
+		expect(view.pending).toEqual({ daily: 2, weekly: 4, monthly: 6, keep: 1 });
+		expect(view.preview?.going).toHaveLength(2);
+		expect(view.daily).toBe(7);
+		expect(methods()).toEqual([expect.stringMatching(/^GET .*\/backup\/kept\?/)]);
+		expect(String(fetchMock.mock.calls[0][0])).toContain('daily=2');
+
+		answers(
+			{ ok: true, body: { ...preview, going: [], going_bytes: 0 } },
+			{ ok: true, body: { ...SCHEDULE } }
+		);
+		await view.deleteListed();
+		const press = fetchMock.mock.calls[1];
+		expect(press[1].method).toBe('POST');
+		expect(JSON.parse(String(press[1].body))).toEqual({
+			daily: 2,
+			weekly: 4,
+			monthly: 6,
+			keep: 1,
+			going: ['sift-backup-b.zip', 'sift-backup-a.zip']
+		});
+		expect(view.pending).toBeNull();
+		expect(view.daily).toBe(2);
+		expect(view.done).toBe('Deleted 2 older backups, 500 B in all.');
+	});
+
+	it('is saved at once when nothing would go', async () => {
+		answers(
+			{ ok: true, body: { ...preview, going: [], going_bytes: 0 } },
+			{ ok: true, body: { ...SCHEDULE, weekly: 1 } }
+		);
+		const view = new Backup();
+
+		await view.changeFigure('weekly', 1);
+
+		expect(view.pending).toBeNull();
+		expect(methods()[1]).toMatch(/^PUT .*\/backup\/schedule/);
+	});
+
+	it('raised, is saved at once without asking what would go', async () => {
+		answers({ ok: true, body: { ...SCHEDULE, monthly: 12 } });
+		const view = new Backup();
+
+		await view.changeFigure('monthly', 12);
+
+		expect(methods()[0]).toMatch(/^PUT .*\/backup\/schedule/);
+		expect(view.pending).toBeNull();
+		expect(view.monthly).toBe(12);
+	});
+
+	it('cancelled, goes back to the saved figures having deleted nothing', async () => {
+		answers({ ok: true, body: preview });
+		const view = new Backup();
+		await view.changeFigure('daily', 1);
+		view.dropPending();
+
+		expect(view.pending).toBeNull();
+		expect(view.preview).toBeNull();
+		expect(methods().every((one) => one.startsWith('GET'))).toBe(true);
 	});
 });

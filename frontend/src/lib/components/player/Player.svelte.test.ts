@@ -6,6 +6,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { pressWithMouse } from '../../../test-setup';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { abLoop } from '$lib/player/loop.svelte';
 import { run } from '$lib/player/run.svelte';
@@ -580,7 +581,7 @@ describe('the keys', () => {
 		// It starts on playing through, so one press is "repeat this one file".
 		press('r');
 		openTray();
-		expect(host.querySelector('[aria-label="Repeat this"]')).not.toBeNull();
+		expect(host.querySelector('[aria-label="Repeat one"]')).not.toBeNull();
 
 		/* From nothing: the marks are one object shared by every player, so whatever is sitting in it
 		   when this starts decides whether the first press is a start or a clear. */
@@ -794,7 +795,7 @@ describe('the grid of controls behind one button', () => {
 			one.getAttribute('aria-label')
 		);
 		expect(transport).toContain('Play');
-		expect(transport, 'Repeat is still on the row').not.toContain('Play through');
+		expect(transport, 'Repeat is still on the row').not.toContain('Repeat all');
 		expect(transport, 'Shuffle is still on the row').not.toContain('Shuffle');
 
 		openTray();
@@ -803,7 +804,7 @@ describe('the grid of controls behind one button', () => {
 			one.getAttribute('aria-label')
 		);
 		const randomize = drawer.indexOf('Nothing here can open a random file');
-		expect(drawer.slice(randomize + 1, randomize + 3)).toEqual(['Play through', 'Shuffle']);
+		expect(drawer.slice(randomize + 1, randomize + 3)).toEqual(['Repeat all', 'Shuffle']);
 	});
 
 	it('leaves the mini player on the row, and the judgement controls off it', async () => {
@@ -924,9 +925,15 @@ describe('the sizes it can be watched at', () => {
 		} as unknown as Awaited<ReturnType<typeof planFor>>);
 	}
 
-	/** The panel, wherever in the document it has been portalled to. */
+	/** The menu, wherever in the document it has been portalled to. */
 	function panel(): HTMLElement | null {
-		return document.querySelector('.popover-panel');
+		return document.querySelector('[role="menu"][aria-label="Quality"]');
+	}
+
+	/** A mouse press on the control, which opens a menu as a hand does. */
+	function openSizes() {
+		pressWithMouse(trigger());
+		flushSync();
 	}
 
 	/** The control the panel opens from. `aria-pressed` on it IS whether the menu is open. */
@@ -935,7 +942,7 @@ describe('the sizes it can be watched at', () => {
 	}
 
 	afterEach(() => {
-		for (const stale of document.querySelectorAll('.popover-panel')) stale.remove();
+		for (const stale of document.querySelectorAll('[role="menu"]')) stale.remove();
 	});
 
 	it('opens beside the button rather than as a second row under the bar', async () => {
@@ -949,8 +956,7 @@ describe('the sizes it can be watched at', () => {
 		openTray();
 
 		expect(panel(), 'open before anything was pressed').toBeNull();
-		(host.querySelector('[aria-label="Quality"]') as HTMLElement).closest('button')!.click();
-		flushSync();
+		openSizes();
 
 		const open = panel();
 		expect(open, 'the sizes never opened').not.toBeNull();
@@ -965,8 +971,7 @@ describe('the sizes it can be watched at', () => {
 		withSizes();
 		await render();
 		openTray();
-		(host.querySelector('[aria-label="Quality"]') as HTMLElement).closest('button')!.click();
-		flushSync();
+		openSizes();
 
 		(host.querySelector('.tray') as HTMLElement).dispatchEvent(
 			new PointerEvent('pointerleave', { bubbles: false })
@@ -987,8 +992,7 @@ describe('the sizes it can be watched at', () => {
 		withSizes();
 		await render();
 		openTray();
-		(host.querySelector('[aria-label="Quality"]') as HTMLElement).closest('button')!.click();
-		flushSync();
+		openSizes();
 
 		const stage = host.querySelector('.stage') as HTMLElement;
 		stage.dispatchEvent(new PointerEvent('pointerleave', { bubbles: false }));
@@ -1017,8 +1021,7 @@ describe('the sizes it can be watched at', () => {
 		withSizes();
 		await render();
 		openTray();
-		(host.querySelector('[aria-label="Quality"]') as HTMLElement).closest('button')!.click();
-		flushSync();
+		openSizes();
 		expect(panel(), 'the sizes never opened').not.toBeNull();
 
 		const stage = host.querySelector('.stage') as HTMLElement;
@@ -1046,8 +1049,7 @@ describe('the sizes it can be watched at', () => {
 		withSizes();
 		await render();
 		openTray();
-		(host.querySelector('[aria-label="Quality"]') as HTMLElement).closest('button')!.click();
-		flushSync();
+		openSizes();
 
 		const stage = host.querySelector('.stage') as HTMLElement;
 		stage.dispatchEvent(new PointerEvent('pointerleave', { bubbles: false }));
@@ -1065,11 +1067,14 @@ describe('the sizes it can be watched at', () => {
 		withSizes();
 		await render();
 		openTray();
-		(host.querySelector('[aria-label="Quality"]') as HTMLElement).closest('button')!.click();
-		flushSync();
+		openSizes();
 
-		const choices = [...(panel()?.querySelectorAll('button') ?? [])] as HTMLButtonElement[];
-		expect(choices.map((one) => one.textContent?.trim())).toEqual([
+		const choices = [
+			...(panel()?.querySelectorAll('[role="menuitemradio"]') ?? [])
+		] as HTMLElement[];
+		// The radio's glyph is a private-use character in the icon font, not a word.
+		const words = (one: HTMLElement) => one.textContent?.replace(/[\uE000-\uF8FF]/g, '').trim();
+		expect(choices.map(words)).toEqual([
 			'Original (2.1 GB)',
 			'720p',
 			// A RUNG'S NAME IS ITS SIZE. The projection the server sends with it is still sent and is
@@ -1078,8 +1083,8 @@ describe('the sizes it can be watched at', () => {
 			'480p'
 		]);
 		// The file's own entry to start with: that is what the plan says is playing.
-		expect(choices[0].getAttribute('aria-pressed')).toBe('true');
-		expect(choices[1].getAttribute('aria-pressed')).toBe('false');
+		expect(choices[0].getAttribute('aria-checked')).toBe('true');
+		expect(choices[1].getAttribute('aria-checked')).toBe('false');
 	});
 });
 
@@ -1088,7 +1093,7 @@ describe('what happens when the clip ends', () => {
 	const endControl = () =>
 		host.querySelector(
 			'.panel [aria-label^="Stop at"], .panel [aria-label^="Repeat"], ' +
-				'.panel [aria-label^="Play through"]'
+				'.panel [aria-label^="Repeat all"]'
 		) as HTMLElement | null;
 
 	const press = () => {
@@ -1103,7 +1108,7 @@ describe('what happens when the clip ends', () => {
 		await render();
 		openTray();
 
-		expect(endControl()?.getAttribute('aria-label')).toBe('Play through');
+		expect(endControl()?.getAttribute('aria-label')).toBe('Repeat all');
 	});
 
 	/*
@@ -1118,14 +1123,14 @@ describe('what happens when the clip ends', () => {
 		openTray();
 
 		press();
-		expect(endControl()?.getAttribute('aria-label')).toBe('Repeat this');
+		expect(endControl()?.getAttribute('aria-label')).toBe('Repeat one');
 		press();
 		expect(endControl()?.getAttribute('aria-label')).toBe('Stop at the end');
 		press();
 		expect(
 			endControl()?.getAttribute('aria-label'),
 			'the third press did not come back round to the answer it started on'
-		).toBe('Play through');
+		).toBe('Repeat all');
 	});
 
 	/*
@@ -1201,24 +1206,24 @@ describe('handing over to the corner', () => {
 
 describe('repeat this, then Shuffle, then the repeat control', () => {
 	/*
-	 * The sequence as it is pressed: Repeat this on a file played in order, Shuffle turned on, then
+	 * The sequence as it is pressed: Repeat one on a file played in order, Shuffle turned on, then
 	 * ONE press, which is Stop at the end (the same arrows, unlit, no glyph of its own). Under
 	 * Shuffle that stops at the end of the SHUFFLED LIST, not of the file,
 	 * so the file's end carries the run on and the walk stops where the list runs out
-	 * (`asset-view.test.ts`). One more press is Play through, which carries it on as well. With
+	 * (`asset-view.test.ts`). One more press is Repeat all, which carries it on as well. With
 	 * Shuffle off again, Stop at the end stops at the file's end.
 	 */
 	const endControl = () =>
 		host.querySelector(
 			'.panel [aria-label^="Stop at"], .panel [aria-label^="Repeat"], ' +
-				'.panel [aria-label^="Play through"]'
+				'.panel [aria-label^="Repeat all"]'
 		) as HTMLElement | null;
 	const pressRepeat = () => {
 		(endControl()?.closest('button') as HTMLElement).click();
 		flushSync();
 	};
 
-	it('carries the run on at the end of the file once the control reads Play through', async () => {
+	it('carries the run on at the end of the file once the control reads Repeat all', async () => {
 		const onplayedthrough = vi.fn();
 		host = document.createElement('div');
 		document.body.append(host);
@@ -1234,7 +1239,7 @@ describe('repeat this, then Shuffle, then the repeat control', () => {
 		};
 
 		pressRepeat();
-		expect(endControl()?.getAttribute('aria-label')).toBe('Repeat this');
+		expect(endControl()?.getAttribute('aria-label')).toBe('Repeat one');
 		ended();
 		expect(onplayedthrough).not.toHaveBeenCalled();
 
@@ -1252,7 +1257,7 @@ describe('repeat this, then Shuffle, then the repeat control', () => {
 		).toHaveBeenCalledTimes(1);
 
 		pressRepeat();
-		expect(endControl()?.getAttribute('aria-label')).toBe('Play through');
+		expect(endControl()?.getAttribute('aria-label')).toBe('Repeat all');
 		ended();
 		expect(onplayedthrough).toHaveBeenCalledTimes(2);
 

@@ -448,11 +448,6 @@ export const LIVE_MATRIX: MatrixRow[] = [
 		why: 'fixed pages'
 	},
 	{ screen: 'dialog/delete', file: 'lib/components/DeleteDialog.svelte', shows: ['record'] },
-	{
-		screen: 'dialog/visibility',
-		file: 'lib/components/VisibilityDialog.svelte',
-		shows: ['record']
-	},
 	{ screen: 'dialog/share', file: 'lib/components/ShareDialog.svelte', shows: ['record'] },
 	{ screen: 'dialog/compress', file: 'lib/components/CompressDialog.svelte', shows: ['record'] },
 	{

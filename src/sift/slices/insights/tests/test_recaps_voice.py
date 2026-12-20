@@ -813,3 +813,18 @@ async def test_a_locked_reader_s_usual_leaves_out_what_is_hidden(world: World) -
     locked = await drawn_day(world, recap, unlocked=False)
     assert unlocked["sift_did"][1].endswith("Your usual Wednesday brings 40.")
     assert locked["sift_did"][1].endswith("Your usual Wednesday brings 10.")
+
+
+def test_a_headline_never_gives_a_length_to_what_was_not_viewed() -> None:
+    """A part with nothing in it is not "under a minute" of anything: the story that would name
+    it gives way to the one about the whole."""
+    only = (
+        kinds_viewed(2 * HOUR, video=2 * HOUR),
+        kinds_viewed(2 * HOUR, image=2 * HOUR),
+        kinds_viewed(2 * HOUR, theater=2 * HOUR),
+    )
+    for figures in only:
+        for period in periods(D) + periods(W):
+            spoken = said_by("headline", period, figures, [], False)
+            assert spoken is not None
+            assert "under a minute" not in text_of(spoken.context), text_of(spoken.context)

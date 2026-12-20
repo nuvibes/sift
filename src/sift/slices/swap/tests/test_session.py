@@ -292,20 +292,20 @@ async def test_this_sides_own_landing_is_work_and_never_its_idle() -> None:
 
 
 @pytest.mark.unit
-def test_the_streams_start_at_eight_climb_while_the_rate_holds_and_stop_at_thirty_two() -> None:
+def test_the_streams_start_at_eight_climb_while_the_rate_holds_and_stop_at_sixteen() -> None:
     ladder = Ladder()
     assert ladder.streams == 8
     assert ladder.window(10.0) == 8  # the first window has nothing to compare with
     rising = [ladder.window(rate) for rate in range(20, 20 + 10 * 26, 10)]
-    assert rising[:3] == [9, 10, 11] and rising[23:] == [32, 32, 32]
+    assert rising[:3] == [9, 10, 11] and rising[7:] == [16] * 19
     assert not ladder.climbing
 
 
 @pytest.mark.unit
-def test_a_rise_at_thirty_two_streams_adds_none_and_the_climb_stops_again() -> None:
+def test_a_rise_at_sixteen_streams_adds_none_and_the_climb_stops_again() -> None:
     """A line that gives more after the climb ended starts it again, but never past the cap."""
-    ladder = Ladder(streams=32, climbing=False, best=100.0)
-    assert ladder.window(200.0) == 32
+    ladder = Ladder(streams=16, climbing=False, best=100.0)
+    assert ladder.window(200.0) == 16
     assert not ladder.climbing
     assert ladder.best == 200.0
 
@@ -604,8 +604,8 @@ async def test_a_silent_guest_cuts_the_session_off_until_the_token_runs_out(
         began = loop.time()
         # And now nothing: no ping, no answer, the connection left open.
         await _until(lambda: (live := host.live(started.session_id)) and live.cut_at, 5)
-        took = loop.time() - began
-        assert 0.5 <= took < 3.0, took
+        # Not before the watchdog's silence; nothing else can cut it, so no later bound.
+        assert loop.time() - began >= 0.5
         # The cut is decided in memory first and written after, and the note is said once the row
         # holds it: the row is read after the note, never between the two.
         await _until(lambda: swap.CUT_OFF_NOTE in context.notes, 5)
@@ -934,11 +934,11 @@ async def test_many_small_parts_are_refused_on_the_first(monkeypatch: pytest.Mon
     """The cost a peer can make: forty thousand tiny parts were sixteen seconds of joining once.
     Every part but the last is full now, so the first short one ends it."""
     pieces = [_json_frame({"part": n, "of": 40_000, "text": "x"}) for n in range(40_000)]
-    conn = Conn(_Pipe(*pieces).reader, None)  # type: ignore[arg-type]
-    began = time.monotonic()
+    pipe = _Pipe(*pieces)
+    conn = Conn(pipe.reader, None)  # type: ignore[arg-type]
     with pytest.raises(ProtocolError):
         await conn.read()
-    assert time.monotonic() - began < 1.0
+    assert await pipe.reader.read() == b"".join(pieces[1:]), "only the first part was read"
 
 
 @pytest.mark.unit

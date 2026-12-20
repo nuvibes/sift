@@ -421,8 +421,10 @@ class FoundStore(PicturesStore):
         )
         return [str(row["asset_id"]) for row in rows]
 
-    async def settled_ids(self, digest: str, *, shape: str = "", density: float = 0.0) -> set[str]:
-        """The files already looked at under this exact tuning, and so not worth looking at again.
+    async def unsettled_among(
+        self, asset_ids: Sequence[str], digest: str, *, shape: str = "", density: float = 0.0
+    ) -> set[str]:
+        """Which of THESE files have not been looked at under this exact tuning, or a fuller one.
 
         `settings_digest` records the tuning a result was produced under. **A pass that did not
         finish is not settled**: it is offered again and resumes. **A file looked at harder is
@@ -432,33 +434,9 @@ class FoundStore(PicturesStore):
         are incomparable. The two code versions are columns compared with `>=`. A null matches
         nothing, so an old row is offered again.
 
-        Written out in four places (here, `unsettled_among`, `lack`, `settled_count`), one per
-        shape of statement; a test asking all four the same question holds them in step.
+        Written out in three places (here, `lack`, `settled_count`), one per shape of statement;
+        a test asking all three the same question holds them in step.
         """
-        rows = await self._db.fetch_all(
-            "SELECT asset_id FROM face_scans WHERE coverage >= 1.0"
-            " AND quality_version IS NOT NULL AND quality_version >= :quality"
-            " AND sampling_version IS NOT NULL AND sampling_version >= :sampling"
-            " AND ("
-            "  settings_digest = :digest"
-            "  OR (settings_shape IS NOT NULL AND settings_shape = :shape"
-            "      AND settings_density IS NOT NULL AND settings_density >= :density)"
-            ")",
-            {
-                "digest": digest,
-                "shape": shape,
-                "density": density,
-                "quality": QUALITY_VERSION,
-                "sampling": FACE_SAMPLING_VERSION,
-            },
-        )
-        return {str(row["asset_id"]) for row in rows}
-
-    async def unsettled_among(
-        self, asset_ids: Sequence[str], digest: str, *, shape: str = "", density: float = 0.0
-    ) -> set[str]:
-        """Which of THESE files have not been looked at under this tuning, or a fuller one: the
-        rule `settled_ids` explains, for a page the Build already holds."""
         if not asset_ids:
             return set()
         wanted = list(asset_ids)
@@ -480,7 +458,7 @@ class FoundStore(PicturesStore):
 
     def lack(self, digest: str, *, shape: str = "", density: float = 0.0) -> Lack:
         """Not looked at under this tuning or a fuller one, as one term of the Build's count: the
-        rule `settled_ids` explains, as a condition on the assets row."""
+        rule `unsettled_among` explains, as a condition on the assets row."""
         return Lack(_LACKS_SCAN, (QUALITY_VERSION, FACE_SAMPLING_VERSION, digest, shape, density))
 
     def never_scanned(self) -> Lack:

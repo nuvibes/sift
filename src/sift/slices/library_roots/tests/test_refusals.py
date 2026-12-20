@@ -21,7 +21,8 @@ from sift.kernel.jobs import (
     register_handler,
 )
 from sift.slices.library_roots import jobs, sweeping, taking_in
-from sift.slices.library_roots.service import LibraryService
+from sift.slices.library_roots.schema import initialize_scan_memory
+from sift.slices.library_roots.service import SKIPPED_COUNT, LibraryService
 from sift.slices.library_roots.tests.conftest import (
     VIDEO_SECONDS,
     RecordingReindexer,
@@ -266,3 +267,34 @@ async def test_a_whole_library_pass_that_is_switched_off_is_not_asked_for_and_th
     )
 
     assert (await job_queue.list(job_type=_SETTLES_INTO, limit=10)).total == 0
+
+
+async def test_the_skipped_count_reads_its_own_index_and_never_the_removed_rows(
+    temp_db: Database,
+) -> None:
+    """Files removed from Sift stay remembered for good, so a count walking the table grows with
+    every removal; the listed rows have an index of their own."""
+    await temp_db.initialize_schema()
+    plan = await temp_db.fetch_all(
+        "EXPLAIN QUERY PLAN " + SKIPPED_COUNT,  # nosemgrep: sift-no-string-built-sql
+        (),
+    )
+
+    assert [row["detail"] for row in plan] == [
+        "SCAN scan_rejections USING COVERING INDEX ix_scan_rejections_listed"
+    ]
+
+
+async def test_a_library_from_before_gains_the_index_of_listed_files_and_the_step_runs_twice(
+    temp_db: Database,
+) -> None:
+    await temp_db.initialize_schema()
+    await temp_db.execute("DROP INDEX ix_scan_rejections_listed")
+    for _ in range(2):
+        async with temp_db.write() as connection:
+            await initialize_scan_memory(connection, on_disk=6)
+
+    found = await temp_db.fetch_all(
+        "SELECT name FROM sqlite_master WHERE name = 'ix_scan_rejections_listed'", ()
+    )
+    assert len(found) == 1

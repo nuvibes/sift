@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import asyncio
 import sqlite3
+from datetime import datetime
 from pathlib import Path
 
 import pytest
@@ -77,6 +78,16 @@ def test_only_sqlites_damage_reads_as_damage() -> None:
     assert is_damage(sqlite3.DatabaseError("file is not a database"))
     assert not is_damage(sqlite3.OperationalError("database is locked"))
     assert not is_damage(RuntimeError("database disk image is malformed"))
+
+
+@pytest.mark.unit
+def test_damage_is_read_from_the_code_whatever_the_words_say() -> None:
+    # 267 is the extended code of a damaged virtual table: 11 in its low byte.
+    damaged, locked = sqlite3.DatabaseError("step failed"), sqlite3.DatabaseError("step failed")
+    damaged.sqlite_errorcode, locked.sqlite_errorcode = 267, 261
+
+    assert is_damage(damaged)
+    assert not is_damage(locked)
 
 
 @pytest.mark.unit
@@ -804,3 +815,27 @@ def test_the_health_reading_says_whether_the_engine_has_the_fix() -> None:
     assert SqliteCapabilities("3.51.3", True, True).wal_reset_fixed
     assert not SqliteCapabilities("3.50.4", True, True).wal_reset_fixed
     assert not SqliteCapabilities("3.51", True, True).wal_reset_fixed
+
+
+# --- the set-aside copy ---------------------------------------------------------------------------
+
+
+def test_only_a_folder_a_repair_named_is_outlived_and_only_by_two_backups(tmp_path: Path) -> None:
+    moment = 1_790_000_000.0
+    outlived = tmp_path / db_repair.set_aside_name(moment)
+    outlived.mkdir()
+    once = tmp_path / db_repair.set_aside_name(moment + 10)
+    once.mkdir()
+    (tmp_path / db_repair.set_aside_name(moment - 1)).write_bytes(b"a file, not a folder")
+    (tmp_path / "damaged-notes").mkdir()
+
+    assert db_repair.outlived_set_asides(tmp_path, [moment + 1, moment + 20]) == [outlived]
+
+
+def test_a_set_aside_name_says_its_moment_with_or_without_its_offset() -> None:
+    moment = 1_790_000_000.0
+    legacy = datetime.fromtimestamp(moment).strftime("damaged-%Y-%m-%d-%H%M%S")
+
+    assert db_repair.set_aside_moment(db_repair.set_aside_name(moment)) == moment
+    assert db_repair.set_aside_moment(legacy) == moment
+    assert db_repair.set_aside_moment("repair-2026-12-20-064000") is None

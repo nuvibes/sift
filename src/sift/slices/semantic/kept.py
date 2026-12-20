@@ -299,17 +299,19 @@ class Kept:
         want: int,
         among: Among | None,
         shown: int | None = None,
+        scoped: bool = False,
     ) -> list[Ranked] | None:
         """The `want` rows nearest `vector` whose file `among` lets through; None until whole.
 
         `shown`, about how many files `among` lets through, sizes one ask over every row so that
         it nearly always fills the page. When it does not, or the viewer sees only a few files,
-        the viewer's files are ranked by themselves: never more than two asks."""
+        the viewer's files are ranked by themselves: never more than two asks. `scoped` ranks
+        them by themselves from the start, so a second ask never says hidden files were nearer."""
         query = np.asarray(vector, dtype=np.float32)
         held = self._held
         files = 0 if held is None else len(held.rows_of)
         share = 1.0 if shown is None else min(1.0, shown / max(files, 1))
-        if among is None or share >= NARROW:
+        if among is None or (share >= NARROW and not scoped):
             asked = want if among is None else math.ceil(want * MARGIN / share)
             ranked = await asyncio.to_thread(self._rank, query, revision, asked, None)
             if ranked is None:

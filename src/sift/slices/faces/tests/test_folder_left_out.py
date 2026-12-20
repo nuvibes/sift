@@ -29,7 +29,7 @@ class _Job(Context):
 
 
 def _reports(root: Path) -> dict[str, PersonReport]:
-    """Two people's folders: every reason once or more, one picture kept and one near copy."""
+    """Two people's folders: every reason once or more, a near copy among them, one kept."""
 
     def person(name: str, *pictures: tuple[str, tuple[Finding, ...]]) -> PersonReport:
         report = PersonReport(name=name, added=1)
@@ -87,6 +87,7 @@ async def test_each_fold_lists_as_many_files_as_the_report_counts(
     folds = {one.reason: one.files for one in answer.left_out}
     assert folds == {
         "no_face": ["Bryn Calloway/a.jpg", "Bryn Calloway/b.jpg", "Elina Sorrel/h.jpg"],
+        "near_duplicate": ["Bryn Calloway/e.jpg"],
         "odd_one_out": ["Bryn Calloway/f.jpg"],
         "turned_away": ["Elina Sorrel/g.jpg"],
         "unreadable": ["Bryn Calloway/c.jpg"],
@@ -94,8 +95,7 @@ async def test_each_fold_lists_as_many_files_as_the_report_counts(
     assert answer.left_out[0].reason == "no_face"
     for one in answer.left_out:
         assert f"{len(one.files)} {one.words}" in said
-    assert answer.near_copies == ["Bryn Calloway/e.jpg"]
-    assert "1 photo kept though almost the same as another." in said
+    assert "1 almost the same as another" in said
 
 
 async def test_a_run_read_again_writes_nothing_twice_and_a_new_import_clears_the_last(

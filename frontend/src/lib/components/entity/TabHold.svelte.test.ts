@@ -150,7 +150,7 @@ describe('the top bar while a wall is held', () => {
 describe('a wall that publishes to the top bar', () => {
 	/* A held wall that published again would take the bar back, and then empty it when it goes. */
 	const guarded =
-		/if \(leaving\(\)\) return;\s*(const chosen = order;\s*)?screenBar\.publish\(mine/;
+		/if \(leaving\(\)\) return;\s*(const chosen = order;\s*)?(const kind = kindOf\(showing\);\s*)?screenBar\.publish\(mine/;
 
 	it('AssetGrid says nothing while it is held', () => {
 		expect(assetGrid).toMatch(guarded);

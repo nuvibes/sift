@@ -137,6 +137,11 @@ class Storage:
 
 def storage_of(path: Path) -> Storage:
     """Which storage a path is on, a mapped letter resolved to its share; local when unknown."""
+    return storage_of_known(path)[0]
+
+
+def storage_of_known(path: Path) -> tuple[Storage, bool]:
+    """`storage_of`, and whether the system said so rather than it being assumed."""
     if _WINDOWS:
         try:
             target = path.resolve()
@@ -145,13 +150,13 @@ def storage_of(path: Path) -> Storage:
         root = _volume_root(target)
         if root is None:
             drive = os.path.splitdrive(str(target))[0]
-            return Storage(key=(drive + os.sep) if drive else os.sep, remote=False)
-        return Storage(key=root, remote=_drive_type(target) == _DRIVE_REMOTE)
+            return Storage(key=(drive + os.sep) if drive else os.sep, remote=False), False
+        return Storage(key=root, remote=_drive_type(target) == _DRIVE_REMOTE), True
 
     mount = _covering_mount(path)
     if mount is None:
-        return Storage(key="/", remote=False)
-    return Storage(key=mount.point, remote=is_remote(path))
+        return Storage(key="/", remote=False), False
+    return Storage(key=mount.point, remote=is_remote(path)), True
 
 
 #: `IOCTL_STORAGE_QUERY_PROPERTY` and its `StorageDeviceSeekPenaltyProperty`.

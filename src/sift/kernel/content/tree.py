@@ -117,9 +117,6 @@ _FOLDER_PLACE = "SELECT root_id, rel_path FROM folders WHERE id = ?"
 #: A folder as a line says it: its path, or its name for the top one.
 _FOLDER_SAID = "SELECT rel_path, name FROM folders WHERE id = ?"
 
-#: The folder of this name directly inside another.
-_FOLDER_NAMED = "SELECT id, root_id, rel_path FROM folders WHERE parent_id = ? AND name = ?"
-
 #: Every folder below one, as a range of paths; `0` is the character after `/`.
 _FOLDERS_INSIDE = (
     "SELECT id, rel_path FROM folders WHERE root_id = ? AND rel_path > ? AND rel_path < ?"
@@ -267,13 +264,6 @@ class TreeReads:
         """A folder as a line says it, or None if gone, on a held connection inside a write."""
         row = await (await connection.execute(_FOLDER_SAID, (folder_id,))).fetchone()
         return None if row is None else str(row["rel_path"]) or str(row["name"])
-
-    async def folder_named(self, parent_id: str, name: str) -> tuple[str, str, str] | None:
-        """The folder called `name` directly in another, as `(id, root_id, rel_path)`, or None."""
-        row = await self._db.fetch_one(_FOLDER_NAMED, (parent_id, name))
-        if row is None:
-            return None
-        return str(row["id"]), str(row["root_id"]), str(row["rel_path"])
 
     async def folders_inside(self, root_id: str, rel_path: str) -> list[tuple[str, str]]:
         """Every folder below `rel_path` at any depth, as `(id, rel_path)`; never the root's."""

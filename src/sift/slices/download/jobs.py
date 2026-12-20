@@ -41,6 +41,7 @@ from sift.kernel.jobs import (
 )
 from sift.kernel.log import get_logger
 from sift.kernel.seams import MakeRoom
+from sift.slices.download import jar
 from sift.slices.download.attempt import _free_bytes as _free_bytes
 from sift.slices.download.attempt import _PauseWanted, attempt
 from sift.slices.download.endings import _animated_webp_message as _animated_webp_message
@@ -96,8 +97,6 @@ from sift.slices.download.url_guard import UrlRejected, check_url
 
 log = get_logger(__name__)
 
-_COOKIE_FILENAME = "cookies.txt"
-
 
 async def _record_login_health(service: DownloadService, url: str, site: str | None) -> None:
     """Tell the saved cookies' row what using them just taught, if anything.
@@ -149,13 +148,11 @@ async def _cookies_for(
         # The key is here but the cookie will not open: the saved cookies are corrupt or were sealed
         # under a different key. Not a wait: it needs replacing.
         raise LoginRequired(
-            f"The cookies saved for {site} could not be read. Add them again in "
+            f"The cookies saved for {site} couldn't be read. Add them again in "
             "Settings > Sites and Tunnels > Cookies."
         )
 
-    cookie_path = workspace / _COOKIE_FILENAME
-    await asyncio.to_thread(cookie_path.write_text, cookie, encoding="utf-8")
-    return cookie_path
+    return await asyncio.to_thread(jar.write, workspace, cookie)
 
 
 #: Set on the payload by the "fetch it anyway" route, and read nowhere else.
@@ -356,20 +353,12 @@ async def _in_workspace(
             if watching is not None and not held:
                 watching.forget(download_id)
     finally:
-        await asyncio.to_thread(_forget_the_jar, workspace)
+        # Off the loop: it reads the disk.
+        await asyncio.to_thread(jar.forget, workspace)
 
 
 #: Where the tool writes: a directory of its own inside the job's workspace.
 _MEDIA_DIRECTORY = "media"
-
-
-def _forget_the_jar(workspace: Path) -> None:
-    """Delete the decrypted cookie file, if this run wrote one. Reads the disk, so it runs off the
-    loop. Missing is the ordinary case: most downloads need no cookies at all."""
-    # Sift's own file: the jar this run decrypted into the job's own workspace, which nobody put
-    # there and nothing indexes. Not a library file, so not the deleter's.
-    # nosemgrep: sift-no-file-removal-outside-delete-trash
-    (workspace / _COOKIE_FILENAME).unlink(missing_ok=True)
 
 
 async def _run(

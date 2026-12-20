@@ -6,10 +6,13 @@
 		place: 'New place',
 		help: 'An empty folder outside every library folder.',
 		choose: 'Choose\u2026',
+		notChosen: 'Not chosen yet',
+		pick: 'Click an empty folder, or open one to choose a folder inside.',
+		use: 'Use this folder',
 		go: 'Change location',
 		cancel: 'Cancel',
 		more:
-			"Who it's shared with, its import answers and its rule go with it; each file keeps its " +
+			"Who it's shared with, its import answers and its rule go with it, and each file keeps its " +
 			'People, tags and History. To undo, change its location back.',
 		started: 'Moving files \u2014 progress is on Tasks.',
 		failed: "Sift couldn't start that. Try again."
@@ -19,11 +22,12 @@
 <script lang="ts">
 	/* Change location for a folder inside a library folder: it becomes a library folder of its
 	   own at the new place, its files moved there by a task. Nothing else about it changes. */
-	import { Button, Field, Problem, TextInput } from '$lib/components/common';
+	import { Button, Field, Problem } from '$lib/components/common';
 	import Modal from '$lib/components/common/Modal.svelte';
 	import MoreAbout from '$lib/components/common/MoreAbout.svelte';
 	import { api, ApiError } from '$lib/api/client';
-	import { bridge } from '$lib/bridge';
+	import PathText from '$lib/components/PathText.svelte';
+	import FolderSheet from './FolderSheet.svelte';
 	import { toasts } from '$lib/shell/toasts.svelte';
 
 	interface Props {
@@ -47,10 +51,8 @@
 		}
 	});
 
-	async function choose() {
-		const chosen = await bridge.chooseFolder();
-		if (chosen !== null) place = chosen;
-	}
+	let sheet = $state<FolderSheet>();
+	let choosing = $state(false);
 
 	async function go() {
 		if (folder === null || !place.trim()) return;
@@ -86,18 +88,24 @@
 				void go();
 			}}
 		>
-			<div class="with-choice">
-				<Field label={NEW_LOCATION_COPY.place} help={NEW_LOCATION_COPY.help}>
-					{#snippet control({ id, describedBy })}
-						<TextInput {id} bind:value={place} {describedBy} autocomplete="off" />
-					{/snippet}
-				</Field>
-				{#if bridge.canChooseFolder()}
-					<Button size="small" icon="folder" onclick={() => void choose()}>
-						{NEW_LOCATION_COPY.choose}
-					</Button>
-				{/if}
-			</div>
+			<Field label={NEW_LOCATION_COPY.place} help={NEW_LOCATION_COPY.help}>
+				{#snippet control({ id, describedBy })}
+					<div class="with-choice">
+						<span class="chosen">
+							{#if place}<PathText path={place} />{:else}{NEW_LOCATION_COPY.notChosen}{/if}
+						</span>
+						<Button
+							{id}
+							aria-describedby={describedBy}
+							size="small"
+							icon="folder"
+							onclick={() => void sheet?.show()}
+						>
+							{NEW_LOCATION_COPY.choose}
+						</Button>
+					</div>
+				{/snippet}
+			</Field>
 			{#if refusal}
 				<Problem message={refusal} />
 			{/if}
@@ -112,6 +120,19 @@
 	{/snippet}
 </Modal>
 
+<!-- An empty folder outside every library folder is usually elsewhere, so the drives come first. -->
+<FolderSheet
+	bind:this={sheet}
+	bind:open={choosing}
+	scope="machine"
+	title={NEW_LOCATION_COPY.place}
+	help={NEW_LOCATION_COPY.pick}
+	use={NEW_LOCATION_COPY.use}
+	onchoose={({ path }) => {
+		place = path;
+	}}
+/>
+
 <style>
 	.place {
 		display: flex;
@@ -120,10 +141,17 @@
 	}
 	.with-choice {
 		display: flex;
-		align-items: flex-end;
+		align-items: center;
 		gap: var(--space-2);
 	}
-	.with-choice > :global(:first-child) {
+	/* The place, as long as it is, cut rather than widening the sheet. */
+	.chosen {
 		flex: 1;
+		min-inline-size: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		font: var(--text-body);
+		color: var(--sift-ink-2);
 	}
 </style>

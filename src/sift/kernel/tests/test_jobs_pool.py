@@ -53,6 +53,7 @@ from sift.kernel.tests.jobs_helpers import (
     noop_handler,
     wait_for_state,
 )
+from sift.testing.eventually import EVENTUALLY_SECONDS
 from sift.testing.fixtures import FakeClock
 
 pytestmark = pytest.mark.usefixtures("clean_handlers")
@@ -90,7 +91,9 @@ class Concurrency:
             self.active -= 1
 
 
-async def wait_until(predicate: Callable[[], bool], *, give_up_after: float = 5.0) -> None:
+async def wait_until(
+    predicate: Callable[[], bool], *, give_up_after: float = EVENTUALLY_SECONDS
+) -> None:
     """Spin until a predicate holds, or fail. The reconfigure is asynchronous (workers spawn and
     claim on the event loop), so the test waits for the effect rather than assuming it is instant."""
     deadline = time.monotonic() + give_up_after
@@ -1731,11 +1734,11 @@ async def test_an_idle_worker_claims_a_row_put_off_when_it_comes_due(job_queue: 
     pool = WorkerPool(job_queue, concurrency=1, poll_interval=60.0, watchdog=False)
     await pool.start()
     try:
-        await asyncio.sleep(0.05)
+        await wait_until(lambda: pool._waking.idle_workers == 1)
         await job_queue.enqueue("sweep", run_after=int(time.time()) + 1)
-        started = time.monotonic()
-        await drain(job_queue, give_up_after=5.0)
-        assert len(seen.seen) == 1 and time.monotonic() - started < 3.0
+        # Well inside the minute's poll: only the row coming due can have woken the worker.
+        await drain(job_queue, give_up_after=EVENTUALLY_SECONDS)
+        assert len(seen.seen) == 1
     finally:
         await pool.stop()
 
@@ -1949,3 +1952,46 @@ async def test_a_job_with_the_queue_to_itself_never_gives_way(job_queue: JobQueu
 
     assert seen["measuring"] is None
     assert seen["scan"] is not None
+
+
+@pytest.mark.integration
+async def test_a_job_handed_back_at_a_stop_is_said_so_and_never_lost(
+    job_queue: JobQueue, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Every library switch is a stop: the jobs running then go back in the line, and the log says
+    that, not that they were lost."""
+    from sift.kernel.jobs import JobCanceled
+
+    said: list[tuple[str, dict[str, object]]] = []
+    monkeypatch.setattr(
+        worker_pool.log, "info", lambda event, **fields: said.append((event, fields))
+    )
+    running, stopped = asyncio.Event(), asyncio.Event()
+    told = JobContext.told_to_stop
+
+    def heard(context: JobContext, reason: str | None) -> None:
+        told(context, reason)
+        if context.called_off():
+            stopped.set()
+
+    # The stop is a flag the context is asked about: the handler waits on it being set.
+    monkeypatch.setattr(JobContext, "told_to_stop", heard)
+
+    async def checks(context: JobContext) -> None:
+        running.set()
+        await stopped.wait()
+        assert context.called_off()
+        raise JobCanceled("handed back")
+
+    register_handler("checks", checks, name="Test job")
+    job_id = await job_queue.enqueue("checks")
+    pool = WorkerPool(job_queue, concurrency=1, poll_interval=0.01, shutdown_grace=60)
+    await pool.start()
+    await asyncio.wait_for(running.wait(), EVENTUALLY_SECONDS)
+    await asyncio.wait_for(pool.stop(), EVENTUALLY_SECONDS)
+
+    events = [event for event, _ in said]
+    assert "job.lost" not in events
+    assert "job.handed_back" in events
+    (line,) = [fields for event, fields in said if event == "job.summary"]
+    assert (line["job_id"], line["outcome"]) == (job_id, "handed_back")

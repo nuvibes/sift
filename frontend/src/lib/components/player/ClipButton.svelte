@@ -5,6 +5,8 @@
 	 */
 	import { Button, ContextMenuItem, MenuButton } from '$lib/components/common';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
+	import Hint from '$lib/components/common/Hint.svelte';
+	import { sentenceOf } from '$lib/tips/hints';
 	import { ACTS } from '$lib/player/acts';
 	import { LAST_SECONDS, keepTheLast } from '$lib/player/snapshot';
 
@@ -43,7 +45,7 @@
 		{/each}
 	</MenuButton>
 {:else}
-	<Tooltip label={label ?? ACTS.clip} placement="top">
+	<Hint heading={ACTS.clip} sentence={label ? sentenceOf(label) : ''} placement="top">
 		<Button tone="ghost" icon="content_cut" aria-label={label ?? ACTS.clip} disabled />
-	</Tooltip>
+	</Hint>
 {/if}

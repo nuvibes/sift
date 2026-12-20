@@ -15,6 +15,7 @@ import hashlib
 import importlib.util
 import io
 import json
+import os
 import re
 import sys
 import zipfile
@@ -306,6 +307,190 @@ def test_a_program_folder_member_that_leaves_the_folder_is_refused(
     assert not (kept.parent / "ok").exists()
     assert not (tmp_path / "vendor" / "escaped.txt").exists()
     assert not (tmp_path / "vendor" / "bin" / "escaped.txt").exists()
+
+
+def _reading_midway(
+    monkeypatch: pytest.MonkeyPatch, fetcher: ModuleType, *paths: Path
+) -> list[list[bytes | None]]:
+    """What a program started while each member is written would find at `paths`."""
+    copy = fetcher.shutil.copyfileobj
+    seen: list[list[bytes | None]] = []
+
+    def copy_then_look(src: Any, dst: Any, *args: Any, **kwargs: Any) -> None:
+        copy(src, dst, *args, **kwargs)
+        dst.flush()
+        seen.append([path.read_bytes() if path.is_file() else None for path in paths])
+
+    monkeypatch.setattr(fetcher.shutil, "copyfileobj", copy_then_look)
+    return seen
+
+
+def test_a_program_started_during_an_unpack_finds_the_old_release_whole(
+    fetcher: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Every file of one archive is written beside its old one and renamed in at the end, so a tool
+    started midway is the old one, never a half-written file or a new program with old libraries."""
+    archive = _zip(
+        tmp_path / "vendor" / "_cache" / "ff.zip",
+        {"ff/bin/ffmpeg.exe": b"MZ new", "ff/bin/avcodec.dll": b"new codec"},
+    )
+    exe, dll = (
+        tmp_path / "vendor" / "bin" / "ffmpeg.exe",
+        tmp_path / "vendor" / "bin" / "avcodec.dll",
+    )
+    exe.parent.mkdir(parents=True)
+    exe.write_bytes(b"MZ old")
+    dll.write_bytes(b"old codec")
+    seen = _reading_midway(monkeypatch, fetcher, exe, dll)
+
+    fetcher.unpack(archive, {"bin/ffmpeg.exe": "ff/bin/ffmpeg.exe", "bin/": "ff/bin/*.dll"})
+
+    assert seen == [[b"MZ old", b"old codec"]] * 2
+    assert (exe.read_bytes(), dll.read_bytes()) == (b"MZ new", b"new codec")
+    assert sorted(p.name for p in exe.parent.iterdir()) == ["avcodec.dll", "ffmpeg.exe"]
+
+
+def test_a_program_started_during_a_folder_unpack_finds_the_old_folder_whole(
+    fetcher: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    archive = _zip(
+        tmp_path / "vendor" / "_cache" / "yt.zip",
+        {"_internal/python310.dll": b"new", "_internal/lib/a.pyd": b"new a"},
+    )
+    root = tmp_path / "vendor" / "bin" / "_internal"
+    root.mkdir(parents=True)
+    (root / "python310.dll").write_bytes(b"old")
+    (root / "from-the-last-pin.pyd").write_bytes(b"old pin")
+    seen = _reading_midway(
+        monkeypatch, fetcher, root / "python310.dll", root / "from-the-last-pin.pyd"
+    )
+
+    fetcher.unpack_tree(archive, {"bin/_internal/": "_internal/"})
+
+    assert seen == [[b"old", b"old pin"]] * 2
+    assert sorted(p.name for p in root.parent.iterdir()) == ["_internal"]
+    assert sorted(p.name for p in root.iterdir()) == ["lib", "python310.dll"]
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="only Windows refuses to replace an open file")
+def test_a_file_held_open_at_the_swap_stops_the_unpack_and_leaves_nothing_staged(
+    fetcher: ModuleType, tmp_path: Path
+) -> None:
+    archive = _zip(tmp_path / "vendor" / "_cache" / "ff.zip", {"ffmpeg.exe": b"MZ new"})
+    exe = tmp_path / "vendor" / "bin" / "ffmpeg.exe"
+    exe.parent.mkdir(parents=True)
+    exe.write_bytes(b"MZ old")
+
+    with exe.open("rb"), pytest.raises(SystemExit, match="in use"):
+        fetcher.unpack(archive, {"bin/ffmpeg.exe": "ffmpeg.exe"})
+
+    assert exe.read_bytes() == b"MZ old"
+    assert sorted(p.name for p in exe.parent.iterdir()) == ["ffmpeg.exe"]
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="a file held open is refused on Windows")
+def test_a_copy_over_a_file_held_open_leaves_nothing_staged(
+    fetcher: ModuleType, tmp_path: Path
+) -> None:
+    new = tmp_path / "seed" / "recipe.txt"
+    new.parent.mkdir()
+    new.write_bytes(b"new")
+    old = tmp_path / "vendor" / "recipe.txt"
+    old.parent.mkdir(parents=True, exist_ok=True)
+    old.write_bytes(b"old")
+
+    with old.open("rb"), pytest.raises(SystemExit, match="in use"):
+        fetcher.copy_whole(new, old)
+
+    assert old.read_bytes() == b"old"
+    assert [p.name for p in old.parent.iterdir() if p.name.endswith(fetcher.STAGED)] == []
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="a running program's file is held on Windows")
+def test_a_program_started_midway_keeps_running_the_old_file_and_the_fetch_stops(
+    fetcher: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import subprocess
+
+    system = Path(os.environ.get("SYSTEMROOT", r"C:\Windows")) / "System32" / "PING.EXE"
+    exe = tmp_path / "vendor" / "bin" / "ffmpeg.exe"
+    exe.parent.mkdir(parents=True)
+    exe.write_bytes(old := system.read_bytes())
+    archive = _zip(tmp_path / "vendor" / "_cache" / "ff.zip", {"ffmpeg.exe": b"MZ new"})
+    started: list[subprocess.Popen[bytes]] = []
+    copy = fetcher.shutil.copyfileobj
+
+    def start_the_tool_then_copy(src: Any, dst: Any, *args: Any, **kwargs: Any) -> None:
+        started.append(
+            subprocess.Popen([str(exe), "-n", "3", "127.0.0.1"], stdout=subprocess.DEVNULL)
+        )
+        copy(src, dst, *args, **kwargs)
+
+    monkeypatch.setattr(fetcher.shutil, "copyfileobj", start_the_tool_then_copy)
+    try:
+        with pytest.raises(SystemExit, match="in use"):
+            fetcher.unpack(archive, {"bin/ffmpeg.exe": "ffmpeg.exe"})
+        assert exe.read_bytes() == old
+    finally:
+        assert started[0].wait(timeout=30) == 0
+    monkeypatch.setattr(fetcher.shutil, "copyfileobj", copy)
+    fetcher.unpack(archive, {"bin/ffmpeg.exe": "ffmpeg.exe"})
+    assert sorted(p.name for p in exe.parent.iterdir()) == ["ffmpeg.exe"]
+    assert exe.read_bytes() == b"MZ new"
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="only Windows refuses to move an open file")
+def test_a_folder_with_a_file_held_open_is_left_whole_and_nothing_staged(
+    fetcher: ModuleType, tmp_path: Path
+) -> None:
+    archive = _zip(tmp_path / "vendor" / "_cache" / "yt.zip", {"_internal/python310.dll": b"new"})
+    root = tmp_path / "vendor" / "bin" / "_internal"
+    root.mkdir(parents=True)
+    (root / "python310.dll").write_bytes(b"old")
+
+    with (root / "python310.dll").open("rb"), pytest.raises(SystemExit, match="in use"):
+        fetcher.unpack_tree(archive, {"bin/_internal/": "_internal/"})
+
+    assert (root / "python310.dll").read_bytes() == b"old"
+    assert sorted(p.name for p in root.parent.iterdir()) == ["_internal"]
+
+
+def test_a_new_folder_that_cannot_be_moved_in_puts_the_old_one_back(
+    fetcher: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    archive = _zip(tmp_path / "vendor" / "_cache" / "yt.zip", {"_internal/python310.dll": b"new"})
+    root = tmp_path / "vendor" / "bin" / "_internal"
+    root.mkdir(parents=True)
+    (root / "python310.dll").write_bytes(b"old")
+    rename = Path.rename
+
+    def refuse_the_new_one(self: Path, target: Any) -> Path:
+        if self.name.endswith(fetcher.STAGED):
+            raise PermissionError(13, "held by a scanner")
+        return rename(self, target)
+
+    monkeypatch.setattr(Path, "rename", refuse_the_new_one)
+    with pytest.raises(SystemExit, match="in use"):
+        fetcher.unpack_tree(archive, {"bin/_internal/": "_internal/"})
+
+    assert (root / "python310.dll").read_bytes() == b"old"
+    assert sorted(p.name for p in root.parent.iterdir()) == ["_internal"]
+
+
+def test_what_a_stopped_fetch_left_staged_or_aside_is_cleared(
+    fetcher: ModuleType, tmp_path: Path
+) -> None:
+    bin_ = tmp_path / "vendor" / "bin"
+    for folder in ("_internal", "_internal.fetching", "_internal.replaced"):
+        (bin_ / folder).mkdir(parents=True)
+        (bin_ / folder / "a.dll").write_bytes(b"x")
+    (bin_ / "ffmpeg.exe").write_bytes(b"MZ")
+    (bin_ / "ffmpeg.exe.fetching").write_bytes(b"MZ ha")
+
+    fetcher.clear_leftovers()
+
+    assert sorted(p.name for p in bin_.iterdir()) == ["_internal", "ffmpeg.exe"]
+    assert (bin_ / "_internal" / "a.dll").exists()
 
 
 # --- the release reuses what is there only if it is all there -----------------------------------
@@ -1103,3 +1288,36 @@ def test_a_fetch_goes_ahead_when_no_program_is_in_use(fetcher: ModuleType, tmp_p
     program.write_bytes(b"program")
     fetcher.refuse_while_in_use(checking_only=False)
     assert program.read_bytes() == b"program"
+
+
+def test_the_cpp_runtime_package_is_fetched_by_its_pin_and_an_unset_pin_fetches_nothing(
+    fetcher: ModuleType,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    payload = b"the runtime package"
+    _serve(fetcher, monkeypatch, payload)
+    entry = {
+        "name": "Visual C++ runtime",
+        "version": "14.51.36247.0",
+        "url": None,
+        "sha256": None,
+        "archive": "vc-crt.zip",
+    }
+    cache = tmp_path / "vendor" / "_cache"
+
+    fetcher.fetch_cpp_runtime(entry, verify_only=False)
+    assert "NOT SET" in capsys.readouterr().out
+    assert not cache.exists()
+
+    entry |= {"url": "https://example.invalid/vc-crt.zip", "sha256": "0" * 64}
+    with pytest.raises(SystemExit, match="MISMATCH"):
+        fetcher.fetch_cpp_runtime(entry, verify_only=False)
+    assert list(cache.iterdir()) == []
+
+    entry["sha256"] = fetcher.hashlib.sha256(payload).hexdigest()
+    fetcher.fetch_cpp_runtime(entry, verify_only=False)
+    assert (cache / "vc-crt.zip").read_bytes() == payload
+    fetcher.fetch_cpp_runtime(entry, verify_only=True)
+    assert "hash OK" in capsys.readouterr().out

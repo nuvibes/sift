@@ -18,8 +18,8 @@ describe('being sent here to look at one row', () => {
 
 	/* "This one", not "only this one". */
 	it('puts back anything that would hide the row', () => {
-		expect(script).toContain("queue.filter = 'all'");
-		expect(script).toContain("queue.search = ''");
+		expect(script).toContain('await queue.turnTo(pointer)');
+		expect(script).toContain("typed = ''");
 	});
 
 	it('picks it, so the verbs for it are already in the bar', () => {

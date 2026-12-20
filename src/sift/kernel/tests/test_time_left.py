@@ -106,20 +106,15 @@ def test_no_rate_while_the_newest_minute_runs_twice_as_fast_as_any_before() -> N
     assert _worked([(60.0, 1.0), (60.0, 30.0), (60.0, 50.0)]).rate(6000.0) is not None
 
 
-def test_the_rate_is_the_newest_ten_busy_minutes_and_its_spread_their_minutes() -> None:
+def test_the_rate_is_the_newest_ten_busy_minutes() -> None:
     steady = _worked([(60.0, 600.0)] * 5 + [(60.0, 60.0)] * 10).rate(6000.0)
     assert steady is not None
-    assert (steady.per_second, steady.seconds, steady.spread) == (1.0, 600.0, 1.25)
-    uneven = _worked([(60.0, 60.0), (60.0, 30.0), (60.0, 60.0), (60.0, 90.0)]).rate(6000.0)
-    assert uneven is not None and uneven.spread == pytest.approx(1 + 21.213 / 60, abs=1e-3)
+    assert (steady.per_second, steady.seconds) == (1.0, 600.0)
     by_bytes = _worked([(60.0, 60.0)] * 2).rate(6000.0, time_left.BYTES)
     assert by_bytes is not None and by_bytes.per_second == pytest.approx(1000.0)
-    assert time_left.Rate(2.0, 1.5, 0, 0).window(240.0) == pytest.approx((80.0, 180.0))
 
 
-def test_one_minute_has_the_widest_spread_and_an_idle_gap_is_not_counted() -> None:
-    alone = _worked([(120.0, 120.0)]).rate(6000.0)
-    assert alone is not None and alone.spread == time_left.SPREAD_MOST - 1.0
+def test_an_idle_gap_is_not_counted() -> None:
     gap = _worked([(60.0, 60.0), (0.0, 0.0), (60.0, 60.0)]).rate(6000.0)
     assert gap is not None and (gap.per_second, gap.seconds) == (1.0, 120.0)
 
@@ -382,13 +377,23 @@ def test_a_held_range_counts_down_unchanged_until_it_runs_out() -> None:
 def test_true_bounds_stay_in_words_that_still_hold_them_and_move_at_once_when_not() -> None:
     steady = Steady()
     assert steady.contain("generate", 0.0, 400.0, 1400.0) == (400.0, 1400.0)
-    # Narrower bounds inside "5 to 25 minutes": the words stay, nothing counted down.
-    assert steady.contain("generate", 120.0, 500.0, 1000.0) == (400.0, 1400.0)
+    # Bounds inside "5 to 25 minutes" whose own words are the same: the words stay.
+    assert steady.contain("generate", 120.0, 500.0, 1450.0) == (400.0, 1400.0)
     # Held from the last ask: a figure dropping out next counts down from there.
     assert steady.held("generate", 130.0) == (390.0, 1390.0)
     # A slow end past 25 minutes: the words move now.
     assert steady.contain("generate", 180.0, 600.0, 1700.0) == (600.0, 1700.0)
     assert steady.held("generate", 180.0) == (600.0, 1700.0)
+
+
+def test_true_bounds_whose_words_are_narrower_inside_the_shown_ones_are_said() -> None:
+    steady = Steady()
+    assert steady.contain("generate", 0.0, 400.0, 1400.0) == (400.0, 1400.0)
+    # "10 to 20 minutes" sits inside "5 to 25 minutes": still true, and closer.
+    assert steady.contain("generate", 120.0, 600.0, 1100.0) == (600.0, 1100.0)
+    # Narrower words that reach past the shown ones on one side are no narrowing: they move as
+    # bounds outside the words always have.
+    assert steady.contain("generate", 180.0, 450.0, 1100.0) == (450.0, 1100.0)
 
 
 def test_the_worker_seconds_over_the_newest_minutes_are_read_without_opening_one() -> None:
@@ -399,3 +404,12 @@ def test_the_worker_seconds_over_the_newest_minutes_are_read_without_opening_one
     assert throughput.worked_over(420.0, 600.0) == (20.0, 420.0)
     assert throughput.worked_over(900.0, 600.0) == (8.0, 540.0)
     assert len(throughput._minutes) == 2
+
+
+def test_the_newest_minute_is_read_whole_on_the_turn_of_a_minute() -> None:
+    """At the turn of a minute nothing has finished in the new one: the minute before is still
+    the newest evidence, or a pool busy all along reads as idle for one poll."""
+    throughput = time_left.Throughput()
+    throughput.done(70.0, 1.0, 0.0, 60.0)
+    assert throughput.worked_over(120.0, 60.0) == (60.0, 60.0)
+    assert throughput.worked_over(130.0, 60.0) == (60.0, 70.0)

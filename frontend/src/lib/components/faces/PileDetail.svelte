@@ -500,7 +500,7 @@
 	{#snippet footer()}
 		{#if !loading || faces.length > 0}
 			<Pager
-				offset={paging.offset}
+				offset={paging.place}
 				shown={faces.length}
 				{total}
 				noun="faces"
@@ -575,7 +575,7 @@
 						<Pressable
 							class="face"
 							radius="md"
-							feedback="wash"
+							feedback="lift"
 							picked={selection.has(face.track_id) || aimed === face.track_id}
 							oncontextmenu={() => aimAt(face.track_id)}
 							onpointerdown={(event: PointerEvent) => gesture.pressStart(face.track_id, event)}
@@ -643,7 +643,7 @@
 	{/snippet}
 	{#snippet overflow()}
 		{#if !naming}
-			<VerbMore verbs={shape.rest} ids={picked} noun="face" />
+			<VerbMore verbs={shape.rest} ids={picked} noun="face" door={shape.door} />
 		{/if}
 	{/snippet}
 </ActionBar>
@@ -652,8 +652,8 @@
 	bind:open={confirmRemove}
 	title="Delete these faces?"
 	consequence={"These faces are deleted permanently, and Sift won't find them again in the same " +
-		'file. Use it for something that was never a face, or a crop too poor to be of any use. ' +
-		"This can't be undone. No file is deleted."}
+		"file. This can't be undone, and no file is deleted."}
+	more="Use it for something that was never a face, or a crop too poor to be of any use."
 	confirmLabel="Delete permanently"
 	destructive
 	onconfirm={() => void remove()}
@@ -662,9 +662,8 @@
 <ConfirmDialog
 	bind:open={confirmAside}
 	title="Discard these?"
-	consequence={'They move to Discarded as a group of their own, where they stay listed and you can ' +
-		'restore them. The rest of this group is left where it is. Nothing is deleted and no file ' +
-		'is touched.'}
+	consequence={'They move to Discarded as a group of their own, where you can restore them. The ' +
+		'rest of this group stays, nothing is deleted and no file is touched.'}
 	confirmLabel="Discard"
 	onconfirm={() => void setAside()}
 />

@@ -446,8 +446,8 @@ async def test_recognition_names_the_first_thing_standing_in_its_way() -> None:
 
 
 async def test_a_set_made_across_the_seam_is_made_one_way_and_undone_as_its_presser() -> None:
-    """Both makers go through the photo-set slice's own derivation, and an Undo deletes the set as
-    the person who pressed it, never as Sift."""
+    """Both makers go through the photo-set slice's own derivation, and an Undo of a post's set
+    deletes it as the person who pressed it, never as Sift."""
 
     class _Sets:
         def __init__(self) -> None:
@@ -462,8 +462,8 @@ async def test_a_set_made_across_the_seam_is_made_one_way_and_undone_as_its_pres
     wiring.provide(app, wiring.CONTENT, cast(Any, "the content store"))
     asked: list[tuple[str, list[str], str, object, object]] = []
 
-    async def from_shoot(ids: list[str], *, name: str, content: object, service: object) -> str:
-        asked.append(("shoot", list(ids), name, content, service))
+    async def from_stash(ids: list[str], *, name: str, content: object, service: object) -> str:
+        asked.append(("stash", list(ids), name, content, service))
         return "set-1"
 
     async def from_post(
@@ -475,25 +475,24 @@ async def test_a_set_made_across_the_seam_is_made_one_way_and_undone_as_its_pres
     maker = understanding._photo_set_maker(app)
     posts = understanding._post_sets(app, _storage(content="the content store"))
     with (
-        mock.patch.object(photo_sets, "set_from_shoot", from_shoot),
+        mock.patch.object(photo_sets, "set_from_stash_library", from_stash),
         mock.patch.object(photo_sets, "set_from_post", from_post),
     ):
-        assert await maker.make(["a", "b", "c"], name="A shoot") == "set-1"
+        assert await maker.make(["a", "b", "c"], name="A gallery") == "set-1"
         assert await posts.derive(["a", "b"], "A post") == suggestions.MadeSet("set-2", "A post 2")
         assert await posts.derive(["a"], "Too short") is None
-    assert asked[0] == ("shoot", ["a", "b", "c"], "A shoot", "the content store", service)
+    assert asked[0] == ("stash", ["a", "b", "c"], "A gallery", "the content store", service)
     assert asked[1] == ("post", ["a", "b"], "A post", "the content store", service)
 
     presser = Viewer(id="u1", role=Role.ADMIN)
-    await maker.forget("set-1", by=presser)
     await posts.forget("set-2", presser)
-    assert service.deleted == [("set-1", Actor.user("u1")), ("set-2", Actor.user("u1"))]
+    assert service.deleted == [("set-2", Actor.user("u1"))]
 
 
 async def test_a_photo_set_a_grouping_would_make_is_asked_after_by_the_sets_it_already_holds() -> (
     None
 ):
-    """A shoot proposed twice is one set: the maker asks Photo Sets which set holds these files."""
+    """A gallery imported twice is one set: the maker asks Photo Sets which set holds these files."""
 
     class _Sets:
         async def holding(self, asset_ids: list[str]) -> str | None:

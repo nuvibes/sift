@@ -689,3 +689,67 @@ async def test_an_output_that_cannot_take_its_folders_rights_is_kept_and_counted
 def test_rights_are_not_handed_down_off_windows(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(confine, "_api", lambda: None)
     assert not confine.inherit_rights(Path("x"))
+
+
+# --- a file for the account Sift runs as, and nobody else ----------------------------------------
+
+
+@on_windows
+def test_a_file_is_closed_to_every_account_but_the_one_sift_runs_as(tmp_path: Path) -> None:
+    kept = tmp_path / "kept.txt"
+    kept.write_text("for one account", encoding="utf-8")
+
+    assert confine.only_this_account(kept)
+
+    listed = std.run(
+        [r"C:\Windows\System32\icacls.exe", str(kept)],
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=30,
+    ).stdout.replace(str(kept), "", 1)
+    granted = [line.strip() for line in listed.splitlines() if ":(" in line]
+    # One entry, the whole of it, and none handed down by the folder.
+    assert len(granted) == 1 and granted[0].endswith(":(F)")
+    assert kept.read_text(encoding="utf-8") == "for one account"
+
+
+def test_no_file_is_closed_to_other_accounts_off_windows(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(confine, "_api", lambda: None)
+    assert not confine.only_this_account(Path("x"))
+
+
+class _NoToken:
+    """The two libraries, where the process's own token will not open or will not say whose it is."""
+
+    def __init__(self, opens: int) -> None:
+        self._opens = opens
+        self.closed = 0
+
+    def GetCurrentProcess(self) -> int:
+        return 1
+
+    def OpenProcessToken(self, *_args: object) -> int:
+        return self._opens
+
+    def GetTokenInformation(self, *_args: object) -> int:
+        return 0
+
+    def CloseHandle(self, _handle: object) -> int:
+        self.closed += 1
+        return 1
+
+
+@on_windows
+@pytest.mark.parametrize("opens", [0, 1])
+def test_an_account_that_cannot_be_named_closes_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, opens: int
+) -> None:
+    system = _NoToken(opens)
+    confine._own_account.cache_clear()
+    monkeypatch.setattr(confine, "_api", lambda: (system, system))
+    try:
+        assert not confine.only_this_account(tmp_path / "kept.txt")
+    finally:
+        confine._own_account.cache_clear()
+    assert system.closed == opens

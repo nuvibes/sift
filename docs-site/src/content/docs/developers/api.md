@@ -21,6 +21,7 @@ This reference lists every route Sift answers, grouped by what it's about. The f
 - `POST /api/auth/lock`: Lock App
 - `POST /api/auth/login`: Login
 - `POST /api/auth/logout`: Logout
+- `POST /api/auth/master-key`: Change Master Key
 - `GET /api/auth/me`: Me
 - `POST /api/auth/password`: Change Password
 - `POST /api/auth/password/check`: Check Password
@@ -48,6 +49,8 @@ This reference lists every route Sift answers, grouped by what it's about. The f
 
 - `GET /api/backup/contents`: Contents
 - `POST /api/backup/export`: Export Now
+- `GET /api/backup/kept`: Kept
+- `POST /api/backup/kept`: Prune
 - `POST /api/backup/restore`: Restore
 - `GET /api/backup/saved/{name}`: Copy Of
 - `GET /api/backup/schedule`: Read Schedule
@@ -162,6 +165,7 @@ This reference lists every route Sift answers, grouped by what it's about. The f
 - `GET /api/downloads/facets`: Download Facets
 - `GET /api/downloads/glance`: Downloads At A Glance
 - `POST /api/downloads/links`: Submit Links
+- `GET /api/downloads/place`: Place Of A Download
 - `POST /api/downloads/seen`: Mark Downloads Seen
 - `POST /api/downloads/{download_id}/anyway`: Download Anyway
 - `POST /api/downloads/{download_id}/cancel`: Cancel Download
@@ -216,8 +220,10 @@ This reference lists every route Sift answers, grouped by what it's about. The f
 - `POST /api/faces/may-be/{person_id}/reject`: Refuse Groups
 - `POST /api/faces/move`: Move Faces
 - `POST /api/faces/name`: Name Faces
+- `GET /api/faces/packs`: Installed Packs
 - `POST /api/faces/packs/export`: Export Pack
 - `POST /api/faces/packs/import`: Import Pack
+- `DELETE /api/faces/packs/{pack_id}`: Remove Pack
 - `POST /api/faces/people/{person_id}/confirm-matches`: Confirm Matches
 - `POST /api/faces/people/{person_id}/reject-matches`: Reject Matches
 - `POST /api/faces/references/folder`: Import Reference Folder
@@ -271,6 +277,7 @@ This reference lists every route Sift answers, grouped by what it's about. The f
 - `POST /api/jobs/cancel-work`: Cancel Work
 - `POST /api/jobs/clear-canceled`: Clear Canceled Jobs
 - `POST /api/jobs/clear-failed`: Clear Failed Jobs
+- `POST /api/jobs/in-use`: In Use
 - `POST /api/jobs/pause`: Pause Work
 - `GET /api/jobs/rebuild-previews`: Count Rebuildable Previews
 - `POST /api/jobs/rebuild-previews`: Rebuild Previews
@@ -463,6 +470,7 @@ This reference lists every route Sift answers, grouped by what it's about. The f
 - `POST /api/photo-sets`: Create Photo Set
 - `POST /api/photo-sets/changes/{event_id}/undo`: Undo Photo Set Change
 - `GET /api/photo-sets/facets`: Photo Set Facets
+- `POST /api/photo-sets/from-folders`: Create Photo Sets From Folders
 - `GET /api/photo-sets/{photo_set_id}`: Get Photo Set
 - `PUT /api/photo-sets/{photo_set_id}`: Rename Photo Set
 - `DELETE /api/photo-sets/{photo_set_id}`: Delete Photo Set
@@ -525,6 +533,7 @@ This reference lists every route Sift answers, grouped by what it's about. The f
 - `POST /api/search/saved`: Save Search
 - `PATCH /api/search/saved/{saved_id}`: Rename Saved Search
 - `DELETE /api/search/saved/{saved_id}`: Delete Saved Search
+- `PUT /api/search/saved/{saved_id}/opens-with`: Open Wall With
 - `GET /api/search/suggest`: Suggest
 
 ## Semantic
@@ -554,19 +563,9 @@ This reference lists every route Sift answers, grouped by what it's about. The f
 - `GET /api/sharing/granted`: Granted
 - `GET /api/sharing/granted/things`: Granted Page
 - `GET /api/sharing/hidden-by`: Vault Sources
-- `GET /api/sharing/reach`: Reach Report
-- `GET /api/sharing/reach/through`: Reach Through Files
 - `POST /api/sharing/revoke`: Revoke
 - `GET /api/sharing/sources`: Grant Sources
 - `GET /api/sharing/users`: Shareable Users
-
-## Shoots
-
-- `GET /api/shoots`: List Shoots
-- `GET /api/shoots/{proposal_id}`: One Shoot
-- `POST /api/shoots/{proposal_id}/make`: Make The Set
-- `POST /api/shoots/{proposal_id}/name-the-rest`: Name The Rest
-- `POST /api/shoots/{proposal_id}/refuse`: Not A Set
 
 ## Songs
 

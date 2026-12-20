@@ -29,7 +29,7 @@ from sift.slices.faces.schema_waiting import SEEN_50, keep_seen_triggers
 log = get_logger(__name__)
 
 COMPONENT = "faces"
-VERSION = 51
+VERSION = 52
 
 # Where a scan got to, per asset; never scanned is no row. The digest, shape, density and versions
 # say whether a stored pass is at least as thorough as today's tuning (NULL never is). `reached_ms`
@@ -608,6 +608,14 @@ _PACKS_LIBRARY = "ALTER TABLE face_packs ADD COLUMN library TEXT"
 #: Version 44's step: a held face turned past the quality bar's angle.
 _ENTRY_FACE_TURNED = "ALTER TABLE pack_entry_faces ADD COLUMN turned INTEGER NOT NULL DEFAULT 0"
 
+#: Who a row names, read by an index: a person or a Site let go is asked of it, and its delete
+#: checks it.
+POINTER_INDEXES = (
+    "CREATE INDEX IF NOT EXISTS ix_face_rejected_person ON face_rejected(person_id)",
+    "CREATE INDEX IF NOT EXISTS ix_face_pile_proposals_person ON face_pile_proposals(person_id)",
+    "CREATE INDEX IF NOT EXISTS ix_pack_entries_claimed ON pack_entries(claimed_person_id)",
+)
+
 #: Version 34's step. See `initialize`.
 _INDEXES_A_LIBRARY_MAY_LACK = (_TRACKS_BY_DAY_INDEX, _PILES_BY_STATUS_INDEX)
 
@@ -723,6 +731,7 @@ _FROM_40: tuple[tuple[int, _Step, bool], ...] = (
         ),
         False,
     ),
+    (52, _running(*POINTER_INDEXES), True),
 )
 
 

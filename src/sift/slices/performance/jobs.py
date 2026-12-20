@@ -13,6 +13,7 @@ from sift.kernel.jobs import JobContext, backs_off, register_handler
 from sift.kernel.log import get_logger
 from sift.kernel.ml import accel, dml
 from sift.slices.performance import models_offer
+from sift.slices.performance.megabytes import megabytes_of
 
 log = get_logger(__name__)
 
@@ -43,7 +44,7 @@ async def install_accelerator(
             received, total = latest
             if total > 0:
                 await context.set_progress(min(received / total, 1.0))
-                await context.set_note(f"{received // 1_000_000} MB of {total // 1_000_000} MB")
+                await context.set_note(megabytes_of(received, total))
             try:
                 await context.raise_if_canceled()
             except BaseException:

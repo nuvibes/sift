@@ -18,6 +18,9 @@ from sift.slices.auth.crypto import hash_token
 from sift.slices.auth.errors import (
     CodeAlreadyOn,
     InvalidCredentials,
+    MasterKeyCorrupted,
+    MasterKeyShared,
+    NoMasterKey,
     NoSuchInvite,
     NoSuchUser,
     NotAGuestUser,
@@ -34,6 +37,7 @@ from sift.slices.auth.models import (
     InviteLookRequest,
     InviteLookResponse,
     InviteResponse,
+    MasterKeyChanged,
     SignedInResponse,
     ViewerResponse,
 )
@@ -208,6 +212,30 @@ async def turn_codes_off(
     await _password(service, viewer, body.password)
     await service.codes.turn_off(viewer.id, admin=viewer.is_admin)
     await _moved(request, response, settings, service)
+
+
+# --- the master key --------------------------------------------------------------------------
+
+_KEY_NOT_CHANGED = (
+    "The key that protects your saved cookies and keys wasn't changed. Nothing was altered."
+)
+
+
+@router.post("/master-key", dependencies=[Depends(csrf_protect)])
+async def change_master_key(
+    body: AgainRequest,
+    viewer: Annotated[Viewer, Depends(require_admin)],
+    service: Service,
+) -> MasterKeyChanged:
+    """Seal every saved secret under a new master key, the password given. The front door
+    refuses it from outside."""
+    try:
+        done = await service.change_master_key(viewer.id, body.password)
+    except InvalidCredentials as exc:
+        raise _wrong_password() from exc
+    except (NoMasterKey, MasterKeyShared, MasterKeyCorrupted) as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, _KEY_NOT_CHANGED) from exc
+    return MasterKeyChanged(sealed=done.sealed, unreadable=done.unreadable)
 
 
 # --- devices ---------------------------------------------------------------------------------

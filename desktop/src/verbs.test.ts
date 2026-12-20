@@ -126,7 +126,7 @@ import {
 import { log, tail as tailShellLog } from './log';
 import type { Reach } from './origins';
 
-import { notePress } from './gesture';
+import { notePress, takeGesture } from './gesture';
 import { openFirewall as openFirewallCommand } from './firewall';
 import { applyUpdate } from './update';
 import {
@@ -505,6 +505,28 @@ describe('readClipboard', () => {
 	});
 });
 
+describe('a picture onto the clipboard', () => {
+	const PNG = new Uint8Array([137, 80, 78, 71, 1]);
+
+	it('writes a picture Sift own page sends', async () => {
+		expect(await ipcRenderer.invoke(channels.WRITE_CLIPBOARD, PNG)).toBe(true);
+		expect(clipboardContents.written).toEqual([...PNG]);
+	});
+
+	it('writes nothing that does not decode, nothing empty and nothing that is not bytes', async () => {
+		for (const sent of [new Uint8Array([1, 2, 3]), new Uint8Array(), 'text', null]) {
+			expect(await ipcRenderer.invoke(channels.WRITE_CLIPBOARD, sent)).toBe(false);
+		}
+		expect(clipboardContents.written).toBeNull();
+	});
+
+	it('writes nothing for a page that has been navigated somewhere else', async () => {
+		sender.senderFrame = { url: 'https://example.com/anything', parent: null };
+		expect(await ipcRenderer.invoke(channels.WRITE_CLIPBOARD, PNG)).toBe(false);
+		expect(clipboardContents.written).toBeNull();
+	});
+});
+
 /* --- A picture of the window ------------------------------------------------------------- */
 
 /** A NativeImage in the two ways the capture reads one. Empty when there are no bytes. */
@@ -616,7 +638,7 @@ describe('a page served by another computer', () => {
 			[
 				channels.START_DRAG,
 				channels.DRAG_PROGRESS,
-				channels.READ_CLIPBOARD,
+				channels.WRITE_CLIPBOARD,
 				channels.CAPTURE_WINDOW,
 				channels.LAST_SERVER,
 				channels.CONNECT_STATE,
@@ -630,9 +652,6 @@ describe('a page served by another computer', () => {
 				channels.SET_TITLE_BAR,
 				channels.GET_KEEP_RUNNING,
 				channels.SET_KEEP_RUNNING,
-				channels.GET_START_WITH_WINDOWS,
-				channels.SET_START_WITH_WINDOWS,
-				channels.FORGET_MODE,
 				channels.SAVE_LOG_ARCHIVE,
 				channels.APPLY_UPDATE,
 				WINDOW_STAGE,
@@ -767,9 +786,9 @@ describe('a page served by another computer', () => {
 		});
 	});
 
-	/* How THIS window behaves is this computer's own: the close button and starting with Windows
-	   are answered and changed by this shell, whichever computer served the page. */
-	it("keeps this window's close button and sign-in start on this computer", async () => {
+	/* The close button is this window's own, changed only just after a press in it. Starting with
+	   Windows changes this computer, so a page from another one can neither read nor change it. */
+	it("keeps this window's close button, and never changes how this computer starts", async () => {
 		const closing = { keepRunning: vi.fn(() => false), keep: vi.fn() };
 		const startup = { read: vi.fn(() => false), write: vi.fn((on: boolean) => on) };
 		resetElectronStub();
@@ -778,33 +797,37 @@ describe('a page served by another computer', () => {
 		>[1]);
 		sender.senderFrame = { url: `${SERVER}/settings`, parent: null };
 
-		expect(await ipcRenderer.invoke(GET_START_WITH_WINDOWS)).toBe(false);
-		/* Changed only just after a press in this window: the page cannot change them by itself. */
-		expect(await ipcRenderer.invoke(SET_START_WITH_WINDOWS, true)).toBe(false);
 		await ipcRenderer.invoke(SET_KEEP_RUNNING, true);
-		expect(startup.write).not.toHaveBeenCalled();
 		expect(closing.keep).not.toHaveBeenCalled();
-		notePress(sender.sender as object);
-		expect(await ipcRenderer.invoke(SET_START_WITH_WINDOWS, true)).toBe(true);
-		expect(startup.write).toHaveBeenCalledWith(true);
 		notePress(sender.sender as object);
 		await ipcRenderer.invoke(SET_KEEP_RUNNING, true);
 		expect(closing.keep).toHaveBeenCalledWith(true);
-		/* A navigated page is still refused: the reach is the saved server's, not anybody's. */
-		sender.senderFrame = { url: 'https://example.com/settings', parent: null };
-		expect(await ipcRenderer.invoke(SET_START_WITH_WINDOWS, false)).toBeNull();
-		expect(startup.write).toHaveBeenCalledTimes(1);
+
+		notePress(sender.sender as object);
+		expect(await ipcRenderer.invoke(GET_START_WITH_WINDOWS)).toBeNull();
+		expect(await ipcRenderer.invoke(SET_START_WITH_WINDOWS, true)).toBeNull();
+		expect(startup.read).not.toHaveBeenCalled();
+		expect(startup.write).not.toHaveBeenCalled();
+		expect(takeGesture(sender.sender as object)).toBe(true);
+		/* This computer's own page still does both. */
+		resetElectronStub();
+		registerVerbs(localAt(TRUSTED), { startup } as unknown as Parameters<typeof registerVerbs>[1]);
+		expect(await ipcRenderer.invoke(SET_START_WITH_WINDOWS, true)).toBe(true);
+		expect(startup.write).toHaveBeenCalledWith(true);
 	});
 
-	it('forgets how this copy is set up only just after a press in the window', async () => {
+	it('never forgets how this copy is set up for a page from another computer', async () => {
 		const storage = { read: vi.fn(), move: vi.fn(), forget: vi.fn() };
 		resetElectronStub();
 		registerVerbs(remoteAt(SERVER), { storage } as unknown as Parameters<typeof registerVerbs>[1]);
 		sender.senderFrame = { url: `${SERVER}/settings`, parent: null };
 
+		notePress(sender.sender as object);
 		expect(await ipcRenderer.invoke(FORGET_MODE)).toBe(false);
 		expect(storage.forget).not.toHaveBeenCalled();
-		notePress(sender.sender as object);
+		expect(takeGesture(sender.sender as object)).toBe(true);
+		resetElectronStub();
+		registerVerbs(localAt(TRUSTED), { storage } as unknown as Parameters<typeof registerVerbs>[1]);
 		expect(await ipcRenderer.invoke(FORGET_MODE)).toBe(true);
 		expect(storage.forget).toHaveBeenCalledOnce();
 	});
@@ -818,26 +841,16 @@ describe('a page served by another computer', () => {
 		expect(addon.calls).toHaveLength(0);
 	});
 
-	/* Typing is not asking for the clipboard: only a click, a tap, or Enter or Space. */
-	it('does not read the clipboard after typing in a field', async () => {
-		clipboardContents.text = 'https://example.com/a';
-		notePress(sender.sender as object, performance.now(), false);
-		expect(await ipcRenderer.invoke(READ_CLIPBOARD)).toBeNull();
-	});
-
-	/* THE CLIPBOARD, ONLY JUST AFTER A REAL PRESS. The press is what the operating system
-	   delivered to this window, never an event the page reports. */
-	it('reads the clipboard only just after a press in the window, once per press', async () => {
+	/* THE CLIPBOARD IS NEVER READ FOR A PAGE FROM ANOTHER COMPUTER, press or no press: a paste
+	   in the page hands it what was pasted, and nothing else is its to ask for. */
+	it('never reads the clipboard, even just after a press in the window', async () => {
 		clipboardContents.text = 'https://example.com/a';
 
 		expect(await ipcRenderer.invoke(READ_CLIPBOARD)).toBeNull();
-
 		notePress(sender.sender as object);
-		expect(await ipcRenderer.invoke(READ_CLIPBOARD)).toEqual({
-			text: 'https://example.com/a',
-			image: null
-		});
 		expect(await ipcRenderer.invoke(READ_CLIPBOARD)).toBeNull();
+		expect(verbsFor('remote')).not.toContain(READ_CLIPBOARD);
+		expect(takeGesture(sender.sender as object)).toBe(true);
 	});
 
 	/* A screenshot too: a page from elsewhere gets a picture of its own window only on a press. */
@@ -856,6 +869,35 @@ describe('a page served by another computer', () => {
 		}
 	});
 
+	/* One press is one picture onto the clipboard: a frame drawn by the page, or the capture it took. */
+	it('writes the clipboard only on a press, or for the capture that press took', async () => {
+		const PNG = new Uint8Array([137, 80, 78, 71]);
+		const window = sender.sender as Record<string, unknown>;
+		window.getZoomFactor = () => 1;
+		window.capturePage = async () => pictureOf([137, 80, 78, 71]);
+		try {
+			notePress(sender.sender as object);
+			expect(await ipcRenderer.invoke(CAPTURE_WINDOW, null)).not.toBeNull();
+			expect(await ipcRenderer.invoke(channels.WRITE_CLIPBOARD, PNG)).toBe(true);
+			expect(await ipcRenderer.invoke(channels.WRITE_CLIPBOARD, PNG)).toBe(false);
+			/* A capture from longer ago than a press is good for is no longer this press's. */
+			const clock = vi.spyOn(performance, 'now').mockReturnValue(1_000);
+			notePress(sender.sender as object);
+			expect(await ipcRenderer.invoke(CAPTURE_WINDOW, null)).not.toBeNull();
+			clock.mockReturnValue(7_000);
+			expect(await ipcRenderer.invoke(channels.WRITE_CLIPBOARD, PNG)).toBe(false);
+			clock.mockRestore();
+		} finally {
+			delete window.capturePage;
+			delete window.getZoomFactor;
+		}
+		notePress(sender.sender as object);
+		expect(await ipcRenderer.invoke(channels.WRITE_CLIPBOARD, PNG)).toBe(true);
+		expect(await ipcRenderer.invoke(channels.WRITE_CLIPBOARD, PNG)).toBe(false);
+		notePress(sender.sender as object, performance.now() - 60_000);
+		expect(await ipcRenderer.invoke(channels.WRITE_CLIPBOARD, PNG)).toBe(false);
+	});
+
 	/* This copy's own update, for a copy behind the library it shows: no argument, so only a
 	   newer release its own feed signs, and only just after a press in the window. */
 	it('updates this copy only just after a press in the window, once per press', async () => {
@@ -869,10 +911,14 @@ describe('a page served by another computer', () => {
 	});
 
 	it('does not count a press from longer ago than the window allows', async () => {
-		clipboardContents.text = 'https://example.com/a';
+		const closing = { keepRunning: vi.fn(() => false), keep: vi.fn() };
+		resetElectronStub();
+		registerVerbs(remoteAt(SERVER), { closing });
+		sender.senderFrame = { url: `${SERVER}/settings`, parent: null };
 		notePress(sender.sender as object, performance.now() - 60_000);
 
-		expect(await ipcRenderer.invoke(READ_CLIPBOARD)).toBeNull();
+		await ipcRenderer.invoke(SET_KEEP_RUNNING, true);
+		expect(closing.keep).not.toHaveBeenCalled();
 	});
 
 	/* The server describes its own file; it never names one of this machine's. */

@@ -155,11 +155,6 @@ _TABLES: tuple[_Moves, ...] = (
         move="UPDATE OR IGNORE person_user_state SET person_id = ? WHERE person_id = ?",
         sweep="DELETE FROM person_user_state WHERE person_id = ?",
     ),
-    # A shoot proposed under them; left out it would cascade away.
-    _Moves(
-        what="proposed shoots",
-        move="UPDATE shoot_proposals SET person_id = ? WHERE person_id = ?",
-    ),
     # The note that every stash-box picture was refused: the set of pictures changed, so both go and
     # the survivor is offered again.
     _Moves(
@@ -540,6 +535,39 @@ async def merge_many(
 
     Folded in the order given, so the first one named wins a blank. The counts come back added up.
     """
+    ready = await prepare(database, access, losing=losing, keeping=keeping)
+    if ready is None:
+        return None
+    async with database.write() as connection:
+        for one in ready.going:
+            name = ready.names[one]
+            if not await _one_into(connection, losing=one, keeping=keeping, name=name):
+                # Raising rolls the whole set back; returning would commit part of it.
+                raise _PartialMerge(one)
+        await record_merged(connection, ready, keeping=keeping, actor=actor)
+        # Told on the commit, to everyone a change to a file could concern (`who_may_see_a_file`): a
+        # merge moves files between people.
+        announce(await who_may_see_a_file(connection), About.LIBRARY)
+
+    log.info("people.merged_many", people=len(ready.going), files=ready.weighed.files)
+    return ready.weighed
+
+
+@dataclass(frozen=True, slots=True)
+class Prepared:
+    """A merge weighed and ready to write: who goes, in fold order, and what each brings."""
+
+    going: tuple[str, ...]
+    weighed: Weighed
+    names: dict[str, str]
+    #: Each one's `merged` event payload, counted before anything moves.
+    brought: dict[str, str]
+
+
+async def prepare(
+    database: Database, access: Repository, *, losing: Sequence[str], keeping: str
+) -> Prepared | None:
+    """Weigh a merge and forget the grants of those going; None where an id names nobody."""
     going = [one for one in dict.fromkeys(losing) if one != keeping]
     if not going:
         return None
@@ -560,28 +588,23 @@ async def merge_many(
     brought = await _what_each_brings(database, going=going, keeping=keeping)
     if brought is None:  # pragma: no cover (weighed above resolved every one of them)
         return None
+    return Prepared(going=tuple(going), weighed=weighed, names=names, brought=brought)
 
-    async with database.write() as connection:
-        for one in going:
-            if not await _one_into(connection, losing=one, keeping=keeping, name=names[one]):
-                # Raising rolls the whole set back; returning would commit part of it.
-                raise _PartialMerge(one)
-            # One event per person folded in, the loser as subject, since nobody can look them up
-            # afterwards. What came over rides in the payload.
-            await record_event(
-                connection,
-                actor=actor,
-                verb="merged",
-                subject=Subject(kind="person", id=one, name=names[one]),
-                object=Object(kind="person", id=keeping, name=weighed.into_name),
-                payload=brought[one],
-            )
-        # Told on the commit, to everyone a change to a file could concern (`who_may_see_a_file`): a
-        # merge moves files between people.
-        announce(await who_may_see_a_file(connection), About.LIBRARY)
 
-    log.info("people.merged_many", people=len(going), files=weighed.files)
-    return weighed
+async def record_merged(
+    connection: Connection, ready: Prepared, *, keeping: str, actor: Actor
+) -> None:
+    """One event per person folded in, the loser as subject, since nobody can look them up
+    afterwards. What came over rides in the payload."""
+    for one in ready.going:
+        await record_event(
+            connection,
+            actor=actor,
+            verb="merged",
+            subject=Subject(kind="person", id=one, name=ready.names[one]),
+            object=Object(kind="person", id=keeping, name=ready.weighed.into_name),
+            payload=ready.brought[one],
+        )
 
 
 async def _what_each_brings(

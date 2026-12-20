@@ -527,8 +527,8 @@ def test_each_pass_beside_others_says_true_bounds_at_the_pool_s_whole_rate(
 ) -> None:
     """Generate 600 worker seconds left, Identify 1,800, the read 900 that comes first: Generate
     ends between the read and its own (every worker its own) and all three (Identify first). The
-    read keeps its own pricing, a stopped pass and one with no tasks add nothing, a pass alone has
-    no bounds, and a pool with a worker idle none."""
+    read keeps its own pricing, a stopped pass and one with no tasks add nothing, a pass alone ends
+    at the pool's whole rate, and a pool with a worker idle has no bounds."""
     monkeypatch.setattr(pooled, "IDLE_FOR", pooled.POOL_OVER)
     minute = time.monotonic() // 60 - 2
     held = {Family.GENERATE: [[minute, 60.0, 0.0, 0.0, 3600.0, 0.0]]}
@@ -558,7 +558,9 @@ def test_each_pass_beside_others_says_true_bounds_at_the_pool_s_whole_rate(
     assert found[Family.GENERATE] == pytest.approx((1500 / rate, 3300 / rate), rel=1e-3)
     assert found[Family.IDENTIFY] == pytest.approx((2700 / rate, 3300 / rate), rel=1e-3)
     assert set(found) == {Family.GENERATE, Family.IDENTIFY}
-    assert pooled._bounds(rows, figs, (Family.IDENTIFY,), ledger, workers=1) == {}, "alone"
+    # Alone on a pool that is the bound, Generate gets every worker: the read first, then its own.
+    alone = pooled._bounds(rows, figs, (Family.IDENTIFY,), ledger, workers=1)
+    assert alone == {Family.GENERATE: pytest.approx((1500 / rate, 1500 / rate), rel=1e-3)}
     ledger.rate = lambda family, of: SimpleNamespace(per_second=1.0)
     half = KindOfWork(done=0, outstanding=2, failed=0, waiting=300, total=300)
     two = rows | {Family.IDENTIFY: _row("Identify", ["face_scan", "face_crop"], 10, outstanding=2)}
@@ -629,6 +631,17 @@ def test_the_pool_is_the_bound_only_while_no_worker_sat_idle() -> None:
     busy[pooled.POOL_OVER] = 6.0
     assert pooled._pool_is_the_bound(ledger, 0.0, 6)
     assert not pooled._pool_is_the_bound(ledger, 0.0, 0), "no pool"
+
+
+def test_work_outside_the_passes_is_not_their_pool_s_rate() -> None:
+    """A merge or a backup runs beside the passes under no pass: its worker seconds are no pass's
+    to be priced at, and a pool it keeps busy is not the passes' bound."""
+    other = time_left.Throughput()
+    other.done(0.0, 1.0, 0.0, 3600.0)
+    ledger: Any = SimpleNamespace(
+        throughput=lambda family: other if family is Family.OTHER else time_left.Throughput()
+    )
+    assert pooled._pool_rate(ledger, 60.0, pooled.POOL_OVER) == 0.0
 
 
 def test_a_pass_s_work_left_is_never_more_than_its_tasks_at_its_cost_a_task() -> None:

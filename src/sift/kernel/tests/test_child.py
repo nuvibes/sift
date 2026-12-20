@@ -38,6 +38,19 @@ def runtime_in_this_process(monkeypatch: pytest.MonkeyPatch) -> None:
     """Models load here too, as they do in the model process; no other test's child is asked."""
     monkeypatch.setattr(runtime, "loader", session)
     monkeypatch.setattr(ml_child, "_RUNNING", weakref.WeakSet())
+    # A stand-in child has no process to hold in a job; a real one is held as ever.
+    from sift.kernel.long_lived import let_go
+    from sift.kernel.long_lived import started_contained as contained
+
+    popen = subprocess.Popen
+    monkeypatch.setattr(
+        ml_child,
+        "started_contained",
+        lambda start: contained(start) if subprocess.Popen is popen else start(0),
+    )
+    monkeypatch.setattr(
+        ml_child, "let_go", lambda child: let_go(child) if isinstance(child, popen) else None
+    )
 
 
 def machine() -> HardwareReport:

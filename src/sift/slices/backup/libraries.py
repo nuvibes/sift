@@ -23,7 +23,7 @@ from typing import Any
 
 from sift.kernel import lifecycle
 from sift.kernel.access import Viewer
-from sift.kernel.config import LIBRARIES_MARK, Settings, libraries_folder
+from sift.kernel.config import LIBRARIES_HOME, LIBRARIES_MARK, Settings, libraries_folder
 from sift.kernel.db import (
     DATABASE_FILENAME,
     VERDICT_CURRENT,
@@ -145,6 +145,12 @@ class BadName(LibraryError):
 
 class NameTaken(LibraryError):
     """A library by that name is already in the folder."""
+
+
+class BadPlace(LibraryError):
+    """The folder chosen to keep a new library in is not one it can be made in."""
+
+    status = 422
 
 
 class NotALibrary(LibraryError):
@@ -381,6 +387,13 @@ def _mark(folder: Path, elsewhere: list[dict[str, str]], opening: object = _KEEP
     _write_json(folder / REGISTRY_FILENAME, written)
 
 
+def _inside_a_library(folder: Path, known: list[Library]) -> bool:
+    """Whether a folder is in, or is, one of these libraries' own folders. Blocking."""
+    spelled = folder.resolve()
+    owned = (one for library in known for one in (library.data_dir, library.cache_dir))
+    return any(spelled.is_relative_to(one.resolve()) for one in owned)
+
+
 def _members(folder: Path) -> list[Path]:
     """The library folders in the libraries folder: every one holding a data folder. Blocking."""
     if not folder.is_dir():
@@ -505,6 +518,16 @@ class LibrariesService:
         known = await asyncio.to_thread(self._known)
         return next((one.name for one in known if one.id == library), None)
 
+    async def brought_forward(self, library: str) -> bool:
+        """Whether a library on the list was last opened by an older Sift, so its next start checks
+        it and brings it forward. Reads only."""
+        known = await asyncio.to_thread(self._known)
+        chosen = next((one for one in known if one.id == library), None)
+        if chosen is None:
+            return False
+        report = await asyncio.to_thread(inspect_database, chosen.data_dir / DATABASE_FILENAME)
+        return report.verdict == VERDICT_OLDER
+
     async def open(self, library: str, *, upgrade: bool = False) -> bool:
         """Ask to be started on a library from the list; False when it is the one running."""
         async with self._backup.exclusively(SWITCHING):
@@ -539,7 +562,7 @@ class LibrariesService:
             if not upgrade:
                 raise NeedsUpgrade(
                     "That library was last opened by an older Sift. Opening it upgrades it in one "
-                    "direction; Sift makes a backup copy first."
+                    "direction, and Sift makes a backup copy first."
                 )
             # A backup copy that could not be made is a refusal: the screen promises a way back.
             try:
@@ -553,19 +576,25 @@ class LibrariesService:
         await self._switch(chosen)
         return True
 
-    async def create(self, name: str, actor: Viewer, *, seed: Seed | None = None) -> Library:
-        """Make an empty library and switch to it, refused while other library work runs."""
+    async def create(
+        self, name: str, actor: Viewer, *, seed: Seed | None = None, place: str | None = None
+    ) -> Library:
+        """Make an empty library and switch to it, refused while other library work runs. `place`
+        is the folder to keep it in; none is the libraries folder."""
         async with self._backup.exclusively(SWITCHING):
-            return await self._create(name, actor, seed=seed)
+            return await self._create(name, actor, seed=seed, place=place)
 
-    async def _create(self, name: str, actor: Viewer, *, seed: Seed | None = None) -> Library:
+    async def _create(
+        self, name: str, actor: Viewer, *, seed: Seed | None = None, place: str | None = None
+    ) -> Library:
         """Make an empty library with its maker as its admin, so nobody else claims it first."""
         self._require_supervisor()
         found = await self._db.fetch_one(_READ_MAKER, (actor.id,))
         if found is None:
             raise NotALibrary("Only an admin of this library can make another.")
         maker = tuple(found)
-        root = await self._claim(name)
+        root = await self._claim(name, place)
+        in_folder = _same(root.parent, self.folder)
         data_dir, cache_dir = root / DATA_FOLDER, root / CACHE_FOLDER
         try:
             await asyncio.to_thread(data_dir.mkdir, parents=True)
@@ -580,11 +609,13 @@ class LibrariesService:
             # A seed fills the new library before it opens; one that fails takes it with it.
             if seed is not None:
                 await seed(data_dir / DATABASE_FILENAME, data_dir)
+            if not in_folder:
+                await asyncio.to_thread(self._keep_elsewhere, root, data_dir, cache_dir)
         except BaseException:
             await asyncio.to_thread(shutil.rmtree, root, True)
             raise
-        made = Library(library_id(data_dir), root.name, data_dir, cache_dir, True)
-        log.info("libraries.created")
+        made = Library(library_id(data_dir), root.name, data_dir, cache_dir, in_folder)
+        log.info("libraries.created", in_folder=in_folder)
         await self._switch(made)
         return made
 
@@ -849,11 +880,34 @@ class LibrariesService:
         if not self._can_restart():
             raise NoSupervisor(_NO_SUPERVISOR)
 
-    async def _claim(self, name: str) -> Path:
+    async def _claim(self, name: str, place: str | None = None) -> Path:
         """The folder a new library takes, proven free. Makes the libraries folder and its mark."""
-        root = await self._free_root(name)
+        root = await (self._free_root(name) if place is None else self._free_place(name, place))
         await asyncio.to_thread(self._ensure_folder)
         return root
+
+    async def _free_place(self, name: str, place: str) -> Path:
+        """The folder a library by this name would take inside a chosen folder, proven free."""
+        chosen = check_name(name)
+        folder = Path(place)
+        if not folder.is_absolute() or not await asyncio.to_thread(folder.is_dir):
+            raise BadPlace("Choose a folder that's on the computer running Sift.")
+        if _same(folder, self.folder):
+            return await self._free_root(name)
+        known = await asyncio.to_thread(self._known)
+        if await asyncio.to_thread(_inside_a_library, folder, known):
+            raise BadPlace("Choose a folder outside every library's own folders.")
+        if any(library.name.lower() == chosen.lower() for library in known):
+            raise NameTaken("There's already a library by that name. Choose another.")
+        root = folder / chosen
+        if await asyncio.to_thread(root.exists):
+            raise NameTaken("There's already a folder by that name. Choose another.")
+        return root
+
+    def _keep_elsewhere(self, root: Path, data_dir: Path, cache_dir: Path) -> None:
+        """List a library made outside the libraries folder, and leave it the way back. Blocking."""
+        _write_json(root / LIBRARIES_HOME, {"libraries": str(self.folder)})
+        self._remember(data_dir, cache_dir)
 
     async def _free_root(self, name: str) -> Path:
         """The folder a library by this name would take, proven free. Writes nothing."""
@@ -882,14 +936,15 @@ class LibrariesService:
     def _remember_current(self) -> None:
         """List the running library when kept elsewhere, so the way back is reachable. Blocking."""
         current = self._current()
-        if current.in_folder:
-            return
+        if not current.in_folder:
+            self._remember(current.data_dir, current.cache_dir)
+
+    def _remember(self, data_dir: Path, cache_dir: Path) -> None:
+        """List a library kept elsewhere on the mark, once. Blocking."""
         folder = self.folder
         elsewhere = _read_registry(folder)
-        if not any(_same(Path(one["data_dir"]), current.data_dir) for one in elsewhere):
-            elsewhere.append(
-                {"data_dir": str(current.data_dir), "cache_dir": str(current.cache_dir)}
-            )
+        if not any(_same(Path(one["data_dir"]), data_dir) for one in elsewhere):
+            elsewhere.append({"data_dir": str(data_dir), "cache_dir": str(cache_dir)})
         _mark(folder, elsewhere)
 
     async def _switch(self, target: Library) -> None:

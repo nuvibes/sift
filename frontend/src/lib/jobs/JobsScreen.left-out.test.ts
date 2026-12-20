@@ -83,7 +83,7 @@ it("says a finished pass's left-out files, and the words open them", async () =>
 	screen = mount(JobsScreen, { target: host });
 	const press = await vi.waitFor(() => {
 		const found = [...host.querySelectorAll('button')].find((one) =>
-			one.textContent?.includes('1 left out')
+			one.textContent?.includes('1 file failed')
 		);
 		expect(found).toBeDefined();
 		return found!;
@@ -92,7 +92,7 @@ it("says a finished pass's left-out files, and the words open them", async () =>
 	expect(press.closest('.now-cell')?.textContent).toContain('Up to date');
 	press.click();
 	flushSync();
-	expect(drilldown.title).toBe('Left out: Identify');
+	expect(drilldown.title).toBe('Failed: Identify');
 	await vi.waitFor(() =>
 		expect(asked.some((one) => one.includes('/api/assets') && one.includes('left_out=faces'))).toBe(
 			true

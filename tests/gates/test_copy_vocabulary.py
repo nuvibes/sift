@@ -325,6 +325,20 @@ def said(code):
     assert "Not a sentence at all" not in texts
 
 
+def test_a_sentence_with_a_semicolon_or_a_breadcrumb_is_read_as_prose() -> None:
+    source = """
+def _truncated_message() -> str:
+    return "The download was incomplete. Try again; it usually works the second time."
+def _where() -> str:
+    return "Open Settings > Folders and add the folder again."
+QUERY = "SELECT a FROM b; DELETE FROM c"
+"""
+    texts = {one.text for one in server_copy.copy_in(source, "src/sift/x.py")}
+    assert "The download was incomplete. Try again; it usually works the second time." in texts
+    assert "Open Settings > Folders and add the folder again." in texts
+    assert not any(text.startswith("SELECT") for text in texts)
+
+
 def test_each_check_counts_a_known_positive() -> None:
     assert vocabulary.offences("wrong_words", "Sift fetched this file from the web")
     assert vocabulary.offences("retired_words", "Share of the machine to use")

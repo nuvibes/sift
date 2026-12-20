@@ -56,9 +56,9 @@
 	} from '$lib/components/common';
 	import type { OnPaging } from '$lib/components/common/Pager.svelte';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
+	import HistorySentence from '$lib/components/common/HistorySentence.svelte';
 	import Answers from '$lib/components/organize/Answers.svelte';
 	import DisagreementsByPerson from '$lib/components/organize/DisagreementsByPerson.svelte';
-	import Said from '$lib/components/organize/Said.svelte';
 	import { counted } from '$lib/entity/entity-counts';
 	import NearCrop from '$lib/components/faces/NearCrop.svelte';
 	import { CardPaging } from '$lib/grid/cards.svelte';
@@ -288,9 +288,9 @@
 			<!-- Where the name came from is the server's sentence, the folders in it linked. A server
 			     that sends none is read by the word it does send. -->
 			<p class="detail">
-				{files(current.count)} &middot; {#if current.filed}<Said
+				{files(current.count)} &middot; {#if current.filed}<HistorySentence
+						pieces={current.filed_pieces ?? []}
 						what={current.filed}
-						links={current.filed_links ?? []}
 					/>{:else}{filedFrom(current.source)}{/if}. Sift recognized someone else in these. The ones
 				that look most like {name} are first.
 			</p>
@@ -387,8 +387,8 @@
 		: `Take ${name} off all ${counted(total)} files?`}
 	consequence={pendingAll
 		? `Each face is confirmed as ${name}, and Sift learns from each one. You can undo this from History.`
-		: `${name} is no longer on these files, and Sift won't add ${name} to them again from the same place. You can undo this from History. ` +
-			'Nothing is deleted and no file is touched.'}
+		: `${name} is no longer on these files, and Sift won't add ${name} to them again from the same place. ` +
+			'Nothing is deleted, no file is touched, and you can undo this from History.'}
 	confirmLabel={pendingAll ? 'Confirm all' : `No, take ${name} off`}
 	destructive={false}
 	onconfirm={() => {

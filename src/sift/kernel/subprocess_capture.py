@@ -29,6 +29,7 @@ async def capture_once(
     writes: Sequence[Path] = (),
 ) -> bytes:
     """`kernel.subprocess.capture`, run once."""
+    from sift.kernel import lanes
     from sift.kernel import subprocess as tools
 
     started = time.perf_counter()
@@ -51,8 +52,8 @@ async def capture_once(
         try:
             return process.communicate(timeout=time_limit)
         except subprocess.TimeoutExpired as exc:
+            # Reaped on the loop's side, bounded: a tool blocked in a read may outlive its kill.
             process.kill()
-            process.communicate()
             raise tools.TookTooLong(f"{argv[0]!r} took too long and was stopped") from exc
 
     launching = asyncio.ensure_future(asyncio.to_thread(launch))
@@ -77,8 +78,10 @@ async def capture_once(
         tools._ran(process, started)
         filed = True
         tools._release(process)
-        with contextlib.suppress(Exception):
-            await talking
+        await lanes.outlasting(talking)
+        raise
+    except tools.TookTooLong:
+        await lanes.outlasting(asyncio.ensure_future(asyncio.to_thread(process.communicate)))
         raise
     finally:
         if not filed:

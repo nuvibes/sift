@@ -8,6 +8,7 @@
 	import { untrack } from 'svelte';
 	import { exactly, onRecord } from '$lib/shell/when';
 	import { api } from '$lib/api/client';
+	import type { components } from '$lib/api/schema';
 	import {
 		Avatar,
 		Button,
@@ -166,6 +167,7 @@
 		chosen = found;
 		// Ticked where Sift has nothing.
 		ticks = Object.fromEntries(offered(found).map((one) => [one.key, !held(one.key)]));
+		addressTicks = addressesIn(found.fields[ACCOUNTS]).map((one) => !heldAddress(one));
 		takePicture = false;
 	}
 
@@ -176,6 +178,30 @@
 	}
 
 	const rows = $derived(chosen ? offered(chosen) : []);
+
+	/* Their usernames, one tick per address, each kept or dropped alone (`TakeFields.accounts`):
+	   not a field anybody types, so never one of `rows`. */
+	const ACCOUNTS = 'accounts';
+	type Address = components['schemas']['TakenAddress'];
+	let addressTicks = $state<boolean[]>([]);
+	const usernames = $derived(
+		chosen ? fields.of(subject as RecordSubject).find((one) => one.key === ACCOUNTS) : undefined
+	);
+	const addresses = $derived(chosen && usernames ? addressesIn(chosen.fields[ACCOUNTS]) : []);
+
+	function addressesIn(value: unknown): Address[] {
+		return (Array.isArray(value) ? value : []).flatMap((one) => {
+			const site = String((one as Partial<Address>)?.site ?? '').trim();
+			const handle = String((one as Partial<Address>)?.handle ?? '').trim();
+			return site && handle ? [{ site, handle }] : [];
+		});
+	}
+
+	function heldAddress(one: Address): boolean {
+		return addressesIn(values[ACCOUNTS]).some(
+			(had) => had.site === one.site && had.handle.toLowerCase() === one.handle.toLowerCase()
+		);
+	}
 
 	/* A list MERGES, what is here first, compared without case. */
 	function merged(mine: unknown, theirs: unknown): string[] {
@@ -216,9 +242,11 @@
 			 * The KEYS, never the values; sent with nothing ticked too, as a link that filled
 			 * nothing.
 			 */
-			await api.post(`/stash-boxes/links/${subject}/${id}/${chosen.source_id}/take`, {
-				body: { keys: rows.filter((one) => ticks[one.key]).map((one) => one.key) }
-			});
+			const body: { keys: string[]; accounts?: Address[] } = {
+				keys: rows.filter((one) => ticks[one.key]).map((one) => one.key)
+			};
+			if (addresses.length > 0) body.accounts = addresses.filter((_, at) => addressTicks[at]);
+			await api.post(`/stash-boxes/links/${subject}/${id}/${chosen.source_id}/take`, { body });
 			/* The picture last, never allowed to undo the rest. */
 			if (takePicture && chosen.image_url) {
 				try {
@@ -236,22 +264,29 @@
 		}
 	}
 
+	/* Every tick but the picture's: each row's, then each address's. */
+	const everyTick = $derived([
+		...rows.map((one) => Boolean(ticks[one.key])),
+		...addresses.map((_, at) => Boolean(addressTicks[at]))
+	]);
+
 	/* The picture counts as a tick. */
-	const anyTicked = $derived(rows.some((one) => ticks[one.key]) || takePicture);
+	const anyTicked = $derived(everyTick.some(Boolean) || takePicture);
 
 	/* ONE BOX FOR ALL OF THEM, derived from the rows (`partly` for some), never the picture. */
 	const takeAll = $derived<CheckState>(
-		rows.length === 0 || !rows.every((one) => ticks[one.key])
-			? rows.some((one) => ticks[one.key])
+		everyTick.length === 0 || !everyTick.every(Boolean)
+			? everyTick.some(Boolean)
 				? 'partly'
 				: 'off'
 			: 'on'
 	);
 
-	/* On means every row; anything else means none. */
+	/* On means every row and address; anything else means none. */
 	function takeEvery(next: CheckState) {
 		const wanted = next === 'on';
 		ticks = Object.fromEntries(rows.map((one) => [one.key, wanted]));
+		addressTicks = addresses.map(() => wanted);
 	}
 </script>
 
@@ -422,7 +457,7 @@
 				</div>
 			{/if}
 
-			{#if rows.length === 0}
+			{#if rows.length === 0 && addresses.length === 0}
 				<Empty scope="block">That entry carries nothing Sift has a field for.</Empty>
 			{:else}
 				<!--
@@ -472,6 +507,28 @@
 							</div>
 						</li>
 					{/each}
+					{#if usernames && addresses.length > 0}
+						<li>
+							<span class="what">{usernames.label}</span>
+							<ul class="mine addresses">
+								{#each addressesIn(values[ACCOUNTS]) as one (`${one.site}\n${one.handle}`)}
+									<li>{one.handle} <span class="site">{one.site}</span></li>
+								{/each}
+							</ul>
+							<ul class="addresses">
+								{#each addresses as one, at (`${one.site}\n${one.handle}`)}
+									<li class="theirs">
+										<Checkbox
+											state={addressTicks[at] ? 'on' : 'off'}
+											onchange={(next) => (addressTicks[at] = next === 'on')}
+											label="Add {one.handle} on {one.site} from {chosen.source_name}"
+										/>
+										<span class="value">{one.handle} <span class="site">{one.site}</span></span>
+									</li>
+								{/each}
+							</ul>
+						</li>
+					{/if}
 				</ul>
 			{/if}
 		{/if}
@@ -574,7 +631,8 @@
 
 	.answers,
 	.found,
-	.rows {
+	.rows,
+	.addresses {
 		list-style: none;
 		margin: 0;
 		padding: 0;
@@ -688,6 +746,17 @@
 	.theirs .value {
 		min-inline-size: 0;
 		flex: 1;
+	}
+
+	.addresses {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-2);
+	}
+
+	.site {
+		color: var(--sift-ink-3);
+		font: var(--text-micro);
 	}
 
 	.buttons {

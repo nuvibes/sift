@@ -383,6 +383,9 @@ export class TabCounts {
 	current = $state<Partial<Record<CountKind, number>>>({});
 	/** The boxes the History tab's mark names, by name, beside `current.disagreements`. */
 	boxes = $state<string[]>([]);
+	/** Whether this page's numbers have answered, History's too, a failure included: the strip
+	 *  waits for them, as a number landing after it widened a tab and wrapped a phone's row. */
+	answered = $state(false);
 
 	/* Which subject the numbers belong to, and which request is the current one. */
 	#about = '';
@@ -399,8 +402,9 @@ export class TabCounts {
 		// sit beside this one's words for as long as the fetch takes.
 		this.current = {};
 		this.boxes = [];
+		this.answered = false;
 		const mine = ++this.#generation;
-		void readCounts(on, id).then((found) => {
+		const counted = readCounts(on, id).then((found) => {
 			if (mine !== this.#generation) return;
 			// Merged UNDER what a wall has already reported, not over it: a wall that loaded while
 			// this was in flight has the fresher answer, and clobbering it would make a number
@@ -409,12 +413,14 @@ export class TabCounts {
 			this.current = { ...found.numbers, ...this.current };
 			if (!panelSaw) this.sawBoxes(found.boxes);
 		});
-		this.#thread(on, id, mine);
+		void Promise.all([counted, this.#thread(on, id, mine)]).then(() => {
+			if (mine === this.#generation) this.answered = true;
+		});
 	}
 
 	/** History's number, off its own request; the strip's generation guards it the same way. */
-	#thread(on: EntityKind, id: string, mine: number): void {
-		void readThread(on, id).then((lines) => {
+	#thread(on: EntityKind, id: string, mine: number): Promise<void> {
+		return readThread(on, id).then((lines) => {
 			if (mine !== this.#generation || lines === undefined) return;
 			this.saw('history', lines);
 		});
@@ -424,12 +430,15 @@ export class TabCounts {
 	refresh(): void {
 		if (!this.#about) return;
 		const mine = ++this.#generation;
-		void readCounts(this.#on, this.#about).then((found) => {
+		const counted = readCounts(this.#on, this.#about).then((found) => {
 			if (mine !== this.#generation) return;
 			this.current = { ...this.current, ...found.numbers };
 			this.sawBoxes(found.boxes);
 		});
-		this.#thread(this.#on, this.#about, mine);
+		// It answers for the page too, when it overtook the first asking.
+		void Promise.all([counted, this.#thread(this.#on, this.#about, mine)]).then(() => {
+			if (mine === this.#generation) this.answered = true;
+		});
 	}
 
 	/** What a wall found when it loaded. The freshest answer there is for that one number. */
@@ -524,12 +533,22 @@ export async function loadRelated(
 		limit = 60,
 		offset = 0,
 		words = '',
-		sort
-	}: { limit?: number; offset?: number; words?: string; sort?: string } = {}
+		sort,
+		narrowed = ''
+	}: {
+		limit?: number;
+		offset?: number;
+		words?: string;
+		sort?: string;
+		/** The wall's own filter, as the wall of its kind writes it (`fav=yes&rating=8`). */
+		narrowed?: string;
+	} = {}
 ): Promise<RelatedPage> {
 	const path = SPECS[showing].path as ApiPath | undefined;
-	if (!path) throw new Error(`${showing} has no wall of its own; the media grid fetches it`);
-	const query: Record<string, string | number> = { limit, offset };
+	if (!path) throw new Error(`${showing} has no wall of its own, so the media grid loads it`);
+	const query: Record<string, string | number | string[]> = { limit, offset };
+	const picks = new URLSearchParams(narrowed);
+	for (const key of new Set(picks.keys())) query[key] = picks.getAll(key);
 	// A carrying card counts the two together, as its press opens them (`relatedHref`).
 	if (SPECS[showing].carries) query.count = 'narrowed';
 	if (words) {

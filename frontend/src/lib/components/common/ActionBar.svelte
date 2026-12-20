@@ -23,6 +23,7 @@
 	import { MOST_SELECTED } from '$lib/grid/grid.svelte';
 	import { phoneWidth } from './phone-width.svelte';
 	import { withSize } from '$lib/entity/entity-counts';
+	import { standsAtTheFoot } from '$lib/shell/foot-stack';
 
 	interface Props {
 		count: number;
@@ -101,6 +102,7 @@
 		role="region"
 		aria-label="Selection"
 		transition:arrive={{ y: 16, pace: 'base', spring: true }}
+		{@attach standsAtTheFoot('selection')}
 	>
 		<button class="clear" type="button" onclick={onclear} aria-label="Clear selection">
 			<Icon name="close" />
@@ -148,8 +150,10 @@
 	.bar {
 		position: absolute;
 		z-index: var(--z-bar);
-		/* Above the frame's footer (--frame-footer), or it covers the pager. */
-		inset-block-end: calc(var(--frame-footer, 0px) + var(--space-4));
+		/* Above the frame's footer (--frame-footer), or it covers the pager, and above the Audio player. */
+		inset-block-end: calc(
+			var(--frame-footer, 0px) + var(--space-4) + var(--foot-under-selection, 0px)
+		);
 		inset-inline-start: 50%;
 		translate: -50% 0;
 		display: flex;
@@ -259,11 +263,13 @@
 	}
 
 	/* At a phone's width: two lines, the selection and then five equal columns of verbs, above the
-	 * docked corner player (--mini-docked). */
+	 * docked corner player (`foot-stack`). */
 	@media (max-width: 767px) {
 		.bar {
 			inset-inline: var(--space-2);
-			inset-block-end: calc(var(--frame-footer, 0px) + var(--space-2) + var(--mini-docked, 0px));
+			inset-block-end: calc(
+				var(--frame-footer, 0px) + var(--space-2) + var(--foot-under-selection, 0px)
+			);
 			translate: none;
 			display: grid;
 			grid-template-columns: auto minmax(0, 1fr) auto;

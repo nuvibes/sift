@@ -6,7 +6,7 @@
 import { bridge } from '$lib/bridge';
 import { stampForAFileName } from '$lib/shell/when';
 
-/** True if it landed; never throws. The desktop bridge has no clipboard write to prefer. */
+/** True if it landed; never throws. */
 export async function copyText(text: string): Promise<boolean> {
 	if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
 		try {
@@ -44,6 +44,59 @@ function legacyCopy(text: string): boolean {
 		holder.remove();
 		// Only to something still on the page.
 		if (had instanceof HTMLElement && had.isConnected) had.focus({ preventScroll: true });
+	}
+}
+
+/* --- A picture */
+
+/** Whether a picture can be put on the clipboard: in the app always, in a browser on https. */
+export function canCopyPicture(): boolean {
+	return bridge.canWriteClipboard() || browserCopiesPictures();
+}
+
+function browserCopiesPictures(): boolean {
+	return (
+		typeof window !== 'undefined' &&
+		window.isSecureContext === true &&
+		typeof ClipboardItem !== 'undefined' &&
+		typeof navigator !== 'undefined' &&
+		typeof navigator.clipboard?.write === 'function'
+	);
+}
+
+/**
+ * True if it landed; never throws. In the app through the shell alone, so no page rule refuses it;
+ * a browser writes PNG only, so anything else is drawn into one first.
+ */
+export async function copyPicture(picture: Blob): Promise<boolean> {
+	const png = await asPng(picture);
+	if (png === null) return false;
+	if (bridge.canWriteClipboard()) return bridge.writeClipboard(png);
+	if (!browserCopiesPictures()) return false;
+	try {
+		await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]);
+		return true;
+	} catch {
+		return false;
+	}
+}
+
+/** The picture as PNG, or null when it does not decode. */
+async function asPng(picture: Blob): Promise<Blob | null> {
+	if (picture.type === 'image/png') return picture;
+	if (typeof createImageBitmap !== 'function' || typeof document === 'undefined') return null;
+	try {
+		const bitmap = await createImageBitmap(picture);
+		const canvas = document.createElement('canvas');
+		canvas.width = bitmap.width;
+		canvas.height = bitmap.height;
+		const context = canvas.getContext('2d');
+		if (context === null) return null;
+		context.drawImage(bitmap, 0, 0);
+		bitmap.close();
+		return await new Promise<Blob | null>((settle) => canvas.toBlob(settle, 'image/png'));
+	} catch {
+		return null;
 	}
 }
 

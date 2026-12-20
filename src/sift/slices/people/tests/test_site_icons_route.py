@@ -74,7 +74,10 @@ def test_an_icon_in_the_pack_is_served(client: TestClient, pack: Path) -> None:
 def test_an_icon_the_pack_does_not_hold_is_a_404(client: TestClient, pack: Path) -> None:
     sign_in(client)
 
-    assert client.get("/api/sites/icons/nobody").status_code == 404
+    miss = client.get("/api/sites/icons/nobody")
+    assert miss.status_code == 404
+    # Kept as the icon itself is, or every file of that site asks again.
+    assert "immutable" in miss.headers["cache-control"]
     assert client.get("/api/sites/icons/..%2F..%2Fmanifest").status_code == 404
 
 

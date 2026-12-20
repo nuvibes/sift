@@ -66,21 +66,12 @@ export function endedWith(row: Pick<JobRow, 'state' | 'note' | 'error'> | null):
 	return row.note || 'The import has finished.';
 }
 
-/** The report's folds: each reason in the order the report counts them, then the near copies. */
+/** The report's folds: each reason in the order the report counts them. */
 export function foldsOf(left: LeftOut): ReportFold[] {
-	const folds = left.left_out.map((one) => ({
+	return left.left_out.map((one) => ({
 		summary: `${one.files.length.toLocaleString('en-US')} ${one.words}`,
 		files: one.files
 	}));
-	const near = left.near_copies.length;
-	if (near > 0) {
-		const photos = near === 1 ? '1 photo' : `${near.toLocaleString('en-US')} photos`;
-		folds.push({
-			summary: `${photos} kept though almost the same as another`,
-			files: left.near_copies
-		});
-	}
-	return folds;
 }
 
 /** Which files a finished import left out, or no folds when they cannot be read. */

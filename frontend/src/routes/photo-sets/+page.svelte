@@ -1,5 +1,5 @@
 <script lang="ts">
-	/* Photo Sets: the shoots. Every set of pictures that arrived together, as a wall of covers. */
+	/* Photo Sets: every set of pictures that belong together, as a wall of covers. */
 	import { untrack } from 'svelte';
 	import { Selection, TileGesture, VerbMenuItems } from '$lib/components/common';
 	import EntityCard from '$lib/components/entity/EntityCard.svelte';
@@ -352,7 +352,7 @@
 >
 	{#snippet pager()}
 		<Pager
-			offset={paging.offset}
+			offset={paging.place}
 			shown={items.length}
 			{total}
 			noun="Photo Sets"

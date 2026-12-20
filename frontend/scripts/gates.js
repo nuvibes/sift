@@ -7,11 +7,12 @@
 //
 // ## What it runs, and what it leaves to the wide run
 //
-// Every `check_*.js` in this folder that reads the source tree and nothing else. Three are left out
+// Every `check_*.js` in this folder that reads the source tree and nothing else. Four are left out
 // because they are not that: the dead-CSS gate needs `svelte-check` (a full type pass), the
-// coverage gate needs the whole unit suite, and the offline gate reads the BUILT output. Those stay
-// where they are, in `ci-local.sh` and the workflow, and the orphan guard
-// (`tests/gates/test_ci_runs_where_sift_ships.py`) keeps them wired.
+// coverage gate needs the whole unit suite, and the offline and one-build gates read the BUILT
+// output. The first three stay in `ci-local.sh` and the workflow, and the orphan guard
+// (`tests/gates/test_ci_runs_where_sift_ships.py`) keeps them wired; the one-build gate is the
+// last step of `npm run build`, so every build runs it.
 //
 // ## In parallel, then the fallen ratchets again with --record
 //
@@ -43,7 +44,8 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const NOT_HERE = {
 	'check_no_dead_css.js': 'runs svelte-check, a full type pass',
 	'check_client_coverage.js': 'runs the whole unit suite',
-	'check_no_external_refs.js': 'reads the built output, not the source'
+	'check_no_external_refs.js': 'reads the built output, not the source',
+	'check_one_build.js': 'reads the built output; the last check of `npm run build`'
 };
 
 function run(script, args = []) {

@@ -66,7 +66,8 @@ function asWeighed(kind: MergeableKind, answer: Weighed | SongsWeighed): Weighed
 		links: 0,
 		links_named: [],
 		usernames: 0,
-		usernames_named: []
+		usernames_named: [],
+		job_id: song.job_id
 	};
 }
 
@@ -84,7 +85,13 @@ export async function weighSeveral(
 	return asWeighed(kind, await api.post<Weighed>(weigh, { body: { [field]: ids, into } }));
 }
 
-/** Fold several into one, in a single act. */
+/** What to say of a merge the server handed to a task, or null for one already done. */
+export function begunWords(merged: Weighed): string | null {
+	if (!merged.job_id) return null;
+	return `Merging into ${merged.into_name}. Open Activity to follow it.`;
+}
+
+/** Fold several into one, in a single act. A large merge comes back begun, with its task. */
 export async function mergeSeveral(
 	kind: MergeableKind,
 	ids: string[],

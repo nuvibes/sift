@@ -38,6 +38,7 @@
 	import { api } from '$lib/api/client';
 	import type { components } from '$lib/api/schema';
 	import WaitingForAFace from './WaitingForAFace.svelte';
+	import InstalledPacks from './InstalledPacks.svelte';
 	import ExportPeopleSheet from './ExportPeopleSheet.svelte';
 	import { stampForAFileName } from '$lib/shell/when';
 
@@ -386,6 +387,14 @@
 			{importing ? COPY.pack.busy : COPY.pack.importAction}
 		</ChooseFile>
 	</LabelledRow>
+	<!-- Each file taken in, with its Remove: what it brought goes, and History puts it back. -->
+	<InstalledPacks
+		read={waitingRead}
+		onchanged={() => {
+			void readKnown();
+			waitingRead += 1;
+		}}
+	/>
 	<!-- The registered setting's own row, worded by the registry: saved, and turning it on
 	     queues the pass over the facial fingerprints already held. -->
 	{#if peopleFromFiles}

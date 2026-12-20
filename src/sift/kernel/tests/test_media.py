@@ -597,18 +597,39 @@ async def test_an_asset_with_no_copies_at_all_is_not_retried() -> None:
 async def test_a_drive_that_stops_answering_is_waited_for_not_hung_on(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A share that hangs a stat is given `ANSWER_WITHIN`, then the job waits for it."""
+    """A share that hangs a stat is given up on as any read of it is: the job waits for it, its
+    storage is held meanwhile, and a second copy on it is not asked about."""
     import threading
+    import time
+
+    from sift.kernel import lanes
+    from sift.testing.eventually import EVENTUALLY_SECONDS
 
     hung = threading.Event()
-    store = _store(asset=_asset(), locations=[_location("one")], paths={"one": tmp_path / "x"})
-    monkeypatch.setattr(media_sources, "ANSWER_WITHIN", 0.2)
-    monkeypatch.setattr(Path, "is_file", lambda _self: hung.wait(5) or False)
+    asked: list[Path] = []
+
+    def is_file(self: Path) -> bool:
+        asked.append(self)
+        return hung.wait(EVENTUALLY_SECONDS) and False
+
+    store = _store(
+        asset=_asset(),
+        locations=[_location("one"), _location("two")],
+        paths={"one": tmp_path / "x", "two": tmp_path / "y"},
+    )
+    monkeypatch.setattr(lanes, "FIRST_ANSWER_SECONDS", 0.2)
+    monkeypatch.setattr(Path, "is_file", is_file)
     try:
         with pytest.raises(media_sources.CopiesAway):
-            await asyncio.wait_for(media.resolve(store, "01HX0000000000000000000A01"), 3)
+            await media.resolve(store, "01HX0000000000000000000A01")
+        assert asked == [tmp_path / "x"]
+        assert lanes.stuck()
     finally:
         hung.set()
+    give_up = time.monotonic() + EVENTUALLY_SECONDS
+    while lanes.stuck():
+        assert time.monotonic() < give_up
+        await asyncio.sleep(0.01)
 
 
 async def test_a_member_whose_archive_drops_mid_read_waits_and_a_broken_one_is_refused(

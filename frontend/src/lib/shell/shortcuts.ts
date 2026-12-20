@@ -31,6 +31,7 @@ export type ShortcutId =
 	| 'player.fill'
 	| 'theater.cell'
 	| 'theater.everyCell'
+	| 'theater.selectAll'
 	| 'theater.mute'
 	| 'theater.muteAll'
 	| 'theater.pauseAll'
@@ -51,6 +52,7 @@ export type ShortcutId =
 	| 'select.all'
 	| 'select.undo'
 	| 'select.redo'
+	| 'select.pin'
 	| 'vault.panicLock'
 	| 'view.previous'
 	| 'view.next';
@@ -88,6 +90,11 @@ export interface Shortcut {
 /** How a shortcut reads, for a tooltip, or null for an undeclared id. */
 export function keysFor(id: string): string | null {
 	return SHORTCUTS.find((one) => one.id === id)?.shown ?? null;
+}
+
+/** One key of a shortcut that spans several: the third cell's is the third. */
+export function keyAt(id: string, index: number): string | null {
+	return SHORTCUTS.find((one) => one.id === id)?.keys[index] ?? null;
 }
 
 export const SHORTCUTS: readonly Shortcut[] = [
@@ -345,6 +352,16 @@ export const SHORTCUTS: readonly Shortcut[] = [
 		does: 'Control all cells together, with the same keys',
 		area: 'Theater'
 	},
+	/* What Ctrl + A is everywhere else, here: all of the wall. */
+	{
+		id: 'theater.selectAll',
+		keys: ['a', 'A'],
+		ctrl: true,
+		shift: false,
+		shown: 'Ctrl + A',
+		does: 'Control all cells together',
+		area: 'Theater'
+	},
 	{
 		id: 'theater.mute',
 		keys: ['m', 'M'],
@@ -494,6 +511,17 @@ export const SHORTCUTS: readonly Shortcut[] = [
 		shift: false,
 		shown: 'Ctrl + A',
 		does: 'Pick everything on the page, or let it all go',
+		area: 'Picking things'
+	},
+	/* In a filter list, where Ctrl + P has nothing to print. */
+	{
+		id: 'select.pin',
+		keys: ['p', 'P'],
+		ctrl: true,
+		shift: false,
+		whileTyping: true,
+		shown: 'Ctrl + P',
+		does: 'Pin the filter type you are on to the top of the list, or unpin it',
 		area: 'Picking things'
 	}
 ];

@@ -1,0 +1,162 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""How long each screen takes after the path between two Sifts drops, timed against what it
+promises: the guest asks for the host's new token within two minutes, and the host shows one
+about a minute after it noticed.
+
+A host and a guest on loopback, the guest's tunnel the session tests' own proxy. Every wait the
+sessions keep is shortened by one factor, so a measured time divided by it reads in seconds.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import functools
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from sift.slices.swap import lock
+from sift.slices.swap.handshake import HELLO_WAIT_SECONDS, RETRY_SECONDS, WATCHDOG_SECONDS
+from sift.slices.swap.host import HostSession
+from sift.slices.swap.models import Diff, Offer, OfferedFile, OfferScreen
+from sift.slices.swap.tests.test_rejoin import _Moving
+from sift.slices.swap.tests.test_session import (
+    _MASTER,
+    _Context,
+    _database,
+    _Egress,
+    _needs_psk,
+    _Proxy,
+    _sessions,
+    _start_host,
+    _until,
+)
+
+#: Real seconds per second the sessions promise.
+_SCALE = 0.05
+
+#: Two minutes for the guest's screen to ask from the drop; about a minute for the host's once it
+#: noticed the cut, the few seconds over it being the new hosting's own.
+_GUEST_ASKS_WITHIN = 120.0
+_HOST_SHOWS_WITHIN = 65.0
+
+
+class _Dropping(_Proxy):
+    """The guest's tunnel, until the path drops: then what is open carries nothing and stays
+    open, and a dial is taken and never answered, as a forwarded port that reaches nothing."""
+
+    def __init__(self, hoster: Any) -> None:
+        super().__init__(hoster)
+        self.dropped = asyncio.Event()
+
+    async def _handle(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        if self.dropped.is_set():
+            await asyncio.Event().wait()
+        head = await reader.readuntil(b"\r\n\r\n")
+        up_reader, up_writer = await asyncio.open_connection("127.0.0.1", self.hoster.target)
+        writer.write(b"HTTP/1.1 200 Connection established\r\n\r\n")
+        await writer.drain()
+        self.targets.append(head.split(b"\r\n", 1)[0])
+
+        async def pump(source: asyncio.StreamReader, sink: asyncio.StreamWriter) -> None:
+            while data := await source.read(1 << 16):
+                if self.dropped.is_set():
+                    continue
+                sink.write(data)
+                await sink.drain()
+
+        with contextlib.suppress(ConnectionError, OSError):
+            await asyncio.gather(pump(reader, up_writer), pump(up_reader, writer))
+
+
+@pytest.mark.integration
+@_needs_psk
+async def test_after_the_path_drops_the_guest_asks_for_a_new_token_and_the_host_shows_one_in_time(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A dial's own limit, shortened with the rest: a dial into a dead port waits it out.
+    monkeypatch.setattr(lock, "dial", functools.partial(lock.dial, seconds=10.0 * _SCALE))
+    timing: dict[str, Any] = {
+        "watchdog_seconds": WATCHDOG_SECONDS * _SCALE,
+        "ping_seconds": 2.0 * _SCALE,
+        "retry_seconds": RETRY_SECONDS * _SCALE,
+        "hello_wait": HELLO_WAIT_SECONDS * _SCALE,
+    }
+    offer = Offer(files=[OfferedFile(key="k", size=4, identity="i", kind="video", title="one")])
+
+    async def make_offer(*_args: object, **_kwargs: object) -> Offer:
+        return offer
+
+    async def path_of(_viewer: object, _key: str) -> Path:
+        return tmp_path / "one.bin"
+
+    async def assess(arrived: Offer, _device: str) -> Any:
+        return OfferScreen(layout="rows"), lambda _taken: Diff(wanted=["k"], people={})
+
+    hoster = _Moving()
+    proxy = _Dropping(hoster)
+    await proxy.start()
+    host_db = await _database(tmp_path / "host.sqlite3")
+    guest_db = await _database(tmp_path / "guest.sqlite3")
+    host = _sessions(
+        host_db, tmp_path / "h", hoster=hoster, make_offer=make_offer, path_of=path_of, **timing
+    )
+    guest = _sessions(guest_db, tmp_path / "g", egress=_Egress(proxy.url), assess=assess, **timing)
+    tasks: list[asyncio.Task[Any]] = []
+    try:
+        started = await _start_host(host)
+        joined = await guest.join(
+            viewer_id="viewer",
+            token_text=started.token.text,
+            dest_folder_id="folder",
+            master_key=_MASTER,
+        )
+        tasks = [
+            asyncio.create_task(host.run(_Context(started.session_id, tmp_path / "hw"))),  # type: ignore[arg-type]
+            asyncio.create_task(guest.run(_Context(joined, tmp_path / "gw"))),  # type: ignore[arg-type]
+        ]
+        await _until(lambda: (f := host.facts(started.session_id)) is not None and f.code)
+        await _until(lambda: (f := guest.facts(joined)) is not None and f.code)
+        await host.answer_code(started.session_id, True)
+        await guest.answer_code(joined, True)
+        # Both looking at what is offered when the path drops.
+        await _until(lambda: (f := guest.facts(joined)) is not None and f.screen)
+        await asyncio.sleep(5 * timing["ping_seconds"])
+
+        loop = asyncio.get_running_loop()
+        dropped_at = loop.time()
+        proxy.dropped.set()
+        hosted = host.live(started.session_id)
+        assert isinstance(hosted, HostSession)
+
+        def guest_asks() -> bool:
+            extras = guest.extras(joined)
+            live = guest.live(joined)
+            return bool(extras and live and live.cut_at and extras.retry_at is None)
+
+        def host_shows() -> bool:
+            return hosted.token is not None and hosted.token.port != started.token.port
+
+        seen: dict[str, float] = {}
+
+        async def clock(name: str, check: Any) -> None:
+            await _until(check, 300 * _SCALE)
+            seen[name] = (loop.time() - dropped_at) / _SCALE
+
+        await asyncio.gather(
+            clock("guest", guest_asks),
+            clock("host", host_shows),
+            clock("host noticed", lambda: hosted.cut_at is not None),
+        )
+        assert seen["guest"] <= _GUEST_ASKS_WITHIN, seen
+        assert seen["host"] - seen["host noticed"] <= _HOST_SHOWS_WITHIN, seen
+    finally:
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+        if proxy.server is not None:
+            proxy.server.close()
+        await host_db.close()
+        await guest_db.close()

@@ -73,7 +73,7 @@ async def reindex_files(context: JobContext, *, database: Database) -> None:
     for at in range(0, len(asset_ids), IDS_PER_WRITE):
         await context.raise_if_canceled()
         chunk = asset_ids[at : at + IDS_PER_WRITE]
-        written += await index_assets(database, asset_ids=chunk, sweep=False)
+        written += await index_assets(database, asset_ids=chunk)
         await context.set_progress(min(1.0, (at + IDS_PER_WRITE) / len(asset_ids)))
         await sleep(PAUSE_BETWEEN_WRITES)
     await sweep_orphans(database)

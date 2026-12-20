@@ -466,10 +466,9 @@ _UNTRIGGERED: Final = {
 }
 
 #: What a key generated from an older rule takes with it: the triggers and indexes that read it.
+#: Every press and totals trigger goes, since a column one of them names cannot be dropped.
 _UNKEYED: Final = (
-    "DROP TRIGGER IF EXISTS workbench_press_arrives",
-    "DROP TRIGGER IF EXISTS workbench_press_moves",
-    "DROP TRIGGER IF EXISTS workbench_press_goes",
+    *_UNTRIGGERED.values(),
     "DROP INDEX IF EXISTS ix_workbench_fold",
     "DROP INDEX IF EXISTS ix_workbench_openings",
     "DROP INDEX IF EXISTS ix_workbench_closing_keys",

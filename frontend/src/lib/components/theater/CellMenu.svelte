@@ -4,7 +4,8 @@
 
 	/*
 	 * Everything a cell can be told to do, as rows for the app's one `ContextMenu`, portalled into
-	 * the fullscreen box so it is painted there.
+	 * the fullscreen box so it is painted there. No control sits on a cell, so this is where a cell's
+	 * own controls are found; the three most pressed come first.
 	 */
 	import ContextMenuItem from '$lib/components/common/ContextMenuItem.svelte';
 	import ContextMenuGroup from '$lib/components/common/ContextMenuGroup.svelte';
@@ -16,6 +17,12 @@
 	import type { OpinionPatch } from '$lib/library/changes.svelte';
 	import type { Wall } from '$lib/theater/wall.svelte';
 	import { ACTS } from '$lib/player/acts';
+	import { loopModeIcon, loopModeLabel, nextLoopMode } from '$lib/player/loop-modes';
+	import { MEDIA_KINDS } from '$lib/theater/cell.svelte';
+	import { MEDIA_KIND_LABELS } from '$lib/theater/wall.svelte';
+	import { pressShuffle } from '$lib/theater/orders';
+	import { stage } from '$lib/components/shell/stage.svelte';
+	import { clipTheStretch } from '$lib/edit/edit.svelte';
 
 	interface Props {
 		wall: Wall;
@@ -23,9 +30,11 @@
 		index: number;
 		onpick: () => void;
 		ontimer: () => void;
+		/** Fill the window with the wall, as a double press on the cell does. */
+		onfullscreen?: () => void;
 	}
 
-	let { wall, cell, index, onpick, ontimer }: Props = $props();
+	let { wall, cell, index, onpick, ontimer, onfullscreen }: Props = $props();
 
 	const silent = $derived(wall.masterMuted || cell.muted);
 	const held = $derived(cell.paused || wall.paused);
@@ -52,6 +61,39 @@
 	/* The file's name, through `copyText`, with a toast since the menu closes on the press. */
 	const filename = $derived(playing?.original_filename?.trim() ?? '');
 
+	/* The loop's ends, as the bar's mark does: set at where the cell is playing now. */
+	const mine = $derived(playing !== null && cell.loop.owns(playing.id));
+	const markLabel = $derived(mine ? cell.loop.nextAction : 'Set the loop start');
+
+	function markNext(): void {
+		if (cell.playing !== null) cell.loop.mark(cell.playing.id, cell.position);
+	}
+
+	/* Offered once both ends are marked, as the bar's Save as Loop is pressable then. */
+	const savable = $derived(mine && cell.loop.running);
+
+	async function saveLoop(): Promise<void> {
+		const from = cell.loop.a;
+		const to = cell.loop.b;
+		if (playing === null || from === null || to === null) return;
+		const startMs = Math.round(from * 1000);
+		const cut = await clipTheStretch(playing.id, startMs, Math.round(to * 1000) - startMs, {
+			asLoop: true
+		});
+		toasts.show(
+			cut.made ? 'Saving it as a loop \u2014 exactly the stretch you marked' : cut.because,
+			{
+				tone: cut.made ? 'success' : 'error'
+			}
+		);
+	}
+
+	function fill(): void {
+		wall.focus(index);
+		if (stage.filling) stage.toggle();
+		else onfullscreen?.();
+	}
+
 	async function copyFilename(name: string): Promise<void> {
 		if (await copyText(name)) toasts.show('Filename copied', { tone: 'success' });
 		// Nothing landed, and silence would read as it having worked.
@@ -59,7 +101,22 @@
 	}
 </script>
 
-<!-- Five groups: transport, sound, what the cell plays, the file, the wall. -->
+<!-- The three most pressed, then transport, sound, what the cell plays, the file, the wall. -->
+<ContextMenuGroup>
+	<ContextMenuItem
+		label={ACTS.randomize}
+		icon="casino"
+		note="The next file at random"
+		onselect={() => void cell.somethingElse()}
+	/>
+	<ContextMenuItem label="Hear only this" icon="hearing" onselect={() => wall.solo(index)} />
+	<ContextMenuItem
+		label={stage.filling ? ACTS.leaveFullScreen : ACTS.fullScreen}
+		icon={stage.filling ? 'fullscreen_exit' : 'fullscreen'}
+		onselect={fill}
+	/>
+</ContextMenuGroup>
+
 <ContextMenuGroup>
 	<ContextMenuItem
 		label={held ? ACTS.play : ACTS.pause}
@@ -81,7 +138,6 @@
 </ContextMenuGroup>
 
 <ContextMenuGroup>
-	<ContextMenuItem label="Hear only this" icon="hearing" onselect={() => wall.solo(index)} />
 	<ContextMenuItem
 		label={silent ? ACTS.unmute : ACTS.mute}
 		icon={silent ? 'volume_off' : 'volume_up'}
@@ -89,8 +145,48 @@
 	/>
 </ContextMenuGroup>
 
+<!-- The bar's drawer, for a cell nobody has chosen yet: the end, the order, the loop, the facts. -->
+<ContextMenuGroup>
+	<ContextMenuItem
+		label={loopModeLabel(nextLoopMode(cell.endBehaviour))}
+		icon={loopModeIcon(nextLoopMode(cell.endBehaviour))}
+		onselect={() => (cell.endBehaviour = nextLoopMode(cell.endBehaviour))}
+	/>
+	<ContextMenuItem
+		label={ACTS.shuffle}
+		icon="shuffle"
+		checked={cell.ordering === 'shuffle'}
+		onselect={() => pressShuffle([cell], cell.ordering === 'shuffle')}
+	/>
+	{#if playing?.media_type === 'video'}
+		<ContextMenuItem label={markLabel} icon="all_inclusive" onselect={markNext} />
+	{/if}
+	{#if savable}
+		<ContextMenuItem label={ACTS.saveLoop} icon="bookmark_add" onselect={() => void saveLoop()} />
+	{/if}
+	<ContextMenuItem
+		label={ACTS.stats}
+		icon="cognition_2"
+		checked={cell.factsOpen}
+		onselect={() => (cell.factsOpen = !cell.factsOpen)}
+	/>
+</ContextMenuGroup>
+
 <ContextMenuGroup>
 	<ContextMenuItem label="Move on after" icon="timer" onselect={ontimer} />
+	<ContextMenuItem label="Plays" icon="videocam">
+		{#each MEDIA_KINDS as kind (kind)}
+			<ContextMenuItem
+				label={MEDIA_KIND_LABELS[kind]}
+				checked={cell.mediaKind === kind}
+				oneOf
+				onselect={() => {
+					cell.mediaKind = kind;
+					void cell.restart();
+				}}
+			/>
+		{/each}
+	</ContextMenuItem>
 	<!-- A submenu: a run of near-identical rows belongs under the one thing they share. -->
 	<ContextMenuItem label="Shape" icon="aspect_ratio">
 		{#each ASPECTS as choice (choice.id)}

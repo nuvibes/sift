@@ -30,7 +30,8 @@ export const ACTS = {
 	quality: 'Quality',
 	stats: 'Stats for nerds',
 	saveLoop: 'Save as Loop',
-	everyCell: 'All cells'
+	everyCell: 'All cells',
+	cell: 'Cell'
 } as const;
 
 export type Act = keyof typeof ACTS;
@@ -76,7 +77,8 @@ export const ACT_KEYS: Readonly<
 	fullSize: { mini: 'player.corner', theater: 'theater.corner' },
 	audioPlayer: { player: 'player.audioOnly', mini: 'player.audioOnly' },
 	shuffle: { player: 'player.shuffle', picture: 'player.shuffle' },
-	everyCell: { theater: 'theater.everyCell' }
+	everyCell: { theater: 'theater.everyCell' },
+	cell: { theater: 'theater.cell' }
 };
 
 export function keyOf(act: Act, keyboard: Keyboard): ShortcutId | undefined {

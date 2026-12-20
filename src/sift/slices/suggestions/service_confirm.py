@@ -232,7 +232,7 @@ class ConfirmMixin(FolderRuleMixin):
             created=created,
             namesakes=len(applied.written.namesakes),
         )
-        return await self._filed(applied)
+        return applied
 
     async def _confirm_person_on(
         self,
@@ -407,7 +407,7 @@ class ConfirmMixin(FolderRuleMixin):
             )
 
         log.info("suggestions.confirmed.site", files=len(attributed), people=len(named))
-        return await self._filed(applied)
+        return applied
 
     async def _confirm_username(self, viewer: Viewer, claim: Claim) -> Applied:
         """Yes to a folder named for one username on one site.
@@ -467,7 +467,7 @@ class ConfirmMixin(FolderRuleMixin):
             announce(await self._told(connection, usernames=[username_id]), About.LIBRARY)
 
         log.info("suggestions.confirmed.username", files=len(filed), site=claim.site)
-        return await self._filed(applied)
+        return applied
 
     async def _person_for(self, claim: Claim) -> tuple[str, bool]:
         """Who this claim is about, made if they do not exist yet."""

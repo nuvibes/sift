@@ -48,6 +48,7 @@ from sift.slices.auth.devices import (
 )
 from sift.slices.auth.errors import (
     AuthError,
+    CodeNeeded,
     InvalidCredentials,
     LockedOut,
     MasterKeyCorrupted,
@@ -69,12 +70,14 @@ from sift.slices.auth.managed_users import (
     USER_BY_USERNAME,
     ManagedUsers,
 )
-from sift.slices.auth.misses import FailedSignIns, failed_lately, note_failed
+from sift.slices.auth.misses import FailedSignIns, StoppedAtTheCode, failed_lately, note_failed
+from sift.slices.auth.outside_sign_ins import record_outside_sign_in
 from sift.slices.auth.passwords import (
     validate_password,
     validate_pin,
 )
 from sift.slices.auth.recent import Recent
+from sift.slices.auth.rekey import MasterKeyChange, Rekeyed
 from sift.slices.auth.second_step import SecondStep
 from sift.slices.auth.throttle import InFlight, Tarpit, Throttle
 from sift.slices.auth.tuning import (
@@ -138,6 +141,10 @@ class ResolvedSession:
     home_only: bool = False
     #: When the password was last given on it.
     proved_at: int = 0
+    #: Whether the user was read with the session; a session held in memory reads none.
+    user_read: bool = False
+    #: The user's role and cache stamp as read with it; None for one turned off or gone.
+    user: tuple[str, int] | None = None
 
 
 # --- Statements ------------------------------------------------------------------------------
@@ -166,12 +173,15 @@ SELECT ?, id, ?, ?, ?, ?, ?, ?, ?
 # An upgraded hash replaces only the one it was judged against.
 _REHASH_IF_UNCHANGED = "UPDATE users SET password_hash = ? WHERE id = ? AND password_hash = ?"
 
-# A point read on the event loop: one seek by a unique hash.
+# A point read on the event loop: one seek by a unique hash, and the user by its key. The user
+# is read here on every request, so one turned off is refused on the next.
 _FIND_SESSION = point_read(
     "auth.session_by_token",
     """
-SELECT id, user_id, last_seen_at, expires_at, locked_at, unlock_failures, home_only, proved_at
-  FROM sessions WHERE token_hash = ?
+SELECT s.id, s.user_id, s.last_seen_at, s.expires_at, s.locked_at, s.unlock_failures,
+       s.home_only, s.proved_at, u.role AS role, u.cache_stamp AS cache_stamp
+  FROM sessions s LEFT JOIN users u ON u.id = s.user_id AND u.disabled = 0
+ WHERE s.token_hash = ?
 """,
 )
 
@@ -286,6 +296,8 @@ class AuthService(ManagedUsers):
         # The CSRF token each moved session had before, by its new token's hash.
         self._retired = Recent()
         self.codes = SecondStep(database, hashed=self._hash, now=self._now)
+        self._key_change = MasterKeyChange(database, master_keys, hashed=self._hash, now=self._now)
+        self._stopped = StoppedAtTheCode()
 
     def _now(self) -> int:
         return int(self._clock())
@@ -391,11 +403,10 @@ class AuthService(ManagedUsers):
             security_event("login.busy", account=_account(key))
             raise SignInBusy(max(1, math.ceil(self._login_tarpit.delay(key))))
         try:
+            await self._count_the_stopped()
             row = await self._judge_login(key, username, password, client)
             admin = row["role"] == "admin"
-            used = (
-                await self.codes.check(row["id"], password, code, admin=admin) if outside else None
-            )
+            used = await self._code_given(row["id"], password, code, admin) if outside else None
             home_only = not outside and await self.codes.owes(row["id"], admin=admin)
             begun = await self._admit(
                 row, password, ttl_seconds, home_only=home_only, outside=outside, code=used
@@ -405,15 +416,37 @@ class AuthService(ManagedUsers):
             raise
         finally:
             self._signing_in.release(held)
+        if outside:
+            # Only from outside: a sign-in at home says nothing of who stopped out there.
+            self._stopped.passed(row["id"])
         self._waits_over(key, client)
         return begun
+
+    async def _code_given(
+        self, user_id: str, password: str, code: str | None, admin: bool
+    ) -> str | None:
+        """`codes.check`, remembering a sign-in that stops where the code is asked."""
+        try:
+            return await self.codes.check(user_id, password, code, admin=admin)
+        except CodeNeeded:
+            self._stopped.stopped(user_id, now=self._now())
+            raise
 
     async def _note_failed(self, refused: AuthError, *, outside: bool) -> None:
         if self._writing():
             right = not isinstance(refused, InvalidCredentials)
             await note_failed(self._db, outside=outside, password_right=right, now=self._now())
 
+    async def _count_the_stopped(self) -> None:
+        """Count each sign-in that stopped at the code and was not gone on with in time."""
+        for tries, when in self._stopped.overdue(now=self._now()):
+            if self._writing():
+                await note_failed(
+                    self._db, outside=True, password_right=True, now=when, tries=tries
+                )
+
     async def failed_lately(self) -> FailedSignIns:
+        await self._count_the_stopped()
         return await failed_lately(self._db, now=self._now())
 
     async def _judge_login(self, key: str, username: str, password: str, client: str | None) -> Row:
@@ -534,6 +567,8 @@ class AuthService(ManagedUsers):
             locked=row["locked_at"] is not None,
             home_only=bool(row["home_only"]),
             proved_at=int(row["proved_at"]),
+            user_read=True,
+            user=None if row["role"] is None else (str(row["role"]), int(row["cache_stamp"])),
         )
 
     def recently_proved(self, session: ResolvedSession) -> bool:
@@ -643,6 +678,9 @@ class AuthService(ManagedUsers):
         name = device_name(said, client.kind)
         async with self._db.write() as connection:
             ended = await note_sign_in(connection, hash_token(token), client, name, now=self._now())
+            from_outside = await record_outside_sign_in(connection, hash_token(token), name)
+        if from_outside:
+            announce_now(EVERY_ADMIN, About.LIBRARY)
         for one in ended:
             self._vault_unlocks.lock(one)
         if ended:
@@ -850,6 +888,11 @@ class AuthService(ManagedUsers):
             return False
         await self._unlock_master_key(row, password)
         return self._master_keys.has(user_id)
+
+    async def change_master_key(self, user_id: str, password: str) -> Rekeyed:
+        """Seal every stored secret under a new master key, the password given again."""
+        row = await self._password_again(user_id, password)
+        return await self._key_change.change(row, password)
 
     def secrets_locked(self, user_id: str) -> bool:
         """Whether this user's saved logins and tunnels are unreadable right now."""

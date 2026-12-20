@@ -21,6 +21,7 @@
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import { exactly, sayAgo, sayWhen } from '$lib/shell/when';
 	import { counted } from '$lib/entity/entity-counts';
+	import { sayDuration } from '$lib/shell/duration';
 	import { COPY } from './ScheduledTasks.search';
 	import { REGISTRY_HOME, labelFor } from './sections';
 
@@ -40,9 +41,11 @@
 		more?: Snippet;
 		/** Its When's key, written out where a search entry names it (the search gate reads it). */
 		id?: string;
+		/** The pane that holds this task's schedule, where the row only runs it and links there. */
+		setOn?: { section: string; setting: string };
 	}
 
-	let { task, label, help, press = true, beside, more, id }: Props = $props();
+	let { task, label, help, press = true, beside, more, id, setOn }: Props = $props();
 
 	const row = $derived<TaskView | undefined>(taskList.row(task));
 	const pressing = $derived<At | undefined>(taskList.pressing[task]);
@@ -70,7 +73,8 @@
 		const when = sayAgo(one.last.ended_at, now);
 		if (one.last.outcome === 'failed') return COPY.when.lastFailed(when);
 		if (one.last.outcome === 'canceled') return COPY.when.lastCanceled(when);
-		return COPY.when.lastRan(when);
+		const took = one.last.seconds;
+		return COPY.when.lastRan(when, took === null || took === undefined ? null : sayDuration(took));
 	}
 
 	/** Each answer explained in the menu, by the server's value for it. */
@@ -172,16 +176,18 @@
      above. The answers are ticks that stay open under the pointer, so the tick is seen to move. -->
 {#snippet menu()}
 	{#if row}
-		<ContextMenuGroup label={COPY.when.whenHeading} heading>
-			{#each options as one (one.value)}
-				<ContextMenuItem
-					label={one.label}
-					checked={one.value === row.when}
-					disabled={one.disabled}
-					onselect={() => void choose(one.value)}
-				/>
-			{/each}
-		</ContextMenuGroup>
+		{#if !setOn}
+			<ContextMenuGroup label={COPY.when.whenHeading} heading>
+				{#each options as one (one.value)}
+					<ContextMenuItem
+						label={one.label}
+						checked={one.value === row.when}
+						disabled={one.disabled}
+						onselect={() => void choose(one.value)}
+					/>
+				{/each}
+			</ContextMenuGroup>
+		{/if}
 		<ContextMenuGroup>
 			<ContextMenuItem
 				label={COPY.when.atQuiet}
@@ -248,9 +254,17 @@
 			{#if folded && chosen}
 				<span data-fact="when">{chosen}</span>
 			{/if}
+			{#if setOn}
+				<span data-fact="set-on">
+					{COPY.when.setOn}
+					<SettingLink section={setOn.section} setting={setOn.setting}>
+						{labelFor(setOn.section)}
+					</SettingLink>.
+				</span>
+			{/if}
 			{#if offAt}
 				<span class="off">
-					{COPY.when.off(row.title)}
+					{COPY.when.off}
 					{COPY.when.turnOn}
 					<SettingLink section={offAt.section} setting={offAt.key}>
 						{labelFor(offAt.section)}
@@ -258,10 +272,9 @@
 				</span>
 			{/if}
 			{#if row.running}
-				<!-- The In progress chip, the one every screen draws for work under way (Activity's
-				     rows, Downloads), its word saying which run: this one, open until a little after
-				     its last task. While it is, the run before it is not the news. -->
-				<span data-fact="running"><Badge state="running" label={COPY.when.runningNow} /></span>
+				<!-- The In progress chip, the one every screen draws for work under way, while a run is
+				     open, until a little after its last task. The run before it is not the news. -->
+				<span data-fact="running"><Badge state="running" /></span>
 			{/if}
 			{#if row.last && !row.running}
 				{@const said = lastSaid(row)}

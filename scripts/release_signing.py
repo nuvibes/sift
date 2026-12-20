@@ -4,6 +4,7 @@ build itself writes into the tree told apart from a change nobody committed."""
 
 from __future__ import annotations
 
+import hashlib
 import re
 from collections.abc import Callable
 from pathlib import Path
@@ -11,9 +12,27 @@ from pathlib import Path
 #: How many times minisign asks for the key's password before the release stops.
 TRIES = 3
 
+#: The one signing program a release is signed with: minisign 0.12 for 64-bit Windows, by the
+#: SHA-256 of its file. Moving to another build of it is a change to this line.
+MINISIGN_SHA256 = "5535be9e4e123831ebe6ef324aafe9dde507015c176191f9e20c3ad60567f9e1"
+
 #: The upgrade fixture's folder in the tree, as `git status` names it.
 FIXTURES = "tests/integration/data/"
 _FIXTURE = re.compile(r"^library-[0-9A-Za-z.+-]+\.sql\.gz$")
+
+
+def refuse_another_program(
+    program: Path, failed: type[Exception], recorded: str = MINISIGN_SHA256
+) -> None:
+    """The signing program is handed the key's password, so only the recorded file is run."""
+    if not program.is_file():
+        raise failed(f"the signing program {program} is not a file, so it cannot be checked.")
+    got = hashlib.sha256(program.read_bytes()).hexdigest()
+    if got != recorded:
+        raise failed(
+            f"{program} is not the signing program recorded: its SHA-256 is {got}, the recorded "
+            f"one is {recorded}. Nothing was signed and the key was not asked for."
+        )
 
 
 def sign(

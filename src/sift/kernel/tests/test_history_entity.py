@@ -239,10 +239,7 @@ async def test_a_box_that_filled_a_tag_s_fields_in_names_them(
 
     events = await history_of_tag(temp_db, await only_admin(access, actors), TAG)
 
-    assert (
-        said_of(events)
-        == "StashDB filled in its category and description when you applied its answer"
-    )
+    assert said_of(events) == "StashDB filled in its category and description by hand"
 
 
 async def test_a_box_that_filled_a_site_s_fields_in_says_so_the_same_way(
@@ -255,7 +252,7 @@ async def test_a_box_that_filled_a_site_s_fields_in_says_so_the_same_way(
 
     events = await history_of_site(temp_db, await only_admin(access, actors), SITE)
 
-    assert said_of(events) == "StashDB filled in its details when you applied its answer"
+    assert said_of(events) == "StashDB filled in its details by hand"
 
 
 async def test_a_box_that_filled_nothing_in_says_so_rather_than_saying_nothing(
@@ -268,7 +265,7 @@ async def test_a_box_that_filled_nothing_in_says_so_rather_than_saying_nothing(
 
     events = await history_of_tag(temp_db, await only_admin(access, actors), TAG)
 
-    assert said_of(events) == "You linked it to StashDB, which had nothing new to fill in"
+    assert said_of(events) == "It was linked to StashDB, which had nothing new to fill in"
 
 
 async def test_a_tag_enriched_through_its_writer_draws_one_line_for_the_press(

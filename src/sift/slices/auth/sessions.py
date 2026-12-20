@@ -25,13 +25,25 @@ from sift.kernel.client import (
 from sift.kernel.client import enter as enter_client
 from sift.kernel.config import Settings
 from sift.kernel.front_door import Reach, came_from_outside, reach_of
-from sift.kernel.http import CSRF_HEADER_NAME, SESSION_COOKIE_NAME, is_https
+from sift.kernel.http import (
+    CSRF_HEADER_NAME,
+    SECURE_SESSION_COOKIE_NAME,
+    SESSION_COOKIE_NAME,
+    is_https,
+    session_token_in,
+)
 from sift.kernel.log import security_event
 from sift.kernel.wire import reading_as_admin
 from sift.kernel.wiring import ACCESS, SETTINGS_HUB, part_of
 from sift.slices.auth.crypto import derive_csrf_token, hash_token, tokens_equal
 from sift.slices.auth.models import ViewerResponse
-from sift.slices.auth.service import SERVICE, Authenticated, AuthService, Moved
+from sift.slices.auth.service import (
+    SERVICE,
+    Authenticated,
+    AuthService,
+    Moved,
+    ResolvedSession,
+)
 from sift.slices.auth.tuning import (
     SESSION_DAYS_KEY,
     VAULT_CONCEALMENT_KEY,
@@ -44,7 +56,7 @@ from sift.slices.auth.tuning import (
 
 def token_from(connection: HTTPConnection) -> str:
     """The session credential this connection carries, or empty, read in one place."""
-    return connection.cookies.get(SESSION_COOKIE_NAME) or ""
+    return session_token_in(connection.cookies) or ""
 
 
 def service_of(connection: HTTPConnection) -> AuthService:
@@ -95,6 +107,18 @@ class SessionViewer:
     locked: bool
 
 
+async def _viewer_of(connection: HTTPConnection, resolved: ResolvedSession) -> Viewer | None:
+    """The session's user, built closed: from what its own read said of the user, or read now
+    for a session held in memory. None for a user turned off or gone."""
+    access = part_of(connection, ACCESS)
+    if not resolved.user_read:
+        return await access.load_viewer(resolved.user_id)
+    if resolved.user is None:
+        return None
+    role, cache_stamp = resolved.user
+    return access.viewer_read(resolved.user_id, role, cache_stamp)
+
+
 async def viewer_on(connection: HTTPConnection) -> SessionViewer:
     """The user behind this connection, rebuilt from the database, or None.
 
@@ -111,7 +135,7 @@ async def viewer_on(connection: HTTPConnection) -> SessionViewer:
         # Begun at home with no code asked: outside, it is no session at all.
         return SessionViewer(None, locked=False)
     # Built closed, then opened as far as this browser has opened it.
-    viewer = await part_of(connection, ACCESS).load_viewer(resolved.user_id)
+    viewer = await _viewer_of(connection, resolved)
     if viewer is None:
         return SessionViewer(None, locked=resolved.locked)
     unlocked = await _hidden_open(connection, service, hash_token(token), viewer.id)
@@ -219,7 +243,7 @@ async def master_key(request: Request) -> bytes | None:
 
 def session_key(request: Request) -> str | None:
     """This session's handle in the vault-unlock store: the hashed token, never the token."""
-    token = request.cookies.get(SESSION_COOKIE_NAME)
+    token = session_token_in(request.cookies)
     return None if token is None else hash_token(token)
 
 
@@ -234,7 +258,7 @@ async def require_vault_pin(request: Request, viewer: Viewer) -> None:
 
 async def csrf_protect(request: Request) -> None:
     """Refuse a state-changing request whose header lacks the session's CSRF token."""
-    token = request.cookies.get(SESSION_COOKIE_NAME)
+    token = session_token_in(request.cookies)
     header = request.headers.get(CSRF_HEADER_NAME)
     if token is None or header is None or not tokens_equal(derive_csrf_token(token), header):
         if token is not None and header is not None and _missed_a_move(request, token, header):
@@ -281,16 +305,21 @@ async def session_seconds(request: Request) -> int:
     return session_seconds_from(await part_of(request, SETTINGS_HUB).get_app(SESSION_DAYS_KEY))
 
 
+def _came_securely(request: Request, settings: Settings) -> bool:
+    """Whether the browser reached Sift over HTTPS, or the operator says it always does."""
+    if settings.cookie_secure is not None:
+        return settings.cookie_secure
+    return is_https(request.url.scheme, request.headers.get("x-forwarded-proto", ""))
+
+
 def set_session_cookie(
     request: Request, response: Response, settings: Settings, token: str, ttl_seconds: int
 ) -> None:
-    secure = (
-        settings.cookie_secure
-        if settings.cookie_secure is not None
-        else is_https(request.url.scheme, request.headers.get("x-forwarded-proto", ""))
-    )
+    """Hand the browser its session: under the HTTPS name where it came securely, which also
+    takes the plain name away, and under the plain name at home."""
+    secure = _came_securely(request, settings)
     response.set_cookie(
-        key=SESSION_COOKIE_NAME,
+        key=SECURE_SESSION_COOKIE_NAME if secure else SESSION_COOKIE_NAME,
         value=token,
         max_age=ttl_seconds,
         httponly=True,
@@ -298,6 +327,24 @@ def set_session_cookie(
         samesite="lax",
         path="/",
     )
+    if secure:
+        response.delete_cookie(SESSION_COOKIE_NAME, path="/")
+
+
+def keep_across_names(
+    request: Request, response: Response, settings: Settings, ttl_seconds: int
+) -> None:
+    """Over HTTPS, give a live session still carried under the plain name its HTTPS name."""
+    token = request.cookies.get(SESSION_COOKIE_NAME)
+    moved = SECURE_SESSION_COOKIE_NAME in request.cookies
+    if token and not moved and _came_securely(request, settings):
+        set_session_cookie(request, response, settings, token, ttl_seconds)
+
+
+def forget_session_cookie(response: Response) -> None:
+    """Take the session away from the browser, under both of its names."""
+    response.delete_cookie(SESSION_COOKIE_NAME, path="/")
+    response.delete_cookie(SECURE_SESSION_COOKIE_NAME, path="/", secure=True)
 
 
 #: Carries the CSRF token of a session that has just moved to a new token.

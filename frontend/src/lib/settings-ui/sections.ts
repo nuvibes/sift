@@ -150,7 +150,6 @@ const KEY_MOVED_TO: Readonly<Record<string, SettingsAddress & { key: string }>> 
 	/* The update check's When is drawn nowhere, so a link to it lands on its switch on Updates. */
 	'tasks.update-check.when': { section: 'updates', key: 'updates.check_for_new_versions' },
 	/* Rows that moved onto an import stage's page, and the quarantine rows onto Maintenance. */
-	'shoots.auto_file': { section: 'tasks', key: 'shoots.auto_file' },
 	/* A folder's own import settings are on Folders, under the folder list and in each menu. */
 	'importing.folders': { section: 'library', key: 'importing.folders' },
 	/* How much Sift does at the same time is Concurrency's page on Performance. */

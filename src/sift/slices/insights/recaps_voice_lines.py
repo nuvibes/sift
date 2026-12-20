@@ -34,6 +34,17 @@ FIRST: Mapping[str, frozenset[str]] = {
 }
 
 
+#: The stories a period still in progress may tell, by kind: what the days so far already make
+#: true and no later day can undo. A kind not here keeps to its fact sentence until it ends.
+HOLDS_SO_FAR: Mapping[str, frozenset[str]] = {
+    # Shares of the days so far, said as such, and a total that only grows.
+    "headline": frozenset({"", "theater", "video", "pictures", "even", "long"}),
+    # A day already past its usual; a lighter one is not known yet. A longer period is compared
+    # only once it has ended (`statements.compared`).
+    "compared": frozenset({"day_big", "day_up"}),
+}
+
+
 LINES: Mapping[str, tuple[Phrasing, ...]] = {
     "headline": _kind(
         "headline",

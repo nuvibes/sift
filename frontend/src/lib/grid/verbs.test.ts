@@ -51,7 +51,6 @@ const HANDLERS: FileVerbHandlers = {
 	rate: NOTHING,
 	move: NOTHING,
 	share: NOTHING,
-	visibility: NOTHING,
 	hide: NOTHING,
 	save: NOTHING,
 	link: NOTHING,
@@ -99,7 +98,6 @@ describe('the declared verbs reach both surfaces', () => {
 			'auto-enrich',
 			'enrich',
 			'share',
-			'visibility',
 			'hide',
 			'delete'
 		]);
@@ -129,11 +127,8 @@ describe('the declared verbs reach both surfaces', () => {
 
 		// And the excuse itself is named, not merely present. Without this, keeping a verb off the
 		// bar is one word away: mark it `singleOnly` and the assertion above agrees with itself.
-		// Two verbs only make sense pointed at one file. Copying forty links is not a thing; and
-		// forty files have forty different answers to "who can see this and how", so a report over
-		// a selection would have to pick one of them or collapse them into a sentence that is not
-		// true of its members.
-		expect(missing).toEqual(['link', 'visibility']);
+		// Copy link only makes sense pointed at one file: copying forty links is not a thing.
+		expect(missing).toEqual(['link']);
 	});
 
 	it('puts every place a file can go under one row, tagging included', () => {
@@ -787,11 +782,12 @@ describe('enriching files', () => {
 		expect(unnamed.find((verb) => verb.id === 'auto-enrich')?.children).toBeUndefined();
 	});
 
-	it('names Auto-enrich and Enrich on the bar, never behind the three dots', () => {
-		const named = barShape(verbsFor({ enrichBoxes: BOXES })).named.map((verb) => verb.id);
-		expect(named).toContain('auto-enrich');
-		expect(named).toContain('enrich');
-		expect(named.indexOf('add')).toBeLessThan(named.indexOf('auto-enrich'));
+	it('keeps Auto-enrich and Enrich behind the three dots, never named on the bar', () => {
+		const shape = barShape(verbsFor({ enrichBoxes: BOXES }));
+		const rest = shape.rest.map((verb) => verb.id);
+		expect(rest).toContain('auto-enrich');
+		expect(rest).toContain('enrich');
+		expect(shape.named.map((verb) => verb.id)).not.toContain('auto-enrich');
 	});
 });
 
@@ -868,8 +864,8 @@ describe('Run task: the Importing stages, narrowed to what was picked', () => {
 		const all = verbsFor({ handlers, runGroups: GROUPS });
 		expect(flatVerbs(all).map((verb) => verb.id)).toContain('run-now:generate:thumbnails');
 		const shape = barShape(all);
-		expect(shape.named.map((verb) => verb.id)).toContain('run-now');
-		expect(flatVerbs(shape.named).map((verb) => verb.label)).toContain('Generate now Thumbnails');
+		expect(shape.rest.map((verb) => verb.id)).toContain('run-now');
+		expect(flatVerbs(shape.rest).map((verb) => verb.label)).toContain('Generate now Thumbnails');
 	});
 
 	it("wears the stage's glyph filled on the every-pass press, and outlined on the passes", () => {
@@ -918,7 +914,7 @@ describe('a group inside a group, over a set', () => {
 			}
 		];
 		const shape = barShape(deep);
-		expect(shape.named[0].children?.map((verb) => verb.id)).toEqual(['kept']);
+		expect(shape.rest[0].children?.map((verb) => verb.id)).toEqual(['kept']);
 	});
 });
 
@@ -931,7 +927,7 @@ describe("the file menu's parts", () => {
 			['link', 'save'],
 			['compress', 'move', 'rename'],
 			['auto-enrich', 'enrich'],
-			['hide', 'share', 'visibility'],
+			['hide', 'share'],
 			['delete']
 		]);
 	});

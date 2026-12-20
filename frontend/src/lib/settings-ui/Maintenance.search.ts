@@ -54,7 +54,9 @@ export const COPY = {
 		queued: (n: number) => `${counted(n)} queued`,
 		title: 'Generate all thumbnails again?',
 		consequence: (n: number) =>
-			`Sift generates the thumbnails for ${filesSaid(n)} again in the background. Nothing is deleted and nothing in your library changes. On a large library this takes a long time, and you can follow or cancel it in Activity.`
+			`Sift generates the thumbnails for ${filesSaid(n)} again in the background. Nothing is deleted and nothing in your library changes.`,
+		consequenceMore:
+			'On a large library this takes a long time, and you can follow or cancel it in Activity.'
 	},
 	restyle: {
 		name: 'Generate all hover previews again',
@@ -65,7 +67,9 @@ export const COPY = {
 		upToDate: 'All up to date',
 		title: 'Generate all hover previews again?',
 		consequence: (n: number) =>
-			`Sift generates the hover preview for ${filesSaid(n)} again in the background. Nothing is deleted and nothing in your library changes, and each preview keeps playing until its replacement is ready. You can follow or cancel it in Activity.`
+			`Sift generates the hover preview for ${filesSaid(n)} again in the background. Nothing is deleted, and each preview keeps playing until its replacement is ready.`,
+		consequenceMore:
+			'Nothing else in your library changes, and you can follow or cancel it in Activity.'
 	},
 	cannotCount: "Couldn't count",
 	files: (n: number) => filesSaid(n),
@@ -77,9 +81,9 @@ export const COPY = {
 	},
 	tidy: {
 		title: (what: string) => `Delete ${what}?`,
-		consequence: (n: number, noun: string, nouns: string) =>
-			`${counted(n)} ${n === 1 ? noun : nouns} ${n === 1 ? 'is' : 'are'} deleted permanently.`,
-		frees: (bytes: string) => ` This frees ${bytes}.`,
+		/** The count and what it frees, in one sentence; the tidying's own `lost` follows it. */
+		consequence: (n: number, noun: string, nouns: string, frees: string | null) =>
+			`${counted(n)} ${n === 1 ? noun : nouns} ${n === 1 ? 'is' : 'are'} deleted permanently${frees ? `, freeing ${frees}` : ''}.`,
 		confirm: 'Delete permanently',
 		/** "69,768 in Pictures, 2 in Videos": the library folders these were in, most first, the
 		    largest few by name. */

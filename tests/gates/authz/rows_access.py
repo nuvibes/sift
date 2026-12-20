@@ -7,7 +7,6 @@ from tests.gates.authz.seeds import (
     A_DECISION,
     A_DELETABLE_GUEST_USER,
     A_GUEST_USER,
-    A_PERSON,
     CANCELABLE_JOB,
     FAILED_JOB,
     WEBSOCKET,
@@ -40,6 +39,7 @@ ROWS: dict[tuple[str, str], Case] = {
     ("POST", "/api/auth/codes"): Case(Policy.AUTHENTICATED),
     ("POST", "/api/auth/codes/offer"): Case(Policy.AUTHENTICATED),
     ("POST", "/api/auth/codes/off"): Case(Policy.AUTHENTICATED),
+    ("POST", "/api/auth/master-key"): Case(Policy.ADMIN),
     ("GET", "/api/auth/failed"): Case(Policy.ADMIN),
     ("GET", "/api/auth/sessions"): Case(Policy.AUTHENTICATED),
     # Only the caller's own: an id that is somebody else's is answered as one that is nobody's.
@@ -81,12 +81,6 @@ ROWS: dict[tuple[str, str], Case] = {
     ("GET", "/api/sharing/users"): Case(Policy.ADMIN),
     ("GET", "/api/sharing"): Case(Policy.ADMIN),
     ("GET", "/api/sharing/sources"): Case(Policy.ADMIN),
-    # A list of what the OTHER users can see, named.
-    ("GET", "/api/sharing/reach"): Case(Policy.ADMIN),
-    ("GET", "/api/sharing/reach/through"): Case(
-        Policy.ADMIN,
-        query={"object_type": "person", "object_id": A_PERSON, "user": A_GUEST_USER},
-    ),
     # What one User can see, by kind and named: somebody else's access, so an admin's alone.
     ("GET", "/api/sharing/granted"): Case(Policy.ADMIN, query={"user": A_GUEST_USER}),
     ("GET", "/api/sharing/granted/things"): Case(
@@ -132,6 +126,8 @@ ROWS: dict[tuple[str, str], Case] = {
     ("POST", "/api/jobs/retry-canceled"): Case(Policy.ADMIN, destructive=True),
     ("POST", "/api/jobs/clear-canceled"): Case(Policy.ADMIN, destructive=True),
     ("POST", "/api/jobs/turbo-mode"): Case(Policy.ADMIN, body={"on": False}),
+    # A guest is a person waiting on reads too: their use steps background work back.
+    ("POST", "/api/jobs/in-use"): Case(Policy.AUTHENTICATED),
     # A guest's screen goes stale as an admin's does; a message names a kind, never carries a row.
     ("GET", "/api/live"): Case(Policy.AUTHENTICATED),
     (WEBSOCKET, "/api/live/stream"): Case(Policy.AUTHENTICATED),

@@ -6,7 +6,13 @@ from __future__ import annotations
 import re
 
 from sift.kernel import presses
-from sift.kernel.access import creator_studios, default_covers, edited, schema_columns
+from sift.kernel.access import (
+    creator_studios,
+    default_covers,
+    edited,
+    merging,
+    schema_columns,
+)
 from sift.kernel.access.schema import _COVER_TABLES, file_tags_in_a_tree
 from sift.kernel.access.schema_indexes import (
     _CATALOG_82_INDEXES,
@@ -154,6 +160,7 @@ _LATER_STEPS = (
     (97, default_covers.owed_without_a_key),
     (98, username_filings_by_moment),
     (99, default_covers.filed_by_a_picture),
+    (100, merging.start),
 )
 
 

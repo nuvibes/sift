@@ -37,6 +37,7 @@ function weighed(over: Partial<Weighed> = {}): Weighed {
 		faces_from: [],
 		children_named: [],
 		filled: [],
+		job_id: null,
 		...over
 	};
 }
@@ -120,4 +121,14 @@ it('falls back to one flat sentence for anything else', async () => {
 	expect(problemFrom(new ApiError(404, 'not found'))).toBe("That didn't work.");
 	expect(problemFrom(new Error('socket hang up'))).toBe("That didn't work.");
 	expect(problemFrom('a string nobody threw on purpose')).toBe("That didn't work.");
+});
+
+it('says a merge handed to a task once, with where to follow it, and nothing of one already done', async () => {
+	const { begunWords } = await import('$lib/entity/merge.svelte');
+
+	expect(begunWords(weighed({ job_id: 'j-1' }))).toBe(
+		'Merging into Jane Doe. Open Activity to follow it.'
+	);
+	expect(begunWords(weighed({ job_id: null }))).toBeNull();
+	expect(begunWords(weighed())).toBeNull();
 });

@@ -61,6 +61,9 @@ ROWS: dict[tuple[str, str], Case] = {
     ("GET", "/api/backup/contents"): Case(Policy.ADMIN),
     # These read the backup folder, which describes the machine.
     ("GET", "/api/backup/unmarked"): Case(Policy.ADMIN),
+    ("GET", "/api/backup/kept"): Case(Policy.ADMIN),
+    # Called with no body, so an admin gets 422 past the door and nothing is deleted.
+    ("POST", "/api/backup/kept"): Case(Policy.ADMIN),
     # Removes what the seeding put there, so the copy below is asked for first.
     ("DELETE", "/api/backup/unmarked/{name}"): Case(
         Policy.ADMIN, params={"name": AN_UNMARKED_BACKUP}, destructive=True

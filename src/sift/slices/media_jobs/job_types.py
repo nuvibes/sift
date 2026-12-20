@@ -25,6 +25,8 @@ REBUILD_THUMBNAILS = "rebuild_thumbnails"
 KEEP_PROBES = "keep_probes"
 READ_UNREAD = "read_unread"
 RECLASSIFY = "reclassify"
+#: Deleting the second copies nobody has played for a while.
+UNPLAYED_COPIES = "unplayed_copies"
 
 #: What this slice builds for every file; the order they are handed out in is `_ORDER`'s.
 _DERIVATIVE_JOBS = (THUMBNAIL, PREVIEW, SPRITE)

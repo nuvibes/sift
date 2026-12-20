@@ -57,9 +57,12 @@ from sift.slices.backup.naming import filename_for, is_backup_filename
 from sift.slices.backup.router import router
 from sift.slices.backup.service import (
     AT_KEY,
+    DAILY_KEY,
     DAY_SECONDS,
     DEFAULT_AT,
-    DEFAULT_KEEP_DAYS,
+    DEFAULT_DAILY,
+    DEFAULT_MONTHLY,
+    DEFAULT_WEEKLY,
     EVERY_DAYS_KEY,
     FOLDER_KEY,
     INCLUDE_DETECTED_KEY,
@@ -67,9 +70,13 @@ from sift.slices.backup.service import (
     KEEP_KEY,
     MAX_EVERY_DAYS,
     MAX_KEEP_DAYS,
+    MAX_KEEP_MONTHS,
+    MAX_KEEP_WEEKS,
+    MONTHLY_KEY,
     RETIRED_SCHEDULE_KEY,
     SERVICE,
     TASK_ID,
+    WEEKLY_KEY,
     BackupError,
     BackupService,
     BackupTooNew,
@@ -200,7 +207,7 @@ register_schedule(
     ScheduledTask(
         id=TASK_ID,
         title="Automatic backup",
-        explain="Saves your library's records into a folder, and keeps the last few.",
+        explain="Saves your library's records into a folder, and keeps some from each day, week and month.",
         setting_keys=(EVERY_DAYS_KEY, AT_KEY),
         drawn_under={EVERY_DAYS_KEY: (WHEN_WORK, WHEN_QUIET), AT_KEY: (WHEN_WORK,)},
         job_type=BACKUP_RUN,
@@ -212,44 +219,89 @@ register_schedule(
     )
 )
 
+# Rotation matches only this library's own automatic names (`is_backup_filename`): a backup saved
+# by hand carries `SAVED_MARK`, and another library's carries another mark. Each figure keeps the
+# newest backup of a period (`retention`); a period with no backup uses up none of them.
+_NEVER_YOURS = (
+    "Backups you save yourself and other libraries' backups are never deleted. Older ones are "
+    "deleted after the next automatic backup."
+)
+
+register_setting(
+    key=DAILY_KEY,
+    scope="app",
+    default=DEFAULT_DAILY,
+    minimum=1,
+    maximum=MAX_KEEP_DAYS,
+    section="Backup",
+    label="Daily backups kept",
+    help="Keep the newest automatic backup of each of this many days, counting only days with one.",
+    disclosure=_NEVER_YOURS,
+)
+
+register_setting(
+    key=WEEKLY_KEY,
+    scope="app",
+    default=DEFAULT_WEEKLY,
+    minimum=0,
+    maximum=MAX_KEEP_WEEKS,
+    section="Backup",
+    label="Weekly backups kept",
+    automatic_label="None",
+    help="Keep the newest automatic backup of each of this many weeks, Monday to Sunday.",
+    disclosure=_NEVER_YOURS,
+)
+
+register_setting(
+    key=MONTHLY_KEY,
+    scope="app",
+    default=DEFAULT_MONTHLY,
+    minimum=0,
+    maximum=MAX_KEEP_MONTHS,
+    section="Backup",
+    label="Monthly backups kept",
+    automatic_label="None",
+    help="Keep the newest automatic backup of each of this many months.",
+    disclosure=_NEVER_YOURS,
+)
+
+#: The floor beside the three: one for a new library, the newest backup of all. A library from
+#: before the three carries its old count here (the settings step), so an update deletes nothing
+#: the count kept.
 register_setting(
     key=KEEP_KEY,
     scope="app",
-    default=7,
+    default=1,
     minimum=1,
     maximum=MAX_KEEP,
     section="Backup",
-    label="Backups to keep",
-    # Rotation matches only this library's own automatic names (`is_backup_filename`): a backup
-    # saved by hand carries `SAVED_MARK`, and another library's carries another mark.
-    help=(
-        "Delete the oldest automatic backups of this library past this number, never ones you save "
-        "yourself."
-    ),
-    disclosure=(
-        "Other libraries' backups are never deleted. Sift only deletes a backup whose name shows it came from this library. Backups made by "
-        "an older version of Sift don't show that, so they stay until you remove them."
-    ),
+    label="Newest backups always kept",
+    help="Keep this many of the newest automatic backups, whatever day they were saved.",
+    disclosure=_NEVER_YOURS,
 )
 
-#: The age rule beside the count. Seven days for a new library; a library made before the rule has
-#: "never" written for it by the settings step, so an upgrade deletes nothing it did not before.
-#: Zero is "never", so the count alone decides.
-register_setting(
-    key=KEEP_DAYS_KEY,
-    scope="app",
-    default=DEFAULT_KEEP_DAYS,
-    minimum=0,
-    maximum=MAX_KEEP_DAYS,
-    unit="days",
-    section="Backup",
-    label="Delete automatic backups after",
-    automatic_label="Never",
-    help=("Delete this library's automatic backups older than this, never ones you save yourself."),
-    disclosure=(
-        "They are deleted after the next automatic backup. Leave it empty to keep automatic "
-        "backups however old they are. The number above still applies."
-    ),
+
+def _age_read(values: tuple[Any, ...]) -> int:
+    """The retired age rule, read as the days kept now."""
+    return int(values[0])
+
+
+def _age_write(value: Any, current: tuple[Any, ...]) -> tuple[Any, ...]:
+    """The retired age rule, written: a number of days becomes the days kept; "never" (zero)
+    keeps what is set, since the days kept cannot be none."""
+    try:
+        days = int(value)
+    except (TypeError, ValueError) as refused:
+        raise SettingError("expected a number of days") from refused
+    return (current[0],) if days <= 0 else (min(days, MAX_KEEP_DAYS),)
+
+
+retire_setting(
+    KEEP_DAYS_KEY,
+    into=(DAILY_KEY,),
+    read=_age_read,
+    write=_age_write,
+    why="Backups are kept by day, week and month. The days kept took the age rule's number",
 )
 
 register_setting(
@@ -280,6 +332,7 @@ __all__ = [
     "AT_KEY",
     "BACKUP_RUN",
     "COPIED_NOTE",
+    "DAILY_KEY",
     "EVERY_DAYS_KEY",
     "FOLDER_KEY",
     "HANDOFF_FILENAME",
@@ -290,9 +343,11 @@ __all__ = [
     "LIBRARIES_FOLDER",
     "LIBRARY_DUPLICATE",
     "MAX_KEEP",
+    "MONTHLY_KEY",
     "REGISTRY_FILENAME",
     "RETIRED_SCHEDULE_KEY",
     "SERVICE",
+    "WEEKLY_KEY",
     "BackupError",
     "BackupService",
     "BackupTooNew",

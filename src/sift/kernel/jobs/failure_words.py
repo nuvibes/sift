@@ -53,10 +53,17 @@ KINDS: tuple[FailureKind, ...] = (
         r"stopped answering partway through",
         "A folder stopped answering partway through the scan. Scan it again once it's back.",
     ),
+    # A read given up on (`lanes.StoppedAnswering`), ahead of the walk's own wait below.
+    _kind(
+        "read-stopped-answering",
+        r"stopped answering during a read",
+        "Waiting for the library folder to answer. Nothing was marked missing or unreadable, and "
+        "it carries on once it's back.",
+    ),
     _kind(
         "library-unreachable",
         r"waiting for the library folder to answer",
-        "Waiting for the library folder to answer. Nothing was changed; the scan carries on once "
+        "Waiting for the library folder to answer. Nothing was changed, and the scan carries on once "
         "it's back.",
     ),
     # The same, as a failed row written before the walk waited for its folder says it.
@@ -133,7 +140,8 @@ KINDS: tuple[FailureKind, ...] = (
     ),
     _kind(
         "disk-full",
-        r"no space left on device|not enough space on the disk|\[errno 28\]|\[winerror 112\]",
+        r"no space left on device|not enough space on the disk|\[errno 28\]|\[winerror 112\]"
+        r"|database or disk is full",
         "The disk ran out of room. Free some space, then run it again.",
     ),
     _kind(
@@ -155,7 +163,7 @@ KINDS: tuple[FailureKind, ...] = (
         "never-started",
         r"it couldn't start(?::|,? because) a file it needs",
         "A tool Sift runs couldn't start, because a file it needs was in use or missing. Run it "
-        "again; if it keeps happening, another program may be holding Sift's files.",
+        "again, and if it keeps happening, another program may be holding Sift's files.",
     ),
     _kind(
         "arrived-damaged",

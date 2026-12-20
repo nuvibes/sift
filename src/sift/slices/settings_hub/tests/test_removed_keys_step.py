@@ -40,7 +40,9 @@ async def _made(database: Database) -> None:
 async def _stored(database: Database) -> tuple[set[str], set[str]]:
     app = await database.fetch_all("SELECT key FROM app_settings")
     user = await database.fetch_all("SELECT key FROM user_settings")
-    return {str(row["key"]) for row in app}, {str(row["key"]) for row in user}
+    # Of the two written here: a later step may store a value of its own.
+    mine = {REMOVED, KEPT}
+    return {str(row["key"]) for row in app} & mine, {str(row["key"]) for row in user} & mine
 
 
 async def test_a_removed_keys_stored_values_go_and_the_rest_stay(temp_db: Database) -> None:

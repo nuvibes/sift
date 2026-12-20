@@ -35,6 +35,7 @@ from sift.slices.stash_boxes.models import (
     RecordHeld,
     TakeFields,
     Taken,
+    TakenAddress,
 )
 from sift.slices.stash_boxes.queue import name_of
 from sift.slices.stash_boxes.router_base import (
@@ -316,6 +317,21 @@ async def record_held(
     return RecordHeld(values=dict(await _writer_for(request, kind).current(local_id)))
 
 
+#: The usernames field, taken address by address rather than by its key (`TakeFields.accounts`).
+_ACCOUNTS = "accounts"
+
+
+def _addresses_taken(offered: object, asked: Sequence[TakenAddress]) -> list[object]:
+    """The kept answer's usernames that were ticked, as the answer holds them: never one from the
+    body."""
+    wanted = {(one.site, one.handle) for one in asked}
+    return [
+        one
+        for one in (offered if isinstance(offered, (list, tuple)) else ())
+        if isinstance(one, Mapping) and (one.get("site"), one.get("handle")) in wanted
+    ]
+
+
 @router.post(
     "/stash-boxes/links/{subject}/{local_id}/{box_id}/take",
     dependencies=[Depends(csrf_protect)],
@@ -350,6 +366,8 @@ async def take_fields(
     values = {
         key: offered[key] for key in dict.fromkeys(body.keys) if key in takeable and key in offered
     }
+    if addresses := _addresses_taken(offered.get(_ACCOUNTS), body.accounts):
+        values[_ACCOUNTS] = addresses
     written: Mapping[str, int] = {}
     if values:
         written = await _writer_for(request, kind).write(

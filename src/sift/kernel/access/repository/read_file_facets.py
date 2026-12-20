@@ -13,6 +13,7 @@ from typing import Any, cast
 from sift.kernel.access.constraints import (
     MEDIA_TYPES,
     NO_FILTER,
+    PERSON_COLUMNS,
     PRESENCE_LINKS,
     AssetFilter,
     FolderDepth,
@@ -30,6 +31,7 @@ from sift.kernel.access.repository.asset_facets import (
     BY_VIEWED_TOTAL,
     FACET_HAS,
     FACET_PRESENCE,
+    LINKED_ROWS,
     PRESENCE_WORDS,
     STORED_COLUMNS,
     STORED_PRESENCE,
@@ -45,6 +47,7 @@ from sift.kernel.access.repository.assets import (
 )
 from sift.kernel.access.repository.read_facet_search import HIDES_A_FOLDER, FacetSearch
 from sift.kernel.access.repository.read_file_counts import (
+    _ROW_LEAVES,
     _VIEWER_STATS,
     WordMatches,
     _Asked,
@@ -56,6 +59,7 @@ from sift.kernel.access.repository.read_file_counts import (
     _terms,
 )
 from sift.kernel.access.repository.read_folder_names import FolderNameCounts
+from sift.kernel.access.repository.their_facets import facet_of, stored_for
 from sift.kernel.access.repository.views import FacetCount
 from sift.kernel.access.viewer import Viewer
 from sift.kernel.paging import MAX_PAGE_SIZE
@@ -94,6 +98,15 @@ _COMPLEMENTED = frozenset({"people", "in"})
 #: those files: the rating column joins the viewer's own row where a rating is set (`FACETS`).
 _ONLY_MARKED = {"rating": "rated"}
 
+#: The columns only a file linked to something has a value in, read through that link, and the
+#: condition that is every file the link could give a value. Where those are few against the files
+#: kept, they are listed from the link first (`_few_linked`); a file outside it has no value.
+_ONLY_LINKED = {
+    **{word: "carries_" + word for word in PERSON_COLUMNS},
+    "usernames": "carries_usernames",
+    "artists": "carries_artists",
+}
+
 #: The columns where a file holds any value but one only with a mark of the viewer's or a Loop:
 #: the condition that is exactly those files, and the value every other file holds. Where the
 #: wall's total is stored, the marked files are grouped and the rest is the total less them.
@@ -102,6 +115,9 @@ _MARKED_REST = {
     "o_count": ("o_counted", "0"),
     "viewed": ("opened", "none"),
     "loops": ("looped", "none"),
+    "pmv": ("pmv_creator", "no"),
+    # Kept local or asked at least once is every file with another value.
+    "enrichment": ("asked_or_local", "never"),
 }
 
 #: Every value of a column, read whole where one column is taken from another.
@@ -205,6 +221,8 @@ class _Column:
     #: The folder column under nothing narrowing: each name counted with everything below it, as
     #: choosing one filters (`folder_names_counted`), not the files directly in folders so named.
     subtree: bool = False
+    #: Read for anybody but an admin: from their own files first (`facet_query`).
+    theirs: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -258,6 +276,17 @@ def _counts_total(column: _Column) -> bool:
     )
 
 
+def _read_as(facet: str, where: str, label: str, stored: bool, theirs: bool) -> str:
+    """A column's statement: its stored counts, or the files the filter keeps grouped by it."""
+    if stored:
+        return stored_for(STORED_COLUMNS[facet], theirs=theirs)
+    joins, value = facet_of(facet, theirs=theirs)
+    # A concealed value never reaches the group; its files count under their other values.
+    return facet_query(
+        where, joins=joins, value=value, label=label, extra=concealed_value(facet), theirs=theirs
+    )
+
+
 def _marked_rest(
     facet: str,
     label: str,
@@ -266,10 +295,14 @@ def _marked_rest(
     stored: Sequence[_Count | None],
     whole: bool,
     words: WordMatches | None,
+    theirs: bool,
 ) -> str | None:
     """The value a `_MARKED_REST` column's unmarked files hold, where it groups only the marked
-    files: read from no other counts, on a wall whose total `_page_total` reads stored."""
+    files: read from no other counts, on a wall whose total `_page_total` reads stored. For
+    anybody but an admin only where the marked files are found among their own."""
     if facet not in _MARKED_REST or words is not None or label or kept != _Kept():
+        return None
+    if theirs and _MARKED_REST[facet][0] in _ROW_LEAVES:
         return None
     if _constrains(asset_filter.where) and not (whole and len(stored) == 1):
         return None
@@ -363,7 +396,7 @@ class FileFacets(FacetSearch, FolderNameCounts):
         arms: list[tuple[str, str, str, str]] = []
         keys: list[str] = []
         for column in columns:
-            joins, value = FACETS[column.facet]
+            joins, value = facet_of(column.facet, theirs=column.theirs)
             if column.walks:
                 keys.append(column.facet)
                 arms.append((joins, value, column.label, concealed_value(column.facet)))
@@ -376,8 +409,9 @@ class FileFacets(FacetSearch, FolderNameCounts):
             keys.append(_TOTAL)
         params = columns[0].params | {f"column_{n}": key for n, key in enumerate(keys)}
         params["limit"] = max(int(cast(int, column.params["limit"])) for column in columns)
+        theirs = columns[0].theirs
         rows = await self._db.fetch_all(
-            facet_columns_query(where, arms, total=_TOTAL in keys), params
+            facet_columns_query(where, arms, total=_TOTAL in keys, theirs=theirs), params
         )
         walked: dict[str, list[Any]] = {key: [] for key in keys}
         for row in rows:
@@ -402,6 +436,7 @@ class FileFacets(FacetSearch, FolderNameCounts):
             asset_filter = asset_filter.also(Where(_ONLY_MARKED[facet]))
         opened = words is None and _only_opened(asset_filter)
         stored, whole, asset_filter = await self._stored_terms(viewer, asset_filter, asked)
+        asset_filter = await self._linked_first(viewer, facet, asset_filter, stored, whole, asked)
         empty = 0 in (
             _shown(row, reveal=reveal, named=1, hidden_only=hidden_only)[0] for row in stored
         )
@@ -418,21 +453,19 @@ class FileFacets(FacetSearch, FolderNameCounts):
                 viewer, facet, asset_filter, asked, stored, whole, locked, opened, words
             )
         )
-        joins, value = FACETS[facet]
+        theirs = not viewer.is_admin
         label = FACET_LABELS.get(facet, "")
         size = max(1, min(limit, MAX_PAGE_SIZE))
-        rest = _marked_rest(facet, label, kept, asset_filter, stored, whole, words)
+        rest = _marked_rest(facet, label, kept, asset_filter, stored, whole, words, theirs)
         grouped = asset_filter.also(Where(_MARKED_REST[facet][0])) if rest is not None else None
-        where, _, bound = _narrowed(viewer, grouped or asset_filter, words, whole=not links_first)
+        # A list of every file of a kind is the library's, so only an admin's read takes one.
+        listed = not links_first and not theirs
+        where, _, bound = _narrowed(viewer, grouped or asset_filter, words, whole=listed)
         return _Column(
             facet=facet,
             label=label,
-            query=STORED_COLUMNS[facet]
-            if stored_column
-            # A concealed value never reaches the group; its files count under their other values.
-            else facet_query(
-                where, joins=joins, value=value, label=label, extra=concealed_value(facet)
-            ),
+            theirs=theirs,
+            query=_read_as(facet, where, label, stored_column, theirs),
             params=self._asked_params(
                 viewer,
                 asked,
@@ -664,8 +697,12 @@ class FileFacets(FacetSearch, FolderNameCounts):
         if column.by_viewed:
             return await self._viewed_rows(column)
         if column.others is not None:
-            kinds = AssetFilter(where=Where("media_type", column.others)).predicate(whole=True)
-            return await self._by_complement(facet, kinds if column.others else None, params, size)
+            kinds = AssetFilter(where=Where("media_type", column.others)).predicate(
+                whole=not column.theirs
+            )
+            return await self._by_complement(
+                facet, kinds if column.others else None, params, size, theirs=column.theirs
+            )
         if column.less is not None:
             given = (walked[_LESS + facet], walked.get(_LESS + _HAS + facet, ()))
             rows, has = await self._by_complement(
@@ -704,7 +741,8 @@ class FileFacets(FacetSearch, FolderNameCounts):
     ) -> tuple[Sequence[Any], int | None]:
         """A column kept per kind, read for the kinds asked (`BY_KIND_COLUMNS`)."""
         params = column.params | {"kinds": json.dumps(sorted(by_kind))}
-        rows = await self._db.fetch_all(BY_KIND_COLUMNS[column.facet], params)
+        kept = stored_for(BY_KIND_COLUMNS[column.facet], theirs=column.theirs)
+        rows = await self._db.fetch_all(kept, params)
         if column.facet not in BY_KIND_PRESENCE or column.locked:
             return rows, None
         return rows, _files_of(await self._db.fetch_all(BY_KIND_PRESENCE[column.facet], params))
@@ -716,7 +754,8 @@ class FileFacets(FacetSearch, FolderNameCounts):
         counts or that thing's own stored count where none is kept for it."""
         thing, thing_id = by_thing
         under = column.params | {"thing": thing_id}
-        rows = await self._db.fetch_all(BY_THING_COLUMNS[thing][column.facet], under)
+        kept = stored_for(BY_THING_COLUMNS[thing][column.facet], theirs=column.theirs)
+        rows = await self._db.fetch_all(kept, under)
         if not column.has_by_thing:
             return rows, None
         presence = BY_THING_PRESENCE[thing][column.facet]
@@ -732,7 +771,8 @@ class FileFacets(FacetSearch, FolderNameCounts):
 
     async def _viewed_rows(self, column: _Column) -> tuple[Sequence[Any], int | None]:
         """A column of what the viewer opened, off their counts of it (`BY_VIEWED_COLUMNS`)."""
-        rows = await self._db.fetch_all(BY_VIEWED_COLUMNS[column.facet], column.params)
+        kept = stored_for(BY_VIEWED_COLUMNS[column.facet], theirs=column.theirs)
+        rows = await self._db.fetch_all(kept, column.params)
         if column.facet not in BY_VIEWED_PRESENCE or column.locked:
             return rows, None
         presence = BY_VIEWED_PRESENCE[column.facet]
@@ -770,20 +810,25 @@ class FileFacets(FacetSearch, FolderNameCounts):
         params: dict[str, object],
         size: int,
         given: tuple[Sequence[Any], Sequence[Any]] | None = None,
+        *,
+        theirs: bool = False,
     ) -> tuple[list[dict[str, Any]], int | None]:
         """A column read as the stored column less the column of the files `others` keeps, a
         condition and its binds (None: none), with the files carrying the dimension at all for a
         presence facet, the same way; `given` holds those two already read (`_subtracted`)."""
-        joins, value = FACETS[facet]
+        joins, value = facet_of(facet, theirs=theirs)
         label = FACET_LABELS.get(facet, "")
-        every = await self._db.fetch_all(STORED_COLUMNS[facet], params | {"limit": _EVERY_VALUE})
+        kept = stored_for(STORED_COLUMNS[facet], theirs=theirs)
+        every = await self._db.fetch_all(kept, params | {"limit": _EVERY_VALUE})
         where, bound = others or ("0", {})
-        theirs = params | bound | {"limit": _EVERY_VALUE}
+        binds = params | bound | {"limit": _EVERY_VALUE}
         left: dict[str, int] = {}
         has: int | None = None
         if others is not None:
-            column = facet_query(where, joins=joins, value=value, extra=concealed_value(facet))
-            for row in given[0] if given else await self._db.fetch_all(column, theirs):
+            column = facet_query(
+                where, joins=joins, value=value, extra=concealed_value(facet), theirs=theirs
+            )
+            for row in given[0] if given else await self._db.fetch_all(column, binds):
                 left[str(row["facet_value"])] = int(row["files"])
         if facet in FACET_PRESENCE:
             link, _ = FACET_PRESENCE[facet]
@@ -792,7 +837,9 @@ class FileFacets(FacetSearch, FolderNameCounts):
             gone = (
                 given[1]
                 if given
-                else await self._db.fetch_all(facet_query(where, joins=link, value="'any'"), theirs)
+                else await self._db.fetch_all(
+                    facet_query(where, joins=link, value="'any'", theirs=theirs), binds
+                )
                 if others is not None
                 else []
             )
@@ -814,6 +861,31 @@ class FileFacets(FacetSearch, FolderNameCounts):
             for files, value, row in less[:size]
         ]
         return rows, has
+
+    async def _linked_first(
+        self,
+        viewer: Viewer,
+        facet: str,
+        asset_filter: AssetFilter,
+        stored: Sequence[_Count | None],
+        whole: bool,
+        asked: _Asked,
+    ) -> AssetFilter:
+        """The filter of an `_ONLY_LINKED` column, its linked files listed first where they number
+        under half the files of the wall, or of the one stored term the question is. Past that,
+        listing them first costs more than walking the files kept and testing each. An admin's
+        alone: the links counted are the library's, and anybody else's column reads its links
+        from their own files."""
+        if facet not in _ONLY_LINKED or not whole or len(stored) > 1 or not viewer.is_admin:
+            return asset_filter
+        count = stored[0] if stored else await self._db.fetch_one(_VIEWER_STATS, (viewer.id,))
+        reveal = self._reveal_existence(viewer)
+        kept, _ = _shown(count, reveal=reveal, named=1, hidden_only=asked.hidden_only)
+        most = kept // 2
+        rows = await self._db.fetch_all(LINKED_ROWS[facet], {"most": most})
+        if int(rows[0]["n"]) >= most:
+            return asset_filter
+        return asset_filter.also(Where(_ONLY_LINKED[facet]))
 
     async def _links_first(
         self, viewer: Viewer, facet: str, stored: Sequence[_Count | None], asked: _Asked
@@ -863,7 +935,13 @@ class FileFacets(FacetSearch, FolderNameCounts):
             else await self._db.fetch_all(STORED_PRESENCE, params | {"presence": "has_" + facet})
             if not locked and not _constrains(asset_filter.where)
             else await self._db.fetch_all(
-                facet_query(where, joins=link, value="'any'", extra=kept if locked else ""),
+                facet_query(
+                    where,
+                    joins=link,
+                    value="'any'",
+                    extra=kept if locked else "",
+                    theirs=not viewer.is_admin,
+                ),
                 params,
             )
         )

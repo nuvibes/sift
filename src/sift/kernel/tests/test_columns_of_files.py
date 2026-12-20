@@ -21,6 +21,7 @@ from sift.kernel.access.repository.asset_facets import (
     STORED_COLUMNS,
 )
 from sift.kernel.access.repository.read_files import FileReads
+from sift.kernel.access.repository.their_facets import stored_for
 from sift.kernel.access.visibility_by_viewed import VIEWED_FILE_KINDS
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
@@ -191,15 +192,16 @@ async def test_the_columns_read_the_kept_counts_and_no_file(
 ) -> None:
     await files_of(temp_db, access, world, actors)
     for viewer in (actors.admin, actors.guest):
+        theirs = not viewer.is_admin
         for facet in _FACETS:
             whole = await _sent(temp_db, viewer, facet, AssetFilter())
-            assert STORED_COLUMNS[facet] in whole
+            assert stored_for(STORED_COLUMNS[facet], theirs=theirs) in whole
             kinds = await _sent(
                 temp_db, viewer, facet, AssetFilter(where=Where("media_type", ("image",)))
             )
-            assert BY_KIND_COLUMNS[facet] in kinds
+            assert stored_for(BY_KIND_COLUMNS[facet], theirs=theirs) in kinds
             opened = await _sent(temp_db, viewer, facet, _opened())
-            assert BY_VIEWED_COLUMNS[facet] in opened
+            assert stored_for(BY_VIEWED_COLUMNS[facet], theirs=theirs) in opened
             for sent in (whole, kinds, opened):
                 assert not any("asset_usernames fxa" in one or "kept(" in one for one in sent)
     images = AssetFilter(where=Where("media_type", ("image",)))

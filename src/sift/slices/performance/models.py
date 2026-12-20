@@ -199,7 +199,7 @@ class SelfTestView(Wire):
     step: str | None = None
     """The stage the run going is in: encoding, decoder, storage, previews, models or together."""
     seconds_left: int | None = None
-    """The run going's time to its fixed end: it only ever counts down."""
+    """The run going's time left by this device's last full run; null while that is unknown."""
     job_id: str | None = None
     """The benchmark job waiting or running, which Cancel stops; None when none is."""
     whole_seconds: int = 0

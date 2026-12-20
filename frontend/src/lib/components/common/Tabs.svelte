@@ -44,6 +44,8 @@
 		icon?: IconName;
 		/** The glyph wears the moving wave (`--sift-wave`) while this tab answers. */
 		wave?: boolean;
+		/** What the glyph is, as a Hint in place of its Label. Glyph tabs only. */
+		hint?: { heading: string; sentence: string };
 		/**
 		 * The shortcut that chooses this tab, by its id in `$lib/shell/shortcuts`. Glyph tabs only.
 		 */
@@ -474,7 +476,12 @@
 			{/if}
 			{#each tabs as tab (tab.id)}
 				{#if tab.icon}
-					<Tooltip label={tab.label} shortcut={tab.shortcut} placement="bottom">
+					<Tooltip
+						label={tab.hint?.sentence ?? tab.label}
+						heading={tab.hint?.heading}
+						shortcut={tab.shortcut}
+						placement="bottom"
+					>
 						<Pressable
 							feedback="none"
 							radius="sm"

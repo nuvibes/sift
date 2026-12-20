@@ -20,6 +20,7 @@ from sift.kernel.db import Database
 from sift.kernel.tests.history_helpers import (
     ADDED_AT,
     ASSET,
+    BOX,
     LIBRARY,
     PERSON,
     make_file,
@@ -323,3 +324,31 @@ async def test_a_guest_is_told_a_shared_folder_by_its_own_name_and_never_its_pat
     (told,) = await unshown_said(temp_db, access, await _as(access, actors.guest), [line])
     assert told.what == "in Bryn Calloway"
     assert [one.name for group in told.detail for one in group.links] == ["Bryn Calloway"]
+
+
+async def test_a_guest_is_told_the_stash_box_that_filled_in_a_shared_file_and_not_who_applied_it(
+    temp_db: Database, access: Repository, actors: Actors, library: None
+) -> None:
+    """A box's name is a guest's to read, as its links on a page are; the admin who applied its
+    answer is named to an admin alone."""
+    await temp_db.execute(
+        "INSERT INTO stash_boxes (id, name, endpoint, created_at) VALUES (?, 'Lanternbox', ?, 0)",
+        (BOX, "https://example.invalid/graphql"),
+    )
+    await temp_db.execute(
+        "INSERT INTO asset_stash_box_matches (asset_id, box_id, remote_id, payload, grade, state,"
+        " found_at, decided_at) VALUES (?, ?, 'remote', '{}', 'certain', 'applied', ?, ?)",
+        (ASSET, BOX, ADDED_AT, ADDED_AT + 50),
+    )
+
+    async def said_to(viewer: Viewer) -> list[str]:
+        loaded = await _as(access, viewer)
+        events = await history_of_asset(temp_db, access, loaded, ASSET)
+        told = await unshown_said(temp_db, access, loaded, events)
+        return [one.what for one in told if one.kind == "enriched"]
+
+    admin = await temp_db.fetch_one("SELECT username FROM users WHERE id = ?", (actors.admin.id,))
+    assert admin is not None
+    (line,) = await said_to(actors.guest)
+    assert "Lanternbox" in line
+    assert str(admin["username"]) not in line

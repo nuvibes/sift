@@ -23,7 +23,7 @@ export function nextLoopMode(mode: LoopMode): LoopMode {
 
 export function loopModeLabel(mode: LoopMode): string {
 	if (mode === 'once') return 'Stop at the end';
-	return mode === 'loop_one' ? 'Repeat this' : 'Play through';
+	return mode === 'loop_one' ? 'Repeat one' : 'Repeat all';
 }
 
 /* Two glyphs for three answers: stopping is the repeat arrows unlit, never a stop glyph. */
@@ -35,7 +35,7 @@ export function loopRepeats(mode: LoopMode): boolean {
 	return mode !== 'once';
 }
 
-export const PLAYS_THROUGH_ONLY = 'A picture plays through only on Play through';
+export const PLAYS_THROUGH_ONLY = 'A picture plays through only on Repeat all';
 
 export const PICTURES_LEFT_OUT =
 	'A picture plays through only with Include photos on a playthrough';

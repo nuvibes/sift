@@ -198,3 +198,41 @@ it('shows the label while its owner holds it, with no pointer or focus, and hide
 	flushSync();
 	expect(document.querySelector('[role="tooltip"]'), 'left up after letting go').toBeNull();
 });
+
+it('keeps a held label up when the pointer leaves it', async () => {
+	const { wrap } = await open();
+	const probe = mounted as unknown as { hold: (next: boolean) => void };
+	probe.hold(true);
+	flushSync();
+
+	wrap.dispatchEvent(new PointerEvent('pointerleave'));
+	flushSync();
+	expect(
+		document.querySelector('[role="tooltip"]'),
+		'let go by the pointer leaving'
+	).not.toBeNull();
+
+	probe.hold(false);
+	wrap.dispatchEvent(new PointerEvent('pointermove', { bubbles: true }));
+	wrap.dispatchEvent(new PointerEvent('pointerleave'));
+	flushSync();
+	expect(document.querySelector('[role="tooltip"]'), 'a label nobody holds stayed').toBeNull();
+});
+
+it('draws its arrow on the side it was placed, pointing at the control', async () => {
+	// The control sits at the very top here, so the label asked for on top flips below it.
+	const { wrap } = await open();
+	wrap.getBoundingClientRect = () => new DOMRect(300, 0, 40, 20);
+	window.dispatchEvent(new Event('resize'));
+	flushSync();
+	const bubble = document.querySelector<HTMLElement>('[role="tooltip"]');
+	expect(bubble?.dataset.tipSide).toBe('bottom');
+	expect(bubble?.style.getPropertyValue('--tip-arrow')).toMatch(/px$/);
+});
+
+it('is dismissed by Escape when a pointer opened it and focus is elsewhere', async () => {
+	await open();
+	window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+	flushSync();
+	expect(document.querySelector('[role="tooltip"]')).toBeNull();
+});

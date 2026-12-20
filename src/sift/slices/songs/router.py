@@ -41,6 +41,7 @@ from sift.kernel.access import (
     Repository,
     SongView,
     Viewer,
+    merging,
     related_filter,
 )
 from sift.kernel.access.catalog import made_by
@@ -59,6 +60,7 @@ from sift.kernel.covers import (
     upload_kept_by_put,
 )
 from sift.kernel.db import Database
+from sift.kernel.jobs import JobQueue
 from sift.kernel.ledger import Actor
 from sift.kernel.paging import resume_at
 from sift.kernel.reach import BulkWriteDone, require_reachable
@@ -74,6 +76,7 @@ from sift.kernel.wire import (
 from sift.kernel.wiring import part_of
 from sift.kernel.workbench import Workbench
 from sift.slices.auth import csrf_protect, current_viewer, require_admin, require_vault_pin
+from sift.slices.songs import merge_task
 from sift.slices.songs.models import (
     MAX_SONG_NAME,
     ArtistCredit,
@@ -164,12 +167,19 @@ class SongsNarrowing:
         cover: Annotated[list[str] | None, Query()] = None,
         created: Annotated[list[str] | None, Query()] = None,
         sharing: Annotated[list[str] | None, Query()] = None,
+        # This viewer's own stars and heart, as on the file wall.
+        rating: Annotated[list[str] | None, Query()] = None,
+        fav: Annotated[list[str] | None, Query()] = None,
+        added: Annotated[list[str] | None, Query()] = None,
     ) -> None:
         self.picks: dict[str, list[str] | None] = {
             "artists": artists,
             "cover": cover,
             "created": created,
             "sharing": sharing,
+            "rating": rating,
+            "fav": fav,
+            "added": added,
         }
 
     def of(self, viewer: Viewer) -> EntityNarrowing:
@@ -205,7 +215,7 @@ async def list_songs(
     `from` and `near` the song to start the page at, a stale one serving the page it was on.
     """
     if sort not in SONG_SORT_KEYS:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"unknown sort {sort!r}")
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"unknown sort {sort!r}")
     narrowing = related_filter(
         person=person, tag=tag, site=site, collection=collection, asset=asset
     )
@@ -268,7 +278,7 @@ async def song_facets(
     Declared before `/songs/{song_id}`, for the reason the Photo Sets facets route gives.
     """
     if not entity_askable("song", facet, is_admin=viewer.is_admin, match=match):
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"unknown facet {facet!r}")
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"unknown facet {facet!r}")
     counted = await access.song_facets(
         viewer,
         facet,
@@ -437,9 +447,12 @@ def _songs_going(body: MergeSongs) -> list[str]:
     return going
 
 
-def _merged(merged: Merged) -> SongsMerged:
+def _merged(merged: Merged, *, job_id: str | None = None) -> SongsMerged:
     return SongsMerged(
-        into_name=merged.into_name, from_names=list(merged.from_names), files=len(merged.files)
+        into_name=merged.into_name,
+        from_names=list(merged.from_names),
+        files=len(merged.files),
+        job_id=job_id,
     )
 
 
@@ -469,9 +482,12 @@ async def merge_songs(
     service: Annotated[SongService, Depends(_service)],
     access: Annotated[Repository, Depends(wiring.access)],
     reindexer: Annotated[ReindexSeam, Depends(wiring.reindexer)],
+    database: Annotated[Database, Depends(wiring.database)],
+    queue: Annotated[JobQueue, Depends(wiring.queue)],
     viewer: Annotated[Viewer, Depends(require_admin)],
 ) -> SongsMerged:
-    """Fold several songs that are one piece of music into one, in a single transaction.
+    """Fold several songs that are one piece of music into one: a small merge in a single
+    transaction, a large one begun here and carried out by a task, whose id comes back.
 
     It cannot be taken back, which is why it is one call and why the screen weighs it first. Every
     id is resolved through the scoped read, the survivor included.
@@ -480,10 +496,21 @@ async def merge_songs(
     going = _songs_going(body)
     for one in going:
         await _require_song(access, viewer, one)
+    if await merging.touching(database, merge_task.SONG, [body.into, *going]):
+        await merge_task.resume(queue, database)
+        raise HTTPException(status.HTTP_409_CONFLICT, merging.STILL_MERGING)
     for one in going:
         # The songs going take their grants with them, as a deleted song's do.
         await access.forget_object(ObjectType.SONG, one)
-    merged = await service.merge(body.into, going, actor=Actor.user(viewer.id))
+    actor = Actor.user(viewer.id)
+    files = sum([await merge_task.rows_of(database, one) for one in going])
+    if files > merge_task.MOST_WHILE_WAITING:
+        begun = await merge_task.begin(database, service, into=body.into, going=going, actor=actor)
+        if begun is None:  # pragma: no cover (every id was resolved a line ago)
+            raise _missing()
+        job_id = await merge_task.start(queue, body.into, actor_id=viewer.id)
+        return _merged(begun, job_id=job_id)
+    merged = await service.merge(body.into, going, actor=actor)
     if merged is None:  # pragma: no cover (every id was resolved a line ago)
         raise _missing()
     if merged.files:

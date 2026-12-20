@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import replace
+from typing import Any
 
 import pytest
 
@@ -206,3 +207,50 @@ def test_a_copy_marked_missing_or_present_fires_no_count_trigger() -> None:
     for _name, table, ddl in visibility.triggers():
         if table == "asset_locations":
             assert "status" not in ddl.split(" ON asset_locations")[0], ddl[:120]
+
+
+async def test_an_order_by_size_reads_the_kept_counts_and_walks_no_file(
+    temp_db: Database,
+    world: World,
+    actors: Actors,
+    access: Repository,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The facts an order reads agree with the properties; only an order by time walks the files,
+    for when the newest under each was imported."""
+    folders = [
+        one
+        for one in await access.visible_folders(actors.admin)
+        if one.id in (world.top, world.mid)
+    ]
+    asked: list[str] = []
+    for name in ("fetch_all", "fetch_one"):
+        read = getattr(temp_db, name)
+
+        async def heard(sql: str, *params: object, read: Any = read) -> Any:
+            asked.append(sql)
+            return await read(sql, *params)
+
+        monkeypatch.setattr(temp_db, name, heard)
+    by_size = await access.folder_facts(actors.admin, folders, newest=False)
+    assert by_size is not None and all(one.newest_at is None for one in by_size)
+    assert not any("asset_locations" in sql for sql in asked), "a size order walked the files"
+    by_time = await access.folder_facts(actors.admin, folders, newest=True)
+    assert by_time is not None
+    for folder, sized, timed in zip(folders, by_size, by_time, strict=True):
+        contents = await access.folder_contents(actors.admin, folder)
+        assert contents is not None
+        assert (sized.folder_id, sized.files, sized.bytes) == (
+            folder.id,
+            contents.files,
+            contents.bytes,
+        )
+        assert (timed.files, timed.bytes) == (sized.files, sized.bytes)
+        newest = await temp_db.fetch_one(
+            "SELECT MAX(a.added_at) AS at FROM folder_ancestry an"
+            " JOIN asset_locations l ON l.folder_id = an.folder_id"
+            " JOIN assets a ON a.id = l.asset_id WHERE an.ancestor_id = ?",
+            (folder.id,),
+        )
+        assert newest is not None and timed.newest_at == newest["at"] is not None
+    assert await access.folder_facts(actors.guest, folders, newest=True) is None

@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Literal, cast
 
 from sift.kernel.access import AnyOf, AssetFilter, Not, Repository, Viewer, Where
@@ -102,18 +102,21 @@ async def left_out(
             name is None
         ):  # pragma: no cover (a marked pick the reader cannot open: gone since the screen)
             continue
-        reached = AssetFilter(where=Where(offer.LEAF_OF_KIND[one.kind], (one.id,)))
-        files = await _count(access, reader, reached)
+        files = await _count(access, reader, _reach_of_one(one.kind, one.id))
         if files:
             named.append(LeftOutBy(kind=kind, id=one.id, name=name, mark=mark, files=files))
 
     # The rest: what a mark on something else keeps back, less what a named pick already explains.
-    explained = tuple(Where(offer.LEAF_OF_KIND[one.kind], (one.id,)) for one in named)
+    explained = [Chosen(kind=one.kind, id=one.id) for one in named]
     others: set[str] = set()
     for narrowing in await offer.chosen_filters(search, reader, chosen):
         refused = narrowing.also(REFUSED)
-        if explained:
-            refused = refused.also(Not(AnyOf(explained)))
+        known = offer.reach_of(explained, groups_before=len(narrowing.folder_scope))
+        if known is not None:
+            refused = replace(
+                refused.also(Not(known.where)),
+                folder_scope=narrowing.folder_scope + known.folder_scope,
+            )
         others |= await _ids(access, reader, refused)
     return tuple(named), len(others)
 
@@ -149,7 +152,7 @@ async def _picked(
         kind = _PICKED_GROUPS.get(one.kind)
         if kind is None:
             continue
-        reached = AssetFilter(where=Where(offer.LEAF_OF_KIND[one.kind], (one.id,)))
+        reached = _reach_of_one(one.kind, one.id)
         keys = [key for key in await _ids(access, reader, reached) if key in sizes]
         out.append(
             ManifestGroup(
@@ -161,6 +164,13 @@ async def _picked(
             )
         )
     return out
+
+
+def _reach_of_one(kind: str, local_id: str) -> AssetFilter:
+    reached = offer.reach_of([Chosen.model_validate({"kind": kind, "id": local_id})])
+    if reached is None:  # pragma: no cover (one pick always reaches)
+        raise ValueError(kind)
+    return reached
 
 
 async def _name_of(access: Repository, reader: Viewer, one: Chosen) -> str | None:

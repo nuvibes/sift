@@ -300,7 +300,7 @@
 >
 	{#snippet pager()}
 		<Pager
-			offset={paging.offset}
+			offset={paging.place}
 			shown={shown.length}
 			total={tags.total}
 			noun="tags"
@@ -353,7 +353,7 @@
 		>
 			<!-- The tag's own page, not a pre-filled Browse. A tag that was only a WORD writing a filter
 			     would leave nowhere to say who turns up under it, which sites it comes from, or which
-			     shoots carry it. Its files are the first thing that page shows, so nothing is lost. -->
+			     Photo Sets carry it. Its files are the first thing that page shows, so nothing is lost. -->
 			<EntityCard
 				href="/tags/{tag.id}"
 				swapAs={{ kind: 'tag', id: tag.id, refused: refusedMark(tag) }}
@@ -398,6 +398,7 @@
 								rating: verbs.sharedRating(targetIds(tag.id)),
 								handlers: verbs.handlers,
 								keptLocal: enrichment.allKeptLocal(targetIds(tag.id)),
+								keptFromSwaps: verbs.keptFromSwaps(targetIds(tag.id)),
 								enrichRefused: enrichment.anyRefused(targetIds(tag.id)),
 								...(enrichment.why(targetIds(tag.id))
 									? { enrichWhy: enrichment.why(targetIds(tag.id)) as string }

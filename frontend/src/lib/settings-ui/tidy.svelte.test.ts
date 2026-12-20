@@ -26,6 +26,7 @@ function leftovers(
 		name,
 		title: 'Files missing from every folder',
 		detail: 'why',
+		lost: 'what goes',
 		noun: 'file',
 		nouns: 'files',
 		count,

@@ -2,7 +2,7 @@
 	import { Button, Empty, Pressable, Skeleton, TextInput } from '$lib/components/common';
 	import Scroller from '$lib/components/common/Scroller.svelte';
 	/* The file explorer: Browse, taken out of tiles and into folders. */
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 	import { whenNear } from '$lib/grid/near';
 	import { api } from '$lib/api/client';
@@ -10,7 +10,6 @@
 	import Icon from '$lib/components/Icon.svelte';
 	import { thumbUrl } from '$lib/entity/art';
 	import ContextMenu from '$lib/components/common/ContextMenu.svelte';
-	import ContextMenuItem from '$lib/components/common/ContextMenuItem.svelte';
 	import BatchRename from '$lib/organize/BatchRename.svelte';
 	import ContextMenuGroup from '$lib/components/common/ContextMenuGroup.svelte';
 	import SharingMark from '$lib/components/common/SharingMark.svelte';
@@ -20,6 +19,12 @@
 	import FolderNewLocation from '$lib/library/FolderNewLocation.svelte';
 	import FolderProperties, { countOf } from '$lib/library/FolderProperties.svelte';
 	import { folderMarks, folderMenuParts, refusedOf } from '$lib/library/folder-verbs';
+	import { browseFolderVerbs } from '$lib/library/browse-folder-verbs';
+	import { createSetsFrom } from '$lib/library/folder-photo-sets';
+	import { BrowseFolderPicks } from '$lib/library/browse-folder-picks.svelte';
+	import { swapMode } from '$lib/swap/mode.svelte';
+	import { menuGroups, type Verb } from '$lib/components/common/verbs';
+	import { enrichFolder } from '$lib/entity/enrich-many.svelte';
 	import { session } from '$lib/shell/session.svelte';
 	import { setHidden } from '$lib/library/hiding';
 	import { gridSize } from '$lib/grid/grid.svelte';
@@ -184,13 +189,14 @@
 		const needed = sort !== 'name_az' && sort !== 'name_za';
 		const parent = here;
 		if (!needed) return;
-		void loadFacts(parent);
+		void loadFacts(parent, sort === 'newest' || sort === 'oldest');
 	});
 
-	async function loadFacts(parent: string | null): Promise<void> {
+	/* The newest file under each folder walks its files, so only an order by time asks for it. */
+	async function loadFacts(parent: string | null, newest: boolean): Promise<void> {
 		try {
 			const said = await api.get<components['schemas']['FoldersFacts']>('/library/folders/facts', {
-				query: parent === null ? {} : { parent }
+				query: { ...(parent === null ? {} : { parent }), ...(newest ? { newest } : {}) }
 			});
 			// Still the folder being looked at: two quick steps down are enough to change it.
 			if (here !== parent) return;
@@ -243,21 +249,60 @@
 		if (current) void properties?.askAboutProperties(current);
 	}
 
-	/** Who can reach the folder being looked at, from OUTSIDE this component, as `showProperties`. */
-	export function showVisibility(): void {
-		if (current) sheets?.visibility(current);
-	}
+	/* SEVERAL FOLDERS PICKED, as every wall picks; a picked row's menu acts on all of them. */
+	const picks = new BrowseFolderPicks({
+		folder: (id) => byId.get(id),
+		drawn: () => children.map((folder) => folder.id),
+		share: (picked) => sheets?.share(picked),
+		reload: load
+	});
 
-	/** A folder's own rows, a part each: what may leave this device, then who sees it. */
-	function folderParts(folder: Folder) {
-		const hide = (hidden: boolean) => void hideFolder(folder, hidden);
-		const share = () => sheets?.share([folder]);
-		const handlers = { hide, share, visibility: () => sheets?.visibility(folder) };
+	/* Walking into another folder lets go of the picks this one had. */
+	$effect(() => {
+		const here = children.map((folder) => folder.id);
+		untrack(() => picks.selection.retain(here));
+	});
+
+	/** A folder's menu, in the parts every menu has: its own rows, Add to, what may leave this
+	 *  device and who sees it, the delete last and alone; or the rows for every folder picked. */
+	function folderMenuOf(folder: Folder, on: string[], addTo: Verb | undefined): Verb[][] {
+		if (on.length > 1) return menuGroups(picks.verbs(on));
+		const own = browseFolderVerbs({
+			isAdmin: session.isAdmin,
+			inside: folder.parent_id !== null,
+			inSwap: swapMode.has('folder', folder.id),
+			handlers: {
+				move: () => askToMove(folder),
+				relocate: () => {
+					relocating = folder;
+					relocatingOpen = true;
+				},
+				rename: () => askToRename(folder),
+				renameFiles: () => {
+					renamingFiles = folder.id;
+					renameFilesOpen = true;
+				},
+				enrich: () => void enrichFolder(folder.id, folder.name),
+				scan: () => void library.rescanFolder(folder.root_id, folder.id, folder.name),
+				properties: () => void properties?.askAboutProperties(folder),
+				remove: () => askToDelete(folder),
+				swap: () => picks.swap([folder.id]),
+				createSet: () => void createSetsFrom([folder.id], () => undefined)
+			}
+		});
+		const handlers = {
+			hide: (hidden: boolean) => void hideFolder(folder, hidden),
+			share: () => sheets?.share([folder])
+		};
 		const marks = folderMarks(folder, () => void load());
-		return folderMenuParts({ isAdmin: session.isAdmin, hidden: folder.hidden, handlers }, marks);
+		const parts = folderMenuParts(
+			{ isAdmin: session.isAdmin, hidden: folder.hidden, handlers },
+			marks
+		);
+		return menuGroups([...own, ...(addTo ? [addTo] : []), ...parts.flat()]);
 	}
 
-	/** The two marks on the folder being looked at, for the ground's menu, as `showVisibility`. */
+	/** The two marks on the folder being looked at, for the ground's menu, as `showProperties`. */
 	export const groundMarks = () =>
 		current && session.isAdmin ? folderMarks(current, () => void load()) : undefined;
 
@@ -477,7 +522,6 @@
 		<FolderGround
 			onnew={askToMake}
 			onproperties={current ? showProperties : undefined}
-			onvisibility={current ? showVisibility : undefined}
 			marks={groundMarks()}
 		/>
 	{/snippet}
@@ -500,9 +544,9 @@
 							<Icon name="article" size={14} />
 							{under.file_count.toLocaleString()}
 						</span>
-						<!-- And the room they take, as the folder's Properties writes it. -->
+						<!-- And the room they take, as Properties writes it, in the file-size filter's glyph. -->
 						<span class="tally">
-							<Icon name="data_usage" size={14} />
+							<Icon name="hard_disk" size={14} />
 							{facts.size(under.size_bytes) ?? facts.size(0)}
 						</span>
 						<span class="tally">
@@ -541,7 +585,17 @@
 		class={shape}
 		feedback="wash"
 		radius="md"
-		onclick={() => goTo(folder.id)}
+		picked={swapMode.on ? swapMode.has('folder', folder.id) : picks.selection.has(folder.id)}
+		data-tile-id={folder.id}
+		onclick={(event) => {
+			/* In swap mode a press picks the folder for the swap, as a card there does. */
+			if (swapMode.on && session.isAdmin) picks.swap([folder.id]);
+			else if (!picks.gesture.handled(folder.id, event)) goTo(folder.id);
+		}}
+		onpointerdown={(event) => picks.gesture.pressStart(folder.id, event)}
+		onpointerup={() => picks.gesture.pressEnd()}
+		onpointerleave={() => picks.gesture.pressEnd()}
+		onpointercancel={() => picks.gesture.pressEnd()}
 		onpointermove={() => void tallyFor(folder)}
 	>
 		{#if view === 'thumbs'}
@@ -582,81 +636,24 @@
 	What can be done to a folder from here, in the parts every menu has, the delete last and alone.
 -->
 {#snippet folderMenu(folder: Folder)}
-	{#if session.isAdmin}
-		<!-- Renaming and moving, here where somebody wants them; a library without write access refuses
-		     in words. NOT offered on a LIBRARY folder, which nothing here can write to (moving one is the
-		     Folders screen's), so the item could only ever refuse. -->
-		{#if folder.parent_id !== null}
-			<ContextMenuGroup>
-				<ContextMenuItem
-					icon="drive_file_move"
-					label={'Move to\u2026'}
-					onselect={() => askToMove(folder)}
-				/>
-				<ContextMenuItem
-					icon="drive_file_move"
-					label={'Change location\u2026'}
-					onselect={() => {
-						relocating = folder;
-						relocatingOpen = true;
-					}}
-				/>
-				<ContextMenuItem icon="edit_square" label="Rename" onselect={() => askToRename(folder)} />
-				<ContextMenuItem
-					icon="edit_square"
-					label="Rename files in this folder"
-					onselect={() => {
-						renamingFiles = folder.id;
-						renameFilesOpen = true;
-					}}
-				/>
-			</ContextMenuGroup>
-		{/if}
-		<!--
-			ADD TO, the door every file menu and the selection bar open, from the one declaration.
-		-->
-		<FileVerbs items={[]} around={{ selection: nothingPicked }}>
-			{#snippet children(verbs)}
-				{@const door = verbs.menu([]).find((one) => one.id === 'add')}
-				{#if door}
-					<ContextMenuGroup>
-						<VerbMenuItems
-							verbs={[
-								overFolder(door, folder, () => filesUnder(folder.id), namingFolder(folder.id))
-							]}
-							ids={[]}
-						/>
-					</ContextMenuGroup>
-				{/if}
-			{/snippet}
-		</FileVerbs>
-		<!-- What may leave this device, then who sees it (`folderVerbs`), a part each. -->
-		{#each folderParts(folder) as part (part[0].id)}
-			<ContextMenuGroup>
-				<VerbMenuItems verbs={part} ids={[folder.id]} />
-			</ContextMenuGroup>
-		{/each}
-	{/if}
-	<!-- What the thing IS, and the one row a guest gets. -->
-	<ContextMenuGroup>
-		<ContextMenuItem
-			icon="info"
-			label="Properties"
-			onselect={() => properties?.askAboutProperties(folder)}
-		/>
-	</ContextMenuGroup>
-	{#if session.isAdmin && folder.parent_id !== null}
-		<!-- The one row that removes bytes, red, and withheld from a LIBRARY folder as renaming is:
-		     "delete" there means stop reading the library, a different act with its own confirmation. -->
-		<ContextMenuGroup>
-			<ContextMenuItem
-				icon="delete"
-				label="Delete"
-				destructive
-				onselect={() => askToDelete(folder)}
-			/>
-		</ContextMenuGroup>
-	{/if}
+	{@const on = picks.targets(folder.id)}
+	<!-- Add to is the door every file menu opens, from the one declaration (`overFolder`). -->
+	<FileVerbs items={[]} around={{ selection: nothingPicked }}>
+		{#snippet children(verbs)}
+			{@const door =
+				session.isAdmin && on.length === 1
+					? verbs.menu([]).find((one) => one.id === 'add')
+					: undefined}
+			{@const addTo = door
+				? overFolder(door, folder, () => filesUnder(folder.id), namingFolder(folder.id))
+				: undefined}
+			{#each folderMenuOf(folder, on, addTo) as part (part[0].id)}
+				<ContextMenuGroup>
+					<VerbMenuItems verbs={part} ids={on} />
+				</ContextMenuGroup>
+			{/each}
+		{/snippet}
+	</FileVerbs>
 {/snippet}
 
 <FolderProperties bind:this={properties} {propertiesOf} />

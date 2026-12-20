@@ -185,6 +185,9 @@
 	.note {
 		margin: 0;
 		font: var(--text-body-sm);
+		/* A whole pixel, so the panel is too and the wall under it starts on one. A browser
+		   without `round()` drops this line and keeps the face's own. */
+		line-height: var(--line-whole);
 		color: var(--sift-ink-2);
 	}
 
@@ -192,6 +195,7 @@
 		margin: 0;
 		padding-inline-start: var(--space-4);
 		font: var(--text-body-sm);
+		line-height: var(--line-whole);
 		color: var(--sift-ink-2);
 	}
 

@@ -121,7 +121,7 @@
 	}
 </script>
 
-<svelte:head><title>{title}</title></svelte:head>
+<svelte:head><title>A chain</title></svelte:head>
 
 <PageFrame crumbs={organizeCrumbs(heldBoard.found?.queues ?? [], 'duplicates', title)}>
 	{#snippet header()}

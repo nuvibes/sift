@@ -17,8 +17,6 @@ the edge they hold is the content layer's, never a number of their own.
 from __future__ import annotations
 
 import asyncio
-import itertools
-import time
 from dataclasses import dataclass
 from typing import Any
 
@@ -28,6 +26,7 @@ from sift.kernel.access import Role, Viewer
 from sift.kernel.content import perceptual
 from sift.slices.semantic import similar
 from sift.slices.semantic.similar import SimilarFinder, Tier
+from sift.testing.loop_free import answered_while
 
 pytestmark = pytest.mark.unit
 
@@ -164,27 +163,16 @@ async def test_the_comparison_leaves_the_loop_free(monkeypatch: pytest.MonkeyPat
     """One comparison per fingerprinted file is a whole library's worth: on the loop it would hold
     every page and video while "Similar to this" was asked."""
 
-    def slow(
+    def nothing_near(
         fingerprints: Any, asset_id: str, limit: int, among: Any
     ) -> tuple[tuple[str, float], ...]:
-        time.sleep(0.3)
         return ()
 
-    monkeypatch.setattr(similar, "_nearest", slow)
-    ticks: list[float] = []
+    heard: list[bool] = []
+    compared = answered_while(nothing_near, asyncio.get_running_loop(), heard)
+    monkeypatch.setattr(similar, "_nearest", compared)
 
-    async def tick() -> None:
-        while True:
-            ticks.append(time.perf_counter())
-            await asyncio.sleep(0.005)
+    found = await finder(Fingerprint("mine", phash="0000000000000000")).perceptual("mine")
 
-    ticker = asyncio.create_task(tick())
-    await asyncio.sleep(0.02)
-    try:
-        found = await finder(Fingerprint("mine", phash="0000000000000000")).perceptual("mine")
-        await asyncio.sleep(0.02)
-    finally:
-        ticker.cancel()
     assert found.neighbours == ()
-    longest = max(later - earlier for earlier, later in itertools.pairwise(ticks))
-    assert longest < 0.15, f"the loop was held for {longest:.3f} s by the comparison"
+    assert heard == [True], "the loop was held by the comparison"

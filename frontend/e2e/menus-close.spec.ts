@@ -153,13 +153,13 @@ test('the bar: More, then Hide, leaves nothing behind', async ({ page }) => {
 	await letGo(page);
 });
 
-test('the bar: a star picked from the rating closes its chooser and lets go', async ({ page }) => {
+test('the bar: a star picked from the rating behind the dots closes the chain and lets go', async ({
+	page
+}) => {
 	await pickThree(page);
-	await bar(page).getByRole('button', { name: 'Rating' }).click();
-	await page
-		.getByRole('group', { name: 'Rating' })
-		.getByRole('button', { name: '3 stars' })
-		.click();
+	await bar(page).getByRole('button', { name: 'More for 3 files' }).click();
+	await page.getByRole('menuitem', { name: 'Rating' }).hover();
+	await page.getByRole('menuitemradio', { name: '3 stars' }).click();
 	await letGo(page);
 });
 
@@ -257,7 +257,8 @@ test('the bar: Run task on a selection closes the chain and lets go once started
 		});
 	});
 	await pickThree(page);
-	await bar(page).getByRole('button', { name: 'Run task' }).click();
+	await bar(page).getByRole('button', { name: 'More for 3 files' }).click();
+	await page.getByRole('menuitem', { name: 'Run task' }).hover();
 	await page.getByRole('menuitem', { name: 'Scan' }).hover();
 	await page.getByRole('menuitem', { name: 'Every pass' }).click();
 	await letGo(page);

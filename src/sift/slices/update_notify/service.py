@@ -21,6 +21,7 @@ from sift.kernel.changes import About, announce_now
 from sift.kernel.fetch import outbound_session
 from sift.kernel.http import read_capped
 from sift.kernel.log import get_logger
+from sift.kernel.system_proxy import SIGN_IN, ProxyTrouble, trouble_of
 from sift.kernel.version import app_version
 from sift.kernel.wiring import Part
 from sift.slices.update_notify.version import is_newer
@@ -38,6 +39,9 @@ MAX_FEED_BYTES = 256 * 1024
 MAX_NOTES_CHARS = 20_000
 
 MAX_PAGE_CHARS = 2048
+
+#: What the task's row says when the feed was not read.
+UNREAD = "Sift couldn't read the list of Sift releases"
 
 DISMISSED_KEY = "updates.dismissed_version"
 ENABLED_KEY = "updates.check_for_new_versions"
@@ -110,6 +114,7 @@ class UpdateService:
         self._fetch = fetch
         self._clock = clock
         self._known: Release | None = None
+        self._trouble: ProxyTrouble | None = None
         self._last_checked: int = 0
         self._lock = asyncio.Lock()
 
@@ -124,7 +129,7 @@ class UpdateService:
             found = await self._refresh()
             report = await self._describe()
         if found is None:
-            return "Sift couldn't read the list of Sift releases."
+            return self._trouble.after(UNREAD) if self._trouble is not None else f"{UNREAD}."
         if report.update_available:
             return f"Sift {report.latest_version} is available."
         return "Sift is up to date."
@@ -138,7 +143,11 @@ class UpdateService:
     async def _refresh(self) -> Release | None:
         """Read the feed once, stamping the attempt whether or not it worked."""
         self._last_checked = int(self._clock())
-        release = await self._fetch()
+        self._trouble = None
+        try:
+            release = await self._fetch()
+        except ProxyTrouble as trouble:
+            self._trouble, release = trouble, None
         if release is not None and release != self._known:
             self._known = release
             # Held in memory, so the banner follows the settings bell rather than a transaction.
@@ -183,7 +192,8 @@ async def fetch_release(
     *,
     open_direct: SessionFactory = _direct_session,
 ) -> Release | None:
-    """Read the newest published release from `feed_url`, or None if it could not be read."""
+    """Read the newest published release from `feed_url`, or None if it could not be read.
+    Raises ProxyTrouble when the system's proxy is what failed, so the reason can be said."""
     if not feed_url:
         log.info("update.no_feed")
         return None
@@ -201,13 +211,19 @@ async def fetch_release(
             if response.status != 200:
                 # Said with the one fact that tells a moved feed from a refused one.
                 log.info("update.check_refused", status=response.status)
+                if response.status == SIGN_IN:
+                    raise ProxyTrouble("proxy_sign_in")
                 return None
             # Capped and looped: `read(n)` alone hands back a fragment of JSON that cannot parse.
             body = await read_capped(response.content, MAX_FEED_BYTES)
         return _read_release(body)
-    except Exception:
-        # Everything: a version check must never fail in a way that reaches a person.
-        log.info("update.check_failed")
+    except Exception as exc:
+        # Everything: a version check must never fail in a way that reaches a person, beyond
+        # naming the proxy when the proxy is what failed.
+        trouble = trouble_of(exc)
+        log.info("update.check_failed", proxy=trouble.reason if trouble is not None else None)
+        if trouble is not None:
+            raise trouble from exc
         return None
 
 
@@ -246,6 +262,7 @@ __all__ = [
     "MAX_FEED_BYTES",
     "MAX_NOTES_CHARS",
     "MAX_PAGE_CHARS",
+    "UNREAD",
     "Fetcher",
     "Release",
     "SessionFactory",

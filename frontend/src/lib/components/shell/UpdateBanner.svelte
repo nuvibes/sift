@@ -1,37 +1,73 @@
 <script lang="ts">
-	import { Button, ShellBanner } from '$lib/components/common';
-	/* A quiet line across the top when a newer Sift exists.
+	/* NOT ON THE GALLERY: it draws nothing of its own; the Notice it offers is drawn there.
 	 *
-	 * It is a notice, not a demand: one sentence, a link to the section that explains what to do,
-	 * and a way to make it go away. Dismissing it is per version, so hiding this one does not mean
-	 * never hearing about a security fix: the next release brings it back on its own.
+	 * The two Notices the update check answers: a newer Sift exists, and this one was updated.
 	 *
-	 * It renders nothing at all unless there is genuinely something to say. A check that failed, a
-	 * version that is current, or an installation with no outbound network all draw no banner,
-	 * which is why nothing here has a loading or an error state.
+	 * A newer Sift is one sentence and the way to the section that explains what to do; closing it
+	 * is per version, so the next release brings it back on its own. An update is said once per
+	 * version: the first version an account sees is only noted, so a new library hears nothing.
+	 *
+	 * Nothing is offered unless there is genuinely something to say: a check that failed, a version
+	 * that is current, or an installation with no outbound network offer nothing.
 	 */
 	import { onMount } from 'svelte';
 	import { session } from '$lib/shell/session.svelte';
-	import { openSettingsInstead } from '$lib/settings-ui/settings-view';
+	import { markSeen, seenFor } from '$lib/shell/interface-state.svelte';
+	import { openSettings } from '$lib/settings-ui/settings-view';
 	import { updates } from '$lib/shell/updates.svelte';
+	import { notices } from '$lib/tips/notices.svelte';
+	import { NOTICE_WORDS } from '$lib/tips/notice-words';
 
 	onMount(() => {
-		// Only an admin can act on this, and only an admin is allowed to ask. A guest drawing a
-		// banner about a command they cannot run would be telling them to go and find somebody.
+		// Only an admin can act on this, and only an admin is allowed to ask.
 		if (session.isAdmin) void updates.load();
 	});
-</script>
 
-{#if session.isAdmin && updates.shouldNotify}
-	<ShellBanner>
-		Sift {updates.state?.latest_version} is available.
-		<!-- Still an anchor to a real address: opening it in a tab and copying the link both keep
-		     working, and a plain click opens the panel over whatever this banner interrupted. -->
-		<a href="/settings/updates" onclick={(event) => openSettingsInstead(event, 'updates')}>
-			See what is new and how to update
-		</a>.
-		{#snippet action()}
-			<Button onclick={() => updates.dismiss()} aria-label="Hide this notice">Close</Button>
-		{/snippet}
-	</ShellBanner>
-{/if}
+	$effect(() => {
+		const latest = updates.state?.latest_version;
+		if (!session.isAdmin || !updates.shouldNotify || !latest) {
+			notices.withdraw('notice.new_version');
+			return;
+		}
+		const words = NOTICE_WORDS.newVersion;
+		void notices.offer({
+			id: 'notice.new_version',
+			occasion: latest,
+			badge: words.badge(latest),
+			tone: 'new',
+			sentence: words.sentence(latest),
+			action: words.action,
+			onaction: () => openSettings('updates', 'updates.version'),
+			onclose: () => void updates.dismiss()
+		});
+	});
+
+	$effect(() => {
+		const current = updates.state?.current_version;
+		if (!session.isAdmin || !current) return;
+		void sayUpdated(current);
+	});
+
+	async function sayUpdated(current: string): Promise<void> {
+		let seen: string | null;
+		try {
+			seen = await seenFor('notice.updated');
+		} catch {
+			return;
+		}
+		if (seen === null) {
+			markSeen('notice.updated', current);
+			return;
+		}
+		const words = NOTICE_WORDS.updated;
+		void notices.offer({
+			id: 'notice.updated',
+			occasion: current,
+			badge: words.badge(current),
+			tone: 'new',
+			sentence: words.sentence(current),
+			action: words.action,
+			onaction: () => openSettings('updates', 'notes-heading')
+		});
+	}
+</script>

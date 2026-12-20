@@ -67,7 +67,7 @@ function chart(kind: Chart['kind'], bars: SentBar[]): Chart {
 function sentBlock(
 	fields: Pick<Block, 'id' | 'title' | 'floor_reached' | 'statements'> & Partial<Block>
 ): Block {
-	return { figures: [], chart: null, calendar: null, lists: [], notes: [], ...fields };
+	return { figures: [], chart: null, calendar: null, lists: [], notes: [], voices: [], ...fields };
 }
 
 /** The Overview of a month, as `GET /api/insights` sends it past its floor. */

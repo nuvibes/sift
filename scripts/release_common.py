@@ -25,6 +25,18 @@ def _declared_python() -> str:
 PYTHON_VERSION = _declared_python()
 
 
+def _declared_build() -> str:
+    """Which build of that version `.python-build` declares: a newer build of one version can carry
+    another SQLite, so the build is pinned too, for uv as `UV_PYTHON_CPYTHON_BUILD`."""
+    declared = (ROOT / ".python-build").read_text(encoding="utf-8").strip()
+    if not re.fullmatch(r"\d{8}", declared):
+        raise SystemExit(f".python-build reads {declared!r}; it must be one build date, YYYYMMDD")
+    return declared
+
+
+PYTHON_BUILD = _declared_build()
+
+
 class ReleaseFailed(RuntimeError):
     """A step did not succeed, said in one sentence. Nothing later is attempted."""
 

@@ -191,8 +191,9 @@
 			Under the password it is about, where it is read while the password is being chosen.
 		-->
 		<Note tone="caution">
-			Keep this username and password to yourself. This account can see and change everything in
-			Sift. To let another person in, add them as a guest later, in Settings > User Management.
+			Keep this username and password to yourself, because this account can see and change
+			everything in Sift. To let another person in, add them as a guest later, in Settings > User
+			Management.
 		</Note>
 	{/if}
 

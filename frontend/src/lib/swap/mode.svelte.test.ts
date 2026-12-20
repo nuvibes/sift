@@ -4,7 +4,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { KEPT_AS, MOST_PICKS, swapMode } from './mode.svelte';
+import { KEPT_AS, MOST_PICKS, swapIsFull, swapMode } from './mode.svelte';
 
 afterEach(() => {
 	swapMode.leave();
@@ -44,6 +44,42 @@ describe('swapMode', () => {
 		}
 		expect(swapMode.toggle({ kind: 'asset', id: 'one-more', name: 'one more' })).toBe(false);
 		expect(swapMode.picks).toHaveLength(MOST_PICKS);
+	});
+
+	it('holds as many files as a wall lets a person select at once', () => {
+		expect(MOST_PICKS).toBe(1000);
+	});
+
+	it('takes many picks in one step, and says how many were past the ceiling', () => {
+		swapMode.enter();
+		const many = Array.from({ length: MOST_PICKS + 3 }, (_, at) => ({
+			kind: 'asset' as const,
+			id: `a${at}`,
+			name: `file ${at}`
+		}));
+		expect(swapMode.takeMany(many)).toBe(3);
+		expect(swapMode.picks).toHaveLength(MOST_PICKS);
+		// Held already: nothing new, nothing refused.
+		expect(swapMode.takeMany(many.slice(0, 5))).toBe(0);
+	});
+
+	it('says how many files a full swap left out', () => {
+		expect(swapIsFull(1)).toBe("A swap offers at most 1,000 things, so one file wasn't picked.");
+		expect(swapIsFull(1200)).toBe(
+			"A swap offers at most 1,000 things, so 1,200 files weren't picked."
+		);
+	});
+
+	it('keeps a picked folder across a full page load', async () => {
+		swapMode.adopt('admin-1', true);
+		swapMode.enter();
+		swapMode.toggle({ kind: 'folder', id: 'f1', name: 'Holiday' });
+
+		vi.resetModules();
+		const fresh = (await import('./mode.svelte')).swapMode;
+		fresh.adopt('admin-1', true);
+
+		expect(fresh.has('folder', 'f1')).toBe(true);
 	});
 
 	it('comes back after a full page load, for the admin who made the picks', async () => {

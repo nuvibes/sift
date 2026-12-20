@@ -75,7 +75,7 @@ PING_SECONDS = 2.0
 
 #: The streams a transfer starts with, the most it will use, and the window the rate is read over.
 STREAMS_START = 8
-STREAMS_CAP = 32
+STREAMS_CAP = 16
 RATE_WINDOW_SECONDS = 10.0
 
 #: The most connections the host holds that have not locked yet. Past it the one that has waited

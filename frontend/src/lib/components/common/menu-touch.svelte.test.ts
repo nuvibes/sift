@@ -50,10 +50,10 @@ function pointer(type: string, kind: string, init: MouseEventInit = {}): Pointer
 	return event;
 }
 
-function tallMenu(): HTMLElement {
+function tallMenu(holdOpens = false): HTMLElement {
 	const host = document.createElement('div');
 	document.body.append(host);
-	instance = mount(TallProbe, { target: host, props: {} });
+	instance = mount(TallProbe, { target: host, props: { holdOpens } });
 	flushSync();
 	const trigger = host.querySelector<HTMLElement>('[data-context-menu-trigger]');
 	if (!trigger) throw new Error('no right-click target');
@@ -115,6 +115,18 @@ describe('a finger held on something with a menu', () => {
 		flushSync();
 
 		expect(openMenus()).toBe(0);
+	});
+});
+
+/* A Theater cell: nothing there is selected by a hold and no three dots sit on it, so its hold is
+   the one way a finger reaches its controls (`holdOpens`). */
+describe('a finger held on a thing a hold cannot select', () => {
+	it('opens the menu', async () => {
+		const trigger = tallMenu(true);
+
+		trigger.dispatchEvent(pointer('contextmenu', 'touch', { clientX: 40, clientY: 40 }));
+
+		await vi.waitFor(() => expect(openMenus(), 'the hold reached nothing').toBe(1));
 	});
 });
 

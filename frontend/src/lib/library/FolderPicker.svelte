@@ -1,9 +1,10 @@
 <script lang="ts">
 	import { counted } from '$lib/entity/entity-counts';
-	import { Button, Checkbox, Pressable, Problem } from '$lib/components/common';
+	import { Button, Checkbox, Pressable, Problem, Tooltip } from '$lib/components/common';
+	import { bridge } from '$lib/bridge';
 	import Scroller from '$lib/components/common/Scroller.svelte';
 	import Icon from '$lib/components/Icon.svelte';
-	import type { Entry, Picker } from './picker.svelte';
+	import { PICK_A_FOLDER, chosenSays, type Entry, type Picker } from './picker.svelte';
 
 	/* Choosing a folder, or a file in one, by clicking it. A breadcrumb over a list, rather than a
 	 * tree that opens in place. Every chooser of a place on the server is this one. */
@@ -20,9 +21,23 @@
 		/** Whether the rest of this device can be walked too, beside the folders Sift has; the
 		 * list's name is then drawn here, with the press between the two. */
 		device?: boolean;
+		/** Given a folder chosen in this computer's own folder dialog; offered only in the app, on the
+		 * computer running Sift. */
+		explorer?: (path: string) => void;
 	}
 
-	let { picker, labelledBy, describedBy, selectable = false, device = false }: Props = $props();
+	let {
+		picker,
+		labelledBy,
+		describedBy,
+		selectable = false,
+		device = false,
+		explorer
+	}: Props = $props();
+
+	const canExplore = $derived(
+		explorer !== undefined && picker.names.length === 0 && bridge.canChooseFolder()
+	);
 
 	/* What the list is: the folders Sift has at the top, the drives at the top of the computer,
 	   and otherwise the question the list answers. */
@@ -39,23 +54,47 @@
 	function enter(entry: Entry) {
 		picker.open(entry.path);
 	}
+
+	/* A click points at a folder, as in a file dialog; a double click or its arrow goes inside. In a
+	   chooser of a file a folder is only ever a way through, so a click goes inside. */
+	function press(entry: Entry) {
+		if (picker.names.length > 0) enter(entry);
+		else picker.highlight(entry);
+	}
+
+	async function explore() {
+		const chosen = await bridge.chooseFolder();
+		// Closing the dialog without choosing changes nothing.
+		if (chosen !== null) explorer?.(chosen);
+	}
 </script>
 
 <!-- What the list is, with the way to the other list beside it; a caller without the device
      names the list itself. -->
+{#snippet explorerPress()}
+	<Button tone="quiet" size="small" onclick={() => void explore()}>
+		Choose in Explorer&hellip;
+	</Button>
+{/snippet}
+
 {#if device}
 	<div class="list-head">
 		<span class="label" id={labelledBy}>{listName}</span>
-		{#if picker.scope === 'granted'}
-			<Button tone="quiet" size="small" onclick={() => void picker.look('machine')}>
-				Browse the computer running Sift
-			</Button>
-		{:else}
-			<Button tone="quiet" size="small" onclick={() => void picker.look('granted')}>
-				Back to the folders Sift has
-			</Button>
-		{/if}
+		<span class="head-presses">
+			{#if canExplore}{@render explorerPress()}{/if}
+			{#if picker.scope === 'granted'}
+				<Button tone="quiet" size="small" onclick={() => void picker.look('machine')}>
+					Browse the computer running Sift
+				</Button>
+			{:else}
+				<Button tone="quiet" size="small" onclick={() => void picker.look('granted')}>
+					Back to the folders Sift has
+				</Button>
+			{/if}
+		</span>
 	</div>
+{:else if canExplore}
+	<div class="list-head end">{@render explorerPress()}</div>
 {/if}
 
 <div class="picker">
@@ -123,13 +162,24 @@
 							class="entry"
 							feedback="wash"
 							radius="sm"
+							picked={picker.highlighted?.path === entry.path}
 							disabled={picker.loading}
-							onclick={() => enter(entry)}
+							onclick={() => press(entry)}
+							ondblclick={() => enter(entry)}
 						>
 							<Icon name="folder" filled />
 							<span class="name">{entry.name}</span>
-							<Icon name="chevron_right" />
 						</Pressable>
+						<Tooltip label="Open {entry.name}">
+							<Button
+								tone="ghost"
+								size="small"
+								icon="chevron_right"
+								aria-label="Open {entry.name}"
+								disabled={picker.loading}
+								onclick={() => enter(entry)}
+							/>
+						</Tooltip>
 					</li>
 				{/each}
 
@@ -156,6 +206,13 @@
 			</ul>
 		</Scroller>
 	</div>
+
+	<!-- What a grey press beside the list waits for. -->
+	{#if !picker.loading && picker.atTopLevel && picker.names.length === 0 && picker.entries.length > 0}
+		<p class="quiet note one-line" role="status">
+			{picker.target ? chosenSays(picker.target.name) : PICK_A_FOLDER}
+		</p>
+	{/if}
 
 	<!-- What is in here that the list above does not show. -->
 	{#if !picker.loading && !picker.nothingGranted && !picker.atTopLevel}
@@ -185,6 +242,15 @@
 		align-items: center;
 		justify-content: space-between;
 		gap: var(--space-3);
+	}
+
+	.list-head.end {
+		justify-content: flex-end;
+	}
+
+	.head-presses {
+		display: flex;
+		gap: var(--space-2);
 	}
 
 	.list-head .label {
@@ -295,6 +361,12 @@
 	   are the `.quiet` utility's), so the sentence lines up with the folder rows above it. */
 	.note {
 		padding: var(--space-3);
+	}
+	/* One line whatever the name's length: the line never changes the sheet's height. */
+	.one-line {
+		overflow: hidden;
+		white-space: nowrap;
+		text-overflow: ellipsis;
 	}
 	/* The cap moves onto the box that SCROLLS, and the rule is `:global` because that box is
 	 * rendered by the shared region rather than written here. */

@@ -544,7 +544,7 @@
 
 <svelte:window onkeydown={onEscape} />
 
-<svelte:head><title>{collection?.name ?? 'Collection'}</title></svelte:head>
+<svelte:head><title>Collection</title></svelte:head>
 
 <!-- A link dropped anywhere on this page is fetched and filed under it, exactly as one
      dropped on its card on the wall is. Only while there IS one: a page still settling
@@ -554,11 +554,14 @@
 {/if}
 
 {#snippet tabStrip()}
-	<Tabs
-		tabs={tabsCarryingPicks(tabs, page.url)}
-		current={showingHistory ? HISTORY : shown}
-		label="What to show for {collection?.name ?? 'this collection'}"
-	/>
+	<!-- Drawn with its numbers, so a number landing never widens a tab under the hand. -->
+	{#if counts.answered}
+		<Tabs
+			tabs={tabsCarryingPicks(tabs, page.url)}
+			current={showingHistory ? HISTORY : shown}
+			label="What to show for {collection?.name ?? 'this collection'}"
+		/>
+	{/if}
 	<!-- The cards picked on the tabs, counted, and the press that filters the Files tab to
 	     them. Draws nothing while nothing is picked. See `picks.ts`. -->
 	<PickedFilter />
@@ -705,13 +708,13 @@
 											<VerbButtons ids={on} verbs={shape.named} />
 										{/snippet}
 										{#snippet overflow()}
-											<VerbMore ids={on} verbs={shape.rest} noun="file" />
+											<VerbMore ids={on} verbs={shape.rest} noun="file" door={shape.door} />
 										{/snippet}
 									</ActionBar>
 								{/snippet}
 								{#snippet header()}
 									<!-- The identity band above the heading, in the same slot and the same order `EntityGrid`
-						     puts it in on the other four entity pages. A person, a site, a shoot and a collection
+						     puts it in on the other four entity pages. A person, a site, a Photo Set and a collection
 						     are the same kind of place and say so the same way. -->
 									<PageAbove>{@render identity()}</PageAbove>
 									<PageHeader
@@ -869,9 +872,8 @@
 <ConfirmDialog
 	bind:open={confirmVault}
 	title={collection ? `Hide "${collection.name}"?` : 'Hide it?'}
-	consequence={'It disappears from every list, count and search box, on your screens ' +
-		'\u2014 and so does everything in it. Unlock Hidden with your PIN to bring it back. Nothing ' +
-		'is deleted or moved.'}
+	consequence={'It disappears from every list, count and search box on your screens, and so does ' +
+		'everything in it. Nothing is deleted or moved: unlock Hidden with your PIN to bring it back.'}
 	confirmLabel="Hide it"
 	onconfirm={conceal}
 />

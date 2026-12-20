@@ -133,14 +133,14 @@ function wordsIn(children) {
 }
 
 /**
- * Whether the markup before a button leaves a `<Tooltip` open around it.
+ * Whether the markup before a button leaves a `<Tooltip` or a `<Hint` open around it.
  *
  * @param {string} before
  */
 function insideTooltip(before) {
 	let open = 0;
-	for (const match of before.matchAll(/<Tooltip\b|<\/Tooltip>/g)) {
-		if (match[0] === '</Tooltip>') open = Math.max(0, open - 1);
+	for (const match of before.matchAll(/<(?:Tooltip|Hint)\b|<\/(?:Tooltip|Hint)>/g)) {
+		if (match[0].startsWith('</')) open = Math.max(0, open - 1);
 		else {
 			const end = tagEnd(before, match.index);
 			if (end && !end.selfClosing) open++;

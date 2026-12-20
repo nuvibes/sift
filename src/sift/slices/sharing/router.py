@@ -8,8 +8,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 
 from sift.kernel import wiring
-from sift.kernel.access import AccessError, Effect, GrantSource, ObjectType, Repository, Viewer
-from sift.kernel.access.catalog import enrichment_of, refused_here, refused_over
+from sift.kernel.access import Effect, ObjectType, Repository, Viewer
 from sift.kernel.access.granted import MOST_PER_PAGE, granted_things, granted_to
 from sift.kernel.db import Database
 from sift.kernel.wiring import part_of
@@ -22,12 +21,6 @@ from sift.slices.sharing.models import (
     GrantResponse,
     GrantSourceResponse,
     GrantWrite,
-    OutsideReach,
-    ReachReasonResponse,
-    ReachReport,
-    ReachThrough,
-    ReachThroughReport,
-    ReachUser,
     ShareableUserResponse,
     VaultSourceResponse,
 )
@@ -83,7 +76,7 @@ async def grants_on_object(
     try:
         return _grants(await service.grants_on(object_type, object_id))
     except InertGrant as exc:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
 
 
 @router.get("/sharing/sources")
@@ -118,134 +111,6 @@ async def grant_sources(
         )
         for source in sources
     ]
-
-
-@router.get("/sharing/reach")
-async def reach_report(
-    viewer: Annotated[Viewer, Depends(require_admin)],
-    access: Annotated[Repository, Depends(wiring.access)],
-    database: Annotated[Database, Depends(wiring.database)],
-    object_type: Annotated[ObjectType, Query()],
-    object_id: Annotated[str | None, Query(max_length=64)] = None,
-) -> ReachReport:
-    """Who else can see this thing and through what: the verdict decides, the grants explain."""
-    try:
-        reaches = await access.reach_of(object_type, object_id)
-        sources = await access.grant_sources(object_type, object_id)
-    except AccessError as exc:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
-
-    # Only while their own Hidden is open: what conceals a thing is named by naming it.
-    concealing = (
-        await access.vault_sources(viewer, object_type, object_id) if viewer.show_hidden else []
-    )
-
-    by_user: dict[str, list[GrantSource]] = {}
-    for source in sources:
-        by_user.setdefault(source.subject_user_id, []).append(source)
-
-    return ReachReport(
-        subject_type=object_type,
-        subject_id=object_id,
-        hidden=any(source.here for source in concealing),
-        concealed=bool(concealing),
-        outside=await _outside(database, object_type, object_id),
-        users=[
-            ReachUser(
-                id=reach.user_id,
-                name=reach.username,
-                role=reach.role.value,
-                disabled=reach.disabled,
-                sees=reach.sees,
-                through=[
-                    _through(source, object_type, object_id, sees=reach.sees)
-                    for source in by_user.get(reach.user_id, [])
-                ],
-            )
-            for reach in reaches
-            if reach.user_id != viewer.id
-        ],
-    )
-
-
-_OUTSIDE_KIND = {
-    ObjectType.ITEM: "asset",
-    ObjectType.PERSON: "person",
-    ObjectType.SITE: "site",
-    ObjectType.TAG: "tag",
-    ObjectType.FOLDER: "folder",
-}
-
-
-async def _outside(
-    database: Database, object_type: ObjectType, object_id: str | None
-) -> OutsideReach | None:
-    """Where the thing stands with the world outside this device; None for a kind never told."""
-    kind = _OUTSIDE_KIND.get(object_type)
-    if kind is None or not object_id:
-        return None
-    runs = await enrichment_of(database, kind, object_id)
-    last = runs[0] if runs else None
-    return OutsideReach(
-        enrich_refused_here=await refused_here(database, "enrich", kind, object_id),
-        enrich_refused=await refused_over(database, "enrich", kind, object_id),
-        enriched_at=last.at if last else None,
-        enriched_by=(last.box_name or None) if last else None,
-        swap_refused_here=await refused_here(database, "swap", kind, object_id),
-        swap_refused=await refused_over(database, "swap", kind, object_id),
-    )
-
-
-@router.get("/sharing/reach/through")
-async def reach_through_files(
-    viewer: Annotated[Viewer, Depends(require_admin)],
-    access: Annotated[Repository, Depends(wiring.access)],
-    object_type: Annotated[ObjectType, Query()],
-    user: Annotated[str, Query(min_length=1, max_length=64)],
-    object_id: Annotated[str | None, Query(max_length=64)] = None,
-) -> ReachThroughReport:
-    """Why one user can see one entity when nothing was said about it; one user per request."""
-    del viewer
-    try:
-        explained = await access.reach_through_files(object_type, object_id, user)
-    except AccessError as exc:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
-
-    return ReachThroughReport(
-        reasons=[
-            ReachReasonResponse(
-                kind=reason.source_type,
-                id=reason.source_id,
-                name=reason.source_name,
-                files=reason.files,
-            )
-            for reason in explained.reasons
-        ],
-        files=explained.files,
-        complete=explained.complete,
-    )
-
-
-def _through(
-    source: GrantSource, object_type: ObjectType, object_id: str | None, *, sees: bool
-) -> ReachThrough:
-    """One grant as a line of the report, and whether the verdict says it decided the answer."""
-    here = source.source_type is object_type and source.source_id == object_id
-    if source.effect is Effect.RESTRICT:
-        return ReachThrough(
-            kind=source.source_type,
-            id=source.source_id,
-            name=source.source_name,
-            how="restricted",
-            decides=not sees,
-        )
-    return ReachThrough(
-        kind=source.source_type,
-        id=source.source_id,
-        name=source.source_name,
-        how="shared" if here else "inherited",
-        decides=sees,
-    )
 
 
 _GRANTED_USER = Query(min_length=1, max_length=64)
@@ -363,7 +228,7 @@ async def share(
     except SubjectNotAGuest as exc:
         raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
     except InertGrant as exc:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
 
 
 @router.post("/sharing/revoke", dependencies=[Depends(csrf_protect)])
@@ -382,4 +247,4 @@ async def revoke(
     except NoSuchObject as exc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from exc
     except InertGrant as exc:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc

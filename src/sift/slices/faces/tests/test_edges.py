@@ -9,8 +9,6 @@ fallthrough.
 from __future__ import annotations
 
 import asyncio
-import itertools
-import time
 from pathlib import Path
 from typing import Any
 
@@ -45,12 +43,14 @@ from sift.slices.faces.tests.conftest import (
     FakeDetector,
     FakePreferences,
     FakeRecognizer,
+    Looks,
     RecordingReindexer,
     draw_face,
     make_person,
     noisy_frame,
     person_vector,
 )
+from sift.testing.loop_free import answered_while
 
 pytestmark = pytest.mark.integration
 
@@ -322,10 +322,12 @@ async def test_a_folder_of_folders_is_held_as_fingerprints_whoever_its_names_are
     store: Store,
     temp_db: Database,
     detector: FakeDetector,
+    recognizer: FakeRecognizer,
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
     person = await make_person(temp_db, "Ada Lovelace")
+    recognizer.rule = Looks()
     frame = noisy_frame(400, 400, seed=2)
     # Comfortably above the smallest usable face and well short of the size at which a face stops
     # scoring better for being bigger, so what the audit measures is a real number rather than the
@@ -373,6 +375,7 @@ async def test_importing_the_same_folder_twice_adds_nothing_the_second_time(
     store: Store,
     temp_db: Database,
     detector: FakeDetector,
+    recognizer: FakeRecognizer,
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
@@ -382,6 +385,7 @@ async def test_importing_the_same_folder_twice_adds_nothing_the_second_time(
     and the count it reports is what happened rather than what was attempted.
     """
     person = await make_person(temp_db, "Ada Lovelace")
+    recognizer.rule = Looks()
     frame = noisy_frame(400, 400, seed=2)
     box = draw_face(frame, x=80, y=80, size=120)
     detector.placed = {0: [(box, 0.9)]}
@@ -976,28 +980,12 @@ async def test_loading_the_models_leaves_the_loop_free(
     )
     configured = await built.configuration()
     pair = (object(), object())
+    heard: list[bool] = []
+    loaded = answered_while(lambda _configured: pair, asyncio.get_running_loop(), heard)
+    monkeypatch.setattr(built, "_load_models", loaded)
 
-    def slow_load(_configured: object) -> tuple[object, object]:
-        time.sleep(0.3)
-        return pair
-
-    monkeypatch.setattr(built, "_load_models", slow_load)
-    ticks: list[float] = []
-
-    async def tick() -> None:
-        while True:
-            ticks.append(time.perf_counter())
-            await asyncio.sleep(0.005)
-
-    ticker = asyncio.create_task(tick())
-    await asyncio.sleep(0.02)
-    try:
-        assert await built._models(configured) == pair
-        await asyncio.sleep(0.02)
-    finally:
-        ticker.cancel()
-    longest = max(later - earlier for earlier, later in itertools.pairwise(ticks))
-    assert longest < 0.15, f"the loop was held for {longest:.3f} s while the models loaded"
+    assert await built._models(configured) == pair
+    assert heard == [True], "the loop was held while the models loaded"
 
 
 def test_a_face_already_claimed_by_one_run_does_not_claim_it_again() -> None:
@@ -1103,13 +1091,7 @@ async def test_a_person_with_enough_good_pictures_is_not_reported_as_short(
 
     monkeypatch.setattr("sift.slices.faces.frames.decode_image", decode)
     # Each picture describes to its own direction, so none is a near-duplicate of another.
-    order: list[int] = []
-
-    def rule(chip: np.ndarray) -> list[float]:
-        order.append(len(order))
-        return list(person_vector(0, len(order) % 4))
-
-    recognizer.rule = rule
+    recognizer.rule = Looks()
 
     report = await Auditor(settings, detector, recognizer).person(folder)  # type: ignore[arg-type]
 

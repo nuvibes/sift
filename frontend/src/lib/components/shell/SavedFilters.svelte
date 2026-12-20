@@ -142,6 +142,19 @@
 		}
 	}
 
+	async function openWith(kept: SavedSearch) {
+		const on = !kept.opens_with;
+		try {
+			await savedSearches.openWith(kept.id, on);
+			toasts.show(
+				on ? `This page now opens with "${kept.name}"` : 'This page now opens with everything',
+				{ tone: 'success' }
+			);
+		} catch {
+			toasts.show("That couldn't be saved", { tone: 'error' });
+		}
+	}
+
 	async function remove(kept: SavedSearch) {
 		try {
 			await savedSearches.remove(kept.id);
@@ -196,6 +209,7 @@
 							onedit={editable ? beginEdit : undefined}
 							onrename={startRename}
 							onremove={remove}
+							onopenwith={openWith}
 						/>
 					{/if}
 				</li>

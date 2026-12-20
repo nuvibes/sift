@@ -122,7 +122,7 @@ describe('the bar at a phone width', () => {
 		const phone = barSource.slice(barSource.indexOf('@media (max-width: 767px)'));
 		expect(phone).toMatch(/inset-inline: var\(--space-2\);/);
 		expect(phone).toMatch(/translate: none;/);
-		expect(phone).toMatch(/var\(--mini-docked, 0px\)/);
+		expect(phone).toMatch(/var\(--foot-under-selection, 0px\)/);
 		expect(phone).toMatch(/'clear count all'\s*'verbs verbs verbs'/);
 	});
 
@@ -152,5 +152,15 @@ describe('the bar at a phone width', () => {
 
 		expect(bar.querySelector('.columns')).toBeNull();
 		expect(bar.querySelectorAll('.actions > button, .actions button').length).toBeGreaterThan(4);
+	});
+});
+
+describe('the bar on a wide window', () => {
+	it('stands above the Audio player, and in the foot of the window as the selection', () => {
+		const wide = barSource.slice(barSource.indexOf('\t.bar {'), barSource.indexOf('@media'));
+		expect(wide).toMatch(
+			/inset-block-end: calc\(\s*var\(--frame-footer, 0px\) \+ var\(--space-4\) \+ var\(--foot-under-selection, 0px\)\s*\);/
+		);
+		expect(barSource).toContain("{@attach standsAtTheFoot('selection')}");
 	});
 });

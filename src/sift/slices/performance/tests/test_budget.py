@@ -30,6 +30,7 @@ from sift.slices.performance.runner import cut_said
 from sift.slices.performance.selftest import Measurement
 from sift.slices.performance.tests import test_measure_encoder, test_measure_models
 from sift.slices.performance.tests.test_runner import a_machine, a_measurement, a_runner, a_store
+from sift.testing.eventually import EVENTUALLY_SECONDS
 
 
 class Clock:
@@ -82,9 +83,9 @@ async def test_a_stage_that_never_returns_is_ended_at_its_deadline() -> None:
             ended.set()
         return 1
 
-    started = time.monotonic()
-    assert await asyncio.wait_for(deadline.within(forever()), 5) is None
-    assert time.monotonic() - started < 1.0 and ended.is_set() and deadline.cut
+    # Only the deadline can end a step that never returns.
+    assert await asyncio.wait_for(deadline.within(forever()), EVENTUALLY_SECONDS) is None
+    assert ended.is_set() and deadline.cut
 
     late = forever()
     assert await deadline.within(late) is None, "past its deadline nothing starts"

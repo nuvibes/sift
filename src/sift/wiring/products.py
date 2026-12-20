@@ -33,7 +33,6 @@ from sift.slices import (
     performance,
     semantic,
     settings_hub,
-    shoots,
     stash_boxes,
     stash_migration,
     tasks,
@@ -206,9 +205,6 @@ def _register_faces_and_meaning(
             # no foreign key), so each run of the Build drops them first.
             before_run=meaning.prune_index,
             governed_by=semantic.SEMANTIC_DESCRIBE,
-            # A description is what the shoots pass reads, so a press that wrote some asks for it,
-            # the way the fingerprints product asks for the duplicate sweep.
-            settles_into=(shoots.SHOOTS_LOOK,),
             doing="Describing",
             # A file described since it was last read is not described again (`describe_asset`),
             # so a press offers it only where the description is missing or out of date.

@@ -230,7 +230,7 @@ async def build_sheet(
         unread=await content.unread_count(),
         running=any(unfinished.get(job_type, 0) > 0 for pair in RUNS.values() for job_type in pair),
         night_start=str(await products.night_start()),
-        measure_first=not await products.machine.measured(),
+        measure_first=not await products.machine.answered(),
     )
 
 
@@ -483,16 +483,16 @@ def _left_out(*, total: int, waiting: int, had: int, refused: int, switch: str) 
     parts: list[str] = []
     if waiting:
         parts.append(
-            "this file is already waiting for it" if one else f"{_files(waiting)} already waiting"
+            "this file is already queued for it" if one else f"{_files(waiting)} already queued"
         )
     if had:
         parts.append("this file already has it" if one else f"{_files(had)} already had it")
     if refused:
         named = f'"{_switch_label(switch)}"'
         parts.append(
-            f"{named} is switched off for this file"
+            f"{named} is turned off for this file"
             if one
-            else f"{_files(refused)} with {named} switched off"
+            else f"{_files(refused)} with {named} turned off"
         )
     return parts
 

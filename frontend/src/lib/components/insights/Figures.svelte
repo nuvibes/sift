@@ -19,7 +19,7 @@
 	 * digits.
 	 */
 	import Icon from '$lib/components/Icon.svelte';
-	import { Button, Tooltip } from '$lib/components/common';
+	import { Button, Hint } from '$lib/components/common';
 	import FigureCard from '$lib/components/charts/FigureCard.svelte';
 	import HistorySentence from '$lib/components/common/HistorySentence.svelte';
 
@@ -53,8 +53,8 @@
 				{/if}
 				{#if figure.defines.length > 0}
 					<span class="defines">
-						<Tooltip label={INSIGHTS_WORDS.defines} held={held === index}>
-							{#snippet detail()}<HistorySentence pieces={figure.defines} />{/snippet}
+						<Hint heading={INSIGHTS_WORDS.defines} held={held === index}>
+							{#snippet rich()}<HistorySentence pieces={figure.defines} quiet />{/snippet}
 							<Button
 								tone="ghost"
 								size="small"
@@ -66,7 +66,7 @@
 								}}
 								onblur={() => (held = null)}
 							/>
-						</Tooltip>
+						</Hint>
 					</span>
 				{/if}
 			{/snippet}

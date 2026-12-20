@@ -42,7 +42,7 @@ A watermark shows where a copy came from, never who is in it. Sift ships no wate
 
 Choose the GPU or the CPU for scans, which gain a fifth at most on a GPU.
 
-Automatic uses the GPU once its runtime is here, never one built into the CPU. If the GPU fails or runs out of memory, Sift carries on with the CPU and says so. Sift can download the GPU's runtime under GPU in [Settings > Performance](/settings/performance), about 1.3 GB for NVIDIA or 25 MB for AMD. It's kept next to your libraries so an update doesn't remove it, and needs only a current driver.
+Automatic uses the GPU once its runtime is here, never one built into the CPU. If the GPU fails or runs out of memory, Sift carries on with the CPU and says so. Sift can download the GPU's runtime in [Settings > Performance](/settings/performance), about 1.3 GB for NVIDIA or 25 MB for AMD. It's kept next to your libraries so an update doesn't remove it, and needs only a current driver.
 
 - **Path**: [Settings > Watermarks > Run watermark scans on](/settings/watermarks#watermarks.device)
 - **Default**: Automatic

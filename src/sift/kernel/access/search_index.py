@@ -179,7 +179,6 @@ async def index_assets(
     asset_id: str | None = None,
     asset_ids: Sequence[str] | None = None,
     rebuild: bool = False,
-    sweep: bool = True,
 ) -> int:
     """Write the index for one asset, a named set, or all of them, the same rows by every path;
     returns how many.
@@ -197,8 +196,7 @@ async def index_assets(
         return written
     async with database.write() as connection:
         written = await _write_pages(connection, asset_id=None, asset_ids=None)
-        if sweep:  # pragma: no branch
-            await _sweep_orphans(connection)
+        await _sweep_orphans(connection)
     return written
 
 

@@ -463,7 +463,7 @@
 		<VerbButtons verbs={shape.named} ids={picked} />
 	{/snippet}
 	{#snippet overflow()}
-		<VerbMore verbs={shape.rest} ids={picked} noun="group" />
+		<VerbMore verbs={shape.rest} ids={picked} noun="group" door={shape.door} />
 	{/snippet}
 </ActionBar>
 
@@ -615,8 +615,8 @@
 <ConfirmDialog
 	bind:open={removeManyOpen}
 	title="Delete the faces in these groups?"
-	consequence={'The files themselves are untouched, and Sift remembers the decision \u2014 a later ' +
-		"scan of the same file won't raise them again, whatever your settings are then."}
+	consequence={'The files are untouched. Sift remembers the decision, so a later scan of the same ' +
+		"file won't raise them again, whatever your settings are then."}
 	confirmLabel="Delete"
 	onconfirm={() => void removePicked()}
 />
@@ -624,8 +624,8 @@
 <ConfirmDialog
 	bind:open={removeOpen}
 	title="Delete these faces?"
-	consequence={'The files themselves are untouched, and Sift remembers the decision \u2014 a later ' +
-		"scan of the same file won't raise these again, whatever your settings are then."}
+	consequence={'The files are untouched. Sift remembers the decision, so a later scan of the same ' +
+		"file won't raise these again, whatever your settings are then."}
 	confirmLabel="Delete"
 	onconfirm={() => {
 		const group = confirmingRemoval;

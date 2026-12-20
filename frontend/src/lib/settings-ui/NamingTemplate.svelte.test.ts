@@ -281,14 +281,14 @@ describe('the download folder, when the folders are not read', () => {
 	it('says it could not load them rather than offer only Not set', async () => {
 		await withFolders(() => Promise.reject(new ApiError(500, 'Internal Server Error')));
 		const row = host.querySelector('[id="downloads.default_folder"]');
-		expect(row?.textContent).toContain("Couldn't load these settings.");
+		expect(row?.textContent).toContain("Sift couldn't read your folders.");
 		expect(row?.querySelector('[aria-label="Download folder"]')).toBeNull();
 	});
 
 	it('offers Not set to an account the folders are refused to, as before', async () => {
 		await withFolders(() => Promise.reject(new ApiError(403, 'Forbidden')));
 		const row = host.querySelector('[id="downloads.default_folder"]');
-		expect(row?.textContent).not.toContain("Couldn't load");
+		expect(row?.textContent).not.toContain("couldn't read");
 		expect(row?.querySelector('[aria-label="Download folder"]')?.textContent).toContain(
 			'Not set, so each download asks'
 		);
@@ -322,6 +322,18 @@ describe('the default downloads folder', () => {
 					roots: added ? [{ id: 'r9', name: 'Grabs', path: 'D:\\Grabs' }] : []
 				});
 			}
+			if (path === '/library/browse') {
+				return Promise.resolve({
+					entries: [],
+					breadcrumb: [],
+					path: '',
+					file_count: 0,
+					nothing_granted: true,
+					writable: false,
+					read_only_mount: false,
+					files: []
+				});
+			}
 			if (path === '/library/folders') {
 				return Promise.resolve({
 					folders: added
@@ -344,6 +356,13 @@ describe('the default downloads folder', () => {
 		}
 
 		button('Choose a folder')?.click();
+		// The one folder sheet, and in the app this computer's own dialog from it.
+		const explorer = () =>
+			[...document.querySelectorAll('button')].find((one) =>
+				one.textContent?.includes('Choose in Explorer')
+			);
+		await vi.waitFor(() => expect(explorer()).toBeTruthy());
+		explorer()?.click();
 		await vi.waitFor(() =>
 			expect(put).toHaveBeenCalledWith('/site-options/*default*', {
 				body: { naming: '{site} - {name}', dest_folder_id: 'f9', downloader: null }

@@ -13,6 +13,8 @@
 	import { sortIcon } from '$lib/grid/sort-state.svelte';
 	import { rail } from './rail-state.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
+	import Hint from '$lib/components/common/Hint.svelte';
+	import { sentenceOf } from '$lib/tips/hints';
 	import {
 		FILTERS_PANEL,
 		NOT_HERE,
@@ -83,6 +85,14 @@
 
 	/** The effect above runs once on mount, and a mount is not a collapse. */
 	let started = false;
+
+	/* The bar knows the row, so the gap between it and what it opened is not read as leaving. */
+	$effect(() => {
+		screenBar.triggers = row;
+		return () => {
+			if (screenBar.triggers === row) screenBar.triggers = null;
+		};
+	});
 
 	/** Outside the row, the parking is over; on the window, as a sliding row fires leaves too. */
 	function trackPointer(event: MouseEvent) {
@@ -165,14 +175,16 @@
 	role="group"
 	aria-label="What is on screen"
 >
-	<!-- The tooltip is the name (WCAG 2.5.3); the sentence only when off. -->
-	<Tooltip
-		label={filterable ? 'Filter' : whyNot(tools.filterable, NOT_HERE.filter)}
+	<!-- The heading is the name (WCAG 2.5.3); the sentence only when off. -->
+	<Hint
+		heading="Filter"
+		sentence={filterable ? '' : sentenceOf(whyNot(tools.filterable, NOT_HERE.filter))}
 		placement={labelSide}
 	>
 		<Button
 			tone="ghost"
 			icon="filter_alt"
+			data-tip="filter"
 			aria-label="Filter"
 			disabled={!filterable}
 			pressed={filterable && screenBar.open === FILTERS_PANEL}
@@ -181,7 +193,7 @@
 			onfocus={() => cancel()}
 			onclick={() => press(FILTERS_PANEL)}
 		/>
-	</Tooltip>
+	</Hint>
 
 	<!-- The order as `Select` in its icon form; it keeps focus on its trigger during the dwell. -->
 	<Tooltip label={sortable ? 'Sort by' : noOrders} placement={labelSide}>

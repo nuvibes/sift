@@ -14,6 +14,7 @@ import time
 from collections import OrderedDict
 from collections.abc import Awaitable, Callable, Hashable, Mapping, Sequence
 from pathlib import Path
+from typing import Any
 
 from sift.kernel.access import (
     ADMIN_FACETS,
@@ -30,7 +31,7 @@ from sift.kernel.access import (
     Viewer,
 )
 from sift.kernel.access.repository.asset_facets import SEARCHED_NAMES, folders_named
-from sift.kernel.access.repository.read_files import WordMatches, words_of
+from sift.kernel.access.repository.read_files import WordMatches, things_of, words_of
 from sift.kernel.access.repository.read_one_file import FileRecord
 from sift.kernel.audience import Audience
 from sift.kernel.changes import About, announce, current_mark, telling, who_may_see_a_file
@@ -109,7 +110,8 @@ class _WordLists:
 
     def __init__(self) -> None:
         self._mark: str | None = None
-        self._lists: OrderedDict[Hashable, WordMatches] = OrderedDict()
+        #: None for a filter no list stands for (`word_matches`), kept so it is asked once.
+        self._lists: OrderedDict[Hashable, WordMatches | None] = OrderedDict()
         self._asking: dict[Hashable, asyncio.Task[WordMatches | None]] = {}
 
     async def get(
@@ -123,21 +125,20 @@ class _WordLists:
         if mark != self._mark:
             self._mark = mark
             self._lists.clear()
-        held = self._lists.get(key)
-        if held is not None:
+        if key in self._lists:
             self._lists.move_to_end(key)
-            return held
+            return self._lists[key]
         # The panel's columns ask at the same time, so they wait on one match.
         asking = self._asking.get((key, mark))
         if asking is None:
             asking = self._asking[(key, mark)] = asyncio.ensure_future(compute())
             asking.add_done_callback(lambda _: self._asking.pop((key, mark), None))
         found = await asyncio.shield(asking)
-        if found is not None and found.count <= WORD_IDS_KEPT and self._mark == mark:
+        if (found is None or found.count <= WORD_IDS_KEPT) and self._mark == mark:
             self._lists[key] = found
             while (
                 len(self._lists) > WORD_LISTS_KEPT
-                or sum(one.count for one in self._lists.values()) > WORD_IDS_KEPT
+                or sum(one.count for one in self._lists.values() if one) > WORD_IDS_KEPT
             ):
                 self._lists.popitem(last=False)
         return found
@@ -180,17 +181,28 @@ class BrowseService:
             self._kept.popitem(last=False)
         return kept
 
+    async def position_of(
+        self, viewer: Viewer, asset_id: str, *, asset_filter: AssetFilter, **asked: Any
+    ) -> int | None:
+        """`Repository.position_of`: a place in the page's own order, its words read as the
+        page reads them."""
+        words = await self._words(viewer, asset_filter)
+        return await self._access.position_of(
+            viewer, asset_id, asset_filter=asset_filter, words=words, **asked
+        )
+
     async def _words(self, viewer: Viewer, asset_filter: AssetFilter) -> WordMatches | None:
-        """The viewer's own files holding the filter's words, matched once; None for an admin."""
-        words = words_of(asset_filter)
-        if viewer.is_admin or words is None:
+        """The viewer's own files holding the filter's words and passing the conditions that walk
+        their files, matched once; None for an admin."""
+        words, things = words_of(asset_filter), things_of(asset_filter)
+        if viewer.is_admin or (words is None and not things):
             return None
         stands_on = await self._access.words_stand_on(viewer)
 
         async def matched() -> WordMatches | None:
             return await self._access.word_matches(viewer, asset_filter)
 
-        key = None if stands_on[2] is None else (words, viewer.cache_stamp, stands_on)
+        key = None if stands_on[2] is None else (words, things, viewer.cache_stamp, stands_on)
         return await self._kept_for(viewer).words.get(key, current_mark(), matched)
 
     async def facets(

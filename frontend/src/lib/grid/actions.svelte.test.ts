@@ -5,7 +5,7 @@
  * failure this file exists to catch, and it looks exactly like a working press.
  */
 
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { wordsOf } from '$lib/components/common/toast-pieces';
 
 import { api, ApiError } from '$lib/api/client';
@@ -33,7 +33,13 @@ vi.mock('$lib/api/client', () => ({
 }));
 
 vi.mock('$lib/shell/toasts.svelte', () => ({
-	toasts: { show: vi.fn(() => 7), advance: vi.fn(), settle: vi.fn(), dismiss: vi.fn() }
+	toasts: {
+		show: vi.fn(() => 7),
+		advance: vi.fn(),
+		settle: vi.fn(),
+		dismiss: vi.fn(),
+		has: vi.fn(() => true)
+	}
 }));
 
 /* The four stores that own the writes these verbs make.
@@ -504,30 +510,32 @@ describe('removing files', () => {
 		return { actions, forget, refresh };
 	}
 
-	it('drops the rows only once the server says every one went', async () => {
+	it('takes the rows off at the press, before the server has answered', async () => {
 		let answer: (value: unknown) => void = () => {};
 		mocked.post.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)) as never);
 		const { actions, forget, refresh } = wall([file('a'), file('b')]);
 		const removing = actions.remove(['a', 'b'], 'sift');
-		expect(forget).not.toHaveBeenCalled();
-		answer({ ...done, changed: 2 });
-		await removing;
 		expect(forget.mock.calls.map((call) => call[0])).toEqual(['a', 'b']);
 		expect(filesGone.last).toEqual(['a', 'b']);
+		answer({ ...done, changed: 2 });
+		await removing;
 		expect(refresh).not.toHaveBeenCalled();
 	});
 
-	it('never takes a refused file off: the rows are read again instead', async () => {
+	it('puts a refused file back: the rows are read again, every wall told', async () => {
+		const told = vi.spyOn(libraryChanges, 'changed');
 		mocked.post.mockRejectedValueOnce(new Error('down'));
 		const whole = wall([file('a')]);
 		await whole.actions.remove(['a'], 'sift');
-		expect(whole.forget).not.toHaveBeenCalled();
+		expect(whole.refresh).toHaveBeenCalledTimes(1);
+		expect(told).toHaveBeenCalledTimes(1);
 
 		mocked.post.mockResolvedValueOnce({ ...done, changed: 1, skipped: 1 } as never);
 		const part = wall([file('a'), file('b')]);
 		await part.actions.remove(['a', 'b'], 'sift');
-		expect(part.forget).not.toHaveBeenCalled();
 		expect(part.refresh).toHaveBeenCalledTimes(1);
+		expect(told).toHaveBeenCalledTimes(2);
+		told.mockRestore();
 	});
 
 	it('says how many moved and how many were open, beside what went', async () => {
@@ -564,7 +572,7 @@ describe('removing files', () => {
 			expect(mocked.post.mock.calls[0][1]).toEqual({ body: { asset_ids: ids, mode: 'disk' } });
 			expect(said).toHaveBeenCalledTimes(1);
 			expect(said.mock.calls[0][0]).toBe('Deleting 0 of 600 files');
-			expect(forget).not.toHaveBeenCalled();
+			expect(forget).toHaveBeenCalledTimes(600);
 
 			await vi.advanceTimersByTimeAsync(FOLLOW_EVERY_MS);
 			expect(filesGone.last).toEqual(['f0', 'f1']);
@@ -587,11 +595,84 @@ describe('removing files', () => {
 			expect(vi.mocked(toasts.settle)).toHaveBeenCalledWith(
 				7,
 				"Deleted 599 files from disk. 1 file couldn't be included.",
-				'info'
+				'error'
 			);
 			expect(said).toHaveBeenCalledTimes(1);
 		} finally {
 			vi.useRealTimers();
 		}
+	});
+});
+
+describe('a delete handed to a task', () => {
+	const wall = () =>
+		new AssetActions<Actionable>({
+			lookup: () => undefined,
+			selection: new Selection(),
+			forget: vi.fn(),
+			refresh: vi.fn()
+		});
+	const many = (from: number) => Array.from({ length: 30 }, (_, n) => `g${from + n}`);
+	const toastOptions = () => said.mock.calls[0][1] as { close: { run: () => void } };
+
+	beforeEach(() => vi.useFakeTimers());
+	afterEach(() => vi.useRealTimers());
+
+	it('counts a second batch pressed meanwhile under the same toast', async () => {
+		mocked.post
+			.mockResolvedValueOnce({ ...done, job_id: 'one' } as never)
+			.mockResolvedValueOnce({ ...done, job_id: 'two' } as never);
+		await wall().remove(many(0), 'disk');
+		await wall().remove(many(100), 'disk');
+		expect(said).toHaveBeenCalledTimes(1);
+		expect(vi.mocked(toasts.advance)).toHaveBeenLastCalledWith(
+			7,
+			{ value: 0, max: 60 },
+			'Deleting 0 of 60 files'
+		);
+		mocked.post
+			.mockResolvedValueOnce({ state: 'done', progress: 1, gone: many(0) } as never)
+			.mockResolvedValueOnce({ state: 'done', progress: 1, gone: many(100) } as never);
+		await vi.advanceTimersByTimeAsync(FOLLOW_EVERY_MS);
+		expect(vi.mocked(toasts.settle)).toHaveBeenCalledWith(7, 'Deleting 60 of 60 files', 'info');
+	});
+
+	it('stops the task from the x, and says where it stopped', async () => {
+		mocked.post.mockResolvedValueOnce({ ...done, job_id: 'one' } as never);
+		await wall().remove(many(0), 'disk');
+		toastOptions().close.run();
+		await vi.advanceTimersByTimeAsync(0);
+		expect(mocked.post).toHaveBeenLastCalledWith('/jobs/one/cancel');
+
+		mocked.post.mockResolvedValueOnce({
+			state: 'canceled',
+			progress: 0.5,
+			gone: many(0).slice(0, 15)
+		} as never);
+		await vi.advanceTimersByTimeAsync(FOLLOW_EVERY_MS);
+		expect(vi.mocked(toasts.settle)).toHaveBeenCalledWith(
+			7,
+			'Canceled after deleting 15 of 30 files',
+			'error'
+		);
+	});
+
+	it('puts back what the task did not take, said again when the toast was dismissed', async () => {
+		const told = vi.spyOn(libraryChanges, 'changed');
+		mocked.post.mockResolvedValueOnce({ ...done, job_id: 'one' } as never);
+		await wall().remove(many(0), 'sift');
+		vi.mocked(toasts.has).mockReturnValueOnce(false);
+		mocked.post.mockResolvedValueOnce({
+			state: 'done',
+			progress: 1,
+			gone: many(0).slice(2)
+		} as never);
+		await vi.advanceTimersByTimeAsync(FOLLOW_EVERY_MS);
+		expect(told).toHaveBeenCalled();
+		expect(vi.mocked(toasts.settle)).not.toHaveBeenCalled();
+		expect(said).toHaveBeenLastCalledWith("2 files weren't removed and are back where they were", {
+			tone: 'error'
+		});
+		told.mockRestore();
 	});
 });

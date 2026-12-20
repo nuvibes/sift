@@ -77,9 +77,14 @@ def songs_moved(by: str, payload: Mapping[str, object], count: int | None) -> Li
     )
 
 
+def _named(song: str | None) -> str:
+    """The act and its song; a payload that lost the song says "a song" once."""
+    return f" named the song {song}" if song else " named a song"
+
+
 def _song_line(
     by: str,
-    song: str,
+    song: str | None,
     file: Part,
     site: Part,
     site_is_page: bool,
@@ -100,30 +105,30 @@ def _song_line(
         named = non_empty_str(device)
         whence = SONG_FROM_SWAP + (f" with device {named}" if named else "")
         if file is None:
-            return said(by, f" named the song {song} on {here}{whence}")
-        return said(by, f" named the song {song} on ", file, whence)
+            return said(by, f"{_named(song)} on {here}{whence}")
+        return said(by, _named(song) + " on ", file, whence)
     if source == "acoustid":
         if file is None:
-            return said(by, f" named the song {song}{SONG_FROM_ACOUSTID}")
-        return said(by, f" named the song {song} on ", file, SONG_FROM_ACOUSTID)
+            return said(by, f"{_named(song)}{SONG_FROM_ACOUSTID}")
+        return said(by, _named(song) + " on ", file, SONG_FROM_ACOUSTID)
     if source == "shared":
         origin: Part = here if site_is_page else (site if site is not None else "another file")
         if file is None:
-            return said(by, f" named the song {song}{SONG_FROM_SAME_MUSIC}", origin)
-        return said(by, f" named the song {song} on ", file, SONG_FROM_SAME_MUSIC, origin)
+            return said(by, f"{_named(song)}{SONG_FROM_SAME_MUSIC}", origin)
+        return said(by, _named(song) + " on ", file, SONG_FROM_SAME_MUSIC, origin)
     return _from_a_page(by, song, file, site, site_is_page)
 
 
-def _from_a_page(by: str, song: str, file: Part, site: Part, site_is_page: bool) -> Line:
+def _from_a_page(by: str, song: str | None, file: Part, site: Part, site_is_page: bool) -> Line:
     if site_is_page:
-        return said(by, f" named the song {song} on ", file, " from this Site's page")
+        return said(by, _named(song) + " on ", file, " from this Site's page")
     if file is None:
         if site is None:
-            return said(by, f" named the song {song} from its download page")
-        return said(by, f" named the song {song} from ", site, "'s page")
+            return said(by, f"{_named(song)} from its download page")
+        return said(by, f"{_named(song)} from ", site, "'s page")
     if site is None:
-        return said(by, f" named the song {song} on ", file, " from its download page")
-    return said(by, f" named the song {song} on ", file, " from ", site, "'s page")
+        return said(by, _named(song) + " on ", file, " from its download page")
+    return said(by, _named(song) + " on ", file, " from ", site, "'s page")
 
 
 def merged_line(
@@ -134,6 +139,7 @@ def merged_line(
     into: Piece | None,
     brought: Mapping[str, object] | None,
     kind: str | None,
+    files_brought: object = None,
 ) -> Said:
     """A merge, read on the survivor's page (`into` None), the page of the one going, or the feed.
 
@@ -151,7 +157,24 @@ def merged_line(
             return Said(said(line, ", and nothing came over"))
         return Said(line, folded=(BROUGHT_OVER, members))
     target: Part = into if into is not None else "something"
-    return Said(said(by, " merged ", here if here is not None else who, " into ", target))
+    return Said(
+        said(
+            by,
+            " merged ",
+            here if here is not None else who,
+            " into ",
+            target,
+            _bringing(files_brought),
+        )
+    )
+
+
+def _bringing(count: object) -> str | None:
+    """ ", bringing 12 files": what a merge recorded it brought, off the survivor's page, whose
+    fold says it already."""
+    if not isinstance(count, int) or isinstance(count, bool) or count < 1:
+        return None
+    return f", bringing {files(count)}"
 
 
 def as_then(line: Line, name: str, here: str = VANTAGE_PERSON) -> Line:

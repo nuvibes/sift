@@ -198,16 +198,16 @@ async def test_the_head_and_the_copy_are_read_in_the_files_lane_and_once_held_no
         asked.append(path)
         yield
 
+    really = lanes.reading
     monkeypatch.setattr(lanes, "reading", counting)
-    monkeypatch.setattr(lanes, "holding", lambda _path: False)
     source = SimpleNamespace(asset=asset, path=original)
     copy = await jpeg_turn.as_the_browser_draws(content_store, source, settings=settings)  # type: ignore[arg-type]
     assert copy is not None and asked == [original, original]
 
     copy.unlink()
     asked.clear()
-    monkeypatch.setattr(lanes, "holding", lambda _path: True)
-    again = await jpeg_turn.readable_copy(content_store, asset, original, settings=settings)
+    async with really(original):
+        again = await jpeg_turn.readable_copy(content_store, asset, original, settings=settings)
     assert again.read_bytes() == _jpeg(_exif(6)) and asked == []
 
 

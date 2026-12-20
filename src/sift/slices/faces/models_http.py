@@ -9,7 +9,7 @@ from pydantic import Field, model_validator
 
 from sift.kernel.cover_frame import CoverFrame
 from sift.kernel.reach import BulkWriteDone
-from sift.kernel.wire import HistoryLink, Wire
+from sift.kernel.wire import HistoryPiece, Wire
 from sift.slices.faces.models import Attribution, PileStatus, ToCheckKind
 
 MAX_PILE_FACES = 12
@@ -205,7 +205,8 @@ class DisagreeingPersonView(Wire):
     count: int = 0
     source: str = ""
     filed: str = ""
-    filed_links: list[HistoryLink] = Field(default=[])
+    #: `filed` as a History line's pieces, each folder placed where it sits.
+    filed_pieces: list[HistoryPiece] = Field(default=[])
     #: Her cover and the token its address carries, so the picture is kept (`names_its_cover`).
     cover_asset_id: str | None = None
     cover_upload_id: str | None = None
@@ -360,6 +361,8 @@ class MatchesAgreed(Wire):
 
     confirmed: int = 0
     references: int = 0
+    #: The receipt this press wrote, so the screen can offer Undo.
+    decision_id: str | None = None
 
 
 class AppearancePage(Wire):
@@ -488,6 +491,31 @@ class WaitingFingerprints(Wire):
 
     items: list[WaitingEntry] = Field(default=[])
     exportable: int = 0
+
+
+class InstalledPackView(Wire):
+    """One facial fingerprints file taken in, and what removing it would take out."""
+
+    id: str
+    name: str | None = None
+    version: str = ""
+    installed_at: int = 0
+    waiting: int = 0
+    faces: int = 0
+
+
+class InstalledPacks(Wire):
+    """Every facial fingerprints file taken in, newest first."""
+
+    items: list[InstalledPackView] = Field(default=[])
+
+
+class PackRemovedView(Wire):
+    """What removing a file took out, and the History line whose Undo puts it back."""
+
+    faces: int = 0
+    waiting: int = 0
+    decision_id: str | None = None
 
 
 class MadeFromFingerprints(Wire):

@@ -7,7 +7,7 @@ import {
 	ACTIVITY_COLUMNS,
 	chores,
 	NOT_ENOUGH,
-	NOTHING_WAITING,
+	UP_TO_DATE,
 	nowState,
 	pile,
 	sayLeft,
@@ -139,12 +139,24 @@ describe("the Now tab's columns", () => {
 		}
 	});
 
-	it('put words left and only the count right', () => {
-		const right = ACTIVITY_COLUMNS.filter((column) => column.align === 'end').map((one) => one.id);
-		expect(right).toEqual(['count']);
-		// "Time left" is words ("Nothing waiting", "Change in Importing"): right-aligned, its left
-		// edge would be ragged.
-		expect(ACTIVITY_COLUMNS.find((column) => column.id === 'left')?.align ?? 'start').toBe('start');
+	it('read Task, Progress, Time left, Status, the count beside its bar under Progress', () => {
+		expect(ACTIVITY_COLUMNS.map((one) => one.id)).toEqual([
+			'name',
+			'bar',
+			'count',
+			'left',
+			'status'
+		]);
+		expect(ACTIVITY_COLUMNS.map((one) => one.label ?? '')).toEqual([
+			'Task',
+			'Progress',
+			'',
+			'Time left',
+			'Status'
+		]);
+		// Every column starts where its heading starts: a count ending at a far edge would stand
+		// apart from its bar.
+		expect(ACTIVITY_COLUMNS.filter((column) => column.align === 'end')).toEqual([]);
 	});
 
 	it('give Time left room for a range in eco mode on two lines, the status keeping its floor', () => {
@@ -162,7 +174,7 @@ describe("the Now tab's columns", () => {
 		const width = (id: string) => ACTIVITY_COLUMNS.find((one) => one.id === id)!.width;
 		const share = (id: string) => Number(/(\d+(?:\.\d+)?)fr/.exec(width(id))![1]);
 		expect(share('status')).toBeGreaterThanOrEqual(share('name'));
-		// "Paused while Sift benchmarks this device" with its mark is 259px at the label font.
+		// The longest status with its mark is 259px at the label font.
 		expect(Number(/^minmax\((\d+)rem/.exec(width('status'))?.[1] ?? 0) * 16).toBeGreaterThan(259);
 	});
 });
@@ -204,6 +216,7 @@ function page(
 		step_back_for: null,
 		step_back_over: [],
 		turbo_mode: false,
+		working: 0,
 		password_wanted: 0,
 		paused: false,
 		families: Object.fromEntries(
@@ -270,9 +283,9 @@ describe('the bar, which is done over what wants doing', () => {
 		);
 
 		expect(one.progress).toBe(100);
-		expect(one.done).toBe('100,000 of 100,000');
+		expect(one.done).toBe('100,000 of 100,000 files');
 		expect(one.now).toBe('Up to date');
-		expect(one.when).toBe(NOTHING_WAITING);
+		expect(one.when).toBe('');
 	});
 
 	it('says nothing under it while the server is counting the library', () => {
@@ -304,7 +317,7 @@ describe('the bar, which is done over what wants doing', () => {
 			)
 		);
 
-		expect(one.done).toBe('9,000 of 100,000');
+		expect(one.done).toBe('9,000 of 100,000 files');
 		expect(Math.round(one.progress)).toBe(9);
 		// The tasks running now, in the In progress chip's own word, never how many could.
 		expect(one.now).toBe('3 in progress');
@@ -347,8 +360,8 @@ describe('the bar, which is done over what wants doing', () => {
 
 		// One sub-row per kind: its name, and its count in the count column.
 		expect(one.parts.map((part) => [part.label, part.count])).toEqual([
-			['Files looked at for faces', '9,000 of 100,000'],
-			['Files read for watermarks', '0 of 100,000']
+			['Files looked at for faces', '9,000 of 100,000 files'],
+			['Files read for watermarks', '0 of 100,000 files']
 		]);
 		expect(Math.round(one.parts[0].progress)).toBe(9);
 	});
@@ -387,8 +400,8 @@ describe('the bar, which is done over what wants doing', () => {
 		);
 
 		expect(one.parts.map((part) => [part.count, part.off, part.paused])).toEqual([
-			['94,242 of 94,242', false, true],
-			[`0 of 15,533 \u00b7 ${SUB_TASK_OFF}`, true, false]
+			['94,242 of 94,242 files', false, true],
+			[`0 of 15,533 files \u00b7 ${SUB_TASK_OFF}`, true, false]
 		]);
 		expect(one.runs).toEqual([{ task: 'generate', parts: ['fingerprints'] }]);
 		expect(one.paused).toBe(true);
@@ -431,7 +444,7 @@ describe('the bar, which is done over what wants doing', () => {
 			)[0];
 		expect([two(23).moving, two(23).done, two(23).parts.length]).toEqual([
 			true,
-			'9,000 of 9,270',
+			'9,000 of 9,270 files',
 			2
 		]);
 		expect(two(0).moving).toBe(false);
@@ -467,7 +480,7 @@ describe('the bar, which is done over what wants doing', () => {
 		);
 
 		expect(one.parts).toEqual([]);
-		expect(one.done).toBe('9,000 of 100,000');
+		expect(one.done).toBe('9,000 of 100,000 files');
 	});
 
 	it('says up to date, once, when the server says nothing is waiting', () => {
@@ -480,7 +493,7 @@ describe('the bar, which is done over what wants doing', () => {
 						types: ['probe'],
 						done: 100,
 						total: 100,
-						reason: NOTHING_WAITING
+						reason: UP_TO_DATE
 					}
 				},
 				{ probe: kind({ waiting: 0, total: 100 }) }
@@ -488,7 +501,7 @@ describe('the bar, which is done over what wants doing', () => {
 		);
 
 		expect(one.now).toBe('Up to date');
-		expect(one.when).toBe(NOTHING_WAITING);
+		expect(one.when).toBe('');
 	});
 
 	it('says what waits and what starts it for work that lacks a job, never "Not started"', () => {
@@ -502,10 +515,14 @@ describe('the bar, which is done over what wants doing', () => {
 				{ whens }
 			)[0];
 
-		expect(lacking().now).toBe('91,000 waiting');
-		expect(lacking({ identify: 'work' }).now).toBe('91,000 waiting, runs as files are imported');
-		expect(lacking({ identify: 'quiet' }).now).toBe('91,000 waiting, runs during quiet hours');
-		expect(lacking({ identify: 'press' }).now).toBe('91,000 waiting, runs only when you press it');
+		expect(lacking().now).toBe('91,000 queued');
+		expect(lacking({ identify: 'work' }).now).toBe(
+			'91,000 queued \u2014 runs as files are imported'
+		);
+		expect(lacking({ identify: 'quiet' }).now).toBe('91,000 queued \u2014 runs during quiet hours');
+		expect(lacking({ identify: 'press' }).now).toBe(
+			'91,000 queued \u2014 runs only when you press it'
+		);
 		expect(nowState(lacking({ identify: 'work' }).tone)).toBe('queued');
 		// Nothing queued has no time left: what starts it is the Now column's.
 		expect(lacking({ identify: 'work' }).when).toBe('');
@@ -528,7 +545,7 @@ describe('the bar, which is done over what wants doing', () => {
 			),
 			{ whens: { generate: 'work' } }
 		);
-		expect(one.now).toBe('48 waiting, runs as files are imported');
+		expect(one.now).toBe('48 queued \u2014 runs as files are imported');
 	});
 
 	it('says the files that wait, each once, never the work of its parts added together', () => {
@@ -551,7 +568,7 @@ describe('the bar, which is done over what wants doing', () => {
 			),
 			{ whens: { identify: 'work' } }
 		);
-		expect(one.now).toBe('6,565 waiting, runs as files are imported');
+		expect(one.now).toBe('6,565 queued \u2014 runs as files are imported');
 	});
 
 	it('says files only a press starts as the state, the same from either count of them', () => {
@@ -579,7 +596,7 @@ describe('the bar, which is done over what wants doing', () => {
 		   way the row says it when the families read hasn't counted them as the press's yet. */
 		const resting = rest(47, 47);
 		expect([resting.now, nowState(resting.tone), resting.when]).toEqual([
-			'47 waiting, runs only when you press it',
+			'47 queued \u2014 runs only when you press it',
 			'queued',
 			''
 		]);
@@ -605,11 +622,11 @@ describe('the bar, which is done over what wants doing', () => {
 			resting.when
 		]);
 		// Files on their way (being imported) still start by themselves: the state says so.
-		expect(rest(83, 47).now).toBe('83 waiting');
+		expect(rest(83, 47).now).toBe('83 queued');
 		// Work queued or running is in progress, whatever of it waits for its task.
 		expect(rest(94, 6, 88).now).toBe('In progress');
 		expect(rest(6, 6, 3).when).not.toMatch(/waiting|Nothing/);
-		expect(rest(0, 0).when).toBe(NOTHING_WAITING);
+		expect(rest(0, 0).when).toBe('');
 		/* The run's own task between two batches of its files: the pass's files have nothing
 		   queued, and the row still says the run, not the files it hasn't reached. */
 		const between = passes(
@@ -683,7 +700,7 @@ describe('the bar, which is done over what wants doing', () => {
 			page({ scan: { label: 'Scan', types: ['probe'], done: 500, total: 100 } }, {})
 		);
 
-		expect(one.done).toBe('100 of 100');
+		expect(one.done).toBe('100 of 100 files');
 	});
 });
 
@@ -742,9 +759,9 @@ describe('the estimate, as a range in words', () => {
 	it('does not call a pass up to date while files may still be coming to it', () => {
 		const unknown = COUNTING;
 		const [row] = passes(page({ generate: { label: 'Generate', time_unknown: unknown } }));
-		expect([row.now, row.when, row.pace]).toEqual(['Not started', 'Calculating', unknown]);
-		const [said] = passes(page({ semantic: { reason: NOTHING_WAITING, time_unknown: unknown } }));
-		expect([said.now, said.tone]).toEqual(['Not started', 'plain']);
+		expect([row.now, row.when, row.pace]).toEqual(['Queued', 'Calculating', unknown]);
+		const [said] = passes(page({ semantic: { reason: UP_TO_DATE, time_unknown: unknown } }));
+		expect([said.now, said.tone]).toEqual(['Queued', 'plain']);
 	});
 
 	it('says a time as a range, or why there is none yet', () => {
@@ -831,7 +848,7 @@ describe('a pass whose last run failed', () => {
 			page({
 				scan: {
 					label: 'Scan',
-					reason: NOTHING_WAITING,
+					reason: UP_TO_DATE,
 					done: 10,
 					total: 10,
 					failed: 2,
@@ -842,7 +859,7 @@ describe('a pass whose last run failed', () => {
 		)[0];
 
 	it('says so on its own row with why, never up to date', () => {
-		expect([scan({}).now, scan({}).tone, scan({}).why]).toEqual(['Failed 2 times', 'warn', why]);
+		expect([scan({}).now, scan({}).tone, scan({}).why]).toEqual(['2 runs failed', 'warn', why]);
 	});
 
 	it('says the later run while one is going', () => {
@@ -895,7 +912,7 @@ describe('a pass whose work cannot run', () => {
 
 		expect(identify.when).toBe('The graphics card runtime is not installed.');
 		expect(meaning.when).toBe(WAITING_FOR_RUNTIME);
-		expect(identify.now).toBe("Can't run yet");
+		expect(identify.now).toBe('Blocked');
 		expect(identify.allowed).toBe(false);
 	});
 
@@ -997,8 +1014,8 @@ describe('a stage on Tasks', () => {
 
 describe('the housekeeping', () => {
 	const chore = (over: Partial<NonNullable<JobsPage['housekeeping']>[number]> = {}) => ({
-		job_type: 'shoots_look',
-		label: 'Shoots',
+		job_type: 'transcode',
+		label: 'Transcodes',
 		running: 0,
 		outstanding: 0,
 		failed: 0,
@@ -1027,8 +1044,8 @@ describe('the housekeeping', () => {
 		);
 
 		expect(drawn).toHaveLength(1);
-		expect(drawn[0].title).toBe('Shoots');
-		expect(drawn[0].now).toBe('Failed 3 times');
+		expect(drawn[0].title).toBe('Transcodes');
+		expect(drawn[0].now).toBe('3 runs failed');
 		expect(drawn[0].tone).toBe('warn');
 		expect(drawn[0].last).toBe('2 minutes ago, failed');
 	});
@@ -1133,7 +1150,7 @@ describe('the housekeeping', () => {
 		);
 		expect(several[0].now).toBe('2 in progress');
 		const plain = chores({ ...page({}, {}), housekeeping: [chore({ outstanding: 1 })] }, 1000);
-		expect(plain[0].now).toBe('Waiting');
+		expect(plain[0].now).toBe('Queued');
 	});
 
 	it("says a running swap is waiting for them rather than a time, then its own rate's time", () => {
@@ -1172,7 +1189,7 @@ describe('the housekeeping', () => {
 		const drawn = chores({ ...page({}, {}), housekeeping: [chore()] }, 1000);
 
 		expect(drawn[0].last).toBe('Never');
-		expect(drawn[0].when).toBe(NOTHING_WAITING);
+		expect(drawn[0].when).toBe('');
 	});
 });
 

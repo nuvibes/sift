@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
+import { pressWithMouse } from '../../test-setup';
 
 import { api } from '$lib/api/client';
 import { COPY } from '$lib/settings-ui/Library.search';
@@ -16,8 +17,34 @@ const folder = (id: string) => ({
 
 let mounted: Record<string, unknown> | null = null;
 
+/* The new place is pointed at in the folder sheet: the drives, then the copy's folder in one. */
+const COPIED = '\\\\other\\Stash';
+function listing(path?: string) {
+	return {
+		entries: path ? [] : [{ name: 'Stash', path: COPIED }],
+		breadcrumb: path ? [{ name: 'Stash', path }] : [],
+		path: path ?? '',
+		file_count: 0,
+		nothing_granted: false,
+		writable: true,
+		read_only_mount: false,
+		files: []
+	};
+}
+
+/* The select primitive captures the pointer, which jsdom does not implement. */
+for (const name of ['setPointerCapture', 'releasePointerCapture', 'hasPointerCapture'] as const) {
+	if (!(name in Element.prototype)) {
+		Object.defineProperty(Element.prototype, name, { value: () => false, writable: true });
+	}
+}
+
 beforeEach(() => {
-	vi.spyOn(api, 'get').mockResolvedValue(null);
+	vi.spyOn(api, 'get').mockImplementation(async (path: string, init?: unknown) =>
+		path === '/library/browse'
+			? listing((init as { query?: { path?: string } } | undefined)?.query?.path)
+			: null
+	);
 	vi.spyOn(api, 'post').mockResolvedValue({ folders: [folder('films'), folder('clips')] });
 });
 
@@ -28,22 +55,57 @@ afterEach(() => {
 	vi.restoreAllMocks();
 });
 
-/** Open the sheet on `PLACE`, type the old place, press Find: which folders are ticked. */
-async function ticked(picked: string[] | undefined, oldPlace = PLACE): Promise<boolean[]> {
+function button(words: string): HTMLButtonElement {
+	const found = [...document.querySelectorAll<HTMLButtonElement>('button')].find((one) =>
+		one.textContent?.trim().endsWith(words)
+	);
+	if (!found) throw new Error(`no button ${words}`);
+	return found;
+}
+
+/** Choose the new place in the folder sheet: point at the copy on the list, then use it. */
+async function chooseNewPlace(): Promise<void> {
+	button(COPY.choose).click();
+	await vi.waitFor(() => {
+		flushSync();
+		expect(document.querySelector('.entry') ?? null).not.toBeNull();
+	});
+	document.querySelector<HTMLButtonElement>('.entry')!.click();
+	flushSync();
+	button(COPY.useNew).click();
+	await vi.waitFor(() => {
+		flushSync();
+		expect(document.querySelector('.places')?.textContent).toContain('Stash');
+	});
+}
+
+/** Choose a place above the folders as the old place: one of the places the select offers. */
+function chooseOldPlace(place: string): void {
+	pressWithMouse(document.querySelector('.places .ui-select'));
+	flushSync();
+	const item = [...document.querySelectorAll('.ui-select-item-label')].find(
+		(one) => one.textContent?.trim() === place
+	);
+	if (!item) throw new Error(`no place ${place}`);
+	pressWithMouse(item.closest('.ui-select-item'));
+	flushSync();
+}
+
+/** Open the sheet on `PLACE`, choose the places, press Find: which folders are ticked. */
+async function ticked(
+	picked: string[] | undefined,
+	oldPlace = PLACE,
+	from = PLACE
+): Promise<boolean[]> {
 	mounted = mount(ChangeLocation, {
 		target: document.body,
-		props: { open: true, from: PLACE, ...(picked ? { picked } : {}) }
+		props: { open: true, from, ...(picked ? { picked } : {}) }
 	});
 	flushSync();
-	const [was, now] = [...document.querySelectorAll<HTMLInputElement>('.places input')];
-	for (const [box, value] of [
-		[was, oldPlace],
-		[now, '\\\\other\\Stash']
-	] as const) {
-		box.value = value;
-		box.dispatchEvent(new Event('input', { bubbles: true }));
-	}
-	was.closest('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+	expect(document.querySelector('.places input'), 'no path is typed').toBeNull();
+	if (oldPlace !== from) chooseOldPlace(oldPlace);
+	await chooseNewPlace();
+	button(COPY.find).click();
 	const boxes = () => [...document.querySelectorAll('.relocate-folder [role="checkbox"]')];
 	await vi.waitFor(() => {
 		flushSync();
@@ -67,11 +129,9 @@ it("opened from one folder's menu, names that folder and checks it alone", async
 		props: { open: true, ...oneFolder({ id: 'clips', path: `${PLACE}\\clips` }) }
 	});
 	flushSync();
-	const [was, now] = [...document.querySelectorAll<HTMLInputElement>('.places input')];
-	expect(was.value).toBe(`${PLACE}\\clips`);
-	now.value = '\\\\other\\Stash\\clips';
-	now.dispatchEvent(new Event('input', { bubbles: true }));
-	was.closest('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+	expect(document.querySelector('.places .ui-select')?.textContent).toContain(`${PLACE}\\clips`);
+	await chooseNewPlace();
+	button(COPY.find).click();
 	const boxes = () => [...document.querySelectorAll('.relocate-folder [role="checkbox"]')];
 	await vi.waitFor(() => {
 		flushSync();
@@ -87,7 +147,7 @@ it("opened from one folder's menu, names that folder and checks it alone", async
 		expect(post).toHaveBeenLastCalledWith('/library/roots/change-location/check', {
 			body: {
 				old_start: `${PLACE}\\clips`,
-				new_start: '\\\\other\\Stash\\clips',
+				new_start: COPIED,
 				root_ids: ['clips']
 			}
 		})
@@ -107,6 +167,6 @@ it('closes on Cancel', async () => {
 	});
 });
 
-it('ticks every folder when another old place is typed', async () => {
-	expect(await ticked(['clips'], '\\\\nas')).toEqual([true, true]);
+it('ticks every folder when a place above them is chosen', async () => {
+	expect(await ticked(['clips'], PLACE, `${PLACE}\\clips`)).toEqual([true, true]);
 });

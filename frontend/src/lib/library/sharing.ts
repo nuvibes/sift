@@ -75,8 +75,6 @@ const SOURCE_NOUNS: Record<ShareableType, string> = {
 interface SourceWords {
 	lead: string;
 	name: string | null;
-	/** What follows the name, where a sentence carries on past it. Only `reasonWords` fills it. */
-	tail?: string;
 }
 
 export function sourceLabel(source: GrantSource, subject: ShareableType = 'item'): SourceWords {
@@ -188,58 +186,6 @@ export async function fetchSources(target: ShareTarget): Promise<GrantSource[]> 
 	return api.get<GrantSource[]>('/sharing/sources', {
 		query: { object_type: target.type, object_id: target.id ?? undefined }
 	});
-}
-
-/** Who, other than you, can see one thing, and through what. */
-export type ReachReport = components['schemas']['ReachReport'];
-export type ReachUser = components['schemas']['ReachUser'];
-export type ReachThrough = components['schemas']['ReachThrough'];
-
-/** The line under a name, in the two pieces the sharing panel splits its own lines into. */
-export function reachLabel(line: ReachThrough, subject: ShareableType = 'item'): SourceWords {
-	if (line.how === 'shared') return { lead: `on this ${NOUNS[subject][0]} itself`, name: null };
-	const noun = SOURCE_NOUNS[line.kind];
-	if (line.name === null) return { lead: `through ${noun}`, name: null };
-	return { lead: `through ${noun}`, name: line.name };
-}
-
-/** Why a line is not the one that decided, said the way the sharing panel says it. */
-export function reachBeatenBy(line: ReachThrough): string {
-	return line.how === 'restricted'
-		? "Not in force, because they reach it through files this doesn't cover"
-		: 'Not in force, because a restrict beats any share';
-}
-
-/** Narrowest first, so the lines under a name read downwards as the resolver reads them. */
-export function reachBreadth(line: ReachThrough): number {
-	return BREADTH[line.kind];
-}
-
-export async function fetchReach(target: ShareTarget): Promise<ReachReport> {
-	return api.get<ReachReport>('/sharing/reach', {
-		query: { object_type: target.type, object_id: target.id ?? undefined }
-	});
-}
-
-/** WHY one user can see an entity, when nothing was ever said about the entity. */
-export type ReachThroughFiles = components['schemas']['ReachThroughReport'];
-type ReachReason = components['schemas']['ReachReasonResponse'];
-
-export async function fetchReachThrough(
-	target: ShareTarget,
-	user: string
-): Promise<ReachThroughFiles> {
-	return api.get<ReachThroughFiles>('/sharing/reach/through', {
-		query: { object_type: target.type, object_id: target.id ?? undefined, user }
-	});
-}
-
-/** One reason as it reads: "through the folder Holiday, which holds 3 of them". */
-export function reasonWords(reason: ReachReason, files: number): SourceWords {
-	const noun = SOURCE_NOUNS[reason.kind];
-	const held = files > 1 && reason.files < files ? `, which holds ${reason.files} of ${files}` : '';
-	if (reason.name === null) return { lead: `through ${noun}${held}`, name: null };
-	return { lead: `through ${noun}`, name: reason.name, tail: held };
 }
 
 export async function fetchGrants(target: ShareTarget): Promise<Grant[]> {

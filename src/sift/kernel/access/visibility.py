@@ -123,7 +123,7 @@ log = get_logger(__name__)
 
 
 COMPONENT = "visibility"
-VERSION = 30
+VERSION = 32
 
 
 def register_counted(new: Counted, *, component: str) -> None:
@@ -390,6 +390,12 @@ RETIRED_TRIGGERS = (
     "vis_asset_accounts_delete_before",
     "vis_asset_accounts_update",
     "vis_asset_accounts_update_before",
+    *(
+        f"vis_{table}_{verb}{half}"
+        for table in ("asset_tags", "asset_people", "collection_items")
+        for verb in ("insert", "delete", "update")
+        for half in ("_plain", "")
+    ),
 )
 
 _FILL_EVERY_PLACE = _filled(_PLACE_ROWS, PLACES=_EVERY_USER_EVERY_PLACE)
@@ -408,8 +414,10 @@ async def _drop_triggers(connection: Connection) -> None:
 
 
 async def _create_triggers(connection: Connection) -> None:
-    # The steps read the refill's marker, so it is there before any trigger can fire.
+    # The steps read the refill's marker, and a filing is recorded in a table of its own, so
+    # both are there before any trigger can fire.
     await connection.execute(visibility_refill.CREATE)
+    await connection.execute(visibility_settled.CREATE_UNDECIDED)
     await visibility_settled.create_step_views(connection, _built().triggers)
     for _name, _table, ddl in _built().triggers:
         await connection.execute(ddl)
@@ -534,12 +542,14 @@ def _steps() -> tuple[tuple[int, int, _Step], ...]:
 
     A version whose only change was the triggers' text has no step of its own (21, 24, 26, 30):
     every step that ends below 28 writes the triggers as they are now, so the last of them leaves
-    each library with the same triggers."""
+    each library with the same triggers. The last step writes them with the table they record
+    a filing in."""
     by = visibility_by_media
     return (
         (1, 21, _alone(by.mark_unfilled)),
         (1, 23, _alone(functools.partial(by.mark_unfilled, fill=by.BY_FILE))),
         (1, 25, _alone(functools.partial(by.mark_unfilled, fill=by.BY_THING))),
+        (1, 31, _alone(functools.partial(by.mark_unfilled, fill=by.BY_MEASURE))),
         (1, 15, _timed_columns),
         (1, 11, _alone(_size_the_counts)),
         (11, 13, _rebuilt),
@@ -553,7 +563,18 @@ def _steps() -> tuple[tuple[int, int, _Step], ...]:
         (1, 27, _alone(withdraw_large_narrowings)),
         (1, 28, _alone(refill_by_user)),
         (1, 29, _alone(count_files_under_folders)),
+        (1, 32, _alone(decide_a_filing_once)),
     )
+
+
+async def decide_a_filing_once(connection: Connection) -> None:
+    """The version 32 step, safe to run again: the table a filing under a thing granted or hidden
+    is recorded in, and the triggers rewritten so its answers are decided once, when its write
+    ends, and its row reads the counts over its own table alone. The rules are the same, so
+    nothing stored is read or moved."""
+    await _drop_triggers(connection)
+    await _create_triggers(connection)
+    log.info("visibility.filings_decided_once")
 
 
 async def count_files_under_folders(connection: Connection) -> None:
@@ -718,6 +739,9 @@ async def keep_true(connection: Connection) -> None:
         log.warning("visibility.ancestry_repaired")
         await refresh_everything(connection)
         return
+    # A commit that went round the hook left its filings undecided.
+    if await visibility_settled.decide_once(connection):
+        log.warning("visibility.undecided_settled")
     await visibility_settled.fold_what_is_owed(connection)
 
 

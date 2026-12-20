@@ -38,7 +38,7 @@ from sift.slices.faces.store_records import (
 FACES_PER_WRITE = 400
 
 
-def _batches(groups: Sequence[tuple[Middle, Sequence[str]]]) -> list[list[tuple[int, int, int]]]:
+def _batches(groups: Sequence[tuple[Any, Sequence[str]]]) -> list[list[tuple[int, int, int]]]:
     """The groups' faces in order, cut into writes of at most `FACES_PER_WRITE` faces each: each
     write a list of (position, first, end), a group larger than one write spread over several."""
     runs: list[list[tuple[int, int, int]]] = [[]]
@@ -363,63 +363,72 @@ class PilesStore(PicturesStore):
 
     async def add_to_piles(self, joined: Mapping[str, Sequence[str]]) -> None:
         """Put faces into the piles they belong to (pile id -> track ids), and bring each
-        touched pile's middle and count up to date from what it now holds."""
-        if not joined:
-            return
+        touched pile's middle and count up to date from what it now holds, once its last face
+        is in. A bounded number of faces a write, as `replace_piles`: a stop between two leaves
+        the rest in no pile, for the next pass."""
+        piles = [(pile_id, list(track_ids)) for pile_id, track_ids in joined.items() if track_ids]
         stamp = now_ms()
-        async with self._db.write() as connection:
-            for pile_id, track_ids in joined.items():
-                if not track_ids:
-                    continue
-                sql, params = in_clause(
-                    "UPDATE face_tracks SET pile_id = ? WHERE id IN (?*)", list(track_ids)
-                )
-                await connection.execute(sql, (pile_id, *params))
-                rows = list(
-                    await connection.execute_fetchall(
-                        "SELECT d.embedding AS embedding FROM face_tracks AS t "
-                        "JOIN face_detections AS d ON d.id = ("
-                        "  SELECT best.id FROM face_detections AS best "
-                        "   WHERE best.track_id = t.id "
-                        "   ORDER BY best.quality DESC, best.id LIMIT 1"
-                        ") WHERE t.pile_id = ? AND t.person_id IS NULL",
-                        (pile_id,),
+        batches = _batches(piles)
+        for at, batch in enumerate(batches):
+            async with self._db.write() as connection:
+                for position, first, end in batch:
+                    pile_id, track_ids = piles[position]
+                    sql, params = in_clause(
+                        "UPDATE face_tracks SET pile_id = ? WHERE id IN (?*)", track_ids[first:end]
                     )
-                )
-                if not rows:
-                    continue
-                middle = tracking.centroid(
-                    [recognize.unpack(bytes(row["embedding"])) for row in rows]
-                )
-                await connection.execute(
-                    "UPDATE face_piles SET centroid = ?, size = ?, updated_at = ? WHERE id = ?",
-                    (recognize.pack(middle), len(rows), stamp, pile_id),
-                )
-                await connection.execute(_STAMP_PILE, (pile_id,))
-            # Once per grouping, as `replace_piles` says: the groups grew on Faces > Groups.
-            announce(EVERY_ADMIN, About.LIBRARY)
+                    await connection.execute(sql, (pile_id, *params))
+                    if end == len(track_ids):
+                        await self._recount_pile(connection, pile_id, stamp)
+                if at == len(batches) - 1:
+                    # Once per grouping, as `replace_piles` says: the groups grew on Faces > Groups.
+                    announce(EVERY_ADMIN, About.LIBRARY)
+
+    @staticmethod
+    async def _recount_pile(connection: Connection, pile_id: str, stamp: int) -> None:
+        """A pile's middle and count from the unnamed faces it holds now."""
+        rows = list(
+            await connection.execute_fetchall(
+                "SELECT d.embedding AS embedding FROM face_tracks AS t "
+                "JOIN face_detections AS d ON d.id = ("
+                "  SELECT best.id FROM face_detections AS best "
+                "   WHERE best.track_id = t.id "
+                "   ORDER BY best.quality DESC, best.id LIMIT 1"
+                ") WHERE t.pile_id = ? AND t.person_id IS NULL",
+                (pile_id,),
+            )
+        )
+        if not rows:
+            return
+        middle = tracking.centroid([recognize.unpack(bytes(row["embedding"])) for row in rows])
+        await connection.execute(
+            "UPDATE face_piles SET centroid = ?, size = ?, updated_at = ? WHERE id = ?",
+            (recognize.pack(middle), len(rows), stamp, pile_id),
+        )
+        await connection.execute(_STAMP_PILE, (pile_id,))
 
     async def add_piles(self, groups: Sequence[tuple[Middle, Sequence[str]]]) -> list[str]:
         """New open piles beside the ones that exist. What an incremental grouping makes of the
-        faces that joined nothing."""
+        faces that joined nothing. A bounded number of faces a write, as `replace_piles`: a stop
+        between two leaves the rest in no pile, for the next pass."""
         stamp = now_ms()
-        made: list[str] = []
-        async with self._db.write() as connection:
-            for centroid, track_ids in groups:
-                pile_id = new_id()
-                made.append(pile_id)
-                await connection.execute(
-                    "INSERT INTO face_piles (id, status, centroid, size, created_at, updated_at) "
-                    "VALUES (?, 'open', ?, ?, ?, ?)",
-                    (pile_id, recognize.pack(centroid), len(track_ids), stamp, stamp),
-                )
-                sql, params = in_clause(
-                    "UPDATE face_tracks SET pile_id = ? WHERE id IN (?*)", list(track_ids)
-                )
-                await connection.execute(sql, (pile_id, *params))
-                await connection.execute(_STAMP_PILE, (pile_id,))
-            # Once per grouping, as `replace_piles` says: new groups on Faces > Groups.
-            announce(EVERY_ADMIN, About.LIBRARY)
+        made = [new_id() for _ in groups]
+        batches = _batches(groups)
+        for at, batch in enumerate(batches):
+            async with self._db.write() as connection:
+                for position, first, end in batch:
+                    centroid, track_ids = groups[position]
+                    await self._write_pile(
+                        connection,
+                        made[position],
+                        centroid,
+                        track_ids[first:end],
+                        stamp=stamp,
+                        size=len(track_ids) if first == 0 else None,
+                        new=True,
+                    )
+                if at == len(batches) - 1:
+                    # Once per grouping, as `replace_piles` says: new groups on Faces > Groups.
+                    announce(EVERY_ADMIN, About.LIBRARY)
         return made
 
     async def ignored_track_ids(self) -> set[str]:

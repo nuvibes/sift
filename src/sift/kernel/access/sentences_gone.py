@@ -27,7 +27,9 @@ DELETED_FROM: Mapping[str, str] = {
 }
 
 #: A picture inside an archive, removed from Sift (`{"archive": true}`); the archive is unchanged.
-DELETED_FROM_ARCHIVE = " from Sift only and kept it out of later scans; its ZIP file wasn't changed"
+DELETED_FROM_ARCHIVE = (
+    " from Sift only and kept it out of later scans, leaving its ZIP file unchanged"
+)
 
 #: WHY SIFT DELETED A PERSON OR A SITE, by the payload's `why`: the one reason there is today is a
 #: stash-box answer that was taken back after it had made the row, which left it on no file.
@@ -60,6 +62,9 @@ def deleted_where(payload: Mapping[str, object], *, several: bool = False) -> st
     why = DELETED_WHY.get(non_empty_str(payload.get("why")) or "")
     if why:
         return why
+    was_on = payload.get("was_on")
+    if isinstance(was_on, int) and not isinstance(was_on, bool) and was_on > 0:
+        return f", who was on {many(was_on)} {'file' if was_on == 1 else 'files'}"
     where = non_empty_str(payload.get("from")) or ""
     if where == "sift" and payload.get("archive") is True:
         return DELETED_FROM_ARCHIVE

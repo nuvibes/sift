@@ -1370,3 +1370,16 @@ async def test_a_sites_files_are_walked_from_its_usernames_never_every_filing(
     assert "SEARCH ac USING" in plan and "(site_id=?)" in plan, plan
     assert "SEARCH aa USING" in plan and "(username_id=?)" in plan, plan
     assert "SCAN aa" not in plan and "SCAN ac" not in plan, plan
+
+
+def test_a_widening_alone_is_filed_after_its_press_and_takes_nothing_away() -> None:
+    """A grant that only widens defers its pairs like any other; with no narrowing there are no
+    rows of a narrower grant to withdraw first."""
+    halves = visibility._built().recompute
+    plain = visibility_settled.owing(halves, "SELECT 1", row="NEW")
+    both = visibility_settled.owing(
+        halves, "SELECT 1", row="NEW", widening="NEW.effect = 'share'", narrowing="NEW.x = 1"
+    )
+    alone = visibility_settled.owing(halves, "SELECT 1", row="NEW", widening="NEW.effect = 'share'")
+    assert len(alone) == len(plain) + 1 < len(both)
+    assert "NEW.effect = 'share'" in alone[0] and "NEW.x = 1" not in "".join(alone)

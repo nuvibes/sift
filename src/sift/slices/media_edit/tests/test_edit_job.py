@@ -794,12 +794,12 @@ async def test_a_payload_naming_an_edit_sift_does_not_know_is_refused(
     ("carried", "read"),
     [
         ({"gif_format": "webp"}, "webp"),
-        # The field's older name, as a job queued under it carries it.
-        ({"animation_format": "avif"}, "avif"),
+        # A name the field no longer has is not read.
+        ({"animation_format": "avif"}, "gif"),
         ({}, "gif"),
     ],
 )
-async def test_the_gif_format_is_read_under_either_name(
+async def test_the_gif_format_is_read_from_its_one_name(
     job_queue: JobQueue, content_store: ContentStore, carried: dict[str, str], read: str
 ) -> None:
     job = await claimed_edit(

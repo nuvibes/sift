@@ -137,6 +137,7 @@ FEED: Mapping[str, Act] = {
     "update_started": Act("{by} started installing a newer Sift on {subjects}"),
     "library_opened": Act("{by} opened another library on {subjects}"),
     "restarted": Act("{by} restarted Sift on {subjects}"),
+    "signed_in_outside": Act("{by} signed in to Sift on {subjects} from outside your network"),
     # A RECAP COUNTED AGAIN after a correction: the subject is the recap, named by its days.
     "recounted": Act("{by} re-counted your {subjects} after a correction"),
 }
@@ -153,6 +154,7 @@ MACHINE_ACTS: frozenset[str] = frozenset(
         "update_started",
         "library_opened",
         "restarted",
+        "signed_in_outside",
     }
 )
 
@@ -212,16 +214,25 @@ _TASK_SAID_BY_THE_ACT = frozenset(
 )
 
 
+#: A file put in a Photo Set made from a folder was put there for the folder, not its name; the
+#: set's own History names the folder.
+NO_TAIL_INTO: frozenset[tuple[str, str | None]] = frozenset({("folder", "photo_set")})
+
+
 def _with_task(
     line: Line,
     by: str | None,
     verb: str,
     task: str | None,
     payload: Mapping[str, object] | None = None,
+    *,
+    object_kind: str | None = None,
 ) -> Line:
     """A line Sift wrote, with the task that wrote it said at the back where the act does not; a
     stash-box's answer named by its box where the payload carries it (`ANSWER_OF`)."""
     if by != SIFT or task is None or verb in _TASK_SAID_BY_THE_ACT:
+        return line
+    if (task, object_kind) in NO_TAIL_INTO:
         return line
     box = from_answer_of((payload or {}).get(ANSWER_OF)) if task == VIA_STASH else None
     return said(line, box or TASK_TAIL.get(task, ""))

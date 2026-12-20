@@ -50,6 +50,7 @@ from sift.slices.faces.store import PassRecord, Remeasured, Store
 from sift.slices.faces.tests.conftest import CORPUS, make_person, person_vector
 from sift.slices.faces.tuning import QUALITY_VERSION
 from sift.testing.fixtures import Actors, create_user
+from sift.testing.writes import Writes
 
 pytestmark = pytest.mark.integration
 
@@ -391,13 +392,13 @@ async def test_a_file_that_has_never_been_scanned_has_no_row_at_all(
 ) -> None:
     """The fifth state is the absence of a row, so it cannot disagree with reality."""
     assert await store.scan_of(clip.asset.id) is None
-    assert await store.settled_ids("any-digest") == set()
+    assert await store.unsettled_among([clip.asset.id], "any-digest") == {clip.asset.id}
 
 
 async def test_which_of_these_files_still_need_looking_at(
     store: Store, clip: Ingested, other_clip: Ingested, content_store: ContentStore
 ) -> None:
-    """The page-at-a-time form the Build asks: the same rule as `settled_ids`, over the ids given
+    """The page-at-a-time form the Build asks: the settled rule, over the ids given
     and no others, so a page of a thousand is one short query rather than the whole table.
 
     And the same rule a third time, as the term the Build's sheet counts the library by: asked
@@ -408,7 +409,7 @@ async def test_which_of_these_files_still_need_looking_at(
 
     assert await store.unsettled_among([clip.asset.id, "never-seen"], "abcd1234") == {"never-seen"}
     # A different tuning SHAPE is not settled; a different digest alone with the same shape and a
-    # density no higher is, which is the "looked at harder" half of the rule `settled_ids` states.
+    # density no higher is, which is the "looked at harder" half of the rule.
     assert await store.unsettled_among(
         [clip.asset.id], "another-tuning", shape="deeper", density=1.0
     ) == {clip.asset.id}
@@ -1114,6 +1115,29 @@ async def test_joining_a_pile_moves_its_middle_and_its_count(store: Store, clip:
     expected = tracking.centroid([person_vector(0), person_vector(2), person_vector(4)])
     assert recognize.unpack(bytes(now["centroid"])) == pytest.approx(expected, abs=1e-6)
     await store.add_to_piles({})
+
+
+async def test_an_incremental_grouping_moves_a_bounded_number_of_faces_a_write(
+    store: Store, clip: Ingested, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """New piles and faces joining old ones, a few faces a write; a pile's middle and count are
+    measured once its last face is in, and a stop between two writes leaves the rest in no pile
+    for the next pass."""
+    first, *joining = await record(store, clip.asset.id, 7, distinct=True)
+    (pile,) = await store.replace_piles([(person_vector(0), [first])])
+    monkeypatch.setattr(store_piles, "FACES_PER_WRITE", 2)
+    writes = Writes(store.database, monkeypatch)
+
+    await store.add_to_piles({pile: joining[:3]})
+
+    assert writes.opened == 2
+    now = await store.pile_of(pile)
+    assert now is not None and int(now["size"]) == 4
+    writes.fail_at = writes.opened + 2
+    with pytest.raises(RuntimeError):
+        await store.add_piles([(person_vector(3), joining[3:])])
+    loose = {track_id for track_id, _, _ in await store.unpiled("test-recognizer")}
+    assert loose == {joining[-1]}
 
 
 async def test_setting_aside_nothing_makes_no_pile(store: Store) -> None:

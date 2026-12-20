@@ -26,7 +26,7 @@ from sift.kernel.config import Settings
 from sift.kernel.content import LibraryStore, Root
 from sift.kernel.db import Database
 from sift.kernel.library_write import forget_folder
-from sift.slices.library_roots import jobs, moved_folders, sweeping, walking
+from sift.slices.library_roots import jobs, moved_folders, walking
 from sift.slices.library_roots.service import LibraryService
 from sift.testing.fixtures import Actors
 
@@ -324,6 +324,7 @@ async def test_a_new_folder_the_walk_could_not_list_is_not_an_empty_folder_renam
             raise PermissionError(13, "Access is denied")
         return real(directory)
 
+    monkeypatch.setattr(walking, "_LISTER", walking._scanned)  # the stub below is os.scandir
     monkeypatch.setattr(os, "scandir", scandir)
     await _scan(context_for, root, settings, service, reindexer)
 
@@ -678,32 +679,6 @@ async def test_a_folder_is_not_recognised_onto_a_path_something_else_already_hol
     after = await library_store.folder_at(root.id, "trips")
     assert after is not None
     assert after.id == trips.id, "the row already there keeps the path, rather than being replaced"
-
-
-async def test_settling_steps_over_a_folder_that_has_no_row(
-    context_for: Context,
-    root: Root,
-    settings: Settings,
-    service: LibraryService,
-    reindexer: RecordingReindexer,
-) -> None:
-    """A directory the walk went through that the library has no row for.
-
-    A scan that indexed a library and then failed on the way out would be re-run, re-walking
-    everything, for the sake of a grouping that is a convenience, so a missing row is stepped over
-    the same way a listener that refuses to answer is.
-    """
-    settled: list[str] = []
-
-    async def remember(folder_id: str, _name: str) -> None:
-        settled.append(folder_id)
-
-    context = await context_for(jobs.SCAN, {"root_id": root.id})
-    await sweeping._settle_folders(
-        context, root_id=root.id, dirs={"never-walked"}, folder_settled=remember
-    )
-
-    assert settled == []
 
 
 async def test_a_folder_is_not_recognised_onto_a_path_another_recognition_just_took(

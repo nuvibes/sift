@@ -11,7 +11,7 @@ from sift.kernel.ingress import Reason
 from sift.kernel.migrations import column_exists
 
 SCAN_MEMORY_COMPONENT = "scan_memory"
-SCAN_MEMORY_VERSION = 6
+SCAN_MEMORY_VERSION = 7
 
 # One row per path, rewritten when the file changes.
 _CREATE_SCAN_REJECTIONS = """
@@ -139,6 +139,12 @@ _INDEX_MOVES_OWED = (
     " ON library_root_moves_owed(root_id, change_id)"
 )
 
+#: The files Skipped lists, so its count and pages read those alone and never the removed ones.
+_INDEX_LISTED = (
+    "CREATE INDEX IF NOT EXISTS ix_scan_rejections_listed"
+    " ON scan_rejections(root_id, rel_path) WHERE on_disk = 1"
+)
+
 
 async def _create_archive_memory(connection: Connection) -> None:
     await connection.execute(_CREATE_SCAN_ARCHIVES)
@@ -175,6 +181,8 @@ async def _change_location_memory(connection: Connection, on_disk: int) -> None:
     if on_disk < 6:
         await connection.execute(_CREATE_MOVES_OWED)
         await connection.execute(_INDEX_MOVES_OWED)
+    if on_disk < 7:
+        await connection.execute(_INDEX_LISTED)
 
 
 register_schema_initializer(

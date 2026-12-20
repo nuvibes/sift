@@ -19,7 +19,7 @@
 	import AssetGrid from '$lib/components/AssetGrid.svelte';
 	import PickPicture from '$lib/components/entity/PickPicture.svelte';
 	import RenameDialog from '$lib/components/entity/RenameDialog.svelte';
-	import { KIND_FACTS } from '$lib/components/entity/wall-verbs.svelte';
+	import { KIND_FACTS, renameRefusal } from '$lib/components/entity/wall-verbs.svelte';
 	import EntityHeader from '$lib/components/entity/EntityHeader.svelte';
 	import type { Verb } from '$lib/components/common/verbs';
 	import Tabs from '$lib/components/common/Tabs.svelte';
@@ -175,8 +175,8 @@
 		try {
 			subject.value = { ...(await tags.rename(tag.id, to)), asset_count: tag.asset_count };
 			toasts.show('Renamed', { tone: 'success' });
-		} catch {
-			toasts.show("That name couldn't be used", { tone: 'error' });
+		} catch (error) {
+			toasts.show(renameRefusal('tag', to, error), { tone: 'error' });
 		}
 	}
 
@@ -336,7 +336,7 @@
 	const crumbs = $derived<Crumb[]>([{ label: 'Tags', href: '/tags' }, { label: tag?.name ?? '' }]);
 </script>
 
-<svelte:head><title>{tag?.name ?? 'Tag'}</title></svelte:head>
+<svelte:head><title>Tag</title></svelte:head>
 
 <!-- A link dropped anywhere on this page is fetched and filed under it, exactly as one
      dropped on its card on the wall is. Only while there IS one: a page still settling
@@ -355,11 +355,14 @@
 	</Empty>
 {:else}
 	{#snippet tabStrip()}
-		<Tabs
-			tabs={tabsCarryingPicks(tabs, page.url)}
-			current={showingHistory ? HISTORY : shown}
-			label="What to show for {tag.name}"
-		/>
+		<!-- Drawn with its numbers, so a number landing never widens a tab under the hand. -->
+		{#if counts.answered}
+			<Tabs
+				tabs={tabsCarryingPicks(tabs, page.url)}
+				current={showingHistory ? HISTORY : shown}
+				label="What to show for {tag.name}"
+			/>
+		{/if}
 		<!-- The cards picked on the tabs, counted, and the press that filters the Files tab to
 		     them. Draws nothing while nothing is picked. See `picks.ts`. -->
 		<PickedFilter />

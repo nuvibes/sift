@@ -291,7 +291,8 @@ def test_a_run_in_flight_shows_its_rungs_apart_from_the_result_it_will_replace(
 
     assert part_way is not None, "a rung that has been measured is visible before the end"
     assert [level["at_once"] for level in part_way["progress"]["levels"]] == [1]
-    assert part_way["step"] == "encoding" and 0 < part_way["seconds_left"] <= 600
+    # No full run was ever timed on this device, so its time left is not guessed.
+    assert part_way["step"] == "encoding" and part_way["seconds_left"] is None
     cores = part_of_app(client.app, HARDWARE).cpu_count  # type: ignore[arg-type]
     assert part_way["rounds"] == selftest_time.planned_rounds(cores)
     assert part_way["finished"] is True and part_way["recommendations"] != []

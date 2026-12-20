@@ -44,6 +44,8 @@ type JobRow = Pick<
 /* What the counters below actually read. */
 interface Counted {
 	jobs: JobRow[];
+	/** The whole queue's tasks waiting for now or running, downloads left out (the server's). */
+	working: number;
 }
 
 /* How many job ids to remember having seen before starting again. */
@@ -305,14 +307,8 @@ export class Imports {
 			(job) => ARRIVING.has(job.type) && IN_FLIGHT.has(job.state)
 		).length;
 		this.arriving = new Set(page.jobs.filter(arrives).map((job) => job.subject_id ?? job.id)).size;
-		/* Waiting for its moment is not working. */
-		const due = Date.now() / 1000;
-		this.working = page.jobs.filter(
-			(job) =>
-				IN_FLIGHT.has(job.state) &&
-				job.type !== 'download' &&
-				(job.run_after === null || job.run_after === undefined || job.run_after <= due)
-		).length;
+		/* The whole queue's, not this page's: a long queue's page can hold no running row. */
+		this.working = page.working;
 		this.pulse += 1;
 
 		// Fewer than last time means some of it landed.

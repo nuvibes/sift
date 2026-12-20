@@ -2,7 +2,8 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
 import { api, ApiError } from '$lib/api/client';
-import { MoveRules as Rules } from './move-rules.svelte';
+import { MOVE_COPY, MoveRules as Rules } from './move-rules.svelte';
+import { PICK_A_FOLDER } from './picker.svelte';
 import MoveRules from './MoveRules.svelte';
 
 const RULE = {
@@ -76,6 +77,7 @@ it("opens the sheet on what the step asks, in the shared help's ink, the caveats
 		one.textContent?.includes("can't be held back")
 	);
 	expect(more).toBeDefined();
+	expect(more!.textContent).toContain(MOVE_COPY.kept);
 });
 
 it('moves one rule now, and takes a rule away', async () => {
@@ -134,4 +136,112 @@ it('sends the check as chosen, on unless turned off', async () => {
 	expect(
 		put.mock.calls.map((call) => (call[1] as { body: { checked: boolean } }).body.checked)
 	).toEqual([true, false]);
+});
+
+/* The listing the picker walks: two library folders at the top, one folder inside the first. */
+function listing(path?: string) {
+	const top = [
+		{ name: 'Fast', path: 'C:\\Fast' },
+		{ name: 'Stash', path: '\\\\nas\\Stash' }
+	];
+	const inside = path === undefined ? [] : [{ name: 'Incoming', path: `${path}\\Incoming` }];
+	return {
+		entries: path === undefined ? top : inside,
+		breadcrumb: path === undefined ? [] : [{ name: path.split('\\').at(-1), path }],
+		path: path ?? '',
+		file_count: 0,
+		nothing_granted: false,
+		writable: true,
+		read_only_mount: false,
+		files: []
+	};
+}
+
+function button(words: string): HTMLButtonElement {
+	return [...document.querySelectorAll<HTMLButtonElement>('button')].find(
+		(one) => one.textContent?.trim() === words
+	)!;
+}
+
+it('takes a folder highlighted in the list without stepping into it, and says why Save waits', async () => {
+	const browse = vi.fn(async (_path: string, init?: { query?: { path?: string } }) =>
+		listing(init?.query?.path)
+	);
+	vi.spyOn(api, 'get').mockImplementation(async (path: string, init?: unknown) =>
+		path === '/organize/rules'
+			? { rules: [RULE] }
+			: path === '/library/browse'
+				? browse(path, init as { query?: { path?: string } })
+				: null
+	);
+	const put = vi.spyOn(api, 'put').mockResolvedValue(RULE);
+	await drawn();
+	press('Add a rule');
+	await vi.waitFor(() => {
+		flushSync();
+		expect(document.querySelector('.move-rule-sheet .entry')).not.toBeNull();
+	});
+	const sheet = () => document.querySelector('.move-rule-sheet')!;
+	expect(button('Next').disabled).toBe(true);
+	expect(sheet().textContent).toContain(PICK_A_FOLDER);
+
+	const fast = [...sheet().querySelectorAll<HTMLButtonElement>('.entry')].find((one) =>
+		one.textContent?.includes('Fast')
+	)!;
+	fast.click();
+	flushSync();
+	expect(button('Next').disabled).toBe(false);
+	expect(sheet().textContent).not.toContain(PICK_A_FOLDER);
+
+	button('Next').click();
+	// The second step opens where the first stood: the list of folders Sift has.
+	await vi.waitFor(() => {
+		flushSync();
+		expect(sheet().querySelector('#move-rule-picker')!.textContent).toContain(MOVE_COPY.to);
+		expect(sheet().querySelector('[aria-busy="true"]')).toBeNull();
+	});
+	expect(browse.mock.calls.at(-1)?.[1]?.query?.path).toBeUndefined();
+	expect(button('Save').disabled).toBe(true);
+	const stash = [...sheet().querySelectorAll<HTMLButtonElement>('.entry')].find((one) =>
+		one.textContent?.includes('Stash')
+	)!;
+	stash.click();
+	flushSync();
+	button('Save').click();
+	await vi.waitFor(() => expect(put).toHaveBeenCalled());
+	const body = (put.mock.calls[0][1] as { body: Record<string, unknown> }).body;
+	expect(JSON.stringify(body)).toContain('C:\\\\Fast');
+	expect(JSON.stringify(body)).toContain('\\\\\\\\nas\\\\Stash');
+});
+
+it('opens the second step where the first stood', async () => {
+	const browse = vi.fn(async (init?: { query?: { path?: string } }) => listing(init?.query?.path));
+	vi.spyOn(api, 'get').mockImplementation(async (path: string, init?: unknown) =>
+		path === '/organize/rules'
+			? { rules: [RULE] }
+			: path === '/library/browse'
+				? browse(init as { query?: { path?: string } })
+				: null
+	);
+	await drawn();
+	press('Add a rule');
+	const sheet = () => document.querySelector('.move-rule-sheet')!;
+	await vi.waitFor(() => {
+		flushSync();
+		expect(sheet()?.querySelector('.entry') ?? null).not.toBeNull();
+	});
+	const fast = [...sheet().querySelectorAll<HTMLButtonElement>('.entry')].find((one) =>
+		one.textContent?.includes('Fast')
+	)!;
+	fast.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+	await vi.waitFor(() => {
+		flushSync();
+		expect(sheet().querySelector('.crumbs')?.textContent).toContain('Fast');
+	});
+	button('Next').click();
+	await vi.waitFor(() => {
+		flushSync();
+		expect(sheet().querySelector('#move-rule-picker')!.textContent).toContain(MOVE_COPY.to);
+	});
+	expect(browse.mock.calls.at(-1)?.[0]?.query?.path).toBe('C:\\Fast');
 });

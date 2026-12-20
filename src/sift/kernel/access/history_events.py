@@ -678,7 +678,7 @@ CASE
   WHEN verb IN ('ran', 'merged', 'renamed', 'forgot', 'swap_started', 'swap_ended') THEN id
   WHEN verb IN ('sharing_turned_on', 'sharing_turned_off', 'start_with_windows_on',
                 'start_with_windows_off', 'firewall_opened', 'storage_moved',
-                'update_started', 'library_opened', 'restarted') THEN id
+                'update_started', 'library_opened', 'restarted', 'signed_in_outside') THEN id
   WHEN {{BACKFILLED}} THEN 'added|backfilled|' || COALESCE(object_kind, '')
   ELSE verb || '|' || queue || '|' || COALESCE(actor_kind, '') || '|'
        || COALESCE(actor_id, '') || '|' || COALESCE(object_kind, '') || '|'

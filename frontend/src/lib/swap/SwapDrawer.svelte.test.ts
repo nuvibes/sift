@@ -18,6 +18,7 @@ vi.mock('$lib/api/client', () => ({
 }));
 
 import SwapDrawer from './SwapDrawer.svelte';
+import { SHOWN_FOLDED, SHOWN_STEP } from './held-from';
 import { swapMode } from './mode.svelte';
 import { api } from '$lib/api/client';
 
@@ -58,6 +59,47 @@ it('draws each entity as the Enrichment chip: its page, its picture, the hover c
 it('opens a file from its chip', () => {
 	draw();
 	expect(link('harbor-walk.mp4')?.getAttribute('href')).toBe('/asset/a1');
+});
+
+it('shows a long group a batch at a time, and folds it back', () => {
+	swapMode.takeMany(
+		Array.from({ length: 90 }, (_, at) => ({
+			kind: 'asset' as const,
+			id: `many${at}`,
+			name: `many-${at}.mp4`
+		}))
+	);
+	draw();
+	const fileChips = () => document.querySelectorAll('a[href^="/asset/"]').length;
+	const press = (words: string) =>
+		[...document.querySelectorAll('button')].find((one) => one.textContent?.trim() === words);
+	const held = swapMode.picks.filter((pick) => pick.kind === 'asset').length;
+
+	expect(fileChips()).toBe(SHOWN_FOLDED);
+	expect(press('Show less'), 'nothing to fold yet').toBeUndefined();
+
+	press(`Show ${SHOWN_STEP} more`)?.click();
+	flushSync();
+	expect(fileChips()).toBe(SHOWN_FOLDED + SHOWN_STEP);
+
+	// The last batch is what is left, and says so.
+	press(`Show ${held - SHOWN_FOLDED - SHOWN_STEP} more`)?.click();
+	flushSync();
+	expect(fileChips()).toBe(held);
+
+	press('Show less')?.click();
+	flushSync();
+	expect(fileChips()).toBe(SHOWN_FOLDED);
+});
+
+it('lists a picked folder under Folders', () => {
+	swapMode.toggle({ kind: 'folder', id: 'fo1', name: 'Holiday' });
+	draw();
+	const headings = [...document.querySelectorAll('h2, h3, h4')].map((one) =>
+		one.textContent?.trim()
+	);
+	expect(headings).toContain('Folders');
+	expect(document.body.textContent).toContain('Holiday');
 });
 
 it('still takes a pick out from its chip', () => {

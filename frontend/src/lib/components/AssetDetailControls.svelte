@@ -29,8 +29,8 @@
 	<Heart favorite={judged.favorite} onchange={judged.setFavorite} size={20} />
 	<RatingChip rating={judged.rating} onchange={judged.setRating} size={20} label="This file" />
 	<!--
-	The O counter: a quiet `Button` with a glyph and a number, drawn at nought too, dressed as the
-	heart. A press is one more; the right-click menu (a sheet on a phone) holds the rest.
+	The O counter: a quiet `Button` with a glyph and a number, drawn at nought too, pressed as the
+	heart is (`mark-press`). A press is one more; the right-click menu (a sheet on a phone) holds the rest.
 	-->
 	{#snippet oCounterRows()}
 		<ContextMenuGroup>
@@ -58,7 +58,7 @@
 					{...props}
 					tone="quiet"
 					size="small"
-					class="o-mark"
+					class="mark-press"
 					icon="water_drop"
 					iconFilled={counted.count > 0}
 					iconSize={20}
@@ -74,7 +74,7 @@
 			<Button
 				tone="quiet"
 				size="small"
-				class="o-mark"
+				class="mark-press"
 				icon="water_drop"
 				iconFilled={counted.count > 0}
 				iconSize={20}
@@ -98,28 +98,5 @@
 		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--space-2);
-	}
-
-	/*
-	 * The heart's dressing (`AssetDetailControls.svelte.test.ts` holds the values), specific enough
-	 * to beat `.quiet`.
-	 */
-	.detail-controls :global(.btn.o-mark) {
-		padding: var(--space-1) var(--space-2);
-		border-radius: var(--radius-md);
-		color: var(--sift-ink-2);
-		transition:
-			transform var(--dur-fast) var(--ease),
-			color var(--dur-fast) var(--ease);
-	}
-
-	.detail-controls :global(.btn.o-mark:hover:not(:disabled)) {
-		transform: scale(1.18);
-		color: var(--sift-ink);
-		text-decoration: none;
-	}
-
-	:global(:root[data-motion='reduce']) .detail-controls :global(.btn.o-mark) {
-		transition: none;
 	}
 </style>

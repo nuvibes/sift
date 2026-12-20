@@ -1,10 +1,11 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What is kept: the count, the age rule beside it, and the backups no rule ever takes.
+"""What is kept: the newest of each of the last few days, weeks and months, the floor of newest,
+and the backups no rule ever takes.
 
-Two rules delete this library's automatic backups after each automatic backup: all but the newest
-`backup.keep`, and any older than `backup.keep_days` (zero is never). Neither ever takes a backup
-saved by hand, another library's, or one whose name carries no library's mark. Those last are
-listed for the Backup pane and deleted only by a person's own press, by the name the list showed.
+After each automatic backup the rule (`retention`) deletes this library's automatic backups it does
+not keep. It never takes a backup saved by hand, another library's, or one whose name carries no
+library's mark. Those last are listed for the Backup pane and deleted only by a person's own press,
+by the name the list showed.
 """
 
 from __future__ import annotations
@@ -17,12 +18,13 @@ from sift.kernel.db import Database
 from sift.slices.backup import recycle
 from sift.slices.backup.naming import filename_for
 from sift.slices.backup.service import (
+    DAILY_KEY,
     FOLDER_KEY,
-    KEEP_DAYS_KEY,
     KEEP_KEY,
+    MONTHLY_KEY,
+    WEEKLY_KEY,
     BackupService,
     NotThere,
-    keep_days_from,
 )
 from sift.slices.settings_hub import SettingsService
 from sift.testing.fixtures import Actors, FakeClock
@@ -50,53 +52,38 @@ async def _daily(backup: BackupService, fake_clock: FakeClock, days: int) -> lis
     return written
 
 
-async def test_a_new_library_deletes_automatic_backups_older_than_seven_days(
+async def test_a_new_library_keeps_the_newest_of_each_of_seven_days(
     backup: BackupService,
     preferences: SettingsService,
     fake_clock: FakeClock,
     elsewhere: Path,
     actors: Actors,
 ) -> None:
-    """Ten daily backups with room to keep sixty: the age rule alone decides, and the eight from
-    the last seven days stay (the one exactly seven days old is not older than seven days)."""
-    await preferences.apply(actors.admin, {FOLDER_KEY: str(elsewhere), KEEP_KEY: 60})
-    assert keep_days_from(await preferences.get_app(KEEP_DAYS_KEY)) == 7
+    """Ten daily backups, with the weeks and months off: the newest seven days stay."""
+    await preferences.apply(
+        actors.admin, {FOLDER_KEY: str(elsewhere), WEEKLY_KEY: 0, MONTHLY_KEY: 0}
+    )
+    assert await preferences.get_app(DAILY_KEY) == 7
+    assert await preferences.get_app(KEEP_KEY) == 1
 
     written = await _daily(backup, fake_clock, 10)
 
     assert sorted(entry.name for entry in elsewhere.iterdir()) == sorted(
-        path.name for path in written[2:]
+        path.name for path in written[3:]
     )
 
 
-async def test_never_keeps_them_however_old_and_the_count_still_applies(
+async def test_the_floor_keeps_the_newest_few_whatever_their_day(
     backup: BackupService,
     preferences: SettingsService,
     fake_clock: FakeClock,
     elsewhere: Path,
     actors: Actors,
 ) -> None:
+    """One day kept and a floor of three: the three newest stay though two are a day older."""
     await preferences.apply(
-        actors.admin, {FOLDER_KEY: str(elsewhere), KEEP_KEY: 60, KEEP_DAYS_KEY: 0}
-    )
-    assert len(await _daily(backup, fake_clock, 10)) == len(list(elsewhere.iterdir()))
-
-    await preferences.apply(actors.admin, {KEEP_KEY: 3})
-    written = await _daily(backup, fake_clock, 1)
-    assert len(list(elsewhere.iterdir())) == 3
-    assert written[0].is_file()
-
-
-async def test_the_count_and_the_age_together_keep_whichever_is_fewer(
-    backup: BackupService,
-    preferences: SettingsService,
-    fake_clock: FakeClock,
-    elsewhere: Path,
-    actors: Actors,
-) -> None:
-    """ "The newest 7, and none older than 2 days": two days of daily backups is three files."""
-    await preferences.apply(
-        actors.admin, {FOLDER_KEY: str(elsewhere), KEEP_KEY: 7, KEEP_DAYS_KEY: 2}
+        actors.admin,
+        {FOLDER_KEY: str(elsewhere), DAILY_KEY: 1, WEEKLY_KEY: 0, MONTHLY_KEY: 0, KEEP_KEY: 3},
     )
     written = await _daily(backup, fake_clock, 6)
     assert sorted(entry.name for entry in elsewhere.iterdir()) == sorted(
@@ -114,7 +101,8 @@ async def test_no_rule_takes_a_saved_one_another_librarys_or_an_unmarked_one(
     """A year old, every one of them, and both rules at their tightest: only this library's own
     automatic backups are ever deleted."""
     await preferences.apply(
-        actors.admin, {FOLDER_KEY: str(elsewhere), KEEP_KEY: 1, KEEP_DAYS_KEY: 1}
+        actors.admin,
+        {FOLDER_KEY: str(elsewhere), KEEP_KEY: 1, DAILY_KEY: 1, WEEKLY_KEY: 0, MONTHLY_KEY: 0},
     )
     long_ago = fake_clock.now() - 365 * DAY
     mine = await backup.library_mark()
@@ -250,10 +238,3 @@ async def test_a_move_windows_refuses_deletes_nothing(
     with pytest.raises(NotThere, match="Nothing was deleted"):
         await backup.delete_unmarked(unmarked.name, actors.admin)
     assert unmarked.is_file()
-
-
-def test_the_age_rule_reads_what_is_stored_as_days() -> None:
-    assert keep_days_from(14) == 14
-    assert keep_days_from(-3) == 0
-    assert keep_days_from(None) == 7
-    assert keep_days_from("soon") == 7

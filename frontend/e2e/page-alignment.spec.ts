@@ -274,10 +274,6 @@ test('the chip in a tile corner centres its LETTERS, not its line box', async ({
 	await page.route('**/api/assets/*/thumb', (route) =>
 		route.fulfill({ status: 200, contentType: 'image/png', body: PIXEL })
 	);
-	/* On a library with no folders Browse suggests the models in a panel that arrives after the
-	 * tiles and is a fractional height, so it can land the chips on a half pixel mid-measure. */
-	await page.route('**/api/performance/models', (route) => route.fulfill({ status: 404 }));
-
 	/* The ladder's top size: a size off the ladder falls back to automatic. */
 	await page.addInitScript(
 		(size) => localStorage.setItem('sift.grid.rowHeight', String(size)),

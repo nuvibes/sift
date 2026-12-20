@@ -220,7 +220,7 @@ async def set_lookup_key(
             "unlock them, then try again.",
         )
     if not body.key.strip():
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Enter an AcoustID key.")
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Enter an AcoustID key.")
     await lookup.set_key(body.key, key)
     return await _state(lookup, starter, key)
 

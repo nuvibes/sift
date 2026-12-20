@@ -1,10 +1,11 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Whether somebody is using this computer, a video is playing in Sift, or other programs are
-keeping the device busy, so background work can step back to a share of it meanwhile.
+"""Whether somebody is using this computer or Sift from any device, a video is playing in Sift, or
+other programs are keeping the device busy, so background work can step back to a share of it.
 
 The pool asks `Attention.workers` on its reconfigure timer. Input is read with Windows'
 `GetLastInputInfo`; other programs' load is `kernel.device_load`'s; playing is `PLAYED`, marked by
-the player's reads and an open Theater wall from any device. A press for turbo mode
+the player's reads and an open Theater wall from any device; using is `USED`, marked by a browser
+or the app beating while a person gives it input. A press for turbo mode
 (`Attention.press`) overrules every cause until Sift stops or the next press; it is held in memory
 because it answers a moment, not a standing choice. A press wakes whoever listens (the pool), so it
 takes effect immediately rather than at the next reconfigure.
@@ -26,8 +27,8 @@ from sift.kernel.log import get_logger
 
 log = get_logger(__name__)
 
-#: Why the work steps back: somebody at the keyboard, a video playing, or other programs busy.
-Cause = Literal["input", "playing", "others"]
+#: Why the work steps back, the first that holds in this order.
+Cause = Literal["input", "using", "playing", "others"]
 
 #: How recent the last key press or mouse movement must be for the computer to count as in use:
 #: a minute, because a person reading a page touches nothing for tens of seconds, and handing
@@ -133,8 +134,8 @@ def seconds_since_input() -> float | None:
     return elapsed_seconds(int(kernel32.GetTickCount()), int(info.dwTime))
 
 
-class Played:
-    """When a clip's bytes were last read, or a Theater wall said it was open, from any device."""
+class Moment:
+    """When something last happened, on the monotonic clock: one timestamp, held in memory."""
 
     def __init__(self, clock: Callable[[], float] = time.monotonic) -> None:
         self._clock = clock
@@ -147,23 +148,49 @@ class Played:
         return None if self._at is None else self._clock() - self._at
 
 
+class Played(Moment):
+    """When a clip's bytes were last read, or a Theater wall said it was open, from any device."""
+
+
+class Used(Moment):
+    """When a person last gave a page of Sift input, on any device; never who it was."""
+
+
 PLAYED = Played()
+USED = Used()
+
+
+@cache
+def _warn_used_stand_in(milliseconds: int) -> None:
+    log.warning("attention.used_stand_in", since_used_ms=milliseconds)
+
+
+def seconds_since_used() -> float | None:
+    """Seconds since a person last used Sift on any device, or None; the stand-in when set."""
+    milliseconds = get_settings().attention_fake_used_ms
+    if milliseconds is not None:
+        _warn_used_stand_in(milliseconds)
+        return milliseconds / 1000.0
+    return USED.seconds_since()
 
 
 class Attention:
     """Turns the full worker count into the one to run now, and remembers why.
 
-    `since_input` and `since_played` read the seconds since the last input and the last clip played;
-    None from either means it cannot be read, or nothing has played.
+    `since_input`, `since_used` and `since_played` read the seconds since the last input, the last
+    use of Sift from any device and the last clip played; None from any means it cannot be read,
+    or it has not happened.
     """
 
     def __init__(
         self,
         since_input: Callable[[], float | None] = seconds_since_input,
         since_played: Callable[[], float | None] = lambda: None,
+        since_used: Callable[[], float | None] = lambda: None,
     ) -> None:
         self._since_input = since_input
         self._since_played = since_played
+        self._since_used = since_used
         self._cause: Cause | None = None
         self._event = "attention.full_count"
         self._full_by_hand = False
@@ -177,7 +204,7 @@ class Attention:
 
     @property
     def cause(self) -> Cause | None:
-        """What put Sift in eco mode, or would but for the press: `input`, `playing` or `others`."""
+        """What put Sift in eco mode, or would but for the press: one of `Cause`."""
         return self._cause
 
     @property
@@ -237,19 +264,22 @@ class Attention:
     ) -> int:
         """How many workers to run now, out of `full`.
 
-        `share` percent of `full`, rounded up and never below one, while input or a clip played was
-        inside `ATTENTION_SECONDS` (with `step_back` on) or `others_busy`, unless turbo mode was
-        pressed for. Never while `measuring`: a benchmark reads the whole device.
+        `share` percent of `full`, rounded up and never below one, while input, a use of Sift or a
+        clip played was inside `ATTENTION_SECONDS` (with `step_back` on) or `others_busy`, unless
+        turbo mode was pressed for. Never while `measuring`: a benchmark reads the whole device.
         """
         self._share = min(WHOLE_DEVICE, max(1, share))
         reading = step_back and not measuring
         since = self._since_input() if reading else None
+        used = self._since_used() if reading else None
         played = self._since_played() if reading else None
         stepped = stepped_workers(full, self._share)
         cause: Cause | None = None
         if stepped < full and not measuring:
             if since is not None and since < ATTENTION_SECONDS:
                 cause = "input"
+            elif used is not None and used < ATTENTION_SECONDS:
+                cause = "using"
             elif played is not None and played < ATTENTION_SECONDS:
                 cause = "playing"
             elif others_busy:
@@ -271,7 +301,7 @@ class Attention:
 
 
 #: The one reading the pool and the Activity screen share.
-ATTENTION = Attention(since_played=PLAYED.seconds_since)
+ATTENTION = Attention(since_played=PLAYED.seconds_since, since_used=seconds_since_used)
 
 
 def stepping_back() -> bool:
@@ -288,11 +318,15 @@ __all__ = [
     "ATTENTION",
     "ATTENTION_SECONDS",
     "PLAYED",
+    "USED",
     "Attention",
     "Cause",
+    "Moment",
     "Played",
+    "Used",
     "elapsed_seconds",
     "seconds_since_input",
+    "seconds_since_used",
     "stand_in_file_seconds",
     "stand_in_seconds",
     "stepping_back",

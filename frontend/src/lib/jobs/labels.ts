@@ -1,9 +1,10 @@
 /* Small helpers the dashboard uses to render a row. */
 import { sayWhen } from '$lib/shell/when';
 
-/** The states a job can be put back from. Not `paused`: it is held, and its way back is Resume. */
-export function canRetry(state: string): boolean {
-	return state === 'failed' || state === 'canceled';
+/** The states a job can be put back from. Not `paused`: it is held, and its way back is Resume.
+ *  A run allowed no attempt ran while its request waited, and has nothing to run again. */
+export function canRetry(state: string, maxAttempts = 1): boolean {
+	return (state === 'failed' || state === 'canceled') && maxAttempts > 0;
 }
 
 /** The states there is still something to call off. */

@@ -108,6 +108,8 @@ class SavedSearchOut(Wire):
     query: str
     kind: str = "asset"
     named: list[KeptNameOut] = Field(default_factory=list)
+    #: Its wall opens with it, applied on arrival.
+    opens_with: bool = False
 
 
 class NameOut(Wire):
@@ -133,6 +135,12 @@ class RenameSearchRequest(Wire):
     """A new name for a saved search; the query is not in it, so a rename can never wipe it."""
 
     name: str = Field(min_length=1, max_length=120)
+
+
+class OpensWithRequest(Wire):
+    """Whether a wall opens with this saved search."""
+
+    opens_with: bool
 
 
 class SaveSearchRequest(Wire):

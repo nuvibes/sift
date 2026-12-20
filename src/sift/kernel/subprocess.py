@@ -33,6 +33,7 @@ from sift.kernel.subprocess_jobs import (
     _io_accounting,
     _job_api,
     _job_ids,
+    _job_peak,
     _job_time,
     _kill_on_close_limits,
     _MemoryWatch,
@@ -86,6 +87,10 @@ SAID_TAIL_CHARS = 2000
 
 class TookTooLong(SubprocessError):
     """A tool ran past its time limit and was stopped: a hung read more often than broken bytes."""
+
+
+class OutputTooLong(SubprocessError):
+    """A tool's answer ran past what Sift keeps of one, so only part of it was read."""
 
 
 def said_tail(stderr: bytes | None) -> str:
@@ -164,11 +169,17 @@ async def run(
             confined=confined,
             writes=writes,
         )
-        stdout, stderr = await _collect_within(
+        stdout, stderr, cut = await _collect_within(
             process, command, stdin=stdin, on_line=on_line, time_limit=time_limit, started=started
         )
         if process in _OVER_MEMORY:
             raise SubprocessError(_over_memory(command))
+        # Streamed lines were each handed over whole; otherwise the output is the answer.
+        if cut and on_line is None:
+            raise OutputTooLong(
+                f"{command[0]!r} answered with more than {_MAX_OUTPUT_BYTES >> 20} MiB,"
+                " which is more than Sift reads"
+            )
         return SubprocessResult(returncode=process.returncode or 0, stdout=stdout, stderr=stderr)
 
     result = await once(argv)
@@ -186,8 +197,9 @@ async def _collect_within(
     on_line: OnLine | None,
     time_limit: float,
     started: float,
-) -> tuple[bytes, bytes]:
-    """The tool's output, read to the end within `time_limit`; the tool killed if it overruns."""
+) -> tuple[bytes, bytes, bool]:
+    """The tool's output, read to the end within `time_limit`, and whether its output passed the
+    cap; the tool killed if it overruns."""
     try:
         return await asyncio.wait_for(_collect(process, stdin, on_line), timeout=time_limit)
     except TimeoutError:
@@ -217,11 +229,22 @@ async def _spawn(
 
     def start() -> subprocess.Popen[bytes]:
         process = _start(argv, priority, paused, stdin, stdout, extra_env, confined, writes)
-        _hold_then_start(process, priority, paused)
+        try:
+            _hold_then_start(process, priority, paused)
+        except BaseException:
+            # Nobody would wait for it: left running, it holds its input open until it ends.
+            _abandon(process)
+            raise
         return process
 
+    starting = asyncio.ensure_future(asyncio.to_thread(start))
     try:
-        return await asyncio.to_thread(start)
+        return await asyncio.shield(starting)
+    except asyncio.CancelledError:
+        # Cancelled while it starts: the tool is ended here, not whenever its object is collected.
+        with contextlib.suppress(Exception):
+            await asyncio.to_thread(_abandon, await starting)
+        raise
     except OSError as exc:
         raise SubprocessError(f"could not run {argv[0]!r}") from exc
 
@@ -373,13 +396,21 @@ def _paused_start() -> int:
 
 
 def _hold_then_start(process: subprocess.Popen[bytes], priority: Priority, paused: int) -> None:
-    """Lower and contain a freshly started tool, then let it run if it was started paused."""
-    try:
-        step_aside(process, priority)
-        _contain(process, memory_limit_for(priority), background=priority is Priority.BACKGROUND)
-    finally:
-        if paused:
-            _let_go(process)
+    """Lower and contain a freshly started tool, then let it run if it was started paused. One
+    that raises here is never let go: its caller ends it (`_abandon`)."""
+    step_aside(process, priority)
+    _contain(process, memory_limit_for(priority), background=priority is Priority.BACKGROUND)
+    if paused:
+        _let_go(process)
+
+
+def _abandon(process: subprocess.Popen[bytes]) -> None:
+    """End a tool nobody will wait for, and let go of its pipes and its job."""
+    with contextlib.suppress(OSError):
+        process.kill()
+    process.wait()
+    _release(process)
+    _close_pipes(process)
 
 
 def _let_go(process: subprocess.Popen[bytes]) -> None:
@@ -425,15 +456,21 @@ def tools_time() -> tuple[int, frozenset[int]]:
     return used, ids
 
 
-def _read_bytes(process: subprocess.Popen[bytes] | None) -> int:
-    """What the tool and all it started have read, from its job; 0 where there is no job."""
+def _job_of(process: subprocess.Popen[bytes] | None) -> tuple[Any, int] | None:
+    """The job calls and the tool's job, while its job is open; None where there is none."""
     close = None if process is None else _JOBS.get(process)
     held = None if close is None else close.peek()
+    return None if held is None else (held[2][0], held[2][1])
+
+
+def _read_bytes(process: subprocess.Popen[bytes] | None) -> int:
+    """What the tool and all it started have read, from its job; 0 where there is no job."""
+    held = _job_of(process)
     if held is None:
         return 0
     import ctypes
 
-    api, job, _key = held[2]
+    api, job = held
     info = _io_accounting()()
     if not api.QueryInformationJobObject(
         job, _IO_ACCOUNTING, ctypes.byref(info), ctypes.sizeof(info), None
@@ -442,14 +479,22 @@ def _read_bytes(process: subprocess.Popen[bytes] | None) -> int:
     return int(info.ReadTransferCount)
 
 
+def read_peak(process: subprocess.Popen[bytes] | None) -> int | None:
+    """The most memory the tool and all it started committed together, from its job, in bytes;
+    None where there is no job or it cannot be read. Before `_release`."""
+    held = _job_of(process)
+    return None if held is None else _job_peak(*held)
+
+
 def _ran(process: subprocess.Popen[bytes] | None, started: float) -> None:
-    """File one run of a tool, and what it read, to the job it ran for. Before `_release`."""
+    """File one run of a tool, what it read and its peak memory, to the job it ran for. Before
+    `_release`."""
     # Here, not at the top: this module is loaded by bare interpreters with no logging installed.
     from sift.kernel.log import job_cost
 
     cost = job_cost()
     if cost is not None:
-        cost.launched(started, time.perf_counter(), _read_bytes(process))
+        cost.launched(started, time.perf_counter(), _read_bytes(process), read_peak(process))
 
 
 def _release(process: subprocess.Popen[bytes]) -> None:
@@ -511,21 +556,43 @@ async def _collect(
     process: subprocess.Popen[bytes],
     stdin: ToolInput | None = None,
     on_line: OnLine | None = None,
-) -> tuple[bytes, bytes]:
-    """Read both streams to EOF, each bounded, while feeding the input, then reap.
+) -> tuple[bytes, bytes, bool]:
+    """Read both streams to EOF, each bounded, while feeding the input, then reap; and whether the
+    output passed the cap.
 
     On threads of its own: a shared pool short of three would deadlock the tool."""
     own = ThreadPoolExecutor(max_workers=3, thread_name_prefix="sift-tool-pipes")
+    read = False
     try:
-        stdout, stderr, _ = await asyncio.gather(
+        (stdout, cut), (stderr, _), _ = await asyncio.gather(
             _capped_read(process.stdout, own, on_line),
             _capped_read(process.stderr, own),
             _feed(process, stdin, own),
         )
         await asyncio.get_running_loop().run_in_executor(own, process.wait)
+        read = True
     finally:
         own.shutdown(wait=False)
-    return stdout, stderr
+        if read:
+            _close_pipes(process)
+        else:
+            # A pipe is closed only once no thread reads it, which is after the caller's kill.
+            asyncio.get_running_loop().run_in_executor(None, _close_when_read, own, process)
+    return stdout, stderr, cut
+
+
+def _close_pipes(process: subprocess.Popen[bytes]) -> None:
+    """Let go of the tool's three pipes."""
+    for pipe in (process.stdin, process.stdout, process.stderr):
+        if pipe is not None:
+            with contextlib.suppress(OSError):
+                pipe.close()
+
+
+def _close_when_read(threads: ThreadPoolExecutor, process: subprocess.Popen[bytes]) -> None:
+    """Close the tool's pipes once the threads reading them have ended."""
+    threads.shutdown(wait=True)
+    _close_pipes(process)
 
 
 async def _feed(
@@ -554,10 +621,11 @@ def _read_some(pipe: IO[bytes]) -> bytes:
 
 async def _capped_read(
     stream: IO[bytes] | None, threads: Executor, on_line: OnLine | None = None
-) -> bytes:
-    """Read a stream to EOF keeping at most the cap, handing each line to `on_line` on the loop."""
+) -> tuple[bytes, bool]:
+    """Read a stream to EOF keeping at most the cap, handing each line to `on_line` on the loop;
+    and whether there was more than the cap."""
     if stream is None:
-        return b""
+        return b"", False
     loop = asyncio.get_running_loop()
     buffer = bytearray()
     pending = ""
@@ -566,7 +634,7 @@ async def _capped_read(
         if not chunk:
             if on_line is not None and pending.strip():
                 _tell(on_line, pending)
-            return bytes(buffer)
+            return bytes(buffer), False
         buffer.extend(chunk)
         if on_line is not None:
             pending = _lines(pending + chunk.decode("utf-8", "replace"), on_line)
@@ -576,7 +644,7 @@ async def _capped_read(
             break
         if on_line is not None:
             pending = _lines(pending + chunk.decode("utf-8", "replace"), on_line)
-    return bytes(buffer[:_MAX_OUTPUT_BYTES])
+    return bytes(buffer[:_MAX_OUTPUT_BYTES]), True
 
 
 def _lines(text: str, on_line: OnLine) -> str:
@@ -596,9 +664,17 @@ def _tell(on_line: OnLine, line: str) -> None:
 
 
 async def _kill(process: subprocess.Popen[bytes] | asyncio.subprocess.Process) -> None:
-    """Kill a tool and reap it, tolerating one that has already exited; `_release` ends its tree."""
+    """Kill a tool and reap it, tolerating one that has already exited; `_release` ends its tree.
+    One still there a while after holds the storage it was reading (`lanes.outlasting`)."""
+    # Here, not at the top: this module is loaded by bare interpreters with no logging installed.
+    from sift.kernel import lanes
+
     with contextlib.suppress(ProcessLookupError):
         process.kill()
+    await lanes.outlasting(asyncio.ensure_future(_reaped(process)))
+
+
+async def _reaped(process: subprocess.Popen[bytes] | asyncio.subprocess.Process) -> None:
     if isinstance(process, subprocess.Popen):
         await asyncio.to_thread(process.wait)
         return
@@ -651,7 +727,12 @@ async def _launch_streaming(
     held = _popen_of(process)
     if held is not None:
         confine.launched(held, chosen, opened)
-        await asyncio.to_thread(_hold_then_start, held, priority, paused)
+        try:
+            await asyncio.to_thread(_hold_then_start, held, priority, paused)
+        except BaseException:
+            await _kill(process)
+            _release(held)
+            raise
     elif paused and not _let_go_by_id(process.pid):
         await _kill(process)
         raise SubprocessError(f"could not run {argv[0]!r}")
@@ -714,6 +795,7 @@ async def stream(
 
 __all__ = [
     "LongLivedChild",
+    "OutputTooLong",
     "Priority",
     "SubprocessError",
     "SubprocessResult",
@@ -732,6 +814,7 @@ __all__ = [
     "memory_limit_for",
     "planned_memory",
     "read_disk_and_memory",
+    "read_peak",
     "run",
     "said_tail",
     "set_machine_memory",

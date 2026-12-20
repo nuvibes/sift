@@ -217,15 +217,16 @@ class RunsMixin(DecisionsMixin, IdentifiedMixin):
 
     async def confirm_matches(
         self, viewer: Viewer, person_id: str, *, only: Collection[str] | None = None
-    ) -> tuple[int, int]:
-        """Agree with every match Sift made for one person. Returns `(confirmed, references)`.
+    ) -> tuple[int, int, str]:
+        """Agree with every match Sift made for one person. Returns `(confirmed, references,
+        receipt)`, the receipt's id being what takes the press back.
 
         The one press that confirms faces already carrying a person, whatever their confidence.
         Faces are chosen before writing, for the receipt; references are counted as a difference.
         """
         await self._require_enabled()
         if not await self.may_see_person(viewer, person_id):
-            return 0, 0
+            return 0, 0, ""
         theirs = _narrowed(
             await self._sightings_for(viewer, person_id, attribution=Attribution.MATCHED), only
         )
@@ -234,14 +235,14 @@ class RunsMixin(DecisionsMixin, IdentifiedMixin):
         agreeing = [face for face in theirs if face.track_id in actionable.allowed]
         sure = {face.track_id: face.confidence for face in agreeing}
         if not sure:
-            return 0, 0
+            return 0, 0, ""
         before = await self._store.reference_count(person_id)
         taught = Taught()
         agreed = await self.accept_suggestions(list(sure), taught=taught)
         if not agreed:  # pragma: no cover (every face here was read as this person's a moment ago)
-            return 0, 0
+            return 0, 0, ""
         pictures = await self._store.reference_count(person_id) - before
-        await self._record_agreement(
+        receipt = await self._record_agreement(
             viewer,
             person_id,
             sure,
@@ -251,7 +252,7 @@ class RunsMixin(DecisionsMixin, IdentifiedMixin):
             taught=taught,
         )
         log.info("faces.matches_agreed", person_id=person_id, confirmed=agreed, references=pictures)
-        return agreed, pictures
+        return agreed, pictures, receipt
 
     async def _record_agreement(
         self,

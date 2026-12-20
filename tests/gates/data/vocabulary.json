@@ -151,6 +151,7 @@
 			{ "verb": "Don't", "why": "a refusal a person sets on a thing: Don't enrich, Don't swap" },
 			{ "verb": "Allow", "why": "the same switch the other way: Allow enrichment, Allow swapping" },
 			{ "verb": "Close", "why": "dismissing a panel, not ending work" },
+			{ "verb": "Dismiss", "why": "a toast counting through work: hides it while the work goes on, where its x is Cancel" },
 			{ "verb": "Back", "why": "navigation" },
 			{ "verb": "Forward", "why": "navigation: the window's history, the other way from Back, in the desktop application's own strip" },
 			{ "verb": "Next", "why": "navigation" },
@@ -177,7 +178,8 @@
 			{ "verb": "Leave", "why": "a state you enter and leave, nothing kept from it: Leave full screen (Done would keep something)" },
 			{ "verb": "Deselect", "why": "swap mode's way out, which empties the picks and leaves the mode: Deselect all and leave swap mode" },
 			{ "verb": "Restrict", "why": "the Sharing panel's second answer beside Share: a guest restricted never sees the thing, whatever is shared later" },
-			{ "verb": "Visibility", "why": "the row beside Share on every menu that opens the Visibility report of who can reach a thing and through what; it names the report it opens, as Properties does" },
+			{ "verb": "Properties", "why": "the row that opens a folder's Properties; it names the dialog it opens" },
+			{ "verb": "Change location\u2026", "why": "Sift's own act on a library folder: the same folder found in a new place, its files kept, as its dialog and the docs say" },
 			{ "verb": "Yes", "why": "an answer to the question a card asks; the result is the question's" },
 			{ "verb": "No", "why": "an answer to the question a card asks; the result is the question's" },
 			{ "verb": "Expand", "why": "opening a folded part in place: a tree row, the sidebar, a file's panel" },
@@ -261,8 +263,8 @@
 		{ "word": "narrows", "instead": "filters", "why": "the same" },
 		{ "word": "narrowed", "instead": "filtered", "why": "the same" },
 		{ "word": "narrowing", "instead": "filtering", "why": "the same" },
-		{ "word": "sitting", "instead": "a plain word for the occasion: a shoot, or the same day", "why": "reads as a portrait sitting to nobody who uses Sift; a play session's internal name in the player is code, never copy" },
-		{ "word": "sittings", "instead": "shoots", "why": "the same" },
+		{ "word": "sitting", "instead": "a plain word for the occasion, such as the same day", "why": "reads as a portrait sitting to nobody who uses Sift; a play session's internal name in the player is code, never copy" },
+		{ "word": "sittings", "instead": "a plain word for the occasions, such as the same days", "why": "the same" },
 		{ "word": "animation", "instead": "GIF", "why": "what everybody calls a short looping clip, whatever its format; the stored media kind keeps its identifier, which no copy reader reads" },
 		{ "word": "animations", "instead": "GIFs", "why": "the same" },
 		{ "word": "Leave nothing", "instead": "Show nothing", "why": "the two Hidden choices say what the screen shows: Show nothing, Show a locked tile" },
@@ -764,6 +766,50 @@
 			{ "kind": "help", "text": "Ask once more before a file is deleted from your disk, so a slip of the mouse on the delete sheet never costs you a file you meant to keep.", "faults": ["help_words", "help_negation"] },
 			{ "kind": "help", "text": "Lock Hidden when you switch to another tab, window or app, or your screen locks.", "faults": [] },
 			{ "kind": "help", "text": "It is about 1.3 GB and is fetched once.", "faults": [] }
+		]
+	},
+	"_message_shape_why": "A confirm, a dialog's lead, an empty state, a notice and a refusal a person reads say what happens and what is lost in two sentences at most, each of 25 words at most (the phrasing rule's limit); the rest goes under More about this. Read by frontend/scripts/check_message_length.js over the client and tests/gates/test_refusals_are_two_sentences.py over the server.",
+	"message_shape": { "sentences": 2, "sentence_words": 25 },
+	"_status_words_why": "The state of a piece of work is said in ONE of the decided words, on every screen: the Badge's own words (frontend/src/lib/components/common/Badge.svelte LABELS) and Up to date. A chip that names a specific reason in place of the general word is allowed (reasons). A string whose whole, or whose first clause before a comma, a colon or a dash, is a retired word (after its count and unit) is refused by frontend/scripts/check_status_words.js. Stopped and Playing on the playback screens are a player's state, not work's. not_a_status lists a string that spells a retired word and says no state, one file each, with why.",
+	"status_words": {
+		"decided": ["Queued", "In progress", "Paused", "Done", "Blocked", "Quarantined", "Canceled", "Failed", "Skipped", "Up to date"],
+		"reasons": ["Waiting for cookies", "Already in library", "Kept local", "Don't swap"],
+		"retired": [
+			{ "word": "Landed", "instead": "Done" },
+			{ "word": "Sent", "instead": "Done" },
+			{ "word": "Finished", "instead": "Done" },
+			{ "word": "Ready", "instead": "Done" },
+			{ "word": "Completed", "instead": "Done" },
+			{ "word": "Complete", "instead": "Done" },
+			{ "word": "Waiting", "instead": "Queued" },
+			{ "word": "Not started", "instead": "Queued" },
+			{ "word": "Offered", "instead": "Queued" },
+			{ "word": "Taking", "instead": "Queued" },
+			{ "word": "Pending", "instead": "Queued" },
+			{ "word": "Starting", "instead": "In progress" },
+			{ "word": "Active", "instead": "In progress" },
+			{ "word": "Running", "instead": "In progress" },
+			{ "word": "Running now", "instead": "In progress" },
+			{ "word": "Started", "instead": "In progress" },
+			{ "word": "Left out", "instead": "Failed" },
+			{ "word": "Failed once", "instead": "Failed" },
+			{ "word": "Errored", "instead": "Failed" },
+			{ "word": "Stopped", "instead": "Canceled" },
+			{ "word": "Cancelled", "instead": "Canceled" },
+			{ "word": "Already here", "instead": "Already in library" },
+			{ "word": "Nothing waiting", "instead": "Up to date" },
+			{ "word": "Nothing missing", "instead": "Up to date" },
+			{ "word": "Nothing to do", "instead": "Up to date" },
+			{ "word": "Can't run yet", "instead": "Blocked" },
+			{ "word": "Waiting on you", "instead": "Blocked" }
+		],
+		"playback": {
+			"words": ["Stopped"],
+			"screens": ["lib/theater/", "routes/theater/", "components/theater/", "components/player/"]
+		},
+		"not_a_status": [
+			{ "word": "Sent", "file": "lib/settings-ui/Swaps.search.ts", "why": "which way a past swap went, beside Received and Sent and received; a direction, not a state" },
+			{ "word": "Waiting", "file": "lib/components/organize/TaggerPanel.svelte", "why": "which half of the questions is listed, beside Answered: the ones waiting for an answer; a filter, not the state of work" }
 		]
 	}
 }

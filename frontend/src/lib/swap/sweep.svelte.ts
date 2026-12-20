@@ -3,7 +3,8 @@
  * Sweeping across a wall in swap mode picks for the swap with the same `TileGesture`, over a
  * selection that mirrors `swapMode`: taken up before each press, written back row by row after.
  * A file is picked when any of its rows is; Hidden and refused rows never are; off-screen picks
- * are never touched. Card walls sweep the same way through `cardSweep`.
+ * are never touched. Card walls sweep the same way through `cardSweep`. Files picked on the wall
+ * itself are handed over whole (`adopt`), so the two never draw side by side.
  */
 
 import { Selection } from '$lib/components/common/selection.svelte';
@@ -52,7 +53,32 @@ export class SwapSelection extends Selection {
 		this.#mirror();
 	}
 
-	#mirror(): void {
+	toggleAll(items: readonly string[]): void {
+		super.toggleAll(items);
+		this.#mirror();
+	}
+
+	undo(): boolean {
+		const moved = super.undo();
+		if (moved) this.#mirror();
+		return moved;
+	}
+
+	redo(): boolean {
+		const moved = super.redo();
+		if (moved) this.#mirror();
+		return moved;
+	}
+
+	/** Rows picked on the wall, added to the swap; nothing it already holds is taken out. */
+	/** How many of them the swap had no room for. */
+	adopt(ids: readonly string[]): number {
+		this.takeUp();
+		this.hold([...this.ids, ...ids]);
+		return this.#mirror();
+	}
+
+	#mirror(): number {
 		const wanted = new Map<string, SwapRow & { picked: boolean }>();
 		for (const row of this.#rows()) {
 			if (row.concealed || row.refused) continue;
@@ -61,12 +87,17 @@ export class SwapSelection extends Selection {
 			const picked = this.has(row.id) || (seen?.picked ?? false);
 			wanted.set(key, { ...row, picked });
 		}
+		// In two steps, not a row at a time: a pick of a thousand is one write, not a thousand.
+		const taken: Parameters<typeof swapMode.takeMany>[0][number][] = [];
+		const dropped: { kind: SwapKind; id: string }[] = [];
 		for (const row of wanted.values()) {
 			const kind = row.kind ?? 'asset';
 			const held = swapMode.has(kind, row.file);
-			if (row.picked && !held) swapMode.toggle({ kind, id: row.file, name: row.name });
-			else if (!row.picked && held) swapMode.drop(kind, row.file);
+			if (row.picked && !held) taken.push({ kind, id: row.file, name: row.name });
+			else if (!row.picked && held) dropped.push({ kind, id: row.file });
 		}
+		swapMode.dropMany(dropped);
+		return swapMode.takeMany(taken);
 	}
 }
 

@@ -28,7 +28,6 @@ from sift.slices.library_roots.service import LibraryService
 from sift.slices.library_roots.walking import NO_MOVES, RootIsGone
 
 if TYPE_CHECKING:
-    from sift.slices.library_roots.jobs import FolderSettled
     from sift.slices.library_roots.walking import FolderMoves, Walk, _Rows
 
 log = get_logger(__name__)
@@ -86,8 +85,7 @@ async def _record_what_was_seen(
 ) -> None:
     """Store each walked directory's timestamp against its folder row.
 
-    Beside `_settle_folders`, not inside it: the same answer put to an unrelated use. A directory
-    the walk could not stat records NULL, "cannot be ruled out": the next pass looks again."""
+    A directory the walk could not stat records NULL, "cannot be ruled out": the next pass looks again."""
     for rel_dir, seen_at in walk.mtimes.items():
         # The walk reports directories relative to where it started; folder rows are relative to the
         # root. `.` is the directory the walk began in, which is `under` itself.
@@ -101,37 +99,6 @@ async def _record_what_was_seen(
         )
         if folder is not None:
             await context.library.record_folder_mtime(folder.id, seen_at)
-
-
-async def _settle_folders(
-    context: JobContext,
-    *,
-    root_id: str,
-    dirs: set[str],
-    folder_settled: FolderSettled | None,
-) -> None:
-    """Tell whoever is listening about each folder this pass went through.
-
-    One call per DIRECTORY. A listener that refuses must not take a scan down with it: the scan
-    would be re-run, re-walking everything, for a grouping that is a convenience."""
-    if folder_settled is None or not dirs:
-        return
-    # Said out loud: a pass that ran and declined is otherwise the same in a log as one that never
-    # ran. `considered` rather than `folders`: a log key holding "folder", "path", "dir" or "home"
-    # is redacted as naming somebody's filesystem.
-    log.info("library.folders_settling", root_id=root_id, considered=len(dirs))
-    for rel_dir in sorted(dirs):
-        folder = (
-            await context.library.root_folder(root_id)
-            if rel_dir == "."
-            else await context.library.folder_at(root_id, check_rel_path(rel_dir))
-        )
-        if folder is None:
-            continue
-        try:
-            await folder_settled(folder.id, folder.name or PurePosixPath(rel_dir).name)
-        except Exception:
-            log.warning("library.folder_not_settled", root_id=root_id, folder_id=folder.id)
 
 
 async def _folder_for(

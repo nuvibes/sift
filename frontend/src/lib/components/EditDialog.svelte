@@ -257,7 +257,7 @@
 	bind:open
 	title={isStill ? 'Modify this picture' : 'Trim this video'}
 	consequence={(copies?.length ?? 0) > 1
-		? 'This file is stored in more than one place. The new file is saved in the same folder as the copy you choose. Nothing you already have is changed or replaced.'
+		? 'This file is in more than one place, so the new file is saved in the same folder as the copy you choose. Nothing you already have is changed or replaced.'
 		: 'A new file is saved in the same location. Nothing you already have is changed or replaced.'}
 	confirmLabel={starting ? 'Saving\u2026' : 'Save a copy'}
 	confirmDisabled={!ready}

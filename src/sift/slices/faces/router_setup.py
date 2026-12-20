@@ -39,11 +39,14 @@ from sift.slices.faces.models_http import (
     FetchStarted,
     FingerprintOffers,
     FingerprintOfferView,
+    InstalledPacks,
+    InstalledPackView,
     KnownPeople,
     KnownPerson,
     MadeFromFingerprints,
     PackExportRequest,
     PackImported,
+    PackRemovedView,
     WaitingEntry,
     WaitingFingerprints,
 )
@@ -132,7 +135,11 @@ async def fetch_weights(
         live.pop()
         if live
         else await queue.enqueue(
-            FACE_FETCH_WEIGHTS, {"again": again}, priority=WAITED_ON_PRIORITY, dedupe=True
+            FACE_FETCH_WEIGHTS,
+            {"again": again},
+            priority=WAITED_ON_PRIORITY,
+            dedupe=True,
+            requested_by=viewer.id,
         )
     )
     log.info("faces.weights.requested", job_id=job_id, again=again)
@@ -285,6 +292,43 @@ async def import_pack(
     if outcome.added and recognizing:
         await ask_for_fingerprints(queue, delay=0)
     return PackImported(added=outcome.added, people=len(outcome.held), recognizing=recognizing)
+
+
+@router.get("/faces/packs")
+async def installed_packs(
+    service: Annotated[FaceService, Depends(_service)],
+    viewer: Annotated[Viewer, Depends(require_admin)],
+) -> InstalledPacks:
+    """Every facial fingerprints file taken in, newest first, with what removing it takes out.
+    Read with recognition off too, since what a file brought stays."""
+    return InstalledPacks(
+        items=[
+            InstalledPackView(
+                id=one.id,
+                name=one.name,
+                version=one.version,
+                installed_at=one.installed_at,
+                waiting=one.waiting,
+                faces=one.faces,
+            )
+            for one in await service.installed_packs()
+        ]
+    )
+
+
+@router.delete("/faces/packs/{pack_id}", dependencies=[Depends(csrf_protect)])
+async def remove_pack(
+    pack_id: str,
+    service: Annotated[FaceService, Depends(_service)],
+    viewer: Annotated[Viewer, Depends(require_admin)],
+) -> PackRemovedView:
+    """Take out one file and only what it brought, with its line in History and an Undo there."""
+    removed = await service.remove_pack(pack_id, by=viewer.id)
+    if removed is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "that file is no longer here")
+    return PackRemovedView(
+        faces=removed.faces, waiting=removed.waiting, decision_id=removed.decision_id
+    )
 
 
 @router.get("/faces/fingerprints/offers")

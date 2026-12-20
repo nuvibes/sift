@@ -30,7 +30,6 @@ from sift.slices.library_roots.jobs import (
     SCAN,
     SCAN_COUNT,
     ArchiveSettled,
-    FolderSettled,
     queue_scan,
     register_handlers,
 )
@@ -115,7 +114,6 @@ __all__ = [
     "SERVICE",
     "WATCHER",
     "ArchiveSettled",
-    "FolderSettled",
     "LibraryService",
     "LibraryWatcher",
     "QuarantineQueue",

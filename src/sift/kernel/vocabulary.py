@@ -18,6 +18,7 @@ VIA_PRODUCED = "produced"
 VIA_ARCHIVE = "archive"
 #: Pictures' own metadata naming a site's account number; `enriched:metadata` finds them.
 VIA_METADATA = "metadata"
+#: Retired: a Photo Set created from a proposed shoot carries it still.
 VIA_SHOOT = "shoot"
 #: A swap with another install; its payload holds the other device's id, never an address.
 VIA_SWAP = "swap"

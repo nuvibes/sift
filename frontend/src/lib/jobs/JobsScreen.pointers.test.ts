@@ -94,7 +94,7 @@ describe("a download's row", () => {
 		// Run again reads the row's own state; Cancel reads what the row shows: a folded download
 		// that is done with a step running is worth cancelling, and the cancel walks the family on
 		// the server.
-		expect(markup).toContain('canRetry(job.state)');
+		expect(markup).toContain('canRetry(job.state, job.max_attempts)');
 		expect(markup).toContain('canCancel(state)');
 		expect(source).toContain('const state = $derived(shownState(job));');
 	});

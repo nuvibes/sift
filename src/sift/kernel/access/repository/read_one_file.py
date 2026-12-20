@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import time
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
@@ -191,14 +192,19 @@ class OneFileReads(RepositoryCore):
         rows = await self._db.fetch_all(_LOCATIONS_OF_ASSET, (asset_id,))
         return [location_from_row(row) for row in rows]
 
-    async def locate(self, viewer: Viewer, asset_id: str) -> Path | None:
+    async def locate(
+        self, viewer: Viewer, asset_id: str, *, listed: list[float] | None = None
+    ) -> Path | None:
         """The file to serve for an asset this viewer may have, or None: the scoped way from an
         asset to a path, so no slice needs the content store. The first present copy that can be
         read wins, so an archive that is gone or unreadable passes to the next copy; None is "not
-        allowed" and "nowhere to read it" alike."""
+        allowed" and "nowhere to read it" alike. `listed` is given the moment the copies were read,
+        before any path is checked."""
         if await self.open_asset(viewer, asset_id) is None:
             return None
         rows = await self._db.fetch_all(_LOCATIONS_OF_ASSET, (asset_id,))
+        if listed is not None:
+            listed.append(time.perf_counter())
         for row in rows:
             location = location_from_row(row)
             if location.status is LocationStatus.PRESENT:

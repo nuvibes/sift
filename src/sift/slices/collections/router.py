@@ -210,6 +210,10 @@ class CollectionsNarrowing:
         cover: Annotated[list[str] | None, Query()] = None,
         created: Annotated[list[str] | None, Query()] = None,
         sharing: Annotated[list[str] | None, Query()] = None,
+        # This viewer's own stars and heart, as on the file wall.
+        rating: Annotated[list[str] | None, Query()] = None,
+        fav: Annotated[list[str] | None, Query()] = None,
+        added: Annotated[list[str] | None, Query()] = None,
     ) -> None:
         self.picks: dict[str, list[str] | None] = {
             "mine": mine,
@@ -217,6 +221,9 @@ class CollectionsNarrowing:
             "cover": cover,
             "created": created,
             "sharing": sharing,
+            "rating": rating,
+            "fav": fav,
+            "added": added,
         }
 
     def of(self, viewer: Viewer) -> EntityNarrowing:
@@ -250,7 +257,7 @@ async def list_collections(
     """
     # Refused rather than quietly ignored. See the People wall for the whole of the reasoning.
     if sort not in ENTITY_SORT_KEYS:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"unknown sort {sort!r}")
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"unknown sort {sort!r}")
     narrowing = related_filter(
         person=person, tag=tag, site=site, photo_set=photo_set, song=song, asset=asset
     )
@@ -321,7 +328,7 @@ async def collection_facets(
     Declared before `/collections/{collection_id}`, which would otherwise read this as an id.
     """
     if not entity_askable("collection", facet, is_admin=viewer.is_admin, match=match):
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"unknown facet {facet!r}")
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"unknown facet {facet!r}")
     counted = await access.collection_facets(
         viewer,
         facet,
@@ -564,7 +571,7 @@ async def collection_items(
 ) -> CollectionContents:
     """A collection's contents, scoped, in `/assets` order with pins first; `q` filters it."""
     if sort is not None and sort not in SORT_KEYS:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"unknown sort {sort!r}")
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"unknown sort {sort!r}")
     await _require_collection(access, viewer, collection_id)
     by_meaning = meaning if meaning is not None else sort == SIMILARITY
     # Nothing asked costs no compile, which keeps the plain read exactly the read it was.

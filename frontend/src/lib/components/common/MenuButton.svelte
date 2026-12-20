@@ -33,7 +33,8 @@
 		CHOOSER_MENU,
 		WHOLE_MENU,
 		chooserSide,
-		rootLength
+		rootLength,
+		sheetCeiling
 	} from '$lib/components/common/menu-whole';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import { sheetPresses } from '$lib/components/common/menu-touch';
@@ -58,6 +59,8 @@
 		 * Where the menu and its flyouts are drawn: the filled box while a screen fills the window.
 		 */
 		portalTo?: Element | null;
+		/** At a phone's width, what the sheet leaves in view above it; its rows then scroll. */
+		under?: Element | null;
 		/** Whether the menu is open, for a row that opens it on a plain press. Bindable. */
 		open?: boolean;
 		/** Told on open and close, for a caller holding one menu open at a time. */
@@ -75,6 +78,7 @@
 		sideOffset = 0,
 		side,
 		portalTo = null,
+		under = null,
 		open = $bindable(false),
 		onOpenChange,
 		trigger,
@@ -110,9 +114,22 @@
 		});
 	}
 
+	let capped = $state<string | undefined>(undefined);
+
+	function capOfTheSheet(): string | undefined {
+		if (!under) return undefined;
+		const tall = sheetCeiling({
+			bottom: under.getBoundingClientRect().bottom,
+			window: window.innerHeight,
+			row: rootLength('--touch-target', 44)
+		});
+		return `max-block-size: ${tall}px; overflow-y: auto;`;
+	}
+
 	/* Every open and close goes through here, the sheet's stroke included. */
 	function changed(next: boolean): void {
 		if (next) placed = placeChooser();
+		if (next) capped = capOfTheSheet();
 		open = next;
 		sheet.reset();
 		closingMenu.changed(next);
@@ -152,6 +169,7 @@
 			<!-- At a phone's width the rows come up as a sheet; ContextMenu dresses it. -->
 			<DropdownMenu.ContentStatic
 				class="ui-menu menu-sheet"
+				style={capped}
 				aria-label={label}
 				onpointerdowncapture={sheet.down}
 				onpointerupcapture={sheet.up}

@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /* Open in Explorer: one file shown in its folder, selected. Never opened, never run. */
 
-import { ipcMain, session, shell } from 'electron';
+import { ipcMain, session, shell, type WebContents } from 'electron';
 
 import { reachedHere } from './assets';
 import { SHOW_FILE } from './channels';
 import { log } from './log';
+import { mayUseShare, shareOf, type ShareBook } from './shareask';
 import { askingFrame, isShareFromElsewhere, pressedHere, type ReachCheck } from './verbs';
 
 /** `elsewhere`: the file is on the other computer and no share of it reaches this one. `missing`:
@@ -48,7 +49,19 @@ async function reached(named: string | null): Promise<string | null> {
 	return reachedHere({ path: null, shared_path: named, filename: '', size_bytes: null });
 }
 
-export function registerShowFile(reachOf: ReachCheck): void {
+/** Whether somebody here has allowed, or now allows, the share this path is on. */
+async function allowedHere(
+	shares: ShareBook | null,
+	contents: WebContents,
+	origin: string,
+	named: string | null
+): Promise<boolean> {
+	const share = named === null ? null : shareOf(named);
+	if (shares === null || share === null) return false;
+	return mayUseShare(shares, contents, origin, share);
+}
+
+export function registerShowFile(reachOf: ReachCheck, shares: ShareBook | null = null): void {
 	ipcMain.handle(SHOW_FILE, async (event, assetId: unknown): Promise<ShowFileOutcome> => {
 		const frame = askingFrame(event, reachOf, SHOW_FILE);
 		if (frame === null || typeof assetId !== 'string' || assetId === '') return 'unavailable';
@@ -67,6 +80,8 @@ export function registerShowFile(reachOf: ReachCheck): void {
 		const shared = answered.shared_path;
 		const usable = shared !== null && isShareFromElsewhere(shared) ? shared : null;
 		if (remote && usable === null) return 'elsewhere';
+		/* A share a server elsewhere names is opened only once somebody here has said it may be. */
+		if (remote && !(await allowedHere(shares, event.sender, origin, usable))) return 'elsewhere';
 		const found = await reached(remote ? usable : (answered.path ?? usable));
 		if (found === null) {
 			log.info('show_file.not_found', { asset_id: assetId, remote });

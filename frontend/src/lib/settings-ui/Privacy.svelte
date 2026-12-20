@@ -10,6 +10,7 @@
 	import SettingRow from './SettingRow.svelte';
 	import { SettingsPanel } from './panel.svelte';
 	import FailedSignIns from './FailedSignIns.svelte';
+	import MasterKey from './MasterKey.svelte';
 	import NetworkSharing from './NetworkSharing.svelte';
 	import ServerFirewall from './ServerFirewall.svelte';
 	import ServerSharing from './ServerSharing.svelte';
@@ -188,6 +189,8 @@
 				/>
 			</SettingGroup>
 
+			<MasterKey />
+
 			<!-- Who can reach Sift at all: from outside at the public address, and on the home
 			     network, with what Windows lets through. -->
 			<SettingGroup id="privacy.reaching" heading={COPY.reaching.heading} help={COPY.reaching.help}>
@@ -325,6 +328,7 @@
 	bind:open={clearing}
 	title={COPY.yourHistory.clear.title}
 	consequence={COPY.yourHistory.clear.consequence}
+	more={COPY.yourHistory.clear.consequenceMore}
 	confirmLabel={COPY.yourHistory.clear.confirm}
 	onconfirm={() => void clearHistory()}
 />

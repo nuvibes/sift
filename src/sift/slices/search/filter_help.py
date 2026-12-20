@@ -129,6 +129,10 @@ FILTERS: tuple[FilterHelp, ...] = (
     # The label is the token written for reading (`_one_name`), so it stays "Songs" although the
     # page is Music: "Music" is already `music:`'s label, the Music field of a file.
     FilterHelp(Field.SONGS, "Songs", "A song from the Music page", "songs:blue"),
+    FilterHelp(Field.ARTISTS, "Artists", "An artist its song credits", 'artists:"tamsin rowe"'),
+    FilterHelp(
+        Field.USERNAMES, "Usernames", "A username it's filed under", "usernames:harbourlights"
+    ),
     FilterHelp(
         Field.LOOPS,
         "Loops",
@@ -225,7 +229,7 @@ FILTERS: tuple[FilterHelp, ...] = (
     # ("24 files couldn't have thumbnails generated and are left out"), and typeable.
     FilterHelp(
         Field.LEFT_OUT,
-        "Left out",
+        "Failed",
         "Files Generate or Identify couldn't make something for",
         "left_out:thumbnails",
     ),
@@ -247,6 +251,9 @@ FILTERS: tuple[FilterHelp, ...] = (
     FilterHelp(Field.BREASTS, "Breast type", "Natural or enhanced", "breasts:natural"),
     FilterHelp(Field.HEIGHT, "Height", "How tall someone in it is, in bands", "height:160-169"),
     FilterHelp(Field.AGE, "Age", "How old someone in it is", "age:27"),
+    FilterHelp(
+        Field.CAREER, "Career start", "The year someone in it started their career", "career:2015"
+    ),
     # The one of these that answers yes or no rather than naming a value, because the column behind
     # it is a flag. Said as what somebody is looking for (files a creator is in) rather than as
     # the state of a column.

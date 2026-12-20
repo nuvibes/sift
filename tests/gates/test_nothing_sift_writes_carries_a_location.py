@@ -246,7 +246,8 @@ def test_every_writer_that_lands_or_sends_a_file_calls_the_door() -> None:
         assert key in functions, f"{key} is gone: find what lands or sends files now"
         assert _mentions(functions[key], door), f"{key} no longer calls places.{door}"
     # The swap's strip reaches the door through its helper, and the only copy into a library
-    # folder is made by `import_file`, after the door.
+    # folder is made by `import_file`, after the door, through the one helper that first asks
+    # whether the folder may change.
     assert any(
         isinstance(node, ast.Name) and node.id == "_holds_a_place"
         for node in ast.walk(functions["slices/swap/transfer.py::strip"])
@@ -260,7 +261,21 @@ def test_every_writer_that_lands_or_sends_a_file_calls_the_door() -> None:
             for node in ast.walk(function)
         )
     }
-    assert callers == {"slices/capture/pipeline.py::import_file"}
+    assert callers == {"slices/capture/pipeline.py::_copied_in"}
+    copied_in = functions["slices/capture/pipeline.py::_copied_in"]
+    assert any(
+        isinstance(node, ast.Name) and node.id == "check_folder_may_change"
+        for node in ast.walk(copied_in)
+    ), "the copy into a library folder no longer asks whether the folder may change"
+    asks = {
+        key
+        for key, function in functions.items()
+        if key != "slices/capture/pipeline.py::_copied_in"
+        and any(
+            isinstance(node, ast.Name) and node.id == "_copied_in" for node in ast.walk(function)
+        )
+    }
+    assert asks == {"slices/capture/pipeline.py::import_file"}
 
 
 def test_only_keep_rewrites_a_file_where_it_lies() -> None:

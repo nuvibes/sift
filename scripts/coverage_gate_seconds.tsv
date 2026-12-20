@@ -41,7 +41,6 @@
 737	coverage: people slice gate
 157	coverage: collections slice gate
 169	coverage: photo sets slice gate
-25	coverage: shoots slice gate
 63	coverage: music slice gate
 98	coverage: songs gate
 143	coverage: swap slice gate

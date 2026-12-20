@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 import ipaddress
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from urllib.parse import urlsplit
 
 SESSION_COOKIE_NAME = "sift_session"
@@ -15,6 +15,17 @@ browser and the server have to agree on, and things that are neither sign-in nor
 it. The job feed reads it off a socket that never passes through a route, so it would otherwise
 have to reach into another feature for a string.
 """
+
+SECURE_SESSION_COOKIE_NAME = "__Host-" + SESSION_COOKIE_NAME
+"""Its name over HTTPS: a browser keeps a cookie so named only from this very host, sent securely,
+so no other host of the same domain can plant one."""
+
+
+def session_token_in(cookies: Mapping[str, str]) -> str | None:
+    """The session a request carries. The HTTPS name first, so a cookie planted under the plain
+    name never stands in for it; the plain one is what home use and an older sign-in carry."""
+    return cookies.get(SECURE_SESSION_COOKIE_NAME) or cookies.get(SESSION_COOKIE_NAME) or None
+
 
 CSRF_HEADER_NAME = "x-csrf-token"
 """The header a state-changing request carries its CSRF token in.

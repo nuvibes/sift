@@ -46,7 +46,7 @@ export const COPY = {
 		/* The same sentence a stash-box's locked key says, because it is the same state for the
 		   same reason: the key is sealed under a password the server forgets on restart. */
 		lockedSays:
-			'This key is locked because Sift restarted. Enter your password in Unlock at the top of this page to use it again. Nothing was lost.',
+			'This key is locked because Sift restarted, and nothing was lost. Enter your password in Unlock at the top of this page to use it again.',
 		/* The key stops existing on the server (its sealed copy is deleted), so Delete. */
 		delete: 'Delete key'
 	},

@@ -6,6 +6,7 @@ import { flushSync, mount, unmount } from 'svelte';
 import FolderExplorer from './FolderExplorer.svelte';
 import { session, type Viewer } from '$lib/shell/session.svelte';
 import { libraryChanges } from '$lib/library/changes.svelte';
+import { swapMode } from '$lib/swap/mode.svelte';
 
 let host: HTMLElement;
 let mounted: Record<string, unknown> | null = null;
@@ -109,6 +110,34 @@ describe('the folder explorer', () => {
 			expect(kids).toEqual(['art', 'foot']);
 		}
 		expect(host.querySelector('.foot .marks')).not.toBeNull();
+	});
+
+	/* The newest file under each folder walks its files: only an order by time asks for it. */
+	it('asks when the newest file was imported only for an order by time', async () => {
+		const facts = (mock: ReturnType<typeof serving>) =>
+			mock.mock.calls
+				.map(([url]) => new URL(String(url), 'http://sift.test'))
+				.filter((url) => url.pathname.endsWith('/library/folders/facts'));
+		for (const [sort, newest] of [
+			['largest', null],
+			['smallest', null],
+			['newest', 'true'],
+			['oldest', 'true']
+		] as const) {
+			const mock = serving();
+			mounted = mount(FolderExplorer, { target: host, props: { here: 'top-1', sort } });
+			await settle();
+			const asked = facts(mock);
+			expect(asked.length, sort).toBe(1);
+			expect(asked[0].searchParams.get('newest'), sort).toBe(newest);
+			expect(asked[0].searchParams.get('parent'), sort).toBe('top-1');
+			void unmount(mounted);
+			mounted = null;
+		}
+		const named = serving();
+		mounted = mount(FolderExplorer, { target: host, props: { here: 'top-1', sort: 'name_az' } });
+		await settle();
+		expect(facts(named)).toEqual([]);
 	});
 
 	it("asks for each folder's cover without a count of the files under it", async () => {
@@ -350,10 +379,9 @@ describe("a folder's own menu", () => {
 		);
 	});
 
-	/* Who sees it, the rows every folder menu draws (`folderVerbs`): Visibility opens the same
-	 * report the entity pages open, asked about THIS folder. */
-	it('offers Hide, Share and Visibility, and Visibility opens the report on this folder', async () => {
-		const asked = serving();
+	/* Who sees it, the rows every folder menu draws (`folderVerbs`), and never a report row. */
+	it('offers Hide and Share, and no Visibility', async () => {
+		serving();
 		mounted = mount(FolderExplorer, { target: host, props: { here: 'top-1' } });
 		await settle();
 
@@ -364,37 +392,75 @@ describe("a folder's own menu", () => {
 			.at(-1)
 			?.querySelector('button')
 			?.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: 40, clientY: 40 }));
-		await vi.waitFor(() => expect(rows()).toContain('Visibility'), { timeout: 5000 });
-		// The folder's own menu is the last opened: the ground's menu behind it has its own Visibility.
+		await vi.waitFor(() => expect(rows()).toContain('Share'), { timeout: 5000 });
 		const menu = [...document.querySelectorAll('[role="menu"]')].at(-1)!;
 		const order = [...menu.querySelectorAll('[role="menuitem"]')]
 			.map(words)
 			.filter((row) => ['Hide', 'Share', 'Visibility'].includes(row));
-		expect(order).toEqual(['Hide', 'Share', 'Visibility']);
+		expect(order).toEqual(['Hide', 'Share']);
+	});
 
-		const visibility = [...menu.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
-			(row) => words(row) === 'Visibility'
-		) as HTMLElement;
-		visibility.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
-		visibility.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, button: 0 }));
-		visibility.click();
+	function openMenuOn(name: string) {
+		const triggers = [...host.querySelectorAll('[data-context-menu-trigger]')].filter((one) =>
+			one.textContent?.includes(name)
+		);
+		triggers
+			.at(-1)
+			?.querySelector('button')
+			?.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: 40, clientY: 40 }));
+	}
+
+	/* Every row a folder means, from the one builder the walls use: the delete last and alone. */
+	it("draws a folder's own rows through the walls' menu builder", async () => {
+		serving();
+		mounted = mount(FolderExplorer, { target: host, props: { here: 'top-1' } });
+		await settle();
+
+		openMenuOn('Holidays');
+		await vi.waitFor(() => expect(rows()).toContain('Rename'), { timeout: 5000 });
+		const menu = [...document.querySelectorAll('[role="menu"]')].at(-1)!;
+		const said = [...menu.querySelectorAll('[role="menuitem"]')].map(words);
+		expect(said).toContain('Properties');
+		for (const row of ['Auto-enrich this folder', 'Scan this folder', 'Rename', 'Move to\u2026']) {
+			expect(said).toContain(row);
+		}
+		expect(said.at(-1)).toBe('Delete');
+	});
+
+	/* Two folders picked as every wall picks; a picked row's menu is the picked folders' rows. */
+	it('picks folders with a modifier click and offers the rows for all of them', async () => {
+		serving();
+		mounted = mount(FolderExplorer, { target: host, props: { here: 'top-1' } });
+		await settle();
+
+		for (const name of ['Holidays', 'Archive']) {
+			const tile = [...host.querySelectorAll<HTMLElement>('[data-tile-id]')].find((one) =>
+				one.textContent?.includes(name)
+			)!;
+			tile.dispatchEvent(
+				new MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey: true })
+			);
+			flushSync();
+		}
+		expect(host.querySelectorAll('[data-tile-id][aria-pressed="true"]')).toHaveLength(2);
+		expect(location.pathname).not.toContain('inner-');
+
+		openMenuOn('Archive');
+		await vi.waitFor(() => expect(rows()).toContain('Scan now'), { timeout: 5000 });
+		const menu = [...document.querySelectorAll('[role="menu"]')].at(-1)!;
+		const picked = [...menu.querySelectorAll('[role="menuitem"]')].map(words);
+		expect(picked).toContain('Auto-enrich');
+		expect(picked).not.toContain('Rename');
+		expect(picked).not.toContain('Properties');
+
+		/* Offered in a swap together: swap mode opens with both folders picked. */
+		const offer = [...menu.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
+			(row) => words(row) === 'Offer in a swap'
+		)!;
+		offer.click();
 		flushSync();
-
-		await vi.waitFor(
-			() => {
-				const reach = asked.mock.calls
-					.map(([url]) => new URL(String(url), 'http://sift.test'))
-					.find((url) => url.pathname.endsWith('/sharing/reach'));
-				expect(reach?.searchParams.get('object_type')).toBe('folder');
-				expect(reach?.searchParams.get('object_id')).toBe('inner-1');
-			},
-			{ timeout: 3000 }
-		);
-		await vi.waitFor(
-			() => expect(document.querySelector('[role="dialog"]')?.textContent).toContain('Holidays'),
-			{
-				timeout: 3000
-			}
-		);
+		expect(swapMode.on).toBe(true);
+		expect(swapMode.has('folder', 'inner-1') && swapMode.has('folder', 'inner-2')).toBe(true);
+		swapMode.leave();
 	});
 });

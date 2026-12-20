@@ -79,7 +79,7 @@
 		onprevious?: () => void;
 		/** Put this view away, however it is being shown: a stroke down the picture on a phone. */
 		onclose?: () => void;
-		/** Where a clip goes when it plays to its end and "Play through" is on. Skips stills. */
+		/** Where a clip goes when it plays to its end and "Repeat all" is on. Skips stills. */
 		onplayedthrough?: () => void;
 		/** Whether the run brought this file up rather than a press: only then does a picture rest. */
 		reachedByRun?: boolean;
@@ -606,8 +606,6 @@
 				{@const share = verbs.named('share', on, file.id)}
 				{@const hide = verbs.named('hide', on, file.id)}
 				{@const move = verbs.named('move', on, file.id)}
-				<!-- Who else can see this file, beside Share: one sets it, the other reads it back. -->
-				{@const reach = verbs.named('visibility', on, file.id)}
 				<!-- Add to, off the same builder the right-click menu grows it from (`bar-and-menu.test.ts`). -->
 				{@const all = verbs.menu(on, file.id)}
 				{@const addTo = all.find((one) => one.id === 'add')}
@@ -618,7 +616,7 @@
 					...places,
 					...(loose && !places.some((one) => one.id === loose.id) ? [loose] : [])
 				]}
-				{@const listed = [save, share, reach, hide, move].filter((one) => one !== undefined)}
+				{@const listed = [save, share, hide, move].filter((one) => one !== undefined)}
 				<!-- Edit, Create GIF and Compress, off the one table the tile's menu reads. -->
 				{@const changing = all.filter((one) => ['edit', 'gif', 'compress'].includes(one.id))}
 				<!-- Auto-enrich, Enrich and Don't enrich: the rows the tile's menu grows from the same

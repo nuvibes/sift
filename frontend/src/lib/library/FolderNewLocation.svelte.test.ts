@@ -4,11 +4,22 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 
 const post = vi.fn();
+/* The app's own folder dialog, offered in the folder sheet. */
+const chooseFolder = vi.fn();
 
 vi.mock('$lib/api/client', async (importOriginal) => ({
 	...(await importOriginal<typeof import('$lib/api/client')>()),
 	api: {
-		get: vi.fn(),
+		get: vi.fn(async () => ({
+			entries: [],
+			breadcrumb: [],
+			path: '',
+			file_count: 0,
+			nothing_granted: false,
+			writable: false,
+			read_only_mount: false,
+			files: []
+		})),
 		post: (path: string, options?: unknown) => post(path, options),
 		put: vi.fn(),
 		del: vi.fn()
@@ -26,6 +37,7 @@ beforeEach(() => {
 	host = document.createElement('div');
 	document.body.appendChild(host);
 	post.mockReset();
+	(window as { sift?: unknown }).sift = { chooseFolder };
 	started = vi.fn<() => void>();
 	instance = mount(FolderNewLocation, {
 		target: host,
@@ -39,14 +51,30 @@ afterEach(() => {
 	instance = null;
 	host.remove();
 	document.body.innerHTML = '';
+	delete (window as { sift?: unknown }).sift;
 });
 
+const pressOf = (words: string) =>
+	[...document.querySelectorAll<HTMLButtonElement>('button')].find((one) =>
+		one.textContent?.includes(words)
+	);
+
+/** Choose the place in the one folder sheet, through the app's own dialog, then change it. */
 async function submit(place: string): Promise<void> {
-	const input = document.querySelector<HTMLInputElement>('.folder-new-location input');
-	expect(input).not.toBeNull();
-	input!.value = place;
-	input!.dispatchEvent(new Event('input', { bubbles: true }));
-	flushSync();
+	expect(document.querySelector('.folder-new-location input'), 'no path is typed').toBeNull();
+	chooseFolder.mockResolvedValue(place);
+	pressOf(NEW_LOCATION_COPY.choose)!.click();
+	await vi.waitFor(() => {
+		flushSync();
+		expect(pressOf('Choose in Explorer')).toBeDefined();
+	});
+	pressOf('Choose in Explorer')!.click();
+	await vi.waitFor(() => {
+		flushSync();
+		expect(document.querySelector('.folder-new-location .chosen')?.textContent).toContain(
+			place.trim().split('\\').at(-1)
+		);
+	});
 	document.querySelector<HTMLFormElement>('.folder-new-location form')!.requestSubmit();
 	await tick();
 	await Promise.resolve();

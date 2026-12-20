@@ -258,3 +258,15 @@ def test_every_write_a_kept_list_stands_on_drops_it(
         expected = {library.shared, library.private}
     assert _found(client, "zqxv") == expected
     assert len(matched) > before and set(matched) == {guest}
+
+
+async def test_a_filter_no_list_stands_for_is_asked_once() -> None:
+    asked = []
+
+    async def none() -> None:
+        asked.append(1)
+
+    lists = browse._WordLists()
+    assert await lists.get("key", "mark", none) is None
+    assert await lists.get("key", "mark", none) is None
+    assert asked == [1]

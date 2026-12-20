@@ -51,20 +51,20 @@ describe('the echo of a key that changed something', () => {
 	it('says nothing about the state it was drawn in', () => {
 		// A player opening on "play through" has not just been set to play through. A badge over
 		// every file as it opens is chrome.
-		put({ icon: 'repeat', label: 'Play through', press: 0 });
+		put({ icon: 'repeat', label: 'Repeat all', press: 0 });
 
 		expect(badge()).toBeNull();
 	});
 
 	it('shows the state a press left behind, named for a screen reader', () => {
-		const showing = put({ icon: 'repeat', label: 'Play through', press: 0 });
+		const showing = put({ icon: 'repeat', label: 'Repeat all', press: 0 });
 
 		showing.icon = 'repeat_one';
-		showing.label = 'Repeat this';
+		showing.label = 'Repeat one';
 		showing.press = 1;
 		flushSync();
 
-		expect(badge()?.getAttribute('aria-label')).toBe('Repeat this');
+		expect(badge()?.getAttribute('aria-label')).toBe('Repeat one');
 	});
 
 	/*
@@ -72,10 +72,10 @@ describe('the echo of a key that changed something', () => {
 	 * drawer's button is under the pointer and lit, and needs no badge in the far corner.
 	 */
 	it('stays quiet when the state changes with no press behind it', () => {
-		const showing = put({ icon: 'repeat', label: 'Play through', press: 3 });
+		const showing = put({ icon: 'repeat', label: 'Repeat all', press: 3 });
 
 		showing.icon = 'repeat_one';
-		showing.label = 'Repeat this';
+		showing.label = 'Repeat one';
 		flushSync();
 
 		expect(badge()).toBeNull();
@@ -85,12 +85,12 @@ describe('the echo of a key that changed something', () => {
 	   happened" is the report somebody pressing a key in the dark is owed. A count is what can say
 	   it; a state watched from in here never could. */
 	it('echoes a press that changed nothing', () => {
-		const showing = put({ icon: 'repeat', label: 'Play through', press: 1 });
+		const showing = put({ icon: 'repeat', label: 'Repeat all', press: 1 });
 
 		showing.press = 2;
 		flushSync();
 
-		expect(badge()?.getAttribute('aria-label')).toBe('Play through');
+		expect(badge()?.getAttribute('aria-label')).toBe('Repeat all');
 	});
 
 	/*
@@ -112,7 +112,7 @@ describe('the echo of a key that changed something', () => {
 	});
 
 	it('is a glyph and nothing else when there is no number worth saying', () => {
-		const showing = put({ icon: 'repeat', label: 'Play through', press: 0 });
+		const showing = put({ icon: 'repeat', label: 'Repeat all', press: 0 });
 
 		showing.press = 1;
 		flushSync();
@@ -126,8 +126,8 @@ describe('the echo of a key that changed something', () => {
 		   animation frames rather than by the clock, so a faked clock takes the hold away and then
 		   leaves the element standing mid-fade for ever, which reads as a badge that never goes. */
 		vi.useRealTimers();
-		const showing = put({ icon: 'repeat', label: 'Play through', press: 0 });
-		showing.label = 'Repeat this';
+		const showing = put({ icon: 'repeat', label: 'Repeat all', press: 0 });
+		showing.label = 'Repeat one';
 		showing.icon = 'repeat_one';
 		showing.press = 1;
 		flushSync();
@@ -146,7 +146,7 @@ describe('the echo of a key that changed something', () => {
 		/* "Stop at the end" is the repeat arrows NOT lit, which is the rule the control in the
 		   drawer already follows, so without this the badge would say the same thing for two
 		   different answers. */
-		const showing = put({ icon: 'repeat', label: 'Play through', press: 0 });
+		const showing = put({ icon: 'repeat', label: 'Repeat all', press: 0 });
 
 		showing.label = 'Stop at the end';
 		showing.muted = true;

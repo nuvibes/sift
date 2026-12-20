@@ -3,11 +3,10 @@
 
 from __future__ import annotations
 
-import time
-
 import pytest
 
 from sift.slices.stash_boxes.reading import creator_studio, network_name, without_network_word
+from sift.testing.linear import LINEAR_PASSES, passes_over
 
 pytestmark = [pytest.mark.unit]
 
@@ -60,8 +59,9 @@ def test_a_creator_studio_is_split_at_its_one_pair_of_brackets(
     ],
 )
 def test_a_name_built_to_be_slow_is_read_in_well_under_a_second(name: str) -> None:
-    started = time.perf_counter()
-    creator_studio(name)
-    network_name(name)
-    without_network_word(name, bracketed=False)
-    assert time.perf_counter() - started < 0.5
+    def read(text: str) -> None:
+        creator_studio(text)
+        network_name(text)
+        without_network_word(text, bracketed=False)
+
+    assert passes_over(read, name) < LINEAR_PASSES

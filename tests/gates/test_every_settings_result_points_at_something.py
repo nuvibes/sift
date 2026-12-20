@@ -29,6 +29,8 @@ PANES = CLIENT / "lib" / "settings-ui"
 DECLARED_KEY = re.compile(r"^\t\tkey: '([^']+)',$", re.M)
 #: `id="some.key"` in markup or passed to a component, which `getElementById` finds alike.
 WRITTEN_ID = re.compile(r"""\bid=["']([A-Za-z][\w.\-]*)["']""")
+#: `entry={{ key: 'some.key',`: a row handed its setting whole, which draws `id={entry.key}`.
+ENTRY_ID = re.compile(r"""\bentry=\{\{\s*key:\s*'([A-Za-z][\w.\-]*)'""")
 
 
 def _declared() -> dict[str, str]:
@@ -44,7 +46,9 @@ def _written() -> set[str]:
     """Every id written anywhere in the client's markup."""
     ids: set[str] = set()
     for path in CLIENT.rglob("*.svelte"):
-        ids.update(WRITTEN_ID.findall(path.read_text(encoding="utf-8")))
+        source = path.read_text(encoding="utf-8")
+        ids.update(WRITTEN_ID.findall(source))
+        ids.update(ENTRY_ID.findall(source))
     return ids
 
 
@@ -131,7 +135,9 @@ def _pane_ids() -> dict[str, set[str]]:
         start = _resolve_import(SETTINGS_PANE, spec) if spec else None
         written: set[str] = set()
         for path in _closure(start) if start else set():
-            written.update(WRITTEN_ID.findall(path.read_text(encoding="utf-8")))
+            source = path.read_text(encoding="utf-8")
+            written.update(WRITTEN_ID.findall(source))
+            written.update(ENTRY_ID.findall(source))
         ids[section] = written
     return ids
 
@@ -208,6 +214,9 @@ def test_the_patterns_find_what_they_are_aimed_at() -> None:
     assert DECLARED_KEY.findall("\t\tkey: 'sites.logins',") == ["sites.logins"]
     assert set(WRITTEN_ID.findall('<h2 id="sites.logins">Logins</h2>')) == {"sites.logins"}
     assert set(WRITTEN_ID.findall("<SettingGroup id='users.guests' />")) == {"users.guests"}
+    assert ENTRY_ID.findall("<FolderChoice\n\tentry={{\n\t\tkey: 'general.where',") == [
+        "general.where"
+    ]
     assert WRITTEN_ID.findall('<div class="row">') == []
     assert BARE_OPEN.findall("onclick={() => openSettings('tasks')}") == ["tasks"]
     assert BARE_OPEN.findall("openSettings('tasks', 'quarantine.keep_days')") == []

@@ -18,11 +18,16 @@ from sift.kernel import wiring
 from sift.kernel.access import (
     Repository,
     Viewer,
+    merging,
 )
+from sift.kernel.db import Database
+from sift.kernel.jobs import JobQueue
 from sift.kernel.ledger import Actor
 from sift.kernel.seams import ReindexSeam
 from sift.slices.auth import csrf_protect, require_admin
+from sift.slices.people import merge_paged, merge_task
 from sift.slices.people.merge import merge_many, weigh_many
+from sift.slices.people.merge_paged import PERSON, SITE
 from sift.slices.people.models import (
     MergeSeveral,
     MergeSeveralSites,
@@ -38,6 +43,18 @@ from sift.slices.people.site_merge import weigh_many as weigh_sites
 
 router = APIRouter(tags=["people"])
 
+#: The most files a merge of Sites moves while its press waits: a Site's file costs about three
+#: times a person's, since its network is counted with it.
+MOST_SITE_FILES_WHILE_WAITING = 40
+
+
+async def _free_to_merge(database: Database, queue: JobQueue, kind: str, ids: list[str]) -> None:
+    """Refuse a merge that names either side of one under way, and see that one has its task."""
+    if await merging.touching(database, kind, ids):
+        await merge_task.resume(queue, database)
+        raise HTTPException(status.HTTP_409_CONFLICT, merging.STILL_MERGING)
+
+
 # --- two people who turn out to be one --------------------------------------------------------
 
 
@@ -48,9 +65,11 @@ async def merge_several(
     service: Annotated[PeopleService, Depends(_service)],
     access: Annotated[Repository, Depends(wiring.access)],
     reindexer: Annotated[ReindexSeam, Depends(wiring.reindexer)],
+    queue: Annotated[JobQueue, Depends(wiring.queue)],
     viewer: Annotated[Viewer, Depends(require_admin)],
 ) -> MergeWeighed:
-    """Fold several people into one, in a single transaction.
+    """Fold several people into one: a small merge in a single transaction, a large one begun
+    here and carried out by a task, whose id comes back.
 
     **This cannot be taken back, and that is exactly why it is one call.**
     """
@@ -60,13 +79,19 @@ async def merge_several(
         raise HTTPException(status.HTTP_409_CONFLICT, "that's the same person")
     for one in going:
         await _require_person(service, viewer, one)
-    weighed = await merge_many(
-        wiring.part_of(request, wiring.DATABASE),
-        access,
-        losing=going,
-        keeping=body.into,
-        actor=Actor.user(viewer.id),
-    )
+    database = wiring.part_of(request, wiring.DATABASE)
+    await _free_to_merge(database, queue, PERSON, [body.into, *going])
+    actor = Actor.user(viewer.id)
+    rows = sum([await merge_paged.rows_of(database, PERSON, one) for one in going])
+    if rows > merge_paged.MOST_WHILE_WAITING:
+        begun = await merge_paged.begin_people(
+            database, access, losing=going, keeping=body.into, actor=actor
+        )
+        if begun is None:  # pragma: no cover (every id was resolved a line ago)
+            raise _missing()
+        job_id = await merge_task.start(queue, PERSON, body.into, actor_id=viewer.id)
+        return MergeWeighed(**asdict(begun), job_id=job_id)
+    weighed = await merge_many(database, access, losing=going, keeping=body.into, actor=actor)
     if weighed is None:  # pragma: no cover (every id was resolved a line ago)
         raise _missing()
     # A file's indexed names come from its `asset_people` rows only. The merge moves every row of
@@ -141,9 +166,11 @@ async def merge_several_sites(
     service: Annotated[PeopleService, Depends(_service)],
     access: Annotated[Repository, Depends(wiring.access)],
     reindexer: Annotated[ReindexSeam, Depends(wiring.reindexer)],
+    queue: Annotated[JobQueue, Depends(wiring.queue)],
     viewer: Annotated[Viewer, Depends(require_admin)],
 ) -> MergeWeighed:
-    """Fold several sites into one, in a single transaction.
+    """Fold several sites into one: a small merge in a single transaction, a large one begun here
+    and carried out by a task, whose id comes back.
 
     **This cannot be taken back, and that is exactly why it is one call.**
     """
@@ -151,14 +178,21 @@ async def merge_several_sites(
     going = _sites_going(body)
     for one in going:
         await _require_site(access, viewer, one)
+    database = wiring.part_of(request, wiring.DATABASE)
+    await _free_to_merge(database, queue, SITE, [body.into, *going])
+    actor = Actor.user(viewer.id)
+    before = await weigh_sites(database, losing=going, keeping=body.into)
+    large = before is not None and before.files > MOST_SITE_FILES_WHILE_WAITING
     try:
-        weighed = await merge_sites(
-            wiring.part_of(request, wiring.DATABASE),
-            access,
-            losing=going,
-            keeping=body.into,
-            actor=Actor.user(viewer.id),
-        )
+        if large:
+            begun = await merge_paged.begin_sites(
+                database, access, losing=going, keeping=body.into, actor=actor
+            )
+            if begun is None:  # pragma: no cover (every id was resolved a line ago)
+                raise _missing()
+            job_id = await merge_task.start(queue, SITE, body.into, actor_id=viewer.id)
+            return MergeWeighed(**asdict(begun), job_id=job_id)
+        weighed = await merge_sites(database, access, losing=going, keeping=body.into, actor=actor)
     except BothHaveALogin as both:
         raise HTTPException(
             status.HTTP_409_CONFLICT,

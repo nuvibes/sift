@@ -39,13 +39,13 @@ function presses(): string[] {
 
 it('stands Repeat left of Previous and Shuffle right of Next, Play between', () => {
 	draw({ onplay: () => {}, onback: () => {}, onforward: () => {} });
-	expect(presses()).toEqual(['Play through', 'Previous', 'Play', 'Next', 'Shuffle']);
+	expect(presses()).toEqual(['Repeat all', 'Previous', 'Play', 'Next', 'Shuffle']);
 });
 
 it('draws a step with no handler dimmed, with its reason or the default words', () => {
 	draw({ onplay: () => {}, backWhy: 'Nothing to go back to', onforward: () => {} });
 	expect(presses()).toEqual([
-		'Play through',
+		'Repeat all',
 		'Nothing to go back to (dimmed)',
 		'Play',
 		'Next',
@@ -56,7 +56,7 @@ it('draws a step with no handler dimmed, with its reason or the default words', 
 
 	draw({ onplay: () => {} });
 	expect(presses(), 'a list of one keeps all five').toEqual([
-		'Play through',
+		'Repeat all',
 		'Nothing before this (dimmed)',
 		'Play',
 		'Nothing after this (dimmed)',
@@ -108,5 +108,5 @@ it('draws Play alone on the docked strip, and no step pair where a swipe steps',
 	host.remove();
 
 	draw({ onplay: () => {}, onback: () => {}, onforward: () => {}, steps: false });
-	expect(presses()).toEqual(['Play through', 'Play', 'Shuffle']);
+	expect(presses()).toEqual(['Repeat all', 'Play', 'Shuffle']);
 });

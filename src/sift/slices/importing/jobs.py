@@ -122,7 +122,7 @@ async def build(
         return
 
     # A machine never measured asks for the benchmark first and queues this page again behind it.
-    if first and not context.payload.get(MEASURED_FIRST) and not await products.machine.measured():
+    if first and not context.payload.get(MEASURED_FIRST) and not await products.machine.answered():
         await products.machine.measure()
         await context.enqueue_child(
             run_type, {**context.payload, MEASURED_FIRST: True}, priority=context.job.priority

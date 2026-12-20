@@ -103,7 +103,7 @@ async def hls_segment(
     index = _segment_index(segment, asset)
 
     try:
-        produced = await player.segment(asset, index=index, plan=plan)
+        produced = await player.segment(asset, index=index, plan=plan, who=viewer.id)
     except SegmentUnavailable as error:
         log.warning("player.segment_unavailable", asset_id=asset_id, index=index, error=str(error))
         # 503, not 404: a failed build must not look like a refusal.

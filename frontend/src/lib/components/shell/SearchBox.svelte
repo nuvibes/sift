@@ -22,6 +22,7 @@
 	import { screenBar } from './screen-bar.svelte';
 	import SearchSuggestions from '$lib/components/shell/SearchSuggestions.svelte';
 	import { leaves as leavesFor, pageFor, placeOf } from './search-places';
+	import { SMART_SEARCH_HINT } from '$lib/tips/hints';
 	import { matches, shortcut } from '$lib/shell/shortcuts';
 	import {
 		chipPrefixLength,
@@ -260,6 +261,7 @@
 			label: 'Search by what things look like',
 			icon: 'auto_awesome',
 			wave: true,
+			hint: SMART_SEARCH_HINT,
 			shortcut: 'search.byMeaning'
 		},
 		{ id: 'words', label: 'Search for the words', icon: 'search', shortcut: 'search.forWords' }
@@ -643,13 +645,23 @@
 	onDestroy(() => searchBox.teardown());
 </script>
 
-<div class="wrap" class:roomy={exclusive}>
+<!-- Focus that moves to something outside the box and its list puts the list away: Tab, as a
+     press does. Focus that goes nowhere (the window losing it) leaves it. -->
+<div
+	class="wrap"
+	class:roomy={exclusive}
+	onfocusout={(event) => {
+		const to = event.relatedTarget;
+		if (to instanceof Node && !event.currentTarget.contains(to)) searchBox.dismiss();
+	}}
+>
 	<!-- `focusin`/`focusout` on the whole field: pressing a suggestion moves focus to its row, and the
 	     hint is about whether the box is in use. -->
 	<form
 		class="search"
 		onsubmit={submit}
 		role="search"
+		data-tip="search"
 		onfocusin={() => (focused = true)}
 		onfocusout={(event) => {
 			const to = event.relatedTarget as Node | null;

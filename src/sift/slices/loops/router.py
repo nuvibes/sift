@@ -152,7 +152,7 @@ async def list_loops(
     """One page of the loops this viewer may see; `asset_id`, `person`, `tag`, `site`, `collection`
     narrow it, `from` starts the page at a mark, `called` searches mark and file names."""
     if sort not in ENTITY_SORT_KEYS:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"unknown sort {sort!r}")
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"unknown sort {sort!r}")
     narrowing = await _narrowing(
         request, engine, viewer, person=person, site=site, collection=collection
     )
@@ -221,7 +221,7 @@ async def create_loop(
             duration_ms=asset.duration_ms,
         )
     except Refused as refused:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(refused)) from refused
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(refused)) from refused
     visible = await access.visible_loop(viewer, loop.id)
     if visible is None:
         raise _missing()  # pragma: no cover (the file resolved a moment ago)

@@ -41,3 +41,15 @@ export function rootLength(name: string, fallback: number): number {
 	const value = said.endsWith('px') ? parseFloat(said) : NaN;
 	return Number.isFinite(value) ? value : fallback;
 }
+
+/** Rows a capped sheet always shows under its head, however little room is left. */
+const SHEET_FLOOR_ROWS = 2;
+
+/**
+ * How tall a phone's sheet may be so what it was opened from stays in view above it: the room
+ * under `bottom`, never less than its head and two rows. Pixels.
+ */
+export function sheetCeiling(room: { bottom: number; window: number; row: number }): number {
+	const floor = room.row * (SHEET_FLOOR_ROWS + 1);
+	return Math.max(Math.floor(room.window - room.bottom), floor);
+}

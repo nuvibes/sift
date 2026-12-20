@@ -8,7 +8,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
-from sift.kernel.access.viewer import ConcealerType, Effect, ObjectType, Role, Viewer
+from sift.kernel.access.viewer import ConcealerType, Effect, ObjectType, Viewer
 from sift.kernel.content import (
     Asset,
     DerivativeKind,
@@ -60,37 +60,6 @@ class GrantSource:
     source_type: ObjectType
     source_id: str | None
     source_name: str | None
-
-
-@dataclass(frozen=True, slots=True)
-class Reaches:
-    """One user, and whether they can see the thing asked about, read from the stored verdict."""
-
-    user_id: str
-    username: str
-    role: Role
-    disabled: bool
-    sees: bool
-
-
-@dataclass(frozen=True, slots=True)
-class ReachReason:
-    """One reason a page of files under an entity is reachable, and how many of the page's files it
-    explains."""
-
-    source_type: ObjectType
-    source_id: str | None
-    source_name: str | None
-    files: int
-
-
-@dataclass(frozen=True, slots=True)
-class ReachThroughFiles:
-    """The reasons, with how many files the page held and whether that was all of them."""
-
-    reasons: tuple[ReachReason, ...]
-    files: int
-    complete: bool
 
 
 @dataclass(frozen=True, slots=True)
@@ -318,10 +287,19 @@ class FolderContents:
     files: int
     bytes: int
     folders: int
-    #: When the latest file under it arrived, or None.
-    newest_at: int | None
     #: The copies present on disk under it: what deleting it removes.
     copies_on_disk: int = 0
+
+
+@dataclass(frozen=True, slots=True)
+class FolderFacts:
+    """What an order of folders reads of one: its files and bytes, and when the newest file under
+    it was imported where an order by time asked (None for an empty folder, or not asked)."""
+
+    folder_id: str
+    files: int
+    bytes: int
+    newest_at: int | None = None
 
 
 @dataclass(frozen=True, slots=True)

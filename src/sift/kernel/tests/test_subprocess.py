@@ -8,6 +8,7 @@ kill, the exit code) are exercised for real rather than mocked.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import os
 import sys
 import threading
@@ -23,6 +24,7 @@ import pytest
 from sift.kernel import subprocess as sp
 from sift.kernel import subprocess_jobs
 from sift.kernel import subprocess_priority as tool_priority
+from sift.testing.eventually import EVENTUALLY_SECONDS
 from sift.testing.tools import ON_WINDOWS, REAL_PYTHON
 
 
@@ -36,15 +38,24 @@ async def test_small_output_is_returned_whole() -> None:
     assert result.stderr == b"lo"
 
 
-async def test_stdout_is_capped(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A tool that writes far more than the cap does not fill memory: the capture is bounded and the
-    rest is read and discarded so the tool still finishes rather than blocking on a full pipe."""
+async def test_an_answer_past_the_cap_is_an_error_never_a_shorter_answer(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Memory stays bounded and the rest is drained so the tool finishes, but what was kept is not
+    the answer, so the caller is told rather than handed the first part of it."""
+    monkeypatch.setattr(sp, "_MAX_OUTPUT_BYTES", 8)
+    with pytest.raises(sp.OutputTooLong):
+        await sp.run(
+            [sys.executable, "-c", "import sys; sys.stdout.write('x' * 1_000_000)"], time_limit=10
+        )
+
+
+async def test_an_answer_of_exactly_the_cap_is_whole(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(sp, "_MAX_OUTPUT_BYTES", 8)
     result = await sp.run(
-        [sys.executable, "-c", "import sys; sys.stdout.write('x' * 1_000_000)"], time_limit=10
+        [sys.executable, "-c", "import sys; sys.stdout.write('x' * 8)"], time_limit=10
     )
-    assert result.returncode == 0
-    assert result.stdout == b"x" * 8  # held to the cap, not the megabyte written
+    assert result.stdout == b"x" * 8
 
 
 async def test_stderr_is_capped(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -72,6 +83,33 @@ async def test_a_tool_that_will_not_start_raises() -> None:
 async def test_a_tool_that_overruns_is_stopped() -> None:
     with pytest.raises(sp.SubprocessError, match="too long"):
         await sp.run([sys.executable, "-c", "import time; time.sleep(30)"], time_limit=0.3)
+
+
+@pytest.mark.parametrize(
+    ("script", "limit"),
+    [("import sys; sys.stdout.write('hi')", 20), ("import time; time.sleep(30)", 0.3)],
+)
+async def test_a_run_closes_the_pipes_it_read(
+    monkeypatch: pytest.MonkeyPatch, script: str, limit: float
+) -> None:
+    """Left to the collector, each run would leave two open files behind it."""
+    started: list[Any] = []
+    real_start = sp._start
+
+    def remembered(*args: Any) -> Any:
+        started.append(real_start(*args))
+        return started[-1]
+
+    monkeypatch.setattr(sp, "_start", remembered)
+    with contextlib.suppress(sp.SubprocessError):
+        await sp.run([sys.executable, "-c", script], time_limit=limit)
+    (process,) = started
+    deadline = time.monotonic() + EVENTUALLY_SECONDS
+    # A pipe closed on another thread has no event to wait on.
+    while not (process.stdout.closed and process.stderr.closed) and time.monotonic() < deadline:  # noqa: ASYNC110
+        await asyncio.sleep(0.02)
+    assert process.stdout.closed
+    assert process.stderr.closed
 
 
 @pytest.mark.integration
@@ -685,12 +723,11 @@ async def test_a_cancelled_capture_ends_its_tool(tmp_path: Path) -> None:
     argv = [sys.executable, "-c", f"import time; time.sleep(2); open({str(marker)!r}, 'w')"]
     task = asyncio.ensure_future(sp.capture(argv, time_limit=60))
     await asyncio.sleep(0.5)
-    began = time.monotonic()
     task.cancel()
     with pytest.raises(asyncio.CancelledError):
-        await task
+        await asyncio.wait_for(task, EVENTUALLY_SECONDS)
 
-    assert time.monotonic() - began < 5
+    # Past the tool's own two seconds: a tool the cancel left running writes its file by then.
     await asyncio.sleep(3)
     assert not marker.exists()
 
@@ -1009,7 +1046,7 @@ async def test_a_long_lived_child_ends_when_the_process_holding_it_is_killed(
     )
     try:
         assert holder.stdout is not None
-        line = await asyncio.wait_for(holder.stdout.readline(), timeout=20)
+        line = await asyncio.wait_for(holder.stdout.readline(), timeout=EVENTUALLY_SECONDS)
         assert line.strip().isdigit(), f"the stand-in never started its child: {line!r}"
         assert await _still_beating(heart), "the child never started, so this proved nothing"
     finally:
@@ -1681,7 +1718,7 @@ def test_a_tool_with_no_job_or_an_unreadable_one_read_nothing_we_can_say() -> No
 
     process = subprocess.Popen([sys.executable, "-c", "pass"])
     try:
-        process.wait(10)
+        process.wait(EVENTUALLY_SECONDS)
         sp._JOBS[process] = weakref.finalize(process, lambda *args: None, Refusing(), 1, None)
         assert sp._read_bytes(process) == 0
     finally:
@@ -1706,7 +1743,7 @@ def test_a_childs_priority_is_set_and_read_through_its_own_id() -> None:
         held.close()
         held.close()
         child.kill()
-        child.wait(10)
+        child.wait(EVENTUALLY_SECONDS)
 
 
 def test_a_priority_that_cannot_be_reached_is_said_as_such() -> None:

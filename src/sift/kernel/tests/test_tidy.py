@@ -308,16 +308,33 @@ async def test_the_cache_is_compared_off_the_event_loop(
 
 def test_only_what_is_plainly_in_the_cache_and_unnamed_is_found(tmp_path: Path) -> None:
     cache, apart = tmp_path / "cache", tmp_path / "cache" / "transcode"
-    stray = cache / "ab" / "stray.jpg"
+    stray = cache / "AB" / "0Z" / "stray.jpg"
     files = [
         stray,
-        cache / "ab" / "named.jpg",
+        cache / "AB" / "0Z" / "named.jpg",
         cache / "its-own.json",
         apart / "ab" / "one.ts",
-        tmp_path / "cache-beside" / "ab" / "other.jpg",
+        tmp_path / "cache-beside" / "ab" / "cd" / "other.jpg",
         tmp_path / "data" / "sift.sqlite3",
     ]
-    assert tidy.unrecorded(files, cache, {"ab/named.jpg"}, apart) == [stray]
+    assert tidy.unrecorded(files, cache, {"AB/0Z/named.jpg"}, apart) == [stray]
+
+
+def test_only_the_folders_derivatives_and_covers_are_written_to_are_swept(tmp_path: Path) -> None:
+    """Every other folder under the cache holds work in progress and has its own keeper."""
+    cache, apart = tmp_path / "cache", tmp_path / "cache" / "transcode"
+    theirs = [
+        cache / "incoming" / "upload" / "staged.jpg",
+        cache / "incoming" / "copies" / "01M0" / "clip.mp4",
+        cache / "jobs" / "01M0" / "half.part",
+        cache / "outgoing" / "01M0" / "kept.zip",
+        cache / "archives" / "01M0" / "member.jpg",
+        cache / "compress-samples" / "01M0" / "sample.mp4",
+        cache / "ab" / "one-level.jpg",
+        cache / "abc" / "de" / "wide.jpg",
+    ]
+    swept = [cache / "7K" / "Q2" / "01M0" / "thumb.jpg", cache / "covers" / "framed" / "old.jpg"]
+    assert tidy.unrecorded(theirs + swept, cache, set(), apart) == swept
 
 
 class _Switch:
@@ -496,6 +513,8 @@ async def test_a_survey_of_everything_names_each_one(resources: Resources) -> No
     }
     for one in found:
         assert one.title and one.detail
+        # The confirm says this beside the count, in its two sentences: one sentence, no more.
+        assert one.lost.endswith(".") and ". " not in one.lost, one.lost
         # The count on screen says its noun, and only the tidying knows what it counts.
         assert one.noun and one.nouns and one.noun != one.nouns
         assert one.count in (0, None)
@@ -521,6 +540,7 @@ class _Walks:
     noun = "file"
     nouns = "files"
     detail = "What it is."
+    lost = "What goes with it."
 
     def __init__(self, resources: Resources) -> None:
         self.resources = resources
@@ -531,6 +551,7 @@ class _Walks:
             name=self.name,
             title=self.title,
             detail=self.detail,
+            lost=self.lost,
             noun=self.noun,
             nouns=self.nouns,
             count=7,

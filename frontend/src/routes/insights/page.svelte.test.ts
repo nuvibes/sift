@@ -59,7 +59,8 @@ function block(id: string, title: string, line: string, floor = true): InsightsB
 		chart: null,
 		calendar: null,
 		lists: [],
-		notes: []
+		notes: [],
+		voices: []
 	};
 }
 
@@ -239,6 +240,11 @@ describe('the Insights screen', () => {
 		);
 		mark?.click();
 		flushSync();
+		mark?.closest('.wrap')?.dispatchEvent(new PointerEvent('pointerleave'));
+		flushSync();
+		await vi.waitFor(() =>
+			expect(words(document.querySelector('[role="tooltip"]'))).toContain('Time a wall played.')
+		);
 		mark?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
 		mark?.dispatchEvent(new FocusEvent('blur'));
 		flushSync();

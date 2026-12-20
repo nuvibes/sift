@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import math
 import ssl
 from collections.abc import Callable, Mapping, Sequence
 from typing import TYPE_CHECKING, Any
@@ -156,11 +157,14 @@ class GuestSession(_Receiving, _Live):
 
         After `REJOIN_DIALS` failures in a row it stops: the port in the token reaches nothing,
         and the host, cut off as long, has made a new one. `retry_at` goes to None, which the
-        screen reads as asking for the new token; a Join with it, or Try now, dials again."""
+        screen reads as asking for the new token; a Join with it, or Try now, dials again. The
+        pace runs from each dial's start, so a dial that waits out its limit costs no extra."""
+        loop = asyncio.get_running_loop()
         failed = 0
         while self.cut_at is not None and not self.ended.is_set():
             self.nudged.clear()
             self.retry_at = self.owner.now()
+            began = loop.time()
             try:
                 await self._rejoin()
                 return
@@ -186,9 +190,10 @@ class GuestSession(_Receiving, _Live):
                 await self.nudged.wait()
                 failed = 0
                 continue
-            self.retry_at = self.owner.now() + int(self.owner.retry_seconds)
+            left = max(0.0, began + self.owner.retry_seconds - loop.time())
+            self.retry_at = self.owner.now() + math.ceil(left)
             with contextlib.suppress(TimeoutError):
-                await asyncio.wait_for(self.nudged.wait(), self.owner.retry_seconds)
+                await asyncio.wait_for(self.nudged.wait(), left)
 
     async def _rejoin(self) -> None:
         """One dial back into the same session, returning once it is settled either way: joined

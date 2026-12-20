@@ -2,7 +2,7 @@
 """Tasks: every piece of work Sift does over the library, and WHEN each may start on its own.
 
 One row per task (Scan, Generate, recognition, Smart Search, music fingerprints, duplicates,
-folder suggestions, shoots, stash-box lookups, the backup, the two clean-ups and the update check)
+folder suggestions, stash-box lookups, the backup, the two clean-ups and the update check)
 with one choice: As files arrive (On a schedule, for a timed task), In quiet hours, or Only when
 I press it. Beside it, Run now | Run during quiet hours. Quiet hours is one range for the whole install,
 set here, and the only clock.

@@ -21,6 +21,7 @@ from fastapi.testclient import TestClient
 
 from sift.kernel import chromaprint
 from sift.kernel.access import Role, Viewer
+from sift.kernel.config import Settings
 from sift.kernel.subprocess import SubprocessError, SubprocessResult
 from sift.slices.auth import csrf_protect, require_admin
 from sift.slices.download import tools
@@ -128,7 +129,7 @@ def test_every_downloader_is_found_through_the_vendored_tool_search(
 
 
 @pytest.fixture
-def client(monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
+def client(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[TestClient]:
     """The two routes on their own, with the tools answering from a script.
 
     `run` is replaced where this module looks it up, so no real tool is started; the kept answer is
@@ -149,6 +150,8 @@ def client(monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
 
     monkeypatch.setattr(tools, "run", fake_run)
     monkeypatch.setattr(chromaprint, "tool_version", fake_ffmpeg)
+    kept = Settings(data_dir=tmp_path / "data", cache_dir=tmp_path / "cache")
+    monkeypatch.setattr(tools, "get_settings", lambda: kept)
     tools.MEASURED.forget()
 
     app = FastAPI()
@@ -226,6 +229,65 @@ def test_the_tools_are_asked_once_and_the_answer_kept(
     assert len(launches) == 3
 
 
+def _counted(monkeypatch: pytest.MonkeyPatch) -> list[list[str]]:
+    launches: list[list[str]] = []
+
+    async def counting(argv: list[str], *, time_limit: float) -> SubprocessResult:
+        del time_limit
+        launches.append(argv)
+        return SubprocessResult(returncode=0, stdout=b"2026.08.19\n", stderr=_HEADER.encode())
+
+    monkeypatch.setattr(tools, "run", counting)
+    return launches
+
+
+def test_a_restart_with_the_same_tools_asks_none_of_them(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    ytdlp = tmp_path / "yt-dlp.exe"
+    ytdlp.write_bytes(b"one build")
+    monkeypatch.setattr(tools, "YTDLP_BINARY", str(ytdlp))
+    launches = _counted(monkeypatch)
+    first = client.get("/api/download-tools").json()
+    tools.MEASURED.forget()
+
+    again = client.get("/api/download-tools").json()
+
+    assert (len(launches), again) == (3, first)
+
+
+def test_a_changed_tool_file_is_asked_again(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    ytdlp = tmp_path / "yt-dlp.exe"
+    ytdlp.write_bytes(b"one build")
+    monkeypatch.setattr(tools, "YTDLP_BINARY", str(ytdlp))
+    launches = _counted(monkeypatch)
+    client.get("/api/download-tools")
+    tools.MEASURED.forget()
+    ytdlp.write_bytes(b"a newer, longer build")
+
+    client.get("/api/download-tools")
+
+    assert len(launches) == 6
+
+
+def test_a_tool_that_did_not_answer_is_asked_again_at_the_next_start(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def missing(argv: list[str], *, time_limit: float) -> SubprocessResult:
+        raise SubprocessError(f"could not run {argv[0]!r}")
+
+    monkeypatch.setattr(tools, "run", missing)
+    client.get("/api/download-tools")
+    tools.MEASURED.forget()
+    launches = _counted(monkeypatch)
+
+    listed = {one["key"]: one for one in client.get("/api/download-tools").json()["tools"]}
+
+    assert (len(launches), listed["yt-dlp"]["version"]) == (3, "2026.08.19")
+
+
 def test_the_check_reports_a_newer_release_and_changes_nothing(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -241,6 +303,7 @@ def test_the_check_reports_a_newer_release_and_changes_nothing(
         "running": "2026.08.19",
         "latest": "2026.09.20",
         "newer": True,
+        "problem": None,
     }
 
 
@@ -256,6 +319,22 @@ def test_a_feed_that_could_not_be_read_is_not_news(
 
     assert answer["latest"] is None
     assert answer["newer"] is False
+    assert answer["problem"] is None
+
+
+def test_a_feed_the_systems_proxy_kept_out_says_why(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from sift.kernel.system_proxy import ProxyTrouble
+
+    async def wants_a_sign_in() -> None:
+        raise ProxyTrouble("proxy_sign_in")
+
+    monkeypatch.setattr(tools, "fetch_latest_ytdlp", wants_a_sign_in)
+
+    answer = client.post("/api/download-tools/latest", json={"tool": "yt-dlp"}).json()
+
+    assert (answer["latest"], answer["newer"], answer["problem"]) == (None, False, "proxy_sign_in")
 
 
 class _Body:
@@ -300,16 +379,16 @@ class _FeedSession:
 
 def _latest(monkeypatch: pytest.MonkeyPatch, answer: _Feed | Exception) -> str | None:
     session = _FeedSession(answer)
-    routes: list[str | None] = []
+    routes: list[tuple[str, str]] = []
 
-    def opened(*, proxy: str | None) -> _FeedSession:
-        routes.append(proxy)
+    def opened(caller: str, url: str) -> _FeedSession:
+        routes.append((caller, url))
         return session
 
-    monkeypatch.setattr(tools, "guarded_session", opened)
+    monkeypatch.setattr(tools, "feed_session", opened)
     latest = asyncio.run(tools.fetch_latest_ytdlp())
-    # Sift's own release feed goes out on the machine's own address, never through a tunnel.
-    assert routes == [None]
+    # Sift's own release feed: the machine's own address or its proxy, never a tunnel.
+    assert routes == [("tools_feed", tools.YTDLP_RELEASE_FEED)]
     assert session.asked == [tools.YTDLP_RELEASE_FEED]
     return latest
 

@@ -242,7 +242,7 @@ def test_at_home_a_write_another_site_sent_is_refused(
 
 def test_at_home_an_origin_an_operator_listed_may_write(app: FastAPI, client: TestClient) -> None:
     listed = "https://elsewhere.example.net"
-    provide(app, SETTINGS, SimpleNamespace(cors_origins=(listed,)))
+    provide(app, SETTINGS, SimpleNamespace(cors_origins=(listed,), outside_listener_port=5172))
     assert client.post("/api/loops", headers={"origin": listed}).status_code == 200
 
 
@@ -278,6 +278,8 @@ def test_a_caller_cannot_forge_being_at_home(client: TestClient, door: FrontDoor
         ("GET", "/api/assets", Reach.OPEN),
         ("GET", "/api/logs/archive", Reach.HOME),
         ("GET", "/api/library/browse", Reach.HOME),
+        ("GET", "/api/library/grants", Reach.HOME),
+        ("GET", "/api/library/roots", Reach.OPEN),
         ("POST", "/api/auth/setup", Reach.HOME),
         ("POST", "/api/backup/restore", Reach.HOME),
         ("PUT", "/api/desktop/sharing", Reach.HOME),
@@ -530,3 +532,41 @@ async def test_a_route_that_fails_on_its_own_is_not_called_too_large() -> None:
     scope = {"type": "http", "method": "POST", "path": "/", "headers": [], "query_string": b""}
     with pytest.raises(RuntimeError, match="its own"):
         await BodyCap(fails)(scope, nothing, sent)
+
+
+# --- the listener kept for a tunnel or proxy -------------------------------------------------
+
+OUTSIDE_PORT = 5172
+
+
+class _ArrivedOn:
+    """Sets the port a request came in on, as the server does from the socket."""
+
+    def __init__(self, app: Any, port: int) -> None:
+        self.app, self.port = app, port
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        await self.app({**scope, "server": ("127.0.0.1", self.port)}, receive, send)
+
+
+def _arriving_on(app: FastAPI, port: int) -> TestClient:
+    provide(app, SETTINGS, SimpleNamespace(cors_origins=(), outside_listener_port=OUTSIDE_PORT))
+    return TestClient(
+        _ArrivedOn(app, port), client=("127.0.0.1", 50000), base_url="http://localhost"
+    )
+
+
+def test_a_request_on_the_outside_listener_is_from_outside_whatever_it_says_of_itself(
+    app: FastAPI, door: FrontDoor
+) -> None:
+    """A proxy that adds no header and names no public host is still judged as the outside."""
+    silent = {"host": "localhost"}
+    with _arriving_on(app, OUTSIDE_PORT) as client:
+        assert client.get("/api/library", headers=silent).status_code == 404
+        named = client.get("/api/library", headers={"host": HOST, "x-forwarded-proto": "https"})
+        assert named.status_code == 200
+        assert _stored_by_proxies(named) == [["no-store"], ["no-store"]]
+        refused = client.get("/api/logs", headers={"host": HOST, "x-forwarded-proto": "https"})
+        assert (refused.status_code, refused.json()["detail"]) == (403, front_door.HOME_ONLY)
+    with _arriving_on(app, 5171) as client:
+        assert client.get("/api/logs", headers=silent).status_code == 200

@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { Selection } from '$lib/components/common/selection.svelte';
 import { TILE_ID, TileGesture } from '$lib/components/common/tile-gesture.svelte';
-import { swapMode } from './mode.svelte';
+import { swapMode, MOST_PICKS } from './mode.svelte';
 import { SwapSelection, type SwapRow } from './sweep.svelte';
 
 const ROWS: SwapRow[] = [
@@ -117,6 +117,52 @@ describe('a sweep in swap mode', () => {
 		picks.toggle('m2');
 		expect(heldFiles()).toEqual(['f1']);
 		picks.toggle('m2');
+		expect(heldFiles()).toEqual([]);
+	});
+});
+
+describe('files picked on the wall, handed to the swap', () => {
+	it('adds them all to what the swap holds, never a Hidden one, never taking a pick out', () => {
+		const picks = new SwapSelection(() => ROWS);
+		swapMode.toggle({ kind: 'asset', id: 'f4', name: 'late-ferry.mp4' });
+
+		picks.adopt(['r1', 'r2', 'r3']);
+
+		expect(heldFiles()).toEqual(['f4', 'f1', 'f2']);
+	});
+
+	it('takes a pick that reaches past the page, from the rows the wall read for it', () => {
+		const beyond = Array.from({ length: 600 }, (_, at) => ({
+			id: `b${at}`,
+			file: `bf${at}`,
+			name: `clip-${at}.mp4`,
+			concealed: false
+		}));
+		const picks = new SwapSelection(() => [...ROWS, ...beyond]);
+
+		expect(picks.adopt(beyond.map((row) => row.id))).toBe(0);
+
+		expect(swapMode.picks).toHaveLength(600);
+	});
+
+	it('says how many it could not take once the swap is full', () => {
+		const many = Array.from({ length: MOST_PICKS + 7 }, (_, at) => ({
+			id: `m${at}`,
+			file: `mf${at}`,
+			name: `many-${at}.mp4`,
+			concealed: false
+		}));
+		const picks = new SwapSelection(() => many);
+
+		expect(picks.adopt(many.map((row) => row.id))).toBe(7);
+		expect(swapMode.picks).toHaveLength(MOST_PICKS);
+	});
+
+	it('picks everything on screen from one select-all, and takes it back from the next', () => {
+		const picks = new SwapSelection(() => ROWS);
+		picks.toggleAll(order());
+		expect(heldFiles()).toEqual(['f1', 'f2', 'f4']);
+		picks.toggleAll(order());
 		expect(heldFiles()).toEqual([]);
 	});
 });

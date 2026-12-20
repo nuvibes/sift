@@ -286,10 +286,19 @@ class RecordHeld(Wire):
     values: dict[str, Any] = Field(default_factory=dict)
 
 
+class TakenAddress(Wire):
+    """One username a linked box offers, named as its answer names it."""
+
+    site: str = Field(max_length=200)
+    handle: str = Field(max_length=200)
+
+
 class TakeFields(Wire):
-    """Which of a linked box's fields to take onto the record; empty records that none was."""
+    """Which of a linked box's fields to take onto the record; empty records that none was. The
+    usernames are taken address by address, each kept or dropped alone."""
 
     keys: list[str] = Field(default_factory=list, max_length=64)
+    accounts: list[TakenAddress] = Field(default_factory=list, max_length=64)
 
 
 class Taken(Wire):

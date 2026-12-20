@@ -17,6 +17,8 @@
 	/* Everything the bar does not name, one press away: the same rows as the right-click menu.
 	   Nothing is drawn when there is nothing behind it. */
 	import MenuButton from '$lib/components/common/MenuButton.svelte';
+	import SplitButton from '$lib/components/common/SplitButton.svelte';
+	import VerbButtons from '$lib/components/common/VerbButtons.svelte';
 	import VerbMenuItems from '$lib/components/common/VerbMenuItems.svelte';
 	import type { Verb } from '$lib/components/common/verbs';
 	import Icon from '$lib/components/Icon.svelte';
@@ -31,9 +33,11 @@
 		noun?: string;
 		/** Its plural, where an "s" will not do: "person" is the one that needs it. */
 		plural?: string;
+		/** `barShape().door`: drawn as the main half of the dots, one control with them. */
+		door?: Verb | null;
 	}
 
-	let { verbs, ids, noun = 'selection', plural }: Props = $props();
+	let { verbs, ids, noun = 'selection', plural, door = null }: Props = $props();
 
 	/* Counted, as the bar's own count is: one or none is "this". */
 	const label = $derived(
@@ -43,7 +47,25 @@
 	);
 </script>
 
-{#if verbs.length > 0}
+{#if door && verbs.length > 0}
+	<SplitButton
+		icon={door.icon}
+		trailingIcon="more_vert"
+		trailingLabel={label}
+		leadMenuLabel={door.label}
+	>
+		{door.label}
+		{#snippet leadMenu()}
+			<VerbMenuItems verbs={door.children ?? []} {ids} />
+		{/snippet}
+		{#snippet menu()}
+			<VerbMenuItems {verbs} {ids} />
+		{/snippet}
+	</SplitButton>
+{:else if door}
+	<!-- Nothing behind the dots: the door is a press of its own. -->
+	<VerbButtons verbs={[door]} {ids} />
+{:else if verbs.length > 0}
 	{#if phoneWidth.yes}
 		<!-- At a phone's width the door is the bar's fifth worded column. -->
 		<MenuButton {label}>

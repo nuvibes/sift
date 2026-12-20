@@ -8,6 +8,7 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 from sift.kernel.db_hooks import in_clause
+from sift.kernel.ids import new_id
 from sift.kernel.jobs.queue_handoffs import HandOffs
 from sift.kernel.jobs.queue_rows import (
     PAUSE_WITHDRAWN,
@@ -18,6 +19,8 @@ from sift.kernel.jobs.queue_rows import (
     _fetch,
     _for_the_record,
 )
+from sift.kernel.jobs.quiet_hours import AT_NOW
+from sift.kernel.jobs.tuning import DEFAULT_PRIORITY
 from sift.kernel.log import get_logger
 from sift.kernel.presses import Pressed, record_pressed
 
@@ -34,6 +37,16 @@ UPDATE jobs
        updated_at = ?
  WHERE id = ? AND state = 'running' AND claimed_by = ?
 RETURNING id, parent_id, type, started_at, note, requested_by
+"""
+
+# A run that finished inside a request, written already settled. No attempt is allowed it
+# (`max_attempts = 0`), so no retry puts it back in the line: what it did has already happened.
+_RECORD_SETTLED = """
+INSERT INTO jobs (id, parent_id, type, state, priority, payload, progress, attempts, max_attempts,
+                  error, note, created_at, updated_at, units, started_at, requested_by, timing,
+                  root_id)
+VALUES (?, NULL, ?, ?, ?, ?, 1.0, 1, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+RETURNING id, parent_id, type, started_at, note, requested_by, error
 """
 
 #: A benchmark's pause, kept on the paused row so a boot after a run cut short resumes it.
@@ -125,6 +138,7 @@ UPDATE jobs
        attempts = MAX(attempts - 1, 0),
        run_after = NULL,
        storage = ?,
+       error = COALESCE(?, error),
        updated_at = ?
  WHERE id = ? AND state = 'running' AND claimed_by = ?
 RETURNING id, parent_id, type
@@ -281,9 +295,11 @@ _HANDED_BACK = "Interrupted by a restart and queued again. This didn't count as 
 #: Written on every running row the moment an orderly stop begins: whatever cuts the stop short
 #: after that (a grace that runs out, a watchdog) was not the job's own crash, and the next boot
 #: hands the attempt back by this note.
-_STOPPING = "Sift was stopping while this ran; if it did not finish, it is queued again without counting an attempt."
+_STOPPING = "Sift was stopping while this ran. If it didn't finish, it's queued again without counting an attempt."
+#: How every wording of that note begins: a row an earlier version marked is handed back too.
+_STOPPING_BEGINS = "Sift was stopping while this ran%"
 _MARK_STOPPING = "UPDATE jobs SET note = ? WHERE state = 'running' RETURNING id"
-_REFUND_STOPPED = "UPDATE jobs SET attempts = MAX(attempts - 1, 0) WHERE state = 'running' AND note = ? RETURNING id"
+_REFUND_STOPPED = "UPDATE jobs SET attempts = MAX(attempts - 1, 0) WHERE state = 'running' AND note LIKE ? RETURNING id"
 
 # A job ASKED TO PAUSE lands `paused` here and in both reclaims, so "pause it, then quit" does not
 # come back running, and its note is left alone.
@@ -338,6 +354,54 @@ class Settling(HandOffs):
         log.info("job.done", job_id=job_id, worker_id=worker_id)
         await self._tell_settled(rows)
         return True
+
+    def now(self) -> int:
+        """The queue's clock, for a caller timing a run it will `record_settled`."""
+        return self._now()
+
+    async def record_settled(
+        self,
+        job_type: str,
+        payload: Mapping[str, Any],
+        *,
+        units: int,
+        started_at: int,
+        requested_by: str | None = None,
+        note: str | None = None,
+        error: str | None = None,
+    ) -> str:
+        """Write down a run that finished inside a request, so it is listed as any run is: done,
+        or failed with `error`. Never claimed or retried; pruned as any settled row. Its id."""
+        body = dict(payload)
+        _check_payload(body)
+        job_id = new_id()
+        state = JobState.FAILED if error is not None else JobState.DONE
+        async with self._writing() as connection:
+            now = self._now()
+            rows = await _fetch(
+                connection,
+                _RECORD_SETTLED,
+                (
+                    job_id,
+                    job_type,
+                    str(state),
+                    DEFAULT_PRIORITY,
+                    json.dumps(body),
+                    None if error is None else _for_the_record(error),
+                    None if note is None else _for_the_record(note),
+                    started_at,
+                    max(int(now), started_at),
+                    max(0, units),
+                    started_at,
+                    requested_by,
+                    None if requested_by is None else AT_NOW,
+                    job_id,
+                ),
+            )
+            await self._record_runs(connection, rows, str(state))
+        log.info("job.recorded", job_id=job_id, job_type=job_type, state=str(state))
+        await self._tell_settled(rows)
+        return job_id
 
     async def fail(
         self,
@@ -416,11 +480,17 @@ class Settling(HandOffs):
         log.info("job.held", job_id=job_id, worker_id=worker_id, retry_in=retry_in)
         return True
 
-    async def give_way(self, job_id: str, worker_id: str, storage: str) -> bool:
+    async def give_way(
+        self, job_id: str, worker_id: str, storage: str, *, said: str | None = None
+    ) -> bool:
         """Put a running job back in the line, its attempt handed back, passed over while
-        `storage`'s lane is full. False if it was not ours. Its siblings: `waiting_siblings`."""
+        `storage`'s lane is full or it is not answering, `said` on its row where given. False if it
+        was not ours. Its siblings: `waiting_siblings`."""
+        reason = None if said is None else _for_the_record(said)
         async with self._writing() as connection:
-            rows = await _fetch(connection, _GIVE_WAY, (storage, self._now(), job_id, worker_id))
+            rows = await _fetch(
+                connection, _GIVE_WAY, (storage, reason, self._now(), job_id, worker_id)
+            )
         if not rows:
             return False
         log.info("job.gave_way", job_id=job_id, worker_id=worker_id, storage=storage)
@@ -625,7 +695,7 @@ class Settling(HandOffs):
         """Give back the attempt of each row still running that an orderly stop had marked:
         called at boot, before the reclaim. Returns their ids."""
         async with self._writing() as connection:
-            rows = await _fetch(connection, _REFUND_STOPPED, (_STOPPING,))
+            rows = await _fetch(connection, _REFUND_STOPPED, (_STOPPING_BEGINS,))
         return [str(row["id"]) for row in rows]
 
     async def release_running(self) -> list[str]:

@@ -16,6 +16,7 @@
 	} from '$lib/components/common';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import {
+		begunWords,
 		mergeSeveral,
 		problemFrom,
 		weighSeveral,
@@ -447,12 +448,15 @@
 		busy = true;
 		failed = null;
 		try {
-			await mergeSeveral(
+			const merged = await mergeSeveral(
 				kind,
 				going.map((one) => one.id),
 				survivor.id
 			);
 			opened = false;
+			/* A large merge goes on behind the press: said once, where its progress is. */
+			const begun = begunWords(merged);
+			if (begun !== null) toasts.show(begun);
 			onmerged(survivor.id);
 		} catch (error) {
 			refuse(error);

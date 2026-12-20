@@ -55,7 +55,8 @@
 	import WallControls from '$lib/components/entity/WallControls.svelte';
 	import { emptyWallSays } from '$lib/components/shell/wall-words';
 	import ShareDialog from '$lib/components/ShareDialog.svelte';
-	import VisibilityDialog from '$lib/components/VisibilityDialog.svelte';
+	import { setKeptFromSwaps } from '$lib/components/swap/swap';
+	import { SwapStanding } from '$lib/components/swap/kept-out.svelte';
 	import type { ShareTarget } from '$lib/library/sharing';
 	import { sites, type Site } from '$lib/people/people.svelte';
 	import { usernames, type Username } from '$lib/people/usernames.svelte';
@@ -204,7 +205,6 @@
 	let busy = $state(false);
 	/* Sharing a site shares what came from it, and keeps doing so. */
 	let shareOpen = $state(false);
-	let reachOpen = $state(false);
 	const shareTarget = $derived<ShareTarget | null>(
 		site ? { type: 'site', id: site.id, label: site.name } : null
 	);
@@ -231,6 +231,9 @@
 	const enrichRefused = $derived(enrichState?.refused === true);
 	const enrichWhy = $derived(enrichState?.why || undefined);
 	const enrichKept = $derived(enrichState?.kept_local === true);
+	/* And with swaps, for the Don't swap row. */
+	const swaps = new SwapStanding('site');
+	const swapKept = $derived(site ? swaps.allKeptOut([site.id]) : false);
 	$effect(() => {
 		enrichment.ask(site?.id);
 	});
@@ -283,17 +286,20 @@
 							)
 					},
 					{
+						id: 'keep-from-swaps',
+						label: swapKept ? 'Allow swapping' : "Don't swap",
+						icon: swapKept ? ('swap_horiz' as const) : ('do_not_disturb_on' as const),
+						run: () =>
+							void setKeptFromSwaps('site', site.id, !swapKept).then(
+								(state) => swaps.mark(state),
+								() => toasts.show("That couldn't be saved", { tone: 'error' })
+							)
+					},
+					{
 						id: 'share',
 						label: 'Edit sharing',
 						icon: 'group' as const,
 						run: () => (shareOpen = true)
-					},
-					/* What the sharing above it comes to. */
-					{
-						id: 'visibility',
-						label: 'Visibility',
-						icon: 'policy' as const,
-						run: () => (reachOpen = true)
 					},
 					{
 						id: 'merge',
@@ -451,7 +457,7 @@
 	]);
 </script>
 
-<svelte:head><title>{site?.name ?? 'Site'}</title></svelte:head>
+<svelte:head><title>Site</title></svelte:head>
 
 <!-- A link dropped anywhere on this page is fetched and filed under it, exactly as one
      dropped on its card on the wall is. Only while there IS one: a page still settling
@@ -546,11 +552,14 @@
 	{/snippet}
 
 	{#snippet tabStrip()}
-		<Tabs
-			tabs={tabsCarryingPicks(tabs, page.url)}
-			current={showingHistory ? HISTORY : shown}
-			label="What to show for {site.name}"
-		/>
+		<!-- Drawn with its numbers, so a number landing never widens a tab under the hand. -->
+		{#if counts.answered}
+			<Tabs
+				tabs={tabsCarryingPicks(tabs, page.url)}
+				current={showingHistory ? HISTORY : shown}
+				label="What to show for {site.name}"
+			/>
+		{/if}
 		<!-- The cards picked on the tabs, counted, and the press that filters the Files tab to
 		     them. Draws nothing while nothing is picked. See `picks.ts`. -->
 		<PickedFilter />
@@ -705,7 +714,6 @@
 {/if}
 
 <ShareDialog bind:open={shareOpen} targets={shareTarget ? [shareTarget] : []} />
-<VisibilityDialog bind:open={reachOpen} target={shareTarget} />
 
 <!-- No button of its own: the row in the Options menu opens it. -->
 {#if site}

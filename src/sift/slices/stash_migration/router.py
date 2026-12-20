@@ -86,7 +86,7 @@ async def read_stash(
     try:
         return StashRead(**await _service(request).read(body.path))
     except StashRefused as refused:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(refused)) from refused
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(refused)) from refused
 
 
 @router.post(

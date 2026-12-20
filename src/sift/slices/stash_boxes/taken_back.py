@@ -291,8 +291,8 @@ async def record_on(
 ) -> str:
     """The one History line for a take-back, as a receipt, with what its Undo keeps beside it.
 
-    About every file it took rows off and every shell it removed, so the line is on each of their
-    pages; said the way every take-back of a stash-box's writes is said (`sentences.TOOK_BACK`),
+    About every file it took rows off, every shell it removed and every person or tag that stays
+    without a file, so the line is on each of their pages; said the way every take-back of a stash-box's writes is said (`sentences.TOOK_BACK`),
     with the boxes named and the counts in the payload. `extra` carries `by_file` (`BY_FILE`):
     which boxes spoke about each file, so a file's own page names only those.
     """
@@ -302,6 +302,13 @@ async def record_on(
     title, detail = _words(names, taken)
     subjects = [DecisionSubject(kind="asset", id=one) for one in taken.files]
     subjects += [DecisionSubject(kind=kind, id=one, name=name) for kind, one, name in taken.removed]  # type: ignore[arg-type]
+    gone = {(kind, one) for kind, one, _ in taken.removed}
+    stays = dict.fromkeys(
+        (one.kind, one.target_id)
+        for one in taken.rows
+        if one.kind in ("person", "tag") and (one.kind, one.target_id) not in gone
+    )
+    subjects += [DecisionSubject(kind=kind, id=one) for kind, one in stays]  # type: ignore[arg-type]
     receipt_id = await record_event(
         connection,
         actor=actor,

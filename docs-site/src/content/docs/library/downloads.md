@@ -25,7 +25,7 @@ The tabs over the list split the queue, and **Sort by** adds **Site A-Z** to the
 
 Right-click a row, or click its three dots, to open its menu. It offers only the rows that fit the download's state. These need a word:
 
-- **Move to the front**: on a waiting download, starts it next.
+- **Move to the front**: on a queued download, starts it next.
 - **Cancel**: stops a download and drops what it downloaded so far.
 - **Open quarantine**: on a quarantined download, opens [`Organize > Quarantined and skipped files`](/organize/quarantine).
 - **Download it anyway**: on a download Sift skipped, downloads it after all.

@@ -38,6 +38,7 @@ from sift.slices.media_jobs.job_types import (
     REMUX,
     SPRITE,
     THUMBNAIL,
+    UNPLAYED_COPIES,
     ChosenShape,
     FollowOnJobs,
     FollowOnPayloads,
@@ -46,7 +47,7 @@ from sift.slices.media_jobs.job_types import (
 )
 from sift.slices.media_jobs.previews import preview, rebuild_previews
 from sift.slices.media_jobs.probing import keep_probes, probe, read_unread
-from sift.slices.media_jobs.repairs import remux
+from sift.slices.media_jobs.repairs import drop_unplayed_copies, remux
 from sift.slices.media_jobs.shared import recording_verdicts
 from sift.slices.media_jobs.sprites import ReadRatesFor, sprite
 from sift.slices.media_jobs.thumbnails import loop_thumbnail, rebuild_thumbnails, thumbnail
@@ -170,6 +171,17 @@ def register_handlers(
         should_generate=should_generate,
         read_rates=read_rates,
     )
+    _register_upkeep()
+
+
+def _register_upkeep() -> None:
+    register_handler(
+        UNPLAYED_COPIES,
+        drop_unplayed_copies,
+        name="Deleting copies nobody plays",
+        # Upkeep nobody watches: shown on Tasks and History, not Activity.
+        unlisted=True,
+    )
 
 
 def _register_probing(
@@ -239,6 +251,11 @@ def _register_the_rest(
                 settings=settings,
                 hardware=hardware,
                 settles_into=fingerprints_settle_into,
+            )
+        # The repair is asked of its switch per file, as the pictures are.
+        if job_type == REMUX:
+            bound = partial(
+                remux, settings=settings, hardware=hardware, should_generate=should_generate
             )
         # The two pictures this table claims are refused under their own verdicts.
         if job_type == THUMBNAIL:

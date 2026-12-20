@@ -254,6 +254,76 @@ describe('in a secure browser', () => {
 	});
 });
 
+describe('Copy image', () => {
+	const JPEG = new Blob([new Uint8Array([255, 216, 255])], { type: 'image/jpeg' });
+	const DRAWN = new Blob([new Uint8Array([137, 80, 78, 71])], { type: 'image/png' });
+
+	/* A browser writes PNG alone: a photograph is drawn into one before it goes. */
+	function aJpegFromTheServer(): void {
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async () => ({ ok: true, blob: async () => JPEG }))
+		);
+		vi.stubGlobal(
+			'createImageBitmap',
+			vi.fn(async () => ({ width: 2, height: 1, close: () => {} }))
+		);
+		vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+			drawImage: () => {}
+		} as unknown as CanvasRenderingContext2D);
+		vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((settle) => settle(DRAWN));
+	}
+
+	afterEach(() => document.querySelectorAll('.sift-shutter').forEach((one) => one.remove()));
+
+	it('in the app goes through the shell even over plain http, with the flash and the words', async () => {
+		const writeClipboard = vi.fn(async () => true);
+		window.sift = { writeClipboard };
+		aJpegFromTheServer();
+
+		expect(saveActionLabel('image')).toBe('Copy image');
+		await copyOut(image);
+
+		expect(writeClipboard).toHaveBeenCalledOnce();
+		expect([...((writeClipboard.mock.calls[0] as unknown[])[0] as Uint8Array)]).toEqual([
+			137, 80, 78, 71
+		]);
+		expect(document.querySelector('.sift-shutter')).not.toBeNull();
+		expect(toasts.items.map((toast) => toast.message)).toEqual(['Copied to clipboard']);
+	});
+
+	it('in a secure browser puts a photograph on the clipboard as PNG', async () => {
+		pretendSecure();
+		aJpegFromTheServer();
+		vi.stubGlobal(
+			'ClipboardItem',
+			class {
+				constructor(readonly items: Record<string, Blob>) {}
+			}
+		);
+		await copyOut(image);
+
+		const sent = vi.mocked(navigator.clipboard.write).mock.calls[0]?.[0] as unknown as {
+			items: Record<string, Blob>;
+		}[];
+		expect(Object.keys(sent[0]?.items ?? {})).toEqual(['image/png']);
+		expect(sent[0]?.items['image/png']).toBe(DRAWN);
+	});
+
+	it('says so when the shell refuses, and downloads instead', async () => {
+		window.sift = { writeClipboard: vi.fn(async () => false) };
+		aJpegFromTheServer();
+		const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+		await copyOut(image);
+
+		expect(click).toHaveBeenCalledOnce();
+		expect(document.querySelector('.sift-shutter')).toBeNull();
+		expect(toasts.items.map((toast) => toast.message)).toEqual([
+			"The image couldn't be copied, so it was downloaded. Drag it in from your downloads."
+		]);
+	});
+});
+
 describe('over plain http, with no clipboard', () => {
 	it('downloads a still rather than trying a clipboard that is not there', async () => {
 		vi.stubGlobal('isSecureContext', false);

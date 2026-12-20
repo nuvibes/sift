@@ -134,7 +134,7 @@ async def _narrowed(
     # An unknown sort is refused rather than quietly ignored: a caller who asked for an order and
     # silently got another has a page that looks wrong for no visible reason.
     if sort is not None and sort not in SORT_KEYS:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"unknown sort {sort!r}")
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"unknown sort {sort!r}")
     # `seed` says WHICH shuffle, and it is a parameter of its own for the same reason `sort` is: it
     # arranges the set rather than describing a member of it.
 
@@ -152,7 +152,7 @@ async def _narrowed(
         ordering not in SEEKABLE_SORTS or pinned_first or photo_set is not None
     ):
         raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_ENTITY, "this wall can't be continued from a row"
+            status.HTTP_422_UNPROCESSABLE_CONTENT, "this wall can't be continued from a row"
         )
 
     return narrowed, _to_username(narrowed.asset_filter, username), ordering
@@ -211,7 +211,7 @@ async def _page_response(
 
 
 async def _anchor_offset(
-    access: Repository,
+    service: BrowseService,
     viewer: Viewer,
     start: str,
     near: int | None,
@@ -225,7 +225,7 @@ async def _anchor_offset(
     shuffle_width: int | None = None,
 ) -> int:
     """Where the anchor sits in this screen's results, or where the page was when it is gone."""
-    at = await access.position_of(
+    at = await service.position_of(
         viewer,
         start,
         hidden_only=hidden,
@@ -354,7 +354,7 @@ async def list_assets(
     # Where the anchor sits in THIS screen's results, read as the page below is.
     if start is not None:
         offset = await _anchor_offset(
-            access,
+            service,
             viewer,
             start,
             near,
@@ -402,7 +402,7 @@ async def asset_facets(
     wanted = FACETS_RENAMED.get(facet, facet)
     # A dimension a guest may not ask about is refused in the words an invented one is, on purpose.
     if not askable(wanted, viewer, match):
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"unknown facet {facet!r}")
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"unknown facet {facet!r}")
     facet = wanted
 
     asset_filter = await _wall_filter(request, engine, viewer, username)
@@ -436,7 +436,7 @@ async def asset_facet_columns(
     for asked, one in zip(facet, wanted, strict=True):
         # Refused in the words the one-column form uses, for the reason it gives.
         if one not in FACETS or (one in ADMIN_FACETS and not viewer.is_admin):
-            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"unknown facet {asked!r}")
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"unknown facet {asked!r}")
     asset_filter = await _wall_filter(request, engine, viewer, username)
     counted = await service.facet_columns(
         viewer, wanted, asset_filter=asset_filter, hidden_only=hidden, limit=limit

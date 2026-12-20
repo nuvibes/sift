@@ -300,7 +300,7 @@
 
 	const cancelConsequence = $derived(
 		`${size(item.progress?.done_bytes ?? 0)} of ${named} is downloaded. ` +
-			'Canceling drops it; Try again starts from nothing.'
+			'Canceling drops it, and Try again starts from nothing.'
 	);
 
 	/* EVERY act this row offers, declared once. The glyph buttons, the right-click menu and the

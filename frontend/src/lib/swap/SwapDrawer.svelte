@@ -37,6 +37,8 @@
 	import { reloadOnLibraryChange } from '$lib/library/changes.svelte';
 	import { askNames, nameNow } from '$lib/entity/names-now.svelte';
 	import { untrack } from 'svelte';
+	import { counted } from '$lib/entity/entity-counts';
+	import { SHOWN_FOLDED, SHOWN_STEP } from './held-from';
 	import { swapMode, type SwapKind } from './mode.svelte';
 	import { keepExchangePicks } from './exchange';
 
@@ -52,6 +54,7 @@
 		{ kind: 'photo_set', heading: 'Photo Sets', icon: 'photo_library' },
 		/* The songs picked, under the Music page's own word and glyph. */
 		{ kind: 'song', heading: 'Music', icon: 'music_note_2' },
+		{ kind: 'folder', heading: 'Folders', icon: 'folder' },
 		{ kind: 'asset', heading: 'Files', icon: 'article' }
 	];
 
@@ -94,11 +97,22 @@
 		return nameNow(kind, pick.id) ?? pick.name;
 	}
 
+	/* A long group shows its first chips and brings out the rest a batch a press, so Start stays
+	   in reach however much is picked. */
+	let extra = $state<Record<string, number>>({});
+
 	const groups = $derived(
-		KINDS.map((one) => ({
-			...one,
-			picks: swapMode.picks.filter((pick) => pick.kind === one.kind)
-		})).filter((one) => one.picks.length > 0)
+		KINDS.map((one) => {
+			const picks = swapMode.picks.filter((pick) => pick.kind === one.kind);
+			const shown = picks.slice(0, SHOWN_FOLDED + (extra[one.kind] ?? 0));
+			return {
+				...one,
+				picks,
+				shown,
+				more: Math.min(SHOWN_STEP, picks.length - shown.length),
+				unfolded: shown.length > SHOWN_FOLDED
+			};
+		}).filter((one) => one.picks.length > 0)
 	);
 
 	function started(session: SwapStarted): void {
@@ -171,7 +185,7 @@
 					<section>
 						<SectionHeading>{group.heading}</SectionHeading>
 						<ChipRow>
-							{#each group.picks as pick (pick.id)}
+							{#each group.shown as pick (pick.id)}
 								{@const kind = entityOf(pick.kind)}
 								{#if kind === null}
 									<span class="hovered">
@@ -205,6 +219,27 @@
 								{/if}
 							{/each}
 						</ChipRow>
+						{#if group.more > 0 || group.unfolded}
+							<div class="fold">
+								{#if group.more > 0}
+									<Button
+										tone="quiet"
+										size="small"
+										onclick={() => (extra[group.kind] = (extra[group.kind] ?? 0) + SHOWN_STEP)}
+									>
+										Show {counted(group.more)} more
+									</Button>
+								{/if}
+								{#if group.unfolded}
+									<Button tone="quiet" size="small" onclick={() => (extra[group.kind] = 0)}>
+										Show less
+									</Button>
+								{/if}
+								<span class="quiet of">
+									{counted(group.shown.length)} of {counted(group.picks.length)}
+								</span>
+							</div>
+						{/if}
 					</section>
 				{/each}
 			{/if}
@@ -308,6 +343,18 @@
 	.groups section {
 		display: flex;
 		flex-direction: column;
+	}
+
+	.fold {
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
+		margin-block-start: var(--space-2);
+	}
+
+	.of {
+		font: var(--text-body-sm);
+		color: var(--sift-ink-2);
 	}
 
 	/* The hover card's trigger, wrapping the chip, held to the width the player's Enrichment rows

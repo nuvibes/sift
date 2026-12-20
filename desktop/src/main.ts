@@ -8,7 +8,7 @@ import type { Settled } from '../../shared/bridge';
 
 import { clearFetchedFiles } from './assets';
 import { Backend, BackendStartError, ORIGIN as LOCAL_ORIGIN, PORT } from './backend';
-import { openDoor, registerDoor, throughTheDoor } from './door';
+import { openDoor, registerDoor, tellStart, throughTheDoor } from './door';
 import {
 	firstRunRoute,
 	offeredDataLocation,
@@ -50,6 +50,7 @@ import {
 } from './origins';
 import { trayIconFile, type DataLocations } from './paths';
 import { load, locations, mayShare, save, withoutMode, type DesktopSettings } from './settings';
+import { shareBook, withoutServer } from './shareask';
 import { showInTray, whatClosingDoes } from './tray';
 import { declareShellScheme, serveShellPages, SHELL_ORIGIN } from './shellpage';
 import { answerSmokeRun } from './smoke';
@@ -160,6 +161,10 @@ async function main(): Promise<void> {
 	registerDoor();
 	registerVerbs(trust, {
 		feedUrl: () => settings.feedUrl,
+		shares: shareBook(
+			() => settings.allowedShares,
+			(allowedShares) => keepSettings({ allowedShares })
+		),
 		servers: {
 			remember: rememberServer,
 			last: () => settings.lastServer,
@@ -642,6 +647,7 @@ function forgetServer(origin: string): { label: string; origin: string }[] {
 	settings = {
 		...settings,
 		servers: settings.servers.filter((server) => server.origin !== normalised),
+		allowedShares: withoutServer(settings.allowedShares, normalised),
 		lastServer: settings.lastServer === normalised ? null : settings.lastServer
 	};
 	save(settings);
@@ -877,7 +883,9 @@ async function startBackend(): Promise<void> {
 		/* The one release feed, so the backend's update check reads this shell's own address. */
 		feedAddress(settings.feedUrl),
 		shellLink,
-		crashDialog.holding()
+		crashDialog.holding(),
+		/* The start door says the library is being checked for as long as the beats do. */
+		(checking) => tellStart(frame.page, checking ? 'library-check' : 'starting')
 	);
 	const began = Date.now();
 	try {
@@ -905,9 +913,12 @@ async function startBackend(): Promise<void> {
 	save(settings);
 }
 
+/* The session cookie's two names: the second is the one a server sets over https. */
+const SESSION_COOKIES = ['sift_session', '__Host-sift_session'] as const;
+
 /* The one that looks like deleted keys. */
 async function requireSignIn(origin: string): Promise<void> {
-	await session.defaultSession.cookies.remove(origin, 'sift_session');
+	for (const name of SESSION_COOKIES) await session.defaultSession.cookies.remove(origin, name);
 }
 
 /* How tall the strip holding the caption buttons is: `WindowBar`'s height. */

@@ -1,6 +1,7 @@
 import { type Page } from '@playwright/test';
 import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
+import { settled } from './settled';
 import { trailWords } from './trail';
 
 /* The four sheets and the overlay, driven: open each the way a person does, act, watch what goes
@@ -110,7 +111,7 @@ test('ctrl-F opens the search overlay and puts the caret in it', async ({ page }
 	await expect(overlay.locator('input').first()).toBeFocused();
 
 	/* And ON THE SCREEN: under the centred dialog's class it would land half off the left edge. */
-	await page.waitForTimeout(500); // past the arrive transition, or this measures it mid-flight
+	await settled(overlay); // past the arrive transition, or this measures it mid-flight
 	const view = page.viewportSize()!;
 	const box = (await overlay.boundingBox())!;
 	expect(box.x, 'the overlay starts off the left edge').toBeGreaterThanOrEqual(0);

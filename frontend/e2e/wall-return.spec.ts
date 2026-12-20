@@ -16,6 +16,10 @@ import { pressCrumb } from './trail';
  *
  * 2. A page turn from the foot pager lands at the top of the scroll box.
  *
+ * 3. Back keeps the page's SIZE. The window is taller than the box the wall scrolls in; at a height
+ *    where the window holds one more row of cards than the box does, a wall measured against the
+ *    window comes back with a page twice as long.
+ *
  * The box that scrolls is `.frame-body` (`PageFrame`), never the window: `window.scrollY` is nought
  * on every wall, so a check on the window cannot fail.
  *
@@ -195,4 +199,43 @@ test('a page turn from the foot pager lands at the top of the body', async ({ pa
 	await expect.poll(() => range(page)).not.toBe(first);
 	await settledRange(page);
 	expect(await settledTop(page), 'the next page opened part-way down').toBe(0);
+});
+
+test('Back returns a page as long as the one left, at a height where the window fits a row more', async ({
+	page
+}) => {
+	await page.goto('/people');
+	const cards = page.locator('.frame-body .wall > *');
+	await expect(cards.first()).toBeVisible();
+	const seen = await page.evaluate(() => {
+		const wall = document.querySelector('.frame-body .wall')!;
+		const card = wall.firstElementChild!.getBoundingClientRect().height;
+		const gap = parseFloat(getComputedStyle(wall).rowGap) || 0;
+		const box = document.querySelector('.frame-body')!.getBoundingClientRect().height;
+		return { row: card + gap, gap, around: window.innerHeight - box };
+	});
+	expect(
+		seen.around,
+		'the window is no taller than the box, so the two cannot differ'
+	).toBeGreaterThan(8);
+	// The window just fits `rows` rows; the box, shorter by what is around it, fits one fewer.
+	const rows = Math.max(2, Math.ceil((seen.around + seen.gap) / seen.row) + 1);
+	const tall = Math.ceil(rows * seen.row - seen.gap) + 2;
+	await page.setViewportSize({ width: VIEW.width, height: tall });
+	await page.goto('/people');
+	await expect(cards.first()).toBeVisible();
+	const first = await settledRange(page);
+	await page.getByRole('button', { name: 'Next page' }).click();
+	await expect.poll(() => range(page)).not.toBe(first);
+	const left = await settledRange(page);
+	const held = await cards.count();
+
+	await openVisiblePerson(page);
+	await page.goBack();
+	await expect(page).toHaveURL(/\/people(\?|$)/);
+	await expect.poll(() => range(page)).toBe(left);
+	// A second, longer page lands a moment after the first: looked at past it.
+	await page.waitForTimeout(1500);
+	expect(await settledRange(page), 'the page grew after Back').toBe(left);
+	expect(await cards.count(), 'the page holds more cards after Back').toBe(held);
 });

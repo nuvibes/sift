@@ -235,7 +235,7 @@
 	bind:open
 	title="Compress {counted(assetIds.length)}?"
 	consequence={(copies?.length ?? 0) > 1
-		? 'This file is stored in more than one place. The smaller copy is saved in the same folder as the copy you choose. Nothing you already have is changed or replaced.'
+		? 'This file is in more than one place, so the smaller copy is saved in the same folder as the copy you choose. Nothing you already have is changed or replaced.'
 		: 'Each one is copied smaller, beside the original. Nothing you already have is changed or replaced.'}
 	confirmLabel={starting
 		? 'Starting\u2026'

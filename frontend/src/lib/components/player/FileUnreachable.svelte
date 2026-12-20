@@ -17,10 +17,10 @@
 </script>
 
 <Empty scope="page" icon="unknown_document" title="Sift can't reach this file">
-	It's still in the library, and everything known about it is below. The file itself isn't where
-	Sift last saw it. A drive may not be mounted, a folder may have moved, or an archive may have been
-	deleted since Sift took it in.
+	It's still in the library, but its file isn't where Sift last saw it.
 	{#if scanQueued}
 		A scan of its library folder is queued, and finds it if it was moved.
+	{:else}
+		A drive may not be mounted, a folder may have moved, or an archive may have been deleted.
 	{/if}
 </Empty>

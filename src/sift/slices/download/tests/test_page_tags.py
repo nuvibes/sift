@@ -3,14 +3,13 @@
 
 from __future__ import annotations
 
-import time
-
 import pytest
 
 from sift.slices.download.art import _first_picture
 from sift.slices.download.sources.creator import creator_in_page
 from sift.slices.download.sources.music import _MAX_PAGE_BYTES, music_in_page
 from sift.slices.download.sources.page_tags import HEAD_CHARS, attributes, tags
+from sift.testing.linear import LINEAR_PASSES, passes_over
 
 META = frozenset({"meta"})
 SCRIPT = frozenset({"script"})
@@ -90,14 +89,17 @@ def _at(chunk: str, size: int) -> str:
 def test_a_hostile_page_up_to_the_full_size_is_read_in_under_a_second(
     chunk: str, size: int
 ) -> None:
-    head = _at(chunk, size)
-    started = time.perf_counter()
-    creator_in_page(head, url="https://example.test/v/1")
-    _first_picture(head[: 64 * 1024], "https://example.test/u/her")
-    music_in_page(
-        _at(chunk, size * (_MAX_PAGE_BYTES // HEAD_CHARS)), url="https://e.test/video/a_1"
+    def read_head(head: str) -> None:
+        creator_in_page(head, url="https://example.test/v/1")
+        _first_picture(head[: 64 * 1024], "https://example.test/u/her")
+
+    def read_page(page: str) -> None:
+        music_in_page(page, url="https://e.test/video/a_1")
+
+    assert passes_over(read_head, _at(chunk, size)) < LINEAR_PASSES
+    assert passes_over(read_page, _at(chunk, size * (_MAX_PAGE_BYTES // HEAD_CHARS))) < (
+        LINEAR_PASSES
     )
-    assert time.perf_counter() - started < 1.0
 
 
 def test_an_unclosed_quote_runs_to_the_end_of_its_tag() -> None:

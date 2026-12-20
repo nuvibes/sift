@@ -133,6 +133,21 @@ class Merged:
     files: tuple[str, ...]
 
 
+def _song_of(row) -> Song:  # type: ignore[no-untyped-def]
+    return Song(
+        id=str(row["id"]),
+        name=str(row["name"]),
+        recording_id=row["recording_id"],
+        notes=row["notes"],
+    )
+
+
+async def song_in(connection: Connection, song_id: str) -> Song | None:
+    """One song's row, read inside the caller's write."""
+    rows = list(await connection.execute_fetchall(_ONE, (song_id,)))
+    return _song_of(rows[0]) if rows else None
+
+
 def _opinion_of(row) -> tuple[bool, int | None]:  # type: ignore[no-untyped-def]
     return bool(row["favorite"]), None if row["rating"] is None else int(row["rating"])
 
@@ -165,14 +180,7 @@ class SongService:
     async def get(self, song_id: str) -> Song | None:
         """One song's row, unscoped. The route has resolved it against the viewer first."""
         row = await self._db.fetch_one(_ONE, (song_id,))
-        if row is None:
-            return None
-        return Song(
-            id=str(row["id"]),
-            name=str(row["name"]),
-            recording_id=row["recording_id"],
-            notes=row["notes"],
-        )
+        return None if row is None else _song_of(row)
 
     async def create(self, name: str, *, by_user: str) -> Song:
         """The song a name means, made by this user where no song is called that.
@@ -330,27 +338,17 @@ class SongService:
             return []
         return await _paced(was, asset_ids, songs.take_off, "unlinked", self._db, actor)
 
-    async def _merging(self, into: str, going: Sequence[str]) -> tuple[Song, list[Song]] | None:
+    async def merging(self, into: str, going: Sequence[str]) -> tuple[Song, list[Song]] | None:
         """The survivor and the songs going, read before anything moves. None where any is gone."""
         sql, values = in_clause(_NAMES_OF, [into, *going])
         rows = {str(row["id"]): row for row in await self._db.fetch_all(sql, values)}
         if into not in rows or any(one not in rows for one in going):
             return None
-
-        def song(one: str) -> Song:
-            row = rows[one]
-            return Song(
-                id=one,
-                name=str(row["name"]),
-                recording_id=row["recording_id"],
-                notes=row["notes"],
-            )
-
-        return song(into), [song(one) for one in going]
+        return _song_of(rows[into]), [_song_of(rows[one]) for one in going]
 
     async def weigh_merge(self, into: str, going: Sequence[str]) -> Merged | None:
         """What folding these songs into one would move. Nothing is written."""
-        found = await self._merging(into, going)
+        found = await self.merging(into, going)
         if found is None:
             return None
         kept, gone = found
@@ -369,40 +367,13 @@ class SongService:
         taken back, which is why the screen weighs it first.
         """
         weighed = await self.weigh_merge(into, going)
-        found = await self._merging(into, going)
+        found = await self.merging(into, going)
         if weighed is None or found is None:
             return None
         kept, gone = found
-        recording = kept.recording_id or next(
-            (one.recording_id for one in gone if one.recording_id), None
-        )
-        notes = kept.notes or next((one.notes for one in gone if one.notes), None)
-        ids = [one.id for one in gone]
         async with telling(self._db, EVERY_ADMIN, About.LIBRARY) as connection:
-            sql, values = in_clause(_MOVE_FILES, ids)
-            await connection.execute(sql, [into, *values])
-            if recording and not kept.recording_id:
-                # One recording is one song (a unique index): the song going lets go of it first.
-                for one in gone:
-                    if one.recording_id == recording:
-                        await connection.execute(_LET_GO_OF_RECORDING, (one.id,))
-                await connection.execute(_TAKE_RECORDING, (recording, into))
-            if notes and not kept.notes:
-                await connection.execute(_TAKE_NOTES, (notes, into))
-            # And the artists, where it credits none: the first song going that credits any.
-            if not await songs.credits_of(connection, into):
-                await _credit_from_first(connection, into, gone)
-            for one in gone:
-                await record_event(
-                    connection,
-                    actor=actor,
-                    verb="merged",
-                    subject=Subject(kind="song", id=one.id, name=one.name),
-                    object=Object(kind="song", id=into, name=kept.name),
-                )
-            sql, values = in_clause(_DELETE_MANY, ids)
-            await connection.execute(sql, values)
-            await songs.forget_uncredited_artists(connection)
+            await fold(connection, kept, gone)
+            await record_merged(connection, kept, gone, actor=actor)
             if weighed.files:
                 announce(await who_may_see_a_file(connection), About.LIBRARY)
         return weighed
@@ -545,6 +516,49 @@ class SongService:
                 at=now,
             )
         return _opinion_of(rows[0])
+
+
+async def fold(connection: Connection, kept: Song, gone: Sequence[Song]) -> None:
+    """Fold `gone` into `kept` inside the caller's write: every file still on them moves to it,
+    it takes a recording, a note and artists it has none of from the first song going that has
+    one, and the songs going are deleted. Nothing is recorded: see `record_merged`."""
+    into = kept.id
+    ids = [one.id for one in gone]
+    recording = kept.recording_id or next(
+        (one.recording_id for one in gone if one.recording_id), None
+    )
+    notes = kept.notes or next((one.notes for one in gone if one.notes), None)
+    sql, values = in_clause(_MOVE_FILES, ids)
+    await connection.execute(sql, [into, *values])
+    if recording and not kept.recording_id:
+        # One recording is one song (a unique index): the song going lets go of it first.
+        for one in gone:
+            if one.recording_id == recording:
+                await connection.execute(_LET_GO_OF_RECORDING, (one.id,))
+        await connection.execute(_TAKE_RECORDING, (recording, into))
+    if notes and not kept.notes:
+        await connection.execute(_TAKE_NOTES, (notes, into))
+    # And the artists, where it credits none: the first song going that credits any.
+    if not await songs.credits_of(connection, into):
+        await _credit_from_first(connection, into, gone)
+    sql, values = in_clause(_DELETE_MANY, ids)
+    await connection.execute(sql, values)
+    await songs.forget_uncredited_artists(connection)
+
+
+async def record_merged(
+    connection: Connection, kept: Song, gone: Sequence[Song], *, actor: Actor
+) -> None:
+    """One `merged` event per song going, the survivor as the object, the way a person's merge
+    is recorded. Written once, at the press, however many writes the merge then takes."""
+    for one in gone:
+        await record_event(
+            connection,
+            actor=actor,
+            verb="merged",
+            subject=Subject(kind="song", id=one.id, name=one.name),
+            object=Object(kind="song", id=kept.id, name=kept.name),
+        )
 
 
 async def _paced(

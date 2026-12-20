@@ -12,7 +12,7 @@ Both devices need a recent enough Sift. If one is too old, nothing is sent, and 
 A swap never uses your own connection. Each side goes through a tunnel, added under [Settings > Sites and Tunnels > Tunnels](/settings/sites#sites.tunnels):
 
 - **The side that starts the swap** needs a tunnel made on a P2P VPN server with port forwarding on. With Proton VPN, choose a P2P VPN server when you create the WireGuard configuration, and turn on **NAT-PMP (Port Forwarding)** before you create it. A configuration made without it can't start a swap, and the row beside it shows that.
-- **The side that joins** needs any working tunnel.
+- **The side that joins** needs any working tunnel. A free VPN plan is enough.
 
 Use a different configuration on each device. Two devices on the same one push each other off the VPN server.
 

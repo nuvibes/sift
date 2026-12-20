@@ -23,7 +23,6 @@ from sift.slices import (
     library_roots,
     music,
     settings_hub,
-    shoots,
     stash_boxes,
     suggestions,
     tasks,
@@ -231,41 +230,6 @@ class _DryRuns:
             ),
         )
 
-    async def find_shoots(self, _only: tasks.Selection, viewer: Viewer) -> tasks.Plan:
-        service = wiring.part_of_app_or_none(self._app, shoots.SERVICE)
-        if service is None:
-            return tasks.Plan(files=0, refusals=(NOT_HERE,))
-        planned = await service.plan()
-        if not planned.can_compare:
-            return tasks.Plan(
-                files=0,
-                refusals=(
-                    "Nothing has been described for Smart Search yet, so there's nothing to "
-                    "compare.",
-                ),
-            )
-        found = planned.shoots
-        people = len(planned.found)
-        pictures = [
-            one for creator in planned.found for group in creator.groups for one in group.asset_ids
-        ]
-        made = (
-            f"would make {_counted(found, 'Photo Set', 'Photo Sets')} from the shoots it finds"
-            if planned.automatic
-            else f"would suggest {_counted(found, 'shoot', 'shoots')}"
-        )
-        return tasks.Plan(
-            files=found,
-            lines=(
-                tasks.PlanLine("People with loose pictures", planned.creators),
-                tasks.PlanLine("Shoots found", found),
-            ),
-            names=await self.files_named(viewer, pictures) if found else (),
-            nameable=len(set(pictures)),
-            doing=f"{made}, of {_counted(people, 'person', 'people')}",
-            idle="has nothing to do. It found no new shoots.",
-        )
-
     async def enrichment(self, _only: tasks.Selection, viewer: Viewer) -> tasks.Plan:
         # The press's own checks, in its order (see `build_tasks`' `enrich`), then the pages its
         # sweep would walk. Asking is the work, so this says who would be asked about what and
@@ -359,14 +323,13 @@ class _DryRuns:
 def dry_run_planners(
     app: FastAPI, store: Storage, hub: settings_hub.SettingsService
 ) -> dict[str, tasks.Planner]:
-    """The planners of Scan, Find duplicate files, Suggest People, Find shoots, the stash-box
-    lookups, naming songs with AcoustID and the automatic backup, by task id."""
+    """The planners of Scan, Find duplicate files, Suggest People, the stash-box lookups, naming
+    songs with AcoustID and the automatic backup, by task id."""
     runs = _DryRuns(app, store, hub)
     return {
         "scan": runs.scan,
         "duplicates": runs.duplicates,
         "suggestions": runs.folder_suggestions,
-        "shoots": runs.find_shoots,
         "enrichment": runs.enrichment,
         music.LOOKUP_TASK: runs.song_names,
         "backup": runs.automatic_backup,

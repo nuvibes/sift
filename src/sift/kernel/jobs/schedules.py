@@ -34,6 +34,7 @@ from sift.kernel.jobs.quiet_hours import (
 from sift.kernel.settings_registry import (
     SettingError,
     get_registered,
+    get_retired,
     register_setting,
     retire_setting,
 )
@@ -315,6 +316,15 @@ def retire_into_whens(
         folder_label=folder_label,
         folder_help=folder_help,
     )
+
+
+def is_a_when(key: str) -> bool:
+    """Whether an on/off key says only whether work starts on its own: a task's When, or a switch
+    retired into Whens. Its off is Only when you press it, never switched off."""
+    retired = get_retired(key)
+    if retired is not None:
+        return retired.read is _still_starts
+    return any(task.when_key == key for task in _REGISTRY.values())
 
 
 def registered_schedules() -> dict[str, ScheduledTask]:

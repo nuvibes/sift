@@ -55,6 +55,15 @@ repos:
         pass_filenames: false
         require_serial: true
 
+      # A run-time package built with a newer toolset than the carried C++ runtime fails as it
+      # loads on a machine without a newer one; read it when the lock moves, not at the release.
+      - id: wheel-toolset
+        name: run-time packages fit the pinned C++ runtime
+        entry: python scripts/check_wheel_toolset.py
+        language: system
+        files: ^uv\.lock$
+        pass_filenames: false
+
       # semgrep is a pinned tool outside uv.lock: scripts/venv_tool.py runs it from the locked
       # script that names its version, the same route CI and scripts/ci-local.sh take.
       - id: semgrep

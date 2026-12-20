@@ -9,12 +9,13 @@
  * dwell and the press that follows arrives at a menu that is ALREADY open. Toggling there shuts it, which is the most ordinary gesture there is
  * (point, then click) being read as "close this".
  *
- * The timings are the module's own. `leaving` waits 220ms before shutting, so every test that cares
+ * `leaving` waits the shared grace before shutting, so every test that cares
  * about it drives the clock rather than waiting on it.
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page } from '$app/state';
+import { LEAVE_MS } from '$lib/components/common/popover-leave.svelte';
 import { FIELD_FLOOR, screenBar } from './screen-bar.svelte';
 
 const FILTERS = 'filters';
@@ -58,6 +59,55 @@ describe('pressing', () => {
 		screenBar.leaving();
 		vi.advanceTimersByTime(AFTER_THE_GRACE);
 		expect(screenBar.open).toBe(FILTERS);
+	});
+});
+
+/** A box at a place, since jsdom lays nothing out. */
+function placed(element: Element, top: number, bottom: number): void {
+	element.getBoundingClientRect = () =>
+		({ left: 100, right: 300, top, bottom, width: 200, height: bottom - top }) as DOMRect;
+}
+
+function pointerAt(x: number, y: number): void {
+	window.dispatchEvent(new MouseEvent('pointermove', { clientX: x, clientY: y }));
+}
+
+describe('crossing from the row to what it opened', () => {
+	function drawn(): void {
+		const row = document.createElement('div');
+		const panel = document.createElement('div');
+		panel.className = 'bar-panel';
+		document.body.append(row, panel);
+		placed(row, 20, 55);
+		placed(panel, 61, 400);
+		screenBar.triggers = row;
+	}
+
+	it('stays open for as long as the pointer is in the gap between them', () => {
+		drawn();
+		screenBar.showByHover(FILTERS);
+		pointerAt(200, 58);
+		screenBar.leaving();
+
+		vi.advanceTimersByTime(AFTER_THE_GRACE);
+		expect(screenBar.open).toBe(FILTERS);
+
+		// Out of the gap and not onto the panel: the grace runs from there.
+		pointerAt(900, 58);
+		vi.advanceTimersByTime(AFTER_THE_GRACE);
+		expect(screenBar.open).toBe(null);
+	});
+
+	it('gives the pointer the same grace every other panel does', () => {
+		drawn();
+		screenBar.showByHover(FILTERS);
+		pointerAt(900, 300);
+		screenBar.leaving();
+
+		vi.advanceTimersByTime(LEAVE_MS - 1);
+		expect(screenBar.open).toBe(FILTERS);
+		vi.advanceTimersByTime(2);
+		expect(screenBar.open).toBe(null);
 	});
 });
 

@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /*
  * THE LEAF AND THE BOLT: eco mode, where background work keeps to a share of this device while
- * somebody is working, a video is playing or other programs are busy, and a press for turbo mode
- * until Sift stops or the next press. Nothing is drawn while no task runs, outside eco mode,
- * or for a guest. Read from the queue's first page, which the shell already keeps current.
+ * somebody is working, somebody is using Sift, a video is playing or other programs are busy, and a
+ * press for turbo mode until Sift stops or the next press. Nothing is drawn while no task runs,
+ * outside eco mode, or for a guest. Read from the queue's first page, which the shell already keeps
+ * current.
  */
 
 import { api, ApiError } from '$lib/api/client';
@@ -13,7 +14,7 @@ import { toasts } from '$lib/shell/toasts.svelte';
 import { UNREACHABLE } from '$lib/shell/unreachable';
 import { siftElsewhere } from './sift-elsewhere.svelte';
 
-/** Why the work steps back: somebody at this device, a video playing, or other programs busy. */
+/** Why the work steps back: somebody at this device or using Sift, a video playing, other programs. */
 type StepBackCause = NonNullable<components['schemas']['JobsPage']['step_back_for']>;
 
 /** What other programs keep busy: the CPU, the GPU, memory. */
@@ -69,6 +70,7 @@ export function ecoWhy(
 	elsewhere = false
 ): string {
 	if (cause === 'playing') return 'a video is playing';
+	if (cause === 'using') return "someone's using Sift";
 	if (cause !== 'others') return elsewhere ? "someone's working there" : "you're working";
 	const named = (over ?? []).map((one) => BUSY_WORDS[one]).filter(Boolean);
 	if (named.length === 0) return 'other programs are busy';
@@ -93,9 +95,11 @@ type TurboModeState = 'less' | 'full' | null;
 export const TURBO_MODE_COPY = {
 	/* The control's name, the same in both states; pressed or not is said by `aria-pressed`. */
 	name: 'Turbo mode',
-	lessPress: 'Press for turbo mode.',
+	/* The leaf's Hint heading; the bolt's is `name`. */
+	ecoName: 'Eco mode',
+	lessPress: 'press for turbo mode',
 	full: (why: string, of = device(false)) => `Turbo mode on ${of} although ${why}`,
-	fullPress: 'Press to go back to eco mode.',
+	fullPress: 'press to go back to eco mode',
 	/* The press on a phone's row, where there is room for a verb. */
 	useTurbo: 'Use turbo mode',
 	stepBack: 'Use eco mode',
@@ -160,7 +164,7 @@ export function turboModeSays(
 		: TURBO_MODE_COPY.full(ecoWhy(cause, over, elsewhere), device(elsewhere));
 }
 
-/** The tooltip's two sentences for a state: what is happening, then what a press does. */
+/** The Hint's sentence for a state: what is happening, then what a press does. */
 export function turboModeTip(
 	state: Exclude<TurboModeState, null>,
 	share: number = currentShare(),
@@ -169,7 +173,12 @@ export function turboModeTip(
 	elsewhere: boolean = siftElsewhere.yes
 ): string {
 	const press = state === 'less' ? TURBO_MODE_COPY.lessPress : TURBO_MODE_COPY.fullPress;
-	return `${turboModeSays(state, share, cause, over, elsewhere)}. ${press}`;
+	return `${turboModeSays(state, share, cause, over, elsewhere)} \u2014 ${press}.`;
+}
+
+/** The Hint's heading: the name of the mode Sift is in. */
+export function turboModeHeading(state: Exclude<TurboModeState, null>): string {
+	return state === 'less' ? TURBO_MODE_COPY.ecoName : TURBO_MODE_COPY.name;
 }
 
 const PRESS = '/jobs/turbo-mode';

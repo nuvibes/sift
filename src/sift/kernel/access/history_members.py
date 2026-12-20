@@ -34,6 +34,7 @@ if TYPE_CHECKING:  # pragma: no cover (the registry type, for the annotation onl
 _COLLECTION = "SELECT name, owner_id, created_at FROM collections WHERE id = ?"
 _PHOTO_SET = (
     "SELECT s.name AS name, s.origin AS origin, s.created_at AS created_at,"
+    " s.created_by_kind AS created_by_kind, s.created_by_user_id AS created_by_user_id,"
     " s.folder_id AS folder_id, f.root_id AS folder_root, f.rel_path AS folder_path,"
     " f.name AS folder_name"
     " FROM photo_sets s LEFT JOIN folders f ON f.id = s.folder_id WHERE s.id = ?"
@@ -121,6 +122,7 @@ _ORIGINS: dict[str, tuple[Actor, str]] = {
     "archive": (Actor.SIFT, " from an archive"),
     # A post read out of file names says names, not a download.
     "filename": (Actor.SIFT, " from the files' names"),
+    # Reads old rows: proposing shoots is retired.
     "shoot": (Actor.SIFT, " from a shoot"),
 }
 
@@ -261,6 +263,9 @@ async def history_of_photo_set(
         return []
 
     actor, worded = _ORIGINS.get(str(found["origin"]), (Actor.SOMEBODY, ""))
+    if found["origin"] != "manual" and found["created_by_kind"] == "user":
+        # Created from a folder by a person's press: theirs, not a task's.
+        actor = Actor.YOU if found["created_by_user_id"] == viewer.id else Actor.SOMEBODY
     how: say.Part = worded
     if found["origin"] == "folder" and access is not None:
         how = await _from_the_folder(access, viewer, found) or worded

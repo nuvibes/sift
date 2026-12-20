@@ -22,6 +22,8 @@
 	import { session } from '$lib/shell/session.svelte';
 	import { openSettings } from '$lib/settings-ui/settings-view';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
+	import Hint from '$lib/components/common/Hint.svelte';
+	import { sentenceOf } from '$lib/tips/hints';
 	import { vault, vaultPrompt } from '$lib/shell/vault.svelte';
 	import { rail } from './rail-state.svelte';
 	import {
@@ -126,19 +128,22 @@
 				<Button
 					tone="ghost"
 					icon="search"
+					data-tip="search"
 					aria-label="Search"
 					aria-haspopup="dialog"
 					onclick={() => searchBox.askForSheet()}
 				/>
 			</Tooltip>
 			<!-- Filter and Sort as one control, opening a sheet with both (`PHONE_SHEET`). -->
-			<Tooltip
-				label={narrowable ? 'Filter and sort' : whyNot(screenBar.tools.filterable, NOT_HERE.filter)}
+			<Hint
+				heading="Filter and sort"
+				sentence={narrowable ? '' : sentenceOf(whyNot(screenBar.tools.filterable, NOT_HERE.filter))}
 				placement="bottom"
 			>
 				<Button
 					tone="ghost"
 					icon="filter_alt"
+					data-tip="filter"
 					aria-label="Filter and sort"
 					aria-haspopup="dialog"
 					disabled={!narrowable}
@@ -146,7 +151,7 @@
 					aria-expanded={narrowable ? screenBar.open === PHONE_SHEET : undefined}
 					onclick={() => screenBar.toggle(PHONE_SHEET)}
 				/>
-			</Tooltip>
+			</Hint>
 		{/if}
 	</div>
 
@@ -165,8 +170,9 @@
 		<div class="near">
 			<!-- Whether tiles preview as you point at them; dimmed where there is nothing to preview. -->
 			<span class="preview">
-				<Tooltip
-					label={playable ? previewHint : whyNot(screenBar.tools.playable, NOT_HERE.play)}
+				<Hint
+					heading={playable ? previewHint : previewLabel}
+					sentence={playable ? '' : sentenceOf(whyNot(screenBar.tools.playable, NOT_HERE.play))}
 					shortcut={playable ? screenBar.tools.playShortcut : undefined}
 					placement="bottom"
 				>
@@ -174,12 +180,13 @@
 					<Button
 						tone="ghost"
 						icon={playable && playingNow ? 'autostop' : 'autoplay'}
+						data-tip="preview"
 						aria-label={previewLabel}
 						disabled={!playable}
 						pressed={playable && playingNow}
 						onclick={play}
 					/>
-				</Tooltip>
+				</Hint>
 			</span>
 
 			<!-- Hidden holds one place on every screen, after play. Showing costs the PIN every time; hiding
@@ -226,8 +233,9 @@
 
 		<div class="trailing">
 			<!-- Tile size, dimmed rather than hidden where there is nothing to resize. -->
-			<Tooltip
-				label={sizable ? 'Tile size' : whyNot(screenBar.tools.resizable, NOT_HERE.resize)}
+			<Hint
+				heading="Tile size"
+				sentence={sizable ? '' : sentenceOf(whyNot(screenBar.tools.resizable, NOT_HERE.resize))}
 				placement="bottom"
 			>
 				<label class="size" class:off={!sizable}>
@@ -242,7 +250,7 @@
 						oninput={(step) => gridSize.set(SIZE_STEPS[step])}
 					/>
 				</label>
-			</Tooltip>
+			</Hint>
 
 			<!-- Admin only: every route behind Add is refused a guest. -->
 			{#if session.isAdmin}

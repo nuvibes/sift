@@ -12,8 +12,8 @@ interface Owner {
 }
 
 const OWNERS: Owner[] = [
-	// Backup is not here: the backup task's row lives on Tasks and nowhere else, and the pane's own
-	// line points at it, since two copies of one control are how two screens come to disagree.
+	// Backup is not here: its schedule is changed on Backup and restore only, and its row on Tasks
+	// links there, since two copies of one control are how two screens come to disagree.
 	{ pane: 'Music', task: 'music', block: 'music.fingerprints', section: 'music' },
 	// And the lookup task's row, beside the switch that says whether anything may be sent.
 	{ pane: 'Music', task: 'music-lookup', block: 'music.acoustid-when', section: 'music' }

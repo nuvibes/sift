@@ -8,6 +8,7 @@ import type { Component, Snippet } from 'svelte';
 import { untrack } from 'svelte';
 import { page } from '$app/state';
 import { PHONE_WIDTH } from '$lib/components/common/phone-width.svelte';
+import { LEAVE_MS, inTheGap } from '$lib/components/common/popover-leave.svelte';
 import type { IconName } from '$lib/design/icons';
 import type { Subject } from './facet-labels';
 import type { Verb } from '$lib/components/common/verbs';
@@ -361,6 +362,34 @@ class ScreenBar {
 		this.#cancelLeaving();
 		this.#byHover = true;
 		this.open = id;
+		this.#watch(true);
+	}
+
+	/** The row of triggers, said by the row, so the way from it to what it opened is known. */
+	triggers: Element | null = null;
+
+	// Where the pointer is while a hover-opened one is up; a leave alone does not say.
+	#pointer: { x: number; y: number } | null = null;
+	#watching = false;
+	#track = (event: MouseEvent): void => {
+		this.#pointer = { x: event.clientX, y: event.clientY };
+	};
+
+	#watch(on: boolean): void {
+		if (typeof window === 'undefined' || on === this.#watching) return;
+		this.#watching = on;
+		if (on) window.addEventListener('pointermove', this.#track, { passive: true });
+		else window.removeEventListener('pointermove', this.#track);
+		if (!on) this.#pointer = null;
+	}
+
+	// On the way from the row to what it opened: the gap between them is not a leave.
+	#crossing(): boolean {
+		if (this.#pointer === null || typeof document === 'undefined') return false;
+		const opened = document.querySelector(
+			isAMenu(this.open, this.#tools) ? '[role="listbox"], [role="menu"]' : '.bar-panel'
+		);
+		return inTheGap(this.#pointer.x, this.#pointer.y, opened, this.triggers);
 	}
 
 	/** The pointer is inside the trigger row or inside the panel. Either counts as still here. */
@@ -409,17 +438,22 @@ class ScreenBar {
 		this.#inside = false;
 		if (!this.#drafting) this.shapeHeld = false;
 		if (!this.#byHover || this.open === null) return;
+		this.#shutAfterTheGrace();
+	}
+
+	#shutAfterTheGrace(): void {
 		this.#cancelLeaving();
 		this.#leaving = setTimeout(() => {
 			this.#leaving = null;
 			if (!this.#byHover) return;
+			if (this.#crossing()) return this.#shutAfterTheGrace();
 			// Still in a layer the panel opened; a menu is a layer itself and reports its pointer.
 			if (!isAMenu(this.open, this.#tools) && this.#aLayerIsOpen()) return;
 			if (this.#someoneIsTyping()) return;
 			// Something in it is half done and has a Save waiting. Nor is that.
 			if (this.#somethingIsUnfinished()) return;
 			this.close();
-		}, 220);
+		}, LEAVE_MS);
 	}
 
 	#cancelLeaving(): void {
@@ -430,6 +464,7 @@ class ScreenBar {
 
 	close(): void {
 		this.#cancelLeaving();
+		this.#watch(false);
 		this.#byHover = false;
 		this.open = null;
 		// A shut panel has no height to keep; an open draft holds the next one from the start.

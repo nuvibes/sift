@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from sift.kernel.access.constraints import NO_FILTER, AssetFilter, Where
-from sift.kernel.access.repository.asset_orders import shuffle_binds, shuffle_keys
+from sift.kernel.access.repository.asset_orders import RELEVANCE, shuffle_binds, shuffle_keys
 from sift.kernel.access.repository.asset_positions import (
     CONCEALED_ROWS,
     EDITED_CONCEALED_BEFORE,
@@ -38,8 +38,10 @@ from sift.kernel.access.repository.assets import (
 from sift.kernel.access.repository.read_file_counts import (
     _VIEWER_STATS,
     FileCounts,
+    WordMatches,
     _Asked,
     _library_of,
+    _narrowed,
     _sorted_drive_of,
     _walk_library,
 )
@@ -55,10 +57,6 @@ if TYPE_CHECKING:
 # far side, both fixed fragments binding their values by name.
 _KEYED_AFTER = "{{KEYED}}\n AND ({{AFTER}})"
 
-#: A file's place counted from the nearer end (`_rows_before`): the rows first counted either side,
-#: and how much more each round counts, so the rounds cost a few times the nearer side at most.
-_FIRST_CAP = 4096
-_CAP_GROWTH = 8
 
 #: An edited file's place in the Edited sort's order: its moment and its own key after it.
 _EDITED_ANCHOR = (
@@ -79,7 +77,7 @@ def _row_numbers(row: Row | None) -> npt.NDArray[np.int64]:
     """The row numbers one `row_numbers` text holds (`asset_positions.LIBRARY_ROWS`), none for no
     text."""
     text = None if row is None else row["row_numbers"]
-    if not text:  # pragma: no cover (a wall read here holds the file being placed)
+    if not text:
         return np.zeros(0, dtype=np.int64)
     return np.array(str(text).split(","), dtype=np.int64)
 
@@ -101,6 +99,7 @@ class FilePositions(FileCounts):
         sort: str = DEFAULT_SORT,
         seed: int | None = None,
         shuffle_width: int | None = None,
+        words: WordMatches | None = None,
     ) -> int | None:
         """How far into these results one file sits, from zero, with `visible_assets`' arguments.
         None alike for a file not there, not visible or not in them: a link cannot probe."""
@@ -109,6 +108,9 @@ class FilePositions(FileCounts):
             return None
 
         where, bound = asset_filter.predicate(whole=True)
+        if sort == RELEVANCE and words is not None and words.ranked:
+            # The page's own ranking, or the place is one in another order.
+            where, _, bound = _narrowed(viewer, asset_filter, words, whole=True)
         asked = _Asked(sort, tag_id, collection_id, None, hidden_only, False, seed)
         if sort in _KEYED_IN_MEMORY and not pinned_first and photo_set_id is None:
             return await self._shuffled_position(
@@ -266,9 +268,7 @@ class FilePositions(FileCounts):
         """How many of the files `where` keeps come before this one under `order`, or None where
         it keeps no such file, counted on whichever side of it is the shorter walk; the far side is
         the total less the near, less the file itself. Off an order's index each side walks every
-        file on it, kept or not, so the library's own files either side say which (`_nearer_side`);
-        any other walk reads the kept files, each side counted no further than a cap that grows
-        until one ends under it."""
+        file on it, kept or not, so the library's own files either side say which (`_nearer_side`)."""
         anchor = None
         if order in SEEKABLE_SORTS:
             anchor = await self._db.fetch_one(seek_anchor(order), (asset_id,))
@@ -293,22 +293,7 @@ class FilePositions(FileCounts):
         total, _ = await self._page_total(
             viewer, stats, asset_filter, asked, where, bound, reveal=reveal, limit=1, offset=0
         )
-        sides = await self._nearer_side(order, seek, _library_of(stats))
-        if sides is None:  # pragma: no cover (every order placed here is walked on the library)
-            # Past half the wall one side is sure to end under the cap, so the last round counts
-            # the far side to its end.
-            half = total // 2 + 1
-            cap = min(_FIRST_CAP, half)
-            while True:
-                ahead = await self._db.fetch_all(before, seek | {"cap": cap})
-                if int(ahead[0]["total_count"]) < cap:
-                    return int(ahead[0]["total_count"])
-                last = cap >= half
-                behind = await self._db.fetch_all(after, seek | {"cap": -1 if last else cap})
-                if last or int(behind[0]["total_count"]) < cap:
-                    return total - int(behind[0]["total_count"]) - 1
-                cap = min(cap * _CAP_GROWTH, half)
-        nearer, library_before = sides
+        nearer, library_before = await self._nearer_side(order, seek, _library_of(stats))
         side = await self._every_file_side(
             viewer, stats, asked, asset_filter, order, seek, nearer, library_before
         )
@@ -319,13 +304,10 @@ class FilePositions(FileCounts):
 
     async def _nearer_side(
         self, order: str, seek: dict[str, object], library: int
-    ) -> tuple[bool, int] | None:
+    ) -> tuple[bool, int]:
         """Whether the library's files before a row under `order` are the fewer, counted off the
-        order's own index no further than half the library, and that count, whole where they are;
-        None where the order's count is not walked on the library (`library_before_query`)."""
+        order's own index no further than half the library, and that count, whole where they are."""
         statement = library_before_query(order)
-        if statement is None:  # pragma: no cover (asked for the orders it has)
-            return None
         cap = library // 2 + 1
         counted = await self._db.fetch_all(statement, seek | {"cap": cap})
         files = int(counted[0]["total_count"])
@@ -350,8 +332,6 @@ class FilePositions(FileCounts):
         side = library_before
         if not nearer:
             statement = library_before_query(order, before=False)
-            if statement is None:  # pragma: no cover (an order with a before side has an after)
-                return None
             counted = await self._db.fetch_all(statement, seek | {"cap": -1})
             side = int(counted[0]["total_count"])
         return side - await self._held_back(

@@ -18,15 +18,11 @@
 	   (the bar, the buttons, the player bar) is on the gallery. */
 
 	/*
-	 * One bar for the whole wall while the window is filled; the cells draw no chrome then. A
-	 * picker of numbers marks its cell with the accent wash, fixed squares so the bar never resizes
-	 * under the hand.
+	 * One bar for the whole wall while the window is filled; the cells draw no chrome then. All, at
+	 * its head, sends every control to the whole wall.
 	 */
 	import { Button } from '$lib/components/common';
-	import ContextMenuItem from '$lib/components/common/ContextMenuItem.svelte';
-	import MenuButton from '$lib/components/common/MenuButton.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
-	import { stage } from '$lib/components/shell/stage.svelte';
 	import { ACTS, keyOf } from '$lib/player/acts';
 	import StageBar from './StageBar.svelte';
 	import CellControls from './CellControls.svelte';
@@ -41,9 +37,21 @@
 		/** Handed in: only the thing drawing a wall knows which clock applies (`TheaterWall`). */
 		quiet?: boolean;
 		tall?: number;
+		wide?: number;
+		/** The Audio player standing at one end (`$lib/theater/beside`). */
+		aside?: number;
+		asideAt?: 'start' | 'end';
 	}
 
-	let { wall, up, quiet = false, tall = $bindable(0) }: Props = $props();
+	let {
+		wall,
+		up,
+		quiet = false,
+		tall = $bindable(0),
+		wide = $bindable(0),
+		aside = 0,
+		asideAt = 'start'
+	}: Props = $props();
 
 	/* The cell the keyboard is on: one answer, not a second selection. */
 	const chosen = $derived(Math.min(wall.focused, wall.cells.length - 1));
@@ -57,19 +65,18 @@
 	const controlled = $derived(
 		screenOffer.wallControlled ? controlledWords(screenOffer.controlledBy) : ''
 	);
-
-	/* Folded, they stay laid out out of sight, so their width is still known. */
-	let room = $state(0);
-	let numbersWide = $state(0);
-	let foldWide = $state(0);
-	const folds = (beside: number) =>
-		room > 0 && numbersWide + beside > room && (foldWide === 0 || foldWide < numbersWide);
-	const onCell = $derived(wall.everyCell ? 'All' : `${chosen + 1} of ${wall.cells.length}`);
-	const foldNames = $derived(wall.everyCell ? 'all cells' : `cell ${onCell}`);
 </script>
 
 <!-- Quiet on the one clock a filled screen runs (`stage.barHidden`). -->
-<StageBar open={up && cell !== undefined} {quiet} bind:tall bind:room label="The wall's controls">
+<StageBar
+	open={up && cell !== undefined}
+	{quiet}
+	bind:tall
+	bind:wide
+	{aside}
+	{asideAt}
+	label="The wall's controls"
+>
 	{#if cell}
 		<CellControls
 			{wall}
@@ -93,89 +100,27 @@
 	</span>
 {/snippet}
 
-<!-- Under the timeline, which is reached for constantly. -->
-{#snippet picker(beside: number)}
-	{@const folded = folds(beside)}
-	<div class="picker">
-		<!--
-		Every cell as one row of numbers, not in the wall's shape, which would make the bar three
-		rows tall.
-		-->
-		<div
-			class="numbers"
-			class:folded
-			role="group"
-			aria-label="Which cell to control"
-			aria-hidden={folded || undefined}
-			inert={folded || undefined}
-			bind:offsetWidth={numbersWide}
-		>
-			{#if controlled}{@render controlledMark()}{/if}
-			<!--
-			All, a SELECTION: every verb on the bar then lands on the whole wall. A fixed word.
-			-->
-			<Tooltip label={ACTS.everyCell} placement="top" shortcut={keyOf('everyCell', 'theater')}>
-				<Button
-					size="small"
-					tone="ghost"
-					class="pick every {wall.everyCell ? 'on' : ''}"
-					pressed={wall.everyCell}
-					aria-label="Controls for all cells"
-					{...aims(wall, 'every')}
-					onclick={() => wall.focusEvery()}
-				>
-					All
-				</Button>
-			</Tooltip>
-			{#each wall.cells as one, at (one.key)}
-				<Button
-					size="small"
-					tone="ghost"
-					class="pick {at === chosen && !wall.everyCell ? 'on' : ''}"
-					pressed={at === chosen && !wall.everyCell}
-					aria-label="Controls for cell {at + 1}"
-					{...aims(wall, at)}
-					onclick={() => wall.chooseByNumber(at)}
-				>
-					{at + 1}
-				</Button>
-			{/each}
-		</div>
-		{#if folded}
-			<div class="fold" bind:offsetWidth={foldWide}>
-				{#if controlled}{@render controlledMark()}{/if}
-				<MenuButton label="Which cell to control" side="top" portalTo={stage.whatFillsTheWindow}>
-					{#snippet trigger({ props })}
-						<Tooltip label="Which cell to control" placement="top">
-							<Button
-								{...props}
-								size="small"
-								tone="ghost"
-								class="pick on"
-								trailing="expand_more"
-								aria-label="Choose which cell to control, now {foldNames}"
-							>
-								{onCell}
-							</Button>
-						</Tooltip>
-					{/snippet}
-					<ContextMenuItem
-						label="All"
-						checked={wall.everyCell}
-						oneOf
-						onselect={() => wall.focusEvery()}
-					/>
-					{#each wall.cells as one, at (one.key)}
-						<ContextMenuItem
-							label={`${at + 1}`}
-							checked={at === chosen && !wall.everyCell}
-							oneOf
-							onselect={() => wall.chooseByNumber(at)}
-						/>
-					{/each}
-				</MenuButton>
-			</div>
-		{/if}
+<!-- Under the timeline, which is reached for constantly. A cell's number is on the cell, while
+     it is pointed at, so the bar holds only All. -->
+{#snippet picker(_beside: number)}
+	<div class="picker" role="group" aria-label="Which cell to control">
+		{#if controlled}{@render controlledMark()}{/if}
+		<!-- All, a SELECTION: every verb on the bar then lands on the whole wall; pressed again, the
+		     bar goes back to the chosen cell. A fixed word. -->
+		<Tooltip label={ACTS.everyCell} placement="top" shortcut={keyOf('everyCell', 'theater')}>
+			<Button
+				size="small"
+				tone="ghost"
+				class="pick every {wall.everyCell ? 'on' : ''}"
+				data-tip="theater-all"
+				pressed={wall.everyCell}
+				aria-label="Controls for all cells"
+				{...aims(wall, 'every')}
+				onclick={() => (wall.everyCell ? wall.chooseByNumber(chosen) : wall.focusEvery())}
+			>
+				All
+			</Button>
+		</Tooltip>
 	</div>
 {/snippet}
 
@@ -189,30 +134,11 @@
 		font-variant-numeric: tabular-nums;
 	}
 
-	.numbers,
-	.fold {
+	.picker {
 		display: flex;
 		flex: none;
 		align-items: center;
 		gap: var(--space-1);
-	}
-
-	.picker {
-		position: relative;
-		display: flex;
-	}
-
-	.numbers.folded {
-		position: absolute;
-		inset-inline-end: 0;
-		inline-size: max-content;
-		visibility: hidden;
-	}
-
-	.fold :global(.pick) {
-		min-inline-size: auto;
-		inline-size: auto;
-		padding-inline: var(--space-2);
 	}
 
 	.controlled {
@@ -220,7 +146,7 @@
 		color: var(--sift-accent-text);
 	}
 
-	.numbers :global(.pick.every) {
+	.picker :global(.pick.every) {
 		min-inline-size: 44px;
 		inline-size: 44px;
 	}

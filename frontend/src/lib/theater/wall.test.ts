@@ -14,6 +14,10 @@ import { Cell, type Playable } from './cell.svelte';
 import { showing, Wall } from './wall.svelte';
 import { vault } from '$lib/shell/vault.svelte';
 import { session, type Viewer } from '$lib/shell/session.svelte';
+import { loudness } from '$lib/player/loudness.svelte';
+
+/* The account's Theater row "Start playing when Theater opens", turned on. */
+const AUTOPLAY_ON = { sections: [{ settings: [{ key: 'theater.autoplay', value: true }] }] };
 
 /* A saved custom wall: one wide cell over two, a shape no layout names. */
 const WIDE_OVER_TWO: Shape = {
@@ -44,6 +48,13 @@ beforeEach(() => {
 	vi.spyOn(api, 'get').mockImplementation(async () => ({ items: [], total: 0 }));
 	// A wall reports its session as it goes; what the server makes of that is not under test here.
 	vi.spyOn(api, 'post').mockImplementation(async () => undefined);
+	vi.spyOn(api, 'put').mockImplementation(async () => undefined);
+});
+
+/* A cell's volume is saved on a timer; written inside the test that set it, it cannot land in a
+ * later test, or after the file, as a request nothing answered. */
+afterEach(() => {
+	loudness.settle();
 });
 
 describe('what a wall opens on', () => {
@@ -105,6 +116,8 @@ describe('what a wall opens on', () => {
 	 * every evening. What is held here is the pair a reader could not check: that the draw is made
 	 * at all, and that two cells never land on the same file.
 	 */
+	/* The draw an arrival makes when the account asked the wall to start playing on its own; with
+	   that off the wall waits for a start (`what a wall waits for`), and the same draw is its first. */
 	describe('the opening draw', () => {
 		/** One tile, as a page of the library answers with. */
 		function file(id: string, media_type = 'video') {
@@ -147,6 +160,7 @@ describe('what a wall opens on', () => {
 					return { items: answer, total: answer.length };
 				}
 				if (path === '/assets') counted.pages += 1;
+				if (path === '/settings') return AUTOPLAY_ON;
 				return { items: [], total: 0 };
 			});
 			// Whatever is drawn can be played, so the cell gets as far as showing it.
@@ -309,6 +323,168 @@ describe('what a wall opens on', () => {
 			await opening;
 			expect(wall.opening, 'the wall never stopped saying it was opening').toBe(false);
 		});
+	});
+});
+
+describe('what a wall waits for', () => {
+	function file(id: string, media_type = 'video') {
+		return {
+			id,
+			media_type,
+			duration_ms: 1000,
+			thumb: true,
+			art: null,
+			original_filename: null,
+			width: 1920,
+			height: 1080,
+			favorite: false,
+			rating: null,
+			concealed: false
+		};
+	}
+
+	/* The library: every `/assets` ask counted, every file asked by id answered from `known`. */
+	function library(known: ReturnType<typeof file>[], settings: unknown = { sections: [] }) {
+		const asked = { pages: 0, byId: [] as string[] };
+		vi.spyOn(api, 'get').mockImplementation(async (path: string, options?: unknown) => {
+			if (path === '/settings') return settings;
+			if (path === '/assets') {
+				asked.pages += 1;
+				const query = ((options ?? {}) as { query?: { limit?: string } }).query ?? {};
+				const items = known.slice(0, Number(query.limit ?? known.length));
+				return { items, total: known.length };
+			}
+			const id = path.replace('/assets/', '');
+			asked.byId.push(id);
+			const found = known.find((one) => one.id === id);
+			if (!found) throw new Error('not found');
+			return found;
+		});
+		vi.spyOn(api, 'post').mockImplementation(async () => ({
+			route: 'direct',
+			streamable: true,
+			url: '/stream',
+			reason: '',
+			scale_height: null,
+			resume_ms: null
+		}));
+		return asked;
+	}
+
+	it('asks the library nothing on an arrival with autoplay off, and waits for a start', async () => {
+		const asked = library([file('a'), file('b')]);
+		const wall = new Wall();
+
+		await wall.open();
+
+		expect(asked.pages, 'a wall nobody started drew files anyway').toBe(0);
+		expect(wall.waiting).toBe(true);
+		expect(wall.cells.every((cell) => cell.state === 'empty')).toBe(true);
+	});
+
+	it('fills a new cell of a waiting wall with nothing either', async () => {
+		const asked = library([file('a'), file('b'), file('c')]);
+		const wall = new Wall();
+		await wall.open();
+
+		wall.spawn();
+		await Promise.resolve();
+
+		expect(asked.pages).toBe(0);
+		expect(wall.waiting).toBe(true);
+	});
+
+	it('leaves a waiting wall alone when the vault changes', async () => {
+		const asked = library([file('a')]);
+		const wall = new Wall();
+		await wall.open();
+
+		wall.vaultChanged(true);
+		await Promise.resolve();
+
+		expect(asked.pages).toBe(0);
+	});
+
+	it('draws one file each on Play some at random, and plays', async () => {
+		library([file('a'), file('b'), file('c')]);
+		const wall = new Wall();
+		await wall.open();
+
+		await wall.drawAtRandom();
+
+		expect(wall.cells.map((cell) => cell.playing?.id)).toEqual(['a', 'b', 'c']);
+		expect(wall.waiting).toBe(false);
+		expect(wall.paused, 'a start is a press, and the wall stayed held').toBe(false);
+	});
+
+	it('opens on the draw at once when autoplay is on', async () => {
+		const asked = library([file('a'), file('b'), file('c')], AUTOPLAY_ON);
+		const wall = new Wall();
+
+		await wall.open();
+
+		expect(asked.pages).toBe(1);
+		expect(wall.waiting).toBe(false);
+	});
+
+	it('deals handed files across the cells in their order, each cell every third one', async () => {
+		library(['a', 'b', 'c', 'd', 'e'].map((id) => file(id)));
+		const wall = new Wall();
+		await wall.open();
+
+		wall.playList(['a', 'b', 'c', 'd', 'e']);
+		await vi.waitFor(() =>
+			expect(wall.cells.map((cell) => cell.playing?.id)).toEqual(['a', 'b', 'c'])
+		);
+		await wall.cells[0].advance();
+		await wall.cells[1].advance();
+
+		expect(wall.cells.map((cell) => cell.playing?.id)).toEqual(['d', 'e', 'c']);
+		expect(wall.waiting).toBe(false);
+	});
+
+	it('goes round its handed files again on Repeat all, and stops at the end on Stop', async () => {
+		library([file('a'), file('b')]);
+		const wall = new Wall();
+		wall.reshape(LAYOUTS.find((one) => one.shape.slots.length === 1)!.shape);
+		await wall.open();
+		wall.playList(['a', 'b']);
+		const cell = wall.cells[0];
+		await vi.waitFor(() => expect(cell.playing?.id).toBe('a'));
+		await cell.advance();
+		await cell.advance();
+		expect(cell.playing?.id, 'Repeat all did not go round the handed files').toBe('a');
+
+		cell.endBehaviour = 'once';
+		await cell.advance();
+		await cell.advance();
+		expect(cell.state).toBe('stopped');
+	});
+
+	it('leaves out a handed file the account may not see, and a picture under Video and GIF', async () => {
+		library([file('a'), file('p', 'image'), file('c')]);
+		const wall = new Wall();
+		wall.reshape(LAYOUTS.find((one) => one.shape.slots.length === 1)!.shape);
+		await wall.open();
+
+		wall.playList(['a', 'gone', 'p', 'c']);
+		const cell = wall.cells[0];
+		await vi.waitFor(() => expect(cell.playing?.id).toBe('a'));
+		await cell.advance();
+
+		expect(cell.playing?.id).toBe('c');
+	});
+
+	it('leaves a cell the list does not reach empty, for the person to choose', async () => {
+		library([file('a')]);
+		const wall = new Wall();
+		await wall.open();
+
+		wall.playList(['a']);
+		await vi.waitFor(() => expect(wall.cells[0].playing?.id).toBe('a'));
+
+		expect(wall.cells[1].state).toBe('empty');
+		expect(wall.waiting).toBe(false);
 	});
 });
 

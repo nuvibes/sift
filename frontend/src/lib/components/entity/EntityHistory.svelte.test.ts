@@ -41,6 +41,8 @@ vi.mock('$lib/api/history', () => ({
 
 import { answered } from '$lib/organize/organize.svelte';
 import { libraryChanges, recorded } from '$lib/library/changes.svelte';
+import { ApiError } from '$lib/api/client';
+import { toasts } from '$lib/shell/toasts.svelte';
 import EntityHistory from './EntityHistory.svelte';
 
 function event(overrides: Partial<HistoryEvent> = {}): HistoryEvent {
@@ -343,6 +345,36 @@ describe('taking one back', () => {
 
 		expect(asked.history).toHaveBeenCalledTimes(2);
 		expect(rows()).toHaveLength(2);
+	});
+
+	it("says the server's sentence for a refusal, and what part of it could not come back", async () => {
+		const shown = vi.spyOn(toasts, 'show');
+		const undo = await drawOneUndoable();
+		asked.undo.mockRejectedValueOnce(
+			new ApiError(
+				409,
+				'There\'s already a tag called "poolside"',
+				undefined,
+				undefined,
+				false,
+				true
+			)
+		);
+		undo.click();
+		await settle();
+		expect(shown).toHaveBeenLastCalledWith('There\'s already a tag called "poolside"', {
+			tone: 'error'
+		});
+
+		asked.undo.mockRejectedValueOnce(new ApiError(500, 'Something went wrong'));
+		(host.querySelector('.history-row button') as HTMLButtonElement).click();
+		await settle();
+		expect(shown).toHaveBeenLastCalledWith("That couldn't be undone", { tone: 'error' });
+
+		asked.undo.mockResolvedValueOnce('Put 2 of the 3 files back.');
+		(host.querySelector('.history-row button') as HTMLButtonElement).click();
+		await settle();
+		expect(shown).toHaveBeenCalledWith('Put 2 of the 3 files back.');
 	});
 });
 

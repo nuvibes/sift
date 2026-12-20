@@ -73,6 +73,7 @@ export const KINDS: Record<string, { many: string }> = {
 	collection: { many: 'Collections' },
 	photo_set: { many: 'Photo Sets' },
 	song: { many: 'Songs' },
+	/* Retired: old History lines about a proposed shoot carry it. */
 	shoot: { many: 'Shoots' },
 	box: { many: 'Stash-boxes' },
 	grant: { many: 'Shares' },
@@ -142,6 +143,7 @@ export const VERBS: Record<string, { label: string }> = {
 	update_started: { label: 'Update started' },
 	library_opened: { label: 'Another library opened' },
 	restarted: { label: 'Restarted' },
+	signed_in_outside: { label: 'Signed in from outside' },
 	recounted: { label: 'Re-counted' },
 	wall_sent: { label: 'Sent a Theater wall' }
 };

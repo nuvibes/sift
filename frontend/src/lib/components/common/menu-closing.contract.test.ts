@@ -305,9 +305,9 @@ const OTHERWISE: Record<string, string> = {
 	gif: 'asks first; the sheet lets go when queued',
 	delete: 'asks first; the delete lets go',
 	play: 'plays them in turn, a view rather than an act on them',
+	theater: 'hands them to the Theater and lets go, a view rather than an act on them',
 	similar: 'one file: goes to the wall of files like it',
-	link: 'one file: copies its address',
-	visibility: 'one file: shows who can reach it, and changes nothing'
+	link: 'one file: copies its address'
 };
 
 const answers = (id: string) =>

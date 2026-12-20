@@ -153,3 +153,43 @@ export function exportWay(): ExportWay {
 export function rememberExportWay(way: ExportWay): void {
 	remember(EXPORT_WAY, way);
 }
+
+/* The filter types pinned first in one wall's add-a-filter list, in the order pinned. */
+const PINNED_FILTERS = 'filters.pinned.';
+
+export function pinnedFilterTypes(wall: string): string[] {
+	return valueOf(`${PINNED_FILTERS}${wall}`)
+		.split(',')
+		.filter((key) => key !== '');
+}
+
+export function rememberPinnedFilterTypes(wall: string, keys: readonly string[]): void {
+	remember(`${PINNED_FILTERS}${wall}`, keys.join(','));
+}
+
+/* Which end of Theater's bar the Audio player stands at: `left` unless the account said `right`. */
+const THEATER_AUDIO_END = 'theater.audio_side';
+
+export type BarEnd = 'left' | 'right';
+
+export function theaterAudioEnd(): BarEnd {
+	return valueOf(THEATER_AUDIO_END) === 'right' ? 'right' : 'left';
+}
+
+export function rememberTheaterAudioEnd(end: BarEnd): void {
+	remember(THEATER_AUDIO_END, end);
+}
+
+/* The tips shown once per User (a tour, a Notice), each by its id: what it was seen for. */
+const SEEN = 'seen.';
+
+/** The occasion a tip was last seen for, or null; throws while the account's copy is unread. */
+export async function seenFor(tip: string): Promise<string | null> {
+	const state = await interfaceState();
+	return state[`${SEEN}${tip}`] || null;
+}
+
+/** Mark a tip seen for this occasion, or unseen with an empty one (a tour started again). */
+export function markSeen(tip: string, occasion: string): void {
+	remember(`${SEEN}${tip}`, occasion);
+}

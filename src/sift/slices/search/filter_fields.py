@@ -22,7 +22,7 @@ class Field(StrEnum):
     SITES = "sites"
     TAGS = "tags"
     COLLECTIONS = "collections"
-    #: A set of pictures that arrived together: one shoot, one gallery, one folder.
+    #: A set of pictures that arrived together: one ZIP file, one post, one folder.
     PHOTO_SETS = "photo_sets"
     #: The song a file carries. Plural like the family; `song:` is its other spelling.
     SONGS = "songs"
@@ -76,6 +76,10 @@ class Field(StrEnum):
     HEIGHT = "height"
     #: An age in whole years from a person's birth date and today: `age:27`, `age:25-29`.
     AGE = "age"
+    CAREER = "career"
+    #: By name, as the column groups them.
+    USERNAMES = "usernames"
+    ARTISTS = "artists"
     #: The YEAR the thing in the file was published: `released:2021`.
     RELEASED = "released"
     #: The Site a Site belongs to, by ID: everything published under one network.
@@ -96,6 +100,8 @@ ALIASES: dict[str, Field] = {
     # THE OLD SPELLING OF THE SITES FIELD, and it is kept for good.
     "platforms": Field.SITES,
     "folder": Field.IN,
+    # The name the panel shows; `left_out:` stays the spelling it is written in.
+    "failed": Field.LEFT_OUT,
     "file_type": Field.FILETYPE,
     "favorites": Field.FAV,
     "sharing_status": Field.SHARING,
@@ -112,11 +118,15 @@ ALIASES: dict[str, Field] = {
     "eye_colour": Field.EYES,
     "breast_type": Field.BREASTS,
     "pmv_creator": Field.PMV,
+    "career_start": Field.CAREER,
+    # No `username`: the Files wall's `?username=` names one username by id.
+    "artist": Field.ARTISTS,
     # The person record's spelling of the same six, which the People wall's facets are keyed by.
     "hair_color": Field.HAIR,
     "eye_color": Field.EYES,
     "country": Field.NATIONALITY,
     "height_cm": Field.HEIGHT,
+    "career_start_year": Field.CAREER,
     "release_date": Field.RELEASED,
     # The view-status filter's label.
     "view_status": Field.VIEWED,

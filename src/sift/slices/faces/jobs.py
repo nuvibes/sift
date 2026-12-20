@@ -123,6 +123,10 @@ async def scan(context: JobContext, *, service: FaceService) -> None:
         raise JobBlocked(waiting)
     # A press carries `AGAIN`: a finished pass starts over (`FaceService._resume_point`).
     again = context.payload.get(AGAIN) is True
+    if not again and not await service.wants_a_look(asset_id, depth=depth, run=run_id):
+        log.info("faces.job.skipped", job=FACE_SCAN, reason="already looked at")
+        await context.set_progress(1.0)
+        return
     try:
         status = await service.scan(asset_id, depth=depth, run=run_id, again=again)
     except WeightError:

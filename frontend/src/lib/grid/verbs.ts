@@ -16,6 +16,8 @@ import {
 import { autoEnrichRows, songAgainRow, songLookupRow } from '$lib/entity/enrichment.svelte';
 import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 import type { RunNowGroup } from '$lib/jobs/run-now.svelte';
+import { THEATER_ON_A_PHONE } from '$lib/components/shell/nav';
+import { counted } from '$lib/entity/entity-counts';
 
 export { barVerbs, flatVerbs, menuVerbs } from '$lib/components/common/verbs';
 export type { Verb } from '$lib/components/common/verbs';
@@ -23,6 +25,7 @@ export type { Verb } from '$lib/components/common/verbs';
 /** Stable: what the drift test names them by. */
 export type VerbId =
 	| 'play'
+	| 'theater'
 	| 'tag'
 	| 'add'
 	| 'collect'
@@ -38,7 +41,6 @@ export type VerbId =
 	| 'edit'
 	| 'gif'
 	| 'share'
-	| 'visibility'
 	| 'hide'
 	| 'save'
 	| 'link'
@@ -88,6 +90,8 @@ interface FileVerbsContext {
 	} | null;
 	/** Save's wording differs for one. */
 	count: number;
+	/** How many of the picks are pictures, which a Theater cell does not play. */
+	pictures?: number;
 	rating?: number | null;
 	/** False leaves Move out rather than greying it. */
 	canMove?: boolean;
@@ -120,8 +124,9 @@ export interface FileVerbHandlers {
 	similar?: (ids: string[]) => void;
 	/** OPTIONAL: these files one after another in the player, in the order given. */
 	play?: (ids: string[]) => void;
+	/** OPTIONAL: these files across the Theater's cells, in the order given. */
+	theater?: (ids: string[]) => void;
 	share: (ids: string[]) => void;
-	visibility: (ids: string[]) => void;
 	hide: (ids: string[]) => void;
 	/** OPTIONAL: absent, a locked tile's menu has no row about hiding. */
 	unlock?: () => void;
@@ -138,7 +143,7 @@ export interface FileVerbHandlers {
 	lookUpSongsAgain?: (ids: string[]) => void;
 	/** Takes the target state; mixed keeps the lot local. */
 	keepLocal?: (ids: string[], kept: boolean) => void;
-	/** OPTIONAL: the Visibility panel's "Don't swap", as a row. */
+	/** OPTIONAL: "Don't swap", as a row. */
 	keepFromSwaps?: (ids: string[], kept: boolean) => void;
 	runNow?: (ids: string[], run: string) => void;
 	remove: (ids: string[]) => void;
@@ -239,11 +244,48 @@ export function fileVerbs(context: FileVerbsContext, saving: SaveWording): Verb[
  */
 function playVerbs(context: FileVerbsContext): Verb[] {
 	const { count, subject, allLocked = false, handlers } = context;
+	if (allLocked || count === 0 || (count === 1 && subject)) return [];
+	const verbs: Verb[] = [];
 	const playing = handlers.play;
-	if (!playing || allLocked || count === 0 || (count === 1 && subject)) return [];
-	return [
-		{ id: 'play', label: 'Play', icon: 'play_arrow', group: 'open', primary: true, run: playing }
-	];
+	if (playing)
+		verbs.push({
+			id: 'play',
+			label: 'Play',
+			icon: 'play_arrow',
+			group: 'open',
+			primary: true,
+			run: playing
+		});
+	const theater = theaterVerb(context);
+	if (theater) verbs.push(theater);
+	return verbs;
+}
+
+/** At a width the Theater draws, and while at least one pick plays there. */
+export function theaterOffered(): boolean {
+	return THEATER_ON_A_PHONE || !phoneWidth.yes;
+}
+
+/** The pictures left out, said before the press; nothing when none are. */
+export function picturesLeftOut(pictures: number): string | undefined {
+	if (pictures <= 0) return undefined;
+	const said = pictures === 1 ? '1 picture stays' : `${counted(pictures)} pictures stay`;
+	return `${said} out \u2014 the Theater plays videos and GIFs`;
+}
+
+function theaterVerb(context: FileVerbsContext): Verb | null {
+	const { count, pictures = 0, handlers } = context;
+	const opening = handlers.theater;
+	if (!opening || !theaterOffered() || pictures >= count) return null;
+	const note = picturesLeftOut(pictures);
+	return {
+		id: 'theater',
+		label: 'Open in Theater',
+		icon: 'interactive_space',
+		group: 'open',
+		...(note ? { note } : {}),
+		run: opening
+	};
 }
 
 function vocabularyVerbs(context: FileVerbsContext): Verb[] {
@@ -443,7 +485,6 @@ function enrichVerbs(context: FileVerbsContext): Verb[] {
 			label: 'Auto-enrich',
 			icon: 'auto_fix_high',
 			group: 'enrich',
-			primary: true,
 			...refused,
 			...(context.lastEnriched ? { note: context.lastEnriched } : {}),
 			...(autoChildren.length > 0 && !enrichRefused
@@ -456,7 +497,6 @@ function enrichVerbs(context: FileVerbsContext): Verb[] {
 			label: 'Enrich',
 			icon: 'backlight_low',
 			group: 'enrich',
-			primary: true,
 			...refused,
 			run: (ids: string[]) => enriching(ids)
 		});
@@ -507,17 +547,6 @@ function shareVerbs(context: FileVerbsContext): Verb[] {
 			filled: true,
 			group: 'share',
 			run: handlers.share
-		});
-	}
-
-	if (isAdmin) {
-		verbs.push({
-			id: 'visibility',
-			label: 'Visibility',
-			icon: 'policy',
-			group: 'share',
-			singleOnly: true,
-			run: handlers.visibility
 		});
 	}
 	return verbs;

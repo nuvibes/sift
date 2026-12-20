@@ -314,47 +314,27 @@ def _memberships(halves: _Recompute, by_table: dict[str, Counted]) -> _Named:
             if halves.version_13 or table not in PLAIN_MEMBERSHIPS:
                 made += _pair(stem, event, table, *halves.split(pairs, table=table), when=held)
                 continue
-            made += _plain_or_not(halves, stem, event, table, pairs, rows, held)
+            made.append(_filed_once(halves, stem + "_before", event, table, pairs, rows, held))
     return made
 
 
-def _plain_or_not(
+def _filed_once(
     halves: _Recompute,
-    stem: str,
+    name: str,
     event: str,
     table: str,
     pairs: str,
     rows: tuple[str, ...],
     held: str,
-) -> _Named:
-    """A membership of a plain thing moves the counts over it alone, its answers untouched; of a
-    thing granted or hidden, its pairs are decided again as any membership's are."""
+) -> tuple[str, str]:
+    """A membership of a tag, a person or a collection moves the counts over its table alone. Of
+    a thing granted or hidden, its file is recorded too, and its answers decided once, when the
+    write ends (`visibility_settled.decide_once`)."""
     alone = "(" + " AND ".join(plain(table, row) for row in rows) + ")"
-    both = (held + " AND " if held else "") + alone
     before, _after = halves.split(pairs, table=table, plain=True)
-    made: _Named = [
-        (
-            stem + "_plain",
-            _trigger(stem + "_plain", event, table, before, when=both, timing="BEFORE"),
-        )
-    ]
-    taken, given = halves.split(pairs, table=table)
-    unless = "NOT " + alone
-    return [
-        *made,
-        (
-            stem + "_before",
-            _trigger(
-                stem + "_before",
-                event,
-                table,
-                taken,
-                when=(held + " AND " if held else "") + unless,
-                timing="BEFORE",
-            ),
-        ),
-        (stem, _trigger(stem, event, table, given, when=unless)),
-    ]
+    recorded = [visibility_settled.undecided(row + ".asset_id", "NOT " + alone) for row in rows]
+    body = [*before, *recorded]
+    return (name, _trigger(name, event, table, body, when=held, timing="BEFORE"))
 
 
 def _sites(halves: _Recompute) -> _Named:
@@ -459,11 +439,11 @@ def _grants(halves: _Recompute) -> _Named:
     return made
 
 
-def _hiding(halves: _Recompute, viewed: Counted | None = None) -> _Named:
+def _hiding(halves: _Recompute, viewed: Counted) -> _Named:
     """Something hidden or shown again for one user; an update only when the flag or key moves.
     `viewed` is the watcher of a user's views, kept by the same triggers (`_viewing`)."""
     made: _Named = []
-    if viewed is not None and not halves.version_13:
+    if not halves.version_13:
         made += _viewing(halves, viewed)
     hiding: list[tuple[str, str, str]] = [
         ("asset_user_state", "asset_id", _ONE_USER_ONE_FILE.replace("{asset}", "{object}")),
@@ -474,9 +454,9 @@ def _hiding(halves: _Recompute, viewed: Counted | None = None) -> _Named:
         (table, column, _MEMBERS_OF[kind]) for kind, (table, column) in _HIDING_TABLES.items()
     ]
     for table, column, members in hiding:
-        if viewed is not None and not halves.version_13 and table == viewed.table:
+        if not halves.version_13 and table == viewed.table:
             continue
-        if halves.version_13 or table == "asset_user_state":
+        if halves.version_13:
             made += _hiding_in_place(halves, table, column, members)
             continue
         made += _hiding_large(halves, table, column, members)
@@ -492,14 +472,6 @@ def _hiding_in_place(halves: _Recompute, table: str, column: str, members: str) 
         made.append((name, _trigger(name, event, table, body)))
     name = "vis_" + table + "_update"
     reached = members.format(user="NEW.user_id", object="NEW." + column)
-    if not halves.version_13:  # pragma: no cover (a build before 13 skips this table above)
-        read = ("hidden", "user_id", column)
-        was = members.format(user="OLD.user_id", object="OLD." + column)
-        body = halves.whole(was + " UNION ALL " + reached)
-        made.append(
-            (name, _trigger(name, "UPDATE OF " + ", ".join(read), table, body, when=_changed(read)))
-        )
-        return made
     made.append((name, _trigger(name, "UPDATE OF hidden", table, halves.whole(reached))))
     return made
 
@@ -782,7 +754,7 @@ def build(halves: _Recompute, watched: Sequence[Counted]) -> list[tuple[str, str
     by_table = _watching(watched)
     panel = visibility_panel.triggers(halves, by_table.pop("assets", None))
     # A user's views are kept by the triggers that keep what they hide: one table, one per event.
-    viewed = by_table.pop(visibility_by_viewed.TABLE, None)
+    viewed = by_table.pop(visibility_by_viewed.TABLE)
     named = [
         *_folders(halves),
         *_pair(*panel.renamed),

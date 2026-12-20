@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The guarded way a resolver reaches a service API over curl_cffi, as a browser at the TLS layer.
 
-It cannot pin a connection, so the address is vetted just before and redirects are refused."""
+The address is vetted just before, curl is held to the vetted address, and redirects are refused."""
 
 from __future__ import annotations
 
@@ -9,11 +9,14 @@ import asyncio
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Any
+from urllib.parse import urlsplit
 
+from curl_cffi import CurlOpt
 from curl_cffi.requests import AsyncSession
 from curl_cffi.requests.exceptions import ConnectionError as NoConnection
 from curl_cffi.requests.exceptions import Timeout
 
+from sift.kernel.public_net import literal_address
 from sift.slices.download.sources.errors import DownloadError
 from sift.slices.download.sources.net import DEFAULT_USER_AGENT
 from sift.slices.download.sources.tuning import RunPolicy
@@ -57,11 +60,11 @@ async def guarded_get(
     policy: RunPolicy | None = None,
 ) -> Fetched:
     """Vet `url`, then GET it as an impersonated browser, never following a redirect."""
-    await asyncio.to_thread(check_url, url, here=proxy is None)
+    held = pinned(url, await asyncio.to_thread(check_url, url, here=proxy is None))
     request_headers = ({"User-Agent": user_agent} if user_agent else {}) | (headers or {})
 
     async def once() -> Fetched:
-        async with AsyncSession(cookies=cookies, proxy=proxy) as session:
+        async with AsyncSession(cookies=cookies, proxy=proxy, curl_options=held) as session:
             resp = await session.get(
                 url,
                 params=params,
@@ -88,11 +91,11 @@ async def guarded_post(
     policy: RunPolicy | None = None,
 ) -> Fetched:
     """Vet `url`, then POST a form to it as an impersonated browser, never following a redirect."""
-    await asyncio.to_thread(check_url, url, here=proxy is None)
+    held = pinned(url, await asyncio.to_thread(check_url, url, here=proxy is None))
     request_headers = ({"User-Agent": user_agent} if user_agent else {}) | (headers or {})
 
     async def once() -> Fetched:
-        async with AsyncSession(proxy=proxy) as session:
+        async with AsyncSession(proxy=proxy, curl_options=held) as session:
             resp = await session.post(
                 url,
                 data=data,
@@ -106,6 +109,18 @@ async def guarded_post(
             return Fetched(status_code=resp.status_code, headers=dict(resp.headers), text=text)
 
     return await _asked_again(once, policy)
+
+
+def pinned(url: str, addresses: tuple[str, ...]) -> dict[CurlOpt, Any]:
+    """The option that holds curl to the vetted addresses, so it never looks the name up itself.
+    Empty where nothing was looked up here, or the host is an address already."""
+    parts = urlsplit(url)
+    host = parts.hostname or ""
+    if not addresses or literal_address(host) is not None:
+        return {}
+    port = parts.port or (443 if parts.scheme.lower() == "https" else 80)
+    to = ",".join(f"[{address}]" if ":" in address else address for address in addresses)
+    return {CurlOpt.RESOLVE: [f"{host}:{port}:{to}"]}
 
 
 def budget(ceiling: float, policy: RunPolicy | None) -> float:
@@ -131,4 +146,4 @@ async def _asked_again(
             await sleep(policy.pacing.seconds_between_requests)
 
 
-__all__ = ["Fetched", "budget", "guarded_get", "guarded_post"]
+__all__ = ["Fetched", "budget", "guarded_get", "guarded_post", "pinned"]

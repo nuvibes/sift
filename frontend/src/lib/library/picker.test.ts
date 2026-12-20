@@ -465,3 +465,29 @@ describe('a chooser of a file', () => {
 		expect(picker.files).toEqual([]);
 	});
 });
+
+describe('pointing at a folder', () => {
+	it('takes the folder pointed at, else the one stood in, and none on the list', async () => {
+		serve({ '': listing({ breadcrumb: [], path: '' }) });
+		const picker = new Picker();
+		await picker.open();
+		expect(picker.target).toBeNull();
+
+		picker.highlight(picker.entries[1]);
+		expect(picker.target?.path).toBe('/media/tv');
+
+		await picker.open('/media');
+		expect(picker.highlighted).toBeNull();
+		expect(picker.target?.path).toBe('/media');
+	});
+
+	it('lets go of the folder pointed at the moment another listing is asked for', () => {
+		serve({});
+		const picker = new Picker();
+		picker.highlight({ name: 'tv', path: '/media/tv' });
+
+		void picker.open('/media');
+
+		expect(picker.target).toBeNull();
+	});
+});

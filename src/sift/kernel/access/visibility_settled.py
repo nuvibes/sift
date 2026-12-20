@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """How a recompute writes: a change that moves no membership and no size (a grant, a hide)
 settles first, deciding its pairs into scratch and letting go the ones whose answer stands, so its
-work falls to the files whose answer moves; and the counts of every file a write touches move once,
-when the write ends, not once per row.
+work falls to the files whose answer moves; a file filed under a thing granted or hidden is decided
+once, when the write ends; and the counts of every file a write touches move once, then too, not
+once per row.
 
 `visibility` calls in here while it loads, so its names are imported where they are used.
 """
@@ -92,10 +93,36 @@ _INSERT_DECIDED = (
 #: The two steps a settled recompute calls around `take`.
 SETTLE, SETTLED = "settle", "settled"
 
+# --- a filing under a thing granted or hidden, decided once per write ----------------------------
+#
+# The row trigger records the file; every User's answer for it is decided when the write ends,
+# before the counts fold. Until then its stored answer is the one from before the write, so
+# whatever reads a stored answer inside a write calls `decide_once` first.
+
+#: The files recorded in this write; empty between writes. No key and no foreign key: a row is an
+#: append, read once as a set, and nothing in it outlives its write.
+CREATE_UNDECIDED = "CREATE TABLE IF NOT EXISTS visibility_undecided (asset_id TEXT NOT NULL)"
+CLEAR_UNDECIDED = "DELETE FROM visibility_undecided"
+ANY_UNDECIDED = "SELECT 1 FROM visibility_undecided LIMIT 1"
+_RECORD_UNDECIDED = "INSERT INTO visibility_undecided (asset_id) SELECT <<FILE>> WHERE <<WHEN>>"
+# Every User against each recorded file still there: one that went was folded as it went.
+_STAGE_UNDECIDED = (
+    "INSERT INTO visibility_pending (user_id, asset_id) SELECT u.id, f.asset_id FROM"
+    " (SELECT DISTINCT o.asset_id FROM visibility_undecided o JOIN assets a ON a.id = o.asset_id) f"
+    " CROSS JOIN users u"
+)
+DECIDE = "decide"
+RUN_DECIDE = "INSERT INTO visibility_step_decide (user_id) VALUES (NULL)"
+
+
+def undecided(file: str, when: str) -> str:
+    """Record `file`, a column of the row, for the write's end where `when` holds."""
+    return _RECORD_UNDECIDED.replace("<<FILE>>", file).replace("<<WHEN>>", when)
+
 
 def steps() -> list[tuple[str, list[str]]]:
     """The settle step, and the rows written from its answers rather than decided again; their
-    counts are moved by the fold."""
+    counts are moved by the fold. `decide` settles the recorded files the same way."""
     from sift.kernel.access import visibility as v
 
     decide = "INSERT INTO visibility_decided (user_id, asset_id, concealed)" + vt._filled(
@@ -103,7 +130,15 @@ def steps() -> list[tuple[str, list[str]]]:
     )
     settle = [_CLEAR, vt._CLEAR_PLACES, v._FILL_STAGED_PLACES, decide, vt._CLEAR_PLACES, _LET_GO]
     settled = [vt._DELETE_STAGED, _INSERT_DECIDED, _CLEAR, vt._CLEAR_PENDING]
-    return [(SETTLE, settle), (SETTLED, settled)]
+    # The answers are recorded after the settle (`ANSWERS`): a fold earlier in the write took
+    # what the row trigger recorded.
+    once = [
+        vt._CLEAR_PENDING,
+        _STAGE_UNDECIDED,
+        CLEAR_UNDECIDED,
+        *(RUN.replace("<<STEP>>", step) for step in (SETTLE, ANSWERS, SETTLED)),
+    ]
+    return [(SETTLE, settle), (SETTLED, settled), (DECIDE, once)]
 
 
 # --- the counts, moved once per write ------------------------------------------------------------
@@ -327,7 +362,8 @@ _MEMBERS_PAID = "DELETE FROM visibility_members WHERE +asset_id IN (<<ASSETS>>)"
 CLEAR_OWED = "DELETE FROM visibility_owed"
 CLEAR_MEMBERS = "DELETE FROM visibility_members"
 
-#: Whether this write touched anything: the before-commit hook's whole cost when it did not.
+#: Whether this write touched anything: with `ANY_UNDECIDED`, the before-commit hook's whole
+#: cost when it did not.
 ANY_TOUCHED = "SELECT 1 FROM visibility_owed WHERE owed = 0 LIMIT 1"
 
 #: A page of owed files made due, for the fold after a large share and at boot.
@@ -718,13 +754,36 @@ _HOLDING: weakref.WeakSet[Connection] = weakref.WeakSet()
 _HOLDS = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'visibility_owed'"
 
 
+#: The same, of the table a filing is recorded in: a library a step has not reached has none.
+_DECIDING: weakref.WeakSet[Connection] = weakref.WeakSet()
+
+_HOLDS_UNDECIDED = (
+    "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'visibility_undecided'"
+)
+
+
+async def decide_once(connection: Connection) -> bool:
+    """The answers of every file recorded in this write (`CREATE_UNDECIDED`) decided, and whether
+    any was: before anything in the write reads a stored answer, and before it commits. One read
+    when none was recorded."""
+    if connection not in _DECIDING:
+        if not await connection.execute_fetchall(_HOLDS_UNDECIDED):
+            return False
+        _DECIDING.add(connection)
+    if not await connection.execute_fetchall(ANY_UNDECIDED):
+        return False
+    await connection.execute(RUN_DECIDE)
+    return True
+
+
 async def move_counts_once(connection: Connection) -> None:
-    """Before a write commits: the counts of every file it touched moved once (`visibility_settled`).
-    One read when it touched none."""
+    """Before a write commits: the answers it left undecided decided, then the counts of every file
+    it touched moved once (`visibility_settled`). Two reads when it touched none."""
     if connection not in _HOLDING:
         if not await connection.execute_fetchall(_HOLDS):
             return
         _HOLDING.add(connection)
+    await decide_once(connection)
     if await connection.execute_fetchall(ANY_TOUCHED):
         await connection.execute(RUN_FOLD)
 
@@ -775,9 +834,9 @@ async def fold_what_is_owed(connection: Connection) -> None:
 async def start_empty(connection: Connection) -> None:
     """For a rebuild from the facts: the scratch tables there, and nothing owed, since every count
     is made from the rows."""
-    for table in (CREATE, *TABLES):
+    for table in (CREATE, *TABLES, CREATE_UNDECIDED):
         await connection.execute(table)
-    for statement in (CLEAR_OWED, CLEAR_MEMBERS, CLEAR_MOVED, CLEAR_FILING):
+    for statement in (CLEAR_OWED, CLEAR_MEMBERS, CLEAR_MOVED, CLEAR_FILING, CLEAR_UNDECIDED):
         await connection.execute(statement)
 
 
@@ -835,7 +894,7 @@ def owing(
         .replace("<<OBJECT>>", obj)
         .replace("<<ROW>>", row)
     )
-    if narrowing is None:  # pragma: no cover (widening and narrowing are given together)
+    if narrowing is None:
         return [later, *owed]
     taken = (
         vt._CLEAR_PENDING,

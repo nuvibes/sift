@@ -12,7 +12,8 @@ from sift.kernel.wire import Wire
 
 # The offer: a closed list of fields, each bounded since a peer can lie (see the offer gate test).
 
-#: What a host can offer: an entity, one file, a saved filter, or a person's facial fingerprints.
+#: What a host can offer: an entity, one file, a folder with everything under it, a saved filter,
+#: or a person's facial fingerprints.
 ChosenKind = Literal[
     "person",
     "site",
@@ -21,6 +22,7 @@ ChosenKind = Literal[
     "photo_set",
     "song",
     "asset",
+    "folder",
     "filter",
     "facial_fingerprints",
 ]
@@ -28,7 +30,8 @@ ChosenKind = Literal[
 #: The kinds of file a swap moves, in the words `assets.media_type` already uses.
 FileKind = Literal["video", "image", "gif"]
 
-MAX_CHOSEN = 500
+#: As many files as a wall lets a person select at once.
+MAX_CHOSEN = 1000
 
 #: Bounds the guest's memory against a peer's lie, not any real library.
 MAX_OFFER_FILES = 200_000
@@ -99,7 +102,7 @@ def chosen_list(raw: object) -> tuple[Chosen, ...]:
     if not isinstance(raw, list):
         raise ValueError("Choose what to offer.")
     if len(raw) > MAX_CHOSEN:
-        raise ValueError(f"A swap can offer at most {MAX_CHOSEN} things.")
+        raise ValueError(f"A swap can offer at most {MAX_CHOSEN:,} things.")
     picked = tuple(dict.fromkeys(Chosen.model_validate(one) for one in raw))
     if sum(1 for one in picked if one.kind == "filter") > 1:
         raise ValueError("A swap can offer one saved filter.")
@@ -895,6 +898,8 @@ class SwapReceipt(Wire):
     held: int = 0
     undo: ReceiptUndo | None = None
     can_undo: bool = False
+    #: An Undo of it is under way, as a task: from its press until the receipt says undone.
+    undoing: bool = False
     #: Of the files this side sent, how many the other side said it had added by the end; None
     #: where it said no count. More may be added there after: its own end adds what it received.
     added: int | None = None

@@ -9,6 +9,7 @@ import { dimensions, length, size } from '$lib/library/facts';
 import { sayDuration } from '$lib/shell/duration';
 import { NOT_ENOUGH_TO_SAY, sayWindow } from '$lib/shell/when';
 import type { IconName } from '$lib/design/icons';
+import { LABELS } from '$lib/components/common/Badge.svelte';
 import { pageOf } from '$lib/entity/related.svelte';
 import { inFours } from './swap';
 import type {
@@ -114,30 +115,27 @@ export function stateOf(group: ManifestGroup, ticked: boolean | null): GroupStat
 	return ticked ? 'taking' : 'skipped';
 }
 
-type Pill = 'queued' | 'running' | 'done' | 'canceled' | 'failed';
+type Pill = 'queued' | 'running' | 'done' | 'canceled' | 'failed' | 'skipped';
 
-/** The state as a badge: its colour and its word. */
+/** The state as a badge: its colour and its word, the status word every screen says for it. */
 export function pillOf(state: GroupState, group: ManifestGroup): { tone: Pill; word: string } {
 	switch (state) {
 		case 'offered':
-			return { tone: 'queued', word: 'Offered' };
 		case 'taking':
-			return { tone: 'queued', word: 'Taking' };
 		case 'waiting':
-			return { tone: 'queued', word: 'Waiting' };
+			return { tone: 'queued', word: LABELS.queued };
 		case 'crossing':
 			return {
 				tone: 'running',
 				word: `${counted(group.done)} of ${counted(group.to_take || group.files)}`
 			};
 		case 'landed':
-			return { tone: 'done', word: 'Landed' };
 		case 'sent':
-			return { tone: 'done', word: 'Sent' };
+			return { tone: 'done', word: LABELS.done };
 		case 'skipped':
-			return { tone: 'canceled', word: 'Skipped' };
+			return { tone: 'skipped', word: LABELS.skipped };
 		case 'held':
-			return { tone: 'canceled', word: 'Already here' };
+			return { tone: 'canceled', word: 'Already in library' };
 		case 'left_out':
 			return { tone: 'failed', word: group.left_out === 'local' ? 'Kept local' : "Don't swap" };
 	}

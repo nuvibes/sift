@@ -1374,16 +1374,11 @@ def test_turning_the_repair_off_keeps_every_copy_and_the_file_says_so(
     assert client.get(f"/api/assets/{library.shared}").json()["playback_repair"] == "repaired"
 
 
-def test_turning_the_repair_back_on_asks_for_the_work_again(
+def test_turning_the_repair_back_on_says_the_copy_is_waited_for_and_queues_nothing(
     client: TestClient, library: Library
 ) -> None:
-    """On has to ask for the copies that are missing, because nothing else will.
-
-    The pass that looks for files needing repair only examines ones nobody has MEASURED. A file
-    measured while the switch was off (or whose copy was deleted in Maintenance) was measured
-    already, so without this, off-then-on leaves exactly the files the feature exists for
-    permanently unrepaired, and nothing anywhere says so.
-    """
+    """A repaired copy is created when its file is first played, so the switch itself asks for
+    no work: the file's page says the copy is waited for, and the play asks for it."""
     sign_in(client, "admin")
     client.put("/api/settings", json={"values": {REPAIR_PLAYBACK_KEY: False}})
     _measure(client, library.shared, NEEDS_REPAIR_BYTES + 1)
@@ -1391,10 +1386,8 @@ def test_turning_the_repair_back_on_asks_for_the_work_again(
 
     client.put("/api/settings", json={"values": {REPAIR_PLAYBACK_KEY: True}})
 
-    # Waiting for the copy to be built, rather than "off".
     assert client.get(f"/api/assets/{library.shared}").json()["playback_repair"] == "pending"
-    queued = client.get("/api/jobs", params={"type": "remux"}).json()
-    assert queued["jobs"], "turning the repair on asked for no work"
+    assert client.get("/api/jobs", params={"type": "remux"}).json()["jobs"] == []
 
 
 # --- something else to look at ----------------------------------------------------------

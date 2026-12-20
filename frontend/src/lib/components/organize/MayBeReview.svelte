@@ -197,7 +197,7 @@
 	const onPage = $derived(faces.map((face) => face.track_id));
 </script>
 
-<svelte:head><title>{heading}</title></svelte:head>
+<svelte:head><title>Faces that may be one person</title></svelte:head>
 
 <PageFrame
 	crumbs={organizeCrumbs(heldBoard.found?.queues ?? [], FROM, heading, undefined, FROM)}

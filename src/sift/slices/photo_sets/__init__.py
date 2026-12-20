@@ -1,16 +1,16 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Photo sets: the pictures that arrived together, derived rather than chosen as a collection is."""
+"""Photo sets: the pictures that arrived together, from a ZIP file, a post or a folder you chose."""
 
 from __future__ import annotations
 
+from sift.kernel.jobs.schedules import when_key
 from sift.kernel.photo_sets import MIN_PICTURES
-from sift.kernel.settings_registry import register_setting
-from sift.slices.photo_sets import schema
+from sift.kernel.settings_registry import register_setting, remove_setting
+from sift.slices.photo_sets import schema, shoots_retired
+from sift.slices.photo_sets.by_hand import BY_HAND, SetsByHand
 from sift.slices.photo_sets.derive import (
     set_from_archive,
-    set_from_folder,
     set_from_post,
-    set_from_shoot,
     set_from_stash_library,
 )
 from sift.slices.photo_sets.jobs import DISSOLVE_UNDER_FLOOR, register_handlers
@@ -22,21 +22,20 @@ from sift.slices.photo_sets.service import (
     UnknownItem,
 )
 
-#: Whether a folder of pictures alone becomes a photo set; read at each scan, not at boot.
-FOLDER_SETS_KEY = "photo_sets.from_folders"
-
-register_setting(
-    key=FOLDER_SETS_KEY,
-    scope="app",
-    default=True,
-    section="Importing",
+# A folder becomes a set when a person chooses it, and nothing proposes sets from loose pictures.
+# Declared removed so History lines about the three switches still name them; their stored values
+# are dropped by the settings schema.
+remove_setting(
+    "photo_sets.from_folders",
     label="Create Photo Sets from folders",  # nosemgrep: sift-no-asset-sql-outside-kernel
-    # Built from the floor itself, so the sentence cannot drift from the rule.
-    help=(
-        f"Turn a folder with {MIN_PICTURES} or more photos and no videos into a Photo Set named "
-        "after it."
-    ),
+    why="A folder becomes a Photo Set when you choose Create a Photo Set on it.",
 )
+remove_setting(
+    "shoots.auto_file",
+    label="Create Photo Sets from shoots",
+    why="Sift no longer looks for shoots.",
+)
+remove_setting(when_key("shoots"), label="Find shoots", why="Sift no longer looks for shoots.")
 
 #: Whether a ZIP of pictures becomes a photo set; its pictures are indexed either way.
 ARCHIVE_SETS_KEY = "photo_sets.from_archives"
@@ -55,19 +54,19 @@ register_setting(
 
 __all__ = [
     "ARCHIVE_SETS_KEY",
+    "BY_HAND",
     "DISSOLVE_UNDER_FLOOR",
-    "FOLDER_SETS_KEY",
     "MAX_PHOTO_SET_NAME",
     "MIN_PICTURES",
     "SERVICE",
     "PhotoSetService",
+    "SetsByHand",
     "UnknownItem",
     "register_handlers",
     "router",
     "schema",
     "set_from_archive",
-    "set_from_folder",
     "set_from_post",
-    "set_from_shoot",
     "set_from_stash_library",
+    "shoots_retired",
 ]

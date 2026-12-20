@@ -10,7 +10,7 @@ from enum import StrEnum
 from typing import Literal
 
 from sift.kernel.access import Viewer
-from sift.kernel.access.ranked import FINGERPRINTS_OF_VIEWER, ranked_among
+from sift.kernel.access.ranked import FINGERPRINTS_OF_VIEWER, VIEWER_FILES, ranked_among
 from sift.kernel.content import perceptual
 from sift.kernel.content.duplicates import DuplicateReads, Fingerprint
 from sift.kernel.db import Database
@@ -58,6 +58,9 @@ class SimilarFinder:
         binds = await self._binds(asker)
         if binds is False:
             return Similar(tier=Tier.MATCHES, neighbours=())
+        database = self._database
+        if asker is not None and not asker.is_admin and binds and database is not None:
+            return await self._theirs(database, asset_id, limit, binds)
         near = await self._near(asset_id)
         if near is None:
             within = None if binds is None else (FINGERPRINTS_OF_VIEWER, binds)
@@ -69,6 +72,24 @@ class SimilarFinder:
             return Similar(tier=Tier.MATCHES, neighbours=tuple(ranked[:limit]))
         seen = await prints.seen_among(self._database, binds, asset_id, ranked, limit)
         return Similar(tier=Tier.MATCHES, neighbours=seen)
+
+    async def _theirs(
+        self, database: Database, asset_id: str, limit: int, binds: Mapping[str, object]
+    ) -> Similar:
+        """Anybody but an admin: ranked among their own files from the start, so a file they may
+        not see costs nothing, however near it sits."""
+        rows = await database.fetch_all(VIEWER_FILES, binds)
+        theirs = frozenset(str(row["asset_id"]) for row in rows)
+        if asset_id not in theirs:
+            return Similar(tier=Tier.MATCHES, neighbours=())
+        near = await prints_kept_for(database).near(database, asset_id, theirs)
+        if near is None:
+            fingerprints = await self._reads.fingerprints(within=(FINGERPRINTS_OF_VIEWER, binds))
+            found = await asyncio.to_thread(_nearest, fingerprints, asset_id, limit, None)
+            return Similar(tier=Tier.MATCHES, neighbours=found)
+        from sift.slices.semantic import prints
+
+        return Similar(tier=Tier.MATCHES, neighbours=tuple(prints.nearest_first(near)[:limit]))
 
     async def _near(self, asset_id: str) -> dict[str, float] | None:
         """Every file within the near edge by share, or None where only the whole read can say."""

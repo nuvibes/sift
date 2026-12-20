@@ -91,13 +91,35 @@ def registered_components() -> dict[str, SchemaComponent]:
 Invariant = Callable[[Connection], Awaitable[None]]
 
 _INVARIANTS: dict[str, Invariant] = {}
+#: The invariants each one runs after: those whose work it reads.
+_RUNS_AFTER: dict[str, tuple[str, ...]] = {}
 
 
-def register_schema_invariant(name: str, apply: Invariant) -> None:
-    """Register something to hold on every boot, after every initializer has run."""
+def register_schema_invariant(name: str, apply: Invariant, *, after: Sequence[str] = ()) -> None:
+    """Register something to hold on every boot, after every initializer has run, and after the
+    invariants named in `after`."""
     if name in _INVARIANTS:
         raise ValueError(f"schema invariant {name!r} is registered twice")
     _INVARIANTS[name] = apply
+    _RUNS_AFTER[name] = tuple(after)
+
+
+def invariants_in_order() -> list[str]:
+    """The invariants' names by name, each after the ones it says it runs after."""
+    ordered: list[str] = []
+
+    def place(name: str, waiting: tuple[str, ...]) -> None:
+        if name in ordered or name not in _INVARIANTS:
+            return
+        if name in waiting:
+            raise ValueError(f"schema invariants wait on each other: {' -> '.join(waiting)}")
+        for first in sorted(_RUNS_AFTER.get(name, ())):
+            place(first, (*waiting, name))
+        ordered.append(name)
+
+    for name in sorted(_INVARIANTS):
+        place(name, ())
+    return ordered
 
 
 def registered_invariants() -> dict[str, Invariant]:

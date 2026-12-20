@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import contextlib
+import os
 import time
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
@@ -101,6 +102,29 @@ def test_ids_are_not_guessable() -> None:
     # One millisecond increments the low bits; the two random halves must still differ.
     assert random_a != random_b
     assert differing >= 1
+
+
+def test_an_id_says_when_it_was_minted_and_nothing_else(
+    monkeypatch: pytest.MonkeyPatch, fresh_clock: None
+) -> None:
+    """An id is shown in a page's address. Past its time, every part of it is drawn from the
+    system's random source, fresh for each millisecond, so it names nothing and cannot be
+    worked out from the one before."""
+    drawn: list[bytes] = []
+
+    def from_the_system(count: int) -> bytes:
+        drawn.append(bytes([0xA0 + len(drawn)]) * count)
+        return drawn[-1]
+
+    ticks = iter([1000.000, 1000.001])
+    monkeypatch.setattr(time, "time", lambda: next(ticks))
+    monkeypatch.setattr(os, "urandom", from_the_system)
+
+    first, second = new_id(), new_id()
+
+    assert [len(one) for one in drawn] == [10, 10]
+    assert first[10:] == ids_module._encode(int.from_bytes(drawn[0], "big"), 16)
+    assert second[10:] == ids_module._encode(int.from_bytes(drawn[1], "big"), 16)
 
 
 def test_the_timestamp_round_trips() -> None:

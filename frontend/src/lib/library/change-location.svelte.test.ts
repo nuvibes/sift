@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
 	ChangeLocation,
 	oneFolder,
+	startsOf,
 	type FolderCheck,
 	type LocationCheck
 } from './change-location.svelte';
@@ -58,5 +59,23 @@ describe('Change location', () => {
 		expect(moving.ready).toBe(false);
 		moving.goOn = true;
 		expect(moving.ready).toBe(true);
+	});
+});
+
+describe('the places a library folder can be named by', () => {
+	it('walks a drive path up to the drive', () => {
+		expect(startsOf('D:\\media\\films\\')).toEqual(['D:\\media\\films', 'D:\\media', 'D:\\']);
+	});
+
+	it('stops a share path at the share, which is the smallest place it names', () => {
+		expect(startsOf('\\\\nas\\Stash\\clips')).toEqual(['\\\\nas\\Stash\\clips', '\\\\nas\\Stash']);
+	});
+
+	it('walks a path on the computer running Sift up to the root', () => {
+		expect(startsOf('/srv/media/films')).toEqual(['/srv/media/films', '/srv/media', '/srv', '/']);
+	});
+
+	it('offers nothing for no place at all', () => {
+		expect(startsOf('')).toEqual([]);
 	});
 });

@@ -53,6 +53,9 @@ export async function saveDownloadFolder(folderId: string | null, name?: string)
  * Downloads, and the "Download folder" on the Add button and on the Downloads screen. */
 export const NO_DOWNLOAD_FOLDER = 'Not set, so each download asks';
 
+/** Said wherever the folder list could not be read, so a failed read is never "no folder". */
+export const FOLDERS_UNREAD = "Sift couldn't read your folders. Try again in a moment.";
+
 /** One row of the chooser. `value` is '' for the default and a folder id for anything else. */
 interface DestinationOption {
 	value: string;

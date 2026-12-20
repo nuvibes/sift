@@ -24,9 +24,9 @@ class OrphanedDescriptions:
     nouns = "descriptions"
     detail = (
         "What the search-by-meaning index remembers about files that have since left your "
-        "library. No search can return these files any more. Everything still in "
-        "your library keeps its description, so searching is unaffected."
+        "library. No search can return these files any more."
     )
+    lost = "Everything still in your library keeps its description, so searching is unaffected."
 
     def __init__(self, resources: Resources) -> None:
         self._store = VectorStore(resources.database)
@@ -46,6 +46,7 @@ class OrphanedDescriptions:
             name=self.name,
             title=self.title,
             detail=self.detail,
+            lost=self.lost,
             noun=self.noun,
             nouns=self.nouns,
             count=len(gone),
@@ -69,10 +70,9 @@ class SupersededDescriptions:
     nouns = "descriptions"
     detail = (
         "What Smart Search worked out about your files with a model you have since switched away "
-        "from. No search reads them, because every search asks the model in use now. Going "
-        "back to the "
-        "earlier model would mean describing your whole library with it again."
+        "from. No search reads them, because every search asks the model in use now."
     )
+    lost = "Going back to the earlier model would mean describing your whole library with it again."
 
     def __init__(self, resources: Resources) -> None:
         self._store = VectorStore(resources.database)
@@ -95,6 +95,7 @@ class SupersededDescriptions:
             name=self.name,
             title=self.title,
             detail=self.detail,
+            lost=self.lost,
             noun=self.noun,
             nouns=self.nouns,
             count=None if kept is None else await self._records.described_by_others(kept),

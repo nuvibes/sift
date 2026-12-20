@@ -1,6 +1,6 @@
 <script lang="ts">
-	/* A benchmark going: how far, the time left counted down every second, what helps it, and
-	   the press that stops it (Cancel on the Performance pane, Skip on a first folder's wait). */
+	/* A benchmark going: how far, the time left counted down every second, and the press that
+	   stops it (Skip on a first folder's wait; the Performance pane has its Cancel by its Run). */
 	import { onDestroy } from 'svelte';
 	import { api } from '$lib/api/client';
 	import Button from '$lib/components/common/Button.svelte';
@@ -9,8 +9,10 @@
 	import { COPY, RUN_SECONDS } from './Performance.search';
 
 	interface Props {
-		/** The server's seconds to the run's fixed end; null while it waits to start. */
+		/** The server's time left; null while it cannot say. */
 		left: number | null | undefined;
+		/** The answer `left` came with, so the same figure said again still sets the count. */
+		read?: unknown;
 		/** The benchmark job, which the press cancels. */
 		jobId: string | null | undefined;
 		stop: 'cancel' | 'skip';
@@ -19,25 +21,27 @@
 		onstopped?: () => void;
 	}
 
-	let { left, jobId, stop, bar = true, onstopped }: Props = $props();
+	let { left, read, jobId, stop, bar = true, onstopped }: Props = $props();
 
-	/* The end as this tab reads it: only ever earlier, so the count never climbs. */
+	/* Counted down by this tab's clock between answers; each answer sets it again, so it moves
+	   up only by what the server corrects. */
 	let endsAt = $state<number | null>(null);
 	let now = $state(Date.now());
 	let stopping = $state(false);
 	let problem = $state<string | undefined>(undefined);
 
 	$effect(() => {
-		if (left === null || left === undefined) return;
-		now = Date.now();
-		const told = now + left * 1000;
-		endsAt = endsAt === null ? told : Math.min(endsAt, told);
+		void read;
+		const at = Date.now();
+		now = at;
+		endsAt = left === null || left === undefined ? null : at + left * 1000;
 	});
 
 	const tick = setInterval(() => (now = Date.now()), 1000);
 	onDestroy(() => clearInterval(tick));
 
-	const seconds = $derived(endsAt === null ? null : Math.max(0, Math.ceil((endsAt - now) / 1000)));
+	/* Never none while the run goes: past the estimate it is still under a minute. */
+	const seconds = $derived(endsAt === null ? null : Math.max(1, Math.ceil((endsAt - now) / 1000)));
 
 	async function press(): Promise<void> {
 		if (!jobId) return;
@@ -76,7 +80,6 @@
 	{#if bar}
 		<p class="said" data-testid="benchmark-left">{COPY.measure.left(seconds)}</p>
 	{/if}
-	<p class="said" data-testid="benchmark-quiet">{COPY.measure.quiet}</p>
 	{#if stop === 'skip'}
 		<p class="said">{COPY.measure.skipHelp}</p>
 	{/if}

@@ -20,6 +20,7 @@ from sift.kernel.jobs import (
     STOP_TO_HAND_BACK,
     JobCanceled,
     JobContext,
+    JobFailedPermanently,
     JobQueue,
     SystemCapabilities,
 )
@@ -186,7 +187,8 @@ async def test_a_copy_unlinked_before_a_stop_is_forgotten_and_one_moved_is_kept(
     journal = context.workspace / "unlinking.json"
     journal.write_text(json.dumps([ours_list[0].id]), encoding="utf-8")
 
-    await _run(context, deleter, access)
+    with pytest.raises(JobFailedPermanently):
+        await _run(context, deleter, access)
 
     assert await deleter.gone_of(ids) == [ids[0]]
     job = await job_queue.get(context.job.id)
@@ -282,7 +284,8 @@ async def test_the_journal_lists_the_copies_before_any_goes(
     ("removal", "mode", "said"),
     [
         (Removal(3, 0, None, None, False), "disk", "Deleted 3 files from disk."),
-        (Removal(1, 0, None, None, False), "sift", "Removed 1 file from Sift. They stay on disk."),
+        (Removal(1, 0, None, None, False), "sift", "Removed 1 file from Sift. It stays on disk."),
+        (Removal(2, 0, None, None, False), "sift", "Removed 2 files from Sift. They stay on disk."),
         (Removal(0, 0, None, None, False), "disk", "Nothing was deleted."),
         (
             Removal(2, 3, "x", "Those can't.", False, in_use=1, moved=1),
@@ -301,6 +304,55 @@ def test_the_note_says_what_went_and_why_the_rest_stayed(
     removal: Removal, mode: Any, said: str
 ) -> None:
     assert task.note_of(removal, mode) == said
+
+
+@pytest.mark.parametrize(
+    ("removal", "said"),
+    [
+        (Removal(3, 0, None, None, False), None),
+        (
+            Removal(1, 2, None, None, False, in_use=2),
+            "2 files failed. 2 are open in another program and stayed.",
+        ),
+        (Removal(0, 1, "One can't.", "Those can't.", False), "1 file failed. One can't."),
+        (Removal(1, 1_200, None, None, False), "1,200 files failed."),
+    ],
+)
+def test_a_delete_that_kept_files_fails_with_their_count(removal: Removal, said: str) -> None:
+    assert task.failed_of(removal) == said
+
+
+@pytest.mark.parametrize(
+    ("count", "mode", "said"),
+    [
+        (1, "disk", "Delete 1 file from disk"),
+        (2_400, "disk", "Delete 2,400 files from disk"),
+        (3, "sift", "Remove 3 files from Sift"),
+    ],
+)
+def test_a_delete_is_titled_in_its_confirms_words(count: int, mode: Any, said: str) -> None:
+    assert task.title_of(count, mode) == said
+
+
+async def test_the_task_is_titled_and_fails_when_a_file_stayed(
+    context_of: Any,
+    deleter: Deleter,
+    access: Repository,
+    content_store: ContentStore,
+    managed: Library,
+) -> None:
+    ids = await _many(content_store, managed, 2)
+    moved = await content_store.locations(ids[1])
+    (managed.path / moved[0].filename).rename(managed.path / "elsewhere.bin")
+    context = await context_of(ids)
+    assert context.job.payload["title"] == "Delete 2 files from disk"
+
+    with pytest.raises(JobFailedPermanently) as failed:
+        await _run(context, deleter, access)
+
+    assert str(failed.value) == (
+        "1 file failed. 1 has moved or is gone, and the next scan will find it."
+    )
 
 
 def test_a_stopped_task_says_what_it_did_not_reach() -> None:

@@ -177,7 +177,7 @@ def resolve_directory(candidate: Path) -> Path:
     if not os.access(resolved, os.R_OK | os.X_OK):
         raise NotAFolder(
             f"Sift isn't allowed to read the folder '{candidate}'. Check who owns it and who may "
-            "read it. If Sift is running in a container, check that the folder is mounted into it."
+            "read it, and in a container, that it's mounted into it."
         )
     return resolved
 

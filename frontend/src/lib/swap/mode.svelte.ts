@@ -15,6 +15,7 @@
  * leaves this device until Start is pressed and the codes match.
  */
 
+import { counted } from '$lib/entity/entity-counts';
 import type { components } from '$lib/api/schema';
 import type { Chosen } from '$lib/components/swap/swap';
 
@@ -28,10 +29,19 @@ type SwapPick = Omit<components['schemas']['Chosen'], 'kind' | 'name'> & {
 	name: string;
 };
 
-/** How many things one swap can be built from: the server's own ceiling (`MAX_CHOSEN`). */
-export const MOST_PICKS = 500;
+/** How many things one swap can be built from: the server's own ceiling (`MAX_CHOSEN`), and as
+ *  many files as a wall lets a person select at once. */
+export const MOST_PICKS = 1000;
 
 const keyOf = (kind: SwapKind, id: string) => `${kind}:${id}`;
+
+/** What is said when a pick of many found the swap full. */
+export function swapIsFull(left: number): string {
+	const most = counted(MOST_PICKS);
+	return left === 1
+		? `A swap offers at most ${most} things, so one file wasn't picked.`
+		: `A swap offers at most ${most} things, so ${counted(left)} files weren't picked.`;
+}
 
 /** Where the mode waits across a full page load, in this tab only. */
 export const KEPT_AS = 'sift.swap-mode';
@@ -43,7 +53,8 @@ const KINDS: ReadonlySet<string> = new Set<SwapKind>([
 	'tag',
 	'collection',
 	'photo_set',
-	'song'
+	'song',
+	'folder'
 ]);
 
 interface Kept {
@@ -149,6 +160,25 @@ class SwapMode {
 
 	drop(kind: SwapKind, id: string): void {
 		this.picks = this.picks.filter((one) => !(one.kind === kind && one.id === id));
+		this.#keep();
+	}
+
+	/** Pick many in one step, those already held left as they are. How many the ceiling refused. */
+	takeMany(picks: readonly SwapPick[]): number {
+		const fresh = picks.filter((one) => !this.has(one.kind, one.id));
+		const room = Math.max(0, MOST_PICKS - this.picks.length);
+		if (fresh.length > 0 && room > 0) {
+			this.picks = [...this.picks, ...fresh.slice(0, room)];
+			this.#keep();
+		}
+		return Math.max(0, fresh.length - room);
+	}
+
+	/** Put many back in one step. */
+	dropMany(picks: readonly Pick<SwapPick, 'kind' | 'id'>[]): void {
+		if (picks.length === 0) return;
+		const going = new Set(picks.map((one) => keyOf(one.kind, one.id)));
+		this.picks = this.picks.filter((one) => !going.has(keyOf(one.kind, one.id)));
 		this.#keep();
 	}
 

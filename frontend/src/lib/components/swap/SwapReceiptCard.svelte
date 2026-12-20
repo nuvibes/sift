@@ -12,7 +12,16 @@
 	 * One clock: the time beside the number runs from the first byte to the last, less the time
 	 * cut off, and the average is over it; the wait before the first file is its own line.
 	 */
-	import { Badge, Button, DataRow, DataRows, Note, Panel, Problem } from '$lib/components/common';
+	import {
+		Badge,
+		Button,
+		DataRow,
+		DataRows,
+		MoreAbout,
+		Note,
+		Panel,
+		Problem
+	} from '$lib/components/common';
 	import type { Column } from '$lib/components/common/DataRows.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import type { IconName } from '$lib/design/icons';
@@ -28,6 +37,8 @@
 		headlineWords,
 		howWords,
 		notTakenWords,
+		undoingWords,
+		undoneMore,
 		undoneWords,
 		waitWords,
 		type ReceiptGroup,
@@ -149,7 +160,7 @@
 							{#if receipt.undo && one.way === 'landed'}
 								<Badge state="canceled" label="Undone" />
 							{:else}
-								<Badge state="done" label={one.way === 'landed' ? 'Landed' : 'Sent'} />
+								<Badge state="done" />
 							{/if}
 						{/snippet}
 					{/snippet}
@@ -167,8 +178,11 @@
 			</p>
 		{/if}
 
-		{#if receipt.undo}
+		{#if receipt.undoing}
+			<Note icon="undo">{undoingWords(receipt)}</Note>
+		{:else if receipt.undo}
 			<Note icon="undo">{undoneWords(receipt.undo)}</Note>
+			{#if undoneMore(receipt.undo)}<MoreAbout text={undoneMore(receipt.undo)} />{/if}
 		{/if}
 
 		{#if (receipt.folder && onopen && !receipt.undo) || canUndo}

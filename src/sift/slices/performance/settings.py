@@ -212,10 +212,11 @@ def _register_import_work() -> None:
         label="Repair videos that stutter when skipping",
         disclosure=(
             "Some files store their sound far from their picture, which makes skipping around "
-            "stutter, so Sift keeps a corrected copy and plays that instead. Your own file is never "
-            "changed. "
-            "Each copy is a whole second file, so turning this off stops new ones and keeps the "
-            "ones already made. To free that space, delete them in Settings > Maintenance."
+            "stutter. The first time you play one, Sift creates a corrected copy and plays that, "
+            "and your own file is never changed. "
+            "Each copy is a whole second file, so a copy nobody plays for 7 days is deleted. "
+            "Turning this off stops new copies and keeps the ones already created, which you can "
+            "delete in Settings > Maintenance."
         ),
         help="Play a corrected copy of a video whose sound and picture are stored far apart.",
     )
@@ -230,13 +231,13 @@ def _register_step_back() -> None:
         label="Use less system resources while you're working",
         disclosure=(
             "Sift is then in eco mode, so the computer running Sift stays quick. Sift checks every few seconds. "
-            "After a minute with no keyboard, mouse or video playing in "
-            "Sift, it goes back to its usual number of tasks. Reading the keyboard and mouse works "
+            "After a minute with no keyboard, mouse, video or use of Sift from any device, "
+            "it goes back to its usual number of tasks. Reading the keyboard and mouse works "
             "only on Windows."
         ),
         help=(
-            "Give background tasks less of the computer running Sift while you type, move the mouse "
-            "or watch in Sift."
+            "Give background tasks less of the computer running Sift while you type, watch or use "
+            "Sift from any device."
         ),
     )
     register_setting(
@@ -265,8 +266,8 @@ def _register_step_back() -> None:
         unit="%",
         label="System resource usage in eco mode",
         disclosure=(
-            "Sift is in eco mode while you're working, a video is playing or other programs are "
-            "busy, as the two settings above choose. Every kind of task shares this amount. A task's own share, such as the one for "
+            "Sift is in eco mode while you're working or using Sift, a video is playing or other "
+            "programs are busy. The two settings above choose which. Every kind of task shares this amount. A task's own share, such as the one for "
             "recognizing faces, is a share of it."
         ),
         help="Choose how much of the computer running Sift background tasks use in eco mode.",

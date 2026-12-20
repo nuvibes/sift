@@ -190,7 +190,9 @@ async function type(text: string): Promise<void> {
  * and the one that creates a new thing is a plain `menuitem`. A selector naming only the first
  * would find nothing and read as the list having failed to arrive.
  */
-const ANY_ROW = '.pick [role="menuitem"], .pick [role="menuitemcheckbox"]';
+/* The choices; the Done that finishes a run of picks is read on its own. */
+const ANY_ROW = '.pick [role="menuitem"]:not([data-finish]), .pick [role="menuitemcheckbox"]';
+const DONE = '.pick [data-finish]';
 
 /** The words on every row of the flyout. The icon is a ligature, so its codepoint is stripped. */
 function rows(): string[] {
@@ -1032,6 +1034,20 @@ describe('what this selection is already on', () => {
 	 * clicks, and the write answers with what landed; a refusal (a locked vault, a file somebody
 	 * else owns) must not leave the row saying the file is on something it is not.
 	 */
+	it('offers Done once more than a pick is underway, and Done puts the menu away', async () => {
+		await openTheList(verbs({ already: {} }));
+		expect(document.querySelector(DONE)).toBeNull();
+
+		rightPress('Amber');
+		rightPress('Dune');
+		expect(document.querySelector(DONE)?.textContent).toContain('Done');
+		document.querySelector<HTMLElement>(DONE)!.click();
+		flushSync();
+
+		expect(PICKED).toHaveBeenCalledTimes(2);
+		expect(menuIsOpen()).toBe(false);
+	});
+
 	it('puts the tick back where the server refused the pick', async () => {
 		await openTheList(verbs({ already: {}, pick: async () => 'refused' }));
 

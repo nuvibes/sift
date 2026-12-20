@@ -9,6 +9,7 @@ import asyncio
 import os
 import stat
 import struct
+from collections.abc import Callable
 from pathlib import Path
 
 from blake3 import blake3
@@ -35,7 +36,13 @@ class FileStillChanging(Exception):
     """The file changed while it was being read, so the digest describes nothing."""
 
 
-def _digest_settled(path: Path, expected_size: int) -> str:
+def _unwatched() -> None:
+    """Told of each block read where nobody watches the read's progress."""
+
+
+def _digest_settled(
+    path: Path, expected_size: int, moved: Callable[[], object] = _unwatched
+) -> str:
     """Hash a file, refusing a non-regular file or one that moved underneath the read."""
     fd = os.open(path, os.O_RDONLY | O_NONBLOCK)
     before = os.fstat(fd)
@@ -61,6 +68,7 @@ def _digest_settled(path: Path, expected_size: int) -> str:
             chunk = handle.read(min(CHUNK_BYTES, expected_size - read))
             if not chunk:
                 break
+            moved()
             hasher.update(chunk)
             read += len(chunk)
         after = os.fstat(fd)
@@ -103,7 +111,9 @@ def identity_ranges(size: int) -> list[tuple[int, int]]:
     return ranges
 
 
-def _identity_settled(path: Path, expected_size: int) -> str:
+def _identity_settled(
+    path: Path, expected_size: int, moved: Callable[[], object] = _unwatched
+) -> str:
     """Digest a file's identity ranges, refusing a file that moved underneath the read."""
     fd = os.open(path, os.O_RDONLY | O_NONBLOCK)
     before = os.fstat(fd)
@@ -130,6 +140,7 @@ def _identity_settled(path: Path, expected_size: int) -> str:
                 chunk = handle.read(min(CHUNK_BYTES, length - read))
                 if not chunk:
                     raise FileStillChanging(f"{path.name} is still being written to")
+                moved()
                 hasher.update(chunk)
                 read += len(chunk)
         after = os.fstat(fd)
@@ -143,16 +154,18 @@ def _identity_settled(path: Path, expected_size: int) -> str:
 async def identity_file(checked: IngressResult) -> str:
     """A verified file's identity as lowercase hex, read in the storage's lane."""
     with timing_hook("content.identity", file_size=checked.size, file_type=checked.media.name):
-        async with lanes.reading(checked.path):
-            return await asyncio.to_thread(_identity_settled, checked.path, checked.size)
+        return await lanes.read_moving(
+            checked.path, lambda moved: _identity_settled(checked.path, checked.size, moved)
+        )
 
 
 async def hash_file(checked: IngressResult) -> str:
     """The whole-file BLAKE3 digest of a verified file; not the identity."""
     with timing_hook("content.hash", file_size=checked.size, file_type=checked.media.name):
         # In the storage's lane: a share serving a dozen whole-file reads collapses.
-        async with lanes.reading(checked.path):
-            return await asyncio.to_thread(_digest_settled, checked.path, checked.size)
+        return await lanes.read_moving(
+            checked.path, lambda moved: _digest_settled(checked.path, checked.size, moved)
+        )
 
 
 #: 64 bits; a cache key, not a security boundary, so chosen against accident only.
@@ -220,8 +233,7 @@ def _read_both_ends(path: Path) -> str | None:
 async def oshash_file(path: Path) -> str | None:
     """The exact-file hash of a file on disk, or None if it is too small to have one."""
     with timing_hook("content.oshash"):
-        async with lanes.reading(path):
-            return await asyncio.to_thread(_read_both_ends, path)
+        return await lanes.read(path, lambda: _read_both_ends(path))
 
 
 def fingerprint(text: str) -> str:
@@ -235,16 +247,15 @@ _RECORD_WHOLE_DIGEST = (
 )
 
 
-def _digest_of_whole(path: Path) -> str:
+def _digest_of_whole(path: Path, moved: Callable[[], object]) -> str:
     """The digest of every byte of a file on disk, measuring the file first."""
-    return _digest_settled(path, os.stat(path).st_size)
+    return _digest_settled(path, os.stat(path).st_size, moved)
 
 
 async def record_whole_digest(database: Database, path: Path, identity: str) -> str:
     """Digest a file end to end and write it against the identity those bytes have."""
     with timing_hook("content.whole_digest"):
-        async with lanes.reading(path):
-            digest = await asyncio.to_thread(_digest_of_whole, path)
+        digest = await lanes.read_moving(path, lambda moved: _digest_of_whole(path, moved))
     async with database.write() as connection:
         await connection.execute(_RECORD_WHOLE_DIGEST, (digest, identity))
     return digest

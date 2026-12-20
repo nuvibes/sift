@@ -305,7 +305,9 @@ def configure_logging(
     else:
         stop_writing()
     root = logging.getLogger()
-    root.handlers = handlers
+    replaced, root.handlers = root.handlers, handlers
+    for one in replaced:
+        one.close()  # a file it held open stays open otherwise
     root.setLevel(level_name)
     global _boot_level
     _boot_level = logging.getLevelNamesMapping().get(level_name, logging.INFO)
@@ -657,6 +659,8 @@ class JobCost:
         self.reads = 0
         self.launches = 0
         self.tool_read_bytes = 0
+        #: The most memory one of the job's tools committed, in bytes; None while none said.
+        self.tool_peak_bytes: int | None = None
         #: The handler's own time, the job record's (`_JOB_STAGE`).
         self.ran_ms = 0.0
         self.folded: dict[str, int] = {}
@@ -713,12 +717,16 @@ class JobCost:
             if path is not None:
                 self.last_opened = path
 
-    def launched(self, start: float, end: float, read_bytes: int) -> None:
-        """A tool ran from `start` to `end` and read `read_bytes`."""
+    def launched(
+        self, start: float, end: float, read_bytes: int, peak_bytes: int | None = None
+    ) -> None:
+        """A tool ran from `start` to `end`, read `read_bytes` and committed `peak_bytes` at most."""
         with self._lock:
             self.launches += 1
             self.timed[_TOOL].add(start, end)
             self.tool_read_bytes += read_bytes
+            if peak_bytes is not None:
+                self.tool_peak_bytes = max(self.tool_peak_bytes or 0, peak_bytes)
             self._covered.add(start, end)
 
     def counted(self, event: str) -> None:
@@ -762,6 +770,9 @@ class JobCost:
             "launches": self.launches,
             "tool_ms": timed[_TOOL],
             "tool_read_bytes": self.tool_read_bytes,
+            "tool_peak_memory_mb": None
+            if self.tool_peak_bytes is None
+            else self.tool_peak_bytes >> 20,
             "stages": stages,
             "parts_ms": dict(sorted(parts.items())),
             "folded": folded,

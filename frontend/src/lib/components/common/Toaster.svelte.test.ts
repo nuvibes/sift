@@ -84,6 +84,28 @@ describe('a toast that names something', () => {
 		);
 	});
 
+	it('stops the work from the x of a toast reporting some, and only hides it from Dismiss', () => {
+		let stopped = 0;
+		const id = toasts.show('Deleting 0 of 30 files', {
+			progress: { value: 0, max: 30 },
+			action: { label: 'Dismiss', run: () => {} },
+			close: { label: 'Cancel', run: () => (stopped += 1) }
+		});
+		flushSync();
+
+		const close = host.querySelector<HTMLButtonElement>('.close')!;
+		expect(close.getAttribute('aria-label')).toBe('Cancel: Deleting 0 of 30 files');
+		close.click();
+		flushSync();
+		expect(stopped).toBe(1);
+		expect(toasts.has(id)).toBe(true);
+
+		host.querySelector<HTMLButtonElement>('.action')!.click();
+		flushSync();
+		expect(stopped).toBe(1);
+		expect(toasts.has(id)).toBe(false);
+	});
+
 	it('draws no link at all for an ordinary message', () => {
 		toasts.show('Link copied.');
 		flushSync();
@@ -123,4 +145,17 @@ describe('a long name', () => {
 it('follows downloads and the benchmark for an admin only while the session is not locked', () => {
 	expect(toasterSource).toMatch(/finishedDownloads\.follow\(session\.adminUnlocked\)/);
 	expect(toasterSource).toMatch(/benchmarkRun\.follow\(session\.adminUnlocked\)/);
+});
+
+describe('the foot of the window', () => {
+	it('stands above the Audio player and the selection bar, wide and at a phone width', () => {
+		const styles = toasterSource
+			.slice(toasterSource.lastIndexOf('<style>'))
+			.replace(/\/\*[\s\S]*?\*\//g, '');
+		const bottoms = [...styles.matchAll(/\bbottom: ([^;]+);/g)].map((match) => match[1]);
+		expect(bottoms).toEqual([
+			'calc(var(--space-4) + var(--foot-under-toasts, 0px))',
+			'calc(56px + var(--space-3) + var(--foot-under-toasts, 0px))'
+		]);
+	});
 });

@@ -170,9 +170,14 @@ class QueueSummary(Wire):
 
     running: int
     queued: int
-    bytes_per_second: float
-    seconds_left: float | None = None
     by_state: dict[str, int] = Field(default_factory=dict)
+
+
+class DownloadPlace(Wire):
+    """Where one download stands in the newest-first list with nothing narrowed."""
+
+    #: Rows shown before it; None when the list does not hold it.
+    before: int | None = None
 
 
 class DownloadsAtAGlance(Wire):

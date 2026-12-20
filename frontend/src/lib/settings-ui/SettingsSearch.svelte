@@ -1,6 +1,6 @@
 <script lang="ts">
 	/* The box you type into to find a setting. The box, and nothing else. */
-	import { NarrowBox } from '$lib/components/common';
+	import { NarrowBox, Tooltip } from '$lib/components/common';
 	import { matches } from '$lib/shell/shortcuts';
 
 	interface Props {
@@ -36,15 +36,17 @@
 
 <!-- `NarrowBox`, the one box in Sift that narrows a list as you type. -->
 <div bind:this={wrap} class:landed={landed !== undefined}>
-	<NarrowBox
-		{label}
-		inset="row"
-		aria-activedescendant={activeId}
-		placeholder={said}
-		title={landed === undefined ? undefined : said}
-		spellcheck="false"
-		bind:value={typed}
-	/>
+	<!-- The Label reads out what the box says when a narrow column cuts it short. -->
+	<Tooltip label={said} stretch>
+		<NarrowBox
+			{label}
+			inset="row"
+			aria-activedescendant={activeId}
+			placeholder={said}
+			spellcheck="false"
+			bind:value={typed}
+		/>
+	</Tooltip>
 	<span class="unseen" aria-live="polite">{landed === undefined ? '' : said}</span>
 </div>
 

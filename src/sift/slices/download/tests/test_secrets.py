@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from sift.kernel.access import Role
 from sift.kernel.db import Database
+from sift.kernel.secret_store import reseal_all
 from sift.slices.auth.crypto import generate_master_key
 from sift.slices.auth.keys import MasterKeyStore
 from sift.slices.download.secrets import AdminMasterKey, SecretStore
@@ -78,3 +79,23 @@ async def test_the_admin_key_is_none_until_the_admin_logs_in(
     key = generate_master_key()
     keys.store(admin.id, key)
     assert await secrets.master_key() == key
+
+
+async def test_every_secret_the_old_key_opens_is_sealed_again_under_the_new_one(
+    secret_store: SecretStore, master_key: bytes, temp_db: Database
+) -> None:
+    new_key = generate_master_key()
+    followed = await secret_store.seal(_COOKIE, master_key)
+    already = await secret_store.seal(b"sealed under the new key", new_key)
+    stray = await secret_store.seal(b"sealed under a key nobody holds", generate_master_key())
+
+    async with temp_db.write() as connection:
+        counts = await reseal_all(connection, master_key, new_key, now=1_800_000_000)
+
+    assert counts == (1, 1)
+    assert await secret_store.open(followed, new_key) == _COOKIE
+    assert await secret_store.open(followed, master_key) is None
+    assert await secret_store.open(already, new_key) == b"sealed under the new key"
+    assert await secret_store.open(stray, new_key) is None
+    stamped = await temp_db.fetch_all("SELECT id FROM secrets WHERE updated_at = 1800000000", ())
+    assert [row["id"] for row in stamped] == [followed]

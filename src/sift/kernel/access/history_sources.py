@@ -501,10 +501,10 @@ def _filed_site(row: Row) -> Piece | None:
 
 
 NOT_SAID_ON_A_FILE: Mapping[str, str] = {
-    "generate": "walks the files a Generate run chose and hands each its products; each says itself",
-    "identify": "walks the files an Identify run chose and hands each its products; each says itself",
-    "generate_file": "carries the products a Generate press chose; each says itself",
-    "identify_file": "carries the products an Identify press chose; each says itself",
+    "generate": "walks the files a Generate run chose and hands each its products, and each says itself",
+    "identify": "walks the files an Identify run chose and hands each its products, and each says itself",
+    "generate_file": "carries the products a Generate press chose, and each says itself",
+    "identify_file": "carries the products an Identify press chose, and each says itself",
 }
 
 LEDGER_SAID = "ledger:"

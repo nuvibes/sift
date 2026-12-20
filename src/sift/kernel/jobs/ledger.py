@@ -159,6 +159,15 @@ class Ledger(RunReads, RowsSaid, Estimates):
     def family_of(self, job_type: str) -> Family:
         return self._families.get(job_type, Family.OTHER)
 
+    def nothing_left_since(self, family: Family) -> int | None:
+        """When an open run's work ran out (wall seconds), while it waits out its gap to close;
+        None while it has work, or while the read may still hand it more."""
+        if family not in self._open or family not in self._idle_since:
+            return None
+        if family is not Family.SCAN and self._reading:
+            return None
+        return self._idle_since[family][1]
+
     def learn_families(self, families: Mapping[str, Family]) -> None:
         """Take the registry's answer, once every handler has registered."""
         self._families = dict(families)
@@ -239,7 +248,8 @@ class Ledger(RunReads, RowsSaid, Estimates):
     ) -> None:
         """A job ended, about a file of the kind the handler said, or unknown.
 
-        `arrived`: files new to the library (`JobContext.arrived`). `failed_with`: the error of a
+        `arrived`: of those files, the ones new to the library (`JobContext.arrived`), never more
+        than it finished, so a run's new files are a part of its files. `failed_with`: the error of a
         job not tried again; `noted`, a done job's note naming a failure kind. `units`: files the
         job FINISHED (`JobContext.units_done`), as a walk's files each get a probe of their own.
         """
@@ -249,7 +259,7 @@ class Ledger(RunReads, RowsSaid, Estimates):
         else:
             run.jobs_failed += 1
         run.worker_ms += duration_ms
-        run.arrived += max(0, arrived)
+        run.arrived += min(max(0, arrived), max(0, units))
         said = in_plain_words(failed_with) if failed_with is not None else None
         if said is None and ok and noted and kind_of(noted) is not None:
             said = noted

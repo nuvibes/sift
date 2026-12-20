@@ -633,6 +633,8 @@
 	--text-h3: 600 0.84375rem/1.5 var(--font-display);
 	--text-body: 450 0.84375rem/1.5 var(--font-sans);
 	--text-body-sm: 450 0.78125rem/1.5 var(--font-sans);
+	/* A body line rounded up to a whole pixel, for a block whose height must land on one. */
+	--line-whole: round(up, 1.5em, 1px);
 	--text-label: 500 0.71875rem/1.35 var(--font-sans);
 	--text-micro: 600 0.625rem/1.3 var(--font-sans);
 	--text-data: 450 0.78125rem/1.5 var(--font-sans);
@@ -798,8 +800,8 @@
 	 *
 	 * `frontend/e2e/corners.spec.ts` measures this on the running app and refuses a child whose
 	 * radius is not its parent's minus the gap. */
-	--radius-sm: 6px; /* chips, filter tokens, inputs, small buttons */
-	--radius-md: 10px; /* buttons, cards, dropdowns, media tiles */
+	--radius-sm: 6px; /* chips, filter tokens, small buttons */
+	--radius-md: 10px; /* buttons, inputs, cards, dropdowns, media tiles */
 	--radius-lg: 14px; /* panels, menus, dropdowns, the boxes inside a dialog */
 	--radius-xl: 20px; /* sheets, player shell, modals */
 	--radius-full: 999px; /* avatars, pills, badges */
@@ -868,6 +870,8 @@
 	 * being outlined) writes its own shadow and says why. It must then make sure nothing above it
 	 * clips, which is the cost this token exists to stop everybody else paying. */
 	--focus-width: 2px;
+	/* One dash and its gap on the moving edge (`TargetEdge`). */
+	--march-dash: 10px;
 	--focus-ring: inset 0 0 0 var(--focus-width) var(--sift-accent-ring-line);
 	/* The same line as an OUTLINE, for a picture drawn to its own edges: a shadow is painted under
 	   the picture and hidden by it, and an outline is painted over everything the box holds. Drawn
@@ -891,6 +895,9 @@
 	/* Color drifting through a glyph that stays on (Smart Search's mode): slow enough to be ambient,
 	   never a signal. */
 	--dur-drift: 6000ms;
+	/* How long the moving dashed edge on whatever is about to be acted on takes to walk one dash
+	   (`march`): slow enough to read as a mark, never as a spinner. */
+	--dur-march: 4000ms;
 	/* The sidebar's edit-mode wiggle: its turn and its shift, two lengths that never line up. */
 	--dur-wiggle: 260ms;
 	--dur-jostle: 370ms;
@@ -914,7 +921,7 @@
 	   state changing. It lives in this family and takes these durations: a motion of its own pace
 	   would be a second rhythm in the app. On a transition rather than a keyframe wherever it can. */
 	--ease-spring: cubic-bezier(0.34, 1.36, 0.44, 1);
-	--hover-intent: 180ms; /* before a tile starts its preview, so the grid does not all fire at the same time */
+	--hover-intent: 180ms; /* before a screen bar's menu opens on hover, so crossing the bar opens none */
 	/* The two blurs. A veil softens what is behind a panel just enough to say it is behind; glass is
 	   a bar or a panel standing over a picture, blurred hard so words stay readable on any frame.
 	   The numbers are here and nowhere else. */
@@ -1095,6 +1102,11 @@
 	   Similarity's note ("needs a Smart Search or a file") wraps to two lines, pushing Random under
 	   the scroll; at 240 the note is one line on every wall and every order shows. */
 	--menu-bar-width: 240px;
+	/* A Guide step's card, and a Notice's, a little wider for its centred sentence. */
+	/* Where a tip's arrow sits along its edge; each tip sets its own as it is placed. */
+	--tip-arrow: 50%;
+	--tip-card-width: 300px;
+	--tip-notice-width: 320px;
 	/* The COMPACT row, on every list, dressed the way the Theater's cell menu is: a closer inset,
 	   the small corner, one step of ground under the pointer. Three tokens so four row rules cannot
 	   drift apart. */
@@ -1377,14 +1389,15 @@
  * reader holds a mapping from a state to a colour, which is the thing that would drift.
  *
  * The groupings are deliberate and are argued in `Badge`: amber twice, because blocked and
- * quarantined both want a person and neither has failed; grey three times, because queued, paused
- * and canceled are all states that are not asking anything of anybody. A paused download is held
+ * quarantined both want a person and neither has failed; grey four times, because queued, paused,
+ * canceled and skipped are all states that are not asking anything of anybody. A paused download is held
  * on purpose, like a cancelled one: the difference between them is the word and the way back,
  * not the severity, and colouring a deliberate act would say something went wrong.
  */
 .state-queued,
 .state-paused,
-.state-canceled {
+.state-canceled,
+.state-skipped {
 	--state-bg: var(--sift-surface-4);
 	--state-ink: var(--sift-ink-2);
 }
@@ -2736,6 +2749,32 @@ details[open] > summary::before {
 	transition: none;
 }
 
+/* --- A mark you press: the heart and the O counter -------------------------------------------
+ *
+ * One press for both, so the counter cannot drift from the heart. It grows rather than gaining a
+ * ground, which reads over any picture. The `button` and the `:is` outrank each wearer's scoped
+ * reset (`Button`'s quiet tone, the heart's own box); a wearer names its hover ink in
+ * `--mark-press-hover`.
+ */
+button:is(.btn, .heart).mark-press {
+	padding: var(--space-1) var(--space-2);
+	border-radius: var(--radius-md);
+	color: var(--sift-ink-2);
+	transition:
+		transform var(--dur-fast) var(--ease),
+		color var(--dur-fast) var(--ease);
+}
+
+button:is(.btn, .heart).mark-press:hover:not(:disabled) {
+	transform: scale(1.18);
+	color: var(--mark-press-hover, var(--sift-ink));
+	text-decoration: none;
+}
+
+:root[data-motion='reduce'] button:is(.btn, .heart).mark-press {
+	transition: none;
+}
+
 /* --- A badge on a thumbnail. One shape, four components. -------------------------------------
  *
  * The clock and the marks on a tile, the score beside the heart, the glyphs in the sharing legend,
@@ -2982,6 +3021,18 @@ details[open] > summary::before {
 	}
 }
 
+/* The dashed edge of whatever is about to be acted on, walking clockwise round it (`TargetEdge`):
+   each side one whole dash a cycle, so the loop has no seam. */
+@keyframes march {
+	to {
+		background-position:
+			var(--march-dash) 0,
+			calc(-1 * var(--march-dash)) 100%,
+			0 calc(-1 * var(--march-dash)),
+			100% var(--march-dash);
+	}
+}
+
 /* The sidebar's edit-mode wiggle. Fast and slightly incoherent: a turn of a bit over a degree and a
    shift of under a pixel on two different lengths, so no two rows are ever in the same place in the
    cycle. Linear, because an eased curve spends its time at the extremes, where a stop looks like a
@@ -3108,4 +3159,55 @@ details[open] > summary::before {
 	/* Longer than the two seconds the attribute is held, so the fade is still running when it is
 	   removed and the row is already clear by then. */
 	animation: sift-found 2.3s var(--ease) forwards;
+}
+
+/*
+ * The arrow every tip wears (Label, Hint, Guide step, Notice): a square turned on its corner with
+ * its two outer edges drawn, on the edge facing the control, at `--tip-arrow` along that edge so it
+ * points at the control's centre even when the bubble was nudged off it.
+ */
+[data-tip-side]::after {
+	content: '';
+	position: absolute;
+	inline-size: var(--space-2);
+	block-size: var(--space-2);
+	background: inherit;
+	border: solid var(--sift-line);
+	border-width: 0 1px 1px 0;
+}
+
+[data-tip-side='top']::after,
+[data-tip-side='bottom']::after {
+	left: calc(var(--tip-arrow) - var(--space-1));
+}
+
+[data-tip-side='left']::after,
+[data-tip-side='right']::after {
+	top: calc(var(--tip-arrow) - var(--space-1));
+}
+
+[data-tip-side='top']::after {
+	bottom: calc(-1 * var(--space-1) - 1px);
+	transform: rotate(45deg);
+}
+
+[data-tip-side='bottom']::after {
+	top: calc(-1 * var(--space-1) - 1px);
+	transform: rotate(-135deg);
+}
+
+[data-tip-side='right']::after {
+	left: calc(-1 * var(--space-1) - 1px);
+	transform: rotate(135deg);
+}
+
+[data-tip-side='left']::after {
+	right: calc(-1 * var(--space-1) - 1px);
+	transform: rotate(-45deg);
+}
+
+/* The control a Guide step points at, ringed while the step is up; nothing else is dimmed. */
+[data-tip-ring] {
+	outline: var(--focus-outline);
+	outline-offset: var(--space-1);
 }

@@ -161,6 +161,43 @@ def _names_this_machine(host: str) -> bool:
     return name == "localhost" or name.endswith(".localhost")
 
 
+#: The only schemes Sift fetches.
+SAFE_SCHEMES = frozenset({"http", "https"})
+
+
+class UrlRejected(Exception):
+    """A URL may not be fetched; the message names no address, `reason` is a stable code."""
+
+    def __init__(self, message: str, *, reason: str) -> None:
+        super().__init__(message)
+        self.reason = reason
+
+
+def named_here(host: str) -> list[str]:
+    """The address a host names without asking a resolver; empty for an ordinary name."""
+    literal = literal_address(host)
+    if literal is not None:
+        return [str(literal)]
+    return ["127.0.0.1"] if _names_this_machine(host) else []
+
+
+def refusal_of(url: str, addresses: Callable[[str], list[str]] = named_here) -> str | None:
+    """Why a URL may not be fetched, as a `UrlRejected.reason`, or None. `addresses` gives every
+    address the host offers; the default asks no resolver."""
+    try:
+        parts = urlsplit(url)
+        host = parts.hostname
+    except ValueError:
+        return "no_host"
+    if parts.scheme.lower() not in SAFE_SCHEMES:
+        return "scheme"
+    if not host:
+        return "no_host"
+    if not all(address_is_public(address) for address in addresses(host)):
+        return "private_address"
+    return None
+
+
 # --- what one run went through -------------------------------------------------------------------
 
 
@@ -761,12 +798,16 @@ __all__ = [
     "CONNECT_TIMEOUT_SECONDS",
     "HEAD_LIMIT",
     "REFUSED_STATUS",
+    "SAFE_SCHEMES",
     "TOOL_PROXY",
     "Dialer",
     "Refusal",
     "Resolver",
     "ToolProxy",
     "Traffic",
+    "UrlRejected",
     "address_is_public",
     "literal_address",
+    "named_here",
+    "refusal_of",
 ]

@@ -552,10 +552,12 @@ class Places(LocalCopies):
         )
         if await asyncio.to_thread(destination.is_file):
             return _handed_out(destination)
-        async with lanes.reading(archive):
-            written = await asyncio.to_thread(
-                extract_member, archive, member, destination, cache_dir=self._settings.cache_dir
-            )
+        written = await lanes.read_moving(
+            archive,
+            lambda moved: extract_member(
+                archive, member, destination, cache_dir=self._settings.cache_dir, moved=moved
+            ),
+        )
         lanes.note_read(archive, written)
         _handed_out(destination)
         # Only after writing a NEW one: on every hit, a free read would become a directory walk.

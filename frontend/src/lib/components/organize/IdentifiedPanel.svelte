@@ -36,7 +36,7 @@
 	import { page as address } from '$app/state';
 	import { anchorIn, rememberAnchor } from '$lib/grid/anchor';
 	import { CardPaging } from '$lib/grid/cards.svelte';
-	import { answered } from '$lib/organize/organize.svelte';
+	import { answered, decided } from '$lib/organize/organize.svelte';
 	import { reloadOnLibraryChange } from '$lib/library/changes.svelte';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import CardWall from '$lib/components/organize/CardWall.svelte';
@@ -197,11 +197,12 @@
 		try {
 			const answer = await confirmMatches(person.person_id);
 			if (answer.confirmed > 0) rematching.after(person.person_id);
-			toasts.show(
+			decided(
 				answer.confirmed === 1
 					? 'One match is confirmed'
 					: `${answer.confirmed.toLocaleString()} matches are confirmed`,
-				{ tone: 'success' }
+				answer.decision_id ?? null,
+				{ after: load }
 			);
 			answered.changed();
 			await load();

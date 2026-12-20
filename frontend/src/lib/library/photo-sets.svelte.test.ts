@@ -14,7 +14,7 @@ const mocked = vi.mocked(api);
 function aSet(overrides: Partial<PhotoSet> = {}): PhotoSet {
 	return {
 		id: 's1',
-		name: 'A shoot',
+		name: 'A beach day',
 		cover_asset_id: null,
 		cover_upload_id: null,
 		item_count: 0,

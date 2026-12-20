@@ -32,6 +32,7 @@ from sift.slices.search.models import (
     Named,
     NameOut,
     NamesNow,
+    OpensWithRequest,
     ParsedClause,
     ParsedProblem,
     ParsedQuery,
@@ -200,11 +201,11 @@ async def names_now(
     """What each of these ids of one kind is called now; an unseen id is simply absent."""
     field_name = _NAMED_KINDS.get(kind)
     if field_name is None:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"Unknown kind {kind!r}.")
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"Unknown kind {kind!r}.")
     wanted = list(dict.fromkeys(one for one in ids if 0 < len(one) <= 64))
     if len(wanted) > _MOST_NAMED:
         raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_ENTITY, f"At most {_MOST_NAMED} ids at a time."
+            status.HTTP_422_UNPROCESSABLE_CONTENT, f"At most {_MOST_NAMED} ids at a time."
         )
     named = await service.names_now(viewer, field_name, wanted)
     return NamesNow(items=[NameOut(id=key, name=name) for key, name in named.items()])
@@ -259,7 +260,7 @@ async def remember_search(
     """Note that this user ran a search or picked something out of the dropdown."""
     if not is_rememberable(body.kind):
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="Sift doesn't keep that kind of search in your history.",
         )
     # The client it came from, and whether the person's search record is paused.
@@ -327,6 +328,7 @@ async def saved_searches(
                 name=item.name,
                 query=item.query,
                 kind=item.kind,
+                opens_with=item.opens_with,
                 named=[
                     KeptNameOut(field=one.spelled, value=one.value, name=one.name)
                     for one in item.noted
@@ -348,7 +350,7 @@ async def save_search(
     # Only a wall that exists: a filter is offered back only on its own wall.
     if not is_a_wall(body.kind):
         raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
             "You can't keep a filter on that wall.",
         )
     try:
@@ -358,7 +360,7 @@ async def save_search(
         raise HTTPException(status.HTTP_409_CONFLICT, str(full)) from full
     except ValueError as exc:
         # A whitespace-only name trims to nothing in the service: a bad request, not a fault.
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -379,8 +381,22 @@ async def rename_saved_search(
             status.HTTP_409_CONFLICT, f'You already have a saved search called "{taken}".'
         ) from taken
     except ValueError as exc:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
     if not renamed:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "not found")
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.put("/search/saved/{saved_id}/opens-with", status_code=status.HTTP_204_NO_CONTENT)
+async def open_wall_with(
+    saved_id: str,
+    body: OpensWithRequest,
+    service: Annotated[SearchService, Depends(_service)],
+    viewer: Annotated[Viewer, Depends(current_viewer)],
+    _: Annotated[None, Depends(csrf_protect)] = None,
+) -> Response:
+    """Open this search's wall with it, or stop; the wall's other searches let go of it."""
+    if not await service.open_wall_with(viewer, saved_id, body.opens_with):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "not found")
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 

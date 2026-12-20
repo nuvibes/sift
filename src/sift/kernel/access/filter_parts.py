@@ -3,7 +3,9 @@
 
 from __future__ import annotations
 
-from sift.kernel.access.sites import SITE_REACH
+import re
+
+from sift.kernel.access.sites import SITE_KEPT_LOCAL_ABOVE, SITE_REACH
 
 
 class ConstraintError(ValueError):
@@ -31,6 +33,60 @@ KEPT_LOCAL_FILES = (
 
 #: Kept local by its own switch or by anything it is filed under.
 KEPT_LOCAL_HERE = "(a.keep_local = 1 OR a.id IN (" + KEPT_LOCAL_FILES + "))"
+
+#: What a viewer who is no admin is shown, as a statement starts from it. The one-row list in
+#: front has no statistics, and SQLite builds a filter over a whole table it is about to look rows
+#: up in only while every table before it has them: so a lookup stays one seek per file of theirs.
+THEIR_FILES = "json_each('[0]') lead CROSS JOIN viewer_assets fv"
+
+_JOINED = re.compile(r"\n( *)JOIN ")
+_JOINED_BY_ID = re.compile(r"CROSS JOIN (\w+) (\w+) ON \2\.id = ")
+
+
+def by_its_id(joins: str) -> str:
+    """Each thing joined by its id reached through its primary key: a table of few rows would
+    otherwise be read whole for every row before it."""
+    return _JOINED_BY_ID.sub(
+        r"CROSS JOIN \1 \2 INDEXED BY sqlite_autoindex_\1_1 ON \2.id = ", joins
+    )
+
+
+def from_theirs(joins: str) -> str:
+    """Joins read in the order written, for a statement that starts from a viewer's own rows:
+    each link is reached from the row before it, and a thing by its id (`by_its_id`)."""
+    return by_its_id(_JOINED.sub(r"\n\1CROSS JOIN ", joins))
+
+
+#: `KEPT_LOCAL_FILES` among one viewer's own files, for anybody but an admin: each arm starts
+#: from the files they are shown and reaches what a file is under from the file, so no arm lists
+#: a link of a file they are not shown.
+_THEIR_KEPT_LOCAL_FILES = by_its_id(
+    "SELECT ap.asset_id FROM "  # noqa: S608
+    + THEIR_FILES
+    + " CROSS JOIN asset_people ap ON ap.asset_id = fv.asset_id"
+    " CROSS JOIN people p ON p.id = ap.person_id AND +p.keep_local = 1"
+    " WHERE fv.user_id = :viewer"
+    " UNION SELECT atg.asset_id FROM "
+    + THEIR_FILES
+    + " CROSS JOIN asset_tags atg ON atg.asset_id = fv.asset_id"
+    " CROSS JOIN tags t ON t.id = atg.tag_id AND +t.keep_local = 1"
+    " WHERE fv.user_id = :viewer"
+    " UNION SELECT aa.asset_id FROM "
+    + THEIR_FILES
+    + " CROSS JOIN asset_usernames aa ON aa.asset_id = fv.asset_id"
+    " CROSS JOIN usernames ac ON ac.id = aa.username_id"
+    " WHERE fv.user_id = :viewer AND "
+    + SITE_KEPT_LOCAL_ABOVE.format(site="ac.site_id")
+    + " UNION SELECT fl.asset_id FROM "
+    + THEIR_FILES
+    + " CROSS JOIN asset_locations fl ON fl.asset_id = fv.asset_id"
+    " CROSS JOIN folder_ancestry fan ON fan.folder_id = fl.folder_id"
+    " CROSS JOIN folders kf ON kf.id = fan.ancestor_id AND +kf.keep_local = 1"
+    " WHERE fv.user_id = :viewer"
+)
+
+#: `KEPT_LOCAL_HERE` for anybody but an admin.
+THEIR_KEPT_LOCAL_HERE = "(a.keep_local = 1 OR a.id IN (" + _THEIR_KEPT_LOCAL_FILES + "))"
 
 #: Who made one file. A download counts only if it began no later than a minute after the file
 #: arrived; the minute is slack for a clock that steps backwards.
@@ -100,6 +156,14 @@ AGE_YEARS = (
 
 #: Whether `{age}` falls between two whole numbers; one age is a span of one.
 AGE_WITHIN = "CAST({age} AS INTEGER) BETWEEN {{}} AND {{}}"
+
+#: When a stash-box was last asked, as days back from now: `{at}` is a time, never NULL here.
+ASKED_BANDS = (
+    " WHEN {at} >= CAST(strftime('%s', 'now') AS INTEGER) - 86400 THEN 'today'"
+    " WHEN {at} >= CAST(strftime('%s', 'now') AS INTEGER) - 604800 THEN 'week'"
+    " WHEN {at} >= CAST(strftime('%s', 'now') AS INTEGER) - 2592000 THEN 'month'"
+    " ELSE 'older' END"
+)
 
 #: Ten-centimetre bands, the step heights are read in, with the sparse ends named.
 HEIGHT_BAND = (

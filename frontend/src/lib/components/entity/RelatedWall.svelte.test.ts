@@ -342,15 +342,51 @@ describe('the bar above it', () => {
 		expect(ableTo(screenBar.tools.resizable)).toBe(true);
 	});
 
-	it('is told why the query language and the preview do not apply', async () => {
+	it('is told why the preview does not apply', async () => {
 		await draw('tags');
 
 		// Dimmed WITH A REASON, never absent: a control that vanishes reads as a feature that does
-		// not exist. Both say what they are about rather than falling back to the general wording.
-		expect(ableTo(screenBar.tools.filterable)).toBe(false);
-		expect(screenBar.tools.filterable).toContain('tags');
+		// not exist.
 		expect(ableTo(screenBar.tools.playable)).toBe(false);
 		expect(typeof screenBar.tools.playable).toBe('string');
+	});
+
+	it('is filtered as the wall of its kind is, within this page, and the pick is its own', async () => {
+		await draw('sites');
+
+		// The Sites wall's own panel, counted within this person's files.
+		expect(ableTo(screenBar.tools.filterable)).toBe(true);
+		expect(screenBar.tools.subject).toBe('site');
+		const narrowing = screenBar.tools.narrowing!;
+		expect(narrowing.within?.().get('person')).toBe('p1');
+		expect(narrowing.read().toString()).toBe('');
+
+		load.mockClear();
+		narrowing.write(
+			new URLSearchParams([
+				['fav', 'yes'],
+				['rating', '8']
+			])
+		);
+		await settle();
+		expect(load).toHaveBeenCalledWith(
+			'person',
+			'p1',
+			'sites',
+			expect.objectContaining({ narrowed: 'fav=yes&rating=8' })
+		);
+		expect(narrowing.read().getAll('fav')).toEqual(['yes']);
+	});
+
+	it('starts each tab unfiltered, and holds a network to its own Sites', async () => {
+		const props = await draw('sites');
+		screenBar.tools.narrowing!.write(new URLSearchParams([['fav', 'yes']]));
+		await settle();
+
+		props.showing = 'sites_within';
+		await settle();
+		expect(screenBar.tools.narrowing!.read().toString()).toBe('');
+		expect(screenBar.tools.fixed).toEqual(['parent']);
 	});
 });
 

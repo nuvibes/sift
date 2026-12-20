@@ -44,6 +44,8 @@ ROUTES = (
     ("GET", "/api/backup/unmarked"),
     ("DELETE", "/api/backup/unmarked/sift-backup-20260720-141500-1.0.0.zip"),
     ("GET", "/api/backup/saved/sift-backup-20260720-141500-1.0.0.zip"),
+    ("GET", "/api/backup/kept"),
+    ("POST", "/api/backup/kept"),
 )
 
 
@@ -212,17 +214,21 @@ def test_saving_a_schedule_reports_it_back_and_reading_it_agrees(app: TestClient
         "every_days": 14,
         "at": "04:30",
         "keep": 3,
-        "keep_days": 7,
+        "daily": 7,
+        "weekly": 4,
+        "monthly": 6,
         "folder": "",
         "beside_sift_data": True,
         "working": None,
     }
     assert app.get("/api/backup/schedule").json() == saved.json()
 
-    # How many days, saved with the count, and kept when left out by an older client.
-    days = app.put("/api/backup/schedule", json={"keep": 3, "keep_days": 0, "folder": ""}).json()
-    assert days["keep_days"] == 0
-    assert app.put("/api/backup/schedule", json={"keep": 3, "folder": ""}).json()["keep_days"] == 0
+    # The days, weeks and months kept, saved with the floor, and kept when left out.
+    figures = {"daily": 3, "weekly": 0, "monthly": 12}
+    tiers = app.put("/api/backup/schedule", json={"keep": 3, "folder": "", **figures}).json()
+    assert {key: tiers[key] for key in figures} == figures
+    kept = app.put("/api/backup/schedule", json={"keep": 3, "folder": ""}).json()
+    assert {key: kept[key] for key in figures} == figures
 
     # Left out, How often and the time of day keep what is stored: the Backup pane does not draw
     # them, and its save must not put back what it read on arrival.
@@ -257,8 +263,14 @@ def test_a_schedule_that_is_not_one_is_refused(app: TestClient) -> None:
         {"every_days": 0, "keep": 3, "folder": ""},
         {"every_days": 366, "keep": 3, "folder": ""},
         {"at": "25:00", "keep": 3, "folder": ""},
-        {"keep": 3, "keep_days": -1, "folder": ""},
-        {"keep": 3, "keep_days": 3651, "folder": ""},
+        {"keep": 3, "keep_days": 7, "folder": ""},
+        {"keep": 61, "folder": ""},
+        {"daily": 0, "folder": ""},
+        {"daily": 3651, "folder": ""},
+        {"weekly": -1, "folder": ""},
+        {"weekly": 521, "folder": ""},
+        {"monthly": -1, "folder": ""},
+        {"monthly": 121, "folder": ""},
     ):
         assert app.put("/api/backup/schedule", json=body).status_code == 422, body
 
@@ -439,3 +451,43 @@ def test_a_restore_ends_every_other_sign_in_and_keeps_the_restorers_own(
     assert app.post("/api/auth/login", json=old).status_code == 401
     new = {"username": "backup-admin", "password": PASSWORD_TWO}
     assert app.post("/api/auth/login", json=new).status_code == 200
+
+
+def test_the_kept_figures_are_checked_at_the_door_and_asking_deletes_nothing(
+    app: TestClient, tmp_path: Path
+) -> None:
+    """Asking what figures would keep reads only; a press with figures out of bounds is refused
+    before anything is read, and one naming backups that do not go deletes nothing."""
+    sign_in(app, Role.ADMIN)
+    folder = tmp_path / "data" / "backups"
+    folder.mkdir(parents=True, exist_ok=True)
+    stranger = folder / "holiday.zip"
+    stranger.write_bytes(b"not a backup")
+
+    asked = app.get("/api/backup/kept", params={"daily": 1, "weekly": 0, "monthly": 0})
+    assert asked.status_code == 200
+    assert asked.json() == {
+        "folder": str(folder),
+        "readable": True,
+        "kept": [],
+        "going": [],
+        "going_bytes": 0,
+    }
+    for query in ({"daily": 0}, {"daily": 3651}, {"weekly": 521}, {"monthly": 121}, {"keep": 0}):
+        assert app.get("/api/backup/kept", params=query).status_code == 422, query
+
+    figures = {"daily": 1, "weekly": 0, "monthly": 0, "keep": 1}
+    for body in (
+        {**figures, "daily": 0, "going": []},
+        {**figures, "monthly": -1, "going": []},
+        {**figures, "going": [], "keep_days": 3},
+    ):
+        assert app.post("/api/backup/kept", json=body).status_code == 422, body
+    changed = app.post("/api/backup/kept", json={**figures, "going": [stranger.name]})
+    assert changed.status_code == 409
+    assert stranger.is_file()
+    assert app.get("/api/backup/schedule").json()["daily"] == 7
+
+    pressed = app.post("/api/backup/kept", json={**figures, "going": []})
+    assert pressed.status_code == 200
+    assert app.get("/api/backup/schedule").json()["daily"] == 1

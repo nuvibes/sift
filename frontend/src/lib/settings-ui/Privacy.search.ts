@@ -4,7 +4,7 @@
 import type { Searchable } from './search';
 
 export const COPY = {
-	lede: 'How long you stay signed in, what Hidden hides, and when Sift locks.',
+	lede: 'Choose how long you stay signed in, what Hidden hides, and when Sift locks.',
 	hidden: {
 		/* Always drawn, never folded: Hidden hides, it does not encrypt. */
 		help: "Hidden files aren't encrypted or moved, only kept out of your lists, counts and search until you enter your PIN.",
@@ -29,7 +29,8 @@ export const COPY = {
 			link: 'Clear your history',
 			title: 'Clear your history?',
 			consequence:
-				"Sift deletes its record of what you've watched, the pages you've opened and what you've searched for. Insights counts again from what is left. This can't be undone.",
+				"Sift deletes its record of what you've watched, the pages you've opened and what you've searched for, and this can't be undone.",
+			consequenceMore: 'Insights counts again from what is left.',
 			confirm: 'Clear history',
 			done: 'Your history is cleared.',
 			failed: "Your history couldn't be cleared. Try again."
@@ -67,7 +68,25 @@ export const FAILED = {
 	unread: "Failed sign-ins couldn't be loaded. Reload the page to try again."
 };
 
+/* A new key for what Sift keeps sealed, for after somebody else may have read the old one. */
+export const KEY = {
+	name: 'Key for saved cookies and keys',
+	help: 'Seal your saved cookies, keys and tunnels under a new key when the old one may have been read.',
+	password: 'Your password',
+	action: 'Change key',
+	done: 'Your saved cookies, keys and tunnels are sealed under a new key',
+	wrong: "That isn't your password.",
+	failed: "The key couldn't be changed. Try again."
+};
+
 export const SEARCHABLE: Searchable[] = [
+	{
+		name: KEY.name,
+		key: 'privacy.saved_key',
+		section: 'privacy',
+		help: KEY.help,
+		keywords: 'master key rotate rekey re-encrypt secrets cookies tunnels leak break-in stolen'
+	},
 	{
 		name: FAILED.name,
 		help: FAILED.help,

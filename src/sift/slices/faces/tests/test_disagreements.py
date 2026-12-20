@@ -5,6 +5,7 @@ and the No over a run of them, the No with the receipt that puts every file back
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 from collections import Counter
 from pathlib import Path
@@ -16,7 +17,7 @@ from fastapi.testclient import TestClient
 import sift.slices.stash_boxes.schema
 import sift.slices.suggestions.schema
 import sift.slices.workbench.schema  # noqa: F401 (the receipts' table, for the No's receipt)
-from sift.kernel.access import Repository, Role, Viewer
+from sift.kernel.access import Repository, Role, Viewer, refused_for
 from sift.kernel.access import sentences as say
 from sift.kernel.access.history_sources import (
     _NAMING_FOLDER,
@@ -25,7 +26,7 @@ from sift.kernel.access.history_sources import (
 )
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
-from sift.slices.faces import recognize, service_identified
+from sift.slices.faces import recognize, service_identified, store_removals
 from sift.slices.faces.models import Attribution, StartersShow, ToCheckKind
 from sift.slices.faces.queue import DisagreementsQueue, IdentifiedRecords
 from sift.slices.faces.receipts import DISAGREEMENTS_QUEUE, IDENTIFIED_QUEUE
@@ -50,6 +51,7 @@ from sift.slices.faces.tests.test_routes_answers import _a_file_filed_under
 from sift.slices.faces.weights import pairing
 from sift.slices.workbench.store import Store as WorkbenchStore
 from sift.testing.fixtures import create_user, hide
+from sift.testing.writes import Writes, count_of, pages, some_files
 
 pytestmark = pytest.mark.integration
 
@@ -328,7 +330,9 @@ async def test_a_no_that_found_nothing_left_to_take_off_writes_no_receipt(
     """A row answered by somebody else between the read and the write leaves nothing to record."""
     await _filed(library, service, WREN, None)
 
-    async def nothing(_person: str, _files: list[str]) -> list[FiledOff]:
+    async def nothing(
+        _person: str, _files: list[str], _taken: list[FiledOff], **_receipt: object
+    ) -> list[FiledOff]:
         return []
 
     monkeypatch.setattr(service._store, "take_filed_off", nothing)
@@ -421,6 +425,129 @@ async def test_only_a_passs_filing_is_taken_off(library: Database, store: Store)
     assert await store.take_filed_off(WREN, []) == []
     assert await store.put_filed_back(WREN, []) == []
     assert await store.put_filed_back(WREN, [FiledOff("gone", "folder", 1)]) == []
+
+
+async def test_a_no_and_its_undo_take_the_writer_a_page_at_a_time_and_a_stop_loses_nothing(
+    library: Database, store: Store, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Each page is taken off, and remembered as refused, in its own write; a stop between two
+    leaves the rest filed, and her own files never half taken off."""
+    files = await some_files(library, 5)
+    async with library.write() as connection:
+        await connection.executemany(
+            "INSERT INTO asset_people (asset_id, person_id, source, decided_at) "
+            "VALUES (?, ?, 'folder', 3)",
+            [(one, WREN) for one in files],
+        )
+    monkeypatch.setattr(store_removals, "FILED_FIRST", 2)
+    writes = Writes(library, monkeypatch)
+    writes.fail_at = 2
+
+    with pytest.raises(RuntimeError):
+        await store.take_filed_off(WREN, files)
+
+    filed = "SELECT COUNT(*) AS n FROM asset_people WHERE person_id = ?"
+    assert await count_of(library, filed, (WREN,)) == 3
+    assert await refused_for(library, WREN, files) == set(files[:2])
+    writes.fail_at = 0
+    taken = await store.take_filed_off(WREN, files)
+    assert len(taken) == 3
+    # The three left, in two writes of two and one.
+    assert writes.opened == 2 + pages(3, 2)
+    before = writes.opened
+    assert len(await store.put_filed_back(WREN, taken)) == 3
+    assert writes.opened == before + pages(3, 2)
+    assert await count_of(library, filed, (WREN,)) == 3
+
+
+async def test_a_no_cut_short_keeps_a_receipt_for_the_files_it_reached(
+    library: Database,
+    service: FaceService,
+    admin: Viewer,
+    reindexer: RecordingReindexer,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A No that stops between two pages has still taken her off the first: those files get
+    their receipt, so its Undo is there, and the search index is told of them."""
+    service._recorder = WorkbenchStore(library)
+    for _ in range(3):
+        await _filed(library, service, WREN, None)
+    monkeypatch.setattr(store_removals, "FILED_FIRST", 1)
+    writes = Writes(library, monkeypatch)
+    writes.fail_at = 2
+
+    with pytest.raises(RuntimeError):
+        await service.answer_disagreements(admin, WREN, yes=False, asset_ids=None)
+
+    refused = await library.fetch_all(
+        "SELECT asset_id FROM asset_person_refusals WHERE person_id = ?", (WREN,)
+    )
+    assert len(refused) == 1
+    receipts = await library.fetch_all(
+        "SELECT id, payload FROM workbench_decisions WHERE queue = ?", (DISAGREEMENTS_QUEUE,)
+    )
+    assert len(receipts) == 1
+    assert reindexer.bulk_calls == [(refused[0]["asset_id"],)]
+    writes.fail_at = 0
+    assert await DisagreementsQueue(service).reverse(
+        admin, receipts[0]["id"], receipts[0]["payload"]
+    )
+    filed = "SELECT COUNT(*) AS n FROM asset_people WHERE person_id = ?"
+    assert await count_of(library, filed, (WREN,)) == 3
+
+
+async def test_a_no_stopped_dead_after_its_first_page_has_its_receipt_already(
+    library: Database,
+    service: FaceService,
+    admin: Viewer,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Sift killed between two pages runs nothing after: every file taken off is on the receipt
+    as the library stands, written in the very write that took it off, and a later page adds to
+    the same receipt."""
+    service._recorder = WorkbenchStore(library)
+    for _ in range(3):
+        await _filed(library, service, WREN, None)
+    monkeypatch.setattr(store_removals, "FILED_FIRST", 1)
+    real = library.write
+
+    def dead(*_args: Any, **_kwargs: Any) -> Any:
+        raise RuntimeError("Sift is gone")
+
+    first = library.write
+
+    @contextlib.asynccontextmanager
+    async def once(*args: Any, **kwargs: Any) -> Any:
+        # The first write lands; Sift is gone before the next one, its own receipt included.
+        monkeypatch.setattr(library, "write", dead)
+        async with first(*args, **kwargs) as connection:
+            yield connection
+
+    monkeypatch.setattr(library, "write", once)
+    with pytest.raises(RuntimeError):
+        await service.answer_disagreements(admin, WREN, yes=False, asset_ids=None)
+    monkeypatch.setattr(library, "write", real)
+
+    refused = await library.fetch_all(
+        "SELECT asset_id FROM asset_person_refusals WHERE person_id = ?", (WREN,)
+    )
+    receipts = await library.fetch_all(
+        "SELECT id, title, payload FROM workbench_decisions WHERE queue = ?", (DISAGREEMENTS_QUEUE,)
+    )
+    assert len(refused) == 1 and len(receipts) == 1
+    said = filed_rows(receipts[0]["payload"])
+    assert said is not None
+    assert [row.asset_id for row in said[1]] == [refused[0]["asset_id"]]
+
+    # Answered again whole: the two left are a receipt of their own, grown a page at a time.
+    await service.answer_disagreements(admin, WREN, yes=False, asset_ids=None)
+    receipts = await library.fetch_all(
+        "SELECT title, payload FROM workbench_decisions WHERE queue = ? ORDER BY id",
+        (DISAGREEMENTS_QUEUE,),
+    )
+    assert len(receipts) == 2 and receipts[1]["title"].endswith("from 2 files")
+    grown = filed_rows(receipts[1]["payload"])
+    assert grown is not None and len(grown[1]) == 2
 
 
 async def test_an_undo_that_puts_nothing_back_tells_the_search_index_nothing(
@@ -798,6 +925,9 @@ def test_each_person_carries_her_cover_and_the_walls_token(
     assert one["cover_asset_id"] == filed
     assert one["art"]
     assert one["art"] == card["art"]
+    # Where her name came from travels as pieces, each folder placed where the sentence says it.
+    assert one["filed"]
+    assert "".join(piece["text"] for piece in one["filed_pieces"]) == one["filed"]
 
 
 def test_the_routes_gather_page_and_answer_with_an_undo(client: TestClient, scene: Scene) -> None:

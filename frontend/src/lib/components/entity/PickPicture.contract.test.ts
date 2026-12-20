@@ -38,7 +38,10 @@ describe('a cover can be chosen wherever there is one', () => {
 		 * Counted as tables in the schema, not as occurrences of the column (ALTERs, a rebuilt
 		 * copy).
 		 */
-		const schema = readFileSync('../src/sift/kernel/access/schema.py', 'utf8');
+		// The schema's text is kept in parts: the tables, and the steps that altered them.
+		const schema = ['schema_tables.py', 'schema_steps.py']
+			.map((part) => readFileSync('../src/sift/kernel/access/' + part, 'utf8'))
+			.join('\n');
 		const tables = new Set<string>();
 		for (const block of schema.split(/CREATE TABLE (?:IF NOT EXISTS )?/).slice(1)) {
 			const name = block.split(/[\s(]/)[0];

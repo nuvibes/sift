@@ -19,11 +19,10 @@ from fastapi import (
 from sift.kernel import wiring
 from sift.kernel.access import AssetFilter, Repository, Viewer, Where
 from sift.kernel.access import sentences as say
-from sift.kernel.access.history_line import link_of_piece
 from sift.kernel.jobs import JobQueue
 from sift.kernel.paging import MAX_PAGE_SIZE, resume_at
 from sift.kernel.serving import face_version
-from sift.kernel.wire import link_of
+from sift.kernel.wire import pieces_of
 from sift.slices.auth import csrf_protect, current_viewer, require_admin
 from sift.slices.faces.jobs import (
     ask_for_rematching,
@@ -91,7 +90,7 @@ async def disagreeing_people(
                 count=one.count,
                 source=one.source,
                 filed=say.text_of(one.filed),
-                filed_links=[link_of(link_of_piece(piece)) for piece in say.things_in(one.filed)],
+                filed_pieces=pieces_of(one.filed),
                 cover_asset_id=one.cover.asset_id,
                 cover_upload_id=one.cover.upload_id,
                 cover_at_ms=one.cover.at_ms,

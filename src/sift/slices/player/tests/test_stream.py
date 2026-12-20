@@ -10,6 +10,7 @@ notice.
 
 from __future__ import annotations
 
+import asyncio
 import contextlib
 import importlib
 import logging
@@ -22,7 +23,9 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
+from sift.kernel import lanes
 from sift.kernel.attention import Played
+from sift.kernel.content import Location, identity_places
 from sift.kernel.content.mounts import Storage
 from sift.kernel.ids import new_id
 from sift.slices.player import tuning
@@ -469,6 +472,10 @@ def test_a_stream_gives_way_on_its_storage_while_its_bytes_are_read_and_says_slo
     said: list[dict[str, object]] = []
 
     class Lanes:
+        # The deadline on each read is the real one: this records only what is opened and asked.
+        StoppedAnswering = lanes.StoppedAnswering
+        answer = staticmethod(lanes.answer)
+
         @staticmethod
         def looked_at(path: Path) -> None:
             marks.append("asked")
@@ -494,6 +501,13 @@ def test_a_stream_gives_way_on_its_storage_while_its_bytes_are_read_and_says_slo
     monkeypatch.setattr(_SERVICE, "lanes", Lanes)
     monkeypatch.setattr(_SERVICE, "log", Log)
     monkeypatch.setattr(_SERVICE, "SLOW_FIRST_BYTES_SECONDS", 0.0)
+    checked = identity_places.Places.path_of
+
+    async def slow_check(self: identity_places.Places, location: Location) -> Path:
+        await asyncio.sleep(0.05)
+        return await checked(self, location)
+
+    monkeypatch.setattr(identity_places.Places, "path_of", slow_check)
 
     assert client.get(f"/api/assets/{asset_id}/stream", headers=headers).status_code in (200, 206)
 
@@ -502,6 +516,11 @@ def test_a_stream_gives_way_on_its_storage_while_its_bytes_are_read_and_says_slo
     parts = [float(str(slow[name])) for name in ("found_ms", "size_ms", "read_ms")]
     assert slow["remote"] is False and min(parts) >= 0
     assert abs(sum(parts) - float(str(slow["first_bytes_ms"]))) < 1
+    # The open in its four steps, the slow one named.
+    steps = [float(str(slow[name])) for name in ("access_ms", "derivative_ms", "locate_ms")]
+    confine = float(str(slow["confine_ms"]))
+    assert min(steps) >= 0 and confine >= 50
+    assert abs(sum(steps) + confine - float(str(slow["found_ms"]))) <= 0.2
 
 
 def test_a_stream_with_quick_first_bytes_says_nothing(
@@ -521,14 +540,14 @@ async def test_a_watched_stream_says_its_first_bytes_once(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     """The slow-bytes line is judged on the first chunk alone; the rest stream through."""
-    said: list[tuple[float, float, float]] = []
+    said: list[object] = []
     monkeypatch.setattr(_SERVICE, "said_if_slow", lambda _path, marks: said.append(marks))
 
     async def chunks() -> AsyncIterator[bytes]:
         yield b"a"
         yield b"b"
 
-    marks = (0.0, 0.0, 0.0)
+    marks = _SERVICE.OpenMarks(0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
     out = [chunk async for chunk in _SERVICE.watched(tmp_path / "f.mp4", chunks(), marks)]
     assert out == [b"a", b"b"]
     assert said == [marks]

@@ -23,10 +23,25 @@ type UnmarkedBackups = components['schemas']['UnmarkedBackupsView'];
 
 /* The list's address, and one backup's: its name is part of the path, so that one is built. */
 const UNMARKED = '/backup/unmarked';
+/* What a set of figures keeps (asked), and the press that saves them and deletes the rest. */
+const KEPT = '/backup/kept';
 const unmarkedOne = (name: string) => `/backup/unmarked/${encodeURIComponent(name)}` as ApiPath;
 
-/** What a new library keeps its automatic backups for, in days, before the server has said. */
-const DEFAULT_KEEP_DAYS = 7;
+/** What a set of figures keeps and deletes in the backup folder, newest first. */
+export type KeepingView = components['schemas']['KeepingView'];
+export type KeptBackup = components['schemas']['KeptBackupView'];
+
+/** The four kept figures, as the schedule and the press name them. */
+type KeptFigures = Pick<
+	components['schemas']['PruneRequest'],
+	'daily' | 'weekly' | 'monthly' | 'keep'
+>;
+export type KeptFigure = keyof KeptFigures;
+
+/** Every figure at least what is saved: the rule then keeps all it kept, so nothing new goes. */
+function onlyRaised(next: KeptFigures, saved: KeptFigures): boolean {
+	return (Object.keys(next) as KeptFigure[]).every((key) => next[key] >= saved[key]);
+}
 
 export type RestoreResult = components['schemas']['RestoreResult'];
 
@@ -52,9 +67,18 @@ function refusal(error: unknown): string {
 }
 
 export class Backup {
-	keep = $state(7);
-	/** How many days an automatic backup is kept, beside the count; zero is never. */
-	keepDays = $state(DEFAULT_KEEP_DAYS);
+	/** The floor of newest automatic backups kept whatever their day. */
+	keep = $state(1);
+	/** How many days, weeks and months keep their newest automatic backup, as saved. */
+	daily = $state(7);
+	weekly = $state(4);
+	monthly = $state(6);
+	/** Lowered figures not saved yet: shown in the rows while the screen lists what they delete. */
+	pending = $state<KeptFigures | null>(null);
+	/** What the pending figures would delete, or null while there are none. */
+	preview = $state<KeepingView | null>(null);
+	/** What the saved figures keep now, with each backup's reason. */
+	keeping = $state<KeepingView | null>(null);
 	folder = $state('');
 	/** The backups no rule deletes, newest first, and what a Delete of one does. */
 	unmarked = $state<UnmarkedBackup[]>([]);
@@ -94,6 +118,7 @@ export class Backup {
 		void this.load();
 		void this.loadContents();
 		void this.loadUnmarked();
+		this.dropPending();
 	}
 
 	async load(): Promise<void> {
@@ -102,6 +127,7 @@ export class Backup {
 		try {
 			this.apply(await api.get<ScheduleView>('/backup/schedule'));
 			this.loaded = true;
+			await this.loadKeeping();
 		} catch (error) {
 			this.problem = refusal(error);
 		} finally {
@@ -154,7 +180,9 @@ export class Backup {
 
 	private apply(view: ScheduleView): void {
 		this.keep = view.keep;
-		this.keepDays = view.keep_days ?? DEFAULT_KEEP_DAYS;
+		this.daily = view.daily;
+		this.weekly = view.weekly;
+		this.monthly = view.monthly;
 		this.folder = view.folder;
 		this.besideSiftData = view.beside_sift_data;
 		this.working = view.working ?? null;
@@ -185,6 +213,7 @@ export class Backup {
 			.catch(() => null);
 		const job = page?.jobs?.[0];
 		await this.loadUnmarked();
+		await this.loadKeeping();
 		if (job?.state === 'failed') {
 			toasts.show(job.error ?? job.note ?? UNREACHABLE, { tone: 'error' });
 			return '';
@@ -206,10 +235,90 @@ export class Backup {
 		anchor.click();
 	}
 
-	/** Change one rule and save all three, the moment it changes. */
-	saveRules(change: { keep?: number; keepDays?: number; folder?: string }): Promise<void> {
+	/** The figures as saved. */
+	get figures(): KeptFigures {
+		return { daily: this.daily, weekly: this.weekly, monthly: this.monthly, keep: this.keep };
+	}
+
+	/** What the saved figures keep now, read again after anything that changes the folder. */
+	async loadKeeping(): Promise<void> {
+		try {
+			this.keeping = await this.#ask(this.figures);
+		} catch {
+			/* A courtesy; the figures work without it. */
+		}
+	}
+
+	#ask(figures: KeptFigures): Promise<KeepingView> {
+		return api.get<KeepingView>(KEPT, { query: { ...figures } });
+	}
+
+	#asked = 0;
+
+	/** One figure changed. Raised, it is saved at once: nothing more goes. Lowered, the screen first
+	 *  lists what it would delete, and nothing is saved until Delete is pressed. */
+	async changeFigure(key: KeptFigure, value: number): Promise<void> {
+		const next = { ...(this.pending ?? this.figures), [key]: value };
+		if (onlyRaised(next, this.figures)) {
+			this.dropPending();
+			return this.saveRules(next);
+		}
+		this.pending = next;
+		const asked = ++this.#asked;
+		try {
+			const view = await this.#ask(next);
+			// A later change, or Cancel, has moved on since this was asked.
+			if (asked !== this.#asked) return;
+			if (view.readable && view.going.length === 0) {
+				this.dropPending();
+				return this.saveRules(next);
+			}
+			this.preview = view;
+		} catch (error) {
+			if (asked !== this.#asked) return;
+			this.dropPending();
+			toasts.show(refusal(error), { tone: 'error' });
+		}
+	}
+
+	/** Back to the saved figures; nothing was deleted or saved. */
+	dropPending(): void {
+		this.#asked += 1;
+		this.pending = null;
+		this.preview = null;
+	}
+
+	/** Save the lowered figures and delete exactly the backups the screen listed. The server refuses,
+	 *  deleting nothing, when the folder holds other backups by now. */
+	async deleteListed(): Promise<void> {
+		const figures = this.pending;
+		const listed = this.preview;
+		if (!figures || !listed) return;
+		this.busy = true;
+		this.problem = null;
+		this.done = null;
+		try {
+			this.keeping = await api.post<KeepingView>(KEPT, {
+				body: { ...figures, going: listed.going.map((one) => one.name) }
+			});
+			Object.assign(this, figures);
+			this.dropPending();
+			this.done = COPY.kept.deleted(listed.going.length, listed.going_bytes);
+		} catch (error) {
+			this.problem = refusal(error);
+			// The folder moved on: list again what the figures would delete now.
+			await this.changeFigure('keep', figures.keep);
+		} finally {
+			this.busy = false;
+		}
+	}
+
+	/** Change one rule and save them all, the moment it changes. */
+	saveRules(change: Partial<KeptFigures> & { folder?: string }): Promise<void> {
 		if (change.keep !== undefined) this.keep = change.keep;
-		if (change.keepDays !== undefined) this.keepDays = change.keepDays;
+		if (change.daily !== undefined) this.daily = change.daily;
+		if (change.weekly !== undefined) this.weekly = change.weekly;
+		if (change.monthly !== undefined) this.monthly = change.monthly;
 		if (change.folder !== undefined) this.folder = change.folder;
 		return this.saveSchedule();
 	}
@@ -220,18 +329,19 @@ export class Backup {
 	/** Save the three rules in order, each with the values of its own moment; the server checks the
 	 * folder first. How often and the time of day are left out, so Tasks keeps them. */
 	saveSchedule(): Promise<void> {
-		const body = { keep: this.keep, keep_days: this.keepDays, folder: this.folder };
+		const body = { ...this.figures, folder: this.folder };
 		this.#waiting += 1;
 		this.#saves = this.#saves.then(() => this.#put(body));
 		return this.#saves;
 	}
 
-	async #put(body: { keep: number; keep_days: number; folder: string }): Promise<void> {
+	async #put(body: KeptFigures & { folder: string }): Promise<void> {
 		try {
 			const stored = await api.put<ScheduleView>('/backup/schedule', { body });
 			// A later change is already on its way; its answer is the one to show.
 			if (this.#waiting === 1) this.apply(stored);
 			await this.loadUnmarked();
+			await this.loadKeeping();
 		} catch (error) {
 			toasts.show(refusal(error), { tone: 'error' });
 			// Back to what is stored, so the rows show the rules that still apply.

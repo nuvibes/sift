@@ -21,6 +21,7 @@ import aiohttp
 
 from sift.kernel.http import read_capped
 from sift.kernel.log import get_logger
+from sift.kernel.public_net import UrlRejected
 from sift.kernel.ratelimit import HostRateLimiter, parse_retry_after
 from sift.kernel.records import FoundRecord, Subject
 from sift.slices.stash_boxes.reading import USERNAME_REFS as USERNAME_REFS
@@ -431,7 +432,7 @@ class StashBoxAdapter:
                 # `read(n)` would return the first packet only, truncating the picture (see
                 # `read_capped`).
                 body = await read_capped(answer.content, MAX_PICTURE_BYTES + 1)
-        except (aiohttp.ClientError, TimeoutError, StashBoxUnreachable):
+        except (aiohttp.ClientError, TimeoutError, StashBoxUnreachable, UrlRejected):
             # A picture that will not come is a missing picture, never a broken screen.
             return None
 
@@ -504,6 +505,10 @@ class StashBoxAdapter:
         except aiohttp.ClientError as failure:
             # The message, not the exception: a client error can carry a URL holding a key.
             raise StashBoxUnreachable(f"Sift couldn't reach {box.name}.") from failure
+        except UrlRejected as failure:
+            raise StashBoxUnreachable(
+                f"{box.name}'s address is on a private or local network, so Sift didn't ask it."
+            ) from failure
         except TimeoutError as failure:
             raise StashBoxUnreachable(f"{box.name} didn't answer in time.") from failure
         except ValueError as failure:

@@ -26,9 +26,10 @@
 	   (`bandsOf`). */
 	const cards = $derived(bandsOf(queues).flatMap((band) => band.cards));
 	/* What the empty board says after its first words: what would put something here. */
-	const EMPTY_SENTENCE =
-		'Sift has done everything it can for you. New questions appear here as files are imported, ' +
-		'like a folder named after a person or a group of faces that may be one person.';
+	const EMPTY_NEXT =
+		'New questions appear here as files are imported, like a folder named after a person or a ' +
+		'group of faces that may be one person.';
+	const EMPTY_SENTENCE = `Sift has done everything it can for you. ${EMPTY_NEXT}`;
 	/* Whether anything is asking: only once every question is counted, and counted at nought. */
 	const nothingWaiting = $derived(
 		queues.every((one) => one.band !== 'decision' || one.count === 0)
@@ -105,7 +106,7 @@
 			{#if cards.length === 0}
 				<Empty scope="page" icon="inbox" title="Nothing to review">{EMPTY_SENTENCE}</Empty>
 			{:else}
-				<Empty scope="block">Nothing needs you right now. {EMPTY_SENTENCE}</Empty>
+				<Empty scope="block">Nothing needs you right now. {EMPTY_NEXT}</Empty>
 			{/if}
 		{/if}
 

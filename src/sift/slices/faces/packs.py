@@ -190,9 +190,8 @@ def read(raw: bytes, *, expect_recognizer: str, other_model: bool = False) -> Pa
         if recognizer_name != expect_recognizer and not other_model:
             raise PackError(
                 f"This file's facial fingerprints were made with the "
-                f"{recognizer_name or 'unknown'} face model, and Sift is using {expect_recognizer}. "
-                "Fingerprints from two models can't be compared, so nothing was added. Switch "
-                "models, or ask for a file made with the one in use."
+                f"{recognizer_name or 'unknown'} face model and Sift is using {expect_recognizer}, "
+                "so nothing was added. Switch models, or ask for a file made with the one in use."
             )
 
         dimension = int(manifest.get("dimension") or 0)

@@ -26,6 +26,7 @@ from sift.slices.watermarks import settings as watermark_settings
 from sift.slices.watermarks.jobs import WATERMARK_FETCH_MODELS
 from sift.slices.watermarks.service import WatermarkService
 from sift.testing.auth import establish_session
+from sift.testing.jobs import pressed_by
 from sift.testing.library import seed_asset, seed_root
 from sift.testing.settings import set_app_setting
 
@@ -111,7 +112,7 @@ def test_an_admin_is_answered_by_every_endpoint_in_the_order_a_fresh_install_mee
     set_app_setting(_db(client), watermark_settings.ENABLED_KEY, "true")
     body = client.get("/api/watermarks/status").json()
     assert body["enabled"] is True and body["ready"] is False
-    assert "have not been obtained" in body["problem"]
+    assert "aren't downloaded yet" in body["problem"]
 
     fetching = client.post("/api/watermarks/models/fetch?again=true")
     assert fetching.status_code == 200
@@ -122,6 +123,7 @@ def test_an_admin_is_answered_by_every_endpoint_in_the_order_a_fresh_install_mee
     joined = client.post("/api/watermarks/models/fetch")
     assert joined.json()["job_id"] == fetching.json()["job_id"]
     assert sum(kind == WATERMARK_FETCH_MODELS for kind, _ in _queued(client)) == 1
+    assert [who is not None for who in pressed_by(_db(client), WATERMARK_FETCH_MODELS)] == [True]
     assert WATERMARK_FETCH_MODELS in registered_alone()
 
 

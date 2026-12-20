@@ -784,113 +784,23 @@ def test_where_it_came_from_answers_about_a_person(client: TestClient, library: 
     }
 
 
-# --- the reach report: who, other than you, can see this -----------------------------------------
+# --- where a file's yes comes from, through the things above it -------------------------------
 
 
-def _reach(client: TestClient, object_type: str, object_id: str | None = None) -> dict[str, Any]:
+def _sources(client: TestClient, object_type: str, object_id: str) -> list[tuple[Any, ...]]:
     found = client.get(
-        "/api/sharing/reach",
-        params={"object_type": object_type, **({"object_id": object_id} if object_id else {})},
+        "/api/sharing/sources", params={"object_type": object_type, "object_id": object_id}
     )
     assert found.status_code == 200, found.text
-    return dict(found.json())
+    return [(row["source_type"], row["source_name"], row["decides"]) for row in found.json()]
 
 
-def _row(report: dict[str, Any], user_id: str) -> dict[str, Any]:
-    rows = [row for row in report["users"] if row["id"] == user_id]
-    assert len(rows) == 1, rows
-    return dict(rows[0])
-
-
-def test_the_report_says_who_can_see_a_file_and_leaves_the_asker_out(
-    client: TestClient, library: Library
-) -> None:
-    """The whole question, at its smallest: nobody can, then one user can.
-
-    The asker is absent from their own report. They are reading it, so a row saying they can see
-    what they are looking at is the one row that tells them nothing, and on a library with one
-    user it would be the entire answer, which reads as a result when it is a mirror.
-    """
-    guest = sign_in(client, "guest", username="reach-first")
-    admin = sign_in(client, "admin")
-
-    before = _reach(client, "item", library.first)
-    assert _row(before, guest)["sees"] is False
-    assert [row for row in before["users"] if row["id"] == admin] == []
-
-    _share(
-        client, object_type="item", object_id=library.first, subject_user_id=guest, effect="share"
-    )
-    after = _row(_reach(client, "item", library.first), guest)
-    assert after["sees"] is True
-    assert [(row["how"], row["kind"], row["decides"]) for row in after["through"]] == [
-        ("shared", "item", True)
-    ]
-
-
-def test_the_report_explains_a_yes_nobody_wrote_on_the_thing(
-    client: TestClient, library: Library
-) -> None:
-    """The reason this exists rather than the sharing panel being enough.
-
-    Nothing was said about the file. It is reachable because the folder it sits in was handed over,
-    and the line has to name that folder. Otherwise the report says "Can see" and cannot say how.
-    """
-    guest = sign_in(client, "guest", username="reach-inherited")
-    sign_in(client, "admin")
-    _share(
-        client,
-        object_type="folder",
-        object_id=library.folder,
-        subject_user_id=guest,
-        effect="share",
-    )
-
-    row = _row(_reach(client, "item", library.first), guest)
-    assert row["sees"] is True
-    assert [(line["how"], line["kind"], line["name"]) for line in row["through"]] == [
-        ("inherited", "folder", "clips")
-    ]
-
-
-def test_a_restrict_is_named_as_the_line_that_decided(client: TestClient, library: Library) -> None:
-    """A share that lost is still listed and must not read as though it is in force.
-
-    It is the answer to the next question every time (what happens when the restrict comes off),
-    so it is shown, faded, with `decides` false. Reading both off the stored verdict is what makes
-    the two agree: whatever the user can actually see IS the answer.
-    """
-    guest = sign_in(client, "guest", username="reach-restricted")
-    sign_in(client, "admin")
-    _share(
-        client,
-        object_type="folder",
-        object_id=library.folder,
-        subject_user_id=guest,
-        effect="share",
-    )
-    _share(
-        client, object_type="tag", object_id=library.tag, subject_user_id=guest, effect="restrict"
-    )
-
-    row = _row(_reach(client, "item", library.first), guest)
-    assert row["sees"] is False
-    assert {(line["how"], line["decides"]) for line in row["through"]} == {
-        ("inherited", False),
-        ("restricted", True),
-    }
-
-
-def test_a_share_on_a_network_is_reported_on_the_file_its_label_released(
+def test_a_share_on_a_network_is_named_on_the_file_its_label_released(
     client: TestClient, library: Library, reach: Reach
 ) -> None:
-    """Sub-studios and networks, the case this report exists for.
-
-    A file is filed under the label that put it out and never under the network above it, so a
-    share made on the network reaches it through `sites.parent_id`. The grant chain that EXPLAINS
-    a yes has to read it too, or the report says "Can see" with nothing beside it.
-    """
-    guest = sign_in(client, "guest", username="reach-network")
+    """A file is filed under its label, never the network above it, so the chain reads
+    `sites.parent_id`; the label's own chain names the network too."""
+    guest = sign_in(client, "guest", username="sources-network")
     sign_in(client, "admin")
     _share(
         client,
@@ -900,17 +810,8 @@ def test_a_share_on_a_network_is_reported_on_the_file_its_label_released(
         effect="share",
     )
 
-    row = _row(_reach(client, "item", library.second), guest)
-    assert row["sees"] is True
-    assert [(line["how"], line["kind"], line["name"]) for line in row["through"]] == [
-        ("inherited", "site", "seeded network")
-    ]
-
-    # ...and the label's own report says the same thing, which is the other half of the same rule:
-    # a label under a shared network is reachable, and the panel on it has to say why.
-    on_label = _row(_reach(client, "site", reach.label), guest)
-    assert on_label["sees"] is True
-    assert [line["name"] for line in on_label["through"]] == ["seeded network"]
+    assert _sources(client, "item", library.second) == [("site", "seeded network", True)]
+    assert [name for _, name, _ in _sources(client, "site", reach.label)] == ["seeded network"]
 
 
 def test_a_label_under_a_shared_network_is_shared_but_not_shared_here(
@@ -940,15 +841,11 @@ def test_a_label_under_a_shared_network_is_shared_but_not_shared_here(
     assert (sites[reach.network]["shared"], sites[reach.network]["shared_here"]) == (True, True)
 
 
-def test_a_share_on_a_photo_set_is_reported_on_the_file_in_it(
+def test_a_share_on_a_photo_set_is_named_on_the_file_in_it(
     client: TestClient, library: Library, reach: Reach
 ) -> None:
-    """The other arm of the rule the chain explains.
-
-    A Photo Set is a kind of thing that can be shared, so the chain a file's grants are read out of
-    has to include it, or a file handed over by its set comes back with a yes and no reason.
-    """
-    guest = sign_in(client, "guest", username="reach-photo-set")
+    """A Photo Set can be shared, so the chain a file's grants are read from includes it."""
+    guest = sign_in(client, "guest", username="sources-photo-set")
     sign_in(client, "admin")
     _share(
         client,
@@ -958,228 +855,7 @@ def test_a_share_on_a_photo_set_is_reported_on_the_file_in_it(
         effect="share",
     )
 
-    row = _row(_reach(client, "item", library.first), guest)
-    assert row["sees"] is True
-    assert [(line["how"], line["kind"], line["name"]) for line in row["through"]] == [
-        ("inherited", "photo_set", "seeded set")
-    ]
-
-
-def test_an_entity_is_seen_when_one_file_under_it_is(client: TestClient, library: Library) -> None:
-    """A person is on a guest's wall because a file of theirs is reachable, not because of a grant.
-
-    That is the rule the walls apply, and it is why the yes is read from the stored verdict rather
-    than resolved out of the grant rows: a share on the FOLDER puts the person on the wall without
-    anything ever having been said about the person.
-    """
-    guest = sign_in(client, "guest", username="reach-entity")
-    sign_in(client, "admin")
-
-    assert _row(_reach(client, "person", library.person), guest)["sees"] is False
-
-    _share(
-        client,
-        object_type="folder",
-        object_id=library.folder,
-        subject_user_id=guest,
-        effect="share",
-    )
-    assert _row(_reach(client, "person", library.person), guest)["sees"] is True
-
-
-def test_an_admin_reads_as_seeing_everything_and_not_as_shared_with(
-    client: TestClient, library: Library
-) -> None:
-    """The role is past every access rule, so the yes is a fact about the user and not a grant.
-
-    Drawn as a share it would be a decision nobody made, and one nobody could revoke.
-    """
-    other = sign_in(client, "admin", username="reach-second-admin")
-    sign_in(client, "admin")
-
-    row = _row(_reach(client, "item", library.first), other)
-    assert (row["role"], row["sees"], row["through"]) == ("admin", True, [])
-
-
-def test_a_disabled_account_cannot_see_what_it_still_holds(
-    client: TestClient, library: Library
-) -> None:
-    """Its verdict rows stay exactly where they were and it can make no request to use them.
-
-    Reported as a no with the flag beside it, because "Can see" about a user that has been
-    switched off is the report at its most confidently wrong.
-    """
-    guest = sign_in(client, "guest", username="reach-disabled")
-    sign_in(client, "admin")
-    _share(
-        client, object_type="item", object_id=library.first, subject_user_id=guest, effect="share"
-    )
-    assert _row(_reach(client, "item", library.first), guest)["sees"] is True
-
-    switched = client.put(f"/api/auth/users/{guest}/disabled", json={"disabled": True})
-    assert switched.status_code == 200, switched.text
-    stopped = _row(_reach(client, "item", library.first), guest)
-    assert (stopped["sees"], stopped["disabled"]) == (False, True)
-
-
-def test_the_report_says_what_the_asker_has_hidden_only_once_they_have_unlocked(
-    client: TestClient, library: Library
-) -> None:
-    """Hiding is the caller's own and nobody else's, so it is reported at the top and not per row.
-
-    And it is reported the way everything else names a concealment: not at all while the vault is
-    shut, because the names ARE what is being kept back.
-    """
-    user_id = sign_in(client, "admin")
-    give_pin(db_path(client), user_id)
-    client.put(f"/api/folders/{library.folder}/vault", json={"vault": True})
-
-    shut = _reach(client, "item", library.first)
-    assert (shut["hidden"], shut["concealed"]) == (False, False)
-
-    assert client.post("/api/vault/unlock", json={"pin": TEST_PIN}).status_code == 200
-    open_vault = _reach(client, "item", library.first)
-    # Concealed by the folder above it, which is not the file hiding itself.
-    assert (open_vault["hidden"], open_vault["concealed"]) == (False, True)
-
-    client.put(f"/api/assets/{library.first}/vault", json={"vault": True})
-    itself = _reach(client, "item", library.first)
-    assert (itself["hidden"], itself["concealed"]) == (True, True)
-
-
-def test_the_report_can_name_the_files_behind_an_entity_s_yes(
-    client: TestClient, library: Library
-) -> None:
-    """A yes with no grant behind it, explained over the wire.
-
-    A person is on a guest's wall because ONE file of theirs is reachable, and the thing that let
-    that file through was said about the folder it sits in, so the report has a true yes and no
-    grant to name beside it. The route asked here is the one that says what did.
-    """
-    guest = sign_in(client, "guest", username="reach-through-guest")
-    sign_in(client, "admin")
-    _share(
-        client,
-        object_type="folder",
-        object_id=library.folder,
-        subject_user_id=guest,
-        effect="share",
-    )
-
-    # The state first: a yes with an empty chain, which is what makes the second read worth having.
-    row = _row(_reach(client, "person", library.person), guest)
-    assert (row["sees"], row["through"]) == (True, [])
-
-    answered = client.get(
-        "/api/sharing/reach/through",
-        params={"object_type": "person", "object_id": library.person, "user": guest},
-    )
-    assert answered.status_code == 200, answered.text
-    body = answered.json()
-    assert [(one["kind"], one["id"], one["files"]) for one in body["reasons"]] == [
-        ("folder", library.folder, 1)
-    ]
-    assert (body["files"], body["complete"]) == (1, True)
-
-
-def test_a_guest_cannot_read_which_files_let_another_account_in(
-    client: TestClient, library: Library
-) -> None:
-    """Admin-only for both of this slice's reasons together: it is what somebody else can see, and
-    it names the folders that let them."""
-    guest = sign_in(client, "guest", username="reach-through-nosy")
-    refused = client.get(
-        "/api/sharing/reach/through",
-        params={"object_type": "person", "object_id": library.person, "user": guest},
-    )
-    assert refused.status_code == 403
-
-
-def test_asking_which_files_let_an_account_in_about_a_shape_that_cannot_exist_is_refused(
-    client: TestClient, library: Library
-) -> None:
-    """The same refusal the rest of the slice gives, at the same door."""
-    sign_in(client, "admin")
-    refused = client.get(
-        "/api/sharing/reach/through", params={"object_type": "person", "user": "nobody"}
-    )
-    assert refused.status_code == 422
-
-
-def test_the_reach_report_says_where_a_thing_stands_outside_this_device(
-    client: TestClient, library: Library
-) -> None:
-    """Do not enrich and Do not swap, each as the switch on the thing and as the whole rule: a file
-    under a person kept out of swaps is out without its own switch, and a folder answers for its
-    own two marks, which reach every file inside it."""
-    sign_in(client, "admin")
-    write(
-        db_path(client),
-        [("UPDATE people SET keep_from_swaps = 1 WHERE id = ?", (library.person,))],
-    )
-
-    first = client.get(
-        "/api/sharing/reach", params={"object_type": "item", "object_id": library.first}
-    )
-    second = client.get(
-        "/api/sharing/reach", params={"object_type": "item", "object_id": library.second}
-    )
-    person = client.get(
-        "/api/sharing/reach", params={"object_type": "person", "object_id": library.person}
-    )
-    folder = client.get(
-        "/api/sharing/reach", params={"object_type": "folder", "object_id": library.folder}
-    )
-
-    assert first.json()["outside"] == {
-        "enrich_refused_here": False,
-        "enrich_refused": False,
-        "enriched_at": None,
-        "enriched_by": None,
-        "swap_refused_here": False,
-        "swap_refused": True,
-    }
-    assert second.json()["outside"]["swap_refused"] is False
-    assert person.json()["outside"]["swap_refused_here"] is True
-    assert folder.json()["outside"] == {
-        "enrich_refused_here": False,
-        "enrich_refused": False,
-        "enriched_at": None,
-        "enriched_by": None,
-        "swap_refused_here": False,
-        "swap_refused": False,
-    }
-
-
-def test_the_reach_report_for_a_library_folder_says_nothing_about_outside(
-    client: TestClient, library: Library
-) -> None:
-    """Neither switch is ever asked about a library folder, so there is nothing to say."""
-    sign_in(client, "admin")
-    answer = client.get(
-        "/api/sharing/reach", params={"object_type": "root", "object_id": library.root}
-    )
-    assert answer.status_code == 200
-    assert answer.json()["outside"] is None
-
-
-def test_a_guest_cannot_read_the_reach_report(client: TestClient, library: Library) -> None:
-    """It is a list of what the other users on the instance can see, which is the plainest
-    reason anything in this slice is admin-only."""
-    sign_in(client, "guest", username="reach-nosy")
-    refused = client.get(
-        "/api/sharing/reach", params={"object_type": "item", "object_id": library.first}
-    )
-    assert refused.status_code == 403
-
-
-def test_asking_the_report_about_a_shape_that_cannot_exist_is_refused(
-    client: TestClient, library: Library
-) -> None:
-    """The same refusal the rest of the slice gives: a tag with no tag names nothing, and an answer
-    about it would be an answer about whatever the empty binding happened to match."""
-    sign_in(client, "admin")
-    assert client.get("/api/sharing/reach", params={"object_type": "tag"}).status_code == 422
+    assert _sources(client, "item", library.first) == [("photo_set", "seeded set", True)]
 
 
 def test_a_guest_s_own_collection_cannot_be_shared_with_another_guest(

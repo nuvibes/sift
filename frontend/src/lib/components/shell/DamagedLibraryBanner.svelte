@@ -15,11 +15,11 @@
 
 	const SAID = {
 		damaged:
-			"Sift found damage in this library's database and has stopped saving anything to it, so nothing more is harmed. Your files themselves are untouched.",
+			"Sift found damage in this library's database and has stopped saving anything to it, so nothing more is harmed and your files are untouched.",
 		askAdmin: 'An admin can repair it from here.',
 		press: 'Repair',
 		running: (step: string, left: string | null) =>
-			`Repairing the library: ${step}.${left === null ? '' : ` ${left} left.`} Sift saves nothing until it's done.`,
+			`Repairing the library: ${step}${left === null ? '' : `, ${left} left`}. Sift saves nothing until it's done.`,
 		done: 'The library is repaired. Sift is starting again, and this page comes back by itself.',
 		failed:
 			"The repair didn't finish, so nothing was changed. Restore a saved backup from Settings > Backup and restore.",
@@ -43,7 +43,7 @@
 	/* The time left in the words every estimate uses; nothing at all while there is none. */
 	function left(seconds: number | null | undefined): string | null {
 		const said = sayWindow(seconds, seconds);
-		return said === NOT_ENOUGH_TO_SAY ? null : `${said.charAt(0).toUpperCase()}${said.slice(1)}`;
+		return said === NOT_ENOUGH_TO_SAY ? null : `${said.charAt(0).toLowerCase()}${said.slice(1)}`;
 	}
 
 	$effect(() => {

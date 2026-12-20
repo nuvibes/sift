@@ -300,7 +300,7 @@
 >
 	{#snippet pager()}
 		<Pager
-			offset={paging.offset}
+			offset={paging.place}
 			shown={shown.length}
 			total={collections.total}
 			noun="collections"

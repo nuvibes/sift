@@ -178,6 +178,7 @@ _EVENT_KINDS: Mapping[str, str] = {
     "update_started": "update_started",
     "library_opened": "library_opened",
     "restarted": "restarted",
+    "signed_in_outside": "signed_in_outside",
     "recounted": "ran",
 }
 
@@ -670,6 +671,7 @@ async def _said_oldest_first(
                     kind,
                     again=pressed_first is not None and pressed_first != one.id,
                     named=await named_of_event(database, one, kind, subject_id, viewer),
+                    presser=_ledger_actor(one, who),
                 )
             )
             continue

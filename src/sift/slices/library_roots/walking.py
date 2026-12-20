@@ -6,6 +6,7 @@ from __future__ import annotations
 import errno
 import os
 import stat as stat_module
+import sys
 from collections.abc import Generator, Sequence
 from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import closing
@@ -113,14 +114,54 @@ def _worth_reading(entry: os.DirEntry[str], stack: list[Path]) -> os.stat_result
         return None
 
 
+class FileFacts(Protocol):
+    """What a listing says of a file: `os.stat_result`'s two names."""
+
+    @property
+    def st_size(self) -> int: ...
+
+    @property
+    def st_mtime_ns(self) -> int: ...
+
+
 @dataclass(frozen=True, slots=True)
 class _Listing:
     """One directory's timestamp and what its listing held, or the error that refused it."""
 
     seen_at: float | None
     error: OSError | None = None
-    files: tuple[tuple[str, os.stat_result], ...] = ()
+    files: tuple[tuple[str, FileFacts], ...] = ()
     subdirectories: tuple[Path, ...] = ()
+
+
+def _scanned(directory: Path) -> tuple[list[tuple[str, FileFacts]], list[Path]]:
+    """A folder's media files and subfolders, by `os.scandir`. Blocking."""
+    subdirectories: list[Path] = []
+    files: list[tuple[str, FileFacts]] = []
+    for entry in list(os.scandir(directory)):
+        stat = _worth_reading(entry, subdirectories)
+        if stat is not None:
+            files.append((entry.path, stat))
+    return files, subdirectories
+
+
+def _fetched(directory: Path) -> tuple[list[tuple[str, FileFacts]], list[Path]]:
+    """`_scanned`, by Windows' large-fetch listing (`walking_windows`). Blocking."""
+    from sift.slices.library_roots import walking_windows
+
+    subdirectories: list[Path] = []
+    files: list[tuple[str, FileFacts]] = []
+    for entry in list(walking_windows.entries(str(directory))):
+        path = os.path.join(directory, entry.name)
+        if entry.is_directory:
+            subdirectories.append(Path(path))
+        elif Path(entry.name).suffix.lower() in WORTH_OPENING:
+            files.append((path, entry.found))
+    return files, subdirectories
+
+
+#: How a folder is listed here: on a network share Windows' large fetch takes fewer round trips.
+_LISTER = _fetched if sys.platform == "win32" else _scanned
 
 
 def _list(directory: Path) -> _Listing:
@@ -132,27 +173,26 @@ def _list(directory: Path) -> _Listing:
     except OSError:
         seen_at = None
     try:
-        entries = list(os.scandir(directory))
+        files, subdirectories = _LISTER(directory)
     except OSError as exc:
         return _Listing(seen_at, error=exc)
-    subdirectories: list[Path] = []
-    files: list[tuple[str, os.stat_result]] = []
-    for entry in entries:
-        stat = _worth_reading(entry, subdirectories)
-        if stat is not None:
-            files.append((entry.path, stat))
     return _Listing(seen_at, files=tuple(files), subdirectories=tuple(subdirectories))
 
 
-def _listings(root: Path, width: int) -> Generator[tuple[Path, _Listing]]:
+def _listings(
+    root: Path, width: int, *, moved: lanes.Moved | None = None
+) -> Generator[tuple[Path, _Listing]]:
     """Every directory under `root` with its listing, depth first, last found first.
 
     Above one, the next `2 * width` directories the walk will take are listed ahead on `width`
-    threads; each is still handed out in that same order, so the result does not depend on it."""
+    threads; each is still handed out in that same order, so the result does not depend on it.
+    `moved` is told of each directory as the walk waits for it, and ends a walk given up on."""
     if width <= 1:
         stack = [root]
         while stack:
             directory = stack.pop()
+            if _given_up(moved, directory):
+                return
             listing = _list(directory)
             stack.extend(listing.subdirectories)
             yield directory, listing
@@ -163,6 +203,8 @@ def _listings(root: Path, width: int) -> Generator[tuple[Path, _Listing]]:
         pending: list[tuple[Path, Future[_Listing] | None]] = [(root, None)]
         while pending:
             directory, future = pending.pop()
+            if _given_up(moved, directory):
+                return
             if future is None:
                 future = pool.submit(_list, directory)
             listing = future.result()
@@ -175,7 +217,17 @@ def _listings(root: Path, width: int) -> Generator[tuple[Path, _Listing]]:
         pool.shutdown(wait=True, cancel_futures=True)
 
 
-def walk_media(root: Path) -> Walk:
+def _given_up(moved: lanes.Moved | None, directory: Path) -> bool:
+    """Whether the walk was given up on; otherwise each folder gets the first answer's allowance."""
+    if moved is None:
+        return False
+    if moved.abandoned:
+        return True
+    moved(directory)
+    return False
+
+
+def walk_media(root: Path, moved: lanes.Moved | None = None) -> Walk:
     """Every file under a root that might be media, and every directory they sat in. Blocking.
 
     `os.scandir` rather than `Path.rglob`: it carries the stat along with the name. What is taken
@@ -186,7 +238,7 @@ def walk_media(root: Path) -> Walk:
     mtimes: dict[str, float | None] = {}
     unlisted: list[str] = []
     looked = False
-    with closing(_listings(root, lanes.reads_at_once(root))) as listings:
+    with closing(_listings(root, lanes.reads_at_once(root), moved=moved)) as listings:
         for directory, listing in listings:
             here = "." if directory == root else str(directory.relative_to(root).as_posix())
             if listing.error is not None:
@@ -223,13 +275,15 @@ def walk_media(root: Path) -> Walk:
     )
 
 
-def look_at(root_abs: Path, rel_paths: Sequence[str]) -> Walk:
+def look_at(root_abs: Path, rel_paths: Sequence[str], moved: lanes.Moved | None = None) -> Walk:
     """A walk of the NAMED files only, each confined before it is touched; anything gone or not a
     plain file is left out. `looked` is true: each path was looked at, so the sweep may conclude."""
     files: list[Walked] = []
     directories: set[str] = set()
     for rel_path in rel_paths:
         candidate = root_abs / rel_path
+        if _given_up(moved, candidate.parent):
+            break
         try:
             path = confine(root_abs, candidate)
         except PathEscape:
@@ -307,7 +361,7 @@ def _quiet_from(base: Path, directory: Path) -> Path:
     return directory
 
 
-def _walk_confined(root_abs: Path, base: Path) -> Walk:
+def _walk_confined(root_abs: Path, base: Path, moved: lanes.Moved | None = None) -> Walk:
     """Walk `base` for media, but only once it is proved to sit under the root.
 
     `os.scandir` follows the *starting* directory, and a folder row can name a link or a junction
@@ -317,7 +371,7 @@ def _walk_confined(root_abs: Path, base: Path) -> Walk:
     except PathEscape:
         log.warning("library.scan.folder_outside_root")
         return Walk(files=(), directories=(), looked=False)
-    return walk_media(base)
+    return walk_media(base, moved)
 
 
 class _Rows(Protocol):

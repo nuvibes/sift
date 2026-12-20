@@ -172,3 +172,21 @@ function refusalOf(error: unknown): string {
 export function oneFolder(root: { id: string; path: string }): { from: string; picked: string[] } {
 	return { from: root.path, picked: [root.id] };
 }
+
+/** The places a library folder can be named by: its own path, then each folder above it, up to
+ * the drive, the share or the root. Chosen rather than typed, since only these can find it. */
+export function startsOf(path: string): string[] {
+	const share = /^(\\\\[^\\]+\\[^\\]+)/.exec(path)?.[1];
+	const drive = /^([A-Za-z]:\\)/.exec(path)?.[1];
+	const bottom = share ?? drive ?? (path.startsWith('/') ? '/' : '');
+	const separator = path.includes('\\') ? '\\' : '/';
+	const starts: string[] = [];
+	let place = path.length > bottom.length ? path.replace(/[\\/]+$/, '') : path;
+	while (place.length > bottom.length) {
+		starts.push(place);
+		const cut = place.lastIndexOf(separator);
+		place = cut < bottom.length ? bottom : place.slice(0, cut);
+	}
+	if (bottom) starts.push(bottom);
+	return starts;
+}

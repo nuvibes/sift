@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { flushSync, mount } from 'svelte';
+import { flushSync, mount, unmount } from 'svelte';
 
 import { goto } from '$app/navigation';
 
@@ -75,6 +75,7 @@ vi.mock('$lib/api/client', async (importOriginal) => {
 });
 
 let host: HTMLElement;
+let board: ReturnType<typeof mount> | undefined;
 
 /** The board's cards, one per pile: the list items of the one list the board draws. */
 function cards(): HTMLElement[] {
@@ -129,7 +130,7 @@ function answer(over: Record<string, unknown> = {}) {
 async function render() {
 	host = document.createElement('div');
 	document.body.append(host);
-	mount(Board, { target: host });
+	board = mount(Board, { target: host });
 	flushSync();
 	await Promise.resolve();
 	await Promise.resolve();
@@ -152,6 +153,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+	if (board) void unmount(board);
+	board = undefined;
 	removeStyles();
 	host?.remove();
 });
@@ -165,7 +168,7 @@ describe('before the answer arrives', () => {
 
 		host = document.createElement('div');
 		document.body.append(host);
-		mount(Board, { target: host });
+		board = mount(Board, { target: host });
 		flushSync();
 
 		// The in-flight state is `Skeleton`: its bones, rather than a word the screen writes for
@@ -192,11 +195,11 @@ describe('when nothing is waiting', () => {
 						verb_one: 'skipped file'
 					}),
 					queue({
-						name: 'shoots',
-						title: 'Shoots',
+						name: 'sites',
+						title: 'Sites',
 						count: 0,
-						verb: 'shoots to agree',
-						verb_one: 'shoot to agree'
+						verb: 'sites to agree',
+						verb_one: 'site to agree'
 					})
 				]
 			})
@@ -204,7 +207,7 @@ describe('when nothing is waiting', () => {
 
 		await render();
 
-		expect(names()).toEqual(['Folders that look like somebody', 'Shoots', 'Skipped files']);
+		expect(names()).toEqual(['Folders that look like somebody', 'Sites', 'Skipped files']);
 		expect(host.querySelectorAll('.caught-up')).toHaveLength(3);
 		const empty = host.querySelector('.empty') as HTMLElement;
 		expect(empty.classList.contains('block')).toBe(true);
@@ -261,7 +264,7 @@ describe('a pile the board has not counted yet', () => {
 
 	it('draws its card loading, then its number once its own answer lands', async () => {
 		mocks.board.mockResolvedValue(
-			answer({ queues: [queue(uncounted), queue({ name: 'shoots', title: 'Shoots', count: 2 })] })
+			answer({ queues: [queue(uncounted), queue({ name: 'sites', title: 'Sites', count: 2 })] })
 		);
 
 		await render();
@@ -273,7 +276,7 @@ describe('a pile the board has not counted yet', () => {
 		expect(counted.querySelector('.n')?.textContent).toBe('2');
 
 		mocks.held.found = answer({
-			queues: [queue({ count: 5 }), queue({ name: 'shoots', title: 'Shoots', count: 2 })]
+			queues: [queue({ count: 5 }), queue({ name: 'sites', title: 'Sites', count: 2 })]
 		});
 		flushSync();
 
@@ -286,7 +289,7 @@ describe('a pile the board has not counted yet', () => {
 			answer({
 				queues: [
 					queue(uncounted),
-					queue({ name: 'shoots', title: 'Shoots', count: 0 }),
+					queue({ name: 'sites', title: 'Sites', count: 0 }),
 					queue({ name: 'skipped', title: 'Skipped files', count: 0, band: 'log' })
 				]
 			})
@@ -300,7 +303,7 @@ describe('a pile the board has not counted yet', () => {
 		mocks.held.found = answer({
 			queues: [
 				queue({ count: 0 }),
-				queue({ name: 'shoots', title: 'Shoots', count: 0 }),
+				queue({ name: 'sites', title: 'Sites', count: 0 }),
 				queue({ name: 'skipped', title: 'Skipped files', count: 0, band: 'log' })
 			]
 		});
@@ -328,7 +331,7 @@ describe('when something is waiting', () => {
 
 	it('and a pile down to its last one reads in the singular', async () => {
 		/* The state every emptying pile passes through, and with one wording the card would read
-		   "1 folders to name" in it ("1 shoots to agree", "1 groups that look alike"). */
+		   "1 folders to name" in it ("1 sites to agree", "1 groups that look alike"). */
 		mocks.board.mockResolvedValue(answer({ queues: [queue({ count: 1 })], waiting: 1 }));
 
 		await render();
@@ -455,7 +458,7 @@ describe('the piles with nothing waiting', () => {
 			answer({
 				queues: [
 					queue(),
-					queue({ name: 'shoots', title: 'Shoots', count: 0 }),
+					queue({ name: 'sites', title: 'Sites', count: 0 }),
 					queue({ name: 'filenames', title: 'Enriched from filenames', count: 0, band: 'log' }),
 					queue({
 						name: 'duplicates',
@@ -472,7 +475,7 @@ describe('the piles with nothing waiting', () => {
 
 		expect(names()).toEqual([
 			'Folders that look like somebody',
-			'Shoots',
+			'Sites',
 			'Near duplicates',
 			'Enriched from filenames'
 		]);
@@ -484,11 +487,11 @@ describe('the piles with nothing waiting', () => {
 
 	it('and a pile at nought asks nothing even where a question still comes with it', async () => {
 		/* Nothing on a card decides anything, so a question sent beside a pile at nought (an
-		   older server's Shoots offering to look now) has nowhere to be asked: the card says it
+		   older server's card offering to look now) has nowhere to be asked: the card says it
 		   has nothing to review and offers its page. */
 		mocks.board.mockResolvedValue(
 			answer({
-				queues: [queue({ name: 'shoots', title: 'Shoots', count: 0, first: { id: 'look-now' } })]
+				queues: [queue({ name: 'sites', title: 'Sites', count: 0, first: { id: 'look-now' } })]
 			})
 		);
 

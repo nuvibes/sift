@@ -28,6 +28,7 @@
 	import UserGrants from './UserGrants.svelte';
 	import { drilldown } from './drilldown.svelte';
 	import { GRANTS_PAGE, GUESTS, RANDOM_GUEST } from './Users.search';
+	import { ONE_GUEST_EACH } from '$lib/library/sharing-marks';
 	import { DataRow, DataRows } from '$lib/components/common';
 	import type { Verb } from '$lib/components/common/verbs';
 	import { session } from '$lib/shell/session.svelte';
@@ -389,6 +390,7 @@
 			help="Choose their first password and tell them, or send an invite link from their row so they choose their own."
 		>
 			<MoreAbout text="Sift sends no email. They can change their password themselves later." />
+			<Note>{ONE_GUEST_EACH}</Note>
 			<FormCard onsubmit={create}>
 				<FieldRow label="Username" error={nameError}>
 					{#snippet control({ id, describedBy, invalid })}

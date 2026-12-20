@@ -223,3 +223,43 @@ test.describe('the swap as the Manifest', () => {
 		await expect(list).toContainText('3 of 308');
 	});
 });
+
+test('a thousand picked files fold to a few chips, and more are shown a step at a time', async ({
+	page
+}) => {
+	await signInAsAdmin(page);
+	await serve(page, '**/api/swap/tunnels', []);
+	await serve(page, '**/api/swap/weigh', {
+		files: 1000,
+		bytes: 1_000_000,
+		left_out: [],
+		left_out_other: 0,
+		groups: [],
+		learns: { people: 0, aliases: 0, sites: 0, usernames: 0, faces: 0 }
+	});
+	const me = await (await page.request.get('/api/auth/me')).json();
+	const picks = Array.from({ length: 1000 }, (_, at) => ({
+		kind: 'asset',
+		id: `e2e-pick-${at}`,
+		name: `clip-${at}.mp4`
+	}));
+	await page.goto('/');
+	await page.evaluate(
+		([user, kept]) =>
+			sessionStorage.setItem('sift.swap-mode', JSON.stringify({ user, picks: kept })),
+		[me.id as string, picks] as const
+	);
+	await page.reload();
+
+	const drawer = page.getByRole('complementary', { name: 'Swap' });
+	const chips = drawer.getByRole('button', { name: /^Remove clip-/ });
+	await expect(chips).toHaveCount(12);
+	await expect(drawer.getByText('12 of 1,000')).toBeVisible();
+	// The way to start it is in reach without scrolling past a thousand chips.
+	await expect(drawer.getByRole('tablist', { name: 'Send or receive' })).toBeInViewport();
+
+	await drawer.getByRole('button', { name: 'Show 48 more' }).click();
+	await expect(chips).toHaveCount(60);
+	await drawer.getByRole('button', { name: 'Show less' }).click();
+	await expect(chips).toHaveCount(12);
+});

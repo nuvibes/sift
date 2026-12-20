@@ -11,7 +11,7 @@ from sift.kernel.log import get_logger
 log = get_logger(__name__)
 
 COMPONENT = "watermarks"
-VERSION = 8
+VERSION = 9
 
 _CREATE_SCANS = """
 CREATE TABLE IF NOT EXISTS watermark_scans (
@@ -88,6 +88,10 @@ _MARKS = (
 )
 
 
+#: A Site let go is asked of the readings that name it, and its delete checks them.
+SITE_INDEX = "CREATE INDEX IF NOT EXISTS ix_watermark_reads_site ON watermark_reads(site_id)"
+
+
 async def initialize(connection: Connection, on_disk: int) -> None:
     if on_disk < 1:
         await connection.execute(_CREATE_SCANS)
@@ -104,6 +108,8 @@ async def initialize(connection: Connection, on_disk: int) -> None:
     if on_disk < 8:
         for statement in _MARKS:
             await connection.execute(statement)
+    if on_disk < 9:
+        await connection.execute(SITE_INDEX)
 
 
 async def _fill_site_ids(connection: Connection) -> None:

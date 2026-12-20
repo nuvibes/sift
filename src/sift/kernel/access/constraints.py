@@ -28,6 +28,7 @@ from sift.kernel.access.entity_facets import is_refusal as is_refusal
 from sift.kernel.access.entity_facets import read_pick as read_pick
 from sift.kernel.access.filter_parts import AGE_WITHIN as AGE_WITHIN
 from sift.kernel.access.filter_parts import AGE_YEARS as AGE_YEARS
+from sift.kernel.access.filter_parts import ASKED_BANDS, by_its_id, guest_owner
 from sift.kernel.access.filter_parts import FILE_MADE_BY as FILE_MADE_BY
 from sift.kernel.access.filter_parts import HEIGHT_BAND as HEIGHT_BAND
 from sift.kernel.access.filter_parts import KEPT_FROM_SWAPS_FILES as KEPT_FROM_SWAPS_FILES
@@ -35,7 +36,6 @@ from sift.kernel.access.filter_parts import KEPT_FROM_SWAPS_HERE as KEPT_FROM_SW
 from sift.kernel.access.filter_parts import KEPT_LOCAL_FILES as KEPT_LOCAL_FILES
 from sift.kernel.access.filter_parts import KEPT_LOCAL_HERE as KEPT_LOCAL_HERE
 from sift.kernel.access.filter_parts import ConstraintError as ConstraintError
-from sift.kernel.access.filter_parts import guest_owner
 from sift.kernel.access.loop_reach import loop_shown
 from sift.kernel.access.query_words import MIN_TEXT_TERM as MIN_TEXT_TERM
 from sift.kernel.access.query_words import fts_contains as fts_contains
@@ -43,7 +43,7 @@ from sift.kernel.access.query_words import fts_match as fts_match
 from sift.kernel.access.query_words import fts_patterns
 from sift.kernel.access.query_words import like_anywhere as like_anywhere
 from sift.kernel.access.sites import SITE_CONCEALED, SITE_REACH
-from sift.kernel.access.tag_tree import TAGS_UNDER
+from sift.kernel.access.tag_tree import TAG_REACHES, TAGS_UNDER
 from sift.kernel.content.user_state import RESUMING
 from sift.kernel.ids import is_id
 
@@ -134,23 +134,30 @@ def _words_in(admin_arm: str, asked: str, *tests: tuple[str, str]) -> str:
     )
 
 
-def _seen(link: str, test: str, *joins: str, admin_from: str = "") -> str:
+def _seen(link: str, test: str, *joins: str, admin_from: str = "", theirs: str = "") -> str:
     """Files whose `link` row passes `test`: any for an admin, else only the viewer's own, the test
     tied to each row so no list is built from it over hidden files. `admin_from` is the admin's
-    walk where it reads cheaper from the other end; nothing is kept from an admin."""
+    walk where it reads cheaper from the other end; nothing is kept from an admin. `theirs` is
+    everybody else's test where the admin's reads what they may not see."""
     alias = link.split()[-1]
-    numbers = iter(range(test.count("{}")))
-    test = re.sub(r"\{\}", lambda _: f"{{{next(numbers)}}}", test)
+    test, theirs = (_numbered(one) for one in (test, theirs or test))
     plain = "".join(f" JOIN {join}" for join in joins)
-    pinned = "".join(f" CROSS JOIN {join}" for join in joins)
+    # The viewer's own arm reaches each thing by its id, whatever the planner was told of it.
+    pinned = by_its_id("".join(f" CROSS JOIN {join}" for join in joins))
     admin = admin_from or link + plain
     return (
         f"a.id IN (SELECT {alias}.asset_id FROM users u CROSS JOIN {admin}"  # noqa: S608
         f" WHERE {SEES_EVERY_FILE} AND {test} UNION ALL SELECT sv.asset_id FROM users u"
         f" CROSS JOIN viewer_assets sv CROSS JOIN {link} ON {alias}.asset_id = sv.asset_id{pinned}"
         f" WHERE u.id = :viewer AND NOT ({SEES_EVERY_FILE}) AND sv.user_id = :viewer"
-        f" AND CASE WHEN {alias}.asset_id = sv.asset_id THEN {test} END)"
+        f" AND CASE WHEN {alias}.asset_id = sv.asset_id THEN {theirs} END)"
     )
+
+
+def _numbered(test: str) -> str:
+    """Each `{}` of `test` numbered in order, so one value binds every place it is read."""
+    numbers = iter(range(test.count("{}")))
+    return re.sub(r"\{\}", lambda _: f"{{{next(numbers)}}}", test)
 
 
 def _bridged(near: str, far: str) -> str:
@@ -220,12 +227,54 @@ _RESUMING_HERE = RESUMING.format(
 )
 
 
+#: When a box was last asked about the file, over every ask, whatever came back.
+_LAST_ASKED = "(SELECT MAX(sbs.scanned_at) FROM stash_box_scans sbs WHERE sbs.asset_id = a.id)"
+
+#: The files `enrichment` gives a value other than `never`: kept local, or asked at least once.
+_ASKED_OR_LOCAL = (
+    "SELECT k.id FROM assets k WHERE k.keep_local = 1 UNION "  # noqa: S608
+    + KEPT_LOCAL_FILES
+    + " UNION SELECT sbs.asset_id FROM stash_box_scans sbs"
+)
+
+#: The person columns the file wall asks through the people on a file, by word: the column each
+#: reads, whose being set is what lets a person give a file a value.
+PERSON_COLUMNS = {
+    "gender": "gender",
+    "hair": "hair_color",
+    "eyes": "eye_color",
+    "ethnicity": "ethnicity",
+    "nationality": "country",
+    "breasts": "breast_type",
+    "height": "height_cm",
+    "age": "birth_date",
+    "career": "career_start_year",
+}
+
+#: The usernames called `{}`, case aside, that this viewer is told about.
+_USERNAMES_CALLED = (
+    "SELECT nu.id FROM usernames nu WHERE nu.name = {} COLLATE NOCASE"  # noqa: S608
+    " AND (:reveal_named = 1 OR NOT " + SITE_CONCEALED.format(site="nu.site_id") + ")"
+)
+
+#: The songs crediting an artist called `{}`, case aside, that this viewer is told about.
+_SONGS_CREDITING = (
+    "SELECT nsa.song_id FROM artists nar CROSS JOIN song_artists nsa ON nsa.artist_id = nar.id"
+    " WHERE nar.name = {} COLLATE NOCASE AND (:reveal_named = 1 OR NOT EXISTS (SELECT 1"
+    " FROM song_user_state nsh WHERE nsh.song_id = nsa.song_id AND nsh.user_id = :viewer"
+    " AND nsh.hidden = 1))"
+)
+
 # Every condition a filter can express, written once; `{}` (or `{0}`, read twice) is the only
 # substitution. Membership is `a.id IN (SELECT ...)` so the planner drives the read from the
 # members. Every `noqa: S608` splices a constant, never a value.
 PREDICATES: dict[str, str] = {
     # A TAG TAKES IN ITS BRANCH: the files carrying it or any tag filed under it (`tag_tree.py`).
-    "tags": _seen("asset_tags t", "t.tag_id IN (" + TAGS_UNDER + ")"),
+    "tags": _seen(
+        "asset_tags t",
+        "t.tag_id IN (" + TAGS_UNDER + ")",
+        theirs=TAG_REACHES.replace("{tag}", "t.tag_id"),
+    ),
     "people": _seen("asset_people ap", "ap.person_id IN (SELECT value FROM json_each({}))"),
     # One username by id, for the Files wall's `?username=`; never a query word.
     # Named index: fresh planner statistics made this arm walk the table (round P's ledger gate).
@@ -414,19 +463,12 @@ PREDICATES: dict[str, str] = {
     "kept_from_swaps": KEPT_FROM_SWAPS_HERE,
     # The facet column's CASE, a file under exactly one value, over every ask in `stash_box_scans`.
     "enrichment": (
-        "(CASE WHEN " + KEPT_LOCAL_HERE + " THEN 'local'"  # noqa: S608
-        " WHEN (SELECT MAX(sbs.scanned_at) FROM stash_box_scans sbs"
-        " WHERE sbs.asset_id = a.id) IS NULL THEN 'never'"
-        " WHEN (SELECT MAX(sbs.scanned_at) FROM stash_box_scans sbs"
-        " WHERE sbs.asset_id = a.id)"
-        " >= CAST(strftime('%s', 'now') AS INTEGER) - 86400 THEN 'today'"
-        " WHEN (SELECT MAX(sbs.scanned_at) FROM stash_box_scans sbs"
-        " WHERE sbs.asset_id = a.id)"
-        " >= CAST(strftime('%s', 'now') AS INTEGER) - 604800 THEN 'week'"
-        " WHEN (SELECT MAX(sbs.scanned_at) FROM stash_box_scans sbs"
-        " WHERE sbs.asset_id = a.id)"
-        " >= CAST(strftime('%s', 'now') AS INTEGER) - 2592000 THEN 'month'"
-        " ELSE 'older' END) = {}"
+        "(CASE WHEN " + KEPT_LOCAL_HERE + " THEN 'local'"
+        " WHEN "
+        + _LAST_ASKED
+        + " IS NULL THEN 'never'"
+        + ASKED_BANDS.format(at=_LAST_ASKED)
+        + ") = {}"
     ),
     "created": "(" + FILE_MADE_BY + ") = {}",
     # WHAT THE PEOPLE ON A FILE ARE LIKE: an entry per column, as none binds; UPPER on both sides.
@@ -442,6 +484,22 @@ PREDICATES: dict[str, str] = {
     "height": _person(HEIGHT_BAND.format(col="p.height_cm") + " = {}"),
     # Two values: the ends of the span the parser read (`AGE_WITHIN`).
     "age": _person(AGE_WITHIN.format(age=AGE_YEARS.format(col="p.birth_date"))),
+    # The year as text, as the People wall's Career start column groups it.
+    "career": _person("CAST(p.career_start_year AS TEXT) = {}"),
+    # By NAME, as the column groups them: two usernames so called are one row and one filter.
+    "username_named": _seen("asset_usernames un", "un.username_id IN (" + _USERNAMES_CALLED + ")"),
+    "artist_named": _seen("song_files sfn", "sfn.song_id IN (" + _SONGS_CREDITING + ")"),
+    # The files a column read through a link can give a value, read first as a list so the column
+    # costs those files and not the library; every file with a value is among them.
+    **{
+        "carries_" + word: _person(f"p.{column} IS NOT NULL")
+        for word, column in PERSON_COLUMNS.items()
+    },
+    "carries_usernames": _seen("asset_usernames cu", "1"),
+    "carries_artists": _seen(
+        "song_files cs", "cs.song_id IN (SELECT csa.song_id FROM song_artists csa)"
+    ),
+    "asked_or_local": "a.id IN (" + _ASKED_OR_LOCAL + ")",
     # The year, because a facet over exact dates is a column of ones; no date compares false.
     "released": "substr(COALESCE(a.release_date, ''), 1, 4) = {}",
     "container": "LOWER(COALESCE(a.container, '')) = LOWER({})",

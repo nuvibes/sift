@@ -62,6 +62,7 @@ from sift.slices.delete.unlinking import (
     Unlinked,
     deletes_at_once,
     held_open,
+    say_kept,
     unlink_together,
 )
 
@@ -820,6 +821,9 @@ class Deleter:
                     # Not where Sift saw it: never looked for elsewhere, and its entry stays.
                     moved = True
                     continue
+            except OSError as error:
+                await say_kept(asset_id, path, error)
+                raise
             await self._content.remove_location(location.id)
         for location in absent:
             await self._content.remove_location(location.id)

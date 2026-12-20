@@ -1632,6 +1632,40 @@
         "title": "BenchmarkChangeView",
         "type": "object"
       },
+      "BlockVoice": {
+        "description": "What a tile of the block leads with, as its recap card would: a headline and a context.",
+        "properties": {
+          "context": {
+            "items": {
+              "$ref": "#/components/schemas/HistoryPiece"
+            },
+            "title": "Context",
+            "type": "array"
+          },
+          "headline": {
+            "items": {
+              "$ref": "#/components/schemas/HistoryPiece"
+            },
+            "title": "Headline",
+            "type": "array"
+          },
+          "kind": {
+            "enum": [
+              "headline",
+              "compared"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "headline",
+          "context"
+        ],
+        "title": "BlockVoice",
+        "type": "object"
+      },
       "BoardView": {
         "description": "The whole board: what is waiting. What was decided is the feed's (History, Decisions).",
         "properties": {
@@ -3201,6 +3235,7 @@
               "photo_set",
               "song",
               "asset",
+              "folder",
               "filter",
               "facial_fingerprints"
             ],
@@ -3237,7 +3272,7 @@
             "items": {
               "$ref": "#/components/schemas/Chosen"
             },
-            "maxItems": 500,
+            "maxItems": 1000,
             "title": "Chosen",
             "type": "array"
           },
@@ -5080,12 +5115,12 @@
             "title": "Filed",
             "type": "string"
           },
-          "filed_links": {
+          "filed_pieces": {
             "default": [],
             "items": {
-              "$ref": "#/components/schemas/HistoryLink"
+              "$ref": "#/components/schemas/HistoryPiece"
             },
-            "title": "Filed Links",
+            "title": "Filed Pieces",
             "type": "array"
           },
           "person_id": {
@@ -5108,7 +5143,7 @@
           "count",
           "source",
           "filed",
-          "filed_links",
+          "filed_pieces",
           "cover_asset_id",
           "cover_upload_id",
           "cover_at_ms",
@@ -5711,6 +5746,27 @@
         "title": "DownloadItem",
         "type": "object"
       },
+      "DownloadPlace": {
+        "description": "Where one download stands in the newest-first list with nothing narrowed.",
+        "properties": {
+          "before": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before"
+          }
+        },
+        "required": [
+          "before"
+        ],
+        "title": "DownloadPlace",
+        "type": "object"
+      },
       "DownloadProgress": {
         "description": "How far along a running download is; absent, never zero, when unknown.",
         "properties": {
@@ -5862,6 +5918,22 @@
             "title": "Newer",
             "type": "boolean"
           },
+          "problem": {
+            "anyOf": [
+              {
+                "enum": [
+                  "proxy_unreachable",
+                  "proxy_sign_in",
+                  "proxy_refused"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem"
+          },
           "running": {
             "anyOf": [
               {
@@ -5878,7 +5950,8 @@
           "key",
           "running",
           "latest",
-          "newer"
+          "newer",
+          "problem"
         ],
         "title": "DownloadToolRelease",
         "type": "object"
@@ -9074,8 +9147,37 @@
         "title": "FolderImportStarted",
         "type": "object"
       },
+      "FolderLeft": {
+        "description": "A folder a press created no set from, and why: `already` a set, `no_photos` directly in\nit, or `not_found` (gone, or out of this viewer's reach, said alike).",
+        "properties": {
+          "folder_id": {
+            "title": "Folder Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "why": {
+            "enum": [
+              "already",
+              "no_photos",
+              "not_found"
+            ],
+            "title": "Why",
+            "type": "string"
+          }
+        },
+        "required": [
+          "folder_id",
+          "name",
+          "why"
+        ],
+        "title": "FolderLeft",
+        "type": "object"
+      },
       "FolderLeftOut": {
-        "description": "Which pictures a folder import left out, most common reason first, and the near copies it\nkept. Each path is inside the chosen folder.",
+        "description": "Which pictures a folder import left out, most common reason first. Each path is inside the\nchosen folder.",
         "properties": {
           "left_out": {
             "items": {
@@ -9083,18 +9185,10 @@
             },
             "title": "Left Out",
             "type": "array"
-          },
-          "near_copies": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Near Copies",
-            "type": "array"
           }
         },
         "required": [
-          "left_out",
-          "near_copies"
+          "left_out"
         ],
         "title": "FolderLeftOut",
         "type": "object"
@@ -9389,6 +9483,25 @@
           "folders"
         ],
         "title": "FoldersView",
+        "type": "object"
+      },
+      "FoldersWrite": {
+        "description": "The folders to create a Photo Set from, one set each, by id.",
+        "properties": {
+          "folder_ids": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 500,
+            "minItems": 1,
+            "title": "Folder Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "folder_ids"
+        ],
+        "title": "FoldersWrite",
         "type": "object"
       },
       "ForgetLibrary": {
@@ -11060,6 +11173,13 @@
           "title": {
             "title": "Title",
             "type": "string"
+          },
+          "voices": {
+            "items": {
+              "$ref": "#/components/schemas/BlockVoice"
+            },
+            "title": "Voices",
+            "type": "array"
           }
         },
         "required": [
@@ -11067,6 +11187,7 @@
           "title",
           "floor_reached",
           "statements",
+          "voices",
           "figures",
           "chart",
           "lists",
@@ -11129,6 +11250,74 @@
           "blocks"
         ],
         "title": "InsightsPage",
+        "type": "object"
+      },
+      "InstalledPackView": {
+        "description": "One facial fingerprints file taken in, and what removing it would take out.",
+        "properties": {
+          "faces": {
+            "default": 0,
+            "title": "Faces",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "installed_at": {
+            "default": 0,
+            "title": "Installed At",
+            "type": "integer"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "version": {
+            "default": "",
+            "title": "Version",
+            "type": "string"
+          },
+          "waiting": {
+            "default": 0,
+            "title": "Waiting",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "version",
+          "installed_at",
+          "waiting",
+          "faces"
+        ],
+        "title": "InstalledPackView",
+        "type": "object"
+      },
+      "InstalledPacks": {
+        "description": "Every facial fingerprints file taken in, newest first.",
+        "properties": {
+          "items": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/InstalledPackView"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "InstalledPacks",
         "type": "object"
       },
       "InterfaceState": {
@@ -11495,6 +11684,7 @@
               {
                 "enum": [
                   "input",
+                  "using",
                   "playing",
                   "others"
                 ],
@@ -11504,7 +11694,7 @@
                 "type": "null"
               }
             ],
-            "description": "Why Sift is in eco mode while `stepping_back` or `turbo_mode` is true: somebody at this device (input), a video playing in Sift on any device or a Theater wall open (playing), or other programs busy (others).",
+            "description": "Why Sift is in eco mode while `stepping_back` or `turbo_mode` is true: somebody at this device (input), somebody using Sift on any device (using), a video playing in Sift on any device or a Theater wall open (playing), or other programs busy (others). The first that holds, in that order.",
             "title": "Step Back For"
           },
           "step_back_over": {
@@ -11557,6 +11747,12 @@
             },
             "title": "Work",
             "type": "object"
+          },
+          "working": {
+            "default": 0,
+            "description": "How many tasks, over the whole queue, are waiting for now or running, downloads and the upkeep no list shows left out: what turns the rail's gear, whatever page of the list is in hand.",
+            "title": "Working",
+            "type": "integer"
           }
         },
         "required": [
@@ -11575,6 +11771,7 @@
           "step_back_share",
           "step_back_for",
           "step_back_over",
+          "working",
           "password_wanted",
           "paused"
         ],
@@ -11681,6 +11878,82 @@
           "lists"
         ],
         "title": "KeepSheet",
+        "type": "object"
+      },
+      "KeepingView": {
+        "description": "What a set of figures keeps and deletes in the backup folder now, newest first. Nothing is\ndeleted while `readable` is false: the folder could not be reached or read whole.",
+        "properties": {
+          "folder": {
+            "title": "Folder",
+            "type": "string"
+          },
+          "going": {
+            "items": {
+              "$ref": "#/components/schemas/KeptBackupView"
+            },
+            "title": "Going",
+            "type": "array"
+          },
+          "going_bytes": {
+            "title": "Going Bytes",
+            "type": "integer"
+          },
+          "kept": {
+            "items": {
+              "$ref": "#/components/schemas/KeptBackupView"
+            },
+            "title": "Kept",
+            "type": "array"
+          },
+          "readable": {
+            "title": "Readable",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "folder",
+          "readable",
+          "kept",
+          "going",
+          "going_bytes"
+        ],
+        "title": "KeepingView",
+        "type": "object"
+      },
+      "KeptBackupView": {
+        "description": "One of this library's backups in the folder. `reason` says why it is kept: by_hand, month,\nweek, day or newest; null where the figures delete it.",
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "size_bytes": {
+            "title": "Size Bytes",
+            "type": "integer"
+          },
+          "taken_at": {
+            "title": "Taken At",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "taken_at",
+          "size_bytes",
+          "reason"
+        ],
+        "title": "KeptBackupView",
         "type": "object"
       },
       "KeptList": {
@@ -12757,7 +13030,7 @@
             "title": "Count"
           },
           "detail": {
-            "description": "What these are, and what removing them costs.",
+            "description": "What these are.",
             "title": "Detail",
             "type": "string"
           },
@@ -12784,6 +13057,11 @@
             ],
             "description": "The kind of task that removes these, to follow its progress; null for none.",
             "title": "Job"
+          },
+          "lost": {
+            "description": "What deleting them loses, in one sentence.",
+            "title": "Lost",
+            "type": "string"
           },
           "name": {
             "description": "What to name in a request to run this one.",
@@ -12835,6 +13113,7 @@
           "name",
           "title",
           "detail",
+          "lost",
           "noun",
           "nouns",
           "count",
@@ -14154,61 +14433,6 @@
         "title": "MadeFromFingerprints",
         "type": "object"
       },
-      "MadeView": {
-        "description": "What pressing Create Photo Set produced, and what the set is called.",
-        "properties": {
-          "decision_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Decision Id"
-          },
-          "name": {
-            "default": "",
-            "title": "Name",
-            "type": "string"
-          },
-          "photo_set_id": {
-            "title": "Photo Set Id",
-            "type": "string"
-          },
-          "pictures": {
-            "title": "Pictures",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "photo_set_id",
-          "pictures",
-          "decision_id",
-          "name"
-        ],
-        "title": "MadeView",
-        "type": "object"
-      },
-      "MakeWrite": {
-        "description": "Creating the set; `name` absent takes the proposal's, the creator's.",
-        "properties": {
-          "name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Name"
-          }
-        },
-        "title": "MakeWrite",
-        "type": "object"
-      },
       "ManifestFile": {
         "description": "One offered file as a group row folds open to it.",
         "properties": {
@@ -14507,6 +14731,25 @@
         "title": "ManifestGroup",
         "type": "object"
       },
+      "MasterKeyChanged": {
+        "description": "What changing the master key did.",
+        "properties": {
+          "sealed": {
+            "title": "Sealed",
+            "type": "integer"
+          },
+          "unreadable": {
+            "title": "Unreadable",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "sealed",
+          "unreadable"
+        ],
+        "title": "MasterKeyChanged",
+        "type": "object"
+      },
       "MatchList": {
         "properties": {
           "answered": {
@@ -14661,6 +14904,17 @@
             "title": "Confirmed",
             "type": "integer"
           },
+          "decision_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision Id"
+          },
           "references": {
             "default": 0,
             "title": "References",
@@ -14669,7 +14923,8 @@
         },
         "required": [
           "confirmed",
-          "references"
+          "references",
+          "decision_id"
         ],
         "title": "MatchesAgreed",
         "type": "object"
@@ -15124,6 +15379,17 @@
             "title": "Into Name",
             "type": "string"
           },
+          "job_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Id"
+          },
           "links": {
             "default": 0,
             "title": "Links",
@@ -15164,7 +15430,8 @@
           "links_named",
           "faces_from",
           "children_named",
-          "filled"
+          "filled",
+          "job_id"
         ],
         "title": "MergeWeighed",
         "type": "object"
@@ -16064,33 +16331,6 @@
         "title": "NamedRow",
         "type": "object"
       },
-      "NamedView": {
-        "description": "What pressing Name the rest put the creator on.",
-        "properties": {
-          "decision_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Decision Id"
-          },
-          "files": {
-            "default": 0,
-            "title": "Files",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "files",
-          "decision_id"
-        ],
-        "title": "NamedView",
-        "type": "object"
-      },
       "NamesNow": {
         "description": "What each of a list of ids is called now, for the ones this viewer may be shown.",
         "properties": {
@@ -16189,8 +16429,21 @@
       },
       "NewLibrary": {
         "additionalProperties": false,
-        "description": "A library to make, by name. The folder it goes in is the server's.",
+        "description": "A library to make, by name, in the libraries folder or in a folder chosen on the computer\nrunning Sift.",
         "properties": {
+          "folder": {
+            "anyOf": [
+              {
+                "maxLength": 1024,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Folder"
+          },
           "name": {
             "maxLength": 64,
             "minLength": 1,
@@ -16461,6 +16714,20 @@
         "title": "OpensAtStart",
         "type": "object"
       },
+      "OpensWithRequest": {
+        "description": "Whether a wall opens with this saved search.",
+        "properties": {
+          "opens_with": {
+            "title": "Opens With",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "opens_with"
+        ],
+        "title": "OpensWithRequest",
+        "type": "object"
+      },
       "Operation": {
         "description": "The verbs the provenance row records. Trim and clip are one cut; gif changes the format.",
         "enum": [
@@ -16642,59 +16909,6 @@
         "title": "OrganizeOptions",
         "type": "object"
       },
-      "OutsideReach": {
-        "description": "The two ways something about a thing can leave this device, and where each stands.",
-        "properties": {
-          "enrich_refused": {
-            "title": "Enrich Refused",
-            "type": "boolean"
-          },
-          "enrich_refused_here": {
-            "title": "Enrich Refused Here",
-            "type": "boolean"
-          },
-          "enriched_at": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Enriched At"
-          },
-          "enriched_by": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Enriched By"
-          },
-          "swap_refused": {
-            "title": "Swap Refused",
-            "type": "boolean"
-          },
-          "swap_refused_here": {
-            "title": "Swap Refused Here",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "enrich_refused_here",
-          "enrich_refused",
-          "enriched_at",
-          "enriched_by",
-          "swap_refused_here",
-          "swap_refused"
-        ],
-        "title": "OutsideReach",
-        "type": "object"
-      },
       "PackExportRequest": {
         "description": "Which People and waiting entries go in the file (both empty is everybody), and whether\ntheir pictures do, which is opt-in.",
         "properties": {
@@ -16761,6 +16975,39 @@
           "recognizing"
         ],
         "title": "PackImported",
+        "type": "object"
+      },
+      "PackRemovedView": {
+        "description": "What removing a file took out, and the History line whose Undo puts it back.",
+        "properties": {
+          "decision_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision Id"
+          },
+          "faces": {
+            "default": 0,
+            "title": "Faces",
+            "type": "integer"
+          },
+          "waiting": {
+            "default": 0,
+            "title": "Waiting",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "faces",
+          "waiting",
+          "decision_id"
+        ],
+        "title": "PackRemovedView",
         "type": "object"
       },
       "ParsedClause": {
@@ -19045,6 +19292,53 @@
         "title": "ProposalView",
         "type": "object"
       },
+      "PruneRequest": {
+        "additionalProperties": false,
+        "description": "Save these figures and delete what they let go now: refused unless `going` names exactly\nthe backups they delete, which is what the screen showed.",
+        "properties": {
+          "daily": {
+            "maximum": 3650.0,
+            "minimum": 1.0,
+            "title": "Daily",
+            "type": "integer"
+          },
+          "going": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 10000,
+            "title": "Going",
+            "type": "array"
+          },
+          "keep": {
+            "maximum": 60.0,
+            "minimum": 1.0,
+            "title": "Keep",
+            "type": "integer"
+          },
+          "monthly": {
+            "maximum": 120.0,
+            "minimum": 0.0,
+            "title": "Monthly",
+            "type": "integer"
+          },
+          "weekly": {
+            "maximum": 520.0,
+            "minimum": 0.0,
+            "title": "Weekly",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "daily",
+          "weekly",
+          "monthly",
+          "keep",
+          "going"
+        ],
+        "title": "PruneRequest",
+        "type": "object"
+      },
       "Quality": {
         "description": "One entry in the quality menu.",
         "properties": {
@@ -19207,10 +19501,6 @@
             "title": "By State",
             "type": "object"
           },
-          "bytes_per_second": {
-            "title": "Bytes Per Second",
-            "type": "number"
-          },
           "queued": {
             "title": "Queued",
             "type": "integer"
@@ -19218,24 +19508,11 @@
           "running": {
             "title": "Running",
             "type": "integer"
-          },
-          "seconds_left": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Seconds Left"
           }
         },
         "required": [
           "running",
           "queued",
-          "bytes_per_second",
-          "seconds_left",
           "by_state"
         ],
         "title": "QueueSummary",
@@ -19480,224 +19757,6 @@
           "asset_ids"
         ],
         "title": "RatingMany",
-        "type": "object"
-      },
-      "ReachReasonResponse": {
-        "description": "One reason a page of an entity's files is reachable, and how many of them it explains.",
-        "properties": {
-          "files": {
-            "title": "Files",
-            "type": "integer"
-          },
-          "id": {
-            "anyOf": [
-              {
-                "maxLength": 64,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Id"
-          },
-          "kind": {
-            "$ref": "#/components/schemas/ObjectType"
-          },
-          "name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Name"
-          }
-        },
-        "required": [
-          "kind",
-          "id",
-          "name",
-          "files"
-        ],
-        "title": "ReachReasonResponse",
-        "type": "object"
-      },
-      "ReachReport": {
-        "description": "Who can see one thing, and through what; hides are the caller's own and false while shut.",
-        "properties": {
-          "concealed": {
-            "title": "Concealed",
-            "type": "boolean"
-          },
-          "hidden": {
-            "title": "Hidden",
-            "type": "boolean"
-          },
-          "outside": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/OutsideReach"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "subject_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Subject Id"
-          },
-          "subject_type": {
-            "$ref": "#/components/schemas/ObjectType"
-          },
-          "users": {
-            "items": {
-              "$ref": "#/components/schemas/ReachUser"
-            },
-            "title": "Users",
-            "type": "array"
-          }
-        },
-        "required": [
-          "subject_type",
-          "subject_id",
-          "hidden",
-          "concealed",
-          "users",
-          "outside"
-        ],
-        "title": "ReachReport",
-        "type": "object"
-      },
-      "ReachThrough": {
-        "description": "One decision behind a user's answer, reshaped from the panel's rows so the two agree.",
-        "properties": {
-          "decides": {
-            "title": "Decides",
-            "type": "boolean"
-          },
-          "how": {
-            "enum": [
-              "shared",
-              "restricted",
-              "inherited"
-            ],
-            "title": "How",
-            "type": "string"
-          },
-          "id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Id"
-          },
-          "kind": {
-            "$ref": "#/components/schemas/ObjectType"
-          },
-          "name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Name"
-          }
-        },
-        "required": [
-          "kind",
-          "id",
-          "name",
-          "how",
-          "decides"
-        ],
-        "title": "ReachThrough",
-        "type": "object"
-      },
-      "ReachThroughReport": {
-        "description": "Why one user can see one entity when nothing was said about the entity itself.",
-        "properties": {
-          "complete": {
-            "title": "Complete",
-            "type": "boolean"
-          },
-          "files": {
-            "title": "Files",
-            "type": "integer"
-          },
-          "reasons": {
-            "items": {
-              "$ref": "#/components/schemas/ReachReasonResponse"
-            },
-            "title": "Reasons",
-            "type": "array"
-          }
-        },
-        "required": [
-          "reasons",
-          "files",
-          "complete"
-        ],
-        "title": "ReachThroughReport",
-        "type": "object"
-      },
-      "ReachUser": {
-        "description": "One user, whether they can see the subject, and what puts them there.",
-        "properties": {
-          "disabled": {
-            "title": "Disabled",
-            "type": "boolean"
-          },
-          "id": {
-            "title": "Id",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "role": {
-            "title": "Role",
-            "type": "string"
-          },
-          "sees": {
-            "title": "Sees",
-            "type": "boolean"
-          },
-          "through": {
-            "items": {
-              "$ref": "#/components/schemas/ReachThrough"
-            },
-            "title": "Through",
-            "type": "array"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "role",
-          "disabled",
-          "sees",
-          "through"
-        ],
-        "title": "ReachUser",
         "type": "object"
       },
       "ReadStash": {
@@ -20957,21 +21016,6 @@
           "reason"
         ],
         "title": "RefusedLink",
-        "type": "object"
-      },
-      "RefusedView": {
-        "description": "How many pictures will not be offered as a shoot again.",
-        "properties": {
-          "refused": {
-            "default": 0,
-            "title": "Refused",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "refused"
-        ],
-        "title": "RefusedView",
         "type": "object"
       },
       "RejectWrite": {
@@ -22743,6 +22787,11 @@
             "title": "Named",
             "type": "array"
           },
+          "opens_with": {
+            "default": false,
+            "title": "Opens With",
+            "type": "boolean"
+          },
           "query": {
             "title": "Query",
             "type": "string"
@@ -22753,7 +22802,8 @@
           "name",
           "query",
           "kind",
-          "named"
+          "named",
+          "opens_with"
         ],
         "title": "SavedSearchOut",
         "type": "object"
@@ -22893,7 +22943,7 @@
       },
       "ScheduleUpdate": {
         "additionalProperties": false,
-        "description": "The automatic-backup settings, saved together; how often and when are the task's.",
+        "description": "The automatic-backup settings, saved together; how often and when are the task's. A figure\nleft out keeps what is stored.",
         "properties": {
           "at": {
             "anyOf": [
@@ -22906,6 +22956,19 @@
               }
             ],
             "title": "At"
+          },
+          "daily": {
+            "anyOf": [
+              {
+                "maximum": 3650.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Daily"
           },
           "every_days": {
             "anyOf": [
@@ -22927,15 +22990,22 @@
             "type": "string"
           },
           "keep": {
-            "maximum": 60.0,
-            "minimum": 1.0,
-            "title": "Keep",
-            "type": "integer"
-          },
-          "keep_days": {
             "anyOf": [
               {
-                "maximum": 3650.0,
+                "maximum": 60.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Keep"
+          },
+          "monthly": {
+            "anyOf": [
+              {
+                "maximum": 120.0,
                 "minimum": 0.0,
                 "type": "integer"
               },
@@ -22943,12 +23013,22 @@
                 "type": "null"
               }
             ],
-            "title": "Keep Days"
+            "title": "Monthly"
+          },
+          "weekly": {
+            "anyOf": [
+              {
+                "maximum": 520.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weekly"
           }
         },
-        "required": [
-          "keep"
-        ],
         "title": "ScheduleUpdate",
         "type": "object"
       },
@@ -22963,6 +23043,10 @@
             "title": "Beside Sift Data",
             "type": "boolean"
           },
+          "daily": {
+            "title": "Daily",
+            "type": "integer"
+          },
           "every_days": {
             "title": "Every Days",
             "type": "integer"
@@ -22975,8 +23059,12 @@
             "title": "Keep",
             "type": "integer"
           },
-          "keep_days": {
-            "title": "Keep Days",
+          "monthly": {
+            "title": "Monthly",
+            "type": "integer"
+          },
+          "weekly": {
+            "title": "Weekly",
             "type": "integer"
           },
           "working": {
@@ -22995,7 +23083,9 @@
           "every_days",
           "at",
           "keep",
-          "keep_days",
+          "daily",
+          "weekly",
+          "monthly",
           "folder",
           "beside_sift_data",
           "working"
@@ -24220,6 +24310,30 @@
         "title": "SetFolderAnswers",
         "type": "object"
       },
+      "SetFromFolder": {
+        "description": "One set a press created, and the folder it was created from.",
+        "properties": {
+          "folder_id": {
+            "title": "Folder Id",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "folder_id"
+        ],
+        "title": "SetFromFolder",
+        "type": "object"
+      },
       "SetSiteOptionsRequest": {
         "description": "What one site (or everything) should do; absent is no opinion, empty keeps the name.",
         "properties": {
@@ -24260,6 +24374,45 @@
           }
         },
         "title": "SetSiteOptionsRequest",
+        "type": "object"
+      },
+      "SetsFromFolders": {
+        "description": "What one press came to, and the receipt that takes back the sets it created.",
+        "properties": {
+          "created": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/SetFromFolder"
+            },
+            "title": "Created",
+            "type": "array"
+          },
+          "left": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/FolderLeft"
+            },
+            "title": "Left",
+            "type": "array"
+          },
+          "receipt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Receipt"
+          }
+        },
+        "required": [
+          "created",
+          "left",
+          "receipt"
+        ],
+        "title": "SetsFromFolders",
         "type": "object"
       },
       "SettingsUpdate": {
@@ -24549,149 +24702,6 @@
           "port"
         ],
         "title": "ShellSharing",
-        "type": "object"
-      },
-      "ShootList": {
-        "properties": {
-          "auto_file": {
-            "default": false,
-            "title": "Auto File",
-            "type": "boolean"
-          },
-          "offset": {
-            "default": 0,
-            "title": "Offset",
-            "type": "integer"
-          },
-          "shoots": {
-            "default": [],
-            "items": {
-              "$ref": "#/components/schemas/ShootView"
-            },
-            "title": "Shoots",
-            "type": "array"
-          },
-          "total": {
-            "default": 0,
-            "title": "Total",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "shoots",
-          "total",
-          "offset",
-          "auto_file"
-        ],
-        "title": "ShootList",
-        "type": "object"
-      },
-      "ShootPictureView": {
-        "description": "One picture of a proposed shoot, and whether it already carries the creator.",
-        "properties": {
-          "art": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Art"
-          },
-          "id": {
-            "title": "Id",
-            "type": "string"
-          },
-          "media_type": {
-            "default": "image",
-            "title": "Media Type",
-            "type": "string"
-          },
-          "named": {
-            "default": true,
-            "title": "Named",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "id",
-          "art",
-          "named",
-          "media_type"
-        ],
-        "title": "ShootPictureView",
-        "type": "object"
-      },
-      "ShootView": {
-        "description": "One proposed shoot: whose it is, what is in it, and what is still nameless.",
-        "properties": {
-          "detail": {
-            "default": "",
-            "title": "Detail",
-            "type": "string"
-          },
-          "found_at": {
-            "title": "Found At",
-            "type": "integer"
-          },
-          "id": {
-            "title": "Id",
-            "type": "string"
-          },
-          "items": {
-            "default": [],
-            "items": {
-              "$ref": "#/components/schemas/ShootPictureView"
-            },
-            "title": "Items",
-            "type": "array"
-          },
-          "links": {
-            "default": [],
-            "items": {
-              "$ref": "#/components/schemas/HistoryLink"
-            },
-            "title": "Links",
-            "type": "array"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "person_id": {
-            "title": "Person Id",
-            "type": "string"
-          },
-          "pictures": {
-            "title": "Pictures",
-            "type": "integer"
-          },
-          "question": {
-            "default": "",
-            "title": "Question",
-            "type": "string"
-          },
-          "unnamed": {
-            "default": 0,
-            "title": "Unnamed",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "id",
-          "person_id",
-          "name",
-          "found_at",
-          "pictures",
-          "question",
-          "detail",
-          "links",
-          "items",
-          "unnamed"
-        ],
-        "title": "ShootView",
         "type": "object"
       },
       "SightingView": {
@@ -25847,12 +25857,24 @@
           "into_name": {
             "title": "Into Name",
             "type": "string"
+          },
+          "job_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Id"
           }
         },
         "required": [
           "into_name",
           "from_names",
-          "files"
+          "files",
+          "job_id"
         ],
         "title": "SongsMerged",
         "type": "object"
@@ -25898,7 +25920,7 @@
             "items": {
               "$ref": "#/components/schemas/Chosen"
             },
-            "maxItems": 500,
+            "maxItems": 1000,
             "title": "Chosen",
             "type": "array"
           },
@@ -27817,6 +27839,11 @@
               }
             ]
           },
+          "undoing": {
+            "default": false,
+            "title": "Undoing",
+            "type": "boolean"
+          },
           "waited": {
             "anyOf": [
               {
@@ -27859,6 +27886,7 @@
           "held",
           "undo",
           "can_undo",
+          "undoing",
           "added"
         ],
         "title": "SwapReceipt",
@@ -28593,6 +28621,11 @@
       "SwitchView": {
         "description": "What was asked. `switching` False means the library named is the one already running.",
         "properties": {
+          "checking": {
+            "default": false,
+            "title": "Checking",
+            "type": "boolean"
+          },
           "library": {
             "title": "Library",
             "type": "string"
@@ -28604,7 +28637,8 @@
         },
         "required": [
           "switching",
-          "library"
+          "library",
+          "checking"
         ],
         "title": "SwitchView",
         "type": "object"
@@ -29072,8 +29106,16 @@
         "type": "object"
       },
       "TakeFields": {
-        "description": "Which of a linked box's fields to take onto the record; empty records that none was.",
+        "description": "Which of a linked box's fields to take onto the record; empty records that none was. The\nusernames are taken address by address, each kept or dropped alone.",
         "properties": {
+          "accounts": {
+            "items": {
+              "$ref": "#/components/schemas/TakenAddress"
+            },
+            "maxItems": 64,
+            "title": "Accounts",
+            "type": "array"
+          },
           "keys": {
             "items": {
               "type": "string"
@@ -29141,6 +29183,27 @@
           "fields"
         ],
         "title": "Taken",
+        "type": "object"
+      },
+      "TakenAddress": {
+        "description": "One username a linked box offers, named as its answer names it.",
+        "properties": {
+          "handle": {
+            "maxLength": 200,
+            "title": "Handle",
+            "type": "string"
+          },
+          "site": {
+            "maxLength": 200,
+            "title": "Site",
+            "type": "string"
+          }
+        },
+        "required": [
+          "site",
+          "handle"
+        ],
+        "title": "TakenAddress",
         "type": "object"
       },
       "TaskStarted": {
@@ -30690,6 +30753,17 @@
             ],
             "title": "Already Reported Ms"
           },
+          "cell": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cell"
+          },
           "completions": {
             "anyOf": [
               {
@@ -30911,6 +30985,17 @@
               }
             ],
             "title": "Start Ms"
+          },
+          "started_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started Ms"
           },
           "theater_session": {
             "anyOf": [
@@ -31342,7 +31427,7 @@
             "items": {
               "$ref": "#/components/schemas/Chosen"
             },
-            "maxItems": 500,
+            "maxItems": 1000,
             "title": "Chosen",
             "type": "array"
           }
@@ -35616,6 +35701,48 @@
         ]
       }
     },
+    "/api/auth/master-key": {
+      "post": {
+        "description": "Seal every saved secret under a new master key, the password given. The front door\nrefuses it from outside.",
+        "operationId": "change_master_key_api_auth_master_key_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgainRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MasterKeyChanged"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Master Key",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
     "/api/auth/me": {
       "get": {
         "description": "Who the caller is and the CSRF token, read from the row; answered while locked too.",
@@ -36439,6 +36566,152 @@
         ]
       }
     },
+    "/api/backup/kept": {
+      "get": {
+        "description": "What these figures would keep and delete in the backup folder now; a figure left out is\nthe saved one. Reads only: nothing is deleted here.",
+        "operationId": "kept_api_backup_kept_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "daily",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 3650,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Daily"
+            }
+          },
+          {
+            "in": "query",
+            "name": "weekly",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 520,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Weekly"
+            }
+          },
+          {
+            "in": "query",
+            "name": "monthly",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 120,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Monthly"
+            }
+          },
+          {
+            "in": "query",
+            "name": "keep",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 60,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Keep"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeepingView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Kept",
+        "tags": [
+          "backup"
+        ]
+      },
+      "post": {
+        "description": "Save the figures and delete the backups they let go, only those the screen listed.\n\n409 while a backup or a restore runs, or when the folder holds other backups than were shown;\n404 when the folder cannot be read. Nothing is deleted on any refusal.",
+        "operationId": "prune_api_backup_kept_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PruneRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeepingView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Prune",
+        "tags": [
+          "backup"
+        ]
+      }
+    },
     "/api/backup/restore": {
       "post": {
         "description": "Put a backup back, proving first that it is one and that this Sift can read it.\n\nThe library that came back keeps the restoring admin signed in as they are now, with their\npresent password, PIN and sign-in code; every other session and invite link from the backup's\nday is ended, and Hidden is shut.",
@@ -37051,6 +37324,63 @@
               ],
               "title": "Sharing"
             }
+          },
+          {
+            "in": "query",
+            "name": "rating",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Rating"
+            }
+          },
+          {
+            "in": "query",
+            "name": "fav",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Fav"
+            }
+          },
+          {
+            "in": "query",
+            "name": "added",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Added"
+            }
           }
         ],
         "responses": {
@@ -37374,6 +37704,63 @@
                 }
               ],
               "title": "Sharing"
+            }
+          },
+          {
+            "in": "query",
+            "name": "rating",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Rating"
+            }
+          },
+          {
+            "in": "query",
+            "name": "fav",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Fav"
+            }
+          },
+          {
+            "in": "query",
+            "name": "added",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Added"
             }
           }
         ],
@@ -38995,7 +39382,7 @@
     },
     "/api/desktop/firewall": {
       "get": {
-        "description": "Says whether Windows there lets other computers reach Sift. A plain read; it opens nothing.",
+        "description": "Says whether Windows there lets other computers reach Sift. A plain read; it opens nothing.\nAnswered from the app's last answer, asked again behind it (`firewall_kept`).",
         "operationId": "read_firewall_api_desktop_firewall_get",
         "responses": {
           "200": {
@@ -39996,6 +40383,51 @@
           }
         },
         "summary": "Submit Links",
+        "tags": [
+          "download"
+        ]
+      }
+    },
+    "/api/downloads/place": {
+      "get": {
+        "description": "Where a download stands in the list, so a link to one row can open the page holding it.",
+        "operationId": "place_of_a_download_api_downloads_place_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "row",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Row",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DownloadPlace"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Place Of A Download",
         "tags": [
           "download"
         ]
@@ -41630,6 +42062,28 @@
         ]
       }
     },
+    "/api/faces/packs": {
+      "get": {
+        "description": "Every facial fingerprints file taken in, newest first, with what removing it takes out.\nRead with recognition off too, since what a file brought stays.",
+        "operationId": "installed_packs_api_faces_packs_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstalledPacks"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Installed Packs",
+        "tags": [
+          "faces"
+        ]
+      }
+    },
     "/api/faces/packs/export": {
       "post": {
         "description": "Build a facial fingerprints file from People here and the people waiting for a matching\nface, and hand it back. Loads no model: the numbers are stored. Held to the People wall with\nHidden open and to Kept local (`_carried`); nobody to carry is refused in words.",
@@ -41707,6 +42161,49 @@
           }
         },
         "summary": "Import Pack",
+        "tags": [
+          "faces"
+        ]
+      }
+    },
+    "/api/faces/packs/{pack_id}": {
+      "delete": {
+        "description": "Take out one file and only what it brought, with its line in History and an Undo there.",
+        "operationId": "remove_pack_api_faces_packs__pack_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pack_id",
+            "required": true,
+            "schema": {
+              "title": "Pack Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackRemovedView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Pack",
         "tags": [
           "faces"
         ]
@@ -43539,6 +44036,21 @@
         ]
       }
     },
+    "/api/jobs/in-use": {
+      "post": {
+        "description": "A person gave a page of Sift input lately, on any device: background work steps back.\n\nSent at most every 20 seconds while there is input, never by an idle page. Only the moment is\nkept, in memory, and nothing is written or logged per beat.",
+        "operationId": "in_use_api_jobs_in_use_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "summary": "In Use",
+        "tags": [
+          "jobs"
+        ]
+      }
+    },
     "/api/jobs/pause": {
       "post": {
         "description": "Pause a pass, a sub-task or the whole queue: nothing new of it starts, and what is running\nfinishes the step in its hand. Held until Resume, across a restart.",
@@ -44203,7 +44715,7 @@
         ]
       },
       "post": {
-        "description": "Make an empty library in the libraries folder and start Sift on it.\n\n202: the switch is ARRANGED, not done: the server finishes what it is serving, this reply\nincluded, and then stops to be started on the new library. The screen waits for a different\nrun of the server to answer, as the restart on the Performance screen does.",
+        "description": "Make an empty library in the libraries folder, or the folder chosen, and start Sift on it.\n\n202: the switch is ARRANGED, not done: the server finishes what it is serving, this reply\nincluded, and then stops to be started on the new library. The screen waits for a different\nrun of the server to answer, as the restart on the Performance screen does.",
         "operationId": "create_library_api_libraries_post",
         "requestBody": {
           "content": {
@@ -44735,7 +45247,7 @@
     },
     "/api/library/folders/facts": {
       "get": {
-        "description": "What the folders directly inside one hold, so a screen can order them. Admin-only.",
+        "description": "What the folders directly inside one hold, so a screen can order them. Admin-only.\n`newest` asks when each one's newest file was imported, which an order by time alone needs.",
         "operationId": "folder_facts_api_library_folders_facts_get",
         "parameters": [
           {
@@ -44752,6 +45264,16 @@
                 }
               ],
               "title": "Parent"
+            }
+          },
+          {
+            "in": "query",
+            "name": "newest",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Newest",
+              "type": "boolean"
             }
           }
         ],
@@ -45162,7 +45684,7 @@
     },
     "/api/library/roots": {
       "get": {
-        "description": "Every library root. Admin-only: the list describes the server's disk.",
+        "description": "Every library root. Admin-only: the list describes the server's disk, and from outside\nit names each root without its path or this computer.",
         "operationId": "list_roots_api_library_roots_get",
         "responses": {
           "200": {
@@ -47309,6 +47831,25 @@
           },
           {
             "in": "query",
+            "name": "enrichment",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Enrichment"
+            }
+          },
+          {
+            "in": "query",
             "name": "cover",
             "required": false,
             "schema": {
@@ -47381,6 +47922,82 @@
                 }
               ],
               "title": "Sharing"
+            }
+          },
+          {
+            "in": "query",
+            "name": "usernames",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Usernames"
+            }
+          },
+          {
+            "in": "query",
+            "name": "rating",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Rating"
+            }
+          },
+          {
+            "in": "query",
+            "name": "fav",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Fav"
+            }
+          },
+          {
+            "in": "query",
+            "name": "added",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Added"
             }
           }
         ],
@@ -47493,6 +48110,25 @@
                 }
               ],
               "title": "Match"
+            }
+          },
+          {
+            "in": "query",
+            "name": "among",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Among"
             }
           },
           {
@@ -47861,6 +48497,25 @@
           },
           {
             "in": "query",
+            "name": "enrichment",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Enrichment"
+            }
+          },
+          {
+            "in": "query",
             "name": "cover",
             "required": false,
             "schema": {
@@ -47934,6 +48589,82 @@
               ],
               "title": "Sharing"
             }
+          },
+          {
+            "in": "query",
+            "name": "usernames",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Usernames"
+            }
+          },
+          {
+            "in": "query",
+            "name": "rating",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Rating"
+            }
+          },
+          {
+            "in": "query",
+            "name": "fav",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Fav"
+            }
+          },
+          {
+            "in": "query",
+            "name": "added",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Added"
+            }
           }
         ],
         "responses": {
@@ -47966,7 +48697,7 @@
     },
     "/api/people/merge": {
       "post": {
-        "description": "Fold several people into one, in a single transaction.\n\n**This cannot be taken back, and that is exactly why it is one call.**",
+        "description": "Fold several people into one: a small merge in a single transaction, a large one begun\nhere and carried out by a task, whose id comes back.\n\n**This cannot be taken back, and that is exactly why it is one call.**",
         "operationId": "merge_several_api_people_merge_post",
         "requestBody": {
           "content": {
@@ -49650,6 +50381,63 @@
               ],
               "title": "Sharing"
             }
+          },
+          {
+            "in": "query",
+            "name": "rating",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Rating"
+            }
+          },
+          {
+            "in": "query",
+            "name": "fav",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Fav"
+            }
+          },
+          {
+            "in": "query",
+            "name": "added",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Added"
+            }
           }
         ],
         "responses": {
@@ -49966,6 +50754,63 @@
               ],
               "title": "Sharing"
             }
+          },
+          {
+            "in": "query",
+            "name": "rating",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Rating"
+            }
+          },
+          {
+            "in": "query",
+            "name": "fav",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Fav"
+            }
+          },
+          {
+            "in": "query",
+            "name": "added",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Added"
+            }
           }
         ],
         "responses": {
@@ -49991,6 +50836,48 @@
           }
         },
         "summary": "Photo Set Facets",
+        "tags": [
+          "photo sets"
+        ]
+      }
+    },
+    "/api/photo-sets/from-folders": {
+      "post": {
+        "description": "One Photo Set per folder, of the photos directly in it; each folder left is said with why.",
+        "operationId": "create_photo_sets_from_folders_api_photo_sets_from_folders_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FoldersWrite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetsFromFolders"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Photo Sets From Folders",
         "tags": [
           "photo sets"
         ]
@@ -51930,6 +52817,52 @@
         ]
       }
     },
+    "/api/search/saved/{saved_id}/opens-with": {
+      "put": {
+        "description": "Open this search's wall with it, or stop; the wall's other searches let go of it.",
+        "operationId": "open_wall_with_api_search_saved__saved_id__opens_with_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "saved_id",
+            "required": true,
+            "schema": {
+              "title": "Saved Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpensWithRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Open Wall With",
+        "tags": [
+          "search"
+        ]
+      }
+    },
     "/api/search/suggest": {
       "get": {
         "description": "What to show under the box for the whole line typed so far, parsed here, never in a client.\n`field` and `prefix` instead complete a record form's box for one field, unparsed.",
@@ -52619,135 +53552,6 @@
         ]
       }
     },
-    "/api/sharing/reach": {
-      "get": {
-        "description": "Who else can see this thing and through what: the verdict decides, the grants explain.",
-        "operationId": "reach_report_api_sharing_reach_get",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "object_type",
-            "required": true,
-            "schema": {
-              "$ref": "#/components/schemas/ObjectType"
-            }
-          },
-          {
-            "in": "query",
-            "name": "object_id",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "maxLength": 64,
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Object Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ReachReport"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Reach Report",
-        "tags": [
-          "sharing"
-        ]
-      }
-    },
-    "/api/sharing/reach/through": {
-      "get": {
-        "description": "Why one user can see one entity when nothing was said about it; one user per request.",
-        "operationId": "reach_through_files_api_sharing_reach_through_get",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "object_type",
-            "required": true,
-            "schema": {
-              "$ref": "#/components/schemas/ObjectType"
-            }
-          },
-          {
-            "in": "query",
-            "name": "user",
-            "required": true,
-            "schema": {
-              "maxLength": 64,
-              "minLength": 1,
-              "title": "User",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "object_id",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "maxLength": 64,
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Object Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ReachThroughReport"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Reach Through Files",
-        "tags": [
-          "sharing"
-        ]
-      }
-    },
     "/api/sharing/revoke": {
       "post": {
         "description": "Take one grant back, effective on the subject's very next request.",
@@ -52880,285 +53684,6 @@
         "summary": "Shareable Users",
         "tags": [
           "sharing"
-        ]
-      }
-    },
-    "/api/shoots": {
-      "get": {
-        "description": "The shoots Sift is proposing, newest first; `from` resumes at a proposal, or near it.",
-        "operationId": "list_shoots_api_shoots_get",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "limit",
-            "required": false,
-            "schema": {
-              "default": 20,
-              "maximum": 200,
-              "minimum": 1,
-              "title": "Limit",
-              "type": "integer"
-            }
-          },
-          {
-            "in": "query",
-            "name": "offset",
-            "required": false,
-            "schema": {
-              "default": 0,
-              "minimum": 0,
-              "title": "Offset",
-              "type": "integer"
-            }
-          },
-          {
-            "in": "query",
-            "name": "from",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "From"
-            }
-          },
-          {
-            "in": "query",
-            "name": "near",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Near"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ShootList"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "List Shoots",
-        "tags": [
-          "shoots"
-        ]
-      }
-    },
-    "/api/shoots/{proposal_id}": {
-      "get": {
-        "description": "One proposed shoot, drawn as the card is; answered or wholly hidden is not found.",
-        "operationId": "one_shoot_api_shoots__proposal_id__get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "proposal_id",
-            "required": true,
-            "schema": {
-              "title": "Proposal Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ShootView"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "One Shoot",
-        "tags": [
-          "shoots"
-        ]
-      }
-    },
-    "/api/shoots/{proposal_id}/make": {
-      "post": {
-        "description": "Create the Photo Set, named as typed or after the proposal; 409 if already filed.",
-        "operationId": "make_the_set_api_shoots__proposal_id__make_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "proposal_id",
-            "required": true,
-            "schema": {
-              "title": "Proposal Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "anyOf": [
-                  {
-                    "$ref": "#/components/schemas/MakeWrite"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "title": "Body"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MadeView"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Make The Set",
-        "tags": [
-          "shoots"
-        ]
-      }
-    },
-    "/api/shoots/{proposal_id}/name-the-rest": {
-      "post": {
-        "description": "Put the creator on the nameless pictures: its own decision, receipt and undo.",
-        "operationId": "name_the_rest_api_shoots__proposal_id__name_the_rest_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "proposal_id",
-            "required": true,
-            "schema": {
-              "title": "Proposal Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/NamedView"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Name The Rest",
-        "tags": [
-          "shoots"
-        ]
-      }
-    },
-    "/api/shoots/{proposal_id}/refuse": {
-      "post": {
-        "description": "Not a shoot: refused per picture, as the greedy grouping moves between passes.",
-        "operationId": "not_a_set_api_shoots__proposal_id__refuse_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "proposal_id",
-            "required": true,
-            "schema": {
-              "title": "Proposal Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RefusedView"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Not A Set",
-        "tags": [
-          "shoots"
         ]
       }
     },
@@ -53308,7 +53833,7 @@
     },
     "/api/site-connections/{connection_id}/check": {
       "post": {
-        "description": "Ask one Site now, the way its downloads go out, whether it still accepts its cookies.",
+        "description": "Ask one Site now, the way its downloads go out, whether its cookies sign Sift in: its front\npage asked with them and without them.",
         "operationId": "check_connection_api_site_connections__connection_id__check_post",
         "parameters": [
           {
@@ -53757,6 +54282,25 @@
           },
           {
             "in": "query",
+            "name": "enrichment",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Enrichment"
+            }
+          },
+          {
+            "in": "query",
             "name": "usernames",
             "required": false,
             "schema": {
@@ -53848,6 +54392,63 @@
                 }
               ],
               "title": "Disagrees"
+            }
+          },
+          {
+            "in": "query",
+            "name": "rating",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Rating"
+            }
+          },
+          {
+            "in": "query",
+            "name": "fav",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Fav"
+            }
+          },
+          {
+            "in": "query",
+            "name": "added",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Added"
             }
           }
         ],
@@ -54141,6 +54742,25 @@
           },
           {
             "in": "query",
+            "name": "enrichment",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Enrichment"
+            }
+          },
+          {
+            "in": "query",
             "name": "usernames",
             "required": false,
             "schema": {
@@ -54232,6 +54852,63 @@
                 }
               ],
               "title": "Disagrees"
+            }
+          },
+          {
+            "in": "query",
+            "name": "rating",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Rating"
+            }
+          },
+          {
+            "in": "query",
+            "name": "fav",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Fav"
+            }
+          },
+          {
+            "in": "query",
+            "name": "added",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Added"
             }
           }
         ],
@@ -54349,7 +55026,7 @@
     },
     "/api/sites/merge": {
       "post": {
-        "description": "Fold several sites into one, in a single transaction.\n\n**This cannot be taken back, and that is exactly why it is one call.**",
+        "description": "Fold several sites into one: a small merge in a single transaction, a large one begun here\nand carried out by a task, whose id comes back.\n\n**This cannot be taken back, and that is exactly why it is one call.**",
         "operationId": "merge_several_sites_api_sites_merge_post",
         "requestBody": {
           "content": {
@@ -55376,6 +56053,63 @@
               ],
               "title": "Sharing"
             }
+          },
+          {
+            "in": "query",
+            "name": "rating",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Rating"
+            }
+          },
+          {
+            "in": "query",
+            "name": "fav",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Fav"
+            }
+          },
+          {
+            "in": "query",
+            "name": "added",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Added"
+            }
           }
         ],
         "responses": {
@@ -55665,6 +56399,63 @@
               ],
               "title": "Sharing"
             }
+          },
+          {
+            "in": "query",
+            "name": "rating",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Rating"
+            }
+          },
+          {
+            "in": "query",
+            "name": "fav",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Fav"
+            }
+          },
+          {
+            "in": "query",
+            "name": "added",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Added"
+            }
           }
         ],
         "responses": {
@@ -55697,7 +56488,7 @@
     },
     "/api/songs/merge": {
       "post": {
-        "description": "Fold several songs that are one piece of music into one, in a single transaction.\n\nIt cannot be taken back, which is why it is one call and why the screen weighs it first. Every\nid is resolved through the scoped read, the survivor included.",
+        "description": "Fold several songs that are one piece of music into one: a small merge in a single\ntransaction, a large one begun here and carried out by a task, whose id comes back.\n\nIt cannot be taken back, which is why it is one call and why the screen weighs it first. Every\nid is resolved through the scoped read, the survivor included.",
         "operationId": "merge_songs_api_songs_merge_post",
         "requestBody": {
           "content": {
@@ -59613,7 +60404,7 @@
     },
     "/api/swap/receipts/{session_id}/undo": {
       "post": {
-        "description": "Undo this swap: every file it landed goes from the library, and from the disk since they\nsit in the folder the swap made; then the People, Sites and Usernames it made that nothing\nelse holds, and what it left staged. Sift's own tasks on those files are called off first and\na file held open is tried again for a few seconds. Once, unless files were in use: then\nagain for those.",
+        "description": "Undo this swap: every file it landed goes from the library, and from the disk since they\nsit in the folder the swap made; then the People, Sites and Usernames it made that nothing\nelse holds, and what it left staged. Answers at once: what it made is written down and the\nUndo said on History, and a task carries it out, shown on Activity. Once, unless files were\nin use: then again for those.",
         "operationId": "undo_swap_api_swap_receipts__session_id__undo_post",
         "parameters": [
           {
@@ -60597,6 +61388,25 @@
           },
           {
             "in": "query",
+            "name": "enrichment",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Enrichment"
+            }
+          },
+          {
+            "in": "query",
             "name": "created",
             "required": false,
             "schema": {
@@ -60688,6 +61498,63 @@
                 }
               ],
               "title": "Sharing"
+            }
+          },
+          {
+            "in": "query",
+            "name": "rating",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Rating"
+            }
+          },
+          {
+            "in": "query",
+            "name": "fav",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Fav"
+            }
+          },
+          {
+            "in": "query",
+            "name": "added",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Added"
             }
           }
         ],
@@ -60962,6 +61829,25 @@
           },
           {
             "in": "query",
+            "name": "enrichment",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Enrichment"
+            }
+          },
+          {
+            "in": "query",
             "name": "created",
             "required": false,
             "schema": {
@@ -61053,6 +61939,63 @@
                 }
               ],
               "title": "Sharing"
+            }
+          },
+          {
+            "in": "query",
+            "name": "rating",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Rating"
+            }
+          },
+          {
+            "in": "query",
+            "name": "fav",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Fav"
+            }
+          },
+          {
+            "in": "query",
+            "name": "added",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Added"
             }
           }
         ],

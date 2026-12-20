@@ -75,7 +75,8 @@
 	const found = $derived.by((): string | null => {
 		if (checkFailed) return COPY.cannotCheck;
 		if (release === null) return null;
-		if (release.latest === null) return COPY.unreachable;
+		if (release.latest === null)
+			return release.problem ? COPY.proxy[release.problem] : COPY.unreachable;
 		if (release.newer) return COPY.newer(release.latest);
 		return COPY.newest(release.latest);
 	});

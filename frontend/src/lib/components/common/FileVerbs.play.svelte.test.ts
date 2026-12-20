@@ -42,13 +42,13 @@ const FILES = [
 
 let instance: ReturnType<typeof mount> | null = null;
 
-function bar(): (ids: string[]) => Verb[] {
+function bar(selection = new Selection()): (ids: string[]) => Verb[] {
 	let handed: ((ids: string[]) => Verb[]) | null = null;
 	instance = mount(Probe, {
 		target: document.body,
 		props: {
 			items: FILES,
-			selection: new Selection(),
+			selection,
 			ondoors: (doors: { bar: (ids: string[]) => Verb[] }) => (handed = doors.bar)
 		}
 	});
@@ -80,6 +80,16 @@ describe('Play on the selection bar', () => {
 			{ id: 'f-clip', runs: true },
 			{ id: 'f-gif', runs: true }
 		]);
+	});
+
+	it('lets the selection go, as every other verb on the bar does', () => {
+		const selection = new Selection();
+		selection.toggle('f-clip');
+		selection.toggle('f-gif');
+		const play = bar(selection)(['f-clip', 'f-gif']).find((verb) => verb.id === 'play');
+		play?.run?.(['f-clip', 'f-gif']);
+		expect(opened).toHaveBeenCalled();
+		expect(selection.isEmpty, 'the bar stayed up over the player').toBe(true);
 	});
 
 	it('opens nothing when every pick is a locked tile', () => {

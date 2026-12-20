@@ -112,10 +112,10 @@ describe('which of the two is drawn', () => {
 describe('what the tooltip says', () => {
 	it('names eco mode, why, the share, and what a press does', () => {
 		expect(turboModeTip('less', 25, 'input', [])).toBe(
-			"In eco mode while you're working: using a quarter of this device. Press for turbo mode."
+			"In eco mode while you're working: using a quarter of this device \u2014 press for turbo mode."
 		);
 		expect(turboModeTip('full', 25, 'input', [])).toBe(
-			"Turbo mode on this device although you're working. Press to go back to eco mode."
+			"Turbo mode on this device although you're working \u2014 press to go back to eco mode."
 		);
 	});
 
@@ -150,23 +150,23 @@ describe('what the tooltip says', () => {
 	it('reads why from the queue page the shell keeps: somebody here, or other programs', () => {
 		held.page = { counts: { running: 2 }, stepping_back: true, step_back_for: 'input' };
 		expect(turboModeTip('less')).toBe(
-			"In eco mode while you're working: using a quarter of this device. Press for turbo mode."
+			"In eco mode while you're working: using a quarter of this device \u2014 press for turbo mode."
 		);
 		expect(leafDimmed('less')).toBe(false);
 		held.page = { step_back_share: 50, step_back_for: 'others', step_back_over: ['graphics'] };
 		expect(turboModeTip('less')).toBe(
-			'In eco mode while other programs are using the GPU: using half of this device. Press for turbo mode.'
+			'In eco mode while other programs are using the GPU: using half of this device \u2014 press for turbo mode.'
 		);
 		expect(leafDimmed('less')).toBe(true);
 		expect(leafDimmed('full')).toBe(false);
 		held.page = { step_back_for: 'others' };
 		expect(turboModeTip('less')).toBe(
-			'In eco mode while other programs are busy: using a quarter of this device. Press for turbo mode.'
+			'In eco mode while other programs are busy: using a quarter of this device \u2014 press for turbo mode.'
 		);
 		held.page = null;
 		expect(leafDimmed('less')).toBe(false);
 		expect(turboModeTip('less')).toBe(
-			"In eco mode while you're working: using a quarter of this device. Press for turbo mode."
+			"In eco mode while you're working: using a quarter of this device \u2014 press for turbo mode."
 		);
 	});
 });
@@ -176,7 +176,7 @@ describe('a video playing', () => {
 		expect(ecoWhy('playing', ['graphics'])).toBe('a video is playing');
 		held.page = { counts: { running: 2 }, stepping_back: true, step_back_for: 'playing' };
 		expect(turboModeTip('less')).toBe(
-			'In eco mode while a video is playing: using a quarter of this device. Press for turbo mode.'
+			'In eco mode while a video is playing: using a quarter of this device \u2014 press for turbo mode.'
 		);
 		expect(turboModeSays('full', 25)).toBe('Turbo mode on this device although a video is playing');
 		expect(leafDimmed('less')).toBe(false);
@@ -188,10 +188,10 @@ describe("in the app's client mode", () => {
 		where.yes = true;
 		held.page = { counts: { running: 2 }, stepping_back: true, step_back_for: 'input' };
 		expect(turboModeTip('less')).toBe(
-			"In eco mode while someone's working there: using a quarter of the device running Sift. Press for turbo mode."
+			"In eco mode while someone's working there: using a quarter of the device running Sift \u2014 press for turbo mode."
 		);
 		expect(turboModeTip('full', 50, 'playing', [])).toBe(
-			'Turbo mode on the device running Sift although a video is playing. Press to go back to eco mode.'
+			'Turbo mode on the device running Sift although a video is playing \u2014 press to go back to eco mode.'
 		);
 		expect(usingShare(25, 'others', ['processor'], true)).toBe(
 			'In eco mode while other programs are using the CPU: using a quarter of the device running Sift'

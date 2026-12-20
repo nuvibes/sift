@@ -13,8 +13,9 @@ import re
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
-from typing import BinaryIO
+from typing import BinaryIO, NamedTuple
 
 from sift.kernel import lanes
 from sift.kernel.config import Settings
@@ -26,6 +27,7 @@ from sift.kernel.threads import on_serving_thread
 from sift.kernel.wiring import Part
 from sift.slices.player import policy, tuning
 from sift.slices.player.cache import SegmentCache, size_on_disk
+from sift.slices.player.shares import Shares
 from sift.slices.player.transcode import (
     SegmentSpec,
     realtime_ratio,
@@ -37,6 +39,14 @@ from sift.slices.player.transcode import (
 log = get_logger(__name__)
 
 TRANSCODE = "transcode"
+
+
+def segments_at_once(encoder: Encoder) -> int:
+    """How many segments are built together: one on the processor, which ffmpeg saturates, three
+    on hardware, whose throughput is flat with parallel jobs."""
+    return 1 if encoder is Encoder.CPU else tuning.HARDWARE_SEGMENT_JOBS
+
+
 """The job type. Registered by `sift/wiring/playback.py`, capped by `jobs.job_limits`."""
 
 
@@ -127,22 +137,40 @@ async def read_range(
 ) -> AsyncIterator[bytes]:
     """Stream exactly the requested bytes in bounded chunks, each read on a thread.
 
-    A read on the event loop stalls every other stream; `gone` stops a read nobody waits for.
+    A read on the event loop stalls every other stream; `gone` stops a read nobody waits for. One
+    its storage stops answering (`lanes.StoppedAnswering`) ends the response there.
     """
     remaining = span.length
-    # Opened on a thread; the `with` closes the handle on every way out.
-    with await on_serving_thread(_opened_at, path, span.start) as handle:
+    try:
+        opened = await lanes.answer(path, partial(on_serving_thread, _opened_at, path, span.start))
+    except lanes.StoppedAnswering:
+        log.warning("player.stream_stopped_answering", sent=0)
+        return
+    out = False
+    try:
         while remaining > 0:
             if gone is not None and await gone():
                 return
             wanted = min(tuning.STREAM_CHUNK_BYTES, remaining)
-            chunk = await on_serving_thread(handle.read, wanted)
+            out = True
+            try:
+                chunk = await lanes.answer(path, partial(on_serving_thread, opened.read, wanted))
+            except lanes.StoppedAnswering:
+                log.warning("player.stream_stopped_answering", sent=span.length - remaining)
+                return
+            out = False
             if not chunk:
                 return
             remaining -= len(chunk)
             if played is not None:
                 played()
             yield chunk
+    finally:
+        if out:
+            # A read still out holds the handle's lock, and a close here would wait on the loop.
+            asyncio.get_running_loop().run_in_executor(None, opened.close)
+        else:
+            opened.close()
 
 
 def plan_query(plan: policy.Plan) -> str:
@@ -263,6 +291,8 @@ class PlayerService:
         self._queue = queue
         # How many answers wait on each segment's job: the last to stop waiting lets it go.
         self._waiting: dict[str, int] = {}
+        # A User's own asks beyond what is built together wait their turn behind everybody's.
+        self._shares = Shares(lambda: segments_at_once(self.encoder))
         self._settings = settings
         # The one source of truth for encoding and decoding: the card can be given up mid-session.
         self._accelerator = accelerator
@@ -362,14 +392,16 @@ class PlayerService:
             hdr=asset.is_hdr,
         )
 
-    async def segment(self, asset: Asset, *, index: int, plan: policy.Plan) -> Segment:
-        """The path to one segment, producing it if it is not already cached."""
+    async def segment(self, asset: Asset, *, index: int, plan: policy.Plan, who: str) -> Segment:
+        """The path to one segment, producing it if it is not already cached. `who` is the User
+        asking, whose share of the conversions it is built in."""
         key = segment_key(asset.id, index, plan) if index >= 0 else init_key(asset.id, plan)
         hit = self._cache.touch(key)
         if hit is not None:
             return Segment(path=hit, cached=True, ephemeral=False)
 
-        await self._produce(asset, index=index, plan=plan)
+        async with self._shares.turn(who):
+            await self._produce(asset, index=index, plan=plan)
 
         path = self._cache.path_for(key)
         if not await asyncio.to_thread(path.exists):
@@ -508,8 +540,27 @@ SERVICE: Part[PlayerService] = Part("player")
 SLOW_FIRST_BYTES_SECONDS = 0.4
 
 
+class OpenMarks(NamedTuple):
+    """When each step before a stream's first bytes ended, as `time.perf_counter` read it."""
+
+    asked: float
+    #: May this viewer open the file.
+    opened: float
+    #: Which stored version is served.
+    derived: float
+    #: Where its copies are.
+    listed: float
+    #: The copy's path checked against its folder.
+    located: float
+    sized: float
+
+
+def _ms(seconds: float) -> float:
+    return round(seconds * 1000, 1)
+
+
 async def watched(
-    path: Path, chunks: AsyncIterator[bytes], marks: tuple[float, float, float]
+    path: Path, chunks: AsyncIterator[bytes], marks: OpenMarks
 ) -> AsyncIterator[bytes]:
     """A stream's bytes, its storage's readers giving way while it is open (`lanes.watching`)."""
     async with lanes.watching(path):
@@ -521,17 +572,21 @@ async def watched(
             yield chunk
 
 
-def said_if_slow(path: Path, marks: tuple[float, float, float]) -> None:
-    """Where slow first bytes went: finding the file, asking its size, the first read."""
-    asked, located, sized = marks
+def said_if_slow(path: Path, marks: OpenMarks) -> None:
+    """Where slow first bytes went: finding the file, in its four steps, asking its size, and
+    the first read."""
     now = time.perf_counter()
-    if now - asked < SLOW_FIRST_BYTES_SECONDS:
+    if now - marks.asked < SLOW_FIRST_BYTES_SECONDS:
         return
     log.info(
         "player.stream_slow",
-        first_bytes_ms=round((now - asked) * 1000, 1),
-        found_ms=round((located - asked) * 1000, 1),
-        size_ms=round((sized - located) * 1000, 1),
-        read_ms=round((now - sized) * 1000, 1),
+        first_bytes_ms=_ms(now - marks.asked),
+        found_ms=_ms(marks.located - marks.asked),
+        access_ms=_ms(marks.opened - marks.asked),
+        derivative_ms=_ms(marks.derived - marks.opened),
+        locate_ms=_ms(marks.listed - marks.derived),
+        confine_ms=_ms(marks.located - marks.listed),
+        size_ms=_ms(marks.sized - marks.located),
+        read_ms=_ms(now - marks.sized),
         remote=lanes.storage_for(path).remote,
     )

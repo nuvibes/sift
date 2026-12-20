@@ -91,6 +91,13 @@ class RepositoryCore:
             cache_stamp=int(row["cache_stamp"]),
         )
 
+    @staticmethod
+    def viewer_read(user_id: str, role: str, cache_stamp: int) -> Viewer:
+        """The viewer of an enabled user whose row the caller's own statement just read, built
+        closed as `load_viewer` builds it: a session's read joins its user, so a request seeks
+        once for both."""
+        return Viewer(id=user_id, role=Role(role), cache_stamp=cache_stamp)
+
     async def an_admin(self) -> str | None:
         """The id of one enabled admin, or None: the user a pass that runs as Sift reads the library
         as, since every read is scoped. With no enabled admin the pass stops."""
@@ -106,16 +113,23 @@ class RepositoryCore:
         narrowing: EntityNarrowing,
         params: dict[str, object],
         match: str | None = None,
+        among: Sequence[str] | None = None,
     ) -> list[FacetCount]:
         """One dimension of one wall of things, counted from the statement that decides what the
         wall holds (`entity_facet_query`). The one reader of an entity facet's rows. With `match`,
-        a named dimension's values whose name holds it, ignoring case."""
+        a named dimension's values whose name holds it, ignoring case; with `among`, a coded
+        dimension's values among those codes."""
         where, bound = asset_filter.predicate()
         narrowed, picked = narrowing.predicate()
         matched = match is not None and bool(match.strip())
+        searched = {"match": (match or "").strip()} if matched else {}
+        if among is not None:
+            searched = {"among": json.dumps([one.strip().upper() for one in among])}
         rows = await self._db.fetch_all(
-            entity_facet_query(subject, facet, where, narrowed, matched=matched),
-            bound | picked | params | ({"match": (match or "").strip()} if matched else {}),
+            entity_facet_query(
+                subject, facet, where, narrowed, matched=matched, among=among is not None
+            ),
+            bound | picked | params | searched,
         )
         return [
             FacetCount(

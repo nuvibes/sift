@@ -15,7 +15,7 @@ from sift.slices.download.sources.registry import site_key
 log = get_logger(__name__)
 
 DOWNLOAD_COMPONENT = "download"
-DOWNLOAD_VERSION = 39
+DOWNLOAD_VERSION = 40
 
 
 # `state` has no 'blocked': waiting for cookies is the job's state; `paused` survives a restart.
@@ -333,6 +333,14 @@ async def _add_waiting(connection: Connection) -> None:
         await connection.execute(_WAITING)
 
 
+#: Who a row names, read by an index: a person or a Site let go is asked of it, and its delete
+#: checks it.
+POINTER_INDEXES = (
+    "CREATE INDEX IF NOT EXISTS ix_downloads_person ON downloads(person_id)",
+    "CREATE INDEX IF NOT EXISTS ix_downloads_site ON downloads(site_id)",
+)
+
+
 async def initialize_download(connection: Connection, on_disk: int) -> None:
     if on_disk < 1:
         for statement in (
@@ -365,6 +373,9 @@ async def _later_steps(connection: Connection, on_disk: int) -> None:
         await _add_reads_refused(connection)
     if on_disk < 39:
         await _add_waiting(connection)
+    if on_disk < 40:
+        for statement in POINTER_INDEXES:
+            await connection.execute(statement)
 
 
 # The tables these keys name are built first.

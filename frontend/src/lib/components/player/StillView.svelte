@@ -15,6 +15,8 @@
 	import { Button, Empty, KeyEcho, Zoomable } from '$lib/components/common';
 	import FileUnreachable from './FileUnreachable.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
+	import Hint from '$lib/components/common/Hint.svelte';
+	import { RANDOM_OPENS } from '$lib/tips/hints';
 	import { getStage } from './stage.svelte';
 	import { dwell, restFor } from '$lib/player/dwell.svelte';
 	import {
@@ -555,24 +557,28 @@
 
 <!-- The drawer: THE SAME NINE as a clip's, what a picture cannot do dimmed with its reason. -->
 {#snippet pictureTray()}
-	<Tooltip label="A picture has no seconds to clip" placement="top">
+	<Hint heading={ACTS.clip} sentence="A picture has no seconds to clip." placement="top">
 		<Button
 			tone="ghost"
 			icon="content_cut"
 			aria-label="A picture has no seconds to clip"
 			disabled
 		/>
-	</Tooltip>
+	</Hint>
 	<ScreenshotButton
 		of={id}
 		still={driven ? frozen : img}
 		stage={frame?.element ?? null}
 		portalTo={frame?.isFullscreen ? frame.element : null}
 	/>
-	<Tooltip label="A picture has one size" placement="top">
+	<Hint heading={ACTS.quality} sentence="A picture has one size." placement="top">
 		<Button tone="ghost" icon="video_settings" aria-label="A picture has one size" disabled />
-	</Tooltip>
-	<Tooltip label={onopen ? ACTS.randomize : 'Nothing here can open a random file'} placement="top">
+	</Hint>
+	<Hint
+		heading={ACTS.randomize}
+		sentence={onopen ? RANDOM_OPENS : 'Nothing here can open a random file.'}
+		placement="top"
+	>
 		<Button
 			tone="ghost"
 			icon="casino"
@@ -580,28 +586,28 @@
 			disabled={!onopen}
 			onclick={randomize}
 		/>
-	</Tooltip>
+	</Hint>
 	<RunControls
 		repeat={{ mode: dwell.mode, onpress: () => void dwell.choose(nextLoopMode(dwell.mode)) }}
 		shuffle={{ on: run.shuffle, onpress: () => toggleShuffle(id) }}
 		keyboard="picture"
 	/>
-	<Tooltip label="A picture has no stretch to loop" placement="top">
+	<Hint heading="Set the loop start" sentence="A picture has no stretch to loop." placement="top">
 		<Button
 			tone="ghost"
 			icon="all_inclusive"
 			aria-label="A picture has no stretch to loop"
 			disabled
 		/>
-	</Tooltip>
-	<Tooltip label="A picture has no stretch to save" placement="top">
+	</Hint>
+	<Hint heading={ACTS.saveLoop} sentence="A picture has no stretch to save." placement="top">
 		<Button
 			tone="ghost"
 			icon="bookmark_add"
 			aria-label="A picture has no stretch to save"
 			disabled
 		/>
-	</Tooltip>
+	</Hint>
 	<Tooltip label={ACTS.stats} placement="top">
 		<Button
 			tone="ghost"
@@ -616,9 +622,9 @@
 {#snippet pictureTrailing()}
 	<Separator vertical />
 	{#if !phoneWidth.yes}
-		<Tooltip label="No sound in this">
+		<Hint heading={ACTS.audioPlayer} sentence="There's no sound in this.">
 			<Button tone="ghost" icon="cadence" aria-label="No sound in this" disabled />
-		</Tooltip>
+		</Hint>
 	{/if}
 	<Tooltip label={ACTS.miniPlayer} shortcut={keyOf('miniPlayer', 'picture')}>
 		<Button tone="ghost" icon="picture_in_picture" aria-label={ACTS.miniPlayer} onclick={toMini} />

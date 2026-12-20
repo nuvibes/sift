@@ -69,13 +69,16 @@ export const ROW_KINDS: Readonly<Record<string, RowKind>> = {
 	pmv_creator: { name: 'PMV creator', icon: 'cinematic_blur' },
 	height: { name: 'Height' },
 	age: { name: 'Age' },
+	career: { name: 'Career start' },
+	usernames: { name: 'Username' },
+	artists: { name: 'Artist' },
 	released: { name: 'Released' },
 	network: { name: 'Network' },
 	/* The note of the Music column: the same thing, asked from one file. */
 	same_music: { name: 'Same music', icon: 'music_note_2' },
 	/* The glyph of the file menu's verb, so filter and verb are one. */
 	like: { name: 'Similar to this', icon: 'image_search' },
-	left_out: { name: 'Left out' },
+	left_out: { name: 'Failed' },
 	unnamed_face: { name: 'Face still unnamed' }
 };
 

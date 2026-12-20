@@ -26,10 +26,12 @@ class Pause:
     products: frozenset[str] = frozenset()
 
     def holds(self, job_type: str, products: Collection[str] = ()) -> bool:
-        """Whether a waiting job of this type, making these products, is held: the whole queue, its
-        type, or every product it makes paused."""
+        """Whether a waiting job of this type, making these products, is held: the whole queue
+        (but work a person is watching), its type, or every product it makes paused."""
+        from sift.kernel.jobs.registry import watched_job_types
+
         return (
-            self.everything
+            (self.everything and job_type not in watched_job_types())
             or job_type in self.types
             or (bool(products) and set(products) <= self.products)
         )

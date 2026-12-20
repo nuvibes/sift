@@ -1,15 +1,20 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { flushSync, mount } from 'svelte';
-import { session } from '$lib/shell/session.svelte';
-import { updates, type UpdateState } from '$lib/shell/updates.svelte';
-import UpdateBanner from './UpdateBanner.svelte';
+import { flushSync, mount, unmount } from 'svelte';
 
-/* The banner is the one part of this feature somebody sees without going looking for it, so what it
- * must not do matters more than what it does: not appear when there is nothing to say, not appear
- * for somebody who cannot act on it, and not come back once it has been dismissed.
- */
+const seen = new Map<string, string>();
+vi.mock('$lib/shell/interface-state.svelte', () => ({
+	seenFor: async (tip: string) => seen.get(tip) ?? null,
+	markSeen: (tip: string, occasion: string) => seen.set(tip, occasion)
+}));
 
-let host: HTMLElement;
+const { session } = await import('$lib/shell/session.svelte');
+const { updates } = await import('$lib/shell/updates.svelte');
+const { notices } = await import('$lib/tips/notices.svelte');
+const { default: UpdateBanner } = await import('./UpdateBanner.svelte');
+type UpdateState = NonNullable<typeof updates.state>;
+
+/* What the update check says becomes a Notice, offered only when there is something to say, only
+ * to somebody who can act on it, and never again once closed for that version. */
 
 const AVAILABLE: UpdateState = {
 	current_version: '1.4.0',
@@ -21,90 +26,74 @@ const AVAILABLE: UpdateState = {
 	dismissed: false
 };
 
-function render(state: UpdateState | null, { admin = true }: { admin?: boolean } = {}) {
+let mounted: Record<string, unknown> | undefined;
+
+async function render(state: UpdateState | null, { admin = true }: { admin?: boolean } = {}) {
 	vi.spyOn(session, 'isAdmin', 'get').mockReturnValue(admin);
-	vi.spyOn(updates, 'load').mockImplementation(async () => {
-		updates.state = state;
-		updates.loaded = state !== null;
-	});
-	// Set directly too: the banner reads the shared instance on its first render, before the
-	// mocked load has resolved.
+	vi.spyOn(updates, 'load').mockImplementation(async () => {});
 	updates.state = state;
 	updates.loaded = state !== null;
-
-	host = document.createElement('div');
+	const host = document.createElement('div');
 	document.body.append(host);
-	mount(UpdateBanner, { target: host });
+	mounted = mount(UpdateBanner, { target: host }) as Record<string, unknown>;
+	flushSync();
+	await new Promise((done) => setTimeout(done, 0));
 	flushSync();
 }
 
 beforeEach(() => {
-	updates.state = null;
-	updates.loaded = false;
+	seen.clear();
+	notices.withdraw('notice.new_version');
+	notices.withdraw('notice.updated');
 });
 
 afterEach(() => {
+	if (mounted) unmount(mounted);
+	mounted = undefined;
 	vi.restoreAllMocks();
-	host?.remove();
 	document.body.innerHTML = '';
 });
 
-describe('when an update is available', () => {
-	it('names the version and links to the section that explains it', () => {
-		render(AVAILABLE);
-
-		expect(host.textContent).toContain('1.5.0 is available');
-		const link = host.querySelector('a');
-		expect(link?.getAttribute('href')).toBe('/settings/updates');
+describe('a newer Sift', () => {
+	it('is offered as a Notice naming the version, which leads to Settings > Updates', async () => {
+		await render(AVAILABLE);
+		expect(notices.showing?.id).toBe('notice.new_version');
+		expect(notices.showing?.sentence).toContain('1.5.0');
 	});
 
-	it('shows no command and no way to apply anything', () => {
-		// The banner is a notice. The command lives on one screen, with the explanation around it:
-		// a copyable command floating above every page is how somebody pastes one without context.
-		render(AVAILABLE);
-
-		expect(host.querySelector('code, pre')).toBeNull();
-		expect(host.querySelectorAll('button')).toHaveLength(1);
-		expect(host.querySelector('button')?.textContent?.trim()).toBe('Close');
+	it('closed, is dismissed for that version on the server too', async () => {
+		await render(AVAILABLE);
+		const dismiss = vi.spyOn(updates, 'dismiss').mockResolvedValue();
+		notices.close('notice.new_version');
+		expect(dismiss).toHaveBeenCalledOnce();
+		expect(seen.get('notice.new_version')).toBe('1.5.0');
 	});
 
-	it('goes away when dismissed', async () => {
-		render(AVAILABLE);
-		vi.spyOn(updates, 'dismiss').mockImplementation(async () => {
-			updates.state = { ...AVAILABLE, dismissed: true };
-		});
+	it('is not offered when current or already dismissed', async () => {
+		await render({ ...AVAILABLE, update_available: false, latest_version: '1.4.0' });
+		expect(notices.showing).toBeNull();
+		unmount(mounted!);
+		await render({ ...AVAILABLE, dismissed: true });
+		expect(notices.showing).toBeNull();
+	});
 
-		(host.querySelector('button') as HTMLButtonElement).click();
-		await Promise.resolve();
-		flushSync();
-
-		expect(host.querySelector('.banner')).toBeNull();
+	it('is not offered to a guest, who is not even asked', async () => {
+		await render(AVAILABLE, { admin: false });
+		expect(notices.showing).toBeNull();
+		expect(updates.load).not.toHaveBeenCalled();
 	});
 });
 
-describe('when it must stay out of the way', () => {
-	it('draws nothing before anything is known', () => {
-		render(null);
-
-		expect(host.querySelector('.banner')).toBeNull();
+describe('an update', () => {
+	it('is only noted the first time an account sees a version, so a new library hears nothing', async () => {
+		await render({ ...AVAILABLE, update_available: false, latest_version: '1.4.0' });
+		expect(notices.showing).toBeNull();
+		expect(seen.get('notice.updated')).toBe('1.4.0');
 	});
 
-	it('draws nothing when the running version is current', () => {
-		render({ ...AVAILABLE, update_available: false, latest_version: '1.4.0' });
-
-		expect(host.querySelector('.banner')).toBeNull();
-	});
-
-	it('draws nothing for a version already dismissed', () => {
-		render({ ...AVAILABLE, dismissed: true });
-
-		expect(host.querySelector('.banner')).toBeNull();
-	});
-
-	it('draws nothing for a guest, and does not even ask', () => {
-		render(AVAILABLE, { admin: false });
-
-		expect(host.querySelector('.banner')).toBeNull();
-		expect(updates.load).not.toHaveBeenCalled();
+	it('is said once a later version runs', async () => {
+		seen.set('notice.updated', '1.3.0');
+		await render({ ...AVAILABLE, update_available: false, latest_version: '1.4.0' });
+		expect(notices.showing?.id).toBe('notice.updated');
 	});
 });

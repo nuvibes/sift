@@ -4,12 +4,15 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 
 const choose = vi.fn<() => Promise<string | null>>();
-vi.mock('$lib/bridge', () => ({ bridge: { chooseFolder: () => choose() } }));
+const inApp = vi.hoisted(() => ({ on: false }));
+vi.mock('$lib/bridge', () => ({
+	bridge: { chooseFolder: () => choose(), canChooseFolder: () => inApp.on }
+}));
 
 import AddFolder from './AddFolder.svelte';
 import type { Library } from './library.svelte';
 import type { Grants } from './grants-state.svelte';
-import type { Picker } from './picker.svelte';
+import { PICK_A_FOLDER, type Picker } from './picker.svelte';
 
 let host: HTMLElement;
 let mounted: Record<string, unknown> | null = null;
@@ -20,9 +23,11 @@ afterEach(() => {
 	host?.remove();
 	document.body.innerHTML = '';
 	choose.mockReset();
+	inApp.on = false;
 });
 
 function doubles(canAdd: boolean) {
+	inApp.on = canAdd;
 	const library = { busy: false, addRoot: vi.fn().mockResolvedValue(null) };
 	const grants = { canAdd, ensure: vi.fn().mockResolvedValue(undefined) };
 	const picker = {
@@ -30,6 +35,9 @@ function doubles(canAdd: boolean) {
 		look: vi.fn(),
 		scope: 'granted',
 		selected: null,
+		target: null,
+		highlighted: null,
+		highlight: vi.fn(),
 		atTopLevel: true,
 		writable: true,
 		readOnlyMount: false,
@@ -76,14 +84,22 @@ async function settle() {
 	flushSync();
 }
 
+/* In the app the one folder sheet opens too, with this computer's own dialog offered in it. */
 describe('on the desktop', () => {
-	it('hands the chosen folder over and adds it, read immediately by default', async () => {
-		choose.mockResolvedValue('D:\\media');
-		const { library, grants } = render(true);
-
+	async function throughExplorer() {
 		press('Add a folder');
 		await settle();
+		press('Choose in Explorer');
+		await settle();
+	}
 
+	it('hands the folder chosen in the dialog over and adds it, read immediately by default', async () => {
+		choose.mockResolvedValue('D:\\media');
+		const { library, grants, picker } = render(true);
+
+		await throughExplorer();
+
+		expect(picker.open).toHaveBeenCalled();
 		expect(grants.ensure).toHaveBeenCalledWith('D:\\media');
 		expect(library.addRoot).toHaveBeenCalledWith('D:\\media', true);
 	});
@@ -92,8 +108,7 @@ describe('on the desktop', () => {
 		choose.mockResolvedValue('D:\\media');
 		const { library } = render(true, false);
 
-		press('Add a folder');
-		await settle();
+		await throughExplorer();
 
 		expect(library.addRoot).toHaveBeenCalledWith('D:\\media', false);
 	});
@@ -102,8 +117,7 @@ describe('on the desktop', () => {
 		choose.mockResolvedValue(null);
 		const { library, grants } = render(true);
 
-		press('Add a folder');
-		await settle();
+		await throughExplorer();
 
 		expect(grants.ensure).not.toHaveBeenCalled();
 		expect(library.addRoot).not.toHaveBeenCalled();
@@ -134,25 +148,38 @@ describe('in a browser', () => {
 		);
 	});
 
-	it('warns about the list only once Add is pressed on it, and adds nothing', async () => {
-		const { library } = render(false);
+	it('keeps Add folder grey on the list, says what it waits for, and adds nothing', async () => {
+		const { library, picker } = render(false);
+		Object.assign(picker, { entries: [{ name: 'media', path: 'D:\\media' }] });
 		press('Add a folder');
 		await settle();
-		const warning = () => document.querySelector('.warn');
-		expect(warning()).toBeNull();
+
+		const add = [...document.querySelectorAll<HTMLButtonElement>('button[type="submit"]')][0];
+		expect(add.disabled).toBe(true);
+		expect(document.body.textContent).toContain(PICK_A_FOLDER);
+		add.form!.dispatchEvent(new SubmitEvent('submit', { cancelable: true, bubbles: true }));
+		await settle();
+		expect(library.addRoot).not.toHaveBeenCalled();
+	});
+
+	it('adds a folder pointed at in the list without going inside it', async () => {
+		const { library, picker } = render(false);
+		const media = { name: 'media', path: 'D:\\media' };
+		Object.assign(picker, { entries: [media], highlighted: media, target: media });
+		press('Add a folder');
+		await settle();
 
 		const add = [...document.querySelectorAll<HTMLButtonElement>('button[type="submit"]')][0];
 		expect(add.disabled).toBe(false);
-		add.click();
+		add.form!.dispatchEvent(new SubmitEvent('submit', { cancelable: true, bubbles: true }));
 		await settle();
-
-		expect(warning()?.textContent).toContain('not a folder itself');
-		expect(library.addRoot).not.toHaveBeenCalled();
+		expect(library.addRoot).toHaveBeenCalledWith('D:\\media', true);
 	});
 
 	/* The picker stands where its last listing put it until the next one answers, so an Add
 	   pressed while a folder is opening would add the folder above it. */
-	const INSIDE = { atTopLevel: false, selected: { name: 'Holiday', path: 'D:\\media\\Holiday' } };
+	const HOLIDAY = { name: 'Holiday', path: 'D:\\media\\Holiday' };
+	const INSIDE = { atTopLevel: false, selected: HOLIDAY, target: HOLIDAY };
 
 	async function submitWith(picker: Record<string, unknown>, state: Record<string, unknown>) {
 		Object.assign(picker, INSIDE, state);

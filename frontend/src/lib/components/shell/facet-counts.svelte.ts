@@ -24,6 +24,7 @@ import {
 	type Subject
 } from './facet-labels';
 import { ableTo, screenBar } from './screen-bar.svelte';
+import { countriesMatching } from '$lib/people/countries';
 
 type Query = Record<string, string | string[]>;
 
@@ -193,12 +194,20 @@ const SEARCHED_ON_THE_SERVER: readonly string[] = [
 
 /** The same on the other walls: each wall's named columns, which its own route searches. */
 const SEARCHED_ON_A_WALL: Partial<Record<Subject, readonly string[]>> = {
-	person: ['tags'],
+	person: ['tags', 'country'],
 	site: ['parent', 'tags'],
 	tag: ['parent'],
 	collection: ['tags'],
 	photo_set: ['tags'],
 	song: ['artists']
+};
+
+/**
+ * The columns whose values are codes this client names (a country): the server cannot match the
+ * name shown, so it is sent the codes whose names were typed.
+ */
+const CODED: Partial<Record<Subject, Record<string, (text: string) => string[]>>> = {
+	person: { country: countriesMatching }
 };
 
 /** Whether a column's box asks the server, which takes `match` for that wall's named columns. */
@@ -217,7 +226,11 @@ export async function matching(
 	text: string,
 	signal: AbortSignal
 ): Promise<FacetValue[]> {
-	const query = { ...columnQuery(question, facet), limit: 200, facet, match: text };
+	const coded = CODED[question.noun]?.[facet];
+	const codes = coded?.(text) ?? [];
+	if (coded && codes.length === 0) return [];
+	const searched = coded ? { among: codes } : { match: text };
+	const query = { ...columnQuery(question, facet), limit: 200, facet, ...searched };
 	const { values } = await api.get<Counted>(facetRoute(question.noun), { query, signal });
 	rememberFacetNames(facet, values);
 	return values;

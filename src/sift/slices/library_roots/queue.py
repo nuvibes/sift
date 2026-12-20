@@ -98,7 +98,8 @@ class SkippedQueue:
             verb_one="skipped file",
             decision=(
                 "Files in your folders that Sift can't import. They stay where they are. Choose "
-                "Try again to include a file in the next scan."
+                "Try again to include a file in the next scan. A file you removed from Sift comes "
+                "back as a new file, without its tags."
             ),
             icon="rule_folder",
             count=await self._service.rejection_count(),

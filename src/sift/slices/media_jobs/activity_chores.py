@@ -12,15 +12,15 @@ from sift.kernel.jobs.families import HOUSEKEEPING, Family, own_estimate
 from sift.kernel.jobs.families import Chore as HousekeepingChore
 from sift.kernel.jobs.ledger import Ledger
 from sift.kernel.jobs.schedules import get_schedule
+from sift.slices.media_jobs.activity_families import NO_ROOM, _running_together
 from sift.slices.media_jobs.activity_families import (
     WAITING_FOR_QUIET_HOURS as WAITING_FOR_QUIET_HOURS,
 )
-from sift.slices.media_jobs.activity_families import _running_together
 from sift.slices.media_jobs.activity_wire import Chore
 
 #: A chore with work outstanding, none of it running, and some of it parked until somebody gives
 #: the password (`WaitingForPassword`): the row's own rows say which key, and the unlock bar asks.
-WAITING_FOR_UNLOCK = "Waiting for your password."
+WAITING_FOR_UNLOCK = "Blocked \u2014 enter your password to continue."
 
 
 def _run_type(chore: HousekeepingChore) -> str:
@@ -36,9 +36,10 @@ async def _housekeeping(
     pool: WorkerPool | None,
     held: Mapping[str, int] | None = None,
     sealed: Mapping[str, int] | None = None,
+    room: bool = True,
 ) -> list[Chore]:
     """The work that is not a pass over the library, priced as a pass is, with its last run in place
-    of a bar."""
+    of a bar. Without `room` on the disk, what waits says so."""
     # The last run shown is the one Tasks shows: the task's own type where the chore is a task.
     ran_as = {chore.job_type: _run_type(chore) for chore in HOUSEKEEPING}
     # One statement for every chore, through the function the Tasks row reads, so the two agree.
@@ -67,6 +68,7 @@ async def _housekeeping(
             and not states.get(JobState.RUNNING.value, 0)
             and int((held or {}).get(chore.job_type, 0)) >= one.outstanding
         )
+        waits = one.outstanding > 0 and not states.get(JobState.RUNNING.value, 0)
         rows.append(
             Chore(
                 job_type=chore.job_type,
@@ -82,7 +84,9 @@ async def _housekeeping(
                 last_error=None if run is None or run.error is None else in_plain_words(run.error),
                 last_job=None if run is None else run.id,
                 task=chore.task,
-                reason=WAITING_FOR_QUIET_HOURS
+                reason=NO_ROOM
+                if waits and not room
+                else WAITING_FOR_QUIET_HOURS
                 if quiet
                 else WAITING_FOR_UNLOCK
                 if one.outstanding > 0

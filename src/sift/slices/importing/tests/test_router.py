@@ -311,7 +311,7 @@ async def test_the_sheet_says_when_the_run_will_measure_the_machine_first(
     registry = registry_of(Made("pictures", {a}))
 
     class Never:
-        async def measured(self) -> bool:
+        async def answered(self) -> bool:
             return False
 
         async def measure(self) -> None:
@@ -904,12 +904,12 @@ async def test_a_file_whose_work_is_already_running_is_not_queued_twice(
 
     started = await _press(registry, job_queue, "pictures", [a, b], policy=saying(**_ALL_ON))
     assert started.queued == 1 and started.waiting == 1
-    assert started.said == "Making hover previews for 1 file. Left out: 1 file already waiting."
+    assert started.said == "Making hover previews for 1 file. Left out: 1 file already queued."
 
     with pytest.raises(HTTPException) as refused:
         await _press(registry, job_queue, "pictures", [a], policy=saying(**_ALL_ON))
     assert refused.value.status_code == 409
-    assert refused.value.detail == "Nothing was queued: this file is already waiting for it."
+    assert refused.value.detail == "Nothing was queued: this file is already queued for it."
 
 
 async def test_a_press_pulls_the_files_own_waiting_work_forward(
@@ -999,7 +999,7 @@ async def test_a_switch_that_says_no_leaves_the_file_out_and_is_named_when_it_re
         )
     assert refused.value.status_code == 409
     assert refused.value.detail == (
-        'Nothing was queued: 2 files with "Generate hover previews" switched off.'
+        'Nothing was queued: 2 files with "Generate hover previews" turned off.'
     ), "the switch as Settings names it"
     assert _switch_label("no.such.key") == "no.such.key", "an undeclared key is named, not dropped"
     assert not await job_queue.is_live(GENERATE_FILE)
@@ -1048,7 +1048,7 @@ async def test_what_a_press_left_out_is_one_list_without_semicolons(
     started = await _press(registry, job_queue, "faces", [a, b, c], policy=saying(**_ALL_ON))
 
     assert started.said == (
-        "Faces 1 file. Left out: 1 file already waiting and 1 file already had it."
+        "Faces 1 file. Left out: 1 file already queued and 1 file already had it."
     )
 
     with pytest.raises(HTTPException) as refused:
@@ -1197,7 +1197,7 @@ async def test_identify_all_leaves_out_and_names_a_pass_a_switch_refuses_or_that
     assert started.passes == ["faces"] and started.refused == 1
     assert started.said == (
         "Identifying 1 file: faces."
-        ' Marks: "Generate hover previews" is switched off for this file.'
+        ' Marks: "Generate hover previews" is turned off for this file.'
         " Meaning: The models are not there."
     )
     # Under way now: a press has nothing to add to work already running (waiting work it would
@@ -1208,8 +1208,8 @@ async def test_identify_all_leaves_out_and_names_a_pass_a_switch_refuses_or_that
         await _press(registry, job_queue, "identify:all", [a], policy=off)
     assert refused.value.status_code == 409
     assert refused.value.detail == (
-        "Nothing was queued. Faces: this file is already waiting for it."
-        ' Marks: "Generate hover previews" is switched off for this file.'
+        "Nothing was queued. Faces: this file is already queued for it."
+        ' Marks: "Generate hover previews" is turned off for this file.'
         " Meaning: The models are not there."
     )
 

@@ -27,6 +27,15 @@ export const COPY = {
 	checking: 'Checking\u2026',
 	cannotCheck: "Couldn't check. Try again in a moment.",
 	unreachable: "Couldn't reach yt-dlp's release list. Try again later.",
+	/** When the proxy is what kept the list out, by the server's reason. */
+	proxy: {
+		proxy_unreachable:
+			"Couldn't reach yt-dlp's release list, because the proxy the computer running Sift is set to use didn't answer. Check the proxy settings on the computer running Sift.",
+		proxy_sign_in:
+			"Couldn't reach yt-dlp's release list, because the proxy the computer running Sift is set to use asks for a sign-in. Write the name and password into the HTTPS_PROXY address, or ask whoever runs the network.",
+		proxy_refused:
+			"Couldn't reach yt-dlp's release list, because the proxy the computer running Sift is set to use didn't let the connection through. Check the proxy settings on the computer running Sift."
+	},
 	newer: (version: string) =>
 		`yt-dlp ${version} is out, newer than this one. It comes with the next Sift update.`,
 	newest: (version: string) => `This is the newest yt-dlp (${version}).`

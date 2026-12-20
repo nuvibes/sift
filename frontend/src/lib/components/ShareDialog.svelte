@@ -39,7 +39,7 @@
 		type Standing,
 		type VaultSource
 	} from '$lib/library/sharing';
-	import { HIDDEN_EXPLAINS, HIDDEN_VERB } from '$lib/library/sharing-marks';
+	import { HIDDEN_EXPLAINS, HIDDEN_VERB, ONE_GUEST_EACH } from '$lib/library/sharing-marks';
 
 	interface Props {
 		open?: boolean;
@@ -442,6 +442,7 @@
 		<p class="note">
 			To share one file from a restricted folder, take the restriction off the folder first.
 		</p>
+		<p class="note">{ONE_GUEST_EACH}</p>
 	{/if}
 
 	<div class="buttons">

@@ -22,6 +22,8 @@
 	import DamagedLibraryBanner from '$lib/components/shell/DamagedLibraryBanner.svelte';
 	import StaleBuildBanner from '$lib/components/shell/StaleBuildBanner.svelte';
 	import UpdateBanner from '$lib/components/shell/UpdateBanner.svelte';
+	import NoticeHost from '$lib/components/shell/NoticeHost.svelte';
+	import GuideHost from '$lib/components/shell/GuideHost.svelte';
 	import SigningReminder from '$lib/components/shell/SigningReminder.svelte';
 	import UnlockBanner from '$lib/components/shell/UnlockBanner.svelte';
 	import LockTriggers from '$lib/components/vault/LockTriggers.svelte';
@@ -37,6 +39,7 @@
 	import { api } from '$lib/api/client';
 	import { bridge } from '$lib/bridge';
 	import { askSetupAhead, session } from '$lib/shell/session.svelte';
+	import { beatWhileInUse } from '$lib/shell/in-use';
 	import { theme } from '$lib/theme/theme.svelte';
 	import { vault, vaultPrompt } from '$lib/shell/vault.svelte';
 	import { noteAddress } from '$lib/shell/navigation.svelte';
@@ -321,6 +324,12 @@
 		return () => live.stop();
 	});
 
+	/* A person giving this page input steps background work back on the device running Sift. */
+	$effect(() => {
+		if (!session.isSignedIn || session.viewer?.locked === true) return;
+		return beatWhileInUse();
+	});
+
 	/* The window's own caption buttons, in the colours this page is drawing itself in: reading
 	 * the theme's choices makes it re-run when they change. */
 	$effect(() => {
@@ -522,6 +531,8 @@
 				<StaleBuildBanner />
 				<UnlockBanner />
 				<UpdateBanner />
+				<NoticeHost />
+				<GuideHost />
 				<SigningReminder />
 				<!-- The shell's own scroll, for the screens that do NOT lay themselves out, through the
 				     region the rest of the app uses. -->

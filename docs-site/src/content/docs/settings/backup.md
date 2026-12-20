@@ -16,12 +16,13 @@ A backup holds your Sift library, not your media files, so backing those up is u
 The pane draws these groups, in this order:
 
 - <a id="backup.now"></a>**Save a backup now**: **Save a backup** saves your whole library as one file in the backup folder. Sift never deletes it by itself.
-- <a id="backup.automatic"></a>**Automatic backups**: <a id="tasks.backup.when"></a>**When it runs** sets how often and at what time of day. Under it are how many backups to keep, for how long, and the backup folder. Each saves the moment it changes. The same When is on the backup's row in [Settings > Tasks and Activity](/settings/tasks).
+- <a id="backup.automatic"></a>**Automatic backups**: <a id="tasks.backup.when"></a>**When it runs** sets how often and at what time of day. Under it, **Daily backups kept**, **Weekly backups kept** and **Monthly backups kept** set how many days, weeks and months keep their newest automatic backup. Each kept backup is a whole backup. A day or week with no backup doesn't count toward the figure. **Newest backups always kept** keeps that many of the newest whatever their day. Raising a figure saves immediately. Lowering one first lists the backups it would delete and their size, and nothing is deleted until you press **Delete**. The same When is on the backup's row in [Settings > Tasks and Activity](/settings/tasks).
 - <a id="backup.restore"></a>**Restore from a backup**: **Choose a backup file** replaces your whole Sift library with what is in the file. Your media files aren't touched.
 - <a id="backup.import_library"></a>**Import a library**: a library from Stash or from a file, as a second library of its own. Opening and creating libraries is in [Settings > General](/settings/general#general.libraries).
 
 ## Rows the pane draws by hand
 
+- <a id="backup.kept"></a>**Backups kept now**: the automatic backups the figures keep, each with why: Daily, Weekly, Monthly or Newest.
 - <a id="backup.unmarked"></a>**Backups Sift leaves alone**: backups you saved, or whose names don't say which library made them. **Delete** deletes one.
 - <a id="backup.stash"></a>**Migrate from Stash**: **Choose** picks Stash's database, and **Read it** reads a copy. Nothing changes until you say so.
 - <a id="backup.import"></a>**Import a database file**: **Choose a file** makes a backup or a Sift database into a new library of its own.
@@ -55,37 +56,63 @@ Choose when the backup starts on the day it falls due, in the time zone of the c
 
 ### Automatic backup
 
-Saves your library's records into a folder, and keeps the last few.
+Saves your library's records into a folder, and keeps some from each day, week and month.
 
 - **Path**: [Settings > Backup and restore > Automatic backup](/settings/backup#tasks.backup.when)
 - **Default**: Only when you press it
 - **Choices**: On a schedule, During quiet hours, Only when you press it
 - **Who sets it**: an admin, for everyone on this Sift
 
-<a id="backup.keep"></a>
+<a id="backup.keep_daily"></a>
 
-### Backups to keep
+### Daily backups kept
 
-Delete the oldest automatic backups of this library past this number, never ones you save yourself.
+Keep the newest automatic backup of each of this many days, counting only days with one.
 
-Other libraries' backups are never deleted. Sift only deletes a backup whose name shows it came from this library. Backups made by an older version of Sift don't show that, so they stay until you remove them.
+Backups you save yourself and other libraries' backups are never deleted. Older ones are deleted after the next automatic backup.
 
-- **Path**: [Settings > Backup and restore > Backups to keep](/settings/backup#backup.keep)
+- **Path**: [Settings > Backup and restore > Daily backups kept](/settings/backup#backup.keep_daily)
 - **Default**: 7
-- **Range**: 1 to 60
+- **Range**: 1 to 3650
 - **Who sets it**: an admin, for everyone on this Sift
 
-<a id="backup.keep_days"></a>
+<a id="backup.keep_weekly"></a>
 
-### Delete automatic backups after
+### Weekly backups kept
 
-Delete this library's automatic backups older than this, never ones you save yourself.
+Keep the newest automatic backup of each of this many weeks, Monday to Sunday.
 
-They are deleted after the next automatic backup. Leave it empty to keep automatic backups however old they are. The number above still applies.
+Backups you save yourself and other libraries' backups are never deleted. Older ones are deleted after the next automatic backup.
 
-- **Path**: [Settings > Backup and restore > Delete automatic backups after](/settings/backup#backup.keep_days)
-- **Default**: 7 days
-- **Range**: Never to 3650 days
+- **Path**: [Settings > Backup and restore > Weekly backups kept](/settings/backup#backup.keep_weekly)
+- **Default**: 4
+- **Range**: None to 520
+- **Who sets it**: an admin, for everyone on this Sift
+
+<a id="backup.keep_monthly"></a>
+
+### Monthly backups kept
+
+Keep the newest automatic backup of each of this many months.
+
+Backups you save yourself and other libraries' backups are never deleted. Older ones are deleted after the next automatic backup.
+
+- **Path**: [Settings > Backup and restore > Monthly backups kept](/settings/backup#backup.keep_monthly)
+- **Default**: 6
+- **Range**: None to 120
+- **Who sets it**: an admin, for everyone on this Sift
+
+<a id="backup.keep"></a>
+
+### Newest backups always kept
+
+Keep this many of the newest automatic backups, whatever day they were saved.
+
+Backups you save yourself and other libraries' backups are never deleted. Older ones are deleted after the next automatic backup.
+
+- **Path**: [Settings > Backup and restore > Newest backups always kept](/settings/backup#backup.keep)
+- **Default**: 1
+- **Range**: 1 to 60
 - **Who sets it**: an admin, for everyone on this Sift
 
 <a id="backup.folder"></a>

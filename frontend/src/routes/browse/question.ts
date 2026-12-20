@@ -1,6 +1,7 @@
 /* What the Browse address ASKS, as against where in the answer it stands. */
 import type { ReadonlyURLSearchParams } from '$app/state';
 import { ANCHOR, NEAR } from '$lib/grid/anchor';
+import { emptyWallSays } from '$lib/components/shell/wall-words';
 
 /** Parameters that say where the wall is, never what it is asked. */
 const POSITION: readonly string[] = [ANCHOR, NEAR];
@@ -49,4 +50,13 @@ export function bareWord(question: Record<string, string>): string {
 		!word.includes('-') &&
 		Object.keys(question).length === 1;
 	return bare ? word : '';
+}
+
+/** An open folder's empty wall: the search or filters that hid its files first, as the tile wall
+ * says them, then why the folder itself shows nothing. */
+export function emptyFolderSays(words: string, filters: boolean, looseOnly: boolean): string {
+	if (words || filters) return emptyWallSays('files', words, filters, '');
+	return looseOnly
+		? 'Nothing loose in this folder. What is here is in the folders above.'
+		: 'Nothing in this folder that you can see.';
 }

@@ -67,7 +67,7 @@ Its makers license Accurate for research only, so you decide whether to download
 
 Choose whether the GPU or the CPU does the work.
 
-Automatic uses the GPU once its runtime is here, never one built into the CPU. If the GPU fails or runs out of memory, Sift carries on with the CPU and says so. Sift can download the GPU's runtime under GPU in [Settings > Performance](/settings/performance), about 1.3 GB for NVIDIA or 25 MB for AMD. It's kept next to your libraries so an update doesn't remove it, and needs only a current driver.
+Automatic uses the GPU once its runtime is here, never one built into the CPU. If the GPU fails or runs out of memory, Sift carries on with the CPU and says so. Sift can download the GPU's runtime in [Settings > Performance](/settings/performance), about 1.3 GB for NVIDIA or 25 MB for AMD. It's kept next to your libraries so an update doesn't remove it, and needs only a current driver.
 
 - **Path**: [Settings > Faces > Run recognition on](/settings/faces#faces.device)
 - **Default**: Automatic

@@ -28,7 +28,6 @@ const WALLS = [
 const LOCAL_SHEETS = [
 	'ConfirmDialog',
 	'ShareDialog',
-	'VisibilityDialog',
 	'HiddenDialog',
 	'MergeEntities',
 	'PickDialog'

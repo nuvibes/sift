@@ -7,6 +7,9 @@ name the column leaves out is never found."""
 from __future__ import annotations
 
 from dataclasses import replace
+from typing import Any
+
+import pytest
 
 from sift.kernel.access import AllOf, AssetFilter, Concealment, Repository, Viewer, Where
 from sift.kernel.access.repository.asset_facets import SEARCHED_NAMES
@@ -138,3 +141,52 @@ async def test_a_search_cuts_to_the_limit_after_matching(
         for one in named[1:]:
             found = await access.facet_names_matched(actors.admin, facet, _name(one), limit=1)
             assert found == [one], (facet, one)
+
+
+async def test_a_names_list_starts_from_the_names(temp_db: Database, access: Repository) -> None:
+    """Each name is tested once and its files are sought by it, not every file's name tested."""
+    for facet, key in (("tags", "tag_id"), ("photo_sets", "photo_set_id")):
+        plan = [
+            str(row[3])
+            for row in await temp_db.fetch_all(
+                # nosemgrep: sift-no-string-built-sql
+                "EXPLAIN QUERY PLAN SELECT fxm.asset_id FROM " + SEARCHED_NAMES[facet][1],  # noqa: S608
+            )
+        ]
+        assert plan[0].startswith("SCAN fxn") and f"({key}=?)" in plan[1], (facet, plan)
+
+
+async def test_under_a_filter_the_walk_starts_from_whichever_side_holds_fewer_files(
+    access: Repository,
+    actors: Actors,
+    world: World,
+    temp_db: Database,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A name holding fewer files than the kind kept is walked from its files; a kind holding
+    none is walked from the kind. The answer is the same either way (above)."""
+    reef = new_id()
+    await temp_db.execute(
+        "INSERT INTO photo_sets (id, name, created_at) VALUES (?, 'reef', 0)", (reef,)
+    )
+    await temp_db.execute(
+        "INSERT INTO photo_set_items (photo_set_id, asset_id) VALUES (?, ?)", (reef, world.solo)
+    )
+    asked: list[str] = []
+    fetch_all = temp_db.fetch_all
+
+    async def heard(sql: str, *params: object) -> list[Any]:
+        asked.append(sql)
+        return await fetch_all(sql, *params)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(temp_db, "fetch_all", heard)
+    for kind, from_names in (("video", True), ("image", False)):
+        asked.clear()
+        await access.facet_names_matched(
+            actors.admin,
+            "photo_sets",
+            "reef",
+            asset_filter=AssetFilter(where=Where("media_type", (kind,))),
+        )
+        walked = [sql for sql in asked if "fx.name AS facet_value" in sql]
+        assert walked and ("fxn.name" in walked[-1]) is from_names, kind

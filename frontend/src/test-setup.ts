@@ -4,6 +4,17 @@
 
 import { afterAll, afterEach, vi } from 'vitest';
 
+/* `vi.waitFor` gives up after one second by default, which a loaded runner can spend before a
+ * mocked answer is drawn. An "eventually" gets the time the tree's explicit waits already give; a
+ * test whose claim is a length of time passes its own. */
+const EVENTUALLY_MS = 5000;
+const waitForOnce = vi.waitFor;
+vi.waitFor = ((callback, options) =>
+	waitForOnce(
+		callback,
+		typeof options === 'number' ? options : { timeout: EVENTUALLY_MS, ...options }
+	)) as typeof vi.waitFor;
+
 /* The address and navigation stood in; a test that cares declares its own `vi.mock`. */
 vi.mock('$app/state', () => ({
 	page: { url: new URL('http://localhost/'), state: {}, params: {} },

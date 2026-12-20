@@ -579,6 +579,55 @@ def marked(record: Recording, said: list[Said]) -> dict[str, dict[str, int | Non
     return out
 
 
+#: A slice of a run is scored on the time its next this many files took, scaled to what was left.
+HORIZON = 300
+
+
+def ranged(record: Recording, said: list[Said]) -> dict[str, tuple[int, float]]:
+    """Per row, of its minutes with a range after its first `MARK_AFTER` seconds: the share whose
+    words held the real finish (within the ledger's minute) in percent, and the median width of
+    those words, the high end over the low (a low under a minute counts as one)."""
+    finish = ends(record)
+    begun: dict[str, float] = {}
+    for job in record.jobs:
+        at = job.queued if job.queued is not None else job.claimed
+        if job.type not in WALKS and at is not None:
+            family = FAMILIES[job.type].value
+            begun[family] = min(begun.get(family, at), at)
+    out: dict[str, tuple[int, float]] = {}
+    for family in sorted({one.family for one in said}):
+        ended = sorted(
+            job.ended
+            for job in record.jobs
+            if job.type not in WALKS and FAMILIES[job.type].value == family and job.ended
+        )
+        held, widths = 0, []
+        for one in _per_minute(said):
+            truth = _truth(record, one, finish.get(family, 0.0), ended)
+            late = one.at >= begun.get(family, 0.0) + MARK_AFTER
+            if one.family != family or truth is None or not late:
+                continue
+            if one.quick is None or one.slow is None:
+                continue
+            low, high = time_left.window_of(one.quick, one.slow)
+            held += low - time_left.TOLERANCE <= truth <= high + time_left.TOLERANCE
+            widths.append(high / max(low, 60))
+        if widths:
+            out[family] = (_percent(held, len(widths)) or 0, statistics.median(widths))
+    return out
+
+
+def _truth(record: Recording, one: Said, end: float, ended: list[float]) -> float | None:
+    """The time the row's work really took from this minute: to its end, or for a slice of a run
+    the next `HORIZON` files' time scaled to the files left; None past what the recording holds."""
+    if record.whole:
+        return end - one.at if one.at < end else None
+    done = sum(1 for at in ended if at <= one.at)
+    if not one.waiting or done + HORIZON > len(ended):
+        return None
+    return (ended[done + HORIZON - 1] - one.at) * one.waiting / HORIZON
+
+
 def flips(said: list[Said]) -> dict[str, int]:
     """Per row, how often its words with no range went back, a page later, to what they said
     the page before the one between (A, B, A, each a sentence): a row taking turns on screen."""

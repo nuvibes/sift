@@ -11,11 +11,12 @@ from __future__ import annotations
 from sift.kernel.db import Connection, register_schema_initializer
 from sift.kernel.log import get_logger
 from sift.kernel.migrations import column_exists
+from sift.slices.swap.undo_plan import CREATE_UNDO_MADE, CREATE_UNDOING
 
 log = get_logger(__name__)
 
 COMPONENT = "swap"
-VERSION = 11
+VERSION = 12
 
 # `CHECK (id = 1)`: one install, one device id.
 _CREATE_DEVICE = """
@@ -202,8 +203,8 @@ async def initialize(connection: Connection, on_disk: int) -> None:
 
 
 async def _receipts_and_landings(connection: Connection, on_disk: int) -> None:
-    """Versions 6 to 11: receipts, the identities files landed as kept per device, partners,
-    the one-way column and the landings under way."""
+    """Versions 6 to 12: receipts, the identities files landed as kept per device, partners,
+    the one-way column, the landings under way and the Undos under way."""
     if on_disk < 6:
         await connection.execute(_CREATE_RECEIPTS)
         for statement in _INDEXES_6:
@@ -219,6 +220,9 @@ async def _receipts_and_landings(connection: Connection, on_disk: int) -> None:
         await connection.execute(_ADD_ONLY)
     if on_disk < 11:
         await connection.execute(_CREATE_LANDINGS)
+    if on_disk < 12:
+        await connection.execute(CREATE_UNDOING)
+        await connection.execute(CREATE_UNDO_MADE)
 
 
 async def _key_landed_as_by_device(connection: Connection) -> None:

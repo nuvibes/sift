@@ -1116,7 +1116,7 @@ def test_with_the_feature_off_deciding_says_so(client: TestClient, scene: Scene)
 
     assert confirm.status_code == 409
     assert reject.status_code == 409
-    assert "switched off" in confirm.json()["detail"]
+    assert "turned off" in confirm.json()["detail"]
 
 
 # --- the feature itself ----------------------------------------------------------------------------

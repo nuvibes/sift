@@ -7,13 +7,11 @@
 	import NameTemplateField from './NameTemplateField.svelte';
 	import { Button, Fold, Problem, Select } from '$lib/components/common';
 	import LabelledRow from '$lib/components/common/LabelledRow.svelte';
-	import Modal from '$lib/components/common/Modal.svelte';
-	import FolderPicker from '$lib/library/FolderPicker.svelte';
-	import { Picker } from '$lib/library/picker.svelte';
+	import FolderSheet from '$lib/library/FolderSheet.svelte';
 	import { api, ApiError } from '$lib/api/client';
-	import { bridge } from '$lib/bridge';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import { COPY } from './NamingTemplate.search';
+	import { FOLDERS_UNREAD } from '$lib/library/destinations.svelte';
 	import { folderFor, LIBRARY_STEPS } from './download-folder';
 	import { movable } from '$lib/library/movable.svelte';
 	import { saveDownloadFolder } from '$lib/library/destinations.svelte';
@@ -168,13 +166,9 @@
 	}
 
 	/* Choosing a folder that is not in the list yet. */
-	const canPick = bridge.canChooseFolder();
 	let choosing = $state(false);
-	const picker = new Picker();
+	let sheet = $state<FolderSheet>();
 	let sheetOpen = $state(false);
-	let pressedAtTop = $state(false);
-	const uid = $props.id();
-	const listId = `download-folder-${uid}`;
 
 	async function useFolderAt(path: string): Promise<void> {
 		const wanted = path.trim();
@@ -193,30 +187,6 @@
 		} finally {
 			choosing = false;
 		}
-	}
-
-	async function pickFolder(): Promise<void> {
-		if (!canPick) {
-			pressedAtTop = false;
-			await picker.open();
-			sheetOpen = true;
-			return;
-		}
-		const chosen = await bridge.chooseFolder();
-		// Closing the picker without choosing is not an error and must not draw one.
-		if (chosen !== null) await useFolderAt(chosen);
-	}
-
-	/* The sheet's Use this folder: a folder, never the list of places itself. */
-	function usePicked(event: SubmitEvent): void {
-		event.preventDefault();
-		const chosen = picker.selected;
-		if (picker.atTopLevel || !chosen) {
-			pressedAtTop = true;
-			return;
-		}
-		sheetOpen = false;
-		void useFolderAt(chosen.path);
 	}
 
 	function onSite(scope: string, changes: Partial<SiteOption>): void {
@@ -273,7 +243,7 @@
 	>
 		<div class="folder">
 			{#if movable.foldersRead === 'failed' && !problem}
-				<Problem message={COPY.cannotLoad} />
+				<Problem message={FOLDERS_UNREAD} />
 			{:else}
 				<Select
 					label={COPY.defaultFolder}
@@ -283,28 +253,20 @@
 					onValueChange={(chosen: string) => void chooseDefault(chosen)}
 				/>
 			{/if}
-			<Button disabled={choosing} icon="folder" onclick={() => void pickFolder()}>
+			<Button disabled={choosing} icon="folder" onclick={() => void sheet?.show()}>
 				{COPY.choose}
 			</Button>
 		</div>
 	</LabelledRow>
 
-	<Modal bind:open={sheetOpen} title={COPY.picker.title}>
-		<form class="folder-sheet" onsubmit={usePicked}>
-			<div class="sheet-body">
-				<span class="sheet-label" id={listId}>{COPY.picker.list}</span>
-				<FolderPicker {picker} labelledBy={listId} describedBy="{listId}-help" />
-				<p class="sheet-help" id="{listId}-help">{COPY.picker.help}</p>
-				{#if pressedAtTop && picker.atTopLevel}
-					<p class="sheet-warn" role="alert">{COPY.picker.atTop}</p>
-				{/if}
-			</div>
-			<div class="sheet-actions">
-				<Button onclick={() => (sheetOpen = false)}>{COPY.picker.cancel}</Button>
-				<Button type="submit" tone="primary" icon="check">{COPY.picker.use}</Button>
-			</div>
-		</form>
-	</Modal>
+	<FolderSheet
+		bind:this={sheet}
+		bind:open={sheetOpen}
+		title={COPY.picker.title}
+		help={COPY.picker.help}
+		use={COPY.picker.use}
+		onchoose={({ path }) => void useFolderAt(path)}
+	/>
 
 	<!-- The rule for everything, drawn by the same field every Site row uses, so a rule stored for
 	     it is always on screen. -->
@@ -454,46 +416,5 @@
 		align-items: center;
 		justify-content: var(--row-pack, flex-end);
 		gap: var(--space-2);
-	}
-
-	/* The browser's folder sheet, laid out as `FolderChoice`'s: the list, its help, then the way
-	   out and the act at the sheet's far edge. */
-	.folder-sheet {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-4);
-		margin-block-start: var(--space-4);
-	}
-
-	.sheet-body {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-2);
-	}
-
-	.sheet-label {
-		font: var(--text-label);
-		color: var(--sift-ink-2);
-	}
-
-	.sheet-help {
-		margin: 0;
-		font: var(--text-body-sm);
-		color: var(--sift-ink-3);
-	}
-
-	.sheet-warn {
-		margin: 0;
-		font: var(--text-body-sm);
-		color: var(--sift-warn);
-	}
-
-	.sheet-actions {
-		display: flex;
-		gap: var(--space-2);
-	}
-
-	.sheet-actions > :global(:first-child) {
-		margin-inline-start: auto;
 	}
 </style>

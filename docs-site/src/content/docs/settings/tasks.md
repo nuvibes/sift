@@ -18,13 +18,13 @@ Use Tasks and Activity to run a task now, change when it runs, and find out what
 ## On the Tasks tab
 
 - <a id="tasks.quiet-hours"></a>**Quiet hours**: a stretch of each day when the computer running Sift is usually free. A task set to run during quiet hours waits for it to begin and pauses when it ends. **Edit** changes the hours.
-- <a id="tasks.stages"></a>**Import tasks**: Scan, Generate and Identify, the three things Sift does with each file as it's imported, in the order Sift runs them. Each row shows when it runs and what is still waiting for it, and **Edit** opens the stage's settings. The count of files a stage left out opens them, each with the reason.
+- <a id="tasks.stages"></a>**Import tasks**: Scan, Generate and Identify, the three things Sift does with each file as it's imported, in the order Sift runs them. Each row shows when it runs and how many files are queued for it, and **Edit** opens the stage's settings. The count of files that failed opens them, each with the reason.
 - <a id="importing.scan-stage"></a>**Scan**: finds new, changed and removed files in your library folders.
 - <a id="importing.generate-stage"></a>**Generate**: creates thumbnails, hover previews, scrubber strips and fingerprints for new files.
 - <a id="importing.identify-stage"></a>**Identify**: recognizes faces, describes files for Smart Search and reads watermarks. Its settings say whether each recognition feature is on, with a link to the pane where its switch is.
 - **Folder-specific import settings**: says how many library folders have settings of their own. **Open Folders** goes to where they're set.
 - **When other tasks run**: work Sift does for the library as a whole, such as finding duplicates and creating backups.
-- <a id="tasks.activity"></a>**Activity**: what is running and what ran, under **Library tasks** and **Other tasks**. A task with nothing running shows what waits and what starts it (**48 waiting, runs as files are imported**), or **Up to date**. It can also show how many files it left out (**1 left out**), which opens them. Time left shows nothing for under a minute of work or for work nothing has started. Under it the <a id="tasks.queue"></a>**Task Queue**, folded until you open it, twenty a page, with **Options** and **Type** to show one type of task. While it's folded, the number of failed tasks stays in sight over it, with **Show the failed tasks**.
+- <a id="tasks.activity"></a>**Activity**: what is running and what ran, under **Library tasks** and **Other tasks**. An idle task shows what is queued (**48 queued**) and what starts it, such as when files are imported, or **Up to date**. It can also show how many files failed (**1 file failed**), which opens them. Time left shows nothing for under a minute of work or for work nothing has started. Under it the <a id="tasks.queue"></a>**Task Queue**, folded until you open it, twenty a page, with **Options** and **Type** to show one type of task. While it's folded, the number of failed runs stays in sight over it, with **Show the failed runs**.
 - **Other settings**: settings filed with the tasks that belong to no task above.
 
 ## On the App History tab
@@ -52,7 +52,7 @@ Use Tasks and Activity to run a task now, change when it runs, and find out what
 
 ### Automatic backup
 
-Saves your library's records into a folder, and keeps the last few.
+Saves your library's records into a folder, and keeps some from each day, week and month.
 
 - **Path**: [Settings > Tasks and Activity > Automatic backup](/settings/tasks#tasks.backup.when)
 - **When it runs**: Only when you press it
@@ -186,18 +186,17 @@ Suggests a person for a folder that holds one person's files, for you to confirm
 - **Choices**: As files are imported, During quiet hours, Only when you press it
 - **Who sets it**: an admin, for everyone on this Sift
 
-<a id="tasks.shoots.when"></a>
-
-### Find shoots
-
-Finds runs of one creator's photos taken together, to suggest as Photo Sets.
-
-- **Path**: [Settings > Tasks and Activity > Find shoots](/settings/tasks#tasks.shoots.when)
-- **When it runs**: As files are imported
-- **Choices**: As files are imported, During quiet hours, Only when you press it
-- **Who sets it**: an admin, for everyone on this Sift
-
 ## Settings
+
+<a id="download.verbose"></a>
+
+### Detailed download log
+
+Record every step of each download in the log.
+
+- **Path**: [Settings > Tasks and Activity > Detailed download log](/settings/tasks#download.verbose)
+- **Default**: Off
+- **Who sets it**: an admin, for everyone on this Sift
 
 <a id="logs.detail"></a>
 
@@ -292,19 +291,9 @@ When off, the scrubber still works but can't show where you are dragging to.
 
 Play a corrected copy of a video whose sound and picture are stored far apart.
 
-Some files store their sound far from their picture, which makes skipping around stutter, so Sift keeps a corrected copy and plays that instead. Your own file is never changed. Each copy is a whole second file, so turning this off stops new ones and keeps the ones already made. To free that space, delete them in [Settings > Maintenance](/settings/maintenance).
+Some files store their sound far from their picture, which makes skipping around stutter. The first time you play one, Sift creates a corrected copy and plays that, and your own file is never changed. Each copy is a whole second file, so a copy nobody plays for 7 days is deleted. Turning this off stops new copies and keeps the ones already created, which you can delete in [Settings > Maintenance](/settings/maintenance).
 
 - **Path**: [Settings > Tasks and Activity > Repair videos that stutter when skipping](/settings/tasks#performance.repair_playback)
-- **Default**: On
-- **Who sets it**: an admin, for everyone on this Sift
-
-<a id="photo_sets.from_folders"></a>
-
-### Create Photo Sets from folders
-
-Turn a folder with 10 or more photos and no videos into a Photo Set named after it.
-
-- **Path**: [Settings > Tasks and Activity > Create Photo Sets from folders](/settings/tasks#photo_sets.from_folders)
 - **Default**: On
 - **Who sets it**: an admin, for everyone on this Sift
 
@@ -352,16 +341,6 @@ Only while work set to run during quiet hours is waiting or running. The screen 
 - **Default**: On
 - **Who sets it**: an admin, for everyone on this Sift
 
-<a id="download.verbose"></a>
-
-### Detailed download log
-
-Record every step of each download in the log.
-
-- **Path**: [Settings > Tasks and Activity > Detailed download log](/settings/tasks#download.verbose)
-- **Default**: Off
-- **Who sets it**: an admin, for everyone on this Sift
-
 <a id="suggestions.read_metadata"></a>
 
 ### Find usernames in photo details
@@ -384,16 +363,4 @@ When off, Sift ignores filenames, and Sites and usernames already added stay. It
 
 - **Path**: [Settings > Tasks and Activity > Add usernames from filenames](/settings/tasks#suggestions.file_from_filenames)
 - **Default**: On
-- **Who sets it**: an admin, for everyone on this Sift
-
-<a id="shoots.auto_file"></a>
-
-### Create Photo Sets from shoots
-
-Turn each shoot Sift finds, a run of one creator's photos taken together, into a Photo Set.
-
-A shoot has the same place, light and outfit. When off, each suggested shoot waits in Organize under Shoots until you choose Create Photo Set. When on, every shoot becomes a Photo Set as soon as Sift finds it. Each one is recorded in History, where you can undo it.
-
-- **Path**: [Settings > Tasks and Activity > Create Photo Sets from shoots](/settings/tasks#shoots.auto_file)
-- **Default**: Off
 - **Who sets it**: an admin, for everyone on this Sift

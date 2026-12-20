@@ -3,9 +3,10 @@
 
 ## The files are the host's own scoped read of what was chosen
 
-A host chooses people, Sites, tags, collections, photo sets and single files, and at most one saved
-filter. Each is turned into files by the SAME leaf the search grammar filters by (`people`, `sites`,
-`tags`, `collections`, `photo_sets`, `assets` in `kernel/access/constraints.py`), and a saved filter
+A host chooses people, Sites, tags, collections, photo sets, folders and single files, and at most
+one saved filter. Each is turned into files by the SAME leaf the search grammar filters by (`people`,
+`sites`, `tags`, `collections`, `photo_sets`, `folder`, `assets` in `kernel/access/constraints.py`),
+and a saved filter
 by the search feature's own parse of the query it keeps, then every one of them is read through
 `Repository.visible_assets`, paged to the end. Nothing here decides who may see a file: the read
 that draws the walls decides, so a swap cannot offer a file its host could not open on screen.
@@ -125,6 +126,28 @@ LEAF_OF_KIND: Mapping[str, str] = {
     # One file, picked on a wall in swap mode: the file itself, through the same walls.
     "asset": "assets",
 }
+
+FOLDER_KIND = "folder"
+
+
+def reach_of(picks: Sequence[Chosen], *, groups_before: int = 0) -> AssetFilter | None:
+    """The picks as one union; their folders are scope group `groups_before`."""
+    leaves: dict[str, list[str]] = {}
+    folders: list[str] = []
+    for one in picks:
+        if one.kind == FOLDER_KIND:
+            folders.append(one.id)
+        else:
+            leaves.setdefault(LEAF_OF_KIND[one.kind], []).append(one.id)
+    members = [Where(key, tuple(ids)) for key, ids in leaves.items()]
+    if folders:
+        members.append(Where(FOLDER_KIND, (groups_before,)))
+    if not members:
+        return None
+    return AssetFilter(
+        where=AnyOf(tuple(members)), folder_scope=(tuple(folders),) if folders else ()
+    )
+
 
 #: The kind that offers a person's facial fingerprints and no file. See the module docstring.
 FINGERPRINTS_ONLY = "facial_fingerprints"
@@ -290,19 +313,10 @@ async def chosen_filters(
     """What `chosen` stands for, as filters over the files, before any refusal: the entities as one
     union, and each saved filter as its own. The offer narrows each by the refusals; what a swap
     leaves out (`weight.left_out`) reads the same filters for the files the refusals take away."""
-    groups: dict[str, list[str]] = {}
-    saved: list[str] = []
-    for one in chosen:
-        if one.kind == "filter":
-            saved.append(one.id)
-        elif one.kind != FINGERPRINTS_ONLY:
-            groups.setdefault(LEAF_OF_KIND[one.kind], []).append(one.id)
-
-    filters: list[AssetFilter] = []
-    if groups:
-        filters.append(
-            AssetFilter(where=AnyOf(tuple(Where(key, tuple(ids)) for key, ids in groups.items())))
-        )
+    saved = [one.id for one in chosen if one.kind == "filter"]
+    entities = [one for one in chosen if one.kind not in ("filter", FINGERPRINTS_ONLY)]
+    union = reach_of(entities)
+    filters: list[AssetFilter] = [] if union is None else [union]
     for saved_id in saved:
         found = await search.saved_filter(reader, saved_id)
         if found is not None:

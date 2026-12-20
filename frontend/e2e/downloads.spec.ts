@@ -51,7 +51,7 @@ async function serve(page: Page, downloads: Record<string, unknown>[]): Promise<
 				json: {
 					downloads,
 					total: downloads.length,
-					summary: { running: 0, queued: 0, bytes_per_second: 0, seconds_left: null }
+					summary: { running: 0, queued: 0 }
 				}
 			});
 		}

@@ -692,8 +692,8 @@ async def test_connections_held_open_without_the_key_are_capped_and_the_guest_st
     tmp_path: Path,
 ) -> None:
     """The listener holds at most `UNLOCKED_CAP` connections that have not locked, dropping the
-    one that waited longest: a flood is bounded, and the guest's hello, 32 streams dialled
-    together and its hello again after a cut all lock with the cap full."""
+    one that waited longest: a flood is bounded, and the guest's hello, every stream of both
+    directions dialled together and its hello again after a cut all lock with the cap full."""
     async with _host_rig(tmp_path) as rig:
         assert rig.hoster.target is not None
         port, cap = rig.hoster.target, swap_handshake.UNLOCKED_CAP
@@ -706,8 +706,9 @@ async def test_connections_held_open_without_the_key_are_capped_and_the_guest_st
             assert await asyncio.wait_for(reader.read(), 2.0) == b"", "the longest waiting go"
 
         held += await _hold_unlocked(port, cap)
-        streams = await asyncio.gather(*(rig.dial() for _ in range(swap_handshake.STREAMS_CAP)))
-        assert len(streams) == swap_handshake.STREAMS_CAP
+        both_ways = 2 * swap_handshake.STREAMS_CAP
+        streams = await asyncio.gather(*(rig.dial() for _ in range(both_ways)))
+        assert len(streams) == both_ways
 
         await first.send({"matched": 1})
         await rig.sessions.answer_code(rig.id, True)

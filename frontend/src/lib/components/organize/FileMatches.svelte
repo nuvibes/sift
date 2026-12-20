@@ -105,9 +105,9 @@
 		const locked = on.filter((one) => one.has_key && !one.key_ready);
 		if (locked.length === on.length) {
 			return (
-				`Sift couldn't look this file up. ${locked.length === 1 ? "The one stash-box that's turned on has" : `All ${locked.length} stash-boxes that are turned on have`} a key ` +
-				"that's locked because Sift restarted. Enter your password in Unlock at the top of " +
-				'Stash-boxes to use it again. Nothing was lost.'
+				`Sift couldn't look this file up: ${locked.length === 1 ? "the one stash-box that's turned on has" : `all ${locked.length} stash-boxes that are turned on have`} a key ` +
+				"that's locked because Sift restarted. Nothing was lost: enter your password in Unlock at " +
+				'the top of Stash-boxes.'
 			);
 		}
 		if (on.every((one) => !one.has_key)) {

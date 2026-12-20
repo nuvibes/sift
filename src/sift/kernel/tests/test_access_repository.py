@@ -12,7 +12,9 @@ import pytest
 
 from sift.kernel.access import ObjectType, Repository
 from sift.kernel.access.constraints import AssetFilter, Where
+from sift.kernel.access.repository import entities
 from sift.kernel.access.repository.entities import CARD_TABS
+from sift.kernel.access.repository.walls import _FILTER_AT
 from sift.testing.fixtures import Actors, World
 
 pytestmark = pytest.mark.anyio
@@ -69,3 +71,16 @@ async def test_a_site_mark_for_nothing_that_is_an_id_is_no_mark(
     access: Repository, actors: Actors
 ) -> None:
     assert await access.visible_marks(actors.admin, ObjectType.SITE, ["not an id"]) == {}
+
+
+def test_every_live_facet_statement_has_one_filter_seam() -> None:
+    """A narrowed facet panel splices its file filter in at the one seam: none would count the
+    whole library, two would filter one half twice and the other not at all."""
+    live = [
+        *entities._FACET_STATEMENTS.values(),
+        *(one for (stored, *_), one in entities._MATCHED_STATEMENTS.items() if not stored),
+    ]
+    assert len(live) > 10
+    assert all(one.count(_FILTER_AT) == 1 for one in live)
+    spliced = entities._filter_spliced(live[0], "a.id = 'x'")
+    assert _FILTER_AT not in spliced and "AND (a.id = 'x')" in spliced

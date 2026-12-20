@@ -70,7 +70,7 @@ from sift.slices.swap.live import (
     _wanted_indexes,
 )
 from sift.slices.swap.manifest import Grouping, grouping
-from sift.slices.swap.models import Diff, Offer, OfferScreen, RefusedWhy, SwapRoom
+from sift.slices.swap.models import Diff, Offer, OfferedFile, OfferScreen, RefusedWhy, SwapRoom
 from sift.slices.swap.ports import Answer, Taken
 from sift.slices.swap.transfer import CHUNK_SIZE, MAX_RETRIES, RECORD_EVERY, RECORD_SECONDS
 
@@ -350,9 +350,13 @@ class _Receiving(_Figures):
         return path, ()
 
     def key_of(self, index: int) -> str:
+        return self._offered(index).key
+
+    def _offered(self, index: int) -> OfferedFile:
+        """A wanted file as offered: a file is wanted only once the offer and the diff are read."""
         if self.offer is None:  # pragma: no cover (files are received only after the offer)
             raise ProtocolError("a file before the offer")
-        return self.offer.files[index].key
+        return self.offer.files[index]
 
     async def _drop(self, index: int, state: _Incoming) -> None:
         """A file failed: every stream still carrying a share of it turns it down from here."""
@@ -377,8 +381,7 @@ class _Receiving(_Figures):
                 if (state.size, state.digest, state.once) != (size, digest, once):
                     raise ProtocolError("a file header that disagrees with the one before")
                 return state
-            if self.offer is not None:  # pragma: no branch
-                self._charged(size - self.offer.files[index].size)
+            self._charged(size - self._offered(index).size)
             path, done = await self._manifest_for(self.key_of(index), size, digest, once)
             self.opened[index] = None
             count = transfer.chunk_count(size)
@@ -410,10 +413,8 @@ class _Receiving(_Figures):
     ) -> None:
         """Receive one share of a file on one stream: the chunks the header names, or the whole
         file when it names none (a sender that sends whole files)."""
-        if self.offer is None:  # pragma: no cover (files are received only after the offer)
-            raise ProtocolError("a file before the offer")
         live = self.live
-        size, digest, once = _checked_header(header, self.offer.files[index].size)
+        size, digest, once = _checked_header(header, self._offered(index).size)
         count = transfer.chunk_count(size)
         named = header.get("chunks")
         share = None if named is None else set(_int_list(named, below=count))

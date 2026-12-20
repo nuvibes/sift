@@ -88,6 +88,7 @@ A_THING: Mapping[str, str] = {
     "collection": "a Collection",
     "photo_set": "a Photo Set",
     "song": "a song",
+    # Reads old rows: proposing shoots is retired.
     "shoot": "a shoot",
     "box": "a stash-box",
     "grant": "a share",

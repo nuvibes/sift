@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick } from 'svelte';
 import Users from './Users.svelte';
+import { ONE_GUEST_EACH } from '$lib/library/sharing-marks';
 
 const mocks = vi.hoisted(() => ({
 	get: vi.fn(),
@@ -86,12 +87,8 @@ function cancel(): HTMLElement {
 
 /* The dialog leaves on a transition rather than in the same frame, so "it went" is a thing to
  * wait for. */
-async function until(condition: () => boolean, within = 2000): Promise<void> {
-	const deadline = Date.now() + within;
-	while (!condition() && Date.now() < deadline) {
-		await new Promise((resolve) => setTimeout(resolve, 10));
-	}
-	expect(condition()).toBe(true);
+async function until(condition: () => boolean): Promise<void> {
+	await vi.waitFor(() => expect(condition()).toBe(true));
 }
 
 beforeEach(() => {
@@ -131,6 +128,12 @@ describe('what the screen says about a new guest', () => {
 
 		expect(text()).toContain('nothing');
 		expect(text()).toContain('share');
+	});
+
+	it('says, where a guest is created, what people using the same guest do to each other', async () => {
+		await show([ADMIN]);
+
+		expect(text()).toContain(ONE_GUEST_EACH.toLowerCase());
 	});
 });
 

@@ -156,6 +156,10 @@ NOT_COPY_CONSTANTS = frozenset(
         "src/sift/slices/importing/router.py:JOBS_AT_ONCE",
         # SQLite's own error text, matched against what the driver raised, never said.
         "src/sift/kernel/db_damage.py:_DAMAGE_WORDS",
+        # Why a merge leaves each store alone, read by its test.
+        "src/sift/kernel/access/merged.py:NOT_FOLLOWED",
+        # Why the fetch skips each policy value, read by its test.
+        "src/sift/slices/download/sources/fetcher.py:NOT_FOR_SIFTS_OWN_FETCH",
     }
 )
 
@@ -396,6 +400,8 @@ _LOG_CALLS = frozenset(
 #: not use. SQL is refused by its opening keyword; a path or a user agent by a slash between words.
 _SENTENCE = re.compile(r"^\s*[A-Za-z].*\s")
 _CODE = re.compile(r"[{}<>=;\\|`]|\w/\w|%[a-zA-Z]|^\s*[a-z_]+\.[a-z_]+")
+#: Punctuation prose shares with code: a semicolon between words, a breadcrumb's spaced `>`.
+_PROSE_MARKS = re.compile(r"(?<=\w); (?=\w)| > (?=[A-Z])")
 _SQL = re.compile(
     r"^\s*(?:SELECT|INSERT|UPDATE|DELETE|CREATE|DROP|ALTER|WITH|PRAGMA|REPLACE|FROM|WHERE|JOIN"
     r"|LEFT|AND|OR|ORDER|GROUP|CASE|WHEN|VALUES|SET|ON|IN|NOT|EXISTS|UNION|LIMIT)\b"
@@ -419,7 +425,7 @@ _PLACEHOLDER = re.compile(r"\{\w*\}")
 
 def sentence_shaped(text: str) -> bool:
     """Whether a string reads as words for a person rather than as code, SQL or a path."""
-    words = _PLACEHOLDER.sub(" ", text)
+    words = _PROSE_MARKS.sub(" ", _PLACEHOLDER.sub(" ", text))
     return bool(_SENTENCE.match(words)) and not _CODE.search(words) and not _SQL.match(words)
 
 
@@ -452,7 +458,7 @@ def word_shaped(text: str) -> bool:
 
     The test for a piece of a History line, which is often a single word; see `LINE_CALLS`.
     """
-    words = _PLACEHOLDER.sub(" ", text)
+    words = _PROSE_MARKS.sub(" ", _PLACEHOLDER.sub(" ", text))
     return bool(_A_LETTER.search(words)) and not _CODE.search(words) and not _SQL.match(words)
 
 
@@ -558,13 +564,24 @@ def _target_name(target: ast.expr) -> str | None:
     return None
 
 
+def _not_copy_constants(tree: ast.Module, where: str) -> set[int]:
+    """Every node of an assignment `NOT_COPY_CONSTANTS` names, so no rule reads it."""
+    found: set[int] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Assign | ast.AnnAssign):
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+            if any(f"{where}:{_target_name(one)}" in NOT_COPY_CONSTANTS for one in targets):
+                found.update(id(inner) for inner in ast.walk(node))
+    return found
+
+
 def copy_in(source: str, where: str) -> list[Copy]:
     """Every piece of copy in one Python module. `where` is its path from the repository root."""
     try:
         tree = ast.parse(source)
     except SyntaxError:  # pragma: no cover - ruff would have failed first
         return []
-    skip = _docstrings(tree) | _log_subtrees(tree)
+    skip = _docstrings(tree) | _log_subtrees(tree) | _not_copy_constants(tree, where)
     seen: set[tuple[int, str]] = set()
     found: list[Copy] = []
 
@@ -610,8 +627,6 @@ def copy_in(source: str, where: str) -> list[Copy]:
             for target in targets:
                 name = _target_name(target)
                 if name is None:
-                    continue
-                if f"{where}:{name}" in NOT_COPY_CONSTANTS:
                     continue
                 if name in COPY_NAMES or name.lstrip("_").isupper():
                     # A table's KEYS are what it is looked up by, never what it says: the stale

@@ -1,0 +1,9 @@
+# Written by a build, a pack or a coverage run; formatting an artifact is not a check.
+dist/
+release/
+coverage/
+node_modules/
+package-lock.json
+
+# The addon's build output.
+native/drag/build/

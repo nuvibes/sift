@@ -157,3 +157,5 @@ class SongsMerged(Wire):
     into_name: str
     from_names: list[str]
     files: int = 0
+    #: The task carrying out a large merge, begun and not yet done; None when it is done.
+    job_id: str | None = None

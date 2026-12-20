@@ -26,7 +26,7 @@ from sift.kernel.access import Role
 from sift.kernel.config import get_settings
 from sift.kernel.http import CSRF_HEADER_NAME, SESSION_COOKIE_NAME
 from sift.kernel.jobs import WorkerPool
-from sift.kernel.wiring import part_of_app, provide
+from sift.kernel.wiring import DATABASE, part_of_app, provide
 from sift.main import create_app
 from sift.slices.backup import sizes
 from sift.slices.backup.libraries import (
@@ -123,6 +123,18 @@ def test_making_a_library_is_accepted_as_a_switch_arranged_and_names_it(
     assert supervisor.asked == 1
 
 
+def test_a_library_is_made_in_the_folder_chosen_for_it(app: TestClient, tmp_path: Path) -> None:
+    place = tmp_path / "Chosen"
+    place.mkdir()
+    answer = app.post(LIBS, json={"name": "Kept", "folder": str(place)})
+
+    assert answer.status_code == 202
+    assert (place / "Kept" / "data").is_dir()
+    refused = app.post(LIBS, json={"name": "Other", "folder": str(tmp_path / "nowhere")})
+    assert refused.status_code == 422
+    assert "computer running Sift" in refused.json()["detail"]
+
+
 def test_each_refusal_reaches_the_page_with_its_own_status(app: TestClient) -> None:
     """A name that is not one folder name is the request's fault (422); an id on no list is a 404;
     a name already taken is a fact about now (409)."""
@@ -142,8 +154,29 @@ def test_opening_the_running_library_is_accepted_and_switches_nothing(
     answer = app.post(f"{LIBS}/open", json={"library": running})
 
     assert answer.status_code == 202
-    assert answer.json() == {"switching": False, "library": running}
+    assert answer.json() == {"switching": False, "library": running, "checking": False}
     assert supervisor.asked == 0
+
+
+def test_opening_an_older_library_says_its_start_checks_it_first(
+    app: TestClient, supervisor: Supervisor
+) -> None:
+    from sift.kernel.db_library import adopt_database
+    from sift.slices.backup.tests.test_libraries import wind_back
+
+    app.post(LIBS, json={"name": "Work"})
+    work = {one["name"]: one["id"] for one in app.get(LIBS).json()["libraries"]}["Work"]
+    assert app.post(f"{LIBS}/open", json={"library": work}).json()["checking"] is False
+    service = part_of_app(app.app, LIBRARIES)  # type: ignore[arg-type]
+    earlier = service.folder / "Earlier" / "data"
+    earlier.mkdir(parents=True)
+    wind_back(adopt_database(part_of_app(app.app, DATABASE).path, earlier))  # type: ignore[arg-type]
+    older = library_id(earlier)
+
+    answer = app.post(f"{LIBS}/open", json={"library": older, "upgrade": True})
+
+    assert answer.status_code == 202
+    assert answer.json() == {"switching": True, "library": older, "checking": True}
 
 
 def _opened_lines(app: TestClient) -> list[str]:

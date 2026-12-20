@@ -3,8 +3,6 @@
 
 from __future__ import annotations
 
-from typing import Literal
-
 from pydantic import Field
 
 from sift.kernel.access import ConcealerType, Effect, ObjectType
@@ -62,66 +60,6 @@ class ShareableUserResponse(Wire):
     id: str
     username: str
     role: str
-
-
-class ReachThrough(Wire):
-    """One decision behind a user's answer, reshaped from the panel's rows so the two agree."""
-
-    kind: ObjectType
-    id: str | None
-    name: str | None
-    how: Literal["shared", "restricted", "inherited"]
-    decides: bool
-
-
-class ReachUser(Wire):
-    """One user, whether they can see the subject, and what puts them there."""
-
-    id: str
-    name: str
-    role: str
-    disabled: bool
-    sees: bool
-    through: list[ReachThrough]
-
-
-class OutsideReach(Wire):
-    """The two ways something about a thing can leave this device, and where each stands."""
-
-    enrich_refused_here: bool
-    enrich_refused: bool
-    enriched_at: int | None = None
-    enriched_by: str | None = None
-    swap_refused_here: bool
-    swap_refused: bool
-
-
-class ReachReport(Wire):
-    """Who can see one thing, and through what; hides are the caller's own and false while shut."""
-
-    subject_type: ObjectType
-    subject_id: str | None
-    hidden: bool
-    concealed: bool
-    users: list[ReachUser]
-    outside: OutsideReach | None = None
-
-
-class ReachReasonResponse(Wire):
-    """One reason a page of an entity's files is reachable, and how many of them it explains."""
-
-    kind: ObjectType
-    id: str | None = _ObjectId
-    name: str | None = None
-    files: int
-
-
-class ReachThroughReport(Wire):
-    """Why one user can see one entity when nothing was said about the entity itself."""
-
-    reasons: list[ReachReasonResponse]
-    files: int
-    complete: bool
 
 
 class GrantedKind(Wire):

@@ -18,7 +18,7 @@ const FIRST_ICON_USES = {
 	hub: {
 		what: 'A network of Sites',
 		where:
-			'Beside a Site name on its card and its page, when other Sites are part of it; the Network facet on the Sites wall and on the Files wall, and its chip; and the Share and Hidden dialogs, where a decision on a network reaches the Sites within.'
+			'Beside a Site name on its card and its page, when other Sites are part of it. Also the Network facet and its chip on the Sites and Files walls, and the Share and Hidden dialogs.'
 	},
 	find_in_page: {
 		what: 'Read what is in it',
@@ -28,12 +28,12 @@ const FIRST_ICON_USES = {
 	screenshot_region: {
 		what: 'Screenshot',
 		where:
-			'The player drawer, on a video and on a picture. In the desktop app it opens a menu: this frame, the player, or the whole window. It is copied to the clipboard, or saved to a folder, as Settings > Playback > Screenshots says.'
+			"The player drawer, on a video and on a picture. In the desktop app it opens a menu that offers this frame, the player, or the whole window. It's copied to the clipboard, or saved to a folder, as Settings > Playback > Screenshots says."
 	},
 	person_remove: {
 		what: 'Remove a name from a face',
 		where:
-			'Under Who is in this and on the faces of a person under Organize > Faces: the face stays, and only the name comes off it.'
+			'Under Who is in this, and on the faces of a person under Organize > Faces. The face stays, and only the name comes off it.'
 	},
 	face_left: {
 		what: 'Turned away from the camera',
@@ -52,7 +52,7 @@ const FIRST_ICON_USES = {
 	person_alert: {
 		what: "A name already on a file, and the face in it doesn't agree.",
 		where:
-			'The Disagreements tab under Organize > Faces, and its card on the board. The plain figure beside it means a person; this one means a question about one.'
+			'The Disagreements tab under Organize > Faces, and its card on the board. The plain figure beside it means a person. This one means a question about one.'
 	},
 	view_column: {
 		what: 'Names flowed down a column and then across, rather than one per line.',
@@ -88,7 +88,7 @@ const FIRST_ICON_USES = {
 	do_not_disturb_on: {
 		what: 'Blocked: stopped, waiting for a person rather than for Sift.',
 		where:
-			"A job's badge on the Jobs list, wherever a job cannot go on by itself; Don't swap in a menu; and in swap mode, the mark on a card or a tile that will not go."
+			"On Activity, the badge of a task that can't go on by itself. Also Don't swap in a menu, and in swap mode, the mark on a card or tile that won't go."
 	},
 	chronic: {
 		what: 'Waiting for cookies: time passing while a Site asks who is asking.',
@@ -114,7 +114,7 @@ const FIRST_ICON_USES = {
 		where: "A download's badge on the queue, on a link that turned out to be a repeat."
 	},
 	photo_library: {
-		what: 'A Photo Set: the pictures imported together from one shoot.',
+		what: 'A Photo Set: pictures that belong together, like one ZIP file or one folder.',
 		where:
 			'The rail, the Photo Sets wall and the tab for them on every entity page. Also the Photo Sets column of the filter panel, and the Has a cover photo column on the walls of things.'
 	},
@@ -126,7 +126,7 @@ const FIRST_ICON_USES = {
 	settings_remote: {
 		what: 'Remote: drive what is playing at the desk from a phone',
 		where:
-			"The title of the Remote's screen, which lists the signed-in person's open players and Theater walls with the controls for each; and, in the accent, over the Filter on Theater's bar while a phone is driving that wall."
+			"The title of the Remote's screen, which lists your open players and Theater walls with the controls for each. In the accent, it sits over the Filter on Theater's bar while a phone drives that wall."
 	},
 	connected_tv: {
 		what: "A Theater wall sent between two of a person's devices, as older History lines record it",
@@ -232,15 +232,10 @@ const FIRST_ICON_USES = {
 		where:
 			"The mark on the Enriched by facet's stash-box row. A stash-box's answer was applied to the file, or it put a person or a tag on it. Also the heading of the Created by column on every wall."
 	},
-	person_search: {
-		what: 'Look for faces again',
-		where:
-			"Drawn nowhere. A file's three-dot menu reaches this act as Faces under Run task, Identify now, which wears the stage's glyph. Kept until the icon font is cut again."
-	},
 	familiar_face_and_zone: {
 		what: 'Enriched by Sift, from a face',
 		where:
-			"The mark on the Enriched by facet's faces row. Sift matched a face on the file, or proposed one and somebody agreed. Also the one mark at the foot of a face Sift named on its own, on one person's wall under Organize > Faces, and History's mark for what Sift learned from a face."
+			"The mark on the Enriched by facet's faces row, shown when Sift matched a face on the file, or proposed one and you agreed. It also marks a face Sift named for you on a person's wall under Organize > Faces. On History, it marks what Sift learned from a face."
 	},
 	folder_supervised: {
 		what: 'Enriched by Sift, from a folder name',
@@ -255,7 +250,7 @@ const FIRST_ICON_USES = {
 	position_bottom_right: {
 		what: 'Enriched by Sift, from a watermark on the picture',
 		where:
-			"The mark on the Enriched by facet's watermark row, on Settings > Watermarks, and on the History line of a file this pass read. Sift read the site's own address printed on the frame \u2014 in the bottom-right corner the glyph draws, or the band along the foot \u2014 and filed the file under that site. It says where the COPY came from \u2014 never who is in it."
+			"The mark on the Enriched by facet's watermark row, on Settings > Watermarks, and on the History line of a file this task read. Sift read the Site's address printed on the frame and filed the file under that Site. The address sits in the bottom-right corner the glyph draws, or in a band along the foot. It says where the COPY came from \u2014 never who is in it."
 	},
 	document_scanner: {
 		what: "Enriched by Sift, from the file's own name",
@@ -284,7 +279,7 @@ const FIRST_ICON_USES = {
 	energy_savings_leaf: {
 		what: 'Using less of the computer running Sift',
 		where:
-			"The sidebar's leaf, above the rule, in green: background work using a share of the computer running Sift, a quarter unless you chose otherwise, because it's in use. Pressed, it becomes the bolt; on a phone, the same row heads More."
+			"The sidebar's leaf, in green above the rule. It shows that the computer running Sift is in use, so background work takes a share of it. The share is a quarter unless you chose otherwise. Pressed, it becomes the bolt. On a phone, the same row heads More."
 	},
 	block: {
 		what: 'Turn off',
@@ -449,7 +444,7 @@ const FIRST_ICON_USES = {
 	keep: {
 		what: 'Pinned to the top of its wall',
 		where:
-			'The pin, on a person, a Site, a collection, a tag or a Photo Set. It says WHERE a row sits; the heart beside it says what you think of it.'
+			'The pin, on a person, a Site, a collection, a tag or a Photo Set. It says WHERE a row sits. The heart beside it says what you think of it.'
 	},
 	keep_off: {
 		what: 'Unpin',
@@ -464,7 +459,7 @@ const FIRST_ICON_USES = {
 	draft: {
 		what: 'What Sift wrote down about what it did',
 		where:
-			'The Settings section for the log. It does not count files: `article` is the one glyph for a file, app wide, so the folder label and the entity tabs say it the same way. This one is the BLANK sheet, which is a log nobody has opened rather than a document.'
+			"The Settings section for the log. It doesn't count files. The article glyph is the one for a file, app wide. The folder label and the entity tabs use that one too. This one is the BLANK sheet: a log nobody has opened, not a document."
 	},
 	folder: {
 		what: 'A folder on disk',
@@ -516,7 +511,7 @@ const FIRST_ICON_USES = {
 	publish: {
 		what: 'Send a copy out of Sift',
 		where:
-			'Every Export button, such as the Export of a pack of faces under Settings > Faces. An arrow leaving the tray: what is exported is taken somewhere else, where a disk says it is kept here.'
+			"Every Export button, such as the Export of a pack of faces under Settings > Faces. An arrow leaving the tray: what is exported is taken somewhere else, where a disk says it's kept here."
 	},
 	bookmark_stacks: {
 		what: 'The filters you have kept',

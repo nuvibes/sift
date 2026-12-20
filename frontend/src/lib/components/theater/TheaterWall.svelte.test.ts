@@ -16,7 +16,8 @@ vi.mock('$lib/api/client', () => ({
 	isMissing: (error: unknown) => (error as { status?: number } | null)?.status === 404
 }));
 
-import TheaterWall, { between } from './TheaterWall.svelte';
+import TheaterWall from './TheaterWall.svelte';
+import { between } from '$lib/components/player/motion';
 import { bezier } from '$lib/shell/motion.svelte';
 import { Wall } from '$lib/theater/wall.svelte';
 import { LAYOUTS, MOST_CELLS } from '$lib/theater/layouts';
@@ -504,4 +505,14 @@ describe('where the wall puts what it cannot use', () => {
 		expect(declared.length).toBeGreaterThan(0);
 		expect(new Set(declared)).toEqual(new Set(['center']));
 	});
+});
+
+/* The Audio player standing at an end of the bar is the bar's company: a hand resting on it, or the
+   keyboard in it, holds the wall's chrome up as the bar itself does. */
+it('counts the Audio player beside the bar as one of the bars', () => {
+	const source = readFileSync(
+		join(dirname(fileURLToPath(import.meta.url)), 'TheaterWall.svelte'),
+		'utf8'
+	);
+	expect(source).toMatch(/const BARS = '[^']*\[data-beside-bar\][^']*';/);
 });

@@ -7,7 +7,7 @@ import contextlib
 
 from fastapi import FastAPI
 
-from sift.kernel import mp4, wiring
+from sift.kernel import wiring
 from sift.kernel.front_door import PUBLIC_ADDRESS_KEY
 from sift.kernel.jobs import JobQueue, JobSwitchedOff
 from sift.kernel.jobs.clock import TaskClock
@@ -17,20 +17,13 @@ from sift.kernel.wiring import provide
 from sift.slices import (
     faces,
     library_roots,
-    media_jobs,
-    performance,
     semantic,
     settings_hub,
     suggestions,
     tasks,
 )
-from sift.wiring.built import Storage, Understanding
+from sift.wiring.built import Understanding
 from sift.wiring.sign_in import open_front_door
-
-_REPAIRS_AT_ONCE = 1000
-
-#: A read of the library without a bound is refused as a sweep; this is past any real count.
-_EVERY_FILE = 1_000_000
 
 
 class _Reactions:
@@ -39,14 +32,12 @@ class _Reactions:
     def __init__(
         self,
         app: FastAPI,
-        store: Storage,
         queue: JobQueue,
         hub: settings_hub.SettingsService,
         understanding: Understanding,
         task_clock: TaskClock,
     ) -> None:
         self.app = app
-        self.store = store
         self.queue = queue
         self.hub = hub
         self.understanding = understanding
@@ -57,7 +48,6 @@ class _Reactions:
             await open_front_door(self.app, self.hub)
         await self._features(changed)
         await self._schedules(changed)
-        await self._repair(changed)
 
     async def _features(self, changed: set[str]) -> None:
         hub, queue, understanding = self.hub, self.queue, self.understanding
@@ -84,8 +74,7 @@ class _Reactions:
 
     async def _schedules(self, changed: set[str]) -> None:
         queue, task_clock = self.queue, self.task_clock
-        # Off stops making repaired copies and deletes none; every timed task is placed again on a
-        # change.
+        # Every timed task is placed again on a change.
         expanded = set(changed)
         for key in changed:
             retired = get_retired(key)
@@ -102,26 +91,9 @@ class _Reactions:
         else:
             await task_clock.reschedule_reading(expanded)
 
-    async def _repair(self, changed: set[str]) -> None:
-        hub, queue, store = self.hub, self.queue, self.store
-        if performance.REPAIR_PLAYBACK_KEY in changed and await hub.get_app(
-            performance.REPAIR_PLAYBACK_KEY
-        ):
-            # Turning it on asks for every file whose copy is missing: nothing else revisits a
-            # measured file.
-            waiting = await store.content.needing_remux(mp4.NEEDS_REPAIR_BYTES, _EVERY_FILE)
-            with contextlib.suppress(JobSwitchedOff):
-                for start in range(0, len(waiting), _REPAIRS_AT_ONCE):
-                    await queue.enqueue_many(
-                        media_jobs.REMUX,
-                        [{"asset_id": one} for one in waiting[start : start + _REPAIRS_AT_ONCE]],
-                        dedupe=True,
-                    )
-
 
 def build_settings_reactions(
     app: FastAPI,
-    store: Storage,
     queue: JobQueue,
     hub: settings_hub.SettingsService,
     watcher: library_roots.LibraryWatcher,
@@ -133,5 +105,5 @@ def build_settings_reactions(
     provide(
         app,
         wiring.ON_SETTINGS_CHANGED,
-        _Reactions(app, store, queue, hub, understanding, task_clock),
+        _Reactions(app, queue, hub, understanding, task_clock),
     )

@@ -101,14 +101,15 @@ class Reading:
 
 
 class Machine(Protocol):
-    """The self-test, as the Build needs it: whether this machine has been measured, and measure it.
+    """The self-test, as the Build needs it: whether it has its answer for this machine, and ask.
 
     Every read a Build makes is shaped by two rates only the self-test measures (how fast this
     machine decodes and what a seek costs it), so a Build on a machine never measured waits for the
     benchmark rather than guessing from the core count.
     """
 
-    async def measured(self) -> bool: ...
+    async def answered(self) -> bool:
+        """Measured, or failed for a reason the library's folders as they stand would give again."""
 
     async def measure(self) -> None:
         """Ask for the benchmark; it is queued, and the Build queues itself behind it."""
@@ -138,7 +139,7 @@ class AlreadyMeasured:
     """A machine that needs no measuring. What a registry has until the composition root hands it
     the real self-test, and what a test that is not about measuring gets."""
 
-    async def measured(self) -> bool:
+    async def answered(self) -> bool:
         return True
 
     async def measure(self) -> None:
@@ -246,7 +247,13 @@ async def lacking_on_page(
         # A file the product has already said it cannot make this for is not lacking it: the
         # same exclusion the count makes, taken out of the page here.
         given_up = await content.verdicted_among(key, asset_ids)
-        for asset_id in sorted(await product.lacking_among(asset_ids)):
+        lacking = await product.lacking_among(asset_ids)
+        # Nor is a file only in folders refusing its work, as the count narrows by `within`; a
+        # page walked for another product would otherwise make this one there too.
+        within = await registry.within(product)
+        if within is not None:
+            lacking &= await content.true_among(Lack("1", within=within), sorted(lacking))
+        for asset_id in sorted(lacking):
             if asset_id not in given_up:
                 found.add(asset_id, key)
     return found
@@ -260,12 +267,16 @@ async def unfinished_among(
     wanted: Callable[[str, str], Awaitable[bool]],
 ) -> set[str]:
     """Which of these files still lack something the library makes for arriving files: a product
-    switched on and ready, that the import policy wants for the file (`wanted(job_type, asset_id)`)
-    and has not given up on. The rest are finished, as far as making things goes."""
+    ready, that the import policy wants for the file (`wanted(job_type, asset_id)`) and has not
+    given up on. The rest are finished, as far as making things goes.
+
+    The policy is asked per file, so a folder that turns a product on is waited for even when the
+    library's switch is off; a product no job governs is waited for while that switch is on."""
     keys = [
         product.key
         for product in registry
-        if await product.switched_on() and await product.lack() is not None
+        if await product.lack() is not None
+        and (product.governed_by is not None or await product.switched_on())
     ]
     lacking = await lacking_on_page(registry, keys, asset_ids, content)
     unfinished: set[str] = set()

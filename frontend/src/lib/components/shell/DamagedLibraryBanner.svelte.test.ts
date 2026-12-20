@@ -65,7 +65,9 @@ describe('a library whose database is damaged', () => {
 		});
 		const shown = await draw();
 		const said = (shown.textContent ?? '').replace(/\s+/g, ' ');
-		expect(said).toContain('Repairing the library: rebuilding it. About 25 minutes left.');
+		expect(said).toContain(
+			"Repairing the library: rebuilding it, about 25 minutes left. Sift saves nothing until it's done."
+		);
 	});
 
 	it('says no time left while the repair has none to give', async () => {

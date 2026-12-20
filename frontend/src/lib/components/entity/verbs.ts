@@ -23,8 +23,6 @@ export interface EntityVerbHandlers {
 	pin?: (ids: string[], pinned: boolean) => void;
 	rate?: (ids: string[], rating: number | null) => void;
 	share?: (ids: string[]) => void;
-	/** One at a time: forty things have forty answers to who can see them. */
-	visibility?: (ids: string[]) => void;
 	/**
 	 * Auto-enrich. Safe over a selection: only a single exact match is written, anything else waits
 	 * under Organize. Absent where no stash-box knows the kind, as for a collection.
@@ -34,6 +32,8 @@ export interface EntityVerbHandlers {
 	lookUp?: (ids: string[]) => void;
 	/** Takes the target state, as `pin` does. */
 	keepLocal?: (ids: string[], kept: boolean) => void;
+	/** Takes the target state; absent where swaps are never told about the kind. */
+	keepFromSwaps?: (ids: string[], kept: boolean) => void;
 	hide?: (ids: string[], hide: boolean) => void;
 	/** One row folds into somebody picked next; several fold into one of themselves. */
 	merge?: (ids: string[]) => void;
@@ -71,6 +71,8 @@ interface EntityVerbsContext {
 	 * same as `keptLocal` for an entity; its own field because the file menu is handed two answers.
 	 */
 	enrichRefused?: boolean;
+	/** Whether everything is ALREADY kept out of swaps; mixed counts as not. */
+	keptFromSwaps?: boolean;
 	/** Why, in the words the row says under itself. See `Verb.why`. */
 	enrichWhy?: string;
 	/** When this was last enriched, already worded; handed over only for one row. */
@@ -255,10 +257,29 @@ function enrichVerbs(context: EntityVerbsContext): Verb[] {
 			run: (ids) => keeping(ids, !keptLocal)
 		});
 	}
-	return verbs;
+	return [...verbs, ...swapStanding(context)];
 }
 
-/** Share, and Visibility beside it: who can reach this one, however that was arranged. */
+/** "Don't swap", and its way back, for an admin where swaps are told about the kind. */
+function swapStanding({
+	isAdmin,
+	handlers,
+	keptFromSwaps: kept = false
+}: EntityVerbsContext): Verb[] {
+	const keepingOut = handlers.keepFromSwaps;
+	if (!isAdmin || !keepingOut) return [];
+	return [
+		{
+			id: 'keep-from-swaps',
+			label: kept ? 'Allow swapping' : "Don't swap",
+			icon: kept ? 'swap_horiz' : 'do_not_disturb_on',
+			group: 'enrich',
+			run: (ids) => keepingOut(ids, !kept)
+		}
+	];
+}
+
+/** Share: who may see this one. */
 function shareVerbs({ isAdmin, handlers }: EntityVerbsContext): Verb[] {
 	const verbs: Verb[] = [];
 	if (isAdmin && handlers.share) {
@@ -269,17 +290,6 @@ function shareVerbs({ isAdmin, handlers }: EntityVerbsContext): Verb[] {
 			filled: true,
 			group: 'share',
 			run: handlers.share
-		});
-	}
-
-	if (isAdmin && handlers.visibility) {
-		verbs.push({
-			id: 'visibility',
-			label: 'Visibility',
-			icon: 'policy',
-			group: 'share',
-			singleOnly: true,
-			run: handlers.visibility
 		});
 	}
 	return verbs;

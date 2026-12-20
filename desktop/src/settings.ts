@@ -6,6 +6,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 
 import { defaultDataLocations, settingsFile, type DataLocations } from './paths';
+import { isAllowedShare, type AllowedShare } from './shareask';
 
 export type Mode = 'standalone' | 'client';
 
@@ -44,6 +45,8 @@ export interface DesktopSettings {
 	/** Whether somebody chose to keep it off, which ends the reminders until it is next turned off
 	 *  from Sift. */
 	signingKeptOff: boolean;
+	/** The network shares each saved server may send this computer to, as somebody allowed. */
+	allowedShares: AllowedShare[];
 }
 
 /** One library this copy has opened. */
@@ -65,7 +68,8 @@ export function fresh(): DesktopSettings {
 		keepRunningWhenClosed: true,
 		libraries: [],
 		signingOffFromSift: false,
-		signingKeptOff: false
+		signingKeptOff: false,
+		allowedShares: []
 	};
 }
 
@@ -104,6 +108,9 @@ export function load(): DesktopSettings {
 			libraries: Array.isArray(parsed.libraries) ? parsed.libraries.filter(isLibrary) : [],
 			signingOffFromSift: parsed.signingOffFromSift === true,
 			signingKeptOff: parsed.signingKeptOff === true,
+			allowedShares: Array.isArray(parsed.allowedShares)
+				? parsed.allowedShares.filter(isAllowedShare)
+				: [],
 			version: 1
 		};
 	} catch {

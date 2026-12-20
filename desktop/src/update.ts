@@ -10,6 +10,15 @@ import { closed } from './transfer';
 /* Sift's release-signing key, written out here rather than fetched. */
 export const PUBLIC_KEY_BASE64 = 'RWQm+3AM2DtyzCk6rdK/3lnoHwbSpaaIvkUnzyyx5eioE8OlcHsjM1RP';
 
+/* A second key a release may be signed with, shipped before it is needed so a lost or stolen
+ * first key does not strand every installed copy. None until one is made. */
+export const SECOND_PUBLIC_KEY_BASE64: string | null = null;
+
+/** The keys a release may be signed with. */
+export function trustedKeys(second: string | null = SECOND_PUBLIC_KEY_BASE64): readonly string[] {
+	return second === null ? [PUBLIC_KEY_BASE64] : [PUBLIC_KEY_BASE64, second];
+}
+
 /* Where releases are published: THE one address, for the shell and for the backend it starts,
  * which is handed it (see backend.ts) rather than keeping a copy that could disagree. */
 export const DEFAULT_FEED_URL = 'https://api.github.com/repos/nuvibes/sift/releases/latest';
@@ -63,13 +72,13 @@ function publicKey(keyBase64: string): ReturnType<typeof createPublicKey> {
 	});
 }
 
-/** Whether `signature` really is this key's signature over `content`. */
+/** Whether `signature` really is a signature over `content` by one of these keys. */
 export function signatureIsGood(
 	content: Buffer,
 	signature: string,
-	/* The key, defaulting to Sift's own. The parameter exists so a test can prove the PARSING
+	/* The keys, defaulting to Sift's own. The parameter exists so a test can prove the PARSING
 	 * with a key it made itself. */
-	keyBase64: string = PUBLIC_KEY_BASE64
+	keys: string | readonly string[] = trustedKeys()
 ): boolean {
 	const lines = signature.split('\n').filter((line) => line.trim() !== '');
 	const encoded = lines[1];
@@ -78,16 +87,18 @@ export function signatureIsGood(
 	if (raw.length !== 74) return false;
 	/* 0x45 0x64 is "Ed": the untrusted-comment form that signs the file itself. */
 	if (raw[0] !== 0x45 || raw[1] !== 0x64) return false;
-	/* The key id has to be THIS key's, or a signature by some other minisign key would be tested
+	/* The key id has to be the key's own, or a signature by some other minisign key would be tested
 	 * against ours and simply fail, which is the same answer for a different reason, and worth
 	 * telling apart when reading a log. */
-	const keyId = Buffer.from(keyBase64, 'base64').subarray(2, 10);
-	if (!raw.subarray(2, 10).equals(keyId)) return false;
-	try {
-		return verifySignature(null, content, publicKey(keyBase64), raw.subarray(10));
-	} catch {
-		return false;
-	}
+	return (typeof keys === 'string' ? [keys] : keys).some((keyBase64) => {
+		const keyId = Buffer.from(keyBase64, 'base64').subarray(2, 10);
+		if (!raw.subarray(2, 10).equals(keyId)) return false;
+		try {
+			return verifySignature(null, content, publicKey(keyBase64), raw.subarray(10));
+		} catch {
+			return false;
+		}
+	});
 }
 
 const VERSION_SHAPE = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$/;
@@ -235,7 +246,7 @@ export async function applyUpdate(
 	 * same reason: the private half of the real key is deliberately not on any machine that
 	 * builds, so a test that could not supply its own could only prove the parts before the
 	 * signature. */
-	keyBase64: string = PUBLIC_KEY_BASE64,
+	keyBase64: string | readonly string[] = trustedKeys(),
 	hooks: LaunchHooks = {}
 ): Promise<UpdateOutcome> {
 	const raw = await read(feedUrl, MAX_FEED_BYTES);

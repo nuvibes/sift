@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The Filter panel's counts of people and folder names per kind of file, so a column under one
 kind (Theater's people, Photos' folders) reads the kind's stored rows rather than every file of it;
-and of each file's type and Site, whole and per kind of file (`BY_FILE`).
+of each file's type and Site, whole and per kind of file (`BY_FILE`); and of its video codec,
+resolution and size, whole and per kind (`BY_MEASURE`).
 
 Kept by the same triggers and fold as every other count. A library that had none is filled after
 start-up, a page of files per write in the order of their ids: the counts hold every file up to
@@ -125,6 +126,79 @@ _FILE_SOURCES = {
 #: The second set's names, in the order the kernel's list carries them.
 BY_FILE_KINDS = tuple(_FILE_SOURCES)
 
+
+def resolution_band(width: str, height: str) -> str:
+    """The `resolution` column's band of a file, by its shorter side; NULL when never measured."""
+    side = f"MIN({width}, {height})"
+    return (
+        f"CASE WHEN {side} IS NULL THEN NULL"
+        f" WHEN {side} >= 4320 THEN '8k'"
+        f" WHEN {side} >= 2160 THEN '4k'"
+        f" WHEN {side} >= 1440 THEN '1440p'"
+        f" WHEN {side} >= 1080 THEN '1080p'"
+        f" WHEN {side} >= 720 THEN '720p'"
+        f" WHEN {side} >= 480 THEN '480p'"
+        " ELSE '360p' END"
+    )
+
+
+def size_band(size: str) -> str:
+    """The `size` column's band of a file: binary, as `size:` scales by 1024; full digits, as a
+    digit separator parses only on newer SQLite than Sift runs on."""
+    return (
+        f"CASE WHEN {size} IS NULL THEN NULL"
+        f" WHEN {size} < 1048576 THEN '0..<1mb'"
+        f" WHEN {size} < 10485760 THEN '1mb..<10mb'"
+        f" WHEN {size} < 104857600 THEN '10mb..<100mb'"
+        f" WHEN {size} < 1073741824 THEN '100mb..<1gb'"
+        f" WHEN {size} < 5368709120 THEN '1gb..<5gb'"
+        " ELSE '5gb+' END"
+    )
+
+
+# A file's measures, whole and per kind of file, as the columns read them: a codec lowered and
+# never empty, a band never NULL.
+_MEASURE_SOURCES = {
+    "vcodec": (
+        "(SELECT mv.id AS asset_id, LOWER(mv.vcodec) AS vcodec FROM assets mv<<KEPT>>"
+        " WHERE mv.vcodec <> '')",
+        "mv.id",
+    ),
+    "resolution": (
+        "(SELECT mr.id AS asset_id, "  # noqa: S608 (constant bands)
+        + resolution_band("mr.width", "mr.height")
+        + " AS resolution FROM assets mr<<KEPT>> WHERE MIN(mr.width, mr.height) IS NOT NULL)",
+        "mr.id",
+    ),
+    "size": (
+        "(SELECT mz.id AS asset_id, "  # noqa: S608
+        + size_band("mz.size_bytes")
+        + " AS size FROM assets mz<<KEPT>> WHERE mz.size_bytes IS NOT NULL)",
+        "mz.id",
+    ),
+    "media_vcodec": (
+        "(SELECT mkv.id AS asset_id, mkv.media_type || '/' || LOWER(mkv.vcodec) AS media_vcodec"
+        " FROM assets mkv<<KEPT>> WHERE mkv.vcodec <> '')",
+        "mkv.id",
+    ),
+    "media_resolution": (
+        "(SELECT mkr.id AS asset_id, mkr.media_type || '/' || "  # noqa: S608
+        + resolution_band("mkr.width", "mkr.height")
+        + " AS media_resolution FROM assets mkr<<KEPT>>"
+        " WHERE MIN(mkr.width, mkr.height) IS NOT NULL)",
+        "mkr.id",
+    ),
+    "media_size": (
+        "(SELECT mkz.id AS asset_id, mkz.media_type || '/' || "  # noqa: S608
+        + size_band("mkz.size_bytes")
+        + " AS media_size FROM assets mkz<<KEPT>> WHERE mkz.size_bytes IS NOT NULL)",
+        "mkz.id",
+    ),
+}
+
+#: The third set's names, in the order the kernel's list carries them.
+BY_MEASURE_KINDS = tuple(_MEASURE_SOURCES)
+
 # The kinds counted per file, not per row: a file reaches one Site through two usernames.
 _ONCE_A_FILE = (
     frozenset({"media_place", "media_has_people", "filed_site", "media_site", "media_has_sites"})
@@ -148,6 +222,12 @@ _KEPT_ON: dict[str, tuple[str, str, tuple[tuple[str, ...], ...]]] = {
     "media_filetype": ("assets", "UPDATE OF media_type, container", _FILE_KEYS),
     "media_site": ("asset_usernames", "UPDATE", _FILED_KEYS),
     "media_has_sites": ("asset_usernames", "UPDATE", _FILED_KEYS),
+    "vcodec": ("assets", "UPDATE OF vcodec", _FILE_KEYS),
+    "resolution": ("assets", "UPDATE OF width, height", _FILE_KEYS),
+    "size": ("assets", "UPDATE OF size_bytes", _FILE_KEYS),
+    "media_vcodec": ("assets", "UPDATE OF media_type, vcodec", _FILE_KEYS),
+    "media_resolution": ("assets", "UPDATE OF media_type, width, height", _FILE_KEYS),
+    "media_size": ("assets", "UPDATE OF media_type, size_bytes", _FILE_KEYS),
     **visibility_by_thing.KEPT_ON,
 }
 
@@ -174,7 +254,9 @@ BY_MEDIA = Fill("visibility_by_media", _SOURCES)
 BY_FILE = Fill("visibility_by_file", _FILE_SOURCES)
 #: The panel's columns under one Site or person (`visibility_by_thing`).
 BY_THING = Fill("visibility_by_thing", visibility_by_thing.SOURCES)
-FILLS = (BY_MEDIA, BY_FILE, BY_THING)
+#: Every file's video codec, resolution and size, whole and per kind.
+BY_MEASURE = Fill("visibility_by_measure", _MEASURE_SOURCES)
+FILLS = (BY_MEDIA, BY_FILE, BY_THING, BY_MEASURE)
 
 CREATE = BY_MEDIA.sql(_CREATE)
 WHOLE = BY_MEDIA.sql(_WHOLE)
@@ -183,6 +265,8 @@ WHOLE_NOW = BY_MEDIA.sql(_WHOLE_NOW)
 FILE_WHOLE_NOW = BY_FILE.sql(_WHOLE_NOW)
 #: Whether the counts under each Site and person hold every file.
 THING_WHOLE_NOW = BY_THING.sql(_WHOLE_NOW)
+#: Whether the counts of each file's measures hold every file.
+MEASURE_WHOLE_NOW = BY_MEASURE.sql(_WHOLE_NOW)
 
 
 def kinds() -> tuple[Counted, ...]:
@@ -252,7 +336,8 @@ FILL_STATEMENTS = _FILLED[BY_MEDIA.marker]
 
 async def mark_unfilled(connection: Connection, fill: Fill = BY_MEDIA) -> None:
     """A step's first half, safe to run again: the set's marker, at nothing held unless a rebuild
-    already made its counts whole (`BY_MEDIA` version 21, `BY_FILE` 23, `BY_THING` 25)."""
+    already made its counts whole (`BY_MEDIA` version 21, `BY_FILE` 23, `BY_THING` 25,
+    `BY_MEASURE` 31)."""
     await connection.execute(fill.sql(_CREATE))
     await connection.execute(fill.sql(_UNFILLED))
 

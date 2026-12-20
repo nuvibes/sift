@@ -52,7 +52,9 @@ from sift.kernel.db_damage import (
     QuickCheck,
     check_due,
     check_once,
+    is_damage,
 )
+from sift.kernel.db_functions import register_on
 from sift.kernel.db_hooks import (
     _AFTER_COMMIT as _AFTER_COMMIT,
 )
@@ -234,6 +236,7 @@ __all__ = [
     "CHECKPOINT_INTERVAL_SECONDS",
     "DATABASE_FILENAME",
     "DEFAULT_READERS",
+    "FIRST_OPEN_WAIT_SECONDS",
     "IN_MARKER",
     "LIBRARY_SIZED_TABLES",
     "NAMES_KEPT",
@@ -345,6 +348,20 @@ _CHECK_LET_GO_SECONDS = 10.0
 #: Spare read connections beyond the job workers, so an ordinary request never queues behind them.
 READER_HEADROOM = 4
 
+#: How long the first open of a file waits out a disk error, and its pauses between tries. A
+#: busy file is not waited out here: every connection already waits five seconds for a lock.
+FIRST_OPEN_WAIT_SECONDS = 5.0
+_FIRST_OPEN_PAUSE_SECONDS = 0.05
+_FIRST_OPEN_PAUSE_MOST_SECONDS = 1.0
+#: SQLITE_IOERR, the primary code in an extended code's low byte.
+_DISK_ERROR = 10
+
+
+def _gone_in_a_moment(error: sqlite3.Error) -> bool:
+    """Whether an open's error is a disk error that is not damage."""
+    code = getattr(error, "sqlite_errorcode", None)
+    return isinstance(code, int) and code & 0xFF == _DISK_ERROR and not is_damage(error)
+
 
 def readers_for(workers: int) -> int:
     """How many read connections a pool of `workers` job workers needs: more than the workers,
@@ -419,7 +436,7 @@ class Database(InlinePointReads, SchemaAtStart):
         self._closing = False
         keep_readers_in_turn()
         await asyncio.to_thread(self.path.parent.mkdir, parents=True, exist_ok=True)
-        self._writer = await self._open(writer=True)
+        self._writer = await self._first_open()
         self._sweeper = await self._open()
         for _ in range(min(self._readers, DEFAULT_READERS)):
             self._read_pool.put_nowait(await self._open())
@@ -476,6 +493,31 @@ class Database(InlinePointReads, SchemaAtStart):
         its name is absent. Empty before the database is open."""
         return self._extensions
 
+    async def _first_open(self) -> aiosqlite.Connection:
+        """The writer, tried again for `FIRST_OPEN_WAIT_SECONDS` while the file answers a disk
+        error: Windows lets go of a killed process's files in its own time. Anything else, damage
+        above all, is raised at once; past the bound the last error is raised unchanged."""
+        began = time.monotonic()
+        pause = _FIRST_OPEN_PAUSE_SECONDS
+        tries = 0
+        while True:
+            tries += 1
+            try:
+                connection = await self._open(writer=True)
+            except sqlite3.Error as error:
+                if not _gone_in_a_moment(error):
+                    raise
+                if time.monotonic() - began + pause > FIRST_OPEN_WAIT_SECONDS:
+                    log.warning("db.open_gave_up", tries=tries, detail=str(error))
+                    raise
+                await asyncio.sleep(pause)
+                pause = min(pause * 2, _FIRST_OPEN_PAUSE_MOST_SECONDS)
+                continue
+            if tries > 1:
+                waited_ms = round((time.monotonic() - began) * 1000)
+                log.warning("db.open_waited", tries=tries, waited_ms=waited_ms)
+            return connection
+
     async def _open(self, *, writer: bool = False) -> aiosqlite.Connection:
         if writer:
             path = str(self.path)
@@ -505,6 +547,7 @@ class Database(InlinePointReads, SchemaAtStart):
         if cell is not None:
             await connection.set_progress_handler(_step_counter(cell), STEP_EVERY)
         connection.row_factory = aiosqlite.Row
+        await register_on(connection)
         for pragma in PRAGMAS:
             await connection.execute(pragma)
         if writer:

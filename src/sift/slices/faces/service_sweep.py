@@ -94,16 +94,12 @@ class SweepMixin(FaceServiceBase):
         walked = len(page.items)
         if force:
             return [item.asset.id for item in page.items], page.total, walked
-        configured = await self.configuration()
-        settled = await self._store.settled_ids(
-            configured.digest, shape=configured.shape, density=configured.density
-        )
-        # And the files this feature said it cannot look at, or every sweep would retry them.
-        settled |= await self._content.verdicted_among(
-            VerdictProduct.FACES, [item.asset.id for item in page.items]
-        )
-        waiting = [item.asset.id for item in page.items if item.asset.id not in settled]
-        return waiting, page.total, walked
+        ids = [item.asset.id for item in page.items]
+        # Asked of the page alone, never of every file looked at in the library.
+        unsettled = await self.needs_scanning_among(ids)
+        # Less the files this feature said it cannot look at, or every sweep would retry them.
+        unsettled -= await self._content.verdicted_among(VerdictProduct.FACES, ids)
+        return [one for one in ids if one in unsettled], page.total, walked
 
     async def needs_scanning_among(self, asset_ids: Sequence[str]) -> set[str]:
         """Which of these files a pass would look at under the tuning set; none while off."""

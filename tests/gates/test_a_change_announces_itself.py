@@ -229,6 +229,9 @@ ANNOUNCERS = frozenset(
 
 #: Writes of pictures that CANNOT announce, each with the reason, as `path:function`.
 PICTURE_WRITERS_EXCUSED: dict[str, str] = {
+    "kernel/content/identity_derivatives.py:copy_played": (
+        "stamps when a copy was played; the picture is unchanged, so no tile has anything to redraw"
+    ),
     "testing/fixture_library.py:_file_rows": "a test library planned offline, which nothing is drawing",
     "testing/library.py:seed_asset": (
         "a test seed written straight into a database that no running server holds"

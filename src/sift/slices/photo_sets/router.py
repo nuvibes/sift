@@ -60,10 +60,13 @@ from sift.kernel.wire import (
 from sift.kernel.wiring import part_of
 from sift.kernel.workbench import Workbench
 from sift.slices.auth import csrf_protect, current_viewer, require_admin, require_vault_pin
+from sift.slices.photo_sets.by_hand import BY_HAND, SetsByHand
 from sift.slices.photo_sets.models import (
     MAX_PHOTO_SET_NAME,
     CoverWrite,
     FavoriteWrite,
+    FolderLeft,
+    FoldersWrite,
     ItemsWrite,
     NotesWrite,
     PhotoSetList,
@@ -73,6 +76,8 @@ from sift.slices.photo_sets.models import (
     PhotoSetUndone,
     PhotoSetWrite,
     RatingWrite,
+    SetFromFolder,
+    SetsFromFolders,
     TagOnPhotoSet,
     VaultWrite,
 )
@@ -138,12 +143,19 @@ class PhotoSetsNarrowing:
         cover: Annotated[list[str] | None, Query()] = None,
         created: Annotated[list[str] | None, Query()] = None,
         sharing: Annotated[list[str] | None, Query()] = None,
+        # This viewer's own stars and heart, as on the file wall.
+        rating: Annotated[list[str] | None, Query()] = None,
+        fav: Annotated[list[str] | None, Query()] = None,
+        added: Annotated[list[str] | None, Query()] = None,
     ) -> None:
         self.picks: dict[str, list[str] | None] = {
             "tags": tags,
             "cover": cover,
             "created": created,
             "sharing": sharing,
+            "rating": rating,
+            "fav": fav,
+            "added": added,
         }
 
     def of(self, viewer: Viewer) -> EntityNarrowing:
@@ -172,7 +184,7 @@ async def list_photo_sets(
     """One page of the photo sets this viewer may know about; `person`, `tag` or `site` narrow it
     to sets reaching that id, `count` picks the tally, and `from` starts the page at a set."""
     if sort not in ENTITY_SORT_KEYS:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"unknown sort {sort!r}")
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"unknown sort {sort!r}")
     narrowing = related_filter(person=person, tag=tag, site=site, asset=asset)
     rows = narrowed.of(viewer)
     if start is not None:
@@ -235,7 +247,7 @@ async def photo_set_facets(
 ) -> FacetCounts:
     """What the photo sets this wall reaches are made of, along one dimension, with counts."""
     if not entity_askable("photo_set", facet, is_admin=viewer.is_admin, match=match):
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"unknown facet {facet!r}")
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"unknown facet {facet!r}")
     counted = await access.photo_set_facets(
         viewer,
         facet,
@@ -263,6 +275,27 @@ async def create_photo_set(
     """Make an empty set by hand; names need not be unique."""
     photo_set = await service.create(body.name, by_user=viewer.id)
     return PhotoSetSummary(id=photo_set.id, name=photo_set.name, origin=photo_set.origin)
+
+
+@router.post("/photo-sets/from-folders", dependencies=[Depends(csrf_protect)])
+async def create_photo_sets_from_folders(
+    body: FoldersWrite,
+    request: Request,
+    viewer: Annotated[Viewer, Depends(require_admin)],
+) -> SetsFromFolders:
+    """One Photo Set per folder, of the photos directly in it; each folder left is said with why."""
+    makers: SetsByHand = part_of(request, BY_HAND)
+    pressed = await makers.from_folders(viewer, body.folder_ids)
+    return SetsFromFolders(
+        created=[
+            SetFromFolder(id=one.id, name=one.name, folder_id=one.folder_id)
+            for one in pressed.created
+        ],
+        left=[
+            FolderLeft(folder_id=one.folder_id, name=one.name, why=one.why) for one in pressed.left
+        ],
+        receipt=pressed.receipt,
+    )
 
 
 @router.get("/photo-sets/{photo_set_id}")

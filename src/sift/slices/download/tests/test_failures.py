@@ -625,8 +625,8 @@ def test_a_refused_jar_names_the_site_and_the_screen_the_cookies_are_replaced_on
     assert found is not None
     assert found.code == "login-failed"
     assert found.sentence == (
-        "GoFile refused the saved cookies. Export them from your browser again and replace them in "
-        "Settings > Sites and Tunnels > Cookies."
+        "GoFile refused the saved cookies. Export fresh cookies from your browser and replace the old "
+        "ones in Settings > Sites and Tunnels > Cookies."
     )
 
 

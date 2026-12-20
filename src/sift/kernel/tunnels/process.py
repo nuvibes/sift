@@ -81,9 +81,9 @@ class TunnelClientLost(TunnelError):
 
 #: A sentence, not a stack trace, naming the antivirus as the other way the program goes.
 _NO_CLIENT = (
-    "Sift cannot find the tunnel program it runs, so no tunnel can be started. It is shipped with "
-    "Sift, so either the installation is incomplete or your antivirus removed it; installing Sift "
-    "again over the top replaces it."
+    "Sift can't find the tunnel program it runs, so it can't start a tunnel. It ships with Sift, "
+    "so the installation is incomplete or your antivirus removed it, and installing Sift again "
+    "over the top replaces it."
 )
 
 
@@ -249,10 +249,10 @@ def _check_no_listeners(flattened: str, config: str) -> None:
         if heading in _LISTENER_SECTIONS:
             log.warning("tunnel.config_has_listener", section=heading, **_shape_of(config))
             raise TunnelConfigInvalid(
-                f"That file does more than connect (its {heading} section). Sift adds the one "
-                "proxy it needs, which only Sift can reach. Anything else in the file would carry "
-                "other traffic on your network, through the subscription that pays for the tunnel. Use the plain WireGuard configuration from your provider, with "
-                "nothing but its [Interface] and [Peer] sections."
+                f"That file does more than connect (its {heading} section), which would carry other "
+                "traffic on your network through the subscription that pays for the tunnel. Use "
+                "the plain WireGuard configuration from your provider, with nothing but its "
+                "[Interface] and [Peer] sections."
             )
 
 
@@ -262,10 +262,9 @@ def _check_the_keys(config: str) -> None:
         field, value = found.group(1), found.group(2)
         if _MASKED.match(value):
             raise TunnelConfigInvalid(
-                f"The {field} in that file is hidden rather than given \u2014 it reads {value!r}. "
-                "Providers mask the key on their website until you click to reveal it, so text "
-                "copied off the page carries the mask. Download the configuration FILE from your "
-                "provider instead, or reveal the key first and copy it then."
+                f"The {field} in that file is hidden rather than given \u2014 it reads {value!r}, "
+                "as a provider's website masks the key until you reveal it. Download the "
+                "configuration FILE from your provider instead, or reveal the key first and copy it."
             )
         if not _KEY_SHAPE.match(value):
             raise TunnelConfigInvalid(
@@ -316,9 +315,8 @@ async def validate_config(config: str, *, port: int = 9000) -> None:
         said = (result.stderr or result.stdout).decode("utf-8", "replace").strip()
         log.warning("tunnel.config_rejected", detail=said[:400], **_shape_of(config))
         raise TunnelConfigInvalid(
-            "The tunnel client wouldn't read that configuration. It has all the parts it needs, so "
-            "something in it is malformed. Download the file from your provider again, and use it "
-            "exactly as it came."
+            "The tunnel client wouldn't read that configuration, so something in it is malformed. "
+            "Download the file from your provider again, and use it exactly as it came."
         )
 
 
@@ -404,8 +402,8 @@ class TunnelProcess:
             await self.stop_now()
             raise
         raise TunnelError(
-            f"The tunnel {self._spec.name} didn't start. Each time, another program on the computer running Sift "
-            "took one of its ports before the tunnel could use it. Try turning it on again."
+            f"The tunnel {self._spec.name} didn't start, because each time another program on the "
+            "computer running Sift took one of its ports first. Try turning it on again."
         )
 
     async def _start_on(

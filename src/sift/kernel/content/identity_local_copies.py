@@ -10,10 +10,11 @@ import shutil
 import tempfile
 import threading
 import time
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from contextlib import suppress
 from pathlib import Path
 from types import MappingProxyType
+from typing import BinaryIO
 
 from sift.kernel import lanes
 from sift.kernel.archives import PART_SUFFIX
@@ -136,8 +137,7 @@ class LocalCopies(StoreCore):
         folder = Path(await asyncio.to_thread(tempfile.mkdtemp, prefix="spool-", dir=incoming))
         scratch = folder / path.name
         try:
-            async with lanes.reading(path):
-                written = await asyncio.to_thread(_copy_bytes, path, scratch)
+            written = await lanes.read_moving(path, lambda moved: _copy_bytes(path, scratch, moved))
             lanes.note_read(path, written)
             return await self.keep_local_copy(asset_id, scratch)
         finally:
@@ -305,11 +305,23 @@ def _disk_of(folder: Path) -> tuple[int, int]:
     return usage.total, usage.free
 
 
-def _copy_bytes(source: Path, scratch: Path) -> int:
-    """Copy a file's bytes in one sequential pass; how many. Blocking."""
+def _copy_bytes(source: Path, scratch: Path, moved: Callable[[], object]) -> int:
+    """Copy a file's bytes in one pass, telling `moved` of each block; how many. Blocking."""
     with source.open("rb") as reading, scratch.open("wb") as writing:
-        shutil.copyfileobj(reading, writing, 1 << 20)
+        shutil.copyfileobj(_Telling(reading, moved), writing, 1 << 20)
         return writing.tell()
+
+
+class _Telling:
+    """A file being read, saying so before each block is asked for."""
+
+    def __init__(self, reading: BinaryIO, moved: Callable[[], object]) -> None:
+        self._reading = reading
+        self._moved = moved
+
+    def read(self, size: int = -1) -> bytes:
+        self._moved()
+        return self._reading.read(size)
 
 
 def _place_copy(scratch: Path, destination: Path) -> None:

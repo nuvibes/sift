@@ -24,7 +24,6 @@ Click **More** at the end of a folder's row, or right-click the row, to choose o
 - **Auto-enrich this folder**: looks up the folder's files on your stash-boxes. Only an admin sees it.
 - **Hide** or **Unhide**: takes the folder's files into Hidden, or brings them back.
 - **Edit sharing**: chooses which guests can see the folder and everything in it.
-- **Visibility**: shows who can see the folder and what decides it.
 - **Don't enrich** or **Allow enrichment**: keeps the folder's files from being looked up on a stash-box, or lets them be looked up again.
 - **Don't swap** or **Allow swapping**: keeps the folder's files out of a swap, or lets them be sent again.
 - **Remove**: takes the folder out of your library. You confirm first, and your files stay on the disk.

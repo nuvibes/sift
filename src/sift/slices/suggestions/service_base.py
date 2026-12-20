@@ -325,7 +325,6 @@ class SuggestionBase:
         recorder: Recorder | None = None,
         sets: PostSets | None = None,
         pictures: PictureFields | None = None,
-        after_filing: Callable[[], Awaitable[None]] | None = None,
         swap_folders: SwapFolders | None = None,
     ) -> None:
         self._store = store
@@ -335,14 +334,7 @@ class SuggestionBase:
         self._recorder = recorder
         self._sets = sets
         self._pictures = pictures
-        # Told once after an answer filed files under somebody, so the shoots pass is asked for.
-        self._after_filing = after_filing
         self._swap_folders = swap_folders
-
-    async def _filed(self, applied: Applied) -> Applied:
-        if self._after_filing is not None and (applied.files or applied.person_id):
-            await self._after_filing()
-        return applied
 
     async def _record(
         self,

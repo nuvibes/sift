@@ -5,11 +5,15 @@ real."""
 
 from __future__ import annotations
 
+import asyncio
+import socket
 from collections.abc import AsyncIterator
 from typing import Any
 
 import pytest
+from curl_cffi import CurlOpt
 
+from sift.kernel import public_net
 from sift.slices.download.sources import curl
 from sift.slices.download.sources.curl import Fetched, guarded_get, guarded_post
 from sift.slices.download.sources.errors import DownloadError
@@ -261,3 +265,79 @@ async def test_a_lookup_with_no_retries_left_or_no_policy_is_asked_once(
         with pytest.raises(NoConnection):
             await guarded_get("https://api.example/x", policy=policy)
         assert sessions.asks == (1 if policy is None else 2)
+
+
+# --- the address checked is the address fetched -------------------------------------------------
+
+
+async def _counting_server(host: str, port: int) -> tuple[asyncio.Server, list[str]]:
+    """A server on loopback that answers every request and keeps each request line."""
+    seen: list[str] = []
+
+    async def serve(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        head = await reader.readuntil(b"\r\n\r\n")
+        seen.append(head.split(b"\r\n", 1)[0].decode())
+        writer.write(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok")
+        await writer.drain()
+        writer.close()
+
+    return await asyncio.start_server(serve, host, port), seen
+
+
+async def test_a_name_that_answers_differently_the_second_time_reaches_only_the_checked_address(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The attack: a name whose first answer is public and whose next is this machine. curl looks
+    `localhost` up itself as loopback, so without the pin the request lands on the private server.
+    """
+    private, private_seen = await _counting_server("127.0.0.1", 0)
+    port = private.sockets[0].getsockname()[1]
+    checked, checked_seen = await _counting_server("127.0.0.2", port)
+    # The stand-in for a public address is a second loopback one, told to the check alone.
+    monkeypatch.setattr(
+        socket, "getaddrinfo", lambda *_a, **_k: [(socket.AF_INET, 0, 0, "", ("127.0.0.2", 0))]
+    )
+    monkeypatch.setattr(public_net, "address_is_public", lambda address: address == "127.0.0.2")
+    try:
+        fetched = await guarded_get(f"http://localhost:{port}/x", time_limit=10.0)
+    finally:
+        private.close()
+        checked.close()
+
+    assert fetched.status_code == 200
+    assert private_seen == []
+    assert checked_seen == ["GET /x HTTP/1.1"]
+
+
+def test_the_pin_names_the_host_its_port_and_every_checked_address() -> None:
+    assert curl.pinned("https://media.example/x", ("93.184.216.34", "2606:2800:220:1::1")) == {
+        CurlOpt.RESOLVE: ["media.example:443:93.184.216.34,[2606:2800:220:1::1]"]
+    }
+    assert curl.pinned("http://media.example:8080/x", ("93.184.216.34",)) == {
+        CurlOpt.RESOLVE: ["media.example:8080:93.184.216.34"]
+    }
+    # Nothing was looked up here (a tunnel carries the name), or the host is an address already.
+    assert curl.pinned("https://media.example/x", ()) == {}
+    assert curl.pinned("https://93.184.216.34/x", ("93.184.216.34",)) == {}
+
+
+async def test_a_get_and_a_post_both_hold_curl_to_what_was_checked(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        socket, "getaddrinfo", lambda *_a, **_k: [(socket.AF_INET, 0, 0, "", ("93.184.216.34", 0))]
+    )
+    session_kwargs: list[dict[str, Any]] = []
+    monkeypatch.setattr(
+        curl,
+        "AsyncSession",
+        _fake_session_factory(_FakeResponse(200, {}, "ok"), [], session_kwargs),
+    )
+
+    await guarded_get("https://api.example/x")
+    await guarded_post("https://api.example/x", data={"a": "b"})
+    # Through a proxy the name is the proxy's to look up, so there is nothing to hold curl to.
+    await guarded_get("https://api.example/x", proxy="http://127.0.0.1:9")
+
+    held = {CurlOpt.RESOLVE: ["api.example:443:93.184.216.34"]}
+    assert [kwargs["curl_options"] for kwargs in session_kwargs] == [held, held, {}]

@@ -207,7 +207,7 @@ async def test_a_machine_without_the_add_on_says_which_of_the_four_it_is(wired: 
     assert readiness.supported is False
     assert readiness.ready is False
     assert readiness.problem is not None
-    assert "Everything else in Sift works without it" in readiness.problem
+    assert "everything else in Sift works without it" in readiness.problem
 
 
 async def test_switched_off_is_not_a_problem_to_report(wired: Any) -> None:
@@ -234,7 +234,7 @@ async def test_switched_on_with_no_models_reads_as_fetch_them(wired: Any) -> Non
 
     assert readiness.ready is False
     assert readiness.problem is not None
-    assert "have not been obtained" in readiness.problem
+    assert "aren't downloaded yet" in readiness.problem
 
 
 async def test_a_device_that_is_not_there_is_named_rather_than_ignored(wired: Any) -> None:

@@ -345,7 +345,7 @@ describe('what the state tabs show', () => {
 		const queue = await loaded();
 		expect(queue.tabs).toEqual([
 			{ id: 'all', label: 'All', count: 6 },
-			{ id: 'active', label: 'Active', count: 3 },
+			{ id: 'active', label: 'In progress', count: 3 },
 			{ id: 'needs', label: 'Needs you', count: 2 },
 			{ id: 'done', label: 'Done', count: 1 },
 			{ id: 'failed', label: 'Failed', count: 1 }
@@ -363,7 +363,7 @@ describe('what the state tabs show', () => {
 					matched: 600,
 					counts: { done: 600, failed: 40, blocked: 60 },
 					sites: [{ name: 'YouTube', count: 12 }],
-					summary: { running: 0, queued: 0, bytes_per_second: 0, by_state: { done: 600 } }
+					summary: { running: 0, queued: 0, by_state: { done: 600 } }
 				}),
 				{ status: 200 }
 			);
@@ -391,7 +391,7 @@ describe('what the state tabs show', () => {
 					matched: 800,
 					counts: { done: 780, failed: 20 },
 					sites: [{ name: 'YouTube', count: 11 }],
-					summary: { running: 0, queued: 0, bytes_per_second: 0, by_state: { done: 790 } }
+					summary: { running: 0, queued: 0, by_state: { done: 790 } }
 				}),
 				{ status: 200 }
 			);
@@ -437,6 +437,48 @@ describe('what the state tabs show', () => {
 		expect(asked.searchParams.has('site')).toBe(false);
 	});
 
+	/* A link to one row: the page that holds it, with nothing narrowed. */
+	it('turns to the page that holds a row, wherever in the queue it stands', async () => {
+		const queue = await loaded();
+		await queue.narrow({ filter: 'done', search: 'clip', siteNames: ['YouTube'] });
+		reply = (url) =>
+			url.includes('/downloads/place')
+				? new Response(JSON.stringify({ before: 120 }), { status: 200 })
+				: new Response(
+						JSON.stringify({ downloads: [item({ id: 'far', job_id: 'j9' })], total: 300 }),
+						{ status: 200 }
+					);
+
+		const found = await queue.turnTo('j9');
+
+		expect(found?.id).toBe('far');
+		const place = new URL(calls.at(-2)?.url ?? '', 'http://x');
+		expect(place.pathname).toBe('/api/downloads/place');
+		expect(place.searchParams.get('row')).toBe('j9');
+		const asked = new URL(calls.at(-1)?.url ?? '', 'http://x');
+		expect(Object.fromEntries(asked.searchParams)).toEqual({
+			limit: '50',
+			offset: '100',
+			show: 'all',
+			sort: 'newest'
+		});
+	});
+
+	it('reads the first page for a row the list does not hold, and asks nothing for one in view', async () => {
+		const queue = await loaded();
+		const before = calls.length;
+		expect((await queue.turnTo('a'))?.id).toBe('a');
+		expect(calls.length).toBe(before);
+
+		reply = (url) =>
+			url.includes('/downloads/place')
+				? new Response(JSON.stringify({ before: null }), { status: 200 })
+				: new Response(JSON.stringify({ downloads: [], total: 0 }), { status: 200 });
+		await queue.turn(100);
+		expect(await queue.turnTo('gone')).toBeUndefined();
+		expect(new URL(calls.at(-1)?.url ?? '', 'http://x').searchParams.get('offset')).toBe('0');
+	});
+
 	it('turns the page by offset, keeping what is narrowed', async () => {
 		const queue = await loaded();
 		await queue.narrow({ filter: 'done' });
@@ -476,7 +518,7 @@ describe('what the state tabs show', () => {
 		expect(calls.some((one) => one.url.includes('/downloads/a/remove'))).toBe(true);
 	});
 
-	it('counts a held row under Active rather than leaving it out of every tab', async () => {
+	it('counts a held row under In progress rather than leaving it out of every tab', async () => {
 		servePage([item({ id: 'a', status: 'paused' })]);
 		const queue = new DownloadQueue();
 		await queue.refresh();

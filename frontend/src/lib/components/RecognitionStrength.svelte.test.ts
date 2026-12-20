@@ -117,7 +117,7 @@ describe('how reliably one person can be recognized', () => {
 
 		expect(host.textContent).not.toContain('Drawn once Sift has');
 		const said = (await import('./RecognitionStrength.svelte?raw')).default as string;
-		expect(said).toContain('<Tooltip label={rateSaid(strength)}');
+		expect(said).toContain('<Hint heading={MEANS} sentence={rateSaid(strength)}');
 	});
 
 	it('says the verdict in words, at every boundary the server bands on', async () => {

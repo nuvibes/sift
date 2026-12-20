@@ -346,6 +346,33 @@ describe('a subject kept local', () => {
 	});
 });
 
+describe("Don't swap", () => {
+	it("is an admin row beside Don't enrich, and names the way back once kept out", () => {
+		const handlers: EntityVerbHandlers = { keepLocal: NOTHING, keepFromSwaps: NOTHING };
+		const offered = entityVerbs({ isAdmin: true, handlers });
+		const row = offered.find((verb) => verb.id === 'keep-from-swaps');
+		expect(row?.label).toBe("Don't swap");
+		expect(row?.group).toBe(offered.find((verb) => verb.id === 'keep-local')?.group);
+		const kept = entityVerbs({ isAdmin: true, keptFromSwaps: true, handlers });
+		expect(kept.find((verb) => verb.id === 'keep-from-swaps')?.label).toBe('Allow swapping');
+		expect(entityVerbs({ isAdmin: false, handlers }).map((verb) => verb.id)).not.toContain(
+			'keep-from-swaps'
+		);
+	});
+
+	it('passes the state it should become', () => {
+		const asked: boolean[] = [];
+		const handlers: EntityVerbHandlers = { keepFromSwaps: (_ids, kept) => asked.push(kept) };
+		entityVerbs({ isAdmin: true, handlers })
+			.find((verb) => verb.id === 'keep-from-swaps')
+			?.run?.(['p1']);
+		entityVerbs({ isAdmin: true, keptFromSwaps: true, handlers })
+			.find((verb) => verb.id === 'keep-from-swaps')
+			?.run?.(['p1']);
+		expect(asked).toEqual([true, false]);
+	});
+});
+
 describe('Merge is on the bar rather than behind More', () => {
 	/*
 	 * Merge is drawn with one card selected: `barShape` names the primary rows and folds the rest

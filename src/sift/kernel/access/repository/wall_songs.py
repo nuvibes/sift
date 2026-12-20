@@ -166,6 +166,8 @@ SELECT sg.id, CASE WHEN {{LOCKED}} THEN '' ELSE sg.name END AS name,
         OR EXISTS (SELECT 1 FROM song_artists pa JOIN artists par ON par.id = pa.artist_id
                     WHERE pa.song_id = sg.id AND par.name LIKE :like ESCAPE '\\')) ELSE 0 END))
    AND (:reveal_named = 1 OR COALESCE(h.hidden, 0) = 0)
+   -- A song being merged away is on no wall and behind no id from the press on.
+   AND NOT EXISTS (SELECT 1 FROM merging mg WHERE mg.kind = 'song' AND mg.losing_id = sg.id)
    AND (:list_empty = 1 OR COALESCE(n.item_count, 0) > 0)
    -- A LOCKED TILE matches no typed word: a box that finds a padlock has said the name. See
    -- `_LOCKED_TILE`, where the rule is written out.

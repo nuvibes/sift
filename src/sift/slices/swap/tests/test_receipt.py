@@ -44,6 +44,7 @@ from sift.slices.swap.tests.test_ingest import (  # noqa: F401 (the landing's ow
 )
 from sift.slices.swap.tests.test_session import VIEWER, _database
 from sift.testing.fixtures import create_user
+from sift.testing.writes import Writes
 
 #: The Undo's measure: three hundred files, as the brief asks it to be proven on.
 LANDED = 300
@@ -413,6 +414,30 @@ async def test_an_undo_asks_sifts_tasks_off_its_files_and_tries_a_held_file_agai
     assert stuck.tries == 1 + int(receipt.UNDO_RETRY_SECONDS / receipt.UNDO_RETRY_PAUSE)
     # Still held when the Undo gave up: the tasks it called off on that file are put back.
     assert restored == [(asked[0], asked[0])]
+
+
+async def test_letting_go_of_many_takes_the_writer_a_page_at_a_time_and_a_stop_loses_nothing(
+    temp_db: Database, admin: Viewer, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Each page of rows is weighed and removed in its own write; a stop between two leaves the
+    rest as they were, and a second run removes them."""
+    people = [f"p-shell-{at}" for at in range(5)]
+    async with temp_db.write() as connection:
+        await connection.executemany(
+            "INSERT INTO people (id, name, created_at) VALUES (?, ?, 0)",
+            [(one, f"Shell {at}") for at, one in enumerate(people)],
+        )
+    monkeypatch.setattr(receipt, "LET_GO_FIRST", 2)
+    writes = Writes(temp_db, monkeypatch)
+    writes.fail_at = 2
+
+    with pytest.raises(RuntimeError):
+        await receipt._let_go(temp_db, receipt._Made(people=tuple(people)))
+
+    assert await _count(temp_db, "SELECT COUNT(*) AS n FROM people") == 3
+    writes.fail_at = 0
+    assert await receipt._let_go(temp_db, receipt._Made(people=tuple(people))) == (3, 0)
+    assert await _count(temp_db, "SELECT COUNT(*) AS n FROM people") == 0
 
 
 async def test_a_swap_with_no_folder_has_nothing_to_undo(temp_db: Database, admin: Viewer) -> None:

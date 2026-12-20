@@ -30,7 +30,6 @@ const HANDLERS: FileVerbHandlers = {
 	compress: NOTHING,
 	edit: NOTHING,
 	share: NOTHING,
-	visibility: NOTHING,
 	hide: NOTHING,
 	save: NOTHING,
 	link: NOTHING,

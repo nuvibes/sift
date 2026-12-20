@@ -87,14 +87,14 @@ async def test_a_transcode_that_fails_is_reported_rather_than_hung_on(tmp_path: 
     service = _service(tmp_path, _Queue(JobState.FAILED, error="the encoder gave up"))
 
     with pytest.raises(SegmentUnavailable, match="the encoder gave up"):
-        await service.segment(an_asset(), index=0, plan=PLAN)
+        await service.segment(an_asset(), index=0, plan=PLAN, who="u1")
 
 
 async def test_a_cancelled_transcode_is_reported(tmp_path: Path) -> None:
     service = _service(tmp_path, _Queue(JobState.CANCELED))
 
     with pytest.raises(SegmentUnavailable):
-        await service.segment(an_asset(), index=0, plan=PLAN)
+        await service.segment(an_asset(), index=0, plan=PLAN, who="u1")
 
 
 async def test_a_job_that_vanished_is_not_waited_on_forever(tmp_path: Path) -> None:
@@ -105,7 +105,7 @@ async def test_a_job_that_vanished_is_not_waited_on_forever(tmp_path: Path) -> N
     service = _service(tmp_path, _Queue())
 
     with pytest.raises(SegmentUnavailable, match="disappeared"):
-        await service.segment(an_asset(), index=0, plan=PLAN)
+        await service.segment(an_asset(), index=0, plan=PLAN, who="u1")
 
 
 class _LettingGoFails(_Queue):
@@ -129,7 +129,7 @@ async def test_a_job_that_cannot_be_let_go_of_leaves_the_segments_own_failure_sa
     service = _service(tmp_path, queue)
 
     with pytest.raises(SegmentUnavailable, match="the encoder gave up"):
-        await service.segment(an_asset(), index=0, plan=PLAN)
+        await service.segment(an_asset(), index=0, plan=PLAN, who="u1")
     assert queue.asked == 2
 
 
@@ -143,7 +143,7 @@ async def test_a_transcode_that_never_finishes_gives_up(
     service = _service(tmp_path, _Queue(JobState.RUNNING))
 
     with pytest.raises(SegmentUnavailable, match="didn't finish in time"):
-        await service.segment(an_asset(), index=0, plan=PLAN)
+        await service.segment(an_asset(), index=0, plan=PLAN, who="u1")
 
 
 async def test_a_job_that_says_it_finished_without_leaving_a_segment_is_an_error(
@@ -154,7 +154,7 @@ async def test_a_job_that_says_it_finished_without_leaving_a_segment_is_an_error
     service = _service(tmp_path, _Queue(JobState.DONE))
 
     with pytest.raises(SegmentUnavailable, match="couldn't be produced"):
-        await service.segment(an_asset(), index=0, plan=PLAN)
+        await service.segment(an_asset(), index=0, plan=PLAN, who="u1")
 
 
 async def test_the_job_payload_carries_ids_and_never_a_path(tmp_path: Path) -> None:
@@ -168,7 +168,7 @@ async def test_the_job_payload_carries_ids_and_never_a_path(tmp_path: Path) -> N
     service = _service(tmp_path, queue)
 
     with pytest.raises(SegmentUnavailable):
-        await service.segment(an_asset(), index=3, plan=PLAN)
+        await service.segment(an_asset(), index=3, plan=PLAN, who="u1")
 
     _, payload = queue.enqueued[0]
     assert payload == {

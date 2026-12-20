@@ -11,12 +11,15 @@ from sift.kernel.access.repository.folders import (
     _COUNT_FILES_UNDER,
     _COUNT_FOLDERS_UNDER,
     _FOLDER_COVERS,
+    _FOLDER_FACTS,
     _FOLDER_FILE_COUNT,
     _FOLDER_FILE_COUNTS,
+    _NEWEST_UNDER,
 )
 from sift.kernel.access.repository.views import (
     Folder,
     FolderContents,
+    FolderFacts,
     _is_object_id,
 )
 from sift.kernel.access.viewer import Viewer
@@ -210,11 +213,43 @@ class FolderReads(RepositoryCore):
             },
         )
         folders = await self._db.fetch_one(_COUNT_FOLDERS_UNDER, {"folder_id": folder.id})
-        newest = None if under is None or under["newest"] is None else int(under["newest"])
         return FolderContents(
             files=0 if under is None else int(under["files"]),
             bytes=0 if under is None else int(under["bytes"]),
             folders=0 if folders is None else int(folders["folders"]),
-            newest_at=newest,
             copies_on_disk=0 if under is None else int(under["copies_on_disk"]),
         )
+
+    async def folder_facts(
+        self, viewer: Viewer, folders: Sequence[Folder], *, newest: bool
+    ) -> list[FolderFacts] | None:
+        """What an order of these folders reads, each over everything under it: the kept files and
+        bytes, and with `newest` when its newest file was imported, which walks its files. Only
+        folders already given to the viewer; None for a guest, as `folder_contents`."""
+        if not viewer.is_admin:
+            return None
+        found: list[FolderFacts] = []
+        for start in range(0, len(folders), MAX_PAGE_SIZE):
+            page = [folder.id for folder in folders[start : start + MAX_PAGE_SIZE]]
+            params = {
+                "folder_ids": json.dumps(page),
+                "reveal": self._reveal_existence(viewer),
+                "viewer": viewer.id,
+            }
+            kept = {
+                str(row["folder_id"]): (int(row["files"]), int(row["bytes"]))
+                for row in await self._db.fetch_all(_FOLDER_FACTS, params)
+            }
+            times = (
+                {
+                    str(row["folder_id"]): row["newest"]
+                    for row in await self._db.fetch_all(_NEWEST_UNDER, params)
+                }
+                if newest
+                else {}
+            )
+            for folder_id in page:
+                files, size = kept.get(folder_id, (0, 0))
+                at = times.get(folder_id)
+                found.append(FolderFacts(folder_id, files, size, None if at is None else int(at)))
+        return found

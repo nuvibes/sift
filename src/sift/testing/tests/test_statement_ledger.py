@@ -10,6 +10,8 @@ from sift.kernel.access import Repository
 from sift.kernel.config import Settings
 from sift.kernel.content import ContentStore
 from sift.kernel.db import Database, StatementRun, statement_budget
+from sift.kernel.db_judged import statement_name
+from sift.kernel.jobs.queue_settle import _ADD_TO_WEIGHT
 from sift.testing import statement_ledger as ledger
 from sift.testing.fixture_library import fixture_library, questions
 
@@ -95,6 +97,40 @@ def test_a_plan_names_the_library_tables_it_walks(tmp_path: Path) -> None:
     small = "SELECT id FROM notes WHERE size > ?"
     assert ledger.scanned(ledger.plan_of(path, small, (1,)), small) == []
     assert ledger.plan_of(path, "SELECT nothing FROM nowhere", ()) == []
+
+
+def test_an_alias_is_read_from_the_clause_that_names_it(tmp_path: Path) -> None:
+    """One alias for a table-valued function in one scope and a library table in another: the
+    function's walk is not the table's, and the table's own walk is still caught."""
+    path = tmp_path / "plan.sqlite3"
+    connection = sqlite3.connect(path)
+    connection.execute(
+        "CREATE TABLE viewer_assets (user_id TEXT, asset_id TEXT, seen INTEGER,"
+        " PRIMARY KEY (user_id, asset_id)) WITHOUT ROWID"
+    )
+    connection.close()
+    beside = (
+        "SELECT v.value FROM json_each(?) AS v WHERE EXISTS"
+        " (SELECT 1 FROM viewer_assets v WHERE v.user_id = 'u' AND v.asset_id = 'a')"
+    )
+    assert ledger.scanned(ledger.plan_of(path, beside, ("[1]",)), beside) == []
+    walked = (
+        "SELECT v.value FROM json_each(?) v WHERE EXISTS"
+        " (SELECT 1 FROM viewer_assets v WHERE v.seen > 1)"
+    )
+    assert ledger.scanned(ledger.plan_of(path, walked, ("[1]",)), walked) == ["viewer_assets"]
+    comma = "SELECT g.key, v.value FROM json_each(?) g, json_each(g.value) v"
+    assert ledger.scanned(ledger.plan_of(path, comma, ("[[1]]",)), comma + beside) == []
+    # One alias for two tables: either may be the one walked.
+    both = "SELECT 1 FROM viewer_assets x UNION ALL SELECT 1 FROM folders x"
+    assert ledger.scanned(["SCAN x"], both) == ["folders", "viewer_assets"]
+
+
+def test_a_running_steps_own_writes_are_priced(tmp_path: Path) -> None:
+    """The pool never runs in the walk, so a step's weight write is priced by the walk's own."""
+    walked = ledger.walk(300, directory=tmp_path)
+    weighed = walked.seen.get(statement_name(_ADD_TO_WEIGHT))
+    assert weighed is not None and weighed.requests == {ledger.STEP} and weighed.steps > 0
 
 
 def test_the_record_only_falls_on_its_own() -> None:

@@ -224,6 +224,8 @@ ROWS: dict[tuple[str, str], Case] = {
     # --- photo sets: what the library HOLDS is an admin's, what one user THINKS of it is theirs.
     ("GET", "/api/photo-sets"): Case(Policy.AUTHENTICATED),
     ("POST", "/api/photo-sets"): Case(Policy.ADMIN),
+    # Creating a set of each chosen folder writes a grouping over the library.
+    ("POST", "/api/photo-sets/from-folders"): Case(Policy.ADMIN),
     # Deriving a set from a folder writes a grouping over the library.
     ("GET", "/api/photo-sets/{photo_set_id}"): Case(
         Policy.AUTHENTICATED, params={"photo_set_id": A_PHOTO_SET}
@@ -400,5 +402,12 @@ ROWS: dict[tuple[str, str], Case] = {
     # A rename must say whether it happened, and "no such search of yours" confirms nothing else.
     ("PATCH", "/api/search/saved/{saved_id}"): Case(
         Policy.AUTHENTICATED, params={"saved_id": "01HX0000000000000000000091"}
+    ),
+    # Scoped to the asker in the statement: another user's id marks nothing and says so.
+    ("PUT", "/api/search/saved/{saved_id}/opens-with"): Case(
+        Policy.AUTHENTICATED,
+        params={"saved_id": "01HX0000000000000000000091"},
+        body={"opens_with": True},
+        answers_anyway=404,
     ),
 }

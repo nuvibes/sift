@@ -6,7 +6,13 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync } from 'svelte';
-import { LEAVE_MS, closesWhenThePointerLeaves, onThePanel, typingIn } from './popover-leave.svelte';
+import {
+	LEAVE_MS,
+	closesWhenThePointerLeaves,
+	inTheGap,
+	onThePanel,
+	typingIn
+} from './popover-leave.svelte';
 
 let panel: HTMLDivElement;
 let trigger: HTMLButtonElement;
@@ -31,8 +37,15 @@ afterEach(() => {
 	document.body.innerHTML = '';
 });
 
-function move(over: Element, pointerType = 'mouse') {
-	over.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerType }));
+function move(over: Element, pointerType = 'mouse', at: { x: number; y: number } = { x: 0, y: 0 }) {
+	over.dispatchEvent(
+		new PointerEvent('pointermove', { bubbles: true, pointerType, clientX: at.x, clientY: at.y })
+	);
+}
+
+function box(element: Element, left: number, top: number, width: number, height: number) {
+	element.getBoundingClientRect = () =>
+		({ left, top, right: left + width, bottom: top + height, width, height }) as DOMRect;
 }
 
 /** A hover panel, up, watched; returns the close count and the teardown. */
@@ -58,6 +71,23 @@ describe('where the pointer is', () => {
 		expect(onThePanel(trigger, panel, trigger)).toBe(true);
 		expect(onThePanel(list.querySelector('#option'), panel, trigger)).toBe(true);
 		expect(onThePanel(elsewhere, panel, trigger)).toBe(false);
+	});
+
+	it('is on its way in the gap on whichever side the panel opened', () => {
+		box(trigger, 100, 100, 40, 30);
+		const sides: [number, number, number, number, number, number][] = [
+			[0, 138, 320, 200, 120, 134],
+			[0, 0, 320, 92, 120, 96],
+			[148, 50, 200, 200, 144, 110],
+			[0, 50, 92, 200, 96, 110]
+		];
+		for (const [left, top, width, height, x, y] of sides) {
+			box(panel, left, top, width, height);
+			expect(inTheGap(x, y, panel, trigger), `panel at ${left},${top}`).toBe(true);
+			expect(inTheGap(x + 1000, y + 1000, panel, trigger)).toBe(false);
+		}
+		box(panel, 90, 90, 100, 100);
+		expect(inTheGap(120, 120, panel, trigger), 'overlapping boxes have no gap').toBe(false);
 	});
 
 	it('holds the panel while a field in it has the keyboard, and not for a pressed chooser', () => {
@@ -110,6 +140,33 @@ describe('a pointer leaving', () => {
 			expect(close).not.toHaveBeenCalled();
 			stop();
 		}
+	});
+
+	it('gives the pointer about a third of a second to come back', () => {
+		const { close, stop } = watched();
+		move(elsewhere);
+		vi.advanceTimersByTime(250);
+		move(panel);
+		vi.advanceTimersByTime(LEAVE_MS * 3);
+		expect(close).not.toHaveBeenCalled();
+		stop();
+	});
+
+	it('holds while the pointer crosses the gap to the panel slowly, and not beside it', () => {
+		/* A control 40 wide, the panel 8 below it and wider. */
+		box(trigger, 100, 0, 40, 30);
+		box(panel, 0, 38, 320, 200);
+		const { close, stop } = watched();
+		for (let step = 0; step < 10; step += 1) {
+			move(elsewhere, 'mouse', { x: 120 + step * 5, y: 31 + (step % 7) });
+			vi.advanceTimersByTime(100);
+		}
+		expect(close).not.toHaveBeenCalled();
+
+		move(elsewhere, 'mouse', { x: 400, y: 34 });
+		vi.advanceTimersByTime(LEAVE_MS);
+		expect(close).toHaveBeenCalledOnce();
+		stop();
 	});
 
 	it('answers a mouse only', () => {

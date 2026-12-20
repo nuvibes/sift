@@ -32,6 +32,7 @@ from sift.kernel.jobs import (
 )
 from sift.kernel.jobs.families import Family
 from sift.kernel.jobs.quiet_hours import AT_NOW
+from sift.kernel.jobs.tuning import CATCH_UP_PRIORITY
 from sift.kernel.log import get_logger, timing_hook
 from sift.kernel.seams import ReindexSeam, SettingsSeam
 from sift.slices.library_roots import quarantine
@@ -39,7 +40,11 @@ from sift.slices.library_roots.canceling import (
     owed_after_a_cancel,
     owed_by_an_earlier_claim,
 )
-from sift.slices.library_roots.catch_up import _differences, _folders_that_moved
+from sift.slices.library_roots.catch_up import (
+    _differences,
+    _folders_that_moved,
+    how_far_apart,
+)
 from sift.slices.library_roots.scan_pass import _ScanPass
 from sift.slices.library_roots.scan_plan import count_to_read, size_said
 from sift.slices.library_roots.service import LibraryService
@@ -47,7 +52,6 @@ from sift.slices.library_roots.sweeping import (
     _record_what_was_seen,
     _recorded_in,
     _refusals_by_folder,
-    _settle_folders,
 )
 from sift.slices.library_roots.walking import (
     WORTH_OPENING as WORTH_OPENING,
@@ -167,10 +171,6 @@ QUARANTINE_PRUNE = "quarantine_prune"
 PRUNE_EVERY_SECONDS = 86_400
 
 
-#: Told about each folder the walk SAW once the scan is done with it; injected at boot.
-FolderSettled = Callable[[str, str], Awaitable[None]]
-
-
 #: Told about an archive once every picture in it is taken in, with ids in the archive's order.
 #: `(root_id, rel_path, name, asset_ids)`: the path alone does not identify an archive.
 ArchiveSettled = Callable[[str, str, str, list[str]], Awaitable[None]]
@@ -193,7 +193,7 @@ async def _walk_for_scan(
     context: JobContext, root_id: str, root_abs: Path, base: Path, named: list[str] | None
 ) -> Walk:
     # The root is asked first, once, so an unplugged drive stops the pass with a sentence.
-    refused = await asyncio.to_thread(_root_answer, root_abs)
+    refused = await lanes.read(root_abs / "walk", lambda: _root_answer(root_abs))
     if refused is not None:
         log.warning("library.root_unreachable", root_id=root_id, error=refused.strerror)
         raise RootUnreachable(
@@ -202,13 +202,17 @@ async def _walk_for_scan(
             + ". Nothing was changed."
         )
     with timing_hook("library.scan.walk", root_id=root_id):
-        # In a thread, handed over as a list, in the root's storage lane: a walk lists every folder.
-        async with lanes.reading(root_abs / "walk"):
-            return (
-                await asyncio.to_thread(look_at, root_abs, named)
+        # In a thread, handed over as a list, in the root's storage lane: a walk lists every folder,
+        # each given the first answer's allowance, and is given up at the first that gives none.
+        return await lanes.read_moving(
+            root_abs / "walk",
+            lambda moved: (
+                look_at(root_abs, named, moved)
                 if named is not None
-                else await asyncio.to_thread(_walk_confined, root_abs, base)
-            )
+                else _walk_confined(root_abs, base, moved)
+            ),
+            gap=lanes.FIRST_ANSWER_SECONDS,
+        )
 
 
 async def _ask_for_what_settles(context: JobContext, settles_into: Sequence[str]) -> None:
@@ -241,7 +245,6 @@ async def scan(
     settings: Settings,
     service: LibraryService,
     reindexer: ReindexSeam,
-    folder_settled: FolderSettled | None = None,
     archive_settled: ArchiveSettled | None = None,
     settles_into: Sequence[str] = (),
 ) -> None:
@@ -261,7 +264,7 @@ async def scan(
     lanes.ahead_of_passes(named is not None or "folder_id" in context.payload)
     try:
         walk = await _walk_for_scan(context, root_id, root_abs, root_abs / under, named)
-    except RootUnreachable:
+    except (RootUnreachable, lanes.StoppedAnswering):
         await owed_by_an_earlier_claim(context, root_id, reindexer)
         raise
     one = _ScanPass(
@@ -276,14 +279,11 @@ async def scan(
         walk=walk,
         reindexer=reindexer,
     )
-    walked_dirs = one.walked_dirs()
     if named is None:
         await one.settle_moved_folders()
     await _decide_and_read(one, root_id)
     # Before the sweep, so a pass that dies on the way out still leaves its files findable.
     await one.index_arrivals()
-    # Counted for History: files new to the library, archive members included.
-    context.arrived(len(one.taken_in))
     if one.went_quiet:
         # What its History line counts: the files read before a folder stopped answering.
         await context.set_units(one.opened)
@@ -291,10 +291,6 @@ async def scan(
         raise FolderStoppedAnswering(STOPPED_ANSWERING)
     try:
         await one.sweep()
-        # After the sweep, so a folder is judged on what is really still in it.
-        await _settle_folders(
-            context, root_id=root_id, dirs=walked_dirs, folder_settled=folder_settled
-        )
         # Recorded for the catch-up at start, and only after a real listing.
         if named is None:
             await _record_what_was_seen(
@@ -396,7 +392,7 @@ async def _root_to_catch_up(context: JobContext, root_id: str) -> Path | None:
 
     base = Path(root.abs_path)
     # An unreachable root is left as it is; every folder would read as moved.
-    refused = await asyncio.to_thread(_root_answer, base)
+    refused = await lanes.read(base / "walk", lambda: _root_answer(base))
     if refused is not None:
         log.warning("library.root_unreachable", root_id=root_id, error=refused.strerror)
         return None
@@ -432,6 +428,7 @@ async def reconcile(context: JobContext, *, service: LibraryService) -> None:
         changed=len(moved),
         walking=len(walk),
         naming=sum(len(one) for one in named.values()),
+        **how_far_apart(moved),
     )
 
 
@@ -470,10 +467,16 @@ async def _ask_for_catch_up_scans(
     walk: set[str],
     named: dict[str, set[str]],
 ) -> None:
-    # Through `scan_shape`, so the root's own folder becomes the whole-root walk.
+    # Through `scan_shape`, so the root's own folder becomes the whole-root walk. Ahead of the
+    # passes' per-file work, so what changed while Sift was off is seen first.
     by_id = {folder.id: folder for folder in folders}
     for folder_id in sorted(walk):
-        await context.queue.enqueue(SCAN, scan_shape(root_id, by_id.get(folder_id)), dedupe=True)
+        await context.queue.enqueue(
+            SCAN,
+            scan_shape(root_id, by_id.get(folder_id)),
+            dedupe=True,
+            priority=CATCH_UP_PRIORITY,
+        )
     for folder_id, paths in sorted(named.items()):
         if folder_id in walk:
             # Its subtree is already being walked.
@@ -488,6 +491,7 @@ async def _ask_for_catch_up_scans(
                     "paths": ordered[at : at + MOST_NAMED_PATHS],
                 },
                 dedupe=True,
+                priority=CATCH_UP_PRIORITY,
             )
 
 
@@ -541,7 +545,6 @@ def register_handlers(
     reindexer: ReindexSeam,
     queue: JobQueue,
     preferences: SettingsSeam,
-    folder_settled: FolderSettled | None = None,
     archive_settled: ArchiveSettled | None = None,
     settles_into: Sequence[str] = (),
     content: ContentStore | None = None,
@@ -557,7 +560,6 @@ def register_handlers(
             settings=settings,
             service=service,
             reindexer=reindexer,
-            folder_settled=folder_settled,
             archive_settled=archive_settled,
             settles_into=settles_into,
         ),

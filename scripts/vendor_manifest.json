@@ -8,12 +8,17 @@
     "The libraries are the ones inside a Python wheel the release installs rather than programs laid out in bin/: libheif and libde265, which the HEIF door reads a photograph with. Both are LGPL-3.0, so the release archive of each ships under bin/sources/ the way ffmpeg's source does, and the same rule in scripts/release.py refuses a pack without them.",
     "The wheels are Python packages the release installs in place of the published ones, pinned by the SHA-256 of the file this repository's recipe built. There is no address to fetch them from: scripts/fetch_vendor.py checks the file in vendor/wheels and, when it is missing or different, says to build it and pin the new digest in one commit.",
     "The built entries are programs this repository builds from a pinned source revision with a recipe and patches kept in the repository, pinned by the SHA-256 of the program the recipe makes. The same toolchain and inputs make the same file byte for byte, so the recipe refuses to install anything else, scripts/fetch_vendor.py checks the file in vendor/bin and says how to build it when it is missing or different, and scripts/release.py refuses a pack whose copy is not the pinned one.",
-    "Each entry's `inside` lists every library compiled or bundled into it: its version, licence, the file that licence was read from, and where its source is. scripts/release.py writes them into bin/THIRD-PARTY-NOTICES.txt and refuses a signed build while any has no licence recorded."
+    "Each entry's `inside` lists every library compiled or bundled into it: its version, licence, the file that licence was read from, and where its source is. scripts/release.py writes them into bin/THIRD-PARTY-NOTICES.txt and refuses a signed build while any has no licence recorded.",
+    "Each entry's `advisories` says how scripts/check_shipped_advisories.py asks OSV about it: an ecosystem and package name, the source commit, or why it cannot be asked.",
+    "cpp_runtime is the x64 Visual C++ runtime the release carries beside its bundled interpreter, from Microsoft's own package of exactly that version, pinned by address and SHA-256 like the tools so that every build machine carries the same files. While its url or sha256 is null the pin is not set and scripts/release.py refuses to build."
   ],
   "tools": [
     {
       "name": "ffmpeg",
       "version": "n7.1.5-16-g9a4bb2c579",
+      "advisories": {
+        "commit": "9a4bb2c579a16b0469759743d6917d9e8e3cb8c6"
+      },
       "url": "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-08-16-13-00/ffmpeg-n7.1.5-16-g9a4bb2c579-win64-gpl-shared-7.1.zip",
       "sha256": "af514fae0af8565eb9125848ff61f7d7e9e878a6cf6af512434c4741fc6be488",
       "archive": "ffmpeg-win64-gpl-shared-7.1.5.zip",
@@ -1295,6 +1300,9 @@
     {
       "name": "libwebp",
       "version": "1.5.0",
+      "advisories": {
+        "not_asked": "the pin names the release tag v1.5.0 and no commit, and OSV answers a C library by commit: record the tag's commit here as {\"commit\": ...} to have it asked"
+      },
       "url": "https://storage.googleapis.com/downloads.webmproject.org/releases/webp/libwebp-1.5.0-windows-x64.zip",
       "sha256": "e8fe3bc7eb09774e69261a42bf9fa8a37ab5f3eecaab199f6420e6f9e822090c",
       "archive": "libwebp-1.5.0-windows-x64.zip",
@@ -1333,6 +1341,10 @@
     {
       "name": "yt-dlp",
       "version": "2026.08.19",
+      "advisories": {
+        "ecosystem": "PyPI",
+        "name": "yt-dlp"
+      },
       "url": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.08.19/yt-dlp_win.zip",
       "sha256": "30b4c14aafab6082becff7881e41b76df46dc43ea7633479410a91e29da492bf",
       "archive": "yt-dlp-2026.08.19-win.zip",
@@ -1596,6 +1608,10 @@
     {
       "name": "gallery-dl",
       "version": "1.32.13",
+      "advisories": {
+        "ecosystem": "PyPI",
+        "name": "gallery-dl"
+      },
       "url": "https://codeberg.org/mikf/gallery-dl/releases/download/v1.32.13/gallery-dl.exe",
       "sha256": "f9a810132003701af4115a0ee07e84c3f9dd3e59d91bd4a82949f32e6c4318e7",
       "archive": "gallery-dl-1.32.13.exe",
@@ -1834,6 +1850,9 @@
     {
       "name": "quickjs-ng",
       "version": "0.17.0",
+      "advisories": {
+        "not_asked": "the pin names the release tag v0.17.0 and no commit, and OSV answers a C library by commit: record the tag's commit here as {\"commit\": ...} to have it asked"
+      },
       "url": "https://github.com/quickjs-ng/quickjs/releases/download/v0.17.0/qjs-windows-x86_64.exe",
       "sha256": "2aeabf0092c3262d6b2609824418f7dd7ed1f1df939f73b2b15645230cac0d77",
       "archive": "quickjs-ng-0.17.0-windows-x86_64.exe",
@@ -1873,6 +1892,9 @@
     {
       "name": "libheif",
       "version": "1.23.4",
+      "advisories": {
+        "not_asked": "the pin names the release tag v1.23.4 and no commit, and OSV answers a C library by commit: record the tag's commit here as {\"commit\": ...} to have it asked"
+      },
       "extra_files": [
         {
           "dest": "bin/sources/libheif-1.23.4.tar.gz",
@@ -1887,6 +1909,9 @@
     {
       "name": "libde265",
       "version": "1.1.3",
+      "advisories": {
+        "not_asked": "the pin names the release tag v1.1.3 and no commit, and OSV answers a C library by commit: record the tag's commit here as {\"commit\": ...} to have it asked"
+      },
       "extra_files": [
         {
           "dest": "bin/sources/libde265-1.1.3.tar.gz",
@@ -1903,6 +1928,10 @@
     {
       "package": "pillow-heif",
       "version": "1.8.0",
+      "advisories": {
+        "ecosystem": "PyPI",
+        "name": "pillow-heif"
+      },
       "file": "wheels/pillow_heif-1.8.0-cp313-cp313-win_amd64.whl",
       "sha256": "779a770045398e61ee1d1648c0071895f6809a83e659da0e4909e797fd9d3cc2",
       "recipe": "scripts/build_pillow_heif.bat",
@@ -1934,6 +1963,9 @@
     {
       "name": "wireproxy",
       "version": "1.1.3+sift.1",
+      "advisories": {
+        "commit": "31a9a34498267d7fb8aeff05aba79d929b15eb39"
+      },
       "file": "bin/wireproxy.exe",
       "sha256": "20d51a3f8532e8e1b77f2741fbc63b118111bf7689420aec563a1297befa9546",
       "recipe": "scripts/vendor_build/wireproxy/build.py",
@@ -2102,5 +2134,18 @@
       ],
       "note": "The userspace WireGuard client every tunnel runs as its own process. Vendored because nothing on Windows puts it on PATH, and a tunnel whose client cannot be found fails with an error that names nothing. BUILT HERE FROM SOURCE, NOT DOWNLOADED: the recipe builds wireproxy at the pinned commit with the pinned Go release and the two patches beside it, and refuses any output whose digest is not this one. The upstream release pins a gVisor whose TCP loss detection misreads Windows' coarse clock and treats every acknowledgement as a loss, which holds one upload through a tunnel to a few megabytes a second; 01-gomod.patch moves gVisor to the revision named under modules, which carries the upstream repair, with the golang.org/x/time and golang.org/x/exp it needs, and moves golang.org/x/crypto and golang.org/x/net to the releases that fix the advisories below (golang.org/x/sys moves with them). 02-stack.patch gives the stack CUBIC, a fine-grained clock on Windows and 16 MiB buffer limits, and repairs four faults in gVisor's TCP sender that cut the window under reordering. THE UPSTREAM REPOSITORY HAS CHANGED HANDS FOUR TIMES: the source is pinned by commit, and another handover means reading the diff before moving the pin rather than bumping it. The toolchain is Go 1.27.0, and `go version -m` on the built file lists every module compiled into it with its version. KNOWN FINDINGS: govulncheck v1.1.4 in binary mode, against the Go vulnerability database when this digest was pinned, reports one, GO-2026-5932: golang.org/x/crypto's openpgp package is unmaintained, and the advisory names no fixed release. The upstream release (Go 1.26.5, golang.org/x/crypto v0.52.0, golang.org/x/net v0.55.0) carries twelve; the eleven others are fixed by Go 1.27.0, golang.org/x/crypto v0.56.0 (GO-2026-6355, GO-2026-6354, GO-2026-6303) and golang.org/x/net v0.57.0 (GO-2026-5942)."
     }
-  ]
+  ],
+  "cpp_runtime": {
+    "name": "Visual C++ runtime",
+    "version": "14.51.36247.0",
+    "advisories": {
+      "not_asked": "Microsoft's runtime is in no ecosystem OSV indexes, and its source is not published"
+    },
+    "url": null,
+    "sha256": null,
+    "archive": "vc-crt-x64-14.51.36247.0.zip",
+    "folder": "MSVC/*/x64/Microsoft.VC*.CRT",
+    "licence": "Microsoft's terms for the Visual C++ redistributable files",
+    "note": "A zip holding Microsoft's Microsoft.VC*.CRT folder for x64 at this version; `folder` names that folder inside it, matched from the right. scripts/fetch_vendor.py fetches it into vendor/_cache once url and sha256 are recorded, and the release carries the runtime from that verified archive only."
+  }
 }

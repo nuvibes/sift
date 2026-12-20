@@ -17,10 +17,9 @@ place that stores a filter by name, or a step that stops rewriting one, fails he
 The same holds for every other place that kept a thing by its name (the second test): a saved
 Theater wall's cells (typed filter text), a download's Site and person, a watermark reading's Site
 and a creator picture's username. Each keeps the id beside or instead of the word, filled once by
-its step from the names and written by id from then on. Two more places read names live and store
-none, so they are held by their own tests beside them: a proposed shoot's creator name
-(`shoots/tests/test_store.py`) and the picker's and the swap drawer's picks (`PickMenu`,
-`SwapDrawer`, through `/search/names-now`).
+its step from the names and written by id from then on. One more place reads names live and stores
+none, so it is held by its own tests beside it: the picker's and the swap drawer's picks
+(`PickMenu`, `SwapDrawer`, through `/search/names-now`).
 """
 
 from __future__ import annotations

@@ -52,6 +52,15 @@ describe('what it says', () => {
 		expect(dialog.textContent).toContain('cannot be undone');
 	});
 
+	it('folds what else there is to know under More about this, shut', () => {
+		const { dialog } = render({ more: 'A later scan finds the file again.' });
+
+		const fold = dialog.querySelector('details') as HTMLDetailsElement;
+		expect(fold.open).toBe(false);
+		expect(fold.querySelector('summary')?.textContent).toBe('More about this');
+		expect(fold.textContent).toContain('A later scan finds the file again.');
+	});
+
 	it('names the action on the button rather than saying OK', () => {
 		const { confirm } = render();
 

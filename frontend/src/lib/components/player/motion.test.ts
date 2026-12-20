@@ -14,6 +14,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { motion } from '$lib/shell/motion.svelte';
 import {
 	aboutToChange,
+	followEachFrame,
 	handPlace,
 	screenChanges,
 	settle,
@@ -231,5 +232,55 @@ describe('every player moves through this module', () => {
 		for (const path of [...Object.keys(players), 'lib/components/player/fullscreen.ts']) {
 			expect(read(path), path).not.toMatch(/--(dur|ease)-stage/);
 		}
+	});
+});
+
+describe('a box that follows a moving target', () => {
+	afterEach(() => vi.unstubAllGlobals());
+
+	it('draws once a frame on the pace it is given, and stops when the draw says so', () => {
+		const frames: FrameRequestCallback[] = [];
+		vi.stubGlobal('requestAnimationFrame', (run: FrameRequestCallback) => frames.push(run));
+		vi.stubGlobal('cancelAnimationFrame', () => {});
+		let now = 0;
+		vi.spyOn(performance, 'now').mockImplementation(() => now);
+		const drawn: number[] = [];
+		const done = vi.fn();
+		const from = box(0, 0, 100, 100);
+		followEachFrame(
+			from,
+			{ duration: 100, curve: [0, 0, 1, 1] },
+			(_from, k) => {
+				drawn.push(k);
+				return k < 1;
+			},
+			done
+		);
+		for (const at of [50, 100]) {
+			now = at;
+			frames.shift()?.(now);
+		}
+		expect(drawn.map((k) => Math.round(k * 100) / 100)).toEqual([0, 0.5, 1]);
+		expect(frames).toHaveLength(0);
+		expect(done).toHaveBeenCalledTimes(1);
+	});
+
+	it('is stopped from outside, and its draw is never asked again', () => {
+		const frames: FrameRequestCallback[] = [];
+		vi.stubGlobal('requestAnimationFrame', (run: FrameRequestCallback) => frames.push(run));
+		vi.stubGlobal('cancelAnimationFrame', () => {});
+		const draw = vi.fn(() => true);
+		const done = vi.fn();
+		const stop = followEachFrame(
+			box(0, 0, 10, 10),
+			{ duration: 100, curve: [0, 0, 1, 1] },
+			draw,
+			done
+		);
+		stop();
+		stop();
+		frames.shift()?.(0);
+		expect(draw).toHaveBeenCalledTimes(1);
+		expect(done).toHaveBeenCalledTimes(1);
 	});
 });

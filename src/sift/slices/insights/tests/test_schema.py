@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import pytest
+from structlog.testing import capture_logs
 
 from sift.kernel.db import registered_components
 from sift.slices.insights import metrics, schema, store
@@ -124,6 +125,34 @@ async def test_a_departure_never_claims_viewers_it_could_not_read(world: World) 
     assert await _departure(world, first) == (0, [])
     await world.run("DELETE FROM assets WHERE id = ?", (second,))
     assert await _departure(world, second) == (1, [world.user])
+
+
+async def test_a_library_just_made_keeps_who_could_see_a_file_that_goes(world: World) -> None:
+    gone = await world.add_file("video")
+    await world.run("DELETE FROM assets WHERE id = ?", (gone,))
+    assert await _departure(world, gone) == (1, [world.user])
+
+
+async def test_every_start_puts_the_departure_first_again_after_the_verdict_s_triggers_are_rewritten(
+    world: World,
+) -> None:
+    """A later verdict step, or its repair at a start, writes its triggers again and so makes
+    them the newer. The start's own check then makes the departure's the newest once more."""
+    gone = await world.add_file("video")
+    (made,) = await world.db.fetch_all(
+        "SELECT sql FROM sqlite_master WHERE name = 'vis_assets_delete_before'"
+    )
+    await world.run("DROP TRIGGER vis_assets_delete_before")
+    await world.run(str(made["sql"]))
+    with capture_logs() as said:
+        async with world.db.write() as connection:
+            await schema.keep_departures_first(connection)
+            # Already the newer: left as it is.
+            await schema.keep_departures_first(connection)
+    again = [one for one in said if one["event"] == "insights.departures_first_again"]
+    assert len(again) == 1
+    await world.run("DELETE FROM assets WHERE id = ?", (gone,))
+    assert await _departure(world, gone) == (1, [world.user])
 
 
 async def test_version_seven_adds_a_column_a_database_from_before_lacks(world: World) -> None:

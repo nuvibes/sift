@@ -29,14 +29,23 @@ from typing import Annotated, Literal, cast
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 
 from sift.kernel import wiring
-from sift.kernel.access import Repository, Viewer
-from sift.kernel.content import LibraryStore
+from sift.kernel.access import Viewer
+from sift.kernel.content import ContentStore, LibraryStore
 from sift.kernel.db import Row
+from sift.kernel.jobs import JobQueue
 from sift.kernel.paging import MAX_PAGE_SIZE
 from sift.kernel.tunnels import TUNNELS, TunnelStore
 from sift.kernel.wiring import part_of
 from sift.slices.auth import csrf_protect, master_key, require_admin
-from sift.slices.swap import device, receipt, router_held_faces, router_keep_out, router_probe
+from sift.slices.swap import (
+    device,
+    receipt,
+    router_held_faces,
+    router_keep_out,
+    router_probe,
+    undo_plan,
+    undo_task,
+)
 from sift.slices.swap.handshake import PASTED_FIELD
 from sift.slices.swap.models import (
     CodeAnswer,
@@ -715,6 +724,7 @@ async def _receipt_view(
         else ReceiptFolder(id=folder.id, path=folder.rel_path or folder.name),
         tunnel=await _tunnel_name(request, row.tunnel_id),
         device_name=await _name_of(sessions, row.peer_device),
+        undoing=await undo_plan.mark_of(sessions.store.database, session_id) is not None,
     )
 
 
@@ -766,30 +776,27 @@ async def past_swaps(
     return PastSwaps(swaps=swaps, total=total)
 
 
-def _remover(request: Request) -> receipt.Remover:
-    return part_of(request, receipt.REMOVER)
-
-
 @router.post("/swap/receipts/{session_id}/undo", dependencies=[Depends(csrf_protect)])
 async def undo_swap(
     session_id: str,
     request: Request,
     sessions: Annotated[SwapSessions, Depends(_sessions)],
     library: Annotated[LibraryStore, Depends(wiring.library)],
-    access: Annotated[Repository, Depends(wiring.access)],
-    remover: Annotated[receipt.Remover, Depends(_remover)],
+    content: Annotated[ContentStore, Depends(wiring.content)],
+    queue: Annotated[JobQueue, Depends(wiring.queue)],
     viewer: Annotated[Viewer, Depends(require_admin)],
 ) -> SwapReceipt:
     """Undo this swap: every file it landed goes from the library, and from the disk since they
     sit in the folder the swap made; then the People, Sites and Usernames it made that nothing
-    else holds, and what it left staged. Sift's own tasks on those files are called off first and
-    a file held open is tried again for a few seconds. Once, unless files were in use: then
-    again for those."""
+    else holds, and what it left staged. Answers at once: what it made is written down and the
+    Undo said on History, and a task carries it out, shown on Activity. Once, unless files were
+    in use: then again for those."""
     shown = await _receipt_view(request, sessions, library, session_id)
     if shown.undo is not None and shown.undo.in_use == 0:
         raise HTTPException(status.HTTP_409_CONFLICT, "This swap was undone already.")
-    if session_id in sessions.undoing:
-        raise HTTPException(status.HTTP_409_CONFLICT, "This swap is being undone.")
+    if shown.undoing:
+        await undo_task.resume(queue, sessions)
+        raise HTTPException(status.HTTP_409_CONFLICT, BEING_UNDONE)
     if not shown.can_undo:
         raise HTTPException(
             status.HTTP_409_CONFLICT, "Nothing this swap brought is here to take back."
@@ -797,24 +804,11 @@ async def undo_swap(
     row = await sessions.row(session_id)
     if row is None:  # pragma: no cover (read just above)
         raise HTTPException(status.HTTP_404_NOT_FOUND, "There's no such swap.")
-    sessions.undoing.add(session_id)
-    try:
-        undone = await receipt.undo(
-            row,
-            database=sessions.store.database,
-            library=library,
-            access=access,
-            remover=remover,
-            actor=viewer,
-            release=sessions.release_files,
-            restore=sessions.restore_files,
-        )
-        await sessions.clear_staged(session_id)
-        await receipt.mark_undone(
-            sessions.store.database,
-            session_id,
-            receipt.undone_of(row, shown.undo, undone, sessions.now()),
-        )
-    finally:
-        sessions.undoing.discard(session_id)
+    if not await receipt.begin(sessions.store.database, row, actor_id=viewer.id, content=content):
+        raise HTTPException(status.HTTP_409_CONFLICT, BEING_UNDONE)
+    await undo_task.start(queue, session_id, actor_id=viewer.id)
     return await _receipt_view(request, sessions, library, session_id)
+
+
+#: Said to a second Undo of a swap whose Undo is under way.
+BEING_UNDONE = "This swap is being undone."

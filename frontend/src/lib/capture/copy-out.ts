@@ -9,6 +9,8 @@ import { thing, type ToastPiece } from '$lib/components/common/toast-pieces';
 import { vaultPrompt } from '$lib/shell/vault.svelte';
 import { session } from '$lib/shell/session.svelte';
 import { fetchInSession } from '$lib/api/client';
+import { canCopyPicture, copyPicture } from '$lib/shell/clipboard';
+import { shutter } from './shutter';
 import type { components } from '$lib/api/schema';
 
 export interface Copyable {
@@ -19,30 +21,19 @@ export interface Copyable {
 	filename: string;
 }
 
-/** Whether this browser can put an image on the clipboard; absent over plain http. */
-function canCopyImages(): boolean {
-	return (
-		typeof window !== 'undefined' &&
-		window.isSecureContext === true &&
-		typeof ClipboardItem !== 'undefined' &&
-		typeof navigator !== 'undefined' &&
-		navigator.clipboard != null &&
-		typeof navigator.clipboard.write === 'function'
-	);
-}
-
 /* How this asset leaves through a menu. Never a native drag: an OS drag runs inside the mouse
  * gesture, so one started by a click would drop immediately. */
 export function copyOutAction(kind: Copyable['kind']): 'copy' | 'download' {
-	return kind === 'image' && canCopyImages() ? 'copy' : 'download';
+	return kind === 'image' && canCopyPicture() ? 'copy' : 'download';
 }
 
 export async function copyOut(asset: Copyable): Promise<void> {
-	if (asset.kind === 'image' && canCopyImages()) {
+	if (asset.kind === 'image' && canCopyPicture()) {
 		const copied = await copyImageToClipboard(asset.src);
 		// Refused is said already, and a download would only be refused the same way.
 		if (copied !== 'failed') return;
-		// The copy did not go: fall through to a download rather than leaving with nothing.
+		await download(asset.src, asset.filename, NOT_COPIED);
+		return;
 	}
 	await download(asset.src, asset.filename);
 }
@@ -155,7 +146,7 @@ export async function saveAsset(
 	asset: Pick<components['schemas']['AssetSummary'], 'id' | 'media_type' | 'original_filename'>
 ): Promise<void> {
 	const kind = copyableKind(asset.media_type);
-	const copyable = kind === 'image' && canCopyImages();
+	const copyable = kind === 'image' && canCopyPicture();
 	const src = copyable
 		? `/api/assets/${asset.id}/outgoing`
 		: `/api/assets/${asset.id}/save-to-device`;
@@ -307,9 +298,9 @@ async function copyImageToClipboard(src: string): Promise<'copied' | 'refused' |
 		}
 		// Any other refusal is not a picture: the download below asks again and says why.
 		if (!answer.ok) return 'failed';
-		const blob = await answer.blob();
-		await navigator.clipboard.write([new ClipboardItem({ [blob.type]: blob })]);
-		toasts.show('Copied to the clipboard', { tone: 'success' });
+		if (!(await copyPicture(await answer.blob()))) return 'failed';
+		shutter(null);
+		toasts.show('Copied to clipboard', { tone: 'success' });
 		return 'copied';
 	} catch {
 		return 'failed';
@@ -350,7 +341,11 @@ async function dragRefusal(id: string): Promise<string | null | undefined> {
 	}
 }
 
-async function download(src: string, filename: string): Promise<void> {
+const NOT_COPIED =
+	"The image couldn't be copied, so it was downloaded. Drag it in from your downloads.";
+const DOWNLOADED = 'Downloaded. Drag it in from your downloads.';
+
+async function download(src: string, filename: string, said = DOWNLOADED): Promise<void> {
 	// Asked before it is claimed. See `isThere`.
 	const reachable = await isThere(src);
 	if (reachable !== 'there') {
@@ -358,7 +353,7 @@ async function download(src: string, filename: string): Promise<void> {
 		return;
 	}
 	triggerDownload(src, filename);
-	toasts.show('Downloaded. Drag it in from your downloads.');
+	toasts.show(said);
 }
 
 export function triggerDownload(src: string, filename: string): void {

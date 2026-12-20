@@ -10,8 +10,7 @@ from dataclasses import replace
 
 from sift.kernel.access.constraints import NO_FILTER, AssetFilter, FolderDepth
 from sift.kernel.access.repository.asset_facets import (
-    FOLDER_TREE_FILES,
-    FOLDER_TREE_JOINS,
+    FOLDER_TREE_START,
     FOLDER_TREE_VALUE,
 )
 from sift.kernel.access.repository.assets import DEFAULT_SORT, facet_query
@@ -81,9 +80,7 @@ class FolderNameCounts(FileCounts):
         )
         rows = await self._db.fetch_all(
             # nosemgrep: sift-no-string-built-sql (the filter's own text and module constants)
-            facet_query(
-                where, joins=FOLDER_TREE_JOINS, value=FOLDER_TREE_VALUE, extra=FOLDER_TREE_FILES
-            ),
+            facet_query(where, joins="", value=FOLDER_TREE_VALUE, start=FOLDER_TREE_START),
             params | {"folder_groups_from": first},
         )
         return [

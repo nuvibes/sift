@@ -15,7 +15,7 @@ import pytest
 from sift.kernel import wiring
 from sift.kernel.tunnels import TUNNELS
 from sift.kernel.wiring import provide
-from sift.slices.swap import leftovers, receipt, token
+from sift.slices.swap import leftovers, receipt, token, undo_task
 from sift.slices.swap.device import device_id_of
 from sift.slices.swap.guest import GuestSession
 from sift.slices.swap.models import ReceiptUndo
@@ -57,6 +57,48 @@ class _Remover:
 
     async def remove_folder(self, folder_id: str, **_kwargs: Any) -> None:
         self.folders.append(folder_id)
+
+
+class _Queue:
+    """The task queue, as far as the Undo's press reaches it."""
+
+    def __init__(self) -> None:
+        self.queued: list[tuple[str, dict[str, Any]]] = []
+        self.live = True
+
+    async def enqueue(self, job_type: str, payload: dict[str, Any], **_kwargs: Any) -> str:
+        self.queued.append((job_type, payload))
+        return "job-1"
+
+    async def is_live(self, job_type: str, payload: dict[str, Any]) -> bool:
+        return self.live
+
+
+class _Context:
+    """A task's run, as far as the Undo reads it: its payload, no stop, a note."""
+
+    def __init__(self, payload: dict[str, Any]) -> None:
+        self.payload = payload
+        self.notes: list[str] = []
+
+    def require_str(self, key: str, message: str) -> str:
+        return str(self.payload[key])
+
+    def stopping(self) -> str | None:
+        return None
+
+    async def set_note(self, note: str) -> None:
+        self.notes.append(note)
+
+
+class _Content:
+    async def existing_ids(self, asset_ids: list[str]) -> set[str]:
+        return set(asset_ids)
+
+
+class _Access:
+    async def load_viewer(self, user_id: str, **_kwargs: Any) -> object:
+        return SimpleNamespace(id=user_id, is_admin=True)
 
 
 class _OneTunnel:
@@ -146,6 +188,9 @@ async def test_the_receipt_reads_back_and_its_undo_runs_once(world: Any) -> None
     provide(app, wiring.ACCESS, SimpleNamespace())
     provide(app, receipt.REMOVER, remover)
     provide(app, TUNNELS, _OneTunnel())
+    queue = _Queue()
+    provide(app, wiring.QUEUE, queue)
+    provide(app, wiring.CONTENT, _Content())
     store = sessions.store
     session_id = "01HRECEIPT" + "ROUTES00000001"
     await store.create(session_id, role="guest", started_at=1, started_by=VIEWER, tunnel_id="t1")
@@ -165,13 +210,27 @@ async def test_the_receipt_reads_back_and_its_undo_runs_once(world: Any) -> None
     tunnels = (await client.get("/api/swap/tunnels")).json()
     assert tunnels[0]["rate_bps"] == 8000
 
-    sessions.undoing.add(session_id)
-    assert (await client.post(f"/api/swap/receipts/{session_id}/undo")).status_code == 409
-    sessions.undoing.discard(session_id)
-    undone = await client.post(f"/api/swap/receipts/{session_id}/undo")
-    assert undone.status_code == 200, undone.text
-    body = undone.json()
-    assert body["undo"]["files"] == 0 and body["undo"]["from_disk"] and not body["can_undo"]
+    # The press answers at once: the Undo is under way, and its task is queued.
+    undoing = await client.post(f"/api/swap/receipts/{session_id}/undo")
+    assert undoing.status_code == 200, undoing.text
+    body = undoing.json()
+    assert body["undoing"] and not body["can_undo"] and body["undo"] is None
+    assert queue.queued == [(undo_task.UNDO_SWAP, {"session": session_id})]
+    assert remover.folders == []
+    # A second press while it runs is refused; one whose task was lost hands it back to one.
+    queue.live = False
+    second = await client.post(f"/api/swap/receipts/{session_id}/undo")
+    assert second.status_code == 409 and "being undone" in second.text
+    assert len(queue.queued) == 2
+
+    await undo_task.run(
+        _Context({"session": session_id}),  # type: ignore[arg-type]
+        sessions=sessions,
+        parts=lambda: (_Folders(), _Access(), remover),  # type: ignore[arg-type,return-value]
+    )
+    shown_again = (await client.get(f"/api/swap/receipts/{session_id}")).json()
+    assert shown_again["undo"]["files"] == 0 and shown_again["undo"]["from_disk"]
+    assert not shown_again["can_undo"] and not shown_again["undoing"]
     assert remover.folders == ["f-swap"]
     again = await client.post(f"/api/swap/receipts/{session_id}/undo")
     assert again.status_code == 409 and "already" in again.text

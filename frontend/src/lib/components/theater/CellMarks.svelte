@@ -1,12 +1,13 @@
 <script lang="ts">
 	/*
-	 * The marks a Theater cell draws over its picture: its number, the chosen cell's edge, the aiming
-	 * mark, the flash when a cell is chosen by its number, the sound's square, the waiting filter's
-	 * mark, and the echo of a key. Labels and states rather than controls, so none takes the pointer
-	 * except the waiting mark, whose words are read on hover.
+	 * The marks a Theater cell draws over its picture: its number, the edge on the cell about to be
+	 * acted on (chosen, aimed at or pointed at), the flash when a cell is chosen by its number, the
+	 * sound's square, the waiting filter's mark, and the echo of a key. Labels and states rather than
+	 * controls, so none takes the pointer except the waiting mark, whose words are read on hover.
 	 */
 	import Icon from '$lib/components/Icon.svelte';
-	import { KeyEcho, Tooltip } from '$lib/components/common';
+	import { KeyEcho, TargetEdge, Tooltip } from '$lib/components/common';
+	import { arrive } from '$lib/shell/motion.svelte';
 	import type { CellEcho } from '$lib/theater/echoes';
 
 	interface Props {
@@ -22,6 +23,10 @@
 		chosen: boolean;
 		/** Whether the bar, the filter panel or a chip is aiming at this cell. */
 		aimed: boolean;
+		/** Whether a pointer that has moved lately is over this cell. */
+		hovered?: boolean;
+		/** Bumped when a cell is chosen by a key, so every cell says its number for a moment. */
+		told?: number | null;
 		/** The press this cell is flashing for, or null. A number so a second press replays it. */
 		flashing: number | null;
 		/** The flash has finished. */
@@ -32,28 +37,59 @@
 		echo: CellEcho | null;
 	}
 
-	let { number, numbered, quiet, marked, chosen, aimed, flashing, onflashed, waits, echo }: Props =
-		$props();
+	let {
+		number,
+		numbered,
+		quiet,
+		marked,
+		chosen,
+		aimed,
+		hovered = false,
+		told = null,
+		flashing,
+		onflashed,
+		waits,
+		echo
+	}: Props = $props();
+
+	/* One edge for every reason, so two never walk out of step on one cell; the chosen cell's goes
+	   with the chrome. */
+	const edged = $derived(aimed || hovered || (chosen && !quiet));
 
 	/** The waiting mark's words, on hover and to a screen reader alike, so the two cannot differ. */
 	const WAITS_WORDS = 'New filter starts when this file ends';
 </script>
 
-<!-- The number sits in the stage's own layer, so it fades with the rest of the chrome rather than
-     staying lit over a picture with nothing else on it. -->
+<!-- The number, only while the cell is pointed at or aimed at, so the number keys can be learned
+     from the wall; a number key says every cell's for a moment. -->
 {#if numbered}
-	<span class="at" class:quiet class:beside={marked} aria-hidden="true">{number}</span>
+	<span class="at" class:shown={hovered || aimed} class:beside={marked} aria-hidden="true">
+		{number}
+	</span>
+	{#key told}
+		{#if told !== null}
+			<span class="at told" class:beside={marked} aria-hidden="true">{number}</span>
+		{/if}
+	{/key}
 {/if}
 
-<!-- The mark Sift draws over anything about to be acted on: a dashed accent edge and the wash. -->
-{#if aimed}
-	<span class="aimed" aria-hidden="true"></span>
+<!-- A pointed-at cell's light: the hover layer, under the edge. -->
+{#if hovered && !aimed}
+	<span class="lit" aria-hidden="true"></span>
 {/if}
 
-<!-- The chosen cell's edge, a layer over the picture because an outline on the cell would be painted
-     under the stage. Always mounted and faded, so moving the choice fades one edge out and the next
-     in, and it goes with the chrome rather than staying lit. -->
-<span class="picked" class:chosen class:quiet aria-hidden="true"></span>
+<!-- The edge on anything about to be acted on, with the wash where a control aims at it; a layer
+     over the picture because an outline on the cell would be painted under the stage. -->
+{#if edged}
+	<span
+		class="edge"
+		data-aimed={aimed || undefined}
+		aria-hidden="true"
+		transition:arrive={{ pace: 'base' }}
+	>
+		<TargetEdge radius="stage" wash={aimed} />
+	</span>
+{/if}
 
 <!-- Chosen by its number: the wash, up and away again. Keyed on the press so every press replays the
      wash, and cleared when the motion ends so one duration is written once. -->
@@ -93,30 +129,21 @@
 </div>
 
 <style>
-	/* The chosen cell's edge and the aiming mark are the drop target's line (the dashed accent a tile
-	   wears while a download is held over it), written once for both so they cannot drift; the aiming
-	   mark adds the wash. */
-	.picked,
-	.aimed {
+	/* The edge's layer; the line itself is the shared one (`TargetEdge`). */
+	.edge,
+	.lit {
 		position: absolute;
 		inset: 0;
-		border: 2px dashed var(--sift-accent);
+		z-index: 5;
 		border-radius: var(--stage-radius, 0);
 		pointer-events: none;
 	}
 
-	.picked {
+	/* The hover layer every flat thing lights with, over a picture. */
+	.lit {
 		z-index: 4;
-		opacity: 0;
-		transition: opacity var(--dur-slow) var(--ease);
-	}
-
-	.picked.chosen {
-		opacity: 1;
-	}
-
-	.picked.chosen.quiet {
-		opacity: 0;
+		background: color-mix(in srgb, var(--sift-ink) var(--layer-hover), transparent);
+		animation: appear var(--dur-instant) var(--ease);
 	}
 
 	/* A label, so it takes no pointer: a badge that did would eat the presses that choose a cell,
@@ -127,7 +154,8 @@
 		pointer-events: none;
 		inset-block-start: var(--space-2);
 		inset-inline-start: var(--space-2);
-		transition: opacity var(--dur-slow) var(--ease);
+		opacity: 0;
+		transition: opacity var(--dur-fast) var(--ease);
 		min-inline-size: 1.5rem;
 		padding: 2px var(--space-1);
 		border-radius: var(--radius-sm);
@@ -138,19 +166,19 @@
 		text-align: center;
 	}
 
-	.at.quiet {
-		opacity: 0;
+	.at.shown {
+		opacity: 1;
+	}
+
+	/* Said for a moment on every cell when a key chose one: up, held, away. */
+	.at.told {
+		animation: flash calc(var(--dur-ambient) * 2) var(--ease) both;
 	}
 
 	/* While the sound's square owns the corner, the number sits beside it, level with its top. */
 	.at.beside {
 		inset-block-start: var(--space-3);
 		inset-inline-start: calc(var(--space-3) + var(--space-8) + var(--space-1));
-	}
-
-	.aimed {
-		z-index: 5;
-		background: var(--sift-accent-wash);
 	}
 
 	/* Just chosen by its number. Three steps of the moderate token (in, held, out), because one each

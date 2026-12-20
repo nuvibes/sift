@@ -277,6 +277,34 @@ class FilesGone {
 
 export const filesGone = new FilesGone();
 
+/** Files a delete under way took off the walls: a re-read leaves them off until it ends, since the
+ * server lists the ones not reached yet. Counted, as two deletes may hold one file. */
+class FilesLeaving {
+	#held = new Map<string, number>();
+
+	get size(): number {
+		return this.#held.size;
+	}
+
+	has(id: string): boolean {
+		return this.#held.has(id);
+	}
+
+	hold(ids: readonly string[]): void {
+		for (const id of ids) this.#held.set(id, (this.#held.get(id) ?? 0) + 1);
+	}
+
+	release(ids: readonly string[]): void {
+		for (const id of ids) {
+			const count = (this.#held.get(id) ?? 0) - 1;
+			if (count > 0) this.#held.set(id, count);
+			else this.#held.delete(id);
+		}
+	}
+}
+
+export const filesLeaving = new FilesLeaving();
+
 /** Drop the rows about files that just left. */
 export function onFilesGone(apply: (ids: readonly string[]) => void): void {
 	let seen = untrack(() => filesGone.generation);

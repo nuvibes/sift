@@ -86,7 +86,9 @@ async def fetch_models(
     job_id = (
         live.pop()
         if live
-        else await queue.enqueue(WATERMARK_FETCH_MODELS, {"again": again}, dedupe=True)
+        else await queue.enqueue(
+            WATERMARK_FETCH_MODELS, {"again": again}, dedupe=True, requested_by=viewer.id
+        )
     )
     log.info("watermarks.models.requested", job_id=job_id)
     return ModelsFetching(job_id=job_id)

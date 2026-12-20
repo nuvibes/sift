@@ -33,6 +33,8 @@ vi.mock('$app/state', () => ({
 }));
 
 const { session } = await import('$lib/shell/session.svelte');
+const { toasts } = await import('$lib/shell/toasts.svelte');
+const { ApiError } = await import('$lib/api/client');
 const Page = (await import('./+page.svelte')).default;
 
 let host: HTMLElement | undefined;
@@ -84,4 +86,27 @@ it('renames the tag by its id from the Options menu', async () => {
 	await settle();
 
 	expect(put).toHaveBeenCalledWith('/tags/t1', { body: { name: 'Harbour' } });
+});
+
+it("says a name in use in the wall's words", async () => {
+	const shown = vi.spyOn(toasts, 'show');
+	put.mockRejectedValueOnce(new ApiError(409, 'Conflict'));
+	session.viewer = { role: 'admin' } as NonNullable<typeof session.viewer>;
+	host = document.createElement('div');
+	document.body.append(host);
+	drawn = mount(Page, { target: host });
+	await settle();
+
+	button('Options').click();
+	await settle();
+	button('Rename').click();
+	await settle();
+	const box = document.querySelector<HTMLInputElement>('input[maxlength="64"]');
+	box!.value = 'Lakeside';
+	box!.dispatchEvent(new Event('input', { bubbles: true }));
+	await settle();
+	button('Save').click();
+	await settle();
+
+	expect(shown).toHaveBeenCalledWith('There\'s already a tag called "Lakeside"', { tone: 'error' });
 });

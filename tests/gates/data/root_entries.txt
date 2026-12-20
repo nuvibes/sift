@@ -36,6 +36,7 @@ uv.lock
 .gitleaks.toml
 .nvmrc
 .pre-commit-config.yaml
+.python-build
 .python-version
 .semgrepignore
 .shellcheckrc

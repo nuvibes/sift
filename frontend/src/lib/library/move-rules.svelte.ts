@@ -14,6 +14,7 @@ export const MOVE_COPY = {
 	heading: 'Move finished files',
 	help: "Files Sift has finished with move to the folder you name, and the folders they're in come along.",
 	held: "Files another program writes into the folder can't be held back \u2014 each moves once Sift has finished with it. An archive moves as one file, once Sift has finished every picture in it.",
+	kept: "A folder the files leave is kept, even once it's empty.",
 	shared:
 		'People you shared the folder with keep seeing these files only if the folder they move to is shared with them too.',
 	add: 'Add a rule',

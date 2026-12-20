@@ -17,16 +17,13 @@ function words(verbs: { label: string }[]): string[] {
 }
 
 describe('folderVerbs', () => {
-	it('offers Hide, Share and Visibility to an admin, alphabetically, in the who-sees-it part', () => {
+	it('offers Hide and Share to an admin, alphabetically, in the who-sees-it part', () => {
 		const verbs = folderVerbs({
 			isAdmin: true,
-			handlers: { hide: () => {}, share: () => {}, visibility: () => {} }
+			handlers: { hide: () => {}, share: () => {} }
 		});
-		expect(words(verbs)).toEqual(['Hide', 'Share', 'Visibility']);
+		expect(words(verbs)).toEqual(['Hide', 'Share']);
 		expect(verbs.every((verb) => verb.group === 'share')).toBe(true);
-		const visibility = verbs.find((verb) => verb.id === 'visibility')!;
-		expect(visibility.icon).toBe('policy');
-		expect(visibility.singleOnly).toBe(true);
 	});
 
 	it('offers the way back out of a hidden folder, after Share', () => {
@@ -34,24 +31,17 @@ describe('folderVerbs', () => {
 		const verbs = folderVerbs({
 			isAdmin: true,
 			hidden: true,
-			handlers: { hide, share: () => {}, visibility: () => {} }
+			handlers: { hide, share: () => {} }
 		});
-		expect(words(verbs)).toEqual(['Share', 'Unhide', 'Visibility']);
+		expect(words(verbs)).toEqual(['Share', 'Unhide']);
 		verbs.find((verb) => verb.label === 'Unhide')!.run?.([]);
 		expect(hide).toHaveBeenCalledWith(false);
 	});
 
-	it('opens the report on a press of Visibility', () => {
-		const visibility = vi.fn();
-		const verbs = folderVerbs({ isAdmin: true, handlers: { visibility } });
-		verbs.find((verb) => verb.id === 'visibility')!.run?.(['f1']);
-		expect(visibility).toHaveBeenCalledOnce();
-	});
-
-	it('keeps Share and Visibility from a guest, and offers nothing it was handed no handler for', () => {
+	it('keeps Share from a guest, and offers nothing it was handed no handler for', () => {
 		const guest = folderVerbs({
 			isAdmin: false,
-			handlers: { hide: () => {}, share: () => {}, visibility: () => {} }
+			handlers: { hide: () => {}, share: () => {} }
 		});
 		expect(words(guest)).toEqual(['Hide']);
 		expect(folderVerbs({ isAdmin: true, handlers: {} })).toEqual([]);

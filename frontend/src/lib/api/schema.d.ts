@@ -1401,6 +1401,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/master-key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change Master Key
+         * @description Seal every saved secret under a new master key, the password given. The front door
+         *     refuses it from outside.
+         */
+        post: operations["change_master_key_api_auth_master_key_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/me": {
         parameters: {
             query?: never;
@@ -1849,6 +1870,34 @@ export interface paths {
          *     backup already asked for, or other work holding the library, is a 409 with its sentence.
          */
         post: operations["export_now_api_backup_export_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/backup/kept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Kept
+         * @description What these figures would keep and delete in the backup folder now; a figure left out is
+         *     the saved one. Reads only: nothing is deleted here.
+         */
+        get: operations["kept_api_backup_kept_get"];
+        put?: never;
+        /**
+         * Prune
+         * @description Save the figures and delete the backups they let go, only those the screen listed.
+         *
+         *     409 while a backup or a restore runs, or when the folder holds other backups than were shown;
+         *     404 when the folder cannot be read. Nothing is deleted on any refusal.
+         */
+        post: operations["prune_api_backup_kept_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2595,6 +2644,7 @@ export interface paths {
         /**
          * Read Firewall
          * @description Says whether Windows there lets other computers reach Sift. A plain read; it opens nothing.
+         *     Answered from the app's last answer, asked again behind it (`firewall_kept`).
          */
         get: operations["read_firewall_api_desktop_firewall_get"];
         put?: never;
@@ -2991,6 +3041,26 @@ export interface paths {
          * @description Queue several pasted links, one download each; a line that is not a link is skipped.
          */
         post: operations["submit_links_api_downloads_links_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/downloads/place": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Place Of A Download
+         * @description Where a download stands in the list, so a link to one row can open the page holding it.
+         */
+        get: operations["place_of_a_download_api_downloads_place_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3730,6 +3800,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/faces/packs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Installed Packs
+         * @description Every facial fingerprints file taken in, newest first, with what removing it takes out.
+         *     Read with recognition off too, since what a file brought stays.
+         */
+        get: operations["installed_packs_api_faces_packs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/faces/packs/export": {
         parameters: {
             query?: never;
@@ -3772,6 +3863,26 @@ export interface paths {
          */
         post: operations["import_pack_api_faces_packs_import_post"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/faces/packs/{pack_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove Pack
+         * @description Take out one file and only what it brought, with its line in History and an Undo there.
+         */
+        delete: operations["remove_pack_api_faces_packs__pack_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -4778,6 +4889,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/jobs/in-use": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * In Use
+         * @description A person gave a page of Sift input lately, on any device: background work steps back.
+         *
+         *     Sent at most every 20 seconds while there is input, never by an idle page. Only the moment is
+         *     kept, in memory, and nothing is written or logged per beat.
+         */
+        post: operations["in_use_api_jobs_in_use_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/jobs/pause": {
         parameters: {
             query?: never;
@@ -5090,7 +5224,7 @@ export interface paths {
         put?: never;
         /**
          * Create Library
-         * @description Make an empty library in the libraries folder and start Sift on it.
+         * @description Make an empty library in the libraries folder, or the folder chosen, and start Sift on it.
          *
          *     202: the switch is ARRANGED, not done: the server finishes what it is serving, this reply
          *     included, and then stops to be started on the new library. The screen waits for a different
@@ -5305,6 +5439,7 @@ export interface paths {
         /**
          * Folder Facts
          * @description What the folders directly inside one hold, so a screen can order them. Admin-only.
+         *     `newest` asks when each one's newest file was imported, which an order by time alone needs.
          */
         get: operations["folder_facts_api_library_folders_facts_get"];
         put?: never;
@@ -5499,7 +5634,8 @@ export interface paths {
         };
         /**
          * List Roots
-         * @description Every library root. Admin-only: the list describes the server's disk.
+         * @description Every library root. Admin-only: the list describes the server's disk, and from outside
+         *     it names each root without its path or this computer.
          */
         get: operations["list_roots_api_library_roots_get"];
         put?: never;
@@ -6186,7 +6322,8 @@ export interface paths {
         put?: never;
         /**
          * Merge Several
-         * @description Fold several people into one, in a single transaction.
+         * @description Fold several people into one: a small merge in a single transaction, a large one begun
+         *     here and carried out by a task, whose id comes back.
          *
          *     **This cannot be taken back, and that is exactly why it is one call.**
          */
@@ -6829,6 +6966,26 @@ export interface paths {
         get: operations["photo_set_facets_api_photo_sets_facets_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/photo-sets/from-folders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Photo Sets From Folders
+         * @description One Photo Set per folder, of the photos directly in it; each folder left is said with why.
+         */
+        post: operations["create_photo_sets_from_folders_api_photo_sets_from_folders_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7513,6 +7670,26 @@ export interface paths {
         patch: operations["rename_saved_search_api_search_saved__saved_id__patch"];
         trace?: never;
     };
+    "/api/search/saved/{saved_id}/opens-with": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Open Wall With
+         * @description Open this search's wall with it, or stop; the wall's other searches let go of it.
+         */
+        put: operations["open_wall_with_api_search_saved__saved_id__opens_with_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/search/suggest": {
         parameters: {
             query?: never;
@@ -7830,46 +8007,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/sharing/reach": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Reach Report
-         * @description Who else can see this thing and through what: the verdict decides, the grants explain.
-         */
-        get: operations["reach_report_api_sharing_reach_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/sharing/reach/through": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Reach Through Files
-         * @description Why one user can see one entity when nothing was said about it; one user per request.
-         */
-        get: operations["reach_through_files_api_sharing_reach_through_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/sharing/revoke": {
         parameters: {
             query?: never;
@@ -7924,106 +8061,6 @@ export interface paths {
         get: operations["shareable_users_api_sharing_users_get"];
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/shoots": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List Shoots
-         * @description The shoots Sift is proposing, newest first; `from` resumes at a proposal, or near it.
-         */
-        get: operations["list_shoots_api_shoots_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/shoots/{proposal_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * One Shoot
-         * @description One proposed shoot, drawn as the card is; answered or wholly hidden is not found.
-         */
-        get: operations["one_shoot_api_shoots__proposal_id__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/shoots/{proposal_id}/make": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Make The Set
-         * @description Create the Photo Set, named as typed or after the proposal; 409 if already filed.
-         */
-        post: operations["make_the_set_api_shoots__proposal_id__make_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/shoots/{proposal_id}/name-the-rest": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Name The Rest
-         * @description Put the creator on the nameless pictures: its own decision, receipt and undo.
-         */
-        post: operations["name_the_rest_api_shoots__proposal_id__name_the_rest_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/shoots/{proposal_id}/refuse": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Not A Set
-         * @description Not a shoot: refused per picture, as the greedy grouping moves between passes.
-         */
-        post: operations["not_a_set_api_shoots__proposal_id__refuse_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -8105,7 +8142,8 @@ export interface paths {
         put?: never;
         /**
          * Check Connection
-         * @description Ask one Site now, the way its downloads go out, whether it still accepts its cookies.
+         * @description Ask one Site now, the way its downloads go out, whether its cookies sign Sift in: its front
+         *     page asked with them and without them.
          */
         post: operations["check_connection_api_site_connections__connection_id__check_post"];
         delete?: never;
@@ -8279,7 +8317,8 @@ export interface paths {
         put?: never;
         /**
          * Merge Several Sites
-         * @description Fold several sites into one, in a single transaction.
+         * @description Fold several sites into one: a small merge in a single transaction, a large one begun here
+         *     and carried out by a task, whose id comes back.
          *
          *     **This cannot be taken back, and that is exactly why it is one call.**
          */
@@ -8582,7 +8621,8 @@ export interface paths {
         put?: never;
         /**
          * Merge Songs
-         * @description Fold several songs that are one piece of music into one, in a single transaction.
+         * @description Fold several songs that are one piece of music into one: a small merge in a single
+         *     transaction, a large one begun here and carried out by a task, whose id comes back.
          *
          *     It cannot be taken back, which is why it is one call and why the screen weighs it first. Every
          *     id is resolved through the scoped read, the survivor included.
@@ -10206,9 +10246,9 @@ export interface paths {
          * Undo Swap
          * @description Undo this swap: every file it landed goes from the library, and from the disk since they
          *     sit in the folder the swap made; then the People, Sites and Usernames it made that nothing
-         *     else holds, and what it left staged. Sift's own tasks on those files are called off first and
-         *     a file held open is tried again for a few seconds. Once, unless files were in use: then
-         *     again for those.
+         *     else holds, and what it left staged. Answers at once: what it made is written down and the
+         *     Undo said on History, and a task carries it out, shown on Activity. Once, unless files were
+         *     in use: then again for those.
          */
         post: operations["undo_swap_api_swap_receipts__session_id__undo_post"];
         delete?: never;
@@ -12066,6 +12106,21 @@ export interface components {
             label: string;
         };
         /**
+         * BlockVoice
+         * @description What a tile of the block leads with, as its recap card would: a headline and a context.
+         */
+        BlockVoice: {
+            /** Context */
+            context: components["schemas"]["HistoryPiece"][];
+            /** Headline */
+            headline: components["schemas"]["HistoryPiece"][];
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "headline" | "compared";
+        };
+        /**
          * BoardView
          * @description The whole board: what is waiting. What was decided is the feed's (History, Decisions).
          */
@@ -12778,7 +12833,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "person" | "site" | "tag" | "collection" | "photo_set" | "song" | "asset" | "filter" | "facial_fingerprints";
+            kind: "person" | "site" | "tag" | "collection" | "photo_set" | "song" | "asset" | "folder" | "filter" | "facial_fingerprints";
         };
         /**
          * Cleared
@@ -13554,10 +13609,10 @@ export interface components {
              */
             filed: string;
             /**
-             * Filed Links
+             * Filed Pieces
              * @default []
              */
-            filed_links: components["schemas"]["HistoryLink"][];
+            filed_pieces: components["schemas"]["HistoryPiece"][];
             /** Person Id */
             person_id: string;
             /** Person Name */
@@ -13730,6 +13785,14 @@ export interface components {
             waiting: string | null;
         };
         /**
+         * DownloadPlace
+         * @description Where one download stands in the newest-first list with nothing narrowed.
+         */
+        DownloadPlace: {
+            /** Before */
+            before: number | null;
+        };
+        /**
          * DownloadProgress
          * @description How far along a running download is; absent, never zero, when unknown.
          */
@@ -13790,6 +13853,8 @@ export interface components {
             latest: string | null;
             /** Newer */
             newer: boolean;
+            /** Problem */
+            problem: ("proxy_unreachable" | "proxy_sign_in" | "proxy_refused") | null;
             /** Running */
             running: string | null;
         };
@@ -15112,15 +15177,29 @@ export interface components {
             job_id: string;
         };
         /**
+         * FolderLeft
+         * @description A folder a press created no set from, and why: `already` a set, `no_photos` directly in
+         *     it, or `not_found` (gone, or out of this viewer's reach, said alike).
+         */
+        FolderLeft: {
+            /** Folder Id */
+            folder_id: string;
+            /** Name */
+            name: string;
+            /**
+             * Why
+             * @enum {string}
+             */
+            why: "already" | "no_photos" | "not_found";
+        };
+        /**
          * FolderLeftOut
-         * @description Which pictures a folder import left out, most common reason first, and the near copies it
-         *     kept. Each path is inside the chosen folder.
+         * @description Which pictures a folder import left out, most common reason first. Each path is inside the
+         *     chosen folder.
          */
         FolderLeftOut: {
             /** Left Out */
             left_out: components["schemas"]["LeftOutFiles"][];
-            /** Near Copies */
-            near_copies: string[];
         };
         /**
          * FolderList
@@ -15285,6 +15364,14 @@ export interface components {
         FoldersView: {
             /** Folders */
             folders: components["schemas"]["FolderView"][];
+        };
+        /**
+         * FoldersWrite
+         * @description The folders to create a Photo Set from, one set each, by id.
+         */
+        FoldersWrite: {
+            /** Folder Ids */
+            folder_ids: string[];
         };
         /**
          * ForgetLibrary
@@ -16059,6 +16146,8 @@ export interface components {
             statements: components["schemas"]["HistoryPiece"][][];
             /** Title */
             title: string;
+            /** Voices */
+            voices: components["schemas"]["BlockVoice"][];
         };
         /**
          * InsightsPage
@@ -16080,6 +16169,47 @@ export interface components {
             to: string;
             /** Today Is Live */
             today_is_live: boolean;
+        };
+        /**
+         * InstalledPackView
+         * @description One facial fingerprints file taken in, and what removing it would take out.
+         */
+        InstalledPackView: {
+            /**
+             * Faces
+             * @default 0
+             */
+            faces: number;
+            /** Id */
+            id: string;
+            /**
+             * Installed At
+             * @default 0
+             */
+            installed_at: number;
+            /** Name */
+            name: string | null;
+            /**
+             * Version
+             * @default
+             */
+            version: string;
+            /**
+             * Waiting
+             * @default 0
+             */
+            waiting: number;
+        };
+        /**
+         * InstalledPacks
+         * @description Every facial fingerprints file taken in, newest first.
+         */
+        InstalledPacks: {
+            /**
+             * Items
+             * @default []
+             */
+            items: components["schemas"]["InstalledPackView"][];
         };
         /**
          * InterfaceState
@@ -16241,9 +16371,9 @@ export interface components {
             paused: boolean;
             /**
              * Step Back For
-             * @description Why Sift is in eco mode while `stepping_back` or `turbo_mode` is true: somebody at this device (input), a video playing in Sift on any device or a Theater wall open (playing), or other programs busy (others).
+             * @description Why Sift is in eco mode while `stepping_back` or `turbo_mode` is true: somebody at this device (input), somebody using Sift on any device (using), a video playing in Sift on any device or a Theater wall open (playing), or other programs busy (others). The first that holds, in that order.
              */
-            step_back_for: ("input" | "playing" | "others") | null;
+            step_back_for: ("input" | "using" | "playing" | "others") | null;
             /**
              * Step Back Over
              * @description What other programs keep busy while `step_back_for` is others: the CPU (processor), the GPU (graphics) or memory. What the leaf and the Activity line name.
@@ -16281,6 +16411,12 @@ export interface components {
             work: {
                 [key: string]: components["schemas"]["KindOfWork"];
             };
+            /**
+             * Working
+             * @description How many tasks, over the whole queue, are waiting for now or running, downloads and the upkeep no list shows left out: what turns the rail's gear, whatever page of the list is in hand.
+             * @default 0
+             */
+            working: number;
         };
         /**
          * JoinSwap
@@ -16321,6 +16457,38 @@ export interface components {
         KeepSheet: {
             /** Lists */
             lists: components["schemas"]["KeptList"][];
+        };
+        /**
+         * KeepingView
+         * @description What a set of figures keeps and deletes in the backup folder now, newest first. Nothing is
+         *     deleted while `readable` is false: the folder could not be reached or read whole.
+         */
+        KeepingView: {
+            /** Folder */
+            folder: string;
+            /** Going */
+            going: components["schemas"]["KeptBackupView"][];
+            /** Going Bytes */
+            going_bytes: number;
+            /** Kept */
+            kept: components["schemas"]["KeptBackupView"][];
+            /** Readable */
+            readable: boolean;
+        };
+        /**
+         * KeptBackupView
+         * @description One of this library's backups in the folder. `reason` says why it is kept: by_hand, month,
+         *     week, day or newest; null where the figures delete it.
+         */
+        KeptBackupView: {
+            /** Name */
+            name: string;
+            /** Reason */
+            reason: string | null;
+            /** Size Bytes */
+            size_bytes: number;
+            /** Taken At */
+            taken_at: number;
         };
         /**
          * KeptList
@@ -16796,7 +16964,7 @@ export interface components {
             count: number | null;
             /**
              * Detail
-             * @description What these are, and what removing them costs.
+             * @description What these are.
              */
             detail: string;
             /**
@@ -16809,6 +16977,11 @@ export interface components {
              * @description The kind of task that removes these, to follow its progress; null for none.
              */
             job: string | null;
+            /**
+             * Lost
+             * @description What deleting them loses, in one sentence.
+             */
+            lost: string;
             /**
              * Name
              * @description What to name in a request to run this one.
@@ -17441,31 +17614,6 @@ export interface components {
             person_id: string;
         };
         /**
-         * MadeView
-         * @description What pressing Create Photo Set produced, and what the set is called.
-         */
-        MadeView: {
-            /** Decision Id */
-            decision_id: string | null;
-            /**
-             * Name
-             * @default
-             */
-            name: string;
-            /** Photo Set Id */
-            photo_set_id: string;
-            /** Pictures */
-            pictures: number;
-        };
-        /**
-         * MakeWrite
-         * @description Creating the set; `name` absent takes the proposal's, the creator's.
-         */
-        MakeWrite: {
-            /** Name */
-            name?: string | null;
-        };
-        /**
          * ManifestFile
          * @description One offered file as a group row folds open to it.
          */
@@ -17587,6 +17735,16 @@ export interface components {
              */
             usernames: number;
         };
+        /**
+         * MasterKeyChanged
+         * @description What changing the master key did.
+         */
+        MasterKeyChanged: {
+            /** Sealed */
+            sealed: number;
+            /** Unreadable */
+            unreadable: number;
+        };
         /** MatchList */
         MatchList: {
             /**
@@ -17659,6 +17817,8 @@ export interface components {
              * @default 0
              */
             confirmed: number;
+            /** Decision Id */
+            decision_id: string | null;
             /**
              * References
              * @default 0
@@ -17860,6 +18020,8 @@ export interface components {
             from_name: string;
             /** Into Name */
             into_name: string;
+            /** Job Id */
+            job_id: string | null;
             /**
              * Links
              * @default 0
@@ -18264,19 +18426,6 @@ export interface components {
             value: number;
         };
         /**
-         * NamedView
-         * @description What pressing Name the rest put the creator on.
-         */
-        NamedView: {
-            /** Decision Id */
-            decision_id: string | null;
-            /**
-             * Files
-             * @default 0
-             */
-            files: number;
-        };
-        /**
          * NamesNow
          * @description What each of a list of ids is called now, for the ones this viewer may be shown.
          */
@@ -18324,9 +18473,12 @@ export interface components {
         };
         /**
          * NewLibrary
-         * @description A library to make, by name. The folder it goes in is the server's.
+         * @description A library to make, by name, in the libraries folder or in a folder chosen on the computer
+         *     running Sift.
          */
         NewLibrary: {
+            /** Folder */
+            folder?: string | null;
             /** Name */
             name: string;
         };
@@ -18484,6 +18636,14 @@ export interface components {
             library?: string | null;
         };
         /**
+         * OpensWithRequest
+         * @description Whether a wall opens with this saved search.
+         */
+        OpensWithRequest: {
+            /** Opens With */
+            opens_with: boolean;
+        };
+        /**
          * Operation
          * @description The verbs the provenance row records. Trim and clip are one cut; gif changes the format.
          * @enum {string}
@@ -18561,24 +18721,6 @@ export interface components {
             undo_move_id: string | null;
         };
         /**
-         * OutsideReach
-         * @description The two ways something about a thing can leave this device, and where each stands.
-         */
-        OutsideReach: {
-            /** Enrich Refused */
-            enrich_refused: boolean;
-            /** Enrich Refused Here */
-            enrich_refused_here: boolean;
-            /** Enriched At */
-            enriched_at: number | null;
-            /** Enriched By */
-            enriched_by: string | null;
-            /** Swap Refused */
-            swap_refused: boolean;
-            /** Swap Refused Here */
-            swap_refused_here: boolean;
-        };
-        /**
          * PackExportRequest
          * @description Which People and waiting entries go in the file (both empty is everybody), and whether
          *     their pictures do, which is opt-in.
@@ -18621,6 +18763,24 @@ export interface components {
              * @default true
              */
             recognizing: boolean;
+        };
+        /**
+         * PackRemovedView
+         * @description What removing a file took out, and the History line whose Undo puts it back.
+         */
+        PackRemovedView: {
+            /** Decision Id */
+            decision_id: string | null;
+            /**
+             * Faces
+             * @default 0
+             */
+            faces: number;
+            /**
+             * Waiting
+             * @default 0
+             */
+            waiting: number;
         };
         /**
          * ParsedClause
@@ -19636,6 +19796,23 @@ export interface components {
             site: string | null;
         };
         /**
+         * PruneRequest
+         * @description Save these figures and delete what they let go now: refused unless `going` names exactly
+         *     the backups they delete, which is what the screen showed.
+         */
+        PruneRequest: {
+            /** Daily */
+            daily: number;
+            /** Going */
+            going: string[];
+            /** Keep */
+            keep: number;
+            /** Monthly */
+            monthly: number;
+            /** Weekly */
+            weekly: number;
+        };
+        /**
          * Quality
          * @description One entry in the quality menu.
          */
@@ -19713,14 +19890,10 @@ export interface components {
             by_state: {
                 [key: string]: number;
             };
-            /** Bytes Per Second */
-            bytes_per_second: number;
             /** Queued */
             queued: number;
             /** Running */
             running: number;
-            /** Seconds Left */
-            seconds_left: number | null;
         };
         /**
          * QueueView
@@ -19830,83 +20003,6 @@ export interface components {
             asset_ids: string[];
             /** Rating */
             rating?: number | null;
-        };
-        /**
-         * ReachReasonResponse
-         * @description One reason a page of an entity's files is reachable, and how many of them it explains.
-         */
-        ReachReasonResponse: {
-            /** Files */
-            files: number;
-            /** Id */
-            id: string | null;
-            kind: components["schemas"]["ObjectType"];
-            /** Name */
-            name: string | null;
-        };
-        /**
-         * ReachReport
-         * @description Who can see one thing, and through what; hides are the caller's own and false while shut.
-         */
-        ReachReport: {
-            /** Concealed */
-            concealed: boolean;
-            /** Hidden */
-            hidden: boolean;
-            outside: components["schemas"]["OutsideReach"] | null;
-            /** Subject Id */
-            subject_id: string | null;
-            subject_type: components["schemas"]["ObjectType"];
-            /** Users */
-            users: components["schemas"]["ReachUser"][];
-        };
-        /**
-         * ReachThrough
-         * @description One decision behind a user's answer, reshaped from the panel's rows so the two agree.
-         */
-        ReachThrough: {
-            /** Decides */
-            decides: boolean;
-            /**
-             * How
-             * @enum {string}
-             */
-            how: "shared" | "restricted" | "inherited";
-            /** Id */
-            id: string | null;
-            kind: components["schemas"]["ObjectType"];
-            /** Name */
-            name: string | null;
-        };
-        /**
-         * ReachThroughReport
-         * @description Why one user can see one entity when nothing was said about the entity itself.
-         */
-        ReachThroughReport: {
-            /** Complete */
-            complete: boolean;
-            /** Files */
-            files: number;
-            /** Reasons */
-            reasons: components["schemas"]["ReachReasonResponse"][];
-        };
-        /**
-         * ReachUser
-         * @description One user, whether they can see the subject, and what puts them there.
-         */
-        ReachUser: {
-            /** Disabled */
-            disabled: boolean;
-            /** Id */
-            id: string;
-            /** Name */
-            name: string;
-            /** Role */
-            role: string;
-            /** Sees */
-            sees: boolean;
-            /** Through */
-            through: components["schemas"]["ReachThrough"][];
         };
         /**
          * ReadStash
@@ -20473,17 +20569,6 @@ export interface components {
             reason: string;
             /** Url */
             url: string;
-        };
-        /**
-         * RefusedView
-         * @description How many pictures will not be offered as a shoot again.
-         */
-        RefusedView: {
-            /**
-             * Refused
-             * @default 0
-             */
-            refused: number;
         };
         /**
          * RejectWrite
@@ -21254,6 +21339,11 @@ export interface components {
             name: string;
             /** Named */
             named: components["schemas"]["KeptNameOut"][];
+            /**
+             * Opens With
+             * @default false
+             */
+            opens_with: boolean;
             /** Query */
             query: string;
         };
@@ -21329,11 +21419,14 @@ export interface components {
         };
         /**
          * ScheduleUpdate
-         * @description The automatic-backup settings, saved together; how often and when are the task's.
+         * @description The automatic-backup settings, saved together; how often and when are the task's. A figure
+         *     left out keeps what is stored.
          */
         ScheduleUpdate: {
             /** At */
             at?: string | null;
+            /** Daily */
+            daily?: number | null;
             /** Every Days */
             every_days?: number | null;
             /**
@@ -21342,9 +21435,11 @@ export interface components {
              */
             folder: string;
             /** Keep */
-            keep: number;
-            /** Keep Days */
-            keep_days?: number | null;
+            keep?: number | null;
+            /** Monthly */
+            monthly?: number | null;
+            /** Weekly */
+            weekly?: number | null;
         };
         /**
          * ScheduleView
@@ -21355,14 +21450,18 @@ export interface components {
             at: string;
             /** Beside Sift Data */
             beside_sift_data: boolean;
+            /** Daily */
+            daily: number;
             /** Every Days */
             every_days: number;
             /** Folder */
             folder: string;
             /** Keep */
             keep: number;
-            /** Keep Days */
-            keep_days: number;
+            /** Monthly */
+            monthly: number;
+            /** Weekly */
+            weekly: number;
             /** Working */
             working: string | null;
         };
@@ -21831,6 +21930,18 @@ export interface components {
             };
         };
         /**
+         * SetFromFolder
+         * @description One set a press created, and the folder it was created from.
+         */
+        SetFromFolder: {
+            /** Folder Id */
+            folder_id: string;
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /**
          * SetSiteOptionsRequest
          * @description What one site (or everything) should do; absent is no opinion, empty keeps the name.
          */
@@ -21841,6 +21952,24 @@ export interface components {
             downloader?: string | null;
             /** Naming */
             naming?: string | null;
+        };
+        /**
+         * SetsFromFolders
+         * @description What one press came to, and the receipt that takes back the sets it created.
+         */
+        SetsFromFolders: {
+            /**
+             * Created
+             * @default []
+             */
+            created: components["schemas"]["SetFromFolder"][];
+            /**
+             * Left
+             * @default []
+             */
+            left: components["schemas"]["FolderLeft"][];
+            /** Receipt */
+            receipt: string | null;
         };
         /**
          * SettingsUpdate
@@ -21987,90 +22116,6 @@ export interface components {
             live: boolean;
             /** Port */
             port: number;
-        };
-        /** ShootList */
-        ShootList: {
-            /**
-             * Auto File
-             * @default false
-             */
-            auto_file: boolean;
-            /**
-             * Offset
-             * @default 0
-             */
-            offset: number;
-            /**
-             * Shoots
-             * @default []
-             */
-            shoots: components["schemas"]["ShootView"][];
-            /**
-             * Total
-             * @default 0
-             */
-            total: number;
-        };
-        /**
-         * ShootPictureView
-         * @description One picture of a proposed shoot, and whether it already carries the creator.
-         */
-        ShootPictureView: {
-            /** Art */
-            art: string | null;
-            /** Id */
-            id: string;
-            /**
-             * Media Type
-             * @default image
-             */
-            media_type: string;
-            /**
-             * Named
-             * @default true
-             */
-            named: boolean;
-        };
-        /**
-         * ShootView
-         * @description One proposed shoot: whose it is, what is in it, and what is still nameless.
-         */
-        ShootView: {
-            /**
-             * Detail
-             * @default
-             */
-            detail: string;
-            /** Found At */
-            found_at: number;
-            /** Id */
-            id: string;
-            /**
-             * Items
-             * @default []
-             */
-            items: components["schemas"]["ShootPictureView"][];
-            /**
-             * Links
-             * @default []
-             */
-            links: components["schemas"]["HistoryLink"][];
-            /** Name */
-            name: string;
-            /** Person Id */
-            person_id: string;
-            /** Pictures */
-            pictures: number;
-            /**
-             * Question
-             * @default
-             */
-            question: string;
-            /**
-             * Unnamed
-             * @default 0
-             */
-            unnamed: number;
         };
         /**
          * SightingView
@@ -22512,6 +22557,8 @@ export interface components {
             from_names: string[];
             /** Into Name */
             into_name: string;
+            /** Job Id */
+            job_id: string | null;
         };
         /**
          * SpriteSheet
@@ -23360,6 +23407,11 @@ export interface components {
              */
             two_way: boolean;
             undo: components["schemas"]["ReceiptUndo"] | null;
+            /**
+             * Undoing
+             * @default false
+             */
+            undoing: boolean;
             /** Waited */
             waited: number | null;
         };
@@ -23624,6 +23676,11 @@ export interface components {
          * @description What was asked. `switching` False means the library named is the one already running.
          */
         SwitchView: {
+            /**
+             * Checking
+             * @default false
+             */
+            checking: boolean;
             /** Library */
             library: string;
             /** Switching */
@@ -23824,9 +23881,12 @@ export interface components {
         };
         /**
          * TakeFields
-         * @description Which of a linked box's fields to take onto the record; empty records that none was.
+         * @description Which of a linked box's fields to take onto the record; empty records that none was. The
+         *     usernames are taken address by address, each kept or dropped alone.
          */
         TakeFields: {
+            /** Accounts */
+            accounts?: components["schemas"]["TakenAddress"][];
             /** Keys */
             keys?: string[];
         };
@@ -23863,6 +23923,16 @@ export interface components {
              * @default 0
              */
             fields: number;
+        };
+        /**
+         * TakenAddress
+         * @description One username a linked box offers, named as its answer names it.
+         */
+        TakenAddress: {
+            /** Handle */
+            handle: string;
+            /** Site */
+            site: string;
         };
         /**
          * TaskStarted
@@ -24595,6 +24665,8 @@ export interface components {
         ViewReport: {
             /** Already Reported Ms */
             already_reported_ms?: number | null;
+            /** Cell */
+            cell?: number | null;
             /** Completions */
             completions?: number | null;
             /**
@@ -24639,6 +24711,8 @@ export interface components {
             } | null;
             /** Start Ms */
             start_ms?: number | null;
+            /** Started Ms */
+            started_ms?: number | null;
             /** Theater Session */
             theater_session?: string | null;
             /**
@@ -27412,6 +27486,39 @@ export interface operations {
             };
         };
     };
+    change_master_key_api_auth_master_key_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgainRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MasterKeyChanged"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     me_api_auth_me_get: {
         parameters: {
             query?: never;
@@ -28078,6 +28185,73 @@ export interface operations {
             };
         };
     };
+    kept_api_backup_kept_get: {
+        parameters: {
+            query?: {
+                daily?: number | null;
+                weekly?: number | null;
+                monthly?: number | null;
+                keep?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KeepingView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    prune_api_backup_kept_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PruneRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KeepingView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     restore_api_backup_restore_post: {
         parameters: {
             query?: never;
@@ -28364,6 +28538,9 @@ export interface operations {
                 cover?: string[] | null;
                 created?: string[] | null;
                 sharing?: string[] | null;
+                rating?: string[] | null;
+                fav?: string[] | null;
+                added?: string[] | null;
             };
             header?: never;
             path?: never;
@@ -28443,6 +28620,9 @@ export interface operations {
                 cover?: string[] | null;
                 created?: string[] | null;
                 sharing?: string[] | null;
+                rating?: string[] | null;
+                fav?: string[] | null;
+                added?: string[] | null;
             };
             header?: never;
             path?: never;
@@ -30043,6 +30223,37 @@ export interface operations {
             };
         };
     };
+    place_of_a_download_api_downloads_place_get: {
+        parameters: {
+            query: {
+                row: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DownloadPlace"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     mark_downloads_seen_api_downloads_seen_post: {
         parameters: {
             query?: never;
@@ -31043,6 +31254,26 @@ export interface operations {
             };
         };
     };
+    installed_packs_api_faces_packs_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstalledPacks"];
+                };
+            };
+        };
+    };
     export_pack_api_faces_packs_export_post: {
         parameters: {
             query?: never;
@@ -31096,6 +31327,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PackImported"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_pack_api_faces_packs__pack_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pack_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackRemovedView"];
                 };
             };
             /** @description Validation Error */
@@ -32358,6 +32620,24 @@ export interface operations {
             };
         };
     };
+    in_use_api_jobs_in_use_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     pause_work_api_jobs_pause_post: {
         parameters: {
             query?: never;
@@ -33149,6 +33429,7 @@ export interface operations {
         parameters: {
             query?: {
                 parent?: string | null;
+                newest?: boolean;
             };
             header?: never;
             path?: never;
@@ -34645,10 +34926,15 @@ export interface operations {
                 tags?: string[] | null;
                 linked?: string[] | null;
                 enriched?: string[] | null;
+                enrichment?: string[] | null;
                 cover?: string[] | null;
                 disagrees?: string[] | null;
                 created?: string[] | null;
                 sharing?: string[] | null;
+                usernames?: string[] | null;
+                rating?: string[] | null;
+                fav?: string[] | null;
+                added?: string[] | null;
             };
             header?: never;
             path?: never;
@@ -34715,6 +35001,7 @@ export interface operations {
                 facet: string;
                 limit?: number;
                 match?: string | null;
+                among?: string[] | null;
                 prefix?: string;
                 anywhere?: boolean;
                 tag?: string | null;
@@ -34736,10 +35023,15 @@ export interface operations {
                 tags?: string[] | null;
                 linked?: string[] | null;
                 enriched?: string[] | null;
+                enrichment?: string[] | null;
                 cover?: string[] | null;
                 disagrees?: string[] | null;
                 created?: string[] | null;
                 sharing?: string[] | null;
+                usernames?: string[] | null;
+                rating?: string[] | null;
+                fav?: string[] | null;
+                added?: string[] | null;
             };
             header?: never;
             path?: never;
@@ -35832,6 +36124,9 @@ export interface operations {
                 cover?: string[] | null;
                 created?: string[] | null;
                 sharing?: string[] | null;
+                rating?: string[] | null;
+                fav?: string[] | null;
+                added?: string[] | null;
             };
             header?: never;
             path?: never;
@@ -35939,6 +36234,9 @@ export interface operations {
                 cover?: string[] | null;
                 created?: string[] | null;
                 sharing?: string[] | null;
+                rating?: string[] | null;
+                fav?: string[] | null;
+                added?: string[] | null;
             };
             header?: never;
             path?: never;
@@ -35953,6 +36251,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FacetCounts"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_photo_sets_from_folders_api_photo_sets_from_folders_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FoldersWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SetsFromFolders"];
                 };
             };
             /** @description Validation Error */
@@ -37280,6 +37611,39 @@ export interface operations {
             };
         };
     };
+    open_wall_with_api_search_saved__saved_id__opens_with_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                saved_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpensWithRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     suggest_api_search_suggest_get: {
         parameters: {
             query?: {
@@ -37769,71 +38133,6 @@ export interface operations {
             };
         };
     };
-    reach_report_api_sharing_reach_get: {
-        parameters: {
-            query: {
-                object_type: components["schemas"]["ObjectType"];
-                object_id?: string | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ReachReport"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    reach_through_files_api_sharing_reach_through_get: {
-        parameters: {
-            query: {
-                object_type: components["schemas"]["ObjectType"];
-                user: string;
-                object_id?: string | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ReachThroughReport"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     revoke_api_sharing_revoke_post: {
         parameters: {
             query?: never;
@@ -37915,168 +38214,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ShareableUserResponse"][];
-                };
-            };
-        };
-    };
-    list_shoots_api_shoots_get: {
-        parameters: {
-            query?: {
-                limit?: number;
-                offset?: number;
-                from?: string | null;
-                near?: number | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ShootList"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    one_shoot_api_shoots__proposal_id__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                proposal_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ShootView"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    make_the_set_api_shoots__proposal_id__make_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                proposal_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["MakeWrite"] | null;
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MadeView"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    name_the_rest_api_shoots__proposal_id__name_the_rest_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                proposal_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["NamedView"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    not_a_set_api_shoots__proposal_id__refuse_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                proposal_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RefusedView"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -38362,11 +38499,15 @@ export interface operations {
                 tags?: string[] | null;
                 linked?: string[] | null;
                 enriched?: string[] | null;
+                enrichment?: string[] | null;
                 usernames?: string[] | null;
                 cover?: string[] | null;
                 created?: string[] | null;
                 sharing?: string[] | null;
                 disagrees?: string[] | null;
+                rating?: string[] | null;
+                fav?: string[] | null;
+                added?: string[] | null;
             };
             header?: never;
             path?: never;
@@ -38444,11 +38585,15 @@ export interface operations {
                 tags?: string[] | null;
                 linked?: string[] | null;
                 enriched?: string[] | null;
+                enrichment?: string[] | null;
                 usernames?: string[] | null;
                 cover?: string[] | null;
                 created?: string[] | null;
                 sharing?: string[] | null;
                 disagrees?: string[] | null;
+                rating?: string[] | null;
+                fav?: string[] | null;
+                added?: string[] | null;
             };
             header?: never;
             path?: never;
@@ -39092,6 +39237,9 @@ export interface operations {
                 cover?: string[] | null;
                 created?: string[] | null;
                 sharing?: string[] | null;
+                rating?: string[] | null;
+                fav?: string[] | null;
+                added?: string[] | null;
             };
             header?: never;
             path?: never;
@@ -39169,6 +39317,9 @@ export interface operations {
                 cover?: string[] | null;
                 created?: string[] | null;
                 sharing?: string[] | null;
+                rating?: string[] | null;
+                fav?: string[] | null;
+                added?: string[] | null;
             };
             header?: never;
             path?: never;
@@ -42202,11 +42353,15 @@ export interface operations {
                 category?: string[] | null;
                 linked?: string[] | null;
                 enriched?: string[] | null;
+                enrichment?: string[] | null;
                 created?: string[] | null;
                 disagrees?: string[] | null;
                 parent?: string[] | null;
                 cover?: string[] | null;
                 sharing?: string[] | null;
+                rating?: string[] | null;
+                fav?: string[] | null;
+                added?: string[] | null;
             };
             header?: never;
             path?: never;
@@ -42283,11 +42438,15 @@ export interface operations {
                 category?: string[] | null;
                 linked?: string[] | null;
                 enriched?: string[] | null;
+                enrichment?: string[] | null;
                 created?: string[] | null;
                 disagrees?: string[] | null;
                 parent?: string[] | null;
                 cover?: string[] | null;
                 sharing?: string[] | null;
+                rating?: string[] | null;
+                fav?: string[] | null;
+                added?: string[] | null;
             };
             header?: never;
             path?: never;

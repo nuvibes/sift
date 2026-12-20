@@ -32,7 +32,7 @@ If the button can't change the firewall, open Windows PowerShell as administrato
 New-NetFirewallRule -DisplayName "Sift" -Direction Inbound -LocalPort 5171 -Protocol TCP -Action Allow -Profile Private -RemoteAddress LocalSubnet
 ```
 
-The rule stays until you remove it, even if you uninstall Sift. To remove it, run `Remove-NetFirewallRule -DisplayName "Sift"` the same way.
+Uninstalling Sift removes the rule, after the same Windows prompt. To remove it yourself, run `Remove-NetFirewallRule -DisplayName "Sift"` the same way.
 
 ## Your phone or tablet
 

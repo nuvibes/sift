@@ -408,7 +408,7 @@ def _tag() -> None:
 
 
 def _photo_set() -> None:
-    """A shoot: the pictures that arrived together."""
+    """A Photo Set: the pictures that arrived together."""
     register_field(
         key="name",
         subject=Subject.PHOTO_SET,

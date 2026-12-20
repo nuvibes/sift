@@ -13,8 +13,12 @@
 	import { muteEcho, type Echo } from '$lib/theater/echoes';
 	import Player from './Player.svelte';
 	import MiniBar from './MiniBar.svelte';
+	import AudioBeside from './AudioBeside.svelte';
+	import { beside, standsBeside, tightAt } from '$lib/theater/beside.svelte';
+	import { wallChrome } from '$lib/theater/chrome.svelte';
 	import MiniOverlay from './MiniOverlay.svelte';
 	import { inThePage } from './in-the-page';
+	import { standsAtTheFoot } from '$lib/shell/foot-stack';
 	import { inTheCorner, newSitting } from '$lib/player/sitting.svelte';
 	import type { PlaybackPlan } from '$lib/player/playback';
 	import StillView from './StillView.svelte';
@@ -68,10 +72,13 @@
 			if (isMissing(error) && mini.asset?.id === id) mini.close();
 		});
 	});
-	/* What the panel says it is holding, a word for each kind of thing. */
-	const holding = $derived(
-		mini.wall ? 'Theater' : concealed ? 'Hidden' : showsPicture ? 'Showing' : 'Playing'
-	);
+	/* What the panel holds, a word for each kind; a clip's word says whether it plays. */
+	const holding = $derived.by(() => {
+		if (mini.wall) return 'Theater';
+		if (concealed) return 'Hidden';
+		if (showsPicture) return 'Showing';
+		return playing ? 'Playing' : 'Paused';
+	});
 
 	/** How far the panel has got, so going back to full size lands where it left off. */
 	let playedTo = $state(0);
@@ -284,9 +291,12 @@
 		if (asset && goesOn && run.movesOnAfter(dwell.mode)) lookAhead(asset.id, endRule());
 	}
 
-	const recordOf = async (id: string) =>
-		takeRecord(id)?.record ??
-		(await api.get<components['schemas']['AssetDetail']>(`/assets/${id}`));
+	/* The record found while this one played, unless a bell rang since: it may be hidden or gone. */
+	async function recordOf(id: string) {
+		const held = takeRecord(id);
+		if (held && !held.stale) return held.record;
+		return api.get<components['schemas']['AssetDetail']>(`/assets/${id}`);
+	}
 
 	/** Step the panel to a neighbour, from the beginning; on the Audio player, past every picture. */
 	async function step(id: string | null, onward: Onward = () => null, byRun = false) {
@@ -352,24 +362,28 @@
 	/*
 	 * Docked: at a phone's width the corner player is the Audio player's strip across the screen
 	 * above the tabs; a hand-placed panel would sit over the tab bar. A Theater wall is never docked
-	 * (no Theater on a phone). Its height is published (`--mini-docked`) for the selection bar.
+	 * (no Theater on a phone). Docked or the Audio player, it stands at the foot of the window
+	 * (`foot-stack`), under the selection bar and the toasts.
 	 */
 	const docked = $derived(phoneWidth.yes && !mini.wall);
+
+	/* On Theater the Audio player stands at one end of the wall's bar, while that bar is drawn
+	   (`$lib/theater/beside`); anywhere else, and with no bar, it is back in its own place. */
+	const besideBar = $derived(
+		mini.bar &&
+			!docked &&
+			asset !== null &&
+			page.url.pathname === '/theater' &&
+			(beside.foot?.barWide ?? 0) > 0
+	);
+	const tight = $derived(besideBar && tightAt(beside.foot?.spare ?? 0));
 
 	/* Whether the transport has anything in it: the floating bar's whole row always, and play for a
 	   clip on the docked strip. An empty one is not drawn, so the strip starts at the picture. */
 	const transportHolds = $derived(!docked || (!showsPicture && !concealed));
 
-	/* How tall the docked strip stands: a finger's row of controls and a finger's timeline under it.
-	   One number, read by the strip and by the height it publishes. */
+	/* How tall the docked strip stands: a finger's row of controls and a finger's timeline under it. */
 	const DOCKED_STRIP = 'calc(2 * var(--touch-target) + var(--space-2))';
-
-	$effect(() => {
-		if (!docked || asset === null) return;
-		const root = document.documentElement;
-		root.style.setProperty('--mini-docked', `calc(${DOCKED_STRIP} + var(--space-2))`);
-		return () => root.style.removeProperty('--mini-docked');
-	});
 
 	let hideTimer: ReturnType<typeof setTimeout> | null = null;
 	/** How long the clip is, so the timeline along the bottom means something. */
@@ -450,10 +464,16 @@
 		class:bar={mini.bar || docked}
 		class:docked
 		class:bare={!transportHolds}
+		class:beside={besideBar}
+		class:tight
+		class:quiet={besideBar && !wallChrome.up}
+		data-beside-bar={besideBar ? '' : undefined}
 		transition:docks
 		bind:this={panel}
 		use:screenChanges={{ key: mini.bar || docked, fade: true }}
-		{@attach mini.bar && !docked ? inThePage : null}
+		{@attach mini.bar && !docked && !besideBar ? inThePage : null}
+		{@attach besideBar ? standsBeside : null}
+		{@attach (mini.bar || docked) && asset !== null ? standsAtTheFoot('player') : null}
 		aria-label={mini.bar ? 'Audio player' : 'Mini player'}
 		onpointerenter={flash}
 		onpointermove={flash}
@@ -515,7 +535,17 @@
 			</Tooltip>
 		</header>
 
-		{#if (mini.bar || docked) && asset}
+		{#if besideBar && asset}
+			<AudioBeside
+				{tight}
+				{concealed}
+				{playing}
+				{player}
+				{around}
+				onwalk={(forward) => void walk(forward)}
+				onexpand={() => expand()}
+			/>
+		{:else if (mini.bar || docked) && asset}
 			<MiniBar
 				{asset}
 				{docked}
@@ -823,6 +853,7 @@
 	}
 
 	:global(:root[data-motion='reduce']) .grip,
+	:global(:root[data-motion='reduce']) .mini.bar.beside,
 	:global(:root[data-motion='reduce']) .screen :global(.player-progress) {
 		transition: none;
 	}
@@ -930,8 +961,41 @@
 	 * Above a screen's footer, not across it: the pager lives there, and a bar over it swallows
 	 * every press aimed at a page. The same clearance the selection bar takes from the frame.
 	 */
-	:global(:root:has(.frame > .frame-footer)) .mini.bar {
+	:global(:root:has(.frame > .frame-footer)) .mini.bar:not(.beside) {
 		inset-block-end: calc(var(--page-footer-height) + var(--space-4));
+	}
+
+	/* On Theater, at one end of the wall's bar (`--side`: -1 the left, 1 the right) and as tall as
+	   it, centred with it as one and never over it (`$lib/theater/beside`). Fades with the bar; short
+	   of room the picture goes, and plays on unseen. */
+	.mini.bar.beside {
+		inset-block-end: calc(var(--wall-below, 0px) + var(--space-4));
+		inset-inline-start: calc(
+			var(--wall-centre, 50%) + var(--side, -1) * (var(--bar-wide, 0px) + var(--space-3)) / 2 -
+				var(--beside-wide, 0px) / 2
+		);
+		translate: var(--dragged, 0px) 0;
+		inline-size: auto;
+		min-block-size: var(--bar-tall, auto);
+		grid-template-columns: repeat(4, auto);
+		grid-template-rows: auto;
+		grid-template-areas: 'grip start transport ends';
+		transition:
+			inset-inline-start var(--dur-base) var(--ease),
+			opacity var(--dur-slow) var(--ease);
+	}
+
+	.mini.bar.beside.tight {
+		grid-template-columns: repeat(3, auto);
+		grid-template-areas: 'grip transport ends';
+	}
+
+	.mini.bar.beside.tight .screen {
+		display: none;
+	}
+
+	.mini.bar.beside.quiet {
+		opacity: 0;
 	}
 
 	/* Docked at a phone's width: the bar the width of the screen less its gutter, on top of the tabs
@@ -941,7 +1005,7 @@
 		inset-inline: var(--space-2);
 		inline-size: auto;
 		translate: none;
-		/* A finger-high scrub line over the controls; the selection bar reads `DOCKED_STRIP`. */
+		/* A finger-high scrub line over the controls. */
 		block-size: var(--docked-strip);
 		grid-template-rows: var(--touch-target) minmax(0, 1fr);
 		row-gap: 0;

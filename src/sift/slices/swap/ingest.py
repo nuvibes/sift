@@ -36,6 +36,7 @@ from sift.kernel.changes import About, telling
 from sift.kernel.config import Settings
 from sift.kernel.content import FolderRow, LibraryStore, songs
 from sift.kernel.db import Connection, Database
+from sift.kernel.db_writer import PagePacer
 from sift.kernel.filenames import InvalidFilename, check_folder_name
 from sift.kernel.ingress import (
     MediaType,
@@ -550,6 +551,31 @@ async def _person_for(connection: Connection, person: ArrivingPerson) -> tuple[s
     return person_id, True
 
 
+async def _file_people(database: Database, arriving: Sequence[ArrivingPerson]) -> list[_Filed]:
+    """Who each offered person is here, made where nobody is, each once: a paced page a write,
+    so an offer of thousands never holds the writer for all of them."""
+    filed: list[_Filed] = []
+    taken: set[str] = set()
+    pacer = PagePacer(FINGERPRINTS_FIRST, most=FINGERPRINTS_MOST)
+    done = 0
+    while done < len(arriving):
+        page = arriving[done : done + pacer.size]
+        done += len(page)
+        began = time.monotonic()
+        async with telling(database, EVERY_ADMIN, About.LIBRARY) as connection:
+            for person in page:
+                person_id, is_new = await _person_for(connection, person)
+                if person_id is None or person_id in taken:
+                    continue
+                taken.add(person_id)
+                name = await store.person_name_on(connection, person_id) or person.name
+                filed.append(_Filed(person, person_id, name, is_new))
+        pacer.held((time.monotonic() - began) * 1000)
+        if done < len(arriving):
+            await asyncio.sleep(pacer.pause)
+    return filed
+
+
 async def _hold_faces(
     session: LandingSession, filed: Sequence[_Filed], faces: FaceHolding | None
 ) -> dict[str, int]:
@@ -642,14 +668,7 @@ async def land_fingerprints(
     if not arriving:
         log.info("swap.faces_not_held", swap=session.short_id, reason="recognizer")
         return 0
-    filed: list[_Filed] = []
-    async with telling(database, EVERY_ADMIN, About.LIBRARY) as connection:
-        for person in arriving:
-            person_id, is_new = await _person_for(connection, person)
-            if person_id is None or any(one.person_id == person_id for one in filed):
-                continue
-            name = await store.person_name_on(connection, person_id) or person.name
-            filed.append(_Filed(person, person_id, name, is_new))
+    filed = await _file_people(database, arriving)
     held = sum((await _hold_faces(session, filed, faces)).values())
     log.info(
         "swap.fingerprints_landed",
@@ -667,6 +686,10 @@ async def land_fingerprints(
 #: The same set capture's own cleaner keeps, so what is chosen here is what lands.
 _NOT_KEPT = re.compile(r"[^A-Za-z0-9 ()._\-]")
 _LONGEST_FOLDER = 100
+
+#: People the first write of an offer's fingerprints weighs; later writes are sized by `PagePacer`.
+FINGERPRINTS_FIRST = 50
+FINGERPRINTS_MOST = 2_000
 _LONGEST_STEM = 120
 SWAP_FOLDER: Final = "Swap"
 PEOPLE_FOLDER: Final = "People"

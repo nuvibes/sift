@@ -104,8 +104,8 @@ _CONDITIONS: tuple[tuple[str, str, str, bool], ...] = (
     (
         "login-failed",
         r"login failed|unable to log ?in|invalid (?:username|password|credentials)",
-        "{site} refused the saved cookies. Export them from your browser again and replace them in "
-        "Settings > Sites and Tunnels > Cookies.",
+        "{site} refused the saved cookies. Export fresh cookies from your browser and replace the old "
+        "ones in Settings > Sites and Tunnels > Cookies.",
         False,
     ),
     (

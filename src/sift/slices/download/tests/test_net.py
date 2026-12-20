@@ -9,10 +9,13 @@ import asyncio
 import socket
 from collections.abc import Awaitable, Callable
 from types import SimpleNamespace
+from typing import Any
 
 import aiohttp
 import pytest
 
+from sift.kernel.public_net import address_is_public
+from sift.slices.download.sources import net
 from sift.slices.download.sources.net import (
     DEFAULT_USER_AGENT,
     GuardedResolver,
@@ -266,3 +269,86 @@ async def test_a_stash_box_endpoint_on_a_loopback_or_private_address_is_refused_
     monkeypatch.setattr(loop, "getaddrinfo", _fake_getaddrinfo("192.168.1.20"))
     with pytest.raises(UrlRejected, match="private or local"):
         await GuardedResolver().resolve("box.lan", 80)
+
+
+# --- a redirect followed by the session itself, the way a picture is fetched ---------------------
+
+
+async def _answering(host: str, answer: bytes) -> tuple[asyncio.Server, int, list[str]]:
+    """A server on loopback that answers every request with `answer` and keeps each request line."""
+    seen: list[str] = []
+
+    async def serve(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        head = await reader.readuntil(b"\r\n\r\n")
+        seen.append(head.split(b"\r\n", 1)[0].decode())
+        writer.write(answer.replace(b"PORT", str(writer.get_extra_info("sockname")[1]).encode()))
+        await writer.drain()
+        writer.close()
+
+    server = await asyncio.start_server(serve, host, 0)
+    return server, server.sockets[0].getsockname()[1], seen
+
+
+_PICTURE = b"HTTP/1.1 200 OK\r\nContent-Type: image/png\r\nContent-Length: 3\r\n\r\npng"
+
+
+def _sent_to(location: str) -> bytes:
+    return f"HTTP/1.1 302 Found\r\nLocation: {location}\r\nContent-Length: 0\r\n\r\n".encode()
+
+
+@pytest.fixture
+def second_loopback_is_public(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The stand-in for a public host is 127.0.0.2; every other loopback address stays private."""
+    monkeypatch.setattr(
+        net,
+        "address_is_public",
+        lambda address: address == "127.0.0.2" or address_is_public(address),
+    )
+
+
+@pytest.mark.usefixtures("second_loopback_is_public")
+@pytest.mark.parametrize("inner", ["127.0.0.1", "inner.example", "localhost", "2130706433"])
+async def test_a_redirect_the_session_follows_never_reaches_a_private_address(
+    monkeypatch: pytest.MonkeyPatch, inner: str
+) -> None:
+    """The attack: a public host answers with a redirect to this machine, by address or by name."""
+    private, private_port, private_seen = await _answering("127.0.0.1", _PICTURE)
+    public, public_port, public_seen = await _answering(
+        "127.0.0.2", _sent_to(f"http://{inner}:{private_port}/private.png")
+    )
+    loop = asyncio.get_running_loop()
+    real = loop.getaddrinfo
+
+    async def getaddrinfo(host: str, port: int, **kwargs: Any) -> Any:
+        return await real("127.0.0.1" if host == "inner.example" else host, port, **kwargs)
+
+    monkeypatch.setattr(loop, "getaddrinfo", getaddrinfo)
+    try:
+        async with guarded_session() as session:
+            with pytest.raises(UrlRejected):
+                await session.get(f"http://127.0.0.2:{public_port}/picture.png")
+    finally:
+        private.close()
+        public.close()
+
+    assert public_seen == ["GET /picture.png HTTP/1.1"]
+    assert private_seen == []
+
+
+@pytest.mark.usefixtures("second_loopback_is_public")
+@pytest.mark.parametrize("inner", ["localhost", "admin.localhost.", "127.0.0.1", "ftp"])
+async def test_through_a_proxy_a_redirect_to_this_machine_is_never_asked_of_the_proxy(
+    inner: str,
+) -> None:
+    """Through a proxy the name is the proxy's to look up, so one that names this machine, and a
+    scheme Sift does not fetch, are refused here before the proxy hears of them."""
+    target = "ftp://box.example/x" if inner == "ftp" else f"http://{inner}:5171/private.png"
+    proxy, proxy_port, asked = await _answering("127.0.0.1", _sent_to(target))
+    try:
+        async with guarded_session(proxy=f"http://127.0.0.1:{proxy_port}") as session:
+            with pytest.raises((UrlRejected, aiohttp.ClientError)):
+                await session.get("http://box.example/picture.png")
+    finally:
+        proxy.close()
+
+    assert asked == ["GET http://box.example/picture.png HTTP/1.1"]

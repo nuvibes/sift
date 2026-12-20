@@ -275,7 +275,7 @@ describe('the vocabulary file is read the same way here as in Python', () => {
 		const wrong: [string, string][] = [
 			['Nothing to narrow by here', 'narrow'],
 			['The files are narrowed to all of: Jane Else', 'narrowed'],
-			['A shoot is a run of photos from one sitting', 'sitting'],
+			['Photos taken at one sitting', 'sitting'],
 			['Save animations as', 'animations'],
 			['Turn part of a video into an animation', 'animation'],
 			['Leave nothing', 'Leave nothing'],
@@ -445,6 +445,27 @@ const other = { mode: 'Tonight' };`;
 		expect(read(module, 'lib/settings-ui/X.search.ts')).toEqual(['Tasks', 'Generate', 'Tonight']);
 	});
 
+	it('reads a sentence in a copy module under a name that is never copy elsewhere', () => {
+		/* `size` is a style word on a button, and a sentence about a download's size in a pane's
+		   words; an address under `section` stays an address. */
+		const module = `export const COPY = { size: 'The download is a few hundred megabytes.', section: 'performance' };`;
+		expect(read(module, 'lib/settings-ui/X.search.ts')).toEqual([
+			'The download is a few hundred megabytes.'
+		]);
+	});
+
+	it('reads a sentence with a semicolon or a breadcrumb in it as prose, not code', () => {
+		const table = `const USES = {
+	a: { where: 'The Sort menu on every wall; the arrow is which end comes first.' },
+	b: { where: 'The Faces tab under Organize > Faces, and its card.' }
+};`;
+		expect(read(table, 'lib/design/uses.ts')).toEqual([
+			'The Sort menu on every wall; the arrow is which end comes first.',
+			'The Faces tab under Organize > Faces, and its card.'
+		]);
+		expect(read(`const style = 'color: red; margin: 0';`, 'lib/x.ts')).toEqual([]);
+	});
+
 	it('reports a file it cannot parse, rather than reading it as a file with nothing to say', () => {
 		expect(copyIn('<p>{unclosed</p>', 'lib/Broken.svelte')[0].kind).toBe('unreadable');
 	});
@@ -590,7 +611,6 @@ describe('a count before the word it counts goes through counted()', () => {
 			'settings-ui/FacesLists.svelte',
 			'settings-ui/Routing.svelte',
 			'components/organize/CreatesList.svelte',
-			'components/organize/ShootsPanel.svelte',
 			'settings-ui/Performance.search.ts'
 		]) {
 			expect(found(readFileSync(join(lib, file), 'utf8')), file).toEqual([]);

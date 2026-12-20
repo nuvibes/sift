@@ -10,9 +10,21 @@ from collections import OrderedDict
 from collections.abc import Awaitable, Callable, Hashable, Mapping, Sequence
 from dataclasses import dataclass, replace
 
-from sift.kernel.access.constraints import AllOf, AnyOf, AssetFilter, Node, Not, Where
+from sift.kernel.access.constraints import (
+    PREDICATES,
+    AllOf,
+    AnyOf,
+    AssetFilter,
+    Node,
+    Not,
+    Where,
+)
 from sift.kernel.access.repository.asset_positions import LIBRARY_FILES, sorted_drive
-from sift.kernel.access.repository.assets import assets_count_query, library_of_width
+from sift.kernel.access.repository.assets import (
+    RANKED_LIST,
+    assets_count_query,
+    library_of_width,
+)
 from sift.kernel.access.repository.core import RepositoryCore
 from sift.kernel.access.viewer import Viewer
 from sift.kernel.changes import current_mark
@@ -63,6 +75,17 @@ _TOTALS_KEPT = 256
 
 _WORD_LEAVES = frozenset({"text_match", "text_contains"})
 _WORD_LIST = "a.id IN (SELECT value FROM json_each(:word_ids))"
+#: The same for a list that is best match first, which a page ranks by (`ranked_by_its_list`).
+_RANKED_WORD_LIST = f"a.id IN (SELECT value FROM {RANKED_LIST})"  # noqa: S608
+
+#: The conditions that, for anybody but an admin, walk every file they may be shown: a kept list
+#: stands for them too, so one walk answers the page, its total and every column. Not the folder,
+#: whose subtree is a part of the statement it is asked in.
+_WALKED_LEAVES = frozenset(
+    key
+    for key, text in PREDICATES.items()
+    if " viewer_assets sv" in text and key not in _WORD_LEAVES and key != "folder"
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -70,9 +93,13 @@ class WordMatches:
     """One viewer's files holding some words, as a JSON array (`word_matches`)."""
 
     viewer: str
-    words: tuple[str, tuple[str, ...]]
+    words: tuple[str, tuple[str, ...]] | None
     ids: str
     count: int
+    #: Whether `ids` is best match first, from the viewer's own index, for a page to order by.
+    ranked: bool = False
+    #: The other conditions every file of `ids` also passes (`things_of`).
+    things: tuple[Node, ...] = ()
 
 
 def _is_word(node: Node) -> bool:
@@ -85,6 +112,27 @@ def _asks_words(node: Node) -> bool:
     if isinstance(node, AllOf | AnyOf):
         return any(_asks_words(part) for part in node.parts)
     return _is_word(node)
+
+
+#: What a condition on the viewer's own marks reads: only files they marked can pass it.
+_THEIR_MARKS = " FROM asset_user_state s WHERE s.user_id = :viewer"
+
+#: The conditions a file can pass whoever is shown it, asked of each file a walk of the library
+#: passes: every one that does not start from the viewer's own files or marks.
+_ROW_LEAVES = frozenset(
+    key
+    for key, text in PREDICATES.items()
+    if key not in _WALKED_LEAVES | _WORD_LEAVES | {"folder"} and _THEIR_MARKS not in text
+)
+
+
+def _asks_rows(node: Node) -> bool:
+    """Whether any condition of a tree, at any depth, is one of `_ROW_LEAVES`."""
+    if isinstance(node, Not):
+        return _asks_rows(node.part)
+    if isinstance(node, AllOf | AnyOf):
+        return any(_asks_rows(part) for part in node.parts)
+    return node.key in _ROW_LEAVES
 
 
 def _constrains(node: Node) -> bool:
@@ -158,8 +206,20 @@ def _shown(row: _Count | None, *, reveal: int, named: int, hidden_only: bool) ->
 
 
 def _conjuncts(asset_filter: AssetFilter) -> tuple[Node, ...]:
-    root = asset_filter.where
-    return root.parts if isinstance(root, AllOf) else (root,)
+    """Every condition that must hold, however the ALLs nest: a read adding one of its own to a
+    filter still finds the filter's."""
+    return _terms(asset_filter.where)
+
+
+def things_of(asset_filter: AssetFilter) -> tuple[Node, ...]:
+    """The conditions every file must pass that a kept list can stand for (`_WALKED_LEAVES`), in
+    one order however the filter wrote them."""
+    found = {
+        part
+        for part in _conjuncts(asset_filter)
+        if isinstance(part, Where) and part.key in _WALKED_LEAVES
+    }
+    return tuple(sorted(found, key=repr))
 
 
 def words_of(asset_filter: AssetFilter) -> tuple[str, tuple[str, ...]] | None:
@@ -186,21 +246,30 @@ def _narrowed(
     """The filter's text and binds, its words read from `words` only if that is this viewer's list
     for these words; and what a page's second read re-applies (None: all of it). `whole` for a
     read of every file it keeps, `walked` for a page walked in its order (`AssetFilter.predicate`)."""
+    parts = _conjuncts(asset_filter)
     listed = (
         words.ids
         if words is not None
         and not viewer.is_admin
         and words.viewer == viewer.id
         and words.words == words_of(asset_filter)
+        and set(words.things) <= set(parts)
         else None
     )
     used = asset_filter
-    if listed is not None:
-        rest = tuple(part for part in _conjuncts(asset_filter) if not _is_word(part))
+    if listed is not None and words is not None:
+        stood_for = set(words.things)
+        rest = tuple(
+            part
+            for part in parts
+            if not (_is_word(part) and words.words is not None) and part not in stood_for
+        )
         used = replace(asset_filter, where=AllOf(rest))
     plain, bound = (used if also is None else used.also(also)).predicate(whole=whole, walked=walked)
     if listed is None:
         return plain, None, bound
+    if words is not None and words.ranked:
+        return f"({plain} AND {_RANKED_WORD_LIST})", plain, bound | {"word_ranked": listed}
     return f"({plain} AND {_WORD_LIST})", plain, bound | {"word_ids": listed}
 
 
@@ -333,8 +402,11 @@ class FileCounts(RepositoryCore):
             bound=bound,
         )
 
+        # A filter on a file's own row is asked of the viewer's own files, never of the library's.
+        theirs = not viewer.is_admin and _asks_rows(asset_filter.where)
+
         async def count() -> tuple[int, int]:
-            counted = await self._db.fetch_all(assets_count_query(where), params)
+            counted = await self._db.fetch_all(assets_count_query(where, theirs=theirs), params)
             return int(counted[0]["total_count"]), int(counted[0]["total_bytes"])
 
         question = (

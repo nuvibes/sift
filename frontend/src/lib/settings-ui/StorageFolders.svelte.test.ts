@@ -25,7 +25,9 @@ vi.mock('$lib/bridge', () => ({
 		forgetMode,
 		canChooseDownloadFolder,
 		downloadFolder,
-		chooseDownloadFolder: vi.fn()
+		chooseDownloadFolder: vi.fn(),
+		canChooseFolder: () => false,
+		chooseFolder: vi.fn()
 	}
 }));
 

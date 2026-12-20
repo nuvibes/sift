@@ -14,6 +14,7 @@ import { pressWithMouse } from '../../../test-setup';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount } from 'svelte';
 import AddButton from './AddButton.svelte';
+import { FOLDERS_UNREAD } from '$lib/library/destinations.svelte';
 import addSource from './AddButton.svelte?raw';
 import { applyStyles, removeStyles } from '$lib/design/testing-styles';
 import { capture } from '$lib/capture/capture.svelte';
@@ -323,7 +324,7 @@ describe("the panel's words and its last row", () => {
 		expect(panel()?.textContent).not.toContain('Download folder');
 	});
 
-	it('says nothing new when the folder list could not be read', async () => {
+	it('says the folders could not be read, never that there is none', async () => {
 		let defaultAsked = false;
 		vi.mocked(api.get).mockImplementationOnce(async () => {
 			throw new Error('unreachable');
@@ -338,6 +339,7 @@ describe("the panel's words and its last row", () => {
 		flushSync();
 		expect(panel()?.textContent).not.toContain('Sift has no folder');
 		expect(panel()?.textContent).not.toContain('Download folder');
+		expect(panel()?.textContent).toContain(FOLDERS_UNREAD);
 	});
 
 	it('puts swap mode at the bottom right, after Choose files, and closes to show the drawer', async () => {

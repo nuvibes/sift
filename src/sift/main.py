@@ -35,6 +35,7 @@ from sift import client
 from sift.kernel import foreground, lifecycle, listener, places, places_kept
 from sift.kernel.body_cap import BodyCap
 from sift.kernel.config import ConfigError, Settings, ensure_directories, get_settings
+from sift.kernel.connections import BoundedProtocol
 from sift.kernel.db import (
     DatabaseError,
     adopt_database,
@@ -43,6 +44,7 @@ from sift.kernel.db import (
     inspect_database,
     library_database,
 )
+from sift.kernel.db_boot import checking_after_update
 from sift.kernel.db_damage import LibraryDamaged
 from sift.kernel.front_door import Guard
 from sift.kernel.http import is_https
@@ -61,6 +63,7 @@ from sift.kernel.wire import Refused
 # Imported for its side effect: it declares the look-and-feel preferences, gone without it.
 from sift.slices import theming  # noqa: F401
 from sift.slices.backup import COPIED_NOTE, leave_origin_note, make_its_own_library
+from sift.slices.download import jar
 from sift.wiring.lifespan import STOP_ASKED, lifespan
 from sift.wiring.routes import build_routes
 from sift.wiring.tasks import retire_the_switches_into_whens
@@ -304,6 +307,9 @@ READY_LINE = "sift.listening"
 STARTING_LINE = "sift.starting"
 STARTING_BEAT_SECONDS = 5.0
 
+#: Said beside it while the library is checked before an update's steps, for the start screen.
+CHECKING_LINE = "sift.checking"
+
 
 #: A name rather than the test inline, so the type checker keeps both branches.
 _WINDOWS = sys.platform == "win32"
@@ -346,6 +352,8 @@ def say_when_listening(server: Any, say: Callable[[str], None]) -> None:
         while True:
             await asyncio.sleep(STARTING_BEAT_SECONDS)
             say(STARTING_LINE)
+            if checking_after_update():
+                say(CHECKING_LINE)
 
     async def startup_then_say(sockets: Any = None) -> None:
         beat = asyncio.create_task(still_starting(), name="boot.still_starting")
@@ -402,9 +410,13 @@ def main() -> None:
     )
     # Copies handed out by an earlier run, a crashed one's included.
     places_kept.sweep(settings.cache_dir / places.OUTGOING_FOLDER)
+    # Saved cookies a download cut short left as a file in its workspace.
+    jar.forget_left(settings.cache_dir / jar.JOB_WORKSPACES)
 
     server = uvicorn.Server(server_config(settings))
     listener.rearm(server)
+    # The same server and protocol, so the second listener is bounded as the first is.
+    listener.also_listen(server, settings.outside_host, settings.outside_listener_port)
     note_every_stop(server)
     if settings.stop_on_stdin_eof:
         stop_when_the_parent_lets_go(server)
@@ -441,6 +453,8 @@ def server_config(settings: Settings) -> Any:
         # Keeps uvicorn from replacing the redacting handlers with its own.
         log_config=None,
         timeout_graceful_shutdown=REQUESTS_GRACE_SECONDS,
+        # A deadline for a request's headers and a bound on open connections.
+        http=BoundedProtocol,
     )
 
 

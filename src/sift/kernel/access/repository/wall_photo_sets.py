@@ -23,7 +23,7 @@ from sift.kernel.access.repository.walls import (
 from sift.kernel.sql_splice import splice
 
 #: Photo sets this viewer may know about, each with the number of pictures they can actually see in
-#: it. A set is a shoot: the pictures that arrived together, from one gallery or one folder.
+#: it. A set is the pictures that arrived together, from one gallery or one folder.
 #:
 #: The resolver is written out here rather than shared, for the reason given in full above
 #: `_VISIBLE_ASSETS_HEAD` in assets.py: a query assembled from fragments is a query that can be

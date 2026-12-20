@@ -11,7 +11,7 @@ import { collections } from '$lib/library/collections.svelte';
 import type { Selection } from '$lib/components/common';
 import type { Choice } from '$lib/components/common/PickDialog.svelte';
 import { setHidden as applyHidden } from '$lib/library/hiding';
-import { filesGone, libraryChanges } from '$lib/library/changes.svelte';
+import { filesGone, filesLeaving, libraryChanges } from '$lib/library/changes.svelte';
 import { people } from '$lib/people/people.svelte';
 import { photoSets } from '$lib/library/photo-sets.svelte';
 import { songs } from '$lib/entity/songs.svelte';
@@ -56,6 +56,8 @@ export interface Surroundings<Item extends Actionable> {
 		keep?: (item: { favorite: boolean }) => boolean
 	) => void;
 	forget?: (id: string) => void;
+	/** A selection off in one update, where the screen can. */
+	forgetMany?: (ids: readonly string[]) => void;
 	refresh?: () => void;
 	/** Favorites shows favorites, so un-hearting one there takes it off. */
 	stillBelongs?: (item: { favorite: boolean }) => boolean;
@@ -115,62 +117,122 @@ interface Followed {
 	note: string | null;
 }
 
+/** Deletes of one kind followed together: one toast counts through every batch of them. */
+interface DeleteRun {
+	mode: DeleteMode;
+	toast: number;
+	followed: Followed[];
+}
+
+function followed(tasks: readonly { jobId: string; ids: string[] }[]): Followed[] {
+	return tasks.map((one) => ({
+		...one,
+		pending: new Set(one.ids),
+		progress: 0,
+		state: 'queued',
+		note: null
+	}));
+}
+
+/** Where a run has got: files done, of how many. */
+function reached(run: DeleteRun): { done: number; total: number } {
+	const total = run.followed.reduce((sum, one) => sum + one.ids.length, 0);
+	const done = Math.round(
+		run.followed.reduce((sum, one) => sum + one.progress * one.ids.length, 0)
+	);
+	return { done, total };
+}
+
+/** What a finished run says: the server's notes, or what was stopped or put back. */
+function finalWords(run: DeleteRun, back: number): string {
+	const notes = run.followed.map((one) => one.note).filter((one): one is string => !!one);
+	if (notes.length) return notes.join(' ');
+	if (run.followed.some((one) => one.state === 'failed'))
+		return "The delete didn't finish. Open Activity to see why.";
+	const { done, total } = reached(run);
+	if (run.followed.some((one) => one.state === 'canceled'))
+		return run.mode === 'disk'
+			? `Canceled after deleting ${counted(done)} of ${counted(total)} files`
+			: `Canceled after removing ${counted(done)} of ${counted(total)} files from Sift`;
+	const verb = run.mode === 'disk' ? 'deleted' : 'removed';
+	if (back > 0)
+		return back === 1
+			? `One file wasn't ${verb} and is back where it was`
+			: `${counted(back)} files weren't ${verb} and are back where they were`;
+	return deletingWords(done, total, run.mode);
+}
+
 /**
  * Following a delete handed to a task, from the app rather than a screen, so it goes on across
- * pages: ONE toast counts through it, and each file leaves every wall as the server says it went.
+ * pages. The files left every wall at the press; any the task did not take are read back at the end.
  */
 class DeleteFollower {
+	#runs = new Map<DeleteMode, DeleteRun>();
+
+	/** A batch pressed while one of its kind is under way joins it, under the same toast. */
 	follow(tasks: readonly { jobId: string; ids: string[] }[], mode: DeleteMode): void {
-		void this.#follow(tasks, mode);
+		const joining = this.#runs.get(mode);
+		if (joining) {
+			joining.followed.push(...followed(tasks));
+			const { done, total } = reached(joining);
+			toasts.advance(joining.toast, { value: done, max: total }, deletingWords(done, total, mode));
+			return;
+		}
+		const run: DeleteRun = { mode, toast: 0, followed: followed(tasks) };
+		const { total } = reached(run);
+		run.toast = toasts.show(deletingWords(0, total, mode), {
+			progress: { value: 0, max: total },
+			action: { label: 'Dismiss', run: () => {} },
+			close: { label: 'Cancel', run: () => void this.#cancel(run) }
+		});
+		this.#runs.set(mode, run);
+		void this.#follow(run);
 	}
 
-	async #follow(tasks: readonly { jobId: string; ids: string[] }[], mode: DeleteMode) {
-		const total = tasks.reduce((sum, one) => sum + one.ids.length, 0);
-		const toast = toasts.show(deletingWords(0, total, mode), {
-			progress: { value: 0, max: total }
-		});
+	/** The x stops every task of the run; the toast stays to say where it stopped. */
+	async #cancel(run: DeleteRun): Promise<void> {
+		for (const one of run.followed) {
+			if (ENDED.includes(one.state)) continue;
+			// A task that ended meanwhile has nothing to stop, which is what was asked.
+			await api.post(`/jobs/${one.jobId}/cancel`).catch(() => undefined);
+		}
+	}
+
+	async #follow(run: DeleteRun) {
 		const turn = accountTurn();
-		const followed: Followed[] = tasks.map((one) => ({
-			...one,
-			pending: new Set(one.ids),
-			progress: 0,
-			state: 'queued',
-			note: null
-		}));
 		for (;;) {
 			await new Promise((resume) => setTimeout(resume, FOLLOW_EVERY_MS));
 			// Signed out meanwhile: the task goes on, and Activity has it.
 			if (turn !== accountTurn()) {
-				toasts.dismiss(toast);
+				this.#runs.delete(run.mode);
+				filesLeaving.release(run.followed.flatMap((one) => one.ids));
+				toasts.dismiss(run.toast);
 				return;
 			}
 			try {
-				for (const one of followed) await this.#ask(one);
+				for (const one of run.followed) await this.#ask(one);
 			} catch {
-				libraryChanges.changed();
-				toasts.settle(toast, "Couldn't follow the delete. Open Activity to see it.", 'error');
+				this.#end(run, "Couldn't follow the delete. Open Activity to see it.", 'error');
 				return;
 			}
-			const done = Math.round(
-				followed.reduce((sum, one) => sum + one.progress * one.ids.length, 0)
-			);
-			if (followed.every((one) => ENDED.includes(one.state))) {
-				libraryChanges.changed();
-				const failed = followed.some((one) => one.state === 'failed');
-				const notes = followed.map((one) => one.note).filter((one): one is string => !!one);
-				toasts.settle(
-					toast,
-					notes.length
-						? notes.join(' ')
-						: failed
-							? "The delete didn't finish. Open Activity to see why."
-							: deletingWords(done, total, mode),
-					failed ? 'error' : 'info'
-				);
+			if (run.followed.every((one) => ENDED.includes(one.state))) {
+				const back = run.followed.reduce((sum, one) => sum + one.pending.size, 0);
+				const failed = run.followed.some((one) => one.state === 'failed');
+				this.#end(run, finalWords(run, back), failed || back > 0 ? 'error' : 'info');
 				return;
 			}
-			toasts.advance(toast, { value: done, max: total }, deletingWords(done, total, mode));
+			const { done, total } = reached(run);
+			toasts.advance(run.toast, { value: done, max: total }, deletingWords(done, total, run.mode));
 		}
+	}
+
+	/** The files not taken come back on every wall, and the toast says so, or a new one if hidden. */
+	#end(run: DeleteRun, words: string, tone: 'info' | 'error'): void {
+		this.#runs.delete(run.mode);
+		filesLeaving.release(run.followed.flatMap((one) => one.ids));
+		libraryChanges.changed();
+		if (toasts.has(run.toast)) toasts.settle(run.toast, words, tone);
+		else if (tone === 'error') toasts.show(words, { tone });
 	}
 
 	/** One task's progress, and the files of it that went since the last time it was asked. */
@@ -181,6 +243,7 @@ class DeleteFollower {
 		});
 		const gone = answer.gone.filter((id) => one.pending.has(id));
 		for (const id of gone) one.pending.delete(id);
+		// Already off at the press; said again for a wall that read the page meanwhile.
 		if (gone.length) filesGone.left(gone);
 		one.progress = answer.progress;
 		one.state = answer.state;
@@ -372,14 +435,26 @@ export class AssetActions<Item extends Actionable> {
 
 	/**
 	 * A delete already agreed to, as ONE delete however large: a few files while the request
-	 * waits, more as a task the toast counts through. Only files really gone leave the wall; a
-	 * refused one never vanishes. Not a transaction: bytes deleted cannot come back.
+	 * waits, more as a task the toast counts through. The files leave the wall at the press; any
+	 * refused are read back, with the reason. Not a transaction: bytes deleted cannot come back.
 	 */
+	/** Every tile of `wanted` off the walls in one update, and whether a wall here forgot them. */
+	#takeOff(wanted: string[]): boolean {
+		const { forget, forgetMany } = this.#around;
+		// Held until the delete ends: a wall's re-read meanwhile still lists the files not reached.
+		filesLeaving.hold(wanted);
+		if (forgetMany) forgetMany(wanted);
+		else if (forget) for (const id of wanted) forget(id);
+		filesGone.left(wanted);
+		return Boolean(forget || forgetMany);
+	}
+
 	async remove(ids: string[], mode: DeleteMode): Promise<void> {
 		if (ids.length === 0) return;
 		const wanted = [...new Set(ids)];
 		const tasks: { jobId: string; ids: string[] }[] = [];
 		let answer: DeleteDone = { ...NOTHING_DONE };
+		const forgotten = this.#takeOff(wanted);
 		try {
 			for (let at = 0; at < wanted.length; at += MOST_IN_ONE_PRESS) {
 				const chunk = wanted.slice(at, at + MOST_IN_ONE_PRESS);
@@ -391,7 +466,10 @@ export class AssetActions<Item extends Actionable> {
 			}
 		} catch (failure) {
 			this.#selection.clear();
+			const handed = new Set(tasks.flatMap((one) => one.ids));
+			filesLeaving.release(wanted.filter((id) => !handed.has(id)));
 			if (tasks.length) deletes.follow(tasks, mode);
+			this.#readBack();
 			toasts.show(
 				failure instanceof ApiError ? (failure.detail ?? failure.message) : "Couldn't delete those",
 				{ tone: 'error' }
@@ -404,18 +482,12 @@ export class AssetActions<Item extends Actionable> {
 			return;
 		}
 
-		/* Done while the request waited: all of them went, or the page is read again, so the
-		   ones refused stay where they are. */
-		if (answer.skipped === 0) {
-			const forget = this.#around.forget;
-			if (forget) for (const id of wanted) forget(id);
-			filesGone.left(wanted);
-			if (!forget) this.#around.refresh?.();
-		} else {
-			this.#around.refresh?.();
-		}
+		/* Done while the request waited: the ones refused are read back, every wall told once. */
+		filesLeaving.release(wanted);
+		if (answer.skipped > 0) this.#readBack();
+		else if (!forgotten) this.#around.refresh?.();
 		/* Said once; it settles pairs on the duplicate screens. */
-		if (answer.changed > 0) libraryChanges.changed();
+		if (answer.changed > 0 && answer.skipped === 0) libraryChanges.changed();
 		if (answer.changed > 0) {
 			const what = answer.changed === 1 ? 'file' : `${counted(answer.changed)} files`;
 			toasts.show(

@@ -12,11 +12,18 @@ from sift.kernel.access.constraints import (
     FILE_MADE_BY,
     HEIGHT_BAND,
     KEPT_LOCAL_HERE,
+    PERSON_COLUMNS,
     only_shown,
 )
-from sift.kernel.access.filter_parts import foreign_owner, guest_owner
+from sift.kernel.access.filter_parts import ASKED_BANDS, foreign_owner, guest_owner
 from sift.kernel.access.loop_reach import loop_shown
 from sift.kernel.access.sites import SITE_CONCEALED, SITE_REACH
+from sift.kernel.access.visibility_by_media import (
+    FILE_WHOLE_NOW,
+    MEASURE_WHOLE_NOW,
+    resolution_band,
+    size_band,
+)
 from sift.kernel.access.visibility_by_thing import THING_TERMS, kept, kind_of
 from sift.kernel.access.visibility_by_viewed import HELD_FROM, HELD_WHERE
 from sift.kernel.content.identity import VerdictProduct
@@ -28,22 +35,17 @@ if TYPE_CHECKING:
     from sift.kernel.access.repository.views import Folder
     from sift.kernel.access.viewer import Viewer
 
-#: The folder column searched by name: each copy joined to the folder groups `in:` expands, the
-#: named folders and everything below them, so a row counts what choosing it returns. Only the
-#: groups from `:folder_groups_from` on are the searched names; any before are the filter's own.
-FOLDER_TREE_JOINS = (
-    "\n  CROSS JOIN asset_locations fxl ON fxl.asset_id = a.id"
-    "\n  CROSS JOIN in_scope fxs ON fxs.folder_id = fxl.folder_id"
+#: The folder column searched by name, read from the folder groups `in:` expands (the named
+#: folders and everything below them), then their copies, then each copy's file: a row counts what
+#: choosing it returns, and the walk costs those copies once. Only the groups from
+#: `:folder_groups_from` on are the searched names; any before are the filter's own.
+FOLDER_TREE_START = (
+    "\n  FROM in_scope fxs"
+    "\n  CROSS JOIN asset_locations fxl ON fxl.folder_id = fxs.folder_id"
     " AND fxs.grp >= :folder_groups_from"
+    "\n  CROSS JOIN assets a ON a.id = fxl.asset_id"
 )
 FOLDER_TREE_VALUE = "fxs.grp"
-#: The files under the searched folders, as a list the read starts from: the walk costs what
-#: those folders hold, not the library.
-FOLDER_TREE_FILES = (
-    "\n   AND a.id IN (SELECT fxu.asset_id FROM in_scope fxt"
-    " CROSS JOIN asset_locations fxu ON fxu.folder_id = fxt.folder_id"
-    " WHERE fxt.grp >= :folder_groups_from)"
-)
 
 
 def folders_named(folders: Iterable[Folder], text: str, viewer: Viewer) -> dict[str, list[str]]:
@@ -167,17 +169,7 @@ FACETS: dict[str, tuple[str, str]] = {
         " WHEN fxv.last_viewed_at IS NOT NULL THEN 'done' ELSE 'none' END",
     ),
     # Bands rather than numbers, where no two files share a value.
-    "resolution": (
-        "",
-        "CASE WHEN MIN(a.width, a.height) IS NULL THEN NULL"
-        " WHEN MIN(a.width, a.height) >= 4320 THEN '8k'"
-        " WHEN MIN(a.width, a.height) >= 2160 THEN '4k'"
-        " WHEN MIN(a.width, a.height) >= 1440 THEN '1440p'"
-        " WHEN MIN(a.width, a.height) >= 1080 THEN '1080p'"
-        " WHEN MIN(a.width, a.height) >= 720 THEN '720p'"
-        " WHEN MIN(a.width, a.height) >= 480 THEN '480p'"
-        " ELSE '360p' END",
-    ),
+    "resolution": ("", resolution_band("a.width", "a.height")),
     # RANGES, each naming exactly its band, and HALF-OPEN (`A..<B`) because the cuts are `<`: a
     # closed range would claim back the file sitting on a cut. The value stays the language's; what
     # a row is called is the client's table, held to this CASE by `test_one_name_per_filter.py`.
@@ -193,18 +185,8 @@ FACETS: dict[str, tuple[str, str]] = {
         " WHEN a.duration_ms < 3600000 THEN '30m..<60m'"
         " ELSE '60m+' END",
     ),
-    # Six half-open bands, as `duration`'s. BINARY, as `size:` scales by 1024; full digits, because
-    # a digit separator in SQL parses only on newer SQLite than Sift runs on.
-    "size": (
-        "",
-        "CASE WHEN a.size_bytes IS NULL THEN NULL"
-        " WHEN a.size_bytes < 1048576 THEN '0..<1mb'"
-        " WHEN a.size_bytes < 10485760 THEN '1mb..<10mb'"
-        " WHEN a.size_bytes < 104857600 THEN '10mb..<100mb'"
-        " WHEN a.size_bytes < 1073741824 THEN '100mb..<1gb'"
-        " WHEN a.size_bytes < 5368709120 THEN '1gb..<5gb'"
-        " ELSE '5gb+' END",
-    ),
+    # Six half-open bands, as `duration`'s.
+    "size": ("", size_band("a.size_bytes")),
     # The three words `orientation:` takes; NULL, left out of the column, for a file never measured.
     "orientation": (
         "",
@@ -275,11 +257,7 @@ FACETS: dict[str, tuple[str, str]] = {
         "\n  LEFT JOIN (SELECT asset_id, MAX(scanned_at) AS at FROM stash_box_scans"
         " GROUP BY asset_id) fx ON fx.asset_id = a.id",
         "CASE WHEN " + KEPT_LOCAL_HERE + " THEN 'local'"
-        " WHEN fx.at IS NULL THEN 'never'"
-        " WHEN fx.at >= CAST(strftime('%s', 'now') AS INTEGER) - 86400 THEN 'today'"
-        " WHEN fx.at >= CAST(strftime('%s', 'now') AS INTEGER) - 604800 THEN 'week'"
-        " WHEN fx.at >= CAST(strftime('%s', 'now') AS INTEGER) - 2592000 THEN 'month'"
-        " ELSE 'older' END",
+        " WHEN fx.at IS NULL THEN 'never'" + ASKED_BANDS.format(at="fx.at"),
     ),
     # The release year. A file with no date is NULL and left out of the column.
     "released": ("", "substr(a.release_date, 1, 4)"),
@@ -346,6 +324,33 @@ FACETS: dict[str, tuple[str, str]] = {
         "\n  JOIN people fxp ON fxp.id = fxa.person_id",
         AGE_YEARS.format(col="fxp.birth_date"),
     ),
+    # The year somebody on the file started out, one row per year, as the People wall offers it.
+    "career": (
+        "\n  JOIN asset_people fxa ON fxa.asset_id = a.id"
+        "\n  JOIN people fxp ON fxp.id = fxa.person_id",
+        "CAST(fxp.career_start_year AS TEXT)",
+    ),
+    # By name, case aside, as `usernames:` matches: one name on two Sites is one row.
+    "usernames": (
+        "\n  CROSS JOIN asset_usernames fxa ON fxa.asset_id = a.id"
+        "\n  JOIN usernames fx ON fx.id = fxa.username_id",
+        "fx.name COLLATE NOCASE",
+    ),
+    # Who the file's song credits; a hidden song's credits are concealed with it.
+    "artists": (
+        "\n  JOIN song_files fxs ON fxs.asset_id = a.id"
+        "\n  JOIN song_artists fxsa ON fxsa.song_id = fxs.song_id"
+        "\n  JOIN artists fx ON fx.id = fxsa.artist_id"
+        "\n  LEFT JOIN song_user_state fxh ON fxh.song_id = fxs.song_id AND fxh.user_id = :viewer",
+        "fx.name",
+    ),
+    # A flag, as `pmv:` reads it: `yes` when anybody on the file makes PMVs, every other file `no`.
+    # The files are found once from the few creators, not asked about once per file.
+    "pmv": (
+        "",
+        "CASE WHEN a.id IN (SELECT fxa.asset_id FROM people fxp JOIN asset_people fxa"
+        " ON fxa.person_id = fxp.id WHERE fxp.pmv_creator = 1) THEN 'yes' ELSE 'no' END",
+    ),
 }
 
 #: The named-thing columns that also count `any` and `none`: the link `tags:any` reads, joined bare,
@@ -402,7 +407,7 @@ FACET_LABELS: dict[str, str] = {"network": "fx.root_name", "people": "fx.name"}
 
 #: Which facets hide a value whose own row this viewer may not be told about. A scalar has no row.
 _NAMED_FACETS = frozenset(
-    {"tags", "people", "sites", "collections", "photo_sets", "songs", "in", "network"}
+    {"tags", "people", "sites", "collections", "photo_sets", "songs", "in", "network", "artists"}
 )
 
 #: Leaves a concealed name out of the grouping, off the per-user state each joins as `fxh`.
@@ -415,9 +420,27 @@ _CONCEALED_SITE = "\n   AND (:reveal_named = 1 OR NOT " + SITE_CONCEALED.format(
 #: ...and a guest's own collection, which is a name nobody else is told, an admin included.
 _FOREIGN_SHELF = "\n   AND NOT " + foreign_owner("fx.owner_id")
 
+#: How many links could give a column read through them a value, counted no further than `:most`.
+LINKED_ROWS = {
+    **{
+        word: "SELECT COUNT(*) AS n FROM (SELECT 1 FROM people p"  # noqa: S608
+        f" CROSS JOIN asset_people ap ON ap.person_id = p.id WHERE p.{column} IS NOT NULL"
+        " LIMIT :most)"
+        for word, column in PERSON_COLUMNS.items()
+    },
+    "usernames": "SELECT COUNT(*) AS n FROM (SELECT 1 FROM asset_usernames LIMIT :most)",
+    "artists": "SELECT COUNT(*) AS n FROM (SELECT 1 FROM song_files s"
+    " WHERE s.song_id IN (SELECT song_id FROM song_artists) LIMIT :most)",
+}
+
+#: ...and a username, concealed by its Site.
+_CONCEALED_USERNAME = (
+    "\n   AND (:reveal_named = 1 OR NOT " + SITE_CONCEALED.format(site="fx.site_id") + ")"
+)
+
 _CONCEALED_BY_FACET: dict[str, str] = {
     name: (_CONCEALED_SITE if name == "sites" else _CONCEALED_VALUE) for name in _NAMED_FACETS
-} | {"collections": _CONCEALED_VALUE + _FOREIGN_SHELF}
+} | {"collections": _CONCEALED_VALUE + _FOREIGN_SHELF, "usernames": _CONCEALED_USERNAME}
 
 
 def concealed_value(facet: str) -> str:
@@ -595,11 +618,12 @@ def name_holds(name: str) -> str:
 
 #: The columns searched by name over every value, not the top values held: by the expression
 #: naming a value in the column's walk (`FACETS`), and the links a file carries a value by with
-#: the table naming it, so a walk starts from the files under a matching name.
+#: the table naming it, so a walk starts from the files under a matching name. Names first where
+#: the links are indexed by name: each name is tested once, not once per file under it.
 SEARCHED_NAMES: dict[str, tuple[str, str]] = {
     "tags": (
         "fx.name",
-        "asset_tags fxm CROSS JOIN tags fxn ON fxn.id = fxm.tag_id",
+        "tags fxn CROSS JOIN asset_tags fxm ON fxm.tag_id = fxn.id",
     ),
     "people": (
         "fx.name",
@@ -616,11 +640,20 @@ SEARCHED_NAMES: dict[str, tuple[str, str]] = {
     ),
     "photo_sets": (
         "fx.name",
-        "photo_set_items fxm CROSS JOIN photo_sets fxn ON fxn.id = fxm.photo_set_id",
+        "photo_sets fxn CROSS JOIN photo_set_items fxm ON fxm.photo_set_id = fxn.id",
     ),
     "songs": (
         "fx.name",
         "song_files fxm CROSS JOIN songs fxn ON fxn.id = fxm.song_id",
+    ),
+    "usernames": (
+        "fx.name",
+        "usernames fxn CROSS JOIN asset_usernames fxm ON fxm.username_id = fxn.id",
+    ),
+    "artists": (
+        "fx.name",
+        "artists fxn CROSS JOIN song_artists fxj ON fxj.artist_id = fxn.id"
+        " CROSS JOIN song_files fxm ON fxm.song_id = fxj.song_id",
     ),
     # A network is named by its root, which each Site within it is walked to, as the column's own.
     "network": (
@@ -675,6 +708,9 @@ STORED_COLUMNS: dict[str, str] = {facet: _stored(facet) for facet in _STORED_NAM
     "in": _column(_KEYED_COLUMN, SHOWN=_SHOWN, KIND="place"),
     "filetype": _column(_KEYED_COLUMN, SHOWN=_SHOWN, KIND="filetype"),
     "sites": _stored("sites"),
+    "vcodec": _column(_KEYED_COLUMN, SHOWN=_SHOWN, KIND="vcodec"),
+    "resolution": _column(_KEYED_COLUMN, SHOWN=_SHOWN, KIND="resolution"),
+    "size": _column(_KEYED_COLUMN, SHOWN=_SHOWN, KIND="size"),
 }
 
 #: The stored columns of `SEARCHED_NAMES`, kept to the names holding `:match`: a seek on the
@@ -685,9 +721,15 @@ STORED_MATCHED: dict[str, str] = {
     if facet in STORED_COLUMNS
 }
 
-#: The columns whose counts are filled after start-up (`visibility_by_media.BY_FILE`): read off
-#: them only once they hold every file.
-FILLED_LATER = frozenset({"filetype", "sites"})
+#: The columns whose counts are filled after start-up (`visibility_by_media`), by the statement
+#: saying whether their set holds every file: read off them only once it does.
+FILLED_LATER: dict[str, str] = {
+    "filetype": FILE_WHOLE_NOW,
+    "sites": FILE_WHOLE_NOW,
+    "vcodec": MEASURE_WHOLE_NOW,
+    "resolution": MEASURE_WHOLE_NOW,
+    "size": MEASURE_WHOLE_NOW,
+}
 
 
 def _named_by_kind(facet: str, also: str = "") -> str:
@@ -706,6 +748,10 @@ BY_KIND_COLUMNS: dict[str, str] = {
     "in": _column(_KEYED_BY_KIND, BY_KIND=_BY_KIND, SHOWN=_SHOWN, KIND="media_place"),
     "filetype": _column(_KEYED_BY_KIND, BY_KIND=_BY_KIND, SHOWN=_SHOWN, KIND="media_filetype"),
     "sites": _named_by_kind("sites"),
+    **{
+        facet: _column(_KEYED_BY_KIND, BY_KIND=_BY_KIND, SHOWN=_SHOWN, KIND="media_" + facet)
+        for facet in ("vcodec", "resolution", "size")
+    },
 }
 
 #: The searched columns kept per kind, kept to the names holding `:match`.

@@ -118,7 +118,7 @@ def test_a_pass_whose_every_task_is_put_off_says_its_folders_do_not_answer() -> 
     put_off = {"scan": [UNREACHABLE] * 11}
     answer = not_running(_rows(), _pool(12), put_off)
     assert answer["scan"].reason == WAITING_FOR_FOLDERS.format(folders=11)
-    assert answer["scan"].reason == "Waiting for 11 library folders to answer."
+    assert answer["scan"].reason == "Waiting for 11 library folders."
     assert answer["scan"].pace is None and answer["scan"].quick_seconds is None
     one = {"scan": _row("Scan", ["scan"], outstanding=1, running=0)}
     assert not_running(one, None, {"scan": [UNREACHABLE]})["scan"].reason == WAITING_FOR_FOLDER
@@ -150,7 +150,7 @@ async def test_every_row_the_screen_shows_is_in_the_log(temp_db: Database) -> No
         await pooled.say(answer, ledger, {})
     said = {one["family"]: one["reason"] for one in logs if one["event"] == "ledger.row"}
     assert said == {
-        "scan": "Waiting for 11 library folders to answer.",
+        "scan": "Waiting for 11 library folders.",
         "generate": None,
         "identify": "Waiting for Generate.",
         "semantic": "Waiting for Generate.",

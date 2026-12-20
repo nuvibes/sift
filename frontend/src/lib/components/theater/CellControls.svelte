@@ -7,6 +7,8 @@
 	import BarPanel from '$lib/components/common/BarPanel.svelte';
 	import { Button, NumberInput } from '$lib/components/common';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
+	import Hint from '$lib/components/common/Hint.svelte';
+	import { LOOP_SAVES, QUALITY_CHOOSES, sentenceOf } from '$lib/tips/hints';
 	import Separator from '$lib/components/common/Separator.svelte';
 	import PlayerBar from '$lib/components/player/PlayerBar.svelte';
 	import ScreenshotButton from '$lib/components/player/ScreenshotButton.svelte';
@@ -23,7 +25,7 @@
 	import { SKIP_SECONDS } from '$lib/player/skip';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import type { Quality } from '$lib/player/playback';
-	import type { Snippet } from 'svelte';
+	import { untrack, type Snippet } from 'svelte';
 	import type { Cell } from '$lib/theater/cell.svelte';
 	import { MEDIA_KINDS } from '$lib/theater/cell.svelte';
 	import { MEDIA_KIND_LABELS, type Wall } from '$lib/theater/wall.svelte';
@@ -66,9 +68,11 @@
 	 * What this bar is about to act on, washed on the wall while a verb is pointed at; every cell
 	 * when All is on, none for the wall's own controls. `$lib/theater/aim`'s rule.
 	 */
-	const aims = marks(
-		wall,
-		aimsAtChosen(wall, () => index)
+	const aims = untrack(() =>
+		marks(
+			wall,
+			aimsAtChosen(wall, () => index)
+		)
 	);
 
 	/* The player's bar takes a callback. */
@@ -274,7 +278,11 @@
 	</Tooltip>
 
 	<!-- Always drawn, dimmed until both ends are marked (`unsavable`). -->
-	<Tooltip label={saveLabel} placement="top">
+	<Hint
+		heading={ACTS.saveLoop}
+		sentence={savable ? LOOP_SAVES : sentenceOf(saveLabel)}
+		placement="top"
+	>
 		<Button
 			{...aims}
 			tone="ghost"
@@ -283,7 +291,7 @@
 			disabled={!savable}
 			onclick={saveLoop}
 		/>
-	</Tooltip>
+	</Hint>
 
 	<Tooltip label={ACTS.randomize} placement="top">
 		<Button
@@ -317,7 +325,11 @@
 	</Tooltip>
 
 	<!-- The size, always drawn; `qualities?.` since an older server's plan lacks the field. -->
-	<Tooltip label={qualityLabel} placement="top">
+	<Hint
+		heading={ACTS.quality}
+		sentence={choosable ? QUALITY_CHOOSES : sentenceOf(qualityLabel)}
+		placement="top"
+	>
 		<Button
 			{...aims}
 			tone="ghost"
@@ -327,7 +339,7 @@
 			pressed={choosable && cell.qualityOpen}
 			onclick={() => openBelow(cell.qualityOpen ? null : 'quality')}
 		/>
-	</Tooltip>
+	</Hint>
 
 	<Tooltip label={ACTS.stats} placement="top">
 		<Button

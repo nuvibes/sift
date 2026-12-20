@@ -137,6 +137,7 @@ def test_a_root_that_refuses_its_listing_is_a_walk_that_learned_nothing(
             raise PermissionError(13, "Access is denied")
         return real(path)
 
+    monkeypatch.setattr(walking, "_LISTER", walking._scanned)  # the stub below is os.scandir
     monkeypatch.setattr(os, "scandir", refused)
     walk = walking.walk_media(tmp_path)
 
@@ -168,6 +169,7 @@ def _tree_with_a_shut_folder_and_a_loop(root: Path, monkeypatch: pytest.MonkeyPa
             os.utime(path, (CHANGED, CHANGED))
         return sorted(real(path), key=lambda entry: entry.name)
 
+    monkeypatch.setattr(walking, "_LISTER", walking._scanned)  # the stub below is os.scandir
     monkeypatch.setattr(os, "scandir", sorted_and_shut)
 
 
@@ -220,6 +222,7 @@ def test_listings_overlap_up_to_the_storages_width(
             now -= 1
         return real(path)
 
+    monkeypatch.setattr(walking, "_LISTER", walking._scanned)  # the stub below is os.scandir
     monkeypatch.setattr(os, "scandir", slow)
     monkeypatch.setattr(lanes, "reads_at_once", lambda path: 3)
     before = threading.active_count()
@@ -248,6 +251,7 @@ def test_a_listing_that_fails_outright_stops_the_walk_and_its_threads(
             time.sleep(0.5)
         return real(path)
 
+    monkeypatch.setattr(walking, "_LISTER", walking._scanned)  # the stub below is os.scandir
     monkeypatch.setattr(os, "scandir", broken)
     monkeypatch.setattr(lanes, "reads_at_once", lambda path: 2)
     before = threading.active_count()
@@ -315,6 +319,7 @@ def test_the_walk_skips_something_that_is_neither_a_folder_nor_a_file(
     def with_a_trap(directory: str | os.PathLike[str]) -> list[object]:
         return [_NeitherFileNorFolder(tmp_path / "trap.mp4"), *real_scandir(directory)]
 
+    monkeypatch.setattr(walking, "_LISTER", walking._scanned)  # the stub below is os.scandir
     monkeypatch.setattr(os, "scandir", with_a_trap)
 
     found = [item.rel_path for item in walking.walk_media(tmp_path).files]
@@ -357,6 +362,7 @@ async def test_a_folder_the_machine_refuses_mid_pass_takes_nothing_off_the_wall(
             raise PermissionError(13, "Permission denied")
         return real_stat(path)
 
+    monkeypatch.setattr(walking, "_LISTER", walking._scanned)  # the stub below is os.scandir
     monkeypatch.setattr(os, "scandir", refuse_that_folder)
     monkeypatch.setattr(os, "stat", refuse_what_is_in_it)
 

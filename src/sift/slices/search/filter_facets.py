@@ -597,6 +597,12 @@ def _person_scalar(term: Term) -> Constraint | None:
         return Where("height", (_band(term.value),))
     if term.field is Field.AGE:
         return Where("age", _age_span(term.value))
+    if term.field is Field.CAREER:
+        return Where("career", (_year(term.value),))
+    if term.field is Field.USERNAMES:
+        return Where("username_named", (term.value.strip(),))
+    if term.field is Field.ARTISTS:
+        return Where("artist_named", (term.value.strip(),))
     if term.field is Field.RELEASED:
         return Where("released", (_year(term.value),))
     if term.field is Field.NETWORK:

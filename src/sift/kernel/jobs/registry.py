@@ -45,6 +45,10 @@ _ALONE: set[str] = set()
 #: The job types that have the whole queue to themselves: work that measures the machine.
 _EXCLUSIVE: set[str] = set()
 
+#: The job types a person starts and then watches, refused under a pause: a pause of every task
+#: pressed after one started does not hold it. A pause naming the type still does.
+_WATCHED: set[str] = set()
+
 #: The job types that go after every other piece of one file's work, declared or not.
 _TRAILS: set[str] = set()
 
@@ -75,6 +79,7 @@ def register_handler(
     unlisted: bool = False,
     by_itself: bool = False,
     exclusive: bool = False,
+    watched: bool = False,
 ) -> None:
     """Claim a job type and its on-screen name; each flag is the registry of the same name above."""
     _refuse_registration(
@@ -91,6 +96,7 @@ def register_handler(
         needs_ready=needs_ready,
         carries_products=carries_products,
         alone=alone,
+        watched=watched,
     )
     _declare_listing(
         job_type,
@@ -131,6 +137,7 @@ def _declare_claiming(
     needs_ready: bool,
     carries_products: bool,
     alone: bool,
+    watched: bool,
 ) -> None:
     if follows is not None:
         _FOLLOWS[job_type] = follows
@@ -156,6 +163,10 @@ def _declare_claiming(
         _ALONE.add(job_type)
     else:
         _ALONE.discard(job_type)
+    if watched:
+        _WATCHED.add(job_type)
+    else:
+        _WATCHED.discard(job_type)
 
 
 def _declare_listing(
@@ -227,6 +238,11 @@ def by_itself_job_types() -> frozenset[str]:
 def exclusive_job_types() -> frozenset[str]:
     """The job types that have the queue to themselves. See `_EXCLUSIVE`."""
     return frozenset(_EXCLUSIVE)
+
+
+def watched_job_types() -> frozenset[str]:
+    """The job types a pause of every task does not hold. See `_WATCHED`."""
+    return frozenset(_WATCHED)
 
 
 def registered_product_carriers() -> frozenset[str]:

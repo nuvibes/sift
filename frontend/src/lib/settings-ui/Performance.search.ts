@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /* The Performance pane's words, and what somebody can type to find them. */
 import type { Searchable } from './search';
-import { clock, sayDuration } from '$lib/shell/duration';
+import { sayDuration } from '$lib/shell/duration';
+import { sayWindow } from '$lib/shell/when';
+import { CALCULATING } from '$lib/jobs/calculating';
 import { counted } from '$lib/entity/entity-counts';
 
 /* The two hand-drawn blocks' addresses, so a search result and a link can ring them the way a
@@ -18,6 +20,9 @@ export const SHARES_ANCHOR = 'performance.drives';
 /* The most a benchmark run takes, the server's `budget.WHOLE_SECONDS`: its bar's length. */
 export const RUN_SECONDS = 600;
 
+/* A sentence's first letter up: Activity's words start a sentence here. */
+const capitalized = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
+
 /* What a run is doing past its encoding rounds, by the server's name for each step. */
 const NOW: Record<string, string> = {
 	encoding: 'one more round, between the two quickest',
@@ -29,9 +34,9 @@ const NOW: Record<string, string> = {
 };
 
 export const COPY = {
-	lede: 'What the computer running Sift is, how much Sift does on it at the same time, and how Sift is doing on it.',
+	lede: 'See what the computer running Sift is, and choose how much Sift does on it at the same time.',
 	/* The Browse suggestion's switch, folded under the GPU block's download press. */
-	suggesting: 'Suggesting the models on Browse',
+	suggesting: 'Suggest downloading the models',
 	hardware: {
 		thisDevice: 'This device',
 		sifts: 'The PC running Sift',
@@ -64,18 +69,28 @@ export const COPY = {
 		lede: 'Sift estimates how much to do at the same time from your CPU. The benchmark measures it instead. It encodes the same short clip one at a time, then several at the same time. It times how fast the computer decodes video and seeks into a file. It builds previews on your GPU the way Sift does, and times each installed model. Then it reads a few large files and opens photos on each drive and network share your library is on. Each step has a fixed part of the time and ends with an answer and how sure it is.',
 		/* How long, from the server's figure: this device's last run where it has one, else the limit. */
 		about: (seconds = 0, timed = false): string =>
-			`${seconds ? `${COPY.measure.lede} ${COPY.measure.takes(seconds, timed)}` : COPY.measure.lede} ${COPY.measure.quiet}`,
+			seconds ? `${COPY.measure.lede} ${COPY.measure.takes(seconds, timed)}` : COPY.measure.lede,
 		takes: (seconds: number, timed: boolean) =>
 			timed
 				? `On the computer running Sift it took ${sayDuration(seconds) ?? 'a moment'} last time, and never takes more than 10 min. It keeps the computer busy while it runs.`
 				: 'It takes up to 10 min and keeps the computer running Sift busy while it runs.',
-		/* Counted down to the run's fixed end, every second. */
-		left: (seconds?: number | null) =>
-			seconds == null ? '' : seconds < 1 ? 'Almost done.' : `${clock(seconds)} left.`,
-		/* Before and while it runs: what the person can do for a truer result. */
+		/* Whole minutes counted down from this device's last full run; the last one in Activity's
+		   words, and Activity's Calculating where nothing honest can be said yet. */
+		left: (seconds?: number | null): string => {
+			if (seconds === null || seconds === undefined) return `Time left: ${CALCULATING}`;
+			if (seconds < 60) return `${capitalized(sayWindow(seconds, seconds))} left.`;
+			const minutes = Math.ceil(seconds / 60);
+			return `${counted(minutes)} ${minutes === 1 ? 'minute' : 'minutes'} left.`;
+		},
+		/* Before a run: what the person can do for a truer result. */
 		quiet:
-			'For the best results, close heavy programs such as games and video editors, and leave the computer running Sift alone until it finishes.',
+			'Close heavy programs such as games and video editors first, because the benchmark measures what the computer running Sift can do while it runs.',
 		cancel: 'Cancel',
+		/* After a Cancel, what the runner kept: what it finished, only where a result is on file. */
+		canceled: (measured: boolean) =>
+			measured
+				? 'Benchmark canceled. The steps it finished are kept, and running it again within two days carries on from them.'
+				: 'Benchmark canceled. Nothing was kept, so the next run starts from the beginning.',
 		cannotCancel: "Couldn't cancel the benchmark.",
 		/* The first folder's wait: Skip imports it now on the usual settings. */
 		skip: 'Skip',

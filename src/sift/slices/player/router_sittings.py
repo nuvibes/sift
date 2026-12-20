@@ -15,6 +15,7 @@ from sift.kernel.client import Client, client_of
 from sift.kernel.content import Asset, UserStateStore
 from sift.kernel.content.user_state import HEAT_BUCKETS, resume_minimum_ms, resume_point
 from sift.kernel.db import Database
+from sift.kernel.log import get_logger
 from sift.kernel.use_history import keeps_history
 from sift.kernel.wire import Wire
 from sift.kernel.wiring import SETTINGS_HUB, part_of
@@ -36,6 +37,8 @@ from sift.slices.player.router_common import _open
 
 router = APIRouter()
 
+log = get_logger(__name__)
+
 
 #: The longest one sitting may claim to have been, and so one slice of it: a day.
 _MAX_SITTING_MS = 24 * 60 * 60 * 1000
@@ -43,6 +46,12 @@ _MAX_SITTING_MS = 24 * 60 * 60 * 1000
 _AN_ID = r"^[A-Za-z0-9_-]{1,64}$"
 
 _MOST_SEARCHED = 1000
+
+#: The most cells a Theater wall holds; a gate holds it to the wall's own number.
+MOST_THEATER_CELLS = 4
+
+#: The longest a cell's start may be and still be a figure: past it the cell was not starting.
+LONGEST_START_MS = 120_000
 
 #: The slowest and fastest speeds a sitting keeps: a bound on a browser.
 _SLOWEST = 0.0625
@@ -91,6 +100,11 @@ class ViewReport(Wire):
     #: Every pass played to the end, where `ended` says only that one did.
     completions: int | None = Field(default=None, ge=0, le=_MAX_SITTING_MS)
     magnified: bool | None = None
+    #: A Theater cell's start, poster on screen to `playing`, on the sitting's first piece; a value
+    #: out of range is dropped, not refused, as the report comes from a closing page.
+    started_ms: int | None = None
+    #: Which cell of the wall, from one.
+    cell: int | None = None
 
 
 #: The kinds the column takes; another becomes NULL rather than refusing the sitting.
@@ -177,6 +191,7 @@ async def record_view(
     whatever the view; a view counts on the piece that crosses `policy.counts_as_a_view`.
     """
     asset = await _open(access, viewer, asset_id)
+    _log_cell_started(asset.id, report)
     resume_ms = await _resume_where(request, viewer.id, asset, report.position_ms)
     # A view is counted on the crossing, so a sitting in two pieces is one view.
     before = report.already_reported_ms
@@ -239,6 +254,15 @@ async def record_view(
         about=await about_of(database, access, viewer, asset.id) if first else None,
     )
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+def _log_cell_started(asset_id: str, report: ViewReport) -> None:
+    """One line per Theater cell's start, read for its spread; a figure out of range is none."""
+    started, cell = report.started_ms, report.cell
+    if report.screen != "theater" or started is None or cell is None:
+        return
+    if 0 <= started <= LONGEST_START_MS and 1 <= cell <= MOST_THEATER_CELLS:
+        log.info("theater.cell_started", asset_id=asset_id, cell=cell, started_ms=started)
 
 
 def _heat_from(reported: dict[str, int]) -> dict[int, int]:

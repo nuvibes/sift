@@ -185,7 +185,7 @@ describe('the Manifest', () => {
 			now: { title: 'beach set 03.mp4', size: 1_200_000_000, group: 'person:1' }
 		});
 		expect(words(at)).toContain('Now: beach set 03.mp4, 1.2 GB');
-		expect(words(at)).toContain('Landed');
+		expect(words(at)).toContain('Done');
 		expect(words(at)).toContain('3 of 308');
 	});
 

@@ -297,6 +297,27 @@ async def build(
     return _cards(recipes, period, today, accent_of=_most_viewed_file(recipes))
 
 
+#: What the cover and the comparison read: the board's live tiles (`live_cards`).
+_LIVE_READS = frozenset({"viewed_ms", "viewed_ms:kind", "sittings"})
+
+
+async def live_cards(
+    database: Database, user_id: str, period: Period, *, today: date
+) -> list[KeptCard]:
+    """The cover and the comparison of a period as the board shows it, over its days so far
+    (`store.rows` counts today's as it goes), from the recipes its recap is made from."""
+    before, (usual_first, _) = period.previous(), _usual_window(period)
+    first_day = min(before.first, usual_first)
+    rows = await _totals(database, user_id, first_day, period.last, _LIVE_READS)
+    totals = rows.of(period.first, period.last)
+    first = await _first_viewed(database, user_id)
+    recipes = {
+        "headline": _figure_recipes(totals)["headline"],
+        "compared": _compared_recipe(first, rows, period, totals),
+    }
+    return _cards(recipes, period, today)
+
+
 def _most_viewed_file(recipes: Mapping[str, Recipe]) -> str | None:
     """The period's most-viewed file, which the cards take their colour from."""
     for kind in ("top_file", "mosaic"):

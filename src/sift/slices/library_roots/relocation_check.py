@@ -11,6 +11,7 @@ import threading
 from collections.abc import Sequence
 from contextlib import closing
 from dataclasses import dataclass, field
+from functools import partial
 from pathlib import Path
 from typing import Literal
 
@@ -272,8 +273,7 @@ async def _sample(folder: FolderCheck, known: Known, stop: threading.Event) -> N
         path = folder.new_path / rel_path
         size = folder.seen[rel_path][0]
         try:
-            async with lanes.reading(path):
-                identity = await asyncio.to_thread(_identity_settled, path, size)
+            identity = await lanes.read(path, partial(_identity_settled, path, size))
         except (OSError, FileStillChanging):
             # Gone or being written to since the listing: not evidence either way.
             continue

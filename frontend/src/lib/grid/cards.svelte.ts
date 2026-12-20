@@ -289,9 +289,20 @@ export class CardPaging {
 	land(at: number): void {
 		this.anchor = null;
 		this.near = null;
-		if (at === this.offset) return;
 		this.#landed = at;
-		this.offset = at;
+		if (at !== this.offset) {
+			this.offset = at;
+			return;
+		}
+		/* Nothing moved, so only this turn's own writes re-ask; a later re-read must ask. */
+		queueMicrotask(() => {
+			if (this.#landed === at && this.offset === at) this.#landed = null;
+		});
+	}
+
+	/** Where the pager reads from: the anchored row's last place until its page lands. */
+	get place(): number {
+		return this.anchor !== null && this.near !== null ? this.near : this.offset;
 	}
 
 	arrive(anchor: Anchor | null): void {
@@ -386,7 +397,7 @@ export class CardPaging {
 	}
 
 	step(direction: 1 | -1, total: number): void {
-		this.goTo(this.offset + direction * this.size, total);
+		this.goTo(this.place + direction * this.size, total);
 	}
 
 	/** The last whole multiple of the page size, so pages tile from the front. */
@@ -399,7 +410,7 @@ export class CardPaging {
 
 	asPager(shown: number, total: number, noun: string): PagerProps {
 		return {
-			offset: this.offset,
+			offset: this.place,
 			shown,
 			total,
 			noun,
@@ -412,10 +423,15 @@ export class CardPaging {
 	}
 }
 
+/** The mark `Scroller`'s viewport carries from its first render. */
+const SCROLLER_VIEWPORT = 'data-scroll-area-viewport';
+
 /** Walks up to the first scrolling box; a wall does not always own its scroller. */
 export function scrollParent(element: HTMLElement): HTMLElement {
 	let at = element.parentElement;
 	while (at) {
+		// By its mark: a scroller's overflow is styled a moment after it mounts.
+		if (at.hasAttribute(SCROLLER_VIEWPORT)) return at;
 		const overflow = getComputedStyle(at).overflowY;
 		if (overflow === 'auto' || overflow === 'scroll') return at;
 		at = at.parentElement;

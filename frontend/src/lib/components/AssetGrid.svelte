@@ -50,7 +50,7 @@
 		whenChanged
 	} from '$lib/library/changes.svelte';
 	import { session } from '$lib/shell/session.svelte';
-	import { swapMode } from '$lib/swap/mode.svelte';
+	import { swapIsFull, swapMode } from '$lib/swap/mode.svelte';
 	import { sayFileRefused } from '$lib/swap/refused';
 	import { SwapSelection } from '$lib/swap/sweep.svelte';
 	import { live, liveWords } from '$lib/shell/live.svelte';
@@ -177,7 +177,8 @@
 		hiddenOpen = true;
 	}
 
-	const grid = new Grid(source);
+	/* One grid for the life of the wall: a different source mounts a new one. */
+	const grid = new Grid(untrack(() => source));
 
 	/* Files a product gave up on, asked for by a link (Importing's "24 files"): each tile says why
 	   (`asksWhyLeftOut`), set before the load below so the first page is measured with the line. */
@@ -195,6 +196,12 @@
 	   video, and a deleted file takes every mark of it off. Several rows only on a wall of moments. */
 	function rowsAbout(fileId: string): string[] {
 		return grid.items.filter((each) => fileOf(each) === fileId).map((each) => each.id);
+	}
+
+	/** Every row about any of these files, in one pass over the page. */
+	function rowsAboutAll(fileIds: readonly string[]): string[] {
+		const files = new Set(fileIds);
+		return grid.items.filter((each) => files.has(fileOf(each))).map((each) => each.id);
 	}
 
 	/** The rows a set of files covers, which is what a verb's answer has to be applied to. */
@@ -226,15 +233,18 @@
 	const gesture = new TileGesture(selection, () => grid.items.map((each) => each.id));
 
 	/* Swap mode's run of the same gesture picks FILES for the swap (`$lib/swap/sweep.svelte`). */
-	const swapPicks = new SwapSelection(() =>
-		grid.items.map((item) => ({
+	/* The page's rows, and behind them the rows a whole-query pick read beyond it. */
+	const swapPicks = new SwapSelection(() => {
+		const onPage = new Set(grid.items.map((item) => item.id));
+		const beyond = [...filesBeyond.values()].filter((item) => !onPage.has(item.id));
+		return [...grid.items, ...beyond].map((item) => ({
 			id: item.id,
 			file: fileOf(item),
 			name: item.original_filename ?? 'A file',
 			concealed: Boolean(item.concealed),
 			refused: refusedInSwaps(item)
-		}))
-	);
+		}));
+	});
 	/* Whether no swap will send this file: the tile's own fact (`swap_refused`, Kept local or "Don't
 	   swap" on it or above it). */
 	function refusedInSwaps(item: GridItem): boolean {
@@ -242,6 +252,16 @@
 	}
 	const swapGesture = new TileGesture(swapPicks, () => grid.items.map((each) => each.id));
 	const swapping = $derived(swapMode.on && session.isAdmin);
+
+	/* Files picked when the mode starts, or picked on the wall during it, are offered in the swap. */
+	$effect(() => {
+		if (!swapping || selection.count === 0) return;
+		untrack(() => {
+			const left = swapPicks.adopt(selection.ordered(grid.items.map((each) => each.id)));
+			selection.clear();
+			if (left > 0) toasts.show(swapIsFull(left), { tone: 'error' });
+		});
+	});
 
 	const pressStart = (id: string, event: PointerEvent) => {
 		if (!swapping) {
@@ -277,7 +297,7 @@
 		swapPicks.toggle(item.id);
 	}
 
-	onFilesGone((ids) => ids.flatMap(rowsAbout).forEach((row) => grid.forget(row)));
+	onFilesGone((ids) => grid.forgetMany(rowsAboutAll(ids)));
 
 	/* Hearts and stars set elsewhere land immediately; `stillBelongs` drops a row that no longer fits. */
 	onAssetStateChange((state) => {
@@ -297,7 +317,9 @@
 	 * something is picked, since every dialog and menu wants Escape too. */
 	function onEscape(event: KeyboardEvent) {
 		// Ctrl+Z takes back the last thing PICKED; no data changes. See `TileGesture.undoKeys`.
-		if (gesture.undoKeys(event)) {
+		// In swap mode the keys pick for the swap, as a press does.
+		if (swapping) swapPicks.takeUp();
+		if ((swapping ? swapGesture : gesture).undoKeys(event)) {
 			event.preventDefault();
 			event.stopPropagation();
 			return;
@@ -588,6 +610,7 @@
 		forget: (id) => {
 			for (const row of rowsAbout(id)) grid.forget(row);
 		},
+		forgetMany: (ids) => grid.forgetMany(rowsAboutAll(ids)),
 		/* A re-read for a verb that changes where a row belongs: the pin. Quiet, like the live feed's. */
 		refresh: () => void current.catchUp(),
 		stillBelongs,
@@ -684,7 +707,7 @@
 										     a moment was cut from on a wall of moments. See `fileOf`. -->
 									<Tile
 										{item}
-										picked={selection.has(item.id)}
+										picked={!swapping && selection.has(item.id)}
 										swapPicked={swapMode.on && swapMode.has('asset', fileOf(item))}
 										swapRefused={swapping && refusedInSwaps(item)}
 										width={placed.width}
@@ -849,7 +872,7 @@
 						<VerbButtons ids={on} verbs={shape.named} />
 					{/snippet}
 					{#snippet overflow()}
-						<VerbMore ids={on} verbs={shape.rest} noun="file" />
+						<VerbMore ids={on} verbs={shape.rest} noun="file" door={shape.door} />
 					{/snippet}
 				</ActionBar>
 			{/snippet}

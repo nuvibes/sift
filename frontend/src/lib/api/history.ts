@@ -104,9 +104,9 @@ export async function undoDecision(
 	);
 }
 
-/** Take one event back, through whichever door recorded it. */
-export async function undoHistoryEvent(event: HistoryEvent): Promise<void> {
-	if (event.undo) await undoAt(event.undo);
+/** Take one event back, through whichever door recorded it; what `undoAt` answers. */
+export async function undoHistoryEvent(event: HistoryEvent): Promise<string | null> {
+	return event.undo ? await undoAt(event.undo) : null;
 }
 
 /** Take one act back through its door. Answers the server's words for any part it could not put

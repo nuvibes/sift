@@ -514,7 +514,7 @@ class StepPool:
         with self._ready:
             while True:
                 if self._stopped:
-                    raise DeviceUnavailable("Sift is stopping; no preparation is started.")
+                    raise DeviceUnavailable("Sift is stopping, so no preparation is started.")
                 if self._idle:
                     worker = self._idle.pop()
                     self._busy.add(worker)

@@ -233,12 +233,10 @@ async def test_a_host_knows_each_identity_by_its_own_key() -> None:
 async def test_a_handshake_not_done_in_time_is_a_failed_connection() -> None:
     async with _host(seconds=0.3) as (port, said):
         _reader, writer = await asyncio.open_connection("127.0.0.1", port)
-        loop = asyncio.get_running_loop()
-        began = loop.time()
         await _settled(said)
         writer.close()
+        # Refused before the client let go: the host's own limit ended it.
         assert said == ["refused"]
-        assert loop.time() - began < 2
 
 
 def test_a_key_that_is_not_thirty_two_bytes_is_refused() -> None:

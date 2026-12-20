@@ -12,7 +12,8 @@
 	 * one with nothing to act on is dimmed with its reason as its words, so a bar keeps one shape.
 	 * Theater's bar passes no Repeat or Shuffle: they stand in its drawer.
 	 */
-	import Tooltip from '$lib/components/common/Tooltip.svelte';
+	import Hint from '$lib/components/common/Hint.svelte';
+	import { sentenceOf } from '$lib/tips/hints';
 	import { Button } from '$lib/components/common';
 	import { ACTS, keyOf, type Keyboard } from '$lib/player/acts';
 	import { loopModeIcon, loopModeLabel, loopRepeats, type LoopMode } from '$lib/player/loop-modes';
@@ -96,7 +97,11 @@
 	{#if !playOnly && repeat}
 		<!-- `{...aims}` FIRST on every one of these, so anything written after it wins. -->
 		<!-- No key on the tooltip: R answers it, and the act table names no key for it. -->
-		<Tooltip label={repeatWords} {placement}>
+		<Hint
+			heading={loopModeLabel(repeat.mode)}
+			sentence={repeat.why ? sentenceOf(repeat.why) : ''}
+			{placement}
+		>
 			<Button
 				{...aims}
 				tone="ghost"
@@ -106,12 +111,13 @@
 				disabled={repeat.why !== undefined}
 				onclick={repeat.onpress}
 			/>
-		</Tooltip>
+		</Hint>
 	{/if}
 
 	{#if !playOnly && steps}
-		<Tooltip
-			label={backWords}
+		<Hint
+			heading={backLabel ?? ACTS.previous}
+			sentence={onback ? '' : sentenceOf(backWhy ?? NOTHING_BEFORE)}
 			{placement}
 			shortcut={onback && keyboard ? keyOf('previous', keyboard) : undefined}
 		>
@@ -123,11 +129,12 @@
 				disabled={!onback}
 				onclick={onback}
 			/>
-		</Tooltip>
+		</Hint>
 	{/if}
 
-	<Tooltip
-		label={playWords}
+	<Hint
+		heading={playing ? ACTS.pause : ACTS.play}
+		sentence={playable ? '' : sentenceOf(playWhy ?? NOTHING_AFTER)}
 		{placement}
 		shortcut={playable && keyboard ? keyOf(playing ? 'pause' : 'play', keyboard) : undefined}
 	>
@@ -141,11 +148,12 @@
 			disabled={!playable}
 			onclick={onplay}
 		/>
-	</Tooltip>
+	</Hint>
 
 	{#if !playOnly && steps}
-		<Tooltip
-			label={forwardWords}
+		<Hint
+			heading={forwardLabel ?? ACTS.next}
+			sentence={onforward ? '' : sentenceOf(forwardWhy ?? NOTHING_AFTER)}
 			{placement}
 			shortcut={onforward && keyboard ? keyOf('next', keyboard) : undefined}
 		>
@@ -157,12 +165,13 @@
 				disabled={!onforward}
 				onclick={onforward}
 			/>
-		</Tooltip>
+		</Hint>
 	{/if}
 
 	{#if !playOnly && shuffle}
-		<Tooltip
-			label={shuffleWords}
+		<Hint
+			heading={ACTS.shuffle}
+			sentence={shuffle.why ? sentenceOf(shuffle.why) : ''}
 			{placement}
 			shortcut={shuffle.why || !keyboard ? undefined : keyOf('shuffle', keyboard)}
 		>
@@ -175,7 +184,7 @@
 				disabled={shuffle.why !== undefined}
 				onclick={shuffle.onpress}
 			/>
-		</Tooltip>
+		</Hint>
 	{/if}
 </div>
 

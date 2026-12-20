@@ -13,9 +13,12 @@
 	import { Button, Chip, Select, TextInput } from '$lib/components/common';
 	import FacetPanel from '$lib/components/shell/FacetPanel.svelte';
 	import SavedFilters from './SavedFilters.svelte';
+	import { isAWall, OpeningFilter } from './opening-filter.svelte';
 	import KeepFilter from '$lib/components/shell/KeepFilter.svelte';
 	import BarDrawers from '$lib/components/shell/BarDrawers.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
+	import Hint from '$lib/components/common/Hint.svelte';
+	import { FILTER_CHIP, sentenceOf } from '$lib/tips/hints';
 	import { ratingScale } from '$lib/library/rating.svelte';
 	import { asAQuestion, savedSearches } from '$lib/search/saved-searches.svelte';
 	import {
@@ -240,6 +243,11 @@
 		describing.write(next);
 	}
 
+	/* A wall of People, Sites and the like shows its typed words in its own field, cleared by its
+	   own x: the bar neither draws them, nor clears them, nor opens for them. */
+	const fieldHoldsWords = $derived(subject !== 'asset');
+	const barWords = $derived(fieldHoldsWords ? '' : parsed.text);
+
 	/** The typed words off the query, every clause kept. */
 	function dropText() {
 		ask(
@@ -298,7 +306,9 @@
 
 	function clearAll() {
 		const wanted = describing.read();
-		for (const name of [...wanted.keys()]) wanted.delete(name);
+		for (const name of [...wanted.keys()]) {
+			if (!(fieldHoldsWords && name === WORDS)) wanted.delete(name);
+		}
 		describing.write(wanted);
 	}
 
@@ -351,7 +361,7 @@
 	const anything = $derived(
 		named.length > 0 ||
 			parsed.clauses.length > 0 ||
-			Boolean(parsed.text) ||
+			Boolean(barWords) ||
 			Boolean(ownWords) ||
 			narrowedToUsername !== null ||
 			names.filings.length > 0
@@ -445,8 +455,10 @@
 
 	/* Whether this row holds anything, which decides whether it draws its ground: what is in it, not
 	   what the screen offers, or Browse would draw an empty slab. An empty row keeps its height, so
-	   every title stays on one line. */
-	const nothing = $derived(!anything && trailing.length === 0 && !tools.extra && !menusHere);
+	   every title stays on one line. Held while the facets are open, so their first pick moves nothing. */
+	const nothing = $derived(
+		!anything && !panelOpen && trailing.length === 0 && !tools.extra && !menusHere
+	);
 
 	/*
 	 * A column's picks, written into the column's named parameter rather than the typed query, so
@@ -542,6 +554,17 @@
 		describing.write(keptOnThisScreen(describing.read(), asked, keptNames));
 		screenBar.close();
 	}
+
+	/* The filter a wall opens with, put on as it is arrived at unfiltered. */
+	const opening = new OpeningFilter(applyKept);
+	$effect(() => {
+		opening.seen({
+			path: page.url.pathname,
+			wall: isAWall(tools),
+			kind: subject,
+			filtered: partsOf(describing.read().toString(), keptNames).length > 0
+		});
+	});
 
 	let editing = $state<number | null>(null);
 	let draft = $state<Rule | null>(null);
@@ -701,9 +724,13 @@
 			<!-- The reason on hover, and the chip drawn as a problem: the filter matches
 		     nothing, which is the honest answer to a value nobody could act on, and the
 		     wall underneath says the same. -->
-			<Tooltip label={problemFor(clause) ?? ''} placement="bottom">
+			<Hint
+				heading={clause.field ?? FILTER_CHIP}
+				sentence={sentenceOf(problemFor(clause) ?? '')}
+				placement="bottom"
+			>
 				{@render clauseChip()}
-			</Tooltip>
+			</Hint>
 		{:else}
 			{@render clauseChip()}
 		{/if}
@@ -733,14 +760,14 @@
 
 	<!-- The words a wall is searched by, one shape wherever they are kept: the typed part of
 	     `q`, or the name the wall's own box writes (`tools.words`). The cross takes them off. -->
-	{#if parsed.text}
+	{#if barWords}
 		<Chip
 			tone="quiet"
 			onremove={live ? dropText : undefined}
-			removeLabel="Remove the words {parsed.text}"
+			removeLabel="Remove the words {barWords}"
 		>
 			{#snippet lead()}<span class="field">words:</span>{/snippet}
-			{parsed.text}
+			{barWords}
 		</Chip>
 	{/if}
 	{#if ownWords}

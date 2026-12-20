@@ -15,7 +15,7 @@ export const COPY = {
 	/* Why the download, folded under the row that starts it. */
 	why: "Sift ships the CPU-only build of its model runtime, so Smart Search and face recognition run on the CPU until the GPU build is added. Sift downloads the GPU build once and keeps it beside its database. Installing an update doesn't delete it, and nothing already on the computer running Sift is replaced.",
 	downloading: 'Downloading GPU support',
-	waiting: 'Waiting',
+	waiting: 'Queued',
 	downloadingNow: 'Downloading',
 	leave:
 		'You can leave this screen while the download continues, and follow or cancel it in Activity. A canceled download keeps what it already has, so starting again downloads only the rest.',

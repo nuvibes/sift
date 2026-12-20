@@ -3,14 +3,12 @@
 
 from __future__ import annotations
 
-import ast
 import inspect
 import re
 
 # The NAME only, never a connection, for the same reason `wiring/lifespan.py` carries this. `sqlite3.Error`
 # is what the settings converger catches, and the test below proves that arm is load-bearing by
 # raising one; nothing here opens a database.
-import textwrap
 from collections.abc import Iterator
 from pathlib import Path
 from types import SimpleNamespace
@@ -40,7 +38,6 @@ from sift.slices.importing import JOBS_AT_ONCE
 from sift.slices.swap import diff as swap_diff
 from sift.slices.swap import offer as swap_offer
 from sift.wiring import (
-    products,
     swapping,
 )
 from sift.wiring import tasks as task_wiring
@@ -622,26 +619,6 @@ async def test_a_swapped_file_is_located_for_the_viewer_as_loaded_now_or_not_at_
     assert await seams["path_of"](_PRESSER, "clip.mp4") == Path("/library") / "clip.mp4"
     assert access.located == [(fresh, "clip.mp4")]
     assert await seams["path_of"](Viewer(id="gone", role=Role.ADMIN), "clip.mp4") is None
-
-
-def test_the_meaning_product_asks_for_the_shoots_pass_after_a_press() -> None:
-    """The shoots pass reads descriptions, and a press of Identify that wrote some is the moment
-    to ask for it, the way the fingerprints product asks for the duplicate sweep. Read off the
-    declaration itself: the products are registered by name in one module."""
-    source = inspect.getsource(products)
-    tree = ast.parse(textwrap.dedent(source))
-    for node in ast.walk(tree):
-        if not (isinstance(node, ast.Call) and getattr(node.func, "attr", "") == "Product"):
-            continue
-        keywords = {one.arg: one.value for one in node.keywords}
-        key = keywords.get("key")
-        if not (isinstance(key, ast.Constant) and key.value == "meaning"):
-            continue
-        settles = keywords.get("settles_into")
-        assert settles is not None, "the meaning product settles into nothing"
-        assert "shoots.SHOOTS_LOOK" in ast.unparse(settles)
-        return
-    raise AssertionError("no meaning product is declared")
 
 
 def test_the_pool_settings_key_is_the_one_the_importing_screen_reads() -> None:

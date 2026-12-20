@@ -13,34 +13,26 @@ from sift.kernel.access.repository.grants import (
     _ANY_GRANT_AT_ALL,
     _EFFECTIVE_ASSET_MARKS,
     _EFFECTIVE_FOLDER_MARKS,
-    _FILES_UNDER_ENTITY_FOR_USER,
     _GRANT_MARKS,
     _GRANT_SOURCES_FOR_ASSET,
     _GRANT_SOURCES_FOR_FOLDER,
     _GRANT_SOURCES_FOR_OBJECT,
     _GRANTS_OF_USER,
     _GRANTS_ON_OBJECT,
-    _REACH_OF_OBJECT,
-    _REACH_THROUGH_FILES,
     _VAULT_SOURCES_FOR_ASSET,
     _VAULT_SOURCES_FOR_FOLDER,
     _VAULT_SOURCES_FOR_OBJECT,
-    ENTITY_REACH_CEILING,
-    ENTITY_REACH_KINDS,
 )
 from sift.kernel.access.repository.views import (
     Grant,
     GrantMark,
     GrantSource,
-    Reaches,
-    ReachReason,
-    ReachThroughFiles,
     VaultSource,
     _grant_from_row,
     _is_object_id,
 )
 from sift.kernel.access.sites import SITE_REACH
-from sift.kernel.access.viewer import ConcealerType, Effect, ObjectType, Role, Viewer
+from sift.kernel.access.viewer import ConcealerType, Effect, ObjectType, Viewer
 from sift.kernel.db import in_clause
 from sift.kernel.ids import is_id
 from sift.kernel.sql_splice import splice
@@ -167,82 +159,6 @@ class GrantReads(RepositoryCore):
             )
             for row in rows
         ]
-
-    async def reach_of(self, object_type: ObjectType, object_id: str | None) -> list[Reaches]:
-        """Every user on the instance, and whether they can see this thing at all: who ends up able
-        to see it, where `grant_sources` says who it was shared with.
-
-        **It asks the stored verdict and computes nothing**, so it cannot drift from what the user
-        will be told; a second working of the ladder would be a second copy of the rule. An admin
-        sees everything by role, which `Reaches.role` says. Admin-only at the route, and one row
-        per user, never paged, so it cannot withhold a fourth.
-        """
-        self._check_object(object_type, object_id)
-        rows = await self._db.fetch_all(
-            _REACH_OF_OBJECT,
-            {"object_type": object_type.value, "object_id": object_id},
-        )
-        return [
-            Reaches(
-                user_id=str(row["user_id"]),
-                username=str(row["username"]),
-                role=Role(row["role"]),
-                disabled=bool(row["disabled"]),
-                sees=bool(row["sees"]),
-            )
-            for row in rows
-        ]
-
-    async def reach_through_files(
-        self,
-        object_type: ObjectType,
-        object_id: str | None,
-        subject_user_id: str,
-        *,
-        ceiling: int = ENTITY_REACH_CEILING,
-    ) -> ReachThroughFiles:
-        """WHY this user can see this entity, when nothing was ever said about the entity.
-
-        An entity is seen through ONE file under it the user can reach, usually let through by its
-        folder. Two reads: a PAGE of those files, then the sharing panel's ladder over the page, one
-        row per reason. **It says how much it looked at**: `files` and `complete`, a reason's count
-        out of the page. Only the five entity kinds; anything else is empty. Admin-only at the route.
-        """
-        self._check_object(object_type, object_id)
-        # A COST GUARD, not the rule: the statement already matches nothing for any other kind.
-        if object_type not in ENTITY_REACH_KINDS or not is_id(subject_user_id):
-            return ReachThroughFiles(reasons=(), files=0, complete=True)
-        # One more than the ceiling, so the answer knows whether it saw everything.
-        found = await self._db.fetch_all(
-            _FILES_UNDER_ENTITY_FOR_USER,
-            {
-                "object_type": object_type.value,
-                "object_id": object_id,
-                "subject": subject_user_id,
-                "ceiling": ceiling + 1,
-            },
-        )
-        complete = len(found) <= ceiling
-        asset_ids = [str(row["asset_id"]) for row in found[:ceiling]]
-        if not asset_ids:
-            return ReachThroughFiles(reasons=(), files=0, complete=True)
-        rows = await self._db.fetch_all(
-            _REACH_THROUGH_FILES,
-            {"asset_ids": json.dumps(asset_ids), "subject": subject_user_id},
-        )
-        return ReachThroughFiles(
-            reasons=tuple(
-                ReachReason(
-                    source_type=ObjectType(str(row["source_type"])),
-                    source_id=None if row["source_id"] is None else str(row["source_id"]),
-                    source_name=None if row["source_name"] is None else str(row["source_name"]),
-                    files=int(row["files"]),
-                )
-                for row in rows
-            ),
-            files=len(asset_ids),
-            complete=complete,
-        )
 
     async def vault_sources(
         self, viewer: Viewer, object_type: ObjectType, object_id: str | None

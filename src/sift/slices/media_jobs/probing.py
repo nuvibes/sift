@@ -3,7 +3,6 @@
 
 from __future__ import annotations
 
-import asyncio
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -54,7 +53,6 @@ from sift.slices.media_jobs.job_types import (
     KEEP_PROBES,
     PROBE,
     RECLASSIFY,
-    REMUX,
     THUMBNAIL,
     FollowOnJobs,
     FollowOnPayloads,
@@ -107,6 +105,9 @@ async def _probe(
     settles_into: SettlingJobs,
 ) -> None:
     asset_id = _asset_id(context)
+    # Counted new where it is counted as a file, so a run's new files are a part of its files.
+    if context.payload.get(NEW_FILE):
+        context.arrived(1)
     store = context.content
     source = await resolve_decodable(store, asset_id, settings=settings)
 
@@ -222,10 +223,9 @@ async def _interleave_gap(source: Source, asset_id: str) -> int | None:
     if source.asset.media_type in (_IMAGE, _GIF):
         return None
     with timing_hook("probe.interleave", asset_id=asset_id):
-        async with lanes.reading(source.path):
-            answer = await asyncio.to_thread(
-                steps.POOL.run, WORST_GAP, None, {"path": str(source.path)}
-            )
+        answer = await lanes.read(
+            source.path, lambda: steps.POOL.run(WORST_GAP, None, {"path": str(source.path)})
+        )
     return None if answer["gap"] is None else int(answer["gap"])
 
 
@@ -311,16 +311,10 @@ async def _hand_out(
     follow_on_payloads: FollowOnPayloads | None,
 ) -> list[tuple[str, dict[str, Any]]]:
     """The rest of a file's work, in claim order, each where its switch wants it."""
-    # A file whose audio sits too far from its video gets a repaired copy: asked for here rather
-    # than listed with the pictures, because it is a whole extra copy built for almost no file.
-    needs_repair = (
-        updated.interleave_gap is not None
-        and updated.interleave_gap >= tuning.MAX_INTERLEAVE_GAP_BYTES
-    )
-    wanted = [REMUX] if needs_repair else []
     # Everything but the thumbnail, which went out as soon as the file was read; and the
-    # fingerprints, asked of their switch in the loop like every picture.
-    wanted += [job for job in (*_DERIVATIVE_JOBS, *follow_on) if job != THUMBNAIL]
+    # fingerprints, asked of their switch in the loop like every picture. A repaired copy is not
+    # here: it is created when the file is first played.
+    wanted = [job for job in (*_DERIVATIVE_JOBS, *follow_on) if job != THUMBNAIL]
     wanted.append(FINGERPRINT_FILE)
 
     children: list[tuple[str, dict[str, Any]]] = []
@@ -334,8 +328,6 @@ async def _hand_out(
         if should_generate is not None and not await should_generate(job_type, asset_id):
             # Turned off in the performance settings, read per file; a rescan fills it in later.
             continue
-        if job_type is REMUX:
-            log.info("probe.needs_remux", asset_id=asset_id, interleave_gap=updated.interleave_gap)
         if job_type == FINGERPRINT_FILE:
             # Only for a file that lacks them: a second read of a file is ordinary.
             if already_hashed:
@@ -444,8 +436,9 @@ async def _verified(
         # On a thread, like every caller of `verify_ingress`: against a network share it would stall
         # the loop, and with it the API, the job feed and every video being watched.
         async with lanes.reading(source.original):
-            checked = await asyncio.to_thread(
-                verify_ingress, source.original, origin=Origin.SCAN, settings=settings
+            checked = await lanes.read(
+                source.original,
+                lambda: verify_ingress(source.original, origin=Origin.SCAN, settings=settings),
             )
             if _read_with_the_check(source, checked):
                 answer = await verify_probed(
@@ -578,13 +571,26 @@ async def read_unread(context: JobContext, *, settings: Settings, hardware: Hard
     log.info("probe.unread_handed_out", handed=handed, already_coming=already)
 
 
+#: A probe's payload field for a file its scan or import brought into the library.
+NEW_FILE = "new"
+
+
+def probe_shapes(asset_id: str) -> list[dict[str, object]]:
+    """Every payload a probe of this file is queued with: scan-only or not, new or not."""
+    return [
+        {"asset_id": asset_id, **scan_only, **new}
+        for scan_only in ({}, {"scan_only": True})
+        for new in ({}, {NEW_FILE: True})
+    ]
+
+
 async def probe_is_coming(queue: JobQueue, asset_id: str) -> bool:
     """Whether a probe for this file is waiting or under way, in either shape a scan queues one.
 
-    Both shapes, because `is_live` matches the payload exactly and a scan-only probe carries a
-    field an ordinary one does not.
+    Every shape, because `is_live` matches the payload exactly and a scan-only probe, or one of
+    a new file, carries a field an ordinary one does not.
     """
-    for shape in ({"asset_id": asset_id}, {"asset_id": asset_id, "scan_only": True}):
+    for shape in probe_shapes(asset_id):
         if await queue.is_live(PROBE, shape):
             return True
     return False

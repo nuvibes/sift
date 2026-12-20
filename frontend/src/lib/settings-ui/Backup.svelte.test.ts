@@ -42,6 +42,22 @@ const unmarkedNow = vi.hoisted(() => ({
 }));
 const deleteUnmarked = vi.hoisted(() => vi.fn(async () => {}));
 const saveRules = vi.hoisted(() => vi.fn(async () => {}));
+const changeFigure = vi.hoisted(() => vi.fn(async () => {}));
+const deleteListed = vi.hoisted(() => vi.fn(async () => {}));
+const dropPending = vi.hoisted(() => vi.fn());
+/* What lowered figures would delete, and what the saved ones keep. None unless a test fills it. */
+type Listed = import('$lib/api/schema').components['schemas']['KeptBackupView'];
+const kept = vi.hoisted(() => ({
+	pending: null as null | Record<string, number>,
+	preview: null as null | {
+		folder: string;
+		readable: boolean;
+		kept: Listed[];
+		going: Listed[];
+		going_bytes: number;
+	},
+	keeping: null as null | { kept: Listed[] }
+}));
 /* Each pane's view, newest last, so a test reads the one it drew. */
 const made = vi.hoisted(() => [] as { load: () => Promise<void> }[]);
 
@@ -78,7 +94,16 @@ const FakeBackup = vi.hoisted(
 	() =>
 		class {
 			keep = 3;
-			keepDays = 7;
+			daily = 7;
+			weekly = 4;
+			monthly = 6;
+			pending = kept.pending;
+			preview = kept.preview;
+			keeping = kept.keeping;
+			changeFigure = changeFigure;
+			deleteListed = deleteListed;
+			dropPending = dropPending;
+			async loadKeeping() {}
 			folder = '';
 			parts = parts.now;
 			measuring = parts.measuring;
@@ -122,7 +147,44 @@ vi.mock('./panel.svelte', () => ({
 		entry(key: string) {
 			if (!declared.rows) return undefined;
 			if (key === 'backup.keep') {
-				return { key, value: 3, default: 7, minimum: 1, maximum: 30, label: 'Backups to keep' };
+				return {
+					key,
+					value: 3,
+					default: 1,
+					minimum: 1,
+					maximum: 60,
+					label: 'Newest backups always kept'
+				};
+			}
+			if (key === 'backup.keep_daily') {
+				return {
+					key,
+					value: 7,
+					default: 7,
+					minimum: 1,
+					maximum: 3650,
+					label: 'Daily backups kept'
+				};
+			}
+			if (key === 'backup.keep_weekly') {
+				return {
+					key,
+					value: 4,
+					default: 4,
+					minimum: 0,
+					maximum: 520,
+					label: 'Weekly backups kept'
+				};
+			}
+			if (key === 'backup.keep_monthly') {
+				return {
+					key,
+					value: 6,
+					default: 6,
+					minimum: 0,
+					maximum: 120,
+					label: 'Monthly backups kept'
+				};
 			}
 			if (key === 'backup.folder') return { key, value: '', default: '', label: 'Backup folder' };
 			if (key === 'backup.every_days') {
@@ -213,6 +275,7 @@ afterEach(() => {
 	savedNow.copied = [];
 	Object.assign(savingTask, { running: false, waiting: false, fraction: 0, position: null });
 	canShowInFolder.mockReturnValue(false);
+	Object.assign(kept, { pending: null, preview: null, keeping: null });
 	vi.clearAllMocks();
 });
 
@@ -363,7 +426,7 @@ it('saves a rule the moment it changes, with no Save press after it', async () =
 	box.dispatchEvent(new FocusEvent('blur'));
 	flushSync();
 
-	expect(saveRules).toHaveBeenCalledWith({ keep: 5 });
+	expect(changeFigure).toHaveBeenCalledWith('keep', 5);
 	const presses = [...host.querySelectorAll('button')].map((one) => one.textContent?.trim());
 	expect(presses).not.toContain('Save');
 	expect(host.textContent).not.toContain('Save backup settings');
@@ -590,4 +653,108 @@ it('reads the schedule again when the server says a save started or ended', asyn
 	flushSync();
 
 	expect(view?.load).toHaveBeenCalledOnce();
+});
+
+/* Twelve automatic backups a day apart, newest first, with a size each. */
+const DAYS: Listed[] = Array.from({ length: 12 }, (_, back) => ({
+	name: `sift-backup-${back}.zip`,
+	taken_at: 1_700_000_000 - back * 86_400,
+	size_bytes: 1_000_000_000,
+	reason: null
+}));
+
+it('draws the four figures in the order they are read, days first and the floor last', async () => {
+	declared.rows = true;
+	await draw();
+
+	const rows = ['backup.keep_daily', 'backup.keep_weekly', 'backup.keep_monthly', 'backup.keep'];
+	const found = rows.map((key) => host.querySelector(`[id="${key}"]`));
+	expect(found.every(Boolean)).toBe(true);
+	for (let at = 1; at < found.length; at += 1) {
+		expect(
+			found[at - 1]!.compareDocumentPosition(found[at]!) & Node.DOCUMENT_POSITION_FOLLOWING
+		).toBeTruthy();
+	}
+	// Lowering a figure hands it to the view, which lists before anything is saved.
+	const box = host.querySelector<HTMLInputElement>('[id="backup.keep_weekly"] input')!;
+	box.value = '1';
+	box.dispatchEvent(new Event('input', { bubbles: true }));
+	box.dispatchEvent(new FocusEvent('blur'));
+	flushSync();
+	expect(changeFigure).toHaveBeenCalledWith('weekly', 1);
+	expect(saveRules).not.toHaveBeenCalled();
+});
+
+it('says how many would go and how large before anything is deleted, a first few at a time', async () => {
+	declared.rows = true;
+	kept.pending = { daily: 2, weekly: 0, monthly: 0, keep: 1 };
+	kept.preview = {
+		folder: 'D:\\backups',
+		readable: true,
+		kept: [],
+		going: DAYS.slice(2),
+		going_bytes: 10_000_000_000
+	};
+	await draw();
+
+	const region = host.querySelector('[role="region"]')!;
+	expect(region.textContent).toContain('10 older backups would be deleted \u{2014} 10 GB');
+	expect(region.textContent).toContain('Nothing is deleted until you press Delete');
+	// The shown figure is the lowered one, not yet saved.
+	expect(host.querySelector<HTMLInputElement>('[id="backup.keep_daily"] input')!.value).toBe('2');
+	expect(region.querySelectorAll('li')).toHaveLength(5);
+	const more = [...region.querySelectorAll('button')].find((one) =>
+		one.textContent?.includes('Show 5 more')
+	)!;
+	more.click();
+	flushSync();
+	expect(region.querySelectorAll('li')).toHaveLength(10);
+	expect(region.textContent).not.toContain('more');
+	expect(region.textContent).toContain('Show fewer');
+
+	// The row's own quiet danger press beside what it deletes; Cancel last, under the list.
+	const presses = [...region.querySelectorAll('button')];
+	const named = presses.map((one) => one.textContent?.trim());
+	expect(named[0]).toContain('Delete 10 backups');
+	expect(presses[0].classList.contains('danger-quiet')).toBe(true);
+	expect(named.at(-1)).toBe('Cancel');
+	expect(deleteListed).not.toHaveBeenCalled();
+	presses[0].click();
+	expect(deleteListed).toHaveBeenCalledTimes(1);
+	presses.at(-1)!.click();
+	expect(dropPending).toHaveBeenCalledTimes(1);
+});
+
+it('offers no Delete while the backup folder cannot be read', async () => {
+	kept.pending = { daily: 1, weekly: 0, monthly: 0, keep: 1 };
+	kept.preview = { folder: '', readable: false, kept: [], going: [], going_bytes: 0 };
+	await draw();
+
+	const region = host.querySelector('[role="region"]')!;
+	expect(region.textContent).toContain("Sift can't read the backup folder right now");
+	expect([...region.querySelectorAll('button')].map((one) => one.textContent?.trim())).toEqual([
+		'Cancel'
+	]);
+});
+
+it('lists the backups kept now with the word for why, and says so when there are none', async () => {
+	await draw();
+	expect(host.textContent).toContain('There are no automatic backups in the backup folder yet.');
+	host.remove();
+	host = document.createElement('div');
+	document.body.append(host);
+
+	kept.keeping = {
+		kept: [
+			{ ...DAYS[0], reason: 'month' },
+			{ ...DAYS[1], reason: 'day' },
+			{ ...DAYS[7], reason: 'week' },
+			{ ...DAYS[8], reason: 'by_hand' }
+		]
+	};
+	await draw();
+	const list = host.querySelector('ul[aria-label="Backups kept now"]')!;
+	const words = [...list.querySelectorAll('.reason')].map((one) => one.textContent);
+	// Saved by hand are listed with the backups Sift leaves alone, not here.
+	expect(words).toEqual(['Monthly', 'Daily', 'Weekly']);
 });

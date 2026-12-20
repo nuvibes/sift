@@ -49,6 +49,12 @@
 			: declared.filter((entry) => !claimed.has(entry.key) && !WHEN_KEY.test(entry.key))
 	);
 
+	/* A task whose schedule is another pane's: its row here runs it and links there, so one
+	   setting is changed in one place. */
+	const SET_ON: Record<string, { section: string; setting: string } | undefined> = {
+		backup: { section: 'backup', setting: 'tasks.backup.when' }
+	};
+
 	/* The three stages are Import tasks; everything else is folded under them. */
 	const others = $derived(
 		taskList.tasks.filter((one) => !(STAGES as readonly string[]).includes(one.id))
@@ -119,8 +125,11 @@
 
 <!-- One task's row and the settings that decide what it does, each drawn once. -->
 {#snippet taskRows(task: TaskView)}
-	<TaskWhen task={task.id} />
-	{@render settingRows(task)}
+	{@const setOn = SET_ON[task.id]}
+	<TaskWhen task={task.id} {setOn} />
+	{#if !setOn}
+		{@render settingRows(task)}
+	{/if}
 {/snippet}
 {#snippet settingRows(task: TaskView)}
 	{#each panel.pick(...task.drawn_keys) as entry (entry.key)}

@@ -30,10 +30,7 @@ export const COPY = {
 		title: 'Move Sift data',
 		pickerHelp:
 			'Click through to an empty folder on the computer running Sift, then move both folders there.',
-		drives: 'Drives on the computer running Sift',
 		here: 'Move them here',
-		cancel: 'Cancel',
-		atTop: 'Click into a folder first. This is the list of drives, not a folder itself.',
 		moving: (machine: string | null) =>
 			`Sift is moving its data on ${machine ?? 'the computer running it'}. It opens again once the folders are there, which takes as long as copying them.`,
 		lastFailed: (reason: string | null) =>

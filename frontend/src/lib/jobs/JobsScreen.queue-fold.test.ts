@@ -25,7 +25,7 @@ function page(failed: number): JobsPage {
 		...{ jobs, total: 575, counts: { failed }, tallies: { failed, done: 574, all: 575 } },
 		...{ by_type: {}, names: {}, older: [], work: {}, families: {}, housekeeping: [] },
 		...{ stepping_back: false, step_back_share: 25, step_back_for: null, step_back_over: [] },
-		...{ turbo_mode: false, password_wanted: 0, paused: false }
+		...{ turbo_mode: false, working: 0, password_wanted: 0, paused: false }
 	};
 }
 
@@ -81,7 +81,7 @@ describe('the Task Queue', () => {
 	it('is folded shut on a first visit, its strip and its rows behind the fold', async () => {
 		const fold = await open();
 		expect(fold.open).toBe(false);
-		expect(fold.querySelector('summary')?.textContent).toBe('Show all 575 tasks');
+		expect(fold.querySelector('summary')?.textContent).toBe('Show all 575 runs');
 		expect(fold.querySelector('.filters'), 'the strip is outside the fold').not.toBeNull();
 		expect(fold.querySelector('[role="tabpanel"]'), 'the list is outside the fold').not.toBeNull();
 		expect(visibleRows(), 'queue rows shown while shut').toBe(0);
@@ -91,10 +91,10 @@ describe('the Task Queue', () => {
 		const fold = await open();
 		const glance = host.querySelector('[data-glance]')!;
 		expect(glance.closest('details'), 'the failure is folded away').toBeNull();
-		expect(glance.textContent).toContain('One task failed.');
+		expect(glance.textContent).toContain('One run failed.');
 
 		const show = [...glance.querySelectorAll('button')].find((one) =>
-			one.textContent?.includes('Show the failed tasks')
+			one.textContent?.includes('Show the failed runs')
 		)!;
 		show.click();
 		await vi.waitFor(() => expect(asked.some((one) => one.includes('state=failed'))).toBe(true));

@@ -27,7 +27,7 @@ LOOP_ONE = "loop_one"
 LOOP_ALL = "loop_all"
 PLAY_ONCE = "once"
 
-# Play through by default: this browses short clips, and the queue is right there.
+# Repeat all by default: this browses short clips, and the queue is right there.
 register_setting(
     key=LOOP_MODE_KEY,
     # The player runs in the browser; the server only stores this.
@@ -38,7 +38,7 @@ register_setting(
     label="When a video ends",
     help="Choose what the player does when a video ends.",
     choices=[PLAY_ONCE, LOOP_ONE, LOOP_ALL],
-    choice_labels=("Stop", "Repeat", "Play through"),
+    choice_labels=("Stop", "Repeat one", "Repeat all"),
     choice_notes={
         PLAY_ONCE: "Stays on the last frame",
         LOOP_ONE: "Plays the same video again",
@@ -112,7 +112,7 @@ register_setting(
     default=True,
     section="Playback",
     label="Include photos on a playthrough",
-    help="Show each photo for two seconds during Play through, then move on.",
+    help="Show each photo for two seconds during Repeat all, then move on.",
     disclosure="A GIF plays once.",
 )
 

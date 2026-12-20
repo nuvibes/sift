@@ -85,7 +85,7 @@ def test_a_machine_without_the_add_on_says_so_rather_than_failing_oddly(
         without_extension.require()
 
     message = str(failure.value)
-    assert "Everything else in Sift works without it" in message
+    assert "everything else in Sift works without it" in message
     assert "container" in message
 
 

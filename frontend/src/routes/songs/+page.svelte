@@ -359,7 +359,7 @@
 >
 	{#snippet pager()}
 		<Pager
-			offset={paging.offset}
+			offset={paging.place}
 			shown={items.length}
 			{total}
 			noun="songs"

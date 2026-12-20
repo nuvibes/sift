@@ -60,6 +60,7 @@ def _view(leftovers: Leftovers, *, running: bool) -> LeftoversView:
         name=leftovers.name,
         title=leftovers.title,
         detail=leftovers.detail,
+        lost=leftovers.lost,
         noun=leftovers.noun,
         nouns=leftovers.nouns,
         count=leftovers.count,
@@ -90,12 +91,12 @@ async def survey(
 @router.post("/tidy/survey", response_model=SurveyStarted, dependencies=[Depends(csrf_protect)])
 async def start_survey(
     queue: Annotated[JobQueue, Depends(wiring.queue)],
-    _admin: Annotated[Viewer, Depends(require_admin)],
+    admin: Annotated[Viewer, Depends(require_admin)],
 ) -> SurveyStarted:
     """Count what the costly tidyings would remove, in the background, one survey at a time."""
     if await _surveying(queue):
         return SurveyStarted(queued=False)
-    await queue.enqueue(TIDY_SURVEY, {}, dedupe=True)
+    await queue.enqueue(TIDY_SURVEY, {}, dedupe=True, requested_by=admin.id)
     return SurveyStarted(queued=True)
 
 

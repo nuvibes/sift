@@ -11,7 +11,6 @@ from sift.kernel.access.sentences_pieces import (
     _BE,
     _SUBJECT_FORM,
     SIFT,
-    YOU,
     Line,
     Part,
     Piece,
@@ -99,14 +98,16 @@ def box_line(
     *,
     whom: str = "it",
     named: Sequence[FilledField] | None = None,
+    by: str | None = None,
 ) -> tuple[str, Line]:
     """A stash-box that knows this thing, what its press filled in, and WHO the line is about.
 
     Returns the actor's word beside the line: a press that filled something is the box's act, a
     bare link the linking person's or Sift's. Past `MOST_FIELDS` the fields are counted and listed
-    under the line (`filled_folded`); `again` is a re-ask; `named` is the fields with their values.
+    under the line (`filled_folded`); `again` is a re-ask; `named` is the fields with their values;
+    `by` is who pressed as this viewer is told it; where no record says, nobody is named.
     """
-    linker = YOU if pressed else SIFT if pressed is False else None
+    linker = by if pressed else SIFT if pressed is False else None
     if again and not filled:
         if linker is None:
             return "", said(f"{box} was checked again and had nothing new")
@@ -120,9 +121,9 @@ def box_line(
         return linker, said(f"{linker} linked {whom} to {box}{tail}")
     folded = filled_folded(filled)
     if folded is None and named:
-        return box, said(f"{box} filled in {whose} ", filled_fields(named), _as_asked(pressed))
+        return box, said(f"{box} filled in {whose} ", filled_fields(named), _as_asked(pressed, by))
     what = folded if folded is not None else f"{whose} {and_then(filled)}"
-    return box, said(f"{box} filled in {what}{_as_asked(pressed)}")
+    return box, said(f"{box} filled in {what}{_as_asked(pressed, by)}")
 
 
 def filled_folded(filled: Sequence[str] | None) -> str | None:

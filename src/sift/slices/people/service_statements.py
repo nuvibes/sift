@@ -42,6 +42,8 @@ RETURNING *
 
 
 _DELETE_PERSON = "DELETE FROM people WHERE id = ? RETURNING id"
+#: How many files a person is on, said on the line that records their deletion.
+_FILES_OF_PERSON = "SELECT COUNT(*) AS n FROM asset_people WHERE person_id = ?"
 
 
 # `vault` rides along on every read of a person because it is what a screen draws the mark from, and

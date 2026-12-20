@@ -306,7 +306,9 @@ async def confirm_matches(
     """
     if not await service.enabled():
         raise _off()
-    confirmed, references = await service.confirm_matches(viewer, person_id, only=_only(body))
+    confirmed, references, receipt = await service.confirm_matches(
+        viewer, person_id, only=_only(body)
+    )
     if confirmed:
         await ask_for_rematching(queue)
     log.info(
@@ -316,7 +318,7 @@ async def confirm_matches(
         references=references,
         scope=_scope(body),
     )
-    return MatchesAgreed(confirmed=confirmed, references=references)
+    return MatchesAgreed(confirmed=confirmed, references=references, decision_id=receipt or None)
 
 
 @router.post("/faces/people/{person_id}/reject-matches", dependencies=[Depends(csrf_protect)])

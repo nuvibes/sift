@@ -26,7 +26,7 @@ function job(
 }
 
 function push(...jobs: Row[]) {
-	imports.apply({ jobs });
+	imports.apply({ jobs, working: 0 });
 }
 
 beforeEach(() => {
@@ -122,37 +122,17 @@ describe('downloads, counted apart for their own indicator', () => {
 });
 
 describe('background work, which is what turns the gear', () => {
-	it('counts face work too', () => {
-		/* The gear follows all in-flight work, not only ARRIVING work (`busy`): a library-wide
-		 * face pass of two hundred jobs must turn the one item that leads to the queue running
-		 * them. */
-		push(
-			job('a', 'face_scan', 'running'),
-			job('b', 'face_scan', 'queued'),
-			job('c', 'face_sweep', 'running')
-		);
+	it("reads the whole queue's figure, not the page in hand", () => {
+		/* A queue longer than a page: the newest fifty rows can all be waiting their moment or
+		 * done while Smart Search runs further down, and the gear still turns. */
+		imports.apply({ jobs: [job('a', 'face_scan', 'done')], working: 7 });
 
-		expect(imports.working).toBe(3);
-		expect(imports.busy, 'face work is still not "importing files"').toBe(0);
-	});
+		expect(imports.working).toBe(7);
+		expect(imports.busy, 'background work is still not "importing files"').toBe(0);
 
-	it('counts any kind of work, so a new one needs nothing added here', () => {
-		// Derived from what is in flight rather than from a list of types.
-		push(job('a', 'something_nobody_has_written_yet', 'running'));
+		imports.apply({ jobs: [job('b', 'face_scan', 'running')], working: 0 });
 
-		expect(imports.working).toBe(1);
-	});
-
-	it('leaves out a download, which has an indicator of its own', () => {
-		push(job('a', 'download', 'running'), job('b', 'face_scan', 'running'));
-
-		expect(imports.working).toBe(1);
-	});
-
-	it('does not count work that has finished', () => {
-		push(job('a', 'face_scan', 'done'), job('b', 'face_scan', 'failed'));
-
-		expect(imports.working).toBe(0);
+		expect(imports.working, 'nor counted again off the page').toBe(0);
 	});
 });
 
@@ -280,37 +260,6 @@ describe('whether one file is done with', () => {
 
 		expect(imports.landed('import-1')).toBe(true);
 		expect(imports.landed('import-2')).toBe(false);
-	});
-});
-
-describe('what counts as Sift working', () => {
-	it('does not turn the gear for a job that is not due yet', async () => {
-		/* Whole-library work is held back until the batch that asked for it stops arriving, so a
-		 * thousand imported files rebuild the grouping once instead of a thousand times. */
-		const later = Math.floor(Date.now() / 1000) + 60;
-		const store = new Imports();
-
-		store.apply({
-			jobs: [
-				{ id: 'a', parent_id: null, type: 'face_regroup', state: 'queued', run_after: later },
-				{ id: 'b', parent_id: null, type: 'face_scan', state: 'running', run_after: null }
-			]
-		});
-
-		expect(store.working).toBe(1);
-	});
-
-	it('counts a job whose moment has come', async () => {
-		const already = Math.floor(Date.now() / 1000) - 5;
-		const store = new Imports();
-
-		store.apply({
-			jobs: [
-				{ id: 'a', parent_id: null, type: 'face_regroup', state: 'queued', run_after: already }
-			]
-		});
-
-		expect(store.working).toBe(1);
 	});
 });
 

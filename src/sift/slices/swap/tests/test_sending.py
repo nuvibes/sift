@@ -93,11 +93,8 @@ def test_the_watched_swap_replayed_climbs_past_its_first_dip_where_the_old_rule_
 
     # Through the dip at window 4 (22.6 against 25.6) and the stall at window 5 (0.4).
     assert counts[:6] == [8, 9, 10, 11, 12, 12]
-    assert counts[-1] == 18 and not ladder.climbing
-    # It stopped when four more streams carried nothing more, and took up the climb again when
-    # the trend rose a tenth past its best (windows 43 to 45).
-    assert counts[15:42] == [16] * 27
-    assert counts[42:45] == [17, 17, 18]
+    # Then up to the most it uses, and held there.
+    assert counts[10:] == [swap.STREAMS_CAP] * (len(WATCHED) - 10) and not ladder.climbing
 
 
 @pytest.mark.unit

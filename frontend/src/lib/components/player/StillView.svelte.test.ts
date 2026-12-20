@@ -791,7 +791,7 @@ describe('the drawer, in the same nine places as a clip', () => {
 			'Screenshot',
 			'A picture has one size',
 			'Nothing here can open a random file',
-			'Play through',
+			'Repeat all',
 			'Shuffle',
 			'A picture has no stretch to loop',
 			'A picture has no stretch to save',
@@ -801,7 +801,7 @@ describe('the drawer, in the same nine places as a clip', () => {
 		expect(dimmed).toHaveLength(5);
 		expect(dimmed).not.toContain('Screenshot');
 		/* What happens at the end is the run's, and it moves the run off a picture: live. */
-		const end = host.querySelector('.panel [aria-label="Play through"]') as HTMLButtonElement;
+		const end = host.querySelector('.panel [aria-label="Repeat all"]') as HTMLButtonElement;
 		expect(end?.disabled).toBe(false);
 		expect(host.querySelector('.panel [aria-label="Shuffle"]')).not.toBeNull();
 	});

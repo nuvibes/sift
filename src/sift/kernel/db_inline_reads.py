@@ -8,6 +8,7 @@ import sqlite3
 import threading
 from pathlib import Path
 
+from sift.kernel import db_functions
 from sift.kernel.db_base import PRAGMAS
 from sift.kernel.db_judged import STEP_EVERY, _counting_cell, _step_counter
 from sift.kernel.db_library import _read_only_uri
@@ -46,6 +47,7 @@ class InlinePointReads:
         )
         connection.execute("PRAGMA trusted_schema=OFF")
         connection.row_factory = sqlite3.Row
+        db_functions.register(connection)
         for pragma in PRAGMAS:
             connection.execute(pragma)
         # Sealed shut as well as refused by `_refuse_writes`, so no form of write can pass.

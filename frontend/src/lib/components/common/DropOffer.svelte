@@ -18,6 +18,7 @@
 	 * progress. The caller owns the drag.
 	 */
 	import { arrive } from '$lib/shell/motion.svelte';
+	import TargetEdge from './TargetEdge.svelte';
 
 	interface Props {
 		/** Whether something the page would take is being held over the window. */
@@ -33,6 +34,7 @@
 	<!-- A fade, never a slide, which would give it an edge. -->
 	<div class="overlay" aria-hidden="true" transition:arrive={{ pace: 'fast' }}>
 		<div class="frame">
+			<TargetEdge radius="xl" />
 			<p>{words}</p>
 		</div>
 	</div>
@@ -49,13 +51,12 @@
 		pointer-events: none;
 	}
 
-	/* The line traces the window; the wash follows the accent. */
+	/* The line (`TargetEdge`) traces the window; the wash follows the accent. */
 	.frame {
 		position: absolute;
 		inset: 0;
 		display: grid;
 		place-items: center;
-		border: 2px dashed var(--sift-accent);
 		border-radius: var(--radius-xl);
 		background: var(--sift-accent-wash);
 	}

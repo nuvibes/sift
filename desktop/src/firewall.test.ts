@@ -8,7 +8,6 @@ import {
 	RULE_NAME,
 	scripts,
 	TUNNEL_RULE_NAME,
-	tunnelProgram,
 	type Runner
 } from './firewall';
 
@@ -16,9 +15,6 @@ import {
 const PRIVATE_OPEN = 'networks: Private\r\nopen Private\r\n';
 
 const PORT = 5171;
-
-/** Where an installed Sift keeps its tunnel program, under a folder with an apostrophe in it. */
-const PROGRAM = "D:\\Apps\\Rock 'n' Roll\\Sift\\resources\\vendor\\bin\\wireproxy.exe";
 
 /** What a script would look like on the far side of -EncodedCommand. */
 function decode(base64: string): string {
@@ -127,14 +123,12 @@ describe('what it answers', () => {
 		expect(await firewallState(PORT, async () => PRIVATE_OPEN)).toEqual({
 			state: 'open',
 			networks: ['Private'],
-			scope: 'private',
-			tunnel: 'unknown'
+			scope: 'private'
 		});
 		expect(await firewallState(PORT, async () => 'networks: Public\r\nclosed\r\n')).toEqual({
 			state: 'closed',
 			networks: ['Public'],
-			scope: null,
-			tunnel: 'unknown'
+			scope: null
 		});
 	});
 
@@ -161,7 +155,7 @@ describe('what it answers', () => {
 	 * the screen offers to open the port when it is closed, and offering that to somebody whose
 	 * PowerShell could not be asked is an administrator prompt raised for no reason. */
 	it('does not guess when it could not ask', async () => {
-		const unknown = { state: 'unknown', networks: null, scope: null, tunnel: 'unknown' };
+		const unknown = { state: 'unknown', networks: null, scope: null };
 		expect(await firewallState(PORT, async () => null)).toEqual(unknown);
 		expect(await firewallState(PORT, async () => '')).toEqual(unknown);
 		expect(await firewallState(PORT, async () => 'Get-NetFirewallRule is not recognized')).toEqual(
@@ -201,104 +195,35 @@ describe('what it answers', () => {
 	});
 });
 
-/* The tunnel program's WireGuard socket listens on every address, so Windows asks the person about
- * it at the first swap hosted. The rule goes in with Sift's own, under the same one prompt. */
+/* The tunnel program listens on this computer only, so it needs no rule: the elevated step writes
+ * none, and takes away the one an earlier version wrote, under the same one prompt. */
 describe('the tunnel program', () => {
-	it('is let in by its own rule, inbound, on every network, in the same script as the port', () => {
-		const create = scripts.create(PORT, 'private', PROGRAM);
-		const quoted = `'${PROGRAM.replaceAll("'", "''")}'`;
+	it('gets no rule, and the rule an earlier version wrote is removed in the same script', () => {
+		const create = scripts.create(PORT, 'any');
 
-		expect(create).toContain(`New-NetFirewallRule -DisplayName '${TUNNEL_RULE_NAME}'`);
-		expect(create).toContain(`-Program ${quoted}`);
-		expect(create).toMatch(
-			/'Sift tunnel' -Direction Inbound -Program .* -Action Allow -Profile Any/
+		expect(create.match(/New-NetFirewallRule/g)).toHaveLength(1);
+		expect(create).not.toContain(`New-NetFirewallRule -DisplayName '${TUNNEL_RULE_NAME}'`);
+		expect(create).not.toContain('-Program');
+		expect(create).toContain(
+			`Remove-NetFirewallRule -DisplayName '${TUNNEL_RULE_NAME}' -ErrorAction SilentlyContinue`
 		);
-		expect(create).toContain(`Remove-NetFirewallRule -DisplayName '${TUNNEL_RULE_NAME}'`);
-		expect(create.indexOf(`'${RULE_NAME}' -Direction`)).toBeLessThan(
-			create.indexOf(`'${TUNNEL_RULE_NAME}' -Direction`)
-		);
-		expect(create.indexOf(`'${TUNNEL_RULE_NAME}' -Direction`)).toBeLessThan(
-			create.indexOf('exit 0')
-		);
+		expect(create.indexOf(`'${TUNNEL_RULE_NAME}'`)).toBeLessThan(create.indexOf('exit 0'));
 	});
 
-	it('travels in the one elevated prompt', () => {
-		const create = scripts.create(PORT, 'any', PROGRAM);
+	it('is removed under the one elevated prompt', () => {
+		const create = scripts.create(PORT, 'private');
 		const carried = /'-EncodedCommand','([A-Za-z0-9+/=]+)'/.exec(scripts.elevate(create));
 
-		expect(decode((carried as RegExpExecArray)[1] as string)).toContain(TUNNEL_RULE_NAME);
-	});
-
-	it('is read back as the port is: an enabled inbound allow for that program', () => {
-		const read = scripts.read(PORT, PROGRAM);
-
-		const quoted = `'${PROGRAM.replaceAll("'", "''")}'`;
-		expect(read).toContain(`Get-NetFirewallApplicationFilter -Program ${quoted}`);
-		expect(read).toContain("$rule.Enabled -ne 'True'");
-		expect(read).toContain("$rule.Direction -ne 'Inbound'");
-		expect(read).toContain("$rule.Action -eq 'Allow'");
-		expect(read.indexOf('tunnel: ')).toBeLessThan(read.indexOf("Write-Output 'closed'"));
-	});
-
-	/* The path is the one other value the scripts are built from, so it is checked like the port. */
-	it('refuses a path that is not the shipped program', async () => {
-		const never: Runner = () => Promise.reject(new Error('should not have run'));
-
-		expect(() => scripts.create(PORT, 'private', 'wireproxy.exe')).toThrow(
-			'not the tunnel program'
-		);
-		expect(() => scripts.create(PORT, 'private', 'C:\\Windows\\notepad.exe')).toThrow(
-			'not the tunnel program'
-		);
-		expect(() => scripts.read(PORT, "C:\\x\\wireproxy.exe'\n; Remove-Item C:\\")).toThrow(
-			'not the tunnel program'
-		);
-		await expect(openFirewall(PORT, never, 'private', 'C:\\x\\other.exe')).rejects.toThrow(
-			'not the tunnel program'
+		expect(decode((carried as RegExpExecArray)[1] as string)).toContain(
+			`Remove-NetFirewallRule -DisplayName '${TUNNEL_RULE_NAME}'`
 		);
 	});
 
-	it('is the shipped program in the vendored tools folder', () => {
-		expect(tunnelProgram()).toMatch(/vendor[\\/]bin[\\/]wireproxy\.exe$/);
-	});
-
-	it('reports what Windows said about it, and not knowing when it said nothing', async () => {
-		const open = await firewallState(
-			PORT,
-			async () => 'networks: Private\r\ntunnel: open\r\nopen Private\r\n',
-			PROGRAM
-		);
-		expect(open.tunnel).toBe('open');
-		const shut = await firewallState(
-			PORT,
-			async () => 'networks: Private\r\ntunnel: closed\r\nclosed\r\n',
-			PROGRAM
-		);
-		expect(shut).toEqual({
-			state: 'closed',
-			networks: ['Private'],
-			scope: null,
-			tunnel: 'closed'
-		});
-		const mumbled = await firewallState(
-			PORT,
-			async () => 'networks: Private\r\ntunnel: maybe\r\nclosed\r\n',
-			PROGRAM
-		);
-		expect(mumbled.tunnel).toBe('unknown');
-	});
-
-	it('is opened and read back with the same program', async () => {
-		const asked: string[] = [];
-		const run: Runner = async (script) => {
-			asked.push(script);
-			return 'networks: Private\r\ntunnel: open\r\nopen Private\r\n';
-		};
-
-		expect((await openFirewall(PORT, run, 'private', PROGRAM)).tunnel).toBe('open');
-		const [elevated, read] = asked as [string, string];
-		const carried = /'-EncodedCommand','([A-Za-z0-9+/=]+)'/.exec(elevated);
-		expect(decode((carried as RegExpExecArray)[1] as string)).toContain("Rock ''n'' Roll");
-		expect(read).toContain("Rock ''n'' Roll");
+	/* Nothing on a screen reads it, and asking cost the read a fifth of a second. */
+	it('is not asked about when the port is read', async () => {
+		expect(scripts.read(PORT)).not.toContain('wireproxy');
+		expect(scripts.read(PORT)).not.toContain('tunnel');
+		const report = await firewallState(PORT, async () => 'networks: Private\r\nopen Private\r\n');
+		expect(Object.keys(report).sort()).toEqual(['networks', 'scope', 'state']);
 	});
 });

@@ -185,11 +185,6 @@ async def test_a_folder_is_said_by_its_path_or_by_its_name_at_the_top(
         assert await tree.said_on(connection, "never-existed") is None
 
 
-async def test_a_folder_is_found_by_its_name_inside_its_parent(tree: TreeReads) -> None:
-    assert await tree.folder_named("f-shoot", "outtakes") == ("f-cuts", "r1", "shoot/outtakes")
-    assert await tree.folder_named("f-top", "outtakes") is None
-
-
 async def test_the_folders_inside_one_are_every_depth_below_it_and_nothing_beside_it(
     tree: TreeReads, temp_db: Database
 ) -> None:

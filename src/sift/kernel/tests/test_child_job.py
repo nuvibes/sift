@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""The model process runs in a job of its own: it cannot outlive Sift, and its peak is read at its end."""
+
+from __future__ import annotations
+
+import pytest
+from structlog.testing import capture_logs
+
+from sift.kernel import device_load
+from sift.kernel import subprocess as sp
+from sift.kernel.config import Settings
+from sift.kernel.ml import child as ml_child
+from sift.kernel.ml.child import ChildRunner
+from sift.kernel.ml.weights import WeightStore
+from sift.kernel.subprocess_jobs import _job_api, _job_ids
+from sift.kernel.tests.test_child import _example_model, machine
+from sift.testing.logs import uncached_log
+from sift.testing.tools import ON_WINDOWS
+
+pytestmark = [
+    pytest.mark.integration,
+    pytest.mark.skipif(not ON_WINDOWS, reason="the job calls are Windows' own"),
+]
+
+
+async def test_the_model_process_and_the_interpreter_doing_its_work_are_in_one_job(
+    settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store = WeightStore(settings, "probe")
+    weight = await _example_model(store)
+    runner = ChildRunner(store, machine(), device="cpu", feature="Probe")
+    uncached_log(monkeypatch, ml_child)
+    try:
+        runner.load(weight)
+        child = runner._child
+        assert child is not None
+        held = sp._job_of(child)
+        assert held is not None, "the model process was started outside a job"
+        # The id the work is done under, which under a launcher is the launcher's child.
+        assert runner._pid in _job_ids(_job_api(), held[1])
+        # Its processor time is the job's, with the tools'; never counted a second time.
+        assert child not in device_load._CHILDREN
+    finally:
+        with capture_logs() as logs:
+            runner.unload()
+    (stopped,) = [line for line in logs if line["event"] == "ml.child.stopped"]
+    assert isinstance(stopped["peak_memory_mb"], int) and stopped["peak_memory_mb"] > 0
+    assert sp._job_of(child) is None, "its job was left open"

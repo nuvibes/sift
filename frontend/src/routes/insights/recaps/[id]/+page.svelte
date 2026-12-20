@@ -465,7 +465,7 @@
 	]);
 </script>
 
-<svelte:head><title>{recap?.title ?? 'Recap'}</title></svelte:head>
+<svelte:head><title>Recap</title></svelte:head>
 <svelte:window onresize={fit} />
 
 <PageFrame {crumbs}>

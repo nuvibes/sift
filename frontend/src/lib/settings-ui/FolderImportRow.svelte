@@ -2,19 +2,15 @@
 	/* The one row that imports a folder of people, from the press to the task's end. */
 	import { onMount } from 'svelte';
 	import {
-		Button,
 		ChooseFile,
 		Fold,
-		Modal,
 		MoreAbout,
 		Problem,
 		ProgressBar,
 		Scroller
 	} from '$lib/components/common';
-	import FolderPicker from '$lib/library/FolderPicker.svelte';
-	import { Picker } from '$lib/library/picker.svelte';
+	import FolderSheet, { type ChosenFolder } from '$lib/library/FolderSheet.svelte';
 	import { Grants } from '$lib/library/grants-state.svelte';
-	import { bridge } from '$lib/bridge';
 	import { api } from '$lib/api/client';
 	import {
 		READING_THE_FOLDER,
@@ -44,11 +40,8 @@
 
 	const COPY = {
 		title: 'Choose the folder of people',
-		list: 'Folders Sift has',
-		pickHelp: 'Click through to the folder that holds a subfolder for each person, then import it.',
+		pickHelp: 'Choose the folder that holds a subfolder for each person.',
 		use: 'Import this folder',
-		close: 'Cancel',
-		atTop: 'Click into a folder first. This is the list of folders Sift has, not a folder itself.',
 		device: 'Import from this device',
 		deviceHelp:
 			'For a folder on this device rather than on the computer running Sift. Every photo is sent to Sift first, which takes longer.',
@@ -60,13 +53,10 @@
 			'The import continues if you leave this screen, and you can follow or cancel it in Activity. Canceling keeps every face already imported.'
 	} as const;
 
-	const picker = new Picker();
 	const grants = new Grants();
-	const uid = $props.id();
-	const listId = `folder-import-${uid}`;
 
 	let open = $state(false);
-	let pressedAtTop = $state(false);
+	let sheet = $state<FolderSheet>();
 	/** The folder is being handed over: a path a moment, an upload as long as its photos take. */
 	let sending = $state<'path' | 'upload' | null>(null);
 	/** The device's own dialog has closed and the browser is reading the folder it was given. */
@@ -98,29 +88,13 @@
 			await cancel();
 			return;
 		}
-		if (bridge.canChooseFolder()) {
-			const chosen = await bridge.chooseFolder();
-			// Closing the dialog without choosing is not an error and changes nothing.
-			if (chosen === null) return;
-			// The dialog is the consent: the folder joins the folders Sift has, as a library's does.
-			await grants.ensure(chosen);
-			await start('path', () => importFolderByPath(chosen));
-			return;
-		}
-		pressedAtTop = false;
-		await picker.open();
-		open = true;
+		await sheet?.show();
 	}
 
-	function useChosen(event: SubmitEvent): void {
-		event.preventDefault();
-		const chosen = picker.selected;
-		if (picker.atTopLevel || !chosen) {
-			pressedAtTop = true;
-			return;
-		}
-		open = false;
-		void start('path', () => importFolderByPath(chosen.path));
+	async function useChosen({ path, outside }: ChosenFolder): Promise<void> {
+		// Chosen outside the folders Sift has: the choice is the consent, as a library folder's is.
+		if (outside) await grants.ensure(path);
+		void start('path', () => importFolderByPath(path));
 	}
 
 	/* A browser hands over nothing until it has listed every file in the folder, which for a
@@ -211,40 +185,34 @@
 	<Problem message={problem} />
 </ActionRow>
 
-<Modal bind:open title={COPY.title}>
-	<form class="folder-import" onsubmit={useChosen}>
-		<div class="body">
-			<span class="label" id={listId}>{COPY.list}</span>
-			<FolderPicker {picker} labelledBy={listId} describedBy="{listId}-help" />
-			<p class="help" id="{listId}-help">{COPY.pickHelp}</p>
-			{#if pressedAtTop && picker.atTopLevel}
-				<p class="warn" role="alert">{COPY.atTop}</p>
-			{/if}
-			{#if reading}
-				<p class="help" role="status">{READING_THE_FOLDER}</p>
-			{/if}
-		</div>
-		<div class="device">
-			<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-			<span onclickcapture={armReading}>
-				<ChooseFile
-					directory
-					label={COPY.device}
-					icon="upload"
-					busy={reading}
-					onchooseAll={fromDevice}
-				>
-					{COPY.device}
-				</ChooseFile>
-			</span>
-			<p class="help">{COPY.deviceHelp}</p>
-		</div>
-		<div class="dialog-actions">
-			<Button onclick={() => (open = false)}>{COPY.close}</Button>
-			<Button type="submit" tone="primary" icon="upload">{COPY.use}</Button>
-		</div>
-	</form>
-</Modal>
+<FolderSheet
+	bind:this={sheet}
+	bind:open
+	title={COPY.title}
+	help={COPY.pickHelp}
+	use={COPY.use}
+	icon="upload"
+	onchoose={useChosen}
+>
+	{#if reading}
+		<p class="help" role="status">{READING_THE_FOLDER}</p>
+	{/if}
+	<div class="device">
+		<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+		<span onclickcapture={armReading}>
+			<ChooseFile
+				directory
+				label={COPY.device}
+				icon="upload"
+				busy={reading}
+				onchooseAll={fromDevice}
+			>
+				{COPY.device}
+			</ChooseFile>
+		</span>
+		<p class="help">{COPY.deviceHelp}</p>
+	</div>
+</FolderSheet>
 
 <style>
 	/* The row's lines under its help, as the other rows of Settings > Faces draw theirs. */
@@ -277,48 +245,16 @@
 		font: var(--text-body-sm);
 	}
 
-	.folder-import {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-4);
-		margin-block-start: var(--space-4);
-	}
-
-	.body,
 	.device {
 		display: flex;
 		flex-direction: column;
-		gap: var(--space-2);
-	}
-
-	.device {
 		align-items: flex-start;
-	}
-
-	.label {
-		font: var(--text-label);
-		color: var(--sift-ink-2);
+		gap: var(--space-2);
 	}
 
 	.help {
 		margin: 0;
 		font: var(--text-body-sm);
 		color: var(--sift-ink-3);
-	}
-
-	.warn {
-		margin: 0;
-		font: var(--text-body-sm);
-		color: var(--sift-warn);
-	}
-
-	/* The way out, then the act, at the sheet's far edge, as every sheet's foot. */
-	.dialog-actions {
-		display: flex;
-		gap: var(--space-2);
-	}
-
-	.dialog-actions > :global(:first-child) {
-		margin-inline-start: auto;
 	}
 </style>

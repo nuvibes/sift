@@ -33,6 +33,8 @@ Smart Search needs its models, and Sift describes each file first. Download them
 
 **Filter** opens a panel of columns, each a list of values with how many files have each one. Select a value to filter the wall by it. The arrows at the panel's sides show more columns, and each column's heading chooses which column it shows.
 
+To keep a filter type at the top of a heading's list, point at it, then press its pin or **Ctrl + P**. Each kind of page keeps its own pins, and they follow you to every computer.
+
 Most columns are what their names say, such as Media, Tags, People, Folder, Rating, Loops and Duration. So are Resolution, File size, File type, Orientation, Added, Released, Video codec and Audio codec. The people in a file have columns too: Gender, Hair color, Eye color, Ethnicity, Nationality, Breast type, Height and Age. A few need a word:
 
 - **O count**: how many times you pressed the O counter on a file.
@@ -41,8 +43,12 @@ Most columns are what their names say, such as Media, Tags, People, Folder, Rati
 - **Created by**: what made the file, such as a download, a swap, a library folder, or Sift compressing or editing it.
 - **Sharing status**: who the file is shared with. Only an admin sees this column.
 - **Asked a stash-box**: when a stash-box was last asked about the file, or that it's kept local.
-- **Left out**: what Sift couldn't make for the file, such as its thumbnail, hover preview or facial fingerprints.
+- **Failed**: what Sift couldn't make for the file, such as its thumbnail, hover preview or facial fingerprints.
 - **Network**: the network the file's Site belongs to.
+- **Usernames**: the Usernames the file is filed under.
+- **Artists**: the artists of the file's song.
+- **Career start**: the year a person in the file started their career.
+- **PMV creator**: who created a file that's a music video cut from other videos.
 
 Each value you choose appears as a chip on the bar. Click a chip to choose how it matches: **any of**, **all of**, **none of**, **has any** or **has none**. Click its cross to remove it, or **Clear all** to remove every chip.
 
@@ -56,7 +62,7 @@ A saved filter keeps what is filtering the wall under a name, so one click puts 
 2. Click **Add to saved filters** at the end of the filters bar.
 3. Enter a name and click **Save**.
 
-Your saved filters are at the foot of the filter panel. Click one to apply it. Its menu has **Edit**, **Rename**, **Update from current filters** and **Delete**. **Update from current filters** keeps what is filtering the wall now under the same name.
+Your saved filters are at the foot of the filter panel. Click one to apply it. Its menu has **Edit**, **Rename**, **Update from current filters**, **Open this page with this filter** and **Delete**. **Update from current filters** keeps what is filtering the wall now under the same name. **Open this page with this filter** puts it on each time you open the page with nothing filtered. Clear its chips to see everything. Each page opens with one at most, and a person's or a Site's own page never does.
 
 A saved filter can name a tag, person, Site, collection, Photo Set, song or folder. When you delete the last thing it names, Sift deletes the saved filter too, and App History records it. A saved filter that holds something else keeps the deleted one, and its chip shows that it doesn't exist.
 
@@ -85,10 +91,14 @@ Right-click a folder for its menu. Most rows match a file's menu (see [A file's 
 - **Move to&hellip;** and **Rename**: move or rename the folder on the disk.
 - **Rename files in this folder**: renames every file in it to a pattern you choose.
 - **Add to**: a **Person** or **Site** names the folder as that person or Site. The other rows add every file under it to a Collection, Photo Set, tag or song.
-- **Properties**: what Sift has recorded about the folder.
+- **Auto-enrich this folder** and **Scan this folder**: ask the stash-boxes about the files under it, or read it from the disk again.
+- **Offer in a swap**: picks the folder for a swap, with every file under it.
+- **Properties**: what Sift has recorded about the folder, its size on disk among it.
 - **Delete**: deletes the folder and the files in it from your disk, after you confirm. There's no bin and no way back.
 
-A folder you added in [Settings > Folders](/settings/library) has no Move to, Rename or Delete here. Right-click the empty space of a folder for **New folder**, **Properties** and **Visibility**.
+Select several folders the way you select files: hold the pointer down on one, then click the others, or use **Ctrl** and **Shift**. Right-click one of the selected folders for the rows that act on all of them.
+
+A folder you added in [Settings > Folders](/settings/library) has no Move to, Rename or Delete here. Right-click the empty space of a folder for **New folder** and **Properties**.
 
 ## A file's menu
 
@@ -105,7 +115,7 @@ Right-click a tile, or click the three dots on the file page, to open a file's m
 - **Enrich**: shows what the stash-boxes answer, so you choose the match yourself.
 - **Don't enrich** or **Allow enrichment**: stops or allows looking up the file outside the computer running Sift.
 - **Don't swap** or **Allow swapping**: keeps the file out of a swap, or offers it again.
-- **Share** and **Visibility**: choose the Users who see the file, and show who can reach it, and through what.
+- **Share**: choose the Users who see the file.
 - **Hide** or **Unhide**: moves the file into Hidden for you, or brings it back. A locked file shows **Unlock** instead.
 - **Remove**: takes the file out of Sift. **Remove from Sift** keeps it on your disk, and **Delete from disk** deletes it there too.
 
@@ -127,7 +137,7 @@ A video plays on the file page. Point at any control to see its name, or why it'
 |---|---|
 | **Space** | Play and pause. |
 | **S** | Shuffle: **Previous** and **Next** go through the wall in a random order. |
-| **R** | Switch between **Play through**, **Repeat this** and **Stop at the end**. |
+| **R** | Switch between **Repeat all**, **Repeat one** and **Stop at the end**. |
 | **M** | Mute and unmute. |
 | **F** | Full screen. |
 | **I** | **Open mini player**. |

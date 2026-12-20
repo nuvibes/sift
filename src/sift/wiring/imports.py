@@ -12,7 +12,6 @@ from sift.kernel import media, wiring
 from sift.kernel.config import Settings
 from sift.kernel.hardware import HardwareReport
 from sift.kernel.jobs import JobQueue, Switch
-from sift.kernel.jobs.schedules import when_key
 from sift.kernel.wiring import provide
 from sift.slices import (
     capture,
@@ -27,7 +26,6 @@ from sift.slices import (
     search,
     semantic,
     settings_hub,
-    shoots,
     stash_boxes,
     stash_migration,
     suggestions,
@@ -36,25 +34,6 @@ from sift.slices import (
 )
 from sift.slices.importing.jobs import ARRIVED
 from sift.wiring.built import Storage
-from sift.wiring.tasks import starts_on_its_own
-
-
-def _folder_grouper(
-    app: FastAPI, store: Storage, hub: settings_hub.SettingsService
-) -> library_roots.FolderSettled:
-    """Turn a folder of pictures into a photo set, if the preference says to."""
-
-    async def settled(folder_id: str, name: str) -> None:
-        if not await hub.get_app(photo_sets.FOLDER_SETS_KEY):
-            return
-        await photo_sets.set_from_folder(
-            folder_id,
-            name=name,
-            content=store.content,
-            service=wiring.part_of_app(app, photo_sets.SERVICE),
-        )
-
-    return settled
 
 
 def _archive_grouper(
@@ -230,13 +209,11 @@ def _register_library(
         reindexer=reindexer,
         queue=queue,
         preferences=hub,
-        # A folder of pictures as a set, the preference read per folder.
-        folder_settled=_folder_grouper(app, store, hub),
-        # And a ZIP of pictures, the same way. Its own switch, read per archive.
+        # A ZIP of pictures as a set, its switch read per archive.
         archive_settled=_archive_grouper(app, store, hub),
         # The passes a walk makes worth running, named here since a scan of an indexed library
         # probes nothing.
-        settles_into=(suggestions.SUGGESTION_SCAN, shoots.SHOOTS_LOOK),
+        settles_into=(suggestions.SUGGESTION_SCAN,),
         content=store.content,
     )
 
@@ -246,9 +223,7 @@ def _declare_switches(queue: JobQueue, hub: settings_hub.SettingsService) -> Non
     queue.switchboard.declare(
         Switch(
             key=importing.SCAN_KEY,
-            refusal=(
-                "Scanning is switched off, so nothing was read. Turn it back on under Import tasks."
-            ),
+            refusal=("Scanning is turned off, so nothing was read. Turn it on under Import tasks."),
             on=partial(hub.get_app, importing.SCAN_KEY),
         ),
         library_roots.SCAN,
@@ -260,8 +235,8 @@ def _declare_switches(queue: JobQueue, hub: settings_hub.SettingsService) -> Non
         Switch(
             key=dedup.SCAN_KEY,
             refusal=(
-                "Looking for duplicates is switched off, so nothing was compared. Turn it back on "
-                "under Import tasks."
+                "Looking for duplicates is turned off, so nothing was compared. Turn it on under "
+                "Import tasks."
             ),
             on=partial(hub.get_app, dedup.SCAN_KEY),
         ),
@@ -271,21 +246,12 @@ def _declare_switches(queue: JobQueue, hub: settings_hub.SettingsService) -> Non
         Switch(
             key=suggestions.SCAN_KEY,
             refusal=(
-                "Suggesting People is switched off, so no folder was read. Turn it back on under "
+                "Suggesting People is turned off, so no folder was read. Turn it on under "
                 "Importing."
             ),
             on=partial(hub.get_app, suggestions.SCAN_KEY),
         ),
         suggestions.SUGGESTION_SCAN,
-    )
-    # And the shoots pass, gated directly by its task's When.
-    queue.switchboard.declare(
-        Switch(
-            key=when_key("shoots"),
-            refusal="Finding shoots runs only when you run it, so nothing was read.",
-            on=partial(starts_on_its_own, hub, "shoots"),
-        ),
-        shoots.SHOOTS_LOOK,
     )
     # And the stash-box lookups, gated at enqueue and claim by `tasks.enrichment.when`.
     queue.switchboard.declare(

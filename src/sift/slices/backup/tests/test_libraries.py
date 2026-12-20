@@ -18,7 +18,7 @@ from pathlib import Path
 import pytest
 
 from sift.kernel.access import Role, Viewer
-from sift.kernel.config import Settings, libraries_folder
+from sift.kernel.config import LIBRARIES_HOME, Settings, libraries_folder, models_folder
 from sift.kernel.db import (
     DATABASE_FILENAME,
     Database,
@@ -33,6 +33,7 @@ from sift.slices.backup.libraries import (
     ORIGIN_FILENAME,
     REGISTRY_FILENAME,
     BadName,
+    BadPlace,
     LibrariesService,
     NameTaken,
     NeedsUpgrade,
@@ -200,6 +201,76 @@ async def test_create_makes_an_empty_library_with_its_maker_and_asks_to_restart(
     ]
 
 
+async def test_a_library_is_made_in_a_chosen_folder_and_finds_its_way_back_from_there(
+    service: LibrariesService, settings: Settings, tmp_path: Path
+) -> None:
+    place = tmp_path / "Elsewhere"
+    place.mkdir()
+
+    made = await service.create("Work", MAKER, place=str(place))
+
+    data_dir, cache_dir = place / "Work" / "data", place / "Work" / "cache"
+    assert (data_dir / DATABASE_FILENAME).is_file()
+    assert cache_dir.is_dir()
+    assert made.id == library_id(data_dir)
+    assert made.in_folder is False
+    assert the_note(settings) == {"data_dir": str(data_dir), "cache_dir": str(cache_dir)}
+    # Listed from the libraries folder, and that folder found again from inside it.
+    registry = json.loads((service.folder / REGISTRY_FILENAME).read_text(encoding="utf-8"))
+    assert {"data_dir": str(data_dir), "cache_dir": str(cache_dir)} in registry["elsewhere"]
+    assert libraries_folder(data_dir) == service.folder
+    assert models_folder(data_dir) == models_folder(settings.data_dir)
+    assert "Work" in {one["name"] for one in await service.listed()}
+
+
+async def test_the_libraries_folder_chosen_as_the_place_is_the_usual_library(
+    service: LibrariesService,
+) -> None:
+    service.folder.mkdir(parents=True)
+    made = await service.create("Work", MAKER, place=str(service.folder))
+    assert made.in_folder is True
+    assert not (service.folder / "Work" / LIBRARIES_HOME).exists()
+
+
+@pytest.mark.parametrize("where", ["missing", "relative", "own data"])
+async def test_a_place_that_is_no_folder_or_is_a_librarys_own_is_refused_and_nothing_is_made(
+    service: LibrariesService, settings: Settings, tmp_path: Path, where: str
+) -> None:
+    place = {
+        "missing": str(tmp_path / "nowhere"),
+        "relative": "Elsewhere",
+        "own data": str(settings.data_dir),
+    }[where]
+    with pytest.raises(BadPlace):
+        await service.create("Work", MAKER, place=place)
+    assert not (Path(place) / "Work").exists()
+    assert not (settings.data_dir / HANDOFF_FILENAME).exists()
+
+
+async def test_a_place_whose_name_is_taken_by_another_library_is_refused(
+    service: LibrariesService, prepared_db: Database, tmp_path: Path
+) -> None:
+    a_library(prepared_db, service.folder / "Work" / "data")
+    (tmp_path / "Elsewhere").mkdir()
+    with pytest.raises(NameTaken):
+        await service.create("work", MAKER, place=str(tmp_path / "Elsewhere"))
+
+
+async def test_a_library_that_fails_in_a_chosen_place_is_not_listed(
+    service: LibrariesService, tmp_path: Path
+) -> None:
+    place = tmp_path / "Elsewhere"
+    place.mkdir()
+
+    async def broken(_database: Path, _data_dir: Path) -> None:
+        raise RuntimeError("the seed failed")
+
+    with pytest.raises(RuntimeError):
+        await service.create("Work", MAKER, place=str(place), seed=broken)
+    assert not (place / "Work").exists()
+    assert "Work" not in {one["name"] for one in await service.listed()}
+
+
 async def test_a_member_finds_the_same_folder_from_inside_it(service: LibrariesService) -> None:
     await service.create("Work", MAKER)
     assert libraries_folder(service.folder / "Work" / "data") == service.folder
@@ -244,10 +315,14 @@ async def test_an_older_library_is_asked_about_then_backed_up_before_the_switch(
     service: LibrariesService, settings: Settings, prepared_db: Database
 ) -> None:
     database = a_library(prepared_db, service.folder / "Earlier" / "data")
+    current = a_library(prepared_db, service.folder / "Now" / "data")
     wind_back(database)
     with pytest.raises(NeedsUpgrade):
         await service.open(library_id(database.parent))
     assert not (settings.data_dir / HANDOFF_FILENAME).exists()
+    assert await service.brought_forward(library_id(database.parent)) is True
+    assert await service.brought_forward(library_id(current.parent)) is False
+    assert await service.brought_forward("0123456789abcdef0123") is False
 
     assert await service.open(library_id(database.parent), upgrade=True) is True
     copies = list(database.parent.glob("sift-before-upgrade-*.sqlite3"))

@@ -19,6 +19,7 @@ from types import SimpleNamespace
 import pytest
 
 from sift.kernel import lanes as lanes_module
+from sift.kernel import storage_memory
 from sift.kernel.content.mounts import Storage
 from sift.kernel.lanes import StorageLanes, reading, reading_if, storage_for
 from sift.kernel.log import configure_logging
@@ -522,22 +523,22 @@ def test_which_storage_a_file_is_on_is_asked_of_its_folder_once(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """The real question, under the fixture that replaces it for every other test here. Asked per
-    read, so it is remembered per folder rather than put to the operating system per read."""
+    read, so it is remembered rather than put to the operating system per read."""
     asked: list[Path] = []
 
-    def storage_of(directory: Path) -> Storage:
+    def storage_of(directory: Path) -> tuple[Storage, bool]:
         asked.append(directory)
-        return NAS
+        return NAS, True
 
-    monkeypatch.setattr(lanes_module, "storage_of", storage_of)
-    lanes_module._storage_of_directory.cache_clear()
+    monkeypatch.setattr(storage_memory, "storage_of_known", storage_of)
+    storage_memory.forget()
     folder = Path("/somewhere/shared")
 
     assert storage_for(folder / "a.jpg") is NAS
     assert storage_for(folder / "b.jpg") is NAS
 
-    assert asked == [folder]
-    lanes_module._storage_of_directory.cache_clear()
+    assert len(asked) == 1
+    storage_memory.forget()
 
 
 def test_what_is_installed_can_be_read_back() -> None:
@@ -1043,17 +1044,19 @@ def test_a_folder_s_lane_is_named_by_the_folder_itself(monkeypatch: pytest.Monke
     """A folder is asked about as it is, not by its parent as a file is."""
     asked: list[Path] = []
 
-    def storage_of(directory: Path) -> Storage:
+    def storage_of(directory: Path) -> tuple[Storage, bool]:
         asked.append(directory)
-        return NAS
+        return Storage(key=str(directory), remote=False), True
 
-    monkeypatch.setattr(lanes_module, "storage_of", storage_of)
-    lanes_module._storage_of_directory.cache_clear()
+    monkeypatch.setattr(storage_memory, "storage_of_known", storage_of)
+    storage_memory.forget()
     try:
-        assert lanes_module.storage_key_of_folder(Path("/somewhere/shared")) == NAS.key
-        assert asked == [Path("/somewhere/shared")]
+        # A folder that is not there cannot be told to be on its parent's disk.
+        folder = Path("/somewhere/shared")
+        assert lanes_module.storage_key_of_folder(folder) == str(folder)
+        assert asked[-1] == folder
     finally:
-        lanes_module._storage_of_directory.cache_clear()
+        storage_memory.forget()
 
 
 async def test_a_full_share_turns_a_job_s_first_read_away_and_only_that_one() -> None:

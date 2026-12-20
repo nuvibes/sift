@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Who may come in from the internet, and how far, decided before any route runs.
 
-A request is from outside when it carries a proxy's header or an address that is not this network's.
+A request is from outside when it came in on the listener kept for a tunnel or proxy, carries a
+proxy's header, or has an address that is not this network's.
 From outside nothing is answered until an admin has named Sift's public address; then only that
 host, over HTTPS, at a bounded rate, and never the acts that reach the computer itself. An admin
 whose session is stolen away from home can therefore change the library and not the machine.
@@ -85,8 +86,20 @@ def _on_an_overlay(client: str) -> bool:
     return ipaddress.ip_address(client) in _OVERLAY
 
 
+def _on_the_outside_listener(connection: HTTPConnection) -> bool:
+    """Whether this request came in on the port kept for a tunnel or proxy: the socket's own
+    answer, which nothing written on the request changes."""
+    settings = part_or_none(connection, SETTINGS)
+    server = connection.scope.get("server")
+    if settings is None or not server:
+        return False
+    return bool(server[1] == settings.outside_listener_port)
+
+
 def came_from_outside(connection: HTTPConnection) -> bool:
     """Whether this request reached Sift through a proxy or tunnel, or from off this network."""
+    if _on_the_outside_listener(connection):
+        return True
     client = connection.client.host if connection.client is not None else None
     names = connection.headers.keys()
     if any(name.lower() in FORWARDING_HEADERS for name in names):
@@ -137,12 +150,14 @@ _HOME_READS = (
     "/api/backup",
     "/api/desktop/log",
     "/api/library/browse",
+    "/api/library/grants",
     "/api/logs",
     "/api/save-log",
 )
 
 #: Writes refused from outside.
 _HOME_WRITES = (
+    "/api/auth/master-key",
     "/api/auth/setup",
     "/api/backup",
     "/api/capture/import",
@@ -203,7 +218,6 @@ _OPEN_WRITES = (
     "/api/search",
     # Its route asks for itself, as only a setting of the whole Sift needs it.
     "/api/settings",
-    "/api/shoots",
     "/api/sites",
     "/api/songs",
     "/api/suggestions",
@@ -381,8 +395,8 @@ NOT_OPEN = "This address isn't in use."
 HOME_ONLY = "This can only be done from the network Sift is on."
 TOO_FAST = "Too many requests. Try again in a moment."
 WRONG_NAME = (
-    "Sift doesn't answer to this address. Open it by this computer's name or number, then set the "
-    "address in Settings > Privacy and Security."
+    "Sift doesn't answer to this address. Open it by the name or number of the computer running "
+    "Sift, then set the address in Settings > Privacy and Security."
 )
 
 

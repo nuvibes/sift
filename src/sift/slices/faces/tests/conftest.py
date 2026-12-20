@@ -24,10 +24,12 @@ from sift.kernel.content.identity_models import Ingested
 from sift.kernel.content.library import LibraryStore, Root
 from sift.kernel.db import Database
 from sift.kernel.hardware import HardwareReport
+from sift.kernel.ids import new_id
 from sift.kernel.ingress import Origin, verify_ingress
 from sift.kernel.ml import child as ml_child
 from sift.kernel.ml import runtime, session
 from sift.kernel.ml.runtime import DEFAULT_DEVICE
+from sift.kernel.sorting import sort_key
 from sift.slices.faces import pipeline, prepare, service_weights, weights
 from sift.slices.faces import runner as faces_runner
 from sift.slices.faces import settings as face_settings
@@ -210,6 +212,25 @@ def person_vector(index: int, variant: int = 0) -> Vector:
     values[index % DIMENSION] = 1.0
     values[(index + 1) % DIMENSION] = 0.12 * variant
     return unit(values)
+
+
+def one_look(index: int) -> Vector:
+    """One of several pictures of the same person: alike enough to be her, never a near copy."""
+    values = [0.0] * DIMENSION
+    values[0] = 1.0
+    values[1 + index % (DIMENSION - 1)] = 0.6
+    return unit(values)
+
+
+class Looks:
+    """A recognizer rule describing each picture as the next of `one_look`, in the order read."""
+
+    def __init__(self) -> None:
+        self.read = 0
+
+    def __call__(self, _chip: np.ndarray) -> list[float]:
+        self.read += 1
+        return list(one_look(self.read))
 
 
 @dataclass
@@ -416,3 +437,28 @@ async def other_clip(content_store: ContentStore, library: Root, settings: Setti
     target.write_bytes((CORPUS / "accepted.webm").read_bytes())
     checked = verify_ingress(target, origin=Origin.SCAN, settings=settings)
     return await content_store.ingest(checked, root_id=library.id, rel_path="other.webm")
+
+
+async def many_files(database: Database, library: Root, count: int) -> list[str]:
+    """`count` file rows in the library's top folder, for a test about a press's or a pass's size:
+    rows only, nothing on disk."""
+    folder = await database.fetch_one(
+        "SELECT id FROM folders WHERE root_id = ? AND rel_path = ''", (library.id,)
+    )
+    assert folder is not None
+    assets = [new_id() for _ in range(count)]
+    async with database.write() as connection:
+        for at, asset_id in enumerate(assets):
+            name = f"clip-{at}.mp4"
+            await connection.execute(
+                "INSERT INTO assets (id, identity, identity_version, media_type, width, height,"
+                " duration_ms, size_bytes, original_filename, filename_sort, added_at)"
+                " VALUES (?, ?, 1, 'video', 640, 360, 1000, 10, ?, ?, 0)",
+                (asset_id, f"digest-{asset_id}", name, sort_key(name)),
+            )
+            await connection.execute(
+                "INSERT INTO asset_locations (id, asset_id, root_id, folder_id, rel_path,"
+                " filename, first_seen_at, last_seen_at) VALUES (?, ?, ?, ?, ?, ?, 0, 0)",
+                (new_id(), asset_id, library.id, folder["id"], name, name),
+            )
+    return assets

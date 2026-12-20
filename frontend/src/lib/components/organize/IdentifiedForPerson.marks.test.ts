@@ -105,8 +105,12 @@ async function saysOn(crop: number): Promise<string> {
 	let words = '';
 	await vi.waitFor(() => {
 		flushSync();
-		words = document.querySelector('[role="tooltip"]')?.textContent ?? '';
-		expect(words).not.toBe('');
+		const bubble = document.querySelector('[role="tooltip"]');
+		const heading = bubble?.querySelector('.heading')?.textContent?.trim() ?? '';
+		const all = bubble?.textContent?.trim() ?? '';
+		expect(all).not.toBe('');
+		// A Hint: its heading, then its one sentence.
+		words = `${heading} | ${all.slice(all.indexOf(heading) + heading.length).trim()}`;
 	});
 	mark?.closest('.wrap')?.dispatchEvent(new PointerEvent('pointerleave'));
 	return words;
@@ -133,6 +137,10 @@ it("draws Sift's one glyph on a face Sift named, a reference or not, and never t
 
 it('says a reference only in the words of its one glyph', async () => {
 	await marksOn('matched');
-	expect(await saysOn(0)).toBe('Recognized by Sift');
-	expect(await saysOn(1)).toBe('Sift recognized Wren in this one and uses it to identify them');
+	expect(await saysOn(0)).toBe(
+		'Recognized by Sift | Sift named this face from the faces you have already named.'
+	);
+	expect(await saysOn(1)).toBe(
+		'Recognized by Sift | Sift recognized Wren in this one and uses it to identify them'
+	);
 });

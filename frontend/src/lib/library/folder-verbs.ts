@@ -15,8 +15,6 @@ interface FolderVerbHandlers {
 	hide?: (hidden: boolean) => void;
 	/** Open the sharing panel on the folder. */
 	share?: () => void;
-	/** Open the report of who can reach the folder and through what (`VisibilityDialog`). */
-	visibility?: () => void;
 	/** Put "Don't enrich" on the folder or take it off. Takes what it should become. */
 	keepLocal?: (kept: boolean) => void;
 	/** Put "Don't swap" on the folder or take it off. Takes what it should become. */
@@ -35,7 +33,7 @@ interface FolderVerbsContext {
 	handlers: FolderVerbHandlers;
 }
 
-/** The folder's who-sees-it rows. Sharing and the report are an admin's, like on every wall. */
+/** The folder's who-sees-it rows. Sharing is an admin's, like on every wall. */
 export function folderVerbs(context: FolderVerbsContext): Verb[] {
 	const {
 		isAdmin,
@@ -46,7 +44,7 @@ export function folderVerbs(context: FolderVerbsContext): Verb[] {
 		handlers
 	} = context;
 	const verbs: Verb[] = [];
-	const { hide, share, visibility, keepLocal, keepFromSwaps } = handlers;
+	const { hide, share, keepLocal, keepFromSwaps } = handlers;
 	if (hide && !hidden) {
 		verbs.push({
 			id: 'hide',
@@ -73,16 +71,6 @@ export function folderVerbs(context: FolderVerbsContext): Verb[] {
 			icon: 'visibility',
 			group: 'share',
 			run: () => hide(false)
-		});
-	}
-	if (isAdmin && visibility) {
-		verbs.push({
-			id: 'visibility',
-			label: 'Visibility',
-			icon: 'policy',
-			group: 'share',
-			singleOnly: true,
-			run: () => visibility()
 		});
 	}
 	/* WHAT MAY LEAVE THIS DEVICE, the entity pages' two rows in their words and glyphs: an
@@ -146,7 +134,7 @@ interface PickedFoldersContext {
 }
 
 /** The rows a folder menu draws, over several folders: for the bar, and for the menu of a picked
- *  row. Visibility is about one folder and stays out. */
+ *  row. */
 export function pickedFolderVerbs(context: PickedFoldersContext): Verb[] {
 	const { isAdmin, ids, handlers } = context;
 	const { enrich, scan, hide, share, keepLocal, keepFromSwaps } = handlers;

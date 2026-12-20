@@ -72,7 +72,7 @@
 
 <button
 	type="button"
-	class="heart"
+	class="heart mark-press"
 	class:on={favorite}
 	class:grounded
 	class:popped
@@ -84,26 +84,15 @@
 </button>
 
 <style>
-	/* One glyph in a rounded square; the rule on `.heart` says why. */
+	/* One glyph in a rounded square, pressed as every mark is (`.mark-press` in `app.css`): its box
+	   is RatingChip's mark's to the pixel, as the pair stands in a card's two corners. */
 	.heart {
 		display: grid;
 		place-items: center;
-		/* RatingChip's mark's box to the pixel, as the pair stands in a card's two corners. */
-		padding: var(--space-1) var(--space-2);
 		border: 0;
-		border-radius: var(--radius-md);
 		background: transparent;
-		color: var(--sift-ink-2);
 		cursor: pointer;
-		transition:
-			transform var(--dur-fast) var(--ease),
-			color var(--dur-fast) var(--ease);
-	}
-
-	/* It grows rather than gaining a ground, which is visible over any picture. */
-	.heart:hover {
-		transform: scale(1.18);
-		color: var(--sift-heart);
+		--mark-press-hover: var(--sift-heart);
 	}
 
 	.heart.on {
@@ -118,10 +107,6 @@
 	/* Out and back once, on the `pop` spring. */
 	.heart.popped {
 		animation: pop var(--dur-base) var(--ease-spring);
-	}
-
-	:global(:root[data-motion='reduce']) .heart {
-		transition: none;
 	}
 
 	/* The colour change already says it. */

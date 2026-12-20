@@ -34,12 +34,8 @@ from sift.kernel.access.catalog import (
     by_sift,
     by_user,
     create_person_on,
-    creators_with_loose_pictures,
     file_assets_under_site_on,
     filenames_for_nameless_usernames,
-    loose_pictures_of,
-    photo_sets_holding,
-    unnamed_pictures_among,
 )
 from sift.kernel.access.constraints import (
     DISAGREEING,
@@ -317,7 +313,7 @@ async def test_every_wall_counts_every_facet_it_declares(
 ) -> None:
     """Every column a wall of things declares parses and counts its own noun; `disagrees` is bound
     by the route."""
-    readers = {
+    readers: dict[str, Callable[..., Awaitable[list[Any]]]] = {
         "person": access.people_facets,
         "site": access.site_facets,
         "tag": access.tag_facets,
@@ -677,79 +673,6 @@ async def test_a_network_sums_the_tally_of_every_label_under_it(
     assert await access.o_count_of_site(actors.admin, network) == 6
 
 
-# --- the two reads the shoots and suggestions passes are built on, held by running them
-
-
-async def _a_picture(temp_db: Database, name: str, *, media_type: str = "image") -> str:
-    """One file of the given kind, with nothing said about it."""
-    asset_id = new_id()
-    await temp_db.execute(
-        "INSERT INTO assets (id, identity, media_type, original_filename, added_at)"
-        " VALUES (?, ?, ?, ?, 0)",
-        (asset_id, new_id(), media_type, name),
-    )
-    return asset_id
-
-
-async def test_the_widening_read_answers_the_pictures_that_carry_nobody(temp_db: Database) -> None:
-    """The shoots pass's widening read runs: a bare picture is found, one carrying somebody, one in
-    a Photo Set and a video are not."""
-    await _migrated(temp_db)
-    bare = await _a_picture(temp_db, "bare.jpg")
-    carried = await _a_picture(temp_db, "carried.jpg")
-    filed = await _a_picture(temp_db, "filed.jpg")
-    moving = await _a_picture(temp_db, "moving.mp4", media_type="video")
-
-    person = new_id()
-    await temp_db.execute(
-        "INSERT INTO people (id, name, name_sort, created_at) VALUES (?, ?, ?, 0)",
-        (person, "Esme Wrenfield", sort_key("Esme Wrenfield")),
-    )
-    await temp_db.execute(
-        "INSERT INTO asset_people (asset_id, person_id) VALUES (?, ?)", (carried, person)
-    )
-    photo_set = new_id()
-    await temp_db.execute(
-        "INSERT INTO photo_sets (id, name, created_at) VALUES (?, ?, 0)", (photo_set, "A set")
-    )
-    await temp_db.execute(
-        "INSERT INTO photo_set_items (photo_set_id, asset_id, position) VALUES (?, ?, 0)",
-        (photo_set, filed),
-    )
-
-    found = await unnamed_pictures_among(temp_db, [bare, carried, filed, moving])
-
-    assert found == {bare}
-    # Asking about nothing is no crash.
-    assert await unnamed_pictures_among(temp_db, []) == set()
-
-
-async def test_the_photo_sets_holding_each_picture_are_answered_by_picture(
-    temp_db: Database,
-) -> None:
-    """For each picture, the Photo Sets holding it, so a group already a set is not proposed."""
-    await _migrated(temp_db)
-    twice = await _a_picture(temp_db, "twice.jpg")
-    once = await _a_picture(temp_db, "once.jpg")
-    loose = await _a_picture(temp_db, "loose.jpg")
-    first, second = sorted([new_id(), new_id()])
-    for photo_set in (first, second):
-        await temp_db.execute(
-            "INSERT INTO photo_sets (id, name, created_at) VALUES (?, ?, 0)", (photo_set, "A set")
-        )
-    for photo_set, asset_id in ((second, twice), (first, twice), (second, once)):
-        await temp_db.execute(
-            "INSERT INTO photo_set_items (photo_set_id, asset_id, position) VALUES (?, ?, 0)",
-            (photo_set, asset_id),
-        )
-
-    held = await photo_sets_holding(temp_db, [once, twice, loose, twice])
-
-    # A picture in none is left out; each set is named once, in order.
-    assert held == {twice: (first, second), once: (second,)}
-    assert await photo_sets_holding(temp_db, []) == {}
-
-
 async def test_the_username_number_read_matches_any_separator_after_the_name(
     temp_db: Database,
 ) -> None:
@@ -816,62 +739,6 @@ async def _the_folded_index(temp_db: Database) -> str | None:
         ("ix_loc_filename_folded",),
     )
     return None if row is None else str(row["sql"])
-
-
-async def test_the_shoots_pass_reads_a_creators_loose_pictures_in_name_order(
-    temp_db: Database,
-) -> None:
-    """`creators_with_loose_pictures` and `loose_pictures_of` run, in name order: a gallery arrives
-    numbered."""
-    await _migrated(temp_db)
-    person = new_id()
-    await temp_db.execute(
-        "INSERT INTO people (id, name, name_sort, created_at) VALUES (?, ?, ?, 0)",
-        (person, "Esme Wrenfield", sort_key("Esme Wrenfield")),
-    )
-    pictures = []
-    for name in ("sitting-03.jpg", "sitting-01.jpg", "sitting-02.jpg"):
-        asset_id = await _a_picture(temp_db, name)
-        await temp_db.execute(
-            "INSERT INTO asset_people (asset_id, person_id) VALUES (?, ?)", (asset_id, person)
-        )
-        pictures.append((name, asset_id))
-    # A video and a picture already in a set are not loose.
-    moving = await _a_picture(temp_db, "clip.mp4", media_type="video")
-    await temp_db.execute(
-        "INSERT INTO asset_people (asset_id, person_id) VALUES (?, ?)", (moving, person)
-    )
-    grouped = await _a_picture(temp_db, "sitting-04.jpg")
-    await temp_db.execute(
-        "INSERT INTO asset_people (asset_id, person_id) VALUES (?, ?)", (grouped, person)
-    )
-    photo_set = new_id()
-    await temp_db.execute(
-        "INSERT INTO photo_sets (id, name, created_at) VALUES (?, ?, 0)", (photo_set, "A set")
-    )
-    await temp_db.execute(
-        "INSERT INTO photo_set_items (photo_set_id, asset_id, position) VALUES (?, ?, 0)",
-        (photo_set, grouped),
-    )
-
-    creators = await creators_with_loose_pictures(temp_db, least=3)
-    assert [(one.person_id, one.name, one.loose) for one in creators] == [
-        (person, "Esme Wrenfield", 3)
-    ]
-    # Nobody once the floor is above what they have.
-    assert await creators_with_loose_pictures(temp_db, least=4) == []
-
-    by_name = dict(pictures)
-    assert await loose_pictures_of(temp_db, person, limit=10) == [
-        by_name["sitting-01.jpg"],
-        by_name["sitting-02.jpg"],
-        by_name["sitting-03.jpg"],
-    ]
-    # The cap bounds a pass's time, never correctness.
-    assert await loose_pictures_of(temp_db, person, limit=2) == [
-        by_name["sitting-01.jpg"],
-        by_name["sitting-02.jpg"],
-    ]
 
 
 # --- the by-id reads a page of names is resolved through

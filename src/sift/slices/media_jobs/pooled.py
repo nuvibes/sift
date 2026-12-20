@@ -151,10 +151,11 @@ def _bounds(
     its share's places allow, and one ending frees no one. `queued` holds each type's tasks
     waiting. The claim takes the oldest task of any pass at one urgency, so nothing is known of
     who goes first: no share is guessed. The read claims first and a pass is not done before it,
-    so its work comes before every pass's; it keeps its own pricing. A pass alone on the pool has
-    no bounds: `_seconds` prices it closer. A pass not `settled` adds its files at this pass's
-    cost a task, its own cost not yet known. A paused pass goes before none: it takes no worker
-    until its Resume, and a pass is not slower for work nobody lets run."""
+    so its work comes before every pass's; it keeps its own pricing. A pass alone on the pool gets
+    every worker, so both bounds are the pool's: its pace was measured while it shared. A pass not
+    `settled` adds its files at this pass's cost a task, its own cost not yet known. A paused pass
+    goes before none: it takes no worker until its Resume, and a pass is not slower for work
+    nobody lets run."""
     now = time.monotonic()
     rate = _pool_rate(ledger, now, POOL_OVER)
     if rate <= 0 or not _pool_is_the_bound(ledger, now, workers):
@@ -173,14 +174,15 @@ def _bounds(
             for other, theirs in work.items()
             if other is not one and not rows[other].paused
         )
-        if left > 0 and others > 0:
+        if left > 0:
             found[one] = ((first + left) / rate, (first + left + others) / rate)
     return found
 
 
 def _pool_rate(ledger: Ledger, now: float, over: float) -> float:
-    """The worker seconds every family finished a wall second over the newest `over` seconds."""
-    done = [ledger.throughput(one).worked_over(now, over) for one in Family]
+    """The worker seconds the passes finished a wall second over the newest `over` seconds; work
+    under no pass (a merge, a backup) is none of theirs."""
+    done = [ledger.throughput(one).worked_over(now, over) for one in LONG_PASSES]
     span = max((wall for _worked, wall in done), default=0.0)
     return sum(worked for worked, _wall in done) / span if span > 0 else 0.0
 

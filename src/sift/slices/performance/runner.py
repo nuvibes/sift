@@ -46,7 +46,14 @@ from sift.slices.performance.budget import (
 from sift.slices.performance.measure_encoder import CardCurve, PreviewCommand
 from sift.slices.performance.measure_models import ModelCurve, ModelPass
 from sift.slices.performance.measure_together import Machine, Readings, Together
-from sift.slices.performance.rates import MachineRates, Pending, RatesStore, StorageRate, now
+from sift.slices.performance.rates import (
+    FailedRun,
+    MachineRates,
+    Pending,
+    RatesStore,
+    StorageRate,
+    now,
+)
 from sift.slices.performance.selftest import (
     OUT_OF_TIME,
     Measurement,
@@ -306,6 +313,14 @@ class SelfTestRunner:
         """Whether this hardware has rates on file from an earlier run."""
         return await self._rates.load(self._hardware.profile) is not None
 
+    async def answered(self) -> bool:
+        """Whether a Build has nothing to ask the benchmark first: this machine is measured, or its
+        last whole run failed for a reason the library's folders as they stand would give again."""
+        if await self.measured():
+            return True
+        failed = await self._rates.failed_run(self._hardware.profile)
+        return failed is not None and failed.folders == _folders_of(await self._storages())
+
     async def whole_to_come(self) -> bool:
         """Whether the kept result is short of a full run (`again`)."""
         kept = await self._rates.load(self._hardware.profile)
@@ -417,6 +432,9 @@ class SelfTestRunner:
                 # Asked again at every quiet moment it would fail the same way; the person's own
                 # Run now still runs it.
                 await self.hold_whole()
+                if measurement.failed != OUT_OF_TIME:
+                    failed = FailedRun(measurement.failed, _folders_of(storages), now())
+                    await self._rates.remember_failed(self._hardware.profile, failed)
                 log.info("performance.benchmark.whole_held", why=measurement.failed)
             else:
                 source = await self._measure_more(workspace, found, budget, carried)
@@ -480,6 +498,16 @@ class SelfTestRunner:
     def left(self) -> float | None:
         """The run going's seconds to its fixed end; None when none goes."""
         return None if self.budget is None else selftest_time.seconds_left(self.budget)
+
+    async def estimated_left(self) -> float | None:
+        """The run going's time left as this device's last full run says it; None when none goes
+        or nothing honest can be said (`selftest_time.estimated_left`)."""
+        budget = self.budget
+        if budget is None:
+            return None
+        kept = await self._rates.load(self._hardware.profile)
+        lengths = kept.lengths if kept is not None else {}
+        return selftest_time.estimated_left(budget, lengths, kind=WHOLE_KIND)
 
     async def whole_length(self) -> tuple[float, bool]:
         """How long a full run took here last, and True; the run's limit and False where it never
@@ -778,6 +806,11 @@ def room_for(
         },
         typed=frozenset(typed),
     )
+
+
+def _folders_of(storages: Sequence[StorageToMeasure]) -> tuple[str, ...]:
+    """The library's folders a run reads, in one order: what a lasting failure is kept against."""
+    return tuple(sorted(str(root) for one in storages for root in one.roots))
 
 
 def with_searched_reads(measurement: Measurement, together: Together | None) -> Measurement:

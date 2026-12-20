@@ -224,7 +224,7 @@ export class DownloadQueue {
 		if (whole && Object.keys(whole).length > 0) {
 			return [
 				{ id: 'all', label: 'All', count: many(...Object.keys(whole)) },
-				{ id: 'active', label: 'Active', count: many(...ACTIVE) },
+				{ id: 'active', label: 'In progress', count: many(...ACTIVE) },
 				{ id: 'needs', label: 'Needs you', count: many('blocked', 'failed') },
 				{ id: 'done', label: 'Done', count: many('done') },
 				{ id: 'failed', label: 'Failed', count: many('failed') }
@@ -232,7 +232,7 @@ export class DownloadQueue {
 		}
 		return [
 			{ id: 'all', label: 'All', count: this.items.length },
-			{ id: 'active', label: 'Active', count: of((item) => ACTIVE.has(item.status)) },
+			{ id: 'active', label: 'In progress', count: of((item) => ACTIVE.has(item.status)) },
 			{ id: 'needs', label: 'Needs you', count: of(needsYou) },
 			{ id: 'done', label: 'Done', count: of((item) => item.status === 'done') },
 			{ id: 'failed', label: 'Failed', count: of((item) => item.status === 'failed') }
@@ -260,6 +260,34 @@ export class DownloadQueue {
 		if (changes.search !== undefined) this.search = changes.search;
 		this.offset = 0;
 		await this.refresh();
+	}
+
+	/**
+	 * Show the page that holds one download, named by its id or its job's, with nothing narrowed.
+	 * The newest-first order is the one the server places a row in; under another order the first
+	 * page is read. Answers the row, or undefined when the list does not hold it.
+	 */
+	async turnTo(pointer: string): Promise<DownloadItem | undefined> {
+		const isIt = (one: DownloadItem) => one.id === pointer || one.job_id === pointer;
+		const narrowed = this.filter !== 'all' || this.search !== '' || this.siteNames.length > 0;
+		if (!narrowed && this.items.some(isIt)) return this.items.find(isIt);
+		let before: number | null = null;
+		if (this.sort === 'newest') {
+			try {
+				const place = await api.get<components['schemas']['DownloadPlace']>('/downloads/place', {
+					query: { row: pointer }
+				});
+				before = place.before ?? null;
+			} catch {
+				// The first page is read, as for a row the list does not hold.
+			}
+		}
+		this.filter = 'all';
+		this.search = '';
+		this.siteNames = [];
+		this.offset = before === null ? 0 : Math.floor(before / PAGE) * PAGE;
+		await this.refresh();
+		return this.items.find(isIt);
 	}
 
 	/** Turn to the page starting at `offset`. */

@@ -311,8 +311,7 @@
 		if (moved.length > 0) await library.load();
 	}
 
-	/* The Share and Visibility sheets the folder menu, a row's own sharing mark, or the bar
-	 * opens. */
+	/* The Share sheet the folder menu, a row's own sharing mark, or the bar opens. */
 	let sheets = $state<FolderSheets | null>(null);
 
 	/* Each folder's own import settings, under the list; its menu opens one folder's page. */
@@ -322,18 +321,13 @@
 		sheets?.share([{ id, name }]);
 	}
 
-	function askAboutVisibility(id: string, name: string) {
-		sheets?.visibility({ id, name });
-	}
-
 	/* A tree folder's own rows, a part each: what may leave this device, then who sees it. */
 	function treeParts(id: string, name: string): Verb[][] {
 		const on = targets(id);
 		if (on.length > 1) return menuGroups(pickedVerbs(on));
 		const handlers = {
 			hide: (hidden: boolean) => void hideFolder(id, hidden),
-			share: () => askToShare(id, name),
-			visibility: () => askAboutVisibility(id, name)
+			share: () => askToShare(id, name)
 		};
 		const marks = folderMarks(library.folder(id) ?? { id }, () => void library.load());
 		const context = { isAdmin: session.isAdmin, hidden: hiddenFolders.has(id), handlers };
@@ -417,7 +411,6 @@
 					handlers: {
 						hide: (hidden) => void hideFolder(folder.id, hidden),
 						share: () => askToShare(folder.id, root.name),
-						visibility: () => askAboutVisibility(folder.id, root.name),
 						keepLocal: marks.keepLocal,
 						keepFromSwaps: marks.keepFromSwaps
 					}
@@ -737,7 +730,7 @@
 		<VerbButtons ids={barOn} verbs={shape.named} />
 	{/snippet}
 	{#snippet overflow()}
-		<VerbMore ids={barOn} verbs={shape.rest} noun="folder" />
+		<VerbMore ids={barOn} verbs={shape.rest} noun="folder" door={shape.door} />
 	{/snippet}
 </ActionBar>
 
@@ -747,14 +740,13 @@
 	bind:open={relocating}
 	from={relocateFrom}
 	picked={relocatePicked}
-	canChoose={grants.canAdd}
 	onchanged={() => void library.load()}
 />
 
 <ConfirmDialog
 	bind:open={removeOpen}
 	title={removing ? `Remove ${removing.name} from Sift?` : 'Remove this folder?'}
-	consequence="Sift forgets what is in it. Your files aren't touched, not moved and not deleted. Add the folder again within thirty days and everything comes back, tags and all. After that, Maintenance may throw the records away."
+	consequence="Sift forgets what is in it, and your files aren't touched, moved or deleted. Add the folder again within thirty days to get everything back, tags and all, before Maintenance may throw the records away."
 	confirmLabel="Remove"
 	destructive={false}
 	onconfirm={confirmRemove}

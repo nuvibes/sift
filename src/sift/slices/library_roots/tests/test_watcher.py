@@ -10,7 +10,7 @@ from __future__ import annotations
 import asyncio
 import os
 import sys
-import time
+import threading
 from pathlib import Path, PurePosixPath
 from types import SimpleNamespace
 from typing import Any
@@ -31,6 +31,7 @@ from sift.slices.library_roots import jobs
 from sift.slices.library_roots import watcher as watcher_module
 from sift.slices.library_roots.tests.conftest import VIDEO_SECONDS, WINDOWS_ONLY, draw
 from sift.slices.library_roots.watcher import LibraryWatcher
+from sift.testing.eventually import EVENTUALLY_SECONDS
 
 #: Long enough for inotify to deliver and the loop to tick.
 QUIET = 0.3
@@ -746,23 +747,26 @@ async def test_an_observer_that_will_not_let_go_is_abandoned_and_says_so(
     configure_logging("INFO", redact_personal=False)
     monkeypatch.setattr(watcher_module, "_STOP_SECONDS", 0.05)
 
+    let_go, stopped = threading.Event(), threading.Event()
+
     class WillNotStop:
         def stop(self) -> None:
-            time.sleep(5)
+            let_go.wait(EVENTUALLY_SECONDS)
+            stopped.set()
 
         def join(self, timeout: float | None = None) -> None:
-            time.sleep(5)
+            let_go.wait(EVENTUALLY_SECONDS)
 
     watcher = LibraryWatcher(library_store, job_queue, quiet_seconds=QUIET, tick_seconds=TICK)
     handler = watcher_module._Events("a-root", asyncio.get_running_loop(), lambda *_a: None)
     watcher._observers.append(WillNotStop())  # type: ignore[arg-type]
     watcher._handlers.append(handler)
 
-    began = time.monotonic()
-    await asyncio.to_thread(watcher._stop_observers)
-    took = time.monotonic() - began
-
-    assert took < 4, "the stop was not bounded"
+    try:
+        await asyncio.to_thread(watcher._stop_observers)
+        assert not stopped.is_set(), "the stop waited for the observer"
+    finally:
+        let_go.set()
     # structlog writes to stdout, which caplog never sees.
     assert "library.watch_stop_abandoned" in capsys.readouterr().out
     assert watcher._observers == [], "the watcher still believes it is watching"

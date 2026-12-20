@@ -560,11 +560,11 @@ const BARE =
 /**
  * Names that hold something a count word follows without being counted by it: a number that is
  * not a count of things (a version, a port, a pixel size, a percentage, a year), and the words a
- * Site's or a row's NAME stands in ("{site} files" is "Instagram files"). Checked against the last
- * name in the chain.
+ * Site's or a row's NAME or a count's unit stands in ("{site} files" is "Instagram files"). Checked
+ * against the last name in the chain.
  */
 const NOT_A_COUNT =
-	/(?:version|port|px|pixels?|percent|year|width|height|site|label|name|href|note)$/i;
+	/(?:version|port|px|pixels?|percent|year|width|height|site|label|name|href|note|unit)$/i;
 
 /** Words a bare substitution can be that are not a number at all. */
 const NOT_A_NUMBER = new Set(['else', 'each', 'if', 'await', 'then', 'catch', 'true', 'false']);

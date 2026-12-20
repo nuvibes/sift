@@ -40,13 +40,13 @@ const FILE: FileVerbHandlers = {
 	edit: noop,
 	gif: noop,
 	share: noop,
-	visibility: noop,
 	hide: noop,
 	save: noop,
 	link: noop,
 	autoEnrich: noop,
 	enrich: noop,
 	keepLocal: noop,
+	keepFromSwaps: noop,
 	remove: noop
 };
 
@@ -59,8 +59,8 @@ const WALL: EntityVerbHandlers = {
 	enrich: noop,
 	lookUp: noop,
 	keepLocal: noop,
+	keepFromSwaps: noop,
 	share: noop,
-	visibility: noop,
 	hide: noop,
 	merge: noop,
 	remove: noop
@@ -128,8 +128,8 @@ describe("a file's menu and a wall's menu", () => {
 				'auto-enrich',
 				'enrich',
 				'keep-local',
+				'keep-from-swaps',
 				'share',
-				'visibility',
 				'hide',
 				'delete'
 			])

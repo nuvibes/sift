@@ -30,6 +30,7 @@ from sift.kernel.wiring import QUEUE, part_of_app
 from sift.main import create_app
 from sift.slices.tidy.jobs import TIDY_SURVEY
 from sift.testing.auth import establish_session
+from sift.testing.jobs import pressed_by
 
 pytestmark = pytest.mark.integration
 
@@ -199,6 +200,8 @@ def test_asking_for_a_survey_queues_the_count(client: TestClient) -> None:
 
     assert answer.status_code == 200
     assert answer.json() == {"queued": True}
+    database = client.app.state.database.path  # type: ignore[attr-defined]
+    assert [who is not None for who in pressed_by(database, TIDY_SURVEY)] == [True]
 
 
 def test_the_survey_asked_for_is_the_one_the_screen_reads_back(client: TestClient) -> None:

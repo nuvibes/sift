@@ -119,6 +119,7 @@ class PeopleReads(RepositoryCore):
         asset_filter: AssetFilter = NO_FILTER,
         narrowing: EntityNarrowing = NO_NARROWING,
         match: str | None = None,
+        among: Sequence[str] | None = None,
     ) -> list[FacetCount]:
         """What the people on this wall are made of, along one dimension, under every filtering
         the listing takes, so the panel describes the wall as it is being looked at."""
@@ -128,6 +129,7 @@ class PeopleReads(RepositoryCore):
             asset_filter=asset_filter,
             narrowing=narrowing,
             match=match,
+            among=among,
             params=self._person_params(
                 viewer,
                 person_id=None,

@@ -123,10 +123,47 @@ BOUNDED: dict[str, str] = {
     "slices/faces/store_references.py::remove_references_from_track::digests": (
         "the pictures of one track"
     ),
-    "slices/faces/store_removals.py::take_filed_off::range(0, len(wanted), _PILES_PER_READ)": (
-        "one person's disagreements"
+    "slices/faces/store_removals.py::_remove_page::rows": (
+        "one paced page of a faces press; 114 ms the longest write of 500 on 10,000 faces"
+    ),
+    "slices/faces/store_removals.py::_put_page_back::page": (
+        "one paced page of a No's Undo; 123 ms the longest write at 10,000 files"
+    ),
+    "slices/faces/store_removals.py::_take_page_off::range(0, len(page), _PILES_PER_READ)": (
+        "one paced page of a No"
+    ),
+    "slices/faces/store_removals.py::_take_page_off::rows": (
+        "one paced page of a No, its receipt in it; 198 ms the longest write at 10,000 files"
     ),
     "slices/faces/store_tracks.py::write_successors::pairs": "one file's appearance pairs",
+    "slices/faces/store_found.py::set_statuses::counted.items()": (
+        "one settling page, 200 files (`service_base._SETTLED_PER_WRITE`); 15 ms at 200"
+    ),
+    "slices/faces/store_grouping.py::forget_grouping::rows": (
+        "a faces press of up to 500 tracks (route cap); 55 ms at 500"
+    ),
+    "slices/faces/store_piles.py::add_piles::batch": (
+        "one batch of `FACES_PER_WRITE` faces, as a rebuild; 81 ms the longest at 10,000 faces"
+    ),
+    "slices/faces/store_piles.py::add_to_piles::batch": (
+        "one batch of `FACES_PER_WRITE` faces, as a rebuild; 98 ms the longest at 9,000 faces"
+    ),
+    "slices/faces/store_references.py::remove_references_by_id::range(0, len(wanted), MAX_PAGE_SIZE)": (
+        "a faces press of up to 500 (route cap); 10 ms at 500"
+    ),
+    "slices/faces/store_references.py::unlearn_recognitions::range(0, len(wanted), MAX_PAGE_SIZE)": (
+        "the files of one taking back, at most her own picks; 156 ms at 20,000"
+    ),
+    "kernel/access/repository/store.py::forget_items::range(0, len(wanted), MAX_PAGE_SIZE)": (
+        "the files ending in one paced page of a delete, at most 200; 8 ms at 200"
+    ),
+    "kernel/content/identity_places.py::forget_locations::range(0, len(wanted), MAX_PAGE_SIZE)": (
+        "one paced page of a delete's copies (`_forget_paced`), at most 200 files; 137 ms the"
+        " longest of 1,532 writes at 10,000 files"
+    ),
+    "slices/library_roots/service.py::remember_removed::removed": (
+        "the copies of one delete page (`PAGE_FILES`, 32 files) or of one file; 5 ms at 32"
+    ),
     "slices/importing/store.py::set::values.items()": "the settings of one folder",
     "slices/insights/capture.py::record_visits::kept": "240 visits, the route's cap",
     "slices/loops/service.py::forget_many::loop_ids": (
@@ -154,10 +191,6 @@ BOUNDED: dict[str, str] = {
     "slices/settings_hub/service.py::apply::planned": "the keys of one save",
     "slices/settings_hub/service.py::apply_as_sift::moving": "the keys of one save",
     "slices/settings_hub/service.py::arrange::planned": "the interface keys",
-    "slices/shoots/store.py::settle_filed::filed.items()": "the waiting shoots already filed",
-    "slices/shoots/store.py::mark_named::asset_ids": "the pictures of one shoot",
-    "slices/shoots/store.py::refuse::asset_ids": "the pictures of one shoot",
-    "slices/songs/service.py::merge::gone": "100 songs, the route's cap",
     "slices/songs/service.py::rename_artist::renamed.songs": "one artist's songs",
     "slices/stash_boxes/configured.py::record_asking::boxes": "the enabled stash-boxes",
     "slices/stash_boxes/scanning.py::_keep_answers::asked": "the stash-boxes asked about one file",
@@ -174,8 +207,8 @@ BOUNDED: dict[str, str] = {
         "the namesake folders one confirmation answered"
     ),
     "slices/swap/ingest.py::_file_it::taken": "the people on one arriving file",
-    "slices/swap/receipt.py::_let_go::(('username', made.usernames), ('person', made.people), ('site', made.sites))": (
-        "the three kinds one swap made"
+    "slices/swap/ingest.py::_file_people::page": (
+        "one paced page of the people an offer brings; 32 ms the longest write at 5,000"
     ),
     "slices/watermarks/service.py::_settle::tags": "the tags read from one watermark",
     "slices/watermarks/service.py::take_back::asset_ids": "one receipt's file; an undo receipt",
@@ -219,6 +252,13 @@ BOUNDED: dict[str, str] = {
     ),
     "slices/faces/store_models.py::remeasure_file::piles": "the piles one file's faces sit in",
     "slices/library_roots/service.py::bring_back_many::files": "a page of files the caller sends",
+    "slices/people/merge.py::merge_many::ready.going": (
+        "a merge of at most 100 files (`merge_paged.MOST_WHILE_WAITING`); a larger one is a task"
+    ),
+    "slices/people/site_merge.py::merge_many::ready.going": (
+        "a merge of at most 40 files (`router_merges.MOST_SITE_FILES_WHILE_WAITING`); a larger"
+        " one is a task"
+    ),
     "slices/people/service_files.py::write_page::gone.items()": (
         "the Sites of one press a page's files came off"
     ),
@@ -243,68 +283,15 @@ BOUNDED: dict[str, str] = {
 #: Loops inside one write measured or reckoned past 250 ms today, each with its size: owed a paced
 #: rewrite (or, for a change seen whole, a task that answers at the press). May only shrink.
 OWED: dict[str, str] = {
-    "kernel/access/repository/store.py::forget_items::range(0, len(wanted), MAX_PAGE_SIZE)": (
-        "a delete press of up to 500 files (route cap), about 1 s"
-    ),
-    "kernel/content/identity_places.py::forget_locations::range(0, len(wanted), MAX_PAGE_SIZE)": (
-        "a delete press of up to 500 files (route cap), about 1 s"
-    ),
-    "slices/faces/store_found.py::set_statuses::counted.items()": (
-        "one person's files, 20,000 on a large library"
-    ),
-    "slices/faces/store_grouping.py::forget_grouping::rows": (
-        "a faces press of up to 500 tracks (route cap)"
-    ),
-    "slices/faces/store_piles.py::add_piles::groups": "the piles one grouping pass made, thousands",
-    "slices/faces/store_piles.py::add_to_piles::joined.items()": (
-        "every unpiled face since the last grouping"
-    ),
-    "slices/faces/store_references.py::remove_references_by_id::range(0, len(wanted), MAX_PAGE_SIZE)": (
-        "a faces press of up to 500 (route cap)"
-    ),
-    "slices/faces/store_references.py::unlearn_recognitions::range(0, len(wanted), MAX_PAGE_SIZE)": (
-        "one person's recognitions, 20,000"
-    ),
-    "slices/faces/store_removals.py::put_filed_back::rows": (
-        "one receipt, up to one person's files; an undo receipt"
-    ),
-    "slices/faces/store_removals.py::remove_faces::rows": (
-        "a faces press of up to 500 tracks (route cap)"
-    ),
-    "slices/faces/store_removals.py::take_filed_off::rows": (
-        "one person's disagreements, up to her files"
-    ),
-    "slices/library_roots/service.py::remember_removed::removed": (
-        "a delete press of up to 500 files (route cap)"
-    ),
-    "slices/people/merge.py::merge_many::going": (
-        "each person moved by one statement a table; 10,000 files into 10,000 held 1.5 s; a merge is seen whole"
-    ),
-    "slices/people/site_merge.py::merge_many::going": (
-        "each Site moved by one statement a table, a Site's files; a merge is seen whole"
-    ),
-    "slices/shoots/store.py::replace_for::await connection.execute_fetchall(_WAITING_OF_PERSON, (person_id,))": (
-        "one person's waiting shoots; a replace is seen whole"
-    ),
-    "slices/shoots/store.py::replace_for::enumerate(group.asset_ids)": (
-        "one person's waiting shoots; a replace is seen whole"
-    ),
-    "slices/shoots/store.py::replace_for::zip(groups, again, strict=True)": (
-        "one person's waiting shoots; a replace is seen whole"
-    ),
     "slices/stash_migration/waiting.py::replace::executemany files": (
-        "a whole Stash migration's waiting list, replaced whole"
+        "a Stash migration's waiting list, seen whole; 1,212 ms at 100,000"
     ),
     "slices/stash_migration/waiting.py::replace::executemany records": (
-        "a whole Stash migration's waiting list, replaced whole"
+        "a Stash migration's waiting list, seen whole; 1,212 ms at 100,000"
     ),
     "slices/stash_migration/waiting.py::replace::executemany waiting": (
-        "a whole Stash migration's waiting list, replaced whole"
+        "a Stash migration's waiting list, seen whole; 1,212 ms at 100,000"
     ),
-    "slices/suggestions/store.py::close_pass::retired": "the claims one pass retired",
-    "slices/suggestions/store.py::close_pass::signatures": "every folder one pass read",
-    "slices/swap/ingest.py::land_fingerprints::arriving": "up to 5,000 people an offer",
-    "slices/swap/receipt.py::_let_go::ids": "what one swap made, up to 5,000 people",
 }
 
 

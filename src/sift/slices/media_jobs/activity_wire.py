@@ -7,6 +7,7 @@ from typing import Literal
 
 from pydantic import Field
 
+from sift.kernel.attention import Cause
 from sift.kernel.budget import STEP_BACK_SHARE
 from sift.kernel.jobs import (
     JobState,
@@ -450,16 +451,23 @@ class JobsPage(Wire):
         description="The share of this device, in percent, background work keeps to while it "
         "steps back (Settings > Performance). What the leaf and the Activity line say.",
     )
-    step_back_for: Literal["input", "playing", "others"] | None = Field(
+    step_back_for: Cause | None = Field(
         default=None,
         description="Why Sift is in eco mode while `stepping_back` or `turbo_mode` is true: "
-        "somebody at this device (input), a video playing in Sift on any device or a Theater "
-        "wall open (playing), or other programs busy (others).",
+        "somebody at this device (input), somebody using Sift on any device (using), a video "
+        "playing in Sift on any device or a Theater wall open (playing), or other programs busy "
+        "(others). The first that holds, in that order.",
     )
     step_back_over: list[Literal["processor", "graphics", "memory"]] = Field(
         default_factory=list,
         description="What other programs keep busy while `step_back_for` is others: the CPU "
         "(processor), the GPU (graphics) or memory. What the leaf and the Activity line name.",
+    )
+    working: int = Field(
+        default=0,
+        description="How many tasks, over the whole queue, are waiting for now or running, "
+        "downloads and the upkeep no list shows left out: what turns the rail's gear, whatever "
+        "page of the list is in hand.",
     )
     password_wanted: int = Field(
         default=0,

@@ -23,8 +23,11 @@ from sift.kernel.access.sentences import Line, Piece
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, announce
 from sift.kernel.covers import ChosenCover
+from sift.kernel.db import Connection
+from sift.kernel.ledger import extend_receipt
 from sift.kernel.vocabulary import Subject
 from sift.kernel.where import folder_said, whereabouts_from
+from sift.kernel.workbench import Recorder
 from sift.slices.faces import matching
 from sift.slices.faces.receipts import DISAGREEMENTS_QUEUE
 from sift.slices.faces.service_decisions import RunAnswered, Taught
@@ -109,6 +112,50 @@ def _taken_off_payload(person_id: str, rows: Sequence[FiledOff]) -> str:
             "files": [[row.asset_id, row.source, row.decided_at, row.box_id] for row in rows],
         }
     )
+
+
+class _TakenOff:
+    """A No's receipt, written in the write of its first page and extended in each after, so a
+    stop or a crash between two pages leaves every file it took off on a receipt with its way
+    back. Its sentence counts what was taken so far."""
+
+    def __init__(
+        self, recorder: Recorder | None, viewer: Viewer, person_id: str, name: str, asked: int
+    ) -> None:
+        self._recorder = recorder
+        self._user_id = viewer.id
+        self._person_id = person_id
+        self._name = name
+        self._them = "it" if asked == 1 else "them"
+        self.id = ""
+
+    async def on_page(
+        self, connection: Connection, taken: Sequence[FiledOff], page: Sequence[FiledOff]
+    ) -> None:
+        if self._recorder is None or not page:
+            return
+        counted = "1 file" if len(taken) == 1 else f"{len(taken):,} files"
+        title = f"You removed {self._name} from {counted}"
+        payload = _taken_off_payload(self._person_id, taken)
+        subjects = [Subject(kind="asset", id=row.asset_id) for row in page]
+        if self.id and await extend_receipt(
+            connection, self.id, title=title, payload=payload, subjects=subjects
+        ):
+            return
+        # Rung on the receipt's own commit, so a re-read tab finds it.
+        announce(EVERY_ADMIN, About.LIBRARY)
+        self.id = await self._recorder.record_on(
+            connection,
+            queue=DISAGREEMENTS_QUEUE,
+            user_id=self._user_id,
+            title=title,
+            detail=(
+                f"The face in {self._them} is named as another person. Taking this back puts "
+                f"{self._name} on {self._them} again. No file is touched and nothing is deleted."
+            ),
+            payload=payload,
+            subjects=[Subject(kind="person", id=self._person_id), *subjects],
+        )
 
 
 def filed_rows(payload: str) -> tuple[str, list[FiledOff]] | None:
@@ -259,12 +306,16 @@ class DisagreementsMixin(ReviewMixin):
             return await self.confirm_answered(
                 [one.track.id for one in hers], person_id, viewer=viewer, taught=taught
             )
-        taken = await self._store.take_filed_off(person_id, [one.track.asset_id for one in hers])
-        if not taken:
-            return RunAnswered(changed=0)
-        await self._reindexer.touched_many([row.asset_id for row in taken])
-        receipt = await self._record_taken_off(viewer, person_id, reach.names[person_id], taken)
-        return RunAnswered(changed=len(taken), decision_id=receipt)
+        taken: list[FiledOff] = []
+        receipt = _TakenOff(self._recorder, viewer, person_id, reach.names[person_id], len(hers))
+        try:
+            await self._store.take_filed_off(
+                person_id, [one.track.asset_id for one in hers], taken, receipt=receipt.on_page
+            )
+        finally:
+            if taken:
+                await self._reindexer.touched_many([row.asset_id for row in taken])
+        return RunAnswered(changed=len(taken), decision_id=receipt.id)
 
     async def put_filed_back(self, person_id: str, rows: Sequence[FiledOff]) -> int:
         """Undo a No: every row it took off, back as it was. How many files she is on again."""
@@ -272,33 +323,6 @@ class DisagreementsMixin(ReviewMixin):
         if back:
             await self._reindexer.touched_many(back)
         return len(back)
-
-    async def _record_taken_off(
-        self, viewer: Viewer, person_id: str, name: str, taken: Sequence[FiledOff]
-    ) -> str:
-        """Write down that somebody took her off these files, with the way back."""
-        if self._recorder is None:
-            return ""
-        one = len(taken) == 1
-        counted = "1 file" if one else f"{len(taken):,} files"
-        them = "it" if one else "them"
-        subjects: list[Subject] = [Subject(kind="person", id=person_id)]
-        subjects += [Subject(kind="asset", id=row.asset_id) for row in taken]
-        async with self._store.database.write() as connection:
-            # Rung on the receipt's own commit, so a re-read tab finds it.
-            announce(EVERY_ADMIN, About.LIBRARY)
-            return await self._recorder.record_on(
-                connection,
-                queue=DISAGREEMENTS_QUEUE,
-                user_id=viewer.id,
-                title=f"You removed {name} from {counted}",
-                detail=(
-                    f"The face in {them} is named as another person. Taking this back puts "
-                    f"{name} on {them} again. No file is touched and nothing is deleted."
-                ),
-                payload=_taken_off_payload(person_id, taken),
-                subjects=subjects,
-            )
 
 
 def _hers(reach: FiledInReach, person_id: str) -> list[FiledFace]:

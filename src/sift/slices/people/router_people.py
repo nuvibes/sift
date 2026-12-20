@@ -80,6 +80,7 @@ class PeopleNarrowing:
         # WHICH boxes have written to the row. `linked` beside it answers yes or no to the same
         # question, and is kept so a saved address that names it still filters.
         enriched: Annotated[list[str] | None, Query()] = None,
+        enrichment: Annotated[list[str] | None, Query()] = None,
         cover: Annotated[list[str] | None, Query()] = None,
         # WHICH BOX MADE the row, by the box's own word. A different question from `linked`, which
         # is why it is a second parameter rather than a second value of that one (see
@@ -90,6 +91,12 @@ class PeopleNarrowing:
         created: Annotated[list[str] | None, Query()] = None,
         # What has been shared and held back: admin only, refused to anybody else by the narrowing.
         sharing: Annotated[list[str] | None, Query()] = None,
+        usernames: Annotated[list[str] | None, Query()] = None,
+        # This viewer's own stars and heart, as on the file wall.
+        rating: Annotated[list[str] | None, Query()] = None,
+        fav: Annotated[list[str] | None, Query()] = None,
+        # When the row was created, a span of days (`ENTITY_SPANS`), never a column of counts.
+        added: Annotated[list[str] | None, Query()] = None,
     ) -> None:
         self.picks: dict[str, list[str] | None] = {
             "gender": gender,
@@ -105,10 +112,15 @@ class PeopleNarrowing:
             "tags": tags,
             "linked": linked,
             "enriched": enriched,
+            "enrichment": enrichment,
             "cover": cover,
             "created": created,
             "disagrees": disagrees,
             "sharing": sharing,
+            "usernames": usernames,
+            "rating": rating,
+            "fav": fav,
+            "added": added,
         }
 
     async def of(
@@ -155,7 +167,7 @@ async def list_people(
     # Refused rather than quietly ignored, exactly as the grid's sort is: a caller who asked for an
     # order and silently got another has a wall that looks wrong for no visible reason.
     if sort not in ENTITY_SORT_KEYS:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"unknown sort {sort!r}")
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"unknown sort {sort!r}")
     # The related filter. `with_person` is the "seen with" list: everybody on the files
     # this person is on, which includes them, so the route drops their own row below rather than
     # asking the statement to, because "not this id" is a display rule and not a permission one.
@@ -221,6 +233,8 @@ async def people_facets(
     facet: Annotated[str, Query()],
     limit: Annotated[int, Query(ge=1, le=200)] = 24,
     match: Annotated[str | None, Query(max_length=ENTITY_MATCH_LENGTH)] = None,
+    # A coded column's box: the codes whose names hold what was typed (a country).
+    among: Annotated[list[str] | None, Query()] = None,
     prefix: Annotated[str, Query(max_length=MAX_NAME)] = "",
     anywhere: Annotated[bool, Query()] = False,
     tag: Annotated[str | None, Query()] = None,
@@ -231,12 +245,13 @@ async def people_facets(
     with_person: Annotated[str | None, Query()] = None,
 ) -> FacetCounts:
     """What the people this wall reaches are made of, along one dimension, with counts."""
-    if not entity_askable("person", facet, is_admin=viewer.is_admin, match=match):
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"unknown facet {facet!r}")
+    if not entity_askable("person", facet, is_admin=viewer.is_admin, match=match, among=among):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"unknown facet {facet!r}")
     counted = await access.people_facets(
         viewer,
         facet,
         match=match,
+        among=among,
         limit=limit,
         prefix=prefix,
         anywhere=anywhere,

@@ -722,7 +722,13 @@ def test_the_facts_an_order_needs_come_back_for_a_whole_screenful(
         "the DIRECT children, which is what a screen draws"
     )
     assert more["file_count"] == 1
-    assert more["newest_at"] is not None
+    assert more["newest_at"] is None, "only an order by time asks for it"
+    timed = client.get(
+        f"{FOLDERS}/facts", params={"parent": folders["clips"]["id"], "newest": True}
+    )
+    assert [
+        (one["file_count"], one["newest_at"] is not None) for one in timed.json()["folders"]
+    ] == [(1, True)]
 
 
 def test_the_facts_route_is_not_shadowed_by_the_folder_it_sits_beside(
@@ -811,7 +817,7 @@ def test_a_folder_the_repository_will_not_describe_is_left_out_of_the_facts(
     client.post(f"{ROOTS}/{root['id']}/rescan")
     assert client.get(f"{FOLDERS}/facts").json()["folders"], "there is something to leave out"
 
-    monkeypatch.setattr(Repository, "folder_contents", _says_nothing)
+    monkeypatch.setattr(Repository, "folder_facts", _says_nothing)
 
     said = client.get(f"{FOLDERS}/facts")
     assert said.status_code == 200

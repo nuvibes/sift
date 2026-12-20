@@ -812,11 +812,11 @@ REWRITTEN: tuple[tuple[str, say.Line, str], ...] = (
             payload={
                 "seconds": 3,
                 "outcome": "done",
-                "said": '{"dry": 1, "said": "Find shoots would suggest 4 shoots, of 2 people. '
+                "said": '{"dry": 1, "said": "Look up new files on stash-boxes would ask StashDB about 40 files. '
                 'Nothing was changed.", "parts": [], "names": [], "more": 0, "cannot": []}',
             },
         ),
-        "You did a dry run in 3 s: Find shoots would suggest 4 shoots, of 2 people. "
+        "You did a dry run in 3 s: Look up new files on stash-boxes would ask StashDB about 40 files. "
         "Nothing was changed.",
     ),
     (
@@ -827,13 +827,14 @@ REWRITTEN: tuple[tuple[str, say.Line, str], ...] = (
             payload={
                 "seconds": 3,
                 "outcome": "done",
-                "said": '{"dry": 1, "said": "Find shoots would suggest 4 shoots, of 2 people. '
-                'First files: beach.jpg, dunes.jpg. Nothing was changed.", "head": "Find shoots '
-                'would suggest 4 shoots, of 2 people.", "parts": [], "names": ["beach.jpg"], '
+                "said": '{"dry": 1, "said": "Look up new files on stash-boxes would ask StashDB about 40 files. '
+                'First files: beach.jpg, dunes.jpg. Nothing was changed.", "head": "Look up new '
+                'files on stash-boxes would ask StashDB about 40 files.", "parts": [], '
+                '"names": ["beach.jpg"], '
                 '"more": 0, "cannot": []}',
             },
         ),
-        "You did a dry run in 3 s: Find shoots would suggest 4 shoots, of 2 people.",
+        "You did a dry run in 3 s: Look up new files on stash-boxes would ask StashDB about 40 files.",
     ),
     (
         "a run whose note is only a sentence",

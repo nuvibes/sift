@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Reading and writing preference values against the kernel registry; read fresh, never logged."""
+"""Reading and writing preference values against the kernel registry; never logged."""
 
 from __future__ import annotations
 
@@ -31,6 +31,7 @@ from sift.kernel.tunnels.store import tunnels_said
 from sift.kernel.vocabulary import Subject
 from sift.kernel.wiring import Part
 from sift.slices.settings_hub.defaults import tell_changed_defaults
+from sift.slices.settings_hub.seen import SEEN_KEYS
 
 log = get_logger(__name__)
 
@@ -53,6 +54,18 @@ FREQUENT_KINDS: tuple[str, ...] = ("collection", "photo_set", "person", "site", 
 
 #: Stops a client that does not trim from turning the row into a scratchpad.
 FREQUENT_KEPT = 50
+
+#: The walls whose add-a-filter list a user can pin filter types to the top of, one list each.
+FILTER_WALLS: tuple[str, ...] = (
+    "asset",
+    "person",
+    "site",
+    "tag",
+    "collection",
+    "photo_set",
+    "song",
+    "download",
+)
 
 #: The name rides beside the id so a picker can draw remembered rows before any page arrives.
 MAX_PICK_NAME = 200
@@ -80,6 +93,11 @@ def _open_or_shut(value: str) -> bool:
 def _on_or_off(value: str) -> bool:
     """A behaviour this user can switch off and on again: `on` or `off`, defaulting to on."""
     return value in {"on", "off"}
+
+
+def _left_or_right(value: str) -> bool:
+    """Which end of a bar something stands at: `left` or `right`, since an absent row means left."""
+    return value in {"left", "right"}
 
 
 def _except_or_only(value: str) -> bool:
@@ -127,8 +145,13 @@ INTERFACE_KEYS: dict[str, Callable[[str], bool]] = {
     #: Whether leaving the popout hands what is playing to the mini player; on by default.
     "popout.leave_to_mini": _on_or_off,
     "faces.export_way": _except_or_only,
+    #: Which end of Theater's bar the Audio player stands at while Theater is on the screen.
+    "theater.audio_side": _left_or_right,
     #: Withdrawn keys are left out so an old client writing them is refused.
     **{f"frequent.{kind}": _picked_list for kind in FREQUENT_KINDS},
+    #: The filter types pinned first in a wall's add-a-filter list, in the order pinned.
+    **{f"filters.pinned.{wall}": _token_list for wall in FILTER_WALLS},
+    **SEEN_KEYS,
 }
 
 # A point read on a two-column primary key, so it runs on the event loop where allowed.
@@ -163,6 +186,10 @@ class SettingsService:
         self._db = database
         #: A slice's check for one key that may read the disk or the library, beside the registry's.
         self._checks: dict[str, Callable[[Any], Awaitable[str | None]]] = {}
+        #: Per-user values as stored (None for unset): every request asks for the vault's two.
+        #: `apply` is the only writer while running, and forgets them once its write is in.
+        self._user_values: dict[tuple[str, str], str | None] = {}
+        self._user_saves = 0
 
     def check_with(self, key: str, check: Callable[[Any], Awaitable[str | None]]) -> None:
         """Register the one asynchronous check a key is refused by, beside the registry's own."""
@@ -176,8 +203,24 @@ class SettingsService:
         if retired is not None:
             return retired.read(tuple([await self.get_user(user_id, one) for one in retired.into]))
         setting = self._require(key, Scope.USER)
-        row = await self._db.fetch_one(_GET_USER, (user_id, key))
-        return self._decode(setting, row["value"]) if row is not None else setting.default
+        stored = await self._stored_user(user_id, key)
+        return self._decode(setting, stored) if stored is not None else setting.default
+
+    async def _stored_user(self, user_id: str, key: str) -> str | None:
+        held = (user_id, key)
+        if held in self._user_values:
+            return self._user_values[held]
+        saves = self._user_saves
+        row = await self._db.fetch_one(_GET_USER, held)
+        stored = None if row is None else str(row["value"])
+        # A save that began while this read was out may have committed after it.
+        if saves == self._user_saves:
+            self._user_values[held] = stored
+        return stored
+
+    def _forget_user_values(self) -> None:
+        self._user_saves += 1
+        self._user_values.clear()
 
     async def get_app(self, key: str) -> Any:
         """The global value for an app setting, or its default, read live on every call."""
@@ -257,6 +300,7 @@ class SettingsService:
                     subject=Subject(kind="setting", id=setting.key, name=setting.label),
                     payload=json.dumps(payload),
                 )
+        self._forget_user_values()
 
         # A setting that changes what the user may see rings `library` too, after the block.
         if any(setting.changes_visibility for setting, _ in planned):

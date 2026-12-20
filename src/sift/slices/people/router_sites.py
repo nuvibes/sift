@@ -76,23 +76,32 @@ class SitesNarrowing:
         linked: Annotated[list[str] | None, Query()] = None,
         # See `PeopleNarrowing` above: which boxes wrote, beside the older yes-or-no.
         enriched: Annotated[list[str] | None, Query()] = None,
+        enrichment: Annotated[list[str] | None, Query()] = None,
         usernames: Annotated[list[str] | None, Query()] = None,
         cover: Annotated[list[str] | None, Query()] = None,
         created: Annotated[list[str] | None, Query()] = None,
         sharing: Annotated[list[str] | None, Query()] = None,
         # See `PeopleNarrowing` above: the one key here that is not a column of the table.
         disagrees: Annotated[list[str] | None, Query()] = None,
+        # This viewer's own stars and heart, as on the file wall.
+        rating: Annotated[list[str] | None, Query()] = None,
+        fav: Annotated[list[str] | None, Query()] = None,
+        added: Annotated[list[str] | None, Query()] = None,
     ) -> None:
         self.picks: dict[str, list[str] | None] = {
             "parent": parent,
             "tags": tags,
             "linked": linked,
             "enriched": enriched,
+            "enrichment": enrichment,
             "usernames": usernames,
             "cover": cover,
             "created": created,
             "sharing": sharing,
             "disagrees": disagrees,
+            "rating": rating,
+            "fav": fav,
+            "added": added,
         }
 
     async def of(
@@ -136,7 +145,7 @@ async def list_sites(
 ) -> SiteList:
     """One page of the sites this viewer may know about, with what they can see from each."""
     if sort not in ENTITY_SORT_KEYS:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"unknown sort {sort!r}")
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"unknown sort {sort!r}")
     narrowing = related_filter(
         person=person, tag=tag, collection=collection, photo_set=photo_set, song=song
     )
@@ -204,7 +213,7 @@ async def site_facets(
 ) -> FacetCounts:
     """What the sites this wall reaches are made of, along one dimension, with counts."""
     if not entity_askable("site", facet, is_admin=viewer.is_admin, match=match):
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"unknown facet {facet!r}")
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"unknown facet {facet!r}")
     counted = await access.site_facets(
         viewer,
         facet,

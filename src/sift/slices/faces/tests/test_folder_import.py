@@ -260,7 +260,7 @@ def test_with_recognition_off_nothing_is_read(tmp_path: Path) -> None:
     root = gallery(tmp_path / "Gallery", "Ada Lumen")
     faces = Faces(on=False)
 
-    with pytest.raises(JobFailedPermanently, match="switched off"):
+    with pytest.raises(JobFailedPermanently, match="turned off"):
         run(Context(granted(root), given=root), faces)
 
     assert faces.read == []
@@ -300,7 +300,7 @@ def test_a_folder_that_has_gone_is_said_in_words(tmp_path: Path) -> None:
 
 
 def test_the_report_says_the_photos_left_out_and_why_and_the_folders_to_check() -> None:
-    """Each picture counted once under its one reason, a near-copy said as kept, and only the
+    """Each picture counted once under its one reason, a near-copy among them, and only the
     folders worth going back to named: never one whose photos were already here."""
     tally = Tally()
     thin = PersonReport(name="Ada Lumen", added=1)
@@ -321,10 +321,43 @@ def test_the_report_says_the_photos_left_out_and_why_and_the_folders_to_check() 
         tally.add(empty)
 
     assert tally.said() == (
-        "Kept 1 face from 8 people. 9 photos left out: 6 not a readable picture, "
-        "2 with no face in it, 1 too blurred. 1 photo kept though almost the same as another. "
+        "Kept 1 face from 8 people. 10 photos left out: 6 not a readable picture, "
+        "2 with no face in it, 1 too blurred, 1 almost the same as another. "
         "Check these folders: Ada Lumen, Folder 0, Folder 1, Folder 2, Folder 3 and 2 more."
     )
+
+
+@pytest.mark.parametrize(
+    ("thin", "said", "named"),
+    [
+        (
+            1,
+            "1 folder with fewer than 5 usable photos: Sift needs a few more faces of that person.",
+            "Ada Lumen and Folder 0",
+        ),
+        (
+            2,
+            "2 folders with fewer than 5 usable photos: Sift needs a few more faces of those people.",
+            "Ada Lumen, Wren Halloway and Folder 0",
+        ),
+    ],
+)
+def test_a_folder_with_too_few_usable_photos_is_said_and_named(
+    thin: int, said: str, named: str
+) -> None:
+    """Its faces are kept, so it is no left-out photo, but it is the folder to go back to."""
+    tally = Tally()
+    names = ["Ada Lumen", "Wren Halloway"][:thin]
+    for name in names:
+        report = PersonReport(name=name, added=2, findings=[Finding.BELOW_MINIMUM])
+        report.candidates = [Candidate(path=Path(f"{one}.jpg"), findings=()) for one in "ab"]
+        tally.add(report)
+    nothing_kept = PersonReport(name="Folder 0", findings=[Finding.BELOW_MINIMUM])
+    nothing_kept.candidates = [Candidate(path=Path("x.jpg"), findings=(Finding.NO_FACE,))]
+    tally.add(nothing_kept)
+
+    assert said in tally.said()
+    assert f"Check these folders: {named}." in tally.said()
 
 
 def test_the_report_groups_the_thousands() -> None:

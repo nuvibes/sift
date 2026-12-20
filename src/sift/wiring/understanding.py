@@ -29,7 +29,6 @@ from sift.slices import (
     photo_sets,
     semantic,
     settings_hub,
-    shoots,
     stash_boxes,
     stash_migration,
     suggestions,
@@ -46,7 +45,7 @@ log = get_logger(__name__)
 
 
 class _PhotoSetMaker:
-    """Making a Photo Set for a feature that must not know how, through the folder derivation."""
+    """Making a Photo Set of a Stash library's gallery, for a feature that must not know how."""
 
     def __init__(self, app: FastAPI) -> None:
         self._app = app
@@ -54,15 +53,8 @@ class _PhotoSetMaker:
     def _service(self) -> photo_sets.PhotoSetService:
         return wiring.part_of_app(self._app, photo_sets.SERVICE)
 
-    async def make(
-        self, asset_ids: Sequence[str], *, name: str, origin: str = "shoot"
-    ) -> str | None:
-        derive = (
-            photo_sets.set_from_stash_library
-            if origin == VIA_STASH_LIBRARY
-            else photo_sets.set_from_shoot
-        )
-        return await derive(
+    async def make(self, asset_ids: Sequence[str], *, name: str) -> str | None:
+        return await photo_sets.set_from_stash_library(
             asset_ids,
             name=name,
             content=wiring.part_of_app(self._app, wiring.CONTENT),
@@ -71,10 +63,6 @@ class _PhotoSetMaker:
 
     async def holding(self, asset_ids: Sequence[str]) -> str | None:
         return await self._service().holding(asset_ids)
-
-    async def forget(self, photo_set_id: str, *, by: Viewer) -> None:
-        # The Undo's own presser, never Sift: see `PhotoSetSeam.forget`.
-        await self._service().delete(photo_set_id, actor=Actor.user(by.id))
 
 
 def _photo_set_maker(app: FastAPI) -> _PhotoSetMaker:
@@ -188,8 +176,6 @@ def _build_suggestions(
         # Read per pass, so a switch moved a minute ago is honoured.
         preferences=hub,
         recorder=workbench_store,
-        # A folder answer that files pictures under somebody is an input to the shoots pass.
-        after_filing=partial(queue.settle_into, [shoots.SHOOTS_LOOK]),
         # The Photo Set a post deserves; no switch of its own, as the pass already has one.
         sets=_post_sets(app, store),
         # The fields naming a Site's username number; this half opens files, so has its own switch.
@@ -252,6 +238,7 @@ def _register_face_piles(
     board.register_reverser(faces.StarterRecords(face_service))
     board.register_reverser(faces.FingerprintRecords(face_service))
     board.register_reverser(faces.RemovedFingerprintRecords())
+    board.register_reverser(faces.RemovedPackRecords(face_service))
 
 
 def _register_stash_piles(app: FastAPI, store: Storage, board: Workbench) -> None:
@@ -397,8 +384,7 @@ def _build_semantic(
     # The HEIF photographs described from one tile of the grid, for a start to ask about.
     tiles = semantic.WholePicture(content=store.content, records=described)
     provide(app, semantic.WHOLE_PICTURE, tiles)
-    # A file described on arrival asks for the shoots pass again.
-    semantic.register_handlers(service=meaning, tiles=tiles, settles_into=(shoots.SHOOTS_LOOK,))
+    semantic.register_handlers(service=meaning, tiles=tiles)
     # Asking a model what words mean, for a search box that must not know how.
     provide(app, wiring.SEMANTIC_SEARCH, semantic.SemanticSearch(meaning))
     return meaning
@@ -429,31 +415,23 @@ def _build_watermarks(
     return marks
 
 
-def _build_shoots(
-    app: FastAPI,
-    store: Storage,
-    hub: settings_hub.SettingsService,
-    workbench_store: workbench.Store,
-    board: Workbench,
+def _build_photo_sets(
+    app: FastAPI, store: Storage, workbench_store: workbench.Store, board: Workbench
 ) -> None:
-    # Proposing Photo Sets from a creator's loose pictures; set and receipt in one transaction.
-    proposer = shoots.ShootService(
+    service = wiring.part_of_app(app, photo_sets.SERVICE)
+    photo_sets.register_handlers(service=service)
+    # Sets a person creates from the folders they choose, each press one receipt that Undo reads.
+    by_hand = photo_sets.SetsByHand(
         database=store.database,
-        store=shoots.Store(store.database),
+        service=service,
+        content=store.content,
         access=store.access,
-        semantic=wiring.part_of_app(app, wiring.SEMANTIC_SEARCH),
-        photo_sets=_photo_set_maker(app),
-        preferences=hub,
         recorder=workbench_store,
-        # The Photo Sets' floor, handed across so no second copy of the number can drift.
-        least=photo_sets.MIN_PICTURES,
-        # The longest Photo Set name, crossed the same way.
-        longest=photo_sets.MAX_PHOTO_SET_NAME,
     )
-    provide(app, shoots.SERVICE, proposer)
-    shoots.register_handlers(service=proposer)
-    photo_sets.register_handlers(service=wiring.part_of_app(app, photo_sets.SERVICE))
-    board.register(shoots.ShootQueue(proposer))
+    provide(app, photo_sets.BY_HAND, by_hand)
+    board.register_reverser(by_hand)
+    # Receipts of shoots agreed before the pass was retired still read in History.
+    board.register_reverser(photo_sets.shoots_retired.RetiredShoots())
 
 
 def build_understanding(
@@ -485,5 +463,5 @@ def build_understanding(
     _build_stash_entities(app, settings, store, face_service)
     meaning = _build_semantic(app, settings, hardware, store, hub)
     marks = _build_watermarks(app, settings, hardware, store, hub, workbench_store, board)
-    _build_shoots(app, store, hub, workbench_store, board)
+    _build_photo_sets(app, store, workbench_store, board)
     return Understanding(faces=face_service, semantic=meaning, watermarks=marks, workbench=board)

@@ -8,6 +8,7 @@ import { ipcRenderer } from 'electron';
 /* Written out from `door.ts`, which this file cannot import. */
 const DOOR_SIGN_IN = 'sift:doorSignIn';
 const DOOR_STATE = 'sift:doorState';
+const DOOR_START = 'sift:doorStart';
 
 /** What of `ipcRenderer` the door uses. */
 export interface DoorIpc {
@@ -19,11 +20,15 @@ export interface DoorIpc {
  *  a press is heard from the first moment a field can be drawn. */
 export function wireDoor(doc: Document, ipc: DoorIpc): void {
 	let busy = false;
+	/* Whether the press is held while the server starts, and which of the start's words say so. */
+	let held = false;
+	let start: 'starting' | 'libraryCheck' = 'starting';
 	const field = (id: string): HTMLInputElement | null =>
 		doc.getElementById(id) as HTMLInputElement | null;
 
-	/* The button's words come from the page (`data-action`, `data-starting`), never from here. */
-	function button(words: 'action' | 'starting', on: boolean): void {
+	/* The words come from the page (`data-action`, `data-starting`, `data-library-check`), never
+	   from here. */
+	function button(words: 'action' | 'starting' | 'libraryCheck', on: boolean): void {
 		const press = doc.getElementById('door-action');
 		if (press === null) return;
 		press.textContent = press.dataset[words] ?? press.textContent;
@@ -32,7 +37,16 @@ export function wireDoor(doc: Document, ipc: DoorIpc): void {
 	}
 
 	ipc.on(DOOR_STATE, (_event, state) => {
-		if (busy) button(state === 'starting' ? 'starting' : 'action', true);
+		held = state === 'starting';
+		if (busy) button(held ? start : 'action', true);
+	});
+
+	/* The start's own words, on the plain starting door and on a held press alike. */
+	ipc.on(DOOR_START, (_event, state) => {
+		start = state === 'library-check' ? 'libraryCheck' : 'starting';
+		const said = doc.getElementById('door-starting');
+		if (said !== null) said.textContent = said.dataset[start] ?? said.textContent;
+		if (busy && held) button(start, true);
 	});
 
 	doc.addEventListener(
@@ -55,6 +69,7 @@ export function wireDoor(doc: Document, ipc: DoorIpc): void {
 			button('action', true);
 			const done = (said: string, codeAsked = false): void => {
 				busy = false;
+				held = false;
 				button('action', false);
 				if (problem !== null) problem.textContent = said;
 				if (codeAsked && row !== null) row.hidden = false;

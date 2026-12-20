@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import threading
+import time
 from collections.abc import Iterator
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -22,6 +23,7 @@ from fastapi.testclient import TestClient
 from sift.kernel.config import get_settings
 from sift.kernel.http import CSRF_HEADER_NAME, SESSION_COOKIE_NAME
 from sift.main import create_app
+from sift.slices.desktop import firewall_kept
 from sift.testing.auth import establish_session
 
 pytestmark = pytest.mark.integration
@@ -209,6 +211,55 @@ def test_the_firewall_is_read_and_opened_by_the_app_there(
 
     assert opened == {"state": "open", "networks": ["Private"], "scope": "any"}
     assert ("POST", "/firewall", {"scope": "any"}) in shell[0].asked
+
+
+def _firewall_reads(fake: FakeShell) -> int:
+    return sum(1 for one in fake.asked if one[:2] == ("GET", "/firewall"))
+
+
+def test_the_firewall_is_answered_from_the_app_s_last_answer_without_asking_it_again(
+    client: TestClient, shell: tuple[FakeShell, str]
+) -> None:
+    """The app's read starts PowerShell, over a second each time: a screen never waits on it twice."""
+    sign_in(client, "admin")
+
+    first = client.get("/api/desktop/firewall").json()
+    again = client.get("/api/desktop/firewall").json()
+    opened = client.post("/api/desktop/firewall", json={"scope": "private"}).json()
+
+    assert first == again
+    assert client.get("/api/desktop/firewall").json() == opened
+    assert _firewall_reads(shell[0]) == 1
+
+
+def test_an_answer_a_minute_old_is_given_and_the_app_asked_again_behind_it(
+    client: TestClient, shell: tuple[FakeShell, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sign_in(client, "admin")
+    client.get("/api/desktop/firewall")
+    monkeypatch.setattr(firewall_kept, "FRESH_SECONDS", 0.0)
+    shell[0].firewall = {"state": "open", "networks": ["Private"], "scope": "private"}
+
+    assert client.get("/api/desktop/firewall").json()["state"] == "closed"
+    deadline = time.monotonic() + 5
+    while client.get("/api/desktop/firewall").json()["state"] != "open":
+        assert time.monotonic() < deadline
+        time.sleep(0.02)
+
+
+def test_a_re_read_the_app_does_not_answer_leaves_its_last_answer_standing(
+    client: TestClient, shell: tuple[FakeShell, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sign_in(client, "admin")
+    client.get("/api/desktop/firewall")
+    monkeypatch.setattr(firewall_kept, "FRESH_SECONDS", 0.0)
+    shell[0].garbled = True
+
+    deadline = time.monotonic() + 5
+    while _firewall_reads(shell[0]) < 3:
+        assert client.get("/api/desktop/firewall").json()["state"] == "closed"
+        assert time.monotonic() < deadline
+        time.sleep(0.02)
 
 
 def test_a_scope_that_is_not_one_of_the_two_is_refused_before_the_app_is_asked(

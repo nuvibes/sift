@@ -3,13 +3,20 @@
 
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import struct
 import subprocess
-from pathlib import Path
+import zipfile
+from collections.abc import Callable, Iterable
+from pathlib import Path, PurePosixPath
+from typing import Any
 
-from release_common import ReleaseFailed
+from release_common import MANIFEST, ROOT, ReleaseFailed, _sha256
+
+#: Where scripts/fetch_vendor.py keeps the archives it has verified.
+CACHE = ROOT / "vendor" / "_cache"
 
 #: The Visual C++ runtime carried beside the interpreter, where Windows looks before System32.
 CPP_RUNTIME = (
@@ -41,6 +48,20 @@ def file_version(path: Path) -> str | None:
     return f"{high >> 16}.{high & 0xFFFF}.{low >> 16}.{low & 0xFFFF}"
 
 
+def _parts(version: str) -> tuple[int, ...]:
+    return tuple(int(part) for part in version.split("."))
+
+
+def whole_cpp_runtime(folder: Path) -> str | None:
+    """The one version all of CPP_RUNTIME, and every companion present, carries in `folder`."""
+    versions = {
+        file_version(folder / name) if (folder / name).is_file() else None for name in CPP_RUNTIME
+    }
+    present = {file_version(folder / name) for name in CPP_COMPANIONS if (folder / name).is_file()}
+    whole = len(versions) == 1 and None not in versions and present <= versions
+    return versions.pop() if whole else None
+
+
 def _visual_studio_redist() -> Path:
     """The newest installed C++ toolchain's redistributable folder, as its own tools name it."""
     named = os.getenv("VCTOOLSREDISTDIR")
@@ -58,22 +79,9 @@ def _visual_studio_redist() -> Path:
     return home / "VC" / "Redist" / "MSVC" / default.read_text(encoding="utf-8").strip()
 
 
-def _parts(version: str) -> tuple[int, ...]:
-    return tuple(int(part) for part in version.split("."))
-
-
-def whole_cpp_runtime(folder: Path) -> str | None:
-    """The one version all of CPP_RUNTIME, and every companion present, carries in `folder`."""
-    versions = {
-        file_version(folder / name) if (folder / name).is_file() else None for name in CPP_RUNTIME
-    }
-    present = {file_version(folder / name) for name in CPP_COMPANIONS if (folder / name).is_file()}
-    whole = len(versions) == 1 and None not in versions and present <= versions
-    return versions.pop() if whole else None
-
-
 def cpp_runtime_source(redist: Path | None = None) -> tuple[Path, str]:
-    """The newer whole x64 C++ runtime of the toolchain's redistributable and Windows' installed one."""
+    """The newer whole x64 C++ runtime of the toolchain's redistributable and Windows' own: what
+    a release carries only while the pin's address and digest are not recorded."""
     candidates = [Path(os.getenv("SYSTEMROOT", "C:\\Windows")) / "System32"]
     try:
         folder = _visual_studio_redist() if redist is None else redist
@@ -87,17 +95,106 @@ def cpp_runtime_source(redist: Path | None = None) -> tuple[Path, str]:
             "no whole x64 C++ runtime is on this machine. Install the C++ build tools."
         )
     _, _, folder, version = max(found)
-    print(f"  C++ runtime from {folder}  {version}")
     return folder, version
 
 
-def carry_the_cpp_runtime(into: Path) -> None:
-    """The newest C++ runtime this machine has, beside the interpreter, over what it came with."""
-    source, _ = cpp_runtime_source()
+def cpp_runtime_entry(manifest: Path = MANIFEST) -> dict[str, Any]:
+    """The pinned runtime's entry, its address and digest recorded or not."""
+    entry = json.loads(manifest.read_text(encoding="utf-8")).get("cpp_runtime")
+    if not isinstance(entry, dict):
+        raise ReleaseFailed("scripts/vendor_manifest.json pins no C++ runtime (cpp_runtime).")
+    return entry
+
+
+def cpp_runtime_pin(manifest: Path = MANIFEST) -> dict[str, Any]:
+    """The pinned runtime's entry, refused while its address or digest is not recorded."""
+    entry = cpp_runtime_entry(manifest)
+    if not entry.get("url") or not entry.get("sha256"):
+        raise ReleaseFailed(
+            f"the C++ runtime pin is not set: scripts/vendor_manifest.json records no url and "
+            f"sha256 for Microsoft's runtime {entry.get('version')}. Record both, then run "
+            "scripts/fetch_vendor.py."
+        )
+    return entry
+
+
+def _members(bundle: zipfile.ZipFile, folder: str) -> dict[str, str]:
+    """Each runtime file's member in the one folder of the archive that `folder` matches."""
+    wanted = {name.lower(): name for name in CPP_RUNTIME + CPP_COMPANIONS}
+    found: dict[str, str] = {}
+    parents: set[str] = set()
+    for member in bundle.namelist():
+        path = PurePosixPath(member)
+        if path.name.lower() in wanted and path.parent.match(folder):
+            parents.add(str(path.parent))
+            found[wanted[path.name.lower()]] = member
+    if len(parents) != 1:
+        raise ReleaseFailed(
+            f"the pinned archive has {len(parents)} folders matching {folder}, not one."
+        )
+    return found
+
+
+def _carry_this_machines(into: Path, pinned: str, machine: Callable[[], tuple[Path, str]]) -> str:
+    """This machine's runtime, only at the pinned version: the source until the pin is recorded."""
+    source, version = machine()
+    if version != pinned:
+        raise ReleaseFailed(
+            f"this machine's C++ runtime is {version} and the pin names {pinned}, with no address "
+            "and digest recorded to fetch it by. Record both in scripts/vendor_manifest.json, or "
+            f"install {pinned}. Nothing was carried."
+        )
     names = [name for name in CPP_RUNTIME + CPP_COMPANIONS if (source / name).is_file()]
     for name in names:
         shutil.copyfile(source / name, into / name)
-    print(f"  C++ runtime  {len(names)} files carried")
+    print(
+        f"  C++ runtime  {version} from THIS MACHINE ({source}), {len(names)} files carried: "
+        "the pin's address and digest are not recorded"
+    )
+    return version
+
+
+def carry_the_cpp_runtime(
+    into: Path,
+    manifest: Path = MANIFEST,
+    cache: Path = CACHE,
+    machine: Callable[[], tuple[Path, str]] = cpp_runtime_source,
+) -> str:
+    """The pinned C++ runtime, from its verified archive, beside the interpreter. While the pin's
+    address and digest are not recorded, this machine's own, and only at the pinned version."""
+    entry = cpp_runtime_entry(manifest)
+    if not entry.get("url") and not entry.get("sha256"):
+        return _carry_this_machines(into, str(entry.get("version")), machine)
+    pin = cpp_runtime_pin(manifest)
+    archive = cache / str(pin["archive"])
+    if not archive.is_file():
+        raise ReleaseFailed(
+            f"the pinned C++ runtime {archive.name} is not in {cache}. Run scripts/fetch_vendor.py."
+        )
+    if (got := _sha256(archive)) != pin["sha256"]:
+        raise ReleaseFailed(
+            f"{archive.name} is not the pinned C++ runtime: its SHA-256 is {got}, the pin's is "
+            f"{pin['sha256']}. Nothing was carried."
+        )
+    staging = into.with_name(into.name + ".cpp-runtime")
+    shutil.rmtree(staging, ignore_errors=True)
+    try:
+        staging.mkdir(parents=True)
+        with zipfile.ZipFile(archive) as bundle:
+            for name, member in _members(bundle, str(pin["folder"])).items():
+                (staging / name).write_bytes(bundle.read(member))
+        if (version := whole_cpp_runtime(staging)) != pin["version"]:
+            raise ReleaseFailed(
+                f"{archive.name} holds C++ runtime {version or 'of more than one release'}, "
+                f"not the pinned {pin['version']}. Nothing was carried."
+            )
+        names = sorted(one.name for one in staging.iterdir())
+        for name in names:
+            shutil.copyfile(staging / name, into / name)
+    finally:
+        shutil.rmtree(staging, ignore_errors=True)
+    print(f"  C++ runtime  {version} from {archive.name}, {len(names)} files carried")
+    return str(version)
 
 
 def linker_version(path: Path) -> tuple[int, int] | None:
@@ -113,10 +210,17 @@ def linker_version(path: Path) -> tuple[int, int] | None:
 
 def newest_linked(folder: Path) -> tuple[tuple[int, int], Path] | None:
     """The newest toolset any bundled binary was linked with; an older linker cannot raise it."""
-    linked = [
-        (linker_version(one), one)
-        for one in folder.rglob("*")
-        if one.suffix.lower() in (".pyd", ".dll")
-    ]
+    return newest_of(folder.rglob("*"))
+
+
+def newest_of(paths: Iterable[Path]) -> tuple[tuple[int, int], Path] | None:
+    """The newest toolset any of these binaries was linked with."""
+    linked = [(linker_version(one), one) for one in paths if one.suffix.lower() in (".pyd", ".dll")]
     found = [(version, one) for version, one in linked if version is not None]
     return max(found) if found else None
+
+
+def linked_newer_than(paths: Iterable[Path], runtime: str) -> tuple[tuple[int, int], Path] | None:
+    """The newest toolset any of these binaries was linked with, where it is newer than `runtime`."""
+    newest = newest_of(paths)
+    return newest if newest is not None and _parts(runtime)[:2] < newest[0] else None

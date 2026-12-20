@@ -37,7 +37,6 @@ from sift.kernel.sorting import sort_key
 from sift.kernel.vocabulary import (
     LEDGER_QUEUE,
     VIA_ARCHIVE,
-    VIA_FOLDER,
     VIA_STASH_LIBRARY,
     Subject,
 )
@@ -118,7 +117,7 @@ VALUES (?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 RETURNING *
 """
 
-# Names are not unique: two shoots can both be called "beach".
+# Names are not unique: two sets can both be called "beach".
 _RENAME = "UPDATE photo_sets SET name = ?, name_sort = ? WHERE id = ? RETURNING *"
 _SET_NOTES = "UPDATE photo_sets SET notes = ? WHERE id = ? RETURNING *"
 # The moment is written with the file, always: one write, both columns, or neither.
@@ -195,6 +194,7 @@ def _with_kept(payload: str | None) -> str:
 # Correlated, not grouped: a set whose files have all gone has no row to group yet must answer.
 _UNDER_FLOOR = (
     "SELECT ps.id AS id FROM photo_sets ps WHERE ps.origin != 'manual'"
+    " AND ps.created_by_kind IS NOT 'user'"
     " AND (SELECT COUNT(*) FROM photo_set_items psi WHERE psi.photo_set_id = ps.id) < ?"
     " ORDER BY ps.id"
 )
@@ -215,9 +215,6 @@ ON CONFLICT(photo_set_id, asset_id) DO NOTHING
 """
 _REMOVE_ITEM = "DELETE FROM photo_set_items WHERE photo_set_id = ? AND asset_id = ?"
 _SET_POSITION = "UPDATE photo_set_items SET position = ? WHERE photo_set_id = ? AND asset_id = ?"
-
-#: What makes a second pass over a folder idempotent.
-_BY_FOLDER = "SELECT * FROM photo_sets WHERE folder_id = ? LIMIT 1"
 
 # Library and path together: two libraries can hold the same archive path.
 _BY_ARCHIVE = """
@@ -257,9 +254,6 @@ HAVING shared = ? AND shared * 2 > held
 """
 
 #: Guarded on still being an orphan, so a racing pass cannot move a set just tied.
-_TIE_TO_FOLDER = (
-    "UPDATE photo_sets SET folder_id = ? WHERE id = ? AND folder_id IS NULL RETURNING *"
-)
 _TIE_TO_ARCHIVE = (
     "UPDATE photo_sets SET archive_root_id = ?, archive_rel_path = ?"
     " WHERE id = ? AND archive_root_id IS NULL RETURNING *"
@@ -280,7 +274,9 @@ class PhotoSetService(OpinionsMixin):
         archive_rel_path: str | None = None,
         by_user: str | None = None,
     ) -> PhotoSet:
-        """A new, empty set; the database refuses a second set over the same folder or archive."""
+        """A new, empty set; the database refuses a second set over the same folder or archive.
+        `by_user` is the person who asked for it, whatever it was created from."""
+        by_hand = origin == "manual" or by_user is not None
         async with telling(self._db, EVERY_ADMIN, About.LIBRARY) as connection:
             rows = list(
                 await connection.execute_fetchall(
@@ -295,10 +291,10 @@ class PhotoSetService(OpinionsMixin):
                         archive_root_id,
                         archive_rel_path,
                         self._now(),
-                        # See `_INSERT`: the origin is the answer, so nothing else is asked.
-                        "user" if origin == "manual" else "sift",
-                        None if origin == "manual" else origin,
-                        by_user if origin == "manual" else None,
+                        # See `_INSERT`: the origin answers which pass, a person's press who.
+                        "user" if by_hand else "sift",
+                        None if by_hand else origin,
+                        by_user if by_hand else None,
                     ),
                 )
             )
@@ -715,24 +711,6 @@ class PhotoSetService(OpinionsMixin):
         )
         return removed, await bump_stamps_for_object(connection, ObjectType.PHOTO_SET, photo_set_id)
 
-    async def from_folder(
-        self, folder_id: str, name: str, asset_ids: Sequence[str]
-    ) -> tuple[PhotoSet, int]:
-        """Make or fill in the set over one folder's pictures, handed in scoped and ordered."""
-        existing = await self._db.fetch_one(_BY_FOLDER, (folder_id,))
-        photo_set = (
-            photo_set_from_row(existing)
-            if existing
-            else await self._tie_orphan("folder", asset_ids, _TIE_TO_FOLDER, (folder_id,))
-            or await self._tie_orphan(VIA_STASH_LIBRARY, asset_ids, _TIE_TO_FOLDER, (folder_id,))
-            or await self._made_once(
-                lambda: self.create(name, origin="folder", folder_id=folder_id),
-                _BY_FOLDER,
-                (folder_id,),
-            )
-        )
-        return await self._fill(photo_set, asset_ids, via=VIA_FOLDER)
-
     async def from_archive(
         self, root_id: str, rel_path: str, name: str, asset_ids: Sequence[str]
     ) -> tuple[PhotoSet, int]:
@@ -797,7 +775,7 @@ class PhotoSetService(OpinionsMixin):
     async def _fill(
         self, photo_set: PhotoSet, asset_ids: Sequence[str], *, via: str
     ) -> tuple[PhotoSet, int]:
-        """Put the pictures in and give a coverless set its first one, for both derived rules."""
+        """Put the pictures in and give a coverless set its first one, for the archive rule."""
         added = await self.add(photo_set.id, list(asset_ids), actor=Actor.sift(via))
         if added and photo_set.cover_asset_id is None and asset_ids:
             # Only when there is no cover: a chosen one is a decision and this is a default.

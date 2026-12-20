@@ -266,3 +266,13 @@ export function countryName(code: unknown): string {
 		.toUpperCase();
 	return COUNTRIES[held] ?? held;
 }
+
+/** Every code whose name holds `text`, or which is `text`, ignoring case: what a box sends. */
+export function countriesMatching(text: string): string[] {
+	const needle = text.trim().toLocaleLowerCase();
+	if (needle === '') return [];
+	return COUNTRY_CODES.filter(
+		(code) =>
+			code.toLocaleLowerCase() === needle || COUNTRIES[code].toLocaleLowerCase().includes(needle)
+	);
+}

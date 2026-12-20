@@ -65,7 +65,7 @@ ATTRIBUTE_MOST_PAGE = 2000
 
 
 def _silent_sentence(name: str, place: str, files: int) -> str:
-    """The line a folder filed without asking reads as: "Added 240 files in the folder Shoots to
+    """The line a folder filed without asking reads as: "Added 240 files in the folder Beach to
     Neve Alder". The words of the "Added without asking" tab it is listed under ("Sift added their
     files to that person"), and the folder said by its path, as every line names a folder. No full
     stop, like every line in a History pane."""
@@ -140,6 +140,16 @@ class PassReads:
     refused: Collection[tuple[str, str]]
 
 
+def _is_the_ancestors_name(
+    prefix: str, folder: FolderNode, claim_folder_id: str, reading: Reading, reads: PassReads
+) -> bool:
+    """Whether a repeated first field is the name the reading finds on an ancestor folder."""
+    if claim_folder_id == folder.id or not reading.name:
+        return False
+    names = {reading.name, *people_in(reading.name, known=reads.known)}
+    return fold(prefix) in {fold(name) for name in names}
+
+
 class FolderRuleMixin(SuggestionBase):
     """Reads one folder at a time and turns what it claims into a question or a write."""
 
@@ -176,17 +186,16 @@ class FolderRuleMixin(SuggestionBase):
         written = await self._carry_answers(folder.id, claim_folder[0], assets, reads)
 
         faces = await self._faces.faces_in(claim_folder[0]) if reads.looking else FolderFaces()
-        already = await self._store.claims_for(claim_folder[0])
-        claimed = {claim.name_key for claim in already}
+        claimed, own = await self._claimed_by(claim_folder[0], folder.id)
 
         proposed = await self._propose_for_answered(claim_folder[0], faces, reads, cards)
 
         # The Site shape next, because it is a fact about the FILENAMES and it decides what the
-        # folder name is allowed to mean.
+        # folder name is allowed to mean. A person's name an ancestor is read as is never a Site.
         prefix = repeated_prefix(filenames)
-        if prefix:
+        if prefix and not _is_the_ancestors_name(prefix, folder, claim_folder[0], reading, reads):
             return written + await self._file_site(
-                folder, prefix, filenames, claimed, reads.rejected, made[folder.id]
+                folder, prefix, filenames, own, reads.rejected, made[folder.id]
             )
 
         # And a folder named for ONE USERNAME on one site: `harlowquin (RedGifs)`, read before the
@@ -194,7 +203,7 @@ class FolderRuleMixin(SuggestionBase):
         mirror = mirror_in_folder(folder.name, sites=reads.sites)
         if mirror is not None:
             return written + await self._claim_username(
-                folder, mirror, claimed, reads.rejected, made[folder.id]
+                folder, mirror, own, reads.rejected, made[folder.id]
             )
 
         names = people_in(reading.name, known=reads.known) if reading.name else []
@@ -223,6 +232,14 @@ class FolderRuleMixin(SuggestionBase):
             made=made[claim_folder[0]],
             place=claim_folder[1],
         )
+
+    async def _claimed_by(self, claim_folder_id: str, folder_id: str) -> tuple[set[str], set[str]]:
+        """The keys already claimed on the claiming folder, then on this one, where the Site and
+        Username claims are written: each writer checks the folder it writes to."""
+        claimed = {claim.name_key for claim in await self._store.claims_for(claim_folder_id)}
+        if claim_folder_id == folder_id:
+            return claimed, claimed
+        return claimed, {claim.name_key for claim in await self._store.claims_for(folder_id)}
 
     async def _carry_answers(
         self, own_id: str, folder_id: str, assets: list[str], reads: PassReads

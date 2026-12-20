@@ -1,13 +1,17 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Which download tools this Sift runs, their versions, and whether yt-dlp is behind.
 
-Versions are asked once per process; the release feed only when a person presses check."""
+Versions are asked once per set of tool files and kept across restarts; the release feed only
+when a person presses check."""
 
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
+import os
 import re
+import shutil
 from dataclasses import dataclass
 from typing import Annotated, Literal
 
@@ -17,13 +21,14 @@ from pydantic import ConfigDict
 
 from sift.kernel import chromaprint
 from sift.kernel.access import Viewer
-from sift.kernel.config import get_settings, vendored_tool
+from sift.kernel.config import Settings, get_settings, vendored_tool
 from sift.kernel.http import read_capped
 from sift.kernel.log import get_logger
 from sift.kernel.subprocess import SubprocessError, run
+from sift.kernel.system_proxy import SIGN_IN, ProxyTrouble, TroubleReason, trouble_of
 from sift.kernel.wire import Wire
 from sift.slices.auth import csrf_protect, require_admin
-from sift.slices.download.sources.net import guarded_session
+from sift.slices.download.sources.net import feed_session
 from sift.slices.download.sources.tuning import GALLERYDL_BINARY, JS_RUNTIME, YTDLP_BINARY
 
 log = get_logger(__name__)
@@ -83,6 +88,8 @@ class DownloadToolRelease(Wire):
     latest: str | None
     #: False whenever either version is unknown.
     newer: bool
+    #: Why the list was not read, where the system's proxy is what failed.
+    problem: TroubleReason | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -180,6 +187,64 @@ async def _measure() -> DownloadTools:
     )
 
 
+#: The answer kept in the cache folder, with the size and time of each tool file it was read from.
+KEPT_FILE = "download-tools.json"
+
+#: Each tool as (path, size, modified time); a missing one has no size.
+_Signature = list[list[str | int | None]]
+
+
+def _signature(settings: Settings) -> _Signature:
+    """Each tool's file as it is now, so a kept answer is used only for the files that gave it."""
+    found: _Signature = []
+    for name in (settings.ffmpeg_path, YTDLP_BINARY, GALLERYDL_BINARY, vendored_tool("qjs")):
+        path = shutil.which(name) or name
+        try:
+            stat = os.stat(path)
+        except OSError:
+            found.append([name, None, None])
+        else:
+            found.append([path, stat.st_size, stat.st_mtime_ns])
+    return found
+
+
+def _read_kept(settings: Settings) -> tuple[_Signature, DownloadTools | None]:
+    """The tools' signature now, and the kept answer when it was read from those same files."""
+    signature = _signature(settings)
+    try:
+        kept = json.loads((settings.cache_dir / KEPT_FILE).read_text("utf-8"))
+        if kept["signature"] == signature:
+            return signature, DownloadTools.model_validate(kept["tools"])
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    return signature, None
+
+
+def _keep(settings: Settings, signature: _Signature, answer: DownloadTools) -> None:
+    """Keep an answer every tool gave; one that did not answer is asked again at the next start."""
+    if any(tool.version is None for tool in answer.tools):
+        return
+    target = settings.cache_dir / KEPT_FILE
+    written = {"signature": signature, "tools": answer.model_dump(mode="json")}
+    with contextlib.suppress(OSError):
+        target.parent.mkdir(parents=True, exist_ok=True)
+        part = target.with_suffix(".part")
+        part.write_text(json.dumps(written), "utf-8")
+        # Sift's own file in its cache folder, never a file somebody put there.
+        os.replace(part, target)  # nosemgrep: sift-no-file-removal-outside-delete-trash
+
+
+async def _kept_or_measured() -> DownloadTools:
+    """The answer kept from the same tool files, else every tool asked and the answer kept."""
+    settings = get_settings()
+    signature, kept = await asyncio.to_thread(_read_kept, settings)
+    if kept is not None:
+        return kept
+    answer = await _measure()
+    await asyncio.to_thread(_keep, settings, signature, answer)
+    return answer
+
+
 class _Measured:
     """The one answer, per process. A lock so two screens opening together launch the tools once."""
 
@@ -190,7 +255,7 @@ class _Measured:
     async def get(self) -> DownloadTools:
         async with self._lock:
             if self._answer is None:
-                self._answer = await _measure()
+                self._answer = await _kept_or_measured()
             return self._answer
 
     def forget(self) -> None:
@@ -218,23 +283,31 @@ def is_newer(latest: str | None, running: str | None) -> bool:
 
 
 async def fetch_latest_ytdlp() -> str | None:
-    """The newest yt-dlp the publisher lists over the guarded session, or None."""
+    """The newest yt-dlp the publisher lists over the guarded session, or None. Raises
+    ProxyTrouble when the system's proxy is what failed."""
     try:
         async with (
-            # Sift's own feed, not a Site: the machine's own address on purpose.
-            guarded_session(proxy=None) as session,
+            # Sift's own feed, not a Site: the machine's own address, or the system's proxy.
+            feed_session("tools_feed", YTDLP_RELEASE_FEED) as session,
             session.get(
                 YTDLP_RELEASE_FEED,
                 timeout=aiohttp.ClientTimeout(total=FEED_TIMEOUT_SECONDS),
                 headers={"Accept": "application/json"},
             ) as response,
         ):
+            if response.status == SIGN_IN:
+                raise ProxyTrouble("proxy_sign_in")
             if response.status != 200:
                 return None
             body = await read_capped(response.content, MAX_FEED_BYTES)
         tag = json.loads(body).get("tag_name")
-    except Exception:
-        log.info("download.tools.check_failed")
+    except Exception as exc:
+        trouble = trouble_of(exc)
+        log.info(
+            "download.tools.check_failed", proxy=trouble.reason if trouble is not None else None
+        )
+        if trouble is not None:
+            raise trouble from exc
         return None
     return tag.strip() if isinstance(tag, str) and tag.strip() else None
 
@@ -256,7 +329,12 @@ async def check_latest(
     """Whether a tool has a newer release; pressed by a person, never run on its own."""
     del viewer
     running = next(tool.version for tool in (await MEASURED.get()).tools if tool.key == asked.tool)
-    latest = await fetch_latest_ytdlp()
+    try:
+        latest = await fetch_latest_ytdlp()
+    except ProxyTrouble as trouble:
+        return DownloadToolRelease(
+            key=asked.tool, running=running, latest=None, newer=False, problem=trouble.reason
+        )
     return DownloadToolRelease(
         key=asked.tool, running=running, latest=latest, newer=is_newer(latest, running)
     )

@@ -99,6 +99,18 @@ describe('the manifest', () => {
 		expect(pillOf('crossing', group({ done: 3, to_take: 308 })).word).toBe('3 of 308');
 	});
 
+	it.each([
+		['offered', 'queued', 'Queued'],
+		['taking', 'queued', 'Queued'],
+		['waiting', 'queued', 'Queued'],
+		['landed', 'done', 'Done'],
+		['sent', 'done', 'Done'],
+		['skipped', 'skipped', 'Skipped'],
+		['held', 'canceled', 'Already in library']
+	] as const)('says %s in the status words every screen uses', (state, tone, word) => {
+		expect(pillOf(state, group())).toEqual({ tone, word });
+	});
+
 	it('splits the held row by its two reasons', () => {
 		expect(heldWords(32, 171)).toBe(
 			"You already have 32 of these, the very same files, so they aren't sent. 171 look like files you have: unticked, and you can tick any to take it anyway."

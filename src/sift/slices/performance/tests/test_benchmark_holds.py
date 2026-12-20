@@ -193,7 +193,7 @@ async def test_work_a_benchmark_holds_back_is_paused_says_so_and_its_wait_is_not
         await tick()
         summary = await job_queue.work_summary()
         work = {WORK: KindOfWork(done=12, outstanding=summary.run[WORK].outstanding, failed=0)}
-        families, _, _ = await activity._families_and_holds(
+        families, _ = await activity._families_and_holds(
             job_queue, work, None, pool, summary.states, Ahead()
         )
         assert families[Family.GENERATE.value].reason == activity.PAUSED_FOR_THE_BENCHMARK

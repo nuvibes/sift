@@ -36,6 +36,11 @@
 ; The same file name the application checks (`DATABASE_FILENAME` in desktop/src).
 !define SIFT_DATABASE "data\sift.sqlite3"
 
+; Both rule names the app has written. The check runs as the person; only the removal is elevated,
+; passed encoded as the app passes its own. `$$` is a dollar sign to PowerShell.
+!define SIFT_RULE_NAMES "'Sift','Sift tunnel'"
+!define SIFT_RULES_GONE "if (-not (Get-NetFirewallRule -DisplayName ${SIFT_RULE_NAMES} -ErrorAction SilentlyContinue)) { exit 0 }; $$c = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes('Remove-NetFirewallRule -DisplayName ''Sift'',''Sift tunnel'' -ErrorAction SilentlyContinue')); try { $$p = Start-Process powershell.exe -Verb RunAs -WindowStyle Hidden -Wait -PassThru -ErrorAction Stop -ArgumentList '-NoProfile','-NonInteractive','-EncodedCommand',$$c; exit $$p.ExitCode } catch { exit 5 }"
+
 ; All six are the uninstaller's, and they are declared only in its pass for the same reason the
 ; function below is defined only there: NSIS refuses to compile a script holding a variable nothing
 ; references, and electron-builder builds the installer from this same file.
@@ -342,5 +347,10 @@ FunctionEnd
     ; listing a Sift that no longer exists. An update keeps it (see `isUpdated` above).
     DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "Sift"
     DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run" "Sift"
+    ; The firewall rules the app's elevated step writes (desktop/src/firewall.ts). Removing one
+    ; takes Windows' administrator prompt, so it is raised only while one of them is there.
+    nsExec::ExecToStack `powershell.exe -NoProfile -NonInteractive -Command "${SIFT_RULES_GONE}"`
+    Pop $0
+    Pop $1
   ${endIf}
 !macroend

@@ -147,7 +147,7 @@ export function notTakenWords(receipt: SwapReceipt): string[] {
 		(one) => `${groupName(one)} (${one.files.toLocaleString()}) skipped`
 	);
 	if (receipt.refused > 0) said.push(`${receipt.refused.toLocaleString()} refused on import`);
-	if (receipt.held > 0) said.push(`${receipt.held.toLocaleString()} already here`);
+	if (receipt.held > 0) said.push(`${receipt.held.toLocaleString()} already in library`);
 	if (receipt.not_kept > 0) {
 		said.push(
 			`${filesSaid(receipt.not_kept)} received and not kept, because the swap ended before ${receipt.not_kept === 1 ? 'it was' : 'they were'} added`
@@ -168,16 +168,25 @@ function madeWords(people: number, sites: number): string | null {
 	return made.length ? made.join(' and ') : null;
 }
 
+/** Said once the Undo is pressed, and on the card while it runs: it is a task on Activity. */
+export function undoingWords(receipt: SwapReceipt): string {
+	return `Undoing this ${receipt.two_way ? 'exchange' : 'swap'}. Open Activity to follow it.`;
+}
+
 /** What the Undo took away, said on the card after it, with what it left and why. */
 export function undoneWords(undo: ReceiptUndo): string {
-	const disk = undo.from_disk ? ' and deleted from disk' : '. They stay on disk';
+	const disk = undo.from_disk ? ' and deleted from disk' : ', and they stay on disk';
+	const inUse = undo.in_use > 0 ? ` ${counted(undo.in_use)} still in use: Undo again later.` : '';
+	return `Undone: ${filesSaid(undo.files)} removed from the library${disk}.${inUse}`;
+}
+
+/** What else an undo left or took, for the fold under its line: what was kept, what went too. */
+export function undoneMore(undo: ReceiptUndo): string {
 	const made = madeWords(undo.people, undo.sites);
 	const also = made ? ` ${made} the swap created went with them.` : '';
 	const kept = undo.kept > 0 ? ` ${counted(undo.kept)} kept: already in the library.` : '';
-	const inUse = undo.in_use > 0 ? ` ${counted(undo.in_use)} still in use: Undo again later.` : '';
-	const changed = undo.changed;
-	const edited = changed > 0 ? ` ${counted(changed)} kept: changed since they came.` : '';
-	return `Undone: ${filesSaid(undo.files)} removed from the library${disk}.${kept}${edited}${inUse}${also}`;
+	const edited = undo.changed > 0 ? ` ${counted(undo.changed)} kept: changed since they came.` : '';
+	return `${kept}${edited}${also}`.trim();
 }
 
 /** The question the Undo asks first, naming the count and where the files go. */
@@ -191,7 +200,7 @@ export function undoQuestion(receipt: SwapReceipt): { title: string; consequence
 		: `${one ? 'It stays' : 'They stay'} on disk, outside the ${noun}'s own folder.`;
 	return {
 		title: `Undo this ${noun}?`,
-		consequence: `${filesSaid(count)} ${one ? 'is' : 'are'} removed from the library, with the People and Sites the ${noun} created that nothing else uses. ${disk} This can't be undone.`
+		consequence: `${filesSaid(count)} ${one ? 'is' : 'are'} removed from the library, with the People and Sites the ${noun} created that nothing else uses, and this can't be undone. ${disk}`
 	};
 }
 

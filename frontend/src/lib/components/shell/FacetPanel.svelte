@@ -1,6 +1,9 @@
 <script lang="ts">
-	import { untrack, type Snippet } from 'svelte';
+	import { onMount, untrack, type Snippet } from 'svelte';
+	import { recallInterfaceState } from '$lib/shell/interface-state.svelte';
+	import { filterPins } from './filter-pins';
 	import BarPanel from '$lib/components/common/BarPanel.svelte';
+	import { FIRST_FEW } from '$lib/components/common/first-few';
 	/* What the files on screen are made of, in columns with counts; it pushes the grid down, and a
 	 * click filters immediately. Every count is the server's. */
 	import { goto } from '$app/navigation';
@@ -11,7 +14,7 @@
 	import Icon from '$lib/components/Icon.svelte';
 	import Scroller from '$lib/components/common/Scroller.svelte';
 	import { quoted } from '$lib/search/search.svelte';
-	import { counted, filesSaid } from '$lib/entity/entity-counts';
+	import { counted } from '$lib/entity/entity-counts';
 	import { arrivals, libraryChanges } from '$lib/library/changes.svelte';
 	import {
 		facetIcon,
@@ -37,6 +40,8 @@
 	import { stage } from './stage.svelte';
 	import type { Pointing } from './screen-bar.svelte';
 	import { PRESENCE_COLUMNS } from './filter-bar.svelte';
+	import { cardsSaid, greyedOn } from './filter-types';
+	import { session } from '$lib/shell/session.svelte';
 
 	interface Props {
 		/** Which noun is on the wall, deciding the columns; files unless said otherwise. */
@@ -86,7 +91,7 @@
 	/** What a span column says in place of a list: the count it filters, or nothing yet. */
 	function matching(count: number | undefined): string {
 		if (count === undefined) return 'Counting\u2026';
-		return filesSaid(count);
+		return cardsSaid(subject, count);
 	}
 
 	/** A span the panel draws itself rather than a set the server counts. */
@@ -198,8 +203,6 @@
 		facetCounts.ask(question);
 	});
 
-	/* How many values a column shows before "view more", per column. */
-	const FIRST = 5;
 	let expanded = $state<Record<string, boolean>>({});
 	let narrowing = $state<Record<string, string>>({});
 
@@ -300,11 +303,11 @@
 
 	function shown(facet: string): Value[] {
 		const kept = narrowed(facet);
-		return expanded[facet] ? kept : kept.slice(0, FIRST);
+		return expanded[facet] ? kept : kept.slice(0, FIRST_FEW);
 	}
 
 	function hiddenCount(facet: string): number {
-		return Math.max(0, narrowed(facet).length - FIRST);
+		return Math.max(0, narrowed(facet).length - FIRST_FEW);
 	}
 
 	/** A box past the cut, so a column offering "View N more" always has one. */
@@ -312,7 +315,7 @@
 		// A box the server answers finds values the list does not hold, however short the list.
 		if (searchedOnTheServer(subject, facet)) return true;
 		// A ladder too: it is cut like the rest, so it gets the same way through.
-		return (counts[facet] ?? []).length - heads(facet).length > FIRST;
+		return (counts[facet] ?? []).length - heads(facet).length > FIRST_FEW;
 	}
 
 	/** "Has" and "No" on a named-thing column: above its values, outside the cut and the box. */
@@ -335,11 +338,32 @@
 	}
 
 	/* Alphabetical, unlike the columns, so a list being read is guessable. */
-	const options = $derived(
-		OFFERED.map((one) => ({ value: one.key, label: one.label })).sort((a, b) =>
-			a.label.localeCompare(b.label)
-		)
-	);
+	/* The User's pinned filter types first, in the order pinned; the rest by name. */
+	const pins = $derived(filterPins(subject));
+
+	/* Every filter this wall does not offer, under the rest, greyed with why (`filter-types`). */
+	const GREYED_AT = 'greyed:';
+	const greyed = $derived(greyedOn(subject, { isAdmin: session.isAdmin, fixed }));
+	const options = $derived([
+		...pins.order(
+			OFFERED.map((one) => ({ value: one.key, label: one.label })).sort((a, b) =>
+				a.label.localeCompare(b.label)
+			)
+		),
+		...greyed.map((one) => ({
+			value: `${GREYED_AT}${one.type}`,
+			label: one.label,
+			note: one.why,
+			unavailable: true
+		}))
+	]);
+
+	/** A chooser row's mark: a column's own, or a greyed type's. */
+	function markOf(value: string) {
+		if (!value.startsWith(GREYED_AT)) return facetIcon(value, subject);
+		return greyed.find((one) => `${GREYED_AT}${one.type}` === value)?.icon;
+	}
+	onMount(() => void recallInterfaceState());
 
 	/** Which of the three a row is in, so it reads as chosen, refused, or merely clickable. */
 	function picked(facet: string, value: string): CheckState {
@@ -408,12 +432,13 @@
 					value={facet}
 					{options}
 					label="What this column shows"
+					{pins}
 					portalTo={stage.whatFillsTheWindow}
 					onValueChange={(next) => swap(at, next)}
 				>
 					<!-- The dimension's mark, in the chooser and the heading, taking no width. -->
 					{#snippet preview(option)}
-						{@const mark = facetIcon(option.value, subject)}
+						{@const mark = markOf(option.value)}
 						<!-- Every heading's mark in the ordinary ink: a heading found nothing on its own. -->
 						{#if mark}
 							<Icon name={mark} size={16} />

@@ -11,6 +11,7 @@ import { sayAgo } from '$lib/shell/when';
 import type { Column } from '$lib/components/common/DataRows.svelte';
 import { LABELS, type BadgeState } from '$lib/components/common/Badge.svelte';
 import { COPY } from './JobsScreen.search';
+import { counted as grouped, filesSaid } from '$lib/entity/entity-counts';
 
 /* ONE ROW PER FAMILY, and what the row says about the work folded under it. */
 
@@ -23,11 +24,12 @@ export type RunPress = components['schemas']['RunPress'];
 /** THE NOW TAB'S COLUMNS, declared once and read by both of its lists: the passes and
  * housekeeping above, and the queue below. */
 export const ACTIVITY_COLUMNS: readonly Column[] = [
-	{ id: 'name', width: 'minmax(0, 1.6fr)' },
-	{ id: 'status', label: COPY.columns.status, width: 'minmax(17rem, 2.2fr)' },
-	{ id: 'left', label: COPY.columns.left, width: 'minmax(11rem, 2.4fr)' },
+	{ id: 'name', label: COPY.columns.task, width: 'minmax(0, 1.6fr)' },
+	// Progress is the bar and its count, one heading over both.
 	{ id: 'bar', label: COPY.columns.progress, width: 'minmax(0, 1fr)' },
-	{ id: 'count', label: COPY.columns.done, width: 'minmax(0, 1.4fr)', align: 'end' }
+	{ id: 'count', width: 'minmax(0, 1.4fr)' },
+	{ id: 'left', label: COPY.columns.left, width: 'minmax(11rem, 2.4fr)' },
+	{ id: 'status', label: COPY.columns.status, width: 'minmax(17rem, 2.2fr)' }
 ];
 
 /** How wide a row's actions are ("Run now" and two glyph buttons, or two glyph buttons and the
@@ -97,7 +99,7 @@ function stepsToFinish(page: JobsPage | null, folded: boolean): string | null {
 		TO_FINISH.reduce((total, state) => total + (by[state] ?? 0), 0);
 	const [tasks, rows] = [sum(page.tallies ?? {}), sum(page.counts)];
 	if (rows <= tasks) return null;
-	return pile(rows, tasks, tasks === 1 ? 'task still to finish' : 'tasks still to finish');
+	return pile(rows, tasks, tasks === 1 ? 'run still to finish' : 'runs still to finish');
 }
 
 /** Said over the Task Queue whether it is open or shut: the steps still to finish, and how many
@@ -205,11 +207,10 @@ function taskOf(declared: { task: string | null }): string | null {
  * never a third answer. */
 export const NOT_ENOUGH = CALCULATING_FIRST_FILES;
 
-/** And what it says while nothing is waiting at all. */
-export const NOTHING_WAITING = 'Nothing waiting';
+/** What a pass with nothing to do says, as the server says it (`activity_families.UP_TO_DATE`). */
+export const UP_TO_DATE = 'Up to date';
 
-/* A time-left window stands alone in its column, beside "Nothing waiting": so it opens with a
-   capital, as a cell does. */
+/* A time-left window stands alone in its column: so it opens with a capital, as a cell does. */
 function standsAlone(window: string): string {
 	return window.charAt(0).toUpperCase() + window.slice(1);
 }
@@ -371,8 +372,8 @@ function doneOf(
 	finished: number,
 	total: number
 ): string {
-	if (total > 0) return `${finished.toLocaleString()} of ${total.toLocaleString()}`;
-	return declared.time_unknown === COUNTING_THE_LIBRARY ? '' : NOTHING_WAITING;
+	if (total > 0) return `${grouped(finished)} of ${filesSaid(total)}`;
+	return declared.time_unknown === COUNTING_THE_LIBRARY ? '' : UP_TO_DATE;
 }
 
 /** A pass's products' left-out files, and the When of the task it runs as. */
@@ -406,18 +407,15 @@ function timeLeft(
 	if (!how.ready) return declared.problem ?? WAITING_FOR_RUNTIME;
 	// Work nothing queued or held has no time left, the Now column says what starts it; nor has
 	// under a minute of work.
-	const held = declared.reason && declared.reason !== NOTHING_WAITING;
+	const held = declared.reason && declared.reason !== UP_TO_DATE;
 	// Held with no time of its own (waiting behind another pass, or put off): the Status column
 	// says why, and nothing here counts down to it.
 	const timeless = held && !declared.time_unknown && !priced(declared);
 	const quiet = (how.outstanding === 0 && !held) || range === UNDER_A_MINUTE || timeless;
 	const unknown = declared.time_unknown === MEASURING ? range : declared.time_unknown;
-	// Files only a press starts are said in the Status column; nothing here counts down to it.
-	let when = how.idle
-		? how.forTask > 0
-			? ''
-			: NOTHING_WAITING
-		: (unknown ?? (quiet ? '' : range));
+	// Nothing to do, or files only a press starts: the Status column says which, and nothing here
+	// counts down to it.
+	let when = how.idle ? '' : (unknown ?? (quiet ? '' : range));
 	// What sets the pace is a line of the row's own (`Pass.pace`), never part of this cell.
 	if (declared.for_task)
 		when = when ? `${when.replace(/\.$/, '')}. ${declared.for_task}` : declared.for_task;
@@ -447,7 +445,7 @@ function partsOf(declared: NonNullable<JobsPage['families']>[string]): PassPart[
 	return counted.map((part) => {
 		const finished = Math.min(part.done, part.total);
 		const off = part.on === false;
-		const count = `${finished.toLocaleString()} of ${part.total.toLocaleString()}`;
+		const count = `${grouped(finished)} of ${filesSaid(part.total)}`;
 		return {
 			type: part.type,
 			off,
@@ -493,18 +491,16 @@ export function nowState(tone: PassTone): BadgeState {
 
 /** The word in the "Now" column. Switched off first, then whether it can run here at all. */
 function nowWord(declared: JobsPage['families'][string], how: How): string {
-	if (!how.on) return 'Turned off';
-	if (!how.ready) return "Can't run yet";
-	// The server's "Nothing waiting" is the time-left column's sentence; here it is the state it
-	// describes, so the two columns do not say one thing twice.
-	if (declared.reason && declared.reason !== NOTHING_WAITING)
-		return declared.reason.replace(/\.$/, '');
+	if (!how.on) return SUB_TASK_OFF;
+	// Why it can't run is the Time left column's sentence; the person must act, so it is Blocked.
+	if (!how.ready) return LABELS.blocked;
+	if (declared.reason && declared.reason !== UP_TO_DATE) return declared.reason.replace(/\.$/, '');
 	if (how.outstanding > 0) return inProgress(declared.running ?? 0);
 	if (how.failed > 0) return failedWord(how.failed);
-	if (how.idle && how.waiting === 0) return 'Up to date';
-	if (how.idle) return COPY.waiting(how.waiting, 'press') ?? 'Not started';
-	// Nothing queued: what waits, and what starts it ("48 waiting, runs as files arrive").
-	return COPY.waiting(how.waiting, how.when) ?? 'Not started';
+	if (how.idle && how.waiting === 0) return UP_TO_DATE;
+	if (how.idle) return COPY.waiting(how.waiting, 'press') ?? LABELS.queued;
+	// Nothing under way: what is queued, and by its When what starts it.
+	return COPY.waiting(how.waiting, how.when) ?? LABELS.queued;
 }
 
 function nowTone(how: How & { reason: string | null }): PassTone {
@@ -513,11 +509,11 @@ function nowTone(how: How & { reason: string | null }): PassTone {
 	/* Work that is held (for quiet hours, or the night window) is outstanding and not running,
 	   and the word beside it says so; the running colour under "Waiting for quiet hours" would
 	   say the opposite of its own word. */
-	if (how.outstanding > 0 && how.reason && how.reason !== NOTHING_WAITING) return 'warn';
+	if (how.outstanding > 0 && how.reason && how.reason !== UP_TO_DATE) return 'warn';
 	if (how.outstanding > 0) return 'accent';
 	if (how.failed > 0) return 'warn';
 	if (how.idle) return how.waiting === 0 ? 'good' : 'plain';
-	return how.reason && how.reason !== NOTHING_WAITING ? 'warn' : 'plain';
+	return how.reason && how.reason !== UP_TO_DATE ? 'warn' : 'plain';
 }
 
 /* ---------------------------------------------------------------------------------------------
@@ -553,12 +549,12 @@ export function chores(page: JobsPage | null, now: number): ChoreView[] {
 					: held
 						? held.replace(/\.$/, '')
 						: one.outstanding > 0
-							? 'Waiting'
-							: 'Up to date',
+							? LABELS.queued
+							: UP_TO_DATE,
 			tone: running ? 'accent' : failed || held ? 'warn' : one.outstanding > 0 ? 'plain' : 'good',
 			/* Running and waiting on somebody (a swap, before the other side is there): the
 			   server's words for it, rather than a time that nothing is counting down. */
-			when: one.outstanding > 0 ? (running && one.reason ? one.reason : range) : NOTHING_WAITING,
+			when: one.outstanding > 0 ? (running && one.reason ? one.reason : range) : '',
 			last: lastRun(one, now),
 			why: one.last_state === 'failed' ? (one.last_error ?? null) : null,
 			task: taskOf(one)
@@ -567,15 +563,15 @@ export function chores(page: JobsPage | null, now: number): ChoreView[] {
 }
 
 function failedWord(failed: number): string {
-	return failed === 1 ? 'Failed once' : `Failed ${failed.toLocaleString()} times`;
+	return `${grouped(failed)} ${failed === 1 ? 'run' : 'runs'} failed`;
 }
 
 /** The last column: when this last ran and how it went, or that it never has. */
 function lastRun(one: JobsPage['housekeeping'][number], now: number): string {
 	if (one.last_started_at === null || one.last_started_at === undefined) return 'Never';
 	const when = sayAgo(one.last_started_at, now);
-	if (one.last_state === 'running') return `Started ${when}`;
-	if (one.last_state !== 'done') return standsAlone(`${when}, ${one.last_state ?? 'stopped'}`);
+	if (one.last_state === 'running') return `${LABELS.running}, started ${when}`;
+	if (one.last_state !== 'done') return standsAlone(`${when}, ${one.last_state ?? 'canceled'}`);
 	const took = one.last_seconds;
 	return standsAlone(
 		took === null || took === undefined ? when : `${when}, ${sayDuration(took) ?? ''}`.trim()

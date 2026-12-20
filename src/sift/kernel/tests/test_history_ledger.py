@@ -25,7 +25,7 @@ import pytest
 import sift.slices.download.schema
 import sift.slices.stash_boxes.schema
 import sift.slices.workbench.schema  # noqa: F401
-from sift.kernel.access import Effect, ObjectType, Repository
+from sift.kernel.access import Effect, ObjectType, Repository, Role
 from sift.kernel.access.history import Event, history_of_asset
 from sift.kernel.access.history_entity import history_of_site, history_of_tag
 from sift.kernel.access.history_person import history_of_person
@@ -33,7 +33,7 @@ from sift.kernel.db import Database
 from sift.kernel.ids import new_id
 from sift.kernel.ledger import Actor, Object, Reversal, record_event
 from sift.kernel.vocabulary import VIA_STASH, Subject
-from sift.testing.fixtures import Actors, World
+from sift.testing.fixtures import Actors, World, create_user
 
 pytestmark = pytest.mark.anyio
 
@@ -669,7 +669,7 @@ async def test_one_enrichment_press_is_one_line_that_names_every_field(
     lines = said(events)
 
     box = [one for one in events if one.kind == "enriched"]
-    assert [one.what for one in box] == ["FansDB filled in 10 details when you applied its answer"]
+    assert [one.what for one in box] == ["FansDB filled in 10 details by hand"]
     (group,) = box[0].detail
     assert group.words == "10 details"
     assert group.kind == "field"
@@ -1093,4 +1093,50 @@ async def test_a_removal_both_answers_named_by_another_name_names_both_boxes(
 
     assert removal_lines(await history_of_tag(temp_db, actors.admin, TAG)) == [
         "Sift removed it from solo.mp4 from FansDB's and StashDB's answers"
+    ]
+
+
+async def test_a_press_on_a_box_is_said_as_its_presser_to_every_other_viewer(
+    temp_db: Database, access: Repository, actors: Actors
+) -> None:
+    """Only the one who pressed is told "you": another admin reads their name, a guest reads
+    another user, and nobody is told a name they may not be."""
+    await make_person(temp_db)
+    await temp_db.execute(
+        "INSERT INTO stash_boxes (id, name, endpoint, created_at) VALUES (?, 'FansDB', ?, ?)",
+        (A_BOX_ID, "https://example.invalid/graphql", ADDED_AT),
+    )
+    await temp_db.execute(
+        "INSERT INTO person_stash_box_links (person_id, box_id, remote_id, payload, fetched_at)"
+        " VALUES (?, ?, 'remote', '{}', ?)",
+        (PERSON, A_BOX_ID, ADDED_AT + 10),
+    )
+    await event(
+        temp_db,
+        actor=Actor.user(actors.admin.id),
+        verb="enriched",
+        subject=Subject(kind="person", id=PERSON, name=SOMEBODY),
+        object=Object(kind="box", id=A_BOX_ID, name="FansDB"),
+        payload=json.dumps({"height": 1}),
+    )
+    other = await create_user(temp_db, Role.ADMIN)
+    pressed_by = await temp_db.fetch_one(
+        "SELECT username FROM users WHERE id = ?", (actors.admin.id,)
+    )
+    assert pressed_by is not None
+
+    async def told(viewer_id: str) -> list[str]:
+        viewer = await access.load_viewer(viewer_id)
+        assert viewer is not None
+        events = await history_of_person(temp_db, viewer, PERSON)
+        return [one.what for one in events if one.kind == "enriched"]
+
+    assert await told(actors.admin.id) == [
+        "FansDB filled in their height when you applied its answer"
+    ]
+    assert await told(other.id) == [
+        f"FansDB filled in their height when {pressed_by['username']} applied its answer"
+    ]
+    assert await told(actors.guest.id) == [
+        "FansDB filled in their height when another user applied its answer"
     ]

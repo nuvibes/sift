@@ -79,9 +79,9 @@ test("a song's card deletes it after asking", async ({ page }) => {
 	await expect(page.getByRole('listitem').filter({ hasText: GONE })).toHaveCount(0);
 });
 
-test('a song is shared, reported on and hidden like every other named thing', async ({ page }) => {
-	/* The grant and hide tables know a song, so its card offers Share, Visibility and Hide as a
-	   tag's does, beside the song's own Rename and Merge. */
+test('a song is shared and hidden like every other named thing', async ({ page }) => {
+	/* The grant and hide tables know a song, so its card offers Share and Hide as a tag's does,
+	   beside the song's own Rename and Merge. */
 	await page.goto('/songs');
 	await page.getByRole('listitem').filter({ hasText: KEPT }).click({ button: 'right' });
 	// Each row's words are its last line; the glyph before them is the icon font's own character.
@@ -93,7 +93,8 @@ test('a song is shared, reported on and hidden like every other named thing', as
 				.at(-1)
 				?.trim() ?? ''
 	);
-	for (const offered of ['Rename', 'Merge', 'Share', 'Visibility', 'Hide']) {
+	for (const offered of ['Rename', 'Merge', 'Share', 'Hide']) {
 		expect(rows).toContain(offered);
 	}
+	expect(rows).not.toContain('Visibility');
 });

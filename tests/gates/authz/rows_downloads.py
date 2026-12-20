@@ -25,6 +25,9 @@ ROWS: dict[tuple[str, str], Case] = {
     ("GET", "/api/downloads"): Case(Policy.ADMIN),
     ("GET", "/api/downloads/facets"): Case(Policy.ADMIN, query={"facet": "site"}),
     ("GET", "/api/downloads/glance"): Case(Policy.ADMIN),
+    ("GET", "/api/downloads/place"): Case(
+        Policy.ADMIN, query={"row": "01HX0000000000000000000009"}
+    ),
     ("POST", "/api/downloads/seen"): Case(Policy.ADMIN),
     ("POST", "/api/downloads/{download_id}/cancel"): Case(
         Policy.ADMIN, params={"download_id": "01HX0000000000000000000009"}

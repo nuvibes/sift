@@ -4,6 +4,7 @@ kernel."""
 
 from __future__ import annotations
 
+import json
 import time
 from collections.abc import Sequence
 from contextlib import AbstractAsyncContextManager
@@ -66,8 +67,11 @@ _SITE_NAMED = "SELECT id FROM sites WHERE name = ?"
 _PEOPLE_NAMES = "SELECT id, name FROM people"
 
 _SIGNATURES = "SELECT folder_id, signature FROM folder_passes"
-_WRITE_SIGNATURE = (
-    "INSERT INTO folder_passes (folder_id, signature, scanned_at) VALUES (?, ?, ?) "
+#: Every folder a pass read, as `[folder_id, signature]` pairs, in one statement.
+#: `WHERE true` keeps the upsert's ON from reading as a join's.
+_WRITE_SIGNATURES = (
+    "INSERT INTO folder_passes (folder_id, signature, scanned_at) "
+    "SELECT value ->> 0, value ->> 1, ? FROM json_each(?) WHERE true "
     "ON CONFLICT(folder_id) DO UPDATE SET signature = excluded.signature, "
     "scanned_at = excluded.scanned_at"
 )
@@ -92,7 +96,9 @@ _CLAIM_BY_ID = "SELECT * FROM folder_claims WHERE id = ?"
 _EVERY_PENDING_CLAIM = "SELECT * FROM folder_claims WHERE state = 'pending'"
 
 # Pending only: an answered claim is somebody's word.
-_RETIRE_CLAIM = "DELETE FROM folder_claims WHERE id = ? AND state = 'pending'"
+_RETIRE_CLAIMS = (
+    "DELETE FROM folder_claims WHERE state = 'pending' AND id IN (SELECT value FROM json_each(?))"
+)
 _PENDING_CLAIMS = "SELECT * FROM folder_claims WHERE state = 'pending' ORDER BY id LIMIT ? OFFSET ?"
 _SETTLE_CLAIM = "UPDATE folder_claims SET state = ?, decided_at = ? WHERE id = ? AND state = ?"
 
@@ -264,16 +270,15 @@ class Store:
     async def close_pass(
         self, *, retired: Sequence[str], signatures: Sequence[tuple[str, str]]
     ) -> int:
-        """Take back retired questions and record what was read, in one write; returns how many."""
+        """Take back retired questions and record what was read, in one write of two statements
+        whatever their number; returns how many."""
         now = self._now()
         async with self._db.write() as connection:
-            removed = 0
-            for claim_id in retired:
-                cursor = await connection.execute(_RETIRE_CLAIM, (claim_id,))
-                removed += int(cursor.rowcount or 0)
-            for folder_id, signature in signatures:
-                await connection.execute(_WRITE_SIGNATURE, (folder_id, signature, now))
-            return removed
+            cursor = await connection.execute(_RETIRE_CLAIMS, (json.dumps(list(retired)),))
+            await connection.execute(
+                _WRITE_SIGNATURES, (now, json.dumps([list(pair) for pair in signatures]))
+            )
+            return int(cursor.rowcount or 0)
 
     async def add_claim(
         self,

@@ -9,6 +9,14 @@ Theater plays several videos side by side, each cell drawing from a filter of it
 
 A wall holds up to four cells. Each cell plays one file after another from its filter, so a wall runs for as long as you leave it.
 
+## Start a wall
+
+With autoplay off, a wall you open with nothing chosen asks how to start. **Play some at random** fills every cell from the whole library. **Open a Saved Layout** is there once you have saved one.
+
+To play files you picked, select them on any wall of files and choose **Open in Theater**. The cells take the files in the order you picked them, and pictures stay out, because the Theater plays videos and GIFs.
+
+An empty cell says **Choose what plays here**. Press it to open the filter panel on that cell.
+
 ## The bar above the wall
 
 The bar at the top of the window drives the whole wall. **Filter** and **Sort by** change what the selected cell plays and in what order, and the chip beside **Filter** shows which cell you're changing. **Layouts** and **Saved Layouts** are described below ([Choose a layout](/library/theater/#choose-a-layout), [Keep a wall to open again](/library/theater/#keep-a-wall-to-open-again)). **Play everything** and **Pause everything**, and **Mute everything**, act on every cell and every timer together.
@@ -21,7 +29,7 @@ Click **Choose layout**, then a shape. Each is named rows by columns, and the tw
 
 ## The bar under the wall
 
-Point at the foot of the wall to bring up its bar. The cell numbers at its start choose which cell the bar controls, and **All** (**All cells**) points it at every cell together. **Open mini player** takes the whole wall into the mini player, so it keeps playing while you use the rest of Sift.
+Point at the foot of the wall to bring up its bar. Press 1 to 4 to choose the cell the bar controls. A cell shows its number while you point at it, and screen readers hear it as **Cell** and its number. **All** (**All cells**) points the bar at every cell together, and so does Ctrl + A. **Open mini player** takes the whole wall into the mini player, so it keeps playing while you use the rest of Sift.
 
 To change what a cell plays, use **Filter** on the bar above the wall, or **What it plays** in the cell's menu. **More controls** opens the cell's drawer. These need a word:
 
@@ -34,7 +42,7 @@ To change what a cell plays, use **Filter** on the bar above the wall, or **What
 
 ## What a cell's menu does
 
-Right-click a cell for its menu. Besides the play and sound controls, it holds **What it plays** and **Shape**, the cell's frame, such as **Dynamic** or **Widescreen (16:9)**. It also acts on the file playing, with **Add to**, **Rating**, **Copy filename** and **Save to device**. **Add a cell** and **Duplicate cell** make the wall one cell larger, up to four. **Remove this feed** takes the cell off the wall.
+Right-click a cell for its menu, or press and hold the cell on a touch screen. **Randomize**, **Hear only this** and **Full screen** come first. Besides the play and sound controls, it holds **What it plays** and **Shape**, the cell's frame, such as **Dynamic** or **Widescreen (16:9)**. It also acts on the file playing, with **Add to**, **Rating**, **Copy filename** and **Save to device**. **Add a cell** and **Duplicate cell** make the wall one cell larger, up to four. **Remove this feed** takes the cell off the wall.
 
 ## Keep a wall to open again
 

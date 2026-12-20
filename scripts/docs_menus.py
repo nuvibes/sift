@@ -4,7 +4,7 @@
 Read from the client's own declarations: the folder menu (`library/folder-verbs.ts`), the walls'
 verbs (`components/entity/verbs.ts`, offered per kind as `KIND_FACTS` allows), the player's acts
 (`lib/player/acts.ts`), the Sort choices (`grid/sort-state.svelte.ts`) and the Filter facets
-(`components/shell/facet-labels.ts`). A label missing from its page is counted by `check_docs.py`.
+(`components/shell/filter-types.ts`). A label missing from its page is counted by `check_docs.py`.
 """
 
 from __future__ import annotations
@@ -103,7 +103,7 @@ def declared() -> dict[str, list[str]]:
 
     sorts = _read("grid/sort-state.svelte.ts")
     facets = _between(
-        _read("components/shell/facet-labels.ts"), "export const FACETS", "] as const"
+        _read("components/shell/filter-types.ts"), "export const FACETS", "] as const"
     )
     filters = [
         a or b for a, b in _LABEL.findall(re.sub(r"\{[^{}]*retired: true[^{}]*\}", "", facets))

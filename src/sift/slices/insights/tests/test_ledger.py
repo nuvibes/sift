@@ -150,6 +150,9 @@ async def _the_day(world: World) -> dict[str, str]:
             " last_at_ms, front_ms, client_kind) VALUES (?, ?, 'as-1', 'person', ?, ?, ?, 1, 'computer')",
             (f"pv-{n}", world.user, hidden, at(8, n) * 1000, at(8, n) * 1000),
         )
+    # Where two of the day's files were opened from: V1 from Browse, P from Favorites.
+    for name, place in (("V1", "library"), ("P", "favorites")):
+        await world.run("UPDATE plays SET opened_from = ? WHERE asset_id = ?", (place, f[name]))
     # A download of V1 that finished at 10:00.
     await world.run(
         "INSERT INTO downloads (id, url, url_hash, state, created_at, finished_at, asset_id,"
@@ -232,6 +235,12 @@ def _expected(f: dict[str, str]) -> dict[str, dict[str, tuple[int, int]]]:
         "rediscovered:file": {f["R"]: ((at(12) - at(12, 0, LONG_AGO)) // 86400, 0)},
         "session_ms:session": {"as-1": (95 * m, 0)},
         "session_pages:session": {"as-1": (3, 1)},
+        # V1's three views and P's; V0 began the day before.
+        "sittings:opened_from": {"library": (3, 0), "favorites": (1, 0)},
+        # as-1, 07:55 to 09:30, on a computer.
+        "session_ms:device": {"computer": (95 * m, 0)},
+        # The three pages of as-1, a millisecond each in front, one about something hidden.
+        "front_ms:screen": {"person": (3, 1)},
         "downloads": {"": (1, 0)},
         "download_bytes": {"": (1000, 0)},
     }

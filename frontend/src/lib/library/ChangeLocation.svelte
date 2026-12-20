@@ -9,14 +9,15 @@
 		Note,
 		Problem,
 		ProgressBar,
-		TextInput
+		Select
 	} from '$lib/components/common';
 	import Modal from '$lib/components/common/Modal.svelte';
-	import { bridge } from '$lib/bridge';
+	import PathText from '$lib/components/PathText.svelte';
+	import FolderSheet from './FolderSheet.svelte';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import { libraryChanges } from '$lib/library/changes.svelte';
 	import { COPY } from '$lib/settings-ui/Library.search';
-	import { ChangeLocation, type FolderCheck } from './change-location.svelte';
+	import { ChangeLocation, startsOf, type FolderCheck } from './change-location.svelte';
 
 	interface Props {
 		open?: boolean;
@@ -24,19 +25,11 @@
 		from?: string;
 		/** The library folders picked, by id: only these are ticked. None named is all of them. */
 		picked?: string[];
-		/** Whether this device may open the folder dialog of the computer running Sift. */
-		canChoose?: boolean;
 		/** Told once the folders changed, to read the library again. */
 		onchanged?: () => void;
 	}
 
-	let {
-		open = $bindable(false),
-		from = '',
-		picked = [],
-		canChoose = false,
-		onchanged
-	}: Props = $props();
+	let { open = $bindable(false), from = '', picked = [], onchanged }: Props = $props();
 
 	const moving = new ChangeLocation();
 
@@ -54,16 +47,16 @@
 		void moving.loadLast();
 	});
 
-	async function choose() {
-		const chosen = await bridge.chooseFolder();
-		if (chosen !== null) moving.newStart = chosen;
-	}
+	/* The old place is one of the places the folders can be named by; the new one is pointed at. */
+	const starts = $derived(startsOf(from).map((place) => ({ value: place, label: place })));
+	let sheet = $state<FolderSheet>();
+	let choosing = $state(false);
 
 	function resultOf(rootId: string): FolderCheck | undefined {
 		return moving.check?.folders.find((one) => one.root_id === rootId);
 	}
 
-	/* The folders picked hold for the place they were picked in, not for another one typed. */
+	/* The folders picked hold for the place they were picked in, not for another one above it. */
 	function find() {
 		void moving.plan(picked.length > 0 && moving.oldStart === from ? picked : undefined);
 	}
@@ -104,19 +97,33 @@
 		>
 			<Field label={COPY.oldPlace} help={COPY.oldHelp}>
 				{#snippet control({ id, describedBy })}
-					<TextInput {id} bind:value={moving.oldStart} {describedBy} autocomplete="off" />
+					<Select
+						{id}
+						{describedBy}
+						value={moving.oldStart}
+						options={starts}
+						onValueChange={(place: string) => (moving.oldStart = place)}
+					/>
 				{/snippet}
 			</Field>
-			<div class="with-choice">
-				<Field label={COPY.newPlace} help={COPY.newHelp}>
-					{#snippet control({ id, describedBy })}
-						<TextInput {id} bind:value={moving.newStart} {describedBy} autocomplete="off" />
-					{/snippet}
-				</Field>
-				{#if canChoose}
-					<Button size="small" icon="folder" onclick={() => void choose()}>{COPY.choose}</Button>
-				{/if}
-			</div>
+			<Field label={COPY.newPlace} help={COPY.newHelp}>
+				{#snippet control({ id, describedBy })}
+					<div class="with-choice">
+						<span class="chosen">
+							{#if moving.newStart}<PathText path={moving.newStart} />{:else}{COPY.notChosen}{/if}
+						</span>
+						<Button
+							{id}
+							aria-describedby={describedBy}
+							size="small"
+							icon="folder"
+							onclick={() => void sheet?.show()}
+						>
+							{COPY.choose}
+						</Button>
+					</div>
+				{/snippet}
+			</Field>
 			<div class="buttons">
 				<Cancel type="button" class="cancel">{COPY.close}</Cancel>
 				<Button
@@ -205,6 +212,19 @@
 	{/snippet}
 </Modal>
 
+<!-- The copy is usually on another drive or share, so the drives are offered first. -->
+<FolderSheet
+	bind:this={sheet}
+	bind:open={choosing}
+	scope="machine"
+	title={COPY.newPlace}
+	help={COPY.pickNew}
+	use={COPY.useNew}
+	onchoose={({ path }) => {
+		moving.newStart = path;
+	}}
+/>
+
 <style>
 	.places {
 		display: flex;
@@ -214,12 +234,19 @@
 
 	.with-choice {
 		display: flex;
-		align-items: end;
+		align-items: center;
 		gap: var(--space-2);
 	}
 
-	.with-choice > :global(:first-child) {
+	/* The place, as long as it is, cut rather than widening the sheet. */
+	.chosen {
 		flex: 1;
+		min-inline-size: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		font: var(--text-body);
+		color: var(--sift-ink-2);
 	}
 
 	.last {

@@ -4,7 +4,7 @@ import { ApiError, api } from '$lib/api/client';
 import type { components } from '$lib/api/schema';
 
 /** One person the tab is about: how many of her files, the word for where most came from, and
- * that said in full with the folders it came from (`filed`, its names in `filed_links`), the
+ * that said in full with the folders it came from (`filed`, as pieces in `filed_pieces`), the
  * server's sentence drawn as it comes. */
 export type DisagreeingPerson = components['schemas']['DisagreeingPersonView'];
 

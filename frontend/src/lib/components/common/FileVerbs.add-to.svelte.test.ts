@@ -78,7 +78,8 @@ function doors(): Doors {
 
 /** The Add to the selection bar names, as `barShape` splits it for the bar to draw. */
 function barAddTo(all: Doors): Verb | undefined {
-	return barShape(all.bar(PICKED)).named.find((verb) => verb.id === 'add');
+	const shape = barShape(all.bar(PICKED));
+	return [...shape.named, ...(shape.door ? [shape.door] : [])].find((verb) => verb.id === 'add');
 }
 
 /** The Add to a file's own screen and the right-click menu draw, off `menu`. */

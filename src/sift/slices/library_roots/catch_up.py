@@ -53,6 +53,20 @@ def _folders_that_moved(
     return moved, walk
 
 
+def how_far_apart(moved: Sequence[tuple[FolderRow, float]]) -> dict[str, float | int]:
+    """How the changed folders' times differ from the recorded ones, for the log: a whole library
+    read as changed by one offset is a clock or a share, not somebody's files."""
+    apart = sorted(
+        abs(now - folder.seen_mtime) for folder, now in moved if folder.seen_mtime is not None
+    )
+    said: dict[str, float | int] = {"never_recorded": len(moved) - len(apart)}
+    if apart:
+        said["apart_least_s"] = round(apart[0], 3)
+        said["apart_median_s"] = round(apart[len(apart) // 2], 3)
+        said["apart_most_s"] = round(apart[-1], 3)
+    return said
+
+
 def _differences(
     base: Path, folder: FolderRow, recorded: set[_Item], known: set[str]
 ) -> tuple[set[str], bool]:

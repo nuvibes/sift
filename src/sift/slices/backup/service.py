@@ -40,15 +40,16 @@ from sift.kernel.vocabulary import VIA_BACKUP
 from sift.kernel.vocabulary import Subject as LedgerSubject
 from sift.kernel.wiring import Part
 from sift.slices.backup import recycle
+from sift.slices.backup.keeping import Keeping, KeptBackup, dated_in, keeping_of
 from sift.slices.backup.naming import (
     FILENAME_SUFFIX,
     UnmarkedBackup,
-    _by_age,
     _taken_at,
     _unmarked_in,
     _version_stamp,
     filename_for,
     is_backup_filename,
+    is_saved_by_hand,
     mark_of_library,
     moment_in_name,
     the_backup_from,
@@ -69,6 +70,7 @@ from sift.slices.backup.refusals import NoRoomToUnpack as NoRoomToUnpack
 from sift.slices.backup.refusals import NotABackup as NotABackup
 from sift.slices.backup.refusals import NotThere as NotThere
 from sift.slices.backup.refusals import SnapshotDamaged as SnapshotDamaged
+from sift.slices.backup.retention import Tiers
 from sift.slices.backup.sizes import CarriedSizes
 from sift.slices.backup.unpacking import (
     _extract_database,
@@ -82,9 +84,14 @@ log = get_logger(__name__)
 #: The preferences kept in the settings hub; a few choices need no table of their own.
 EVERY_DAYS_KEY = "backup.every_days"
 AT_KEY = "backup.at"
+#: The floor: this many of the newest automatic backups are kept whatever their day.
 KEEP_KEY = "backup.keep"
-#: Days an automatic backup is kept, beside the count kept; zero is "never".
+#: The retired age rule, answered by `DAILY_KEY` now.
 KEEP_DAYS_KEY = "backup.keep_days"
+#: How many days, weeks and months keep their newest automatic backup.
+DAILY_KEY = "backup.keep_daily"
+WEEKLY_KEY = "backup.keep_weekly"
+MONTHLY_KEY = "backup.keep_monthly"
 FOLDER_KEY = "backup.folder"
 #: Off by default: a Build makes them again, and they swell a backup a hundredfold.
 INCLUDE_DETECTED_KEY = "backup.include_detected_faces"
@@ -101,10 +108,15 @@ DAY_SECONDS = 24 * 3600
 MAX_EVERY_DAYS = 365
 #: Three in the morning: the hour a machine left on is least likely to be in use.
 DEFAULT_AT = "03:00"
-#: For a new library only: an upgrade that started deleting files would surprise everyone.
-DEFAULT_KEEP_DAYS = 7
-#: The longest a backup may be kept for, in days, short of "never": ten years.
+#: A week of dailies, a month of weeklies and half a year of monthlies: fifteen backups at most on
+#: a daily schedule, about five times the database at the measured compression.
+DEFAULT_DAILY = 7
+DEFAULT_WEEKLY = 4
+DEFAULT_MONTHLY = 6
+#: Ten years of each, the ceiling the retired age rule had.
 MAX_KEEP_DAYS = 3650
+MAX_KEEP_WEEKS = 520
+MAX_KEEP_MONTHS = 120
 
 #: The backup format's own version (1 a bare database, 2 the archive), not the app's.
 FORMAT_VERSION = 2
@@ -149,6 +161,7 @@ RESTORING = "restore"
 DUPLICATING = "duplicate"
 SWITCHING = "switch"
 DELETING = "delete"
+PRUNING = "prune"
 
 #: One sentence each, naming the work running and what to do.
 BUSY = {
@@ -157,6 +170,7 @@ BUSY = {
     DUPLICATING: "This library is being duplicated right now. Try again when it has finished.",
     SWITCHING: "Sift is switching libraries right now.",
     DELETING: "A library is being deleted right now. Try again when it has finished.",
+    PRUNING: "Older backups are being deleted right now. Try again when it has finished.",
 }
 
 
@@ -181,6 +195,14 @@ def _size_of(path: Path) -> int:
     return path.stat().st_size
 
 
+def _size_or_none(path: Path) -> int:
+    """A file's size, or nought for one already gone. Blocking."""
+    try:
+        return path.stat().st_size
+    except OSError:
+        return 0
+
+
 def _swap_folder(live: Path, incoming: Path) -> None:
     """Put `incoming` where `live` is, renaming what was there aside as the undo."""
     superseded = live.with_name(live.name + SUPERSEDED_SUFFIX)
@@ -195,15 +217,6 @@ def _swap_folder(live: Path, incoming: Path) -> None:
 def _listing(folder: Path) -> list[Path]:
     """What is in a folder, as a list, off the event loop."""
     return list(folder.iterdir())
-
-
-def keep_days_from(stored: object) -> int:
-    """The age rule in whole days, zero for "never" (a negative too), else the default."""
-    try:
-        days = int(str(stored))
-    except (TypeError, ValueError):
-        return DEFAULT_KEEP_DAYS
-    return max(0, days)
 
 
 def _resolved(chosen: str) -> Path:
@@ -445,8 +458,8 @@ class BackupService:
         produced = folder / filename_for(self._clock(), library=library, saved=pressed)
         if pressed:
             return BackupPlan(file=produced, drop=())
-        ours = await self._ours(folder)
-        return BackupPlan(file=produced, drop=tuple(await self._stale([*ours, produced])))
+        keeping = await self._keeping_in(folder, await self.tiers(), adding=produced.name)
+        return BackupPlan(file=produced, drop=tuple(folder / one.name for one in keeping.going))
 
     async def run_scheduled(
         self,
@@ -459,7 +472,8 @@ class BackupService:
         async with self.exclusively(BACKING_UP):
             planned = await self.plan(ensuring=True, pressed=pressed)
             await self.export_to(planned.file, report=report, stopped=stopped)
-            await self._drop(planned.drop, kept=None)
+            await self._drop(planned.drop, by=Actor.sift(VIA_BACKUP))
+            await self._drop_set_asides(planned.file.parent)
         self.sizes.ask(again=True)
         return planned.file
 
@@ -479,51 +493,107 @@ class BackupService:
                 payload=json.dumps({"folder": str(saved.parent)}),
             )
 
-    async def _ours(self, folder: Path) -> list[Path]:
-        """This library's automatic backups in `folder`, oldest first; only names it made."""
-        library = await self.library_mark()
-        try:
-            listed = await asyncio.to_thread(_listing, folder)
-        except FileNotFoundError:
-            return []
-        return sorted(
-            (entry for entry in listed if is_backup_filename(entry.name, library=library)),
-            key=_by_age,
+    # --- which are kept ----------------------------------------------------------------------
+
+    async def tiers(self) -> Tiers:
+        """The saved figures: days, weeks and months kept, and the floor of newest."""
+        return Tiers(
+            daily=int(await self._read(DAILY_KEY)),
+            weekly=int(await self._read(WEEKLY_KEY)),
+            monthly=int(await self._read(MONTHLY_KEY)),
+            newest=int(await self._read(KEEP_KEY)),
         )
 
-    async def _stale(self, ours: Sequence[Path]) -> list[Path]:
-        """Which go: all but the newest `backup.keep`, and any older than `backup.keep_days`."""
-        keep = int(await self._read(KEEP_KEY))
-        days = keep_days_from(await self._read(KEEP_DAYS_KEY))
-        ordered = sorted(ours, key=_by_age)
-        stale = ordered[: max(len(ordered) - keep, 0)]
-        if days > 0:
-            cutoff = self._clock() - days * DAY_SECONDS
-            stale += [
-                entry
-                for entry in ordered[len(stale) :]
-                if (moment_in_name(entry.name) or 0.0) < cutoff
-            ]
-        return stale
+    async def keeping(self, tiers: Tiers) -> Keeping:
+        """What these figures keep and delete in the backup folder now; nothing at all while the
+        folder cannot be reached or read whole."""
+        folder = await self.folder_now()
+        if folder is None:
+            return Keeping(folder="", readable=False, kept=(), going=())
+        return await self._keeping_in(folder, tiers)
 
-    async def _drop(self, stale: Sequence[Path], *, kept: int | None) -> None:
-        """Delete the backups past the number kept, each on History once it is gone."""
+    async def _keeping_in(self, folder: Path, tiers: Tiers, *, adding: str = "") -> Keeping:
+        """The one answer behind the preview, the press and the schedule's own rotation."""
+        library = await self.library_mark()
+        try:
+            listed = await asyncio.to_thread(dated_in, folder, library)
+        except OSError as unread:
+            # Half a listing would make the rule delete what it cannot see the newer copies of.
+            log.warning("backup.rotation_skipped", reason=type(unread).__name__)
+            return Keeping(folder=str(folder), readable=False, kept=(), going=())
+        if adding:
+            listed.append(KeptBackup(adding, float(self._clock()), 0, by_hand=False))
+        return keeping_of(str(folder), listed, tiers)
+
+    async def prune(self, by: Viewer, tiers: Tiers, shown: Sequence[str]) -> Keeping:
+        """Save these figures and delete what they let go now, only if that is what the screen
+        showed; refused while a backup, a restore or other whole-library work runs."""
+        async with self.exclusively(PRUNING):
+            keeping = await self.keeping(tiers)
+            if not keeping.readable:
+                raise NotThere("Sift couldn't read the backup folder, so nothing was deleted.")
+            if sorted(one.name for one in keeping.going) != sorted(shown):
+                raise Busy(
+                    "The backups in the folder changed since the list was shown, so nothing was "
+                    "deleted. Look at the list again."
+                )
+            await self._write(
+                by,
+                {
+                    DAILY_KEY: tiers.daily,
+                    WEEKLY_KEY: tiers.weekly,
+                    MONTHLY_KEY: tiers.monthly,
+                    KEEP_KEY: tiers.newest,
+                },
+            )
+            folder = Path(keeping.folder)
+            await self._drop([folder / one.name for one in keeping.going], by=Actor.user(by.id))
+        return await self.keeping(tiers)
+
+    async def _drop(self, stale: Sequence[Path], *, by: Actor) -> None:
+        """Delete these backups, each on History once it is gone, and log the count and bytes."""
+        freed = 0
         for entry in stale:
             taken = await asyncio.to_thread(_taken_at, entry)
+            freed += await asyncio.to_thread(_size_or_none, entry)
             await asyncio.to_thread(entry.unlink, True)
             async with self._db.write() as connection:
                 # The History feed on every admin's open tab re-reads on the library bell.
                 announce(EVERY_ADMIN, About.LIBRARY)
                 await record_event(
                     connection,
-                    actor=Actor.sift(VIA_BACKUP),
+                    actor=by,
                     verb="deleted",
                     subject=LedgerSubject(
                         kind="backup", id=entry.name, name=the_backup_from(taken)
                     ),
                 )
         if stale:
-            log.info("backup.rotated", removed=len(stale), kept=kept)
+            log.info("backup.rotated", removed=len(stale), bytes=freed)
+
+    async def _drop_set_asides(self, folder: Path) -> None:
+        """A repair's set-aside database, removed once two backups taken after it are kept here."""
+        # Here, not at the top: the repair is loaded only when something asks about one.
+        from sift.kernel.db_repair import outlived_set_asides
+
+        library = await self.library_mark()
+        try:
+            listed = await asyncio.to_thread(_listing, folder)
+        except OSError as unread:
+            # The backup is saved; a set-aside kept one run longer costs only its space.
+            log.warning("backup.set_asides_kept", reason=type(unread).__name__)
+            return
+        taken = [
+            moment_in_name(entry.name)
+            for entry in listed
+            if is_backup_filename(entry.name, library=library)
+            or is_saved_by_hand(entry.name, library=library)
+        ]
+        beside = self._db.path.parent
+        known = [one for one in taken if one is not None]
+        for aside in await asyncio.to_thread(outlived_set_asides, beside, known):
+            await asyncio.to_thread(shutil.rmtree, aside, True)
+            log.info("backup.set_aside_removed", name=aside.name)
 
     # --- the backups no library's rule takes ---------------------------------------------------
 
@@ -604,18 +674,16 @@ class BackupService:
         self,
         actor: Viewer,
         *,
-        keep: int,
         folder: str,
-        keep_days: int | None = None,
+        figures: dict[str, int] | None = None,
         every_days: int | None = None,
         at: str | None = None,
     ) -> None:
-        """Save the preferences, the folder proved first; values only when given."""
+        """Save the preferences, the folder proved first; values only when given. `figures` are
+        the kept counts by their keys."""
         if await self.starts_on_its_own():
             await self.resolve_folder(folder)
-        values: dict[str, Any] = {KEEP_KEY: keep, FOLDER_KEY: folder}
-        if keep_days is not None:
-            values[KEEP_DAYS_KEY] = keep_days
+        values: dict[str, Any] = {FOLDER_KEY: folder, **(figures or {})}
         if every_days is not None:
             values[EVERY_DAYS_KEY] = every_days
         if at is not None:

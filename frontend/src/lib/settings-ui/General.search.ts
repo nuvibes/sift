@@ -88,7 +88,7 @@ export const COPY = {
 				`Sift is restarting on ${machine ?? 'the computer running it'} to change who can reach it\u2026`,
 			offTitle: 'Stop sharing this library?',
 			offSays: (machine: string | null) =>
-				`Sift restarts on ${machine ?? 'the computer running it'} and stops answering other devices. This window is one of them, so it can't reach Sift afterwards. Turn sharing back on in the Sift app on ${machine ?? 'the computer running Sift'}.`,
+				`Sift restarts on ${machine ?? 'the computer running it'} and stops answering other devices, this window included. Turn sharing back on in the Sift app on ${machine ?? 'the computer running Sift'}.`,
 			offConfirm: 'Stop sharing',
 			cutOff: (machine: string | null) =>
 				`Sift has stopped sharing. To reach it from here again, turn sharing back on in the Sift app on ${machine ?? 'the computer running Sift'}.`,

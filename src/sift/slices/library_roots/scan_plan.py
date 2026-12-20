@@ -74,16 +74,30 @@ class ScanPlan:
     going: tuple[str, ...] = ()
 
 
+async def _walked(root_abs: Path, base: Path) -> Walk | None:
+    """`base` walked as the scan walks it: in the root's storage lane, each folder given the first
+    answer's allowance. None where the library folder did not answer, or stopped answering."""
+    try:
+        if await lanes.read(root_abs / "walk", lambda: _root_answer(root_abs)) is not None:
+            return None
+        return await lanes.read_moving(
+            root_abs / "walk",
+            lambda moved: _walk_confined(root_abs, base, moved),
+            gap=lanes.FIRST_ANSWER_SECONDS,
+        )
+    except lanes.StoppedAnswering:
+        return None
+
+
 async def plan_scan(
     rows: _Rows, service: LibraryService, root: Root, *, first: int = 50
 ) -> ScanPlan:
     """What a walk of this whole library would do, through the functions the walk itself runs, so
     the two cannot disagree about one disk. Writes nothing."""
     root_abs = Path(root.abs_path)
-    if await asyncio.to_thread(_root_answer, root_abs) is not None:
+    walk = await _walked(root_abs, root_abs)
+    if walk is None:
         return ScanPlan(answered=False)
-    async with lanes.reading(root_abs / "walk"):
-        walk = await asyncio.to_thread(_walk_confined, root_abs, root_abs)
     folders = await _plan_folders(
         rows,
         root_id=root.id,
@@ -207,11 +221,10 @@ async def count_to_read(
     """How many files a scan of this folder would read, decided as the scan decides; None when the
     library folder did not answer. Writes nothing."""
     root_abs = Path(root.abs_path)
-    if await asyncio.to_thread(_root_answer, root_abs) is not None:
+    walk = await _walked(root_abs, root_abs / under)
+    if walk is None:
         return None
     prefix = subtree_prefix(under)
-    async with lanes.reading(root_abs / "walk"):
-        walk = await asyncio.to_thread(_walk_confined, root_abs, root_abs / under)
     folders = await _plan_folders(
         rows,
         root_id=root.id,

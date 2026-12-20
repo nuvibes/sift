@@ -3,11 +3,14 @@
 
 from __future__ import annotations
 
+import hashlib
 import importlib.util
+import json
 import re
 import struct
-import subprocess
 import sys
+import zipfile
+from importlib import metadata
 from pathlib import Path
 from types import ModuleType
 
@@ -54,26 +57,6 @@ def _runtime(folder: Path, version: tuple[int, int, int, int] = OLD) -> Path:
     for name in release.CPP_RUNTIME:
         _dll(folder / name, version)
     return folder
-
-
-def _machine(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    windows: tuple[int, int, int, int] | None,
-    toolchain: tuple[int, int, int, int] | None,
-) -> tuple[Path, Path]:
-    """Windows' installed runtime and the toolchain's redistributable, either one left out."""
-    system = tmp_path / "Windows" / "System32"
-    system.mkdir(parents=True)
-    if windows is not None:
-        _runtime(system, windows)
-    monkeypatch.setenv("SYSTEMROOT", str(tmp_path / "Windows"))
-    crt = tmp_path / "redist" / "x64" / "Microsoft.VC143.CRT"
-    crt.mkdir(parents=True)
-    if toolchain is not None:
-        _runtime(crt, toolchain)
-    monkeypatch.setenv("VCTOOLSREDISTDIR", str(tmp_path / "redist"))
-    return system, crt
 
 
 def test_a_file_version_is_read_from_its_version_block(tmp_path: Path) -> None:
@@ -151,106 +134,8 @@ def test_a_runtime_older_than_a_bundled_toolset_is_refused_and_a_new_enough_one_
     assert release.prove_the_runtime_carries_the_cpp_runtime(tmp_path) == "14.51.36247.0"
 
 
-def test_the_newer_of_windows_and_the_toolchain_is_the_source(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    system, _ = _machine(tmp_path, monkeypatch, windows=NEW, toolchain=OLD)
-
-    assert release.cpp_runtime_source() == (system, "14.51.36247.0")
-    assert f"C++ runtime from {system}  14.51.36247.0" in capsys.readouterr().out
-
-
-def test_the_toolchain_is_the_source_when_it_is_newer_or_the_same(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    system, crt = _machine(tmp_path, monkeypatch, windows=OLD, toolchain=NEW)
-    assert release.cpp_runtime_source() == (crt, "14.51.36247.0")
-    _runtime(system, NEW)
-    assert release.cpp_runtime_source() == (crt, "14.51.36247.0")
-
-
-def test_a_runtime_that_is_not_whole_is_never_the_source(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    system, crt = _machine(tmp_path, monkeypatch, windows=NEW, toolchain=OLD)
-    (system / "concrt140.dll").unlink()
-    assert release.cpp_runtime_source() == (crt, "14.44.35211.0")
-
-    _dll(crt / "msvcp140_2.dll", (14, 40, 33810, 0))
-    with pytest.raises(release.ReleaseFailed, match="no whole x64 C\\+\\+ runtime"):
-        release.cpp_runtime_source()
-
-
-def test_windows_own_runtime_serves_where_there_is_no_toolchain(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    system, _ = _machine(tmp_path, monkeypatch, windows=NEW, toolchain=None)
-    monkeypatch.delenv("VCTOOLSREDISTDIR")
-    monkeypatch.setenv("PROGRAMFILES(X86)", str(tmp_path / "nowhere"))
-
-    assert release.cpp_runtime_source() == (system, "14.51.36247.0")
-    assert release.cpp_runtime_source(tmp_path / "redist") == (system, "14.51.36247.0")
-
-
-def test_the_toolchain_is_found_by_its_own_tools(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.delenv("VCTOOLSREDISTDIR", raising=False)
-    monkeypatch.setenv("PROGRAMFILES(X86)", str(tmp_path))
-    with pytest.raises(release.ReleaseFailed, match=re.escape("vswhere.exe, so no C++ runtime")):
-        release._visual_studio_redist()
-
-    vswhere = tmp_path / "Microsoft Visual Studio" / "Installer" / "vswhere.exe"
-    vswhere.parent.mkdir(parents=True)
-    vswhere.write_bytes(b"")
-    home = tmp_path / "BuildTools"
-    build = home / "VC" / "Auxiliary" / "Build"
-    build.mkdir(parents=True)
-    asked: list[list[str]] = []
-
-    def answer(command: list[str], **_: object) -> subprocess.CompletedProcess[str]:
-        asked.append(command)
-        return subprocess.CompletedProcess(command, 0, stdout=f"{home}\r\n")
-
-    monkeypatch.setattr(release.subprocess, "run", answer)
-    with pytest.raises(release.ReleaseFailed, match=re.escape("has no C++ build tools")):
-        release._visual_studio_redist()
-    (build / "Microsoft.VCRedistVersion.default.txt").write_text("14.44.35112\n", encoding="utf-8")
-
-    assert release._visual_studio_redist() == home / "VC" / "Redist" / "MSVC" / "14.44.35112"
-    assert asked[0][0] == str(vswhere)
-    assert "-latest" in asked[0]
-
-
-def test_the_six_and_the_companions_present_are_carried_over_the_interpreters_own(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    _, crt = _machine(tmp_path, monkeypatch, windows=OLD, toolchain=NEW)
-    _dll(crt / "msvcp140_atomic_wait.dll", NEW)
-    _dll(crt / "vccorlib140.dll", NEW)
-    runtime = tmp_path / "runtime"
-    _dll(runtime / "vcruntime140.dll", (14, 40, 33810, 0))
-
-    release.carry_the_cpp_runtime(runtime)
-
-    carried = [*release.CPP_RUNTIME, "msvcp140_atomic_wait.dll", "vccorlib140.dll"]
-    assert sorted(one.name for one in runtime.iterdir()) == sorted(carried)
-    assert "C++ runtime  8 files carried" in capsys.readouterr().out
-    assert release.prove_the_runtime_carries_the_cpp_runtime(runtime) == "14.51.36247.0"
-
-
 def test_absent_companions_do_not_make_a_runtime_less_than_whole(tmp_path: Path) -> None:
     assert release.whole_cpp_runtime(_runtime(tmp_path, NEW)) == "14.51.36247.0"
-
-
-def test_a_companion_of_another_release_makes_its_source_not_whole(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    system, crt = _machine(tmp_path, monkeypatch, windows=NEW, toolchain=OLD)
-    _dll(system / "vcruntime140_threads.dll", (14, 29, 30139, 0))
-
-    assert release.whole_cpp_runtime(system) is None
-    assert release.cpp_runtime_source() == (crt, "14.44.35211.0")
 
 
 def test_a_carried_companion_of_another_release_is_refused(tmp_path: Path) -> None:
@@ -259,3 +144,222 @@ def test_a_carried_companion_of_another_release_is_refused(tmp_path: Path) -> No
         release.ReleaseFailed, match=re.escape("msvcp140_codecvt_ids.dll 14.44.35211.0")
     ):
         release.prove_the_runtime_carries_the_cpp_runtime(tmp_path)
+
+
+#: Where the runtime sits in Microsoft's package, and a second x64 folder of it that is not carried.
+CRT = "Contents/VC/Redist/MSVC/14.51.36231/x64/Microsoft.VC145.CRT"
+ONECORE = "Contents/VC/Redist/MSVC/14.51.36231/onecore/x64/Microsoft.VC145.CRT"
+
+
+def _pinned(
+    tmp_path: Path,
+    built: tuple[int, int, int, int] = NEW,
+    pin: str = "14.51.36247.0",
+    digest: str | None = None,
+    url: str | None = "https://example.invalid/vc-crt.zip",
+) -> tuple[Path, Path]:
+    """A manifest pinning a runtime package, and a cache holding that package."""
+    files = tmp_path / "files"
+    for name in (*release.CPP_RUNTIME, "vccorlib140.dll"):
+        _dll(files / name, built)
+    cache = tmp_path / "cache"
+    cache.mkdir()
+    archive = cache / "vc-crt.zip"
+    with zipfile.ZipFile(archive, "w") as bundle:
+        for one in files.iterdir():
+            bundle.write(one, f"{CRT}/{one.name}")
+            bundle.writestr(f"{ONECORE}/{one.name}", b"not this one")
+    entry = {
+        "name": "Visual C++ runtime",
+        "version": pin,
+        "url": url,
+        "sha256": digest or hashlib.sha256(archive.read_bytes()).hexdigest(),
+        "archive": archive.name,
+        "folder": "MSVC/*/x64/Microsoft.VC*.CRT",
+    }
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text(json.dumps({"tools": [], "cpp_runtime": entry}), encoding="utf-8")
+    return manifest, cache
+
+
+def test_the_pinned_runtime_is_carried_over_the_interpreters_own(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    manifest, cache = _pinned(tmp_path)
+    runtime = tmp_path / "runtime"
+    _dll(runtime / "vcruntime140.dll", (14, 40, 33810, 0))
+
+    assert release.carry_the_cpp_runtime(runtime, manifest, cache) == "14.51.36247.0"
+
+    carried = [*release.CPP_RUNTIME, "vccorlib140.dll"]
+    assert sorted(one.name for one in runtime.iterdir()) == sorted(carried)
+    assert "14.51.36247.0 from vc-crt.zip, 7 files carried" in capsys.readouterr().out
+    assert release.prove_the_runtime_carries_the_cpp_runtime(runtime) == "14.51.36247.0"
+
+
+def test_the_pinned_runtime_is_carried_whatever_this_machine_has_installed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _runtime(tmp_path / "Windows" / "System32", NEW)
+    monkeypatch.setenv("SYSTEMROOT", str(tmp_path / "Windows"))
+    manifest, cache = _pinned(tmp_path, built=OLD, pin="14.44.35211.0")
+    runtime = tmp_path / "runtime"
+    runtime.mkdir()
+
+    assert release.carry_the_cpp_runtime(runtime, manifest, cache) == "14.44.35211.0"
+    assert release.whole_cpp_runtime(runtime) == "14.44.35211.0"
+
+
+def test_an_archive_that_is_not_the_pinned_one_is_refused_and_nothing_is_carried(
+    tmp_path: Path,
+) -> None:
+    manifest, cache = _pinned(tmp_path, digest="0" * 64)
+    runtime = tmp_path / "runtime"
+    runtime.mkdir()
+
+    with pytest.raises(release.ReleaseFailed, match="is not the pinned C\\+\\+ runtime"):
+        release.carry_the_cpp_runtime(runtime, manifest, cache)
+    assert list(runtime.iterdir()) == []
+    assert sorted(one.name for one in tmp_path.iterdir()) == [
+        "cache",
+        "files",
+        "manifest.json",
+        "runtime",
+    ]
+
+
+@pytest.mark.parametrize(("url", "digest"), [(None, "a" * 64), ("https://example.invalid/x", None)])
+def test_a_pin_that_is_half_set_is_refused_in_so_many_words(
+    tmp_path: Path, url: str | None, digest: str | None
+) -> None:
+    manifest, cache = _pinned(tmp_path, url=url)
+    entry = json.loads(manifest.read_text(encoding="utf-8"))
+    entry["cpp_runtime"]["sha256"] = digest
+    manifest.write_text(json.dumps(entry), encoding="utf-8")
+
+    with pytest.raises(release.ReleaseFailed, match="the C\\+\\+ runtime pin is not set"):
+        release.carry_the_cpp_runtime(tmp_path / "runtime", manifest, cache)
+
+
+def _unrecorded(tmp_path: Path) -> tuple[Path, Path, str]:
+    """A pin with neither address nor digest, and the version it names."""
+    manifest, cache = _pinned(tmp_path, url=None)
+    entry = json.loads(manifest.read_text(encoding="utf-8"))
+    entry["cpp_runtime"]["sha256"] = None
+    manifest.write_text(json.dumps(entry), encoding="utf-8")
+    return manifest, cache, str(entry["cpp_runtime"]["version"])
+
+
+def test_an_unrecorded_pin_carries_this_machines_runtime_at_the_pinned_version(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    manifest, cache, pinned = _unrecorded(tmp_path)
+    here = _runtime(tmp_path / "System32", NEW)
+    into = tmp_path / "runtime"
+    into.mkdir()
+
+    carried = release.carry_the_cpp_runtime(into, manifest, cache, lambda: (here, pinned))
+
+    assert carried == pinned
+    assert release.whole_cpp_runtime(into) == pinned
+    assert "THIS MACHINE" in capsys.readouterr().out
+
+
+def test_an_unrecorded_pin_refuses_a_machine_at_another_version(tmp_path: Path) -> None:
+    manifest, cache, _pinned_version = _unrecorded(tmp_path)
+    here = _runtime(tmp_path / "System32", OLD)
+    into = tmp_path / "runtime"
+    into.mkdir()
+
+    with pytest.raises(release.ReleaseFailed, match="Nothing was carried"):
+        release.carry_the_cpp_runtime(into, manifest, cache, lambda: (here, "14.0.0.0"))
+
+    assert list(into.iterdir()) == []
+
+
+def test_the_shipped_pin_names_its_version_and_a_whole_digest_once_recorded() -> None:
+    entry = json.loads(release.MANIFEST.read_text(encoding="utf-8"))["cpp_runtime"]
+    assert entry["version"] == "14.51.36247.0"
+    assert (entry["url"] is None) == (entry["sha256"] is None)
+    if entry["sha256"] is not None:
+        assert re.fullmatch(r"[0-9a-f]{64}", entry["sha256"])
+
+
+def test_a_missing_archive_or_pin_is_refused(tmp_path: Path) -> None:
+    manifest, cache = _pinned(tmp_path)
+    (cache / "vc-crt.zip").unlink()
+    with pytest.raises(release.ReleaseFailed, match=re.escape("Run scripts/fetch_vendor.py")):
+        release.carry_the_cpp_runtime(tmp_path / "runtime", manifest, cache)
+
+    manifest.write_text(json.dumps({"tools": []}), encoding="utf-8")
+    with pytest.raises(release.ReleaseFailed, match="pins no C\\+\\+ runtime"):
+        release.carry_the_cpp_runtime(tmp_path / "runtime", manifest, cache)
+
+
+def test_an_archive_of_another_version_than_its_pin_is_refused(tmp_path: Path) -> None:
+    manifest, cache = _pinned(tmp_path, built=OLD)
+    runtime = tmp_path / "runtime"
+    runtime.mkdir()
+
+    with pytest.raises(
+        release.ReleaseFailed, match=re.escape("holds C++ runtime 14.44.35211.0, not")
+    ):
+        release.carry_the_cpp_runtime(runtime, manifest, cache)
+    assert list(runtime.iterdir()) == []
+
+
+def test_an_archive_with_the_runtime_in_two_folders_is_refused(tmp_path: Path) -> None:
+    manifest, cache = _pinned(tmp_path)
+    entry = json.loads(manifest.read_text(encoding="utf-8"))
+    entry["cpp_runtime"]["folder"] = "x64/Microsoft.VC*.CRT"
+    manifest.write_text(json.dumps(entry), encoding="utf-8")
+
+    with pytest.raises(release.ReleaseFailed, match="2 folders matching"):
+        release.carry_the_cpp_runtime(tmp_path / "runtime", manifest, cache)
+
+
+def _toolset_check() -> ModuleType:
+    path = _SCRIPT.with_name("check_wheel_toolset.py")
+    spec = importlib.util.spec_from_file_location("sift_check_wheel_toolset", path)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def _installed(tmp_path: Path, name: str, linked: tuple[int, int]) -> object:
+    """One installed distribution carrying one binary linked with `linked`."""
+    site = tmp_path / "site"
+    info = site / f"{name}-1.0.dist-info"
+    info.mkdir(parents=True)
+    (info / "METADATA").write_text(f"Name: {name}\nVersion: 1.0\n", encoding="utf-8")
+    _dll(site / name / "_native.pyd", None, linked)
+    (info / "RECORD").write_text(f"{name}/_native.pyd,,\n", encoding="utf-8")
+    return metadata.PathDistribution(info)
+
+
+@pytest.mark.parametrize(
+    ("linked", "code"), [((14, 52), 1), ((14, 51), 0)], ids=["newer", "the same"]
+)
+def test_a_run_time_package_newer_than_the_pinned_runtime_is_named(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], linked: tuple[int, int], code: int
+) -> None:
+    check = _toolset_check()
+    shipped = _installed(tmp_path / "a", "blake3", linked)
+    tool = _installed(tmp_path / "b", "hypothesis", (14, 60))
+
+    assert check.main(lambda: "blake3==1.0 \\\n", [shipped, tool]) == code
+    said = capsys.readouterr().out
+    assert ("_native.pyd was linked with toolset 14.52, newer than" in said) == (code == 1)
+    assert "hypothesis" not in said
+
+
+def test_an_unreadable_run_time_set_is_never_a_pass(capsys: pytest.CaptureFixture[str]) -> None:
+    check = _toolset_check()
+
+    def broken() -> str:
+        raise OSError("uv is not installed")
+
+    assert check.main(broken, []) == 2
+    assert check.main(lambda: "", []) == 2

@@ -26,7 +26,7 @@ from sift.kernel.access.sentences import Line, Piece, capitalized, said
 from sift.slices.insights import statements
 from sift.slices.insights.recaps_models import Recipe
 from sift.slices.insights.recaps_periods import USUAL, Period, PeriodKind, _parts, source
-from sift.slices.insights.recaps_voice_lines import FIRST, LINES, Phrasing
+from sift.slices.insights.recaps_voice_lines import FIRST, HOLDS_SO_FAR, LINES, Phrasing
 from sift.slices.insights.statements import Named
 
 if TYPE_CHECKING:
@@ -313,13 +313,16 @@ def render(template: str, slots: Mapping[str, Slot]) -> Line:
     return capitalized(said(*parts))
 
 
-def choose(kind: str, facts: Facts, period: Period) -> Phrasing | None:
+def choose(kind: str, facts: Facts, period: Period, *, so_far: bool = False) -> Phrasing | None:
     """The phrasing a card says: the reader against their own usual first, then any story its
-    figures tell, then one that fits any figures; among several, the one the period picks."""
+    figures tell, then one that fits any figures; among several, the one the period picks.
+    `so_far` is a period still in progress: only what its days already make true."""
+    held = HOLDS_SO_FAR.get(kind, frozenset()) if so_far else None
     fitting = [
         one
         for one in LINES[kind]
         if (not one.story or one.story in facts.stories)
+        and (held is None or one.story in held)
         and slots_of(one.headline + one.context) <= set(facts.slots)
     ]
     told = [one for one in fitting if one.story] or fitting
@@ -330,10 +333,12 @@ def choose(kind: str, facts: Facts, period: Period) -> Phrasing | None:
     return told[zlib.crc32(f"{period.key}|{kind}".encode()) % len(told)]
 
 
-def spoken_by(kind: str, facts: Facts | None, period: Period) -> Voice | None:
+def spoken_by(
+    kind: str, facts: Facts | None, period: Period, *, so_far: bool = False
+) -> Voice | None:
     if facts is None:
         return None
-    chosen = choose(kind, facts, period)
+    chosen = choose(kind, facts, period, so_far=so_far)
     if chosen is None:
         return None
     return Voice(

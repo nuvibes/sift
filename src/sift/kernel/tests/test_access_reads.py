@@ -126,6 +126,8 @@ def test_every_public_entry_point_is_called_by_something_that_is_not_a_test() ->
 #: no reason gets a leading underscore instead.
 VIEWERLESS_ENTRY_POINTS = {
     "load_viewer": "builds the viewer from a user id; there is none to be handed yet",
+    "viewer_read": "builds the viewer from the user row a session's own read just joined; there is"
+    " none to be handed yet, and it reads nothing",
     "an_admin": "names the user a pass nobody pressed reads the library as; it is how such a"
     " pass gets a viewer at all",
     "is_concealed": (
@@ -137,16 +139,6 @@ VIEWERLESS_ENTRY_POINTS = {
         "tallies which of a handful of files carry what, for a picker's ticks; every caller resolves "
         "the files through actionable_of first, and the one route is admin-only, so a viewer here "
         "could never narrow anything"
-    ),
-    "reach_of": (
-        "reports every user's reach for one object, which is a list ABOUT the users rather "
-        "than a list one of them may see; the one route is admin-only, and a viewer here could "
-        "only narrow a report whose whole point is everybody"
-    ),
-    "reach_through_files": (
-        "names which files under one entity one named user can reach and what let each through, "
-        "for the same admin report `reach_of` feeds; it is a list ABOUT that user and the route "
-        "is admin-only, and the user it is about is a parameter rather than the caller"
     ),
     "grant": "writes a sharing decision; admin-only at the route, and it IS the decision",
     "revoke": "the same write in the other direction",
@@ -563,7 +555,9 @@ async def test_what_a_folder_holds_is_the_same_pass_as_the_count_a_move_reads_ou
     assert held.files == 2
     assert held.bytes == 350, "a size summed over the copies under the folder"
     assert held.folders == 2, "mid and leaf are both under top, and top does not count itself"
-    assert held.newest_at == 40, "the latest arrival, not the first"
+    facts = await access.folder_facts(actors.admin, [folder], newest=True)
+    assert facts is not None and [(one.files, one.bytes) for one in facts] == [(2, 350)]
+    assert facts[0].newest_at == 40, "the latest import, not the first"
 
 
 async def test_an_empty_folder_holds_no_bytes_and_has_no_newest_file(
@@ -584,7 +578,8 @@ async def test_an_empty_folder_holds_no_bytes_and_has_no_newest_file(
     assert empty.files == 0
     assert empty.bytes == 0
     assert empty.folders == 0
-    assert empty.newest_at is None
+    facts = await access.folder_facts(actors.admin, [folder], newest=True)
+    assert facts is not None and facts[0].newest_at is None
 
 
 async def test_a_guest_is_never_told_what_a_folder_holds(

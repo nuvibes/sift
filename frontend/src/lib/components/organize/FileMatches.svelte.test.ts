@@ -295,7 +295,7 @@ it('counts the locked boxes rather than saying "the one" when there are several'
 
 	await draw();
 
-	expect(said()).toContain('All 2 stash-boxes that are turned on have a key');
+	expect(said()).toContain('all 2 stash-boxes that are turned on have a key');
 });
 
 /* The last two causes are DISJOINT, and that is worth saying rather than re-deriving.

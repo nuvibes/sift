@@ -13,7 +13,7 @@ from sift.kernel.db import Connection, register_schema_initializer
 from sift.kernel.version import app_version
 
 SETTINGS_COMPONENT = "settings"
-SETTINGS_VERSION = 19
+SETTINGS_VERSION = 21
 
 _CREATE_USER_SETTINGS = """
 CREATE TABLE IF NOT EXISTS user_settings (
@@ -91,6 +91,9 @@ _KEEP_BACKUPS_HOWEVER_OLD_16 = (
 #: Version 17: keys removed with nothing in their place, so no value lingers that nothing reads.
 _REMOVED_KEYS_17 = ("download.photo_sets",)
 
+#: Version 21: the switches of the folder and shoot groupings Sift no longer does on its own.
+_REMOVED_KEYS_21 = ("photo_sets.from_folders", "shoots.auto_file", "tasks.shoots.when")
+
 #: Version 18: the release this library last started as; a new library is given the running one.
 _CREATE_VERSION_BOOTED = """
 CREATE TABLE IF NOT EXISTS version_booted (
@@ -110,6 +113,21 @@ _LAYOUTS_19 = (
     ('"center_stage_three"', '"side_by_side_by_side"'),
     ('"center_stage_grid"', '"grid"'),
 )
+
+#: Version 20: backups are kept by day, week and month. The age rule's days become the days kept,
+#: and "never" (zero) the count it kept; the count, seven where never chosen, stays as the floor of
+#: newest, so nothing the two kept is deleted by the update.
+_CARRY_BACKUP_DAILY_20 = (
+    "INSERT OR IGNORE INTO app_settings (key, value) "
+    "SELECT 'backup.keep_daily', CASE WHEN CAST(value AS INTEGER) > 0 "
+    "THEN CAST(MIN(CAST(value AS INTEGER), 3650) AS TEXT) "
+    "ELSE COALESCE((SELECT kept.value FROM app_settings AS kept WHERE kept.key = 'backup.keep'), "
+    "'7') END FROM app_settings WHERE key = 'backup.keep_days'"
+)
+_KEEP_THE_OLD_COUNT_20 = (
+    "INSERT OR IGNORE INTO app_settings (key, value) VALUES ('backup.keep', '7')"
+)
+_DROP_BACKUP_AGE_20 = "DELETE FROM app_settings WHERE key = 'backup.keep_days'"
 
 
 async def initialize_settings(connection: Connection, on_disk: int) -> None:
@@ -145,10 +163,24 @@ async def _carry_faces_14(connection: Connection) -> None:
         await connection.execute(_CARRY_FACE_14, (face, key, family))
 
 
-async def _drop_removed_keys_17(connection: Connection) -> None:
-    for key in _REMOVED_KEYS_17:
-        await connection.execute(_DROP_APP_KEY, (key,))
-        await connection.execute(_DROP_USER_KEY, (key,))
+_Step = Callable[[Connection], Awaitable[None]]
+
+
+def _drop_keys(keys: tuple[str, ...]) -> _Step:
+    """A step that drops every stored value of these keys, the install's and each person's."""
+
+    async def step(connection: Connection) -> None:
+        for key in keys:
+            await connection.execute(_DROP_APP_KEY, (key,))
+            await connection.execute(_DROP_USER_KEY, (key,))
+
+    return step
+
+
+async def _kept_by_period_20(connection: Connection) -> None:
+    await connection.execute(_CARRY_BACKUP_DAILY_20)
+    await connection.execute(_KEEP_THE_OLD_COUNT_20)
+    await connection.execute(_DROP_BACKUP_AGE_20)
 
 
 async def _only_the_grid_19(connection: Connection) -> None:
@@ -156,9 +188,6 @@ async def _only_the_grid_19(connection: Connection) -> None:
         await connection.execute(_DROP_USER_KEY, (key,))
     for old, new in _LAYOUTS_19:
         await connection.execute(_CARRY_LAYOUT_19, (new, old))
-
-
-_Step = Callable[[Connection], Awaitable[None]]
 
 
 def _one(statement: str) -> _Step:
@@ -178,9 +207,11 @@ _STEPS: tuple[tuple[int, _Step, bool], ...] = (
     (14, _carry_faces_14, False),
     (15, _one(_KEEP_CUSTOM_COLOUR_15), False),
     (16, _one(_KEEP_BACKUPS_HOWEVER_OLD_16), False),
-    (17, _drop_removed_keys_17, False),
+    (17, _drop_keys(_REMOVED_KEYS_17), False),
     (18, _one(_CREATE_VERSION_BOOTED), True),
     (19, _only_the_grid_19, False),
+    (20, _kept_by_period_20, False),
+    (21, _drop_keys(_REMOVED_KEYS_21), False),
 )
 
 

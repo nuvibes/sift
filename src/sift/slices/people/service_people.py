@@ -47,6 +47,7 @@ from sift.slices.people.service_statements import (
     _ALIASES_OF_PERSON,
     _DELETE_LINK,
     _DELETE_PERSON,
+    _FILES_OF_PERSON,
     _INSERT_ALIAS,
     _INSERT_LINK,
     _INSERT_PERSON,
@@ -209,6 +210,7 @@ class PersonRecordMixin(PeopleBase):
         # question somebody brings to a record of deletions is who it was.
         existing = await self._db.fetch_one(_PERSON_BY_ID, (viewer.id, person_id))
         async with telling(self._db, who_may_see_a_file, About.LIBRARY) as connection:
+            (on,) = await connection.execute_fetchall(_FILES_OF_PERSON, (person_id,))
             rows = list(await connection.execute_fetchall(_DELETE_PERSON, (person_id,)))
             if rows:
                 await record_event(
@@ -220,6 +222,7 @@ class PersonRecordMixin(PeopleBase):
                         id=person_id,
                         name=None if existing is None else str(existing["name"]),
                     ),
+                    payload=json.dumps({"was_on": int(on["n"])}) if int(on["n"]) else None,
                 )
         deleted = bool(rows)
         if deleted:  # pragma: no cover (the router resolves the person first, so this holds)

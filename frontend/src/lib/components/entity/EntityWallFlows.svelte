@@ -10,7 +10,6 @@
 	import RenameDialog from './RenameDialog.svelte';
 	import HiddenDialog from '$lib/components/HiddenDialog.svelte';
 	import ShareDialog from '$lib/components/ShareDialog.svelte';
-	import VisibilityDialog from '$lib/components/VisibilityDialog.svelte';
 	import MergeEntities from '$lib/components/entity/MergeEntities.svelte';
 	import type { WallVerbs } from './wall-verbs.svelte';
 
@@ -38,7 +37,6 @@
 	targets={verbs.sharing}
 	onapplied={() => verbs.applied()}
 />
-<VisibilityDialog bind:open={verbs.reachOpen} target={verbs.reaching} />
 <!-- Why this is hidden, from the card's own Hidden mark, for everybody: hiding is personal. -->
 <HiddenDialog bind:open={verbs.hiddenOpen} target={verbs.hiddenAbout} />
 

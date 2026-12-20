@@ -122,7 +122,6 @@ A_USERNAME = "01KZCNTDACC0VNT00000000000"
 #: keeps the row on the wall while her concealment is in force, and is therefore the only shape in
 #: which the name on it can be seen at all.
 HER_USERNAME = "01KZCNTDHERACC0VNT00000000"
-A_SHOOT = "01KZCNTDSH00T0000000000000"
 
 #: Names from the invented cast (`tests/gates/data/names_cast.txt`). Nothing off a screen.
 SUBJECT_NAME = "Elina Sorrel"
@@ -138,9 +137,7 @@ SITE_NAME = "seeded site"
 USERNAME_NAME = "seeded_username"
 HER_USERNAME_NAME = "seeded_her_username"
 
-#: The two container links `seed_collection` and `seed_photo_set` take one of each. A container
-#: holding ONE file cannot show this fault at all (what it needs is a file on each side of the
-#: vault), so the second is written here.
+#: The second container link: the fault needs a file on each side of the vault.
 _ALSO_IN_COLLECTION = (
     "INSERT OR IGNORE INTO collection_items (collection_id, asset_id, added_at) VALUES (?, ?, 0)"
 )
@@ -155,18 +152,8 @@ _ALSO_ON_SONG = (
 #: A mark carrying a tag of its own. There is no seed helper for it because nothing else needed one.
 _MARK_TAGGED = "INSERT INTO loop_tags (loop_id, tag_id) VALUES (?, ?)"
 
-#: One proposed shoot over both files. There is no seed helper for these because nothing else
-#: needed one; the board is here because it draws a count of pictures beside the pictures.
-_A_PROPOSAL = (
-    "INSERT INTO shoot_proposals (id, person_id, name, found_at) VALUES (?, ?, 'seeded shoot', 0)"
-)
-_A_PROPOSAL_ITEM = (
-    "INSERT INTO shoot_proposal_items (proposal_id, asset_id, position, named) VALUES (?, ?, ?, 1)"
-)
-
 #: Faces with the subject's name on them, one on each side of the vault, and one more on the open
 #: file somebody agreed to: what the People Sift can recognize wall counts by how each face was named.
-#: No seed helper for these because nothing else in this file needed one.
 _A_FACE = (
     "INSERT INTO face_tracks (id, asset_id, started_ms, ended_ms, seen_in, quality, person_id,"
     " confidence, attribution, attributed_at, created_at) VALUES (?, ?, 0, 0, 1, 1.0, ?, 0.9, ?, 1, 0)"
@@ -177,14 +164,13 @@ AGREED_FACE = "01KZCNTDFACEAGREED00000000"
 
 #: A standing verdict: the thumbnail pass gave up on this file. One on each side of the vault, so the
 #: Importing pane's "2 files couldn't have thumbnails generated" has a concealed file to outrun its
-#: wall by. No seed helper for these because nothing else in this file needed one.
+#: wall by.
 _GAVE_UP = (
     "INSERT INTO file_verdicts (asset_id, product, code, reason, transient, at)"
     " VALUES (?, 'thumbnails', 'not_decodable', 'seeded', 0, 1)"
 )
 
-#: Who a username belongs to. `seed_username` writes the row and nothing else, because nothing else
-#: needed the link; the one row here that does is written on top of it.
+#: Who a username belongs to, written on top of `seed_username`'s row.
 _USERNAME_BELONGS_TO = "UPDATE usernames SET person_id = ? WHERE id = ?"
 
 
@@ -247,9 +233,6 @@ def client(app: FastAPI, tmp_path: Path) -> Iterator[TestClient]:
                 (_ALSO_IN_COLLECTION, (A_COLLECTION, SHUT_FILE)),
                 (_ALSO_IN_PHOTO_SET, (A_PHOTO_SET, SHUT_FILE)),
                 (_ALSO_ON_SONG, (SHUT_FILE, A_SONG)),
-                (_A_PROPOSAL, (A_SHOOT, SUBJECT)),
-                (_A_PROPOSAL_ITEM, (A_SHOOT, OPEN_FILE, 0)),
-                (_A_PROPOSAL_ITEM, (A_SHOOT, SHUT_FILE, 1)),
                 (_USERNAME_BELONGS_TO, (UNNAMED, HER_USERNAME)),
                 (_A_FACE, (OPEN_FACE, OPEN_FILE, SUBJECT, "matched")),
                 (_A_FACE, (SHUT_FACE, SHUT_FILE, SUBJECT, "matched")),
@@ -529,16 +512,6 @@ COUNTS: tuple[Drawn, ...] = (
             _json(client, f"/api/faces/identified/people/{SUBJECT}?attribution=matched&{_PAGE}")[
                 "items"
             ]
-        ),
-    ),
-    Drawn(
-        what="the pictures on a card of the shoots board",
-        where="_WAITING (slices/shoots/store.py), drawn by slices/shoots/router.py",
-        number=lambda client: _row(_json(client, "/api/shoots")["shoots"], "id", A_SHOOT).get(
-            "pictures", 0
-        ),
-        listing=lambda client: len(
-            _row(_json(client, "/api/shoots")["shoots"], "id", A_SHOOT).get("items", [])
         ),
     ),
     Drawn(

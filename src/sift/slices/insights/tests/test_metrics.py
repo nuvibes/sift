@@ -35,6 +35,9 @@ CONTRACT = {
     "fingerprints_made", "theater_files", "first_file", "last_file", "new_favourites:file",
     "rediscovered:file", "session_ms:session", "session_pages:session", "downloads",
     "download_bytes",
+    "sittings:opened_from",
+    "session_ms:device",
+    "front_ms:screen",
 }  # fmt: skip
 
 
@@ -75,6 +78,7 @@ def test_the_registry_reads_every_family_module() -> None:
         "metrics_record.py",
         "metrics_sessions.py",
         "metrics_things.py",
+        "metrics_use.py",
         "metrics_viewing.py",
         "metrics_visits.py",
     ]

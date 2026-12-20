@@ -525,3 +525,33 @@ describe('the size beside the Files number', () => {
 		expect(strip.current).toEqual({ files: 11 });
 	});
 });
+
+describe('the strip waits for its numbers', () => {
+	it('answers once both requests have, History among them, and a failure answers too', async () => {
+		let release!: () => void;
+		const held = new Promise<void>((done) => (release = done));
+		mocked.get.mockImplementation(async (path: string) => {
+			if (path === '/people/p1/history') {
+				await held;
+				throw new Error('not found');
+			}
+			return { files: 1 };
+		});
+		const counts = new TabCounts();
+		counts.follow('person', 'p1');
+		await vi.waitFor(() => expect(counts.current.files).toBe(1));
+		expect(counts.answered, 'drawn before History had answered').toBe(false);
+		release();
+		await vi.waitFor(() => expect(counts.answered).toBe(true));
+	});
+
+	it('starts over on another page, and a refresh that overtook the first asking answers', async () => {
+		mocked.get.mockResolvedValue({ files: 1 });
+		const counts = new TabCounts();
+		counts.follow('tag', 't1');
+		counts.refresh();
+		await vi.waitFor(() => expect(counts.answered).toBe(true));
+		counts.follow('tag', 't2');
+		expect(counts.answered).toBe(false);
+	});
+});

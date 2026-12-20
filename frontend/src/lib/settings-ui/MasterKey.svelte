@@ -1,0 +1,50 @@
+<script lang="ts">
+	/* A new key for the saved cookies, keys and tunnels: the password, then one press. */
+	/* LIVE: nothing moves it (only this form changes the key) */
+	import { Button, FormCard, PasswordInput } from '$lib/components/common';
+	import { api, ApiError } from '$lib/api/client';
+	import { toasts } from '$lib/shell/toasts.svelte';
+	import FieldRow from './FieldRow.svelte';
+	import SettingGroup from './SettingGroup.svelte';
+	import { KEY } from './Privacy.search';
+
+	let password = $state('');
+	let working = $state(false);
+	let problem = $state<string | undefined>(undefined);
+
+	async function change(event: SubmitEvent) {
+		event.preventDefault();
+		if (working || !password) return;
+		working = true;
+		problem = undefined;
+		try {
+			await api.post('/auth/master-key', { body: { password } });
+			password = '';
+			toasts.show(KEY.done, { tone: 'success' });
+		} catch (error) {
+			if (error instanceof ApiError && error.status === 401) problem = KEY.wrong;
+			else problem = (error instanceof ApiError && error.detail) || KEY.failed;
+		} finally {
+			working = false;
+		}
+	}
+</script>
+
+<SettingGroup id="privacy.saved_key" heading={KEY.name} help={KEY.help}>
+	<FormCard onsubmit={change}>
+		<FieldRow label={KEY.password} error={problem}>
+			{#snippet control({ id, describedBy, invalid })}
+				<PasswordInput
+					{id}
+					{describedBy}
+					{invalid}
+					autocomplete="current-password"
+					bind:value={password}
+				/>
+			{/snippet}
+			{#snippet press()}
+				<Button type="submit" tone="ghost" busy={working} disabled={!password}>{KEY.action}</Button>
+			{/snippet}
+		</FieldRow>
+	</FormCard>
+</SettingGroup>

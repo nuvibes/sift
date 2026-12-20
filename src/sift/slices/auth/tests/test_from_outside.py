@@ -20,11 +20,11 @@ from sift.kernel.access import Role, Viewer
 from sift.kernel.client import DEVICE_COOKIE_NAME, Client
 from sift.kernel.db import Database
 from sift.kernel.front_door import HOME_ONLY
-from sift.kernel.http import CSRF_HEADER_NAME, SESSION_COOKIE_NAME
+from sift.kernel.http import CSRF_HEADER_NAME, SECURE_SESSION_COOKIE_NAME, SESSION_COOKIE_NAME
 from sift.slices.auth import AuthService, codes
 from sift.slices.auth.crypto import derive_csrf_token
-from sift.slices.auth.errors import CodeAlreadyOn, InvalidCredentials, NoSuchInvite
-from sift.slices.auth.misses import failed_lately, note_failed
+from sift.slices.auth.errors import CodeAlreadyOn, CodeNeeded, InvalidCredentials, NoSuchInvite
+from sift.slices.auth.misses import STOPPED_SECONDS, failed_lately, note_failed
 from sift.slices.auth.schema import initialize_sessions
 from sift.testing.authz import booted
 from sift.testing.outside import from_outside, open_to_outside
@@ -59,7 +59,7 @@ class Person:
         # One client, so one event loop; nothing is kept between two people but what they hold.
         self.browser.cookies.clear()
         answer = self.browser.request(method, f"/api{path}", headers=headers, json=body)
-        given = answer.cookies.get(SESSION_COOKIE_NAME) or _cookie(answer)
+        given = _cookie(answer) or answer.cookies.get(SESSION_COOKIE_NAME)
         if given:
             self.token = given
         return answer
@@ -72,11 +72,13 @@ class Person:
 
 
 def _cookie(answer: Any) -> str:
-    """The session off the raw header: a Secure cookie is not kept by a client on plain http."""
+    """The session off the raw header, under either of its names: a Secure cookie is not kept by
+    a client on plain http. A name being taken away is not a session."""
     for said in answer.headers.get_list("set-cookie"):
         name, _, rest = said.partition("=")
-        if name == SESSION_COOKIE_NAME:
-            return str(rest.split(";", 1)[0])
+        value = str(rest.split(";", 1)[0])
+        if name in (SESSION_COOKIE_NAME, SECURE_SESSION_COOKIE_NAME) and value.strip('"'):
+            return value
     return ""
 
 
@@ -760,3 +762,72 @@ def test_a_guest_away_is_never_asked_for_the_password_again(
     answer = guest.ask("POST", "/assets/delete", away=True, body={"asset_ids": ["x"]})
     assert "sift-asks" not in answer.headers
     assert answer.status_code != 403 or answer.json()["detail"] != "Enter your password to do this."
+
+
+# --- a sign-in that stops where the code is asked ------------------------------------------------
+
+
+async def _with_a_code(service: AuthService) -> tuple[str, bytes]:
+    admin = await service.create_first_admin("kate", ADMIN)
+    offered = await service.codes.offer(admin.user_id, "kate", ADMIN)
+    secret = base64.b32decode(offered.typed)
+    assert await service.codes.confirm(admin.user_id, ADMIN, code_for(secret, -1), session="x")
+    return admin.user_id, secret
+
+
+async def test_a_right_password_that_never_gives_the_code_is_counted_after_ten_minutes(
+    make_service: Callable[..., AuthService],
+) -> None:
+    """The attack: somebody holding the password tries it from outside and stops at the code."""
+    now = [float(NOW)]
+    service = make_service(clock=lambda: now[0])
+    await _with_a_code(service)
+
+    for _ in range(2):
+        with pytest.raises(CodeNeeded):
+            await service.login("kate", ADMIN, outside=True)
+        now[0] += 60
+    # Not yet: an honest sign-in is at this same place until its code is typed.
+    assert (await service.failed_lately()).tries == 0
+
+    now[0] = NOW + 60 + STOPPED_SECONDS + 1
+    counted = await service.failed_lately()
+    assert (counted.tries, counted.outside, counted.password_right) == (2, 2, 2)
+    assert counted.last_at == NOW + 60
+    # Once, however often it is read.
+    assert (await service.failed_lately()).tries == 2
+
+
+async def test_an_honest_sign_in_that_goes_on_to_give_its_code_is_never_counted(
+    make_service: Callable[..., AuthService],
+) -> None:
+    now = [float(NOW)]
+    service = make_service(clock=lambda: now[0])
+    _user, secret = await _with_a_code(service)
+
+    with pytest.raises(CodeNeeded):
+        await service.login("kate", ADMIN, outside=True)
+    now[0] += 30
+    code = codes.code_at(secret, int(now[0]) // codes.STEP_SECONDS)
+    await service.login("kate", ADMIN, outside=True, code=code)
+
+    now[0] += STOPPED_SECONDS + 1
+    assert (await service.failed_lately()).tries == 0
+
+
+async def test_a_sign_in_at_home_does_not_clear_a_stop_from_outside(
+    make_service: Callable[..., AuthService],
+) -> None:
+    """The person whose password it is signs in at home while somebody else is stopped outside."""
+    now = [float(NOW)]
+    service = make_service(clock=lambda: now[0])
+    await _with_a_code(service)
+
+    with pytest.raises(CodeNeeded):
+        await service.login("kate", ADMIN, outside=True)
+    await service.login("kate", ADMIN)
+
+    now[0] += STOPPED_SECONDS + 1
+    # Read by the next sign-in too, with nobody looking at the figure.
+    await service.login("kate", ADMIN)
+    assert (await failed_lately(service._db, now=int(now[0]))).tries == 1

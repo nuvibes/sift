@@ -120,7 +120,7 @@ describe('Quarantine', () => {
 		await settle();
 		expect(removed).not.toHaveBeenCalled();
 		expect(said(document.body)).toContain(
-			'beach clip.mp4 is deleted from the computer running Sift.'
+			"beach clip.mp4 is deleted from the computer running Sift, and this can't be undone"
 		);
 
 		button(document.body, 'Delete permanently').click();

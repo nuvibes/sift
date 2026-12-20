@@ -52,6 +52,7 @@ from sift.kernel.covers import (
     upload_kept_by_put,
 )
 from sift.kernel.db import Database
+from sift.kernel.http import IN_WORDS
 from sift.kernel.ledger import Actor
 from sift.kernel.paging import resume_at
 from sift.kernel.reach import BulkWriteDone, require_reachable
@@ -100,14 +101,17 @@ def _missing() -> HTTPException:
 
 
 def _taken(name: str) -> HTTPException:
-    """A name already in use. A 409 discloses nothing: anybody listing tags reads the names."""
-    return HTTPException(status.HTTP_409_CONFLICT, f"there's already a tag called '{name}'")
+    """A name already in use, in the words a rename on the wall says. A 409 discloses nothing:
+    anybody listing tags reads the names."""
+    return HTTPException(
+        status.HTTP_409_CONFLICT, f'There\'s already a tag called "{name}"', headers=IN_WORDS
+    )
 
 
 def _loop() -> HTTPException:
     """A parent that is the tag itself or already filed under it. Said so it can be acted on."""
     return HTTPException(
-        status.HTTP_422_UNPROCESSABLE_ENTITY,
+        status.HTTP_422_UNPROCESSABLE_CONTENT,
         "A tag can't be filed under itself or under a tag that's already inside it. "
         "Choose a tag from another branch.",
     )
@@ -161,6 +165,7 @@ class TagsNarrowing:
         linked: Annotated[list[str] | None, Query()] = None,
         # Which boxes wrote to the tag, beside the yes-or-no `linked`.
         enriched: Annotated[list[str] | None, Query()] = None,
+        enrichment: Annotated[list[str] | None, Query()] = None,
         # WHICH BOX MADE the tag, by the box's own word: a different question from `linked`.
         created: Annotated[list[str] | None, Query()] = None,
         # Where a linked stash-box disagrees with this tag; not a column of the table.
@@ -170,16 +175,24 @@ class TagsNarrowing:
         cover: Annotated[list[str] | None, Query()] = None,
         # What has been shared and held back: admin only, refused to anybody else by the narrowing.
         sharing: Annotated[list[str] | None, Query()] = None,
+        # This viewer's own stars and heart, as on the file wall.
+        rating: Annotated[list[str] | None, Query()] = None,
+        fav: Annotated[list[str] | None, Query()] = None,
+        added: Annotated[list[str] | None, Query()] = None,
     ) -> None:
         self.picks: dict[str, list[str] | None] = {
             "parent": parent,
             "category": category,
             "linked": linked,
             "enriched": enriched,
+            "enrichment": enrichment,
             "created": created,
             "disagrees": disagrees,
             "cover": cover,
             "sharing": sharing,
+            "rating": rating,
+            "fav": fav,
+            "added": added,
         }
 
     async def of(
@@ -228,7 +241,7 @@ async def list_tags(
     """
     # Refused rather than ignored: an order silently swapped makes a wall look wrong for no reason.
     if sort not in ENTITY_SORT_KEYS:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"unknown sort {sort!r}")
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"unknown sort {sort!r}")
     narrowing = related_filter(
         person=person, site=site, collection=collection, photo_set=photo_set, song=song
     )
@@ -295,7 +308,7 @@ async def tag_facets(
     Declared before `/tags/{tag_id}`, which would otherwise read this address as a tag's id.
     """
     if not entity_askable("tag", facet, is_admin=viewer.is_admin, match=match):
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"unknown facet {facet!r}")
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"unknown facet {facet!r}")
     counted = await access.tag_facets(
         viewer,
         facet,

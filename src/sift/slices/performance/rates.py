@@ -28,7 +28,7 @@ from sift.slices.performance.selftest import (
 log = get_logger(__name__)
 
 COMPONENT = "performance"
-VERSION = 2
+VERSION = 3
 
 _CREATE_MACHINE_RATES = """
 CREATE TABLE IF NOT EXISTS machine_rates (
@@ -47,6 +47,24 @@ CREATE TABLE IF NOT EXISTS machine_rates (
 
 _LOAD = "SELECT * FROM machine_rates WHERE profile = ?"
 
+# A whole run that failed for a reason the same folders would give again, and those folders: a
+# Build does not ask for another until they change. Never rates, so the profile stays unmeasured.
+_CREATE_BENCHMARK_FAILED = """
+CREATE TABLE IF NOT EXISTS benchmark_failed (
+  profile   TEXT PRIMARY KEY,
+  failed    TEXT NOT NULL,
+  folders   TEXT NOT NULL,
+  failed_at INTEGER NOT NULL
+)
+"""
+_LOAD_FAILED = "SELECT failed, folders, failed_at FROM benchmark_failed WHERE profile = ?"
+_SAVE_FAILED = """
+INSERT INTO benchmark_failed (profile, failed, folders, failed_at) VALUES (?, ?, ?, ?)
+ON CONFLICT(profile) DO UPDATE SET
+  failed = excluded.failed, folders = excluded.folders, failed_at = excluded.failed_at
+"""
+_FORGET_FAILED = "DELETE FROM benchmark_failed WHERE profile = ?"
+
 _SAVE = """
 INSERT INTO machine_rates (profile, measured_at, decode_fps, seek_seconds, storages, measurement)
 VALUES (?, ?, ?, ?, ?, ?)
@@ -62,6 +80,8 @@ ON CONFLICT(profile) DO UPDATE SET
 async def initialize(connection: Connection, on_disk: int) -> None:
     if on_disk < 1:
         await connection.execute(_CREATE_MACHINE_RATES)
+    if on_disk < 3:
+        await connection.execute(_CREATE_BENCHMARK_FAILED)
 
 
 def measurement_to_json(
@@ -257,6 +277,15 @@ class StorageRate:
 
 
 @dataclass(frozen=True)
+class FailedRun:
+    """A whole run that failed for a lasting reason, and the library folders it failed on."""
+
+    failed: str
+    folders: tuple[str, ...]
+    failed_at: int
+
+
+@dataclass(frozen=True)
 class MachineRates:
     """The rates of one hardware profile, as last measured."""
 
@@ -442,6 +471,21 @@ class RatesStore:
             ),
         )
         self._known.pop(rates.profile, None)
+        await self._db.execute(_FORGET_FAILED, (rates.profile,))
+
+    async def failed_run(self, profile: str) -> FailedRun | None:
+        """The lasting failure this profile's last whole run ended in, or None."""
+        row = await self._db.fetch_one(_LOAD_FAILED, (profile,))
+        if row is None:
+            return None
+        folders = tuple(str(one) for one in json.loads(str(row["folders"])))
+        return FailedRun(str(row["failed"]), folders, int(row["failed_at"]))
+
+    async def remember_failed(self, profile: str, run: FailedRun) -> None:
+        """Keep why this profile's whole run failed, in place of any earlier failure."""
+        await self._db.execute(
+            _SAVE_FAILED, (profile, run.failed, json.dumps(list(run.folders)), run.failed_at)
+        )
 
 
 def now() -> int:

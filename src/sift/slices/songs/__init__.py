@@ -22,8 +22,17 @@ anywhere.
 
 from __future__ import annotations
 
+from sift.slices.songs.merge_task import register as register_handlers
+from sift.slices.songs.merge_task import resume as resume_merges
 from sift.slices.songs.models import MAX_SONG_NAME
 from sift.slices.songs.router import router
 from sift.slices.songs.service import SERVICE, SongService
 
-__all__ = ["MAX_SONG_NAME", "SERVICE", "SongService", "router"]
+__all__ = [
+    "MAX_SONG_NAME",
+    "SERVICE",
+    "SongService",
+    "register_handlers",
+    "resume_merges",
+    "router",
+]

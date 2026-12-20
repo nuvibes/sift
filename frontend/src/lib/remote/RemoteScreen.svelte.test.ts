@@ -354,7 +354,7 @@ describe('the Remote screen', () => {
 		expect(
 			root.querySelector(`button[aria-label="${COPY.shuffle}"]`)?.getAttribute('aria-pressed')
 		).toBe('true');
-		press(root, 'Play through');
+		press(root, 'Repeat all');
 		press(root, COPY.shuffle);
 		worded(root, LOOP_STEPS[2]).click();
 		worded(root, COPY.saveLoop).click();
@@ -522,7 +522,7 @@ describe('the Remote screen', () => {
 		cells[4].click();
 		press(root, COPY.pause);
 		press(root, COPY.unmute);
-		press(root, 'Play through');
+		press(root, 'Repeat all');
 		worded(root, COPY.solo).click();
 		flushSync();
 

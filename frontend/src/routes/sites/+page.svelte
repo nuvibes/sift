@@ -282,7 +282,7 @@
 
 	{#snippet pager()}
 		<Pager
-			offset={paging.offset}
+			offset={paging.place}
 			shown={shown.length}
 			total={sites.total}
 			noun="Sites"
@@ -376,6 +376,7 @@
 								rating: verbs.sharedRating(targetIds(site.id)),
 								handlers: verbs.handlers,
 								keptLocal: enrichment.allKeptLocal(targetIds(site.id)),
+								keptFromSwaps: verbs.keptFromSwaps(targetIds(site.id)),
 								enrichRefused: enrichment.anyRefused(targetIds(site.id)),
 								...(enrichment.why(targetIds(site.id))
 									? { enrichWhy: enrichment.why(targetIds(site.id)) as string }

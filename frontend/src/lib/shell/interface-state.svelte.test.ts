@@ -19,8 +19,10 @@ import {
 	popoutLeavesToMini,
 	recallInterfaceState,
 	rememberPopoutLeavesToMini,
+	rememberTheaterAudioEnd,
 	rereadInterfaceState,
-	skipFaceRemovalConfirm
+	skipFaceRemovalConfirm,
+	theaterAudioEnd
 } from './interface-state.svelte';
 
 beforeEach(() => {
@@ -103,5 +105,23 @@ describe('whether taking a face off a file asks first', () => {
 		askBeforeFaceRemoval();
 
 		expect(faceRemovalConfirmSkipped()).toBe(false);
+	});
+});
+
+describe("which end of Theater's bar the Audio player stands at", () => {
+	it('is the left end until the account says otherwise, and anything else reads as left', async () => {
+		expect(theaterAudioEnd()).toBe('left');
+		get.mockResolvedValue({ state: { 'theater.audio_side': 'middle' } });
+		await recallInterfaceState();
+		expect(theaterAudioEnd()).toBe('left');
+	});
+
+	it('is the right end once the account said so, written through at once', async () => {
+		await recallInterfaceState();
+
+		rememberTheaterAudioEnd('right');
+
+		expect(theaterAudioEnd()).toBe('right');
+		expect(put).toHaveBeenCalledTimes(1);
 	});
 });

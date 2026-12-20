@@ -349,7 +349,7 @@
 		-->
 		{#if matches === null}
 			<Pager
-				offset={paging.offset}
+				offset={paging.place}
 				shown={shown.length}
 				total={people.total}
 				noun="people"
@@ -447,6 +447,7 @@
 								rating: verbs.sharedRating(targetIds(person.id)),
 								handlers: verbs.handlers,
 								keptLocal: enrichment.allKeptLocal(targetIds(person.id)),
+								keptFromSwaps: verbs.keptFromSwaps(targetIds(person.id)),
 								enrichRefused: enrichment.anyRefused(targetIds(person.id)),
 								...(enrichment.why(targetIds(person.id))
 									? { enrichWhy: enrichment.why(targetIds(person.id)) as string }

@@ -28,6 +28,7 @@ from sift.kernel.jobs import (
 from sift.kernel.jobs.queue_claim import _CLAIM, claim_parameters
 from sift.kernel.lanes import GaveWay, StorageLanes
 from sift.kernel.tests.jobs_helpers import WORKER, noop_handler, wait_for_state
+from sift.testing.eventually import EVENTUALLY_SECONDS
 
 pytestmark = pytest.mark.usefixtures("clean_handlers")
 
@@ -54,7 +55,7 @@ async def test_a_fast_drive_s_work_finishes_while_a_slow_share_s_lane_is_full(
     """Ten jobs on the share queued first, then six on the drive, four workers. Without giving
     way, three workers wait in the share's lane and the drive's jobs wait behind every share job
     but the last three; with it, the drive's finish while nearly all the share's still wait. The
-    share's then run oldest first, each woken by the place the last one left, with no poll."""
+    share's then run oldest first after whichever of the first four won the place, each woken by the place the last one left, with no poll."""
     finished: list[tuple[str, str]] = []
 
     async def slow(context: JobContext) -> None:
@@ -86,7 +87,7 @@ async def test_a_fast_drive_s_work_finishes_while_a_slow_share_s_lane_is_full(
     try:
         began = time.monotonic()
         while sum(kind == "fast" for kind, _ in finished) < len(fast_ids):
-            assert time.monotonic() - began < 5, finished
+            assert time.monotonic() - began < EVENTUALLY_SECONDS, finished
             await asyncio.sleep(0.01)
         slow_done = sum(kind == "slow" for kind, _ in finished)
         assert slow_done <= 2, f"{slow_done} share jobs ended before the drive's six"
@@ -95,7 +96,11 @@ async def test_a_fast_drive_s_work_finishes_while_a_slow_share_s_lane_is_full(
     finally:
         await pool.stop()
     order = [job_id for kind, job_id in finished if kind == "slow"]
-    assert order == slow_ids, "the share's jobs, passed over meanwhile, ran oldest first"
+    # The four oldest are claimed together, one by each worker, and which of them reaches the
+    # one place first is theirs to race; every job after that one is taken in the queue's order.
+    assert order[0] in slow_ids[:4], "the first into the lane was one of the four claimed together"
+    rest = [job_id for job_id in slow_ids if job_id != order[0]]
+    assert order[1:] == rest, "the share's jobs, passed over meanwhile, ran oldest first"
     assert claims < 80, f"{claims} claims: something polled or spun"
     done = [await job_queue.get(job_id) for job_id in slow_ids]
     assert all(job is not None and job.attempts == 1 for job in done), "giving way costs no try"
@@ -130,12 +135,12 @@ async def test_a_place_freed_by_a_reader_that_is_no_job_wakes_an_idle_worker(
                 )
                 if rows[0]["storage"] == NAS.key:
                     break
-            assert time.monotonic() - began < 5, "the job never gave way"
+            assert time.monotonic() - began < EVENTUALLY_SECONDS, "the job never gave way"
             await asyncio.sleep(0.01)
         await asyncio.sleep(0.1)
         assert not started.is_set()
         await holding.__aexit__(None, None, None)
-        await asyncio.wait_for(started.wait(), timeout=3)
+        await asyncio.wait_for(started.wait(), timeout=EVENTUALLY_SECONDS)
         await wait_for_state(job_queue, job_id, JobState.DONE)
     finally:
         await pool.stop()
@@ -251,12 +256,13 @@ async def test_one_family_over_a_share_and_a_drive_finishes_the_drive_s_files_me
     try:
         began = time.monotonic()
         while not set(fast) <= set(reads):
-            assert time.monotonic() - began < 5, f"{len(set(fast) - set(reads))} drive files wait"
+            waiting = len(set(fast) - set(reads))
+            assert time.monotonic() - began < EVENTUALLY_SECONDS, f"{waiting} drive files wait"
             await asyncio.sleep(0.01)
         assert not set(slow) & set(reads)
         await viewing.__aexit__(None, None, None)
         while not set(slow) <= set(reads):
-            assert time.monotonic() - began < 10, "the share's files never ran"
+            assert time.monotonic() - began < EVENTUALLY_SECONDS, "the share's files never ran"
             await asyncio.sleep(0.01)
     finally:
         await pool.stop()
@@ -277,9 +283,11 @@ async def test_a_long_line_of_one_share_s_files_gives_way_a_stretch_at_a_time(
     gave: list[str] = []
     give_way = job_queue.give_way
 
-    async def counted(job_id: str, worker_id: str, storage: str) -> bool:
+    async def counted(
+        job_id: str, worker_id: str, storage: str, *, said: str | None = None
+    ) -> bool:
         gave.append(job_id)
-        return await give_way(job_id, worker_id, storage)
+        return await give_way(job_id, worker_id, storage, said=said)
 
     job_queue.give_way = counted  # type: ignore[method-assign]
     viewing = two_storages.reading(Path("/nas/slow/viewed"))
@@ -291,7 +299,7 @@ async def test_a_long_line_of_one_share_s_files_gives_way_a_stretch_at_a_time(
     try:
         began = time.monotonic()
         while not set(fast) <= set(reads):
-            assert time.monotonic() - began < 8, f"{len(gave)} give-ways, drive files waiting"
+            assert time.monotonic() - began < EVENTUALLY_SECONDS, f"{len(gave)} give-ways"
             await asyncio.sleep(0.01)
     finally:
         await viewing.__aexit__(None, None, None)

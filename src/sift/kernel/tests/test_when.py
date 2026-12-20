@@ -222,3 +222,10 @@ def test_icu_that_cannot_be_loaded_or_lacks_the_newer_call(monkeypatch: pytest.M
         assert older.ucal_getDefaultTimeZone.restype is ctypes.c_int32
     finally:
         when._icu_zone_call.cache_clear()
+
+
+def test_a_week_starts_on_its_monday_even_across_a_new_year() -> None:
+    """Week 53 of 2026 runs from Monday 28 December to Sunday 3 January."""
+    assert when.week_of(date(2027, 1, 3)) == date(2026, 12, 28)
+    assert when.week_of(date(2026, 12, 28)) == date(2026, 12, 28)
+    assert when.week_of(date(2026, 12, 27)) == date(2026, 12, 21)

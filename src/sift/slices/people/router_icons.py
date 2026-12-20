@@ -81,5 +81,5 @@ async def site_icon(
     del viewer  # signed in is the whole of the check; nothing here is scoped to who is asking.
     path = site_icon_path(slug)
     if path is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, _NOT_FOUND)
+        raise HTTPException(status.HTTP_404_NOT_FOUND, _NOT_FOUND, headers=KEEPABLE)
     return await serve_file(request, path, media_type="image/png", headers=KEEPABLE)

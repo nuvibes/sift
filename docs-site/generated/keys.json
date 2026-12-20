@@ -31,7 +31,10 @@
     "backup.import_library",
     "backup.include_detected_faces",
     "backup.keep",
-    "backup.keep_days",
+    "backup.keep_daily",
+    "backup.keep_monthly",
+    "backup.keep_weekly",
+    "backup.kept",
     "backup.now",
     "backup.restore",
     "backup.stash",
@@ -102,12 +105,15 @@
     "general.library_location",
     "general.links_open_in",
     "general.new_library",
+    "general.new_library_folder",
     "general.restart",
     "general.run_setup",
     "general.server",
     "general.start_with_windows"
   ],
-  "get-to-know": [],
+  "get-to-know": [
+    "get-to-know.tours"
+  ],
   "insights": [
     "insights.recap_day",
     "insights.recap_month",
@@ -174,6 +180,7 @@
     "privacy.clear_history",
     "privacy.network_sharing",
     "privacy.reaching",
+    "privacy.saved_key",
     "privacy.sign_out_everyone",
     "privacy.your_history",
     "search.keep_records_days",
@@ -293,8 +300,6 @@
     "performance.preview_shape",
     "performance.repair_playback",
     "photo_sets.from_archives",
-    "photo_sets.from_folders",
-    "shoots.auto_file",
     "suggestions.file_from_filenames",
     "suggestions.read_metadata",
     "tasks.activity",
@@ -312,10 +317,10 @@
     "tasks.quiet_from",
     "tasks.quiet_until",
     "tasks.scan.when",
-    "tasks.shoots.when",
     "tasks.smart-search.when",
     "tasks.stages",
     "tasks.suggestions.when",
+    "tasks.unplayed-copies.when",
     "tasks.watermarks.when"
   ],
   "updates": [

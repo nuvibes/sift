@@ -57,7 +57,7 @@
 	{#snippet actions()}
 		<!-- Run again reads the row's own state; Cancel what the row shows, since a cancel of a
 		     top calls off every step still to finish. -->
-		{#if canRetry(job.state)}
+		{#if canRetry(job.state, job.max_attempts)}
 			<Tooltip label="Try again">
 				<Button tone="ghost" onclick={() => onretry(job)} aria-label="Try again, {subjectOf(job)}">
 					<Icon name="sync" size={16} />
@@ -106,10 +106,9 @@
 </DataRow>
 {#snippet named()}
 	<span class="subject" class:compact>
-		<!-- A download's row points at the Downloads screen (`?job=`), which knows its Site. -->
-		{#if step}
-			<span class="what">{job.name}</span>
-		{:else if job.type === 'download'}
+		<!-- A download's row points at the Downloads screen (`?job=`), which knows its Site. A step
+		     is titled and worded as a top row is, so a finished one stops saying what it did. -->
+		{#if job.type === 'download'}
 			<a class="what opens" href="/downloads?job={job.id}">{subjectOf(job)}</a>
 		{:else if state === 'done' && fileOf(job)}
 			<!-- A finished row's result is what somebody wants to look at, and the name is what
@@ -125,7 +124,7 @@
 		{:else}
 			<span class="what">{subjectOf(job)}</span>
 		{/if}
-		{#if !step && doingOf(job, line)}
+		{#if doingOf(job, line)}
 			<span class="doing">{doingOf(job, line)}</span>
 		{/if}
 		{#if whyOf(job)}

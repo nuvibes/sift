@@ -58,6 +58,7 @@ const PAGE: JobsPage = {
 	step_back_for: null,
 	step_back_over: [],
 	turbo_mode: false,
+	working: 0,
 	password_wanted: 1,
 	paused: false
 };

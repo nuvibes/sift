@@ -73,7 +73,8 @@
 		running: 'running',
 		done: 'done',
 		canceled: 'canceled',
-		failed: 'failed'
+		failed: 'failed',
+		skipped: 'skipped'
 	};
 
 	function ticked(group: ManifestGroup): boolean | null {

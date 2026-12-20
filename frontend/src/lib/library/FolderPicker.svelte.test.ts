@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
 import FolderPicker from './FolderPicker.svelte';
-import type { Picker } from './picker.svelte';
+import { PICK_A_FOLDER, chosenSays, type Picker } from './picker.svelte';
 
 let host: HTMLElement;
 let mounted: Record<string, unknown> | null = null;
@@ -43,16 +43,30 @@ function picker(over: Partial<Picker> = {}): Picker {
 		unchoose: vi.fn(),
 		pick: vi.fn(),
 		look: vi.fn(),
+		highlighted: null,
+		target: null,
+		highlight: vi.fn(),
 		...over
 	} as unknown as Picker;
 }
 
-function render(one: Picker, selectable = false, device = false) {
+function render(
+	one: Picker,
+	selectable = false,
+	device = false,
+	explorer?: (path: string) => void
+) {
 	host = document.createElement('div');
 	document.body.append(host);
 	mounted = mount(FolderPicker, {
 		target: host,
-		props: { picker: one, labelledBy: 'label', selectable, device }
+		props: {
+			picker: one,
+			labelledBy: 'label',
+			selectable,
+			device,
+			...(explorer ? { explorer } : {})
+		}
 	});
 	flushSync();
 	return host;
@@ -226,5 +240,110 @@ describe('one chooser for every place', () => {
 			picker({ atTopLevel: false, canGoUp: true, names: ['stash-go.sqlite*'], files: [] })
 		);
 		expect(drawn.textContent).toContain('No file here you can choose');
+	});
+});
+
+/* As a file dialog: a click points at a folder, a double click or its arrow goes inside. */
+describe('pointing at a folder', () => {
+	const rows = () => [...host.querySelectorAll<HTMLButtonElement>('.entry:not(.up)')];
+
+	it('points at a folder on a click, without going inside it', () => {
+		const one = picker(TOP);
+		render(one);
+
+		rows()[0].click();
+
+		expect(one.highlight).toHaveBeenCalledWith(TOP.entries[0]);
+		expect(one.open).not.toHaveBeenCalled();
+	});
+
+	it('goes inside on a double click, and on the arrow named for the folder', () => {
+		const one = picker(TOP);
+		render(one);
+
+		rows()[0].dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+		host.querySelector<HTMLButtonElement>('[aria-label="Open nas"]')!.click();
+
+		expect(vi.mocked(one.open).mock.calls).toEqual([['D:\\media'], ['\\\\nas\\media']]);
+	});
+
+	it('draws the folder pointed at as picked', () => {
+		render(picker({ ...TOP, highlighted: TOP.entries[1], target: TOP.entries[1] }));
+
+		expect(rows().map((row) => row.getAttribute('aria-pressed'))).toEqual([null, 'true']);
+	});
+
+	it('goes inside on a click in a chooser of a file, where a folder is only a way through', () => {
+		const one = picker({ ...TOP, names: ['*.sqlite'] });
+		render(one);
+
+		rows()[0].click();
+
+		expect(one.open).toHaveBeenCalledWith('D:\\media');
+		expect(one.highlight).not.toHaveBeenCalled();
+	});
+
+	it('says what a grey press waits for on the list, and not once a folder is pointed at', () => {
+		expect(render(picker(TOP)).textContent).toContain(PICK_A_FOLDER);
+		void unmount(mounted!);
+		host.remove();
+		expect(render(picker({ ...TOP, target: TOP.entries[0] })).textContent).not.toContain(
+			PICK_A_FOLDER
+		);
+	});
+
+	it('keeps that line once a folder is pointed at, naming it, so the rows stay under the pointer', () => {
+		/* The sheet is centred: a line that went away at the first click of a double click moved the
+		   rows, and the second click missed. */
+		const line = () => host.querySelector('p.note[role="status"]');
+		render(picker(TOP));
+		expect(line()).not.toBeNull();
+		void unmount(mounted!);
+		host.remove();
+		render(picker({ ...TOP, highlighted: TOP.entries[0], target: TOP.entries[0] }));
+		expect(line()?.textContent).toBe(chosenSays(TOP.entries[0].name));
+	});
+});
+
+describe("this computer's own folder dialog", () => {
+	afterEach(() => {
+		delete (window as { sift?: unknown }).sift;
+	});
+
+	const press = () =>
+		[...host.querySelectorAll('button')].find((one) =>
+			one.textContent?.includes('Choose in Explorer')
+		);
+
+	it('is offered in the app and hands the folder chosen there to the chooser', async () => {
+		(window as { sift?: unknown }).sift = { chooseFolder: vi.fn().mockResolvedValue('E:\\copy') };
+		const explorer = vi.fn();
+		render(picker(TOP), false, true, explorer);
+
+		press()!.click();
+
+		await vi.waitFor(() => expect(explorer).toHaveBeenCalledWith('E:\\copy'));
+	});
+
+	it('changes nothing when that dialog is closed without choosing', async () => {
+		const chooseFolder = vi.fn().mockResolvedValue(null);
+		(window as { sift?: unknown }).sift = { chooseFolder };
+		const explorer = vi.fn();
+		render(picker(TOP), false, false, explorer);
+
+		press()!.click();
+
+		await vi.waitFor(() => expect(chooseFolder).toHaveBeenCalled());
+		expect(explorer).not.toHaveBeenCalled();
+	});
+
+	it('is not offered in a browser, nor where no chooser takes it', () => {
+		render(picker(TOP), false, true, vi.fn());
+		expect(press()).toBeUndefined();
+		void unmount(mounted!);
+		host.remove();
+		(window as { sift?: unknown }).sift = { chooseFolder: vi.fn() };
+		render(picker(TOP), false, true);
+		expect(press()).toBeUndefined();
 	});
 });

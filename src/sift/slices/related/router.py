@@ -92,7 +92,7 @@ async def related_counts(
     """Every number on one entity page's tab strip; an unknown kind is refused."""
     wanted = TABS_FOR.get(kind)
     if wanted is None:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"unknown kind {kind!r}")
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"unknown kind {kind!r}")
 
     subject = await _RESOLVE[kind](access, viewer, entity_id)
     counts = RelatedCounts()

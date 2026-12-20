@@ -1299,7 +1299,7 @@ async def test_a_follow_on_carries_what_the_composition_root_adds_to_its_payload
     assert children["thumbnail"].payload == {"asset_id": ingested_video.asset.id}
 
 
-async def test_the_repaired_copy_is_handed_out_after_the_pictures_not_before_them(
+async def test_a_file_needing_repair_gets_no_copy_until_it_is_played(
     ingested_video: Ingested,
     context_for: Context,
     job_queue: JobQueue,
@@ -1308,25 +1308,16 @@ async def test_the_repaired_copy_is_handed_out_after_the_pictures_not_before_the
     hardware: HardwareReport,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The declared order, on the file where source order would be wrong.
-
-    A remux is a whole second copy of the file and nothing on screen waits for it, yet it is
-    enqueued a few lines above the derivative loop, so by source order it would claim before the
-    thumbnail the grid is waiting on. Declared, it comes after every picture.
-    """
+    """A whole second copy is created when the file is first played, never ahead of it; where
+    one is asked for, it trails every picture."""
     force_the_gap(monkeypatch, tuning.MAX_INTERLEAVE_GAP_BYTES + 1)
     context = await context_for("probe", {"asset_id": ingested_video.asset.id})
 
     await jobs.probe(context, settings=settings, hardware=hardware)
 
     handed = [child.type for child in await job_queue.children(context.job.id)]
-    assert "remux" in handed, "the repaired copy was not asked for at all"
-    assert handed.index("thumbnail") < handed.index("remux")
-    assert handed.index("preview") < handed.index("remux")
-    assert handed.index("sprite") < handed.index("remux")
-    # And after everything, not only the pictures: it trails, so another feature's pass (which
-    # declares nothing and sorts after every declared type) is still handed out first.
-    assert handed[-1] == "remux"
+    assert "remux" not in handed
+    assert {"preview", "sprite"} <= set(handed)
     from sift.kernel.jobs import claim_rank
     from sift.kernel.jobs.worker_pool import TRAILING_RANK
 

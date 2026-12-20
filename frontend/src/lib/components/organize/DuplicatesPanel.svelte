@@ -384,7 +384,7 @@
 				<strong class="data">{counted(hidden)}</strong>
 				more {hidden === 1 ? 'pair is' : 'pairs are'} waiting that your closeness setting doesn't show.
 				<!-- The dial is on this panel, not in Settings. -->
-				Loosen Alike above to see them. It takes effect immediately, without comparing again.
+				Loosen Alike above to see them immediately, without comparing again.
 			</Note>
 		{/if}
 		{#if view.summary.concealed > 0}

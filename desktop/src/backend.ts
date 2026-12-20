@@ -35,6 +35,31 @@ const READY = /(?:^|\n)sift\.listening\r?\n/;
 export const STARTING_LINE = 'sift.starting';
 const STARTING = /(?:^|\n)sift\.starting\r?\n/;
 
+/* Said after a beat's `STARTING_LINE` while the library is checked before an update's steps
+ * (`CHECKING_LINE` in sift/main.py). */
+export const CHECKING_LINE = 'sift.checking';
+
+/** Reads the start's beats out of the backend's output and tells whether the library is being
+ *  checked. A beat's `CHECKING_LINE` can come in a later piece than its `STARTING_LINE`, so a beat
+ *  without one is known only when the next beat begins. */
+export function beatReader(told: (checking: boolean) => void): (text: string) => void {
+	let rest = '';
+	let checked = false;
+	return (text) => {
+		const lines = (rest + text).split(/\r?\n/);
+		rest = (lines.pop() ?? '').slice(-256);
+		for (const line of lines) {
+			if (line === CHECKING_LINE) {
+				checked = true;
+				told(true);
+			} else if (line === STARTING_LINE) {
+				if (!checked) told(false);
+				checked = false;
+			}
+		}
+	};
+}
+
 /* How long a clean shutdown is given before it is taken instead. */
 const STOP_TIMEOUT_MS = 40_000;
 
@@ -137,7 +162,9 @@ export class Backend {
 		/** Where the backend asks this shell for the acts only it can do (see `shelllink.ts`). */
 		private readonly shellLink: { url: string; token: string } | null = null,
 		/** Face recognition, Smart Search and watermark reading held off for this launch. */
-		private readonly holdOptional = false
+		private readonly holdOptional = false,
+		/** Told on each beat of a start whether the library is being checked after an update. */
+		private readonly onBeat: (checking: boolean) => void = () => {}
 	) {}
 
 	/** Start it and do not return until `/health` answers, or until we know it never will. */
@@ -187,9 +214,8 @@ export class Backend {
 		if (!fs.existsSync(python)) {
 			throw new BackendStartError(
 				'Sift cannot find the Python it runs on.',
-				`Expected it at ${python}. If this is a development checkout, create the environment ` +
-					'first; if this is an installed copy, the installation is incomplete and ' +
-					'reinstalling is the fix.'
+				`Expected it at ${python}. In a development checkout, create the environment first, ` +
+					'and in an installed copy, reinstall, because the installation is incomplete.'
 			);
 		}
 
@@ -239,9 +265,11 @@ export class Backend {
 		this.listening = false;
 		this.alive = Date.now();
 		let tail = '\n';
+		const beats = beatReader(this.onBeat);
 		this.child.stdout?.on('data', (chunk: Buffer) => {
 			log.write(chunk);
 			if (this.listening) return;
+			beats(chunk.toString('utf8'));
 			tail = (tail + chunk.toString('utf8')).slice(-256);
 			if (!READY.test(tail)) {
 				if (!STARTING.test(tail)) return;

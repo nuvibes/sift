@@ -56,11 +56,32 @@ async def unlink_together(
             except FileNotFoundError:
                 return location, "missing", None
             except OSError as error:
-                log.warning("delete.kept_on_disk", asset_id=location.asset_id, errno=error.errno)
                 return location, "kept", error
             return location, "went", None
 
-    return list(await asyncio.gather(*(one(location, path) for location, path in resolved)))
+    said = list(await asyncio.gather(*(one(location, path) for location, path in resolved)))
+    asked = 0
+    for (location, what, error), (_, path) in zip(said, resolved, strict=True):
+        if what == "kept" and error is not None:
+            asked += held_open(error)
+            await say_kept(location.asset_id, path, error, ask=asked <= HOLDERS_ASKED)
+    return said
+
+
+#: How many held files of one page are asked after: each question costs a fifth of a second.
+HOLDERS_ASKED: Final = 4
+
+
+async def say_kept(asset_id: str, path: Path, error: OSError, *, ask: bool = True) -> None:
+    """Log a file the disk kept; for one another program holds open, which programs hold it."""
+    if not held_open(error):
+        log.warning("delete.kept_on_disk", asset_id=asset_id, errno=error.errno)
+        return
+    # Loaded here: only a refused delete pays for it.
+    from sift.kernel import file_holders
+
+    holders = file_holders.described(await file_holders.who_holds(path)) if ask else "not asked"
+    log.warning("delete.kept_on_disk", asset_id=asset_id, errno=error.errno, holders=holders)
 
 
 #: Windows' sharing and lock violations: another process has the file open.

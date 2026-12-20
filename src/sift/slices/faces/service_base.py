@@ -31,6 +31,10 @@ from sift.slices.faces.store import Store, StoredTrack
 
 log = get_logger(__name__)
 
+#: Files settled per turn at the writer: the write folds what its files may show, so a press over
+#: thousands of files holds every other write for one page, never for all of them.
+_SETTLED_PER_WRITE = 200
+
 
 def _face_answered(person_id: str, asset_id: str, how: str) -> dict[str, str]:
     """One `vocabulary.RECEIPT_FACES` entry: a face answered for, by its person, file and answer."""
@@ -149,7 +153,7 @@ def status_of(tracks: int, identified: int) -> ScanStatus:
 
 
 #: The one sentence every refusal under the switch says, wherever it is said.
-FACES_SWITCHED_OFF = "Recognizing faces is switched off. Turn it on under Import tasks to use this."
+FACES_SWITCHED_OFF = "Recognizing faces is turned off. Turn it on under Import tasks to use this."
 
 
 @dataclass(frozen=True, slots=True)
@@ -316,10 +320,12 @@ class FaceServiceBase:
         return status
 
     async def _settle_all(self, asset_ids: Sequence[str]) -> None:
-        """`_settle` for a batch of files, in two reads and two transactions whatever its size."""
+        """`_settle` for a batch of files, in two reads and two transactions a page."""
         wanted = list(dict.fromkeys(asset_ids))
-        if not wanted:
-            return
+        for start in range(0, len(wanted), _SETTLED_PER_WRITE):
+            await self._settle_page(wanted[start : start + _SETTLED_PER_WRITE])
+
+    async def _settle_page(self, wanted: list[str]) -> None:
         held = await self._store.tracks_in_files(wanted)
         await self._store.set_statuses(
             {asset_id: _standing(tracks) for asset_id, tracks in held.items()}

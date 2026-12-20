@@ -30,7 +30,7 @@ vi.mock('$lib/api/client', () => ({
 					{ length: Math.max(0, Math.min(limit, server.whole - offset)) },
 					(_x, index) => ({
 						id: `set${offset + index}`,
-						name: `Shoot ${offset + index}`,
+						name: `Beach ${offset + index}`,
 						cover_asset_id: 'cover1',
 						cover_at_ms: 4200,
 						art: 'stamp',
@@ -89,7 +89,7 @@ describe('the Photo Sets wall and the row in its address', () => {
 		const first = server.asks[0];
 		expect(first.from).toBe(`set${NAMED}`);
 		expect(first.offset).toBeUndefined();
-		expect(host.textContent).toContain(`Shoot ${NAMED}`);
+		expect(host.textContent).toContain(`Beach ${NAMED}`);
 	});
 
 	it('leaves the address naming the page it is on, even the one it opened at', async () => {

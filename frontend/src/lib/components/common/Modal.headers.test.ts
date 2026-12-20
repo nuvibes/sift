@@ -172,7 +172,10 @@ describe('every dialog is a Modal', () => {
 			'the settings screen: a page of panes, each headed by its own page title',
 		'lib/components/shell/SearchOverlay.svelte':
 			'the search box and its results: no heading at all',
-		'lib/components/common/Popover.svelte': 'a bubble beside the control that opened it: no heading'
+		'lib/components/common/Popover.svelte':
+			'a bubble beside the control that opened it: no heading',
+		'lib/components/common/GuideStep.svelte':
+			"a tour's step beside the control it points at: a card that never holds the page, headed by its own one line"
 	};
 
 	it('draws its heading through Modal, or is named here with why it has none', () => {

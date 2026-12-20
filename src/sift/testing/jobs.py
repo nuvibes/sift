@@ -71,3 +71,20 @@ def set_role(db_path: Path, user_id: str, role: str) -> None:
 def set_disabled(db_path: Path, user_id: str, *, disabled: bool = True) -> None:
     """Disable a user underneath whatever is already talking to it."""
     _write(db_path, _SET_DISABLED, (int(disabled), user_id))
+
+
+def pressed_by(db_path: Path, job_type: str) -> list[str | None]:
+    """Who pressed for each queued job of this type, in the order queued; None for nobody."""
+
+    async def run() -> list[str | None]:
+        database = Database(db_path, readers=1)
+        await database.connect()
+        try:
+            rows = await database.fetch_all(
+                "SELECT requested_by FROM jobs WHERE type = ? ORDER BY id", (job_type,)
+            )
+        finally:
+            await database.close()
+        return [None if row[0] is None else str(row[0]) for row in rows]
+
+    return asyncio.run(run())

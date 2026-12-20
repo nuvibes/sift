@@ -1,6 +1,9 @@
 import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
 
+/** A reconnect's back-off on a loaded runner, with room. */
+const ONE_SOCKET_WITHIN_MS = 20_000;
+
 /* The one live connection, against the real server: only a real browser opens a WebSocket.
  * Every screen shares it, so exactly one is open. */
 
@@ -16,14 +19,24 @@ test('the application opens exactly one connection, whatever screen is on', asyn
 		socket.on('close', () => open.delete(socket));
 	});
 	// A new document takes the old one's socket with it, and its close is not always reported;
-	// the router's own moves fetch no document, so they keep the count.
+	// the router's own moves fetch no document, so they keep the count. The old document can still
+	// open one between asking for the new one and leaving (a reconnect on a slow machine), so the
+	// count starts again when the new document is in place, too.
+	let documentAsked = false;
 	page.on('request', (request) => {
 		if (
 			request.isNavigationRequest() &&
 			request.frame() === page.mainFrame() &&
 			request.resourceType() === 'document'
-		)
+		) {
+			documentAsked = true;
 			open.clear();
+		}
+	});
+	page.on('framenavigated', (frame) => {
+		if (frame !== page.mainFrame() || !documentAsked) return;
+		documentAsked = false;
+		open.clear();
 	});
 
 	await page.goto('/settings/tasks?show=now');
@@ -31,7 +44,7 @@ test('the application opens exactly one connection, whatever screen is on', asyn
 	await expect.poll(() => open.size).toBe(1);
 	await page.goto('/downloads');
 	await expect(page).toHaveURL(/\/downloads/);
-	await expect.poll(() => open.size, { timeout: 20_000 }).toBe(1);
+	await expect.poll(() => open.size, { timeout: ONE_SOCKET_WITHIN_MS }).toBe(1);
 	// The jobs-only feed, a second transport that must not exist.
 	expect(sockets.filter((url) => url.includes('/api/jobs/stream'))).toHaveLength(0);
 });

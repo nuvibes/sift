@@ -49,6 +49,7 @@ const FIXED_ALLOWED: readonly RegExp[] = [
 	/^lib\/components\/shell\/SearchOverlay\.svelte$/,
 	// Portalled and script-placed against a trigger.
 	/^lib\/components\/common\/Tooltip\.svelte$/,
+	/^lib\/components\/common\/TipCard\.svelte$/,
 	// The clear sheet under every portalled menu, popover and select: it covers the whole window on
 	// purpose, so a press beside the open list reaches nothing under it, and the list it stands
 	// under is itself portalled against the window.

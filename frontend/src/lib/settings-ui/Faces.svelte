@@ -490,8 +490,9 @@
 	bind:open={forgetOpen}
 	title="Delete all face data?"
 	consequence={'Every face Sift found, everything it learned from the ones you confirmed, and ' +
-		"every face crop is deleted. Names you added by hand stay. Your files aren't touched. This " +
-		"can't be undone, and finding the faces again means scanning the library again."}
+		"every face crop is deleted. This can't be undone, and finding the faces again means " +
+		'scanning the library again.'}
+	more="Names you added by hand stay, and your files aren't touched."
 	confirmLabel="Delete face data"
 	onconfirm={() => void forget()}
 />

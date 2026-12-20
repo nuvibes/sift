@@ -20,7 +20,8 @@ class LeftoversView(Wire):
 
     name: str = Field(description="What to name in a request to run this one.")
     title: str
-    detail: str = Field(description="What these are, and what removing them costs.")
+    detail: str = Field(description="What these are.")
+    lost: str = Field(description="What deleting them loses, in one sentence.")
     noun: str = Field(description='What one of the things counted is called ("job").')
     nouns: str = Field(description='What more than one is called ("jobs"), for the count\'s noun.')
     count: int | None = Field(

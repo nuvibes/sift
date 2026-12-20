@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import json
 
-from sift.kernel.access import creator_studios, default_covers, edited
+from sift.kernel.access import creator_studios, default_covers, edited, merging
 from sift.kernel.access.schema_indexes import (
     _ACCESS_INDEXES,
     _CATALOG_82_INDEXES,
@@ -27,7 +27,7 @@ IDENTITY_COMPONENT = "identity"
 IDENTITY_VERSION = 4
 
 CATALOG_COMPONENT = "catalog"
-CATALOG_VERSION = 99
+CATALOG_VERSION = 100
 
 ACCESS_COMPONENT = "access"
 ACCESS_VERSION = 5
@@ -202,6 +202,7 @@ async def initialize_catalog(connection: Connection, on_disk: int) -> None:
         await default_covers.start(connection)
         await connection.execute(creator_studios.CREATE_CREATOR_STUDIOS)
         await songs.start(connection)
+        await merging.start(connection)
     await schema_steps.from_71(connection, on_disk)
     await schema_steps.from_76(connection, on_disk)
     await schema_steps.from_81(connection, on_disk)

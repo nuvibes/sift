@@ -553,7 +553,8 @@
 	<ConfirmDialog
 		bind:open={confirmDelete}
 		title="Delete {name}?"
-		consequence="This removes the {deleteWord} and everything recorded about it. Your files aren't touched. They stay exactly where they are, and stop counting under this {deleteWord}."
+		consequence="This removes the {deleteWord} and everything recorded about it. Your files aren't touched."
+		more="They stay exactly where they are, and stop counting under this {deleteWord}."
 		confirmLabel="Delete"
 		destructive
 		confirmDisabled={deleting}

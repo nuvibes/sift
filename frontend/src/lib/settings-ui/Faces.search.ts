@@ -211,6 +211,34 @@ export const COPY = {
 		couldNotCreate: "Couldn't create that person.",
 		couldNotRemove: "Couldn't remove them."
 	},
+	/** The files taken in, each with its Remove. */
+	installed: {
+		label: 'Facial fingerprints files you imported',
+		/** What removing a file takes out, as the row under its name says it. */
+		holds: (faces: number, waiting: number) =>
+			`${faces.toLocaleString()} ${faces === 1 ? 'face' : 'faces'} given to People, ${waiting.toLocaleString()} ${waiting === 1 ? 'person' : 'people'} waiting`,
+		/** Where a file named nothing. */
+		unnamed: 'A facial fingerprints file',
+		remove: 'Remove',
+		removeTitle: (name: string) => `Remove ${name}?`,
+		/** What goes, then what stays: the People it created, and the way back. */
+		removeConsequence: (faces: number, waiting: number) => {
+			const went = [
+				faces > 0
+					? `the ${faces.toLocaleString()} ${faces === 1 ? 'face' : 'faces'} this file gave People`
+					: '',
+				waiting > 0
+					? `the ${waiting.toLocaleString()} ${waiting === 1 ? 'person' : 'people'} from it still waiting for a matching face`
+					: ''
+			].filter(Boolean);
+			const what = went.length
+				? `This also removes ${went.join(' and ')}.`
+				: 'Nothing else goes with it.';
+			return `${what} People created from it stay, and you can undo this in History.`;
+		},
+		removed: (name: string) => `Removed ${name}.`,
+		couldNotRemove: "Couldn't remove that file."
+	},
 	/** The mark on a person Sift created from facial fingerprints, naming the file or folder. */
 	fromFingerprints: (source: string) => `Created from facial fingerprints in ${source}`,
 	groups: {

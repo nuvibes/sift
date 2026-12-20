@@ -6,7 +6,7 @@
 A facet is declared twice, once per side, for each kind of thing a wall can show: the server's
 list of what it groups by (`FACETS` for files, `ENTITY_FACETS` for the five walls of things, the
 Downloads queue's own), and the browser's list of the columns the filter panel draws for that
-kind (`facet-labels.ts`). Each side reads complete on its own, and they drift two ways with no
+kind (`filter-types.ts`). Each side reads complete on its own, and they drift two ways with no
 symptom anybody sees immediately:
 
   * a column the browser offers that the server does not count for THAT kind is a column that
@@ -47,7 +47,7 @@ SOURCE = (
     / "lib"
     / "components"
     / "shell"
-    / "facet-labels.ts"
+    / "filter-types.ts"
 )
 
 #: Each browser list, by the kind of thing its wall shows.

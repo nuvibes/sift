@@ -218,7 +218,7 @@ def files_in_folder(folder_id: str) -> str:
 
 def folder_named(folder_id: str, words: str) -> Piece:
     """A folder a line names, linked by its id: a path is relative to its library folder, so two
-    libraries' "Shoots" answer to one path, and `in:` reads a path as every folder under it."""
+    libraries' "Beach" answer to one path, and `in:` reads a path as every folder under it."""
     return thing("folder", folder_id, words, href=files_in_folder(folder_id))
 
 

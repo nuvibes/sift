@@ -135,7 +135,7 @@ async def test_agreeing_with_every_match_confirms_them_and_learns_from_each(
     await _matched_on_both(service, store, detector, recognizer, clip, other_clip, person)
     before = len(await store.references(person))
 
-    confirmed, references = await service.confirm_matches(admin, person)
+    confirmed, references, _receipt = await service.confirm_matches(admin, person)
 
     assert confirmed == 2
     assert references == len(await store.references(person)) - before == 2
@@ -166,7 +166,7 @@ async def test_a_face_somebody_already_agreed_to_is_left_exactly_where_it_is(
     settled = (await store.tracks_of(clip.asset.id))[0]
     await service.confirm(settled.id, person)
 
-    confirmed, _references = await service.confirm_matches(admin, person)
+    confirmed, _references, _receipt = await service.confirm_matches(admin, person)
 
     assert confirmed == 1
     receipts, _total = await written.recent(limit=1, offset=0)
@@ -333,7 +333,7 @@ async def test_a_person_this_account_may_not_be_told_about_changes_nothing(
     """
     admin = await create_user(temp_db, Role.ADMIN)
 
-    assert await service.confirm_matches(admin, "01M0NOSUCHPERSON000000000") == (0, 0)
+    assert await service.confirm_matches(admin, "01M0NOSUCHPERSON000000000") == (0, 0, "")
 
 
 async def test_a_person_with_nothing_matched_is_agreed_with_quietly(
@@ -347,7 +347,7 @@ async def test_a_person_with_nothing_matched_is_agreed_with_quietly(
     service._recorder = written
     admin = await create_user(temp_db, Role.ADMIN)
 
-    assert await service.confirm_matches(admin, person) == (0, 0)
+    assert await service.confirm_matches(admin, person) == (0, 0, "")
     assert (await written.recent(limit=5, offset=0))[1] == 0
 
 
@@ -761,7 +761,7 @@ async def test_a_scoped_yes_confirms_only_the_named_faces_and_writes_one_receipt
     await _matched_on_both(service, store, detector, recognizer, clip, other_clip, person)
     picked = (await store.tracks_of(clip.asset.id))[0].id
 
-    confirmed, _references = await service.confirm_matches(admin, person, only=[picked])
+    confirmed, _references, _receipt = await service.confirm_matches(admin, person, only=[picked])
 
     assert confirmed == 1
     assert (await store.tracks_of(clip.asset.id))[0].attribution is Attribution.CONFIRMED
@@ -815,7 +815,7 @@ async def test_a_scope_naming_nothing_standing_writes_nothing(
     admin = await create_user(temp_db, Role.ADMIN)
     await _matched_on_both(service, store, detector, recognizer, clip, other_clip, person)
 
-    assert await service.confirm_matches(admin, person, only=[]) == (0, 0)
+    assert await service.confirm_matches(admin, person, only=[]) == (0, 0, "")
     assert (
         await service.reject_matches(admin, person, only=["01M0NOSUCHFACE00000000000"])
     ).changed == 0
@@ -857,7 +857,7 @@ async def test_with_the_feature_off_a_press_is_refused_by_the_switch_not_the_mod
     refused = await service.cannot_scan()
 
     assert refused is not None
-    assert refused.startswith("Recognizing faces is switched off.")
+    assert refused.startswith("Recognizing faces is turned off.")
     assert "downloaded" not in refused
 
 

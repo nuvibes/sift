@@ -53,6 +53,7 @@ function weighed(over: Partial<Weighed> = {}): Weighed {
 		faces_from: [],
 		children_named: [],
 		filled: [],
+		job_id: null,
 		...over
 	};
 }
@@ -482,6 +483,37 @@ it('says which way it goes on the button that does it', async () => {
 
 	expect(mocks.mergeInto).toHaveBeenCalledWith('person', ['p-1'], 'p-2');
 	expect(merged).toHaveBeenCalledWith('p-2');
+});
+
+it('says a merge the server handed to a task, and nothing of one done at the press', async () => {
+	const { toasts } = await import('$lib/shell/toasts.svelte');
+	const said = vi.spyOn(toasts, 'show');
+	const people = [
+		{ id: 'p-1', name: 'Jane', files: 12 },
+		{ id: 'p-2', name: 'Jane Doe', files: 900 }
+	];
+	drawSelection(people);
+	await settle();
+	act().click();
+	await tick();
+	await tick();
+	flushSync();
+	expect(said).not.toHaveBeenCalled();
+
+	if (drawn) unmount(drawn);
+	mocks.mergeInto.mockResolvedValue(weighed({ job_id: 'j-1' }));
+	drawSelection(people);
+	await settle();
+	act().click();
+	await tick();
+	await tick();
+	flushSync();
+
+	expect(said).toHaveBeenCalledExactlyOnceWith(
+		'Merging into Jane Doe. Open Activity to follow it.'
+	);
+	expect(merged).toHaveBeenCalledWith('p-2');
+	said.mockRestore();
 });
 
 it('leaves the thing where it is when the merge is refused, and says so on the sheet', async () => {

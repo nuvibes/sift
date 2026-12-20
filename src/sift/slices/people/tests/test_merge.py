@@ -865,31 +865,6 @@ def test_a_merge_carries_the_remembered_refusals_to_the_survivor(
     assert read(db_path(client), "SELECT person_id FROM face_rejected") == [{"person_id": keeping}]
 
 
-def test_a_merge_moves_the_shoots_proposed_under_the_one_going(
-    client: TestClient, library: Library
-) -> None:
-    """A shoot proposed under the person going is proposed under the survivor: its own row, so
-    nothing collides; left out, it would cascade away with them."""
-    sign_in(client)
-    going = make_person(client, "Jane")
-    keeping = make_person(client, "Jane Doe")
-    write(
-        db_path(client),
-        [
-            (
-                "INSERT INTO shoot_proposals (id, person_id, name, found_at) VALUES (?, ?, ?, 0)",
-                (new_id(), going, "clips"),
-            )
-        ],
-    )
-
-    assert _merge(client, going, keeping).status_code == 200
-
-    assert read(db_path(client), "SELECT person_id FROM shoot_proposals") == [
-        {"person_id": keeping}
-    ]
-
-
 def test_a_merge_tells_every_screen_once_it_has_landed(client: TestClient) -> None:
     """THE MERGED PERSON MUST NOT STAY ON THE WALL UNTIL THE PAGE IS RELOADED.
 

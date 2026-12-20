@@ -279,7 +279,7 @@ it('says the folders could not be read, not that there are none, and reads them 
 	holds(null, [], true);
 	const onsubmit = await press({ value: 'https://www.tiktok.com/@someone/video/1' });
 	expect(onsubmit).not.toHaveBeenCalled();
-	expect(words(host)).toContain("Sift couldn't read your folders.");
+	expect(words(host)).toContain("Sift couldn't read your folders. Try again in a moment.");
 	expect(words(host)).not.toContain('Sift has no folder');
 	await vi.waitFor(() =>
 		expect(

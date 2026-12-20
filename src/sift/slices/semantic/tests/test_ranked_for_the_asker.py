@@ -17,6 +17,7 @@ from typing import Any
 import pytest
 
 from sift.kernel.access import SIMILARITY, Repository, Role, Viewer
+from sift.kernel.access.ranked import VIEWER_FILES
 from sift.kernel.db import Database, StatementRun, statement_budget
 from sift.kernel.ids import new_id
 from sift.slices.search.filters import FilterCompiler
@@ -372,32 +373,16 @@ async def _guest_search_at(
         await database.close()
 
 
-async def test_a_guests_look_search_asks_visibility_once_and_not_by_what_they_see(
+async def test_a_guests_look_search_reads_their_own_files_once_wherever_they_sit(
     tmp_path: Path, hearing: list[StatementRun]
 ) -> None:
-    small = await _guest_search_at(60, tmp_path, hearing)
-    large = await _guest_search_at(600, tmp_path, hearing)
-
-    def seen(runs: list[StatementRun]) -> list[StatementRun]:
-        return [run for run in runs if run.name.startswith("select:json_each")]
-
-    assert len(seen(small)) == len(seen(large)) == 1
-    # Sized from the guest's share, the one ask over every row fills the page: their files are
-    # never read as a whole.
-    assert [run for run in large if "viewer_assets" in run.sql] == seen(large)
-    assert [run.name for run in small] == [run.name for run in large]
-    # One seek per ranked file: a walk of the guest's files would grow tenfold here.
-    assert sum(run.steps for run in seen(large)) <= 1.5 * sum(run.steps for run in seen(small))
-
-
-async def test_a_guest_whose_files_sit_far_down_is_ranked_among_them_in_two_asks(
-    tmp_path: Path, hearing: list[StatementRun]
-) -> None:
-    small = await _guest_search_at(240, tmp_path, hearing, far=True)
+    near = await _guest_search_at(240, tmp_path, hearing)
+    far = await _guest_search_at(240, tmp_path, hearing, far=True)
     large = await _guest_search_at(960, tmp_path, hearing, far=True)
 
     def asked(runs: list[StatementRun]) -> list[str]:
         return [run.sql for run in runs if "viewer_assets" in run.sql]
 
-    assert len(asked(small)) == len(asked(large)) == 2
-    assert [run.name for run in small] == [run.name for run in large]
+    # Their own files, ranked by themselves: one ask, never a second for files nearer than theirs.
+    assert asked(near) == asked(far) == asked(large) == [VIEWER_FILES]
+    assert [run.name for run in near] == [run.name for run in far] == [run.name for run in large]

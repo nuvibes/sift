@@ -202,7 +202,41 @@ describe('a wall of files in swap mode', () => {
 			['asset', 'a2']
 		]);
 		// The wall's own selection bar never appeared: the drag was the swap's.
-		expect(host.querySelector('[aria-selected="true"]')).toBeNull();
+		expect(host.querySelector('[aria-pressed="true"]')).toBeNull();
+	});
+
+	it('offers the files picked before the mode started, each tile drawing one mark', async () => {
+		session.viewer = { role: 'admin' } as typeof session.viewer;
+		await grid();
+		const [first, second] = tiles();
+		for (const tile of [first, second])
+			tile.dispatchEvent(
+				new MouseEvent('click', { bubbles: true, cancelable: true, button: 0, ctrlKey: true })
+			);
+		flushSync();
+		expect(host.querySelectorAll('[aria-pressed="true"]')).toHaveLength(2);
+
+		swapMode.enter();
+		await settle();
+
+		expect(swapMode.picks.map((one) => one.id)).toEqual(['a0', 'a1']);
+		expect(host.querySelector('[aria-pressed="true"]')).toBeNull();
+		for (const tile of [first, second]) {
+			expect(tile.querySelector('.pick[data-purpose="swap"]')).not.toBeNull();
+			expect(tile.querySelector('.ring')).toBeNull();
+		}
+	});
+
+	it('picks every file on screen for the swap from Ctrl+A in the mode', async () => {
+		session.viewer = { role: 'admin' } as typeof session.viewer;
+		await grid();
+		swapMode.enter();
+		flushSync();
+		window.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', ctrlKey: true, bubbles: true }));
+		await settle();
+
+		expect(swapMode.picks.map((one) => one.id)).toEqual(tiles().map((_, at) => `a${at}`));
+		expect(host.querySelector('[aria-pressed="true"]')).toBeNull();
 	});
 
 	it('draws no swap mark and picks nothing while the mode is off', async () => {

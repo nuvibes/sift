@@ -491,9 +491,18 @@ def drop_triggers() -> tuple[str, ...]:
 # --- running them
 
 
+async def _answers_decided(connection: Connection) -> None:
+    """Whether each file is in somebody's Hidden, made final for this write before a pick reads
+    it. Imported here: at the top, its commit hook would be registered before this module's."""
+    from sift.kernel.access import visibility_settled
+
+    await visibility_settled.decide_once(connection)
+
+
 async def assign_if_empty(connection: Connection, kind: str, entity_id: str) -> bool:
     """Give one entity its first file's picture where it has no cover and no clear mark, for a
     merge."""
+    await _answers_decided(connection)
     built = _statements(await _reads_hidden(connection))
     cursor = await connection.execute(built.assign_one[_BY_WORD[kind].word], (entity_id,))
     return bool(cursor.rowcount)
@@ -501,6 +510,7 @@ async def assign_if_empty(connection: Connection, kind: str, entity_id: str) -> 
 
 async def fill_every_empty(connection: Connection) -> dict[str, int]:
     """Give every empty entity its first file's picture, per kind; idempotent."""
+    await _answers_decided(connection)
     every = _statements(await _reads_hidden(connection)).assign_all
     filled: dict[str, int] = {}
     for kind in _KINDS:
@@ -733,6 +743,8 @@ async def pick_again_once(connection: Connection) -> None:
         if not await connection.execute_fetchall(_HOLDS_OWED):
             return
         _HOLDING.add(connection)
+    # First: an answer decided now records the file it moved in or out of Hidden.
+    await _answers_decided(connection)
     if not await connection.execute_fetchall(_ANY_OWED):
         return
     for statement in _picks_owed():

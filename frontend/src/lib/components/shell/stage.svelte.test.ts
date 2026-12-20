@@ -29,8 +29,8 @@ describe('whether the shell is filling the window', () => {
 		unwatch();
 	});
 
-	// `B` on a screen driving its own chrome (Theater) must tell it, or the bar stays hidden.
-	it('tells a driven screen rather than writing over it', () => {
+	// `B` on a screen driving its own chrome (Theater) is that screen's to answer.
+	it('leaves a driven screen to answer the key itself', () => {
 		stage.register(null);
 		Object.defineProperty(document, 'fullscreenElement', { value: null, configurable: true });
 		const element = document.createElement('div');
@@ -42,14 +42,10 @@ describe('whether the shell is filling the window', () => {
 
 		stage.toggleBar();
 
-		expect(stage.dismissed, 'the key said nothing the screen could read').toBe(true);
 		expect(
 			stage.barHidden,
 			'the shell wrote the answer a driven screen is meant to write itself'
 		).toBe(false);
-
-		stage.toggleBar();
-		expect(stage.dismissed, 'the same key did not bring it back').toBe(false);
 
 		stage.driven = false;
 		unwatch();
@@ -67,7 +63,6 @@ describe('whether the shell is filling the window', () => {
 		stage.toggleBar();
 
 		expect(stage.barHidden, 'the bar was not sent away').toBe(true);
-		expect(stage.dismissed, 'a screen with nothing to tell was told anyway').toBe(false);
 
 		stage.barHidden = false;
 		unwatch();

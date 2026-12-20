@@ -31,6 +31,7 @@ from sift.kernel.db import Row
 from sift.slices.insights import metrics_record as record
 from sift.slices.insights import metrics_sessions as sessions
 from sift.slices.insights import metrics_things as things
+from sift.slices.insights import metrics_use as use
 from sift.slices.insights import metrics_viewing as viewing
 from sift.slices.insights import metrics_visits as visits
 
@@ -91,6 +92,9 @@ METRICS: Final = frozenset(
         "session_pages:session",
         "downloads",
         "download_bytes",
+        "sittings:opened_from",
+        "session_ms:device",
+        "front_ms:screen",
     }
 )
 
@@ -239,6 +243,9 @@ STATEMENTS: Final[Mapping[str, Counter]] = {
     "session_pages:session": sessions.SESSION_PAGES_SESSION,
     "downloads": sessions.downloads,
     "download_bytes": sessions.download_bytes,
+    "sittings:opened_from": use.OPENED_FROM,
+    "session_ms:device": use.DEVICE_MS,
+    "front_ms:screen": use.SCREEN_MS,
 }
 
 

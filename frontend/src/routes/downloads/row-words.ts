@@ -25,10 +25,9 @@ export function badgeOf(status: string): Mark {
 				icon: 'chronic',
 				iconFilled: true
 			};
-		/* Neither of these is really a cancellation, which is why each carries its own mark
-		   over the grey that state gives it: one is a step past, and one is a repeat. */
 		case 'skipped':
-			return { state: 'canceled', label: 'Skipped', icon: 'skip_next' };
+			return { state: 'skipped' };
+		/* A repeat, not a cancellation: the grey of a cancel, with its own reason and mark. */
 		case 'duplicate':
 			return {
 				state: 'canceled',

@@ -23,16 +23,15 @@ it("says try again for anything the server did not word, and a 400's detail as i
 });
 
 it("titles each fold in the report's own words, its count the files under it", () => {
-	const left = (near: string[]) => ({
-		left_out: [{ reason: 'no_face', words: 'with no face in it', files: ['A/1.jpg', 'B/2.jpg'] }],
-		near_copies: near
-	});
-	expect(foldsOf(left(['A/3.jpg'])).map((one) => one.summary)).toEqual([
+	const left = {
+		left_out: [
+			{ reason: 'no_face', words: 'with no face in it', files: ['A/1.jpg', 'B/2.jpg'] },
+			{ reason: 'near_duplicate', words: 'almost the same as another', files: ['A/3.jpg'] }
+		]
+	};
+	expect(foldsOf(left).map((one) => one.summary)).toEqual([
 		'2 with no face in it',
-		'1 photo kept though almost the same as another'
+		'1 almost the same as another'
 	]);
-	expect(foldsOf(left(['A/3.jpg', 'A/4.jpg']))[1]?.summary).toBe(
-		'2 photos kept though almost the same as another'
-	);
-	expect(foldsOf(left([]))).toHaveLength(1);
+	expect(foldsOf(left)[1]?.files).toEqual(['A/3.jpg']);
 });

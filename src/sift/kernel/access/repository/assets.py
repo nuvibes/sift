@@ -11,10 +11,12 @@ what. A cut that no longer puts the statement back together fails the import.
 from __future__ import annotations
 
 import re
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
+from functools import wraps
 
 from sift.kernel.access.constraints import SEES_EVERY_FILE
 from sift.kernel.access.default_covers import ART_MARKS
+from sift.kernel.access.filter_parts import from_theirs
 from sift.kernel.access.repository.asset_facets import ADMIN_FACETS as ADMIN_FACETS
 from sift.kernel.access.repository.asset_facets import FACET_LABELS as FACET_LABELS
 from sift.kernel.access.repository.asset_facets import FACETS as FACETS
@@ -44,6 +46,7 @@ from sift.kernel.access.repository.asset_orders import seek_sides as seek_sides
 from sift.kernel.access.repository.asset_orders import shuffle_binds as shuffle_binds
 from sift.kernel.access.repository.asset_orders import shuffle_bits as shuffle_bits
 from sift.kernel.access.repository.asset_orders import shuffle_of as shuffle_of
+from sift.kernel.access.sites import concealed_from_above
 from sift.kernel.access.visibility import WAITING_FACES_KIND
 from sift.kernel.access.visibility_verdict import ANY_COPY_MISSING, CONCEALED_BY_THIS_FILE
 from sift.kernel.db import point_read
@@ -233,7 +236,7 @@ _VISIBLE_ASSETS_ACCESS = """)
           -- It sits above `_ORDER_TAILS` because a pin buried under the chosen sort stops working
           -- the moment anybody changes the sort.
           CASE WHEN :pinned_first = 1 THEN COALESCE(mine.pinned, 0) ELSE 0 END DESC,
-          -- A photo set is a sequence for the same reason and is ordered the same way. A shoot was
+          -- A photo set is a sequence for the same reason and is ordered the same way. It was
           -- numbered, and showing it newest-first is showing something else.
           --
           -- Guarded by the same CASE, which is what keeps it free rather than merely correct: with
@@ -271,6 +274,32 @@ if (
     or _CONDITIONS + _ORDER_AT + _ARRANGED_ORDER != _VISIBLE_ASSETS_ACCESS
 ):  # pragma: no cover (reaching this means the statement was edited across a seam)
     raise RuntimeError("the visible-assets statement no longer splits where the facet read cuts it")
+
+#: A viewer's own matches as a list, best first, in a filter (`read_file_counts._narrowed`).
+RANKED_LIST = "json_each(:word_ranked)"
+
+_RELEVANCE_AT = "relevance(asset_id, score) AS ("
+_RELEVANCE_BY_INDEX = _CTES[
+    _CTES.index(_RELEVANCE_AT) : _CTES.index("\n),", _CTES.index(_RELEVANCE_AT))
+]
+#: The same ranking read off that list: each file scored by its place in it.
+_RELEVANCE_BY_LIST = (
+    _RELEVANCE_AT + f"\n  SELECT ranked.value, ranked.key FROM {RANKED_LIST} ranked"  # noqa: S608
+)
+
+
+def ranked_by_its_list[**Asked](build: Callable[Asked, str]) -> Callable[Asked, str]:
+    """A statement whose filter reads a viewer's ranked matches takes its relevance from them:
+    the word index's own ranking reads every match in the library, theirs only their own."""
+
+    @wraps(build)
+    def built(*args: Asked.args, **kwargs: Asked.kwargs) -> str:
+        statement = build(*args, **kwargs)
+        if RANKED_LIST not in statement:
+            return statement
+        return statement.replace(_RELEVANCE_BY_INDEX, _RELEVANCE_BY_LIST)
+
+    return built
 
 
 #: The point form's row filter: the id is never absent, so the planner seeks the primary key
@@ -415,23 +444,54 @@ def _ordered_by(sort: str, *, arranged: bool = True) -> str:
     return (_ORDERING + tail) if arranged else "\n ORDER BY\n" + tail
 
 
-def facet_query(where: str, *, joins: str, value: str, label: str = "", extra: str = "") -> str:
+#: A read of every file a filter keeps for anybody but an admin: their own files first, each
+#: file's row read after its verdict. Without the page's hint, which says a walk keeps few rows:
+#: a column joined to a list would then be scanned once per file.
+_THEIR_FILES = (
+    # No table's rows are filtered through a list of the whole table (`THEIR_FILES`).
+    "\n  FROM json_each('[0]') lead CROSS JOIN viewer_assets v",
+    _DRIVES[DRIVE_VERDICT][1].replace(_RANKED_JOINS, "").replace(LIBRARY_WALK_PINNED, ""),
+)
+
+
+def _from_the_file(joins: str) -> str:
+    """A column's links each walked from the file: CROSS JOIN, as SQLite never puts the table to
+    the right of one before the file it hangs from."""
+    return joins.replace("\n  JOIN ", "\n  CROSS JOIN ")
+
+
+def facet_query(
+    where: str,
+    *,
+    joins: str,
+    value: str,
+    label: str = "",
+    extra: str = "",
+    start: str = "",
+    theirs: bool = False,
+) -> str:
     """How many of the files this query reaches carry each value of one dimension.
 
     The page's own CTEs, joins, filter and permission rules with another projection, so a count
     describes exactly what is on screen. `joins` and `value` come from `FACETS` by a validated key.
     `extra` keeps a concealed name out before the grouping. `label` names an ID value and is grouped
     by too, since a bare column under an aggregate picks an arbitrary row. `COUNT(DISTINCT a.id)`,
-    since a dimension join multiplies rows.
+    since a dimension join multiplies rows. `start`, where given, is the FROM the files are reached
+    by, ending in the join to `a`: a column whose values name fewer files than the library.
+    `theirs` reads the viewer's own files first and every link from the file (`_THEIR_FILES`).
     """
+    from_at, counted = (start or _FROM_AT), _COUNTED_JOINS
+    if theirs and not start:
+        (from_at, counted), joins = _THEIR_FILES, from_theirs(joins)
+        extra = concealed_from_above(extra)
     return (
         _CTES
         + "\nSELECT "
         + value
         + " AS facet_value, COUNT(DISTINCT a.id) AS files"
         + ((", " + label + " AS facet_label") if label else "")
-        + _FROM_AT
-        + _COUNTED_JOINS
+        + from_at
+        + counted
         + joins
         + _WHERE_AT
         + _WHERE_OPEN
@@ -479,28 +539,37 @@ def _counts_rows(joins: str, value: str, label: str, extra: str) -> bool:
     return not joins and _reads_kept_only(value, label, extra)
 
 
-def _kept_arm(joins: str, extra: str) -> str:
+def _kept_arm(joins: str, extra: str, theirs: bool = False) -> str:
     """An arm's rows off the kept files alone, each a file once, each link walked from the file:
     CROSS JOIN, as SQLite never puts a table of one before the file it hangs from."""
-    return "\n  FROM kept a" + joins.replace("\n  JOIN ", "\n  CROSS JOIN ") + "\n WHERE 1" + extra
+    if theirs:
+        return "\n  FROM kept a" + from_theirs(joins) + "\n WHERE 1" + concealed_from_above(extra)
+    return "\n  FROM kept a" + _from_the_file(joins) + "\n WHERE 1" + extra
 
 
-def _rejoined_arm(joins: str, extra: str) -> str:
+#: The joins of a kept file read again, its verdict after it.
+_THEIR_KEPT_JOINS = _COUNTED_JOINS.replace(_VERDICT_JOIN, "\n  CROSS" + _VERDICT_JOIN[2:])
+
+
+def _rejoined_arm(joins: str, extra: str, theirs: bool = False) -> str:
     """An arm that reads more of the file than was kept: the file and every rule again."""
     return (
         "\n  FROM kept CROSS JOIN assets a ON a.id = kept.id"
-        + _COUNTED_JOINS
-        + joins
+        + (_THEIR_KEPT_JOINS + from_theirs(joins) if theirs else _COUNTED_JOINS + joins)
         + _WHERE_AT
         + _WHERE_OPEN
         + "1"
         + _CONDITIONS
-        + extra
+        + (concealed_from_above(extra) if theirs else extra)
     )
 
 
 def facet_columns_query(
-    where: str, arms: Sequence[tuple[str, str, str, str]], *, total: bool = False
+    where: str,
+    arms: Sequence[tuple[str, str, str, str]],
+    *,
+    total: bool = False,
+    theirs: bool = False,
 ) -> str:
     """Several `facet_query` columns of one filter from one walk: the files it keeps are read
     once into `kept`, and each arm `(joins, value, label, extra)` groups them as `facet_query`
@@ -508,16 +577,18 @@ def facet_columns_query(
     under the next `:column_<n>`. Every rule is applied in `kept`, so an arm counts no file the
     page would not show; an arm that reads only the kept columns groups them without the file's
     row or its rules again, and with no join counts its rows, as `kept` holds each file once.
+    `theirs` reads the viewer's own files first, as `facet_query` does.
     """
     columns = kept_columns(arms)
+    from_at, counted = _THEIR_FILES if theirs else (_FROM_AT, _COUNTED_JOINS)
     kept = (
         _CTES
         + ",\nkept("
         + ", ".join(columns)
         + ") AS MATERIALIZED (\nSELECT "
         + ", ".join("a." + column for column in columns)
-        + _FROM_AT
-        + _COUNTED_JOINS
+        + from_at
+        + counted
         + _WHERE_AT
         + _WHERE_OPEN
         + where
@@ -533,9 +604,9 @@ def facet_columns_query(
         + (label or "NULL")
         + " AS facet_label"
         + (
-            _kept_arm(joins, extra)
+            _kept_arm(joins, extra, theirs)
             if _reads_kept_only(joins, value, label, extra)
-            else _rejoined_arm(joins, extra)
+            else _rejoined_arm(joins, extra, theirs)
         )
         + "\n   AND ("
         + value
@@ -608,6 +679,7 @@ def _sorts_ids_first(sort: str, *, arranged: bool) -> bool:
     return arranged or sort not in _INDEX_ORDERED
 
 
+@ranked_by_its_list
 def assets_query(
     sort: str,
     where: str,
@@ -707,13 +779,16 @@ def _ranked_page(sort: str, kept: str, columns: str, again: str) -> str:
     )
 
 
-def assets_count_query(where: str, drive: str | None = None) -> str:
+def assets_count_query(where: str, drive: str | None = None, *, theirs: bool = False) -> str:
     """How many files this viewer may see through the same filter, and their size: the page's
     other half, from the same seams, so the two cannot describe different files. Not a window on
     the page, which would make every page cost the whole library (`_TOTAL_COLUMN`). `drive` names
-    the side walked first (`_DRIVES`), where the planner is not to choose it.
+    the side walked first (`_DRIVES`), where the planner is not to choose it; `theirs` counts
+    over the viewer's own files, each file's row read after its verdict (`_THEIR_FILES`).
     """
     from_at, joins = (_FROM_AT, _JOINS) if drive is None else _DRIVES[drive]
+    if theirs:
+        from_at, joins = _THEIR_FILES
     joins = joins.replace(_RANKED_JOINS, "")
     return (
         _CTES

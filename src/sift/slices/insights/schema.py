@@ -62,7 +62,11 @@ from __future__ import annotations
 import json
 import time
 
-from sift.kernel.db import Connection, register_schema_initializer
+from sift.kernel.db import (
+    Connection,
+    register_schema_initializer,
+    register_schema_invariant,
+)
 from sift.kernel.ids import is_id, timestamp_ms
 from sift.kernel.ledger import Actor, record_event
 from sift.kernel.log import get_logger
@@ -72,7 +76,7 @@ from sift.kernel.vocabulary import DEPARTURES_KEPT, VIA_UPDATE, Subject
 log = get_logger(__name__)
 
 COMPONENT = "insights"
-VERSION = 8
+VERSION = 9
 
 _CREATE_DAYS = """
 CREATE TABLE IF NOT EXISTS insight_days (
@@ -305,6 +309,12 @@ async def keep_what_is_still_known(connection: Connection) -> int:
 # `dirty_mark` counts the marks, so a mark landing while a day is being re-added is not lost.
 
 _DROP_FILE_DEPARTS = "DROP TRIGGER IF EXISTS insights_file_departs"
+#: The newest of the departure's trigger and the verdict's on a file's delete: a delete runs it first.
+_NEWEST_ON_FILES = (
+    "SELECT name FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'assets'"
+    " AND (name = 'insights_file_departs' OR name LIKE 'vis!_assets!_delete%' ESCAPE '!')"
+    " ORDER BY rowid DESC LIMIT 1"
+)
 
 #: Departures kept while the verdict's trigger ran first: nobody was recorded, so nobody is known.
 _UNKNOWN_VIEWERS = """
@@ -610,6 +620,23 @@ _REDO = (
 )
 
 
+#: Version 9 counts how Sift itself is used (`metrics_use`): each User's days are added up again
+#: from the first one anything of it was recorded on, in place, so the stored figures stay readable
+#: while it runs (`rollup.add_up_again`).
+_ADD_UP_USE_AGAIN = """
+UPDATE insight_progress
+   SET dirty_from = MIN(COALESCE(insight_progress.dirty_from, insight_progress.added_up_to),
+                        f.first),
+       dirty_mark = insight_progress.dirty_mark + 1
+  FROM (SELECT u.user_id AS user_id, date(MIN(u.at), 'unixepoch', 'localtime') AS first
+          FROM (SELECT user_id, started_at_ms / 1000 AS at FROM app_sessions
+                UNION ALL
+                SELECT user_id, started_at AS at FROM plays WHERE opened_from IS NOT NULL) u
+         GROUP BY u.user_id) f
+ WHERE f.user_id = insight_progress.user_id AND f.first <= insight_progress.added_up_to
+"""
+
+
 async def initialize(connection: Connection, on_disk: int) -> None:
     if on_disk < 1:
         await connection.execute(_CREATE_DAYS)
@@ -648,12 +675,27 @@ async def initialize(connection: Connection, on_disk: int) -> None:
         await connection.execute(_FORGET_PROGRESS)
     if on_disk < 8 and not await column_exists(connection, "recaps", "left_out"):
         await connection.execute(_ADD_LEFT_OUT)
+    if 6 <= on_disk < 9:
+        await connection.execute(_ADD_UP_USE_AGAIN)
 
 
 # `users` comes from the identity component, so it is built before these keys name it. The trigger
 # on `assets` reads the verdict, the usernames and the Sites, so the components that make those come
 # first; the History the version 6 step reads is asked for rather than required (a database built
 # for one feature's tests has none).
+async def keep_departures_first(connection: Connection) -> None:
+    """Every start: the departure's trigger is newer than the verdict's, or is made again.
+
+    The verdict writes its triggers again in a later step and when a start repairs them, which
+    makes them the newer; the departure would then read the viewers after they have gone."""
+    newest = list(await connection.execute_fetchall(_NEWEST_ON_FILES))
+    if newest and str(newest[0][0]) == "insights_file_departs":
+        return
+    await connection.execute(_DROP_FILE_DEPARTS)
+    await connection.execute(_FILE_DEPARTS)
+    log.info("insights.departures_first_again")
+
+
 register_schema_initializer(
     COMPONENT,
     VERSION,
@@ -661,3 +703,5 @@ register_schema_initializer(
     depends_on=["identity", "content", "catalog", "visibility", "player", "theater", "ledger"],
     baseline=2,
 )
+# After the verdict's own start check, which may write its triggers again.
+register_schema_invariant("insights_departures_first", keep_departures_first, after=["visibility"])

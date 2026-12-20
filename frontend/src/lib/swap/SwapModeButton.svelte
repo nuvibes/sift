@@ -11,7 +11,8 @@
 	 * admin's only, as every swap route is.
 	 */
 	import { Button } from '$lib/components/common';
-	import Tooltip from '$lib/components/common/Tooltip.svelte';
+	import Hint from '$lib/components/common/Hint.svelte';
+	import { SWAP_MODE } from '$lib/tips/hints';
 	import { session } from '$lib/shell/session.svelte';
 	import { swapMode } from './mode.svelte';
 
@@ -34,13 +35,18 @@
 </script>
 
 {#if session.isAdmin}
-	<Tooltip {label} placement="bottom">
+	<Hint
+		heading={SWAP_MODE.heading}
+		sentence={swapMode.on ? SWAP_MODE.leaving : SWAP_MODE.sentence}
+		placement="bottom"
+	>
 		<Button
 			tone="ghost"
 			icon="swap_horiz"
+			data-tip="swap-mode"
 			aria-label={label}
 			pressed={swapMode.on}
 			onclick={pressed}
 		/>
-	</Tooltip>
+	</Hint>
 {/if}

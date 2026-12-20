@@ -11,3 +11,9 @@ export function fromWords(devices: readonly HeldFrom[]): string {
 	if (devices.length === 1) return `from ${deviceWords(devices[0].name, devices[0].device)}`;
 	return `from swaps with ${devices.length.toLocaleString()} devices`;
 }
+
+/** How many chips of one kind the drawer shows before the rest wait behind a press. */
+export const SHOWN_FOLDED = 12;
+
+/** How many more each press on "Show more" brings out. */
+export const SHOWN_STEP = 48;

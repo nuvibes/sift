@@ -222,6 +222,7 @@
     "vis_recompute_touch_asset_people",
     "vis_recompute_touch_collection_items",
     "vis_collections_emptied_first",
-    "vis_users_shelves_emptied_first"
+    "vis_users_shelves_emptied_first",
+    "vis_recompute_decide"
   ]
 }

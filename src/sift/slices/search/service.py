@@ -132,12 +132,22 @@ ON CONFLICT(user_id, kind, name) DO UPDATE SET
 """
 
 _LIST_SAVED = """
-SELECT id, kind, name, query FROM saved_searches
+SELECT id, kind, name, query, opens_with FROM saved_searches
  WHERE user_id = :viewer
  ORDER BY id DESC
 """
 
 _DELETE_SAVED = "DELETE FROM saved_searches WHERE user_id = ? AND id = ?"
+
+# One opening filter per wall: the others on the same wall let go before this one is marked.
+_LET_GO_OPENS_WITH = """
+UPDATE saved_searches SET opens_with = 0
+ WHERE user_id = ? AND opens_with = 1 AND id <> ?
+   AND kind = (SELECT kind FROM saved_searches WHERE user_id = ? AND id = ?)
+"""
+_MARK_OPENS_WITH = (
+    "UPDATE saved_searches SET opens_with = ? WHERE user_id = ? AND id = ? RETURNING id"
+)
 
 # Ids are whole words no other id or name contains, as a merge relies on (`access/merged.py`).
 _HOLDING = (
@@ -241,6 +251,8 @@ class SavedSearch:
     #: What the chips need that the address cannot say: a name kept beside an id, or a thing gone.
     #: Empty on the stored form; filled only when the list is read to be SHOWN (see `stored`).
     noted: tuple[Noted, ...] = ()
+    #: Whether its wall opens with it, applied on arrival; one per wall at most.
+    opens_with: bool = False
 
 
 class SearchService(SuggestionsMixin):
@@ -518,6 +530,7 @@ class SearchService(SuggestionsMixin):
                 name=row["name"],
                 query=row["query"],
                 kind=str(row["kind"]),
+                opens_with=bool(row["opens_with"]),
             )
             for row in rows
         ]
@@ -536,7 +549,14 @@ class SearchService(SuggestionsMixin):
                 continue
             query, noted = await as_shown(self._compiler, viewer, kept.query)
             shown.append(
-                SavedSearch(id=kept.id, name=kept.name, query=query, kind=kept.kind, noted=noted)
+                SavedSearch(
+                    id=kept.id,
+                    name=kept.name,
+                    query=query,
+                    kind=kept.kind,
+                    noted=noted,
+                    opens_with=kept.opens_with,
+                )
             )
         return shown
 
@@ -557,6 +577,21 @@ class SearchService(SuggestionsMixin):
                 raise NameTaken(cleaned)
             rows = list(
                 await connection.execute_fetchall(_RENAME_SAVED, (cleaned, viewer.id, saved_id))
+            )
+        return bool(rows)
+
+    async def open_wall_with(self, viewer: Viewer, saved_id: str, on: bool) -> bool:
+        """Make this saved search the one its wall opens with, or stop it; False for no search of
+        this user's by that id."""
+        async with telling(self._db, Audience.of_user(viewer.id), About.MINE) as connection:
+            if on:
+                await connection.execute(
+                    _LET_GO_OPENS_WITH, (viewer.id, saved_id, viewer.id, saved_id)
+                )
+            rows = list(
+                await connection.execute_fetchall(
+                    _MARK_OPENS_WITH, (1 if on else 0, viewer.id, saved_id)
+                )
             )
         return bool(rows)
 

@@ -125,6 +125,8 @@ export interface Verb {
 	flyout?: boolean;
 	/** Keep this one named in the bar, not behind its three dots. */
 	primary?: boolean;
+	/** The bar draws it as the main half of its three dots, one control with them. */
+	leads?: boolean;
 	/** A second line about the subject under the row ("Last: ..."). */
 	note?: string;
 	/** Meaningless over a set, so the bar leaves it out: the only reason for one surface. */
@@ -181,22 +183,21 @@ export function menuVerbs(verbs: readonly Verb[]): Verb[] {
 
 export const PHONE_BAR_NAMED = 4;
 
-/** The bar's two halves: the named few and the rest behind its dots (bar-and-menu.test.ts). */
+/** The bar's parts: the named few, the rest behind its dots, and the one drawn joined to them as
+ *  their main half (bar-and-menu.test.ts). At a phone's width every named one is a column. */
 export function barShape(
 	verbs: readonly Verb[],
-	most: number = phoneWidth.yes ? PHONE_BAR_NAMED : Number.POSITIVE_INFINITY
-): { named: Verb[]; rest: Verb[] } {
+	most: number = phoneWidth.yes ? PHONE_BAR_NAMED : Number.POSITIVE_INFINITY,
+	joined: boolean = !phoneWidth.yes
+): { named: Verb[]; rest: Verb[]; door: Verb | null } {
 	const rows = overASet(menuVerbs(verbs));
-	const stays = (verb: Verb): boolean =>
-		verb.primary === true ||
-		verb.stars === true ||
-		verb.destructive === true ||
-		verb.children !== undefined;
-	const named = rows.filter(stays);
-	const kept = keepTheMost(named, most);
+	const stays = (verb: Verb): boolean => verb.primary === true || verb.destructive === true;
+	const kept = keepTheMost(rows.filter(stays), most);
+	const door = (joined && kept.find((verb) => verb.leads === true)) || null;
 	return {
-		named: kept,
-		rest: rows.filter((verb) => !kept.includes(verb))
+		named: kept.filter((verb) => verb !== door),
+		rest: rows.filter((verb) => !kept.includes(verb)),
+		door
 	};
 }
 
@@ -223,7 +224,15 @@ function overASet(verbs: readonly Verb[]): Verb[] {
 }
 
 export function addToVerb(children: readonly Verb[]): Verb {
-	return { id: 'add', label: 'Add to', icon: 'add', group: 'file', primary: true, children };
+	return {
+		id: 'add',
+		label: 'Add to',
+		icon: 'add',
+		group: 'file',
+		primary: true,
+		leads: true,
+		children
+	};
 }
 
 /** The heart, worded for what pressing it will do; `alone` so nothing joins in front. */
