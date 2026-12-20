@@ -16,6 +16,7 @@ from pathlib import Path
 
 import pytest
 
+from sift.kernel import ingress
 from sift.kernel.archives import inspect as real_inspect
 from sift.kernel.config import Settings
 from sift.kernel.content import Root, still_there
@@ -327,3 +328,59 @@ async def test_an_existing_library_learns_the_archives_on_its_next_scan(
         "scan_archives_removed_moved",
     ]
     assert await temp_db.fetch_all("SELECT * FROM scan_archives") == []
+
+
+def _with_a_companion(archive: Path) -> None:
+    """A companion entry beside the pictures: a picture's name over bytes that are no picture."""
+    import zipfile
+
+    with zipfile.ZipFile(archive, "a") as writing:
+        writing.writestr("._01.png", b"\x00\x05\x16\x07 resource fork, no picture")
+
+
+async def test_a_picture_refused_for_what_it_is_does_not_open_its_archive_again(
+    root_path: Path,
+    tmp_path: Path,
+    root: Root,
+    temp_db: Database,
+    service: LibraryService,
+    opened: Opened,
+    monkeypatch: pytest.MonkeyPatch,
+    scan: Callable[..., Awaitable[None]],
+) -> None:
+    """Its bytes cannot change while the archive does not, so it is counted and never asked again,
+    and it is one line for the archive rather than an event of its own."""
+    events: list[str] = []
+    monkeypatch.setattr(ingress, "security_event", lambda kind, **fields: events.append(kind))
+    where = gallery(root_path / "shoot.zip", ["01.png", "02.png"], tmp_path)
+    _with_a_companion(where)
+    _stale(where)
+
+    await scan()
+    await _read(temp_db)
+
+    taken = await service.archives_taken_whole(root.id)
+    assert [one.pictures for one in taken.values()] == [2]
+    assert events == []
+    first = opened.count
+    await scan()
+    assert opened.count == first == 1
+    assert len(await _present(temp_db)) == 2
+
+
+async def test_a_picture_the_gate_could_not_read_just_now_is_asked_again(
+    root_path: Path,
+    tmp_path: Path,
+    root: Root,
+    service: LibraryService,
+    monkeypatch: pytest.MonkeyPatch,
+    scan: Callable[..., Awaitable[None]],
+) -> None:
+    _stale(gallery(root_path / "shoot.zip", ["01.png", "02.png"], tmp_path))
+
+    def a_moment(*args: object, **kwargs: object) -> object:
+        raise ingress.IngressRejected(ingress.Reason.UNREADABLE)
+
+    monkeypatch.setattr(taking_in, "verify_ingress", a_moment)
+    await scan()
+    assert await service.archives_taken_whole(root.id) == {}

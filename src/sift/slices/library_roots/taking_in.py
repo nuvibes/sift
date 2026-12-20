@@ -15,6 +15,7 @@ import asyncio
 import shutil
 import tempfile
 import time
+from collections import Counter
 from collections.abc import AsyncIterator, Mapping
 from contextlib import asynccontextmanager
 from enum import StrEnum
@@ -491,6 +492,11 @@ async def _through_the_gate(
         return None
 
 
+#: The refusals of a picture inside an archive that say nothing about its bytes: the scratch file
+#: could not be read, or the decoder did not answer. An empty member stays empty.
+_A_MOMENT = frozenset({Reason.UNREADABLE, Reason.TIMED_OUT})
+
+
 def _collect_probe(
     ingested: Ingested, *, taken_in: list[str], to_probe: list[str], to_check: list[str]
 ) -> None:
@@ -542,6 +548,7 @@ async def _take_in_archive(
     claimed: set[str] = set()
     inside: list[str] = []
     left_out = 0
+    refused: Counter[str] = Counter()
     # Removed from Sift by somebody. The archive is not Sift's to change, so without this the next
     # scan brings the picture back under a new id.
     removed = await service.removed_inside(root_id=root_id, archive_rel_path=rel_path)
@@ -569,22 +576,36 @@ async def _take_in_archive(
                 scratch=scratch / Path(member.path).name,
                 taken_in=taken_in,
                 opened=opened,
+                refused=refused,
             )
             if asset_id is not None:
                 inside.append(asset_id)
     finally:
         await asyncio.to_thread(opened.close)
         await asyncio.to_thread(shutil.rmtree, scratch, True)
-    log.info(
-        "library.archive_indexed", root_id=root_id, pictures=len(inside), considered=len(members)
-    )
     await _offer_the_set(archive_settled, root_id=root_id, rel_path=rel_path, inside=inside)
-    # Last, and only where every picture came through: one that would not come out, or that the
-    # gate turned away, may have met a moment (a share that dropped, a full cache) and is asked
-    # again next pass. One per recorded picture, as `_kept_inside` counts.
-    if len(inside) == len(members) - left_out:
+    if _every_picture_settled(root_id, inside, refused, owed=len(members) - left_out):
         await _taken_whole(service, item, root_id=root_id, rel_path=rel_path, pictures=len(inside))
     return claimed
+
+
+def _every_picture_settled(
+    root_id: str, inside: list[str], refused: Counter[str], *, owed: int
+) -> bool:
+    """Whether the archive may be remembered as taken in whole: every picture owed came through
+    or was refused for what it is. One that would not come out, or that met a moment at the gate
+    (a share that dropped, a full cache), is asked again next pass. One per recorded picture, as
+    `_kept_inside` counts."""
+    passed_over = sum(refused.values())
+    log.info(
+        "library.archive_indexed",
+        root_id=root_id,
+        pictures=len(inside),
+        considered=owed,
+        passed_over=passed_over,
+        refused=dict(refused),
+    )
+    return len(inside) == owed - passed_over
 
 
 async def _scratch_of_its_own(settings: Settings) -> Path:
@@ -724,11 +745,14 @@ async def _take_in_member(
     scratch: Path,
     taken_in: list[str],
     opened: OpenArchive | None = None,
+    refused: Counter[str] | None = None,
 ) -> str | None:
     """One picture out of an archive. Its asset id, unchanged ones too, or None if refused.
 
     The gate is the ordinary one, which is why the member is written to a real file first. On a
     share that file is kept for the passes after it, where they look for it (`keep_local_copy`).
+    A member the gate refuses for what it is, not for a moment, is counted into `refused` by its
+    reason: its bytes cannot change while the archive does not.
     """
     unchanged = await _unchanged_since_last_scan(
         context,
@@ -754,14 +778,10 @@ async def _take_in_member(
         ):
             return None
 
-        try:
-            checked = await asyncio.to_thread(
-                verify_ingress, scratch, origin=Origin.SCAN, settings=settings
-            )
-        except IngressRejected:
-            # Not remembered: a member borrows the archive's size and mtime, so one bad picture
-            # would file a refusal every other picture in that archive matches.
-            log.info("library.archive_member_rejected", root_id=root_id)
+        checked = await _member_through_the_gate(
+            scratch, settings=settings, root_id=root_id, refused=refused
+        )
+        if checked is None:
             return None
 
         try:
@@ -786,6 +806,24 @@ async def _take_in_member(
         # went, including the cancelled path, or the cache fills with a second copy of the library.
         await asyncio.to_thread(scratch.unlink, True)
     return await _member_taken_in(context, ingested, taken_in)
+
+
+async def _member_through_the_gate(
+    scratch: Path, *, settings: Settings, root_id: str, refused: Counter[str] | None
+) -> IngressResult | None:
+    """A member's scratch file as the gate passed it, or None where it was turned away."""
+    try:
+        return await asyncio.to_thread(
+            partial(verify_ingress, origin=Origin.SCAN, settings=settings, tallied=True), scratch
+        )
+    except IngressRejected as rejection:
+        # Not remembered by itself: a member borrows the archive's size and mtime, so one bad
+        # picture would file a refusal every other picture in that archive matches.
+        if refused is None or rejection.reason in _A_MOMENT:
+            log.info("library.archive_member_rejected", root_id=root_id)
+        else:
+            refused[str(rejection.reason)] += 1
+        return None
 
 
 async def _member_taken_in(context: JobContext, ingested: Ingested, taken_in: list[str]) -> str:

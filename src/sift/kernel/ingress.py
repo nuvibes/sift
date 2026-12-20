@@ -401,26 +401,29 @@ def _quarantine(
 
 
 @waits_on_storage
-def verify_ingress(path: Path, *, origin: Origin, settings: Settings) -> IngressResult:
+def verify_ingress(
+    path: Path, *, origin: Origin, settings: Settings, tallied: bool = False
+) -> IngressResult:
     """Decide whether a file may enter Sift; `IngressRejected` if not.
 
     The extension is never consulted: it is a claim, not evidence. A refused file Sift wrote is
-    moved to quarantine; one in the user's own library is left alone.
+    moved to quarantine; one in the user's own library is left alone. `tallied`: the caller counts
+    its refusals and says them in one line (the pictures of one archive), so none is an event here.
     """
     handle = hashed(str(path))
 
     try:
         head, tail, size = read_ends(path)
     except OSError:
-        raise _reject(Reason.UNREADABLE, path, origin, settings, handle, None) from None
+        raise _reject(Reason.UNREADABLE, path, origin, settings, handle, None, tallied) from None
 
     if size == 0:
-        raise _reject(Reason.EMPTY, path, origin, settings, handle, None)
+        raise _reject(Reason.EMPTY, path, origin, settings, handle, None, tallied)
 
     outcome = classify(head, tail)
 
     if isinstance(outcome, Reason):
-        raise _reject(outcome, path, origin, settings, handle, describe(head))
+        raise _reject(outcome, path, origin, settings, handle, describe(head), tallied)
 
     media = outcome
     # Not checked, only said, so the log explains a type its name does not give.
@@ -443,8 +446,10 @@ def _reject(
     settings: Settings,
     handle: str,
     detected: str | None,
+    tallied: bool = False,
 ) -> IngressRejected:
-    """Quarantine if the file is Sift's to move, record it, and build the exception."""
+    """Quarantine if the file is Sift's to move, record it unless its caller tallies it, and build
+    the exception."""
     # Read before the move; None, not zero, where it cannot be read.
     try:
         size = path.stat().st_size
@@ -469,15 +474,16 @@ def _reject(
         else None
     )
 
-    security_event(
-        "ingress_rejected",
-        reason=str(reason),
-        detected=detected or "unrecognized",
-        origin=str(origin),
-        path=str(path),
-        handle=handle,
-        quarantined=destination is not None,
-    )
+    if not tallied:
+        security_event(
+            "ingress_rejected",
+            reason=str(reason),
+            detected=detected or "unrecognized",
+            origin=str(origin),
+            path=str(path),
+            handle=handle,
+            quarantined=destination is not None,
+        )
     return IngressRejected(reason, detected=detected, quarantined_to=destination)
 
 
