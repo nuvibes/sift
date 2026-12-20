@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Taking Sift's own matches back: what an Undo of a re-match, of a naming or of a stopped
-question runs, each putting a face back where it stood before."""
+"""An Undo of a match Sift made: what taking back a re-match, a naming or a stopped question
+runs, each putting a face back where it stood before."""
 
 from __future__ import annotations
 
