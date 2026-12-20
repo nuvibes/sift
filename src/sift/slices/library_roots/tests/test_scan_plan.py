@@ -9,6 +9,7 @@ comes to the same folders moved, the same files read and the same files marked m
 
 from __future__ import annotations
 
+import os
 import shutil
 import zipfile
 from pathlib import Path
@@ -20,7 +21,7 @@ from sift.kernel.config import Settings
 from sift.kernel.content import ROOT_REL_PATH, LocationStatus, Root
 from sift.kernel.db import Database
 from sift.kernel.jobs import SystemCapabilities
-from sift.slices.library_roots import jobs, moved_folders, scan_plan, walking
+from sift.slices.library_roots import jobs, moved_folders, scan_pass, scan_plan, walking
 from sift.slices.library_roots.service import LibraryService
 from sift.slices.library_roots.tests.conftest import RecordingReindexer, draw
 from sift.testing.logs import uncached_log
@@ -335,3 +336,80 @@ async def test_a_folder_another_writer_lands_on_first_is_not_moved_and_is_said_i
     assert any(line["event"] == "library.folder_moves_unplanned" for line in logs)
     after = await capabilities.library.folder_at(root.id, "trips")
     assert after is not None and after.id != before.id
+
+
+async def test_a_folder_made_in_sift_after_the_walk_listed_the_disk_keeps_its_row(
+    context_for: Context,
+    capabilities: SystemCapabilities,
+    root: Root,
+    root_path: Path,
+    settings: Settings,
+    service: LibraryService,
+    reindexer: RecordingReindexer,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The listing is older than the settling: a folder made in between is on the disk and in the
+    rows, and is not one that went."""
+    _picture(root_path / "kept" / "0.png", 64)
+    await _scan(context_for, root, settings, service, reindexer)
+    top = await capabilities.library.root_folder(root.id)
+    assert top is not None
+    made: list[str] = []
+    settling = moved_folders._reconcile_folders
+
+    async def _made_then_settled(*args: object, **kwargs: object) -> None:
+        made.append((await service.create_folder(parent_id=top.id, name="new")).id)
+        await settling(*args, **kwargs)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(scan_pass, "_reconcile_folders", _made_then_settled)
+
+    await _scan(context_for, root, settings, service, reindexer)
+
+    after = await capabilities.library.folder_at(root.id, "new")
+    assert after is not None and [after.id] == made
+
+
+def test_a_folder_is_there_only_under_exactly_its_name(tmp_path: Path) -> None:
+    """A folder renamed in its letters' case alone still opens under the old name where names
+    ignore case, so the names are read from the listing."""
+    (tmp_path / "Holidays" / "inner").mkdir(parents=True)
+    (tmp_path / "a-file").write_bytes(b"x")
+
+    there = moved_folders._there_now(
+        ["Holidays", "holidays", "Holidays/inner", "holidays/inner", "gone/inner", "a-file"],
+        tmp_path,
+    )
+
+    assert there == {"Holidays", "Holidays/inner"}
+
+
+def test_a_folder_whose_place_would_not_list_is_not_one_that_went(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def shut(directory: object) -> object:
+        raise PermissionError(13, "no")
+
+    monkeypatch.setattr(os, "scandir", shut)
+
+    assert moved_folders._there_now(["kept"], tmp_path) == {"kept"}
+
+
+async def test_the_plan_takes_no_folder_made_since_its_walk_for_one_that_went(
+    capabilities: SystemCapabilities, root: Root, root_path: Path, service: LibraryService
+) -> None:
+    top = await capabilities.library.root_folder(root.id)
+    assert top is not None
+    walk = walking._walk_confined(root_path, root_path)
+    await service.create_folder(parent_id=top.id, name="new")
+
+    plan = await moved_folders._plan_folders(
+        capabilities,
+        root_id=root.id,
+        root_abs=root_path,
+        under=ROOT_REL_PATH,
+        walk=walk,
+        prefix="",
+        service=service,
+    )
+
+    assert plan is not None and plan.removed == ()

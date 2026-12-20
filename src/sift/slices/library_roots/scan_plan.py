@@ -85,7 +85,13 @@ async def plan_scan(
     async with lanes.reading(root_abs / "walk"):
         walk = await asyncio.to_thread(_walk_confined, root_abs, root_abs)
     folders = await _plan_folders(
-        rows, root_id=root.id, under=ROOT_REL_PATH, walk=walk, prefix="", service=service
+        rows,
+        root_id=root.id,
+        root_abs=root_abs,
+        under=ROOT_REL_PATH,
+        walk=walk,
+        prefix="",
+        service=service,
     )
     moves = NO_MOVES if folders is None else folders.moves
     recorded = {one.rel_path for one in await rows.library.folders_in_root(root.id)}
@@ -207,7 +213,13 @@ async def count_to_read(
     async with lanes.reading(root_abs / "walk"):
         walk = await asyncio.to_thread(_walk_confined, root_abs, root_abs / under)
     folders = await _plan_folders(
-        rows, root_id=root.id, under=under, walk=walk, prefix=prefix, service=service
+        rows,
+        root_id=root.id,
+        root_abs=root_abs,
+        under=under,
+        walk=walk,
+        prefix=prefix,
+        service=service,
     )
     moves = NO_MOVES if folders is None else folders.moves
     refusals = await service.rejections_of_root(root.id)

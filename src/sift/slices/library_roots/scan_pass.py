@@ -151,6 +151,7 @@ class _ScanPass:
             await _reconcile_folders(
                 self.context,
                 root_id=self.root_id,
+                root_abs=self.root_abs,
                 under=self.under,
                 walk=self.walk,
                 prefix=self.prefix,

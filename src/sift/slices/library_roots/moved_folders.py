@@ -8,6 +8,8 @@ wrong that way loses what Sift remembered; wrong the other way gives one folder'
 
 from __future__ import annotations
 
+import asyncio
+import os
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -22,6 +24,7 @@ from sift.kernel.jobs import (
 )
 from sift.kernel.ledger import Actor
 from sift.kernel.log import get_logger
+from sift.kernel.paths import is_absence
 from sift.kernel.vocabulary import VIA_FOLDER
 from sift.slices.library_roots.service import LibraryService
 from sift.slices.library_roots.sweeping import (
@@ -159,10 +162,53 @@ def _standing(walk: Walk, prefix: str, recorded: Iterable[str]) -> set[str]:
     return listed | {one for one in recorded if shut and one.startswith(shut)}
 
 
+async def _standing_now(
+    walk: Walk, prefix: str, recorded: Iterable[str], root_abs: Path
+) -> set[str]:
+    """`_standing`, and every recorded folder the walk did not list that the disk holds now: one
+    made after the listing has not gone."""
+    known = set(recorded)
+    standing = _standing(walk, prefix, known)
+    unseen = known - standing
+    if not unseen:
+        return standing
+    return standing | await asyncio.to_thread(_there_now, unseen, root_abs)
+
+
+def _there_now(paths: Iterable[str], root_abs: Path) -> set[str]:
+    """Which of these folders the disk holds under exactly these names. Blocking. By listing, a
+    level at a time: a folder renamed in its letters' case alone still opens under its old name."""
+    listed: dict[Path, set[str] | None] = {}
+
+    def names_in(directory: Path) -> set[str] | None:
+        if directory not in listed:
+            try:
+                with os.scandir(directory) as entries:
+                    listed[directory] = {one.name for one in entries if one.is_dir()}
+            except OSError as error:
+                # None: it would not say, which is not a folder that went.
+                listed[directory] = set() if is_absence(error, under=root_abs) else None
+        return listed[directory]
+
+    def there(rel_path: str) -> bool:
+        at = root_abs
+        for part in rel_path.split("/"):
+            names = names_in(at)
+            if names is None:
+                return True
+            if part not in names:
+                return False
+            at = at / part
+        return True
+
+    return {one for one in paths if there(one)}
+
+
 async def _plan_folders(
     rows: _Rows,
     *,
     root_id: str,
+    root_abs: Path,
     under: str,
     walk: Walk,
     prefix: str,
@@ -191,7 +237,7 @@ async def _plan_folders(
     }
 
     unlisted = {prefix + one for one in walk.unlisted}
-    on_disk = _standing(walk, prefix, known)
+    on_disk = await _standing_now(walk, prefix, known, root_abs)
 
     refused = _refusals_by_folder(await service.rejections_of_root(root_id))
     vanished = {
@@ -254,6 +300,7 @@ async def _reconcile_folders(
     context: JobContext,
     *,
     root_id: str,
+    root_abs: Path,
     under: str,
     walk: Walk,
     prefix: str,
@@ -272,7 +319,13 @@ async def _reconcile_folders(
     sharing with it, because somebody unplugged a disk. See `_plan_folders`, which works out what
     this carries out."""
     plan = await _plan_folders(
-        context, root_id=root_id, under=under, walk=walk, prefix=prefix, service=service
+        context,
+        root_id=root_id,
+        root_abs=root_abs,
+        under=under,
+        walk=walk,
+        prefix=prefix,
+        service=service,
     )
     if plan is None:
         log.info("library.folders_not_settled", root_id=root_id)
@@ -310,7 +363,7 @@ async def _reconcile_folders(
         if row.rel_path != under
     }
 
-    on_disk = _standing(walk, prefix, settled)
+    on_disk = await _standing_now(walk, prefix, settled, root_abs)
     # A folder row made again takes back its files behind the write (`files_in_folders.relink_soon`).
     for path in sorted(on_disk - settled):
         await context.library.upsert_folder(root_id, path)
