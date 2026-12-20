@@ -695,10 +695,11 @@ def test_a_tool_line_built_to_be_slow_is_quoted_in_well_under_a_second(filler: s
     import time
 
     line = "ERROR: [x] y: " + filler * (256 * 1024 // len(filler)) + "!"
-    started = time.perf_counter()
+    # The work this thread did, not the clock: a busy machine does not lengthen it.
+    started = time.thread_time()
     failures.tool_words(line)
     failures.classify("https://example.test/v", line)
-    assert time.perf_counter() - started < 0.5
+    assert time.thread_time() - started < 0.5
 
 
 @pytest.mark.parametrize(
