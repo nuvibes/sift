@@ -6,6 +6,9 @@ import { csrfOf, removePhotos, seedPhotos } from './seed';
 /* A guest is never offered a control the server will refuse them, menus included. The walls
  * are filled by intercepting the lists: an empty wall offers nothing and would pass unchecked. */
 
+/* One at a time: a test here turns an application setting on and off, and the others read it. */
+test.describe.configure({ mode: 'default' });
+
 const GUEST = `e2e-surface-${Date.now()}`;
 const GUEST_PASSWORD = 'A-Guest-Passphrase-9';
 
