@@ -441,15 +441,16 @@ async def keep_the_tallies_true(connection: Connection) -> None:
     """Count the tallies again where they are not the rows' count. The triggers keep them with
     every write, so only a damaged or repaired database differs, and a pass whose running row is
     not counted reads as waiting until it is put right."""
-    off = [
-        *await connection.execute_fetchall(_TALLIES_OFF),
-        *await connection.execute_fetchall(_FAMILY_TALLIES_OFF),
-    ]
-    if not off:
+    rows = await connection.execute_fetchall(_TALLIES_OFF)
+    families = await connection.execute_fetchall(_FAMILY_TALLIES_OFF)
+    if not rows and not families:
         return
     log.warning(
         "jobs.tallies_recounted",
-        differed=[f"{row[0]}/{row[1]}: {int(row[2])} kept, {int(row[3])} counted" for row in off],
+        differed=[f"{one[0]}/{one[1]}: {int(one[2])} kept, {int(one[3])} rows" for one in rows],
+        by_family=[
+            f"{one[0]}/{one[1]}: {int(one[2])} kept, {int(one[3])} by type" for one in families
+        ],
     )
     await connection.execute("DELETE FROM job_tallies")
     await connection.execute(_COUNT_INTO_TALLIES)

@@ -331,7 +331,7 @@ async def test_the_pools_reads_never_walk_the_queue(job_queue: JobQueue) -> None
 
 async def _family_rows(database: Database) -> list[tuple[object, ...]]:
     rows = await database.fetch_all(
-        "SELECT root_id, state, type, timing, n FROM job_family_rows ORDER BY 1, 2, 3, 4"
+        "SELECT root_id, state, type, timing, n FROM job_family_tallies ORDER BY 1, 2, 3, 4"
     )
     return [tuple(row) for row in rows]
 
@@ -354,7 +354,7 @@ async def test_tallies_a_damaged_database_left_wrong_are_counted_again_at_start(
             " ON CONFLICT(type, state) DO UPDATE SET n = -1"
         )
         await connection.execute(
-            "INSERT INTO job_family_rows (root_id, state, type, timing, n)"
+            "INSERT INTO job_family_tallies (root_id, state, type, timing, n)"
             " VALUES ('GONE', 'done', 'scan', '', 1)"
         )
 
@@ -373,7 +373,25 @@ async def test_family_rows_that_do_not_add_up_are_counted_again_alone(
     database = job_queue._db
     families = await _family_rows(database)
     async with database.write() as connection:
-        await connection.execute("UPDATE job_family_rows SET n = n + 1 WHERE type = 'scan'")
+        await connection.execute("UPDATE job_family_tallies SET n = n + 1 WHERE type = 'scan'")
+
+    async with database.write() as connection:
+        await jobs_schema.keep_the_tallies_true(connection)
+
+    assert await _family_rows(database) == families
+
+
+async def test_both_tallies_wrong_the_same_way_are_still_counted_again(
+    job_queue: JobQueue,
+) -> None:
+    noop_handler("probe"), noop_handler("scan")
+    await _a_mixed_queue(job_queue)
+    database = job_queue._db
+    families = await _family_rows(database)
+    async with database.write() as connection:
+        # They agree with each other and not with the rows.
+        await connection.execute("UPDATE job_tallies SET n = n + 1 WHERE type = 'scan'")
+        await connection.execute("UPDATE job_family_tallies SET n = n + 1 WHERE type = 'scan'")
 
     async with database.write() as connection:
         await jobs_schema.keep_the_tallies_true(connection)
