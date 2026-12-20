@@ -106,6 +106,7 @@ async def _a_real_swap(
         guest_task = asyncio.create_task(guest.run(_Context(joined, tmp_path / "gw")))  # type: ignore[arg-type]
         await _until(lambda: (facts := host.facts(started.session_id)) is not None and facts.code)
         await host.answer_code(started.session_id, True)
+        await _until(lambda: (facts := guest.facts(joined)) is not None and facts.code)
         await guest.answer_code(joined, True)
         await _until(lambda: (facts := guest.facts(joined)) is not None and facts.screen)
         await guest.take(joined, Taken())
