@@ -1,7 +1,7 @@
 // How long the client and the desktop shell are, how their functions branch, and how much of them
 // is comment: ratchets that may only fall.
 //
-// Every `.svelte` and `.ts` module over 1,000 lines, every function in one whose cyclomatic
+// Every `.svelte` and `.ts` module over 800 code lines (not blank, not only comment), every function in one whose cyclomatic
 // complexity is over 20, every test file over 2,000, every module or
 // test file of fifty or more non-blank lines whose comments are over a quarter of them, and the count of loose
 // files at the top of `src/lib`, recorded under `code-shape` in `gate-baselines.json`. A number

@@ -36,15 +36,26 @@ const verdict = (before: Record<string, string>, after: Record<string, string>, 
 describe('the code-shape gate', () => {
 	it('reads comments in markup, script and style as the other gates do', () => {
 		const text = '<script>\n\t// why\n\tlet a = 1;\n</script>\n<!-- why -->\n<p>{a}</p>\n';
-		expect(measure(text)).toEqual({ lines: 6, nonblank: 6, comments: 2, share: 33.3 });
+		expect(measure(text)).toEqual({ lines: 6, nonblank: 6, comments: 2, share: 33.3, code: 4 });
 	});
 
 	it('refuses a module over its line that grows', () => {
 		const before = { 'frontend/src/lib/a.ts': code(1200) };
-		expect(shapeOf(before).module_lines).toEqual({ 'frontend/src/lib/a.ts': 1200 });
+		expect(shapeOf(before).module_code_lines).toEqual({ 'frontend/src/lib/a.ts': 1200 });
+		expect(shapeOf({ 'frontend/src/lib/a.ts': code(800) }).module_code_lines).toEqual({});
 		expect(verdict(before, { 'frontend/src/lib/a.ts': code(1201) }).rose).toEqual([
-			'module_lines frontend/src/lib/a.ts: 1201, recorded 1200'
+			'module_code_lines frontend/src/lib/a.ts: 1201, recorded 1200'
 		]);
+	});
+
+	it('gives a full module no room for a comment or a blank line taken out', () => {
+		const prose = '/* why,\n   at length */\n\n'.repeat(300);
+		const trailing = 'const x = 1; // why\n'.repeat(801);
+		expect(shapeOf({ 'frontend/src/lib/a.ts': prose + code(800) }).module_code_lines).toEqual({});
+		for (const text of [code(801), prose + code(801), trailing])
+			expect(shapeOf({ 'frontend/src/lib/a.ts': text }).module_code_lines).toEqual({
+				'frontend/src/lib/a.ts': 801
+			});
 	});
 
 	it('counts a branch, a loop, a catch, a case and a short-circuit, and nothing else', () => {
@@ -140,7 +151,7 @@ describe('the code-shape gate', () => {
 	it('holds a test file to its own line', () => {
 		const before = { 'frontend/src/lib/a.test.ts': code(2100) };
 		const found = shapeOf(before);
-		expect([found.test_file_lines, found.module_lines]).toEqual([
+		expect([found.test_file_lines, found.module_code_lines]).toEqual([
 			{ 'frontend/src/lib/a.test.ts': 2100 },
 			{}
 		]);
@@ -156,8 +167,8 @@ describe('the code-shape gate', () => {
 	});
 
 	it('refuses a new entry over the line', () => {
-		expect(verdict({}, { 'desktop/src/new.ts': code(1001) }).added).toEqual([
-			'module_lines desktop/src/new.ts: 1001, over the line and not recorded'
+		expect(verdict({}, { 'desktop/src/new.ts': code(801) }).added).toEqual([
+			'module_code_lines desktop/src/new.ts: 801, over the line and not recorded'
 		]);
 	});
 
@@ -186,10 +197,10 @@ describe('the code-shape gate', () => {
 	it('asks for a fall to be recorded', () => {
 		const found = verdict(
 			{ 'frontend/src/lib/a.ts': code(1500) },
-			{ 'frontend/src/lib/a.ts': code(900) }
+			{ 'frontend/src/lib/a.ts': code(700) }
 		);
 		expect(found.fell).toEqual([
-			'module_lines frontend/src/lib/a.ts: under the line, recorded 1500'
+			'module_code_lines frontend/src/lib/a.ts: under the line, recorded 1500'
 		]);
 	});
 

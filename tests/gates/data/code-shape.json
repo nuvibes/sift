@@ -1,6 +1,10 @@
 {
-	"_note": "Python modules over 1000 lines, functions over 80 lines or 10 branches, test files over 2000, and files of 50 or more non-blank lines, test files included, whose prose is over 25%. Each may only fall: scripts/check_code_shape.py, and record a fall with python scripts/check_code_shape.py --record",
-	"module_lines": {},
+	"_note": "Python modules over 800 code lines (not blank, comment or docstring), functions over 80 lines or 10 branches, test files over 2000, and files of 50 or more non-blank lines, test files included, whose prose is over 25%. Each may only fall: scripts/check_code_shape.py, and record a fall with python scripts/check_code_shape.py --record",
+	"module_code_lines": {
+		"src/sift/kernel/access/history_entity.py": 855,
+		"src/sift/kernel/access/repository/read_files.py": 805,
+		"src/sift/slices/photo_sets/service.py": 815
+	},
 	"function_lines": {},
 	"function_branches": {},
 	"test_file_lines": {},

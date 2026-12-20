@@ -9,9 +9,10 @@ import { posix } from 'node:path';
 
 import ts from 'typescript';
 
-import { commentsIn } from './tree.js';
+import { commentsIn, withoutComments } from './tree.js';
 
-export const MODULE_LINES = 1000;
+/** A module's length is its code lines: not blank and not only comment. */
+export const MODULE_CODE_LINES = 800;
 export const TEST_FILE_LINES = 2000;
 /** A linter's usual line for a function's cyclomatic complexity in JavaScript. */
 export const FUNCTION_BRANCHES = 20;
@@ -21,7 +22,7 @@ export const COMMENT_FLOOR = 50;
 
 /** The per-file maps, in the record's order. */
 export const MAPS = [
-	'module_lines',
+	'module_code_lines',
 	'function_branches',
 	'test_file_lines',
 	'comment_share',
@@ -29,11 +30,11 @@ export const MAPS = [
 ];
 
 /** The maps held as plain counts; `function_branches` is keyed `path::function`. */
-const COUNTS = ['module_lines', 'function_branches', 'test_file_lines'];
+const COUNTS = ['module_code_lines', 'function_branches', 'test_file_lines'];
 
 /**
  * @param {string} text
- * @returns {{ lines: number, nonblank: number, comments: number, share: number }}
+ * @returns {{ lines: number, nonblank: number, comments: number, share: number, code: number }}
  */
 export function measure(text) {
 	const all = text.split('\n');
@@ -51,7 +52,10 @@ export function measure(text) {
 	}
 	const comments = [...prose].filter((line) => nonblank.has(line)).length;
 	const share = nonblank.size ? Math.round((1000 * comments) / nonblank.size) / 10 : 0;
-	return { lines: all.length, nonblank: nonblank.size, comments, share };
+	const code = withoutComments(text)
+		.split('\n')
+		.filter((line) => line.trim()).length;
+	return { lines: all.length, nonblank: nonblank.size, comments, share, code };
 }
 
 /** The kinds that add a path by being there: a branch, a loop, a `catch`, a `case` with a test. */
@@ -177,7 +181,8 @@ export function branchesIn(path, text) {
 
 /**
  * One file into the shape: its length and its functions' branches against their lines, and its
- * comments, a test file's as a module's.
+ * comments, a test file's as a module's. A module's length is its code lines, so a comment or a
+ * blank line costs no room and taking one out gives none back.
  *
  * @param {Record<string, Record<string, number>>} shape
  * @param {string} path
@@ -189,7 +194,7 @@ export function addFile(shape, path, text, isTest) {
 	if (isTest) {
 		if (found.lines > TEST_FILE_LINES) shape.test_file_lines[path] = found.lines;
 	} else {
-		if (found.lines > MODULE_LINES) shape.module_lines[path] = found.lines;
+		if (found.code > MODULE_CODE_LINES) shape.module_code_lines[path] = found.code;
 		for (const [name, count] of Object.entries(branchesIn(path, text)))
 			if (count > FUNCTION_BRANCHES) shape.function_branches[`${path}::${name}`] = count;
 	}

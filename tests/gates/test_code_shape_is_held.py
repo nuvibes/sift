@@ -47,16 +47,35 @@ def _verdict(before: dict[str, str], after: dict[str, str]) -> Any:
 
 def test_a_module_over_its_line_is_recorded_and_may_not_grow() -> None:
     long = {"src/sift/a.py": _code(1200)}
-    assert _measured(long).module_lines == {"src/sift/a.py": 1200}
-    assert _measured({"src/sift/a.py": _code(1000)}).module_lines == {}
+    assert _measured(long).module_code_lines == {"src/sift/a.py": 1200}
+    assert _measured({"src/sift/a.py": _code(800)}).module_code_lines == {}
     verdict = _verdict(long, {"src/sift/a.py": _code(1201)})
-    assert verdict.refused and verdict.rose == ["module_lines src/sift/a.py: 1201, recorded 1200"]
+    assert verdict.refused
+    assert verdict.rose == ["module_code_lines src/sift/a.py: 1201, recorded 1200"]
+
+
+def test_a_modules_length_is_its_code_lines() -> None:
+    text = (
+        '"""What it is.\n\nAnd why.\n"""\n\n# why\nx = 1  # and why\n\n'
+        'SQL = """\n    SELECT 1\n\n    FROM t\n"""\n'
+        'def run():\n    """What it does."""\n    return x\n'
+    )
+    # x, the five-line string less its blank line, the def and its return.
+    assert shape.code_lines_of(text, ast.parse(text)) == 1 + 4 + 2
+
+
+def test_a_comment_or_a_blank_line_buys_a_full_module_no_room() -> None:
+    full, over = _code(800), _code(801)
+    prose = '"""Why.\n\nAt length.\n"""\n' + "# why\n\n" * 400
+    assert _measured({"src/sift/a.py": prose + full}).module_code_lines == {}
+    for text in (over, prose + over, over.replace("x = 1\n", "x = 1  # why\n")):
+        assert _measured({"src/sift/a.py": text}).module_code_lines == {"src/sift/a.py": 801}
 
 
 def test_a_module_that_grows_by_entry_is_not_held_to_the_module_line() -> None:
     listed = next(iter(shape.GROWS_BY_ENTRY))
     long = {listed: _code(1200), "src/sift/a.py": _code(1200)}
-    assert _measured(long).module_lines == {"src/sift/a.py": 1200}
+    assert _measured(long).module_code_lines == {"src/sift/a.py": 1200}
     for name, why in shape.GROWS_BY_ENTRY.items():
         assert (shape.ROOT / name).is_file(), name
         assert why
@@ -139,7 +158,7 @@ def test_a_test_file_has_its_own_line() -> None:
     assert not shape.is_test_file("src/sift/kernel/db.py")
     before = {"tests/test_x.py": _code(2100)}
     found = _measured(before)
-    assert found.test_file_lines == {"tests/test_x.py": 2100} and found.module_lines == {}
+    assert found.test_file_lines == {"tests/test_x.py": 2100} and found.module_code_lines == {}
     assert _verdict(before, {"tests/test_x.py": _code(2101)}).rose == [
         "test_file_lines tests/test_x.py: 2101, recorded 2100"
     ]
@@ -154,9 +173,11 @@ def test_a_test_file_is_held_to_the_prose_line_as_a_module_is() -> None:
 
 
 def test_a_new_entry_over_the_line_is_refused() -> None:
-    verdict = _verdict({}, {"src/sift/new.py": _code(1001)})
+    verdict = _verdict({}, {"src/sift/new.py": _code(801)})
     assert verdict.refused
-    assert verdict.added == ["module_lines src/sift/new.py: 1001, over the line and not recorded"]
+    assert verdict.added == [
+        "module_code_lines src/sift/new.py: 801, over the line and not recorded"
+    ]
 
 
 def _prosed(prose: int, code: int) -> str:
@@ -193,14 +214,14 @@ def test_a_fall_is_asked_to_be_recorded() -> None:
     verdict = _verdict(before, after)
     assert not verdict.refused
     assert verdict.fell == [
-        "module_lines src/sift/a.py: 1400, recorded 1500",
+        "module_code_lines src/sift/a.py: 1400, recorded 1500",
         "function_lines src/sift/b.py::run: under the line, recorded 100",
     ]
 
 
 def test_the_record_is_over_every_line_it_names() -> None:
     record = json.loads(shape.RECORD.read_text(encoding="utf-8"))
-    assert all(value > shape.MODULE_LINES for value in record["module_lines"].values())
+    assert all(value > shape.MODULE_CODE_LINES for value in record["module_code_lines"].values())
     assert all(value > shape.FUNCTION_LINES for value in record["function_lines"].values())
     assert all(value > shape.FUNCTION_BRANCHES for value in record["function_branches"].values())
     assert all(value > shape.TEST_FILE_LINES for value in record["test_file_lines"].values())

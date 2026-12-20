@@ -14,6 +14,9 @@ line as a module is; only its length has a line of its own (`TEST_FILE_LINES`), 
 none. The client and the desktop shell are held the same way by
 `frontend/scripts/check_code_shape.js`.
 
+A module's length is its code lines: the lines that hold something other than a comment, a
+docstring or nothing. A comment or a blank line costs no room, so taking one out gives none back.
+
 Branches are a function's cyclomatic complexity, counted as the linter's C901 rule counts it:
 one, and one more for each `if` and `elif`, loop, `except`, `try` with an `else`, `match` case
 that can fail, and function defined inside it. A long function can be simple and a short one
@@ -33,7 +36,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 RECORD = ROOT / "tests" / "gates" / "data" / "code-shape.json"
 
-MODULE_LINES = 1000
+MODULE_CODE_LINES = 800
 FUNCTION_LINES = 80
 FUNCTION_BRANCHES = 10
 TEST_FILE_LINES = 2000
@@ -53,11 +56,12 @@ GROWS_BY_ENTRY: dict[str, str] = {
 }
 PLANTED_PREFIX = "GateFixture"
 
-COUNTS = ("module_lines", "function_lines", "function_branches", "test_file_lines")
+COUNTS = ("module_code_lines", "function_lines", "function_branches", "test_file_lines")
 #: The maps keyed by function, where a move between modules is not a new entry.
 BY_FUNCTION = ("function_lines", "function_branches")
 _NOTE = (
-    "Python modules over 1000 lines, functions over 80 lines or 10 branches, test files over 2000, "
+    "Python modules over 800 code lines (not blank, comment or docstring), functions over 80 lines "
+    "or 10 branches, test files over 2000, "
     "and files of 50 or "
     "more non-blank lines, test files included, whose prose is over 25%. Each may only fall: scripts/check_code_shape.py, "
     "and record a fall with python scripts/check_code_shape.py --record"
@@ -85,11 +89,12 @@ def lines_of(text: str) -> int:
     return len(text.splitlines())
 
 
-def prose_of(text: str, tree: ast.Module) -> tuple[int, int]:
-    """`(non-blank lines, prose lines)` of one module."""
-    lines = text.splitlines()
-    nonblank = {number for number, line in enumerate(lines, 1) if line.strip()}
-    prose: set[int] = set()
+def _nonblank(text: str) -> set[int]:
+    return {number for number, line in enumerate(text.splitlines(), 1) if line.strip()}
+
+
+def _docstring_lines(tree: ast.Module) -> set[int]:
+    found: set[int] = set()
     kinds = (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)
     for node in ast.walk(tree):
         first = node.body[0] if isinstance(node, kinds) and node.body else None
@@ -98,11 +103,41 @@ def prose_of(text: str, tree: ast.Module) -> tuple[int, int]:
             and isinstance(first.value, ast.Constant)
             and isinstance(first.value.value, str)
         ):
-            prose.update(range(first.lineno, (first.end_lineno or first.lineno) + 1))
+            found.update(range(first.lineno, (first.end_lineno or first.lineno) + 1))
+    return found
+
+
+def prose_of(text: str, tree: ast.Module) -> tuple[int, int]:
+    """`(non-blank lines, prose lines)` of one module."""
+    nonblank = _nonblank(text)
+    prose = _docstring_lines(tree)
     for token in tokenize.generate_tokens(io.StringIO(text).readline):
         if token.type == tokenize.COMMENT:
             prose.add(token.start[0])
     return len(nonblank), len(prose & nonblank)
+
+
+_NOT_CODE = (
+    tokenize.COMMENT,
+    tokenize.NL,
+    tokenize.NEWLINE,
+    tokenize.INDENT,
+    tokenize.DEDENT,
+    tokenize.ENDMARKER,
+)
+
+
+def code_lines_of(text: str, tree: ast.Module) -> int:
+    """The lines that hold code: not blank, not only a comment, not part of a docstring.
+
+    A line with code and a comment after it is a code line, so a comment added to one hides
+    nothing; a string that is not a docstring is code on every line it has words on.
+    """
+    code: set[int] = set()
+    for token in tokenize.generate_tokens(io.StringIO(text).readline):
+        if token.type not in _NOT_CODE:
+            code.update(range(token.start[0], token.end[0] + 1))
+    return len((code - _docstring_lines(tree)) & _nonblank(text))
 
 
 FunctionNode = ast.FunctionDef | ast.AsyncFunctionDef
@@ -179,7 +214,7 @@ def share(prose: int, nonblank: int) -> float:
 class Shape:
     """Every entry over its line, in the record's own shape."""
 
-    module_lines: dict[str, int] = field(default_factory=dict)
+    module_code_lines: dict[str, int] = field(default_factory=dict)
     function_lines: dict[str, int] = field(default_factory=dict)
     function_branches: dict[str, int] = field(default_factory=dict)
     test_file_lines: dict[str, int] = field(default_factory=dict)
@@ -198,6 +233,7 @@ def add_file(shape: Shape, rel: str, text: str) -> None:
     try:
         tree = ast.parse(text)
         nonblank, prose = prose_of(text, tree)
+        code = code_lines_of(text, tree)
     except (SyntaxError, tokenize.TokenError):
         return
     length = lines_of(text)
@@ -205,8 +241,8 @@ def add_file(shape: Shape, rel: str, text: str) -> None:
         if length > TEST_FILE_LINES:
             shape.test_file_lines[rel] = length
     else:
-        if length > MODULE_LINES and rel not in GROWS_BY_ENTRY:
-            shape.module_lines[rel] = length
+        if code > MODULE_CODE_LINES and rel not in GROWS_BY_ENTRY:
+            shape.module_code_lines[rel] = code
         for name, function in functions_of(tree).items():
             if length_of(function) > FUNCTION_LINES:
                 shape.function_lines[f"{rel}::{name}"] = length_of(function)
