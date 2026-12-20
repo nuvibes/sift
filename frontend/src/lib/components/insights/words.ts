@@ -103,6 +103,11 @@ export const BOARD_WORDS = {
 	} satisfies Record<Span, string>,
 	/** The days tile's title: the period's days as a calendar of squares. */
 	days: 'Calendar',
+	/** A first-screen list the period has no rows for: its title and its one line. */
+	none: {
+		people: { title: 'People', says: 'No People in what you viewed.' },
+		sites: { title: 'Sites', says: 'No Sites in what you viewed.' }
+	},
 	/** The keyboard's way into a tile's table on Stats. */
 	open: (title: string) => `${title} in Stats`
 } as const;

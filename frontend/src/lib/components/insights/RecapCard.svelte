@@ -775,8 +775,8 @@
 		line-clamp: 3;
 	}
 
-	/* A short tile with no figure is its picture alone. */
-	.tile[data-shape='2x1'] .words.quiet {
+	/* A short tile with a picture and no figure is its picture alone. */
+	.tile[data-shape='2x1'] .card.pictured .words.quiet {
 		display: none;
 	}
 
@@ -851,7 +851,7 @@
 		justify-content: flex-end;
 	}
 
-	.tile[data-shape='2x1'] .said,
+	.tile[data-shape='2x1'] .words:not(.quiet) .said,
 	.tile[data-shape='1x1'] .said {
 		display: none;
 	}

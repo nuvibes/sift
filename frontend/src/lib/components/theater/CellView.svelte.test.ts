@@ -1050,6 +1050,12 @@ describe("the chosen cell's edge", () => {
 		expect(source).toContain('const edged = $derived(aimed || hovered || (chosen && !quiet));');
 	});
 
+	it('stays down while the wall still offers its starts', () => {
+		const here = dirname(fileURLToPath(import.meta.url));
+		const source = readFileSync(join(here, 'CellView.svelte'), 'utf8');
+		expect(source).toContain('chosen={wall.focused === index && !wall.waiting}');
+	});
+
 	it("is the shared moving edge, the drop target's, never a line of its own", () => {
 		const here = dirname(fileURLToPath(import.meta.url));
 		const source = readFileSync(join(here, 'CellMarks.svelte'), 'utf8');

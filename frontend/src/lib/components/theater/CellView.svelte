@@ -696,7 +696,7 @@
 					{numbered}
 					quiet={chromeGone}
 					{marked}
-					chosen={wall.focused === index}
+					chosen={wall.focused === index && !wall.waiting}
 					aimed={wall.aimedAt(index)}
 					{hovered}
 					{told}

@@ -414,6 +414,17 @@ function familyTiles(answer: InsightsPage, by: Map<string, InsightsBlock>): Tile
 	return out;
 }
 
+/** A first-screen slot the answer has nothing for: the block's own line below its floor, else the
+ *  list's one line, so no tile is a blank. */
+function without(slot: string, block: InsightsBlock | undefined): RecapCard {
+	const said = block?.statements[0];
+	if (said && said.length > 0) return cardOf(slot, 'headline', { statement: said });
+	const none = slot === 'people' || slot === 'sites' ? BOARD_WORDS.none[slot].says : null;
+	if (!none || !block) return cardOf(slot, 'headline');
+	const line = { text: none, kind: null, id: null, href: null, gone: false, rest: [], lead: '' };
+	return cardOf(slot, 'headline', { statement: [line] });
+}
+
 /** The board for a period's answer: the first screen, then the families. A guest's answer has no
  *  What Sift did, and so no tile for it. */
 export function tilesOf(answer: InsightsPage): Tile[] {
@@ -424,17 +435,15 @@ export function tilesOf(answer: InsightsPage): Tile[] {
 		viewed: BOARD_WORDS.bars[answer.period],
 		days: BOARD_WORDS.days,
 		top_file: by.get('most_viewed')?.title ?? '',
-		people: listOf(by.get('most_viewed'), '/api/people/')?.title ?? '',
-		sites: listOf(by.get('most_viewed'), '/api/sites/')?.title ?? ''
+		people: listOf(by.get('most_viewed'), '/api/people/')?.title ?? BOARD_WORDS.none.people.title,
+		sites: listOf(by.get('most_viewed'), '/api/sites/')?.title ?? BOARD_WORDS.none.sites.title
 	};
 	const screen = slotsOf(answer.period).map((one) => {
 		const block = by.get(one.block.split('-')[0]);
 		return {
 			...one,
 			title: titles[one.slot] ?? block?.title ?? '',
-			card:
-				first.get(one.slot) ??
-				(block ? quiet(one.slot, 'headline', block) : cardOf(one.slot, 'headline'))
+			card: first.get(one.slot) ?? without(one.slot, block)
 		};
 	});
 	return [...screen, ...familyTiles(answer, by)];

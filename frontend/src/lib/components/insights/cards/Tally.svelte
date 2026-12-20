@@ -46,14 +46,17 @@
 		border-inline-start: 2px solid var(--sift-accent-tint-2);
 	}
 
+	/* A label takes three lines before it is cut: three figures share a tile's half. */
 	dt {
+		display: -webkit-box;
 		overflow: hidden;
 		font: var(--text-micro);
 		letter-spacing: var(--tracking-micro);
 		text-transform: uppercase;
-		text-overflow: ellipsis;
-		white-space: nowrap;
 		color: var(--sift-ink-2);
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 3;
+		line-clamp: 3;
 	}
 
 	dd {

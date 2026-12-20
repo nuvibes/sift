@@ -183,6 +183,16 @@ describe("the board's tiles", () => {
 		expect(of(month, 'days')?.card?.statement[0].text).toBe('overview says so.');
 	});
 
+	it('says so on the People and Sites tiles of a period that viewed neither', () => {
+		const tiles = tilesOf(
+			answer('day', [block('overview'), block('most_viewed', { statements: [] })], '')
+		);
+		expect(of(tiles, 'people')?.title).toBe('People');
+		expect(of(tiles, 'people')?.card?.statement[0].text).toBe('No People in what you viewed.');
+		expect(of(tiles, 'sites')?.title).toBe('Sites');
+		expect(of(tiles, 'sites')?.card?.statement[0].text).toBe('No Sites in what you viewed.');
+	});
+
 	it('leads with the server sentence below the floor, and draws a slot with no block empty', () => {
 		const tiles = tilesOf(
 			answer(
@@ -195,6 +205,7 @@ describe("the board's tiles", () => {
 		expect(of(tiles, 'viewed')?.card?.figure).toBeNull();
 		expect(of(tiles, 'when')?.card?.statement[0].text).toBe('when says so.');
 		expect(of(tiles, 'people')?.card?.statement).toEqual([]);
+		expect(of(tiles, 'people')?.title).toBe('People');
 		expect(of(tiles, 'top_file')?.card?.rows).toEqual([]);
 		expect(tilesOf(answer('day', [], ''))[0].card?.statement).toEqual([]);
 	});
