@@ -38,6 +38,12 @@ SWITCH_PAGE = 500
 #: last, what still waits (a file whose job failed) is said on the pane beside Switch now.
 SWITCH_WALKS = 3
 
+#: Said on the check once somebody canceled the switch-over's tasks: it waits for a press.
+SWITCH_ON_HOLD = (
+    "Describing with the new models is on hold because its tasks were canceled. "
+    "To carry on, press Describe again in Settings > Smart Search."
+)
+
 #: Once a second rather than once a chunk, so the write lock is not held for the download.
 _PROGRESS_TICK = 1.0
 
@@ -81,7 +87,8 @@ async def describe_beside(context: JobContext, *, service: SemanticService) -> N
 
 async def switch_check(context: JobContext, *, service: SemanticService) -> None:
     """Once the switch-over's files stop landing: switch when nothing is left to describe, walk
-    again when files arrived meanwhile, and leave it to Switch now past the last walk."""
+    again when files arrived meanwhile, and leave it to Switch now past the last walk. A cancel of
+    its tasks holds it: no walk follows until somebody asks for one."""
     await context.set_progress(1.0)
     if await context.queue.outstanding(SEMANTIC_DESCRIBE_BESIDE, SEMANTIC_SWITCH):
         # A job still to finish, or paused, asks again as it finishes.
@@ -96,6 +103,12 @@ async def _conclude(context: JobContext, *, service: SemanticService) -> None:
         await service.switch_now()
         await context.queue.enqueue_when_settled(SEMANTIC_CLEAR, delay=0)
         await context.set_note("Every file was described with the new models, so Sift switched.")
+        return
+    if await context.queue.canceled_since_newest(
+        SEMANTIC_SWITCH, [SEMANTIC_SWITCH, SEMANTIC_DESCRIBE_BESIDE]
+    ):
+        await context.set_note(SWITCH_ON_HOLD)
+        log.info("semantic.switch.held")
         return
     if service.walks < SWITCH_WALKS:
         await context.queue.enqueue(SEMANTIC_SWITCH, {}, dedupe=True)

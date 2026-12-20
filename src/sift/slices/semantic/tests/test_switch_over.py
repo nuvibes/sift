@@ -480,11 +480,15 @@ def test_a_sets_files_go_only_once_no_library_on_the_device_reads_it(
 class Queue:
     def __init__(self) -> None:
         self.busy = False
+        self.canceled = False
         self.settled: list[str] = []
         self.queued: list[str] = []
 
     async def outstanding(self, *types: str) -> bool:
         return self.busy
+
+    async def canceled_since_newest(self, newest_of: str, job_types: Any) -> bool:
+        return self.canceled
 
     async def enqueue_when_settled(self, job_type: str, **_options: Any) -> None:
         self.settled.append(job_type)
@@ -557,6 +561,34 @@ async def test_the_pass_hands_out_each_file_and_switches_once_every_one_is_descr
     assert await service.library_set() == LibrarySet(reading=weights.STANDARD)
     assert queue.settled[-1] == jobs.SEMANTIC_CLEAR
     assert done.note is not None and "switched" in done.note
+
+
+async def test_a_cancel_of_its_tasks_holds_the_switch_over_until_somebody_asks(
+    wired: Wired, content_store: ContentStore, settings: Settings, tmp_path: Path
+) -> None:
+    """Canceled work is not work that finished with files still waiting: no walk hands it out
+    again, and the check says where to carry on."""
+    from sift.slices.semantic import jobs
+
+    service = wired.service
+    ids = await files(content_store, settings, tmp_path, 2)
+    for asset_id in ids:
+        await service.describe_asset(asset_id)
+    await service.begin_switch()
+    queue = Queue()
+    await jobs.switch_walk(Context(queue), service=service)  # type: ignore[arg-type]
+
+    queue.canceled = True
+    held = Context(queue)
+    await jobs.switch_check(held, service=service)  # type: ignore[arg-type]
+
+    assert queue.queued == []
+    assert held.note == jobs.SWITCH_ON_HOLD
+    assert (await service.library_set()).reading == "compact"
+    # Asked for again, the walk is the newest thing and nothing was canceled since.
+    queue.canceled = False
+    await jobs.switch_check(Context(queue), service=service)  # type: ignore[arg-type]
+    assert queue.queued == [jobs.SEMANTIC_SWITCH]
 
 
 async def test_past_the_last_walk_the_pass_leaves_it_to_switch_now(

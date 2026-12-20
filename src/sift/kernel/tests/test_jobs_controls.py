@@ -1479,3 +1479,25 @@ async def test_the_prune_reads_finished_rows_by_when_they_settled(job_queue: Job
     plan = [str(row[3]) for row in rows]
     assert any("ix_jobs_done_by_updated" in line for line in plan), plan
     assert not any(line.startswith("SCAN jobs") for line in plan), plan
+
+
+async def test_a_cancel_since_the_newest_walk_is_seen_and_an_older_one_is_not(
+    job_queue: JobQueue,
+) -> None:
+    kinds = ["walk", "one_file"]
+    assert not await job_queue.canceled_since_newest("walk", kinds), "no walk yet"
+    await job_queue.enqueue("walk", {}, require_handler=False)
+    await job_queue.enqueue("one_file", {"n": 1}, require_handler=False)
+    other = await job_queue.enqueue("other_kind", {}, require_handler=False)
+    await job_queue.cancel(other)
+    assert not await job_queue.canceled_since_newest("walk", kinds), "another kind's cancel"
+
+    assert await job_queue.cancel_types(kinds) == 2
+    assert await job_queue.canceled_since_newest("walk", kinds)
+
+    # A walk asked for later is the newest: what was canceled before it no longer holds.
+    await job_queue._db.execute(
+        "UPDATE jobs SET updated_at = updated_at - 60, created_at = created_at - 60"
+    )
+    await job_queue.enqueue("walk", {}, require_handler=False)
+    assert not await job_queue.canceled_since_newest("walk", kinds)

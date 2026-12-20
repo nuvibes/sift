@@ -277,6 +277,18 @@ SELECT COALESCE(SUM(n), 0) AS n FROM job_tallies
    AND state IN ('queued', 'running', 'blocked', 'paused')
 """
 
+# Whether a row of these types was canceled since the newest row of one type was made: a pass
+# that walks again when its work is left asks this of the walk, so a cancel is not walked over.
+# No newest row compares with nothing, which is no. Stamps are whole seconds: the same one counts.
+_CANCELED_SINCE_NEWEST = """
+SELECT EXISTS(
+    SELECT 1 FROM jobs
+     WHERE type IN (SELECT value FROM json_each(?))
+       AND state = 'canceled'
+       AND updated_at >= (SELECT created_at FROM jobs WHERE type = ? ORDER BY id DESC LIMIT 1)
+) AS found
+"""
+
 
 class Reads(QueueCore):
     """The queue read as a whole, by type, state and payload."""
@@ -525,6 +537,13 @@ class Reads(QueueCore):
         # The types go in as ONE JSON parameter, so no part of the statement is built by formatting.
         (row,) = await self._db.fetch_all(_OUTSTANDING, (json.dumps(list(job_types)),))
         return int(row["n"])
+
+    async def canceled_since_newest(self, newest_of: str, job_types: Sequence[str]) -> bool:
+        """Whether any job of these types was canceled since the newest `newest_of` was asked for."""
+        (row,) = await self._db.fetch_all(
+            _CANCELED_SINCE_NEWEST, (json.dumps(list(job_types)), newest_of)
+        )
+        return bool(row["found"])
 
     async def files_to_read(self, job_types: Sequence[str]) -> FilesToRead:
         """What the live walks of these types still have to read, their files left shared out by
