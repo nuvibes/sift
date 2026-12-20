@@ -673,6 +673,9 @@ class LibrariesService:
         """What the Duplicate form says first. Never walks: a size is None until the walk has it."""
         self._listed = await asyncio.to_thread(self._sized)
         self._sizes.ask()
+        # Before the figures: a walk that ends while they are read is still said, so the form
+        # asks once more instead of resting on sizes it never got.
+        measuring = self._sizes.measuring
         records = self._sizes.total(await asyncio.to_thread(self._sized, pictures=False))
         everything = self._sizes.total(self._listed)
         database = await asyncio.to_thread(_database_bytes, self._db.path)
@@ -683,7 +686,7 @@ class LibrariesService:
             "records_bytes": None if records is None else database + records,
             "pictures_bytes": pictures,
             "free_bytes": await asyncio.to_thread(_free_bytes, self.folder),
-            "measuring": self._sizes.measuring,
+            "measuring": measuring,
         }
 
     async def ask_to_duplicate(

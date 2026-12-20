@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import asyncio
 import threading
+import time
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -23,7 +24,7 @@ from sift.kernel.jobs import (
     JobState,
     registered_handlers,
 )
-from sift.slices.backup import libraries, sizes
+from sift.slices.backup import copying, libraries, sizes
 from sift.slices.backup.libraries import (
     HANDOFF_FILENAME,
     LIBRARY_DUPLICATE,
@@ -246,6 +247,43 @@ async def test_a_duplicate_measures_afresh_never_from_the_forms_figures(
         await _duplicate(service, "Copy", pictures=False)
     assert str(refused.value).startswith("There isn't enough free space for the copy.")
     assert not (service.folder / "Copy").exists()
+
+
+async def test_a_walk_that_ends_inside_the_answer_is_still_said_to_be_measuring(
+    service: LibrariesService, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The form asks again only while it is told the folders are being measured: an answer with
+    no sizes and no measuring would leave it without them until it is opened again."""
+    released = threading.Event()
+    walked, sized = sizes._measure, copying._database_bytes
+
+    def held_measure(folder: Path, stop: threading.Event) -> tuple[int, int]:
+        released.wait(30)
+        return walked(folder, stop)
+
+    def ends_the_walk(path: Path) -> int:
+        # Read after the folders' figures: the walk is let go and ends before the answer is made.
+        released.set()
+        until = time.monotonic() + 10
+        while service._sizes.measuring and time.monotonic() < until:
+            time.sleep(0.005)
+        return sized(path)
+
+    monkeypatch.setattr(sizes, "_measure", held_measure)
+    monkeypatch.setattr(libraries, "_database_bytes", ends_the_walk)
+    try:
+        first = await service.duplicate_plan()
+    finally:
+        released.set()
+
+    assert not service._sizes.measuring
+    assert (first["records_bytes"], first["pictures_bytes"], first["measuring"]) == (
+        None,
+        None,
+        True,
+    )
+    again = await service.duplicate_plan()
+    assert again["measuring"] is False and again["records_bytes"] is not None
 
 
 async def test_the_press_answers_while_the_folders_are_still_being_measured(
