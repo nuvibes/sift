@@ -177,6 +177,11 @@ def _the_last_release(path: Path) -> set[tuple[str, int]]:
     connection = sqlite3.connect(path)
     try:
         connection.executescript(gzip.decompress(RELEASED.read_bytes()).decode("utf-8"))
+    finally:
+        connection.close()
+    # A dump writes a virtual table straight into the schema, which a connection reads on opening.
+    connection = sqlite3.connect(path)
+    try:
         released = dict(connection.execute("SELECT component, version FROM schema_version"))
         fed: set[tuple[str, int]] = set()
         for component, version in sorted(_STEPS):

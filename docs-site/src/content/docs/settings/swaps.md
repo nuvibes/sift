@@ -7,6 +7,8 @@ description: What each setting in Swaps does.
 
 Use Swaps to read the receipt of a past swap, undo one, or find your device id. To open it, go to [Settings > Swaps](/settings/swaps). Only an admin sees it.
 
+![The Swaps pane in Settings](../../../assets/screens/settings-swaps.jpg)
+
 To start or join a swap, open [Swap](/library/swaps#start-a-swap) instead.
 
 ## On this pane

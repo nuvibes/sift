@@ -22,7 +22,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from sift.kernel import db as db_module
-from sift.kernel import library_write
+from sift.kernel import foreground, library_write
 from sift.kernel.access import Repository
 from sift.kernel.config import get_settings
 from sift.kernel.content import library as library_module
@@ -1672,13 +1672,14 @@ def test_telling_sift_a_library_moved_somewhere_that_is_not_there_is_refused_in_
 
 @pytest.fixture
 def statements(monkeypatch: pytest.MonkeyPatch) -> list[str]:
-    """Every statement run from here on, by name."""
+    """Every statement a request runs from here on, by name: what runs beside one is not its own."""
     seen: list[str] = []
     real = db_module._judged
 
     @contextmanager
     def counted(stage: str, statement: Any, *rest: Any, **options: Any) -> Iterator[Any]:
-        seen.append(db_module.statement_name(statement))
+        if foreground._SERVING.get():
+            seen.append(db_module.statement_name(statement))
         with real(stage, statement, *rest, **options) as timing:
             yield timing
 
