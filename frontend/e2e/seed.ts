@@ -96,6 +96,8 @@ const PHOTO = fileURLToPath(
 	new URL('../../src/sift/kernel/tests/fixtures/ingress/accepted.jpg', import.meta.url)
 );
 
+type Folder = { id: string; parent_id: string | null };
+
 export interface SeededFolder {
 	rootId: string;
 	directory: string;
@@ -125,7 +127,13 @@ export async function seedPhotos(page: Page, folder: string, count: number): Pro
 	await expect
 		.poll(
 			async () => {
-				const answer = await page.request.get('/api/assets?limit=200');
+				// This folder's own files: the library is shared with every other test running.
+				const tree = await page.request.get(`/api/library/folders?root=${rootId}`);
+				if (!tree.ok()) return -1;
+				const folders = ((await tree.json()).folders ?? []) as Folder[];
+				const top = folders.find((one) => one.parent_id === null);
+				if (!top) return -1;
+				const answer = await page.request.get(`/api/assets?in=${top.id}&limit=200`);
 				if (!answer.ok()) return -1;
 				const items = ((await answer.json()).items ?? []) as { id: string }[];
 				assetIds = items.map((item) => item.id);
