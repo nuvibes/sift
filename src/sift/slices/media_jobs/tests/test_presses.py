@@ -488,6 +488,8 @@ def test_a_tasks_run_over_one_folder_is_drawn_by_the_count_its_dry_run_states(
     folder = _generate(client)
     assert _lines(folder)["thumbnail"] == (1, stated)
     assert folder["waiting"] == sum(total - done for done, total in _lines(folder).values())
+    # In files, as the bar counts them: never its parts added together.
+    assert folder["waiting_files"] == int(str(folder["total"])) - int(str(folder["done"]))
 
     # A run asked for before runs carried their counts is drawn as the library's work.
     older_id = "01HX0000000000000000000P03"

@@ -239,6 +239,8 @@ class WorkerPool:
         self.holding = Holding(self._waking.wake_all, keep=self._keep_holds)
         #: What the workers did, said once a minute (`jobs.minute`).
         self.minute = Minute()
+        #: When a worker last asked for work and was given none (`time.monotonic`).
+        self._found_nothing_at: float | None = None
 
     async def _keep_holds(self, pause: Pause) -> None:
         await self._queue.keep_holds(pause)
@@ -255,6 +257,12 @@ class WorkerPool:
                 types=sorted(self.holding.held),
                 products=sorted(self.holding.products),
             )
+
+    def found_nothing_within(self, seconds: float) -> bool:
+        """Whether a worker asked for work in the last `seconds` and there was none it could take:
+        what waits meanwhile is held by something other than the workers being busy."""
+        at = self._found_nothing_at
+        return at is not None and time.monotonic() - at < seconds
 
     @property
     def concurrency(self) -> int:
@@ -460,6 +468,7 @@ class WorkerPool:
                     held_products=self.holding.products,
                 )
                 if job is None:
+                    self._found_nothing_at = time.monotonic()
                     await self._idle(own_stop, NOTHING)
                     continue
                 await self._run(job, worker_id)

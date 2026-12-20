@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from sift.slices.media_jobs.tests.test_api import app, client, seed, sign_in
@@ -180,3 +181,28 @@ def test_a_press_head_reads_in_the_press_words_and_is_no_kind_of_work(client: Te
     assert row["name"] == "Creating hover previews for 2 files"
     assert row["steps"]["count"] == 2
     assert "press" not in page["older"] and "press" not in page["names"]
+
+
+def test_a_cancel_of_one_pass_stops_its_own_run_and_no_pass_beside_it(
+    app: FastAPI, client: TestClient
+) -> None:
+    """A pass canceled beside a running scan leaves the scan's run open and unflagged."""
+    from sift.kernel import wiring
+
+    flagged: list[list[str] | None] = []
+
+    class Watched:
+        def stopped_by_hand(self, job_types: list[str] | None = None) -> None:
+            flagged.append(job_types)
+
+    app.dependency_overrides[wiring.ledger] = Watched
+    seed(client, "01HX00000000000000000000D1", state="queued", job_type="face_scan")
+    sign_in(client, "admin")
+
+    assert client.post("/api/jobs/cancel-work", json={"type": "face_scan"}).json() == {"stopped": 1}
+    client.post("/api/jobs/cancel-work", json={"family": "fingerprint"})
+
+    from sift.kernel.jobs import registered_families
+
+    fingerprint = sorted(t for t, f in registered_families().items() if f == "fingerprint")
+    assert flagged == [["face_scan"], fingerprint] and fingerprint

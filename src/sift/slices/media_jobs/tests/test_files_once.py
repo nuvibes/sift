@@ -6,8 +6,10 @@ never the first description and the second added together."""
 from __future__ import annotations
 
 from sift.kernel.jobs.families import Family
-from sift.slices.media_jobs.activity_families import files_once
+from sift.slices.media_jobs.activity_families import files_once, files_waiting
 from sift.slices.media_jobs.activity_wire import PartOfWork
+
+BOTH = ["face_scan", "watermark_read"]
 
 
 def _part(job_type: str, done: int, total: int, *, on: bool = True) -> PartOfWork:
@@ -56,3 +58,24 @@ def test_a_part_switched_off_or_alone_leaves_the_count_as_it_is() -> None:
     assert files_once(Family.IDENTIFY, mixed, 15, 40) == (15, 40)
     # A pass with no parts of its own keeps its count.
     assert files_once(Family.SCAN, [], 30, 40) == (30, 40)
+
+
+def test_identify_says_its_waiting_files_once_and_not_its_faces_and_watermarks_added() -> None:
+    """6,563 files want faces and 6,565 want watermarks, the same files: 13,128 added. What waits
+    for the task is the most one part has standing, never past the files left."""
+    parts = [_part("face_scan", 0, 6_563), _part("watermark_read", 0, 6_565)]
+    standing = {"face_scan": 6_556, "watermark_read": 6_558}
+
+    assert files_waiting(Family.IDENTIFY, parts, 13_128.0, BOTH, standing) == (6_565, 6_558)
+    everything = {"face_scan": 9_000, "watermark_read": 9_000}
+    assert files_waiting(Family.IDENTIFY, parts, 13_128.0, BOTH, everything) == (6_565, 6_565)
+
+
+def test_a_pass_of_one_part_or_of_a_second_pass_keeps_its_own_count() -> None:
+    one = [_part("face_scan", 10, 57)]
+    assert files_waiting(Family.IDENTIFY, one, 47.0, ["face_scan"], {"face_scan": 40}) == (47, 40)
+    again = [_part("semantic_describe", 5, 20), _part("thumbnail", 5, 20)]
+    assert files_waiting(Family.SEMANTIC, again, 30.0, ["thumbnail"], {"thumbnail": 50}) == (30, 30)
+    # Parts a press narrowed to fewer files than any one part has left: never more than is left.
+    parts = [_part("face_scan", 0, 100), _part("watermark_read", 0, 100)]
+    assert files_waiting(Family.IDENTIFY, parts, 8.0, BOTH, {}) == (8, 0)

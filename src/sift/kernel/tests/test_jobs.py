@@ -1552,3 +1552,19 @@ async def test_a_pull_takes_another_familys_waiting_rows_over_and_lightens_that_
     again: list[str] = []
     await job_queue.enqueue_many("step", asked[:1], dedupe=True, adopt_into=into, adopted=again)
     assert again == [], "a row already of the pulling run is not taken twice"
+
+
+async def test_a_worker_given_nothing_is_remembered_for_a_while(job_queue: JobQueue) -> None:
+    """What tells a pass held by something else from one behind busy workers."""
+    pool = WorkerPool(job_queue, concurrency=1, poll_interval=0.01)
+    assert not pool.found_nothing_within(60)
+    await pool.start()
+    try:
+        for _ in range(200):
+            if pool.found_nothing_within(60):
+                break
+            await asyncio.sleep(0.01)
+    finally:
+        await pool.stop()
+    assert pool.found_nothing_within(60)
+    assert not pool.found_nothing_within(0)

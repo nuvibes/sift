@@ -336,8 +336,7 @@ async def _own_work(
 async def _family(
     family: Family, types: list[str], reads: _Reads
 ) -> tuple[FamilyOfWork, bool, int]:
-    """One long pass's row, whether the presses alone describe it, and its files waiting for their
-    task's own run."""
+    """One long pass's row, whether presses alone describe it, and its files waiting for a run."""
     _left, carried_outstanding, _by = reads.carried
     off, priced, (left, counted_left, done, total, parts, outstanding) = await _own_work(
         family, types, reads
@@ -371,7 +370,7 @@ async def _family(
         states=reads.states,
     )
     paused, parts = _paused(reads, family, types, parts, outstanding)
-    done, total = files_once(family, parts, done, total)
+    done, total, waiting, for_task = _in_files(family, parts, (done, total), left, priced, reads)
     row = FamilyOfWork(
         label=FAMILY_LABELS[family],
         types=sorted(types),
@@ -385,12 +384,13 @@ async def _family(
         at_once=at_once,
         outstanding=outstanding,
         waiting=round(left),
+        waiting_files=waiting,
         done=min(done, total),
         total=total,
         parts=parts,
-        time_unknown=_for_task(standing, more=False) if standing >= left else None,
-        for_task=_for_task(standing, more=True) if 0 < standing < left else None,
-        waiting_for_task=round(min(left, sum(reads.standing.get(one, 0) for one in priced))),
+        time_unknown=_for_task(for_task, more=False) if standing and standing >= left else None,
+        for_task=_for_task(for_task, more=True) if 0 < standing < left else None,
+        waiting_for_task=for_task,
         paused=paused,
         reason=PAUSED
         if paused
@@ -438,6 +438,48 @@ def files_once(
     files = max(part.total for part in made)
     left = max(part.total - min(part.done, part.total) for part in made)
     return files - left, files
+
+
+def _in_files(
+    family: Family,
+    parts: Sequence[PartOfWork],
+    counted: tuple[int, int],
+    left: float,
+    priced: Sequence[str],
+    reads: _Reads,
+) -> tuple[int, int, int, int]:
+    """The row's done, total, files waiting and waiting for their task, each file counted once."""
+    return (
+        *files_once(family, parts, *counted),
+        *files_waiting(family, parts, left, priced, reads.standing),
+    )
+
+
+def files_waiting(
+    family: Family,
+    parts: Sequence[PartOfWork],
+    left: float,
+    priced: Sequence[str],
+    standing: Mapping[str, int],
+) -> tuple[int, int]:
+    """What is left, and how much of it waits for its task's own run, in FILES as `files_once`
+    counts them: where the parts are made for the same files and are all that is left, the most
+    any one part has left and has standing, never the parts added together."""
+    whole = round(left)
+    for_task = round(min(left, sum(standing.get(one, 0) for one in priced)))
+    counted = [part for part in parts if part.on and part.total > 0]
+    made = [part for part in counted if part.type in _PRODUCT_PARTS]
+    lefts = [part.total - min(part.done, part.total) for part in made]
+    # Only where the parts are the whole of what is left: a press or a carried task counts its own.
+    if (
+        family is Family.SEMANTIC
+        or len(made) < 2
+        or len(made) != len(counted)
+        or sum(lefts) != whole
+    ):
+        return whole, for_task
+    files = max(lefts)
+    return files, min(files, max(standing.get(part.type, 0) for part in made))
 
 
 def _paused(
@@ -583,7 +625,8 @@ def not_running(
     """A pass with work waiting and none of it running says why in place of a time: every task
     of it put off (a library folder that does not answer), or, with no run of its own begun, the
     passes it is behind in the queue, by name; a worker free for a moment between their tasks does
-    not turn the words on and off. Neither is In progress, and neither is a time anything counts
+    not turn the words on and off. A worker that asked for work within the minute and was given
+    none says the pass is not behind them, and no pass is named. Neither is In progress, and neither is a time anything counts
     down. A pass whose run has begun keeps its own words between one task and the next."""
     now = time.monotonic()
     _RAN.update((key, now) for key, row in answer.items() if row.running > 0)
@@ -606,6 +649,7 @@ def not_running(
         elif (
             pool is not None
             and holders
+            and not pool.found_nothing_within(RAN_WITHIN)
             and now - _RAN.get(key, -math.inf) >= RAN_WITHIN
             and (ledger is None or ledger.open_run(Family(key)) is None)
         ):

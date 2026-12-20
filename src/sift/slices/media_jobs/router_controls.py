@@ -213,5 +213,6 @@ async def cancel_work(
     named = _types_of(which)
     if named is None:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Name a task or one of its parts.")
-    ledger.stopped_by_hand()
+    # Only the runs of what was named: a pass beside it runs on, and is not a run stopped by hand.
+    ledger.stopped_by_hand(named[0])
     return Stopped(stopped=await queue.cancel_types(*named))

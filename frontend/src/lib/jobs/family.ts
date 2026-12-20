@@ -287,9 +287,10 @@ function workOf(
 		// pressed Smart Search run is Smart Search's work here and not Identify's, whatever its
 		// task type is called.
 		// Its own task running between two batches of its files is the pass at work, not at rest.
+		// Its files, each once: `waiting` counts a file for every part that wants it.
 		return {
 			outstanding: Math.max(declared.outstanding, declared.running ?? 0),
-			waiting: declared.waiting
+			waiting: declared.waiting_files ?? declared.waiting
 		};
 	}
 	let outstanding = 0;

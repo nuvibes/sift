@@ -250,7 +250,8 @@ function page(
 						failed: 0,
 						last_error: null,
 						running: 0,
-						...one
+						...one,
+						waiting_files: one.waiting_files ?? one.waiting ?? waiting
 					}
 				];
 			})
@@ -528,6 +529,29 @@ describe('the bar, which is done over what wants doing', () => {
 			{ whens: { generate: 'work' } }
 		);
 		expect(one.now).toBe('48 waiting, runs as files are imported');
+	});
+
+	it('says the files that wait, each once, never the work of its parts added together', () => {
+		/* Identify with 6,565 files left: 6,563 want faces and 6,565 want watermarks, 13,128 pieces
+		   of work in all. All but seven start only when its task is run. */
+		const [one] = passes(
+			page(
+				{
+					identify: {
+						label: 'Identify',
+						outstanding: 0,
+						waiting: 13_128,
+						waiting_files: 6_565,
+						waiting_for_task: 6_558,
+						done: 0,
+						total: 6_565
+					} as Partial<Family>
+				},
+				{}
+			),
+			{ whens: { identify: 'work' } }
+		);
+		expect(one.now).toBe('6,565 waiting, runs as files are imported');
 	});
 
 	it('says files only a press starts as the state, the same from either count of them', () => {

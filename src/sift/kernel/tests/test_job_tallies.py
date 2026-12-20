@@ -327,3 +327,83 @@ async def test_the_pools_reads_never_walk_the_queue(job_queue: JobQueue) -> None
         assert not [
             step for step in steps if "jobs USING" in step and "queued_later" not in step
         ], steps
+
+
+async def _family_rows(database: Database) -> list[tuple[object, ...]]:
+    rows = await database.fetch_all(
+        "SELECT root_id, state, type, timing, n FROM job_family_rows ORDER BY 1, 2, 3, 4"
+    )
+    return [tuple(row) for row in rows]
+
+
+async def test_tallies_a_damaged_database_left_wrong_are_counted_again_at_start(
+    job_queue: JobQueue,
+) -> None:
+    """What a repaired database carried: a row the tallies hold as finished and as canceled, its
+    running count one under nought. A boot puts both tables back to the rows' count."""
+    noop_handler("probe"), noop_handler("scan")
+    await _a_mixed_queue(job_queue)
+    database = job_queue._db
+    true, families = await _counted(database), await _family_rows(database)
+    async with database.write() as connection:
+        await connection.execute(
+            "UPDATE job_tallies SET n = n + 1 WHERE type = 'scan' AND state = 'done'"
+        )
+        await connection.execute(
+            "INSERT INTO job_tallies (type, state, n) VALUES ('scan', 'running', -1)"
+            " ON CONFLICT(type, state) DO UPDATE SET n = -1"
+        )
+        await connection.execute(
+            "INSERT INTO job_family_rows (root_id, state, type, timing, n)"
+            " VALUES ('GONE', 'done', 'scan', '', 1)"
+        )
+
+    async with database.write() as connection:
+        await jobs_schema.keep_the_tallies_true(connection)
+
+    assert await _tallies(database) == true
+    assert await _family_rows(database) == families
+
+
+async def test_family_rows_that_do_not_add_up_are_counted_again_alone(
+    job_queue: JobQueue,
+) -> None:
+    noop_handler("probe"), noop_handler("scan")
+    await _a_mixed_queue(job_queue)
+    database = job_queue._db
+    families = await _family_rows(database)
+    async with database.write() as connection:
+        await connection.execute("UPDATE job_family_rows SET n = n + 1 WHERE type = 'scan'")
+
+    async with database.write() as connection:
+        await jobs_schema.keep_the_tallies_true(connection)
+
+    assert await _family_rows(database) == families
+
+
+async def test_true_tallies_are_left_alone_and_checked_from_the_index(
+    job_queue: JobQueue, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    noop_handler("probe"), noop_handler("scan")
+    await _a_mixed_queue(job_queue)
+    database = job_queue._db
+    async with database.write() as connection:
+        # A recount would write this away: a tally nothing counts, that both checks agree on.
+        await connection.execute(
+            "INSERT INTO job_tallies (type, state, n) VALUES ('never', 'queued', 0)"
+        )
+        await jobs_schema.keep_the_tallies_true(connection)
+        kept = await connection.execute_fetchall("SELECT n FROM job_tallies WHERE type = 'never'")
+        plan = await connection.execute_fetchall(
+            "EXPLAIN QUERY PLAN " + jobs_schema._TALLIES_OFF  # nosemgrep: sift-no-string-built-sql
+        )
+
+    assert len(list(kept)) == 1
+    steps = [str(row["detail"]) for row in plan]
+    assert any("COVERING INDEX" in step for step in steps if "jobs" in step.split()), steps
+
+
+def test_the_tallies_are_held_at_every_start() -> None:
+    from sift.kernel.db import registered_invariants
+
+    assert registered_invariants()["jobs_tallies"] is jobs_schema.keep_the_tallies_true

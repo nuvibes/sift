@@ -219,8 +219,14 @@ class FamilyOfWork(Wire):
     )
     waiting: int = Field(
         default=0,
-        description="Files that still need this family's work, counted from the library where a "
-        "kind can be and from the queue where it cannot, attributed the same way as `outstanding`.",
+        description="The work this family still has, a file once for each part that wants it: "
+        "counted from the library where a kind can be and from the queue where it cannot, "
+        "attributed the same way as `outstanding`. What the time left is priced over.",
+    )
+    waiting_files: int = Field(
+        default=0,
+        description="The files that still need this family's work, each counted once however "
+        "many of its parts want it: what the row says is waiting.",
     )
     types: list[str]
     on: bool = Field(

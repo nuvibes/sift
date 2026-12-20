@@ -10,8 +10,15 @@ from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
 
-from sift.kernel.db import Connection, register_schema_initializer
+from sift.kernel.db import (
+    Connection,
+    register_schema_initializer,
+    register_schema_invariant,
+)
+from sift.kernel.log import get_logger
 from sift.kernel.migrations import column_exists
+
+log = get_logger(__name__)
 
 COMPONENT = "jobs"
 VERSION = 23
@@ -407,3 +414,47 @@ async def initialize(connection: Connection, on_disk: int) -> None:
 
 
 register_schema_initializer(COMPONENT, VERSION, initialize, baseline=12)
+
+
+# Where the tallies by type and state are not the rows' own count. From the index, never the rows.
+_TALLIES_OFF = """
+SELECT type, state, SUM(kept) AS kept, SUM(counted) AS counted FROM (
+  SELECT type, state, n AS kept, 0 AS counted FROM job_tallies
+  UNION ALL
+  SELECT type, state, 0, COUNT(*) FROM jobs GROUP BY type, state
+) GROUP BY type, state HAVING SUM(kept) <> SUM(counted)
+"""
+
+# Where the tallies by family do not add up to the tallies by type and state: read off the two
+# small tables, as counting the rows by family walks every job. A family tally wrong in its
+# family alone, its type and state right, is not seen.
+_FAMILY_TALLIES_OFF = """
+SELECT type, state, SUM(kept) AS kept, SUM(counted) AS counted FROM (
+  SELECT type, state, n AS kept, 0 AS counted FROM job_family_tallies
+  UNION ALL
+  SELECT type, state, 0, n FROM job_tallies
+) GROUP BY type, state HAVING SUM(kept) <> SUM(counted)
+"""
+
+
+async def keep_the_tallies_true(connection: Connection) -> None:
+    """Count the tallies again where they are not the rows' count. The triggers keep them with
+    every write, so only a damaged or repaired database differs, and a pass whose running row is
+    not counted reads as waiting until it is put right."""
+    off = [
+        *await connection.execute_fetchall(_TALLIES_OFF),
+        *await connection.execute_fetchall(_FAMILY_TALLIES_OFF),
+    ]
+    if not off:
+        return
+    log.warning(
+        "jobs.tallies_recounted",
+        differed=[f"{row[0]}/{row[1]}: {int(row[2])} kept, {int(row[3])} counted" for row in off],
+    )
+    await connection.execute("DELETE FROM job_tallies")
+    await connection.execute(_COUNT_INTO_TALLIES)
+    await connection.execute("DELETE FROM job_family_tallies")
+    await connection.execute(_COUNT_INTO_FAMILY_TALLIES)
+
+
+register_schema_invariant("jobs_tallies", keep_the_tallies_true)

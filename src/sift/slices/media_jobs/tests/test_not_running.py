@@ -51,8 +51,8 @@ def _nothing_ran_before() -> None:
     pooled.LAST_RAN.clear()
 
 
-def _pool(workers: int) -> Any:
-    return SimpleNamespace(concurrency=workers)
+def _pool(workers: int, *, found_nothing: bool = False) -> Any:
+    return SimpleNamespace(concurrency=workers, found_nothing_within=lambda seconds: found_nothing)
 
 
 def _rows() -> dict[str, FamilyOfWork]:
@@ -79,6 +79,14 @@ def test_a_pass_behind_every_worker_says_what_it_waits_for_and_no_time() -> None
     assert answer["generate"].reason is None and answer["generate"].quick_seconds == 600
     assert not_running(_rows(), _pool(4), {})["identify"].reason == answer["identify"].reason
     assert not_running(_rows(), None, {})["identify"].reason is None
+
+
+def test_a_pass_is_not_said_to_wait_for_others_while_a_worker_finds_nothing_to_take() -> None:
+    """A worker that came back with nothing had this pass's tasks to take and could not: whatever
+    holds them, it is not the passes that are running."""
+    answer = not_running(_rows(), _pool(6, found_nothing=True), {})
+    assert answer["identify"].reason is None and answer["semantic"].reason is None
+    assert answer["identify"].quick_seconds == 600
 
 
 def test_a_pass_that_ran_a_task_within_the_minute_is_not_said_to_wait() -> None:

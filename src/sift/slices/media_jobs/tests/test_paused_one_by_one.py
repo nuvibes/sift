@@ -32,6 +32,9 @@ class _Pool:
     limits: dict[str, int] = field(default_factory=dict)
     holding: Holding = field(default_factory=lambda: Holding(lambda: None, keep=_kept))
 
+    def found_nothing_within(self, seconds: float) -> bool:
+        return False
+
 
 async def _nothing(_context: object) -> None:
     return None

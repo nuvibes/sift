@@ -14495,10 +14495,16 @@ export interface components {
             types: string[];
             /**
              * Waiting
-             * @description Files that still need this family's work, counted from the library where a kind can be and from the queue where it cannot, attributed the same way as `outstanding`.
+             * @description The work this family still has, a file once for each part that wants it: counted from the library where a kind can be and from the queue where it cannot, attributed the same way as `outstanding`. What the time left is priced over.
              * @default 0
              */
             waiting: number;
+            /**
+             * Waiting Files
+             * @description The files that still need this family's work, each counted once however many of its parts want it: what the row says is waiting.
+             * @default 0
+             */
+            waiting_files: number;
             /**
              * Waiting For Task
              * @description Of `waiting`, the files nothing queued or on its way is about: none starts until its task is run (Run now), whatever the task's When. A pass with nothing outstanding and every waiting file among these starts nothing by itself.
