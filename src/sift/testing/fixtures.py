@@ -555,6 +555,48 @@ def fake_clock() -> Iterator[FakeClock]:
     yield FakeClock()
 
 
+@pytest.fixture
+def modify_only(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    """A folder made the ordinary way (not `mkdtemp`, which grants Full control) whose rights
+    are Modify alone, as a new folder on another drive gives, and which every user may read.
+
+    An account that may relabel anything (an elevated administrator, as on a hosted test machine)
+    labels such a folder all the same, and no right of the folder's can take that away. There,
+    labels are refused in it as they are for an ordinary account, except in a staging folder,
+    whose rights are its own."""
+    from sift.kernel import subprocess_confine as confine
+
+    folder = tmp_path / "ordinary"
+    os.mkdir(folder)
+    granted = subprocess.run(
+        [
+            r"C:\Windows\System32\icacls.exe",
+            str(folder),
+            "/inheritance:r",
+            "/grant:r",
+            f"{os.environ['USERNAME']}:(OI)(CI)M",
+            "*S-1-5-32-545:(OI)(CI)RX",
+        ],
+        capture_output=True,
+        timeout=60,
+    )
+    assert granted.returncode == 0, granted.stdout
+    probe = folder / "probe"
+    probe.touch()
+    labels_anything = confine.set_label(probe, confine.LOW_LABEL)
+    probe.unlink()
+    if labels_anything:
+        real = confine.set_label
+
+        def as_for_an_ordinary_account(path: Path, sddl: str) -> bool:
+            inside = path.is_relative_to(folder)
+            staged = any(part.startswith(confine.STAGE_PREFIX) for part in path.parts)
+            return False if inside and not staged else real(path, sddl)
+
+        monkeypatch.setattr(confine, "set_label", as_for_an_ordinary_account)
+    yield folder
+
+
 def png_bytes(pixel: bytes = b"\x00\xff\x00\x00") -> bytes:
     """A minimal but genuine 1x1 PNG: the signature the gate reads, and the IEND it checks for."""
 

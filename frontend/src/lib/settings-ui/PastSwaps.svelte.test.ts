@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
 import PastSwaps from './PastSwaps.svelte';
+import { RE_ASKED_EVERY_MS, asTheFeed, jobChanges } from '$lib/library/changes.svelte';
 
 /*
  * Settings > Swaps > Past swaps: every swap that has ended, newest first, a page at a time, each
@@ -152,5 +153,24 @@ describe('past swaps', () => {
 		next?.click();
 		await settle();
 		expect(read).toHaveBeenLastCalledWith(25, 25);
+	});
+
+	it('reads the list once for a run of job bells, and once more when the run is over', async () => {
+		vi.useFakeTimers();
+		try {
+			read.mockResolvedValue({ swaps: [swap(1)], total: 1 });
+			await draw();
+			expect(read).toHaveBeenCalledTimes(1);
+			for (let ring = 0; ring < 5; ring += 1) {
+				asTheFeed(() => jobChanges.changed());
+				await settle();
+			}
+			expect(read).toHaveBeenCalledTimes(2);
+			expect(said()).toContain('ABCD-EFGH');
+			await vi.advanceTimersByTimeAsync(RE_ASKED_EVERY_MS);
+			expect(read).toHaveBeenCalledTimes(3);
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 });

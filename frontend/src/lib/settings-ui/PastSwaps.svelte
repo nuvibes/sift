@@ -23,7 +23,7 @@
 	import { pastSwaps, type PastSwap } from '$lib/components/swap/swap';
 	import { filesSaid } from '$lib/entity/entity-counts';
 	import { size } from '$lib/library/facts';
-	import { jobChanges, whenChanged } from '$lib/library/changes.svelte';
+	import { WalkingPace, jobChanges, whenChanged } from '$lib/library/changes.svelte';
 	import { exactly } from '$lib/shell/when';
 	import SettingGroup from './SettingGroup.svelte';
 	import { COPY as PANE } from './Swaps.search';
@@ -59,8 +59,9 @@
 	}
 
 	onMount(() => void turnTo(0));
-	/* A swap ending is a task ending: the page shown is read again, and stays drawn until it is. */
-	whenChanged(jobChanges, () => void turnTo(offset));
+	/* A swap ending is a task ending: the page shown is read again, and stays drawn until it is.
+	   At a pace, since every other task rings the same bell. */
+	whenChanged(jobChanges, new WalkingPace(() => turnTo(offset)));
 
 	/* Which way the files went, from this side. */
 	function wayOf(one: PastSwap): string {

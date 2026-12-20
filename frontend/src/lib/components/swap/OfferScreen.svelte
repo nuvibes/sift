@@ -24,8 +24,8 @@
 	 * ## What is already here is shown, and never taken
 	 *
 	 * A file this library already has is listed unticked with why, so "38 files" beside a person who
-	 * had 41 is not a mystery. It cannot be ticked back on: sending a file already here is the one
-	 * thing a swap exists not to do.
+	 * had 41 is not a mystery. The very same file cannot be ticked back on: sending a file already
+	 * here is the one thing a swap exists not to do. One that only looks like a file here can be.
 	 *
 	 * ## What was offered, and what taking these would bring
 	 *
@@ -44,20 +44,22 @@
 		type PersonRow,
 		type SwapWeight
 	} from './swap';
-	import { HELD_SEEN } from './manifest';
+	import { HELD_SEEN, heldWords } from './manifest';
 
 	interface Props {
 		screen: OfferScreen;
 		/** The session the offer belongs to, for weighing an answer before it is sent. */
 		sessionId?: string;
 		busy?: boolean;
-		/** Take these: the offered people skipped, by their place in the offer. */
-		ontake: (skipped: number[]) => void;
+		/** Take these: the offered people skipped, by their place in the offer, and after the two
+		 *  lists this screen never fills, the files that only look like one here ticked. */
+		ontake: (skipped: number[], unticked: string[], groups: string[], ticked: string[]) => void;
 	}
 
 	let { screen, sessionId, busy = false, ontake }: Props = $props();
 
 	const skipped = new SvelteSet<number>();
+	const ticked = new SvelteSet<string>();
 
 	/* What the answer as it stands would bring. Everything not already here until somebody skips;
 	   then the server's weighing of the answer, the last question's answer kept. */
@@ -66,12 +68,13 @@
 	/* Weighed always, the whole offer too: the answer's room is only the server's to read. */
 	$effect(() => {
 		const answer = [...skipped].sort((a, b) => a - b);
+		const looks = [...ticked].sort();
 		const mine = ++asked;
 		if (!sessionId) {
 			weighed = null;
 			return;
 		}
-		weighAnswer(sessionId, answer).then(
+		weighAnswer(sessionId, answer, [], [], looks).then(
 			(weight) => {
 				if (mine === asked) weighed = weight;
 			},
@@ -143,8 +146,9 @@
 			: `${screen.shared.toLocaleString()} files appear under two of these people.`
 	);
 
-	const heldWords = (reason: string) =>
+	const whyHeld = (reason: string) =>
 		reason === 'same' ? 'You have this one' : 'You have one that looks the same';
+	const same = $derived(screen.held.filter((one) => one.reason === 'same').length);
 </script>
 
 {#snippet person(row: PersonRow)}
@@ -232,9 +236,18 @@
 			<ul class="held">
 				{#each screen.held.slice(0, HELD_SHOWN) as file (file.key)}
 					<li class="ticked">
-						<Checkbox state="off" disabled label="{file.title}, not taken" />
+						{#if file.reason === 'same'}
+							<Checkbox state="off" disabled label="{file.title}, not taken" />
+						{:else}
+							<Checkbox
+								state={ticked.has(file.key) ? 'on' : 'off'}
+								label="Take {file.title}"
+								onchange={(next) =>
+									next === 'on' ? ticked.add(file.key) : ticked.delete(file.key)}
+							/>
+						{/if}
 						<span>{file.title}</span>
-						<span class="here">{heldWords(file.reason)}</span>
+						<span class="here">{whyHeld(file.reason)}</span>
 					</li>
 				{/each}
 			</ul>
@@ -242,7 +255,7 @@
 				<p class="note">And {(screen.held.length - HELD_SHOWN).toLocaleString()} more.</p>
 			{/if}
 		{/if}
-		<p class="note">{HELD_SEEN}</p>
+		<p class="note">{heldWords(same, screen.held.length - same)} {HELD_SEEN}</p>
 	{/if}
 
 	<p class="bringing">You would receive {bringing}.</p>
@@ -253,7 +266,13 @@
 			tone="primary"
 			{busy}
 			disabled={short}
-			onclick={() => ontake([...skipped].sort((a, b) => a - b))}
+			onclick={() =>
+				ontake(
+					[...skipped].sort((a, b) => a - b),
+					[],
+					[],
+					[...ticked].sort()
+				)}
 		>
 			Take these
 		</Button>
