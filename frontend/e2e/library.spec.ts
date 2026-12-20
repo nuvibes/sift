@@ -272,12 +272,12 @@ test('a guest is not shown the folders, and cannot ask for them either', async (
 	expect(refused.ok()).toBeFalsy();
 });
 
-/** The row for a named library folder, scoped to the folder list. */
+/** The row for a library folder, by its whole name: another test's folder may carry it inside its own. */
 function rootRow(page: Page, name: string) {
 	return page
 		.getByRole('list', { name: 'Library folders' })
 		.getByRole('listitem')
-		.filter({ hasText: name });
+		.filter({ has: page.getByRole('button', { name: new RegExp(`what is inside ${name}$`) }) });
 }
 
 /** One of a folder row's actions, behind its menu. */
