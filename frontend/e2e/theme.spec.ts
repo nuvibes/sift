@@ -115,7 +115,7 @@ test('the lettering changes the family and leaves every size alone', async ({ pa
 	await expect.poll(async () => (await wearing(page)).faceDisplay).toBe('geist-mono');
 	await expect.poll(async () => (await wearing(page)).faceBody).toBe('geist');
 
-	expect(await token(page, '--font-sans')).not.toBe(familyBefore);
+	await expect.poll(() => token(page, '--font-sans')).not.toBe(familyBefore);
 	await expect
 		.poll(async () =>
 			page.evaluate(() => {
