@@ -17,6 +17,31 @@ async function running(page: Page): Promise<string[]> {
 	);
 }
 
+/** Keep every animation begun from here on, by the element it is on: one sample can fall before
+ * a surface's arrival has started or after it has ended. */
+async function noteWhatBegins(page: Page): Promise<void> {
+	await page.evaluate(() => {
+		const begun: string[] = [];
+		(window as unknown as { begun: string[] }).begun = begun;
+		const named = (target: EventTarget | null) =>
+			target instanceof Element ? `${target.tagName.toLowerCase()}.${target.className}` : '';
+		const animate = Element.prototype.animate;
+		Element.prototype.animate = function (...how) {
+			begun.push(named(this));
+			return animate.apply(this, how);
+		};
+		document.addEventListener('animationstart', (event) => begun.push(named(event.target)), true);
+	});
+}
+
+/** What is animating now, with what has begun since `noteWhatBegins`. */
+async function seenAnimating(page: Page): Promise<string> {
+	return [
+		...(await running(page)),
+		...(await page.evaluate(() => (window as unknown as { begun: string[] }).begun))
+	].join(' ');
+}
+
 test.beforeEach(async ({ page }) => {
 	await signInAsAdmin(page);
 	await page.setViewportSize({ width: 1400, height: 900 });
@@ -27,11 +52,11 @@ test('the settings panel and its veil are animated in, not switched on', async (
 	await page.locator('nav.rail a.item').first().waitFor();
 
 	// From the rail, the way somebody reaches it mid-task.
+	await noteWhatBegins(page);
 	await page.getByRole('link', { name: 'Settings', exact: true }).click();
 
-	const animating = await running(page);
-	expect(animating.join(' ')).toContain('veil');
-	expect(animating.join(' ')).toContain('panel');
+	await expect.poll(() => seenAnimating(page)).toContain('veil');
+	await expect.poll(() => seenAnimating(page)).toContain('panel');
 });
 
 test('and a toast arrives rather than blinking into existence', async ({ page }) => {
@@ -47,31 +72,11 @@ test('and a toast arrives rather than blinking into existence', async ({ page })
 	);
 	await page.goto('/tags/new');
 	await page.getByLabel('Name', { exact: true }).fill('motion-check');
-	/* Every animation begun from here on, by the element it is on: a sample taken once the toast
-	   is visible can fall after its arrival has ended. */
-	await page.evaluate(() => {
-		const begun: string[] = [];
-		(window as unknown as { begun: string[] }).begun = begun;
-		const named = (target: EventTarget | null) =>
-			target instanceof Element ? `${target.tagName.toLowerCase()}.${target.className}` : '';
-		const animate = Element.prototype.animate;
-		Element.prototype.animate = function (...how) {
-			begun.push(named(this));
-			return animate.apply(this, how);
-		};
-		document.addEventListener('animationstart', (event) => begun.push(named(event.target)), true);
-	});
+	await noteWhatBegins(page);
 	await page.getByRole('main').getByRole('button', { name: 'Save', exact: true }).first().click();
 
 	await expect(page.locator('.toast')).toBeVisible();
-	await expect
-		.poll(async () =>
-			[
-				...(await running(page)),
-				...(await page.evaluate(() => (window as unknown as { begun: string[] }).begun))
-			].join(' ')
-		)
-		.toContain('div.toast');
+	await expect.poll(() => seenAnimating(page)).toContain('div.toast');
 });
 
 /* The menu every right-click opens (`ContextMenu`), portalled and animated by `rise`. Recorded by
