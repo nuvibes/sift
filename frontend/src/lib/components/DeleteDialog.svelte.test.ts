@@ -371,7 +371,7 @@ describe('what each card says and shows', () => {
 
 describe('pictures inside a ZIP file', () => {
 	const WHY =
-		"That picture is inside a ZIP file, and Sift doesn't change ZIP files, so it can't be deleted from disk.";
+		'That picture is inside a ZIP file, which Sift never changes: remove it from Sift instead.';
 
 	async function answered(answer: { inside_archives: number; why: string | null }, props = {}) {
 		asked.post.mockReset();
