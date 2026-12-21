@@ -399,7 +399,7 @@ describe('the Manifest in a narrow box on a wide window', () => {
 		});
 	}
 
-	const two = [group(), group({ key: 'person:1', index: 1, name: 'Bea Example' })];
+	const two = [group(), group({ key: 'person:1', index: 1, name: 'Bryn Calloway' })];
 
 	it('puts the files and bytes under the name, where a drawer has no room for a column', () => {
 		roomOf(352);

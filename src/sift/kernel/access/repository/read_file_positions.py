@@ -44,6 +44,7 @@ from sift.kernel.access.repository.read_file_counts import (
     _narrowed,
     _sorted_drive_of,
     _walk_library,
+    listed_now,
 )
 from sift.kernel.access.repository.views import _is_object_id
 from sift.kernel.access.viewer import Viewer
@@ -107,6 +108,8 @@ class FilePositions(FileCounts):
         if not _is_object_id(asset_id):
             return None
 
+        stats = await self._db.fetch_one(_VIEWER_STATS, (viewer.id,))
+        asset_filter = listed_now(asset_filter, stats)
         where, bound = asset_filter.predicate(whole=True)
         if sort == RELEVANCE and words is not None and words.ranked:
             # The page's own ranking, or the place is one in another order.
@@ -114,14 +117,16 @@ class FilePositions(FileCounts):
         asked = _Asked(sort, tag_id, collection_id, None, hidden_only, False, seed)
         if sort in _KEYED_IN_MEMORY and not pinned_first and photo_set_id is None:
             return await self._shuffled_position(
-                viewer, asset_id, asked, asset_filter, where, bound, shuffle_width
+                viewer, stats, asset_id, asked, asset_filter, where, bound, shuffle_width
             )
         if sort in SEEKABLE_SORTS and not pinned_first and photo_set_id is None:
             return await self._counted_position(
-                viewer, asset_id, asked, asset_filter, where, bound, shuffle_width
+                viewer, stats, asset_id, asked, asset_filter, where, bound, shuffle_width
             )
         if sort in _KEYED_COUNTED and not pinned_first and photo_set_id is None:
-            return await self._keyed_position(viewer, asset_id, asked, asset_filter, where, bound)
+            return await self._keyed_position(
+                viewer, stats, asset_id, asked, asset_filter, where, bound
+            )
         rows = await self._db.fetch_all(
             position_query(sort, where),
             self._params(
@@ -139,11 +144,7 @@ class FilePositions(FileCounts):
                 pinned_first=pinned_first,
                 seed=seed,
                 library=(
-                    _walk_library(
-                        sort,
-                        shuffle_width,
-                        _library_of(await self._db.fetch_one(_VIEWER_STATS, (viewer.id,))),
-                    )
+                    _walk_library(sort, shuffle_width, _library_of(stats))
                     if sort == "random"
                     else None
                 ),
@@ -159,6 +160,7 @@ class FilePositions(FileCounts):
     async def _counted_position(
         self,
         viewer: Viewer,
+        stats: Row | None,
         asset_id: str,
         asked: _Asked,
         asset_filter: AssetFilter,
@@ -168,7 +170,6 @@ class FilePositions(FileCounts):
     ) -> int | None:
         """A file's place in an order the page continues from a row (`SEEKABLE_SORTS`), counted
         from the nearer end of it (`_rows_before`)."""
-        stats = await self._db.fetch_one(_VIEWER_STATS, (viewer.id,))
         asked = replace(asked, library=_walk_library(asked.sort, shuffle_width, _library_of(stats)))
         return await self._rows_before(
             viewer, stats, asset_id, asked, asked.sort, asset_filter, where, bound
@@ -177,6 +178,7 @@ class FilePositions(FileCounts):
     async def _shuffled_position(
         self,
         viewer: Viewer,
+        stats: Row | None,
         asset_id: str,
         asked: _Asked,
         asset_filter: AssetFilter,
@@ -190,7 +192,6 @@ class FilePositions(FileCounts):
         anchor = await self._db.fetch_one(seek_anchor(asked.sort), (asset_id,))
         if anchor is None:
             return None
-        stats = await self._db.fetch_one(_VIEWER_STATS, (viewer.id,))
         asked = replace(asked, library=_walk_library(asked.sort, shuffle_width, _library_of(stats)))
         reveal = self._reveal_existence(viewer)
         params = self._asked_params(
@@ -351,6 +352,7 @@ class FilePositions(FileCounts):
     async def _keyed_position(
         self,
         viewer: Viewer,
+        stats: Row | None,
         asset_id: str,
         asked: _Asked,
         asset_filter: AssetFilter,
@@ -380,7 +382,6 @@ class FilePositions(FileCounts):
                     "after_key": moment["added_at"],
                     "after_id": asset_id,
                 }
-                stats = await self._db.fetch_one(_VIEWER_STATS, (viewer.id,))
                 if await self._sees_every_file(viewer, stats, asked, asset_filter):
                     # Every edited file is on the wall: their moments' index counts them.
                     ahead = await self._db.fetch_all(EDITED_LIBRARY_BEFORE, seek)
@@ -403,7 +404,6 @@ class FilePositions(FileCounts):
             )
             if ranked:
                 return int(ranked[0]["position"]) - 1
-        stats = await self._db.fetch_one(_VIEWER_STATS, (viewer.id,))
         among = await self._rows_before(
             viewer, stats, asset_id, asked, rest, asset_filter, where, bound
         )

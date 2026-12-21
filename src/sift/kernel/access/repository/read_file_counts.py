@@ -19,6 +19,7 @@ from sift.kernel.access.constraints import (
     Not,
     Where,
 )
+from sift.kernel.access.filter_parts import FILES_LEAVING, LEAVING
 from sift.kernel.access.repository.asset_positions import LIBRARY_FILES, sorted_drive
 from sift.kernel.access.repository.assets import (
     RANKED_LIST,
@@ -29,21 +30,30 @@ from sift.kernel.access.repository.core import RepositoryCore
 from sift.kernel.access.viewer import Viewer
 from sift.kernel.changes import mark_for
 from sift.kernel.db import Row, point_read
+from sift.kernel.sql_splice import splice
 
 # A user's stored counts and the highest row number handed out, one seek per page (`drive_for`).
 # A User whose counts are refilling (`visibility_refill`) has a row even before their own is back:
-# their counts read low until the refill ends, and `refilling` says so.
+# their counts read low until the refill ends, and `refilling` says so. `leaving`: a delete holds
+# files, which the stored counts still count and no wall lists (`AssetFilter.leaving`).
 _VIEWER_STATS = point_read(
     "access.viewer_stats",
-    "SELECT COALESCE(s.permitted, 0) AS permitted, COALESCE(s.concealed, 0) AS concealed,"
-    " COALESCE(s.permitted_bytes, 0) AS permitted_bytes,"
-    " COALESCE(s.concealed_bytes, 0) AS concealed_bytes,"
-    " (SELECT MAX(rowid) FROM assets) AS library, r.user_id IS NOT NULL AS refilling"
-    " FROM (SELECT ? AS user_id) v"
-    " LEFT JOIN viewer_stats s ON s.user_id = v.user_id"
-    " LEFT JOIN visibility_refill r ON r.user_id = v.user_id"
-    " WHERE s.user_id IS NOT NULL OR r.user_id IS NOT NULL",
+    splice(
+        "SELECT COALESCE(s.permitted, 0) AS permitted, COALESCE(s.concealed, 0) AS concealed,"
+        " COALESCE(s.permitted_bytes, 0) AS permitted_bytes,"
+        " COALESCE(s.concealed_bytes, 0) AS concealed_bytes,"
+        " (SELECT MAX(rowid) FROM assets) AS library, r.user_id IS NOT NULL AS refilling,"
+        " {{LEAVING}} AS leaving"
+        " FROM (SELECT ? AS user_id) v"
+        " LEFT JOIN viewer_stats s ON s.user_id = v.user_id"
+        " LEFT JOIN visibility_refill r ON r.user_id = v.user_id"
+        " WHERE s.user_id IS NOT NULL OR r.user_id IS NOT NULL",
+        LEAVING=FILES_LEAVING,
+    ),
 )
+
+#: The files of a wall a delete holds: walked from the held ids, so it costs what is held.
+_HELD_HERE = "({{FILTER}}) AND {{LEAVING}}"
 
 # One thing's stored counts for one user, kept as the walls' are; no row is nothing permitted.
 _ENTITY_COUNT = point_read(
@@ -301,6 +311,13 @@ def _library_of(stats: Row | None) -> int:
     return 0 if stats is None or stats["library"] is None else int(stats["library"])
 
 
+def listed_now(asset_filter: AssetFilter, stats: Row | None) -> AssetFilter:
+    """The filter a wall reads with, the files a delete holds left out while one does."""
+    if stats is None or not stats["leaving"]:
+        return asset_filter
+    return replace(asset_filter, leaving=True)
+
+
 def _drive_permitted(stats: Row | None) -> int:
     """How many files the viewer sees, as a walk's side is chosen by: the whole library while their
     counts refill, since those read low until the refill ends and a walk led by their verdicts
@@ -391,7 +408,11 @@ class FileCounts(RepositoryCore):
         )
         if not narrowed or (stored is not None and len(stored) == 1):
             row = stats if not narrowed or stored is None else stored[0]
-            return _shown(row, reveal=reveal, named=named, hidden_only=asked.hidden_only)
+            files, size = _shown(row, reveal=reveal, named=named, hidden_only=asked.hidden_only)
+            if not asset_filter.leaving:
+                return files, size
+            held, held_size = await self._held_here(viewer, asked, asset_filter, reveal=reveal)
+            return files - held, size - held_size
         params = self._asked_params(
             viewer,
             asked,
@@ -427,6 +448,19 @@ class FileCounts(RepositoryCore):
         )
         mark = mark_for(viewer.id, admin=viewer.is_admin)
         return await self._once(question, mark, continued, count)
+
+    async def _held_here(
+        self, viewer: Viewer, asked: _Asked, asset_filter: AssetFilter, *, reveal: int
+    ) -> tuple[int, int]:
+        """`(files, bytes)` a stored total counts on this wall that a delete holds."""
+        where, bound = asset_filter.as_asked().predicate(whole=True)
+        params = self._asked_params(
+            viewer, asked, reveal=reveal, limit=1, offset=0, pinned_first=False, bound=bound
+        )
+        held = await self._db.fetch_all(
+            assets_count_query(splice(_HELD_HERE, FILTER=where, LEAVING=LEAVING)), params
+        )
+        return int(held[0]["total_count"]), int(held[0]["total_bytes"])
 
     async def _once(
         self,
@@ -518,6 +552,7 @@ class FileCounts(RepositoryCore):
         and this viewer holds a verdict on each file, as many as the library has."""
         if (
             stats is None
+            or asset_filter.leaving
             or _constrains(asset_filter.where)
             or asked.tag_id is not None
             or asked.collection_id is not None

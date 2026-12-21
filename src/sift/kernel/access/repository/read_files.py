@@ -56,6 +56,7 @@ from sift.kernel.access.repository.read_file_counts import (
     _sorted_drive_of,
     _terms,
     _walk_library,
+    listed_now,
 )
 from sift.kernel.access.repository.read_file_counts import WordMatches as WordMatches
 from sift.kernel.access.repository.read_file_counts import things_of as things_of
@@ -408,10 +409,11 @@ class FileReads(FileFacets, FilePositions):
         # A term nothing is shown under empties the wall, whatever else is asked.
         if 0 in (_shown(row, reveal=reveal, named=1, hidden_only=hidden_only)[0] for row in stored):
             return None
-        where, outer, bound = _narrowed(viewer, asset_filter, words)
-        count_where, _, count_bound = _narrowed(viewer, asset_filter, words, whole=True)
         # The stored counts choose the side walked first and answer an unfiltered total.
         stats = await self._db.fetch_one(_VIEWER_STATS, (viewer.id,))
+        asset_filter = listed_now(asset_filter, stats)
+        where, outer, bound = _narrowed(viewer, asset_filter, words)
+        count_where, _, count_bound = _narrowed(viewer, asset_filter, words, whole=True)
         kept = (
             _shown(stored[0], reveal=reveal, named=1, hidden_only=hidden_only)[0]
             if whole and stored and words is None
@@ -837,10 +839,12 @@ class FileReads(FileFacets, FilePositions):
         for a number that opens that wall, read as `visible_assets` reads it."""
         asked = _Asked(DEFAULT_SORT, None, None, None, False, False, None)
         stored, whole, asset_filter = await self._stored_terms(viewer, asset_filter, asked)
+        stats = await self._db.fetch_one(_VIEWER_STATS, (viewer.id,))
+        asset_filter = listed_now(asset_filter, stats)
         where, bound = asset_filter.predicate(whole=True)
         total, _ = await self._page_total(
             viewer,
-            await self._db.fetch_one(_VIEWER_STATS, (viewer.id,)),
+            stats,
             asset_filter,
             asked,
             where,

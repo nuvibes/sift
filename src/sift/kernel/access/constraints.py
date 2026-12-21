@@ -28,8 +28,9 @@ from sift.kernel.access.entity_facets import is_refusal as is_refusal
 from sift.kernel.access.entity_facets import read_pick as read_pick
 from sift.kernel.access.filter_parts import AGE_WITHIN as AGE_WITHIN
 from sift.kernel.access.filter_parts import AGE_YEARS as AGE_YEARS
-from sift.kernel.access.filter_parts import ASKED_BANDS, by_its_id, guest_owner
+from sift.kernel.access.filter_parts import ASKED_BANDS, NOT_LEAVING, by_its_id, guest_owner
 from sift.kernel.access.filter_parts import FILE_MADE_BY as FILE_MADE_BY
+from sift.kernel.access.filter_parts import FILES_LEAVING_TASK as FILES_LEAVING_TASK
 from sift.kernel.access.filter_parts import HEIGHT_BAND as HEIGHT_BAND
 from sift.kernel.access.filter_parts import KEPT_FROM_SWAPS_FILES as KEPT_FROM_SWAPS_FILES
 from sift.kernel.access.filter_parts import KEPT_FROM_SWAPS_HERE as KEPT_FROM_SWAPS_HERE
@@ -46,6 +47,7 @@ from sift.kernel.access.sites import SITE_CONCEALED, SITE_REACH
 from sift.kernel.access.tag_tree import TAG_REACHES, TAGS_UNDER
 from sift.kernel.content.user_state import RESUMING
 from sift.kernel.ids import is_id
+from sift.kernel.sql_splice import splice
 
 #: What `media_type` may be; anything else is refused.
 MEDIA_TYPES = frozenset({"video", "image", "gif"})
@@ -88,6 +90,9 @@ _FILED = "usernames ac ON ac.id = link.username_id"
 
 
 # --- the leaves -------------------------------------------------------------------------------
+
+#: A filter's text with the files a delete holds left out.
+_LISTED = "({{FILTER}}) AND {{NOT_LEAVING}}"
 
 #: Who may see every file, so the word index may answer them over the whole library.
 SEES_EVERY_FILE = "u.id = :viewer AND u.role = 'admin'"
@@ -727,6 +732,10 @@ class AssetFilter:
     #: The shortest video this user keeps a place in, or None; the access layer reads none.
     resume_min_ms: int | None = None
 
+    #: A delete holds files now, so the read leaves them out (`NOT_LEAVING`). Set by the read that
+    #: found one, never by a caller: with none the statement is the one it always was.
+    leaving: bool = False
+
     def __post_init__(self) -> None:
         object.__setattr__(self, "folder_scope", _normalised(self.folder_scope))
 
@@ -750,6 +759,10 @@ class AssetFilter:
             if words(self.text) is None:
                 raise ConstraintError(f"{key!r} needs words it can be matched by")
 
+    def as_asked(self) -> AssetFilter:
+        """This filter with a delete's files counted in, as its caller asked it."""
+        return replace(self, leaving=False)
+
     def also(self, extra: Node) -> AssetFilter:
         """This filter with one more condition every row has to meet."""
         return replace(self, where=AllOf((self.where, extra)))
@@ -764,6 +777,8 @@ class AssetFilter:
             scan_words=not _narrows_besides_words(self.where), whole=whole, walked=walked
         )
         sql = emitter.emit(self.where)
+        if self.leaving:
+            sql = splice(_LISTED, FILTER=sql, NOT_LEAVING=NOT_LEAVING)
         bound: dict[str, object] = dict(emitter.bound)
         match = fts_match(self.text)
         bound["text_match"] = match

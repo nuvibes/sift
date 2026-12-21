@@ -479,6 +479,9 @@ export class AssetActions<Item extends Actionable> {
 		this.#selection.clear();
 		if (tasks.length) {
 			deletes.follow(tasks, mode);
+			// The server leaves a task's files out of every read now: each wall reads once, and the
+			// files the wall had not loaded take the place of those it forgot.
+			libraryChanges.changed();
 			return;
 		}
 

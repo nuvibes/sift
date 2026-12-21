@@ -132,13 +132,10 @@ class WasOn:
 #: A picture inside an archive is not deleted from disk: Sift does not rewrite an archive, and
 #: the next scan would bring the picture back.
 INSIDE_AN_ARCHIVE: Final = (
-    "That picture is inside a ZIP file, and Sift doesn't change ZIP files, so it can't be deleted "
-    "from disk. Remove it from Sift instead. It stays out of Sift, and the ZIP file stays as it is."
+    "That picture is inside a ZIP file, which Sift never changes: remove it from Sift instead."
 )
 INSIDE_AN_ARCHIVE_MANY: Final = (
-    "Those pictures are inside a ZIP file, and Sift doesn't change ZIP files, so they can't be "
-    "deleted from disk. Remove them from Sift instead. They stay out of Sift, and the ZIP file "
-    "stays as it is."
+    "Those pictures are inside a ZIP file, which Sift never changes: remove them from Sift instead."
 )
 
 

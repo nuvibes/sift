@@ -398,7 +398,7 @@ export class Grid {
 	failed = $state<string | null>(null);
 
 	/** Nothing to draw, and no delete under way that took the rows off while more are counted: the
-	 *  wall reads again when that delete ends, so until then it is not called empty. */
+	 *  wall reads again as soon as that delete is a task, so until then it is not called empty. */
 	get nothingToDraw(): boolean {
 		if (this.items.length > 0 || this.loading) return false;
 		return !(this.total > 0 && filesLeaving.size > 0);

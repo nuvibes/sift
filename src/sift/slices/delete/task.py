@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Any, Final
 
 from sift.kernel.access import Repository, Viewer
+from sift.kernel.access.constraints import FILES_LEAVING_TASK
 from sift.kernel.jobs import (
     STOP_TO_HAND_BACK,
     JobContext,
@@ -35,8 +36,9 @@ from sift.slices.delete.service import Deleter, Mode, Removal, _Tally
 
 log = get_logger(__name__)
 
-#: The task, by the name the queue knows it by.
-DELETE_FILES: Final = "delete_files"
+#: The task, by the name the queue knows it by: the kernel's, as every wall leaves its files out
+#: while it waits or runs.
+DELETE_FILES: Final = FILES_LEAVING_TASK
 
 #: The most files a delete carries out while the request waits. Past it, a task with progress.
 MOST_WHILE_WAITING: Final = 20

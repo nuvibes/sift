@@ -34,6 +34,30 @@ KEPT_LOCAL_FILES = (
 #: Kept local by its own switch or by anything it is filed under.
 KEPT_LOCAL_HERE = "(a.keep_local = 1 OR a.id IN (" + KEPT_LOCAL_FILES + "))"
 
+#: The task whose files (`asset_ids`) leave every wall while it waits or runs: a delete.
+FILES_LEAVING_TASK = "delete_files"
+
+# Its rows that still take their files with nobody pressing: a person's pause or an end lists
+# them again, so nothing stored can outlive the task.
+_LEAVING_FROM = " FROM jobs j INDEXED BY ix_jobs_by_type"
+_LEAVING_ROWS = (
+    " WHERE j.type = '" + FILES_LEAVING_TASK + "'"
+    " AND j.state IN ('queued', 'running', 'blocked', 'paused')"
+    " AND (j.state <> 'paused' OR j.stop_wanted = 'benchmark')"
+)
+FILES_LEAVING = "EXISTS (SELECT 1" + _LEAVING_FROM + _LEAVING_ROWS + ")"
+
+# Read once per statement; text only, as one NULL in a NOT IN list leaves every file out.
+_HELD_IDS = (
+    "SELECT held.value"
+    + _LEAVING_FROM
+    + " CROSS JOIN json_each(j.payload, '$.asset_ids') held"
+    + _LEAVING_ROWS
+    + " AND held.type = 'text'"
+)
+NOT_LEAVING = "a.id NOT IN (" + _HELD_IDS + ")"
+LEAVING = "a.id IN (" + _HELD_IDS + ")"
+
 #: What a viewer who is no admin is shown, as a statement starts from it. The one-row list in
 #: front has no statistics, and SQLite builds a filter over a whole table it is about to look rows
 #: up in only while every table before it has them: so a lookup stays one seek per file of theirs.
