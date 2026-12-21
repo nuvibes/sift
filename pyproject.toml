@@ -118,6 +118,9 @@ dev = [
     # nearly linearly: `pytest -n auto` runs it in a fraction of the single-process time. Kept off by
     # default (targeted runs and the coverage gates want one process) and turned on per command.
     "pytest-xdist~=3.6",
+    # Runs a failed test again in the same session. Off unless a command passes `--reruns`: only
+    # the hosted suite does, and it lists every test that needed one.
+    "pytest-rerunfailures~=16.0",
     "hypothesis~=6.112",
     # semgrep is not here: it is a pinned tool outside this lockfile (scripts/tools/semgrep_pinned.py),
     # so its own dependencies are not part of what Sift ships or what the audit reads.

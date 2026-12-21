@@ -17,9 +17,9 @@ async function running(page: Page): Promise<string[]> {
 	);
 }
 
-/** Record every animation begun from here on, by the element it is on: a sample taken once a
- *  surface is visible can fall after its arrival has ended, or before it began. */
-async function recordBegun(page: Page): Promise<void> {
+/** Keep every animation begun from here on, by the element it is on: one sample can fall before
+ * a surface's arrival has started or after it has ended. */
+async function noteWhatBegins(page: Page): Promise<void> {
 	await page.evaluate(() => {
 		const begun: string[] = [];
 		(window as unknown as { begun: string[] }).begun = begun;
@@ -34,10 +34,12 @@ async function recordBegun(page: Page): Promise<void> {
 	});
 }
 
-/** What has begun since `recordBegun`, and what is running now, as one line. */
-async function begunOrRunning(page: Page): Promise<string> {
-	const begun = await page.evaluate(() => (window as unknown as { begun: string[] }).begun);
-	return [...(await running(page)), ...begun].join(' ');
+/** What is animating now, with what has begun since `noteWhatBegins`. */
+async function seenAnimating(page: Page): Promise<string> {
+	return [
+		...(await running(page)),
+		...(await page.evaluate(() => (window as unknown as { begun: string[] }).begun))
+	].join(' ');
 }
 
 test.beforeEach(async ({ page }) => {
@@ -49,12 +51,12 @@ test('the settings panel and its veil are animated in, not switched on', async (
 	await page.goto('/browse');
 	await page.locator('nav.rail a.item').first().waitFor();
 
-	await recordBegun(page);
 	// From the rail, the way somebody reaches it mid-task.
+	await noteWhatBegins(page);
 	await page.getByRole('link', { name: 'Settings', exact: true }).click();
 
-	await expect.poll(() => begunOrRunning(page)).toContain('veil');
-	await expect.poll(() => begunOrRunning(page)).toContain('panel');
+	await expect.poll(() => seenAnimating(page)).toContain('veil');
+	await expect.poll(() => seenAnimating(page)).toContain('panel');
 });
 
 test('and a toast arrives rather than blinking into existence', async ({ page }) => {
@@ -70,11 +72,11 @@ test('and a toast arrives rather than blinking into existence', async ({ page })
 	);
 	await page.goto('/tags/new');
 	await page.getByLabel('Name', { exact: true }).fill('motion-check');
-	await recordBegun(page);
+	await noteWhatBegins(page);
 	await page.getByRole('main').getByRole('button', { name: 'Save', exact: true }).first().click();
 
 	await expect(page.locator('.toast')).toBeVisible();
-	await expect.poll(() => begunOrRunning(page)).toContain('div.toast');
+	await expect.poll(() => seenAnimating(page)).toContain('div.toast');
 });
 
 /* The menu every right-click opens (`ContextMenu`), portalled and animated by `rise`. Recorded by

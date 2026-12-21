@@ -84,7 +84,10 @@ test('a tag can be hearted and rated, and it survives a reload', async ({ page }
 	const card = page.locator('.card', { hasText: name }).first();
 	await expect(card).toBeVisible();
 
+	// Leaving the page before the answer would drop the request unsent.
+	const kept = page.waitForResponse((reply) => reply.url().endsWith('/favorite'));
 	await card.getByRole('button', { name: 'Add to favorites' }).click();
+	expect((await kept).ok()).toBeTruthy();
 	await tagsNamed(page, name);
 
 	const back = page.locator('.card', { hasText: name }).first();

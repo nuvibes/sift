@@ -14,8 +14,15 @@ export default defineConfig({
 	testDir: './e2e',
 	fullyParallel: true,
 	forbidOnly: !!process.env.CI,
-	retries: 0,
-	reporter: process.env.CI ? 'github' : 'list',
+	/*
+	 * A failed test is not run again unless the environment asks: a run on a hosted machine does, and
+	 * lists every test that passed only on another try. The report beside the results is what that
+	 * list is read from (`.github/scripts/outcomes.py`).
+	 */
+	retries: Number(process.env.E2E_RETRIES ?? 0),
+	reporter: process.env.CI
+		? [['github'], ['json', { outputFile: 'test-results/report.json' }]]
+		: 'list',
 
 	/*
 	 * How many browsers at the same time, from the environment when it says.
@@ -57,20 +64,18 @@ export default defineConfig({
 	use: {
 		baseURL: 'http://127.0.0.1:5399',
 		/*
-		 * Off, and the way to get one is below.
+		 * Recorded for a test's first retry and at no other time, so a run with no retries records
+		 * nothing.
 		 *
-		 * `on-first-retry` cannot fire at all: retries are nought above, deliberately, so there is
-		 * never a first retry. `retain-on-failure` records every test and throws the recording away
-		 * when one passes, so every test carries a screencast and a DOM snapshot per action:
-		 * enough load inside a full run to exhaust the machine's socket buffers
-		 * (`net::ERR_NO_BUFFER_SPACE`).
+		 * `retain-on-failure` records every test and throws the recording away when one passes, so
+		 * every test carries a screencast and a DOM snapshot per action: enough load inside a full run
+		 * to exhaust the machine's socket buffers (`net::ERR_NO_BUFFER_SPACE`).
 		 *
-		 * So nothing is recorded on an ordinary run, and a failure worth understanding is chased
-		 * with a targeted one:
+		 * A failure worth understanding on a run with no retries is chased with a targeted one:
 		 *
 		 *     npx playwright test e2e/<spec> --trace on
 		 */
-		trace: 'off',
+		trace: 'on-first-retry',
 		/* One photograph of the page as a failed test left it, beside the record Playwright writes of
 		   the failure. Taken only then, so a passing test carries nothing. */
 		screenshot: 'only-on-failure'

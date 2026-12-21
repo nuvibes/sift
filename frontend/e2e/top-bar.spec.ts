@@ -496,11 +496,16 @@ test('the bar is one row at every width, its trail ending in an ellipsis', async
 		}
 	}
 
-	/* A person's faces under Organize, whose trail runs past the room the start end has at 1024. */
+	/* A person's own page, whose trail runs past the room the start end has at 1024. Two steps
+	   whatever the library holds: a trail under Organize grows a step with the work waiting there. */
 	await page.setViewportSize({ width: 1024, height: 800 });
-	const [person] = await seedPeople(page, 'Wren Halloway of the long trail', 1);
+	const [person] = await seedPeople(
+		page,
+		'Wren Halloway of the long trail that runs well past the room the bar has for it at this width',
+		1
+	);
 	try {
-		await page.goto(`/organize/known-people/${person}`);
+		await page.goto(`/people/${person}`);
 		await settled(page.locator('header.topbar'));
 		const trail = page.locator('header.topbar nav[aria-label="Breadcrumb"]');
 		await expect(trail).toBeVisible();

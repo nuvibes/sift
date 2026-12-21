@@ -7,6 +7,59 @@ one set of fixtures available everywhere, so a slice never has to grow its own c
 
 The fixtures live in `sift.testing`, not `sift.tests`: it holds no tests, only the helpers the
 tests are built from. A package named `tests` that contains none is a trap for the next reader.
+
+`--outcomes DIR` lists the tests that failed, and those `--reruns` passed with what they first said.
 """
 
+import uuid
+from pathlib import Path
+
+import pytest
+
 pytest_plugins = ["sift.testing.fixtures", "sift.testing.bytes_compared"]
+
+
+_failed: set[str] = set()
+_rerun: set[str] = set()
+_why: dict[str, str] = {}
+
+
+def pytest_addoption(parser: pytest.Parser) -> None:
+    parser.addoption(
+        "--outcomes",
+        metavar="DIR",
+        default=None,
+        help="write the tests that failed, and those that passed only when run again, into DIR",
+    )
+
+
+def pytest_collectreport(report: pytest.CollectReport) -> None:
+    if report.failed:
+        _failed.add(report.nodeid)
+
+
+def pytest_runtest_logreport(report: pytest.TestReport) -> None:
+    if report.outcome == "rerun":
+        _rerun.add(report.nodeid)
+        _why.setdefault(report.nodeid, report.longreprtext)
+    elif report.failed:
+        _failed.add(report.nodeid)
+
+
+def pytest_sessionfinish(session: pytest.Session) -> None:
+    """One set of files a session, under a name of its own: several sessions share a folder.
+
+    A parallel run's workers report to the session that started them, and only that one writes.
+    """
+    where = session.config.getoption("--outcomes")
+    if not where or hasattr(session.config, "workerinput"):
+        return
+    folder = Path(where)
+    folder.mkdir(parents=True, exist_ok=True)
+    name = uuid.uuid4().hex
+    for kind, tests in (("failed", _failed), ("flaky", _rerun - _failed)):
+        lines = "".join(f"{one}\n" for one in sorted(tests))
+        (folder / f"{name}.{kind}").write_text(lines, encoding="utf-8")
+    said = "".join(f"== {one}\n{_why[one].rstrip()}\n\n" for one in sorted(_rerun - _failed))
+    if said:
+        (folder / f"{name}.why").write_text(said, encoding="utf-8")
