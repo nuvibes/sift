@@ -329,6 +329,12 @@ def _drive_permitted(stats: Row | None) -> int:
     return int(stats["permitted"])
 
 
+def _walk_span(viewer: Viewer, stats: Row | None) -> int:
+    """How many files a walk in an order passes at most: the library's for an admin, their own
+    for anybody else, whose walk reads their own keys."""
+    return _library_of(stats) if viewer.is_admin else _drive_permitted(stats)
+
+
 def _sorted_drive_of(stats: Row | None) -> str:
     """Which side a read of every file a wall keeps walks first (`sorted_drive`)."""
     return sorted_drive(_drive_permitted(stats), _library_of(stats))
@@ -453,7 +459,7 @@ class FileCounts(RepositoryCore):
         self, viewer: Viewer, asked: _Asked, asset_filter: AssetFilter, *, reveal: int
     ) -> tuple[int, int]:
         """`(files, bytes)` a stored total counts on this wall that a delete holds."""
-        where, bound = asset_filter.as_asked().predicate(whole=True)
+        where, bound = asset_filter.as_asked().predicate(whole=viewer.is_admin)
         params = self._asked_params(
             viewer, asked, reveal=reveal, limit=1, offset=0, pinned_first=False, bound=bound
         )

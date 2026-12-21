@@ -64,6 +64,15 @@ SITE_KEPT_LOCAL_ABOVE = (
     " WHERE +pl.keep_local = 1)"
 )
 
+#: The network a Site is under, walked up from that one Site: the top of its chain, when a Site
+#: sits within that top.
+NETWORK_OF = (
+    _ABOVE + " SELECT ab.id FROM above ab"  # noqa: S608
+    " CROSS JOIN sites top INDEXED BY sqlite_autoindex_sites_1 ON top.id = ab.id"
+    " WHERE top.parent_id IS NULL"
+    " AND EXISTS (SELECT 1 FROM sites within WHERE within.parent_id = top.id)"
+)
+
 _CONCEALED_OF = re.compile(re.escape(SITE_CONCEALED).replace(re.escape("{site}"), r"([\w.]+)"))
 
 

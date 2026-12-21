@@ -110,6 +110,7 @@ _SCRATCH = (
     " UNION ALL SELECT 'owed', COUNT(*) FROM visibility_owed"
     " UNION ALL SELECT 'members', COUNT(*) FROM visibility_members"
     " UNION ALL SELECT 'undecided', COUNT(*) FROM visibility_undecided"
+    " UNION ALL SELECT 'read', COUNT(*) FROM visibility_read"
     " UNION ALL SELECT 'covers owed', COUNT(*) FROM default_cover_owed"
 )
 _STORED = (
@@ -622,6 +623,40 @@ async def test_the_version_32_step_makes_the_table_and_rewrites_the_triggers(
     assert await _stored(temp_db) == stored
     await temp_db.execute(_FILE["tag"], (files[0], world.tag))
     assert await _shown(access, actors.guest, files) == {files[0]}
+    await _exact(temp_db, "after the step")
+
+
+async def test_the_version_33_step_makes_the_list_a_fold_reads_and_rewrites_the_triggers(
+    temp_db: Database,
+    access: Repository,
+    world: World,
+    actors: Actors,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A library at 32 has no table for a fold to list the files it reads again, and a fold that
+    reads none. The step makes the table and writes the fold that fills it, rebuilds no answer,
+    and run again does nothing; the fold after it leaves the list empty."""
+    files = await _more_files(temp_db, world, 2)
+    await temp_db.execute(_GRANT, ("GRANT" + "0" * 21, "tag", world.tag, actors.guest.id, "share"))
+    async with temp_db.write() as connection:
+        await connection.execute("DROP TRIGGER vis_recompute_fold")
+    await temp_db.close()
+    execute_blocking(tmp_path / "test.sqlite3", "DROP TABLE visibility_read")
+    await temp_db.connect()
+    stored = await _stored(temp_db)
+
+    async def no_rebuild(_connection: object) -> None:
+        raise AssertionError("the step rebuilt the stored answers")
+
+    monkeypatch.setattr(visibility, "refresh_everything", no_rebuild)
+    for _ in range(2):
+        async with temp_db.write() as connection:
+            await visibility.initialize(connection, 32)
+    assert await _stored(temp_db) == stored
+    await temp_db.execute(_FILE["tag"], (files[0], world.tag))
+    assert await _shown(access, actors.guest, files) == {files[0]}
+    await _nothing_left(temp_db, "after the step")
     await _exact(temp_db, "after the step")
 
 

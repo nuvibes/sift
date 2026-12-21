@@ -153,6 +153,10 @@ SCRATCH: dict[str, str] = {
         "ends and the table emptied (`CLEAR_UNDECIDED` in kernel/access/visibility_settled.py); "
         "a file that went meanwhile is passed over by the join on `assets`."
     ),
+    "visibility_read": (
+        "The files a fold reads the members of again, listed for its reads and emptied by the "
+        "same fold (`CLEAR_READ` in kernel/access/visibility_settled.py)."
+    ),
 }
 
 _CREATES = "CREATE TABLE IF NOT EXISTS {table}"

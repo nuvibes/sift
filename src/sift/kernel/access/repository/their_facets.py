@@ -15,7 +15,7 @@ from sift.kernel.access.filter_parts import (
     from_theirs,
 )
 from sift.kernel.access.repository.asset_facets import FACETS
-from sift.kernel.access.sites import concealed_from_above
+from sift.kernel.access.sites import NETWORK_OF, concealed_from_above
 
 #: When a box was last asked about one file, read from the file.
 _LAST_ASKED_OF = "(SELECT MAX(fxs.scanned_at) FROM stash_box_scans fxs WHERE fxs.asset_id = a.id)"
@@ -60,6 +60,15 @@ THEIR_FACETS: dict[str, tuple[str, str]] = {
         "",
         "CASE WHEN " + THEIR_KEPT_LOCAL_HERE + " THEN 'local'"
         " WHEN " + _LAST_ASKED_OF + " IS NULL THEN 'never'" + ASKED_BANDS.format(at=_LAST_ASKED_OF),
+    ),
+    # Each file's Site walked up to its network: the tree of Sites is never read whole.
+    "network": (
+        "\n  JOIN asset_usernames fxa ON fxa.asset_id = a.id"  # noqa: S608
+        "\n  JOIN usernames fxc ON fxc.id = fxa.username_id"
+        "\n  JOIN (SELECT id AS root_id, name AS root_name FROM sites) fx"
+        " ON fx.root_id = (" + NETWORK_OF.format(site="fxc.site_id") + ")"
+        "\n  LEFT JOIN site_user_state fxh ON fxh.site_id = fx.root_id AND fxh.user_id = :viewer",
+        "fx.root_id",
     ),
     "pmv": (
         "",

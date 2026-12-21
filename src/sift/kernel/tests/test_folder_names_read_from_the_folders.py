@@ -13,7 +13,7 @@ import pytest
 
 from sift.kernel.access import AllOf, AssetFilter, Effect, ObjectType, Repository, Viewer, Where
 from sift.kernel.access.repository import read_folder_names
-from sift.kernel.access.repository.asset_facets import FOLDER_TREE_START
+from sift.kernel.access.repository.asset_facets import FOLDER_TREE_JOINS, FOLDER_TREE_START
 from sift.kernel.access.repository.assets import facet_query
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
@@ -36,7 +36,8 @@ _WALKED_FILES = (
 
 
 def _walked(where: str, *, joins: str, value: str, start: str = "", **rest: Any) -> str:
-    assert start == FOLDER_TREE_START and not joins
+    # An admin's walk starts from the folders, anybody else's from their own files.
+    assert (start, joins) in ((FOLDER_TREE_START, ""), ("", FOLDER_TREE_JOINS))
     return facet_query(where, joins=_WALKED_JOINS, value=value, extra=_WALKED_FILES, **rest)
 
 

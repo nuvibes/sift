@@ -85,9 +85,9 @@ PAGE_HOLD_TARGET_MS = 25.0
 
 #: A press's page: aimed at two fifths of the budget a held write is reported over, since a page
 #: grown twofold after a light one can hold the writer for about twice its aim. The first page is
-#: a route's whole selection.
+#: unmeasured, so small: 500 tagged files held 307 ms with five guests.
 PRESS_HOLD_TARGET_MS = WRITE_HELD_BUDGET_MS * 0.4
-PRESS_FIRST_PAGE = 500
+PRESS_FIRST_PAGE = 100
 PRESS_MOST_PAGE = 5000
 
 #: The pause after a page, as a share of its own hold: the background work takes at most four

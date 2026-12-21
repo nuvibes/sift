@@ -46,6 +46,12 @@ FOLDER_TREE_START = (
     "\n  CROSS JOIN assets a ON a.id = fxl.asset_id"
 )
 FOLDER_TREE_VALUE = "fxs.grp"
+#: The same groups reached from a file's own copies, for a read that starts from the files a
+#: viewer is shown: it costs their files, whatever else the folders hold.
+FOLDER_TREE_JOINS = (
+    "\n  JOIN asset_locations fxl ON fxl.asset_id = a.id"
+    "\n  JOIN in_scope fxs ON fxs.folder_id = fxl.folder_id AND fxs.grp >= :folder_groups_from"
+)
 
 
 def folders_named(folders: Iterable[Folder], text: str, viewer: Viewer) -> dict[str, list[str]]:

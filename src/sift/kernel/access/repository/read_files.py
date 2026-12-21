@@ -56,6 +56,7 @@ from sift.kernel.access.repository.read_file_counts import (
     _sorted_drive_of,
     _terms,
     _walk_library,
+    _walk_span,
     listed_now,
 )
 from sift.kernel.access.repository.read_file_counts import WordMatches as WordMatches
@@ -134,15 +135,20 @@ def _bytes_of(rows: Sequence[Row], named: int) -> int:
     )
 
 
-def _drive_of(stats: Row | None, *, hidden: bool = False, reveal: int = 1) -> str:
-    """Which side a page walks first, from the viewer's stored counts (`drive_for`); for `hidden`
-    files alone, from how many of them a vault by `reveal` shows (`hidden_drive_for`)."""
+def _drive_of(
+    stats: Row | None, span: int | None = None, *, hidden: bool = False, reveal: int = 1
+) -> str:
+    """Which side a page walks first, from the viewer's stored counts against the `span` a walk
+    passes, the library where none is given (`drive_for`); for `hidden` files alone, from how
+    many of them a vault by `reveal` shows (`hidden_drive_for`)."""
+    if span is None:
+        span = _library_of(stats)
     if hidden:
         shown = 0 if stats is None or not reveal else int(stats["concealed"])
         if reveal and stats is not None and stats["refilling"]:
-            shown = _library_of(stats)
-        return hidden_drive_for(shown, _library_of(stats))
-    return drive_for(_drive_permitted(stats), _library_of(stats))
+            shown = span
+        return hidden_drive_for(shown, span)
+    return drive_for(_drive_permitted(stats), span)
 
 
 #: A filter under which a walk of the library asks the verdict first, so a file the viewer is not
@@ -177,7 +183,11 @@ _TOGETHER = frozenset({"photo_sets"})
 
 
 def _of_few(
-    stats: Row | None, stored: Sequence[_Count | None], kept: int | None, asset_filter: AssetFilter
+    stats: Row | None,
+    stored: Sequence[_Count | None],
+    kept: int | None,
+    asset_filter: AssetFilter,
+    span: int | None = None,
 ) -> bool:
     """Whether a filtered page is read from its members and sorted rather than walked in its
     order (`walks_order`): unless one stored count answers the whole filter, its size is unknown;
@@ -188,7 +198,7 @@ def _of_few(
         isinstance(term, Where) and term.key in _TOGETHER for term in _terms(asset_filter.where)
     ):
         return True
-    return not walks_order(kept, _library_of(stats))
+    return not walks_order(kept, _library_of(stats) if span is None else span)
 
 
 def _less(asset_filter: AssetFilter, term: Where) -> AssetFilter:
@@ -421,7 +431,7 @@ class FileReads(FileFacets, FilePositions):
             if whole and stored and words is None
             else None
         )
-        few = _of_few(stats, stored, kept, asset_filter)
+        few = _of_few(stats, stored, kept, asset_filter, _walk_span(viewer, stats))
         if few and kept is not None:
             # Few files of one stored term: read from their own rows, a kind's off its index.
             where, bound = count_where, count_bound
@@ -448,7 +458,7 @@ class FileReads(FileFacets, FilePositions):
             count_where=count_where,
             count_bound=count_bound,
             drive=(
-                _drive_of(stats, hidden=hidden_only, reveal=reveal)
+                _drive_of(stats, _walk_span(viewer, stats), hidden=hidden_only, reveal=reveal)
                 if asked.sort != "random"
                 else _sorted_drive_of(stats)
             ),
@@ -480,7 +490,7 @@ class FileReads(FileFacets, FilePositions):
         for folder_id in asset_filter.folder_scope[int(str(terms[0].values[0]))]:
             row = await self._db.fetch_one(_ENTITY_COUNT, (viewer.id, "folder", folder_id))
             copies += 0 if row is None else int(row["permitted"]) + int(row["concealed"])
-        return 2 * copies >= _library_of(stats)
+        return 2 * copies >= _walk_span(viewer, stats)
 
     async def _pinned(self, page: _Page) -> _Page:
         """A page of a wall that floats its pins, with them read and the walk after them narrowed
@@ -825,6 +835,9 @@ class FileReads(FileFacets, FilePositions):
         if limit <= 0:
             return []
         sorted_members = arranged or (narrowed and members)
+        if arranged and drive == DRIVE_LIBRARY and not viewer.is_admin:
+            # A wall sorted whole is read from their own files, never from every file there is.
+            drive = DRIVE_VERDICT
         kept = (
             None
             if sorted_members or drive != DRIVE_LIBRARY

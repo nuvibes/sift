@@ -10,6 +10,7 @@ from dataclasses import replace
 
 from sift.kernel.access.constraints import NO_FILTER, AssetFilter, FolderDepth
 from sift.kernel.access.repository.asset_facets import (
+    FOLDER_TREE_JOINS,
     FOLDER_TREE_START,
     FOLDER_TREE_VALUE,
 )
@@ -67,7 +68,8 @@ class FolderNameCounts(FileCounts):
             asset_filter,
             folder_scope=(*asset_filter.folder_scope, *(tuple(names[one]) for one in named)),
         )
-        where, _, bound = _narrowed(viewer, scoped, words, whole=True)
+        # A list of every file of a kind is the library's, so only an admin's read takes one.
+        where, _, bound = _narrowed(viewer, scoped, words, whole=viewer.is_admin)
         asked = _Asked(DEFAULT_SORT, None, None, None, hidden_only, False, None)
         params = self._asked_params(
             viewer,
@@ -78,9 +80,15 @@ class FolderNameCounts(FileCounts):
             pinned_first=False,
             bound=bound,
         )
+        # An admin's walk starts from the folders; anybody else's from their own files.
+        statement = (
+            facet_query(where, joins="", value=FOLDER_TREE_VALUE, start=FOLDER_TREE_START)
+            if viewer.is_admin
+            else facet_query(where, joins=FOLDER_TREE_JOINS, value=FOLDER_TREE_VALUE, theirs=True)
+        )
         rows = await self._db.fetch_all(
             # nosemgrep: sift-no-string-built-sql (the filter's own text and module constants)
-            facet_query(where, joins="", value=FOLDER_TREE_VALUE, start=FOLDER_TREE_START),
+            statement,
             params | {"folder_groups_from": first},
         )
         return [

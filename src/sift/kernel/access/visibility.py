@@ -123,7 +123,7 @@ log = get_logger(__name__)
 
 
 COMPONENT = "visibility"
-VERSION = 32
+VERSION = 33
 
 
 def register_counted(new: Counted, *, component: str) -> None:
@@ -418,6 +418,7 @@ async def _create_triggers(connection: Connection) -> None:
     # both are there before any trigger can fire.
     await connection.execute(visibility_refill.CREATE)
     await connection.execute(visibility_settled.CREATE_UNDECIDED)
+    await connection.execute(visibility_settled.CREATE_READ)
     await visibility_settled.create_step_views(connection, _built().triggers)
     for _name, _table, ddl in _built().triggers:
         await connection.execute(ddl)
@@ -564,6 +565,7 @@ def _steps() -> tuple[tuple[int, int, _Step], ...]:
         (1, 28, _alone(refill_by_user)),
         (1, 29, _alone(count_files_under_folders)),
         (1, 32, _alone(decide_a_filing_once)),
+        (32, 33, _alone(list_read_files_once)),
     )
 
 
@@ -575,6 +577,14 @@ async def decide_a_filing_once(connection: Connection) -> None:
     await _drop_triggers(connection)
     await _create_triggers(connection)
     log.info("visibility.filings_decided_once")
+
+
+async def list_read_files_once(connection: Connection) -> None:
+    """The version 33 step, safe to run again: the table a fold lists in the files whose members
+    it reads again, and the triggers rewritten to read that list. Nothing stored is read or moved."""
+    await _drop_triggers(connection)
+    await _create_triggers(connection)
+    log.info("visibility.read_files_listed_once")
 
 
 async def count_files_under_folders(connection: Connection) -> None:

@@ -269,11 +269,18 @@ CLEAR_MOVED = "DELETE FROM visibility_moved"
 _MOVED_READ = "SELECT asset_id FROM visibility_moved WHERE read = 1"
 _MOVED_READ_GO = "DELETE FROM visibility_moved WHERE read = 1"
 
-# The named files a touch read members of: the only ones whose members are read again. Driven from
-# the few files read (the unary + keeps it off the key), not from every file being folded.
-_READ_BEFORE = (
-    "SELECT DISTINCT asset_id FROM visibility_members WHERE side = 0 AND +asset_id IN (<<ASSETS>>)"
+#: Scratch: the named files a touch read members of, the only ones whose members are read again,
+#: listed once for a fold and emptied by it: each kind reads the list, not the members for it.
+CREATE_READ = (
+    "CREATE TABLE IF NOT EXISTS visibility_read (asset_id TEXT NOT NULL PRIMARY KEY) WITHOUT ROWID"
 )
+CLEAR_READ = "DELETE FROM visibility_read"
+# Driven from the few files read (the unary + keeps it off the key), not from every file folded.
+_LIST_READ = (
+    "INSERT INTO visibility_read (asset_id) SELECT DISTINCT asset_id FROM visibility_members"
+    " WHERE side = 0 AND +asset_id IN (<<ASSETS>>)"
+)
+_READ_LISTED = "SELECT asset_id FROM visibility_read"
 _COUNTS_MOVED_ONLY = "SUM(d.dn) != 0 OR SUM(d.dc) != 0"
 _BYTES_MOVED = _COUNTS_MOVED_ONLY + " OR SUM(d.dn * d.size) != 0 OR SUM(d.dc * d.size) != 0"
 _SUMS_MOVED = _BYTES_MOVED + " OR SUM(d.dn * d.time) != 0 OR SUM(d.dc * d.time) != 0"
@@ -543,7 +550,12 @@ def fold(
         # (nothing, for a file going, whose rows are already gone). The kinds kept under one
         # thing are read by a step of their own (`FOLD_BEFORE`), over the files this write touched.
         *(
-            [RUN.replace("<<STEP>>", FOLD_BEFORE), _read_members(head, 1, _READ_BEFORE, own)]
+            [
+                _LIST_READ,
+                RUN.replace("<<STEP>>", FOLD_BEFORE),
+                _read_members(head, 1, _READ_LISTED, own),
+                CLEAR_READ,
+            ]
             if staying
             else []
         ),
@@ -707,7 +719,7 @@ def moving_steps(
         (FOLD_READ_THINGS, [_read_members(things, 0, _MOVED_READ, own, file=False)]),
         (
             FOLD_BEFORE,
-            [_read_members(things, 1, _READ_BEFORE.replace(ASSETS, _TOUCHED), own, file=False)],
+            [_read_members(things, 1, _READ_LISTED, own, file=False)],
         ),
         (
             FOLD_ANSWERS,
@@ -843,9 +855,10 @@ async def fold_what_is_owed(connection: Connection) -> None:
 async def start_empty(connection: Connection) -> None:
     """For a rebuild from the facts: the scratch tables there, and nothing owed, since every count
     is made from the rows."""
-    for table in (CREATE, *TABLES, CREATE_UNDECIDED):
+    for table in (CREATE, *TABLES, CREATE_UNDECIDED, CREATE_READ):
         await connection.execute(table)
-    for statement in (CLEAR_OWED, CLEAR_MEMBERS, CLEAR_MOVED, CLEAR_FILING, CLEAR_UNDECIDED):
+    cleared = (CLEAR_OWED, CLEAR_MEMBERS, CLEAR_MOVED, CLEAR_FILING, CLEAR_UNDECIDED, CLEAR_READ)
+    for statement in cleared:
         await connection.execute(statement)
 
 

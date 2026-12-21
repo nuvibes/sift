@@ -276,21 +276,17 @@ async def test_a_column_read_from_what_the_other_kinds_hold_costs_a_guest_the_sa
     assert _moved(before, await _read(temp_db, actors.guest, _FILTERS["a kind"])) == {}
 
 
-#: A network is named by its root, found for now by reading the whole tree of Sites.
-_BY_SITE = tuple(column for column in _COLUMNS if column != "network")
-
-
 @pytest.mark.parametrize("statistics", _STATISTICS)
 @pytest.mark.parametrize("asked", ["nothing", "a kind"])
 async def test_a_site_only_kept_files_are_under_costs_a_guests_columns_nothing(
     actors: Actors, library: dict[str, Any], temp_db: Database, asked: str, statistics: str
 ) -> None:
     await _told(temp_db, statistics)
-    before = await _read(temp_db, actors.guest, _FILTERS[asked], _BY_SITE)
+    before = await _read(temp_db, actors.guest, _FILTERS[asked])
 
     await _carry(temp_db, library["new"], "zqxv", actors.admin.id)
 
-    assert _moved(before, await _read(temp_db, actors.guest, _FILTERS[asked], _BY_SITE)) == {}
+    assert _moved(before, await _read(temp_db, actors.guest, _FILTERS[asked])) == {}
 
 
 async def test_a_guests_columns_count_their_own_files_as_an_admins_count_them(
@@ -337,6 +333,42 @@ async def test_a_site_hidden_or_kept_local_from_above_reads_for_a_guest_as_for_a
         assert theirs == every, column
         named = {"seen", "over"} & {row.value for row in theirs}
         assert named == ({"seen"} if column == "tags" else set()), column
+
+
+_BARE = (
+    "SELECT v.asset_id FROM viewer_assets v WHERE v.user_id = ? AND NOT EXISTS"
+    " (SELECT 1 FROM asset_usernames u WHERE u.asset_id = v.asset_id) ORDER BY v.asset_id"
+)
+
+
+async def test_a_network_is_the_top_of_a_sites_chain_for_a_guest_as_for_an_admin(
+    access: Repository, actors: Actors, library: dict[str, Any], temp_db: Database
+) -> None:
+    """A Site two below the top counts under the top, and a Site alone is no network."""
+    for asset_id in library["kept"]:
+        await temp_db.execute("DELETE FROM assets WHERE id = ?", (asset_id,))
+    bare = [str(row[0]) for row in await temp_db.fetch_all(_BARE, (actors.guest.id,))]
+    await temp_db.execute(
+        "INSERT INTO sites (id, name, created_at, parent_id) VALUES ('deep', 'deep', 0, ?)",
+        (library["site"],),
+    )
+    await temp_db.execute("INSERT INTO sites (id, name, created_at) VALUES ('alone', 'alone', 0)")
+    for site, files in (("deep", bare[:2]), ("alone", bare[2:4])):
+        await temp_db.execute(
+            "INSERT INTO usernames (id, site_id, name, created_at) VALUES (?, ?, ?, 0)",
+            (site, site, site),
+        )
+        for asset_id in files:
+            await temp_db.execute(
+                "INSERT INTO asset_usernames (asset_id, username_id, source, decided_at)"
+                " VALUES (?, ?, 'watermark', 0)",
+                (asset_id, site),
+            )
+
+    theirs = await access.facet_counts(actors.guest, "network", limit=200)
+
+    assert theirs == await access.facet_counts(actors.admin, "network", limit=200)
+    assert {row.value: row.count for row in theirs} == {"over": _SHOWN + 2}
 
 
 #: A second thing of one name, and a file put under it, by column.

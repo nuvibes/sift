@@ -17,7 +17,7 @@
     "importing": 1,
     "user_state": 9,
     "music": 6,
-    "visibility": 32,
+    "visibility": 33,
     "player": 7,
     "theater": 8,
     "ledger": 8,
@@ -3394,6 +3394,13 @@
       ],
       "options": "without rowid"
     },
+    "visibility_read": {
+      "columns": {
+        "asset_id": "text not null primary key"
+      },
+      "constraints": [],
+      "options": "without rowid"
+    },
     "visibility_refill": {
       "columns": {
         "user_id": "text primary key references users ( id ) on delete cascade",
@@ -4447,7 +4454,7 @@
     "visibility_triggers_made": [
       {
         "id": 1,
-        "digest": "f68f80f4c611919407c5c36516fcecf6f51fbb070d74ea1659c426fb55b733e5"
+        "digest": "4e07ecd73350d0cc6a1656ae6d297a473bc0a3ede195df1b97297aa8f9367171"
       }
     ]
   }

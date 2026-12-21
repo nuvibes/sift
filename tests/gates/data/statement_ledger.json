@@ -657,11 +657,11 @@
    "stage": "db.write",
    "steps": {
     "20000": 283024,
-    "80000": 2108416
+    "80000": 2356112
    },
    "count": 1,
    "per": "library",
-   "why": "sharing a folder writes the grant; its triggers make the folder's files shown to the guest and, when the guest holds a word index, carry each newly shown file's words into it; it grows with the folder's files, which grow with the library here"
+   "why": "sharing a folder writes the grant; its triggers make the folder's files shown to the guest, write each one's order key row beside its verdict row and, when the guest holds a word index, carry each newly shown file's words into it; it grows with the folder's files, which grow with the library here"
   },
   "insert:acl_grants_by_group#5354e2aa": {
    "stage": "db.write",
@@ -684,8 +684,8 @@
   "insert:asset_tags#84170590": {
    "stage": "db.write",
    "steps": {
-    "20000": 74896,
-    "80000": 72304
+    "20000": 34832,
+    "80000": 31568
    },
    "count": 1,
    "why": "tagging records the file as undecided through its trigger and the write decides it once; the write's fold of the counts by thing, which include each video's codec, resolution and size, is counted with it; flat with the library"
@@ -867,8 +867,8 @@
   "insert:visibility_step_fold#006827f2": {
    "stage": "db.write",
    "steps": {
-    "20000": 458512,
-    "80000": 540160
+    "20000": 161120,
+    "80000": 201552
    },
    "count": 2,
    "why": "the fold, split into shared steps so every write compiles under the expression depth limit, also files the counts by thing and the per-User refill; it costs by the files whose answer the press moves, five of the walk's ten at every size; flat with the library"
@@ -878,7 +878,7 @@
    "steps": {
     "80000": 854176
    },
-   "count": 8,
+   "count": 7,
    "why": "the fold that moves a write's counts once costs by the files that write touched; a large share's owed counts are folded after its press a page of 500 files at a time, the largest page, which the walk holds fixed so the figure does not depend on timing; a page costs by its own size and also counts each video's codec, resolution and size by kind (at 20,000 files the walk's share moves fewer than 1,000 pairs and is counted in its own write)"
   },
   "insert:work_prices#efee5a69": {
@@ -1067,7 +1067,7 @@
     "20000": 7024,
     "80000": 7024
    },
-   "count": 151
+   "count": 152
   },
   "select:asset_locations#13eb00b0": {
    "stage": "db.write",
@@ -1151,7 +1151,7 @@
     "20000": 29328,
     "80000": 29280
    },
-   "count": 102,
+   "count": 103,
    "why": "one page of a kept count's build, run in the background: priced by the page"
   },
   "select:asset_locations#95c698dc": {
@@ -1228,7 +1228,7 @@
     "20000": 33520,
     "80000": 33520
    },
-   "count": 214,
+   "count": 213,
    "why": "one page of a kept count's build: the same plan costs about 14% more steps on this SQLite; flat with the library"
   },
   "select:asset_people#2030b6cc": {
@@ -1605,7 +1605,7 @@
     "20000": 6528,
     "80000": 6528
    },
-   "count": 1340
+   "count": 1341
   },
   "select:backlog_terms#8395b906": {
    "stage": "db.write",
@@ -1664,7 +1664,7 @@
     "20000": 16,
     "80000": 16
    },
-   "count": 1353,
+   "count": 1354,
    "why": "whether any cover is owed: one row"
   },
   "select:derivatives#00bcf9d6": {
@@ -2964,6 +2964,22 @@
    "count": 1,
    "why": "reads the schema, which holds more tables and triggers (each viewer's word index and its own tables, the merges under way, the counts by measure, the undecided files); flat with the library"
   },
+  "select:sqlite_master#073d0ce3": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 4928,
+    "80000": 4928
+   },
+   "count": 1
+  },
+  "select:sqlite_master#0d305093": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 5216,
+    "80000": 5216
+   },
+   "count": 1
+  },
   "select:sqlite_master#173624b6": {
    "stage": "db.write",
    "steps": {
@@ -2986,8 +3002,8 @@
   "select:sqlite_master#2f6283ec": {
    "stage": "db.write",
    "steps": {
-    "20000": 4608,
-    "80000": 4608
+    "20000": 5328,
+    "80000": 5328
    },
    "count": 1,
    "why": "reads the schema, which holds more tables and triggers; flat with the library"
@@ -3055,10 +3071,11 @@
   "select:sqlite_master#551b5115": {
    "stage": "db.write",
    "steps": {
-    "20000": 4320,
-    "80000": 4320
+    "20000": 4960,
+    "80000": 4960
    },
-   "count": 1
+   "count": 1,
+   "why": "reads the schema, which holds more tables and triggers; flat with the library"
   },
   "select:sqlite_master#55c96a63": {
    "stage": "db.read",
@@ -3075,7 +3092,7 @@
     "20000": 4512,
     "80000": 4512
    },
-   "count": 43,
+   "count": 46,
    "why": "reads the schema, which holds more tables and triggers (each viewer's word index and its own tables, the merges under way, the counts by measure, the undecided files); flat with the library"
   },
   "select:sqlite_master#6852c6a5": {
@@ -3410,6 +3427,14 @@
    },
    "count": 1
   },
+  "select:users#a0616707": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 402480,
+    "80000": 716560
+   },
+   "count": 1
+  },
   "select:users#b42b5ef9": {
    "stage": "db.read",
    "steps": {
@@ -3739,7 +3764,7 @@
     "20000": 0,
     "80000": 0
    },
-   "count": 11,
+   "count": 10,
    "why": "rounds O2 and O3: the rediscovered read counts its gap in local days; a recap keeps the usual figures its voice compares against; the sharing press sets and clears its may-defer flag around its writes and reads whether a widening is still being filed, one row each; a write marks what it left owed and sums it once before it commits (the hook reads the owed rows, sums each press thing and subject again, and clears them: flat per row at any size, its table check and pragma once per write), so a new act adds its share by key and a merge marks its moved subjects per row; a default cover is a picture only, so the hide trigger and the merge read the kind of the file"
   },
   "select:visibility_owed#8f89a5dc": {
@@ -3748,7 +3773,7 @@
     "20000": 0,
     "80000": 1504
    },
-   "count": 11,
+   "count": 10,
    "why": "the fold that moves a write's counts once costs by the files that write touched; a large share's owed counts are folded after its press a page of 500 files at a time, the largest page, which the walk holds fixed so the figure does not depend on timing; a page costs by its own size (at 20,000 files the walk's share moves fewer than 1,000 pairs and is counted in its own write)"
   },
   "select:visibility_owed#ba25c682": {
@@ -3757,7 +3782,7 @@
     "20000": 16,
     "80000": 16
    },
-   "count": 1353,
+   "count": 1354,
    "why": "an act marks itself and its two neighbours of the same press, three index seeks a row, flat with the library, so the History feed reads a page and not the record; a file's counts move once per write: a change records what the file held and one fold moves the counts before the write commits, so a file costs a read of its members where a thousand cost one fold; the hook asks once per connection whether the tables exist and once per write whether anything was touched"
   },
   "select:visibility_owed#c9f07d5a": {
@@ -3782,7 +3807,7 @@
    "steps": {
     "80000": 16
    },
-   "count": 11,
+   "count": 10,
    "why": "the next User whose counts refill: one row"
   },
   "select:visibility_refill#f35c8071": {
@@ -3791,7 +3816,7 @@
     "20000": 32,
     "80000": 48
    },
-   "count": 1353,
+   "count": 1354,
    "why": "whether any refill, filing or fold is owed: three probes of one row each"
   },
   "select:visibility_undecided#4dc2c78d": {
@@ -3800,7 +3825,7 @@
     "20000": 16,
     "80000": 16
    },
-   "count": 2706,
+   "count": 2708,
    "why": "whether any file waits to be decided, asked at each write's commit: one row at most, read by its key"
   },
   "select:work_runs#55ccd370": {
@@ -3919,7 +3944,7 @@
     "20000": 16,
     "80000": 16
    },
-   "count": 1353,
+   "count": 1354,
    "why": "rounds O2 and O3: the rediscovered read counts its gap in local days; a recap keeps the usual figures its voice compares against; the sharing press sets and clears its may-defer flag around its writes and reads whether a widening is still being filed, one row each; a write marks what it left owed and sums it once before it commits (the hook reads the owed rows, sums each press thing and subject again, and clears them: flat per row at any size, its table check and pragma once per write), so a new act adds its share by key and a merge marks its moved subjects per row; a default cover is a picture only, so the hide trigger and the merge read the kind of the file"
   },
   "settings.app_value": {
@@ -4376,7 +4401,7 @@
     "20000": 16,
     "80000": 21520
    },
-   "count": 11,
+   "count": 10,
    "why": "the fold that moves a write's counts once costs by the files that write touched; a large share's owed counts are folded after its press a page of 500 files at a time, the largest page, which the walk holds fixed so the figure does not depend on timing; a page costs by its own size (at 20,000 files the walk's share moves fewer than 1,000 pairs and is counted in its own write)"
   },
   "update:work_runs#6ea648a3": {
@@ -4648,6 +4673,15 @@
    "count": 1,
    "why": "App History's chips: the people and tags under Show each, read by their ids with their covers alone, the wall's own rule for who is seen; a person a merge under way is giving up is left out; one read a page"
   },
+  "with:json_each#3179b1ab": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 21008,
+    "80000": 20976
+   },
+   "count": 1,
+   "why": "a guest's newest-first page reads their own kept order keys, so its cost does not move with files they are not shown; flat with the library"
+  },
   "with:json_each#31901892": {
    "stage": "db.read",
    "steps": {
@@ -4773,25 +4807,13 @@
    "stage": "db.read",
    "steps": {
     "20000": 21536,
-    "80000": 24512
+    "80000": 20992
    },
    "count": 1,
    "scans": [
     "assets"
    ],
    "why": "the by-name page walked in name order and stopped at the page: flat with the library"
-  },
-  "with:json_each#48229e42": {
-   "stage": "db.read",
-   "steps": {
-    "80000": 248976
-   },
-   "count": 1,
-   "scans": [
-    "assets"
-   ],
-   "why": "a guest's page of one Username walks the files in the order's index until the page is full, each tested against the files the guest is shown; reading the Username's files instead costs the same, every file the guest is shown",
-   "per": "library"
   },
   "with:json_each#4926ff64": {
    "stage": "db.read",
@@ -4955,6 +4977,15 @@
    "why": "the O count column on a stored total: only the files this viewer counted are grouped, every other file is the total less them",
    "per": "viewer"
   },
+  "with:json_each#6a51f2b1": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 384672
+   },
+   "count": 1,
+   "why": "a guest's filter counts under a search start from the files the guest is shown; the walk is chosen by how many those are, so this text is the smaller library's",
+   "per": "library"
+  },
   "with:json_each#72766e74": {
    "stage": "db.read",
    "steps": {
@@ -4983,18 +5014,6 @@
    },
    "count": 1,
    "why": "the Photo Sets one file is in, with the Photo Sets a tag carries itself as one more arm, each tested by its own link row and empty off a tag's wall: flat with the library"
-  },
-  "with:json_each#8a47085c": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 28400,
-    "80000": 36704
-   },
-   "count": 1,
-   "scans": [
-    "assets"
-   ],
-   "why": "a page of videos, walked in the order's index; for anybody but an admin the kind is tested only on a file they are shown"
   },
   "with:json_each#9071ecf6": {
    "stage": "db.read",
@@ -5035,8 +5054,8 @@
   "with:json_each#96f7ad78": {
    "stage": "db.read",
    "steps": {
-    "20000": 293632,
-    "80000": 538656
+    "20000": 48448,
+    "80000": 80480
    },
    "count": 1,
    "scans": [
@@ -5186,6 +5205,15 @@
    "why": "the People wall of one tag: the people on the tag's files and the people carrying the tag themselves, every person this viewer may be shown read to put them in order, a person a merge under way is giving up left out; the tag's files listed from its links, a guest's tested by walking up from each file's own tags; it grows with the people and the tag's files",
    "per": "library"
   },
+  "with:json_each#b0346e9d": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 21216,
+    "80000": 21184
+   },
+   "count": 1,
+   "why": "a guest's page by name reads their own kept order keys, so its cost does not move with files they are not shown; flat with the library"
+  },
   "with:json_each#b7bb8f31": {
    "stage": "db.read",
    "steps": {
@@ -5332,6 +5360,15 @@
    ],
    "why": "the facet columns read together, with the Loops a guest is not shown left out of the Loops column"
   },
+  "with:json_each#d408f648": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 20992,
+    "80000": 20912
+   },
+   "count": 1,
+   "why": "a guest's page of videos reads their own kept order keys, so its cost does not move with files they are not shown; flat with the library"
+  },
   "with:json_each#d7ce5cce": {
    "stage": "db.read",
    "steps": {
@@ -5351,6 +5388,16 @@
    "count": 1,
    "why": "the rating column counts this user's own ratings, as many as they gave",
    "per": "viewer"
+  },
+  "with:json_each#da141939": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 293616,
+    "80000": 532112
+   },
+   "count": 1,
+   "why": "a guest's page of one person reads every file the guest is shown, never a list built over files hidden from them; the guest is shown more files on the larger library",
+   "per": "library"
   },
   "with:json_each#db282e57": {
    "stage": "db.read",
@@ -5404,7 +5451,7 @@
    "stage": "db.read",
    "steps": {
     "20000": 21840,
-    "80000": 24528
+    "80000": 21088
    },
    "count": 1,
    "scans": [
@@ -5440,6 +5487,15 @@
    },
    "count": 1,
    "why": "a named column searched under another filter, for anybody but an admin: walked from the files they are shown and the filter keeps, each with what it sits in; no row of a file they are not shown is read, and it costs as many files as they are shown, which in the walk grows with the library",
+   "per": "library"
+  },
+  "with:json_each#fe2c0325": {
+   "stage": "db.read",
+   "steps": {
+    "80000": 223600
+   },
+   "count": 1,
+   "why": "a guest's page of one Username reads the files the guest is shown, never a list built over files hidden from them; the walk is chosen by how many those are, so this text is the larger library's, where the guest is shown more files",
    "per": "library"
   },
   "with:json_each#fec4daae": {
