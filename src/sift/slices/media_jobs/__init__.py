@@ -73,6 +73,7 @@ register_schedule(
         every=lambda _values: 86_400,
         set_in="maintenance",
         records_runs=True,
+        records_only_what_it_did=True,
         shown=False,
     )
 )

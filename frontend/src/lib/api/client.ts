@@ -160,6 +160,17 @@ function sentBeforeAMove(
 	return !afterMove && response.status === UNAUTHORIZED && movedSince(sentAt);
 }
 
+/** Told of each answer while a diagnostics recording listens: the address, when it was asked
+ * (`performance.now`) and the response, whose correlation id joins it to the server's line. */
+export type AnswerListener = (address: string, askedAt: number, response: Response) => void;
+
+let answered: AnswerListener | null = null;
+
+/** Listen to every answer, or stop with null: nothing is told while nobody records. */
+export function onAnswered(listener: AnswerListener | null): void {
+	answered = listener;
+}
+
 /**
  * `fetch` for a request that does not go through `api` (a HEAD before a download, a file's bytes):
  * a 401 that met a session moved to a new token after it was sent is asked once more. Never a
@@ -167,7 +178,9 @@ function sentBeforeAMove(
  */
 export async function fetchInSession(input: string, init?: RequestInit): Promise<Response> {
 	const sentAt = moves;
+	const askedAt = performance.now();
 	const answer = await fetch(input, init);
+	answered?.(input, askedAt, answer);
 	if (answer.status !== UNAUTHORIZED || !(await movedSince(sentAt))) return answer;
 	return fetch(input, init);
 }
@@ -317,6 +330,7 @@ async function send<T>(
 	const settle = mayMoveTheSession(method, path);
 
 	let response: Response;
+	const askedAt = performance.now();
 	try {
 		response = await fetch(url, {
 			method,
@@ -338,6 +352,7 @@ async function send<T>(
 	}
 	takeNewToken(response);
 	settle();
+	answered?.(url.toString(), askedAt, response);
 
 	/* Sent with the cookie the session has just moved away from: asked once more with the new
 	 * token rather than read as signed out. Safe for a write: a 401 means the server did nothing. */

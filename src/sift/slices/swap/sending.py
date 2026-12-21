@@ -146,9 +146,9 @@ class _Sending(_Figures):
         live = self.live
         if self.viewer is None:  # pragma: no cover (a sender is always given whose files)
             raise RuntimeError("a sending side with nobody to read as")
-        offer = await live.owner.make_offer(
-            self.viewer, self.chosen, self.share_boxes, self.peer_model
-        )
+        # Read again now: a swap opened for a guest's request may wait a day for their Sift.
+        chosen = await live.owner.still_asked(live.id, self.chosen)
+        offer = await live.owner.make_offer(self.viewer, chosen, self.share_boxes, self.peer_model)
         self.offer = offer
         self.groups = grouping(offer)
         await live.owner.store.set_offered(live.id, len(offer.files), back=self.back)

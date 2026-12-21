@@ -32,6 +32,7 @@ function leftovers(
 		count,
 		frees_bytes: null,
 		surveyed_at,
+		stale: false,
 		places: [],
 		running: false,
 		job: null

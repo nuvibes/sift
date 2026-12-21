@@ -187,7 +187,7 @@ def test_with_the_feature_off_nothing_is_queued_and_nothing_reaches_the_internet
     answer = client.post("/api/faces/weights/fetch")
 
     assert answer.status_code == 409
-    assert "switched off" in answer.json()["detail"]
+    assert "turned off" in answer.json()["detail"]
     assert _face_work(client) == [], "and nothing was queued to go and fetch one"
 
 
@@ -222,7 +222,7 @@ def test_the_library_cannot_be_swept_while_recognition_is_off(client: TestClient
     answer = client.post("/api/faces/scan")
 
     assert answer.status_code == 409
-    assert "switched off" in answer.json()["detail"]
+    assert "turned off" in answer.json()["detail"]
     assert _face_work(client) == [], "and no sweep was queued"
 
 
@@ -1107,7 +1107,7 @@ def test_a_groups_fingerprints_question_and_its_yes_wait_for_recognition(
         client.post("/api/faces/fingerprints/e1/person"),
     ):
         assert answer.status_code == 409
-        assert "switched off" in answer.json()["detail"]
+        assert "turned off" in answer.json()["detail"]
 
 
 def test_a_pack_that_adds_nothing_asks_for_no_rematching_either(

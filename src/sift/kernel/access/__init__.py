@@ -168,7 +168,7 @@ from sift.kernel.access.search_index import (
     sweep_orphans,
     unindexed_count,
 )
-from sift.kernel.access.stamps import bump_stamps_for_object, users_that_may_gain
+from sift.kernel.access.stamps import bump_stamps_for_object
 from sift.kernel.access.viewer import (
     LOGICAL_TYPES,
     PHYSICAL_TYPES,
@@ -331,6 +331,5 @@ __all__ = [
     "username_for_number",
     "username_number",
     "usernames_filed_from",
-    "users_that_may_gain",
     "visibility",
 ]

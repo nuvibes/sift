@@ -1,0 +1,390 @@
+<script lang="ts">
+	/* Settings > Users > Groups of guests: each group with how many guests it holds; a row opens on
+	 * who is in it, the guests who could be added, its name and its removal. What a group is shared
+	 * is decided on the thing itself, with Share. */
+	import { onMount, untrack } from 'svelte';
+	import { ApiError } from '$lib/api/client';
+	import {
+		Button,
+		ConfirmDialog,
+		DataRow,
+		DataRows,
+		FormCard,
+		Problem,
+		SectionHeading,
+		ShowMore,
+		TextInput
+	} from '$lib/components/common';
+	import { FirstFewEach } from '$lib/components/common/show-more.svelte';
+	import { libraryChanges, settingChanges, whenChanged } from '$lib/library/changes.svelte';
+	import {
+		GROUP_NAME_MAX,
+		addToGroup,
+		createGroup,
+		fetchGroup,
+		fetchGroups,
+		guestsSaid,
+		removalSaid,
+		removeGroup,
+		renameGroup,
+		takeOutOfGroup,
+		type GroupDetail,
+		type GuestGroup
+	} from '$lib/library/guest-groups';
+	import { toasts } from '$lib/shell/toasts.svelte';
+	import ActionRow from './ActionRow.svelte';
+	import FieldRow from './FieldRow.svelte';
+	import SettingGroup from './SettingGroup.svelte';
+	import { GROUPS } from './Users.search';
+
+	interface Guest {
+		id: string;
+		username: string;
+	}
+
+	interface Props {
+		/** Every guest, as the pane above lists them: who a group can hold. */
+		guests: Guest[];
+	}
+
+	let { guests }: Props = $props();
+
+	let groups = $state<GuestGroup[]>([]);
+	let failed = $state(false);
+	let open = $state<string | null>(null);
+	let detail = $state<GroupDetail | null>(null);
+	let busy = $state(false);
+
+	let newName = $state('');
+	let newError = $state<string | undefined>(undefined);
+	let renameTo = $state('');
+	let renameError = $state<string | undefined>(undefined);
+
+	/* What a name was refused for is said about that name: another one typed takes it away. */
+	$effect(() => {
+		void newName;
+		untrack(() => (newError = undefined));
+	});
+	$effect(() => {
+		void renameTo;
+		untrack(() => (renameError = undefined));
+	});
+	let removing = $state(false);
+
+	const folds = new FirstFewEach();
+
+	const outside = $derived(
+		detail === null
+			? []
+			: guests.filter((guest) => !detail?.members.some((one) => one.user_id === guest.id))
+	);
+
+	async function load() {
+		try {
+			groups = await fetchGroups();
+			failed = false;
+		} catch {
+			failed = true;
+		}
+	}
+
+	async function read(id: string) {
+		try {
+			detail = await fetchGroup(id);
+			renameTo = detail.name;
+		} catch {
+			detail = null;
+			open = null;
+		}
+	}
+
+	onMount(() => void load());
+
+	/* The bell this list rang itself, which it has already drawn. */
+	let rang = -1;
+	whenChanged(libraryChanges, () => {
+		if (libraryChanges.generation === rang) return;
+		void load();
+		if (open) void read(open);
+	});
+	/* A group created or renamed on another tab. */
+	whenChanged(settingChanges, () => void load());
+
+	function toggle(group: GuestGroup) {
+		renameError = undefined;
+		if (open === group.id) {
+			open = null;
+			detail = null;
+			return;
+		}
+		open = group.id;
+		detail = null;
+		void read(group.id);
+	}
+
+	function taken(error: unknown): string | undefined {
+		return error instanceof ApiError && error.status === 409 ? GROUPS.nameTaken : undefined;
+	}
+
+	/* Run one write, then draw the list again and tell every screen that sharing moved. */
+	async function act(write: () => Promise<GroupDetail | void>, sorry: string) {
+		// One write at a time, so two presses cannot race.
+		if (busy) return;
+		busy = true;
+		try {
+			const answered = await write();
+			if (answered) detail = answered;
+			await load();
+			libraryChanges.changed();
+			rang = libraryChanges.generation;
+		} catch {
+			toasts.show(sorry, { tone: 'error' });
+		} finally {
+			busy = false;
+		}
+	}
+
+	async function create() {
+		const name = newName.trim();
+		if (busy) return;
+		if (!name) {
+			newError = GROUPS.nameNeeded;
+			return;
+		}
+		newError = undefined;
+		busy = true;
+		try {
+			const made = await createGroup(name);
+			newName = '';
+			await load();
+			open = made.id;
+			await read(made.id);
+		} catch (error) {
+			newError = taken(error) ?? GROUPS.notCreated;
+		} finally {
+			busy = false;
+		}
+	}
+
+	async function rename() {
+		const name = renameTo.trim();
+		if (busy || !detail || name === detail.name) return;
+		if (!name) {
+			renameError = GROUPS.nameNeeded;
+			return;
+		}
+		renameError = undefined;
+		busy = true;
+		try {
+			detail = await renameGroup(detail.id, name);
+			await load();
+		} catch (error) {
+			renameError = taken(error) ?? GROUPS.notRenamed;
+		} finally {
+			busy = false;
+		}
+	}
+
+	async function remove() {
+		if (!detail) return;
+		const gone = detail;
+		await act(async () => {
+			await removeGroup(gone.id);
+			open = null;
+			detail = null;
+			toasts.show(GROUPS.removed, { tone: 'success' });
+		}, "That group couldn't be deleted");
+	}
+</script>
+
+<SettingGroup id="users.groups" heading={GROUPS.name} help={GROUPS.help}>
+	<FormCard onsubmit={create}>
+		<FieldRow label={GROUPS.field} error={newError}>
+			{#snippet control({ id, describedBy, invalid })}
+				<TextInput
+					{id}
+					{describedBy}
+					{invalid}
+					type="text"
+					autocomplete="off"
+					maxlength={GROUP_NAME_MAX}
+					bind:value={newName}
+				/>
+			{/snippet}
+			{#snippet press()}
+				<Button type="submit" tone="primary" icon="add">
+					{GROUPS.create}
+				</Button>
+			{/snippet}
+		</FieldRow>
+	</FormCard>
+
+	{#if failed}
+		<Problem message={GROUPS.notLoaded} />
+	{:else if groups.length === 0}
+		<p class="note">{GROUPS.none}</p>
+	{:else}
+		<DataRows items={groups} key={(group: GuestGroup) => group.id} label={GROUPS.name} folds edges>
+			{#snippet row(group: GuestGroup)}
+				<DataRow
+					figure={guestsSaid(group.members)}
+					expanded={open === group.id}
+					ontoggle={() => toggle(group)}
+					toggleLabel={group.name}
+				>
+					<span class="who">
+						<span class="name">{group.name}</span>
+						<span class="state">{GROUPS.given(group.things)}</span>
+					</span>
+					{#snippet expansion()}
+						{#if open === group.id && detail}
+							{@const inside = folds.of(`in:${group.id}`, () => detail?.members.length ?? 0)}
+							{@const others = folds.of(`out:${group.id}`, () => outside.length)}
+							<div class="inside">
+								<SectionHeading level={3}>{GROUPS.inIt}</SectionHeading>
+								{#if detail.members.length === 0}
+									<p class="note">{GROUPS.empty}</p>
+								{:else}
+									<DataRows
+										items={detail.members.slice(0, inside.shown)}
+										key={(one: { user_id: string }) => one.user_id}
+										label={GROUPS.inIt}
+										edges
+									>
+										{#snippet row(one: { user_id: string; username: string })}
+											<DataRow compact>
+												<span class="name">{one.username}</span>
+												{#snippet trailing()}
+													<Button
+														tone="ghost"
+														size="small"
+														aria-label="Remove {one.username} from {group.name}"
+														onclick={() =>
+															void act(
+																() => takeOutOfGroup(group.id, one.user_id),
+																"That guest couldn't be removed from the group"
+															)}
+													>
+														{GROUPS.takeOut}
+													</Button>
+												{/snippet}
+											</DataRow>
+										{/snippet}
+									</DataRows>
+									<ShowMore of={inside} noun="guests" />
+								{/if}
+
+								<SectionHeading level={3}>{GROUPS.add}</SectionHeading>
+								{#if outside.length === 0}
+									<p class="note">{guests.length === 0 ? GROUPS.noGuests : GROUPS.everyone}</p>
+								{:else}
+									<DataRows
+										items={outside.slice(0, others.shown)}
+										key={(one: Guest) => one.id}
+										label={GROUPS.add}
+										edges
+									>
+										{#snippet row(one: Guest)}
+											<DataRow compact>
+												<span class="name">{one.username}</span>
+												{#snippet trailing()}
+													<Button
+														tone="ghost"
+														size="small"
+														icon="add"
+														aria-label="Add {one.username} to {group.name}"
+														onclick={() =>
+															void act(
+																() => addToGroup(group.id, [one.id]),
+																"That guest couldn't be added to the group"
+															)}
+													>
+														{GROUPS.addOne}
+													</Button>
+												{/snippet}
+											</DataRow>
+										{/snippet}
+									</DataRows>
+									<ShowMore of={others} noun="guests" />
+								{/if}
+
+								<FormCard onsubmit={rename}>
+									<FieldRow label={GROUPS.field} error={renameError}>
+										{#snippet control({ id, describedBy, invalid })}
+											<TextInput
+												{id}
+												{describedBy}
+												{invalid}
+												type="text"
+												autocomplete="off"
+												maxlength={GROUP_NAME_MAX}
+												bind:value={renameTo}
+											/>
+										{/snippet}
+										{#snippet press()}
+											<Button type="submit" icon="edit_square">
+												{GROUPS.rename}
+											</Button>
+										{/snippet}
+									</FieldRow>
+								</FormCard>
+								<ActionRow
+									label={GROUPS.removeName}
+									help={GROUPS.removeHelp}
+									action={GROUPS.remove}
+									destructive
+									onclick={() => (removing = true)}
+								/>
+							</div>
+						{/if}
+					{/snippet}
+				</DataRow>
+			{/snippet}
+		</DataRows>
+	{/if}
+</SettingGroup>
+
+{#if detail}
+	<ConfirmDialog
+		bind:open={removing}
+		title="Delete {detail.name}?"
+		consequence={removalSaid(detail)}
+		confirmLabel={GROUPS.remove}
+		destructive
+		onconfirm={() => void remove()}
+	/>
+{/if}
+
+<style>
+	.note {
+		margin: var(--space-2) 0 0;
+		font: var(--text-body-sm);
+		color: var(--sift-ink-3);
+	}
+
+	.who {
+		display: flex;
+		flex-direction: column;
+		min-inline-size: 0;
+	}
+
+	.name {
+		font: var(--text-body);
+		color: var(--sift-ink);
+	}
+
+	.state {
+		font: var(--text-body-sm);
+		color: var(--sift-ink-3);
+	}
+
+	/* What a group's row opens on, under the row. */
+	/* The list stands on the pane's edges, past its sides: what a row opens on comes back in to
+	   them. */
+	.inside {
+		margin-block-start: var(--space-2);
+		padding-inline-start: var(--space-2);
+		padding-inline-end: var(--space-3);
+		white-space: normal;
+	}
+</style>

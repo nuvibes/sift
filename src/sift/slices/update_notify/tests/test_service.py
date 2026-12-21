@@ -103,6 +103,7 @@ async def test_an_available_update_is_reported_with_its_notes_and_its_page(
         "release_page",
         "last_checked",
         "dismissed",
+        "last_check",
     }
 
 

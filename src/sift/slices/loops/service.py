@@ -11,8 +11,8 @@ from dataclasses import dataclass
 from sift.kernel.access import Viewer
 from sift.kernel.access.entity_facets import tag_seen, tag_seen_binds
 from sift.kernel.access.loop_reach import loop_shown
-from sift.kernel.audience import Audience
-from sift.kernel.changes import About, Told, telling, who_may_see_a_file
+from sift.kernel.audience import EVERY_ADMIN, Audience
+from sift.kernel.changes import About, Told, telling, theirs_alone, whoever_sees
 from sift.kernel.db import Database, Row
 from sift.kernel.ids import new_id
 from sift.kernel.log import get_logger
@@ -30,20 +30,27 @@ _MAKERS = (
 _ROLE = "SELECT id, role FROM users WHERE id = ?"
 
 
-def _told(makers: Sequence[Row]) -> Told:
+def _told(makers: Sequence[Row], *loops: str) -> Told:
     """Who a write to Loops is told about: a Loop a User who is not an admin made is theirs and
-    the admins' to see, so nobody else's screen moves for it. Any other Loop is everyone's."""
+    the admins' to see, so nobody else's screen moves for it. Any other Loop is everyone's who
+    is shown its file: a new one moves their files itself, one already there is asked about."""
     if not makers or any(row["role"] == "admin" for row in makers):
-        return who_may_see_a_file
-    return Audience(frozenset(str(row["id"]) for row in makers), every_admin=True)
+        return whoever_sees("loop", *loops) if loops else EVERY_ADMIN
+    return Audience.of(makers).widened_to_admins()
+
+
+def _own(told: Told) -> None:
+    """Inside the write: a Loop that is its maker's and the admins' moves nobody else's files."""
+    if isinstance(told, Audience) and told.users:
+        theirs_alone(*told.users)
 
 
 async def _told_of(database: Database, loop_ids: Sequence[str]) -> Told:
     """`_told` for Loops already there, read before the write that may remove them."""
     makers = await database.fetch_all(_MAKERS, (json.dumps(list(loop_ids)),))
     if len(makers) < len(set(loop_ids)):
-        return who_may_see_a_file
-    return _told(makers)
+        return whoever_sees("loop", *loop_ids)
+    return _told(makers, *loop_ids)
 
 
 class Refused(ValueError):
@@ -177,7 +184,9 @@ class LoopService:
         """Mark a stretch of a file; an unprobed file's end is taken as given."""
         self._check(start_ms, end_ms, duration_ms)
         maker = [] if created_by is None else await self._db.fetch_all(_ROLE, (created_by,))
-        async with telling(self._db, _told(maker), About.LIBRARY) as connection:
+        told = _told(maker)
+        async with telling(self._db, told, About.LIBRARY) as connection:
+            _own(told)
             rows = list(
                 await connection.execute_fetchall(
                     _INSERT,
@@ -217,6 +226,7 @@ class LoopService:
     async def rename(self, loop_id: str, name: str | None) -> Loop | None:
         told = await _told_of(self._db, [loop_id])
         async with telling(self._db, told, About.LIBRARY) as connection:
+            _own(told)
             rows = list(await connection.execute_fetchall(_RENAME, (name, loop_id)))
         return loop_from_row(rows[0]) if rows else None
 
@@ -226,6 +236,7 @@ class LoopService:
             return 0
         told = await _told_of(self._db, loop_ids)
         async with telling(self._db, told, About.LIBRARY) as connection:
+            _own(told)
             gone = 0
             for loop_id in loop_ids:
                 cursor = await connection.execute(_DELETE, (loop_id,))
@@ -234,7 +245,7 @@ class LoopService:
 
     async def supersede(self, asset_id: str, start_ms: int, end_ms: int, *, into: str) -> int:
         """Retire every mark of this exact stretch, name and tags moved first; returns how many."""
-        async with telling(self._db, who_may_see_a_file, About.LIBRARY) as connection:
+        async with telling(self._db, EVERY_ADMIN, About.LIBRARY) as connection:
             marks = list(
                 await connection.execute_fetchall(
                     _SUPERSEDED,
@@ -261,6 +272,7 @@ class LoopService:
     async def set_tag(self, loop_id: str, tag_id: str, *, on: bool) -> None:
         told = await _told_of(self._db, [loop_id])
         async with telling(self._db, told, About.LIBRARY) as connection:
+            _own(told)
             if on:
                 await connection.execute(_SET_TAG, (loop_id, tag_id, self._now()))
             else:

@@ -21,8 +21,7 @@ from sift.kernel.access.catalog import (
     record_enrichment_on as write_enrichment_run_on,
 )
 from sift.kernel.access.viewer import Viewer
-from sift.kernel.audience import EVERY_ADMIN
-from sift.kernel.changes import About, telling
+from sift.kernel.changes import About, telling, whoever_sees
 from sift.kernel.db import point_read
 from sift.kernel.ledger import Actor, Object, record_event
 from sift.kernel.log import get_logger
@@ -173,7 +172,9 @@ class LinkingBoxes(AskingBoxes):
         pressed_by: str | None = None,
     ) -> None:
         """Write down that this box has just enriched this thing, and tell the screens."""
-        async with telling(self._db, EVERY_ADMIN, About.LIBRARY) as connection:
+        async with telling(
+            self._db, whoever_sees(subject.value, local_id), About.LIBRARY
+        ) as connection:
             if not await write_enrichment_run_on(
                 connection,
                 subject.value,

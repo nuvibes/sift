@@ -14,7 +14,11 @@ from sift.kernel.access import (
     sweep_orphans,
     unindexed_count,
 )
-from sift.kernel.changes import About, announce, who_may_see_a_file
+from sift.kernel.changes import (
+    About,
+    announce_now,
+    who_may_see_many_files,
+)
 from sift.kernel.db import Database
 from sift.kernel.jobs import JobContext, JobQueue, JobState, register_handler
 from sift.kernel.log import get_logger
@@ -77,8 +81,7 @@ async def reindex_files(context: JobContext, *, database: Database) -> None:
         await context.set_progress(min(1.0, (at + IDS_PER_WRITE) / len(asset_ids)))
         await sleep(PAUSE_BETWEEN_WRITES)
     await sweep_orphans(database)
-    async with database.write() as connection:
-        announce(await who_may_see_a_file(connection), About.LIBRARY)
+    announce_now(await who_may_see_many_files(database, asset_ids), About.LIBRARY)
     await context.set_note(_files(written, "Indexed"))
     log.info("search.reindexed", assets=written, whole_library=False)
 
@@ -112,6 +115,10 @@ async def reindex(context: JobContext, *, database: Database) -> None:
 
     if catching_up:
         written = await index_new_assets(database)
+        # One pass takes a bounded page; while a pass found work, the rest is asked for now
+        # instead of waiting for the next search or start.
+        if written:
+            await catch_up_if_behind(queue=context.queue, database=database)
     else:
         written = await index_assets(database, rebuild=True)
     await context.set_progress(1.0)

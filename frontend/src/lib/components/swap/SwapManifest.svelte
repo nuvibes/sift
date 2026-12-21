@@ -18,7 +18,9 @@
 		Checkbox,
 		DataRow,
 		DataRows,
+		FirstFew,
 		Modal,
+		ShowMore,
 		type BadgeState
 	} from '$lib/components/common';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
@@ -135,6 +137,23 @@
 		}
 	}
 
+	/* Each group's files a first few at a time; a step past what is read asks for the next page. A
+	   manifest with no session to ask holds only its sample, and says how many more it has. */
+	const groupSteps = new Map<string, FirstFew>();
+
+	function stepsOf(group: ManifestGroup): FirstFew {
+		let steps = groupSteps.get(group.key);
+		if (!steps) {
+			const now = () => groups.find((one) => one.key === group.key) ?? group;
+			steps = new FirstFew(() => filesOf(now()).length + (sessionId ? moreOf(now()) : 0), {
+				held: () => filesOf(now()).length,
+				fetch: () => readMore(now())
+			});
+			groupSteps.set(group.key, steps);
+		}
+		return steps;
+	}
+
 	function toggle(group: ManifestGroup): void {
 		open = open === group.key ? null : group.key;
 	}
@@ -193,7 +212,7 @@
 {#snippet fileList(group: ManifestGroup, aligned: boolean)}
 	{#if aligned}
 		<DataRows
-			items={filesOf(group)}
+			items={stepsOf(group).of(filesOf(group))}
 			key={(file: ManifestFile) => file.key}
 			label="The files of {groupName(group)}"
 		>
@@ -214,7 +233,7 @@
 		</DataRows>
 	{:else}
 		<ul class="files" aria-label="The files of {groupName(group)}">
-			{#each filesOf(group) as file (file.key)}
+			{#each stepsOf(group).of(filesOf(group)) as file (file.key)}
 				{@const held = heldFileWords(file.held)}
 				<li class="file wraps">
 					{@render fileTick(group, file)}
@@ -224,16 +243,9 @@
 			{/each}
 		</ul>
 	{/if}
-	{#if moreOf(group) > 0}
-		<div class="more">
-			{#if sessionId}
-				<Button size="small" tone="quiet" busy={reading} onclick={() => void readMore(group)}>
-					Show {counted(Math.min(moreOf(group), GROUP_PAGE))} more of {counted(moreOf(group))}
-				</Button>
-			{:else}
-				<p class="note">And {counted(moreOf(group))} more.</p>
-			{/if}
-		</div>
+	<ShowMore of={stepsOf(group)} noun="files" />
+	{#if !sessionId && moreOf(group) > 0 && stepsOf(group).shown === filesOf(group).length}
+		<p class="note">And {counted(moreOf(group))} more.</p>
 	{/if}
 {/snippet}
 
@@ -476,10 +488,5 @@
 		font: var(--text-body-sm);
 		color: var(--sift-ink-3);
 		font-variant-numeric: tabular-nums;
-	}
-
-	.more {
-		display: flex;
-		justify-content: flex-end;
 	}
 </style>

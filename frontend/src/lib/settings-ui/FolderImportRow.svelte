@@ -3,11 +3,11 @@
 	import { onMount } from 'svelte';
 	import {
 		ChooseFile,
-		Fold,
+		FirstFewEach,
 		MoreAbout,
 		Problem,
 		ProgressBar,
-		Scroller
+		ShowMore
 	} from '$lib/components/common';
 	import FolderSheet, { type ChosenFolder } from '$lib/library/FolderSheet.svelte';
 	import { Grants } from '$lib/library/grants-state.svelte';
@@ -57,6 +57,8 @@
 
 	let open = $state(false);
 	let sheet = $state<FolderSheet>();
+	/* Under each count of the report, a first few of its files and the next few a press. */
+	const fileSteps = new FirstFewEach();
 	/** The folder is being handed over: a path a moment, an upload as long as its photos take. */
 	let sending = $state<'path' | 'upload' | null>(null);
 	/** The device's own dialog has closed and the browser is reading the folder it was given. */
@@ -169,17 +171,16 @@
 	{:else if folderImport.outcome}
 		<p class="status" class:ready={folderImport.succeeded}>{folderImport.outcome}</p>
 		{#each folderImport.folds as fold (fold.summary)}
-			<Fold summary={fold.summary}>
-				<div class="files">
-					<Scroller>
-						<ul>
-							{#each fold.files as file (file)}
-								<li>{file}</li>
-							{/each}
-						</ul>
-					</Scroller>
-				</div>
-			</Fold>
+			{@const steps = fileSteps.of(fold.summary, () => fold.files.length)}
+			<div class="files">
+				<p class="summary">{fold.summary}</p>
+				<ul>
+					{#each fold.files.slice(0, steps.shown) as file (file)}
+						<li>{file}</li>
+					{/each}
+				</ul>
+				<ShowMore of={steps} noun="files" />
+			</div>
 		{/each}
 	{/if}
 	<Problem message={problem} />
@@ -230,9 +231,9 @@
 		color: var(--sift-ink);
 	}
 
-	/* The files under one count of the report, one to a line, held to the list's height. */
-	.files :global(.scroll-root) {
-		max-block-size: var(--settings-list-cap);
+	/* The files under one count of the report, one to a line, a first few at a time. */
+	.summary {
+		margin: 0;
 	}
 
 	.files ul {

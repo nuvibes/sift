@@ -26,6 +26,7 @@ from sift.kernel.config import get_settings
 from sift.kernel.db import Database
 from sift.kernel.http import CSRF_HEADER_NAME, SESSION_COOKIE_NAME
 from sift.kernel.ids import new_id
+from sift.kernel.tidy import SURVEY_FRESH_FOR
 from sift.kernel.wiring import QUEUE, part_of_app
 from sift.main import create_app
 from sift.slices.tidy.jobs import TIDY_SURVEY
@@ -249,13 +250,14 @@ def test_running_a_costly_tidying_keeps_a_fresh_count(client: TestClient) -> Non
     stray = cache_dir(client) / "ab" / "cd" / "thumb.jpg"
     stray.parent.mkdir(parents=True, exist_ok=True)
     stray.write_bytes(b"orphaned")
+    recent = int(time.time()) - 5
     write(
         db_path(client),
         [
             (
                 "INSERT INTO tidy_surveys (name, count, frees_bytes, surveyed_at)"
-                " VALUES ('leftover-derivatives', 5, 50, 1)",
-                (),
+                " VALUES ('leftover-derivatives', 5, 50, ?)",
+                (recent,),
             )
         ],
     )
@@ -267,8 +269,37 @@ def test_running_a_costly_tidying_keeps_a_fresh_count(client: TestClient) -> Non
     assert answer["removed"] == 1
     assert counted(answer, "leftover-derivatives") == 0
     when = surveyed_at(answer, "leftover-derivatives")
-    assert when is not None and when > 1
+    assert when is not None and when > recent
     assert not stray.exists()
+
+
+def test_an_old_count_is_not_deleted_from(client: TestClient) -> None:
+    """The confirm quotes the kept count, so a delete may not remove what a week added since."""
+    stray = cache_dir(client) / "ab" / "cd" / "thumb.jpg"
+    stray.parent.mkdir(parents=True, exist_ok=True)
+    stray.write_bytes(b"orphaned")
+    old = int(time.time()) - SURVEY_FRESH_FOR - 60
+    write(
+        db_path(client),
+        [
+            (
+                "INSERT INTO tidy_surveys (name, count, frees_bytes, surveyed_at)"
+                " VALUES ('leftover-derivatives', 5, 50, ?)",
+                (old,),
+            )
+        ],
+    )
+    sign_in(client, "admin")
+    listed = client.get("/api/tidy").json()
+    assert next(
+        one["stale"] for one in listed["leftovers"] if one["name"] == "leftover-derivatives"
+    )
+
+    refused = client.post("/api/tidy/leftover-derivatives")
+
+    assert refused.status_code == 409
+    assert "Count now" in refused.json()["detail"]
+    assert stray.exists()
 
 
 def test_looking_twice_removes_nothing(client: TestClient) -> None:

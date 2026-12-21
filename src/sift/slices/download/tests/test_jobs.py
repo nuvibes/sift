@@ -981,7 +981,7 @@ async def test_a_corrupt_saved_login_is_a_failure_not_a_wait(
         )
     view = await _view(download_service, "d1")
     assert view.status == "failed"
-    assert view.error is not None and "could not be read" in view.error
+    assert view.error is not None and "couldn't be read" in view.error
 
 
 @pytest.mark.parametrize(

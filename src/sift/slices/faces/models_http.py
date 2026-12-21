@@ -49,7 +49,7 @@ class SightingView(Wire):
     #: The group it waits in; both absent for a named face, as the pile is a fact about her.
     pile_id: str | None = None
     pile_status: PileStatus | None = None
-    #: Turned past the bar's angle: asked about, never named alone.
+    #: Turned past the angle: matched like any other face, never grouped or used as a reference.
     turned: bool = False
 
 

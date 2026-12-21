@@ -287,9 +287,10 @@ async def install_update(
 ) -> UpdateTaken:
     """Install a newer Sift on the computer running it.
 
-    Takes nothing: the app there reads its own release feed, checks the signature, refuses anything
-    not newer than itself, and opens the installer ON THAT COMPUTER'S SCREEN, where somebody agrees
-    to it. It answers once the installer is checked, before Sift stops for it.
+    Takes nothing: the app there reads its own release feed, checks the signature and the hash
+    against the keys it was built with, refuses anything not newer than itself, and refuses while
+    an update is already under way. It answers once the installer is checked, then stops Sift and
+    runs the installer with no window, which opens Sift again when it has finished.
     """
     try:
         answer = await _link(request).update()

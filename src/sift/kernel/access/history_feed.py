@@ -8,13 +8,15 @@ reads a page of presses under it, with the vault's answer applied as every read 
 from __future__ import annotations
 
 import json
-from collections.abc import Sequence
+from collections import Counter
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 
 from sift.kernel.access.history_events import (
     _EVENT_COLUMNS,
     _FILTERED,
     DEFAULT_LIMIT,
+    FEED_FOLD_SHOWN,
     NOTHING_HIDDEN,
     LedgerEvent,
     Thing,
@@ -25,8 +27,9 @@ from sift.kernel.access.history_events import (
     subjects_of,
     verdict_of,
 )
+from sift.kernel.access.history_held import HELD_BACK, Withheld, withheld
 from sift.kernel.access.viewer import Viewer
-from sift.kernel.db import Database, in_clause
+from sift.kernel.db import Database, Row, in_clause
 from sift.kernel.sql_splice import splice
 from sift.kernel.vocabulary import LEDGER_QUEUE
 
@@ -105,78 +108,50 @@ _FOLDED_TOTAL = splice(
     SHOWN=_shown("c"),
 )
 
-# The same count for an admin, read from what the vault holds back rather than by asking it of every
-# press. A closing the narrowing keeps is on the feed unless no act of its press passes the vault;
-# then the closing itself fails it, so it names something held back from this admin: a file in their
-# Hidden or without a row of theirs (a file gone from the library passes), or a person, tag,
-# collection, Site, Photo Set or song in their Hidden. Those closings are found from what is held
-# back, and the count is every closing the narrowing keeps less those with no act on the feed.
-_HELD_BACK = """
-hidden_assets AS MATERIALIZED (
-  SELECT v.asset_id AS id FROM viewer_assets v
-   WHERE :reveal = 0 AND v.user_id = :viewer AND v.concealed = 1
-  UNION
-  SELECT a.id FROM assets a
-   WHERE :missing = 1
-     AND NOT EXISTS (SELECT 1 FROM viewer_assets r WHERE r.user_id = :viewer AND r.asset_id = a.id)
-),
-hidden_named AS MATERIALIZED (
-  SELECT 'person' AS kind, person_id AS id FROM person_user_state
-   WHERE :reveal = 0 AND user_id = :viewer AND hidden = 1
-  UNION SELECT 'tag', tag_id FROM tag_user_state
-   WHERE :reveal = 0 AND user_id = :viewer AND hidden = 1
-  UNION SELECT 'collection', collection_id FROM collection_user_state
-   WHERE :reveal = 0 AND user_id = :viewer AND hidden = 1
-  UNION SELECT 'site', site_id FROM site_user_state
-   WHERE :reveal = 0 AND user_id = :viewer AND hidden = 1
-  UNION SELECT 'photo_set', photo_set_id FROM photo_set_user_state
-   WHERE :reveal = 0 AND user_id = :viewer AND hidden = 1
-  UNION SELECT 'song', song_id FROM song_user_state
-   WHERE :reveal = 0 AND user_id = :viewer AND hidden = 1
-  UNION SELECT kind, object_id FROM viewer_entity_counts
-   WHERE :reveal = 0 AND user_id = :viewer
-     AND kind IN ('person', 'tag', 'collection', 'site', 'photo_set', 'song')
-     AND permitted <= concealed
-),
-held_back AS MATERIALIZED (
-  SELECT s.decision_id AS id FROM hidden_assets h
-   CROSS JOIN workbench_decision_subjects s ON s.kind = 'asset' AND s.subject_id = h.id
-  UNION
-  SELECT s.decision_id FROM hidden_named h
-   CROSS JOIN workbench_decision_subjects s ON s.kind = h.kind AND s.subject_id = h.id
-  UNION
-  SELECT d.id FROM hidden_assets h
-   CROSS JOIN workbench_decisions d ON d.object_kind = 'asset' AND d.object_id = h.id
-)"""
-
+# The same page and count for an admin, read from what the vault holds back rather than by asking it
+# of every press. A closing the narrowing keeps is on the feed unless no act of its press passes the
+# vault; then the closing itself fails it, so it is among the acts held back (`history_held`), and
+# only those closings are asked. A page deep in the feed so steps over each closing above it once.
 _NARROWED = "(:verb IS NULL OR {{C}}.verb = :verb) AND (:decisions = 0 OR {{C}}.queue <> :ledger)"
+
+_UNSHOWN = splice(
+    """,
+unshown AS MATERIALIZED (
+  SELECT t.id AS id FROM held_back held CROSS JOIN workbench_decisions t ON t.id = held.id
+   WHERE t.closes = 1 AND {{KEPT}} AND NOT ({{SHOWN}})
+)""",
+    KEPT=splice(_NARROWED, C="t"),
+    SHOWN=_shown("t"),
+)
 
 _ADMIN_COUNT = splice(
     """((SELECT COUNT(*) FROM workbench_decisions t WHERE t.closes = 1 AND {{KEPT}})
- - (SELECT COUNT(*) FROM held_back held CROSS JOIN workbench_decisions t ON t.id = held.id
-     WHERE t.closes = 1 AND {{KEPT}} AND NOT ({{SHOWN}})))""",
+ - (SELECT COUNT(*) FROM unshown))""",
     KEPT=splice(_NARROWED, C="t"),
-    SHOWN=_shown("t"),
 )
 
 # `_FOLDED_PAGE` and `_FOLDED_TOTAL` for an admin, counted as above.
 _ADMIN_PAGE = splice(
     """
-WITH {{HELD_BACK}},
+WITH {{HELD_BACK}}{{UNSHOWN}},
 page AS (
   SELECT c.id AS id, c.decided_at AS decided_at, c.press_id AS press_id
     FROM workbench_decisions c
-   WHERE c.closes = 1
-     AND {{SHOWN}}
+   WHERE c.closes = 1 AND {{KEPT}}
+     AND c.id NOT IN (SELECT id FROM unshown)
    ORDER BY c.decided_at DESC, c.id DESC
    LIMIT :limit OFFSET :offset
 ){{LINES}}""",
-    HELD_BACK=_HELD_BACK,
-    SHOWN=_shown("c"),
+    HELD_BACK=HELD_BACK,
+    UNSHOWN=_UNSHOWN,
+    KEPT=splice(_NARROWED, C="c"),
     LINES=_lines(_ADMIN_COUNT),
 )
 _ADMIN_TOTAL = splice(
-    "WITH {{HELD_BACK}}\nSELECT {{COUNT}} AS total\n", HELD_BACK=_HELD_BACK, COUNT=_ADMIN_COUNT
+    "WITH {{HELD_BACK}}{{UNSHOWN}}\nSELECT {{COUNT}} AS total\n",
+    HELD_BACK=HELD_BACK,
+    UNSHOWN=_UNSHOWN,
+    COUNT=_ADMIN_COUNT,
 )
 
 # Whether a file has no row of this admin's: the one held-back set that is not read off an index.
@@ -294,6 +269,54 @@ SELECT 1, f.top, s.kind, s.subject_id, MAX(s.name), 0, 0, 0, MAX(f.at), MAX(f.id
     MEMBERS=_MEMBERS,
 )
 
+# A folded line read from its press's stored totals (`history_press_totals`) less what the vault holds
+# back from this admin (`history_held`), where the press is summed whole; such a press is walked.
+_STORED_TOTALS = """
+SELECT t.press_id AS press_id, t.acts AS acts, t.untold AS untold, t.standing AS standing,
+       t.objects AS objects, t.kinds AS kinds
+  FROM json_each(:presses) j
+  CROSS JOIN workbench_press_totals t ON t.press_id = j.value
+ WHERE t.whole = 1
+"""
+
+# What those lines list, a page of each at most (`:shown`, more by as many as the vault took from a
+# line): the things done with most, the newest things of each kind it was about, and where its files
+# are paged, its first files by id. Each a seek on its own order, so a line costs its pages and never
+# the things it names.
+_STORED_THINGS = """
+WITH kinds AS (
+  SELECT json_extract(value, '$[0]') AS press_id, json_extract(value, '$[1]') AS kind,
+         json_extract(value, '$[2]') AS by_id
+    FROM json_each(:kinds)
+)
+SELECT 0 AS part, o.press_id AS press_id, o.object_kind AS kind, o.object_id AS id,
+       o.name AS name, o.acts AS acts, NULL AS at, NULL AS latest
+  FROM json_each(:presses) j
+  CROSS JOIN workbench_press_objects o ON o.press_id = j.value
+ WHERE o.rowid IN (SELECT x.rowid FROM workbench_press_objects x
+                    WHERE x.press_id = j.value AND x.object_kind IS NOT NULL
+                      AND x.object_id IS NOT NULL
+                    ORDER BY x.acts DESC, x.object_kind, x.object_id LIMIT :shown)
+UNION ALL
+SELECT 1, s.press_id, s.kind, s.subject_id, s.name, s.acts, s.at, s.latest
+  FROM kinds k
+  CROSS JOIN workbench_press_subjects s
+    ON s.press_id = k.press_id AND s.kind = k.kind
+   AND s.subject_id IN (SELECT x.subject_id FROM workbench_press_subjects x
+                         WHERE x.press_id = k.press_id AND x.kind = k.kind
+                         ORDER BY x.at DESC, x.latest DESC, x.subject_id DESC LIMIT :shown)
+ WHERE k.by_id = 0
+UNION ALL
+SELECT 2, s.press_id, s.kind, s.subject_id, s.name, s.acts, s.at, s.latest
+  FROM kinds k
+  CROSS JOIN workbench_press_subjects s
+    ON s.press_id = k.press_id AND s.kind = k.kind
+   AND s.subject_id IN (SELECT x.subject_id FROM workbench_press_subjects x
+                         WHERE x.press_id = k.press_id AND x.kind = k.kind
+                         ORDER BY x.subject_id LIMIT :shown)
+ WHERE k.by_id = 1
+"""
+
 # Every act of the press one act belongs to that the feed holds, newest first: what "Undo all" puts
 # back.
 _FOLDED_MEMBERS = splice(
@@ -335,9 +358,12 @@ class Press:
 
     `event` is the newest act, which is the line's id, its moment and its receipt; a press of one
     act is that act and nothing else (`folded` 1, the rest empty). A folded press adds its oldest
-    act (a setting's "from" is the oldest's), every thing it was done with and every thing it was
-    about (each once), and two counts the line may need: the acts that recorded no task (the
-    backfill's "before this was recorded") and the receipts still standing (what Undo all has left).
+    act (a setting's "from" is the oldest's), the things it was done with (the most-named first, at
+    most `FEED_FOLD_SHOWN`, of `objects_total`), the newest things of each kind it was about (each
+    once, at most `FEED_FOLD_SHOWN` a kind, of `subject_counts`; where its files run past that, its
+    files are `first_files` by id instead), and two counts the line may need: the acts that recorded
+    no task (the backfill's "before this was recorded") and the receipts still standing (what Undo
+    all has left).
     """
 
     event: LedgerEvent
@@ -347,6 +373,9 @@ class Press:
     subjects: tuple[Thing, ...] = ()
     untold: int = 0
     standing: int = 0
+    objects_total: int = 0
+    subject_counts: Mapping[str, int] = field(default_factory=dict)
+    first_files: tuple[Thing, ...] = ()
     #: A press on many files recorded as one act: how many of its files this viewer may see, its
     #: first page in `event.subjects` and the rest paged (`press_files`). None for any other line.
     files: int | None = None
@@ -405,15 +434,15 @@ async def presses_recent(
         one.id: one for one in (_event(row) for row in await database.fetch_all(statement, bound))
     }
     events, files = await _subjects_read(database, viewer, events)
-    held = await _held(
-        database,
-        values,
-        [
-            [key, row["press_id"], events[firsts[key]].at, firsts[key], events[key].at]
-            for row in rows
-            if (key := str(row["id"])) in firsts and key in events and firsts[key] in events
-        ],
-    )
+    spans = [
+        [key, row["press_id"], events[firsts[key]].at, firsts[key], events[key].at]
+        for row in rows
+        if (key := str(row["id"])) in firsts and key in events and firsts[key] in events
+    ]
+    held: dict[str, _Held] = {}
+    if viewer.is_admin and kind is None and not decisions and spans:
+        held = await _stored(database, values, spans)
+    held |= await _held(database, values, [one for one in spans if one[0] not in held])
     presses: list[Press] = []
     for line in rows:
         key = str(line["id"])
@@ -425,16 +454,12 @@ async def presses_recent(
             continue
         parts = held.get(key, _Held())
         presses.append(
-            Press(
+            replace(
+                parts.shaped(),
                 event=event,
                 # Its oldest act and its newest at the least, should either go between the reads.
                 folded=max(parts.acts, 2),
                 first=events.get(firsts[key]),
-                # The most acts first: the thing a task did most with leads what it opens to.
-                objects=tuple(sorted(parts.objects, key=lambda one: -one.acts)),
-                subjects=tuple(parts.subjects),
-                untold=parts.untold,
-                standing=parts.standing,
             )
         )
     return presses, int(rows[0]["total"])
@@ -464,13 +489,126 @@ async def _subjects_read(
 
 @dataclass(slots=True)
 class _Held:
-    """What one folded line holds, gathered off its acts: see `Press`."""
+    """What one folded line holds, gathered off its acts or read from its press's totals: see
+    `Press`. Each subject with the moment and id of its newest act."""
 
     objects: list[FoldedThing] = field(default_factory=list)
-    subjects: list[Thing] = field(default_factory=list)
+    subjects: list[tuple[int, str, Thing]] = field(default_factory=list)
     acts: int = 0
     untold: int = 0
     standing: int = 0
+    objects_total: int | None = None
+    counts: dict[str, int] | None = None
+    first_files: list[Thing] = field(default_factory=list)
+
+    def shaped(self) -> Press:
+        """The line as `Press` carries it, the same whether walked or read from the totals."""
+        counts = self.counts or dict(Counter(thing.kind for _at, _latest, thing in self.subjects))
+        newest = sorted(self.subjects, key=lambda one: (one[0], one[1], one[2].kind, one[2].id))
+        paged = counts.get("asset", 0) > FEED_FOLD_SHOWN
+        taken: Counter[str] = Counter()
+        subjects: list[Thing] = []
+        for _at, _latest, thing in reversed(newest):
+            if taken[thing.kind] < FEED_FOLD_SHOWN and not (paged and thing.kind == "asset"):
+                taken[thing.kind] += 1
+                subjects.append(thing)
+        files = self.first_files or [one[2] for one in self.subjects if one[2].kind == "asset"]
+        return Press(
+            event=_NO_EVENT,
+            # The most acts first: the thing a task did most with leads what it opens to.
+            objects=tuple(
+                sorted(self.objects, key=lambda one: (-one.acts, one.kind, one.id))[
+                    :FEED_FOLD_SHOWN
+                ]
+            ),
+            subjects=tuple(subjects),
+            untold=self.untold,
+            standing=self.standing,
+            objects_total=len(self.objects) if self.objects_total is None else self.objects_total,
+            subject_counts=counts,
+            first_files=tuple(sorted(files, key=lambda one: one.id)[:FEED_FOLD_SHOWN])
+            if paged
+            else (),
+        )
+
+
+# A placeholder the line's own act replaces (`presses_recent`).
+_NO_EVENT = LedgerEvent(
+    id="", at=0, verb=None, actor_kind=None, actor_id=None, user_id=None, object=None,
+    count=None, queue="", payload="", title="", detail="", reversed_at=None,
+)  # fmt: skip
+
+
+async def _stored(
+    database: Database, values: dict[str, object], spans: Sequence[list[object]]
+) -> dict[str, _Held]:
+    """The folded lines among `spans` whose press is summed whole, read from its stored totals less
+    what the vault holds back from this admin, by the line's newest act; the rest are walked."""
+    tops = {str(one[1]): str(one[0]) for one in spans}
+    totals = await database.fetch_all(_STORED_TOTALS, {"presses": json.dumps(list(tops))})
+    if not totals:
+        return {}
+    taken = await withheld(database, values, [str(row["press_id"]) for row in totals])
+    held: dict[str, _Held] = {}
+    wanted: list[list[object]] = []
+    more = 0
+    for row in totals:
+        press = str(row["press_id"])
+        less = taken.get(press, Withheld())
+        counts = {str(kind): int(n) for kind, n in json.loads(str(row["kinds"])).items()}
+        for (kind, _thing), left in less.subjects.items():
+            if left is None:
+                counts[kind] -= 1
+        counts = {kind: n for kind, n in counts.items() if n > 0}
+        held[press] = _Held(
+            acts=int(row["acts"]) - less.acts,
+            untold=int(row["untold"]) - less.untold,
+            standing=int(row["standing"]) - less.standing,
+            objects_total=int(row["objects"]) - sum(one is None for one in less.objects.values()),
+            counts=counts,
+        )
+        more = max(more, len(less.objects), len(less.subjects))
+        wanted += [
+            [press, kind, int(kind == "asset" and n > FEED_FOLD_SHOWN)]
+            for kind, n in counts.items()
+        ]
+    found = await database.fetch_all(
+        _STORED_THINGS,
+        {
+            "presses": json.dumps(list(held)),
+            "kinds": json.dumps(wanted),
+            "shown": FEED_FOLD_SHOWN + more,
+        },
+    )
+    for row in found:
+        _take(held[str(row["press_id"])], taken.get(str(row["press_id"]), Withheld()), row)
+    return {tops[press]: parts for press, parts in held.items()}
+
+
+def _take(parts: _Held, less: Withheld, row: Row) -> None:
+    """One stored thing onto its line, as this admin is told of it, or not at all."""
+    key = (str(row["kind"]), str(row["id"]))
+    name = None if row["name"] is None else str(row["name"])
+    if row["part"] == 0:
+        acts = int(str(row["acts"]))
+        if key in less.objects:
+            kept = less.objects[key]
+            if kept is None:
+                return
+            acts, name = kept
+        parts.objects.append(FoldedThing(kind=key[0], id=key[1], name=name, acts=acts))
+        return
+    at, latest = int(str(row["at"])), str(row["latest"])
+    if key in less.subjects:
+        told = less.subjects[key]
+        if told is None:
+            return
+        at, latest, name = told.at, told.latest, told.name
+    thing = Thing(kind=key[0], id=key[1], name=name)
+    if row["part"] == 1:
+        parts.subjects.append((at, latest, thing))
+    else:
+        parts.first_files.append(thing)
 
 
 async def _held(
@@ -487,10 +625,14 @@ async def _held(
         parts = held.setdefault(str(row["top"]), _Held())
         if row["part"]:
             parts.subjects.append(
-                Thing(
-                    kind=str(row["kind"]),
-                    id=str(row["id"]),
-                    name=None if row["name"] is None else str(row["name"]),
+                (
+                    int(row["at"]),
+                    str(row["latest"]),
+                    Thing(
+                        kind=str(row["kind"]),
+                        id=str(row["id"]),
+                        name=None if row["name"] is None else str(row["name"]),
+                    ),
                 )
             )
             continue

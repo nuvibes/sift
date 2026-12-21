@@ -72,6 +72,8 @@ UNCALLED_ENTRY_POINTS: dict[str, str] = {
     "waiting_piles": "the fresh read the kept faces walls are checked against, page for page",
     "waiting_pile_count": "the fresh count the kept faces walls are checked against",
     "waiting_pile_position": "the fresh place the kept faces walls are checked against",
+    "create_group": "the write `create_group_by` wraps with its History line; public for it",
+    "rename_group": "the write `rename_group_by` wraps with its History line; public for it",
 }
 
 
@@ -146,6 +148,21 @@ VIEWERLESS_ENTRY_POINTS = {
     "forget_items": "the same drop for the files a delete over a selection ended, in one write",
     "grants_of": "what one user has been given, read by the admin sharing screen",
     "grants_on": "what was written on one object, read by the controls that change it",
+    # Groups of guests: every route that reaches these is admin-only, and a grant is not personal.
+    "guest_groups": "every group with its counts, read by the admin's Users pane",
+    "group_members": "who is in one group, read by the same pane",
+    "groups_on": "which groups one object was given to, read by the controls that change it",
+    "reasons_on": "why each grant on one object stands, read beside `grants_on` by the same controls",
+    "lost_with_group": "what removing a group or a guest from it would end, for the question asked first",
+    "create_group": "writes a group; admin-only at the route, and it IS the decision",
+    "create_group_by": "the same write with its History line, naming the admin by id as every recording does",
+    "rename_group": "the same for a group's name",
+    "rename_group_by": "the same with its History line",
+    "remove_group": "removes a group and what it was given; admin-only at the route",
+    "add_to_group": "puts guests in a group; admin-only at the route, and it IS the decision",
+    "take_out_of_group": "the same write in the other direction",
+    "give_group": "writes a sharing decision for a group, as `grant` does for one guest",
+    "take_from_group": "the same write in the other direction",
     "grant_sources": (
         "every grant reaching one object, for the admin 'why is this shared' panel. Its neighbour "
         "`vault_sources` DOES take a viewer, because concealment is personal and grants are not"

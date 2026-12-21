@@ -32,6 +32,8 @@ AWAY_WAIT = 600.0
 class MissingAsset(JobFailedPermanently):
     """The asset is not there any more: permanent, so not retried."""
 
+    expected = True
+
 
 class NoReadableCopy(Exception):
     """No copy of this asset could be read: one of the two below."""
@@ -46,6 +48,8 @@ class CopiesAway(NoReadableCopy, JobHeld):
 
 class CopiesGone(NoReadableCopy, JobFailedPermanently):
     """Every copy is gone from where Sift last saw it, its folder answering: no retry finds it."""
+
+    expected = True
 
 
 @dataclass(frozen=True, slots=True)

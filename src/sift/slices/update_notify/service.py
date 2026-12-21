@@ -87,6 +87,8 @@ class UpdateReport:
 
     last_checked: int
     dismissed: bool
+    last_check: str | None = None
+    """What the last check found, in the sentence the task's row says; None before any check."""
 
     def as_dict(self) -> dict[str, object]:
         return {
@@ -97,6 +99,7 @@ class UpdateReport:
             "release_page": self.release_page,
             "last_checked": self.last_checked,
             "dismissed": self.dismissed,
+            "last_check": self.last_check,
         }
 
 
@@ -116,6 +119,7 @@ class UpdateService:
         self._known: Release | None = None
         self._trouble: ProxyTrouble | None = None
         self._last_checked: int = 0
+        self._said: str | None = None
         self._lock = asyncio.Lock()
 
     async def report(self) -> UpdateReport:
@@ -128,11 +132,8 @@ class UpdateService:
         async with self._lock:
             found = await self._refresh()
             report = await self._describe()
-        if found is None:
-            return self._trouble.after(UNREAD) if self._trouble is not None else f"{UNREAD}."
-        if report.update_available:
-            return f"Sift {report.latest_version} is available."
-        return "Sift is up to date."
+            self._said = self._found_words(found, report)
+            return self._said
 
     async def dismiss(self, viewer: Viewer, version_seen: str) -> None:
         """Stop showing the banner for one specific version; the next release brings it back."""
@@ -154,6 +155,14 @@ class UpdateService:
             announce_now(EVERY_ADMIN, About.SETTINGS)
         return release
 
+    def _found_words(self, found: Release | None, report: UpdateReport) -> str:
+        """The one sentence for what a check found: the task's row and the Updates pane both say it."""
+        if found is None:
+            return self._trouble.after(UNREAD) if self._trouble is not None else f"{UNREAD}."
+        if report.update_available:
+            return f"Sift {report.latest_version} is available."
+        return "Sift is up to date."
+
     async def _describe(self) -> UpdateReport:
         current = app_version()
         latest = self._known.version if self._known is not None else None
@@ -167,6 +176,7 @@ class UpdateService:
             release_page=self._known.page if self._known is not None and available else "",
             last_checked=self._last_checked,
             dismissed=dismissed,
+            last_check=self._said,
         )
 
 

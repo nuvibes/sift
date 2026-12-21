@@ -645,7 +645,7 @@ it('says WHICH username, WHAT field and which aliases, each in its own line', as
 });
 
 it('folds a long list past five, opens it in place, and says how many it was never told', async () => {
-	/* Seven named of nine: the line shows five, and "Show 4 more" opens the other two named in
+	/* Seven named of nine: the line shows five, and "Show 2 more" opens the other two named in
 	   place, leaving "and 2 more" for the ones the server counted and did not name. The press is
 	   a control, so it opens with its verb; the words left behind are a sentence and stay "and". */
 	const named = ['a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7'].map((name) => ({
@@ -663,9 +663,10 @@ it('folds a long list past five, opens it in place, and says how many it was nev
 	const folded = lines().find((one) => one.startsWith('9 usernames'));
 	expect(folded).toContain('a5 on Another Studio');
 	expect(folded).not.toContain('a6');
-	expect(folded).toContain('Show 4 more');
+	expect(folded).toContain('Show 2 more');
+	expect(folded).not.toContain('and 2 more');
 
-	press('Show 4 more');
+	press('Show 2 more');
 	await tick();
 	const opened = lines().find((one) => one.startsWith('9 usernames'));
 	expect(opened).toContain('a7 on Another Studio');

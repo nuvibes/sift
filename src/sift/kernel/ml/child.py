@@ -20,6 +20,7 @@ it: JSON rather than pickle, so nothing read can run code. Nothing here listens 
 
 from __future__ import annotations
 
+import codecs
 import contextlib
 import dataclasses
 import io
@@ -91,13 +92,26 @@ def relay_line(line: str, pid: int | None) -> None:
     said(event, child_pid=pid, **record)
 
 
+def text_of(raw: bytes) -> str:
+    """One line of the child's errors as text. A native library may write UTF-16 there: its
+    lines carry a NUL in every second byte, and the last one lands at the head of the next line."""
+    raw = raw.removesuffix(b"\n")
+    if raw.startswith(codecs.BOM_UTF16_LE):
+        return raw[2:].decode("utf-16-le", "backslashreplace")
+    if raw.startswith(b"\x00"):
+        raw = raw[1:]
+    if b"\x00" in raw:
+        return raw.decode("utf-16-le", "backslashreplace")
+    return raw.decode("utf-8", "backslashreplace")
+
+
 def relay(pipe: IO[bytes] | None, pid: int | None) -> None:
     """Every line of the child's errors relayed until it closes, which is when the child ends."""
     if pipe is None:
         return
     with contextlib.suppress(OSError, ValueError):
         for raw in iter(pipe.readline, b""):
-            line = raw.decode("utf-8", "replace").strip()
+            line = text_of(raw).strip()
             if line:
                 relay_line(line, pid)
 
@@ -752,30 +766,40 @@ def _one_shot(settings: Settings) -> tuple[str, ...]:
         *launch_prefix(Priority.BACKGROUND),
         *worker_command(DEVICES_FLAG, str(settings.data_dir), str(settings.cache_dir)),
     ]
-    try:
-        done = subprocess.run(  # noqa: S603 (a list, never a shell; our own interpreter)
+
+    def start(paused: int) -> subprocess.Popen[bytes]:
+        return subprocess.Popen(  # noqa: S603 (a list, never a shell; our own interpreter)
             argv,
             stdin=subprocess.DEVNULL,
-            capture_output=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
             env=worker_environment(),
-            timeout=DEVICES_TIMEOUT_SECONDS,
-            check=False,
-            creationflags=creation_flags(Priority.BACKGROUND),
+            creationflags=creation_flags(Priority.BACKGROUND) | paused,
         )
+
+    try:
+        # Held in a job like the long-running child, so it cannot outlive Sift either.
+        child = started_contained(start)
+    except OSError as error:
+        raise DeviceUnavailable(str(error)) from error
+    try:
+        out, err = child.communicate(timeout=DEVICES_TIMEOUT_SECONDS)
     except subprocess.TimeoutExpired:
+        child.kill()
+        child.communicate()
         raise DeviceUnavailable(
             f"it didn't answer within {DEVICES_TIMEOUT_SECONDS:.0f} seconds"
         ) from None
-    except OSError as error:
-        raise DeviceUnavailable(str(error)) from error
-    relay(io.BytesIO(done.stderr or b""), None)
+    finally:
+        let_go(child)
+    relay(io.BytesIO(err or b""), None)
     try:
-        answer = receive(io.BytesIO(done.stdout)) or {}
+        answer = receive(io.BytesIO(out)) or {}
     except ValueError:
         answer = {}
-    if done.returncode == 0 and "devices" in answer:
+    if child.returncode == 0 and "devices" in answer:
         return tuple(answer["devices"])
-    raise DeviceUnavailable(str(answer.get("error") or how_it_ended(done.returncode)))
+    raise DeviceUnavailable(str(answer.get("error") or how_it_ended(child.returncode)))
 
 
 class DeviceQuestion:

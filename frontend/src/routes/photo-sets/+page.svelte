@@ -8,7 +8,8 @@
 	import { goto } from '$app/navigation';
 	import EntityGrid from '$lib/components/entity/EntityGrid.svelte';
 	import WallControls from '$lib/components/entity/WallControls.svelte';
-	import { counted, picturesSized, sizeOf } from '$lib/entity/entity-counts';
+	import { counted } from '$lib/entity/entity-counts';
+	import { setCountSaid } from '$lib/entity/photo-set-count';
 	import { cardCells } from '$lib/components/entity/entity-counts';
 	import EntitySelectionBar from '$lib/components/entity/EntitySelectionBar.svelte';
 	import Pager from '$lib/components/common/Pager.svelte';
@@ -54,7 +55,7 @@
 		Partial<
 			Pick<
 				components['schemas']['PhotoSetSummary'],
-				'counts' | 'cover_at_ms' | 'cover_frame' | 'art'
+				'counts' | 'cover_at_ms' | 'cover_frame' | 'art' | 'filling' | 'size_bytes'
 			>
 		>;
 
@@ -407,7 +408,7 @@
 				coverAtMs={set.cover_at_ms}
 				coverFrame={set.cover_frame}
 				art={set.art}
-				detail={picturesSized(set.item_count, sizeOf(set))}
+				detail={setCountSaid(set)}
 				shared={set.shared}
 				restricted={set.restricted}
 				hidden={set.vault}

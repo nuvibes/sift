@@ -29,10 +29,8 @@ export const COPY = {
 		},
 		link: 'Open'
 	},
-	/** The fold the folders wait behind, so the pane reads as its own rows first: how many, as
-	 *  every fold on a pane says ("Show all 26 Sites"). */
-	fold: (n: number) =>
-		n === 1 ? 'Show the library folder' : `Show all ${counted(n)} library folders`,
+	/** What Show N more counts under the folders. */
+	noun: 'library folders',
 	edit: 'Edit',
 	/** The Edit button's accessible name: one per folder, so a screen reader can tell them apart. */
 	editNamed: (folder: string) => `Edit ${folder}`

@@ -30,7 +30,8 @@ const AVAILABLE: UpdateState = {
 	notes: 'Faster thumbnails.',
 	release_page: 'https://releases.example/sift/tag/v1.5.0',
 	last_checked: 1_700_000_000,
-	dismissed: false
+	dismissed: false,
+	last_check: 'Sift 1.5.0 is available.'
 };
 
 const NOTHING_KNOWN: UpdateState = {
@@ -40,7 +41,8 @@ const NOTHING_KNOWN: UpdateState = {
 	notes: '',
 	release_page: '',
 	last_checked: 0,
-	dismissed: false
+	dismissed: false,
+	last_check: null
 };
 
 beforeEach(() => {

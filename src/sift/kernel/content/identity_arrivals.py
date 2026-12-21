@@ -149,7 +149,7 @@ class Arrivals(StoreCore):
                 member_path=member_path,
             )
             # In the same transaction, so a screen is never told about a file that then rolls back.
-            await announce_arrival(connection)
+            announce_arrival()
 
         log.info(
             "content.ingested",

@@ -228,6 +228,24 @@ _DIFFERENCES = (
 #: Which index a viewer holds, if any.
 SLOT_OF = "SELECT slot FROM viewer_word_slots WHERE user_id = ?"
 
+
+def _stands_on() -> str:
+    held = " ".join(
+        _of("WHEN <<N>> THEN (SELECT d.block FROM <<T>>_data d WHERE d.id = 10)", slot)
+        for slot in _EVERY_SLOT
+    )
+    return (
+        "SELECT s.permitted, s.concealed,"  # noqa: S608
+        " CASE (SELECT w.slot FROM viewer_word_slots w WHERE w.user_id = s.user_id) "
+        + held
+        + " END AS written FROM viewer_stats s WHERE s.user_id = ?"
+    )
+
+
+#: A viewer's counts and the structure record of their own index, which only a write to that
+#: index moves; NULL where they hold none.
+STANDS_ON = _stands_on()
+
 _SHORT_TERMS = (
     " AND NOT EXISTS (SELECT 1 FROM json_each(:text_contains) trm WHERE "  # noqa: S608
     + " AND ".join(f"w.{column} NOT LIKE '%' || trm.value || '%' ESCAPE '\\'" for column in COLUMNS)

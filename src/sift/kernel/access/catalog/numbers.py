@@ -10,8 +10,7 @@ from typing import Literal
 
 from sift.kernel.access.catalog.made import Made, _clean_username
 from sift.kernel.access.catalog.usernames import _SET_USERNAME_NUMBER, _seed_username_on
-from sift.kernel.audience import EVERY_ADMIN
-from sift.kernel.changes import About, telling
+from sift.kernel.changes import About, telling, whoever_sees
 from sift.kernel.db import Connection, Database, point_read
 from sift.kernel.ledger import Actor as LedgerActor
 from sift.kernel.ledger import Object as LedgerObject
@@ -224,7 +223,7 @@ async def set_username_number(
     Filling a blank is the default and replacing must be asked for; a number another username on
     the Site holds is refused and named. History keeps the old number where a person typed it.
     """
-    async with telling(db, EVERY_ADMIN, About.LIBRARY) as connection:
+    async with telling(db, whoever_sees("username", username_id), About.LIBRARY) as connection:
         row = await (await connection.execute(_NUMBER_OF_USERNAME, (username_id,))).fetchone()
         if row is None:  # pragma: no cover (the route resolved the username a line ago)
             return NumberTyped("missing")

@@ -10,7 +10,7 @@ from dataclasses import dataclass
 
 from sift.kernel import chromaprint
 from sift.kernel.audience import EVERY_ADMIN
-from sift.kernel.changes import About, announce, telling, who_may_see_a_file
+from sift.kernel.changes import About, announce, telling, who_may_see_these_files
 from sift.kernel.content import Lack
 from sift.kernel.content.identity import songs_of
 from sift.kernel.content.identity_fields import songs_and_lengths
@@ -113,8 +113,8 @@ SELECT algorithm, tool, duration_ms, offset_ms, fingerprint
 """
 
 # Two statements so each side uses its own index.
-_DROP_PAIRS_A = "DELETE FROM music_pairs WHERE a_id = ?"
-_DROP_PAIRS_B = "DELETE FROM music_pairs WHERE b_id = ?"
+_DROP_PAIRS_A = "DELETE FROM music_pairs WHERE a_id = ? RETURNING b_id"
+_DROP_PAIRS_B = "DELETE FROM music_pairs WHERE b_id = ? RETURNING a_id"
 
 _ADD_PAIR = """
 INSERT INTO music_pairs (a_id, b_id, ber, offset_s, windows, matching, computed_at)
@@ -349,8 +349,11 @@ class MusicStore:
                 raise ValueError("a file's pairs are the pairs it is in")
         async with self._db.write() as connection:
             before = connection.total_changes
-            await connection.execute(_DROP_PAIRS_A, (asset_id,))
-            await connection.execute(_DROP_PAIRS_B, (asset_id,))
+            # Every file whose strip moves: this one, the ones it was paired with and now is.
+            files = {asset_id, *(one.a_id for one in pairs), *(one.b_id for one in pairs)}
+            for dropping in (_DROP_PAIRS_A, _DROP_PAIRS_B):
+                was = await connection.execute_fetchall(dropping, (asset_id,))
+                files.update(str(row[0]) for row in was)
             for one in pairs:
                 await connection.execute(
                     _ADD_PAIR,
@@ -365,7 +368,8 @@ class MusicStore:
                     ),
                 )
             if connection.total_changes != before:
-                announce(await who_may_see_a_file(connection), About.SAME_MUSIC)
+                seen = await who_may_see_these_files(connection, sorted(files))
+                announce(seen, About.SAME_MUSIC)
 
     async def settle(self, asset_id: str) -> None:
         """Mark this file's pairing done; the last write of the run."""

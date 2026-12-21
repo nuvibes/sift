@@ -120,7 +120,7 @@ def test_a_pack_made_by_a_different_model_is_refused_and_says_why() -> None:
     message = str(failure.value)
     assert "some-other-model" in message
     assert RECOGNISER in message
-    assert "can't be compared" in message
+    assert "so nothing was added" in message
 
 
 def test_something_that_is_not_a_pack_is_refused() -> None:
@@ -948,7 +948,7 @@ async def test_pictures_this_machine_cannot_read_cost_that_person_their_faces_an
 async def test_a_pack_from_the_other_model_is_still_refused_from_a_file(
     service: FaceService,
 ) -> None:
-    with pytest.raises(PackError, match="can't be compared"):
+    with pytest.raises(PackError, match="so nothing was added"):
         await service.import_pack(a_pack(recognizer="some-other-model"))
 
 

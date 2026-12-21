@@ -236,6 +236,15 @@ async def oshash_file(path: Path) -> str | None:
         return await lanes.read(path, lambda: _read_both_ends(path))
 
 
+async def whole_digest_of(path: Path, expected_size: int) -> str:
+    """Every byte of a file Sift already knows, read in its storage's lane; raises
+    `FileStillChanging` where it is no longer `expected_size` bytes or moves under the read."""
+    with timing_hook("content.whole_digest", file_size=expected_size):
+        return await lanes.read_moving(
+            path, lambda moved: _digest_settled(path, expected_size, moved)
+        )
+
+
 def fingerprint(text: str) -> str:
     """A short, stable tag naming a derivative's settings in Sift's cache; not an identity."""
     return blake3(text.encode("utf-8")).hexdigest()[:8]

@@ -1,5 +1,12 @@
 <script lang="ts">
-	import { Button, Empty, SectionHeading, Skeleton, Switch } from '$lib/components/common';
+	import {
+		Button,
+		ConfirmDialog,
+		Empty,
+		SectionHeading,
+		Skeleton,
+		Switch
+	} from '$lib/components/common';
 	import { bridge, type UpdateOutcome } from '$lib/bridge';
 	import Scroller from '$lib/components/common/Scroller.svelte';
 	/* The Updates section: what you are running, what exists, what changed in it, and the button
@@ -157,9 +164,10 @@
 	/* The computer running Sift, where this window cannot install and the Sift app there answers
 	 * through the server (`server-shell.ts`). */
 	let desk = $state<ServerDesktop | null>(null);
-	let installingThere = $state<'checking' | 'confirm-there' | null>(null);
+	let installingThere = $state<'checking' | 'updating' | null>(null);
+	let askingThere = $state(false);
 
-	/** Half an hour: somebody has to walk to that computer and finish the installer. */
+	/** Half an hour: the install, then the first start after it, which checks a large library. */
 	const INSTALL_WAIT_MS = 30 * 60_000;
 
 	async function installThere() {
@@ -178,7 +186,7 @@
 			toasts.show(said, { tone: 'error' });
 			return;
 		}
-		installingThere = 'confirm-there';
+		installingThere = 'updating';
 		const back = await followSwitch(before, {
 			limitMs: INSTALL_WAIT_MS,
 			arrive: () => location.reload()
@@ -269,8 +277,10 @@
 			<p class="available">{COPY.availableHere(current.latest_version ?? '')}</p>
 		{:else if current.update_available}
 			<p class="available">{COPY.available(current.latest_version ?? '')}</p>
-		{:else if current.latest_version}
-			<p class="quiet">{COPY.newest}</p>
+		{:else if current.last_check}
+			<!-- What the last check found, in the server's own sentence: a check that could not read the
+			     feed never reads as one that found nothing newer. -->
+			<p class="quiet">{current.last_check}</p>
 		{:else if !lastChecked}
 			<!-- Not an error. Sift works with no outbound network at all, and a check that could not
 			     happen is an ordinary thing rather than something to alarm anybody about. Drawn only
@@ -361,16 +371,24 @@
 				<Button
 					tone="primary"
 					icon="download"
-					onclick={() => void installThere()}
+					onclick={() => (askingThere = true)}
 					disabled={installingThere !== null}
 				>
 					{installingThere === 'checking'
 						? COPY.there.checking
 						: COPY.there.action(current.latest_version ?? '', desk.machine)}
 				</Button>
-				{#if installingThere === 'confirm-there'}
-					<p role="status">{COPY.there.agreeThere(desk.machine)}</p>
+				{#if installingThere === 'updating'}
+					<p role="status">{COPY.there.updating(desk.machine)}</p>
 				{/if}
+				<ConfirmDialog
+					bind:open={askingThere}
+					title={COPY.there.confirm.title(current.latest_version ?? '', desk.machine)}
+					consequence={COPY.there.confirm.consequence(desk.machine)}
+					confirmLabel={COPY.there.confirm.confirm}
+					destructive={false}
+					onconfirm={() => void installThere()}
+				/>
 			{:else}
 				<p>{COPY.elsewhereInstall}</p>
 			{/if}

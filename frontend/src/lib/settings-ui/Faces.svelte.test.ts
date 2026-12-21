@@ -46,6 +46,15 @@ vi.mock('$lib/people/fingerprint-offers', () => ({
 	makePersonFromFingerprints: mocks.makePersonFromFingerprints
 }));
 
+/* No subscriptions here: the section has its own test file. */
+vi.mock('$lib/people/fingerprint-subscriptions', () => ({
+	subscriptions: vi.fn(async () => []),
+	subscribe: vi.fn(),
+	pauseSubscription: vi.fn(),
+	checkSubscription: vi.fn(),
+	unsubscribe: vi.fn()
+}));
+
 /* The library's name, which the exported file is named after; every other read goes through. */
 vi.mock('$lib/api/client', async (importOriginal) => {
 	const actual = await importOriginal<typeof import('$lib/api/client')>();
@@ -412,7 +421,6 @@ it('names the People the starters count, each opening that person, folded under 
 		expect(found).not.toBeNull();
 		return found!;
 	});
-	expect(fold.textContent).toContain('Show all 2 people');
 	const links = [...fold.querySelectorAll('a')].map((one) => [
 		one.textContent,
 		one.getAttribute('href')
@@ -1173,19 +1181,22 @@ describe('the people Sift can recognize, when there are many', () => {
 	const names = () =>
 		[...host.querySelectorAll(`${KNOWN} .row.columned a.who`)].map((one) => one.textContent);
 
-	it('draws one page of them, with a pager through the rest', async () => {
+	it('draws a first five, five more a press, reading the next page when a step needs it', async () => {
+		// The mock answers the page asked for out of everyone named here.
 		mocks.knownPeople.mockResolvedValue({ items: many(120), total: 120 });
 		await draw(true, {});
 
-		expect(names()).toHaveLength(50);
+		await vi.waitFor(() => expect(names()).toHaveLength(5));
 		expect(names()[0]).toBe('Person 0000');
-		const next = host.querySelector<HTMLButtonElement>('[aria-label="Next page"]');
-		expect(next, 'no pager was drawn under the list').not.toBeNull();
-
-		next?.click();
-
-		await vi.waitFor(() => expect(names()[0]).toBe('Person 0050'));
-		expect(names()).toHaveLength(50);
+		const more = () =>
+			[...host.querySelectorAll<HTMLButtonElement>('button')].find(
+				(one) => one.textContent?.trim() === 'Show 5 more'
+			);
+		for (let step = 1; step <= 10; step += 1) {
+			more()!.click();
+			await vi.waitFor(() => expect(names()).toHaveLength(5 + step * 5));
+		}
+		expect(names()[54]).toBe('Person 0054');
 		// Each page is asked of the server; the whole list is never.
 		const pages = mocks.knownPeople.mock.calls.map((call) => call[2]);
 		expect(pages).toContainEqual({ limit: 50, offset: 50 });
@@ -1216,7 +1227,7 @@ describe('the people Sift can recognize, when there are many', () => {
 });
 
 describe('the list of who Sift can recognize', () => {
-	it('is folded under its count when long, with its search box inside, and drawn open when short', async () => {
+	it('draws its search box and a first five, never folding the list away', async () => {
 		const people = (count: number) =>
 			Array.from({ length: count }, (_, n) => ({
 				id: `p${n}`,
@@ -1228,33 +1239,12 @@ describe('the list of who Sift can recognize', () => {
 		await draw(true, {});
 		await vi.waitFor(() => {
 			flushSync();
-			const summaries = [
-				...(host
-					.querySelector('[id="faces.people"]')
-					?.closest('section')
-					?.querySelectorAll('summary') ?? [])
-			].map((one) => one.textContent?.trim());
-			expect(summaries).toContain('Show all 12 people');
+			expect(host.textContent).toContain('Person 4');
 		});
 		const group = host.querySelector('[id="faces.people"]')!.closest('section')!;
-		const fold = [...group.querySelectorAll('details')].find((one) =>
-			one.querySelector(':scope > summary')?.textContent?.includes('Show all')
-		)!;
-		expect(fold.hasAttribute('open')).toBe(false);
-		expect(fold.querySelector('input')).not.toBeNull();
-
-		unmount(drawn as Record<string, unknown>);
-		drawn = null;
-		host.replaceChildren();
-		mocks.knownPeople.mockResolvedValue({ items: people(4), total: 4 });
-		await draw(true, {});
-		await vi.waitFor(() => {
-			flushSync();
-			expect(host.textContent).toContain('Person 3');
-		});
-		const short = host.querySelector('[id="faces.people"]')!.closest('section')!;
-		expect([...short.querySelectorAll('summary')].map((one) => one.textContent)).not.toContain(
-			'Show all 4 people'
-		);
+		expect(group.querySelector('input')).not.toBeNull();
+		expect(host.textContent).not.toContain('Person 5');
+		expect(group.textContent).toContain('5 of 12 people');
+		expect(group.textContent).not.toContain('Show all');
 	});
 });

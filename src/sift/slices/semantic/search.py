@@ -7,11 +7,11 @@ from collections import OrderedDict
 from collections.abc import Sequence
 
 from sift.kernel.access import Viewer
-from sift.kernel.changes import About, mark_of
+from sift.kernel.changes import About, mark_for, mark_of
 from sift.kernel.log import get_logger
 from sift.kernel.memo import MarkedMemo
 from sift.slices.semantic.service import SemanticService
-from sift.slices.semantic.store import index_writes
+from sift.slices.semantic.store import index_writes, index_writes_for
 
 log = get_logger(__name__)
 
@@ -28,10 +28,15 @@ def _settled() -> str | None:
     return mark_of((About.SETTINGS,))
 
 
-def _index_mark() -> str | None:
-    """What a ranking rests on: Settings and the index's own writes, never another's change."""
+def _index_mark(asker: Viewer) -> str | None:
+    """What a ranking rests on: Settings and the index's writes. For anybody but an admin, only
+    the writes to files they are shown, and their own mark: never another's change."""
     settled = _settled()
-    return None if settled is None else f"{settled}:{index_writes()}"
+    if settled is None:
+        return None
+    if asker.is_admin:
+        return f"{settled}:{index_writes()}"
+    return f"{settled}:{index_writes_for(asker.id)}:{mark_for(asker.id, admin=False)}"
 
 
 class _NothingToRankBy(Exception):
@@ -66,7 +71,9 @@ class SemanticSearch:
                 return await self._rank(text, limit, None, None)
             scope = (asker.role, asker.show_hidden, asker.cache_stamp)
             return await kept.ranked.get(
-                (text, limit, scope), _index_mark(), lambda: self._rank(text, limit, kept, asker)
+                (text, limit, scope),
+                _index_mark(asker),
+                lambda: self._rank(text, limit, kept, asker),
             )
         except _NothingToRankBy:
             return None

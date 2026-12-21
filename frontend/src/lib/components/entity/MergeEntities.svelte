@@ -10,9 +10,12 @@
 		Button,
 		ChoiceCard,
 		ChoiceGroup,
+		FirstFew,
+		FirstFewEach,
 		Modal,
 		NarrowBox,
-		Problem
+		Problem,
+		ShowMore
 	} from '$lib/components/common';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import {
@@ -161,7 +164,8 @@
 			weighed = null;
 			keeping = '';
 			keeperPressed = false;
-			unfolded = {};
+			lineSteps.fewer();
+			nameSteps = new FirstFewEach();
 			subjects = [];
 			void readPicks([...picked]);
 		});
@@ -259,9 +263,6 @@
 			});
 	});
 
-	/** How many names a line shows before it folds the rest behind "and N more". */
-	const FOLD_AT = 5;
-
 	/** One line of what would happen; `beyond` counts what the server did not name. */
 	interface Line {
 		id: string;
@@ -271,7 +272,9 @@
 	}
 
 	/** Which folded lines have been opened in place. Forgotten on every opening. */
-	let unfolded = $state<Record<string, boolean>>({});
+	/* A line's names, and the lines themselves, a first few at a time, so the promises and the
+	   button stay in view; forgotten with the pick. */
+	let nameSteps = $state.raw(new FirstFewEach());
 
 	/** The confirmed faces that move, with whose they were. */
 	function facesLines(w: Weighed): Line[] {
@@ -387,11 +390,8 @@
 		return lines;
 	});
 
-	/* The lines fold past six, so the promises and button stay in view. */
-	const shownLines = $derived(
-		moving.length > FOLD_AT + 1 && !unfolded['lines'] ? moving.slice(0, FOLD_AT + 1) : moving
-	);
-	const linesHidden = $derived(moving.length - shownLines.length);
+	const lineSteps = new FirstFew(() => moving.length);
+	const shownLines = $derived(lineSteps.of(moving));
 
 	/** The lines with no number, always drawn: they make the press safe. */
 	const promises = $derived.by(() => {
@@ -573,28 +573,21 @@ merge runs. -->
 			{:else if weighed !== null}
 				<ul class="lines">
 					{#each shownLines as line (line.id)}
-						{@const open = unfolded[line.id] === true}
 						{@const names = line.names ?? []}
-						{@const shown = open ? names : names.slice(0, FOLD_AT)}
+						{@const steps = nameSteps.of(line.id, () => names.length)}
+						{@const shown = names.slice(0, steps.shown)}
 						{@const beyond = line.beyond ?? 0}
 						<li>
 							{line.text}{#if shown.length > 0}: {shown.join(', ')}{/if}
-							{#if !open && names.length > FOLD_AT}
-								<Button tone="link" onclick={() => (unfolded = { ...unfolded, [line.id]: true })}>
-									Show {counted(names.length - FOLD_AT + beyond)} more
-								</Button>
-							{:else if beyond > 0}
+							{#if beyond > 0 && shown.length === names.length}
 								and {counted(beyond)} more
 							{/if}
+							<ShowMore of={steps} noun="named" />
 						</li>
 					{/each}
-					{#if linesHidden > 0}
-						<li>
-							<Button tone="link" onclick={() => (unfolded = { ...unfolded, lines: true })}>
-								Show {counted(linesHidden)} more
-							</Button>
-						</li>
-					{/if}
+				</ul>
+				<ShowMore of={lineSteps} />
+				<ul class="lines">
 					{#each promises as line (line)}
 						<li class="quiet">{line}</li>
 					{/each}

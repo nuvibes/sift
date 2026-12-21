@@ -6,6 +6,7 @@
 	import SettingGroup from './SettingGroup.svelte';
 	import SettingsList, { type SettingBlock } from './SettingsList.svelte';
 	import ApplicationLog from './ApplicationLog.svelte';
+	import Recorder from './Recorder.svelte';
 	import { SettingsPanel } from './panel.svelte';
 	import { COPY } from './Logs.search';
 
@@ -28,6 +29,9 @@
 		tellShell(panel.value('logs.detail'), panel.value('logs.hide_personal'));
 	});
 </script>
+
+<!-- First, because this tab is where somebody comes when something is slow. -->
+<Recorder />
 
 <!-- One group carrying its rows: the heading and its sentence over the settings they introduce. -->
 <SettingGroup id="activity.log" heading={COPY.heading} help={COPY.help}>

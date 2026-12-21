@@ -20,6 +20,7 @@ from urllib.parse import urlsplit
 import aiohttp
 import pytest
 
+from sift.kernel import public_net
 from sift.kernel.content import ContentStore, LibraryStore
 from sift.kernel.db import Database
 from sift.kernel.jobs import JobFailedPermanently
@@ -129,7 +130,7 @@ def asked(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[str]]:
 
     monkeypatch.setattr(socket, "getaddrinfo", getaddrinfo)
     # The stand-in Site is on loopback, which the address rule refuses; here it counts as public.
-    for module in (url_guard, net):
+    for module in (url_guard, net, public_net):
         rule = module.address_is_public
         monkeypatch.setattr(
             module,

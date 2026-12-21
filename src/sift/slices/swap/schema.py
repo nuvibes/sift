@@ -11,12 +11,13 @@ from __future__ import annotations
 from sift.kernel.db import Connection, register_schema_initializer
 from sift.kernel.log import get_logger
 from sift.kernel.migrations import column_exists
+from sift.slices.swap.requests import CREATE_REQUEST_FILES, CREATE_REQUESTS, REQUEST_INDEXES
 from sift.slices.swap.undo_plan import CREATE_UNDO_MADE, CREATE_UNDOING
 
 log = get_logger(__name__)
 
 COMPONENT = "swap"
-VERSION = 12
+VERSION = 13
 
 # `CHECK (id = 1)`: one install, one device id.
 _CREATE_DEVICE = """
@@ -200,6 +201,8 @@ async def initialize(connection: Connection, on_disk: int) -> None:
     if on_disk < 5 and not await column_exists(connection, "swap_manifests", "version"):
         await connection.execute(_ADD_VERSION)
     await _receipts_and_landings(connection, on_disk)
+    if on_disk < 13:
+        await _requests(connection)
 
 
 async def _receipts_and_landings(connection: Connection, on_disk: int) -> None:
@@ -223,6 +226,14 @@ async def _receipts_and_landings(connection: Connection, on_disk: int) -> None:
     if on_disk < 12:
         await connection.execute(CREATE_UNDOING)
         await connection.execute(CREATE_UNDO_MADE)
+
+
+async def _requests(connection: Connection) -> None:
+    """Version 13: a guest's requests for a swap and the files each names."""
+    await connection.execute(CREATE_REQUESTS)
+    await connection.execute(CREATE_REQUEST_FILES)
+    for statement in REQUEST_INDEXES:
+        await connection.execute(statement)
 
 
 async def _key_landed_as_by_device(connection: Connection) -> None:
@@ -257,4 +268,5 @@ async def _add_folder_id(connection: Connection, on_disk: int) -> None:
         log.info("swap.folders_known", swaps=int(found[0]["n"]))
 
 
+# `users` is named in a request's foreign key without a dependency, as in `user_state`.
 register_schema_initializer(COMPONENT, VERSION, initialize, depends_on=["content"], baseline=1)

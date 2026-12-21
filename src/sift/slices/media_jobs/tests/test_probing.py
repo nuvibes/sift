@@ -39,6 +39,7 @@ from sift.kernel.jobs.switchboard import JobSwitchedOff
 from sift.kernel.jobs.tuning import BACKGROUND_PRIORITY, DEFAULT_PRIORITY, WAITED_ON_PRIORITY
 from sift.kernel.jobs.worker_pool import registered_families, registered_handlers
 from sift.kernel.media import Source
+from sift.kernel.ml.steps import WORKER_MODULE
 from sift.slices.importing.service import ImportPolicy
 from sift.slices.importing.store import RootPreferences
 from sift.slices.media_jobs import (
@@ -926,7 +927,9 @@ async def test_a_videos_probe_asks_ffprobe_once_and_the_gate_reads_its_answer(
 
     class Counted(real):  # type: ignore[misc,valid-type]
         def __init__(self, args: Any, *rest: Any, **options: Any) -> None:
-            launched.append(Path(str(args[0])).stem)
+            # The preparation pool's worker starts once a process, for whichever test asks first.
+            if WORKER_MODULE not in args:
+                launched.append(Path(str(args[0])).stem)
             super().__init__(args, *rest, **options)
 
     monkeypatch.setattr(subprocess, "Popen", Counted)

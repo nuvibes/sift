@@ -244,6 +244,11 @@ export const LIVE_MATRIX: MatrixRow[] = [
 		why: 'a blank form'
 	},
 	{
+		screen: 'routes/popout/+page.svelte',
+		file: 'lib/components/player/PopoutWindow.svelte',
+		shows: ['record']
+	},
+	{
 		screen: 'routes/recent/+page.svelte',
 		file: 'routes/recent/+page.svelte',
 		via: ['lib/components/AssetGrid.svelte', 'lib/components/wall-catch-up.svelte.ts'],
@@ -312,6 +317,13 @@ export const LIVE_MATRIX: MatrixRow[] = [
 		screen: 'routes/swap/+page.svelte',
 		file: 'routes/swap/+page.svelte',
 		via: ['lib/components/swap/SwapAgainList.svelte'],
+		shows: ['jobs', 'settings']
+	},
+	{
+		/* A request's swap moves with the jobs; a new request or an answer rings messages too. */
+		screen: 'routes/swap/requests/+page.svelte',
+		file: 'routes/swap/requests/+page.svelte',
+		via: ['lib/components/swap/SwapTunnelChooser.svelte'],
 		shows: ['jobs', 'settings']
 	},
 	{

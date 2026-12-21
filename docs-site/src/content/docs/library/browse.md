@@ -150,4 +150,6 @@ A video plays on the file page. Point at any control to see its name, or why it'
 
 The mini player keeps a video playing in a corner while you browse, search or open another screen. Drag it by its top edge, and resize it from its edges. The audio player keeps only the sound playing, in a bar at the foot of the page. **Back to full size** returns either one to the file page, and **Close** stops it.
 
+In the Sift app, **Keep on top** moves the mini player into a window of its own that stays above your other windows. You can watch while you work in another program. Next and Back still follow the list you opened it from. Close that window and the file comes back to the corner where it had got to.
+
 [Settings > Playback > Remember where you left off](/settings/playback#playback.resume_enabled) decides whether a video you open again starts where you stopped.

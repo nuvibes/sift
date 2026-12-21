@@ -10,6 +10,8 @@ export const COPY = {
 	lede: 'Free disk space, and bring old thumbnails and previews up to date.',
 	/* Where the duplicate settings filed under this pane are drawn: Organize's Near duplicates card. */
 	duplicatesScreen: 'Near duplicates',
+	/* Removing extra copies is drawn on Organize's Exact duplicates card. */
+	copiesScreen: 'Exact duplicates',
 	/** The first group: the acts that delete nothing, apart from Cleanup below. */
 	upkeep: { name: 'Database, thumbnails and previews' },
 	cleanup: {
@@ -22,7 +24,9 @@ export const COPY = {
 		action: 'Count now',
 		counting: 'Counting',
 		never: 'Not counted yet',
-		counted: (when: string) => `Counted ${when}`
+		counted: (when: string) => `Counted ${when}`,
+		/** Beside a greyed Delete: the figure, and why it cannot be deleted from yet. */
+		old: (said: string, when: string) => `${said}, as counted ${when}. Count again to delete.`
 	},
 	cannotCheck: "Couldn't check for leftover files. Refresh the page to try again.",
 	nothing: 'Nothing to delete.',

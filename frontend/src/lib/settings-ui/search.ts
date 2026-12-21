@@ -22,6 +22,7 @@ import { SEARCHABLE as general } from './General.search';
 import { SEARCHABLE as ledger } from './Ledger.search';
 import { SEARCHABLE as linksOpenIn } from './LinksOpenIn.search';
 import { SEARCHABLE as logs } from './Logs.search';
+import { SEARCHABLE as recorder } from './Recorder.search';
 import { SEARCHABLE as maintenance } from './Maintenance.search';
 import { SEARCHABLE as namingTemplate } from './NamingTemplate.search';
 import { SEARCHABLE as networkSharing } from './NetworkSharing.search';
@@ -147,6 +148,7 @@ export const DECLARED: Searchable[] = [
 	...ledger,
 	...linksOpenIn,
 	...logs,
+	...recorder,
 	...maintenance,
 	...namingTemplate,
 	...networkSharing,

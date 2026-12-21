@@ -111,7 +111,10 @@ describe('the preload', () => {
 			'openLibrary',
 			'addLibrary',
 			'forgetLibrary',
-			'setTitleBar'
+			'setTitleBar',
+			/* The player in a window of its own, kept on top, and closing it. */
+			'openPopout',
+			'closePopout'
 		]);
 		/* And each is a function, not a key left behind by a rename that a page would call and throw. */
 		for (const [name, verb] of Object.entries(exposed.sift as object)) {
@@ -146,7 +149,9 @@ describe('the preload', () => {
 			'keepRunningWhenClosed',
 			'keepRunning',
 			'setTitleBar',
-			'windowStage'
+			'windowStage',
+			'openPopout',
+			'closePopout'
 		]);
 	});
 
@@ -252,6 +257,8 @@ describe('what each verb sends across', () => {
 		/* An id crosses; anything else is the empty id, which the shell refuses. */
 		['showFile', channels.SHOW_FILE, ['01HX0000000000000000000007']],
 		['showFile', channels.SHOW_FILE, [{ path: 'C:\\x' }], ['']],
+		['openPopout', channels.OPEN_POPOUT, [{ asset: '01HX0000000000000000000007', at: 1 }]],
+		['closePopout', channels.CLOSE_POPOUT, []],
 		['storage', channels.GET_STORAGE, []],
 		['moveStorage', channels.MOVE_STORAGE, []],
 		['forgetMode', channels.FORGET_MODE, []],

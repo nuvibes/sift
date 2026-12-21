@@ -215,7 +215,10 @@
 								{/each}
 							</ul>
 							{#if rows.length > PER_SECTION}
-								<Button tone="quiet" onclick={() => seeAll(section)}>Show all</Button>
+								<!-- A way to another screen, so its words say which. -->
+								<Button tone="quiet" onclick={() => seeAll(section)}>
+									Open in {section.field === 'in' ? 'Browse' : section.label}
+								</Button>
 							{/if}
 						</div>
 					{/if}
@@ -240,7 +243,7 @@
 								{/each}
 							</div>
 						</Scroller>
-						<Button tone="quiet" onclick={allFavourites}>Show all</Button>
+						<Button tone="quiet" onclick={allFavourites}>Open in Browse</Button>
 					</div>
 				{/if}
 			</section>

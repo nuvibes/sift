@@ -17,6 +17,8 @@ from sift.kernel.tidy import (
     Leftovers,
     Resources,
     build_all,
+    current,
+    is_stale,
     job_of,
     remember_survey,
     survey_all,
@@ -66,6 +68,7 @@ def _view(leftovers: Leftovers, *, running: bool) -> LeftoversView:
         count=leftovers.count,
         frees_bytes=leftovers.frees_bytes,
         surveyed_at=leftovers.surveyed_at,
+        stale=is_stale(leftovers),
         places=[LeftoverPlaceView(name=one.name, count=one.count) for one in leftovers.places],
         running=running,
         job=job_of(leftovers.name),
@@ -113,6 +116,11 @@ async def run(
     chosen = next((tidying for tidying in build_all(resources) if tidying.name == name), None)
     if chosen is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "There's nothing of that name to tidy.")
+    if is_stale(await current(resources, chosen)):
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "That count is too old to delete from. Press Count now, then try again.",
+        )
     job = job_of(name)
     removed = 0
     if job is not None:

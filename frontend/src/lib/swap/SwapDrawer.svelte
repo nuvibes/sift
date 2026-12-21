@@ -26,7 +26,16 @@
 	 * page to do the other half.
 	 */
 	import { goto } from '$app/navigation';
-	import { Button, Chip, ChipRow, Drawer, SectionHeading, Tabs } from '$lib/components/common';
+	import {
+		Button,
+		Chip,
+		ChipRow,
+		Drawer,
+		FirstFewEach,
+		SectionHeading,
+		ShowMore,
+		Tabs
+	} from '$lib/components/common';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import EntityPreview, { entityPicture } from '$lib/components/EntityPreview.svelte';
 	import JoinSwap from '$lib/components/swap/JoinSwap.svelte';
@@ -37,8 +46,6 @@
 	import { reloadOnLibraryChange } from '$lib/library/changes.svelte';
 	import { askNames, nameNow } from '$lib/entity/names-now.svelte';
 	import { untrack } from 'svelte';
-	import { counted } from '$lib/entity/entity-counts';
-	import { SHOWN_FOLDED, SHOWN_STEP } from './held-from';
 	import { swapMode, type SwapKind } from './mode.svelte';
 	import { keepExchangePicks } from './exchange';
 
@@ -97,21 +104,15 @@
 		return nameNow(kind, pick.id) ?? pick.name;
 	}
 
-	/* A long group shows its first chips and brings out the rest a batch a press, so Start stays
-	   in reach however much is picked. */
-	let extra = $state<Record<string, number>>({});
+	/* A long group shows its first few chips and the next few a press, so Start stays in reach
+	   however much is picked. */
+	const chipSteps = new FirstFewEach();
 
 	const groups = $derived(
 		KINDS.map((one) => {
 			const picks = swapMode.picks.filter((pick) => pick.kind === one.kind);
-			const shown = picks.slice(0, SHOWN_FOLDED + (extra[one.kind] ?? 0));
-			return {
-				...one,
-				picks,
-				shown,
-				more: Math.min(SHOWN_STEP, picks.length - shown.length),
-				unfolded: shown.length > SHOWN_FOLDED
-			};
+			const steps = chipSteps.of(one.kind, () => picks.length);
+			return { ...one, picks, steps, shown: picks.slice(0, steps.shown) };
 		}).filter((one) => one.picks.length > 0)
 	);
 
@@ -219,27 +220,7 @@
 								{/if}
 							{/each}
 						</ChipRow>
-						{#if group.more > 0 || group.unfolded}
-							<div class="fold">
-								{#if group.more > 0}
-									<Button
-										tone="quiet"
-										size="small"
-										onclick={() => (extra[group.kind] = (extra[group.kind] ?? 0) + SHOWN_STEP)}
-									>
-										Show {counted(group.more)} more
-									</Button>
-								{/if}
-								{#if group.unfolded}
-									<Button tone="quiet" size="small" onclick={() => (extra[group.kind] = 0)}>
-										Show less
-									</Button>
-								{/if}
-								<span class="quiet of">
-									{counted(group.shown.length)} of {counted(group.picks.length)}
-								</span>
-							</div>
-						{/if}
+						<ShowMore of={group.steps} />
 					</section>
 				{/each}
 			{/if}
@@ -343,18 +324,6 @@
 	.groups section {
 		display: flex;
 		flex-direction: column;
-	}
-
-	.fold {
-		display: flex;
-		align-items: center;
-		gap: var(--space-2);
-		margin-block-start: var(--space-2);
-	}
-
-	.of {
-		font: var(--text-body-sm);
-		color: var(--sift-ink-2);
 	}
 
 	/* The hover card's trigger, wrapping the chip, held to the width the player's Enrichment rows

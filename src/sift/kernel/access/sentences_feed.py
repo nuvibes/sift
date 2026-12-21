@@ -7,7 +7,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 
 from sift.kernel.access.sentences_file import copy_verb
-from sift.kernel.access.sentences_pieces import SIFT, YOU, Line, _fill, said
+from sift.kernel.access.sentences_pieces import GUEST_GROUP, SIFT, YOU, Line, _fill, said
 from sift.kernel.access.sentences_who import ANSWER_OF, FROM_PASS, from_answer_of
 from sift.kernel.text import non_empty_str
 from sift.kernel.vocabulary import VIA_STASH
@@ -219,6 +219,26 @@ _TASK_SAID_BY_THE_ACT = frozenset(
 NO_TAIL_INTO: frozenset[tuple[str, str | None]] = frozenset({("folder", "photo_set")})
 
 
+#: The acts on a group of guests: a thing shared with one, a guest added or removed, a group
+#: removed. Each is one line however many guests the group holds.
+_OF_A_GROUP: Mapping[str, tuple[str, str]] = {
+    "shared": ("{by} shared {subjects} with the group {object}", "{by} shared {subjects}"),
+    "unshared": (
+        "{by} stopped sharing {subjects} with the group {object}",
+        "{by} stopped sharing {subjects}",
+    ),
+    "added": ("{by} added {subjects} to the group {object}", "{by} created the group {subjects}"),
+    "renamed": (
+        "{by} renamed the group {object} to {subjects}",
+        "{by} renamed the group {subjects}",
+    ),
+    "removed": (
+        "{by} removed {object} from the group {subjects}",
+        "{by} removed the group {subjects}",
+    ),
+}
+
+
 def _with_task(
     line: Line,
     by: str | None,
@@ -320,6 +340,9 @@ def _template(
         )
     if verb == "added" and first_kind == "username" and has_object:
         return "{by} added the username {subjects} to {object}"
+    if GUEST_GROUP in (object_kind, first_kind) and verb in _OF_A_GROUP:
+        with_one, alone = _OF_A_GROUP[verb]
+        return with_one if has_object else alone
     # An alias taken off a person names the alias; without it the line reads "You removed them",
     # which says nothing about what went. Quoted as it came, and only where it cannot read as a slot.
     alias = non_empty_str((payload or {}).get("alias"))

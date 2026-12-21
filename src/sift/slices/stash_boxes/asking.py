@@ -19,8 +19,7 @@ from sift.kernel.access.catalog import (
     set_kept_local_on as write_kept_local_on,
 )
 from sift.kernel.access.viewer import Viewer
-from sift.kernel.audience import EVERY_ADMIN
-from sift.kernel.changes import About, announce_now
+from sift.kernel.changes import About, announce_now, who_may_see_this_thing
 from sift.kernel.ledger import Actor, record_event
 from sift.kernel.log import get_logger
 from sift.kernel.records import FoundRecord, Subject
@@ -125,6 +124,7 @@ class AskingBoxes(ConfiguredBoxes):
         async with self._db.write() as connection:
             if not await write_kept_local_on(connection, subject.value, local_id, kept):
                 return False
+            told = await who_may_see_this_thing(connection, subject.value, local_id)
             await record_event(
                 connection,
                 actor=Actor.user(viewer.id),
@@ -133,7 +133,7 @@ class AskingBoxes(ConfiguredBoxes):
                 # agrees, so no mapping table restates it here.
                 subject=DecisionSubject(kind=subject.value, id=local_id, name=name),
             )
-        announce_now(EVERY_ADMIN, About.LIBRARY)
+        announce_now(told, About.LIBRARY)
         return True
 
     async def nothing_applied(self, subject: Subject, local_id: str) -> None:

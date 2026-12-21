@@ -57,6 +57,10 @@ UTC_IN_SQL = re.compile(r"'unixepoch'(?!, 'localtime')")
 #: Where a refused pattern stands for something that is not a day or time a person reads, with how
 #: many there are and why. A new one in the same file is still refused: the count has to move.
 SERVER_EXCUSED: dict[str, tuple[int, str]] = {
+    "slices/diagnosis/recorder.py": (
+        1,
+        "the instant a recording began, sent whole; the client turns it into a time to read",
+    ),
     "kernel/naming.py": (
         1,
         "`datetime.now(UTC)` is an aware instant, turned onto the machine's zone by `_local_time`"

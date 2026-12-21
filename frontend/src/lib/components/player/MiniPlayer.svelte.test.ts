@@ -378,6 +378,29 @@ describe('the panel-s own chrome', () => {
 
 		expect(labels).toEqual(['Back to full size', 'Open audio player', 'Close']);
 	});
+
+	it('offers Keep on top only in the Sift app, and hands the clip to that window', async () => {
+		const openPopout = vi.fn(async () => true);
+		window.sift = { openPopout };
+		try {
+			await show({ id: 'asset-1', mediaType: 'video' });
+			const labels = [...host.querySelectorAll('.grip button')].map((one) =>
+				one.getAttribute('aria-label')
+			);
+			expect(labels).toEqual(['Back to full size', 'Open audio player', 'Keep on top', 'Close']);
+
+			button('Keep on top')?.click();
+			await vi.waitFor(() => expect(mini.asset).toBeNull());
+			expect(openPopout).toHaveBeenCalledWith({
+				asset: 'asset-1',
+				at: 0,
+				paused: expect.any(Boolean),
+				shape: null
+			});
+		} finally {
+			delete window.sift;
+		}
+	});
 });
 
 describe('the audio-only bar', () => {

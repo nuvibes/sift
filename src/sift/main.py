@@ -54,6 +54,7 @@ from sift.kernel.log import (
     LOG_FILENAME,
     configure_logging,
     get_logger,
+    request_tagged,
     stop_writing,
     tell_the_shell,
 )
@@ -180,7 +181,8 @@ def _add_middleware(app: FastAPI, settings: Settings) -> None:
 
         foreground.request_began()
         try:
-            response = await call_next(request)
+            with request_tagged(correlation_id):
+                response = await call_next(request)
         finally:
             foreground.request_ended()
 

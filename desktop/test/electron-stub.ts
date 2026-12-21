@@ -512,8 +512,19 @@ export class BrowserWindow {
 		const failure = BrowserWindow.loadFailures.shift();
 		return failure === undefined ? Promise.resolve() : Promise.reject(failure);
 	}
+	/* Every listener runs, in order, as Electron runs them: the main window's close is heard by the
+	   window itself and by the player's own window, which closes with it. */
 	on(event: string, listener: (...args: never[]) => void): this {
-		this.listeners.set(event, listener);
+		const before = this.listeners.get(event);
+		this.listeners.set(
+			event,
+			before === undefined
+				? listener
+				: (...args: never[]) => {
+						before(...args);
+						listener(...args);
+					}
+		);
 		return this;
 	}
 	show(): void {
@@ -538,7 +549,50 @@ export class BrowserWindow {
 		this.minimizes += 1;
 		this.minimized = true;
 	}
+	/** Each always-on-top call, as [flag, level]. */
+	onTop: [boolean, string | undefined][] = [];
+	setAlwaysOnTop(flag: boolean, level?: string): void {
+		this.onTop.push([flag, level]);
+	}
+	aspect: number | null = null;
+	setAspectRatio(ratio: number): void {
+		this.aspect = ratio;
+	}
+	bounds = { x: 0, y: 0, width: 1400, height: 900 };
+	getBounds(): { x: number; y: number; width: number; height: number } {
+		return { ...this.bounds };
+	}
+	/** Closed as Electron closes one: 'close', then 'closed'. */
+	closed = false;
+	close(): void {
+		if (this.closed) return;
+		this.closed = true;
+		(this.listeners.get('close') as ((event: unknown) => void) | undefined)?.({
+			preventDefault() {}
+		});
+		(this.listeners.get('closed') as (() => void) | undefined)?.();
+	}
 }
+
+/** The displays a test lays out; the first is the primary. */
+export const displays: {
+	id: number;
+	workArea: { x: number; y: number; width: number; height: number };
+}[] = [{ id: 1, workArea: { x: 0, y: 0, width: 1920, height: 1040 } }];
+
+export const screen = {
+	getPrimaryDisplay: () => displays[0],
+	/* The display holding the middle of the rectangle, or the primary. */
+	getDisplayMatching: (rect: { x: number; y: number; width: number; height: number }) => {
+		const cx = rect.x + rect.width / 2;
+		const cy = rect.y + rect.height / 2;
+		return (
+			displays.find(
+				({ workArea: a }) => cx >= a.x && cx < a.x + a.width && cy >= a.y && cy < a.y + a.height
+			) ?? displays[0]
+		);
+	}
+};
 
 /** Put every stub back to its opening state. Called from a test's own setup. */
 export function resetElectronStub(): void {

@@ -207,6 +207,7 @@ register_schedule(
     ScheduledTask(
         id=TASK_ID,
         title="Automatic backup",
+        pressed_title="Backup",
         explain="Saves your library's records into a folder, and keeps some from each day, week and month.",
         setting_keys=(EVERY_DAYS_KEY, AT_KEY),
         drawn_under={EVERY_DAYS_KEY: (WHEN_WORK, WHEN_QUIET), AT_KEY: (WHEN_WORK,)},

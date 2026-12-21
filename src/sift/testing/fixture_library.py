@@ -111,7 +111,8 @@ class FixtureLibrary:
     #: on a file they are shown, not on the refusal.
     guest_asset: str
     guest_video: str
-    #: Ten files every press is tried on, and a person to merge into `small_person`.
+    #: Ten files every press is tried on, half shown to the first guest and half not, at every
+    #: size: a press costs by the answers it moves. And a person to merge into `small_person`.
     press_files: tuple[str, ...]
     merged_person: str
     build_seconds: float
@@ -668,7 +669,6 @@ def _chosen(
         "person": people[0],
         "small_person": few[0],
         "merged_person": few[1],
-        "press_files": tuple(made.ids[1:11]),
         "tag": catalogs.tags[0],
         "folder": _shared_folder(tree.folders, made.locations),
         "root": tree.roots[0],
@@ -717,11 +717,17 @@ async def fixture_library(
             for sql, batch in rows.batches:
                 await connection.executemany(sql, batch)
             await visibility.refresh_everything(connection)
+        # The start's own checks, as a library a Sift has closed has had them: the rebuild above
+        # wrote triggers outside a start, and a check that orders them would otherwise rewrite
+        # them on the first start of every walk.
+        await database.initialize_schema()
         await database.refresh_statistics(reason="fixture", every_table=True, force=True)
         guest = ids["guests"][0]
         shown = await database.fetch_one(_SHOWN_TO, (guest, "%"))
         video = await database.fetch_one(_SHOWN_TO, (guest, "video"))
         seen = str(_there(shown, "file a guest may see")["asset_id"])
+        seen_video = seen if video is None else str(video["asset_id"])
+        pool = await database.fetch_all(_PRESS_POOL, (guest, ids["asset"], seen, seen_video))
     finally:
         await database.close()
     return FixtureLibrary(
@@ -729,7 +735,8 @@ async def fixture_library(
         files=files,
         build_seconds=round(time.perf_counter() - started, 1),
         guest_asset=seen,
-        guest_video=seen if video is None else str(video["asset_id"]),
+        guest_video=seen_video,
+        press_files=_pressed(pool),
         **ids,
     )
 
@@ -740,6 +747,26 @@ _SHOWN_TO = (
     " WHERE va.user_id = ? AND va.concealed = 0 AND a.media_type LIKE ?"
     " ORDER BY va.asset_id LIMIT 1"
 )
+
+
+#: How many of the press files the first guest is shown, and how many not.
+PRESS_SHOWN = 5
+
+# The first files built, past the ones read by id, and whether the first guest is shown each.
+_PRESS_POOL = (
+    "SELECT a.id, va.asset_id IS NOT NULL AS shown FROM assets a"
+    " LEFT JOIN viewer_assets va ON va.user_id = ? AND va.asset_id = a.id"
+    " WHERE a.id NOT IN (?, ?, ?) ORDER BY a.identity LIMIT 1000"
+)
+
+
+def _pressed(pool: Sequence[Any]) -> tuple[str, ...]:
+    shown = [str(row["id"]) for row in pool if row["shown"]][:PRESS_SHOWN]
+    hidden = [str(row["id"]) for row in pool if not row["shown"]][:PRESS_SHOWN]
+    if len(shown) + len(hidden) < 2 * PRESS_SHOWN:
+        raise RuntimeError("the fixture has too few files shown or not shown to a guest")
+    picked = set(shown + hidden)
+    return tuple(str(row["id"]) for row in pool if row["id"] in picked)
 
 
 # --- the questions that must not grow with the library ------------------------------------------

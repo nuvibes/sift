@@ -20,6 +20,7 @@ from sift.slices.faces import (
     router_lists,
     router_people,
     router_setup,
+    router_subscriptions,
 )
 from sift.slices.faces.folder_import import MAX_FOLDER_BYTES, MAX_FOLDER_FILES
 from sift.slices.faces.router_folder import _drop_the_chosen_folder, _safe_relative
@@ -43,6 +44,7 @@ for part in (
     router_answers,
     router_faces,
     router_setup,
+    router_subscriptions,
     router_folder,
 ):
     router.include_router(part.router)

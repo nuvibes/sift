@@ -419,27 +419,18 @@ def _one_fill(press: Press) -> LedgerEvent | None:
     """The act a box's one-thing press is said by, where its link and fill were one press."""
     if press.folded != 2 or press.first is None or (press.event.verb or "") != "enriched":
         return None
-    if len(press.subjects) != 1 or len(press.objects) > 1:
+    if sum(press.subject_counts.values()) != 1 or press.objects_total > 1:
         return None
     filled = [one for one in (press.event, press.first) if say.payload_of(one.payload)]
     return filled[0] if filled else press.event
 
 
 def _shown(press: Press) -> tuple[list[Thing], list[Thing]]:
-    """The things a folded press lists under "Show each", at most `FEED_FOLD_SHOWN` of each kind."""
+    """The things a folded press lists under "Show each", at most `FEED_FOLD_SHOWN` of each kind:
+    the reader's pages (`history_feed.Press`), its files by id where they are paged, in the order
+    the rest is paged in (`fold_files`), so no page repeats this one."""
     objects = [Thing(kind=one.kind, id=one.id, name=one.name) for one in press.objects]
-    paged = _fold_paged(press) is not None
-    taken: Counter[str] = Counter()
-    subjects: list[Thing] = []
-    for one in press.subjects:
-        if taken[one.kind] < FEED_FOLD_SHOWN and not (paged and one.kind == "asset"):
-            taken[one.kind] += 1
-            subjects.append(one)
-    if paged:
-        # Listed in the order the rest is paged in (`fold_files`), so no page repeats this one.
-        files = sorted((one for one in press.subjects if one.kind == "asset"), key=lambda t: t.id)
-        subjects.extend(files[:FEED_FOLD_SHOWN])
-    return objects[:FEED_FOLD_SHOWN], subjects
+    return objects[:FEED_FOLD_SHOWN], [*press.subjects, *press.first_files]
 
 
 def _fold_paged(press: Press) -> int | None:
@@ -447,7 +438,7 @@ def _fold_paged(press: Press) -> int | None:
     them, so the rest are paged; None otherwise."""
     if press.files is not None:
         return None
-    files = sum(1 for one in press.subjects if one.kind == "asset")
+    files = press.subject_counts.get("asset", 0)
     return files if files > FEED_FOLD_SHOWN else None
 
 
@@ -464,7 +455,7 @@ def _with_fold(
     see, its first page listed and the rest paged by the client."""
     event = press.event
     objects, subjects = _shown(press)
-    counts = Counter(one.kind for one in press.subjects)
+    counts = Counter(press.subject_counts)
     acts = press.folded
     paged = _fold_paged(press)
     if press.files is not None and event.object is not None:
@@ -483,7 +474,7 @@ def _with_fold(
         acts=acts,
         object_kind=None if event.object is None else event.object.kind,
         objects=[piece(one) for one in objects],
-        objects_total=len(objects) if press.files is not None else len(press.objects),
+        objects_total=len(objects) if press.files is not None else press.objects_total,
         subjects=[(one.kind, piece(one)) for one in subjects],
         subject_counts=counts,
         newest=press.files is None and paged is None,

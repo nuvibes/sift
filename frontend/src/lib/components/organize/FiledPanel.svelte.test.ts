@@ -63,24 +63,24 @@ function rows(): string[] {
 	return [...host.querySelectorAll('.path')].map((one) => one.textContent?.trim() ?? '');
 }
 
-/** The card's fold control, which is the only thing on it carrying `aria-expanded`. */
+/** The card's first press under its folders: Show N more while any are left, else Show fewer. */
 function toggle(): HTMLButtonElement | null {
-	return host.querySelector<HTMLButtonElement>('button[aria-expanded]');
+	return host.querySelector<HTMLButtonElement>('.show-more button');
 }
 
-it('folds a long list away, and opens it when asked', async () => {
+it('lists a first five folders, and the next few a press', async () => {
 	mocks.filed.mockResolvedValue(Array.from({ length: 9 }, (_one, at) => folder(at)));
 
 	await draw();
 
-	expect(rows()).toHaveLength(4);
-	expect(toggle()?.textContent?.trim()).toBe('Show all 9 folders');
+	expect(rows()).toHaveLength(5);
+	expect(toggle()?.textContent?.trim()).toBe('Show 4 more');
 
 	toggle()?.click();
 	flushSync();
 
 	expect(rows()).toHaveLength(9);
-	expect(toggle()?.getAttribute('aria-expanded')).toBe('true');
+	expect(toggle()?.textContent?.trim()).toBe('Show fewer');
 });
 
 it('leaves a short list open, with no control at all', async () => {

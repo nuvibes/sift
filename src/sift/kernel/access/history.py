@@ -738,7 +738,7 @@ async def _share_events(pane: _Pane) -> list[Event]:
     database, viewer, asset_id = pane.database, pane.viewer, pane.asset_id
     events: list[Event] = []
     if viewer.is_admin:
-        granted = list(await database.fetch_all(_GRANTS, (asset_id,)))
+        granted = list(await database.fetch_all(_GRANTS, {"file": asset_id}))
         makers = await share_makers(database, viewer, "asset", asset_id, granted)
         for row, (maker, maker_name) in zip(granted, makers, strict=True):
             shared = str(row["effect"]) == "share"
@@ -750,7 +750,10 @@ async def _share_events(pane: _Pane) -> list[Event]:
                     actor_name=maker_name,
                     kind="shared",
                     pieces=say.shared_with(
-                        by_of(maker, maker_name), str(row["username"]), share=shared
+                        by_of(maker, maker_name),
+                        str(row["username"]),
+                        share=shared,
+                        group=bool(row["to_group"]),
                     ),
                 )
             )

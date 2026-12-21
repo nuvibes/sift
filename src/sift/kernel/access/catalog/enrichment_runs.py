@@ -9,8 +9,7 @@ from dataclasses import dataclass
 
 from sift.kernel.access.catalog.makers import _BOX_NAMED, _TABLES
 from sift.kernel.access.catalog.refusals import _KEPT_LOCAL
-from sift.kernel.audience import EVERY_ADMIN
-from sift.kernel.changes import About, telling
+from sift.kernel.changes import About, telling, whoever_sees
 from sift.kernel.db import Connection, Database, point_read
 from sift.kernel.ids import new_id
 
@@ -105,7 +104,7 @@ async def record_enrichment(
     """
     if kind not in _KEPT_LOCAL or not local_id or not box_id:
         return False
-    async with telling(database, EVERY_ADMIN, About.LIBRARY) as connection:
+    async with telling(database, whoever_sees(kind, local_id), About.LIBRARY) as connection:
         return await record_enrichment_on(
             connection, kind, local_id, box_id, automatic=automatic, at=at, applied=applied
         )

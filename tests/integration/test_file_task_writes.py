@@ -47,6 +47,9 @@ class _Results:
     async def weights_problem(self, **_kwargs: Any) -> None:
         return None
 
+    async def wants_a_look(self, _asset_id: str, **_kwargs: Any) -> bool:
+        return True
+
     async def scan(self, _asset_id: str, **_kwargs: Any) -> ScanStatus:
         await self._write("faces")
         return ScanStatus.NO_FACES

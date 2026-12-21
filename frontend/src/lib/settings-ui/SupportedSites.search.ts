@@ -17,9 +17,8 @@ export const COPY = {
 	partialSays: 'Public content downloads without cookies, and some needs them.',
 	notNeededSays: 'Everything downloads without cookies.',
 	unreachable: "Couldn't reach Sift. Check that it's still running.",
-	/* The fold's words say how many Sites are behind it, since that count is why it is folded. */
-	showAll: (count: number) =>
-		`Show all ${count.toLocaleString()} ${count === 1 ? 'Site' : 'Sites'}`,
+	/* What Show N more counts under the table. */
+	noun: 'Sites',
 	columns: {
 		site: 'Site',
 		support: 'Support',

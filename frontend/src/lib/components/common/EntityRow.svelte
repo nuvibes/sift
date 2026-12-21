@@ -14,9 +14,10 @@
 	/* WHY NOT BITS-UI: there is no behaviour here for the library to own. It is a glyph, a line of
 	chips the caller wrote, and one button; the overflow is measured with a ResizeObserver. */
 
-	/* One kind of thing a file belongs to, as a row: its glyph, the caller's chips, and See all,
-	   shown exactly when the run is measured wider than its box. */
+	/* One kind of thing a file belongs to, as a row: its glyph, the caller's chips, and Show N
+	   more, N the chips measured past the box's edge; opened, the line wraps to show them. */
 	import type { Snippet } from 'svelte';
+	import { counted } from '$lib/entity/entity-counts';
 	import Button from './Button.svelte';
 	import Tooltip from './Tooltip.svelte';
 	import Icon from '$lib/components/Icon.svelte';
@@ -41,8 +42,8 @@
 	let box = $state<HTMLElement | null>(null);
 	let run = $state<HTMLElement | null>(null);
 
-	/** Whether anything is hidden while the row is closed. See `measure`, which is the whole rule. */
-	let overflows = $state(false);
+	/** How many chips are cut off while the row is closed. See `measure`, which is the whole rule. */
+	let hidden = $state(0);
 
 	$effect(() => {
 		const outer = box;
@@ -51,7 +52,13 @@
 		/* Measured only while closed, so the word stays to close it again; a pixel of slack. */
 		const measure = () => {
 			if (open) return;
-			overflows = inner.getBoundingClientRect().width > outer.clientWidth + 1;
+			if (inner.getBoundingClientRect().width <= outer.clientWidth + 1) {
+				hidden = 0;
+				return;
+			}
+			const edge = outer.getBoundingClientRect().right + 1;
+			const past = [...inner.children].filter((chip) => chip.getBoundingClientRect().right > edge);
+			hidden = Math.max(1, past.length);
 		};
 		measure();
 		const watch = new ResizeObserver(measure);
@@ -82,9 +89,9 @@
 
 	<!-- The facet panel's quiet small button, so the two read as one kind. -->
 
-	{#if overflows}
+	{#if hidden > 0}
 		<Button tone="quiet" size="small" class="see" onclick={() => (open = !open)}>
-			{open ? 'Show fewer' : 'Show all'}
+			{open ? 'Show fewer' : `Show ${counted(hidden)} more`}
 		</Button>
 	{/if}
 </div>

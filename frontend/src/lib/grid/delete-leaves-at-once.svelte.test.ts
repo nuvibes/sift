@@ -154,3 +154,37 @@ it('puts a file the delete failed on back where the order puts it, once the dele
 	expect(grid.items.map((item) => item.id)).toEqual(['c', 'h2']);
 	expect(filesLeaving.size).toBe(0);
 });
+
+it('is not called empty while a delete took its rows off and more files are counted', async () => {
+	const shown = ['a', 'b', 'c'];
+	mocked.get.mockImplementation((async () => ({
+		items: shown.map((id) => ({ id, width: 1920, height: 1080 })),
+		total: 10,
+		offset: 0,
+		limit: 96,
+		complete: false
+	})) as never);
+	const grid = new Grid();
+	grid.containerWidth = 1600;
+	grid.screenHeight = 1000;
+	await grid.loadAt({}, { at: 0 });
+	expect(grid.nothingToDraw).toBe(false);
+
+	// The press: the selection is held as leaving and its rows come off the wall.
+	filesLeaving.hold(shown);
+	grid.forgetMany(shown);
+	expect([grid.items.length, grid.total]).toEqual([0, 7]);
+	expect(grid.nothingToDraw, 'seven files are still counted').toBe(false);
+
+	// The delete ended and the wall read again: an answer of nothing is empty.
+	filesLeaving.release(shown);
+	mocked.get.mockImplementation((async () => ({
+		items: [],
+		total: 0,
+		offset: 0,
+		limit: 96,
+		complete: true
+	})) as never);
+	await grid.loadAt({}, { at: 0 }, { quiet: true });
+	expect(grid.nothingToDraw).toBe(true);
+});

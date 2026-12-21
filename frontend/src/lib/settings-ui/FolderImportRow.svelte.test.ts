@@ -138,11 +138,11 @@ it("says the task's report on the row when it ends", async () => {
 	expect(pressOf(host).textContent).toContain('Import folder');
 });
 
-it('folds the files under each count of the report, as many as the report says', async () => {
+it('lists the files under each count of the report, a first five and five more a press', async () => {
 	(window as { sift?: unknown }).sift = { chooseFolder: vi.fn().mockResolvedValue('D:\\Gallery') };
 	const host = draw();
 	await chooseInTheApp(host);
-	const said = 'Kept 0 faces from 2 people. 3 photos left out: 2 with no face in it, 1 too small.';
+	const said = 'Kept 0 faces from 2 people. 9 photos left out: 2 with no face in it, 7 too small.';
 	const left = {
 		left_out: [
 			{
@@ -150,7 +150,11 @@ it('folds the files under each count of the report, as many as the report says',
 				words: 'with no face in it',
 				files: ['Bryn Calloway/a.jpg', 'Elina Sorrel/b.jpg']
 			},
-			{ reason: 'too_small', words: 'too small', files: ['Bryn Calloway/c.jpg'] }
+			{
+				reason: 'too_small',
+				words: 'too small',
+				files: Array.from({ length: 7 }, (_, at) => `Bryn Calloway/${at}.jpg`)
+			}
 		]
 	};
 	const reads = calls.get.getMockImplementation();
@@ -162,16 +166,24 @@ it('folds the files under each count of the report, as many as the report says',
 	await vi.advanceTimersByTimeAsync(2100);
 	await settle();
 
-	const folds = [...host.querySelectorAll('[id="faces.folder-import"] details')];
-	expect(folds.map((one) => one.querySelector('summary')?.textContent?.trim())).toEqual([
+	const reasons = [...host.querySelectorAll('[id="faces.folder-import"] .files')];
+	expect(reasons.map((one) => one.querySelector('.summary')?.textContent?.trim())).toEqual([
 		'2 with no face in it',
-		'1 too small'
+		'7 too small'
 	]);
-	for (const fold of folds) {
-		const [count, ...words] = (fold.querySelector('summary')?.textContent ?? '').trim().split(' ');
+	for (const reason of reasons) {
+		const [count, ...words] = (reason.querySelector('.summary')?.textContent ?? '')
+			.trim()
+			.split(' ');
 		expect(said).toContain(`${count} ${words.join(' ')}`);
-		expect(fold.querySelectorAll('li')).toHaveLength(Number(count));
+		expect(reason.querySelectorAll('li')).toHaveLength(Math.min(5, Number(count)));
 	}
+	const more = reasons[1].querySelector('button') as HTMLButtonElement;
+	expect(more.textContent?.trim()).toBe('Show 2 more');
+	more.click();
+	await settle();
+	expect(reasons[1].querySelectorAll('li')).toHaveLength(7);
+	expect(reasons[0].querySelectorAll('li')).toHaveLength(2);
 });
 
 it('draws no fold when the files cannot be read', async () => {

@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import asyncio
 import json
-from collections.abc import Mapping, Sequence
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from functools import partial
 from typing import Any, Protocol
@@ -193,6 +193,8 @@ class FaceServiceBase:
         self._hardware = hardware
         self._reindexer = reindexer
         self._recorder = recorder
+        # What else Delete face data removes, said by whoever owns it (`forgets_too`).
+        self._also_forgotten: list[Callable[[], Awaitable[object]]] = []
         # The reference gallery and the stamp it was built from (`_references_for`).
         self._gallery: _HeldGallery | None = None
         # One build at a time: a pass's workers all ask at its first file.

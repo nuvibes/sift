@@ -89,7 +89,7 @@ describe('where you are signed in', () => {
 });
 
 describe('a long list', () => {
-	it('shows this device and the five used last, and the rest behind Show all', async () => {
+	it('shows this device and the ones used last, five at first and five more a press', async () => {
 		const many = Array.from({ length: 8 }, (_, n) => ({
 			id: `m${n}`,
 			kind: 'phone',
@@ -109,18 +109,22 @@ describe('a long list', () => {
 			expect(host.textContent).toContain('Phone 0');
 		});
 
-		const atRest = [...host.querySelectorAll('.ruled-row, [id], button')].filter(
-			(one) => one.tagName === 'BUTTON' && !one.closest('details')
-		);
-		// Five Sign out presses at rest (this device has none), and the fold's own press is a summary.
-		expect(atRest.filter((one) => one.textContent?.includes('Sign out'))).toHaveLength(5);
+		const signOuts = () =>
+			[...host.querySelectorAll('button')].filter((one) => one.textContent?.includes('Sign out'));
+		// This device (no Sign out) and the four used last; the press says what it adds.
+		expect(signOuts()).toHaveLength(4);
 		const text = host.textContent ?? '';
 		expect(text.indexOf(DEVICES.here)).toBeLessThan(text.indexOf('Phone 0'));
-		const fold = host.querySelector('details');
-		expect(fold?.querySelector('summary')?.textContent?.trim()).toBe(DEVICES.all(9));
-		expect(fold?.textContent).toContain('Phone 5');
-		expect(fold?.textContent).not.toContain('Phone 4');
-		// Every row keeps its Sign out, folded or not.
-		expect(host.querySelectorAll('button')).toHaveLength(8);
+		expect(text).toContain('Phone 3');
+		expect(text).not.toContain('Phone 4');
+		expect(text).not.toContain('Show all');
+		const more = [...host.querySelectorAll('button')].find((one) =>
+			one.textContent?.includes('more')
+		)!;
+		expect(more.textContent?.trim()).toBe('Show 4 more');
+		more.click();
+		flushSync();
+		expect(signOuts()).toHaveLength(8);
+		expect(host.textContent).toContain('9 of 9 devices');
 	});
 });

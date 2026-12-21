@@ -22,7 +22,9 @@ from sift.kernel.access.history_events import (
 )
 from sift.kernel.access.history_line import Actor, Event, by_of
 from sift.kernel.access.history_press_totals import (
+    OWE_EVERY_PRESS,
     RESUM,
+    ROLLUP_TRIGGERS,
     TOTAL_ALL,
     TOTALS_TABLES,
     TOTALS_TRIGGERS,
@@ -462,7 +464,8 @@ SELECT press_id FROM workbench_decisions WHERE opens = 1 GROUP BY press_id HAVIN
 
 #: Each press and totals trigger dropped by name, for one whose text this build no longer writes.
 _UNTRIGGERED: Final = {
-    name: f"DROP TRIGGER IF EXISTS {name}" for name, _ddl in (*PRESS_TRIGGERS, *TOTALS_TRIGGERS)
+    name: f"DROP TRIGGER IF EXISTS {name}"
+    for name, _ddl in (*PRESS_TRIGGERS, *TOTALS_TRIGGERS, *ROLLUP_TRIGGERS)
 }
 
 #: What a key generated from an older rule takes with it: the triggers and indexes that read it.
@@ -524,14 +527,15 @@ async def keep_presses(connection: Connection) -> None:
 async def _keep_the_triggers(connection: Connection, *, added: bool) -> None:
     """The press and totals triggers made again where missing or older, and what they keep walked
     again where any was: the marks and labels, then the totals."""
-    totalled = list(await connection.execute_fetchall(_TOTALS_KEPT, ()))
+    totalled = {str(row["name"]) for row in await connection.execute_fetchall(_TOTALS_KEPT, ())}
     for ddl in TOTALS_TABLES:
         await connection.execute(ddl)
     present = {
         str(row["name"]): str(row["sql"])
         for row in await connection.execute_fetchall(
             "SELECT name, sql FROM sqlite_master WHERE type = 'trigger'"
-            " AND tbl_name IN ('workbench_decisions', 'workbench_decision_subjects')",
+            " AND tbl_name IN ('workbench_decisions', 'workbench_decision_subjects',"
+            " 'workbench_press_objects', 'workbench_press_subjects')",
             (),
         )
     }
@@ -544,16 +548,24 @@ async def _keep_the_triggers(connection: Connection, *, added: bool) -> None:
         await connection.execute(_LABEL_ALL)
         present = {}
     remade = await _made_again(connection, TOTALS_TRIGGERS, present)
+    rolled = await _made_again(connection, ROLLUP_TRIGGERS, present)
     # Anything owed otherwise is summed when the write commits (`sum_what_is_owed`).
-    if added or remade or len(totalled) < 3:
+    if added or remade or not _TOTALLED.issubset(totalled):
         for statement in TOTAL_ALL:
             await connection.execute(statement)
+    elif rolled or "workbench_press_totals" not in totalled:
+        # Each press's own totals owed again, and summed behind the start a page per write.
+        await connection.execute("DELETE FROM workbench_press_totals")
+        await connection.execute(OWE_EVERY_PRESS)
 
 
-#: The totals' tables a record already has; both, where they were kept.
+#: The totals' tables a record already has, and those the record's totals are summed into.
 _TOTALS_KEPT = (
-    "SELECT name FROM sqlite_master WHERE type = 'table'"
-    " AND name IN ('workbench_press_objects', 'workbench_press_subjects', 'workbench_totals_owed')"
+    "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('workbench_press_objects',"
+    " 'workbench_press_subjects', 'workbench_totals_owed', 'workbench_press_totals')"
+)
+_TOTALLED = frozenset(
+    ("workbench_press_objects", "workbench_press_subjects", "workbench_totals_owed")
 )
 
 

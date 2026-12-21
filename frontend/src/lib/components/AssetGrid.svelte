@@ -656,7 +656,7 @@
 
 			{#if grid.failed}
 				<p class="note">{grid.failed}</p>
-			{:else if grid.items.length === 0 && !grid.loading && capture.imports.length === 0}
+			{:else if grid.nothingToDraw && capture.imports.length === 0}
 				<!-- The wall IS the screen, so its empty state is a page's: the glyph, the sentence
 				     and the one action that ends it. -->
 				<Empty scope="page" {icon} action={emptyAction}>{empty}</Empty>

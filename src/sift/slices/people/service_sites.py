@@ -15,8 +15,7 @@ from sift.kernel.access import (
 from sift.kernel.access.catalog import by_user as made_by_user
 from sift.kernel.access.entity_facets import tag_seen_binds
 from sift.kernel.access.sites import SITE_WITHIN
-from sift.kernel.audience import EVERY_ADMIN
-from sift.kernel.changes import About, telling
+from sift.kernel.changes import About, telling, whoever_sees
 from sift.kernel.content.user_state import OpinionKind
 from sift.kernel.cover_frame import CoverFrame
 from sift.kernel.db import Connection, Row
@@ -99,7 +98,7 @@ class SiteRecordMixin(PeopleBase):
     async def update_site(self, viewer: Viewer, site_id: str, name: str) -> Site:
         """Rename a site. Returns the site unchanged if the name is already taken."""
         was_called = (await self._site_names([site_id])).get(site_id)
-        async with telling(self._db, EVERY_ADMIN, About.LIBRARY) as connection:
+        async with telling(self._db, whoever_sees("site", site_id), About.LIBRARY) as connection:
             rows = list(
                 await connection.execute_fetchall(_UPDATE_SITE, (name, sort_key(name), site_id))
             )
@@ -142,7 +141,7 @@ class SiteRecordMixin(PeopleBase):
         # Read before the row goes; see `delete_person` for why a name looked up afterwards is no
         # name at all.
         was_called = (await self._site_names([site_id])).get(site_id)
-        async with telling(self._db, EVERY_ADMIN, About.LIBRARY) as connection:
+        async with telling(self._db, whoever_sees("site", site_id), About.LIBRARY) as connection:
             await connection.execute(_DELETE_SITE_USERNAMES, (site_id,))
             rows = list(await connection.execute_fetchall(_DELETE_SITE, (site_id,)))
             if rows:
@@ -166,7 +165,7 @@ class SiteRecordMixin(PeopleBase):
         """Write a site's whole list of addresses, replaced whole. See the statement's own note."""
         named = await self._site_names([site_id])
         cleaned = site_links_in_order(urls, named.get(site_id))
-        async with telling(self._db, EVERY_ADMIN, About.LIBRARY) as connection:
+        async with telling(self._db, whoever_sees("site", site_id), About.LIBRARY) as connection:
             await self._rewrite_site_links(connection, site_id, cleaned)
             # The whole list is replaced, so the rows that went carry no tombstone at all: without
             # this, an address somebody deleted is gone along with the fact that it was ever there.
@@ -189,7 +188,7 @@ class SiteRecordMixin(PeopleBase):
         if not cleaned:
             return False
         named = await self._site_names([site_id])
-        async with telling(self._db, EVERY_ADMIN, About.LIBRARY) as connection:
+        async with telling(self._db, whoever_sees("site", site_id), About.LIBRARY) as connection:
             held = [
                 str(row["url"])
                 for row in await connection.execute_fetchall(_LINKS_OF_SITE, (site_id,))
@@ -252,9 +251,11 @@ class SiteRecordMixin(PeopleBase):
 
     async def tag_site(self, site_id: str, tag_id: str, *, add: bool = True) -> None:
         if add:
-            await self._write_shared(_TAG_SITE, (site_id, tag_id, self._now()))
+            await self._write_shared(
+                _TAG_SITE, (site_id, tag_id, self._now()), kind="site", of=site_id
+            )
         else:
-            await self._write_shared(_UNTAG_SITE, (site_id, tag_id))
+            await self._write_shared(_UNTAG_SITE, (site_id, tag_id), kind="site", of=site_id)
 
     async def set_site_cover(
         self,
@@ -280,7 +281,7 @@ class SiteRecordMixin(PeopleBase):
 
     async def update_site_details(self, site_id: str, notes: str | None, *, actor: Actor) -> bool:
         """What somebody wrote about a site. Its address is its first link: see `set_site_links`."""
-        async with telling(self._db, EVERY_ADMIN, About.LIBRARY) as connection:
+        async with telling(self._db, whoever_sees("site", site_id), About.LIBRARY) as connection:
             rows = list(await connection.execute_fetchall(_UPDATE_SITE_DETAILS, (notes, site_id)))
             if rows:
                 # The payload names the field, under the record's own key (the notes are its
@@ -331,6 +332,8 @@ class SiteRecordMixin(PeopleBase):
         await self._write_shared(
             _INSERT_SITE_ALIAS,
             (new_id(), site_id, cleaned, sort_key(cleaned), self._now()),
+            kind="site",
+            of=site_id,
         )
         return True
 
@@ -364,7 +367,7 @@ class SiteRecordMixin(PeopleBase):
             moved["aliases"] = kept
         if parent_id != (str(was["id"]) if was is not None else None):
             moved["parent"] = wanted or None
-        async with telling(self._db, EVERY_ADMIN, About.LIBRARY) as connection:
+        async with telling(self._db, whoever_sees("site", site_id), About.LIBRARY) as connection:
             await connection.execute(_CLEAR_SITE_ALIASES, (site_id,))
             for alias in dict.fromkeys(one.strip() for one in aliases):
                 if alias:

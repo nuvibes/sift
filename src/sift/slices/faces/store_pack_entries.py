@@ -250,6 +250,33 @@ class PackEntriesStore(PicturesStore):
             for row in rows
         ]
 
+    async def pack_row(self, pack_id: str) -> Row | None:
+        return await self._db.fetch_one("SELECT * FROM face_packs WHERE id = ?", (pack_id,))
+
+    async def pack_entry_names(self, pack_id: str) -> set[str]:
+        """The names a file's people are held under, folded."""
+        rows = await self._db.fetch_all(
+            "SELECT name FROM pack_entries WHERE pack_id = ?", (pack_id,)
+        )
+        return {str(row["name"]).casefold() for row in rows}
+
+    async def pack_face_ids(self, pack_id: str) -> set[str]:
+        """Every face a file's people hold, by id."""
+        rows = await self._db.fetch_all(
+            "SELECT f.id FROM pack_entry_faces f JOIN pack_entries e ON e.id = f.entry_id"
+            " WHERE e.pack_id = ?",
+            (pack_id,),
+        )
+        return {str(row["id"]) for row in rows}
+
+    async def claimed_entries(self, pack_id: str) -> list[Row]:
+        """A file's people somebody here claimed, with the file's id as a claim reads it."""
+        return await self._db.fetch_all(
+            "SELECT * FROM pack_entries WHERE pack_id = ? AND claimed_person_id IS NOT NULL"
+            " ORDER BY id",
+            (pack_id,),
+        )
+
     async def entry_faces(self, entry_id: str) -> list[Row]:
         return await self._db.fetch_all(
             "SELECT * FROM pack_entry_faces WHERE entry_id = ? AND turned = 0 ORDER BY quality DESC",

@@ -21,7 +21,7 @@ from fastapi.testclient import TestClient
 from sift.kernel import changes
 from sift.kernel.access.entity_facets import ADMIN_ENTITY_FACETS, ENTITY_FACETS
 from sift.kernel.access.repository.asset_facets import ADMIN_FACETS, FACETS, FACETS_RENAMED
-from sift.kernel.audience import Audience
+from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About
 from sift.kernel.http import CSRF_HEADER_NAME, SESSION_COOKIE_NAME
 from sift.slices.search.filter_facets import SUGGESTED_FIELDS
@@ -381,11 +381,7 @@ def _everything(client: TestClient) -> dict[str, object]:
     }
 
 
-def test_another_users_acts_move_nothing_a_guest_reads(
-    library: Library, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    # A change that may concern a guest is held to the end of its stretch, here never reached.
-    monkeypatch.setattr(changes, "COALESCE_SECONDS", 1e12)
+def test_another_users_acts_move_nothing_a_guest_reads(library: Library) -> None:
     before = _everything(library.other)
     admin, guest = library.admin, library.guest
     for client in (admin, guest):
@@ -420,8 +416,7 @@ def test_another_users_acts_move_nothing_a_guest_reads(
             )
         ],
     )
-    guests = frozenset({str(library.guest.user_id), str(library.other.user_id)})  # type: ignore[attr-defined]
-    changes.announce_now(Audience(frozenset(), every_admin=True, maybe=guests), About.ARRIVALS)
+    changes.announce_now(EVERY_ADMIN, About.ARRIVALS)
     after = _everything(library.other)
     moved = sorted(key for key in before if before[key] != after.get(key))
     assert not moved, "\n".join(moved)

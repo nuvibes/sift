@@ -20,15 +20,27 @@ from sift.slices.faces.folder_import import Tally
 from sift.slices.faces.references import PersonReport
 from sift.slices.faces.service import FaceService
 from sift.slices.faces.store import Store
-from sift.slices.faces.tests.conftest import FakeDetector, draw_face, noisy_frame
+from sift.slices.faces.tests.conftest import (
+    DIMENSION,
+    FakeDetector,
+    FakeRecognizer,
+    draw_face,
+    noisy_frame,
+)
 from sift.slices.faces.tests.test_schema_baseline import _parents
 
 pytestmark = pytest.mark.integration
 
 
 @pytest.fixture
-def decoded(detector: FakeDetector, monkeypatch: pytest.MonkeyPatch) -> list[Path]:
-    """Every picture the import decodes, in order; each holds one face."""
+def decoded(
+    detector: FakeDetector, recognizer: FakeRecognizer, monkeypatch: pytest.MonkeyPatch
+) -> list[Path]:
+    """Every picture the import decodes, in order; each holds one face, no two alike (a
+    near-copy of a kept picture is left out)."""
+    recognizer.rule = lambda chip: [
+        float(n == recognizer.calls % DIMENSION) for n in range(DIMENSION)
+    ]
     frame = noisy_frame(400, 400, seed=2)
     detector.placed = {0: [(draw_face(frame, x=80, y=80, size=120), 0.9)]}
     seen: list[Path] = []

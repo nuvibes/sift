@@ -396,7 +396,7 @@ async def test_a_walk_that_could_not_look_removes_nothing(
     monkeypatch.setattr(
         jobs,
         "_walk_confined",
-        lambda base, start: walking.Walk(files=(), directories=(), looked=False),
+        lambda base, start, *_: walking.Walk(files=(), directories=(), looked=False),
     )
     await _scan(context_for, root, settings, service, reindexer)
 

@@ -909,8 +909,8 @@ async def test_forgetting_a_selection_of_copies_ends_only_the_files_with_none_le
     nothing."""
     heard: list[object] = []
 
-    async def hear(connection: object) -> None:
-        heard.append(connection)
+    def hear(*gone: object) -> None:
+        heard.append(gone)
 
     for module in (identity_arrivals, identity_places, identity_store):
         monkeypatch.setattr(module, "announce_arrival", hear)

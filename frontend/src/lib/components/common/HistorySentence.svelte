@@ -45,6 +45,8 @@
 	import AssetLink from './AssetLink.svelte';
 	import Button from './Button.svelte';
 	import Chip from './Chip.svelte';
+	import ShowMore from './ShowMore.svelte';
+	import { FirstFew, FirstFewEach } from './show-more.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import {
 		entityKindOf,
@@ -56,7 +58,6 @@
 		type HistoryPiece
 	} from './history';
 	import { linkPicture } from '$lib/entity/entity-picture';
-	import { counted } from '$lib/entity/entity-counts';
 	/* A line naming a setting ("You changed Log detail") links to its row, and the link opens the
 	   settings panel the way every settings link in the app does (`SettingLink`) rather than as a
 	   page load (`followSettingsLink`). */
@@ -96,16 +97,12 @@
 		files = null
 	}: Props = $props();
 
-	/* How many files one page of a press's list holds: the server's `PRESS_FILES_PAGE`. */
-	const FILES_PAGE = 100;
-
 	/* The files read past the first page, in order, and whether a page is on its way. */
 	let fetched = $state<HistoryLink[]>([]);
 	let reading = $state(false);
 	const listed = $derived(
 		(detail.find((group) => group.kind === 'asset')?.entries.length ?? 0) + fetched.length
 	);
-	const left = $derived(files ? Math.max(0, files.total - listed) : 0);
 
 	async function readMore(): Promise<void> {
 		if (!files || reading) return;
@@ -117,6 +114,13 @@
 			reading = false;
 		}
 	}
+
+	/* Each group a first few at a time; the files' next page is read when a step reaches past it. */
+	const fileSteps = new FirstFew(() => (files ? files.total : listed), {
+		held: () => listed,
+		fetch: readMore
+	});
+	const groupSteps = new FirstFewEach();
 
 	/* The pieces, or the plain words where a reply sent none. */
 	const drawn = $derived(
@@ -180,6 +184,11 @@
 		<summary>Show each</summary>
 		{#each detail as group, index (index)}
 			{@const mark = markOfLinkKind(group.kind)}
+			{@const steps =
+				group.kind === 'asset'
+					? fileSteps
+					: groupSteps.of(String(index), () => group.entries.length)}
+			{@const rows = group.kind === 'asset' ? [...group.entries, ...fetched] : group.entries}
 			<div class="group">
 				<p class="heading">
 					{#if mark}
@@ -188,24 +197,13 @@
 					{group.words}
 				</p>
 				<ul aria-label={group.words}>
-					{#each group.entries as one, at (at)}
+					{#each rows.slice(0, steps.shown) as one, at (at)}
 						<li>{@render entry(one)}</li>
 					{/each}
-					{#if group.kind === 'asset'}
-						{#each fetched as one, at (at)}
-							<li>{@render entry(one)}</li>
-						{/each}
-					{/if}
 				</ul>
+				<ShowMore of={steps} />
 			</div>
 		{/each}
-		{#if left > 0}
-			<div class="group">
-				<Button size="small" tone="quiet" busy={reading} onclick={() => void readMore()}>
-					Show {counted(Math.min(left, FILES_PAGE))} more of {counted(left)}
-				</Button>
-			</div>
-		{/if}
 	</details>
 {/if}{#if away && !quiet}{' '}
 	<!-- Somebody else's page, so a new tab: `noopener` so it cannot reach back into this one,

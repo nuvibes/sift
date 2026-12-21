@@ -56,6 +56,7 @@
 	} from '$lib/components/swap/swap';
 	import SwapAgainList from '$lib/components/swap/SwapAgainList.svelte';
 	import SwapAgainStart from '$lib/components/swap/SwapAgainStart.svelte';
+	import { REQUESTS_HREF } from '$lib/swap/requests';
 
 	/** How often a running session is read between bells. */
 	const POLL_MS = 2000;
@@ -409,6 +410,14 @@
 					<div class="finish both">
 						<Button onclick={() => open({ door: 'both-join' })}>Join an exchange</Button>
 						<Button onclick={() => open({ door: 'both' })}>Start an exchange</Button>
+					</div>
+				</Panel>
+				<Panel label="Requests">
+					<p class="door">
+						Approve or decline the files guests asked for in a swap into their own Sift.
+					</p>
+					<div class="finish">
+						<Button onclick={() => void goto(REQUESTS_HREF)}>Show requests</Button>
 					</div>
 				</Panel>
 				<SwapAgainList onagain={(device) => open({ again: device })} />

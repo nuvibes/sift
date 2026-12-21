@@ -1,0 +1,226 @@
+/*
+ * The sharing panel with groups of guests in it: a group is a row like a guest's with a word that
+ * says which it is, a guest's row says when they hold the thing through a group, and taking a
+ * guest's own share off while a group still gives it says so and offers the press that does.
+ */
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { flushSync, mount, tick } from 'svelte';
+
+import ShareDialog from './ShareDialog.svelte';
+import type { Grant, GrantSource, ShareableUser, ShareTarget } from '$lib/library/sharing';
+import type { GroupGrant, GuestGroup } from '$lib/library/guest-groups';
+
+const mocks = vi.hoisted(() => ({
+	fetchUsers: vi.fn(),
+	fetchGrants: vi.fn(),
+	fetchSources: vi.fn(),
+	put: vi.fn(),
+	fetchGroups: vi.fn(),
+	fetchGroupGrants: vi.fn(),
+	putGroup: vi.fn()
+}));
+
+vi.mock('$lib/library/sharing', async () => {
+	const actual =
+		await vi.importActual<typeof import('$lib/library/sharing')>('$lib/library/sharing');
+	return {
+		...actual,
+		fetchUsers: mocks.fetchUsers,
+		fetchGrants: mocks.fetchGrants,
+		fetchSources: mocks.fetchSources,
+		fetchVaultSources: async () => [],
+		put: mocks.put
+	};
+});
+vi.mock('$lib/library/guest-groups', async () => {
+	const actual = await vi.importActual<typeof import('$lib/library/guest-groups')>(
+		'$lib/library/guest-groups'
+	);
+	return {
+		...actual,
+		fetchGroups: mocks.fetchGroups,
+		fetchGroupGrants: mocks.fetchGroupGrants,
+		putGroup: mocks.putGroup
+	};
+});
+vi.mock('$lib/shell/toasts.svelte', () => ({ toasts: { show: vi.fn() } }));
+
+const SAM: ShareableUser = { id: 'u2', username: 'sam', role: 'guest' };
+const LEE: ShareableUser = { id: 'u3', username: 'lee', role: 'guest' };
+const TARGET: ShareTarget = { type: 'tag', id: 't1', label: 'beach' };
+const FRIENDS: GuestGroup = { id: 'g1', name: 'Friends', members: 2, things: 1 };
+const FAMILY: GuestGroup = { id: 'g2', name: 'Family', members: 1, things: 0 };
+const GIVEN: GroupGrant = { group_id: 'g1', name: 'Friends', effect: 'share', members: 2 };
+const THROUGH = [{ group_id: 'g1', name: 'Friends' }];
+
+function grant(user: ShareableUser, direct: boolean, through = THROUGH): Grant {
+	return {
+		subject_user_id: user.id,
+		username: user.username,
+		effect: 'share',
+		created_at: 0,
+		direct,
+		through
+	};
+}
+
+function here(user: ShareableUser): GrantSource {
+	return {
+		subject_user_id: user.id,
+		username: user.username,
+		effect: 'share',
+		source_type: 'tag',
+		source_id: 't1',
+		source_name: null,
+		here: true,
+		decides: true
+	};
+}
+
+let host: HTMLElement;
+
+async function open(grants: Grant[], held: GroupGrant[] = [GIVEN], groups = [FRIENDS, FAMILY]) {
+	mocks.fetchUsers.mockResolvedValue([SAM, LEE]);
+	mocks.fetchGrants.mockResolvedValue(grants);
+	mocks.fetchSources.mockResolvedValue(grants.map((one) => here(one === grants[0] ? SAM : LEE)));
+	mocks.fetchGroups.mockResolvedValue(groups);
+	mocks.fetchGroupGrants.mockResolvedValue(held);
+	mocks.put.mockResolvedValue(undefined);
+	mocks.putGroup.mockResolvedValue(undefined);
+	host = document.createElement('div');
+	document.body.append(host);
+	mount(ShareDialog, { target: host, props: { open: true, targets: [TARGET] } });
+	for (let turn = 0; turn < 4; turn += 1) {
+		flushSync();
+		await tick();
+	}
+}
+
+function rows(): HTMLElement[] {
+	return [...document.querySelectorAll<HTMLElement>('.share-sheet .row')];
+}
+
+function said(row: HTMLElement | undefined): string {
+	return (row?.querySelector('.who')?.textContent ?? '').replace(/\s+/g, ' ').trim();
+}
+
+function lit(row: HTMLElement | undefined): string[] {
+	return [...(row?.querySelectorAll('.choices button[aria-pressed="true"]') ?? [])].map((one) =>
+		one.classList.contains('restrict') ? 'Restrict' : 'Share'
+	);
+}
+
+async function press(inside: Element | undefined, label: string) {
+	const found = [...(inside?.querySelectorAll('button') ?? [])].find((one) =>
+		one.textContent?.includes(label)
+	);
+	expect(found, `no button says ${label}`).toBeTruthy();
+	found?.click();
+	await tick();
+	flushSync();
+}
+
+afterEach(() => {
+	host?.remove();
+	document.querySelectorAll('.share-sheet').forEach((one) => one.remove());
+	vi.clearAllMocks();
+});
+
+describe('groups of guests on the sharing panel', () => {
+	it('lists the groups first, then the guests, each row saying which it is', async () => {
+		await open([grant(SAM, false)]);
+		expect(rows().map((row) => row.querySelector('.name')?.textContent)).toEqual([
+			'Friends',
+			'Family',
+			'sam',
+			'lee'
+		]);
+		expect(rows().map((row) => row.querySelector('.kind')?.textContent)).toEqual([
+			'Group of 2 guests',
+			'Group of 1 guest',
+			'Guest',
+			'Guest'
+		]);
+		expect(lit(rows()[0])).toEqual(['Share']);
+		expect(lit(rows()[1])).toEqual([]);
+	});
+
+	it('says a guest holds the thing through a group, and lights no button of their own', async () => {
+		await open([grant(SAM, false)]);
+		const sam = rows()[2];
+		expect(said(sam)).toBe('sam Guest Shared Shared through Friends');
+		expect(lit(sam)).toEqual([]);
+		expect(said(sam)).not.toContain('itself');
+		// A guest nothing reaches says nothing of the group.
+		expect(said(rows()[3])).toBe('lee Guest Not shared');
+	});
+
+	it('shares with a group on Apply, as one write for the group', async () => {
+		await open([], []);
+		await press(rows()[1], 'Share');
+		expect(mocks.putGroup).not.toHaveBeenCalled();
+		await press(document.querySelector('.share-sheet') ?? undefined, 'Apply (1)');
+		await tick();
+		expect(mocks.putGroup).toHaveBeenCalledWith(TARGET, 'g2', 'shared', []);
+		expect(mocks.put).not.toHaveBeenCalled();
+	});
+
+	it("says a guest's own share taken off still reaches them, and offers the press that ends it", async () => {
+		await open([grant(SAM, true)]);
+		const sam = rows()[2];
+		expect(lit(sam)).toEqual(['Share']);
+		expect(said(sam)).toBe('sam Guest Shared Shared on this tag itself Shared through Friends');
+		expect(sam.querySelector('.still')).toBeNull();
+		await press(sam.querySelector('.choices') ?? undefined, 'Share');
+		const still = rows()[2].querySelector('.still');
+		expect((still?.textContent ?? '').replace(/\s+/g, ' ').trim()).toBe(
+			'sam still sees this through Friends. Or remove them from the group in Users. Stop sharing with Friends'
+		);
+		// The word beside the name is still the truth: the group gives it.
+		expect(rows()[2].querySelector('.standing')?.textContent?.trim()).toBe('Shared');
+		await press(still ?? undefined, 'Stop sharing with Friends');
+		expect(rows()[2].querySelector('.still')).toBeNull();
+		// Both choices staged: the word says what Apply will leave.
+		expect(rows()[2].querySelector('.standing')?.textContent?.trim()).toBe('Not shared');
+		expect(lit(rows()[0])).toEqual([]);
+		await press(document.querySelector('.share-sheet') ?? undefined, 'Apply (2)');
+		await tick();
+		await tick();
+		expect(mocks.putGroup).toHaveBeenCalledWith(TARGET, 'g1', 'private', [GIVEN]);
+		// Their own grant alone is taken back: the row a group gives is the group's to take.
+		expect(mocks.put).toHaveBeenCalledWith(TARGET, 'u2', 'private', [grant(SAM, true)]);
+	});
+
+	it('takes nothing back from a guest who holds the thing through a group alone', async () => {
+		await open([grant(SAM, false)]);
+		await press(rows()[2].querySelector('.choices') ?? undefined, 'Share');
+		await press(document.querySelector('.share-sheet') ?? undefined, 'Apply (1)');
+		await tick();
+		// Pressed unlit, Share is a share of their own.
+		expect(mocks.put).toHaveBeenCalledWith(TARGET, 'u2', 'shared', []);
+	});
+
+	it('marks no row where there are no groups', async () => {
+		await open([grant(SAM, true, [])], [], []);
+		expect(rows().map((row) => row.querySelector('.name')?.textContent)).toEqual(['sam', 'lee']);
+		expect(document.querySelector('.share-sheet .kind')).toBeNull();
+	});
+
+	it('says so when the groups cannot be read, and still draws the guests', async () => {
+		mocks.fetchGroups.mockRejectedValue(new Error('no'));
+		mocks.fetchUsers.mockResolvedValue([SAM]);
+		mocks.fetchGrants.mockResolvedValue([]);
+		mocks.fetchSources.mockResolvedValue([]);
+		mocks.fetchGroupGrants.mockResolvedValue([]);
+		host = document.createElement('div');
+		document.body.append(host);
+		mount(ShareDialog, { target: host, props: { open: true, targets: [TARGET] } });
+		for (let turn = 0; turn < 4; turn += 1) {
+			flushSync();
+			await tick();
+		}
+		const text = document.querySelector('.share-sheet')?.textContent ?? '';
+		expect(text).toContain("The groups couldn't be loaded.");
+		expect(text).toContain('sam');
+	});
+});

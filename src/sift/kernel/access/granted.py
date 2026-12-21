@@ -8,6 +8,7 @@ Read from what the visibility triggers already keep (`viewer_stats`, `viewer_ent
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
 
 from sift.kernel.access.viewer import Effect, ObjectType, Role
@@ -51,7 +52,15 @@ _PAGE = """
 SELECT g.object_id AS id, g.created_at, {{NAME}} AS name, {{WITHIN}} AS within,
        {{PLACE}} AS place, {{PERMITTED}} AS permitted, {{CONCEALED}} AS concealed,
        COALESCE(h.hidden, 0) AS hidden,
-       CASE WHEN g.effect = 'share' AND ({{RESTRICTED}}) THEN 1 ELSE 0 END AS restricted
+       CASE WHEN g.effect = 'share' AND ({{RESTRICTED}}) THEN 1 ELSE 0 END AS restricted,
+       NOT EXISTS (SELECT 1 FROM acl_grants_by_group b WHERE b.grant_id = g.id) AS direct,
+       (SELECT json_group_array(named.name) FROM (
+          SELECT gr.name FROM acl_group_members m
+            JOIN acl_group_grants gg ON gg.group_id = m.group_id
+            JOIN acl_groups gr ON gr.id = gg.group_id
+           WHERE m.user_id = g.subject_user_id AND gg.object_type = g.object_type
+             AND gg.object_id = g.object_id AND gg.effect = g.effect
+           ORDER BY gr.name_folded, gr.id) named) AS through
   FROM acl_grants g{{JOINS}}
   LEFT JOIN {{STATE}} h ON h.{{STATE_KEY}} = g.object_id AND h.user_id = g.subject_user_id
  WHERE g.subject_user_id = :user AND +g.object_type = :kind AND g.effect = :effect
@@ -191,6 +200,9 @@ class GrantedThing:
     hidden: bool
     #: A share a restrict takes all or part of.
     restricted: bool
+    #: Made to the User themselves, and the groups that give it, by name.
+    direct: bool = True
+    through: tuple[str, ...] = ()
 
 
 async def granted_to(database: Database, user_id: str) -> Granted | None:
@@ -254,6 +266,8 @@ async def granted_things(
             hidden_files=int(row["concealed"]),
             hidden=bool(row["hidden"]),
             restricted=bool(row["restricted"]),
+            direct=bool(row["direct"]),
+            through=tuple(str(name) for name in json.loads(row["through"])),
         )
         for row in rows
     ]

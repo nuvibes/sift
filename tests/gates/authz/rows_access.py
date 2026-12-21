@@ -6,6 +6,7 @@ from __future__ import annotations
 from tests.gates.authz.seeds import (
     A_DECISION,
     A_DELETABLE_GUEST_USER,
+    A_GROUP,
     A_GUEST_USER,
     CANCELABLE_JOB,
     FAILED_JOB,
@@ -90,6 +91,26 @@ ROWS: dict[tuple[str, str], Case] = {
     ("GET", "/api/sharing/hidden-by"): Case(Policy.AUTHENTICATED),
     ("PUT", "/api/sharing"): Case(Policy.ADMIN),
     ("POST", "/api/sharing/revoke"): Case(Policy.ADMIN),
+    # A group of guests, its name, its size and what it was given: other users' access, so every
+    # route is an admin's and a guest learns of no group, their own included.
+    ("GET", "/api/sharing/groups"): Case(Policy.ADMIN),
+    ("POST", "/api/sharing/groups"): Case(Policy.ADMIN, body={"name": "Seeded group"}),
+    ("GET", "/api/sharing/groups/on"): Case(Policy.ADMIN, query={"object_type": "global"}),
+    ("PUT", "/api/sharing/groups/grants"): Case(Policy.ADMIN),
+    ("POST", "/api/sharing/groups/grants/revoke"): Case(Policy.ADMIN),
+    ("GET", "/api/sharing/groups/{group_id}"): Case(Policy.ADMIN, params={"group_id": A_GROUP}),
+    ("PUT", "/api/sharing/groups/{group_id}"): Case(
+        Policy.ADMIN, params={"group_id": A_GROUP}, body={"name": "Renamed group"}
+    ),
+    ("DELETE", "/api/sharing/groups/{group_id}"): Case(
+        Policy.ADMIN, params={"group_id": A_GROUP}, destructive=True
+    ),
+    ("PUT", "/api/sharing/groups/{group_id}/members"): Case(
+        Policy.ADMIN, params={"group_id": A_GROUP}, body={"user_ids": [A_GUEST_USER]}
+    ),
+    ("DELETE", "/api/sharing/groups/{group_id}/members/{user_id}"): Case(
+        Policy.ADMIN, params={"group_id": A_GROUP, "user_id": A_GUEST_USER}
+    ),
     # A guest may write their own settings; a global key is refused inside the handler with a 403.
     ("GET", "/api/settings"): Case(Policy.AUTHENTICATED),
     ("PUT", "/api/settings"): Case(Policy.AUTHENTICATED),

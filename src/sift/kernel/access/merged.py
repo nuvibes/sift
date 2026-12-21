@@ -76,6 +76,9 @@ NOT_FOLLOWED: Mapping[str, str] = {
         "one going before they start (`Repository.forget_object`): losing access is the safe way "
         "to be wrong"
     ),
+    "acl_group_grants": (
+        "what a group was given is a grant too: forgotten with the one going, by the same call"
+    ),
     "viewer_entity_counts": (
         "a count derived from the file links, kept by `visibility.py` as the links a merge moves "
         "change hands: a cache of the rows above, not a fact of its own"

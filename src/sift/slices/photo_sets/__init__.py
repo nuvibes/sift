@@ -13,6 +13,8 @@ from sift.slices.photo_sets.derive import (
     set_from_post,
     set_from_stash_library,
 )
+from sift.slices.photo_sets.filling import FILL, FILLING, Filling
+from sift.slices.photo_sets.filling import register as register_filling
 from sift.slices.photo_sets.jobs import DISSOLVE_UNDER_FLOOR, register_handlers
 from sift.slices.photo_sets.models import MAX_PHOTO_SET_NAME
 from sift.slices.photo_sets.router import router
@@ -56,12 +58,16 @@ __all__ = [
     "ARCHIVE_SETS_KEY",
     "BY_HAND",
     "DISSOLVE_UNDER_FLOOR",
+    "FILL",
+    "FILLING",
     "MAX_PHOTO_SET_NAME",
     "MIN_PICTURES",
     "SERVICE",
+    "Filling",
     "PhotoSetService",
     "SetsByHand",
     "UnknownItem",
+    "register_filling",
     "register_handlers",
     "router",
     "schema",

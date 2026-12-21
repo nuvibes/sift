@@ -27,7 +27,7 @@ from sift.kernel.access.repository.assets import (
 )
 from sift.kernel.access.repository.core import RepositoryCore
 from sift.kernel.access.viewer import Viewer
-from sift.kernel.changes import current_mark
+from sift.kernel.changes import mark_for
 from sift.kernel.db import Row, point_read
 
 # A user's stored counts and the highest row number handed out, one seek per page (`drive_for`).
@@ -425,17 +425,18 @@ class FileCounts(RepositoryCore):
                 digest_size=16,
             ).digest(),
         )
-        return await self._once(question, continued, count)
+        mark = mark_for(viewer.id, admin=viewer.is_admin)
+        return await self._once(question, mark, continued, count)
 
     async def _once(
         self,
         question: Hashable,
+        mark: str | None,
         continued: bool,
         count: Callable[[], Awaitable[tuple[int, int]]],
     ) -> tuple[int, int]:
         """A question's total, counted on its first page and carried to the pages continuing it
-        while nothing has been announced since (the change bus's mark)."""
-        mark = current_mark()
+        while nothing its asker may see has moved since (`mark`, theirs on the change bus)."""
         if self._kept_totals is None:
             self._kept_totals = OrderedDict()
         kept = self._kept_totals

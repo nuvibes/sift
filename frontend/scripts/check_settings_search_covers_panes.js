@@ -54,6 +54,13 @@ const EXCUSED = {
 		'What the GPU reported': 'the answer to Test the GPU, found by that row',
 		'Last download': 'the answer to Download the GPU runtime, found by that row'
 	},
+	'Recorder.svelte': {
+		'What was slow': 'the answer to Record something slow, drawn only once a recording stops',
+		'Requests, slowest first': 'a list of that answer, found by Record something slow',
+		'Database statements, slowest first': 'a list of that answer, found by Record something slow',
+		'CPU while recording': 'a chart of that answer, found by Record something slow',
+		'Earlier recordings': 'drawn only once a recording is kept, found by Record something slow'
+	},
 	'SwapPartners.svelte': { Name: 'the box of the Rename form for one device, found by its group' },
 	'NetworkSharing.svelte': { Address: 'a fact of Network sharing, found by that heading' },
 	'Profile.svelte': {

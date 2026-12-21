@@ -17,7 +17,13 @@ from typing import TYPE_CHECKING
 
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.cache_stamp import bump_cache_stamp
-from sift.kernel.changes import About, announce, announce_arrival, telling
+from sift.kernel.changes import (
+    About,
+    announce,
+    announce_arrival,
+    telling,
+    who_may_see_this_thing,
+)
 from sift.kernel.config import Settings
 from sift.kernel.content.files_in_folders import relink_soon
 from sift.kernel.content.identity import Location, check_rel_path, location_from_row
@@ -606,7 +612,7 @@ class LibraryStore:
         async with self._db.write() as connection:
             rows = list(await connection.execute_fetchall(_DELETE_ROOT, (root_id,)))
             if rows:
-                await announce_arrival(connection)
+                announce_arrival()
                 # The only record the library existed, with the count somebody comes back for.
                 await record_event(
                     connection,
@@ -740,7 +746,8 @@ class LibraryStore:
             await connection.execute(_MOVE_LOCATIONS, moved)
             await connection.execute(_MOVE_ARCHIVE_LOCATIONS, moved)
             await connection.execute(_MOVE_PHOTO_SETS, moved)
-            await announce_arrival(connection)
+            # A folder's name is drawn by whoever is shown files under it.
+            announce_arrival(await who_may_see_this_thing(connection, "folder", folder.id))
             # The only record of where the folder was; the old path rides in the payload.
             await record_event(
                 connection,
@@ -768,9 +775,10 @@ class LibraryStore:
         if not is_id(folder_id):
             return False
         async with self._db.write() as connection:
+            shown = await who_may_see_this_thing(connection, "folder", folder_id)
             rows = list(await connection.execute_fetchall(_DELETE_FOLDER, (folder_id,)))
             if rows:
-                await announce_arrival(connection)
+                announce_arrival(shown)
         if not rows:
             return False
         log.info("library.folder_removed", folder_id=folder_id)

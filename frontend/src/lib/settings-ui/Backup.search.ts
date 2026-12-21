@@ -79,8 +79,7 @@ export const COPY = {
 		delete: (n: number) => `Delete ${counted(n)} ${n === 1 ? 'backup' : 'backups'}`,
 		deleteLabel: (n: number) => `Delete ${counted(n)} older ${n === 1 ? 'backup' : 'backups'}`,
 		cancel: 'Cancel',
-		more: (n: number) => `Show ${counted(n)} more`,
-		fewer: 'Show fewer',
+		noun: 'backups',
 		deleted: (n: number, bytes: number) =>
 			`Deleted ${counted(n)} older ${n === 1 ? 'backup' : 'backups'}, ${size(bytes) ?? ''} in all.`
 	},
@@ -279,8 +278,6 @@ export const COPY = {
 			ran: (when: string) => `It came across ${when}.`,
 			changes:
 				"This fills in the files this library holds, with the People, Sites and Tags on them. What Stash kept for a file this library doesn't have waits, and Sift brings it across once that file is here. It never changes what's already written here, and it never adds a file.",
-			/** What waits for its file, listed after a run: each one by name and by where Stash had it. */
-			waitingFold: (n: number) => `Show all ${counted(n)} waiting for their files`,
 			waitingLede:
 				'Sift brings each across once its file is here, with what is listed under it. The paths are where Stash had them.',
 			waitingNoun: 'waiting',

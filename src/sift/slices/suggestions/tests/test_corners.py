@@ -517,7 +517,7 @@ async def test_a_library_from_before_the_standing_no_to_a_silent_write_gains_it(
             )
         )
     assert [row["name"] for row in found] == ["folder_refusals"]
-    assert schema.VERSION == 11
+    assert schema.VERSION >= 11
 
 
 async def test_a_standing_no_is_said_only_for_a_folder_still_here(

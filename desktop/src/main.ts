@@ -38,6 +38,7 @@ import { log, tail as tailShellLog } from './log';
 import { registerLogArchive } from './logbundle';
 import { saveWithoutAsking } from './saving';
 import { guardPermissions } from './permissions';
+import { Popout, registerPopout } from './popout';
 import { registerWindowStage } from './stage';
 import { machineName } from './machine';
 import {
@@ -86,6 +87,13 @@ let backend: Backend | null = null;
 /* Where the backend asks this shell for acts only it can do (`shelllink.ts`). */
 let shellLink: ShellLink | null = null;
 let mainWindow: BrowserWindow | null = null;
+/* The player's own window, one at a time (`popout.ts`); the same session as the main window. */
+const popout = new Popout({
+	places: () => settings.popoutPlaces,
+	keep: (places) => keepSettings({ popoutPlaces: places }),
+	canvas: () => frame.look.canvas,
+	main: () => mainWindow
+});
 
 /* The icon in the notification area, while there is one: it follows the close-to-tray setting. */
 let tray: Tray | null = null;
@@ -158,6 +166,7 @@ async function main(): Promise<void> {
 	registerLogArchive(trust, crashDialog.archive);
 	guardPermissions(session.defaultSession, (url) => trust(url) !== null);
 	registerWindowStage(trust, frame.drawn);
+	registerPopout(trust, popout);
 	registerDoor();
 	registerVerbs(trust, {
 		feedUrl: () => settings.feedUrl,
@@ -300,6 +309,7 @@ async function main(): Promise<void> {
 			mainWindow = null;
 		}
 	});
+	popout.follow(mainWindow);
 	/* On screen immediately in Sift's own frame, unless Windows started Sift at sign-in (`reveal`). */
 	const window = mainWindow;
 	if (!signInStart) {
@@ -457,7 +467,8 @@ async function moveFromAfar(folder: string): Promise<Deferred<Settled>> {
 	};
 }
 
-/** An update asked from another computer: the same check as the page's Install. */
+/** An update asked from another computer: the same check as the page's Install, and an installer
+ *  that runs with no window, since nobody is at this screen to press through it. */
 function updateFromAfar(): Promise<Deferred<UpdateOutcome>> {
 	return new Promise((settle) => {
 		let stopped = false;
@@ -468,7 +479,7 @@ function updateFromAfar(): Promise<Deferred<UpdateOutcome>> {
 				stopped = true;
 				await backend?.stop();
 			});
-		installNewer(feedAddress(settings.feedUrl), beforeLaunch)
+		installNewer(feedAddress(settings.feedUrl), beforeLaunch, { silent: true })
 			.catch((): UpdateOutcome => ({ ok: false, reason: 'failed' }))
 			.then(async (outcome) => {
 				settle({ answer: outcome });

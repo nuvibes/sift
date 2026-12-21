@@ -14,7 +14,7 @@ import time
 from sift.kernel.access import Repository, merge_pages, merging
 from sift.kernel.access.merge_pages import Moved, Paged, paced
 from sift.kernel.audience import EVERY_ADMIN
-from sift.kernel.changes import About, announce, telling, who_may_see_a_file
+from sift.kernel.changes import About, announce, telling, who_may_see_this_thing
 from sift.kernel.db import Database
 from sift.kernel.db_writer import PagePacer
 from sift.kernel.ledger import Actor
@@ -161,12 +161,11 @@ async def _finish(database: Database, kind: str, one: merging.Going, *, keeping:
     async with database.write() as connection:
         if kind == PERSON:
             await merge._one_into(connection, losing=one.id, keeping=keeping, name=one.name)
-            told = await who_may_see_a_file(connection)
         else:
             await site_merge._one_into(connection, losing=one.id, keeping=keeping, name=one.name)
-            told = EVERY_ADMIN
         await merging.done(connection, kind, one.id)
-        announce(told, About.LIBRARY)
+        # Whoever is shown the one kept reads what it took on.
+        announce(await who_may_see_this_thing(connection, kind, keeping), About.LIBRARY)
 
 
 async def carry_out(database: Database, kind: str, keeping: str, *, moved: Moved) -> int:
@@ -203,7 +202,7 @@ async def begin_people(
         merging.Going(one, ready.names[one], await rows_of(database, PERSON, one))
         for one in ready.going
     ]
-    async with telling(database, who_may_see_a_file, About.LIBRARY) as connection:
+    async with telling(database, EVERY_ADMIN, About.LIBRARY) as connection:
         await merging.mark(connection, PERSON, going, keeping=keeping, now=int(time.time()))
         await merge.record_merged(connection, ready, keeping=keeping, actor=actor)
     log.info("people.merge_begun", people=len(going), files=ready.weighed.files)

@@ -114,6 +114,12 @@ NAME_NOW: Final[Mapping[str, str]] = {
     "song": "SELECT id AS id, name AS name FROM songs WHERE id IN (?*)",
     "username": "SELECT id AS id, name AS name FROM usernames WHERE id IN (?*)",
     "login": "SELECT id AS id, username AS name FROM users WHERE id IN (?*)",
+    "guest_group": "SELECT id AS id, name AS name FROM acl_groups WHERE id IN (?*)",
+    # A guest's request for a swap is called by who asked.
+    "swap_request": (
+        "SELECT r.id AS id, u.username AS name FROM swap_requests r"
+        " JOIN users u ON u.id = r.user_id WHERE r.id IN (?*)"
+    ),
     "folder": "SELECT id AS id, name AS name FROM folders WHERE id IN (?*)",  # nosemgrep: sift-no-asset-sql-outside-kernel
     "download": (
         "SELECT id AS id, COALESCE(NULLIF(filename, ''), url) AS name"

@@ -1,0 +1,152 @@
+/* LIVE: followed by lib/components/organize/ExtraCopiesBar.svelte (re-read on libraryChanges) */
+/* Removing extra copies by themselves, as the exact duplicates panel draws it: the setting, the
+ * count a confirm names before it is turned on, and what the last pass did and left. */
+import { api, ApiError } from '$lib/api/client';
+import type { components } from '$lib/api/schema';
+import { counted } from '$lib/entity/entity-counts';
+import { formatBytes } from '$lib/settings-ui/maintenance-state.svelte';
+
+export type ExtraCopiesView = components['schemas']['ExtraCopiesView'];
+export type ExtraCopiesCount = components['schemas']['ExtraCopiesCount'];
+export type Mode = ExtraCopiesView['mode'];
+type LeftCopy = components['schemas']['LeftCopyView'];
+
+/* Why a copy stayed, said after its count. */
+const STAYED: Record<string, string> = {
+	read_only: "in a folder Sift can't change",
+	storage_unknown: "on a disk Sift couldn't identify",
+	shared_differently: 'shared differently from the copy kept',
+	photo_set: 'in the folder of a Photo Set',
+	kept_unreadable: "the copy kept couldn't be read",
+	changed: 'changed since Sift read it',
+	in_use: 'open in another program',
+	linked: 'reached through a link to another folder',
+	refused: 'refused by the disk'
+};
+
+export function stayedFor(reason: string): string {
+	return STAYED[reason] ?? 'left for another reason';
+}
+
+function copies(n: number): string {
+	return `${counted(n)} ${n === 1 ? 'copy' : 'copies'}`;
+}
+
+function files(n: number): string {
+	return `${counted(n)} ${n === 1 ? 'file' : 'files'}`;
+}
+
+/** The confirm's title, by the mode being turned on. */
+export function askTitle(mode: Mode): string {
+	return mode === 'disk' ? 'Delete extra copies from disk?' : 'Remove extra copies from Sift?';
+}
+
+/** The confirm's two sentences: what goes now and later, and whether it can come back. */
+export function askConsequence(mode: Mode, count: ExtraCopiesCount): string {
+	const now =
+		count.copies === 0
+			? 'No extra copy goes now'
+			: `${copies(count.copies)} of ${files(count.files)} ${mode === 'disk' ? `are deleted from your disk now, freeing ${formatBytes(count.size_bytes)}` : 'leave Sift now'}`;
+	return mode === 'disk'
+		? `${now}, and so does each extra copy found later. There's no Trash and nothing to restore from.`
+		: `${now}, and so does each extra copy found later. They stay on your disk, and Undo in History brings them back.`;
+}
+
+/** Folded under the confirm: which copy stays, and that every copy is checked first. */
+export function askMore(mode: Mode): string {
+	const read =
+		mode === 'disk' ? ' Both copies are read end to end first, and a copy that differs stays.' : '';
+	return `Sift keeps the copy it found first, and any copy that's the only one on its disk or share. Each copy is checked just before it goes, so a few may stay.${read}`;
+}
+
+export function askLabel(mode: Mode): string {
+	return mode === 'disk' ? 'Delete from disk' : 'Remove from Sift';
+}
+
+/** What the last pass did, in one sentence, and why any copy stayed. */
+export function lastPassSaid(view: ExtraCopiesView): string {
+	const last = view.last;
+	if (!last) return '';
+	const done =
+		last.removed === 0
+			? 'The last task removed no copy'
+			: `The last task ${last.mode === 'disk' ? `deleted ${copies(last.removed)} of ${files(last.files)} from your disk, freeing ${formatBytes(last.freed_bytes)}` : `removed ${copies(last.removed)} of ${files(last.files)} from Sift`}`;
+	const stayed = last.left.reduce((sum, one) => sum + one.count, 0);
+	if (stayed === 0) return `${done}.`;
+	const why = last.left.map((one) => `${counted(one.count)} ${stayedFor(one.reason)}`).join(', ');
+	return `${done}, and ${copies(stayed)} stayed \u2014 ${why}.`;
+}
+
+function refusalOf(error: unknown, otherwise: string): string {
+	return error instanceof ApiError && error.detail ? error.detail : otherwise;
+}
+
+export class ExtraCopies {
+	view = $state<ExtraCopiesView | null>(null);
+	left = $state<LeftCopy[]>([]);
+	busy = $state(false);
+	problem = $state<string | undefined>(undefined);
+
+	async load(): Promise<void> {
+		try {
+			const view = await api.get<ExtraCopiesView>('/reclaim/automatic', {
+				query: { offset: 0 }
+			});
+			this.view = view;
+			this.left = view.left;
+			this.problem = undefined;
+		} catch (error) {
+			this.problem = refusalOf(error, "Removing extra copies couldn't be loaded.");
+		}
+	}
+
+	/** The next copies left, after the ones shown. */
+	async more(): Promise<void> {
+		try {
+			const next = await api.get<ExtraCopiesView>('/reclaim/automatic', {
+				query: { offset: this.left.length }
+			});
+			this.left = [...this.left, ...next.left];
+		} catch (error) {
+			this.problem = refusalOf(error, "The copies left couldn't be loaded.");
+		}
+	}
+
+	/** Added up a page at a time, so no one ask holds the server long. */
+	async count(): Promise<ExtraCopiesCount | null> {
+		this.busy = true;
+		try {
+			const total: ExtraCopiesCount = { copies: 0, files: 0, size_bytes: 0, after: null };
+			let after = '';
+			for (;;) {
+				const page = await api.get<ExtraCopiesCount>('/reclaim/automatic/count', {
+					query: { after }
+				});
+				total.copies += page.copies;
+				total.files += page.files;
+				total.size_bytes += page.size_bytes;
+				if (!page.after) return total;
+				after = page.after;
+			}
+		} catch (error) {
+			this.problem = refusalOf(error, "Sift couldn't count the extra copies.");
+			return null;
+		} finally {
+			this.busy = false;
+		}
+	}
+
+	async choose(mode: Mode): Promise<boolean> {
+		this.busy = true;
+		try {
+			await api.post('/reclaim/automatic', { body: { mode } });
+			await this.load();
+			return true;
+		} catch (error) {
+			this.problem = refusalOf(error, "That couldn't be changed.");
+			return false;
+		} finally {
+			this.busy = false;
+		}
+	}
+}

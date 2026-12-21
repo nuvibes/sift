@@ -242,16 +242,21 @@
 		return true;
 	}
 
-	/** The keys on the trigger while its list is open: the list is found by the trigger's own link. */
+	/** The keys on the trigger while its list is open: the list is found by the trigger's own link.
+	 * Focus stays on the trigger while the arrows move the highlight, so the pin key lands here. */
 	function triggerKey(event: KeyboardEvent): void {
-		if (!open || (closed.size === 0 && reveals === 0)) return;
-		const list = document.getElementById(trigger?.getAttribute('aria-controls') ?? '');
-		heldOpen(event, highlightedIn(list));
+		if (!open) return;
+		pinKeyIn(event, document.getElementById(trigger?.getAttribute('aria-controls') ?? ''));
 	}
 
-	/** The pin key on the open list: it pins the row bits-ui highlights, and chooses nothing. */
+	/** The pin key on the open list, for a list that holds focus itself (a phone's sheet). */
 	function pinKey(event: KeyboardEvent): void {
-		const value = highlightedIn(event.currentTarget as HTMLElement);
+		pinKeyIn(event, event.currentTarget as HTMLElement);
+	}
+
+	/** It pins the row bits-ui highlights in `list`, and chooses nothing. */
+	function pinKeyIn(event: KeyboardEvent, list: ParentNode | null): void {
+		const value = highlightedIn(list);
 		if (value == null || heldOpen(event, value)) return;
 		if (!pins || closed.has(value) || value === MORE || !matches(event, 'select.pin')) return;
 		event.preventDefault();

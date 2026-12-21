@@ -14,6 +14,38 @@ export const RANDOM_GUEST = {
 	help: 'Let Sift pick a username and password, and write the password down, because it appears only once.'
 };
 
+/** The groups of guests, by the words on the pane and in a search result alike. */
+export const GROUPS = {
+	name: 'Groups of guests',
+	help: 'Add guests to a group, then share a file, folder, person or tag with every guest in it.',
+	field: 'Group name',
+	create: 'Create group',
+	none: 'No groups yet.',
+	notLoaded: "The groups couldn't be loaded. Reload the page to try again.",
+	nameTaken: 'A group already has that name.',
+	nameNeeded: 'Type a name for the group.',
+	notCreated: "That group couldn't be created.",
+	notRenamed: "That name couldn't be saved.",
+	given: (things: number): string =>
+		things === 0
+			? 'Nothing is shared with it yet'
+			: things === 1
+				? '1 thing shared or restricted'
+				: `${things} things shared or restricted`,
+	inIt: 'In this group',
+	empty: 'No guests are in this group yet.',
+	add: 'Add a guest',
+	addOne: 'Add',
+	takeOut: 'Remove',
+	noGuests: 'There are no guests yet.',
+	everyone: 'Every guest is in this group.',
+	rename: 'Rename',
+	remove: 'Delete group',
+	removeName: 'Delete this group',
+	removeHelp: 'Deleting it ends what you shared with it.',
+	removed: 'Group deleted'
+} as const;
+
 /** What every guest may do, by the words on its heading and in a search result alike. */
 export const GUEST_RULES = {
 	heading: 'What guests can do',
@@ -55,6 +87,23 @@ export const SEARCHABLE: Searchable[] = [
 		key: 'users.invent',
 		section: 'users',
 		keywords: 'generate random password create quick invent'
+	},
+	{
+		name: GROUPS.name,
+		key: 'users.groups',
+		section: 'users',
+		help: GROUPS.help,
+		keywords: 'group groups guests share with several many everyone team family friends members'
+	},
+	/* The names a group's row draws, found at the groups. */
+	{ name: GROUPS.field, key: 'users.groups', section: 'users', keywords: 'group name rename' },
+	{ name: GROUPS.inIt, key: 'users.groups', section: 'users', keywords: 'group members guests' },
+	{ name: GROUPS.add, key: 'users.groups', section: 'users', keywords: 'group add guest member' },
+	{
+		name: GROUPS.removeName,
+		key: 'users.groups',
+		section: 'users',
+		keywords: 'group delete remove'
 	},
 	{
 		name: GUEST_RULES.heading,

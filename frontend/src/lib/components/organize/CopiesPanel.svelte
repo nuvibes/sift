@@ -10,6 +10,7 @@
 		Skeleton
 	} from '$lib/components/common';
 	import PanelBar from '$lib/components/organize/PanelBar.svelte';
+	import ExtraCopiesBar from '$lib/components/organize/ExtraCopiesBar.svelte';
 	import { page as address } from '$app/state';
 	import { revealAnchored } from '$lib/organize/anchor';
 	import { toasts } from '$lib/shell/toasts.svelte';
@@ -166,6 +167,7 @@
 
 <section>
 	<Problem message={problem ?? view.problem} />
+	<ExtraCopiesBar />
 
 	{#if view.loading && !view.loaded}
 		<Skeleton lines={3} />

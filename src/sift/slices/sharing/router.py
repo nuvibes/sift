@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, status
 
 from sift.kernel import wiring
 from sift.kernel.access import Effect, ObjectType, Repository, Viewer
@@ -13,6 +13,13 @@ from sift.kernel.access.granted import MOST_PER_PAGE, granted_things, granted_to
 from sift.kernel.db import Database
 from sift.kernel.wiring import part_of
 from sift.slices.auth import csrf_protect, current_viewer, require_admin
+from sift.slices.sharing.groups import (
+    CannotBeGranted,
+    GroupDetail,
+    GroupNameTaken,
+    NoSuchGroup,
+    NotAGuest,
+)
 from sift.slices.sharing.models import (
     GrantedKind,
     GrantedReport,
@@ -21,7 +28,16 @@ from sift.slices.sharing.models import (
     GrantResponse,
     GrantSourceResponse,
     GrantWrite,
+    GroupDetailResponse,
+    GroupGrantResponse,
+    GroupGrantWrite,
+    GroupMemberResponse,
+    GroupMembersWrite,
+    GroupName,
+    GroupResponse,
+    GroupWrite,
     ShareableUserResponse,
+    SharePanel,
     VaultSourceResponse,
 )
 from sift.slices.sharing.service import (
@@ -48,6 +64,8 @@ def _grants(views: list[GrantView]) -> list[GrantResponse]:
             username=view.username,
             effect=view.effect,
             created_at=view.created_at,
+            direct=view.direct,
+            through=[GroupName(group_id=one, name=name) for one, name in view.through],
         )
         for view in views
     ]
@@ -165,6 +183,8 @@ async def granted_page(
                 hidden_files=one.hidden_files,
                 hidden=one.hidden,
                 restricted=one.restricted,
+                direct=one.direct,
+                through=list(one.through),
             )
             for one in things
         ]
@@ -248,3 +268,195 @@ async def revoke(
         raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from exc
     except InertGrant as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+
+
+_NAME_TAKEN = "A group already has that name."
+_NO_GROUP = "There's no such group."
+_GroupId = Annotated[str, Path(min_length=1, max_length=64)]
+
+
+def _detail(found: GroupDetail) -> GroupDetailResponse:
+    return GroupDetailResponse(
+        id=found.group.id,
+        name=found.group.name,
+        things=found.group.things,
+        members=[
+            GroupMemberResponse(user_id=one.user_id, username=one.username) for one in found.members
+        ],
+        losing_guests=found.lost.guests,
+        losing_things=found.lost.things,
+    )
+
+
+async def _panel(
+    service: SharingService, object_type: ObjectType, object_id: str | None
+) -> SharePanel:
+    return SharePanel(
+        grants=_grants(await service.grants_on(object_type, object_id)),
+        groups=[
+            GroupGrantResponse(
+                group_id=one.group_id, name=one.name, effect=one.effect, members=one.members
+            )
+            for one in await service.groups.on(object_type, object_id)
+        ],
+    )
+
+
+@router.get("/sharing/groups")
+async def guest_groups(
+    admin: Annotated[Viewer, Depends(require_admin)],
+    service: Annotated[SharingService, Depends(_service)],
+) -> list[GroupResponse]:
+    """Every group of guests, by name."""
+    del admin
+    return [
+        GroupResponse(id=one.id, name=one.name, members=one.members, things=one.things)
+        for one in await service.groups.listed()
+    ]
+
+
+@router.post(
+    "/sharing/groups", status_code=status.HTTP_201_CREATED, dependencies=[Depends(csrf_protect)]
+)
+async def create_group(
+    body: GroupWrite,
+    admin: Annotated[Viewer, Depends(require_admin)],
+    service: Annotated[SharingService, Depends(_service)],
+) -> GroupResponse:
+    """Create an empty group of guests."""
+    try:
+        made = await service.groups.create(admin, body.name)
+    except GroupNameTaken as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, _NAME_TAKEN) from exc
+    return GroupResponse(id=made.id, name=made.name, members=0, things=0)
+
+
+@router.get("/sharing/groups/on")
+async def groups_on_object(
+    admin: Annotated[Viewer, Depends(require_admin)],
+    service: Annotated[SharingService, Depends(_service)],
+    object_type: Annotated[ObjectType, Query()],
+    object_id: Annotated[str | None, Query(max_length=64)] = None,
+) -> SharePanel:
+    """Who this thing is shared with or kept from: guests with why, and groups."""
+    del admin
+    try:
+        return await _panel(service, object_type, object_id)
+    except InertGrant as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+
+
+@router.put("/sharing/groups/grants", dependencies=[Depends(csrf_protect)])
+async def share_with_group(
+    body: GroupGrantWrite,
+    admin: Annotated[Viewer, Depends(require_admin)],
+    service: Annotated[SharingService, Depends(_service)],
+) -> SharePanel:
+    """Share this thing with every guest in a group, or keep it from them."""
+    try:
+        await service.groups.share(
+            admin, body.group_id, body.object_type, body.object_id, body.effect
+        )
+        return await _panel(service, body.object_type, body.object_id)
+    except NoSuchGroup as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, _NO_GROUP) from exc
+    except NoSuchObject as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from exc
+    except (CannotBeGranted, InertGrant) as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+
+
+@router.post("/sharing/groups/grants/revoke", dependencies=[Depends(csrf_protect)])
+async def take_back_from_group(
+    body: GroupGrantWrite,
+    admin: Annotated[Viewer, Depends(require_admin)],
+    service: Annotated[SharingService, Depends(_service)],
+) -> SharePanel:
+    """Take a thing back from a group, effective on each guest's very next request."""
+    try:
+        await service.groups.revoke(
+            admin, body.group_id, body.object_type, body.object_id, body.effect
+        )
+        return await _panel(service, body.object_type, body.object_id)
+    except NoSuchGroup as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, _NO_GROUP) from exc
+    except (CannotBeGranted, InertGrant) as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+
+
+@router.get("/sharing/groups/{group_id}")
+async def guest_group(
+    group_id: _GroupId,
+    admin: Annotated[Viewer, Depends(require_admin)],
+    service: Annotated[SharingService, Depends(_service)],
+) -> GroupDetailResponse:
+    """One group, its guests, and what removing it would take from them."""
+    del admin
+    try:
+        return _detail(await service.groups.detail(group_id))
+    except NoSuchGroup as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, _NO_GROUP) from exc
+
+
+@router.put("/sharing/groups/{group_id}", dependencies=[Depends(csrf_protect)])
+async def rename_group(
+    group_id: _GroupId,
+    body: GroupWrite,
+    admin: Annotated[Viewer, Depends(require_admin)],
+    service: Annotated[SharingService, Depends(_service)],
+) -> GroupDetailResponse:
+    try:
+        return _detail(await service.groups.rename(admin, group_id, body.name))
+    except NoSuchGroup as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, _NO_GROUP) from exc
+    except GroupNameTaken as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, _NAME_TAKEN) from exc
+
+
+@router.delete(
+    "/sharing/groups/{group_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(csrf_protect)],
+)
+async def remove_group(
+    group_id: _GroupId,
+    admin: Annotated[Viewer, Depends(require_admin)],
+    service: Annotated[SharingService, Depends(_service)],
+) -> None:
+    """Remove a group: each guest in it loses at once what only the group gave them."""
+    try:
+        await service.groups.remove(admin, group_id)
+    except NoSuchGroup as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, _NO_GROUP) from exc
+
+
+@router.put("/sharing/groups/{group_id}/members", dependencies=[Depends(csrf_protect)])
+async def add_to_group(
+    group_id: _GroupId,
+    body: GroupMembersWrite,
+    admin: Annotated[Viewer, Depends(require_admin)],
+    service: Annotated[SharingService, Depends(_service)],
+) -> GroupDetailResponse:
+    """Put guests in a group: each sees what the group was given."""
+    try:
+        return _detail(await service.groups.add(admin, group_id, body.user_ids))
+    except NoSuchGroup as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, _NO_GROUP) from exc
+    except NotAGuest as exc:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "Only a guest can be in a group. An admin sees everything."
+        ) from exc
+
+
+@router.delete("/sharing/groups/{group_id}/members/{user_id}", dependencies=[Depends(csrf_protect)])
+async def take_out_of_group(
+    group_id: _GroupId,
+    user_id: _GroupId,
+    admin: Annotated[Viewer, Depends(require_admin)],
+    service: Annotated[SharingService, Depends(_service)],
+) -> GroupDetailResponse:
+    """Take a guest out of a group: what only it gave them is gone on their next request."""
+    try:
+        return _detail(await service.groups.take_out(admin, group_id, user_id))
+    except NoSuchGroup as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, _NO_GROUP) from exc

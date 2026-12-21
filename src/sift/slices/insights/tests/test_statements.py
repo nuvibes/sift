@@ -205,7 +205,7 @@ PINNED = [
     (SAID[17][1], "You opened Sift 38 times this week."),
     (
         SAID[21][1],
-        "Your earliest start was 07:10 on Tuesday; your latest finish 01:40 on Saturday.",
+        "Your earliest start was 07:10 on Tuesday, and your latest finish was 01:40 on Saturday.",
     ),
     # Further lines, pinned so they cannot drift either.
     (
@@ -225,10 +225,10 @@ PINNED = [
     (SAID[18][1], "You opened Sift twice today."),
     (SAID[19][1], f"12 of those times, the first thing you opened was {SOMEBODY}."),
     (SAID[20][1], f"Every time, the first thing you opened was {SOMEBODY}."),
-    (SAID[22][1], "Your earliest start was 09:00; your latest finish 23:40."),
+    (SAID[22][1], "Your earliest start was 09:00, and your latest finish was 23:40."),
     (
         SAID[23][1],
-        "Your earliest start was 06:05 on August 4; your latest finish 23:00 on August 21.",
+        "Your earliest start was 06:05 on August 4, and your latest finish was 23:00 on August 21.",
     ),
     (SAID[24][1], "You viewed the most on Fridays: 12 hours."),
     (SAID[25][1], "You rated 44 files and starred 19."),
@@ -263,7 +263,7 @@ PINNED = [
     (SAID[56][1], "Your most-viewed hour began at 10:00 PM: 40 minutes."),
     (
         SAID[57][1],
-        "Your earliest start was 7:10 AM on Tuesday; your latest finish 1:40 AM on Saturday.",
+        "Your earliest start was 7:10 AM on Tuesday, and your latest finish was 1:40 AM on Saturday.",
     ),
     (SAID[58][1], "Your most-viewed hour began at 12:00 AM: 40 minutes."),
 ]

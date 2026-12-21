@@ -1,17 +1,18 @@
 {
   "versions": {
     "identity": 4,
-    "workbench": 21,
-    "access": 5,
+    "workbench": 22,
+    "access": 6,
     "benchmarks": 3,
     "library": 7,
     "content": 41,
     "catalog": 100,
-    "dedup": 8,
+    "dedup": 9,
     "jobs": 23,
     "download": 40,
-    "faces": 52,
+    "faces": 53,
     "file_moves": 5,
+    "file_transfers": 1,
     "importing": 1,
     "user_state": 9,
     "music": 6,
@@ -20,9 +21,11 @@
     "theater": 8,
     "ledger": 8,
     "insights": 9,
+    "messages": 1,
     "ml_tuned": 1,
+    "move_rules": 2,
     "performance": 3,
-    "photo_set_undo": 1,
+    "photo_set_undo": 2,
     "placeless": 1,
     "produced_files": 1,
     "save_log": 1,
@@ -36,13 +39,11 @@
     "stash_migration": 3,
     "stored_twice": 1,
     "suggestions": 12,
-    "swap": 12,
+    "swap": 13,
     "tidy": 1,
     "tunnels": 1,
-    "watermarks": 9,
-    "file_transfers": 1,
-    "move_rules": 2,
-    "viewer_words": 1
+    "viewer_words": 1,
+    "watermarks": 9
   },
   "tables": {
     "acl_grants": {
@@ -57,6 +58,48 @@
       "constraints": [
         "unique ( object_type , object_id , subject_user_id , effect )"
       ],
+      "options": ""
+    },
+    "acl_grants_by_group": {
+      "columns": {
+        "grant_id": "text primary key references acl_grants ( id ) on delete cascade"
+      },
+      "constraints": [],
+      "options": "without rowid"
+    },
+    "acl_group_grants": {
+      "columns": {
+        "group_id": "text not null references acl_groups ( id ) on delete cascade",
+        "object_type": "text not null check ( object_type in ( 'global' , 'root' , 'folder' , 'item' , 'tag' , 'person' , 'collection' , 'site' , 'photo_set' , 'song' ) )",
+        "object_id": "text not null default ''",
+        "effect": "text not null check ( effect in ( 'share' , 'restrict' ) )",
+        "created_at": "integer not null",
+        "made": "text not null"
+      },
+      "constraints": [
+        "primary key ( group_id , object_type , object_id , effect )"
+      ],
+      "options": "without rowid"
+    },
+    "acl_group_members": {
+      "columns": {
+        "group_id": "text not null references acl_groups ( id ) on delete cascade",
+        "user_id": "text not null references users ( id ) on delete cascade",
+        "added_at": "integer not null"
+      },
+      "constraints": [
+        "primary key ( group_id , user_id )"
+      ],
+      "options": "without rowid"
+    },
+    "acl_groups": {
+      "columns": {
+        "id": "text primary key",
+        "name": "text not null",
+        "name_folded": "text not null unique",
+        "created_at": "integer not null"
+      },
+      "constraints": [],
       "options": ""
     },
     "app_sessions": {
@@ -543,6 +586,34 @@
       "columns": {
         "asset_id": "text primary key",
         "mark": "integer not null default 0"
+      },
+      "constraints": [],
+      "options": "without rowid"
+    },
+    "dedup_extra_copies": {
+      "columns": {
+        "id": "integer primary key check ( id = 1 )",
+        "mode": "text check ( mode is null or mode in ( 'sift' , 'disk' ) )",
+        "by_user": "text not null",
+        "since": "integer not null",
+        "ended_at": "integer",
+        "ran_mode": "text",
+        "removed": "integer not null default 0",
+        "files": "integer not null default 0",
+        "freed": "integer not null default 0",
+        "left_said": "text not null default '{}'"
+      },
+      "constraints": [],
+      "options": ""
+    },
+    "dedup_extra_copies_left": {
+      "columns": {
+        "location_id": "text primary key",
+        "asset_id": "text not null references assets ( id ) on delete cascade",
+        "reason": "text not null",
+        "root_id": "text not null",
+        "rel_path": "text not null",
+        "archive_rel_path": "text"
       },
       "constraints": [],
       "options": "without rowid"
@@ -1054,6 +1125,25 @@
       "constraints": [],
       "options": ""
     },
+    "face_subscriptions": {
+      "columns": {
+        "id": "text primary key",
+        "name": "text not null",
+        "host": "text not null",
+        "secret_id": "text not null",
+        "pack_id": "text references face_packs ( id ) on delete set null",
+        "paused": "integer not null default 0",
+        "etag": "text",
+        "modified": "text",
+        "checked_at": "integer",
+        "outcome": "text check ( outcome in ( 'unchanged' , 'updated' , 'refused' ) )",
+        "said": "text",
+        "fresh": "integer not null default 0",
+        "created_at": "integer not null"
+      },
+      "constraints": [],
+      "options": ""
+    },
     "face_successors": {
       "columns": {
         "track_id": "text primary key",
@@ -1257,6 +1347,23 @@
       "constraints": [
         "primary key ( folder_id , person_id )"
       ],
+      "options": ""
+    },
+    "folder_transfers": {
+      "columns": {
+        "id": "text primary key",
+        "folder_id": "text not null",
+        "from_root_id": "text not null",
+        "from_rel_path": "text not null",
+        "to_root_id": "text not null",
+        "to_abs_path": "text not null",
+        "step": "text not null",
+        "made_target": "integer not null default 0",
+        "requested_by": "text",
+        "started_at": "integer not null",
+        "updated_at": "integer not null"
+      },
+      "constraints": [],
       "options": ""
     },
     "folder_user_state": {
@@ -1502,15 +1609,6 @@
       "constraints": [],
       "options": ""
     },
-    "ml_automatic": {
-      "columns": {
-        "weight_id": "text primary key",
-        "holds": "text not null",
-        "device": "text not null"
-      },
-      "constraints": [],
-      "options": ""
-    },
     "merging": {
       "columns": {
         "kind": "text not null",
@@ -1526,6 +1624,30 @@
       ],
       "options": "without rowid"
     },
+    "messages": {
+      "columns": {
+        "id": "text primary key",
+        "user_id": "text not null references users ( id ) on delete cascade",
+        "kind": "text not null",
+        "about_kind": "text",
+        "about_id": "text",
+        "at": "integer not null",
+        "read_at": "integer"
+      },
+      "constraints": [
+        "check ( ( about_kind is null ) = ( about_id is null ) )"
+      ],
+      "options": ""
+    },
+    "ml_automatic": {
+      "columns": {
+        "weight_id": "text primary key",
+        "holds": "text not null",
+        "device": "text not null"
+      },
+      "constraints": [],
+      "options": ""
+    },
     "ml_tuned": {
       "columns": {
         "weight_id": "text not null",
@@ -1537,6 +1659,22 @@
       "constraints": [
         "primary key ( weight_id , device )"
       ],
+      "options": ""
+    },
+    "move_rules": {
+      "columns": {
+        "id": "text primary key",
+        "folder_id": "text not null unique",
+        "target_folder_id": "text not null",
+        "timing": "text not null check ( timing in ( 'finished' , 'pressed' ) )",
+        "said": "text",
+        "waits": "integer not null default 0",
+        "wait_until": "integer not null default 0",
+        "checked": "integer not null default 1",
+        "created_at": "integer not null",
+        "updated_at": "integer not null"
+      },
+      "constraints": [],
       "options": ""
     },
     "music_catchup": {
@@ -1783,6 +1921,26 @@
         "photo_set_id": "text not null references photo_sets ( id ) on delete cascade",
         "field": "text not null",
         "held": "text"
+      },
+      "constraints": [],
+      "options": ""
+    },
+    "photo_set_chosen": {
+      "columns": {
+        "photo_set_id": "text primary key references photo_set_filling ( photo_set_id ) on delete cascade",
+        "asset_ids": "text not null"
+      },
+      "constraints": [],
+      "options": ""
+    },
+    "photo_set_filling": {
+      "columns": {
+        "photo_set_id": "text primary key references photo_sets ( id ) on delete cascade",
+        "total": "integer not null",
+        "done": "integer not null default 0",
+        "act_id": "text",
+        "user_id": "text not null",
+        "created_at": "integer not null"
       },
       "constraints": [],
       "options": ""
@@ -2675,6 +2833,29 @@
       "constraints": [],
       "options": "without rowid"
     },
+    "swap_request_files": {
+      "columns": {
+        "request_id": "text not null references swap_requests ( id ) on delete cascade",
+        "asset_id": "text not null references assets ( id ) on delete cascade"
+      },
+      "constraints": [
+        "primary key ( request_id , asset_id )"
+      ],
+      "options": "without rowid"
+    },
+    "swap_requests": {
+      "columns": {
+        "id": "text primary key",
+        "user_id": "text not null references users ( id ) on delete cascade",
+        "asked_at": "integer not null",
+        "expires_at": "integer not null",
+        "state": "text not null default 'waiting' check ( state in ( 'waiting' , 'approved' , 'declined' , 'withdrawn' , 'emptied' ) )",
+        "answered_at": "integer",
+        "session_id": "text references swap_sessions ( id ) on delete set null"
+      },
+      "constraints": [],
+      "options": ""
+    },
     "swap_sessions": {
       "columns": {
         "id": "text primary key",
@@ -2704,6 +2885,32 @@
       },
       "constraints": [],
       "options": ""
+    },
+    "swap_undo_made": {
+      "columns": {
+        "session_id": "text not null references swap_undoing ( session_id ) on delete cascade",
+        "place": "integer not null",
+        "kind": "text not null check ( kind in ( 'username' , 'person' , 'site' ) )",
+        "row_id": "text not null"
+      },
+      "constraints": [
+        "primary key ( session_id , place , row_id )"
+      ],
+      "options": "without rowid"
+    },
+    "swap_undoing": {
+      "columns": {
+        "session_id": "text primary key references swap_sessions ( id ) on delete cascade",
+        "actor_id": "text not null",
+        "started_at": "integer not null",
+        "files": "integer not null default 0",
+        "in_use": "integer not null default 0",
+        "changed": "integer not null default 0",
+        "people": "integer not null default 0",
+        "sites": "integer not null default 0"
+      },
+      "constraints": [],
+      "options": "without rowid"
     },
     "tag_aliases": {
       "columns": {
@@ -3019,6 +3226,14 @@
       ],
       "options": "without rowid"
     },
+    "viewer_word_slots": {
+      "columns": {
+        "slot": "integer primary key check ( slot between 1 and 16 )",
+        "user_id": "text not null unique"
+      },
+      "constraints": [],
+      "options": ""
+    },
     "visibility_by_file": {
       "columns": {
         "id": "integer primary key check ( id = 1 )",
@@ -3159,17 +3374,17 @@
       "constraints": [],
       "options": "without rowid"
     },
-    "visibility_undecided": {
-      "columns": {
-        "asset_id": "text not null"
-      },
-      "constraints": [],
-      "options": ""
-    },
     "visibility_triggers_made": {
       "columns": {
         "id": "integer primary key check ( id = 1 )",
         "digest": "text not null"
+      },
+      "constraints": [],
+      "options": ""
+    },
+    "visibility_undecided": {
+      "columns": {
+        "asset_id": "text not null"
       },
       "constraints": [],
       "options": ""
@@ -3322,79 +3537,25 @@
       ],
       "options": "without rowid"
     },
+    "workbench_press_totals": {
+      "columns": {
+        "press_id": "text primary key",
+        "acts": "integer not null default 0",
+        "untold": "integer not null default 0",
+        "standing": "integer not null default 0",
+        "objects": "integer not null default 0",
+        "kinds": "text not null default '{}'",
+        "whole": "integer not null"
+      },
+      "constraints": [],
+      "options": "without rowid"
+    },
     "workbench_totals_owed": {
       "columns": {
         "press_id": "text not null",
         "part": "integer not null",
         "kind": "text",
         "thing": "text"
-      },
-      "constraints": [],
-      "options": ""
-    },
-    "move_rules": {
-      "columns": {
-        "id": "text primary key",
-        "folder_id": "text not null unique",
-        "target_folder_id": "text not null",
-        "timing": "text not null check ( timing in ( 'finished' , 'pressed' ) )",
-        "said": "text",
-        "waits": "integer not null default 0",
-        "wait_until": "integer not null default 0",
-        "checked": "integer not null default 1",
-        "created_at": "integer not null",
-        "updated_at": "integer not null"
-      },
-      "constraints": [],
-      "options": ""
-    },
-    "folder_transfers": {
-      "columns": {
-        "id": "text primary key",
-        "folder_id": "text not null",
-        "from_root_id": "text not null",
-        "from_rel_path": "text not null",
-        "to_root_id": "text not null",
-        "to_abs_path": "text not null",
-        "step": "text not null",
-        "made_target": "integer not null default 0",
-        "requested_by": "text",
-        "started_at": "integer not null",
-        "updated_at": "integer not null"
-      },
-      "constraints": [],
-      "options": ""
-    },
-    "swap_undo_made": {
-      "columns": {
-        "session_id": "text not null references swap_undoing ( session_id ) on delete cascade",
-        "place": "integer not null",
-        "kind": "text not null check ( kind in ( 'username' , 'person' , 'site' ) )",
-        "row_id": "text not null"
-      },
-      "constraints": [
-        "primary key ( session_id , place , row_id )"
-      ],
-      "options": "without rowid"
-    },
-    "swap_undoing": {
-      "columns": {
-        "session_id": "text primary key references swap_sessions ( id ) on delete cascade",
-        "actor_id": "text not null",
-        "started_at": "integer not null",
-        "files": "integer not null default 0",
-        "in_use": "integer not null default 0",
-        "changed": "integer not null default 0",
-        "people": "integer not null default 0",
-        "sites": "integer not null default 0"
-      },
-      "constraints": [],
-      "options": "without rowid"
-    },
-    "viewer_word_slots": {
-      "columns": {
-        "slot": "integer primary key check ( slot between 1 and 16 )",
-        "user_id": "text not null unique"
       },
       "constraints": [],
       "options": ""
@@ -3421,6 +3582,8 @@
     "viewer_words_9": "create virtual table viewer_words_9 using fts5 ( asset_id unindexed , title , filename , tags , people , usernames , collections , sites , music , tokenize = 'trigram' )"
   },
   "indexes": {
+    "ix_acl_group_grants_object": "create index ix_acl_group_grants_object on acl_group_grants ( object_type , object_id )",
+    "ix_acl_group_members_user": "create index ix_acl_group_members_user on acl_group_members ( user_id )",
     "ix_acl_object": "create index ix_acl_object on acl_grants ( object_type , object_id )",
     "ix_acl_subject": "create index ix_acl_subject on acl_grants ( subject_user_id )",
     "ix_app_sessions_device": "create index ix_app_sessions_device on app_sessions ( user_id , device_id , last_at_ms )",
@@ -3505,6 +3668,7 @@
     "ix_face_rejections_person": "create index ix_face_rejections_person on face_rejections ( person_id , created_at , track_id )",
     "ix_face_removals_asset": "create index ix_face_removals_asset on face_removals ( asset_id )",
     "ix_face_scans_status": "create index ix_face_scans_status on face_scans ( asset_id , status )",
+    "ix_face_subscriptions_pack": "create index ix_face_subscriptions_pack on face_subscriptions ( pack_id )",
     "ix_face_successors_asset": "create index ix_face_successors_asset on face_successors ( asset_id )",
     "ix_face_successors_successor": "create index ix_face_successors_successor on face_successors ( successor_id )",
     "ix_face_tracks_asset": "create index ix_face_tracks_asset on face_tracks ( asset_id , person_id , pile_id , attribution , id )",
@@ -3561,6 +3725,8 @@
     "ix_loc_present": "create index ix_loc_present on asset_locations ( asset_id , size_bytes ) where status = 'present'",
     "ix_loop_tags_tag": "create index ix_loop_tags_tag on loop_tags ( tag_id )",
     "ix_loops_asset": "create index ix_loops_asset on loops ( asset_id , start_ms )",
+    "ix_messages_about": "create index ix_messages_about on messages ( user_id , about_kind , about_id )",
+    "ix_messages_user": "create index ix_messages_user on messages ( user_id , at , id )",
     "ix_music_pairs_b": "create index ix_music_pairs_b on music_pairs ( b_id )",
     "ix_opinions_subject": "create index ix_opinions_subject on opinions ( subject_kind , subject_id , at )",
     "ix_opinions_user": "create index ix_opinions_user on opinions ( user_id , at )",
@@ -3578,6 +3744,7 @@
     "ix_people_links_url": "create index ix_people_links_url on people_links ( url )",
     "ix_person_links_box": "create index ix_person_links_box on person_stash_box_links ( box_id )",
     "ix_person_tags_tag": "create index ix_person_tags_tag on person_tags ( tag_id )",
+    "ix_photo_set_filling_left": "create index ix_photo_set_filling_left on photo_set_filling ( photo_set_id ) where done < total",
     "ix_photo_sets_archive": "create unique index ix_photo_sets_archive on photo_sets ( archive_root_id , archive_rel_path ) where archive_rel_path is not null",
     "ix_photo_sets_folder": "create unique index ix_photo_sets_folder on photo_sets ( folder_id ) where folder_id is not null",
     "ix_play_names_ref": "create index ix_play_names_ref on play_names ( user_id , kind , ref , since )",
@@ -3644,6 +3811,8 @@
     "ix_stash_scans_box": "create index ix_stash_scans_box on stash_box_scans ( box_id )",
     "ix_swap_landed_as_asset": "create index ix_swap_landed_as_asset on swap_landed_as ( asset_id )",
     "ix_swap_manifests_age": "create index ix_swap_manifests_age on swap_manifests ( updated_at )",
+    "ix_swap_requests_state": "create index ix_swap_requests_state on swap_requests ( state , asked_at )",
+    "ix_swap_requests_user": "create index ix_swap_requests_user on swap_requests ( user_id , asked_at )",
     "ix_swap_sessions_peer": "create index ix_swap_sessions_peer on swap_sessions ( peer_device )",
     "ix_swap_sessions_state": "create index ix_swap_sessions_state on swap_sessions ( state )",
     "ix_swap_sessions_tunnel": "create index ix_swap_sessions_tunnel on swap_sessions ( tunnel_id , ended_at )",
@@ -3679,6 +3848,9 @@
     "ix_workbench_openings": "create index ix_workbench_openings on workbench_decisions ( fold_key , decided_at , id ) where opens = 1",
     "ix_workbench_press": "create index ix_workbench_press on workbench_decisions ( press_id , decided_at , id )",
     "ix_workbench_press_objects": "create index ix_workbench_press_objects on workbench_press_objects ( press_id , object_kind , object_id )",
+    "ix_workbench_press_objects_most": "create index ix_workbench_press_objects_most on workbench_press_objects ( press_id , acts desc , object_kind , object_id )",
+    "ix_workbench_press_subjects_newest": "create index ix_workbench_press_subjects_newest on workbench_press_subjects ( press_id , kind , at , latest , subject_id )",
+    "ix_workbench_press_totals_owed": "create index ix_workbench_press_totals_owed on workbench_press_totals ( press_id ) where whole = 0",
     "ix_workbench_subject": "create index ix_workbench_subject on workbench_decision_subjects ( kind , subject_id )",
     "ix_workbench_user": "create index ix_workbench_user on workbench_decisions ( user_id ) where user_id is not null",
     "ux_acl_global": "create unique index ux_acl_global on acl_grants ( object_type , subject_user_id , effect ) where object_id is null",
@@ -4093,6 +4265,11 @@
     "workbench_press_arrives": "workbench_decisions",
     "workbench_press_goes": "workbench_decisions",
     "workbench_press_moves": "workbench_decisions",
+    "workbench_press_totals_object_changes": "workbench_press_objects",
+    "workbench_press_totals_object_in": "workbench_press_objects",
+    "workbench_press_totals_object_out": "workbench_press_objects",
+    "workbench_press_totals_subject_in": "workbench_press_subjects",
+    "workbench_press_totals_subject_out": "workbench_press_subjects",
     "workbench_totals_act_labelled": "workbench_decisions",
     "workbench_totals_act_moves": "workbench_decisions",
     "workbench_totals_act_renamed": "workbench_decisions",

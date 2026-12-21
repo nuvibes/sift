@@ -201,6 +201,10 @@ export const mine = new Signal();
  * stopped, changed what it plays or went away. */
 export const screenChanges = new Signal();
 
+/** This account's own messages moved: one came, or one was read or removed in another tab. Only
+ * the envelope hears it. */
+export const messageChanges = new Signal();
+
 /** Which files share a song moved: the music task paired a file. Only the Same music strip hears it. */
 export const sameMusicChanges = new Signal();
 

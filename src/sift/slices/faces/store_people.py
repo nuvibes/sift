@@ -12,7 +12,7 @@ from sift.kernel.access import (
     Made,
 )
 from sift.kernel.audience import EVERY_ADMIN
-from sift.kernel.changes import About, announce, telling
+from sift.kernel.changes import About, announce, telling, who_may_see_this_thing
 from sift.kernel.content.tree import people_answered_for
 from sift.kernel.db import Connection, in_clause
 from sift.kernel.ids import new_id
@@ -265,7 +265,7 @@ class PeopleStore(PicturesStore):
         )
         added = cursor.rowcount > 0
         if added:
-            announce(EVERY_ADMIN, About.LIBRARY)
+            announce(await who_may_see_this_thing(connection, "person", person_id), About.LIBRARY)
         return added
 
     async def existing_people(self, names: Iterable[str]) -> dict[str, str]:

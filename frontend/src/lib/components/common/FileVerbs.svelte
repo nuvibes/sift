@@ -83,10 +83,12 @@
 	import BatchRename from '$lib/organize/BatchRename.svelte';
 	import CompressDialog from '$lib/components/CompressDialog.svelte';
 	import EditDialog from '$lib/components/EditDialog.svelte';
-	import { api } from '$lib/api/client';
+	import { api, ApiError } from '$lib/api/client';
 	import type { EditableAsset } from '$lib/edit/edit.svelte';
 	import DeleteDialog from '$lib/components/DeleteDialog.svelte';
 	import ShareDialog from '$lib/components/ShareDialog.svelte';
+	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
+	import { askForSwap, REQUEST_WORDS, REQUESTS_HREF } from '$lib/swap/requests';
 	import type { ShareTarget } from '$lib/library/sharing';
 	import type { Snippet } from 'svelte';
 
@@ -195,6 +197,22 @@
 	let deleteOpen = $state(false);
 	let sharing = $state<ShareTarget[]>([]);
 	let shareOpen = $state(false);
+	/* A guest's request for a swap, asked once before it is sent. */
+	let asking = $state<string[]>([]);
+	let askOpen = $state(false);
+
+	async function sendAsk(): Promise<void> {
+		try {
+			await askForSwap(asking);
+			around.selection.clear();
+			toasts.show(REQUEST_WORDS.sent, {
+				action: { label: REQUEST_WORDS.show, run: () => void goto(REQUESTS_HREF) }
+			});
+		} catch (error) {
+			const words = error instanceof ApiError ? (error.detail ?? error.message) : null;
+			toasts.show(words ?? REQUEST_WORDS.notSent, { tone: 'error' });
+		}
+	}
 
 	/* Every list's rows by `pickRow`, so a row wears its card's picture. */
 	const tagRow = (tag: Drawable) => pickRow('tag', tag);
@@ -591,6 +609,10 @@
 		play: (ids: string[]) => playInTurn(ids),
 		theater: (ids: string[]) => openInTheater(ids),
 		share: (ids: string[]) => askToShare(ids),
+		ask: (ids: string[]) => {
+			asking = ids;
+			askOpen = true;
+		},
 		hide: (ids: string[]) => void actions.hide(ids, !unhides(ids)),
 		unlock: () => vaultPrompt.ask(),
 		save: (ids: string[]) => void actions.save(ids),
@@ -795,6 +817,15 @@
 />
 
 <ShareDialog bind:open={shareOpen} targets={sharing} onapplied={() => around.selection.clear()} />
+
+<!-- A guest's request: an admin must approve it, and their own Sift joins with the token. -->
+<ConfirmDialog
+	bind:open={askOpen}
+	title={REQUEST_WORDS.askTitle(asking.length)}
+	consequence={REQUEST_WORDS.askWhat}
+	confirmLabel={REQUEST_WORDS.ask}
+	onconfirm={() => void sendAsk()}
+/>
 
 <!-- What the stash-boxes make of one file, mounted once chosen. -->
 {#if matching}

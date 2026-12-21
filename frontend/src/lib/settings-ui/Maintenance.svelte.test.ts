@@ -44,6 +44,16 @@ vi.mock('./tidy.svelte', () => ({
 					'Out of date. Nothing reads them. Sift made them for an older setting. Removing them changes nothing.',
 				count: 0
 			},
+			{
+				name: 'aged',
+				title: 'Aged pictures',
+				noun: 'picture',
+				nouns: 'pictures',
+				detail: 'Counted long ago.',
+				count: 7,
+				stale: true,
+				surveyed_at: 1
+			},
 			...ran.extra
 		];
 		runs = ran.runs;
@@ -118,7 +128,8 @@ describe('the groups on Maintenance', () => {
 		expect(cleanup?.rows).toEqual([
 			'Count thumbnails and previews on disk',
 			'Orphaned thumbnails',
-			'Stale previews'
+			'Stale previews',
+			'Aged pictures'
 		]);
 	});
 
@@ -184,6 +195,17 @@ describe('the rows that delete', () => {
 		expect(stale?.querySelector('button')?.disabled).toBe(true);
 		expect(orphans?.querySelector('button')?.disabled).toBe(false);
 		expect(document.body.textContent).not.toContain('Nothing to delete');
+	});
+
+	it('do not delete from an old count, and say to count again', async () => {
+		await groups();
+		const aged = [...document.querySelectorAll<HTMLElement>('.row')].find(
+			(one) => one.querySelector('.name')?.textContent === 'Aged pictures'
+		);
+		expect(aged?.querySelector('.note')?.textContent?.trim()).toMatch(
+			/^7 pictures, as counted .+\. Count again to delete\.$/
+		);
+		expect(aged?.querySelector('button')?.disabled).toBe(true);
 	});
 
 	it('keep a long description to one sentence, the rest under More about this', async () => {

@@ -22,7 +22,9 @@
 		DataRow,
 		DataRows,
 		Empty,
+		FirstFewEach,
 		Problem,
+		ShowMore,
 		Skeleton
 	} from '$lib/components/common';
 	import CardWall from '$lib/components/organize/CardWall.svelte';
@@ -58,26 +60,10 @@
 		void load();
 	});
 
-	/**
-	 * How many folders a card lists before the rest go behind a press.
-	 *
-	 * So every card is the same height and the wall has a line to scan down. Four rows are enough
-	 * to see what was filed, which is all this tab is for (nothing here is a question), and the
-	 * rest is one press away, as in `FilenamesPanel`.
-	 */
-	const FOLDED_OVER = 4;
-
-	/** Which cards somebody opened, by person id. Not remembered: this is one screen's
+	/** A first few folders a card, so every card starts one height and the wall has a line to
+	 *  scan down; the next few a press, by person id. Not remembered: this is one screen's
 	 *  arrangement while it is being read, not a preference. */
-	let unfolded = $state<Record<string, boolean>>({});
-
-	function listOpen(id: string, folders: number): boolean {
-		return unfolded[id] ?? folders <= FOLDED_OVER;
-	}
-
-	function toggleList(id: string, folders: number): void {
-		unfolded[id] = !listOpen(id, folders);
-	}
+	const folderSteps = new FirstFewEach();
 
 	/*
 	 * Where a row's count leads: the person's own page, filtered to the files this pass filed
@@ -204,9 +190,10 @@
 							</div>
 						</header>
 						<DataRows
-							items={listOpen(person.id, person.folders.length)
-								? person.folders
-								: person.folders.slice(0, FOLDED_OVER)}
+							items={person.folders.slice(
+								0,
+								folderSteps.of(person.id, () => person.folders.length).shown
+							)}
 							key={(one: Filed) => one.path || one.folder}
 							label="Folders added to {person.person}"
 						>
@@ -238,23 +225,14 @@
 								</DataRow>
 							{/snippet}
 						</DataRows>
-						{#if person.folders.length > FOLDED_OVER}
-							<!-- On the right, where an action goes on a row or a card, and at the
-							     foot whatever is above it, so a row of cards keeps its control on
-							     one line. -->
-							<div class="fold">
-								<Button
-									tone="link"
-									size="small"
-									aria-expanded={listOpen(person.id, person.folders.length)}
-									onclick={() => toggleList(person.id, person.folders.length)}
-								>
-									{listOpen(person.id, person.folders.length)
-										? 'Hide'
-										: `Show all ${counted(person.folders.length)} folders`}
-								</Button>
-							</div>
-						{/if}
+						<!-- On the right, where an action goes on a row or a card, and at the foot
+						     whatever is above it, so a row of cards keeps its control on one line. -->
+						<div class="steps">
+							<ShowMore
+								of={folderSteps.of(person.id, () => person.folders.length)}
+								noun="folders"
+							/>
+						</div>
 					</DecisionCard>
 				</li>
 			{/each}
@@ -272,7 +250,7 @@
 
 	/* On the card's button side (`DecisionCard`), and at the foot whatever is above it: the same
 	   rule the folder questions' answers follow, so a row of cards keeps its controls on one line. */
-	.fold {
+	.steps {
 		margin-block-start: auto;
 		display: flex;
 		justify-content: var(--card-actions-justify, flex-end);

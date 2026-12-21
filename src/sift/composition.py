@@ -21,7 +21,7 @@ from sift.kernel.access.catalog import (
     people_named,
 )
 from sift.kernel.audience import EVERY_ADMIN
-from sift.kernel.changes import About, announce, telling, who_may_see_a_file
+from sift.kernel.changes import About, announce, telling
 from sift.kernel.content import UserStateStore
 from sift.kernel.db import Database
 from sift.kernel.jobs.queue import JobQueue
@@ -161,7 +161,7 @@ class LibraryFiling:
                 box_id=box_id,
             )
             if written:
-                announce(await who_may_see_a_file(connection), About.LIBRARY)
+                announce(EVERY_ADMIN, About.LIBRARY)
 
     async def attach_tag(
         self, asset_id: str, tag_id: str, *, source: str, box_id: str | None = None
@@ -294,7 +294,7 @@ class LibraryDropFiling:
                 connection, asset_ids=asset_ids, person_id=target_id, source="by_hand"
             )
             if written:
-                announce(await who_may_see_a_file(connection), About.LIBRARY)
+                announce(EVERY_ADMIN, About.LIBRARY)
         return len(written)
 
     async def _on_site(self, target_id: str, asset_ids: Sequence[str], for_user: str) -> int:

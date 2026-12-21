@@ -107,22 +107,30 @@ it("draws the server's folder words for a key and the help under it", async () =
 	expect(text).toContain('Follow the default');
 });
 
-it('folds the folders under words that count them, so the pane reads as its own rows first', async () => {
+it('draws the first five folders, and five more a press, so the pane reads as its own rows first', async () => {
 	mocks.fetchFolderAnswers.mockResolvedValue({
-		folders: [
-			{ root_id: 'root-1', name: 'Holiday', answers: {} },
-			{ root_id: 'root-2', name: 'Beach', answers: {} }
-		],
+		folders: Array.from({ length: 12 }, (_, at) => ({
+			root_id: `root-${at}`,
+			name: `Folder ${at}`,
+			answers: {}
+		})),
 		keys: [],
 		labels: {}
 	});
 	drawn = mount(ImportingFolders, { target: host }) as Record<string, unknown>;
-	await vi.waitFor(() => expect(host.querySelector('details')).not.toBeNull(), { interval: 1 });
+	await vi.waitFor(() => expect(host.textContent).toContain('Folder 0'), { interval: 1 });
 
-	const fold = host.querySelector('details') as HTMLDetailsElement;
-	expect(fold.open, 'the list starts folded').toBe(false);
-	expect(fold.querySelector('summary')?.textContent).toContain('Show all 2 library folders');
-	expect(fold.textContent).toContain('Holiday');
+	const edits = () => [...host.querySelectorAll('button')].filter((one) => words(one) === 'Edit');
+	expect(edits()).toHaveLength(5);
+	expect(host.querySelector('details')).toBeNull();
+	const more = [...host.querySelectorAll('button')].find((one) =>
+		one.textContent?.includes('more')
+	)!;
+	expect(more.textContent?.trim()).toBe('Show 5 more');
+	more.click();
+	flushSync();
+	expect(edits()).toHaveLength(10);
+	expect(host.textContent).toContain('10 of 12 library folders');
 });
 
 it('draws its heading on a library with no folders yet, so its address still lands', async () => {

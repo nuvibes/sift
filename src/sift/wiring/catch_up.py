@@ -136,8 +136,12 @@ async def catch_up(
     sets: photo_sets.PhotoSetService,
     tiles: semantic.WholePicture,
     meaning: semantic.SemanticService | None = None,
+    filling: photo_sets.Filling | None = None,
 ) -> None:
     """Work a start owes the library that no scan can do, each queued only when owed."""
+    # Photo Sets a stop left part way filled, handed back to their task.
+    if filling is not None:
+        await filling.resume(queue)
     if meaning is not None:
         await _sets_owed(queue, meaning)
     await _what_a_stop_left(fetches, data_dir)

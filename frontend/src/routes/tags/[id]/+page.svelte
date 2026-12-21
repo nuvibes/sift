@@ -19,6 +19,8 @@
 	import AssetGrid from '$lib/components/AssetGrid.svelte';
 	import PickPicture from '$lib/components/entity/PickPicture.svelte';
 	import RenameDialog from '$lib/components/entity/RenameDialog.svelte';
+	import ShareDialog from '$lib/components/ShareDialog.svelte';
+	import type { ShareTarget } from '$lib/library/sharing';
 	import { KIND_FACTS, renameRefusal } from '$lib/components/entity/wall-verbs.svelte';
 	import EntityHeader from '$lib/components/entity/EntityHeader.svelte';
 	import type { Verb } from '$lib/components/common/verbs';
@@ -255,9 +257,21 @@
 								enrichment.mark([which], state)
 							);
 						}
+					},
+					/* As on a person's and a Site's page: the wall's Share, from the thing itself. */
+					{
+						id: 'share',
+						label: 'Edit sharing',
+						icon: 'group' as const,
+						run: () => (shareOpen = true)
 					}
 				]
 			: []
+	);
+	/* Sharing a tag shares every file that carries it, and keeps doing so as more are tagged. */
+	let shareOpen = $state(false);
+	const shareTarget = $derived<ShareTarget | null>(
+		tag ? { type: 'tag', id: tag.id, label: tag.name } : null
 	);
 	/** Whether the picture chooser is open. Opened by the pencil on the cover. */
 	let pickingPicture = $state(false);
@@ -577,6 +591,8 @@
 		onupload={uploadCover}
 	/>
 {/if}
+
+<ShareDialog bind:open={shareOpen} targets={shareTarget ? [shareTarget] : []} />
 
 <RenameDialog
 	bind:open={renameOpen}

@@ -239,10 +239,14 @@ async def test_what_a_kept_word_list_stands_on_moves_when_the_index_is_written(
     permitted, concealed, written = await access.words_stand_on(actors.guest)
     assert (permitted, concealed) == await access.visible_counts(actors.guest)
     assert written is not None
+    library_written = (await access.words_stand_on(actors.admin))[2]
     (root,) = await temp_db.fetch_all("SELECT id FROM library_roots")
     await index_assets(temp_db, asset_id=await _file(temp_db, str(root["id"]), "zqxy new.mp4"))
 
-    assert (await access.words_stand_on(actors.guest))[2] != written
+    # The library's index was written, so an admin's list no longer stands; the file is nobody
+    # else's, so the guest's own index, and what their list stands on, did not move.
+    assert (await access.words_stand_on(actors.admin))[2] != library_written
+    assert (await access.words_stand_on(actors.guest))[2] == written
     assert await access.words_stand_on(replace(actors.guest, id=new_id())) == (0, 0, None)
 
 

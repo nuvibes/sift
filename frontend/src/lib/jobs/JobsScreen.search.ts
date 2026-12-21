@@ -41,8 +41,8 @@ export const COPY = {
 	/* The list under the two groups: its heading, and its narrowing by kind (History's Type). */
 	list: {
 		heading: 'Task Queue',
-		/* The fold the queue waits behind, counting what is in it, as every fold on a pane does. */
-		fold: (n: number) => (n < 2 ? 'Show the runs' : `Show all ${counted(n)} runs`),
+		/* The fold the queue waits behind, counting what is in it; it opens a page at a time. */
+		fold: (n: number) => (n < 2 ? 'Show the queue' : `Show the queue of ${counted(n)} runs`),
 		/* Said over the queue whether it is open or shut: a failure is never folded away. */
 		failed: (n: number) => (n === 1 ? 'One run failed.' : `${counted(n)} runs failed.`),
 		showFailed: 'Show the failed runs',

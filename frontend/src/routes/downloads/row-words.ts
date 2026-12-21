@@ -75,7 +75,7 @@ export function shorten(name: string): string {
 export function size(bytes: number): string {
 	if (bytes >= 1_000_000_000) return `${(bytes / 1_000_000_000).toFixed(1)} GB`;
 	if (bytes >= 1_000_000) return `${(bytes / 1_000_000).toFixed(1)} MB`;
-	if (bytes >= 1000) return `${Math.round(bytes / 1000)} KB`;
+	if (bytes >= 1000) return `${Math.round(bytes / 1000)} kB`;
 	return `${bytes} B`;
 }
 

@@ -144,6 +144,23 @@ ROWS: dict[tuple[str, str], Case] = {
     # A log line names files, users and paths, and what OTHER people did.
     ("GET", "/api/logs"): Case(Policy.ADMIN),
     ("GET", "/api/logs/archive"): Case(Policy.ADMIN),
+    # A recording holds the log at Detailed and reads every request: an admin's alone.
+    ("GET", "/api/diagnosis"): Case(Policy.ADMIN),
+    ("GET", "/api/diagnosis/probe"): Case(Policy.ADMIN),
+    ("GET", "/api/diagnosis/probe/download"): Case(Policy.ADMIN),
+    ("POST", "/api/diagnosis/start"): Case(Policy.ADMIN, destructive=True),
+    ("POST", "/api/diagnosis/{recording_id}/stop"): Case(
+        Policy.ADMIN,
+        params={"recording_id": "01HX0000000000000000000099"},
+        body={},
+        answers_anyway=404,
+    ),
+    ("GET", "/api/diagnosis/{recording_id}"): Case(
+        Policy.ADMIN, params={"recording_id": "01HX0000000000000000000099"}, answers_anyway=404
+    ),
+    ("GET", "/api/diagnosis/{recording_id}/export"): Case(
+        Policy.ADMIN, params={"recording_id": "01HX0000000000000000000099"}, answers_anyway=404
+    ),
     ("GET", "/api/performance/hardware"): Case(Policy.ADMIN),
     # A run says how big the library is and names the machine.
     ("GET", "/api/performance/runs/{run_id}/report"): Case(

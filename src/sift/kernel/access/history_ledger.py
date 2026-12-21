@@ -46,7 +46,8 @@ SELECT d.object_id AS user_id, d.actor_kind AS actor_kind, d.actor_id AS actor_i
        d.user_id AS by_user, d.decided_at AS at
   FROM workbench_decision_subjects s
   JOIN workbench_decisions d ON d.id = s.decision_id
- WHERE s.kind = ? AND s.subject_id = ? AND d.verb = 'shared' AND d.object_kind = 'login'
+ WHERE s.kind = ? AND s.subject_id = ? AND d.verb = 'shared'
+   AND d.object_kind IN ('login', 'guest_group')
  ORDER BY d.decided_at ASC, d.id ASC
 """
 

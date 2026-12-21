@@ -14,7 +14,6 @@ export const COPY = {
 	fromSource: 'from source',
 	available: (version: string) => `Sift ${version} is available.`,
 	availableHere: (version: string) => `Sift ${version} is available for this copy.`,
-	newest: 'This is the newest version.',
 	unchecked: "Sift hasn't been able to check for a newer version. Everything else works as normal.",
 	lastChecked: (when: string) => `Last checked ${when}.`,
 	/* The one switch over the update check, and its press. */
@@ -47,13 +46,21 @@ export const COPY = {
 	   answers through the server. */
 	there: {
 		says: (machine: string | null) =>
-			`Sift can download this on ${machine ?? 'the computer running Sift'} for you. It checks that the download came from Sift, then opens the installer there. Your library is untouched, with nothing moved, renamed or deleted.`,
+			`Sift can update itself on ${machine ?? 'the computer running Sift'} for you. It checks that the download came from Sift, installs it there and starts again. Your library is untouched, with nothing moved, renamed or deleted.`,
 		action: (version: string, machine: string | null) =>
 			`Install Sift ${version} on ${machine ?? 'the computer running Sift'}`,
 		checking: 'Downloading and checking\u2026',
-		agreeThere: (machine: string | null) =>
-			`The installer is open on ${machine ?? 'the computer running Sift'}. Confirm it there, because you can't confirm it from here. Sift opens again when it has finished.`,
-		slow: "Sift hasn't come back yet. Finish the installer on the computer running Sift and reload this page."
+		/* The confirm before it starts: what happens, and what is lost meanwhile. */
+		confirm: {
+			title: (version: string, machine: string | null) =>
+				`Install Sift ${version} on ${machine ?? 'the computer running Sift'}?`,
+			consequence: (machine: string | null) =>
+				`Sift on ${machine ?? 'the computer running Sift'} closes, updates and starts again. This page can't reach your library for a few minutes while it does.`,
+			confirm: 'Install'
+		},
+		updating: (machine: string | null) =>
+			`Sift is updating on ${machine ?? 'the computer running Sift'}. This page comes back when it has started again.`,
+		slow: "Sift hasn't come back yet. Open Sift on the computer running Sift and reload this page."
 	},
 	releasePage: 'Read about this release',
 	hide: 'Hide this notice for this version',
@@ -75,7 +82,8 @@ export const COPY = {
 		unverified:
 			"That release didn't match Sift's signature, so nothing was installed. Try again, and if it happens twice, don't install it by hand.",
 		none: "That release isn't newer than this copy of Sift, so nothing was installed.",
-		failed: "The installer downloaded but wouldn't open. Try again."
+		failed: "The installer downloaded but wouldn't open. Try again.",
+		busy: 'An update is already under way, so wait for it to finish.'
 	},
 	opening: 'The installer is opening. Follow it and Sift restarts on the new version.',
 	/* The version, for whoever the check's answer is not drawn for, while it is being read. */

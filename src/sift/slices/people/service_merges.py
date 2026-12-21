@@ -6,8 +6,7 @@ from __future__ import annotations
 import json
 from collections.abc import Mapping, Sequence
 
-from sift.kernel.audience import EVERY_ADMIN
-from sift.kernel.changes import About, telling
+from sift.kernel.changes import About, telling, whoever_sees
 from sift.kernel.db import Row
 from sift.kernel.ledger import Actor
 from sift.kernel.sorting import sort_key
@@ -87,7 +86,9 @@ class MergesMixin(PeopleBase):
 
         **Read and write in ONE transaction**
         """
-        async with telling(self._db, EVERY_ADMIN, About.LIBRARY) as connection:
+        async with telling(
+            self._db, whoever_sees("person", person_id), About.LIBRARY
+        ) as connection:
             rows = list(
                 await connection.execute_fetchall("SELECT * FROM people WHERE id = ?", (person_id,))
             )
@@ -135,7 +136,7 @@ class MergesMixin(PeopleBase):
             return False
         if parent_id == site_id:
             parent_id = None
-        async with telling(self._db, EVERY_ADMIN, About.LIBRARY) as connection:
+        async with telling(self._db, whoever_sees("site", site_id), About.LIBRARY) as connection:
             # `execute_fetchall` for the reason written over `merge_person_record`: both of these
             # carry RETURNING, and a RETURNING statement nobody reads is still in progress when the
             # commit comes.

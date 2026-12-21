@@ -142,7 +142,7 @@ async def _relink_owed(database: Database) -> None:
                     page = await relink_page(connection, after, pacer.size, scope)
                     if page is not None and page[1]:
                         # A folder's wall gains these files, as when a file arrives.
-                        await announce_arrival(connection)
+                        announce_arrival()
                 if page is None:
                     break
                 after, linked = page[0], linked + page[1]

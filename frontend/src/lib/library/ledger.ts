@@ -68,6 +68,7 @@ export const KINDS: Record<string, { many: string }> = {
 	pile: { many: 'Groups of faces' },
 	username: { many: 'Usernames' },
 	login: { many: 'Users' },
+	guest_group: { many: 'Groups of guests' },
 	tag: { many: 'Tags' },
 	site: { many: 'Sites' },
 	collection: { many: 'Collections' },

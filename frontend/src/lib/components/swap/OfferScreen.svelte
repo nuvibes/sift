@@ -35,7 +35,7 @@
 	 * (`weighAnswer`), since which files a skip drops is the server's rule and not this screen's.
 	 */
 	import { SvelteSet } from 'svelte/reactivity';
-	import { Button, Checkbox, NarrowBox, Panel } from '$lib/components/common';
+	import { Button, Checkbox, FirstFew, NarrowBox, Panel, ShowMore } from '$lib/components/common';
 	import {
 		filesAndSize,
 		roomWords,
@@ -93,8 +93,8 @@
 		weighed ? filesAndSize(weighed.files, weighed.bytes) : filesAndSize(screen.files, screen.bytes)
 	);
 
-	/** How many held files are listed before the list says how many more there are. */
-	const HELD_SHOWN = 100;
+	/** The held files, a first few at a time once their fold is open. */
+	const heldSteps = new FirstFew(() => screen.held.length);
 
 	let everyoneOpen = $state(false);
 	let heldOpen = $state(false);
@@ -234,7 +234,7 @@
 		</div>
 		{#if heldOpen}
 			<ul class="held">
-				{#each screen.held.slice(0, HELD_SHOWN) as file (file.key)}
+				{#each heldSteps.of(screen.held) as file (file.key)}
 					<li class="ticked">
 						{#if file.reason === 'same'}
 							<Checkbox state="off" disabled label="{file.title}, not taken" />
@@ -251,9 +251,7 @@
 					</li>
 				{/each}
 			</ul>
-			{#if screen.held.length > HELD_SHOWN}
-				<p class="note">And {(screen.held.length - HELD_SHOWN).toLocaleString()} more.</p>
-			{/if}
+			<ShowMore of={heldSteps} noun="files you have" />
 		{/if}
 		<p class="note">{heldWords(same, screen.held.length - same)} {HELD_SEEN}</p>
 	{/if}

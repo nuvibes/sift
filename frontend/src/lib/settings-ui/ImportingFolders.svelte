@@ -2,7 +2,7 @@
 	/* One folder answering differently from the rest of the library. */
 	import { onMount } from 'svelte';
 	import { settingChanges, whenChanged } from '$lib/library/changes.svelte';
-	import { Fold, Note, Select, SettingLink } from '$lib/components/common';
+	import { FirstFew, Note, Select, SettingLink, ShowMore } from '$lib/components/common';
 	import LabelledRow from '$lib/components/common/LabelledRow.svelte';
 	import ActionRow from './ActionRow.svelte';
 	import SettingGroup from './SettingGroup.svelte';
@@ -35,6 +35,8 @@
 	let helps = $state<Record<string, string>>({});
 	let open = $state<string | null>(null);
 	let loaded = $state(false);
+	/* The first few folders, and the next few a press. */
+	const steps = new FirstFew(() => folders.length);
 
 	onMount(() => void load());
 	/* A folder's answer changed on another tab: the settings bell (`importing.store`). */
@@ -137,23 +139,22 @@
 		</SettingLink>
 	</LabelledRow>
 {:else}
-	<!-- Always drawn, so its address lands on a library with no folders yet; the folders fold
-	     under the heading, so the folder list above reads first. -->
+	<!-- Always drawn, so its address lands on a library with no folders yet; a first few folders,
+	     so the folder list above still reads first. -->
 	<SettingGroup id="importing.folders" heading={COPY.heading} help={COPY.intro}>
 		{#if folders.length === 0}
 			<Note>{COPY.none}</Note>
 		{:else}
-			<Fold summary={COPY.fold(folders.length)} id="importing-folders">
-				{#each folders as folder (folder.root_id)}
-					<ActionRow
-						label={folder.name}
-						action={COPY.edit}
-						actionLabel={COPY.editNamed(folder.name)}
-						note={differences(folder) === 0 ? COPY.follows : COPY.own(differences(folder))}
-						onclick={() => edit(folder)}
-					/>
-				{/each}
-			</Fold>
+			{#each steps.of(folders) as folder (folder.root_id)}
+				<ActionRow
+					label={folder.name}
+					action={COPY.edit}
+					actionLabel={COPY.editNamed(folder.name)}
+					note={differences(folder) === 0 ? COPY.follows : COPY.own(differences(folder))}
+					onclick={() => edit(folder)}
+				/>
+			{/each}
+			<ShowMore of={steps} noun={COPY.noun} />
 		{/if}
 	</SettingGroup>
 {/if}

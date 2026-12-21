@@ -1,0 +1,131 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/*
+ * Groups of guests: a named set of guests a thing is shared with at once. The server writes a
+ * group's share out as each guest's own, so everything here is who is in a group and what the
+ * group was given. Every route is an admin's.
+ */
+import { api } from '$lib/api/client';
+import type { components } from '$lib/api/schema';
+import { counted } from '$lib/entity/entity-counts';
+import type { Effect, Grant, Reading, ShareTarget, Standing } from '$lib/library/sharing';
+
+export type GuestGroup = components['schemas']['GroupResponse'];
+export type GroupDetail = components['schemas']['GroupDetailResponse'];
+export type GroupGrant = components['schemas']['GroupGrantResponse'];
+export type SharePanel = components['schemas']['SharePanel'];
+
+/** The longest name a group may carry, as the server holds it. */
+export const GROUP_NAME_MAX = 60;
+
+export function fetchGroups(): Promise<GuestGroup[]> {
+	return api.get<GuestGroup[]>('/sharing/groups');
+}
+
+export function fetchGroup(id: string): Promise<GroupDetail> {
+	return api.get<GroupDetail>(`/sharing/groups/${encodeURIComponent(id)}`);
+}
+
+export function createGroup(name: string): Promise<GuestGroup> {
+	return api.post<GuestGroup>('/sharing/groups', { body: { name } });
+}
+
+export function renameGroup(id: string, name: string): Promise<GroupDetail> {
+	return api.put<GroupDetail>(`/sharing/groups/${encodeURIComponent(id)}`, { body: { name } });
+}
+
+export function removeGroup(id: string): Promise<void> {
+	return api.del<void>(`/sharing/groups/${encodeURIComponent(id)}`);
+}
+
+export function addToGroup(id: string, userIds: string[]): Promise<GroupDetail> {
+	return api.put<GroupDetail>(`/sharing/groups/${encodeURIComponent(id)}/members`, {
+		body: { user_ids: userIds }
+	});
+}
+
+export function takeOutOfGroup(id: string, userId: string): Promise<GroupDetail> {
+	return api.del<GroupDetail>(
+		`/sharing/groups/${encodeURIComponent(id)}/members/${encodeURIComponent(userId)}`
+	);
+}
+
+/** The groups one thing is shared with or kept from. */
+export async function fetchGroupGrants(target: ShareTarget): Promise<GroupGrant[]> {
+	const panel = await api.get<SharePanel>('/sharing/groups/on', {
+		query: { object_type: target.type, object_id: target.id ?? undefined }
+	});
+	return panel.groups;
+}
+
+function write(path: '/sharing/groups/grants' | '/sharing/groups/grants/revoke') {
+	return (target: ShareTarget, groupId: string, effect: Effect) => {
+		const body = { group_id: groupId, object_type: target.type, object_id: target.id, effect };
+		return path.endsWith('revoke')
+			? api.post<SharePanel>(path, { body })
+			: api.put<SharePanel>(path, { body });
+	};
+}
+
+const give = write('/sharing/groups/grants');
+const takeBack = write('/sharing/groups/grants/revoke');
+
+/** What one group holds on one thing, as one of the three words. */
+function groupStandingOf(grants: GroupGrant[], groupId: string): Standing {
+	const held = grants.filter((one) => one.group_id === groupId);
+	if (held.some((one) => one.effect === 'restrict')) return 'restricted';
+	return held.length > 0 ? 'shared' : 'private';
+}
+
+/** One answer about one group across everything the panel is open on. */
+export function groupReadingOf(perTarget: GroupGrant[][], groupId: string): Reading {
+	const words = perTarget.map((grants) => groupStandingOf(grants, groupId));
+	const first = words[0] ?? 'private';
+	return words.every((word) => word === first) ? first : 'mixed';
+}
+
+/** Make one group's standing on one thing what was asked for, and nothing else. */
+export async function putGroup(
+	target: ShareTarget,
+	groupId: string,
+	desired: Standing,
+	current: GroupGrant[]
+): Promise<void> {
+	if (desired !== 'private') {
+		await give(target, groupId, desired === 'shared' ? 'share' : 'restrict');
+		return;
+	}
+	for (const one of current.filter((each) => each.group_id === groupId)) {
+		await takeBack(target, groupId, one.effect);
+	}
+}
+
+/** Whether a grant was made to the guest themselves, and not only by a group they are in. */
+export function isDirect(grant: Grant): boolean {
+	return (grant as Partial<Grant>).direct !== false;
+}
+
+/** The groups that give a guest this grant. */
+export function throughOf(grant: Grant): { group_id: string; name: string }[] {
+	return (grant as Partial<Grant>).through ?? [];
+}
+
+/** "3 guests", "1 guest". */
+export function guestsSaid(count: number): string {
+	return count === 1 ? '1 guest' : `${counted(count)} guests`;
+}
+
+/** The names of some groups as the end of a sentence: "Friends", "Friends and Family". */
+export function groupsSaid(names: string[]): string {
+	if (names.length <= 1) return names[0] ?? '';
+	return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+}
+
+/** What removing a group takes away, as the confirmation says it: only what would be lost. */
+export function removalSaid(group: Pick<GroupDetail, 'losing_guests' | 'losing_things'>): string {
+	const kept = 'What you shared with a guest directly stays.';
+	if (group.losing_guests === 0) return `No guest loses anything they can see now. ${kept}`;
+	const things =
+		group.losing_things === 1 ? '1 shared thing' : `${counted(group.losing_things)} shared things`;
+	const verb = group.losing_guests === 1 ? 'loses' : 'lose';
+	return `${guestsSaid(group.losing_guests)} ${verb} ${things} immediately. ${kept}`;
+}

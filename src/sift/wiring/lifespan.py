@@ -21,7 +21,6 @@ from sift import client
 
 # `log_settings` declares two log settings at import, applied once there is a database.
 from sift.kernel import changes, landing, lanes, listener, log_settings, media, wiring
-from sift.kernel.access import users_that_may_gain
 from sift.kernel.changes import ChangeBus
 from sift.kernel.config import (
     RETIRED_VARIABLES,
@@ -64,6 +63,7 @@ from sift.slices import (
     tasks,
     workbench,
 )
+from sift.slices.diagnosis import RECORDER
 from sift.slices.media_jobs.router import say_while_running
 from sift.slices.semantic.kept_files import prints_kept_for
 from sift.wiring.backups import build_backup, build_libraries
@@ -378,6 +378,8 @@ async def _after_the_workers(
     _say_the_time_left(app, teardown, built.queue)
     watches = start_diagnostics(app, store.database)
     teardown.push_async_callback(_stop_the_watches, watches)
+    # A recording still running at shutdown puts the log detail back before the watches it reads stop.
+    teardown.push_async_callback(RECORDER.abandon)
 
 
 def _say_the_time_left(app: FastAPI, teardown: AsyncExitStack, queue: JobQueue) -> None:
@@ -403,8 +405,6 @@ def _listen_for_changes(app: FastAPI, teardown: AsyncExitStack) -> None:
     provide(app, wiring.CHANGES, bus)
     changes.listens(bus)
     teardown.callback(changes.listens, None)
-    # And how an arriving file finds who it could reach, handed down from the permission layer.
-    changes.resolves_arrivals(users_that_may_gain)
 
 
 def _keep_the_database(teardown: AsyncExitStack, store: Storage) -> None:
@@ -561,6 +561,7 @@ async def _after_ready(
                 wiring.part_of_app(app, photo_sets.SERVICE),
                 wiring.part_of_app(app, semantic.WHOLE_PICTURE),
                 built.understanding.semantic,
+                wiring.part_of_app(app, photo_sets.FILLING),
             )
     except Exception:
         # Said, and the workers start anyway: without them no work at all would run.

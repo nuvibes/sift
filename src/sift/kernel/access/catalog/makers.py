@@ -8,8 +8,8 @@ from dataclasses import dataclass
 
 from sift.kernel.access.history import Actor, maker_of
 from sift.kernel.access.viewer import Viewer
-from sift.kernel.audience import EVERY_ADMIN
-from sift.kernel.changes import About, telling
+from sift.kernel.audience import EVERY_VIEW
+from sift.kernel.changes import About, telling, whoever_sees
 from sift.kernel.db import Connection, Database, PointRead, point_read
 from sift.kernel.vocabulary import MADE_VIAS
 
@@ -79,7 +79,7 @@ async def mark_pmv_creator(db: Database, person_id: str) -> bool:
     People screen) are slices that may not import each other. It only ever sets: taking the mark off
     is a person's decision, saved with the whole record.
     """
-    async with telling(db, EVERY_ADMIN, About.LIBRARY) as connection:
+    async with telling(db, whoever_sees("person", person_id), About.LIBRARY) as connection:
         return await mark_pmv_creator_on(connection, person_id)
 
 
@@ -92,7 +92,7 @@ async def mark_created_by_box(db: Database, kind: str, local_id: str, box_id: st
     statement = _MARK_CREATED_BY_BOX.get(kind)
     if statement is None or not local_id or not box_id:
         return False
-    async with telling(db, EVERY_ADMIN, About.LIBRARY) as connection:
+    async with telling(db, whoever_sees(kind, local_id), About.LIBRARY) as connection:
         return bool((await connection.execute(statement, (box_id, local_id))).rowcount)
 
 
@@ -104,14 +104,14 @@ async def mark_made_via(db: Database, kind: str, local_id: str, via: str) -> boo
     statement = _MARK_MADE_VIA.get(kind)
     if statement is None or not local_id or via not in MADE_VIAS:
         return False
-    async with telling(db, EVERY_ADMIN, About.LIBRARY) as connection:
+    async with telling(db, whoever_sees(kind, local_id), About.LIBRARY) as connection:
         return bool((await connection.execute(statement, (via, local_id))).rowcount)
 
 
 async def clear_created_by_box(db: Database, box_id: str) -> int:
     """Forget that a removed box made anything, in place of a foreign key. How many rows moved."""
     moved = 0
-    async with telling(db, EVERY_ADMIN, About.LIBRARY) as connection:
+    async with telling(db, EVERY_VIEW, About.LIBRARY) as connection:
         for statement in _CLEAR_CREATED_BY_BOX:
             moved += (await connection.execute(statement, (box_id,))).rowcount
     return moved

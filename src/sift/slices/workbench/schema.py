@@ -8,7 +8,7 @@ from sift.kernel.db import Connection, register_schema_initializer, register_sch
 from sift.kernel.migrations import column_exists
 
 COMPONENT = "workbench"
-VERSION = 21
+VERSION = 22
 
 # `actor_kind` and `actor_id` outlive a deleted user; `object_name` is the name at the time.
 _CREATE_DECISIONS = """
@@ -95,13 +95,15 @@ async def initialize_workbench(connection: Connection, on_disk: int) -> None:
         for column, statement in _ADD_CLIENT:
             if not await column_exists(connection, "workbench_decisions", column):
                 await connection.execute(statement)
-    if on_disk < 19:
-        await keep_presses(connection)
     if 0 < on_disk < 20:
         for statement in _ACTOR_INDEXES:
             await connection.execute(statement)
     if 0 < on_disk < 21:
         await connection.execute(_USER_INDEX)
+    if on_disk < 22:
+        # The presses (19), then each press's own totals (22): owed, and summed behind the start a
+        # page per write (`history_press_totals.fill_owed`). One step, since each makes the other.
+        await keep_presses(connection)
 
 
 register_schema_initializer(

@@ -18,7 +18,8 @@ from sift.kernel.access import (
     Viewer,
 )
 from sift.kernel.access.entity_facets import tag_seen_binds
-from sift.kernel.changes import About, telling, who_may_see_a_file
+from sift.kernel.audience import EVERY_ADMIN
+from sift.kernel.changes import About, telling, whoever_sees
 from sift.kernel.content.user_state import OpinionKind
 from sift.kernel.cover_frame import CoverFrame
 from sift.kernel.covers import ChosenCover, chosen_from_row
@@ -104,7 +105,7 @@ class PersonRecordMixin(PeopleBase):
         self, viewer: Viewer, name: str, *, vault: bool = False, notes: str | None
     ) -> Person:
         """Add somebody, optionally straight out of sight."""
-        async with telling(self._db, who_may_see_a_file, About.LIBRARY) as connection:
+        async with telling(self._db, EVERY_ADMIN, About.LIBRARY) as connection:
             rows = list(
                 await connection.execute_fetchall(
                     _INSERT_PERSON,
@@ -144,7 +145,9 @@ class PersonRecordMixin(PeopleBase):
         # What this user had already decided about hiding them. The form sends the checkbox on
         # every save, so re-asserting it is most of what reaches here (see the vault write below).
         was_vaulted = before is not None and bool(before["vault"])
-        async with telling(self._db, who_may_see_a_file, About.LIBRARY) as connection:
+        async with telling(
+            self._db, whoever_sees("person", person_id), About.LIBRARY
+        ) as connection:
             rows = list(
                 await connection.execute_fetchall(
                     _UPDATE_PERSON, (name, sort_key(name), notes, person_id)
@@ -209,7 +212,9 @@ class PersonRecordMixin(PeopleBase):
         # Read BEFORE the row goes. A name looked up afterwards is nothing at all, and the one
         # question somebody brings to a record of deletions is who it was.
         existing = await self._db.fetch_one(_PERSON_BY_ID, (viewer.id, person_id))
-        async with telling(self._db, who_may_see_a_file, About.LIBRARY) as connection:
+        async with telling(
+            self._db, whoever_sees("person", person_id), About.LIBRARY
+        ) as connection:
             (on,) = await connection.execute_fetchall(_FILES_OF_PERSON, (person_id,))
             rows = list(await connection.execute_fetchall(_DELETE_PERSON, (person_id,)))
             if rows:
@@ -239,7 +244,9 @@ class PersonRecordMixin(PeopleBase):
 
     async def add_alias(self, person_id: str, alias: str) -> Alias:
         """Add an explicit "also known as"."""
-        async with telling(self._db, who_may_see_a_file, About.LIBRARY) as connection:
+        async with telling(
+            self._db, whoever_sees("person", person_id), About.LIBRARY
+        ) as connection:
             rows = list(
                 await connection.execute_fetchall(
                     _INSERT_ALIAS, (new_id(), person_id, alias, sort_key(alias), self._now())
@@ -252,13 +259,17 @@ class PersonRecordMixin(PeopleBase):
 
     async def ensure_alias(self, person_id: str, alias: str) -> Alias | None:
         """Make sure this person answers to that spelling. None if they already did."""
-        async with telling(self._db, who_may_see_a_file, About.LIBRARY) as connection:
+        async with telling(
+            self._db, whoever_sees("person", person_id), About.LIBRARY
+        ) as connection:
             return await self._ensure_alias_on(connection, person_id, alias)
 
     async def remove_alias(self, person_id: str, alias_id: str, *, actor: Actor) -> bool:
         """Both ids, so an alias can only be removed through the person it belongs to."""
         name = await self._person_name(person_id)
-        async with telling(self._db, who_may_see_a_file, About.LIBRARY) as connection:
+        async with telling(
+            self._db, whoever_sees("person", person_id), About.LIBRARY
+        ) as connection:
             return await self._remove_alias_on(connection, person_id, alias_id, name, actor=actor)
 
     # --- links ---------------------------------------------------------------------------
@@ -267,7 +278,9 @@ class PersonRecordMixin(PeopleBase):
         self, person_id: str, url: str, *, site_id: str | None = None, label: str | None = None
     ) -> Link | None:
         """Record somewhere this person can be found. None if they already hold that address."""
-        async with telling(self._db, who_may_see_a_file, About.LIBRARY) as connection:
+        async with telling(
+            self._db, whoever_sees("person", person_id), About.LIBRARY
+        ) as connection:
             rows = list(
                 await connection.execute_fetchall(
                     _INSERT_LINK,
@@ -281,7 +294,9 @@ class PersonRecordMixin(PeopleBase):
     async def remove_link(self, person_id: str, link_id: str, *, actor: Actor) -> bool:
         """Both ids, so a link can only be removed through the person it belongs to."""
         name = await self._person_name(person_id)
-        async with telling(self._db, who_may_see_a_file, About.LIBRARY) as connection:
+        async with telling(
+            self._db, whoever_sees("person", person_id), About.LIBRARY
+        ) as connection:
             rows = list(await connection.execute_fetchall(_DELETE_LINK, (link_id, person_id)))
             if rows:
                 await record_event(
@@ -352,9 +367,13 @@ class PersonRecordMixin(PeopleBase):
 
     async def tag_person(self, person_id: str, tag_id: str, *, add: bool = True) -> None:
         if add:
-            await self._write_shared(_TAG_PERSON, (person_id, tag_id, self._now()))
+            await self._write_shared(
+                _TAG_PERSON, (person_id, tag_id, self._now()), kind="person", of=person_id
+            )
         else:
-            await self._write_shared(_UNTAG_PERSON, (person_id, tag_id))
+            await self._write_shared(
+                _UNTAG_PERSON, (person_id, tag_id), kind="person", of=person_id
+            )
 
     # --- the picture a person or a site is shown as ---------------------------------
 

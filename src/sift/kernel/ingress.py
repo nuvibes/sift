@@ -414,6 +414,10 @@ def verify_ingress(
 
     try:
         head, tail, size = read_ends(path)
+    except FileNotFoundError:
+        # Deleted between the listing and the read: nothing about the file, and nothing to move.
+        log.info("ingress.file_gone", handle=handle, origin=str(origin))
+        raise IngressRejected(Reason.UNREADABLE) from None
     except OSError:
         raise _reject(Reason.UNREADABLE, path, origin, settings, handle, None, tallied) from None
 

@@ -96,9 +96,13 @@ class QueueCore:
         self.claim_stopped: str | None = None
         self.held_by: dict[str, str] = {}
         #: The types whose every run writes a history line, and their task (`record_runs_of`).
-        self._runs_recorded: dict[str, tuple[str, str]] = {}
+        self._runs_recorded: dict[str, tuple[str, str, str]] = {}
+        #: Those of them whose run with nothing to say writes none.
+        self._quiet_unrecorded: set[str] = set()
         #: Who is told that a job of a type has settled (`listen_for_settled`).
         self._settled_listeners: dict[str, list[Callable[[str], Awaitable[None]]]] = {}
+        #: Finished jobs whose settle waits on a busy database: never reclaimed meanwhile.
+        self.settling: set[str] = set()
 
     def _now(self) -> int:
         return int(self._clock())

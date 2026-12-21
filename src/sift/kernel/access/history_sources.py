@@ -236,16 +236,23 @@ SELECT d.id AS id, d.title AS title, d.queue AS queue, d.user_id AS user_id,
     ),
 )
 
-#: A grant on a tag or person reaches this file too, but happened to the tag, not the file.
+#: A grant on a tag or person reaches this file too, but happened to the tag, not the file. A
+#: share with a group is one row, whoever is in it.
 _GRANTS = point_read(
     "history.grants",
     """
 SELECT u.username AS username, g.effect AS effect, g.created_at AS created_at,
-       g.subject_user_id AS user_id
+       g.subject_user_id AS user_id, 0 AS to_group, g.id AS made
   FROM acl_grants g
   JOIN users u ON u.id = g.subject_user_id
- WHERE g.object_type = 'item' AND g.object_id = ?
- ORDER BY g.id ASC
+ WHERE g.object_type = 'item' AND g.object_id = :file
+   AND NOT EXISTS (SELECT 1 FROM acl_grants_by_group b WHERE b.grant_id = g.id)
+UNION ALL
+SELECT gr.name, gg.effect, gg.created_at, gg.group_id, 1, gg.made
+  FROM acl_group_grants gg
+  JOIN acl_groups gr ON gr.id = gg.group_id
+ WHERE gg.object_type = 'item' AND gg.object_id = :file
+ ORDER BY made, to_group
 """,
 )
 

@@ -242,6 +242,8 @@ def _everyones_reads(lib: FixtureLibrary, who: str, names: Named) -> dict[str, s
     asset, video = (lib.guest_asset, lib.guest_video) if who == "guest" else (lib.asset, lib.video)
     return {
         "GET /api/auth/me": "/api/auth/me",
+        "GET /api/messages/unread": "/api/messages/unread",
+        "GET /api/messages": "/api/messages?offset=0&limit=5",
         "GET /api/settings": "/api/settings",
         "GET /api/settings/interface": "/api/settings/interface",
         "GET /api/vault": "/api/vault",

@@ -38,6 +38,14 @@ vi.mock('$lib/library/sharing', async () => {
 		put: mocks.put
 	};
 });
+/* No groups of guests in this file: the panel with groups is `ShareDialog.groups.svelte.test.ts`. */
+vi.mock('$lib/library/guest-groups', async () => {
+	const actual = await vi.importActual<typeof import('$lib/library/guest-groups')>(
+		'$lib/library/guest-groups'
+	);
+	return { ...actual, fetchGroups: async () => [], fetchGroupGrants: async () => [] };
+});
+
 vi.mock('$lib/shell/toasts.svelte', () => ({ toasts: { show: vi.fn() } }));
 
 /* The tab strip's own counts route, which is where the panel reads how many labels a site carries.
@@ -179,7 +187,18 @@ describe('the three words', () => {
 	it('says Shared once a share names them', async () => {
 		await open(
 			[ADMIN, GUEST],
-			[[{ subject_user_id: 'u2', username: 'sam', effect: 'share', created_at: 0 }]]
+			[
+				[
+					{
+						subject_user_id: 'u2',
+						username: 'sam',
+						effect: 'share',
+						created_at: 0,
+						direct: true,
+						through: []
+					}
+				]
+			]
 		);
 
 		expect(standingShown()).toEqual(['Shared']);
@@ -194,8 +213,22 @@ describe('the three words', () => {
 			[ADMIN, GUEST],
 			[
 				[
-					{ subject_user_id: 'u2', username: 'sam', effect: 'share', created_at: 0 },
-					{ subject_user_id: 'u2', username: 'sam', effect: 'restrict', created_at: 1 }
+					{
+						subject_user_id: 'u2',
+						username: 'sam',
+						effect: 'share',
+						created_at: 0,
+						direct: true,
+						through: []
+					},
+					{
+						subject_user_id: 'u2',
+						username: 'sam',
+						effect: 'restrict',
+						created_at: 1,
+						direct: true,
+						through: []
+					}
 				]
 			]
 		);
@@ -240,7 +273,19 @@ describe('the three words', () => {
 		 * of the two would say something about the other file that is not true. */
 		await open(
 			[ADMIN, GUEST],
-			[[{ subject_user_id: 'u2', username: 'sam', effect: 'share', created_at: 0 }], []],
+			[
+				[
+					{
+						subject_user_id: 'u2',
+						username: 'sam',
+						effect: 'share',
+						created_at: 0,
+						direct: true,
+						through: []
+					}
+				],
+				[]
+			],
 			[TARGET, OTHER]
 		);
 
@@ -339,7 +384,18 @@ describe('where the answer came from', () => {
 		]);
 		await open(
 			[ADMIN, GUEST],
-			[[{ subject_user_id: 'u2', username: 'sam', effect: 'share', created_at: 0 }]]
+			[
+				[
+					{
+						subject_user_id: 'u2',
+						username: 'sam',
+						effect: 'share',
+						created_at: 0,
+						direct: true,
+						through: []
+					}
+				]
+			]
 		);
 		expect(standingShown()).toEqual(['Shared']);
 
@@ -484,14 +540,32 @@ describe('pressing the controls', () => {
 		/* Without this a restrict could be added but never removed. */
 		await open(
 			[ADMIN, GUEST],
-			[[{ subject_user_id: 'u2', username: 'sam', effect: 'restrict', created_at: 0 }]]
+			[
+				[
+					{
+						subject_user_id: 'u2',
+						username: 'sam',
+						effect: 'restrict',
+						created_at: 0,
+						direct: true,
+						through: []
+					}
+				]
+			]
 		);
 
 		await choose('none');
 		await press('Apply');
 
 		expect(mocks.put).toHaveBeenCalledWith(TARGET, 'u2', 'private', [
-			{ subject_user_id: 'u2', username: 'sam', effect: 'restrict', created_at: 0 }
+			{
+				subject_user_id: 'u2',
+				username: 'sam',
+				effect: 'restrict',
+				created_at: 0,
+				direct: true,
+				through: []
+			}
 		]);
 	});
 
@@ -503,7 +577,18 @@ describe('pressing the controls', () => {
 		 */
 		await open(
 			[ADMIN, GUEST],
-			[[{ subject_user_id: 'u2', username: 'sam', effect: 'restrict', created_at: 0 }]]
+			[
+				[
+					{
+						subject_user_id: 'u2',
+						username: 'sam',
+						effect: 'restrict',
+						created_at: 0,
+						direct: true,
+						through: []
+					}
+				]
+			]
 		);
 
 		await choose('Shared');
@@ -548,7 +633,18 @@ describe('pressing the controls', () => {
 	it('lights the button for what is set here', async () => {
 		await open(
 			[ADMIN, GUEST],
-			[[{ subject_user_id: 'u2', username: 'sam', effect: 'share', created_at: 0 }]]
+			[
+				[
+					{
+						subject_user_id: 'u2',
+						username: 'sam',
+						effect: 'share',
+						created_at: 0,
+						direct: true,
+						through: []
+					}
+				]
+			]
 		);
 
 		expect(chosen()).toBe('Shared');

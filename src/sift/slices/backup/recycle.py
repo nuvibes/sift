@@ -69,8 +69,8 @@ def to_recycle_bin(
     """Move `folder` to the Recycle Bin. Blocking. Raises `NoRecycleBin`. Never run by a test."""
     if sys.platform != "win32":
         raise NoRecycleBin(
-            f"This computer has no Recycle Bin that Sift can use, so nothing was deleted. "
-            f"The library's folder is {folder}; delete it yourself if you're sure."
+            f"This device has no Recycle Bin that Sift can use, so nothing was deleted. "
+            f"The library's folder is {folder}, so delete it yourself if you're sure."
         )
     target = folder.resolve()
     drive = target.anchor

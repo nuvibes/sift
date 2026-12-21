@@ -118,6 +118,8 @@ SubjectKind = Literal[
     "download",
     # A sign-in; not `username`, so one word never names two tables.
     "login",
+    # A named group of guests a thing is shared with.
+    "guest_group",
     "run",
     "swap",
     "backup",

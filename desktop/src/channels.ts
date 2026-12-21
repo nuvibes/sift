@@ -102,6 +102,9 @@ export const FORGET_MODE = 'sift:forgetMode';
 export const RESTART_APP = 'sift:restartApp';
 export const SHOW_FILE = 'sift:showFile';
 
+export const OPEN_POPOUT = 'sift:openPopout';
+export const CLOSE_POPOUT = 'sift:closePopout';
+
 /* Never offered to another computer (signing.ts). */
 export const GET_SIGNING = 'sift:smbSigning';
 export const SET_SIGNING = 'sift:setSmbSigning';

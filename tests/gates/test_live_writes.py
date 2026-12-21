@@ -10,7 +10,6 @@ a writer narrowed back to the admins fails by name. A user given nothing is neve
 from __future__ import annotations
 
 import json
-import time
 from collections.abc import Awaitable, Callable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
@@ -20,7 +19,7 @@ import pytest
 # For its side effect: registering the table History is written to.
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel import changes
-from sift.kernel.access import Effect, ObjectType, Repository, Role, by_user, users_that_may_gain
+from sift.kernel.access import Effect, ObjectType, Repository, Role, by_user
 from sift.kernel.audience import Audience
 from sift.kernel.changes import About, ChangeBus, Subscription
 from sift.kernel.db import Database
@@ -37,8 +36,9 @@ RECORD = Path(__file__).resolve().parent / "data" / "live_writes.json"
 
 #: Who hears a write, by the record's word: (an admin, a user given something, given nothing).
 REACH = {
+    # Told to whoever is shown the thing or the file: the bench's guest is given one person.
     "admins+shared": (True, True, False),
-    # Told only to whoever is shown the thing: the bench's guest is given a person, not it.
+    # The same rule for a thing the guest is not shown: a collection, a person or a tag just made.
     "admins+shown": (True, False, False),
 }
 
@@ -63,25 +63,20 @@ class LastWord(ChangeBus):
     """Keeps only a write's last announcement: an earlier one can be read before the write lands,
     as a delete's grants are forgotten, and told to everyone, before its row goes."""
 
-    def publish(
-        self, audience: Audience, about: About, *, picture: bool = False, now: float | None = None
-    ) -> None:
+    def publish(self, audience: Audience, about: About, *, picture: bool = False) -> None:
         for one in self._everyone():
             one.take(as_admin=True)
-        self._held.clear()
-        super().publish(audience, about, picture=picture, now=now)
+        super().publish(audience, about, picture=picture)
 
 
 @pytest.fixture
 def bus() -> Iterator[ChangeBus]:
     listening = LastWord()
     changes.listens(listening)
-    changes.resolves_arrivals(users_that_may_gain)
     try:
         yield listening
     finally:
         changes.listens(None)
-        changes.resolves_arrivals(None)
 
 
 @pytest.fixture
@@ -112,6 +107,16 @@ async def _person_renamed(b: Bench) -> Write:
     return lambda: b.people.update_person(
         b.actors.admin, one, "Esme Wrenfield", vault=False, notes=None
     )
+
+
+async def _shared_person_renamed(b: Bench) -> Write:
+    return lambda: b.people.update_person(
+        b.actors.admin, b.world.person, "Esme Wrenfield", vault=False, notes=None
+    )
+
+
+async def _shared_alias_added(b: Bench) -> Write:
+    return lambda: b.people.add_alias(b.world.person, "Halla Nordquist")
 
 
 async def _person_deleted(b: Bench) -> Write:
@@ -256,6 +261,8 @@ async def _loop_forgotten(b: Bench) -> Write:
 WRITES: dict[str, Callable[[Bench], Awaitable[Write]]] = {
     "person created": _person_created,
     "person renamed": _person_renamed,
+    "shared person renamed": _shared_person_renamed,
+    "shared person alias added": _shared_alias_added,
     "person deleted": _person_deleted,
     "person alias added": _alias_added,
     "person alias ensured": _alias_ensured,
@@ -299,11 +306,8 @@ async def _listeners(
 
 
 def _heard(bus: ChangeBus, about: About, *listening: Subscription) -> tuple[bool, ...]:
-    """Who heard, once what is held for a user a change may not concern is due, as a beat does."""
+    """Who heard, as a beat reads it."""
     admin, *others = listening
-    due = time.monotonic() + 2 * changes.COALESCE_SECONDS
-    for one in others:
-        bus.mark_for(one.user_id, admin=False, now=due)
     return (
         about in admin.take(as_admin=True).about,
         *(about in one.take(as_admin=False).about for one in others),

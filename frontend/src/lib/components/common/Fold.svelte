@@ -21,10 +21,10 @@
 	/* WHY NOT BITS-UI: `<details>` is the site's disclosure and it is already right: open or
 	closed, on the keyboard, in the accessibility tree and found by find-in-page. */
 
-	/* A part of a pane folded away, its words saying what and how many ("Show all 26 Sites"). `section`
-	 * folds a screen's section under its band heading, centred across its row with its controls at
-	 * the
-	 * end; `weight` 450 matches the popout's Collapse control; `remember` keeps the last press. */
+	/* A part of a pane folded away, its words saying what ("What stays behind in Stash"); a long
+	 * list is never folded whole (`ShowMore`). `section` folds a screen's section under its band
+	 * heading, centred across its row with its controls at the end; `weight` 450 matches the
+	 * popout's Collapse control; `remember` keeps the last press. */
 	import type { Snippet } from 'svelte';
 
 	import Button from './Button.svelte';

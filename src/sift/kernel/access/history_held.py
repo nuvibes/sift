@@ -1,0 +1,320 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""What an admin's Hidden holds back from the presses on a page of App History, found from what is
+held back and never by asking the vault of every act: a press's stored totals less these are the
+line the walk of its acts gives, so a line costs the acts held back from it and not the press.
+"""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
+from typing import Any, cast
+
+from sift.kernel.access.history_events import NOTHING_HIDDEN
+from sift.kernel.db import Database, Row
+from sift.kernel.sql_splice import splice
+
+# What an admin's Hidden holds: files in it or with no row of theirs (a file gone from the library
+# passes), and people, tags, collections, Sites, Photo Sets and songs in it. `held_back` is every act
+# that names one of these as a subject or as its object: a superset of the acts the vault fails, so
+# whoever reads it asks the vault again of what it holds and of nothing else. The objects are sought
+# by name: where most acts were done with nothing, the statistics say a scan is as good.
+HELD_BACK = """
+hidden_assets AS MATERIALIZED (
+  SELECT v.asset_id AS id FROM viewer_assets v
+   WHERE :reveal = 0 AND v.user_id = :viewer AND v.concealed = 1
+  UNION
+  SELECT a.id FROM assets a
+   WHERE :missing = 1
+     AND NOT EXISTS (SELECT 1 FROM viewer_assets r WHERE r.user_id = :viewer AND r.asset_id = a.id)
+),
+hidden_named AS MATERIALIZED (
+  SELECT 'person' AS kind, person_id AS id FROM person_user_state
+   WHERE :reveal = 0 AND user_id = :viewer AND hidden = 1
+  UNION SELECT 'tag', tag_id FROM tag_user_state
+   WHERE :reveal = 0 AND user_id = :viewer AND hidden = 1
+  UNION SELECT 'collection', collection_id FROM collection_user_state
+   WHERE :reveal = 0 AND user_id = :viewer AND hidden = 1
+  UNION SELECT 'site', site_id FROM site_user_state
+   WHERE :reveal = 0 AND user_id = :viewer AND hidden = 1
+  UNION SELECT 'photo_set', photo_set_id FROM photo_set_user_state
+   WHERE :reveal = 0 AND user_id = :viewer AND hidden = 1
+  UNION SELECT 'song', song_id FROM song_user_state
+   WHERE :reveal = 0 AND user_id = :viewer AND hidden = 1
+  UNION SELECT kind, object_id FROM viewer_entity_counts
+   WHERE :reveal = 0 AND user_id = :viewer
+     AND kind IN ('person', 'tag', 'collection', 'site', 'photo_set', 'song')
+     AND permitted <= concealed
+),
+held_back AS MATERIALIZED (
+  SELECT s.decision_id AS id FROM hidden_assets h
+   CROSS JOIN workbench_decision_subjects s ON s.kind = 'asset' AND s.subject_id = h.id
+  UNION
+  SELECT s.decision_id FROM hidden_named h
+   CROSS JOIN workbench_decision_subjects s ON s.kind = h.kind AND s.subject_id = h.id
+  UNION
+  SELECT d.id FROM hidden_assets h
+   CROSS JOIN workbench_decisions d INDEXED BY ix_workbench_object
+      ON d.object_kind = 'asset' AND d.object_id = h.id
+  UNION
+  SELECT d.id FROM hidden_named h
+   CROSS JOIN workbench_decisions d INDEXED BY ix_workbench_object
+      ON d.object_kind = h.kind AND d.object_id = h.id
+)"""
+
+_STANDS = "(d.queue <> :ledger AND d.reversed_at IS NULL)"
+
+# The acts of the presses `:presses` the vault holds back from this admin, summed per press (part 0),
+# per thing done with (1) and per thing about (2), each beside its stored row; then the files a press
+# names that are in this admin's Hidden, which no line lists even where an act naming them is shown
+# (3).
+_WITHHELD = splice(
+    """
+WITH lines AS MATERIALIZED (SELECT value AS press_id FROM json_each(:presses)),
+{{HELD_BACK}},
+held AS MATERIALIZED (
+  SELECT d.id AS id, d.press_id AS press_id, d.decided_at AS at, d.object_kind AS object_kind,
+         d.object_id AS object_id, d.object_name AS object_name,
+         d.actor_id IS NULL AS untold, {{STANDS}} AS standing
+    FROM held_back h CROSS JOIN workbench_decisions d ON d.id = h.id
+   WHERE d.press_id IN (SELECT press_id FROM lines)
+     AND NOT (1 = 1 {{NOTHING_HIDDEN}})
+)
+SELECT 0 AS part, press_id, NULL AS kind, NULL AS thing, COUNT(*) AS acts, SUM(untold) AS untold,
+       SUM(standing) AS standing, NULL AS name, NULL AS at, NULL AS latest,
+       NULL AS kept_acts, NULL AS kept_name, NULL AS kept_at, NULL AS kept_latest
+  FROM held GROUP BY press_id
+UNION ALL
+SELECT 1, g.press_id, g.kind, g.thing, g.acts, 0, 0, g.name, NULL, NULL,
+       o.acts, o.name, NULL, NULL
+  FROM (SELECT press_id, object_kind AS kind, object_id AS thing, COUNT(*) AS acts,
+               MAX(object_name) AS name
+          FROM held WHERE object_kind IS NOT NULL AND object_id IS NOT NULL
+         GROUP BY press_id, object_kind, object_id) g
+  CROSS JOIN workbench_press_objects o
+    ON o.press_id = g.press_id AND o.object_kind = g.kind AND o.object_id = g.thing
+UNION ALL
+SELECT 2, g.press_id, g.kind, g.thing, g.acts, 0, 0, g.name, g.at, g.latest,
+       p.acts, p.name, p.at, p.latest
+  FROM (SELECT h.press_id AS press_id, s.kind AS kind, s.subject_id AS thing, COUNT(*) AS acts,
+               MAX(s.name) AS name, MAX(h.at) AS at, MAX(h.id) AS latest
+          FROM held h CROSS JOIN workbench_decision_subjects s ON s.decision_id = h.id
+         GROUP BY h.press_id, s.kind, s.subject_id) g
+  CROSS JOIN workbench_press_subjects p
+    ON p.press_id = g.press_id AND p.kind = g.kind AND p.subject_id = g.thing
+UNION ALL
+SELECT 3, l.press_id, 'asset', a.id, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL
+  FROM lines l CROSS JOIN hidden_assets a
+  CROSS JOIN workbench_press_subjects p
+    ON p.press_id = l.press_id AND p.kind = 'asset' AND p.subject_id = a.id
+""",
+    HELD_BACK=HELD_BACK,
+    STANDS=_STANDS,
+    NOTHING_HIDDEN=NOTHING_HIDDEN,
+)
+
+_WANTED = """
+WITH wanted AS (
+  SELECT json_extract(value, '$[0]') AS press_id, json_extract(value, '$[1]') AS kind,
+         json_extract(value, '$[2]') AS thing, json_extract(value, '$[3]') AS name,
+         json_extract(value, '$[4]') AS at
+    FROM json_each(:wanted)
+)"""
+
+# A thing done with whose largest name a held act carried: whether an act this admin is told of
+# carries it too, which ends at the first one found; else the largest such name.
+_OBJECT_NAMES = splice(
+    """{{WANTED}}
+SELECT w.press_id AS press_id, w.kind AS kind, w.thing AS thing,
+       COALESCE((SELECT w.name WHERE EXISTS (
+                   SELECT 1 FROM workbench_decisions d
+                    WHERE d.press_id = w.press_id AND d.object_kind = w.kind
+                      AND d.object_id = w.thing AND d.object_name = w.name {{NOTHING_HIDDEN}})),
+                (SELECT MAX(d.object_name) FROM workbench_decisions d
+                  WHERE d.press_id = w.press_id AND d.object_kind = w.kind
+                    AND d.object_id = w.thing {{NOTHING_HIDDEN}})) AS name
+  FROM wanted w
+""",
+    WANTED=_WANTED,
+    NOTHING_HIDDEN=NOTHING_HIDDEN,
+)
+
+# A thing about whose newest moment or largest name a held act carried: whether an act this admin is
+# told of carries it too (the moment a seek on the press, the name ending at the first one found).
+_SUBJECTS_KEPT = splice(
+    """{{WANTED}}
+SELECT w.press_id AS press_id, w.kind AS kind, w.thing AS thing,
+       (w.at IS NULL OR EXISTS (
+          SELECT 1 FROM workbench_decisions d
+           WHERE d.press_id = w.press_id AND d.decided_at = w.at
+             AND EXISTS (SELECT 1 FROM workbench_decision_subjects s
+                          WHERE s.decision_id = d.id AND s.kind = w.kind AND s.subject_id = w.thing)
+             {{NOTHING_HIDDEN}}))
+   AND (w.name IS NULL OR EXISTS (
+          SELECT 1 FROM workbench_decision_subjects s
+           CROSS JOIN workbench_decisions d ON d.id = s.decision_id
+           WHERE s.kind = w.kind AND s.subject_id = w.thing AND s.name = w.name
+             AND d.press_id = w.press_id {{NOTHING_HIDDEN}})) AS kept
+  FROM wanted w
+""",
+    WANTED=_WANTED,
+    NOTHING_HIDDEN=NOTHING_HIDDEN,
+)
+
+# A thing about whose newest act was held, or whose newest moment or largest name no act left
+# carries: summed again from the acts of its press
+# this admin is told of, read from the thing's side, so it costs the acts naming that one thing.
+_SUBJECTS_AGAIN = splice(
+    """{{WANTED}}
+SELECT w.press_id AS press_id, w.kind AS kind, w.thing AS thing, MAX(s.name) AS name,
+       MAX(d.decided_at) AS at, MAX(d.id) AS latest
+  FROM wanted w
+  CROSS JOIN workbench_decision_subjects s ON s.kind = w.kind AND s.subject_id = w.thing
+  CROSS JOIN workbench_decisions d ON d.id = s.decision_id AND d.press_id = w.press_id
+ WHERE 1 = 1 {{NOTHING_HIDDEN}}
+ GROUP BY w.press_id, w.kind, w.thing
+""",
+    WANTED=_WANTED,
+    NOTHING_HIDDEN=NOTHING_HIDDEN,
+)
+
+Key = tuple[str, str]
+
+
+@dataclass(frozen=True, slots=True)
+class Subject:
+    """A thing a press was about as this admin is told of it: its acts, newest act and name."""
+
+    acts: int
+    at: int
+    latest: str
+    name: str | None
+
+
+@dataclass(slots=True)
+class Withheld:
+    """What the vault holds back from one press: totals to take off, and every thing done with or
+    about whose stored row is no longer this admin's (None where none of it is left)."""
+
+    acts: int = 0
+    untold: int = 0
+    standing: int = 0
+    objects: dict[Key, tuple[int, str | None] | None] = field(default_factory=dict)
+    subjects: dict[Key, Subject | None] = field(default_factory=dict)
+
+
+def _larger(held: Any, kept: Any) -> bool:
+    """Whether a held act's largest value may have been the stored one (MAX ignores NULL)."""
+    return held is not None and kept is not None and bool(held >= kept)
+
+
+@dataclass(slots=True)
+class _Asks:
+    """What the stored rows alone cannot settle: names, moments and things to read again."""
+
+    names: list[list[object]] = field(default_factory=list)
+    kept: list[list[object]] = field(default_factory=list)
+    again: list[list[object]] = field(default_factory=list)
+
+
+async def withheld(
+    database: Database, values: Mapping[str, object], presses: Sequence[str]
+) -> dict[str, Withheld]:
+    """What the vault holds back from each of `presses` for the admin `values` binds, by press."""
+    bound = {**values, "presses": json.dumps(list(presses))}
+    found: dict[str, Withheld] = {}
+    asks = _Asks()
+    unlisted: list[tuple[str, Key]] = []
+    for row in await database.fetch_all(_WITHHELD, bound):
+        one = found.setdefault(str(row["press_id"]), Withheld())
+        part = int(row["part"])
+        if part == 0:
+            one.acts, one.untold, one.standing = (
+                int(row["acts"]),
+                int(row["untold"]),
+                int(row["standing"]),
+            )
+        elif part == 1:
+            _object_held(one, row, asks)
+        elif part == 2:
+            _subject_held(one, row, asks)
+        else:
+            unlisted.append((str(row["press_id"]), (str(row["kind"]), str(row["thing"]))))
+    await _named_again(database, values, asks.names, found)
+    if asks.kept:
+        bound = {**values, "wanted": json.dumps(asks.kept)}
+        asks.again += [
+            [str(row["press_id"]), str(row["kind"]), str(row["thing"])]
+            for row in await database.fetch_all(_SUBJECTS_KEPT, bound)
+            if not row["kept"]
+        ]
+    await _summed_again(database, values, asks.again, found)
+    # A file in Hidden is listed by no line, whatever else names it.
+    for press, key in unlisted:
+        found[press].subjects[key] = None
+    return found
+
+
+def _object_held(one: Withheld, row: Row, asks: _Asks) -> None:
+    """A thing done with by held acts: what is left of it, and whether its name is to be asked."""
+    key = (str(row["kind"]), str(row["thing"]))
+    left = int(row["kept_acts"]) - int(row["acts"])
+    one.objects[key] = (left, row["kept_name"]) if left > 0 else None
+    if left > 0 and _larger(row["name"], row["kept_name"]):
+        asks.names.append([str(row["press_id"]), *key, row["kept_name"]])
+
+
+def _subject_held(one: Withheld, row: Row, asks: _Asks) -> None:
+    """A thing about held acts: what is left of it, and what of its stored row is to be asked."""
+    press, key = str(row["press_id"]), (str(row["kind"]), str(row["thing"]))
+    left = int(row["kept_acts"]) - int(row["acts"])
+    if left <= 0:
+        one.subjects[key] = None
+        return
+    one.subjects[key] = Subject(
+        left, int(row["kept_at"]), str(row["kept_latest"]), row["kept_name"]
+    )
+    if _larger(row["latest"], row["kept_latest"]):
+        asks.again.append([press, *key])
+        return
+    at = row["kept_at"] if _larger(row["at"], row["kept_at"]) else None
+    name = row["kept_name"] if _larger(row["name"], row["kept_name"]) else None
+    if at is not None or name is not None:
+        asks.kept.append([press, *key, name, at])
+
+
+async def _named_again(
+    database: Database,
+    values: Mapping[str, object],
+    wanted: list[list[object]],
+    found: dict[str, Withheld],
+) -> None:
+    if not wanted:
+        return
+    for row in await database.fetch_all(_OBJECT_NAMES, {**values, "wanted": json.dumps(wanted)}):
+        one = found[str(row["press_id"])]
+        key = (str(row["kind"]), str(row["thing"]))
+        # Asked only of a thing with acts left.
+        left = cast(tuple[int, str | None], one.objects[key])
+        one.objects[key] = (left[0], None if row["name"] is None else str(row["name"]))
+
+
+async def _summed_again(
+    database: Database,
+    values: Mapping[str, object],
+    wanted: list[list[object]],
+    found: dict[str, Withheld],
+) -> None:
+    if not wanted:
+        return
+    for row in await database.fetch_all(_SUBJECTS_AGAIN, {**values, "wanted": json.dumps(wanted)}):
+        one = found[str(row["press_id"])]
+        key = (str(row["kind"]), str(row["thing"]))
+        kept = cast(Subject, one.subjects[key])
+        one.subjects[key] = Subject(
+            kept.acts,
+            int(row["at"]),
+            str(row["latest"]),
+            None if row["name"] is None else str(row["name"]),
+        )

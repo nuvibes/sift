@@ -111,4 +111,24 @@ ROWS: dict[tuple[str, str], Case] = {
     ("GET", "/api/assets/{asset_id}/faces"): Case(
         Policy.AUTHENTICATED, params={"asset_id": AN_ASSET}
     ),
+    # Messages: each route reads the asker's own list, so another's id answers as a missing one.
+    ("GET", "/api/messages"): Case(Policy.AUTHENTICATED),
+    ("GET", "/api/messages/unread"): Case(Policy.AUTHENTICATED),
+    ("POST", "/api/messages/read"): Case(Policy.AUTHENTICATED),
+    # No message is seeded, so each of these is told the id is not one of theirs.
+    ("POST", "/api/messages/{message_id}/read"): Case(
+        Policy.AUTHENTICATED,
+        params={"message_id": "01HX0000000000000000000093"},
+        answers_anyway=404,
+    ),
+    ("DELETE", "/api/messages/{message_id}"): Case(
+        Policy.AUTHENTICATED,
+        params={"message_id": "01HX0000000000000000000093"},
+        answers_anyway=404,
+    ),
+    ("POST", "/api/messages/{message_id}/answers/{action}"): Case(
+        Policy.AUTHENTICATED,
+        params={"message_id": "01HX0000000000000000000093", "action": "approve"},
+        answers_anyway=404,
+    ),
 }

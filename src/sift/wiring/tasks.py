@@ -141,6 +141,8 @@ TASK_ORDER: tuple[str, ...] = (
     "quarantine-prune",
     "unplayed-copies",
     "search-records-prune",
+    "messages-prune",
+    "face-subscriptions",
     "update-check",
 )
 
@@ -203,6 +205,8 @@ def _governs(queue: JobQueue, hub: settings_hub.SettingsService) -> dict[str, tu
             media_jobs.REMUX,
         ),
         "enrichment": (stash_boxes.STASH_SCAN,),
+        # A subscribed address's check waits for quiet hours when looking for faces does.
+        "faces": (faces.FACE_SUBSCRIPTION_CHECK,),
         # A file's lookup, queued where its pairing settles: held to quiet hours by the claim when
         # that is the lookup task's When, like a stash-box's question about a new file.
         music.LOOKUP_TASK: (music.MUSIC_LOOKUP,),
@@ -544,7 +548,13 @@ async def build_tasks(
     # where its row reads "last ran" from. The line is kept; the job row goes after a week.
     for task in registered_schedules().values():
         if task.records_runs and task.job_type is not None:
-            queue.record_runs_of(task.job_type, task_id=task.id, title=task.title)
+            queue.record_runs_of(
+                task.job_type,
+                task_id=task.id,
+                title=task.title,
+                pressed_title=task.pressed_title,
+                only_what_it_did=task.records_only_what_it_did,
+            )
     # And every dry run, so what it said is kept in History after its job row is pruned. One
     # subject for all of them: the report names the task, and a dry run is never a task's last run.
     queue.record_runs_of(tasks.TASK_DRY_RUN, task_id=tasks.TASK_DRY_RUN, title=DRY_RUN_TITLE)

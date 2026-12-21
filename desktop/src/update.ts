@@ -5,6 +5,7 @@ import { createHash, verify as verifySignature, createPublicKey } from 'node:cry
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
+import { startSilently } from './silent-install';
 import { closed } from './transfer';
 
 /* Sift's release-signing key, written out here rather than fetched. */
@@ -39,7 +40,7 @@ export type UpdateOutcome =
 	| { ok: true; version: string }
 	| {
 			ok: false;
-			reason: 'none' | 'unreachable' | 'incomplete' | 'unverified' | 'failed';
+			reason: 'none' | 'unreachable' | 'incomplete' | 'unverified' | 'failed' | 'busy';
 	  };
 
 /** The signed description of one release. Every field is covered by the signature. */
@@ -202,6 +203,9 @@ export interface LaunchHooks {
 	beforeLaunch?: (version: string) => Promise<void>;
 	/** After the installer is opened: this copy leaves, so the installer never finds it running. */
 	afterLaunch?: () => void;
+	/** Run the installer with no window and open Sift again after it: an update asked from another
+	 *  computer, where nobody is at this screen to press through it. */
+	silent?: boolean;
 }
 
 /** Through `before-quit`, which lets a close-to-tray window close, so the installer never finds
@@ -295,7 +299,7 @@ export async function applyUpdate(
 
 	/* Verified, and only now: the backend is stopped for an installer that is going to run. */
 	await hooks.beforeLaunch?.(manifest.version);
-	const failure = await shell.openPath(target);
+	const failure = hooks.silent === true ? await startSilently(target) : await shell.openPath(target);
 	if (failure !== '') return { ok: false, reason: 'failed' };
 	leaveForTheInstaller(hooks);
 	return { ok: true, version: manifest.version };

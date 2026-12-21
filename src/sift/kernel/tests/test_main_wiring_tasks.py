@@ -37,6 +37,7 @@ from sift.slices.dedup import service as dedup_service
 from sift.slices.importing import JOBS_AT_ONCE
 from sift.slices.swap import diff as swap_diff
 from sift.slices.swap import offer as swap_offer
+from sift.slices.swap import undo_task as swap_undo
 from sift.wiring import (
     swapping,
 )
@@ -81,7 +82,7 @@ class _TasksQueue:
         self.enqueued.append((job_type, payload, kwargs))
         return f"job-{len(self.enqueued)}"
 
-    def record_runs_of(self, job_type: str, *, task_id: str, title: str) -> None:
+    def record_runs_of(self, job_type: str, *, task_id: str, title: str, **_more: Any) -> None:
         """The tasks whose runs are written down as their own lines; nothing here reads them."""
 
 
@@ -497,6 +498,10 @@ class _SwapAccess:
         return Path("/library") / key
 
 
+#: The database the swap is assembled over: one that may be written.
+_DATABASE = SimpleNamespace(damage=SimpleNamespace(writing_stopped=False))
+
+
 async def _swap_seams(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, access: _SwapAccess
 ) -> dict[str, Any]:
@@ -517,6 +522,12 @@ async def _swap_seams(
     monkeypatch.setattr(swap, "SessionStore", lambda *_a: None)
     monkeypatch.setattr(swap, "register_handlers", lambda *_a: None)
     monkeypatch.setattr(swapping, "provide", lambda *_a: None)
+
+    async def resume(*_a: Any) -> None:
+        seams["resumed"] = True
+
+    monkeypatch.setattr(swap_undo, "resume", resume)
+    monkeypatch.setattr(swap_undo, "register", lambda **_k: None)
     app = SimpleNamespace(
         state=SimpleNamespace(**{wiring.REINDEXER.name: None, search.SERVICE.name: "search"})
     )
@@ -529,7 +540,7 @@ async def _swap_seams(
     await swapping.build_swap(
         cast(Any, app),
         cast(Any, SimpleNamespace(data_dir=tmp_path)),
-        cast(Any, SimpleNamespace(access=access, database="database")),
+        cast(Any, SimpleNamespace(access=access, database=_DATABASE)),
         cast(Any, queue),
         cast(Any, _Hub()),
         cast(Any, downloads),
@@ -551,9 +562,11 @@ async def test_the_swap_offer_is_read_through_the_access_layer_and_the_search_co
 
     monkeypatch.setattr(swap_offer, "offer_for", offer_for)
 
+    # An Undo a stop cut short is handed back as the swap is assembled.
+    assert seams["resumed"] is True
     assert await seams["make_offer"](_PRESSER, ["chosen"], True, "theirs") == "the offer"
     assert asked == [
-        (access, "database", "search", _PRESSER, ["chosen"], True, SwapFaceDescriptions, "theirs")
+        (access, _DATABASE, "search", _PRESSER, ["chosen"], True, SwapFaceDescriptions, "theirs")
     ]
 
 
@@ -572,8 +585,8 @@ async def test_a_swap_is_assessed_as_an_admin_or_refused_when_there_is_none(
     seams = await _swap_seams(monkeypatch, tmp_path, access)
 
     class _Reads:
-        def __init__(self, database: str) -> None:
-            assert database == "database"
+        def __init__(self, database: object) -> None:
+            assert database is _DATABASE
 
         async def fingerprints(self) -> list[str]:
             return ["print"]
@@ -596,7 +609,7 @@ async def test_a_swap_is_assessed_as_an_admin_or_refused_when_there_is_none(
     assert await seams["assess"]("an offer", "their-device") == "the reading"
     assert assessed == [
         (
-            "database",
+            _DATABASE,
             access,
             admin,
             "an offer",

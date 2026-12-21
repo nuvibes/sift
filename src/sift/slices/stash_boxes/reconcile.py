@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from sift.kernel.access import Repository, Viewer
-from sift.kernel.changes import current_mark
+from sift.kernel.changes import mark_for
 from sift.kernel.db import Connection
 from sift.kernel.enrichment import Enricher, Outcome, Strategy
 from sift.kernel.ledger import Actor
@@ -88,7 +88,8 @@ class Reconciler:
         """Every field a linked box disagrees with, as this user may be told about it, per user and
         mark.
         """
-        return await self._kept.get(viewer.id, current_mark(), lambda: self._disagreements(viewer))
+        mark = mark_for(viewer.id, admin=viewer.is_admin)
+        return await self._kept.get(viewer.id, mark, lambda: self._disagreements(viewer))
 
     async def _disagreements(self, viewer: Viewer) -> list[Disagreement]:
         """The same, computed, scoped so an unseen subject produces no row."""

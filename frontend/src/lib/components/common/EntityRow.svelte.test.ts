@@ -44,6 +44,12 @@ beforeEach(() => {
 			const wrapped = this.parentElement?.classList.contains('open') ?? false;
 			return { width: wrapped ? boxWidth : runWidth } as DOMRect;
 		}
+		if (this.classList.contains('line')) return { right: boxWidth } as DOMRect;
+		/* Each chip 100 wide, one after another along the line. */
+		if (this.classList.contains('probe-chip')) {
+			const at = [...(this.parentElement?.children ?? [])].indexOf(this);
+			return { right: (at + 1) * 100 } as DOMRect;
+		}
 		return realRect.call(this);
 	};
 	globalThis.ResizeObserver = class {
@@ -101,14 +107,14 @@ describe('EntityRow', () => {
 		expect(wayOut()).toBeNull();
 	});
 
-	it('offers Show all when the chips do not fit, and puts the row back again', () => {
+	it('offers Show N more, the chips past the edge, when they do not fit, and puts the row back', () => {
 		boxWidth = 120;
 		runWidth = 500;
 		draw({ words: ['Marla Quist', 'Ines Dray', 'Tobias Renn'] });
 
 		const out = wayOut();
 		if (!out) throw new Error('nothing offers to show the rest');
-		expect(out.textContent?.trim()).toBe('Show all');
+		expect(out.textContent?.trim()).toBe('Show 2 more');
 		expect(host.querySelector('.line.open')).toBeNull();
 
 		out.click();
@@ -119,7 +125,7 @@ describe('EntityRow', () => {
 		wayOut()?.click();
 		flushSync();
 		expect(host.querySelector('.line.open')).toBeNull();
-		expect(wayOut()?.textContent?.trim()).toBe('Show all');
+		expect(wayOut()?.textContent?.trim()).toBe('Show 2 more');
 	});
 
 	it('keeps the way back while the row is open, though an open row measures as fitting', () => {
@@ -137,7 +143,7 @@ describe('EntityRow', () => {
 		wayOut()?.click();
 		flushSync();
 		reported();
-		expect(wayOut()?.textContent?.trim()).toBe('Show all');
+		expect(wayOut()?.textContent?.trim()).toBe('Show 2 more');
 	});
 
 	it('keeps the adder OUT of the line that clips', () => {

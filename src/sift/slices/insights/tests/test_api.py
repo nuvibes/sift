@@ -471,7 +471,7 @@ async def test_every_block_names_what_it_counted(
     )
     when = [said(line) for line in block(body, "when")["statements"]]
     assert when[0].startswith("Your earliest start was 7:10 AM on ")
-    assert "your latest finish 11:00 PM on " in when[0]
+    assert "your latest finish was 11:00 PM on " in when[0]
     assert when[1] == "You viewed the most on Fridays: 12 hours."
     opinions = block(body, "opinions")
     assert [one["title"] for one in opinions["lists"]] == ["Files you starred", "Most O presses"]

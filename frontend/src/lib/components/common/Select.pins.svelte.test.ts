@@ -74,7 +74,8 @@ describe('pins in a list', () => {
 		}
 		const lit = document.querySelector<HTMLElement>('.ui-select-item[data-highlighted]')!;
 		expect(lit.getAttribute('data-value')).toBe('rating');
-		lit.dispatchEvent(
+		// On the trigger: focus stays there while the arrows move the highlight.
+		trigger.dispatchEvent(
 			new KeyboardEvent('keydown', { key: 'p', ctrlKey: true, bubbles: true, cancelable: true })
 		);
 		flushSync();

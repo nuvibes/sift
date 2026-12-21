@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any
 
-from sift.kernel.changes import AssetOpinion, announce_opinion
+from sift.kernel.changes import AssetOpinion, announce_opinion, theirs_alone
 from sift.kernel.db import Connection, Database, Row, point_read
 from sift.kernel.ids import is_id, new_id
 
@@ -558,6 +558,7 @@ class UserStateStore:
         """Write one row, record its opinion in one transaction, tell this user's screens."""
         # The asset and user are the first two bound values of every statement here.
         async with self._db.write() as connection:
+            theirs_alone(str(params[1]))
             before: int | None = None
             if records is not None:
                 # Before the upsert, which destroys this value; RETURNING cannot give it.
@@ -611,6 +612,7 @@ class UserStateStore:
             **value,
         }
         async with self._db.write() as connection:
+            theirs_alone(user_id)
             was: dict[str, Row] = {
                 str(row["asset_id"]): row
                 for row in await connection.execute_fetchall(

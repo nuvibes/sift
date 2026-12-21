@@ -14,7 +14,7 @@ import time
 from collections.abc import Iterator
 from pathlib import Path
 from types import SimpleNamespace
-from typing import cast
+from typing import Any, cast
 
 import pytest
 from fastapi import FastAPI, WebSocket, status
@@ -23,8 +23,17 @@ from fastapi.websockets import WebSocketDisconnect
 
 from sift.kernel.access import Role, Viewer
 from sift.kernel.audience import EVERY_ADMIN, Audience
-from sift.kernel.changes import About, AssetOpinion, ChangeBus
+from sift.kernel.changes import (
+    About,
+    AssetOpinion,
+    ChangeBus,
+    announce,
+    announce_arrival,
+    telling,
+    whoever_sees,
+)
 from sift.kernel.config import get_settings
+from sift.kernel.db import Database
 from sift.kernel.http import CSRF_HEADER_NAME, SESSION_COOKIE_NAME
 from sift.kernel.jobs.worker_pool import WorkerPool
 from sift.main import create_app
@@ -131,7 +140,8 @@ def test_sharing_something_tells_the_account_it_was_shared_with(client: TestClie
 
     assert share_a_tag_with(client, guest_id) == 200
 
-    assert waiting.take(as_admin=True).about == (About.LIBRARY,)
+    # What they see moved, and a message about it is in their own list.
+    assert waiting.take(as_admin=True).about == (About.LIBRARY, About.MESSAGES)
 
 
 def test_taking_a_share_back_tells_them_too(client: TestClient) -> None:
@@ -152,7 +162,8 @@ def test_taking_a_share_back_tells_them_too(client: TestClient) -> None:
     )
 
     assert taken_back.status_code == 200, taken_back.text
-    assert waiting.take(as_admin=True).about == (About.LIBRARY,)
+    # The message about it goes with it.
+    assert waiting.take(as_admin=True).about == (About.LIBRARY, About.MESSAGES)
 
 
 def test_a_share_with_somebody_else_says_nothing_to_a_bystander(client: TestClient) -> None:
@@ -227,6 +238,92 @@ def test_a_guest_is_told_when_something_of_theirs_moves(client: TestClient) -> N
 
     assert message["about"] == ["library"]
     assert message["marker"]
+
+
+def _socket_of(client: TestClient, role: str, name: str) -> tuple[str, dict[str, str]]:
+    """A user with a session of their own, and the header a socket of theirs carries."""
+    db_path = client.app.state.database.path  # type: ignore[attr-defined]
+    user_id, token, _ = establish_session(
+        db_path, role=role, username=name, password="Live-Test-Passw0rd!"
+    )
+    return user_id, {"cookie": f"{SESSION_COOKIE_NAME}={token}"}
+
+
+async def _a_tagged_file(database: Database, tag_id: str) -> None:
+    async with database.write() as connection:
+        await connection.execute(
+            "INSERT INTO assets (id, identity, media_type, title, added_at)"
+            " VALUES ('01HX0000000000000000000F01', 'digest-f01', 'video', '', 0)"
+        )
+        await connection.execute(
+            "INSERT INTO library_roots (id, name, abs_path, created_at)"
+            " VALUES ('01HX0000000000000000000R01', 'root', '/library', 0)"
+        )
+        await connection.execute(
+            "INSERT INTO asset_locations (id, asset_id, root_id, folder_id, rel_path, filename,"
+            " first_seen_at, last_seen_at) VALUES ('01HX0000000000000000000L01',"
+            " '01HX0000000000000000000F01', '01HX0000000000000000000R01', NULL, 'f', 'f.mp4', 0, 0)"
+        )
+        await connection.execute(
+            "INSERT INTO asset_tags (asset_id, tag_id) VALUES ('01HX0000000000000000000F01', ?)",
+            (tag_id,),
+        )
+
+
+async def _rename_the_tag(database: Database, tag_id: str) -> None:
+    async with telling(database, whoever_sees("tag", tag_id), About.LIBRARY) as connection:
+        await connection.execute("UPDATE tags SET name = 'Told' WHERE id = ?", (tag_id,))
+
+
+async def _a_file_nobody_was_given(database: Database) -> None:
+    async with database.write() as connection:
+        await connection.execute(
+            "INSERT INTO assets (id, identity, media_type, title, added_at)"
+            " VALUES ('01HX0000000000000000000F02', 'digest-f02', 'video', '', 0)"
+        )
+        announce_arrival()
+        announce(EVERY_ADMIN, About.JOBS)
+
+
+def _told(socket: Any) -> list[str] | None:
+    """What this connection was sent, or None once two beats have passed with nothing."""
+    until = time.monotonic() + QUIET_SECONDS
+    while not messages_waiting(socket):
+        if time.monotonic() > until:
+            return None
+        time.sleep(0.01)
+    return sorted(socket.receive_json()["about"])
+
+
+def test_each_socket_is_sent_only_what_was_resolved_to_its_user(client: TestClient) -> None:
+    """Two guests and an admin listening: a change to a tag one guest is shown reaches that guest
+    and the admin; a file nobody was given reaches the admin alone."""
+    database = client.app.state.database  # type: ignore[attr-defined]
+    portal = client.portal
+    assert portal is not None
+    shown_id, shown = _socket_of(client, "guest", "live-shown")
+    _, other = _socket_of(client, "guest", "live-other")
+    sign_in(client, "admin")
+    tag = a_tag_there_to_share(client)
+    portal.call(_a_tagged_file, database, tag)
+    assert share_a_tag_with(client, shown_id) == 200
+    client.cookies.clear()
+
+    with (
+        client.websocket_connect(STREAM, headers=shown) as to_shown,
+        client.websocket_connect(STREAM, headers=other) as to_other,
+    ):
+        sign_in(client, "admin")
+        with client.websocket_connect(STREAM) as to_admin:
+            portal.call(_rename_the_tag, database, tag)
+            assert _told(to_admin) == ["library"]
+            assert _told(to_shown) == ["library"]
+            assert _told(to_other) is None
+
+            portal.call(_a_file_nobody_was_given, database)
+            assert _told(to_admin) == ["arrivals", "jobs"]
+            assert _told(to_shown) is None
+            assert _told(to_other) is None
 
 
 def test_an_admin_is_told_too(client: TestClient) -> None:

@@ -26,6 +26,7 @@ from sift.kernel.db import Database, Row, point_read
 from sift.kernel.ids import new_id
 from sift.kernel.jobs import JobQueue
 from sift.kernel.log import get_logger, security_event
+from sift.kernel.messages import Kind, Thing, post_to_admins
 from sift.kernel.wiring import Part
 from sift.slices.auth.crypto import (
     Hasher,
@@ -872,6 +873,7 @@ class AuthService(ManagedUsers):
         async with self._db.write() as connection:
             await spend_invite(connection, token, found.user_id)
             await self._replace_password(connection, found.user_id, new_hash)
+            await post_to_admins(connection, Kind.INVITE_USED, Thing("login", found.user_id))
         security_event("invite.used", user_id=found.user_id)
         row = await self._db.fetch_one(_USER_BY_ID, (found.user_id,))
         if row is None or row["disabled"]:

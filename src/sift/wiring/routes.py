@@ -23,6 +23,7 @@ from sift.slices import (
     dedup,
     delete,
     desktop,
+    diagnosis,
     download,
     faces,
     importing,
@@ -33,6 +34,7 @@ from sift.slices import (
     loops,
     media_edit,
     media_jobs,
+    messages,
     music,
     organize,
     people,
@@ -155,6 +157,7 @@ def _mount_slices(app: FastAPI) -> None:
     app.include_router(importing.router, prefix=API_PREFIX)
     app.include_router(importing.files_router, prefix=API_PREFIX)
     app.include_router(logs.router, prefix=API_PREFIX)
+    app.include_router(diagnosis.router, prefix=API_PREFIX)
     app.include_router(tidy.router, prefix=API_PREFIX)
     app.include_router(organize.router, prefix=API_PREFIX)
     app.include_router(media_edit.router, prefix=API_PREFIX)
@@ -169,6 +172,7 @@ def _mount_slices(app: FastAPI) -> None:
     app.include_router(search.router, prefix=API_PREFIX)
     app.include_router(theater.router, prefix=API_PREFIX)
     app.include_router(remote.router, prefix=API_PREFIX)
+    app.include_router(messages.router, prefix=API_PREFIX)
     app.include_router(insights.router.router, prefix=API_PREFIX)
     app.include_router(insights.recaps_router.router, prefix=API_PREFIX)
     app.include_router(insights.video_router.router, prefix=API_PREFIX)

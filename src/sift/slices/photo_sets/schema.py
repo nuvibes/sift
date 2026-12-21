@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What a Photo Set's History needs to take an act back that the act's own line cannot carry.
+"""What a Photo Set's History needs to take an act back that the act's own line cannot carry, and
+what a set created from a folder still has to take in.
 
 Admin-only by where it lives: no History line is worded from these rows, so the details typed on a
 set before an edit never reach a guest. A row goes with its act, its set, or its file."""
@@ -9,7 +10,7 @@ from __future__ import annotations
 from sift.kernel.db import Connection, register_schema_initializer
 
 UNDO_COMPONENT = "photo_set_undo"
-UNDO_VERSION = 1
+UNDO_VERSION = 2
 
 #: Where each file taken out of a set stood, so Undo puts it back in its place.
 _CREATE_PLACES = """
@@ -33,11 +34,42 @@ CREATE TABLE IF NOT EXISTS photo_set_before (
 """
 
 
+#: A set a person created from a folder, filled behind the press: how many photos it takes in,
+#: how many are in, and the one act every page adds its files to. Kept once full, for that act.
+_CREATE_FILLING = """
+CREATE TABLE IF NOT EXISTS photo_set_filling (
+  photo_set_id TEXT PRIMARY KEY REFERENCES photo_sets(id) ON DELETE CASCADE,
+  total        INTEGER NOT NULL,
+  done         INTEGER NOT NULL DEFAULT 0,
+  act_id       TEXT,
+  user_id      TEXT NOT NULL,
+  created_at   INTEGER NOT NULL
+)
+"""
+
+#: The photos chosen, in order, until the last is in: apart, so a page's count never rewrites them.
+_CREATE_CHOSEN = """
+CREATE TABLE IF NOT EXISTS photo_set_chosen (
+  photo_set_id TEXT PRIMARY KEY REFERENCES photo_set_filling(photo_set_id) ON DELETE CASCADE,
+  asset_ids    TEXT NOT NULL
+)
+"""
+
+#: The sets still filling, which a start hands back to the task.
+_FILLING_INDEX = (
+    "CREATE INDEX IF NOT EXISTS ix_photo_set_filling_left"
+    " ON photo_set_filling(photo_set_id) WHERE done < total"
+)
+
+
 async def initialize_photo_set_undo(connection: Connection, on_disk: int) -> None:
-    """Both tables, on a new library and on one from before Undo kept anything."""
-    del on_disk
+    """Both tables, on a new library and on one from before Undo kept anything; then the filling."""
     await connection.execute(_CREATE_PLACES)
     await connection.execute(_CREATE_BEFORE)
+    if on_disk < 2:
+        await connection.execute(_CREATE_FILLING)
+        await connection.execute(_CREATE_CHOSEN)
+        await connection.execute(_FILLING_INDEX)
 
 
 register_schema_initializer(

@@ -61,6 +61,8 @@ from sift.kernel.wiring import part_of
 from sift.kernel.workbench import Workbench
 from sift.slices.auth import csrf_protect, current_viewer, require_admin, require_vault_pin
 from sift.slices.photo_sets.by_hand import BY_HAND, SetsByHand
+from sift.slices.photo_sets.filling import FILLING
+from sift.slices.photo_sets.filling import Filling as SetsFilling
 from sift.slices.photo_sets.models import (
     MAX_PHOTO_SET_NAME,
     CoverWrite,
@@ -69,6 +71,7 @@ from sift.slices.photo_sets.models import (
     FoldersWrite,
     ItemsWrite,
     NotesWrite,
+    PhotoSetFilling,
     PhotoSetList,
     PhotoSetStateView,
     PhotoSetSummary,
@@ -95,6 +98,20 @@ _NOT_FOUND = "not found"
 
 def _service(request: Request) -> PhotoSetService:
     return part_of(request, SERVICE)
+
+
+def _filling(request: Request) -> SetsFilling:
+    return part_of(request, FILLING)
+
+
+async def _filling_of(
+    filling: SetsFilling, viewer: Viewer, photo_set_ids: list[str]
+) -> dict[str, PhotoSetFilling]:
+    """How far each set is filled, for an admin: a guest's count is scoped, the chosen are not."""
+    if not viewer.is_admin:
+        return {}
+    found = await filling.of(photo_set_ids)
+    return {one: PhotoSetFilling(done=done, of=of) for one, (done, of) in found.items()}
 
 
 def _missing() -> HTTPException:
@@ -166,6 +183,7 @@ class PhotoSetsNarrowing:
 @router.get("/photo-sets")
 async def list_photo_sets(
     access: Annotated[Repository, Depends(wiring.access)],
+    filling: Annotated[SetsFilling, Depends(_filling)],
     viewer: Annotated[Viewer, Depends(current_viewer)],
     narrowed: Annotated[PhotoSetsNarrowing, Depends()],
     prefix: Annotated[str, Query(max_length=MAX_PHOTO_SET_NAME)] = "",
@@ -217,11 +235,17 @@ async def list_photo_sets(
     counts = await access.card_counts(
         viewer, "photo_set", [photo_set.id for photo_set in page.items]
     )
+    filled = await _filling_of(filling, viewer, [photo_set.id for photo_set in page.items])
     return PhotoSetList(
         items=[
             _view(
                 photo_set, marks.get(photo_set.id), art=face_version(viewer.cache_stamp)
-            ).model_copy(update={"counts": counts.get(photo_set.id, {})})
+            ).model_copy(
+                update={
+                    "counts": counts.get(photo_set.id, {}),
+                    "filling": filled.get(photo_set.id),
+                }
+            )
             for photo_set in page.items
         ],
         total=page.total,
@@ -288,7 +312,13 @@ async def create_photo_sets_from_folders(
     pressed = await makers.from_folders(viewer, body.folder_ids)
     return SetsFromFolders(
         created=[
-            SetFromFolder(id=one.id, name=one.name, folder_id=one.folder_id)
+            SetFromFolder(
+                id=one.id,
+                name=one.name,
+                folder_id=one.folder_id,
+                pictures=one.pictures,
+                filling=one.filling,
+            )
             for one in pressed.created
         ],
         left=[
@@ -302,15 +332,22 @@ async def create_photo_sets_from_folders(
 async def get_photo_set(
     photo_set_id: str,
     access: Annotated[Repository, Depends(wiring.access)],
+    filling: Annotated[SetsFilling, Depends(_filling)],
     viewer: Annotated[Viewer, Depends(current_viewer)],
 ) -> PhotoSetSummary:
     """One set's own row: its name, its cover, where it came from, sharing, and its scoped count."""
     photo_set = await _require_set(access, viewer, photo_set_id)
     marks = await access.visible_marks(viewer, ObjectType.PHOTO_SET, [photo_set_id])
+    filled = await _filling_of(filling, viewer, [photo_set_id])
     # This user's O tally, asked here only: a sum per card would cost the wall one each.
     return _view(
         photo_set, marks.get(photo_set_id), art=face_version(viewer.cache_stamp)
-    ).model_copy(update={"o_count": await access.o_count_of_photo_set(viewer, photo_set_id)})
+    ).model_copy(
+        update={
+            "o_count": await access.o_count_of_photo_set(viewer, photo_set_id),
+            "filling": filled.get(photo_set_id),
+        }
+    )
 
 
 @router.get("/photo-sets/{photo_set_id}/history")

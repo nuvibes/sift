@@ -353,7 +353,7 @@ it('groups the count of what a backup holds, as every other count is', async () 
 	await draw();
 
 	expect(host.textContent).toContain(
-		'confirmed faces (500 files, 511 KB), detected face pictures (24,000 files, 21 MB)'
+		'confirmed faces (500 files, 523 kB), detected face pictures (24,000 files, 22 MB)'
 	);
 	expect(host.textContent).not.toContain('measuring');
 });
@@ -370,7 +370,7 @@ it('says a folder not measured yet is measuring, and reads again until it is', a
 	await draw();
 
 	expect(host.textContent).toContain(
-		'confirmed faces (3 files, 2 KB), detected face pictures (measuring)'
+		'confirmed faces (3 files, 2.0 kB), detected face pictures (measuring)'
 	);
 	expect(host.textContent).not.toContain('pictures (0');
 	loadContents.mockClear();
@@ -440,9 +440,7 @@ it('says when the last automatic backup ran, from the task on record', async () 
 	};
 	await draw();
 
-	expect(host.textContent?.replace(/\s+/g, ' ')).toContain(
-		'The last automatic backup ran 3 hours ago.'
-	);
+	expect(host.textContent?.replace(/\s+/g, ' ')).toContain('The last backup ran 3 hours ago.');
 });
 
 it('says nothing under the rows that only repeats them', async () => {
@@ -537,7 +535,7 @@ it('lists the backups no rule deletes, each with its size and a Delete behind a 
 		"Delete backups you saved, or whose names don't say which library made them, since Sift never deletes these itself."
 	);
 	expect(host.textContent).toContain('sift-backup-20260918-030012-0.1.198.zip');
-	expect(host.textContent).toContain('393 MB');
+	expect(host.textContent).toContain('412 MB');
 	const remove = [...host.querySelectorAll('button')].find((one) =>
 		one.getAttribute('aria-label')?.startsWith('Delete the backup from ')
 	);

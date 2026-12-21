@@ -2,7 +2,7 @@
 	/* Every device signed in as you, and a way to sign each one out but this. */
 	/* LIVE: nothing moves it (read as the pane opens and after each Sign out; no bell rings for a sign-in) */
 	import { onMount } from 'svelte';
-	import { Fold, Problem } from '$lib/components/common';
+	import { FirstFew, Problem, ShowMore } from '$lib/components/common';
 	import { api } from '$lib/api/client';
 	import type { SignedIn as Said } from '$lib/api/door';
 	import { sayAgo } from '$lib/shell/when';
@@ -18,11 +18,12 @@
 	let devices = $state<SignedIn[]>([]);
 	let loadFailed = $state(false);
 	let ending = $state<string | null>(null);
-	/* This device, then the five used last. */
-	const SHOWN = 6;
 	const ordered = $derived(
 		[...devices].sort((a, b) => Number(b.current) - Number(a.current) || b.last_seen - a.last_seen)
 	);
+
+	/* This device and the ones used last, a few at a time. */
+	const steps = new FirstFew(() => ordered.length);
 
 	onMount(() => void load());
 
@@ -68,7 +69,7 @@
 	}
 </script>
 
-<!-- This device first, then the five used last; every other one is one press away. -->
+<!-- This device first, then the ones used last. -->
 {#snippet row(device: SignedIn)}
 	{#if device.current}
 		<FactRow label={kindOf(device)} help={when(device)} fact={DEVICES.here} />
@@ -88,15 +89,9 @@
 	{#if loadFailed}
 		<Problem message="These devices couldn't be loaded. Reload the page to try again." />
 	{:else}
-		{#each ordered.slice(0, SHOWN) as device (device.id)}
+		{#each steps.of(ordered) as device (device.id)}
 			{@render row(device)}
 		{/each}
-		{#if ordered.length > SHOWN}
-			<Fold summary={DEVICES.all(ordered.length)}>
-				{#each ordered.slice(SHOWN) as device (device.id)}
-					{@render row(device)}
-				{/each}
-			</Fold>
-		{/if}
+		<ShowMore of={steps} noun={DEVICES.noun} />
 	{/if}
 </SettingGroup>

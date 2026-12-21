@@ -25,9 +25,16 @@ from sift.kernel.access import (
 )
 from sift.kernel.access.repository.walls import shown
 from sift.kernel.access.tag_tree import TAGS_ABOVE
-from sift.kernel.audience import NOBODY, Audience
+from sift.kernel.audience import EVERY_ADMIN, EVERY_VIEW, NOBODY, Audience
 from sift.kernel.cache_stamp import bump_cache_stamp
-from sift.kernel.changes import About, announce, telling, who_may_see_a_file
+from sift.kernel.changes import (
+    About,
+    announce,
+    telling,
+    who_may_see_this_thing,
+    whoever_sees,
+    whoever_sees_once_named,
+)
 from sift.kernel.content.entity_state import opinion_before
 from sift.kernel.content.user_state import OpinionKind, record_opinion
 from sift.kernel.cover_frame import CoverFrame
@@ -289,7 +296,7 @@ class TagService:
 
     async def create(self, name: str, *, made: Made) -> Tag:
         """A new tag, at the top of the tree; raises `DuplicateTag` when the name is taken."""
-        async with telling(self._db, who_may_see_a_file, About.LIBRARY) as connection:
+        async with telling(self._db, EVERY_ADMIN, About.LIBRARY) as connection:
             rows = list(
                 await connection.execute_fetchall(
                     _INSERT_TAG,
@@ -311,7 +318,7 @@ class TagService:
     async def update(self, viewer: Viewer, tag_id: str, name: str) -> Tag | None:
         """Rename. None when there is no such tag, `DuplicateTag` when it is taken."""
         was = await self.get(viewer, tag_id)
-        async with telling(self._db, who_may_see_a_file, About.LIBRARY) as connection:
+        async with telling(self._db, whoever_sees("tag", tag_id), About.LIBRARY) as connection:
             rows = list(
                 await connection.execute_fetchall(_UPDATE_TAG, (name, sort_key(name), tag_id))
             )
@@ -335,10 +342,14 @@ class TagService:
     async def rename_back(self, event_id: str) -> str | None:
         """Take a rename back from History: the tag's id, None where that rename cannot be taken
         back, `DuplicateTag` where its old name is another tag's now."""
-        async with telling(self._db, who_may_see_a_file, About.LIBRARY) as connection:
+        named: list[str] = []
+        async with telling(
+            self._db, whoever_sees_once_named("tag", named), About.LIBRARY
+        ) as connection:
             renamed = await rename_to_take_back(connection, "tag", event_id)
             if renamed is None:
                 return None
+            named.append(renamed.subject_id)
             rows = list(
                 await connection.execute_fetchall(
                     _UPDATE_TAG, (renamed.before, sort_key(renamed.before), renamed.subject_id)
@@ -413,7 +424,9 @@ class TagService:
         # The line names the field; the description is an admin's words and is never kept here.
         if "description" in changed:
             changed["description"] = 1
-        async with telling(self._db, who_may_see_a_file, About.LIBRARY) as connection:
+        # A new place in the tree moves the counts of every tag over and under it.
+        told = EVERY_VIEW if moved["parent"] else whoever_sees("tag", tag_id)
+        async with telling(self._db, told, About.LIBRARY) as connection:
             await self._write_record(
                 connection, tag_id, description, category, aliases, held=held, now=self._now()
             )
@@ -470,7 +483,7 @@ class TagService:
     ) -> None:
         """What `set_record` writes, for a stash-box's answer, with no event of its own."""
         held = await self._alias_moments(tag_id)
-        async with telling(self._db, who_may_see_a_file, About.LIBRARY) as connection:
+        async with telling(self._db, whoever_sees("tag", tag_id), About.LIBRARY) as connection:
             await self._write_record(
                 connection, tag_id, description, category, aliases, held=held, now=self._now()
             )
@@ -531,7 +544,7 @@ class TagService:
         box: Object | None = None,
     ) -> bool:
         """Point a tag at the still it is drawn as; the route checks visibility. False if no tag."""
-        async with telling(self._db, who_may_see_a_file, About.LIBRARY) as connection:
+        async with telling(self._db, whoever_sees("tag", tag_id), About.LIBRARY) as connection:
             # The cover as it was, so a new window on the same picture reads as a reframe.
             was = list(await connection.execute_fetchall(_CHOSEN_COVER, (tag_id,)))
             change = cover_change(
@@ -668,7 +681,7 @@ class TagService:
                     verb="deleted",
                     subject=Subject(kind="tag", id=tag_id, name=was_called),
                 )
-                announce(await who_may_see_a_file(connection), About.LIBRARY)
+                announce(await who_may_see_this_thing(connection, "tag", tag_id), About.LIBRARY)
         deleted = bool(rows)
         if deleted:
             # No name in the log: a tag list says a great deal about what a library is for.

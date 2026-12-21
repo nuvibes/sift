@@ -9,13 +9,14 @@ import asyncio
 import secrets
 import time
 from collections import Counter
-from collections.abc import AsyncIterator, Awaitable, Callable, Iterable
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterable, Sequence
 from contextlib import asynccontextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from enum import StrEnum
 
-from sift.kernel.audience import EVERY_ADMIN, Audience
-from sift.kernel.db import Connection, Database, after_commit
+from sift.kernel.audience import EVERY_ADMIN, EVERY_VIEW, Audience
+from sift.kernel.db import _AFTER_COMMIT, Connection, Database, after_commit
 from sift.kernel.log import get_logger
 from sift.kernel.wire import Wire
 
@@ -56,15 +57,6 @@ A command waits here for at most `COMMAND_SECONDS` and the route that accepts th
 limited, so this is a floor under a fault rather than a number a person reaches: a thumb on a
 phone produces a few a second. Past it the OLDEST go, because the newest is what the person is
 pressing now and a remote that dropped the latest press would act on a stale one instead."""
-
-
-COALESCE_SECONDS = 60.0
-"""How long a change told to a user it may not concern waits, at most two of these.
-
-A write that cannot say which files it moved (an import, a file's fields) is told to everyone it
-could concern. Told then, a user would learn when anybody else works and how much; held to the
-end of the next whole stretch of this many seconds of the process's clock, and told once for all
-of it, a user learns only that something may have changed in that minute."""
 
 
 COMMAND_SECONDS = 4.0
@@ -110,6 +102,9 @@ class About(StrEnum):
 
     #: A command from this user's phone, carried with the message. See `RemoteCommand`.
     REMOTE = "remote"
+
+    #: This user's own messages: only the envelope re-reads, as `MINE` would re-read every wall.
+    MESSAGES = "messages"
 
 
 class AssetOpinion(Wire):
@@ -285,10 +280,10 @@ class ChangeBus:
         #: How many of the `ARRIVALS` were a file gaining or losing a picture and nothing else.
         self._pictures = 0
         self._boot = secrets.token_hex(4)
-        #: Each user's mark, a new random word whenever they are told something: never a count.
+        #: Each user's mark, a new random word whenever what they may see moves: never a count.
         self._told: dict[str, str] = {}
-        #: What each user is owed late (`COALESCE_SECONDS`), by subject and the stretch it fell in.
-        self._held: dict[str, dict[About, int]] = {}
+        #: Moved with every user's mark at once, by a write that named nobody (`EVERY_VIEW`).
+        self._every_view = secrets.token_hex(4)
         #: How many announcements went to every admin, who may be told how much happens.
         self._told_admins = 0
 
@@ -298,28 +293,22 @@ class ChangeBus:
         browser, which is given `mark_for` its own user."""
         return f"{self._boot}:{self._published}"
 
-    def mark_for(self, user_id: str, *, admin: bool, now: float | None = None) -> str:
-        """Where the announcements this user is told stand, once what was held for them is due:
-        it moves for nothing anybody else is told and counts nothing, so a browser sees nothing of
-        what others do. Compared for equality only; a restart or a change of role is a new mark,
-        which a browser that was away reads as missed."""
-        self._release(user_id, time.monotonic() if now is None else now)
-        told = f"{self._boot}:{self._told.get(user_id, '0')}"
+    def mark_for(self, user_id: str, *, admin: bool) -> str:
+        """Where what this user may see stands: it moves for nothing that concerns only others
+        and counts nothing, so neither a browser nor the time of a kept answer shows what others
+        do. Compared for equality only; a restart or a change of role is a new mark, which a
+        browser that was away reads as missed."""
+        told = f"{self._boot}:{self._told.get(user_id, '0')}{self._every_view}"
         return f"{told}.{self._told_admins}" if admin else told
 
     def _tell(self, user_id: str) -> None:
         self._told[user_id] = secrets.token_hex(4)
 
-    def _release(self, user_id: str, now: float) -> None:
-        """Tell a user what was held for them, once the stretch it fell in has ended."""
-        held = self._held.get(user_id)
-        if not held or min(held.values()) >= _stretch(now):
-            return
-        del self._held[user_id]
-        self._tell(user_id)
-        for about in held:
-            for subscription in self._by_user.get(user_id, ()):
-                subscription.note(about, admins_only=False)
+    def moved(self, users: Iterable[str]) -> None:
+        """What these users may see moved in a write that told them nothing: their marks move,
+        so their kept answers are read again, and nothing is sent."""
+        for user_id in users:
+            self._tell(user_id)
 
     def mark_of(self, subjects: Iterable[About], *, pictures: bool = True) -> str:
         """Like `mark`, for `subjects` alone; without `pictures`, a picture does not count."""
@@ -365,16 +354,13 @@ class ChangeBus:
         about: About,
         *,
         picture: bool = False,
-        now: float | None = None,
     ) -> None:
-        """Mark this change waiting for everyone it moved; each connection sends on its beat. A
-        user it may not concern is told when the stretch it fell in has ended."""
+        """Mark this change waiting for everyone it moved; each connection sends on its beat."""
         self._published += 1
         self._by_subject[about] += 1
         self._pictures += picture
-        stretch = _stretch(time.monotonic() if now is None else now)
-        for user_id in audience.maybe - audience.users:
-            self._held.setdefault(user_id, {}).setdefault(about, stretch)
+        if audience.every_view:
+            self._every_view = secrets.token_hex(4)
         for user_id in audience.users:
             self._tell(user_id)
         if audience.every_admin:
@@ -403,11 +389,6 @@ class ChangeBus:
         return len(told)
 
 
-def _stretch(now: float) -> int:
-    """Which whole `COALESCE_SECONDS` of the process's clock `now` falls in."""
-    return int(now // COALESCE_SECONDS)
-
-
 #: A module handle, since writes everywhere would otherwise carry a bus; None is ordinary.
 _LISTENER: ChangeBus | None = None
 
@@ -419,8 +400,14 @@ def listens(bus: ChangeBus | None) -> None:
 
 
 def current_mark() -> str | None:
-    """Where the announcements stand now, or None so a reader with no bus keeps nothing."""
+    """Where the announcements stand now, or None so a reader with no bus keeps nothing. For
+    what is kept once for everybody: an answer kept for one user reads `mark_for`."""
     return None if _LISTENER is None else _LISTENER.mark
+
+
+def mark_for(user_id: str, *, admin: bool) -> str | None:
+    """`ChangeBus.mark_for`, or None so a reader with no bus keeps nothing."""
+    return None if _LISTENER is None else _LISTENER.mark_for(user_id, admin=admin)
 
 
 def mark_of(subjects: Iterable[About], *, pictures: bool = True) -> str | None:
@@ -428,39 +415,153 @@ def mark_of(subjects: Iterable[About], *, pictures: bool = True) -> str | None:
     return None if _LISTENER is None else _LISTENER.mark_of(subjects, pictures=pictures)
 
 
+#: The subjects a screen of shared files draws: told to anyone, they reach whoever's files moved.
+OF_THE_LIBRARY = frozenset({About.LIBRARY, About.ARRIVALS, About.SAME_MUSIC})
+
+#: The users whose own files the write now committing moved, set by the permission layer as it
+#: settles the write (`view_moved`), and read by what that write announced.
+_MOVED: ContextVar[frozenset[str]] = ContextVar("sift_changes_moved", default=frozenset())
+
+
 def announce(audience: Audience, about: About) -> None:
     """Tell everyone whose view this change moved, once the write it is called in commits."""
-    after_commit(lambda: _deliver(audience, about))
+    after_commit(lambda: _deliver(_with_the_moved(audience, about), about))
 
 
-#: Set at start-up, as the permission layer sits above this; None reaches admins alone.
-_ARRIVALS: Callable[[Connection], Awaitable[Audience]] | None = None
+def _with_the_moved(audience: Audience, about: About) -> Audience:
+    """A library change, told as well to each user whose files it moved, whoever else it named."""
+    if about in OF_THE_LIBRARY:
+        return audience.and_users(_MOVED.get())
+    return audience
 
 
-def resolves_arrivals(resolve: Callable[[Connection], Awaitable[Audience]] | None) -> None:
-    """Set how the audience for an arriving file is worked out, or clear it."""
-    global _ARRIVALS
-    _ARRIVALS = resolve
+class _TheirsAlone:
+    """Rides with a write's commit work, doing none: what the write moved is these users' own."""
+
+    __slots__ = ("users",)
+
+    def __init__(self, users: frozenset[str]) -> None:
+        self.users = users
+
+    def __call__(self) -> None:
+        return None
 
 
-async def announce_arrival(connection: Connection) -> None:
-    """Tell every admin and every user given anything that files arrived, left or moved."""
-    announce(await who_may_see_a_file(connection), About.ARRIVALS)
+def theirs_alone(*users: str) -> None:
+    """Say, inside a write, that the rows it moved are these users' own (a view, a mark of theirs
+    on a file): nobody else's view moved, whoever else is shown the file."""
+    after_commit(_TheirsAlone(frozenset(users)))
 
 
-async def announce_picture(connection: Connection) -> None:
+def view_moved(users: frozenset[str]) -> None:
+    """Called once as every write settles, with the users whose own files it moved: their kept
+    answers are let go on commit, whatever the write announced."""
+    own = [one.users for one in _AFTER_COMMIT.get() or () if isinstance(one, _TheirsAlone)]
+    moved = users & frozenset().union(*own) if own else users
+    _MOVED.set(moved)
+    if moved:
+        after_commit(lambda: _let_go(moved))
+
+
+def _let_go(users: frozenset[str]) -> None:
+    bus = _LISTENER
+    if bus is not None:
+        bus.moved(users)
+
+
+#: The kind a file goes by where a write names its subject by kind.
+A_FILE = "asset"
+
+#: How the users shown some files, or one thing, are read: set by the permission layer, which
+#: sits above this. Unset, a write names nobody (`EVERY_VIEW`).
+_OF_FILES: Callable[[Connection, Sequence[str]], Awaitable[Audience]] | None = None
+_OF_THINGS: Callable[[Connection, str, Sequence[str]], Awaitable[Audience | None]] | None = None
+_MOVED_SO_FAR: Callable[[Connection], Awaitable[Audience]] | None = None
+
+
+def resolves(
+    files: Callable[[Connection, Sequence[str]], Awaitable[Audience]] | None,
+    things: Callable[[Connection, str, Sequence[str]], Awaitable[Audience | None]] | None,
+    moved: Callable[[Connection], Awaitable[Audience]] | None,
+) -> None:
+    """Set how the three questions below are answered, or clear it."""
+    global _OF_FILES, _OF_THINGS, _MOVED_SO_FAR
+    _OF_FILES, _OF_THINGS, _MOVED_SO_FAR = files, things, moved
+
+
+async def who_may_see_these_files(connection: Connection, files: Sequence[str]) -> Audience:
+    """Every admin and each user shown any of these files as the write stands: for a change to a
+    file's own fields. A file going is asked about before it goes."""
+    if _OF_FILES is None:
+        return EVERY_VIEW
+    return (await _OF_FILES(connection, files)).widened_to_admins()
+
+
+#: The files one resolving reads at a time, so one statement's list stays short.
+FILES_PER_RESOLVE = 1_000
+
+
+async def who_may_see_many_files(database: Database, files: Sequence[str]) -> Audience:
+    """`who_may_see_these_files` for a list of any length, for a change already landed: read a
+    page at a time, and never on the writer."""
+    told = EVERY_ADMIN
+    for at in range(0, len(files), FILES_PER_RESOLVE):
+        async with database.read() as connection:
+            page = await who_may_see_these_files(connection, files[at : at + FILES_PER_RESOLVE])
+        if page.every_view:
+            return EVERY_VIEW
+        told = told.and_users(page.users)
+    return told
+
+
+async def who_may_see_this_thing(connection: Connection, kind: str, *things: str) -> Audience:
+    """Every admin and each user shown any of these things (people, tags, Sites and so on,
+    `kind` as the stored counts name it): for a change to a thing's own fields."""
+    if kind == A_FILE:
+        return await who_may_see_these_files(connection, things)
+    shown = None if _OF_THINGS is None else await _OF_THINGS(connection, kind, things)
+    # A kind nobody keeps counts of names nobody: fresh for everyone, told to admins alone.
+    return EVERY_VIEW if shown is None else shown.widened_to_admins()
+
+
+async def whose_files_went(connection: Connection) -> Audience:
+    """Each user whose own files this write has moved so far: asked after a file's last copy
+    goes and before its row does, which takes with it what the settling write would read."""
+    if _MOVED_SO_FAR is None:
+        return EVERY_VIEW
+    return await _MOVED_SO_FAR(connection)
+
+
+def whoever_sees(kind: str, *things: str) -> Callable[[Connection], Awaitable[Audience]]:
+    """`who_may_see_this_thing` for `telling`, asked once the write has run."""
+
+    async def resolve(connection: Connection) -> Audience:
+        return await who_may_see_this_thing(connection, kind, *things)
+
+    return resolve
+
+
+def whoever_sees_once_named(
+    kind: str, things: Sequence[str]
+) -> Callable[[Connection], Awaitable[Audience]]:
+    """`whoever_sees` for a write that learns which things it changed as it runs: `things` is read
+    once the write has run."""
+
+    async def resolve(connection: Connection) -> Audience:
+        return await who_may_see_this_thing(connection, kind, *things)
+
+    return resolve
+
+
+def announce_arrival(gone: Audience = EVERY_ADMIN) -> None:
+    """Files arrived or moved: told to every admin and each user whose files the write moved.
+    A file that went was theirs no longer when the write settled, so who saw it is handed in."""
+    announce(gone.widened_to_admins(), About.ARRIVALS)
+
+
+def announce_picture(files: Audience) -> None:
     """A file gained or lost a picture: an arrival to every screen, told apart in `mark_of`."""
-    audience = await who_may_see_a_file(connection)
-    after_commit(lambda: _deliver(audience, About.ARRIVALS, picture=True))
-
-
-async def who_may_see_a_file(connection: Connection) -> Audience:
-    """Every admin, and every user given anything as one it may not concern: the cheap wide
-    question, not the resolver's."""
-    resolve = _ARRIVALS
-    if resolve is None:
-        return EVERY_ADMIN
-    return Audience(frozenset(), every_admin=True, maybe=(await resolve(connection)).users)
+    after_commit(lambda: _deliver(files, About.ARRIVALS, picture=True))
 
 
 Told = Audience | Callable[[Connection], Awaitable[Audience]]

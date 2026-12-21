@@ -29,19 +29,23 @@
 {/if}
 
 <style>
+	/* Side by side while every number fits whole; a figure that would be cut takes a row of its
+	   own instead ("about 357,000" beside two more in a tile's half). */
 	.tally {
-		display: grid;
-		grid-auto-columns: minmax(0, 1fr);
-		grid-auto-flow: column;
-		gap: var(--space-3);
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-2) var(--space-3);
 		margin: 0;
 	}
 
+	/* Packed to the top, so numbers stay level beside a label that took a second line. */
 	.one {
 		display: flex;
+		flex: 1 1 0;
 		flex-direction: column-reverse;
+		justify-content: flex-end;
 		gap: var(--space-1);
-		min-inline-size: 0;
+		min-inline-size: min-content;
 		padding-inline-start: var(--space-2);
 		border-inline-start: 2px solid var(--sift-accent-tint-2);
 	}

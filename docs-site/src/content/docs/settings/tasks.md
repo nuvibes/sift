@@ -38,6 +38,13 @@ Use Tasks and Activity to run a task now, change when it runs, and find out what
 - <a id="activity.saved"></a>**Saved to a device**: App History showing only the copies someone saved to their own device.
 - <a id="activity.runs"></a>**How long tasks take**: every task that ran over your library, from App History.
 
+## Recording something slow
+
+- <a id="activity.recorder"></a>**Record something slow**, at the top of the **Logs** tab: press **Start**, do the slow thing anywhere in Sift, then press **Stop**. While it records, **Recording** and its **Stop** stay in the top bar, and the recording ends by itself after 5 minutes.
+- Start the recording in the browser of the device where it was slow. Sift keeps what that browser timed, so a recording started on another device can't judge the network or the page.
+- **What was slow** names each cause the recording shows, with its share of the wait and a link to the setting that changes it. A cause that only happened at the same time says **At the same time**. When most of the wait has no cause in the recording, it says so and how to record it again.
+- **Save as a file** saves the recording without file names, folders, titles or addresses. The last 10 recordings are kept under **Earlier recordings**.
+
 ## Reading and saving the log
 
 - **Show**, on the **Logs** tab, sets the least serious line to show, from **Critical** through **Error**, **Warning** and **Info** to **Debug**. Each choice also shows everything more serious than it.
@@ -208,7 +215,7 @@ Choose how much the log records.
 - **Default**: Normal
 - **Choices**: Normal, Detailed
 - **Normal**: Records what happened
-- **Detailed**: Also records each step, which fills the log faster
+- **Detailed**: Also records every line Normal leaves out, which fills the log faster
 - **Who sets it**: an admin, for everyone on this Sift
 
 <a id="logs.hide_personal"></a>
@@ -229,7 +236,7 @@ Passwords, cookies and keys are always hidden.
 
 Set the most disk space the log may use.
 
-Sift deletes the oldest entries as it fills. The default holds about two weeks at normal detail, counting the current file and the older ones kept in the same folder. The log never grows past this size.
+Sift deletes the oldest entries as it fills, counting the current file and the older ones kept in the same folder. How many days that covers depends on how busy your library is, and Detailed fills it faster.
 
 - **Path**: [Settings > Tasks and Activity > Maximum log size](/settings/tasks#logs.keep_mb)
 - **Default**: 1024 MB

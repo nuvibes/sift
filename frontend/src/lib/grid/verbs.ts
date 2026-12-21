@@ -18,6 +18,7 @@ import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 import type { RunNowGroup } from '$lib/jobs/run-now.svelte';
 import { THEATER_ON_A_PHONE } from '$lib/components/shell/nav';
 import { counted } from '$lib/entity/entity-counts';
+import { REQUEST_WORDS } from '$lib/swap/requests';
 
 export { barVerbs, flatVerbs, menuVerbs } from '$lib/components/common/verbs';
 export type { Verb } from '$lib/components/common/verbs';
@@ -41,6 +42,7 @@ export type VerbId =
 	| 'edit'
 	| 'gif'
 	| 'share'
+	| 'ask'
 	| 'hide'
 	| 'save'
 	| 'link'
@@ -127,6 +129,8 @@ export interface FileVerbHandlers {
 	/** OPTIONAL: these files across the Theater's cells, in the order given. */
 	theater?: (ids: string[]) => void;
 	share: (ids: string[]) => void;
+	/** OPTIONAL: a guest's request for these in a swap into their own Sift. */
+	ask?: (ids: string[]) => void;
 	hide: (ids: string[]) => void;
 	/** OPTIONAL: absent, a locked tile's menu has no row about hiding. */
 	unlock?: () => void;
@@ -231,6 +235,7 @@ export function fileVerbs(context: FileVerbsContext, saving: SaveWording): Verb[
 		enrichVerbs,
 		runTaskVerbs,
 		shareVerbs,
+		askVerbs,
 		hideVerbs,
 		removeVerbs
 	];
@@ -550,6 +555,14 @@ function shareVerbs(context: FileVerbsContext): Verb[] {
 		});
 	}
 	return verbs;
+}
+
+/** A guest's: an admin opens a swap directly. Not where every pick is a locked tile. */
+function askVerbs(context: FileVerbsContext): Verb[] {
+	const { isAdmin, allLocked = false, handlers } = context;
+	const asking = handlers.ask;
+	if (isAdmin || allLocked || !asking) return [];
+	return [{ id: 'ask', label: REQUEST_WORDS.act, icon: 'swap_horiz', group: 'share', run: asking }];
 }
 
 function hideVerbs(context: FileVerbsContext): Verb[] {

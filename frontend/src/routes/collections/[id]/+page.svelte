@@ -3,6 +3,8 @@
 	/* One collection: its files in the Sort by order every wall of files has, pinned first,
 	 * paged like every wall. */
 	import type { Crumb } from '$lib/components/common';
+	import ShareDialog from '$lib/components/ShareDialog.svelte';
+	import type { ShareTarget } from '$lib/library/sharing';
 	import type { Frame } from '$lib/entity/cover-frame';
 	import { onDestroy, untrack } from 'svelte';
 	import { page } from '$app/state';
@@ -203,8 +205,20 @@
 								label: 'Hide it',
 								icon: 'visibility_off' as const,
 								run: () => (confirmVault = true)
-							}
+							},
+					/* As on a person's and a Site's page: the wall's Share, from the thing itself. */
+					{
+						id: 'share',
+						label: 'Edit sharing',
+						icon: 'group' as const,
+						run: () => (shareOpen = true)
+					}
 				]
+	);
+	/* Sharing a collection shares the files in it, and keeps doing so as more are added. */
+	let shareOpen = $state(false);
+	const shareTarget = $derived<ShareTarget | null>(
+		collection ? { type: 'collection', id: collection.id, label: collection.name } : null
 	);
 
 	let scroller = $state<HTMLElement | null>(null);
@@ -868,6 +882,8 @@
 		onjump={(position) => turnTo({ at: Math.max(0, position - 1) })}
 	/>
 {/snippet}
+
+<ShareDialog bind:open={shareOpen} targets={shareTarget ? [shareTarget] : []} />
 
 <ConfirmDialog
 	bind:open={confirmVault}

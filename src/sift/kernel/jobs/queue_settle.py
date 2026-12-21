@@ -287,6 +287,7 @@ UPDATE jobs
  WHERE state = 'running'
    AND (? IS NULL OR heartbeat_at IS NULL OR heartbeat_at < ?)
    AND attempts >= max_attempts
+   AND id NOT IN (SELECT value FROM json_each(?))
 RETURNING id, parent_id
 """
 
@@ -326,6 +327,7 @@ UPDATE jobs
  WHERE state = 'running'
    AND (? IS NULL OR heartbeat_at IS NULL OR heartbeat_at < ?)
    AND attempts < max_attempts
+   AND id NOT IN (SELECT value FROM json_each(?))
 RETURNING id
 """
 
@@ -411,12 +413,14 @@ class Settling(HandOffs):
         *,
         permanent: bool = False,
         retry_in: float | None = None,
+        expected: bool = False,
     ) -> JobState | None:
         """Record a failure. Returns the state the job landed in, or None if it was not ours.
 
         Attempts left: back to `queued`, not claimed for `retry_in` seconds where given; none, or
         `permanent`: `failed`; asked to pause: `paused`, its attempt handed back (`_FAIL` decides
-        all three). The message is scrubbed on its way in (`_for_the_record`).
+        all three). The message is scrubbed on its way in (`_for_the_record`). An `expected` end
+        is said at info: the minute's line counts it with the rest.
         """
         message = _for_the_record(error)
         now = self._now()
@@ -445,7 +449,8 @@ class Settling(HandOffs):
             log.info("job.paused", job_id=job_id, worker_id=worker_id)
             return state
 
-        log.warning(
+        said = log.info if expected else log.warning
+        said(
             "job.failed" if state is JobState.FAILED else "job.retrying",
             job_id=job_id,
             worker_id=worker_id,
@@ -720,14 +725,17 @@ class Settling(HandOffs):
         """
         now = self._now()
         stale_before = None if stale_after is None else now - stale_after
+        settling = json.dumps(sorted(self.settling))
 
         async with self._writing() as connection:
             exhausted = await _fetch(
                 connection,
                 _RECLAIM_EXHAUSTED,
-                (_for_the_record(error), now, stale_before, stale_before),
+                (_for_the_record(error), now, stale_before, stale_before, settling),
             )
-            requeued = await _fetch(connection, _RECLAIM_REQUEUE, (now, stale_before, stale_before))
+            requeued = await _fetch(
+                connection, _RECLAIM_REQUEUE, (now, stale_before, stale_before, settling)
+            )
         if requeued:
             self._work_arrived_unknown()
         return [row["id"] for row in requeued], [row["id"] for row in exhausted]

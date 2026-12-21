@@ -8,7 +8,15 @@
 	 * click filters immediately. Every count is the server's. */
 	import { goto } from '$app/navigation';
 	import { writeStored } from '$lib/shell/remembered.svelte';
-	import { Button, DateRange, NarrowBox, Pressable, Select } from '$lib/components/common';
+	import {
+		Button,
+		DateRange,
+		FirstFewEach,
+		NarrowBox,
+		Pressable,
+		Select,
+		ShowMore
+	} from '$lib/components/common';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import Checkbox, { type CheckState } from '$lib/components/common/Checkbox.svelte';
 	import Icon from '$lib/components/Icon.svelte';
@@ -203,7 +211,8 @@
 		facetCounts.ask(question);
 	});
 
-	let expanded = $state<Record<string, boolean>>({});
+	/* How far each column is open, the first few and then a step a press. */
+	const steps = new FirstFewEach();
 	let narrowing = $state<Record<string, string>>({});
 
 	/** A banded column in the server's cut order (gate-held), since count order scrambles a ladder. */
@@ -301,13 +310,12 @@
 		return narrowedOf[facet] ?? narrowedFrom(facet);
 	}
 
-	function shown(facet: string): Value[] {
-		const kept = narrowed(facet);
-		return expanded[facet] ? kept : kept.slice(0, FIRST_FEW);
+	function stepsOf(facet: string) {
+		return steps.of(facet, () => narrowed(facet).length);
 	}
 
-	function hiddenCount(facet: string): number {
-		return Math.max(0, narrowed(facet).length - FIRST_FEW);
+	function shown(facet: string): Value[] {
+		return narrowed(facet).slice(0, stepsOf(facet).shown);
 	}
 
 	/** A box past the cut, so a column offering "View N more" always has one. */
@@ -486,17 +494,8 @@
 					</Scroller>
 				</div>
 
-				{#if hiddenCount(facet) > 0 || expanded[facet]}
-					<!-- Expands IN PLACE, never a sheet over the results; quiet, a footnote to a list. -->
-					<Button
-						tone="quiet"
-						size="small"
-						class="more"
-						onclick={() => (expanded[facet] = !expanded[facet])}
-					>
-						{expanded[facet] ? 'Show fewer' : `Show ${counted(hiddenCount(facet))} more`}
-					</Button>
-				{/if}
+				<!-- Expands IN PLACE and in steps, never a sheet over the results. -->
+				<ShowMore of={stepsOf(facet)} />
 
 				<!-- How many this column is filtered by: the invitation to pick more than one.
 				     Under the list, so the first pick never moves the rows beneath the pointer. -->
@@ -595,9 +594,9 @@
 		max-block-size: 320px;
 	}
 
-	/* `:global`, a class handed to Button, scoped to the column. */
-	.column :global(.more) {
-		align-self: center;
+	/* The presses under a long column, centred under it. */
+	.column :global(.show-more) {
+		justify-content: center;
 	}
 
 	/* Box, name, count: the name takes the free space, so counts sit hard right. */

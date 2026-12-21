@@ -90,6 +90,8 @@ export { default as PictureViewer } from './PictureViewer.svelte';
 export { Zoomable } from './zoom.svelte';
 export { default as RowMenu } from './RowMenu.svelte';
 export { default as Scroller } from './Scroller.svelte';
+export { default as ShowMore } from './ShowMore.svelte';
+export { FirstFew, FirstFewEach, type Stepping } from './show-more.svelte';
 /* The quiet line across the top of the app. */
 export { default as ShellBanner } from './ShellBanner.svelte';
 /* A flow's steps in words and as a bar. */

@@ -182,6 +182,11 @@ DECISIONS: dict[str, Decision] = {
         reverse=("slices.dedup.queue:DedupQueue.reverse",),
         within=("slices.dedup.service",),
     ),
+    "slices.dedup.copies_undo:CopiesRemoved": Decision(
+        accept=("slices.dedup.copies_pass:ExtraCopies.finish",),
+        reverse=("slices.dedup.copies_undo:CopiesRemoved.reverse",),
+        within=("slices.dedup.copies_pass", "kernel.content.extra_copies"),
+    ),
     "slices.dedup.queue:CarriedAttributions": Decision(
         accept=("slices.dedup.service_carrying:CarryingMixin.carry",),
         reverse=("slices.dedup.queue:CarriedAttributions.reverse",),
@@ -260,7 +265,7 @@ DECISIONS: dict[str, Decision] = {
     "slices.photo_sets.by_hand:SetsByHand": Decision(
         accept=("slices.photo_sets.by_hand:SetsByHand.from_folders",),
         reverse=("slices.photo_sets.by_hand:SetsByHand.reverse",),
-        within=("slices.photo_sets.service", *_CATALOG),
+        within=("slices.photo_sets.service", "slices.photo_sets.filling", *_CATALOG),
     ),
     # A Site a stash-box made, filed as a username or kept as a Site: by a person on the stash-box
     # page, or by the catalog's own repair; every move is put back from its receipt.
@@ -350,6 +355,13 @@ _SITE_STAYS = (
 
 #: Tables a decision writes that its undo deliberately leaves, per reverser, with the reason.
 LEFT_ON_PURPOSE: dict[str, dict[str, str]] = {
+    "slices.dedup.copies_undo:CopiesRemoved": {
+        "dedup_extra_copies_left": (
+            "the last pass's list of copies it did NOT remove, with why: a report the next pass"
+            " replaces, not something the pass did to the library; the places it removed are in"
+            " the receipt, and the reverse hands them to a scan that reads them back"
+        ),
+    },
     "slices.people.queue:UsernameQueue": {
         "people": (
             "a person the join CREATED stays: somebody may have edited them since, and an undo"
@@ -364,9 +376,9 @@ LEFT_ON_PURPOSE: dict[str, dict[str, str]] = {
         ),
     },
     "slices.photo_sets.by_hand:SetsByHand": {
-        "photo_set_before": (
-            "the cover the press chose keeps what it replaced against the set: a set the Undo"
-            " deletes takes the row with it by its cascade, and a set changed since keeps it"
+        "photo_set_chosen": (
+            "the photos a set still has to take in go with its filling row by their cascade,"
+            " which the delete the Undo runs takes first; a set changed since keeps both"
         ),
     },
     "slices.suggestions.queue:FolderQueue": {"sites": _SITE_STAYS, "site_links": _SITE_STAYS},

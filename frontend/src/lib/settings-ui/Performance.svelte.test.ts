@@ -396,7 +396,7 @@ describe('is Sift keeping up', () => {
 		});
 
 		expect(verdict()).toBe(
-			'Not always. Since it started, Sift stopped responding 4 times; the longest pause was 1.8 seconds.'
+			'Not always. Since it started, Sift stopped responding 4 times, and the longest pause was 1.8 seconds.'
 		);
 		// History, not a fault happening now: the sentence is not marked.
 		expect(block()?.querySelectorAll('.verdict.bad')).toHaveLength(0);
@@ -408,7 +408,7 @@ describe('is Sift keeping up', () => {
 		await vi.waitFor(() => expect(verdict()).toContain("aren't counted"));
 
 		expect(verdict()).toBe(
-			'Not always. Since it started, Sift stopped responding 31 times; the longest pause was 3.6 seconds. ' +
+			'Not always. Since it started, Sift stopped responding 31 times, and the longest pause was 3.6 seconds. ' +
 				"The benchmark pushed Sift until it fell behind 21 times, which is how it measures, so those aren't counted."
 		);
 	});

@@ -18,7 +18,7 @@ from sift.kernel.log import get_logger
 log = get_logger(__name__)
 
 COMPONENT = "dedup"
-VERSION = 8
+VERSION = 9
 
 _CREATE_CANDIDATES = """
 CREATE TABLE IF NOT EXISTS dedup_candidates (
@@ -321,11 +321,42 @@ async def initialize(connection: Connection, on_disk: int) -> None:
                 await connection.execute(statement)
 
 
+#: Removing extra copies by itself: what a person turned on from the panel, where new copies
+#: start, and what the last pass did. One row.
+_CREATE_EXTRA_COPIES = """
+CREATE TABLE IF NOT EXISTS dedup_extra_copies (
+  id        INTEGER PRIMARY KEY CHECK (id = 1),
+  mode      TEXT CHECK(mode IS NULL OR mode IN ('sift','disk')),
+  by_user   TEXT NOT NULL,
+  since     INTEGER NOT NULL,
+  ended_at  INTEGER,
+  ran_mode  TEXT,
+  removed   INTEGER NOT NULL DEFAULT 0,
+  files     INTEGER NOT NULL DEFAULT 0,
+  freed     INTEGER NOT NULL DEFAULT 0,
+  left_said TEXT NOT NULL DEFAULT '{}'
+)
+"""
+
+#: The copies the last pass left, with why. No foreign key: a copy gone since is not shown.
+_CREATE_EXTRA_COPIES_LEFT = """
+CREATE TABLE IF NOT EXISTS dedup_extra_copies_left (
+  location_id      TEXT PRIMARY KEY,
+  asset_id         TEXT NOT NULL REFERENCES assets(id) ON DELETE CASCADE,
+  reason           TEXT NOT NULL,
+  root_id          TEXT NOT NULL,
+  rel_path         TEXT NOT NULL,
+  archive_rel_path TEXT
+) WITHOUT ROWID
+"""
+
+
 #: Each later step, its statements in order. At 8 a grouping kept before the list has no mark,
 #: and groups again on its first read.
 _LATER_STEPS: tuple[tuple[int, tuple[str, ...]], ...] = (
     (7, (_CREATE_PENDING, *_PENDING_TRIGGERS, _RECOUNT_PENDING)),
     (8, (_CREATE_PAIR_CHANGES, _CREATE_PAIR_FLOOR, _FIRST_PAIR_FLOOR, *_PAIR_TRIGGERS)),
+    (9, (_CREATE_EXTRA_COPIES, _CREATE_EXTRA_COPIES_LEFT)),
 )
 
 

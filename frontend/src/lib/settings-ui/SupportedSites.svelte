@@ -1,7 +1,14 @@
 <script lang="ts">
 	/* LIVE: nothing moves it (the Sites Sift can download from are its code, and a new version reloads the window) */
 	import { onMount } from 'svelte';
-	import { Badge, Fold, Problem, Scroller, SectionHeading } from '$lib/components/common';
+	import {
+		Badge,
+		FirstFew,
+		Problem,
+		Scroller,
+		SectionHeading,
+		ShowMore
+	} from '$lib/components/common';
 	import { api, ApiError } from '$lib/api/client';
 	import type { components } from '$lib/api/schema';
 	import { NEED_BADGE } from '$lib/components/downloads/cookies';
@@ -14,6 +21,9 @@
 
 	let sites = $state<SupportedSite[]>([]);
 	let problem = $state<string | null>(null);
+	/* The first few Sites, and the next few a press. */
+	const steps = new FirstFew(() => sites.length);
+	const drawn = $derived(steps.of(sites));
 
 	onMount(() => {
 		void (async () => {
@@ -79,114 +89,111 @@
 
 	<Problem message={problem} />
 
-	<!-- Every row of reference material, folded away under words that say how many Sites are
-	     behind them: the count is the reason it is folded. -->
 	{#if sites.length > 0}
-		<Fold summary={COPY.showAll(sites.length)}>
-			<!-- What the badges in the rows mean, read with the rows, so folded with them. -->
-			<ul class="answer-key">
-				<li>
-					<Badge state="done" label={COPY.supported} />
-					<span>{COPY.supportedSays}</span>
-				</li>
-				<li>
-					<Badge state="canceled" icon="error" label={COPY.routing} />
-					<span>{COPY.routingSays}</span>
-				</li>
-				<li>
-					<Badge state="canceled" label={COPY.single} />
-					<span>{COPY.singleSays}</span>
-				</li>
-				<!-- The Cookies column's three words, from the same table the column and the cookies sheet
+		<!-- What the badges in the rows mean, read with the rows. -->
+		<ul class="answer-key">
+			<li>
+				<Badge state="done" label={COPY.supported} />
+				<span>{COPY.supportedSays}</span>
+			</li>
+			<li>
+				<Badge state="canceled" icon="error" label={COPY.routing} />
+				<span>{COPY.routingSays}</span>
+			</li>
+			<li>
+				<Badge state="canceled" label={COPY.single} />
+				<span>{COPY.singleSays}</span>
+			</li>
+			<!-- The Cookies column's three words, from the same table the column and the cookies sheet
 				     draw. Each Site's own sentence says which of its content "Partial" covers. -->
-				<li>
-					<Badge
-						state={NEED_BADGE.required.state}
-						icon={NEED_BADGE.required.icon}
-						label={NEED_BADGE.required.label}
-					/>
-					<span>{COPY.requiredSays}</span>
-				</li>
-				<li>
-					<Badge
-						state={NEED_BADGE.partial.state}
-						icon={NEED_BADGE.partial.icon}
-						label={NEED_BADGE.partial.label}
-					/>
-					<span>{COPY.partialSays}</span>
-				</li>
-				<li>
-					<Badge
-						state={NEED_BADGE.not_needed.state}
-						icon={NEED_BADGE.not_needed.icon}
-						label={NEED_BADGE.not_needed.label}
-					/>
-					<span>{COPY.notNeededSays}</span>
-				</li>
-			</ul>
-			{#if phoneWidth.yes}
-				<!-- One card per Site on a phone: the name, then each column's heading beside what the
+			<li>
+				<Badge
+					state={NEED_BADGE.required.state}
+					icon={NEED_BADGE.required.icon}
+					label={NEED_BADGE.required.label}
+				/>
+				<span>{COPY.requiredSays}</span>
+			</li>
+			<li>
+				<Badge
+					state={NEED_BADGE.partial.state}
+					icon={NEED_BADGE.partial.icon}
+					label={NEED_BADGE.partial.label}
+				/>
+				<span>{COPY.partialSays}</span>
+			</li>
+			<li>
+				<Badge
+					state={NEED_BADGE.not_needed.state}
+					icon={NEED_BADGE.not_needed.icon}
+					label={NEED_BADGE.not_needed.label}
+				/>
+				<span>{COPY.notNeededSays}</span>
+			</li>
+		</ul>
+		{#if phoneWidth.yes}
+			<!-- One card per Site on a phone: the name, then each column's heading beside what the
 				     table's row says under it. See the header. -->
-				<ul class="site-cards">
-					{#each sites as site (site.key)}
-						<li class="site-card">
-							<p class="site-name">{site.name}</p>
-							<dl class="site-facts">
-								<div>
-									<dt>{COPY.columns.support}</dt>
-									<dd>{@render support(site)}</dd>
-								</div>
-								<div>
-									<dt>{COPY.columns.addresses}</dt>
-									<dd class="hosts">{site.hosts.join(', ')}</dd>
-								</div>
-								<div>
-									<dt>{COPY.columns.bulk}</dt>
-									<dd>{@render bulk(site)}</dd>
-								</div>
-								<div>
-									<dt>{COPY.columns.cookies}</dt>
-									<dd class="cookies">{@render cookies(site)}</dd>
-								</div>
-								<div>
-									<dt>{COPY.columns.issues}</dt>
-									<dd class="walls">{@render walls(site)}</dd>
-								</div>
-							</dl>
-						</li>
-					{/each}
-				</ul>
-			{:else}
-				<Scroller horizontal>
-					<div>
-						<table>
-							<thead>
+			<ul class="site-cards">
+				{#each drawn as site (site.key)}
+					<li class="site-card">
+						<p class="site-name">{site.name}</p>
+						<dl class="site-facts">
+							<div>
+								<dt>{COPY.columns.support}</dt>
+								<dd>{@render support(site)}</dd>
+							</div>
+							<div>
+								<dt>{COPY.columns.addresses}</dt>
+								<dd class="hosts">{site.hosts.join(', ')}</dd>
+							</div>
+							<div>
+								<dt>{COPY.columns.bulk}</dt>
+								<dd>{@render bulk(site)}</dd>
+							</div>
+							<div>
+								<dt>{COPY.columns.cookies}</dt>
+								<dd class="cookies">{@render cookies(site)}</dd>
+							</div>
+							<div>
+								<dt>{COPY.columns.issues}</dt>
+								<dd class="walls">{@render walls(site)}</dd>
+							</div>
+						</dl>
+					</li>
+				{/each}
+			</ul>
+		{:else}
+			<Scroller horizontal>
+				<div>
+					<table>
+						<thead>
+							<tr>
+								<th scope="col">{COPY.columns.site}</th>
+								<th scope="col">{COPY.columns.support}</th>
+								<th scope="col">{COPY.columns.addresses}</th>
+								<th scope="col">{COPY.columns.bulk}</th>
+								<th scope="col">{COPY.columns.cookies}</th>
+								<th scope="col">{COPY.columns.issues}</th>
+							</tr>
+						</thead>
+						<tbody>
+							{#each drawn as site (site.key)}
 								<tr>
-									<th scope="col">{COPY.columns.site}</th>
-									<th scope="col">{COPY.columns.support}</th>
-									<th scope="col">{COPY.columns.addresses}</th>
-									<th scope="col">{COPY.columns.bulk}</th>
-									<th scope="col">{COPY.columns.cookies}</th>
-									<th scope="col">{COPY.columns.issues}</th>
+									<th scope="row">{site.name}</th>
+									<td>{@render support(site)}</td>
+									<td class="hosts">{site.hosts.join(', ')}</td>
+									<td>{@render bulk(site)}</td>
+									<td class="cookies">{@render cookies(site)}</td>
+									<td class="walls">{@render walls(site)}</td>
 								</tr>
-							</thead>
-							<tbody>
-								{#each sites as site (site.key)}
-									<tr>
-										<th scope="row">{site.name}</th>
-										<td>{@render support(site)}</td>
-										<td class="hosts">{site.hosts.join(', ')}</td>
-										<td>{@render bulk(site)}</td>
-										<td class="cookies">{@render cookies(site)}</td>
-										<td class="walls">{@render walls(site)}</td>
-									</tr>
-								{/each}
-							</tbody>
-						</table>
-					</div>
-				</Scroller>
-			{/if}
-		</Fold>
+							{/each}
+						</tbody>
+					</table>
+				</div>
+			</Scroller>
+		{/if}
+		<ShowMore of={steps} noun={COPY.noun} />
 	{/if}
 </section>
 

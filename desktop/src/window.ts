@@ -1,6 +1,6 @@
 /* The window Sift is shown in: its options, what may leave it, and what closing it does. */
 
-import { BrowserWindow } from 'electron';
+import { BrowserWindow, type WebContents, type WebPreferences } from 'electron';
 import * as path from 'node:path';
 
 import { watchGestures } from './gesture';
@@ -19,6 +19,42 @@ export interface WindowHost {
 	staysInside: (url: string) => boolean;
 	whatClosingDoes: () => Closing;
 	closed: () => void;
+}
+
+/** The isolation every window showing a Sift page is given: one definition, never a second copy. */
+export function siftWebPreferences(): WebPreferences {
+	return {
+		preload: path.join(__dirname, 'preload.js'),
+		// The three that matter, none inherited silently: no Node, an isolated world, sandboxed.
+		nodeIntegration: false,
+		contextIsolation: true,
+		sandbox: true,
+		webSecurity: true
+	};
+}
+
+/** What a window's page may go to, and what becomes of an address it may not. */
+export interface Inside {
+	staysInside: (url: string) => boolean;
+	/** A navigation or a redirect refused. */
+	left: (url: string) => void;
+	/** A new window asked for, which is always refused. */
+	opened: (url: string) => void;
+}
+
+/* Never out of Sift, by a link, a new window or a server's redirect: the window shows no address. */
+export function keepInside(contents: WebContents, inside: Inside): void {
+	contents.setWindowOpenHandler(({ url }) => {
+		inside.opened(url);
+		return { action: 'deny' };
+	});
+	const stayInside = (event: { preventDefault: () => void }, url: string): void => {
+		if (inside.staysInside(url)) return;
+		event.preventDefault();
+		inside.left(url);
+	};
+	contents.on('will-navigate', stayInside);
+	contents.on('will-redirect', (event, url, _inPage, main) => main && stayInside(event, url));
 }
 
 export function createWindow(host: WindowHost): BrowserWindow {
@@ -41,30 +77,15 @@ export function createWindow(host: WindowHost): BrowserWindow {
 		},
 		/* Spread: the project forbids passing `undefined` to an optional field. */
 		...(icon === undefined ? {} : { icon }),
-		webPreferences: {
-			preload: path.join(__dirname, 'preload.js'),
-			// The three that matter, none inherited silently: no Node, an isolated world, sandboxed.
-			nodeIntegration: false,
-			contextIsolation: true,
-			sandbox: true,
-			webSecurity: true
-		}
+		webPreferences: siftWebPreferences()
 	});
 
 	watchGestures(window.webContents);
-	window.webContents.setWindowOpenHandler(({ url }) => {
-		host.openOutside(url);
-		return { action: 'deny' };
+	keepInside(window.webContents, {
+		staysInside: host.staysInside,
+		left: host.openOutside,
+		opened: host.openOutside
 	});
-
-	/* Never out of Sift, by a link or a server's redirect: the window shows no address. */
-	const stayInside = (event: { preventDefault: () => void }, url: string): void => {
-		if (host.staysInside(url)) return;
-		event.preventDefault();
-		host.openOutside(url);
-	};
-	window.webContents.on('will-navigate', stayInside);
-	window.webContents.on('will-redirect', (event, url, _inPage, main) => main && stayInside(event, url));
 
 	/* THE CLOSE BUTTON IS NOT THE QUIT BUTTON: a closed window may still be working. */
 	window.on('close', (event) => {

@@ -157,9 +157,8 @@ describe('the Manifest', () => {
 		expect(words(at.querySelector('[aria-label="The files of Ava Example"]'))).toContain(
 			'You have one that looks the same'
 		);
-		const more = [...at.querySelectorAll('button')].find((one) =>
-			words(one).startsWith('Show 100 more of 150')
-		);
+		expect(words(at)).toContain('2 of 152 files');
+		const more = [...at.querySelectorAll('button')].find((one) => words(one) === 'Show 5 more');
 		more?.click();
 		await tick();
 		await Promise.resolve();
@@ -340,6 +339,21 @@ describe('the transfer', () => {
 		expect(words(at)).toContain('24 MB/s on 16 streams');
 		expect(words(at)).toContain('1 file refused on import');
 		expect(words(at)).toContain('Ava Example');
+	});
+
+	it('names a first five refused files, and five more a press', () => {
+		const at = draw(SwapProgress, {
+			session: session({
+				refused: Array.from({ length: 8 }, (_, n) => ({ title: `clip ${n}.mp4`, reason: 'bytes' })),
+				refused_count: 8
+			}),
+			onend: () => undefined
+		});
+		expect(at.querySelectorAll('ul.refused li')).toHaveLength(5);
+		const more = [...at.querySelectorAll('button')].find((one) => words(one) === 'Show 3 more')!;
+		more.click();
+		flushSync();
+		expect(at.querySelectorAll('ul.refused li')).toHaveLength(8);
 	});
 });
 

@@ -56,7 +56,12 @@ class _Checked:
 
 def _ready(bus: _Bus) -> FastAPI:
     app = FastAPI()
-    for part in (player.SEGMENT_CACHE, photo_sets.SERVICE, semantic.WHOLE_PICTURE):
+    for part in (
+        player.SEGMENT_CACHE,
+        photo_sets.SERVICE,
+        photo_sets.FILLING,
+        semantic.WHOLE_PICTURE,
+    ):
         provide(app, part, object())
     provide(app, wiring.CHANGES, bus)
     return app

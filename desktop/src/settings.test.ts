@@ -169,7 +169,8 @@ describe('save', () => {
 		libraries: [],
 		signingOffFromSift: true,
 		signingKeptOff: true,
-		allowedShares: [{ origin: 'http://192.168.1.20:5171', share: '\\\\nas\\media' }]
+		allowedShares: [{ origin: 'http://192.168.1.20:5171', share: '\\\\nas\\media' }],
+		popoutPlaces: [{ display: 7, x: 10, y: 20, width: 640, height: 360 }]
 	};
 
 	it('writes what load then reads', () => {

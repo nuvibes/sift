@@ -23,7 +23,7 @@ class OrphanedDescriptions:
     noun = "description"
     nouns = "descriptions"
     detail = (
-        "What the search-by-meaning index remembers about files that have since left your "
+        "What Smart Search remembers about files that have since left your "
         "library. No search can return these files any more."
     )
     lost = "Everything still in your library keeps its description, so searching is unaffected."

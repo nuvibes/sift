@@ -18,20 +18,23 @@ class Audience:
     #: Resolved when sent, never a stale copy of who is an admin.
     every_admin: bool = False
 
-    #: Users the change may not concern, as nothing resolved what it was about: told late and
-    #: together (`kernel.changes`), so the telling says nothing of when or how much.
-    maybe: frozenset[str] = frozenset()
+    #: The write could not say whose files it changed: nobody else is told, and every user's
+    #: kept answers are let go.
+    every_view: bool = False
 
     def __bool__(self) -> bool:
-        return bool(self.users) or self.every_admin or bool(self.maybe)
+        return bool(self.users) or self.every_admin or self.every_view
 
     def __or__(self, other: Audience) -> Audience:
         """Both audiences together, for one announcement per write."""
         return Audience(
             self.users | other.users,
             every_admin=self.every_admin or other.every_admin,
-            maybe=(self.maybe | other.maybe) - self.users - other.users,
+            every_view=self.every_view or other.every_view,
         )
+
+    def and_users(self, users: frozenset[str]) -> Audience:
+        return replace(self, users=self.users | users) if users - self.users else self
 
     def widened_to_admins(self) -> Audience:
         return replace(self, every_admin=True)
@@ -49,4 +52,9 @@ class Audience:
 
 NOBODY = Audience(frozenset())
 
+#: Every admin. A library change told to them also reaches each user whose own files the same
+#: write moved (`kernel.changes`), and nobody else.
 EVERY_ADMIN = Audience(frozenset(), every_admin=True)
+
+#: Every admin, for a library write that cannot name what it changed.
+EVERY_VIEW = Audience(frozenset(), every_admin=True, every_view=True)

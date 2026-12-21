@@ -9,13 +9,12 @@ name somebody typed can then be searched for.
 
 from __future__ import annotations
 
-import time
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 
-from sift.kernel.changes import COALESCE_SECONDS, About
+from sift.kernel.changes import About
 from sift.kernel.wiring import CHANGES, part_of_app
 from sift.slices.browse.tests.conftest import PASSWORD, Library, db_path, sign_in
 from sift.testing.auth import establish_session
@@ -442,9 +441,5 @@ def test_a_record_edit_is_told_to_the_other_tabs_of_everyone_who_may_see_the_fil
 
     assert written.status_code == 204
     assert About.LIBRARY in admin_tab.take(as_admin=True).about
-    assert About.LIBRARY not in guest_tab.take(as_admin=False).about, "told when it happened"
-    later = time.monotonic() + COALESCE_SECONDS
-    for one in (guest, loner):
-        bus.mark_for(one, admin=False, now=later)
     assert About.LIBRARY in guest_tab.take(as_admin=False).about
     assert About.LIBRARY not in loner_tab.take(as_admin=False).about

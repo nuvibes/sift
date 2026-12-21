@@ -42,7 +42,15 @@
 	 * (`timeLeftBothWays`): the two move at the same time, so the whole takes as long as the
 	 * slower.
 	 */
-	import { Button, Empty, Fold, Panel, ProgressBar, SectionHeading } from '$lib/components/common';
+	import {
+		Button,
+		Empty,
+		FirstFew,
+		Panel,
+		ProgressBar,
+		SectionHeading,
+		ShowMore
+	} from '$lib/components/common';
 	import { counted } from '$lib/entity/entity-counts';
 	import { elapsedWords, joined, rateWords, refusedWords } from './manifest';
 	import SwapManifest from './SwapManifest.svelte';
@@ -84,6 +92,7 @@
 	);
 	const refused = $derived(session.refused ?? []);
 	const refusedCount = $derived(session.refused_count ?? refused.length);
+	const refusedSteps = new FirstFew(() => refused.length);
 	const refusedSummary = $derived(
 		refusedCount === 1
 			? '1 file refused on import'
@@ -201,16 +210,17 @@
 		/>
 	{/if}
 	{#if refusedCount > 0}
-		<Fold summary={refusedSummary}>
-			<ul class="refused">
-				{#each refused as one, at (at)}
-					<li><span>{one.title}</span> <span class="why">{refusedWords(one.reason)}</span></li>
-				{/each}
-			</ul>
-			{#if refusedCount > refused.length}
-				<p class="why">And {counted(refusedCount - refused.length)} more.</p>
-			{/if}
-		</Fold>
+		<!-- The count, then a first few by name and why. -->
+		<p class="refused-count">{refusedSummary}</p>
+		<ul class="refused">
+			{#each refusedSteps.of(refused) as one, at (at)}
+				<li><span>{one.title}</span> <span class="why">{refusedWords(one.reason)}</span></li>
+			{/each}
+		</ul>
+		<ShowMore of={refusedSteps} noun="files" />
+		{#if refusedCount > refused.length && refusedSteps.shown === refused.length}
+			<p class="why">And {counted(refusedCount - refused.length)} more.</p>
+		{/if}
 	{/if}
 	{#if session.ending}
 		<Empty busy scope="block">{ADDING_RECEIVED}</Empty>
@@ -239,6 +249,10 @@
 	.finish {
 		display: flex;
 		justify-content: flex-end;
+	}
+
+	.refused-count {
+		margin: 0;
 	}
 
 	.refused {

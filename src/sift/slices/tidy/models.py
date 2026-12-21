@@ -44,6 +44,13 @@ class LeftoversView(Wire):
             "count that reads the disk is kept."
         ),
     )
+    stale: bool = Field(
+        default=False,
+        description=(
+            "Whether the kept count is too old to delete from: the delete is refused until a "
+            "survey takes it again."
+        ),
+    )
     places: list[LeftoverPlaceView] = Field(
         default_factory=list,
         description="The library folders these were in, most first, or empty where that is unknown.",

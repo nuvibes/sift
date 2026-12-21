@@ -16,14 +16,19 @@ from sift.kernel.access import Viewer
 from sift.kernel.config import Settings
 from sift.kernel.content import DuplicateReads
 from sift.kernel.jobs import JobQueue
-from sift.kernel.wiring import provide
-from sift.slices import capture, search, settings_hub, swap
+from sift.kernel.messages import Kind, Stored
+from sift.kernel.tunnels import TUNNELS
+from sift.kernel.wiring import part_of_app, provide
+from sift.slices import auth, capture, search, settings_hub, swap
+from sift.slices import messages as messages_feature
 from sift.slices.dedup import service as dedup_service
 from sift.slices.swap import diff as swap_diff
 from sift.slices.swap import ingest as swap_ingest
 from sift.slices.swap import models as swap_models
 from sift.slices.swap import offer as swap_offer
 from sift.slices.swap import receipt as swap_receipt
+from sift.slices.swap import requests as swap_requests
+from sift.slices.swap import router_requests
 from sift.slices.swap import transfer as swap_transfer
 from sift.slices.swap import undo_task as swap_undo
 from sift.slices.swap import weight as swap_weight
@@ -164,3 +169,26 @@ async def build_swap(
         await swap_undo.resume(queue, sessions)
     queue.listen_for_settled(swap.SWAP_SESSION, sessions.on_settled)
     provide(app, swap.SESSIONS, sessions)
+    requests = swap_requests.SwapRequests(store.database, sessions)
+    sessions.still_asked = requests.still_asked
+    _answer_requests(app, requests)
+
+
+def _answer_requests(app: FastAPI, requests: swap_requests.SwapRequests) -> None:
+    """A guest's requests, and Approve and Decline on the message every admin is sent about one."""
+    provide(app, router_requests.REQUESTS, requests)
+    approve, decline = router_requests.answers(
+        lambda: requests,
+        lambda: part_of_app(app, TUNNELS),
+        lambda user_id: part_of_app(app, auth.MASTER_KEYS).get(user_id),
+    )
+    for action, act in (("approve", approve), ("decline", decline)):
+        messages_feature.ANSWERS[(Kind.SWAP_ASKED, action)] = partial(_about_request, act)
+
+
+async def _about_request(
+    act: Callable[[Viewer, str], Awaitable[None]], viewer: Viewer, stored: Stored
+) -> None:
+    # The message list read it through the one statement, so it names a request that waits.
+    if stored.about is not None:
+        await act(viewer, stored.about.id)

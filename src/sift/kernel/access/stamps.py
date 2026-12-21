@@ -85,16 +85,3 @@ async def bump_stamps_for_object(
         raise ValueError(f"not a logical object: {kind}")
     rows = await connection.execute_fetchall(statement, {"kind": kind, "object": object_id})
     return Audience.of(rows)
-
-
-#: Everyone a file arriving could become visible to: every user with any grant, since nothing is
-#: visible to a guest without one.
-_USERS_WITH_A_SHARE = """
-SELECT DISTINCT subject_user_id FROM acl_grants WHERE effect = 'share'
-"""
-
-
-async def users_that_may_gain(connection: Connection) -> Audience:
-    """Everyone a newly arrived file could become visible to, admins aside."""
-    rows = await connection.execute_fetchall(_USERS_WITH_A_SHARE)
-    return Audience.of(rows)

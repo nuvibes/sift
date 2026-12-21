@@ -397,6 +397,13 @@ export class Grid {
 	loading = $state(false);
 	failed = $state<string | null>(null);
 
+	/** Nothing to draw, and no delete under way that took the rows off while more are counted: the
+	 *  wall reads again when that delete ends, so until then it is not called empty. */
+	get nothingToDraw(): boolean {
+		if (this.items.length > 0 || this.loading) return false;
+		return !(this.total > 0 && filesLeaving.size > 0);
+	}
+
 	/** Answered, and the answer was nothing: a re-measure of an empty page does not ask again. */
 	get answeredEmpty(): boolean {
 		return !this.loading && this.failed === null && this.total === 0 && this.items.length === 0;

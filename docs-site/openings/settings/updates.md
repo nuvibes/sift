@@ -12,4 +12,6 @@ The first rows, with no heading, show the version you run, the **Check for new v
 - <a id="updates.download_tools.yt-dlp"></a>**Check for a newer yt-dlp**: **Check** looks for a newer yt-dlp, which often fixes a download that stopped.
 - <a id="updates.license"></a>**License and source code**: the license, the address of the source code, and **Read the notices** for the tools Sift comes with.
 
-When a new version is out, the pane shows its release notes and how to update.
+**Check now** tells you whether Sift is up to date or a new version is out. It also says when the list of releases couldn't be read.
+
+When a new version is out, the pane shows its release notes and how to update. From another device, an admin can install it on the computer running Sift, which closes, updates and starts again automatically.

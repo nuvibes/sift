@@ -37,7 +37,7 @@ The **Cleanup** rows, one for each kind of leftover, each with **Delete**:
 - **Face pictures from earlier scans**: cropped faces no screen shows any more.
 - Samples made while you chose how much to compress a file.
 
-The duplicate settings listed under **Every setting** are drawn on Organize, on the **Near duplicates** card, beside the groups they decide.
+The duplicate settings listed under **Every setting** are drawn on Organize, on the **Near duplicates** and **Exact duplicates** cards, beside the groups they decide.
 
 ## Every setting
 
@@ -102,4 +102,17 @@ Two copies of one video run about the same length, so a bigger gap is usually a 
 - **Path**: [Settings > Maintenance > Largest difference in length](/settings/maintenance#dedup.max_duration_gap_seconds)
 - **Default**: 10 sec
 - **Range**: No limit to 3600 sec
+- **Who sets it**: an admin, for everyone on this Sift
+
+<a id="dedup.extra_copies"></a>
+
+### Remove extra copies automatically
+
+Choose whether Sift removes newer copies of a file stored twice on the same disk.
+
+The copy Sift found first is always kept, and so is a copy that's the only one on its disk or share. Turning it on checks once every file stored twice, then only copies found after that.
+
+- **Path**: [Settings > Maintenance > Remove extra copies automatically](/settings/maintenance#dedup.extra_copies)
+- **Default**: Off
+- **Choices**: Off, Remove from Sift, Delete from disk
 - **Who sets it**: an admin, for everyone on this Sift

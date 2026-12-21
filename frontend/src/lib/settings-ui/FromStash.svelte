@@ -2,9 +2,17 @@
 	/* Migrate from Stash: name Stash's database file, read what is in it, and bring it into this
 	 * library as a task. */
 	import type { components } from '$lib/api/schema';
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { settingChanges, whenChanged } from '$lib/library/changes.svelte';
-	import { Button, Fold, Pager, Problem, Switch, TextInput } from '$lib/components/common';
+	import {
+		Button,
+		FirstFew,
+		Fold,
+		Problem,
+		ShowMore,
+		Switch,
+		TextInput
+	} from '$lib/components/common';
 	import LabelledRow from '$lib/components/common/LabelledRow.svelte';
 	import Modal from '$lib/components/common/Modal.svelte';
 	import FolderPicker from '$lib/library/FolderPicker.svelte';
@@ -68,7 +76,7 @@
 	type WaitingPage = components['schemas']['StashWaitingPage'];
 	type WaitingRow = components['schemas']['StashWaitingRow'];
 
-	/** How many waiting files a page of the list holds. */
+	/** How many waiting files one read from the server holds. */
 	const WAITING_PAGE = 50;
 
 	let path = $state('');
@@ -81,10 +89,28 @@
 	let newName = $state<string>(COPY.defaultName);
 	let creating = $state(false);
 	let opening = $state<string | null>(null);
-	/** What waits for its file, one page of it, and where that page starts. */
+	/** What waits for its file, as much of it as is read, from the first. */
 	let waiting = $state<WaitingPage | null>(null);
-	let waitingAt = $state(0);
 	let waitingProblem = $state<string | null>(null);
+	/* A first few of what waits, and the next few a press; a page is read when a step needs it. */
+	const waitingSteps = new FirstFew(() => waiting?.total ?? 0, {
+		held: () => waiting?.rows.length ?? 0,
+		fetch: () => readWaiting(waiting?.rows.length ?? 0)
+	});
+
+	/** A page of what waits from `offset`: from the top it replaces what is held, past it adds on. */
+	async function readWaiting(offset: number): Promise<void> {
+		try {
+			const page = await api.get<WaitingPage>('/stash-migration/waiting', {
+				query: { offset, limit: WAITING_PAGE }
+			});
+			const held = offset > 0 && waiting ? waiting.rows : [];
+			waiting = { ...page, rows: [...held, ...page.rows] };
+			waitingProblem = null;
+		} catch (error) {
+			waitingProblem = said(error, COPY.cannotListWaiting);
+		}
+	}
 	/** Bring Stash's pictures of People, Sites and Tags, and the blobs folder where it needs one. */
 	let pictures = $state(true);
 	let blobs = $state('');
@@ -333,25 +359,16 @@
 		unattached.reduce((sum, kind) => sum + (read?.unattached?.[kind] ?? 0), 0)
 	);
 
-	/* The list is read whenever the read says anything waits, and again as the page moves; a run
-	   under way replaces what waits, so nothing is drawn while one runs. */
+	/* The list is read from its first whenever the read says anything waits; a run under way
+	   replaces what waits, so nothing is drawn while one runs. */
 	$effect(() => {
 		const total = read?.waiting ?? 0;
-		const offset = waitingAt;
 		if (total === 0 || importing.running) {
 			waiting = null;
 			return;
 		}
-		void (async () => {
-			try {
-				waiting = await api.get<WaitingPage>('/stash-migration/waiting', {
-					query: { offset, limit: WAITING_PAGE }
-				});
-				waitingProblem = null;
-			} catch (error) {
-				waitingProblem = said(error, COPY.cannotListWaiting);
-			}
-		})();
+		untrack(() => waitingSteps.fewer());
+		void readWaiting(0);
 	});
 
 	/* What waits on one file, each part a sentence of its own: its stars as this account draws
@@ -369,9 +386,6 @@
 		if (row.tags.length > 0) parts.push(COPY.tagsAre(row.tags.join(', ')));
 		return parts;
 	}
-
-	const lastPage = (total: number): number =>
-		Math.max(0, Math.floor((total - 1) / WAITING_PAGE) * WAITING_PAGE);
 
 	const status = $derived(
 		importing.waiting
@@ -472,12 +486,12 @@
 				{/if}
 			{/if}
 			{#if (read.waiting ?? 0) > 0}
-				<Fold summary={COPY.waitingFold(read.waiting ?? 0)} id="stash-waiting">
+				<div id="stash-waiting">
 					<p class="note">{COPY.waitingLede}</p>
 					<Problem message={waitingProblem} />
 					{#if waiting !== null}
 						<ul class="waiting-rows">
-							{#each waiting.rows as row (row.id)}
+							{#each waitingSteps.of(waiting.rows) as row (row.id)}
 								{@const carries = waitsOn(row)}
 								<li>
 									<span class="what">
@@ -492,24 +506,9 @@
 								</li>
 							{/each}
 						</ul>
-						{#if waiting.total > waiting.rows.length}
-							{@const total = waiting.total}
-							<Pager
-								offset={waiting.offset}
-								shown={waiting.rows.length}
-								{total}
-								noun={COPY.waitingNoun}
-								one={COPY.waitingNoun}
-								onfirst={() => (waitingAt = 0)}
-								onprevious={() => (waitingAt = Math.max(0, waitingAt - WAITING_PAGE))}
-								onnext={() => (waitingAt = Math.min(waitingAt + WAITING_PAGE, lastPage(total)))}
-								onlast={() => (waitingAt = lastPage(total))}
-								onjump={(position) =>
-									(waitingAt = Math.floor(Math.max(0, position - 1) / WAITING_PAGE) * WAITING_PAGE)}
-							/>
-						{/if}
+						<ShowMore of={waitingSteps} noun={COPY.waitingNoun} />
 					{/if}
-				</Fold>
+				</div>
 			{/if}
 			{#if offersPictures}
 				<!-- The pictures ride with either press: a choice about what comes, asked before it. -->

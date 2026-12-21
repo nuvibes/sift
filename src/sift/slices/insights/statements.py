@@ -517,11 +517,11 @@ def _on(period: Period, moment: Moment, *, always: bool) -> str:
 
 
 def earliest_and_latest(period: Period, earliest: Moment, latest: Moment, hours: Clock) -> Line:
-    """ "Your earliest start was 7:10 AM on Tuesday; your latest finish 1:40 AM on Saturday." """
+    """ "Your earliest start was 7:10 AM on Tuesday, and your latest finish was 1:40 AM on Saturday." """
     late_day = latest.minute >= 24 * 60
     return said(
-        f"Your earliest start was {earliest.clock(hours)}{_on(period, earliest, always=False)};"
-        f" your latest finish {latest.clock(hours)}{_on(period, latest, always=late_day)}."
+        f"Your earliest start was {earliest.clock(hours)}{_on(period, earliest, always=False)},"
+        f" and your latest finish was {latest.clock(hours)}{_on(period, latest, always=late_day)}."
     )
 
 

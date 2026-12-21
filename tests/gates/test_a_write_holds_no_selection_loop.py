@@ -38,7 +38,17 @@ BOUNDED: dict[str, str] = {
     "kernel/access/repository/store.py::forget_object::sorted({str(row['subject_user_id']) for row in named})": (
         "the users the grants on one object name"
     ),
-    "kernel/access/repository/store.py::_write_for::events": "the events of one access change",
+    "kernel/access/repository/store.py::_give_the_rest::sorted(set(given))": (
+        "the guests one paced page of a group's shares reached"
+    ),
+    "kernel/access/repository/store.py::_write_for_groups::reached": "the guests of one group",
+    "kernel/access/repository/store.py::forget_items::(_DELETE_ITEM_GRANTS, groups.FORGET_ITEMS)": (
+        "two statements"
+    ),
+    "slices/sharing/groups.py::share::reached": "the guests of one group, a message each",
+    "slices/sharing/groups.py::_tell_what_is_shared::owed[start:start + TOLD_PER_WRITE]": (
+        "100 messages a write"
+    ),
     "kernel/access/search_index.py::index_new_assets::rows": (
         "one catch-up call, at most 2,000 files, a background job"
     ),
@@ -94,6 +104,13 @@ BOUNDED: dict[str, str] = {
         "the people in one page of 500 faces"
     ),
     "slices/faces/service_decisions.py::_confirm_together::done": "200 faces a write",
+    "slices/faces/service_pack_update.py::_give_to_claimed::newer[start:start + GIVEN_PER_WRITE]": (
+        "64 faces a write"
+    ),
+    "slices/dedup/copies_pass.py::finish::executemany left[:LEFT_PER_WRITE]": "500 rows a write",
+    "slices/dedup/copies_pass.py::finish::executemany left[start:start + LEFT_PER_WRITE]": (
+        "500 rows a write"
+    ),
     "slices/faces/service_fingerprints.py::_give_entry::offered": (
         "the names one entry offers: its name and its aliases"
     ),

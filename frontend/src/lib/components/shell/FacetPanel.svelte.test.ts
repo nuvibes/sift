@@ -391,7 +391,7 @@ describe('a column that admits it is hiding values', () => {
 		);
 		return {
 			boxes: columns.filter((one) => one.querySelector('input.narrow')).length,
-			more: columns.filter((one) => one.querySelector('.more')).length
+			more: columns.filter((one) => one.querySelector('.show-more')).length
 		};
 	}
 
@@ -687,7 +687,7 @@ describe('a column whose values are a LADDER', () => {
 
 	/** Press the column's own "View n more" and settle. */
 	function unfold() {
-		const more = host?.querySelector('.column .more') as HTMLElement | null;
+		const more = host?.querySelector('.column .show-more button') as HTMLElement | null;
 		more?.click();
 		flushSync();
 	}
@@ -725,7 +725,7 @@ describe('a column whose values are a LADDER', () => {
 
 		expect(rows()).toHaveLength(5);
 		expect(rows()[4]).toContain('15 to 30 minutes');
-		const more = host?.querySelector('.column .more');
+		const more = host?.querySelector('.column .show-more button');
 		expect(more?.textContent).toContain('Show 2 more');
 		expect(
 			host?.querySelectorAll('.column:first-child input.narrow').length,
@@ -1073,6 +1073,42 @@ describe('a column of numbers, and a column the wall is made of', () => {
 	});
 });
 
+describe('a long column', () => {
+	it('shows five more a press, says how many the next press adds, and folds back', async () => {
+		const { api } = await import('$lib/api/client');
+		const values = Array.from({ length: 13 }, (_, at) => ({ value: `v${at}`, count: 13 - at }));
+		vi.mocked(api.get).mockImplementation(
+			byColumn(async (_path: string, options?: { query?: Record<string, unknown> }) => {
+				const facet = String(options?.query?.facet ?? '');
+				return { facet, values: facet === 'tags' ? values : [] };
+			}) as never
+		);
+		draw({ lead: ['tags'] });
+		await new Promise((done) => setTimeout(done, 0));
+		flushSync();
+
+		const column = () => host?.querySelector('.column');
+		const rowsNow = () => column()?.querySelectorAll('.value .name').length;
+		const presses = () =>
+			[...(column()?.querySelectorAll('.show-more button') ?? [])].map((one) =>
+				one.textContent?.trim()
+			);
+		expect([rowsNow(), presses()]).toEqual([5, ['Show 5 more']]);
+
+		(column()?.querySelector('.show-more button') as HTMLButtonElement).click();
+		flushSync();
+		expect([rowsNow(), presses()]).toEqual([10, ['Show 3 more', 'Show fewer']]);
+
+		(column()?.querySelector('.show-more button') as HTMLButtonElement).click();
+		flushSync();
+		expect([rowsNow(), presses()]).toEqual([13, ['Show fewer']]);
+
+		(column()?.querySelector('.show-more button') as HTMLButtonElement).click();
+		flushSync();
+		expect([rowsNow(), presses()]).toEqual([5, ['Show 5 more']]);
+	});
+});
+
 describe('a named-thing column of files', () => {
 	it('leads with Has and No, outside the five it shows and the box', async () => {
 		const { api } = await import('$lib/api/client');
@@ -1097,7 +1133,7 @@ describe('a named-thing column of files', () => {
 			(one) => one.textContent
 		);
 		expect(said).toEqual(['Has tags', 'No tags', 't0', 't1', 't2', 't3', 't4']);
-		expect(column?.querySelector('.more')?.textContent).toContain('Show 1 more');
+		expect(column?.querySelector('.show-more button')?.textContent).toContain('Show 1 more');
 	});
 });
 

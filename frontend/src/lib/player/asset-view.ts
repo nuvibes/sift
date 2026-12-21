@@ -141,6 +141,7 @@ export const OPENS_NO_FILE: readonly string[] = [
 	'/people/new',
 	'/photo-sets',
 	'/photo-sets/new',
+	'/popout',
 	'/settings/[[section]]',
 	'/setup',
 	'/sites',
@@ -148,6 +149,7 @@ export const OPENS_NO_FILE: readonly string[] = [
 	'/songs',
 	'/songs/new',
 	'/swap',
+	'/swap/requests',
 	'/tags',
 	'/tags/new',
 	'/theater'

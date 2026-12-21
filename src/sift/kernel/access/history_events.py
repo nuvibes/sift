@@ -713,6 +713,8 @@ _STILL_THERE: Final[Mapping[str, str]] = {
     "username": "SELECT id AS id, id AS address FROM usernames WHERE id IN (?*)",
     # Probed only for whether it is still there; a user has no page.
     "login": "SELECT id AS id, id AS address FROM users WHERE id IN (?*)",
+    # The same: a group has no page.
+    "guest_group": "SELECT id AS id, id AS address FROM acl_groups WHERE id IN (?*)",
     "pile": "SELECT id AS id, id AS address FROM face_piles WHERE id IN (?*)",
     "folder": "SELECT id AS id, id AS address FROM folders WHERE id IN (?*)",
     # Safe without the download slice: no such events without its table. A hidden row counts as

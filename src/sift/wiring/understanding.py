@@ -39,6 +39,8 @@ from sift.slices import (
 from sift.slices.faces.store_left_out import LeftOutStore
 from sift.slices.swap.landed_folders import folders_made
 from sift.wiring.built import Storage, Understanding
+from sift.wiring.face_subscriptions import build_face_subscriptions
+from sift.wiring.file_actions import Returning
 from sift.wiring.stash_doors import stash_doors
 
 log = get_logger(__name__)
@@ -138,6 +140,8 @@ def _build_faces(
         recorder=workbench_store,
     )
     provide(app, faces.SERVICE, face_service)
+    # Addresses asked once a day for a newer facial fingerprints file.
+    build_face_subscriptions(app, store.database, face_service, queue)
     # A stash-box's pictures of somebody, for the face feature's starter references.
     box_pictures = stash_boxes.StarterPictures(wiring.part_of_app(app, stash_boxes.SERVICE))
     provide(app, wiring.BOX_PICTURES, box_pictures)
@@ -210,6 +214,14 @@ def _register_piles(
     board.register_reverser(
         dedup.CarriedAttributions(wiring.part_of_app(app, dedup.SERVICE), store.access)
     )
+    # Undo for a pass that removed extra copies from Sift.
+    board.register_reverser(
+        dedup.CopiesRemoved(
+            wiring.part_of_app(app, dedup.COPIES),
+            Returning(app),
+            hub,
+        )
+    )
     # What the gate on the way in would not take, in its two piles.
     board.register(library_roots.QuarantineQueue(settings, hub))
     board.register(library_roots.SkippedQueue(wiring.part_of_app(app, library_roots.SERVICE)))
@@ -239,6 +251,7 @@ def _register_face_piles(
     board.register_reverser(faces.FingerprintRecords(face_service))
     board.register_reverser(faces.RemovedFingerprintRecords())
     board.register_reverser(faces.RemovedPackRecords(face_service))
+    board.register_reverser(faces.UpdatedPackRecords())
 
 
 def _register_stash_piles(app: FastAPI, store: Storage, board: Workbench) -> None:
@@ -416,10 +429,18 @@ def _build_watermarks(
 
 
 def _build_photo_sets(
-    app: FastAPI, store: Storage, workbench_store: workbench.Store, board: Workbench
+    app: FastAPI,
+    store: Storage,
+    workbench_store: workbench.Store,
+    board: Workbench,
+    queue: JobQueue,
 ) -> None:
     service = wiring.part_of_app(app, photo_sets.SERVICE)
     photo_sets.register_handlers(service=service)
+    # A set from a large folder is filled behind its press, by a task a start hands back to.
+    filling = photo_sets.Filling(database=store.database, service=service)
+    photo_sets.register_filling(filling)
+    provide(app, photo_sets.FILLING, filling)
     # Sets a person creates from the folders they choose, each press one receipt that Undo reads.
     by_hand = photo_sets.SetsByHand(
         database=store.database,
@@ -427,6 +448,8 @@ def _build_photo_sets(
         content=store.content,
         access=store.access,
         recorder=workbench_store,
+        filling=filling,
+        queue=queue,
     )
     provide(app, photo_sets.BY_HAND, by_hand)
     board.register_reverser(by_hand)
@@ -463,5 +486,5 @@ def build_understanding(
     _build_stash_entities(app, settings, store, face_service)
     meaning = _build_semantic(app, settings, hardware, store, hub)
     marks = _build_watermarks(app, settings, hardware, store, hub, workbench_store, board)
-    _build_photo_sets(app, store, workbench_store, board)
+    _build_photo_sets(app, store, workbench_store, board, queue)
     return Understanding(faces=face_service, semantic=meaning, watermarks=marks, workbench=board)

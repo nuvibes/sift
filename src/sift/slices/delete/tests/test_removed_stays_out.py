@@ -398,6 +398,7 @@ async def test_the_upgrade_adds_the_identity_and_keeps_every_row(
 
     async with temp_db.write() as connection:
         await connection.execute("DROP INDEX ix_scan_rejections_removed")
+        await connection.execute("DROP INDEX ix_scan_rejections_listed")
         await connection.execute("ALTER TABLE scan_rejections DROP COLUMN identity")
         await connection.execute("ALTER TABLE scan_rejections DROP COLUMN on_disk")
         await connection.execute(

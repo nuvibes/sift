@@ -6,8 +6,8 @@ from __future__ import annotations
 from sift.kernel.access import ObjectType, Viewer
 from sift.kernel.access.entity_facets import tag_seen, tag_seen_binds
 from sift.kernel.access.stamps import bump_stamps_for_object
-from sift.kernel.audience import EVERY_ADMIN, Audience
-from sift.kernel.changes import About, announce, telling
+from sift.kernel.audience import Audience
+from sift.kernel.changes import About, announce, telling, whoever_sees
 from sift.kernel.content.entity_state import opinion_before
 from sift.kernel.content.user_state import OpinionKind, record_opinion
 from sift.kernel.db import Row
@@ -148,7 +148,9 @@ class OpinionsMixin(PhotoSetServiceBase):
             announce(moved, About.LIBRARY)
 
     async def set_tag(self, photo_set_id: str, tag_id: str, *, on: bool) -> None:
-        async with telling(self._db, EVERY_ADMIN, About.LIBRARY) as connection:
+        async with telling(
+            self._db, whoever_sees("photo_set", photo_set_id), About.LIBRARY
+        ) as connection:
             if on:
                 await connection.execute(_SET_TAG, (photo_set_id, tag_id, self._now()))
             else:

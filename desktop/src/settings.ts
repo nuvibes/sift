@@ -6,6 +6,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 
 import { defaultDataLocations, settingsFile, type DataLocations } from './paths';
+import { isPlace, type SavedPlace } from './popout-place';
 import { isAllowedShare, type AllowedShare } from './shareask';
 
 export type Mode = 'standalone' | 'client';
@@ -47,6 +48,8 @@ export interface DesktopSettings {
 	signingKeptOff: boolean;
 	/** The network shares each saved server may send this computer to, as somebody allowed. */
 	allowedShares: AllowedShare[];
+	/** Where the player's own window was last left, one place per display. */
+	popoutPlaces: SavedPlace[];
 }
 
 /** One library this copy has opened. */
@@ -69,7 +72,8 @@ export function fresh(): DesktopSettings {
 		libraries: [],
 		signingOffFromSift: false,
 		signingKeptOff: false,
-		allowedShares: []
+		allowedShares: [],
+		popoutPlaces: []
 	};
 }
 
@@ -111,6 +115,7 @@ export function load(): DesktopSettings {
 			allowedShares: Array.isArray(parsed.allowedShares)
 				? parsed.allowedShares.filter(isAllowedShare)
 				: [],
+			popoutPlaces: Array.isArray(parsed.popoutPlaces) ? parsed.popoutPlaces.filter(isPlace) : [],
 			version: 1
 		};
 	} catch {

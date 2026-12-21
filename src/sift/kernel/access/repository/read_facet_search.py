@@ -22,7 +22,7 @@ from sift.kernel.access.repository.asset_facets import (
     name_holds,
     searched_files,
 )
-from sift.kernel.access.repository.assets import DEFAULT_SORT, FACET_LABELS, FACETS, facet_query
+from sift.kernel.access.repository.assets import DEFAULT_SORT, FACET_LABELS, facet_query
 from sift.kernel.access.repository.read_file_counts import (
     FileCounts,
     WordMatches,
@@ -33,6 +33,7 @@ from sift.kernel.access.repository.read_file_counts import (
     _narrowed,
     _terms,
 )
+from sift.kernel.access.repository.their_facets import facet_of, stored_for
 from sift.kernel.access.repository.views import FacetCount
 from sift.kernel.access.viewer import Viewer
 from sift.kernel.access.visibility_by_media import THING_WHOLE_NOW, WHOLE_NOW
@@ -79,7 +80,9 @@ class FacetSearch(FileCounts):
         asked = _Asked(DEFAULT_SORT, None, None, None, hidden_only, False, None)
         locked = reveal == 1 and not self._reveal_named(viewer)
         stored, whole, asset_filter = await self._stored_terms(viewer, asset_filter, asked)
-        where, _, bound = _narrowed(viewer, asset_filter, words, whole=True)
+        # A list of every file under a name is the library's, so only an admin's read takes one.
+        theirs = not viewer.is_admin
+        where, _, bound = _narrowed(viewer, asset_filter, words, whole=not theirs)
         params = self._asked_params(
             viewer,
             asked,
@@ -91,26 +94,34 @@ class FacetSearch(FileCounts):
         ) | {"match": match.strip()}
         label = FACET_LABELS.get(facet, "")
         if await self._stored_column(viewer, facet, asset_filter, None, locked):
-            query = STORED_MATCHED[facet]
+            query = stored_for(STORED_MATCHED[facet], theirs=theirs)
         elif (
             whole
             and facet in BY_KIND_MATCHED
             and (kinds := await self._by_kind(viewer, facet, asset_filter, stored, locked))
         ):
-            query = BY_KIND_MATCHED[facet]
+            query = stored_for(BY_KIND_MATCHED[facet], theirs=theirs)
             params["kinds"] = json.dumps(sorted(kinds))
         elif whole and (
             thing := await self._by_thing(viewer, facet, asset_filter, stored, locked, words)
         ):
-            query = BY_THING_MATCHED[thing[0]][facet]
+            query = stored_for(BY_THING_MATCHED[thing[0]][facet], theirs=theirs)
             params["thing"] = thing[1]
         else:
-            joins, value = FACETS[facet]
+            joins, value = facet_of(facet, theirs=theirs)
             held = name_holds(SEARCHED_NAMES[facet][0])
-            if await self._from_names(viewer, facet, match.strip(), asset_filter, stored):
+            names_first = not theirs and await self._from_names(
+                viewer, facet, match.strip(), asset_filter, stored
+            )
+            if names_first:
                 held += searched_files(facet)
             query = facet_query(
-                where, joins=joins, value=value, label=label, extra=concealed_value(facet) + held
+                where,
+                joins=joins,
+                value=value,
+                label=label,
+                extra=concealed_value(facet) + held,
+                theirs=theirs,
             )
         # nosemgrep: sift-no-string-built-sql (the filter's own text and module constants)
         rows = await self._db.fetch_all(query, params)

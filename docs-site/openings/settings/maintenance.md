@@ -30,4 +30,4 @@ The **Cleanup** rows, one for each kind of leftover, each with **Delete**:
 - **Face pictures from earlier scans**: cropped faces no screen shows any more.
 - Samples made while you chose how much to compress a file.
 
-The duplicate settings listed under **Every setting** are drawn on Organize, on the **Near duplicates** card, beside the groups they decide.
+The duplicate settings listed under **Every setting** are drawn on Organize, on the **Near duplicates** and **Exact duplicates** cards, beside the groups they decide.

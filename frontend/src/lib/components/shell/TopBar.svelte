@@ -19,6 +19,8 @@
 	 * disabled rather than removed, so the row keeps its shape between screens.
 	 */
 	import Icon from '$lib/components/Icon.svelte';
+	import Envelope from './Envelope.svelte';
+	import RecordingMark from '$lib/diagnosis/RecordingMark.svelte';
 	import { session } from '$lib/shell/session.svelte';
 	import { openSettings } from '$lib/settings-ui/settings-view';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
@@ -232,6 +234,12 @@
 		</div>
 
 		<div class="trailing">
+			<!-- A diagnostics recording, stoppable from any page while it runs. -->
+			<RecordingMark />
+
+			<!-- The signed-in User's own messages, on every screen. -->
+			<Envelope />
+
 			<!-- Tile size, dimmed rather than hidden where there is nothing to resize. -->
 			<Hint
 				heading="Tile size"

@@ -17,8 +17,8 @@ import numpy.typing as npt
 
 from sift.kernel.access.ranked import VIEWER_FILES, ranked_among
 from sift.kernel.access.viewer import Viewer
-from sift.kernel.audience import EVERY_ADMIN
-from sift.kernel.changes import About, announce_now
+from sift.kernel.audience import EVERY_ADMIN, NOBODY, Audience
+from sift.kernel.changes import About, announce_now, who_may_see_these_files
 from sift.kernel.db import Connection, Database, in_clause
 from sift.kernel.forgetting import register_forgetting
 from sift.kernel.log import get_logger, timing_hook
@@ -192,14 +192,30 @@ Written = Callable[[float], None]
 
 _WRITES = [0]
 
+#: The writes to files each user is shown, and those that named no file, which count for everyone.
+_THEIR_WRITES: dict[str, int] = {}
+_WRITES_OF_ALL = [0]
+
 
 def index_writes() -> int:
     """How many times this process has written to the index; moves on every write, and only then."""
     return _WRITES[0]
 
 
-def _moved() -> None:
+def index_writes_for(user_id: str) -> str:
+    """Where the index stands for one user who is not an admin: it moves with a write to a file
+    they are shown and with one that named no file, never with a write to another's file."""
+    return f"{_THEIR_WRITES.get(user_id, 0)}.{_WRITES_OF_ALL[0]}"
+
+
+def _moved(shown: Audience | None = None) -> None:
+    """One write landed: counted for the users `shown` its file, for everyone where none is named."""
     _WRITES[0] += 1
+    if shown is None or shown.every_view:
+        _WRITES_OF_ALL[0] += 1
+        return
+    for user_id in shown.users:
+        _THEIR_WRITES[user_id] = _THEIR_WRITES.get(user_id, 0) + 1
 
 
 def _scoped(asker: Viewer | None) -> bool:
@@ -356,6 +372,7 @@ class VectorStore:
         with timing_hook("semantic.put", level="debug", frames=len(frames)) as timing:
             async with self._database.write() as connection:
                 timing.acquired()
+                shown = await who_may_see_these_files(connection, [asset_id])
                 await _forget_in(connection, asset_id, revision)
                 for at_ms, vector in frames:
                     if len(vector) != DIMENSION:
@@ -377,7 +394,7 @@ class VectorStore:
                     pooled = _pack(whole)
                     file = await _keep_file(connection, asset_id, revision, pooled)
         # After the commit: a ranking taken while the write was open is kept under the old count.
-        _moved()
+        _moved(shown)
         self._frames.noted(asset_id, revision, held)
         self._kept.noted(asset_id, revision, file, pooled)
 
@@ -386,8 +403,9 @@ class VectorStore:
         if not self.available or not await self.built():
             return
         async with self._database.write() as connection:
+            shown = await who_may_see_these_files(connection, [asset_id])
             await _forget_in(connection, asset_id)
-        _moved()
+        _moved(shown)
         self._kept.forgotten(asset_id)
         self._frames.forgotten(asset_id)
 
@@ -507,8 +525,9 @@ class VectorStore:
         if pooled:
             packed = _pack(pooled)
             async with self._database.write() as connection:
+                shown = await who_may_see_these_files(connection, [asset_id])
                 file = await _keep_file(connection, asset_id, revision, packed)
-            _moved()
+            _moved(shown)
             self._kept.noted(asset_id, revision, file, packed)
         return pooled
 
@@ -566,7 +585,8 @@ class VectorStore:
                 while left and time.monotonic() - began < PRUNE_SECONDS:
                     await _forget_in(connection, left.pop())
             await asyncio.sleep(0)
-        _moved()
+        # Files already gone: whoever was shown one was told as it went.
+        _moved(NOBODY)
         for asset_id in gone:
             self._kept.forgotten(asset_id)
             self._frames.forgotten(asset_id)

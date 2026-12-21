@@ -50,6 +50,11 @@ from sift.slices.faces.jobs import (
     scan as scan_file,
 )
 from sift.slices.faces.jobs_agree import register_agreeing
+from sift.slices.faces.jobs_subscriptions import (
+    CHECK_EVERY_SECONDS,
+    FACE_SUBSCRIPTIONS,
+    register_subscription_handlers,
+)
 from sift.slices.faces.models import (
     Attribution,
     Depth,
@@ -94,6 +99,12 @@ from sift.slices.faces.service_box import BoxQuestionRecords
 from sift.slices.faces.service_fingerprints import FingerprintRecords
 from sift.slices.faces.service_learning import RetiredPickRecords
 from sift.slices.faces.service_pack_removal import RemovedPackRecords
+from sift.slices.faces.service_pack_update import UpdatedPackRecords
+from sift.slices.faces.service_subscriptions import (
+    FACE_SUBSCRIPTION_CHECK,
+    SUBSCRIPTIONS,
+    Subscriptions,
+)
 from sift.slices.faces.service_waiting import RemovedFingerprintRecords
 from sift.slices.faces.settings import (
     BUDGET_KEY,
@@ -105,6 +116,8 @@ from sift.slices.faces.settings import (
     scans_at_once,
 )
 from sift.slices.faces.store import PRODUCT, Store
+from sift.slices.faces.store_subscriptions import SubscriptionsStore
+from sift.slices.faces.subscription_fetch import Opener, Vet
 from sift.slices.faces.weights import CATALOG, WeightError
 
 settings.register()
@@ -129,6 +142,25 @@ register_schedule(
     )
 )
 
+#: Asking the addresses somebody subscribed to for a newer facial fingerprints file, once a day
+#: while faces are on. Drawn on no pane: each address is paused or checked from its own row, and
+#: its checks wait for quiet hours when the Faces task does (`wiring.tasks`).
+register_schedule(
+    ScheduledTask(
+        id="face-subscriptions",
+        title="Check subscribed facial fingerprints files",
+        explain=(
+            "Asks each address you subscribed to for a newer facial fingerprints file, and sends "
+            "it nothing about your library."
+        ),
+        job_type=FACE_SUBSCRIPTIONS,
+        every=lambda _values: CHECK_EVERY_SECONDS,
+        set_in="faces",
+        shown=False,
+        switch=ENABLED_KEY,
+    )
+)
+
 __all__ = [
     "BUDGET_KEY",
     "CATALOG",
@@ -144,6 +176,8 @@ __all__ = [
     "FACE_REMEASURE",
     "FACE_SCAN",
     "FACE_STARTERS",
+    "FACE_SUBSCRIPTIONS",
+    "FACE_SUBSCRIPTION_CHECK",
     "FACE_WHOLE_PICTURE",
     "IDENTIFIED",
     "IGNORED",
@@ -154,6 +188,7 @@ __all__ = [
     "PRODUCT",
     "SERVICE",
     "SET_ASIDE",
+    "SUBSCRIPTIONS",
     "SUGGESTIONS",
     "THREAD_COUNT_KEY",
     "TO_NAME",
@@ -170,6 +205,7 @@ __all__ = [
     "FingerprintRecords",
     "IdentifiedRecords",
     "IgnoredRecords",
+    "Opener",
     "Origin",
     "Pack",
     "PackError",
@@ -185,14 +221,19 @@ __all__ = [
     "SettingsReader",
     "StarterRecords",
     "Store",
+    "Subscriptions",
+    "SubscriptionsStore",
     "SuggestionsQueue",
     "ToCheckKind",
     "ToCheckShow",
     "ToNameQueue",
+    "UpdatedPackRecords",
+    "Vet",
     "WeightError",
     "forgetting",
     "register_agreeing",
     "register_handlers",
+    "register_subscription_handlers",
     "router",
     "scan_file",
     "scans_at_once",

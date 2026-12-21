@@ -1,7 +1,7 @@
 <script lang="ts">
 	/* NOT ON THE GALLERY: it reads this install's real past swaps, and each opens its real receipt and its Undo. */
 	/*
-	 * Settings > Swaps > Past swaps: every swap that has ended, newest first, a page at a time. Each
+	 * Settings > Swaps > Past swaps: every swap that has ended, newest first, a few at a time. Each
 	 * row says when, with whom, which way, how many files and how much, how it ended and whether it
 	 * was undone; its press opens the receipt under it, the same card History opens, with its Undo.
 	 */
@@ -11,9 +11,9 @@
 		DataRow,
 		DataRows,
 		Empty,
-		Fold,
-		Pager,
+		FirstFew,
 		Problem,
+		ShowMore,
 		Tooltip
 	} from '$lib/components/common';
 	import type { Column } from '$lib/components/common/DataRows.svelte';
@@ -30,38 +30,42 @@
 
 	const COPY = PANE.past;
 
-	/** How many past swaps one page holds. */
+	/** How many past swaps one read from the server holds. */
 	const PAGE = 25;
-	/** How many of the newest are shown before the list is opened in full. */
-	const NEWEST = 5;
+	/** The most one read may ask for: the server's page limit. */
+	const READ_MOST = 200;
 
 	let swaps = $state<PastSwap[] | null>(null);
-	/* Opened in full by the fold under the newest: a press, never remembered. */
-	let all = $state(false);
-	const shown = $derived(all ? (swaps ?? []) : (swaps ?? []).slice(0, NEWEST));
 	let total = $state(0);
-	let offset = $state(0);
 	let problem = $state<string | null>(null);
 	/* The receipt open under its row: one at a time, as a long list reads best. */
 	let open = $state<string | null>(null);
+	/* The newest few, and the next few a press; a page is read when a step reaches past it. */
+	const steps = new FirstFew(() => total, {
+		held: () => swaps?.length ?? 0,
+		fetch: () => read(swaps?.length ?? 0, PAGE)
+	});
+	const shown = $derived(steps.of(swaps ?? []));
 
-	async function turnTo(at: number): Promise<void> {
-		const start = Math.max(0, at);
+	/** Reads `count` from `start`: from the top it replaces what is held, past it adds on. */
+	async function read(start: number, count: number): Promise<void> {
 		try {
-			const page = await pastSwaps(start, PAGE);
-			swaps = page.swaps;
+			const page = await pastSwaps(start, count);
+			swaps = start === 0 ? page.swaps : [...(swaps ?? []), ...page.swaps];
 			total = page.total;
-			offset = start;
 			problem = null;
 		} catch {
 			problem = COPY.cannotLoad;
 		}
 	}
 
-	onMount(() => void turnTo(0));
-	/* A swap ending is a task ending: the page shown is read again, and stays drawn until it is.
+	onMount(() => void read(0, PAGE));
+	/* A swap ending is a task ending: what is held is read again, and stays drawn until it is.
 	   At a pace, since every other task rings the same bell. */
-	whenChanged(jobChanges, new WalkingPace(() => turnTo(offset)));
+	whenChanged(
+		jobChanges,
+		new WalkingPace(() => read(0, Math.min(READ_MOST, Math.max(PAGE, swaps?.length ?? 0))))
+	);
 
 	/* Which way the files went, from this side. */
 	function wayOf(one: PastSwap): string {
@@ -147,25 +151,7 @@
 				</DataRow>
 			{/snippet}
 		</DataRows>
-		{#if total > NEWEST}
-			<Fold summary={COPY.all(total)} ontoggle={(open: boolean) => (all = open)}>
-				{#if total > PAGE}
-					<Pager
-						{offset}
-						shown={swaps.length}
-						{total}
-						noun={COPY.noun}
-						one={COPY.one}
-						perPage={PAGE}
-						onfirst={() => void turnTo(0)}
-						onprevious={() => void turnTo(offset - PAGE)}
-						onnext={() => void turnTo(offset + PAGE)}
-						onlast={() => void turnTo(Math.floor((total - 1) / PAGE) * PAGE)}
-						onjump={(position) => void turnTo(Math.floor((position - 1) / PAGE) * PAGE)}
-					/>
-				{/if}
-			</Fold>
-		{/if}
+		<ShowMore of={steps} noun={COPY.noun} />
 	{/if}
 </SettingGroup>
 

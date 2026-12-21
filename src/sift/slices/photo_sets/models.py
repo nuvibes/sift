@@ -18,6 +18,13 @@ MAX_PHOTO_SET_NAME = 120
 MAX_BULK_ITEMS = 500
 
 
+class PhotoSetFilling(Wire):
+    """A set still taking in the photos of the folder it was created from: how many are in."""
+
+    done: int
+    of: int
+
+
 class PhotoSetSummary(Wire):
     """One photo set; an unseen cover is reported as none, so it is never published."""
 
@@ -45,6 +52,8 @@ class PhotoSetSummary(Wire):
     shared: bool = False
     restricted: bool = False
     locked: bool = False
+    #: Admin only, like the press: a set still being filled, so it never reads as finished.
+    filling: PhotoSetFilling | None = None
 
 
 class PhotoSetList(Wire):
@@ -85,6 +94,9 @@ class SetFromFolder(Wire):
     id: str
     name: str
     folder_id: str
+    #: The photos it takes in, and whether they are still being put in behind the press.
+    pictures: int = 0
+    filling: bool = False
 
 
 class FolderLeft(Wire):

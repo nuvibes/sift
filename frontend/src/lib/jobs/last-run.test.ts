@@ -64,14 +64,14 @@ it("puts a finished run's own sentence on the line, and a failure's words on the
 });
 
 it("reads a task's last run from its row on Tasks, and draws nothing before it has one", () => {
-	const empty = draw({ task: 'backup', words: runWords('The last automatic backup') });
+	const empty = draw({ task: 'backup', words: runWords('The last backup') });
 	expect(empty.textContent?.trim()).toBe('');
 	unmount(drawn!);
 	drawn = null;
 
 	rows.last = { ended_at: Math.floor(Date.now() / 1000) - 120, outcome: 'done', said: 'Saved.' };
-	const host = draw({ task: 'backup', words: runWords('The last automatic backup') });
-	expect(host.textContent).toContain('The last automatic backup ran 2 minutes ago.');
+	const host = draw({ task: 'backup', words: runWords('The last backup') });
+	expect(host.textContent).toContain('The last backup ran 2 minutes ago.');
 	expect(host.textContent).toContain('Saved.');
 });
 

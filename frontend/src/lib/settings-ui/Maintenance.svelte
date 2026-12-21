@@ -31,12 +31,14 @@
 	onMount(() => void panel.load());
 
 	/* How alike two files must be and which copy stays are Organize's Near duplicates controls,
-	   drawn beside the groups they decide. */
+	   drawn beside the groups they decide; removing extra copies is on Exact duplicates. */
 	$effect(() =>
 		explainAbsentRows((key) => {
 			const label = key.startsWith('dedup.') ? panel.entry(key)?.label : undefined;
 			if (!label || panel.loading) return null;
-			return drawnOn(label, { href: '/organize/duplicates', label: COPY.duplicatesScreen });
+			return key === 'dedup.extra_copies'
+				? drawnOn(label, { href: '/organize/copies', label: COPY.copiesScreen })
+				: drawnOn(label, { href: '/organize/duplicates', label: COPY.duplicatesScreen });
 		})
 	);
 
@@ -109,7 +111,11 @@
 		if (one.count === null) return COPY.survey.never;
 		if (one.count === 0) return COPY.none;
 		const said = COPY.howMany(one.count, one.noun, one.nouns);
-		return one.frees_bytes ? COPY.toFree(said, formatBytes(one.frees_bytes)) : said;
+		const figure = one.frees_bytes ? COPY.toFree(said, formatBytes(one.frees_bytes)) : said;
+		// The confirm quotes this count, so an old one is counted again before it is deleted from.
+		return one.stale && one.surveyed_at
+			? COPY.survey.old(figure, describeLastChecked(one.surveyed_at))
+			: figure;
 	}
 
 	let rebuildOpen = $state(false);
@@ -247,7 +253,7 @@
 					action={COPY.delete}
 					actionLabel={COPY.deleteWhat(one.title)}
 					destructive
-					disabled={tidy.busy || one.running || !one.count}
+					disabled={tidy.busy || one.running || !one.count || one.stale}
 					onclick={() => askToTidy(one)}
 				>
 					{#if run && !isFinished(run.state)}

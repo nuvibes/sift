@@ -8,7 +8,8 @@ export const NOTICE_WORDS = {
 	},
 	updated: {
 		badge: (version: string) => `New in ${version}`,
-		sentence: (version: string) => `Sift was updated to ${version}; its notes say what changed.`,
+		sentence: (version: string) =>
+			`Sift was updated to ${version}, and its notes say what changed.`,
 		action: "See what's new"
 	},
 	modelsChanged: {

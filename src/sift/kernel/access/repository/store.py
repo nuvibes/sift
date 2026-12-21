@@ -8,11 +8,14 @@ change what one user may see.
 
 from __future__ import annotations
 
+import asyncio
 import json
-from collections.abc import Sequence
+import time
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from typing import cast
 
+from sift.kernel.access import groups
 from sift.kernel.access.repository.assets import (
     _SET_ASSET_VAULT,
     _SET_ASSET_VAULT_MANY,
@@ -22,11 +25,11 @@ from sift.kernel.access.repository.folders import (
     _VISIBLE_FOLDERS,
 )
 from sift.kernel.access.repository.grants import (
-    _DELETE_GRANT,
     _DELETE_ITEM_GRANTS,
     _DELETE_OBJECT_GRANTS,
     _INSERT_GRANT,
 )
+from sift.kernel.access.repository.guest_groups import GuestGroup, GuestGroups
 from sift.kernel.access.repository.read_collections import CollectionReads
 from sift.kernel.access.repository.read_counts import CountReads
 from sift.kernel.access.repository.read_folders import FolderReads
@@ -46,13 +49,15 @@ from sift.kernel.access.repository.views import (
     _grant_from_row,
     _is_object_id,
 )
+from sift.kernel.access.sentences_pieces import GUEST_GROUP
 from sift.kernel.access.viewer import Effect, ObjectType, Viewer
 from sift.kernel.audience import NOBODY
 from sift.kernel.cache_stamp import bump_cache_stamp
 from sift.kernel.changes import About, announce
 from sift.kernel.content.entity_state import OpinionWrite, opinion_before
 from sift.kernel.content.user_state import OpinionKind, record_opinion
-from sift.kernel.db import Params, Row, in_clause
+from sift.kernel.db import Connection, Params, Row, in_clause
+from sift.kernel.db_writer import PRESS_HOLD_TARGET_MS, PagePacer
 from sift.kernel.ids import new_id
 from sift.kernel.ledger import Actor, Object, record_event
 from sift.kernel.log import get_logger
@@ -100,6 +105,9 @@ class Recording:
     object: Named | None = None
 
 
+#: The record of a group write, built from the guests it reached; None records nothing.
+Said = Callable[[list[str]], Recording | None]
+
 #: `MAX_PAGE_SIZE` is re-exported from `kernel.paging`, where the routes' ceiling is the same fact.
 __all__ = ["MAX_PAGE_SIZE", "Repository"]
 
@@ -117,6 +125,7 @@ class Repository(
     LoopReads,
     CountReads,
     GrantReads,
+    GuestGroups,
     WaitingReads,
 ):
     """The permission-scoped read path. One per database.
@@ -267,6 +276,10 @@ class Repository(
         user's name; optional, since arranging permissions is not an act.
         """
         self._check_object(object_type, object_id)
+
+        async def directly(connection: Connection, rows: list[Row]) -> None:
+            await groups.made_direct(connection, str(rows[0]["id"]))
+
         rows = await self._write_for(
             subject_user_id,
             _INSERT_GRANT,
@@ -279,6 +292,7 @@ class Repository(
                 self._now(),
             ),
             events=() if event is None else (event,),
+            then=directly,
         )
         granted = _grant_from_row(rows[0])
         log.info(
@@ -301,16 +315,29 @@ class Repository(
     ) -> None:
         """Take one grant back. `event` is the record of it (see `grant` for why it is optional).
 
-        The row is deleted, so the record is the only trace the share was made.
+        The row is deleted, so the record is the only trace the share was made. Where a group the
+        user is in still gives it, the row stays as the group's.
         """
         self._check_object(object_type, object_id)
+        named = {
+            "type": object_type.value,
+            "object": object_id,
+            "user": subject_user_id,
+            "effect": effect.value,
+        }
+
+        async def unless_a_group_gives(connection: Connection, rows: list[Row]) -> None:
+            del rows
+            await connection.execute(groups.DROP_UNLESS_A_GROUP_GIVES, named)
+
         # The one that most has to be atomic. Taking a share away and leaving that user's
         # pictures reachable from their own browser is the revoke not having happened.
         await self._write_for(
             subject_user_id,
-            _DELETE_GRANT,
-            (object_type.value, object_id, subject_user_id, effect.value),
+            groups.KEEP_FOR_THE_GROUP,
+            named,
             events=() if event is None else (event,),
+            then=unless_a_group_gives,
         )
         log.info(
             "access.revoked",
@@ -331,6 +358,7 @@ class Repository(
             named = await connection.execute_fetchall(
                 _DELETE_OBJECT_GRANTS, (object_type.value, object_id)
             )
+            await groups.forget(connection, object_type.value, object_id)
             # Only the users a grant named see differently once it goes; nobody else is told.
             told = NOBODY
             for user_id in sorted({str(row["subject_user_id"]) for row in named}):
@@ -350,8 +378,161 @@ class Repository(
             return
         async with self._db.write() as connection:
             for start in range(0, len(wanted), MAX_PAGE_SIZE):
-                sql, values = in_clause(_DELETE_ITEM_GRANTS, wanted[start : start + MAX_PAGE_SIZE])
-                await connection.execute(sql, values)
+                page = wanted[start : start + MAX_PAGE_SIZE]
+                for statement in (_DELETE_ITEM_GRANTS, groups.FORGET_ITEMS):
+                    sql, values = in_clause(statement, page)
+                    await connection.execute(sql, values)
+
+    async def give_group(
+        self,
+        group_id: str,
+        object_type: ObjectType,
+        object_id: str | None,
+        effect: Effect,
+        *,
+        said: Said | None = None,
+    ) -> list[str] | None:
+        """Share or restrict one object for a group, which is for each guest in it. Answers the
+        guests, None for no such group."""
+        self._check_object(object_type, object_id)
+
+        async def give(connection: Connection, now: int) -> list[str] | None:
+            return await groups.give(
+                connection, group_id, object_type.value, object_id, effect.value, now
+            )
+
+        reached = await self._write_for_groups(give, said)
+        if reached is not None:
+            await self._give_the_rest(group_id)
+        return reached
+
+    async def take_from_group(
+        self,
+        group_id: str,
+        object_type: ObjectType,
+        object_id: str | None,
+        effect: Effect,
+        *,
+        said: Said | None = None,
+    ) -> list[str]:
+        """Take one grant back from a group. A guest keeps it only where it was also made to them
+        or to another group they are in."""
+        self._check_object(object_type, object_id)
+
+        async def take(connection: Connection, now: int) -> list[str]:
+            del now
+            return await groups.take_back(
+                connection, group_id, object_type.value, object_id, effect.value
+            )
+
+        return await self._write_for_groups(take, said) or []
+
+    async def add_to_group(
+        self, group_id: str, user_ids: Sequence[str], *, said: Said | None = None
+    ) -> list[str]:
+        """Put guests in a group, each given what it holds. Answers the ones added: never an
+        admin, nor a guest already in it."""
+
+        async def add(connection: Connection, now: int) -> list[str]:
+            return [
+                one
+                for one in dict.fromkeys(user_ids)
+                if await groups.add_member(connection, group_id, one, now)
+            ]
+
+        added = await self._write_for_groups(add, said) or []
+        if added:
+            await self._give_the_rest(group_id)
+        return added
+
+    async def take_out_of_group(
+        self, group_id: str, user_ids: Sequence[str], *, said: Said | None = None
+    ) -> list[str]:
+        """Take guests out of a group. What only the group gave them is gone in the same write."""
+
+        async def take(connection: Connection, now: int) -> list[str]:
+            del now
+            return [
+                one
+                for one in dict.fromkeys(user_ids)
+                if await groups.remove_member(connection, group_id, one)
+            ]
+
+        return await self._write_for_groups(take, said) or []
+
+    async def create_group_by(self, user_id: str, name: str) -> GuestGroup:
+        """`create_group`, with its line in History."""
+
+        async def wrote(connection: Connection, made: GuestGroup) -> None:
+            line = Recording(
+                user_id=user_id, verb="added", subjects=(Named(GUEST_GROUP, made.id, made.name),)
+            )
+            await _record(connection, (line,))
+
+        return await self.create_group(name, wrote=wrote)
+
+    async def rename_group_by(self, user_id: str, group_id: str, name: str) -> bool:
+        """`rename_group`, with its line in History: the name it has, and the one it had."""
+
+        async def wrote(connection: Connection, was: str, now: str) -> None:
+            line = Recording(
+                user_id=user_id,
+                verb="renamed",
+                subjects=(Named(GUEST_GROUP, group_id, now),),
+                object=Named(GUEST_GROUP, group_id, was),
+            )
+            await _record(connection, (line,))
+
+        return await self.rename_group(group_id, name, wrote=wrote)
+
+    async def remove_group(self, group_id: str, *, said: Said | None = None) -> list[str] | None:
+        """Remove a group and take back everything it was given. Answers who was in it, None for
+        no such group."""
+
+        async def remove(connection: Connection, now: int) -> list[str] | None:
+            del now
+            return await groups.remove_group(connection, group_id)
+
+        return await self._write_for_groups(remove, said)
+
+    async def _give_the_rest(self, group_id: str) -> None:
+        """The shares a press left owed its guests, a page a write, each sized by what the last
+        held the writer for. A stop part way leaves the rest to the next start."""
+        pacer = PagePacer(groups.FIRST_PAGE, most=groups.MOST_PAGE, target_ms=PRESS_HOLD_TARGET_MS)
+        asked = pacer.size
+        given = [group_id] * asked
+        while len(given) == asked:
+            asked, began = pacer.size, time.monotonic()
+            async with self._db.write() as connection:
+                given = await groups.give_page(connection, self._now(), group_id, asked)
+                told = NOBODY
+                for user_id in sorted(set(given)):
+                    told = told | await bump_cache_stamp(connection, user_id)
+                if told:
+                    announce(told, About.LIBRARY)
+            pacer.held((time.monotonic() - began) * 1000)
+            await asyncio.sleep(pacer.pause)
+
+    async def _write_for_groups(
+        self,
+        change: Callable[[Connection, int], Awaitable[list[str] | None]],
+        said: Said | None,
+    ) -> list[str] | None:
+        """One write of the group rules, the record `said` makes of whom it reached, and the
+        note for each of them."""
+        async with self._db.write() as connection:
+            reached = await change(connection, self._now())
+            if reached is None:
+                return None
+            event = None if said is None else said(reached)
+            if event is not None:
+                await _record(connection, (event,))
+            told = NOBODY
+            for user_id in reached:
+                told = told | await bump_cache_stamp(connection, user_id)
+            if told:
+                announce(told, About.LIBRARY)
+            return reached
 
     async def _write_for(
         self,
@@ -361,8 +542,10 @@ class Repository(
         *,
         events: Sequence[Recording] = (),
         opinion: OpinionWrite | None = None,
+        then: Callable[[Connection, list[Row]], Awaitable[None]] | None = None,
     ) -> list[Row]:
-        """A write that changes what one user may see, and the note that says so.
+        """A write that changes what one user may see, and the note that says so. `then` is the
+        rest of the same change, given the rows the statement answered.
 
         One transaction, so no window leaves old pictures readable after the change. `events` ride
         in it too, since these acts leave nothing else behind. `opinion` is read BEFORE the
@@ -381,6 +564,8 @@ class Repository(
                 )
             )
             rows = list(await connection.execute_fetchall(sql, params))
+            if then is not None:
+                await then(connection, rows)
             if opinion is not None:
                 await record_opinion(
                     connection,
@@ -392,24 +577,29 @@ class Repository(
                     after=opinion.after,
                     at=self._now(),
                 )
-            for one in events:
-                await record_event(
-                    connection,
-                    actor=Actor.user(one.user_id),
-                    verb=one.verb,
-                    subject=[
-                        Subject(kind=cast(SubjectKind, each.kind), id=each.id, name=each.name)
-                        for each in one.subjects
-                    ],
-                    object=(
-                        None
-                        if one.object is None
-                        else Object(
-                            kind=cast(SubjectKind, one.object.kind),
-                            id=one.object.id,
-                            name=one.object.name,
-                        )
-                    ),
-                )
+            await _record(connection, events)
             announce(await bump_cache_stamp(connection, user_id), About.LIBRARY)
             return rows
+
+
+async def _record(connection: Connection, events: Sequence[Recording]) -> None:
+    """Write each event down, on the connection of the change it is the record of."""
+    for one in events:
+        await record_event(
+            connection,
+            actor=Actor.user(one.user_id),
+            verb=one.verb,
+            subject=[
+                Subject(kind=cast(SubjectKind, each.kind), id=each.id, name=each.name)
+                for each in one.subjects
+            ],
+            object=(
+                None
+                if one.object is None
+                else Object(
+                    kind=cast(SubjectKind, one.object.kind),
+                    id=one.object.id,
+                    name=one.object.name,
+                )
+            ),
+        )

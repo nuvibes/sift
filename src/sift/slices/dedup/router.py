@@ -17,6 +17,7 @@ from sift.kernel.seams import SettingsSeam
 from sift.kernel.settings_registry import get_registered
 from sift.kernel.wiring import part_of
 from sift.slices.auth import csrf_protect, require_admin
+from sift.slices.dedup.copies_router import copies_router
 from sift.slices.dedup.grouping import Group
 from sift.slices.dedup.models import (
     CarryResult,
@@ -439,3 +440,7 @@ async def carry_everywhere(
             carried += 1
             files += written
     return CarryResult(carried=carried, files=files)
+
+
+# Removing extra copies by themselves, beside the list of copies it acts on.
+router.include_router(copies_router)

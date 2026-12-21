@@ -92,20 +92,30 @@ def test_only_a_face_match_asks_after_the_figures_of_its_files() -> None:
     ]
 
 
-def test_a_folded_press_lists_at_most_a_page_of_each_kind_it_was_about() -> None:
-    """The counts are the press's own, so a press over four thousand files asks after a page of
-    them, per kind, so a flood of one kind cannot crowd out the other."""
-    files = tuple(Thing(kind="asset", id=f"a{at}") for at in range(FEED_FOLD_SHOWN + 5))
-    press = Press(event=_event(), folded=2, subjects=(*files, Thing(kind="tag", id="t")))
+def test_a_folded_press_lists_the_page_of_each_kind_the_reader_gave() -> None:
+    """The reader gives a page of each kind (`history_feed.Press`); where the files are paged, the
+    first page of them by id, listed after the other kinds and never twice."""
+    files = tuple(Thing(kind="asset", id=f"a{at:03d}") for at in range(FEED_FOLD_SHOWN))
+    press = Press(
+        event=_event(),
+        folded=2,
+        subjects=(Thing(kind="tag", id="t"),),
+        subject_counts={"asset": FEED_FOLD_SHOWN + 5, "tag": 1},
+        first_files=files,
+    )
     _objects, subjects = _shown(press)
-    assert sum(one.kind == "asset" for one in subjects) == FEED_FOLD_SHOWN
-    assert [one.id for one in subjects if one.kind == "tag"] == ["t"]
+    assert [one.id for one in subjects] == ["t", *(one.id for one in files)]
 
 
 def test_a_folded_press_over_more_files_than_a_page_says_how_many_the_client_pages() -> None:
     """The line lists the first page of files; the rest are paged in by the count it carries."""
     files = tuple(Thing(kind="asset", id=f"a{at:03d}") for at in range(FEED_FOLD_SHOWN + 5))
-    press = Press(event=_event(subjects=files), folded=2, subjects=files)
+    press = Press(
+        event=_event(subjects=files),
+        folded=2,
+        subject_counts={"asset": len(files)},
+        first_files=files[:FEED_FOLD_SHOWN],
+    )
     view = LedgerEventView(id="e", at=0, actor=LedgerActorView(kind="sift"))
 
     drawn = _with_fold(press, view, ME, {}, {}, {})

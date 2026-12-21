@@ -605,7 +605,9 @@
 			{/if}
 			{#snippet action()}
 				{#if sites.length > 0}
-					<Button onclick={() => openSettings('sites', 'sites.supported')}>Show all Sites</Button>
+					<Button onclick={() => openSettings('sites', 'sites.supported')}>
+						Open supported Sites
+					</Button>
 				{/if}
 			{/snippet}
 		</Empty>

@@ -20,6 +20,7 @@ from sift.slices import (
     importing,
     library_roots,
     media_jobs,
+    messages,
     music,
     performance,
     photo_sets,
@@ -181,8 +182,13 @@ def _register_media(
             importing.IDENTIFY_FILE: {ARRIVED: True},
             music.AUDIO_FINGERPRINT: {music.CLAIM_ONLY: True},
         },
-        # The folder pass, once per folder rather than once per file that landed in it.
-        settles_into=(suggestions.SUGGESTION_SCAN, stash_migration.STASH_ARRIVED),
+        # The folder pass, once per folder rather than once per file that landed in it, and the
+        # copies that landed beside a file already here, where removing them is turned on.
+        settles_into=(
+            suggestions.SUGGESTION_SCAN,
+            stash_migration.STASH_ARRIVED,
+            dedup.EXTRA_COPIES,
+        ),
         # The duplicate, stash-box and Stash sweeps, asked for once the last fingerprints are
         # written.
         fingerprints_settle_into=(
@@ -212,8 +218,8 @@ def _register_library(
         # A ZIP of pictures as a set, its switch read per archive.
         archive_settled=_archive_grouper(app, store, hub),
         # The passes a walk makes worth running, named here since a scan of an indexed library
-        # probes nothing.
-        settles_into=(suggestions.SUGGESTION_SCAN,),
+        # probes nothing; the extra copies run judges only the copies first seen since its last.
+        settles_into=(suggestions.SUGGESTION_SCAN, dedup.EXTRA_COPIES),
         content=store.content,
     )
 
@@ -242,6 +248,18 @@ def _declare_switches(queue: JobQueue, hub: settings_hub.SettingsService) -> Non
         ),
         dedup.DEDUP_SCAN,
     )
+    # Off unless turned on from the exact duplicates panel: refused at enqueue, so nothing runs.
+    queue.switchboard.declare(
+        Switch(
+            key=dedup.EXTRA_COPIES_KEY,
+            refusal=(
+                "Removing extra copies is turned off, so nothing was removed. Turn it on under "
+                "Exact duplicates."
+            ),
+            on=partial(_extra_copies_on, hub),
+        ),
+        dedup.EXTRA_COPIES,
+    )
     queue.switchboard.declare(
         Switch(
             key=suggestions.SCAN_KEY,
@@ -265,6 +283,10 @@ def _declare_switches(queue: JobQueue, hub: settings_hub.SettingsService) -> Non
         ),
         stash_boxes.STASH_SWEEP,
     )
+
+
+async def _extra_copies_on(hub: settings_hub.SettingsService) -> bool:
+    return await hub.get_app(dedup.EXTRA_COPIES_KEY) in ("sift", "disk")
 
 
 def build_imports(
@@ -292,6 +314,7 @@ def build_imports(
     # The search index, a cache, so this handler is always safe to run again.
     search.register_handlers(database=store.database, preferences=hub, queue=queue)
     tidy.register_handlers(database=store.database, settings=settings)
+    messages.register_handlers(database=store.database)
     # Queued: the graphics runtime is over a gigabyte, too long for one request.
     performance.register_handlers(
         settings=settings,

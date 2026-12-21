@@ -4,6 +4,7 @@
 	import { onMount } from 'svelte';
 	import { Button, DataRow, DataRows, Pager, Problem } from '$lib/components/common';
 	import { counted, filesSaid } from '$lib/entity/entity-counts';
+	import { groupsSaid } from '$lib/library/guest-groups';
 	import type { ShareTarget, ShareableType } from '$lib/library/sharing';
 	import { sayAgo } from '$lib/shell/when';
 	import {
@@ -35,13 +36,23 @@
 		return thing.name ?? 'Deleted';
 	}
 
+	/* Whether it was given to them directly, and by which groups. */
+	function howSaid(thing: GrantedThing): string[] {
+		const names = (thing as Partial<GrantedThing>).through ?? [];
+		const through = names.length > 0 ? [`Through ${groupsSaid(names)}`] : [];
+		const direct = (thing as Partial<GrantedThing>).direct !== false;
+		return direct && through.length > 0 ? ['Directly', ...through] : through;
+	}
+
 	/* What they can see of it, when it was decided, and what takes it back. */
 	function detailOf(thing: GrantedThing): string {
 		const now = Date.now() / 1000;
-		if (effect === 'restrict') return `Restricted ${sayAgo(thing.created_at, now)}`;
+		if (effect === 'restrict') {
+			return [`Restricted ${sayAgo(thing.created_at, now)}`, ...howSaid(thing)].join('. ');
+		}
 		const parts = [filesSaid(thing.files)];
 		if (thing.hidden_files > 0) parts[0] += `, and ${counted(thing.hidden_files)} in their Hidden`;
-		parts.push(`Shared ${sayAgo(thing.created_at, now)}`);
+		parts.push(`Shared ${sayAgo(thing.created_at, now)}`, ...howSaid(thing));
 		if (thing.hidden) parts.push('They hid it');
 		if (thing.restricted) parts.push('A restrict takes some or all of it away');
 		return parts.join('. ');

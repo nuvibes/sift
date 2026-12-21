@@ -176,6 +176,23 @@ ROWS: dict[tuple[str, str], Case] = {
         Policy.ADMIN, params={"session_id": "no-such-swap"}, answers_anyway=404
     ),
     ("GET", "/api/swap/device"): Case(Policy.ADMIN),
+    # A guest's requests for a swap: asking, reading and withdrawing are any signed-in user's and
+    # read only the asker's own; an admin asking is told to start one (409). Answering is an admin's.
+    ("POST", "/api/swap/requests"): Case(Policy.AUTHENTICATED, body={"asset_ids": [AN_ASSET]}),
+    ("GET", "/api/swap/requests/mine"): Case(Policy.AUTHENTICATED),
+    ("POST", "/api/swap/requests/{request_id}/withdraw"): Case(
+        Policy.AUTHENTICATED, params={"request_id": "nosuchrequest"}, answers_anyway=404
+    ),
+    ("GET", "/api/swap/requests"): Case(Policy.ADMIN),
+    ("POST", "/api/swap/requests/{request_id}/approve"): Case(
+        Policy.ADMIN,
+        params={"request_id": "nosuchrequest"},
+        body={"tunnel_id": "no-such-tunnel"},
+        answers_anyway=404,
+    ),
+    ("POST", "/api/swap/requests/{request_id}/decline"): Case(
+        Policy.ADMIN, params={"request_id": "nosuchrequest"}, answers_anyway=404
+    ),
     ("GET", "/api/swap/partners"): Case(Policy.ADMIN),
     ("GET", "/api/swap/past"): Case(Policy.ADMIN),
     ("GET", "/api/swap/partners/{device}/again"): Case(
@@ -299,4 +316,8 @@ ROWS: dict[tuple[str, str], Case] = {
     ("POST", "/api/reclaim/{asset_id}/release"): Case(Policy.ADMIN, params={"asset_id": AN_ASSET}),
     # An EMPTY page proves the door without anything being let go of.
     ("POST", "/api/reclaim/release-many"): Case(Policy.ADMIN, body={"releases": []}),
+    ("GET", "/api/reclaim/automatic"): Case(Policy.ADMIN),
+    ("GET", "/api/reclaim/automatic/count"): Case(Policy.ADMIN),
+    # Off: the door is proved without a pass starting.
+    ("POST", "/api/reclaim/automatic"): Case(Policy.ADMIN, body={"mode": "off"}),
 }

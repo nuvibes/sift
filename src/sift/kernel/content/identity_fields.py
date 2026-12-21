@@ -10,7 +10,7 @@ from contextlib import suppress
 from dataclasses import dataclass
 from typing import Any
 
-from sift.kernel.changes import About, announce, who_may_see_a_file
+from sift.kernel.changes import About, announce, who_may_see_these_files
 from sift.kernel.content import songs
 from sift.kernel.content.identity_store import StoreCore
 from sift.kernel.db import Connection, Database, Row, in_clause, point_read
@@ -83,34 +83,34 @@ class Fields(StoreCore):
     async def set_title(self, asset_id: str, title: str | None) -> None:
         """Name a file other than its filename, the only writer of `title`; blank is NULL."""
         cleaned = (title or "").strip()
-        await self._write_record(_SET_TITLE, (cleaned or None, asset_id))
+        await self._write_record(_SET_TITLE, (cleaned or None, asset_id), of=asset_id)
 
     async def set_download_url(self, asset_id: str, url: str | None) -> None:
         """Write where a file came from, as a person corrected it; blank clears it. Cleaned HERE,
         the column's only writer, so a typed address and a seeded one are stored alike."""
         cleaned = cleaned_for_record(url or "")
-        await self._write_record(_SET_DOWNLOAD_URL, (cleaned or None, asset_id))
+        await self._write_record(_SET_DOWNLOAD_URL, (cleaned or None, asset_id), of=asset_id)
 
     async def set_release_date(self, asset_id: str, date: str | None) -> None:
         """Write when what is in a file came out; blank clears it. Trusted to be a date: only a
         date control and a stash-box's date field reach here."""
         cleaned = (date or "").strip()
-        await self._write_record(_SET_RELEASE_DATE, (cleaned or None, asset_id))
+        await self._write_record(_SET_RELEASE_DATE, (cleaned or None, asset_id), of=asset_id)
 
     async def set_details(self, asset_id: str, details: str | None) -> None:
         """What a release is about, in the words of whoever put it out. Blank clears it."""
         cleaned = (details or "").strip()
-        await self._write_record(_SET_DETAILS, (cleaned or None, asset_id))
+        await self._write_record(_SET_DETAILS, (cleaned or None, asset_id), of=asset_id)
 
     async def set_production_date(self, asset_id: str, date: str | None) -> None:
         """When it was filmed; blank clears it. A date, as for `set_release_date`."""
         cleaned = (date or "").strip()
-        await self._write_record(_SET_PRODUCTION_DATE, (cleaned or None, asset_id))
+        await self._write_record(_SET_PRODUCTION_DATE, (cleaned or None, asset_id), of=asset_id)
 
     async def set_site_code(self, asset_id: str, code: str | None) -> None:
         """The reference the Site that released it files it under. Blank clears it."""
         cleaned = (code or "").strip()
-        await self._write_record(_SET_SITE_CODE, (cleaned or None, asset_id))
+        await self._write_record(_SET_SITE_CODE, (cleaned or None, asset_id), of=asset_id)
 
     async def set_music(
         self, asset_id: str, music: str | None, *, by_user: str | None = None
@@ -120,7 +120,7 @@ class Fields(StoreCore):
         async with self._db.write() as connection:
             chosen = await songs.choose(connection, asset_id, music, made=songs.by_user(by_user))
             if chosen.changed:
-                announce(await who_may_see_a_file(connection), About.LIBRARY)
+                announce(await who_may_see_these_files(connection, [asset_id]), About.LIBRARY)
             return chosen
 
     async def set_links(self, asset_id: str, urls: Sequence[str]) -> None:
@@ -141,7 +141,7 @@ class Fields(StoreCore):
             )
             for one in cleaned:
                 await connection.execute(_ADD_ASSET_LINK, (new_id(), asset_id, one, now))
-            announce(await who_may_see_a_file(connection), About.LIBRARY)
+            announce(await who_may_see_these_files(connection, [asset_id]), About.LIBRARY)
 
     async def links_of(self, asset_id: str) -> list[str]:
         """A file's links, oldest first."""
@@ -153,7 +153,7 @@ class Fields(StoreCore):
         link never undoes a correction somebody typed."""
         cleaned = cleaned_for_record(url)
         if cleaned:
-            await self._write_record(SEED_DOWNLOAD_URL, (cleaned, asset_id))
+            await self._write_record(SEED_DOWNLOAD_URL, (cleaned, asset_id), of=asset_id)
 
     async def seed_music(
         self,
@@ -186,7 +186,7 @@ class Fields(StoreCore):
                 receipt=receipt,
             )
             if written:
-                announce(await who_may_see_a_file(connection), About.LIBRARY)
+                announce(await who_may_see_these_files(connection, [asset_id]), About.LIBRARY)
             return written
 
 

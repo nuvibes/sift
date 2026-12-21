@@ -103,6 +103,9 @@ SILENT: dict[str, str] = {
     "kernel.ml.tuned.keep_automatic": "the device Automatic picked, measured by the benchmark; the run announces when it ends",
     "sharing.service.share": "the flag that lets a large widening defer its pairs; the grant announces, and the filing announces each page",
     "sharing.service.revoke": "the same flag around the revoke; the revoke announces",
+    "sharing.groups._deferring": "the same flag around a press on a group of guests; the press announces to each guest it reaches",
+    "sharing.groups.share": "the group's opposite grant taken back and the grant given; each of the two announces to the guests it reaches",
+    "sharing.groups._tell_what_is_shared": "messages to guests who joined a group; post_message, which it calls, announces to each",
     "faces.store_models.keep_folder_read": "the folders a facial fingerprints import has read whole, a record for the import itself: no screen lists them",
     "kernel.content.identity_derivatives._write_pictures": "the bytes behind rows `add_derivative` announced",
     "kernel.content.identity_probes.probe_still_current": "marks a probe current; nothing a screen draws changes",
@@ -111,6 +114,11 @@ SILENT: dict[str, str] = {
     "semantic.store.frame_vectors_filled": "copies frames' numbers already stored into the plain table; every answer reads the same",
     "semantic.prints.fill": "copies the hashes already in `assets` into the Similar mirror; every answer reads the same",
     "semantic.kept_prints._read_as": "takes out the Similar mirror's rows of gone files the copy has seen; no screen draws them",
+    "dedup.copies_pass.move_since": "the moment after which a copy counts as new, read only by the task that removes extra copies; no screen draws it",
+    "kernel.messages.tell": "a message posted in a write of its own; post_message, which it calls, announces to that user",
+    "photo_sets.filling._page": "a page of a set being filled; add_on, which it calls on the same connection, announces to whoever may see the set",
+    "photo_sets.service._add_page": "a page of files added to a set; add_on, which it calls on the same connection, announces to whoever may see the set",
+    "kernel.access.history_press_totals.fill_owed": "sums a press already shown; its line reads the same walked or stored",
     "dedup.changes.let_go": "forgets pair changes a grouping just kept no longer reads; no screen draws them",
     "kernel.access.visibility_by_media.fill_in_background": "fills counts a column reads only once whole, the figures it worked out before; nothing shown changes",
     "kernel.access.visibility_refill.remember": "an empty write at start-up that learns the writer, so the pages a press leaves start; each page announces to its User",
@@ -863,7 +871,7 @@ class Store:
     async def set_title_told(self, asset_id, title):
         async with self._db.write() as connection:
             await connection.execute(SET_TITLE, (title, asset_id))
-            announce(await who_may_see_a_file(connection), About.LIBRARY)
+            announce(await who_may_see_these_files(connection, [asset_id]), About.LIBRARY)
 
     async def heartbeat(self, job_id):
         await self._db.execute(BEAT, (job_id,))
@@ -931,3 +939,207 @@ def test_no_write_is_excused_as_owed() -> None:
     assert not owed, "\nThese are excused as owed; announce them or name who tells:\n  " + (
         "\n  ".join(owed)
     )
+
+
+# --- who a write concerns is answered in one place
+
+#: The only modules that build an audience from its parts: the type, and the permission layer's
+#: answers to who is shown some files or a thing. Anywhere else an audience is `EVERY_ADMIN`, the
+#: users a write is for by id (`Audience.of`), or one of those answers.
+_BUILDS_AN_AUDIENCE = {"kernel.audience", "kernel.access.shown_to"}
+
+#: Each write that names nobody: it tells no user who is not an admin and lets every user's kept
+#: answers go, which is always fresh and costs every user one reading. A write belongs here only
+#: while what it moves cannot be named by a file or a thing.
+NAMES_NOBODY: dict[str, str] = {
+    "kernel.access.catalog.makers": (
+        "a stash-box going clears who made every row it made, across people, Sites and tags"
+    ),
+    "slices.songs.service": (
+        "an artist renamed is drawn on every song crediting it, and no stored count is by artist"
+    ),
+    "slices.tags_ratings.service": (
+        "a tag moved in the tree changes the counts of every tag over and under both places"
+    ),
+}
+
+#: Where the server-wide mark is still read beside a `Viewer`, and why no user's change is told
+#: to another through it.
+SERVER_WIDE_BESIDE_A_VIEWER: dict[str, str] = {
+    "kernel.workbench": (
+        "a queue's summary is kept under the mark of the subjects that queue names; every route"
+        " reading one is an admin's"
+    ),
+    "slices.semantic.search": (
+        "Settings' mark alone (the switch and the model) is read for everybody; a ranking also"
+        " rests on the writes to the asker's own files and, for anybody but an admin, their mark"
+    ),
+}
+
+_MARKS = re.compile(r"\b(current_mark|mark_of)\b")
+
+
+def _source_modules() -> Iterator[tuple[str, str]]:
+    for path in sorted(SOURCE.rglob("*.py")):
+        if "tests" in path.parts:
+            continue
+        name = ".".join(path.relative_to(SOURCE).with_suffix("").parts)
+        yield name, path.read_text(encoding="utf-8")
+
+
+def _imported_from_changes(source: str) -> set[str]:
+    names: set[str] = set()
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.ImportFrom) and node.module in (
+            "sift.kernel.changes",
+            "sift.kernel.audience",
+        ):
+            names.update(alias.name for alias in node.names)
+    return names
+
+
+def _built_by_hand(source: str) -> bool:
+    return any(
+        isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Name)
+        and node.func.id == "Audience"
+        for node in ast.walk(ast.parse(source))
+    )
+
+
+def test_an_audience_is_built_only_where_who_is_shown_what_is_answered() -> None:
+    built = sorted(name for name, source in _source_modules() if _built_by_hand(source))
+
+    assert set(built) == _BUILDS_AN_AUDIENCE, (
+        "\nAn audience is built from its parts here; ask `who_may_see_these_files` or"
+        " `who_may_see_this_thing`, or say EVERY_ADMIN:\n  " + "\n  ".join(built)
+    )
+
+
+def test_the_walk_finds_an_audience_built_by_hand() -> None:
+    assert _built_by_hand("told = Audience(frozenset({user}), every_admin=True)")
+    assert not _built_by_hand("told = Audience.of(users).widened_to_admins()")
+
+
+def test_a_write_names_nobody_only_with_its_reason() -> None:
+    naming = {
+        name
+        for name, source in _source_modules()
+        if "EVERY_VIEW" in _imported_from_changes(source) and name != "kernel.changes"
+    }
+
+    assert naming == set(NAMES_NOBODY), sorted(naming ^ set(NAMES_NOBODY))
+    for name, reason in NAMES_NOBODY.items():
+        assert len(reason.split()) >= 4, f"{name} names nobody without a reason"
+
+
+#: Where an audience is read from a statement's rows of user ids, and what the statement answers.
+READS_AN_AUDIENCE: dict[str, str] = {
+    "kernel.access.shown_to": "the users shown some files or a thing, and those a write moved",
+    "kernel.access.stamps": "the users one thing decides for, whose picture addresses it moves",
+    "kernel.cache_stamp": "the users whose picture addresses a write moved",
+    "kernel.access.visibility_settled": "the users whose counts a fold of owed files moved",
+    "slices.collections.service": "a collection's own readers, its owner and whoever is shown it",
+    "slices.loops.service": "the makers of Loops that are theirs and the admins' alone to see",
+}
+
+#: The subjects that are one user's own: naming that user beside one tells nobody else anything.
+_OWN_SUBJECTS = {"MINE", "OPINIONS", "SCREENS", "REMOTE", "MESSAGES", "SETTINGS"}
+
+#: Where one user is named beside any other subject, and why what is told is that user's own.
+NAMES_ONE_USER: dict[str, str] = {
+    "kernel.access.lineage": "a copy concealed for the one user its source is concealed from",
+    "kernel.access.visibility_refill": "a page of one user's own share, filed after their press",
+    "slices.browse.service": "a user's own save, told to them under their own subject",
+    "slices.collections.service": "a collection's maker, and whoever made a membership write",
+    "slices.people.service_base": "whoever made a membership write, told with whoever is shown it",
+    "slices.settings_hub.service": "a user's own setting, which may change what they are shown",
+    "slices.tags_ratings.service": "whoever made a membership write, told with whoever is shown it",
+}
+
+
+def _is_audience_call(node: ast.AST, method: str) -> bool:
+    return (
+        isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and node.func.attr == method
+        and isinstance(node.func.value, ast.Name)
+        and node.func.value.id == "Audience"
+    )
+
+
+def _reads_an_audience(source: str) -> bool:
+    return any(_is_audience_call(node, "of") for node in ast.walk(ast.parse(source)))
+
+
+def _names_one_user_of_anothers_subject(source: str) -> bool:
+    """Whether `Audience.of_user` is called anywhere but as the audience of a call that names
+    one of the user's own subjects."""
+    tree = ast.parse(source)
+    own: set[int] = set()
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        subjects = {
+            arg.attr
+            for arg in node.args
+            if isinstance(arg, ast.Attribute)
+            and isinstance(arg.value, ast.Name)
+            and arg.value.id == "About"
+        }
+        if subjects and subjects <= _OWN_SUBJECTS:
+            own.update(id(arg) for arg in node.args if _is_audience_call(arg, "of_user"))
+    return any(
+        _is_audience_call(node, "of_user") and id(node) not in own for node in ast.walk(tree)
+    )
+
+
+def test_an_audience_is_read_from_rows_only_where_the_statement_is_declared() -> None:
+    reading = {name for name, source in _source_modules() if _reads_an_audience(source)}
+
+    assert reading == set(READS_AN_AUDIENCE), sorted(reading ^ set(READS_AN_AUDIENCE))
+    for name, reason in READS_AN_AUDIENCE.items():
+        assert len(reason.split()) >= 4, f"{name} reads an audience without a reason"
+
+
+def test_one_user_is_named_beside_anothers_subject_only_with_a_reason() -> None:
+    naming = {
+        name
+        for name, source in _source_modules()
+        if name != "kernel.audience" and _names_one_user_of_anothers_subject(source)
+    }
+
+    assert naming == set(NAMES_ONE_USER), sorted(naming ^ set(NAMES_ONE_USER))
+    for name, reason in NAMES_ONE_USER.items():
+        assert len(reason.split()) >= 4, f"{name} names one user without a reason"
+
+
+def test_the_walk_tells_a_users_own_subject_from_anothers() -> None:
+    assert _reads_an_audience("told = Audience.of(rows).widened_to_admins()")
+    assert not _reads_an_audience("told = Audience.of_user(user_id)")
+    own = "async with telling(db, Audience.of_user(viewer.id), About.MINE) as c: pass"
+    assert not _names_one_user_of_anothers_subject(own)
+    for other in (
+        "announce(Audience.of_user(user_id), About.LIBRARY)",
+        "told = told | Audience.of_user(actor.id)",
+        "announce(Audience.of_user(a) | Audience.of_user(b), About.MINE)",
+    ):
+        assert _names_one_user_of_anothers_subject(other), other
+
+
+def test_no_kept_answer_beside_a_viewer_is_under_the_server_wide_mark() -> None:
+    """An answer kept for one user under a mark every write moves is read again after a change
+    that user may not be shown, and the reading is what tells them."""
+    reading = {
+        name
+        for name, source in _source_modules()
+        if name != "kernel.changes"
+        and _MARKS.search(" ".join(_imported_from_changes(source)))
+        and re.search(r"\bViewer\b", source)
+    }
+
+    assert reading == set(SERVER_WIDE_BESIDE_A_VIEWER), sorted(
+        reading ^ set(SERVER_WIDE_BESIDE_A_VIEWER)
+    )
+    for name, reason in SERVER_WIDE_BESIDE_A_VIEWER.items():
+        assert len(reason.split()) >= 4, f"{name} is excused without a reason"

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { Badge, Fold, Select } from '$lib/components/common';
+	import { Badge, FirstFew, Select, ShowMore } from '$lib/components/common';
 	import LabelledRow from '$lib/components/common/LabelledRow.svelte';
 	import SettingGroup from './SettingGroup.svelte';
 	import { toasts } from '$lib/shell/toasts.svelte';
@@ -49,6 +49,12 @@
 	const byName = $derived(
 		[...tunnels.sites].sort((first, second) => first.name.localeCompare(second.name))
 	);
+	const steps = new FirstFew(() => byName.length);
+	/* With no tunnel every Site can only follow the default, unless one still names a deleted
+	   tunnel: then its row is how it is put right. */
+	const choosable = $derived(
+		tunnels.items.length > 0 || byName.some((site) => tunnels.isOrphaned(site.key))
+	);
 </script>
 
 <!-- Rows in the pane's own column, not a hand-drawn list. -->
@@ -70,33 +76,32 @@
 		/>
 	</LabelledRow>
 
-	{#if byName.length > 0}
-		<!-- The same fold as the supported Sites under it: one shape for one kind of thing. -->
-		<Fold summary={COPY.perSite(byName.length)}>
-			{#each byName as site (site.key)}
-				{#snippet named()}
-					<span class="name">
-						{site.name}
-						<!-- Three states, not two. -->
-						{#if tunnels.isOrphaned(site.key)}
-							<Badge state="blocked" label={COPY.itsDeleted} />
-						{:else if tunnels.tunnelFor(site.key)?.up}
-							<Badge state="done" label={COPY.using(tunnels.tunnelFor(site.key)?.name ?? '')} />
-						{:else if tunnels.tunnelFor(site.key)}
-							<Badge state="blocked" label={COPY.down(tunnels.tunnelFor(site.key)?.name ?? '')} />
-						{/if}
-					</span>
-				{/snippet}
-				<LabelledRow name={named}>
-					<Select
-						value={tunnels.siteRoutes[site.key] ?? FOLLOWS_DEFAULT}
-						options={choicesFor(site.key)}
-						label={COPY.connectionFor(site.name)}
-						onValueChange={(chosen: string) => void setSite(site.key, chosen)}
-					/>
-				</LabelledRow>
-			{/each}
-		</Fold>
+	{#if choosable}
+		<!-- A first few Sites, as the supported Sites under it: one shape for one kind of thing. -->
+		{#each steps.of(byName) as site (site.key)}
+			{#snippet named()}
+				<span class="name">
+					{site.name}
+					<!-- Three states, not two. -->
+					{#if tunnels.isOrphaned(site.key)}
+						<Badge state="blocked" label={COPY.itsDeleted} />
+					{:else if tunnels.tunnelFor(site.key)?.up}
+						<Badge state="done" label={COPY.using(tunnels.tunnelFor(site.key)?.name ?? '')} />
+					{:else if tunnels.tunnelFor(site.key)}
+						<Badge state="blocked" label={COPY.down(tunnels.tunnelFor(site.key)?.name ?? '')} />
+					{/if}
+				</span>
+			{/snippet}
+			<LabelledRow name={named}>
+				<Select
+					value={tunnels.siteRoutes[site.key] ?? FOLLOWS_DEFAULT}
+					options={choicesFor(site.key)}
+					label={COPY.connectionFor(site.name)}
+					onValueChange={(chosen: string) => void setSite(site.key, chosen)}
+				/>
+			</LabelledRow>
+		{/each}
+		<ShowMore of={steps} noun={COPY.noun} />
 	{/if}
 </SettingGroup>
 

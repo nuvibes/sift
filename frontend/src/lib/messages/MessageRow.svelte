@@ -1,0 +1,175 @@
+<script lang="ts">
+	/*
+	 * On the DESIGN GALLERY inside the envelope's panel, in every state.
+	 *
+	 * One message: its kind's glyph, the sentence, how long ago, and a dot while it is unread. The
+	 * whole row is ONE way to its thing, so the names in the sentence are drawn in weight, not as
+	 * links of their own inside it; Remove and a kind's answers sit beside it, never inside it.
+	 */
+	import Icon from '$lib/components/Icon.svelte';
+	import { Button, Tooltip } from '$lib/components/common';
+	import { hrefOfPiece } from '$lib/components/common/history';
+	import { exactly, sayAgo } from '$lib/shell/when';
+	import type { Message } from './inbox.svelte';
+	import { MESSAGES, iconOfKind } from './messages-words';
+
+	interface Props {
+		message: Message;
+		/** Unix seconds the times are said against. */
+		now: number;
+		onpress: (message: Message) => void;
+		onremove: (message: Message) => void;
+		onanswer: (message: Message, action: string) => void;
+	}
+
+	let { message, now, onpress, onremove, onanswer }: Props = $props();
+
+	/* The first thing the sentence names that has a page: where the row goes. */
+	const href = $derived(
+		message.pieces.map(hrefOfPiece).find((one): one is string => one !== null) ?? null
+	);
+	const pieces = $derived(
+		message.pieces.length > 0 ? message.pieces : [{ text: message.what, kind: null, href: null }]
+	);
+
+	/** A name in the sentence: drawn in weight, as the row itself is the way to it. */
+	const isNamed = (piece: { kind: string | null; href: string | null }) =>
+		piece.kind !== null || piece.href !== null;
+</script>
+
+{#snippet body()}
+	<span class="glyph" aria-hidden="true"><Icon name={iconOfKind(message.kind)} size={20} /></span>
+	<span class="words">
+		<span class="sentence">
+			{#each pieces as piece, n (n)}<span class:named={isNamed(piece)}>{piece.text}</span>{/each}
+		</span>
+		<!-- How long ago, and the whole moment on the hover (`$lib/shell/when`). -->
+		<Tooltip label={exactly(message.at)} placement="bottom">
+			<time class="when" datetime={new Date(message.at * 1000).toISOString()}>
+				{sayAgo(message.at, now)}
+			</time>
+		</Tooltip>
+	</span>
+	{#if !message.read}
+		<span class="dot" aria-hidden="true"></span>
+		<span class="unseen">{MESSAGES.unread}</span>
+	{/if}
+{/snippet}
+
+<li class="message" class:unread={!message.read} data-kind={message.kind}>
+	{#if href}
+		<a class="open" {href} onclick={() => onpress(message)}>{@render body()}</a>
+	{:else}
+		<!-- A kind with nothing to open: read by Mark all as read, or removed. -->
+		<div class="open">{@render body()}</div>
+	{/if}
+	<span class="after">
+		{#each message.actions as action (action.id)}
+			<Button tone="secondary" size="small" onclick={() => onanswer(message, action.id)}>
+				{action.label}
+			</Button>
+		{/each}
+		<Tooltip label={MESSAGES.remove}>
+			<Button
+				tone="ghost"
+				size="small"
+				icon="close"
+				aria-label={MESSAGES.remove}
+				onclick={() => onremove(message)}
+			/>
+		</Tooltip>
+	</span>
+</li>
+
+<style>
+	.message {
+		display: flex;
+		align-items: center;
+		gap: var(--space-1);
+		border-radius: var(--radius-md);
+		transition: background-color var(--dur-instant) var(--ease);
+	}
+
+	.message:hover,
+	.message:focus-within {
+		background-color: var(--sift-surface-3);
+	}
+
+	/* The row's way in: everything but its answers, a target as tall as a finger needs. */
+	.open {
+		flex: 1;
+		min-inline-size: 0;
+		display: flex;
+		align-items: flex-start;
+		gap: var(--space-3);
+		min-block-size: var(--touch-target);
+		padding: var(--space-2);
+		color: inherit;
+		text-decoration: none;
+	}
+
+	.open:focus-visible {
+		outline: var(--focus-outline);
+		outline-offset: calc(var(--focus-width) * -1);
+	}
+
+	.glyph {
+		flex: none;
+		display: grid;
+		place-items: center;
+		inline-size: var(--control-height-sm);
+		block-size: var(--control-height-sm);
+		border-radius: var(--radius-full);
+		background: var(--sift-surface-3);
+		color: var(--sift-ink-2);
+	}
+
+	.words {
+		flex: 1;
+		min-inline-size: 0;
+		display: grid;
+	}
+
+	.sentence {
+		color: var(--sift-ink-2);
+		overflow-wrap: anywhere;
+	}
+
+	.named {
+		font-weight: 600;
+		color: var(--sift-ink);
+	}
+
+	/* Unread twice over: the sentence in the ink's full weight, and the dot. */
+	.unread .sentence {
+		color: var(--sift-ink);
+		font-weight: 600;
+	}
+
+	.unread .named {
+		font-weight: 700;
+	}
+
+	.when {
+		font: var(--text-label);
+		color: var(--sift-ink-3);
+		font-variant-numeric: tabular-nums;
+	}
+
+	.dot {
+		flex: none;
+		align-self: center;
+		inline-size: var(--space-2);
+		block-size: var(--space-2);
+		border-radius: var(--radius-full);
+		background: var(--sift-accent);
+	}
+
+	.after {
+		flex: none;
+		display: flex;
+		align-items: center;
+		gap: var(--space-1);
+		padding-inline-end: var(--space-1);
+	}
+</style>

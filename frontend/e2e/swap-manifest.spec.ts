@@ -253,13 +253,13 @@ test('a thousand picked files fold to a few chips, and more are shown a step at 
 
 	const drawer = page.getByRole('complementary', { name: 'Swap' });
 	const chips = drawer.getByRole('button', { name: /^Remove clip-/ });
-	await expect(chips).toHaveCount(12);
-	await expect(drawer.getByText('12 of 1,000')).toBeVisible();
+	await expect(chips).toHaveCount(5);
+	await expect(drawer.getByText('5 of 1,000')).toBeVisible();
 	// The way to start it is in reach without scrolling past a thousand chips.
 	await expect(drawer.getByRole('tablist', { name: 'Send or receive' })).toBeInViewport();
 
-	await drawer.getByRole('button', { name: 'Show 48 more' }).click();
-	await expect(chips).toHaveCount(60);
-	await drawer.getByRole('button', { name: 'Show less' }).click();
-	await expect(chips).toHaveCount(12);
+	await drawer.getByRole('button', { name: 'Show 5 more' }).click();
+	await expect(chips).toHaveCount(10);
+	await drawer.getByRole('button', { name: 'Show fewer' }).click();
+	await expect(chips).toHaveCount(5);
 });

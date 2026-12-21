@@ -206,7 +206,7 @@ async def test_a_question_is_counted_once_while_nothing_is_announced(
     actors: Actors, world: World, temp_db: Database, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     mark = ["first"]
-    monkeypatch.setattr(read_file_counts, "current_mark", lambda: mark[0])
+    monkeypatch.setattr(read_file_counts, "mark_for", lambda *_, **__: mark[0])
     heard = _Heard(temp_db.path)
     try:
         reads = FileReads(cast(Any, heard), cast(Any, None))
@@ -304,7 +304,7 @@ async def test_the_oldest_kept_total_goes_when_the_keep_is_full(
 ) -> None:
     """Totals are kept for the most recent questions only: past the keep, the oldest is counted
     afresh when its next page is asked."""
-    monkeypatch.setattr(read_file_counts, "current_mark", lambda: "still")
+    monkeypatch.setattr(read_file_counts, "mark_for", lambda *_, **__: "still")
     monkeypatch.setattr(read_file_counts, "_TOTALS_KEPT", 1)
     heard = _Heard(temp_db.path)
     try:

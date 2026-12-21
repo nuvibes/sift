@@ -35,7 +35,7 @@ async def database(temp_db: Database) -> Database:
 
 def test_every_act_is_a_verb_the_ledger_knows() -> None:
     assert say.MACHINE_ACTS <= VERBS
-    assert len(ACTS) == 9
+    assert len(ACTS) == 10
 
 
 @pytest.mark.parametrize(

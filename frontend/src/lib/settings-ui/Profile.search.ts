@@ -80,8 +80,8 @@ export const DEVICES = {
 	here: 'This device',
 	/** Said of a device that signed in from outside your network, as the rest of Profile says it. */
 	outside: 'From outside your network.',
-	/** Under this device and the five used last: the rest, one press away. */
-	all: (count: number) => `Show all ${count.toLocaleString()} devices`
+	/** What the list under Show N more counts. */
+	noun: 'devices'
 };
 
 /* A guest whose admin keeps one sign-in for several people. */

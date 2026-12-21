@@ -51,7 +51,7 @@
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import type { components } from '$lib/api/schema';
 	import EntityDropZone from '$lib/components/entity/EntityDropZone.svelte';
-	import { picturesSized, sizeOf } from '$lib/entity/entity-counts';
+	import { setCountSaid } from '$lib/entity/photo-set-count';
 
 	type PhotoSet = Pick<
 		components['schemas']['PhotoSetSummary'],
@@ -69,7 +69,8 @@
 		| 'favorite'
 		| 'rating'
 		| 'o_count'
-	>;
+	> &
+		Partial<Pick<components['schemas']['PhotoSetSummary'], 'filling' | 'size_bytes'>>;
 
 	const setId = $derived(page.params.id ?? '');
 	/* History has no wall behind it, so it is kept out of `tabsFor`. */
@@ -380,7 +381,7 @@
 			coverAtMs={shot.cover_at_ms}
 			coverFrame={shot.cover_frame}
 			art={shot.art}
-			counts={picturesSized(shot.item_count, sizeOf(shot))}
+			counts={setCountSaid(shot)}
 			oCount={shot.o_count}
 			favorite={shot.favorite}
 			rating={shot.rating}

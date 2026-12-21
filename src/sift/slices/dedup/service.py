@@ -100,6 +100,10 @@ class RemovalRefused(DedupError):
     """
 
 
+class HeldOpen(RemovalRefused):
+    """The disk kept the file because another program has it open."""
+
+
 class Remover(Protocol):
     """The removal seam, as this slice needs it, refusing with this module's exceptions.
 

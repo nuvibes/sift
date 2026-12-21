@@ -62,6 +62,15 @@ export function leftSaid(left: readonly Left[]): string[] {
 	return out;
 }
 
+/** " \u2014 adding 6,000 pictures to it": where the press left pictures to be put in behind it. */
+function fillingSaid(created: Pressed['created']): string[] {
+	const filling = created.filter((one) => one.filling);
+	if (filling.length === 0) return [];
+	const pictures = filling.reduce((sum, one) => sum + one.pictures, 0);
+	const said = pictures === 1 ? '1 picture' : `${counted(pictures)} pictures`;
+	return [` \u2014 adding ${said} to ${created.length === 1 ? 'it' : 'them'}`];
+}
+
 /** Sentences as one toast: a lone sentence takes no full stop, several take one each. */
 function inSentences(sentences: readonly Words[]): Words {
 	if (sentences.length === 1) return sentences[0];
@@ -77,7 +86,7 @@ export function tellCreated(pressed: Pressed, onundone: () => void): void {
 	}
 	const receipt = pressed.receipt;
 	const made = pressed.created;
-	toasts.show(inSentences([['Created ', ...setsSaid(made)], ...left]), {
+	toasts.show(inSentences([['Created ', ...setsSaid(made), ...fillingSaid(made)], ...left]), {
 		tone: left.length ? 'info' : 'success',
 		action: { label: 'Undo', run: () => void undo(receipt, made.length, onundone) }
 	});

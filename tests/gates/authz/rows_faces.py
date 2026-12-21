@@ -119,6 +119,24 @@ ROWS: dict[tuple[str, str], Case] = {
     ("DELETE", "/api/faces/packs/{pack_id}"): Case(
         Policy.ADMIN, params={"pack_id": "no-such-pack"}, answers_anyway=404
     ),
+    ("GET", "/api/faces/subscriptions"): Case(Policy.ADMIN),
+    ("POST", "/api/faces/subscriptions"): Case(
+        Policy.ADMIN,
+        body={"name": "Sample set", "address": "https://faces.example/set.zip"},
+        answers_anyway=409,
+    ),
+    ("PATCH", "/api/faces/subscriptions/{subscription_id}"): Case(
+        Policy.ADMIN,
+        params={"subscription_id": "no-such-subscription"},
+        body={"paused": True},
+        answers_anyway=404,
+    ),
+    ("POST", "/api/faces/subscriptions/{subscription_id}/check"): Case(
+        Policy.ADMIN, params={"subscription_id": "no-such-subscription"}, answers_anyway=404
+    ),
+    ("DELETE", "/api/faces/subscriptions/{subscription_id}"): Case(
+        Policy.ADMIN, params={"subscription_id": "no-such-subscription"}, answers_anyway=404
+    ),
     ("GET", "/api/faces/fingerprints/offers"): Case(Policy.ADMIN),
     ("GET", "/api/faces/fingerprints/waiting"): Case(Policy.ADMIN),
     ("DELETE", "/api/faces/fingerprints/waiting/{entry_id}"): Case(

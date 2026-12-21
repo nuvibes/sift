@@ -25,9 +25,9 @@ from sift.kernel.access import (
     by_sift,
 )
 from sift.kernel.access.catalog import by_user as made_by_user
-from sift.kernel.audience import EVERY_ADMIN, Audience
+from sift.kernel.audience import Audience
 from sift.kernel.cache_stamp import bump_cache_stamp
-from sift.kernel.changes import About, announce, telling
+from sift.kernel.changes import About, announce, telling, whoever_sees
 from sift.kernel.content import MAX_RATING, MIN_RATING
 from sift.kernel.content.entity_state import OpinionSubject, opinion_before
 from sift.kernel.content.user_state import OpinionKind, record_opinion
@@ -527,7 +527,7 @@ class PeopleBase:
     ) -> bool:
         """One cover write and its event, in one transaction. The body both of the two above share."""
         asset_id, at_ms, upload_id, frame = chosen
-        async with telling(self._db, EVERY_ADMIN, About.LIBRARY) as connection:
+        async with telling(self._db, whoever_sees(kind, entity_id), About.LIBRARY) as connection:
             was = list(await connection.execute_fetchall(reading, (entity_id,)))
             if not was:
                 return False
@@ -555,9 +555,12 @@ class PeopleBase:
             )
         return True
 
-    async def _write_shared(self, sql: str, params: tuple[object, ...]) -> list[Row]:
-        """One write to something the whole library shares, and the screens drawing it told."""
-        async with telling(self._db, EVERY_ADMIN, About.LIBRARY) as connection:
+    async def _write_shared(
+        self, sql: str, params: tuple[object, ...], *, kind: str, of: str
+    ) -> list[Row]:
+        """One write to the thing `of` (a person, a Site, a username), which the whole library
+        shares, and the screens of whoever is shown it told."""
+        async with telling(self._db, whoever_sees(kind, of), About.LIBRARY) as connection:
             return list(await connection.execute_fetchall(sql, params))
 
     async def _write_mine(

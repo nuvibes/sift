@@ -12,6 +12,7 @@ import {
 	downloadChanges,
 	jobChanges,
 	libraryChanges,
+	messageChanges,
 	mine,
 	sameMusicChanges,
 	screenChanges,
@@ -93,6 +94,7 @@ const HANDLED: Record<LiveState['about'][number], (state: LiveState) => void> = 
 	mine: () => mine.changed(),
 	screens: () => screenChanges.changed(),
 	same_music: () => sameMusicChanges.changed(),
+	messages: () => messageChanges.changed(),
 
 	/* Rows, not a question; past what a message carries, re-read rather than apply half. */
 	opinions: (state) => {
@@ -151,6 +153,7 @@ export class LiveFeed {
 			settingChanges.changed();
 			mine.changed();
 			screenChanges.changed();
+			messageChanges.changed();
 		});
 	}
 

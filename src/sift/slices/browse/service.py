@@ -34,7 +34,7 @@ from sift.kernel.access.repository.asset_facets import SEARCHED_NAMES, folders_n
 from sift.kernel.access.repository.read_files import WordMatches, things_of, words_of
 from sift.kernel.access.repository.read_one_file import FileRecord
 from sift.kernel.audience import Audience
-from sift.kernel.changes import About, announce, current_mark, telling, who_may_see_a_file
+from sift.kernel.changes import About, announce, mark_for, telling, who_may_see_these_files
 from sift.kernel.content import (
     MAX_NAME_LENGTH,
     Asset,
@@ -203,7 +203,8 @@ class BrowseService:
             return await self._access.word_matches(viewer, asset_filter)
 
         key = None if stands_on[2] is None else (words, things, viewer.cache_stamp, stands_on)
-        return await self._kept_for(viewer).words.get(key, current_mark(), matched)
+        mark = mark_for(viewer.id, admin=viewer.is_admin)
+        return await self._kept_for(viewer).words.get(key, mark, matched)
 
     async def facets(
         self,
@@ -249,7 +250,8 @@ class BrowseService:
                 words=await self._words(viewer, asset_filter),
             )
 
-        return await self._kept_for(viewer).facets.get(key, current_mark(), count)
+        mark = mark_for(viewer.id, admin=viewer.is_admin)
+        return await self._kept_for(viewer).facets.get(key, mark, count)
 
     async def facet_columns(
         self,
@@ -262,7 +264,7 @@ class BrowseService:
     ) -> dict[str, list[FacetCount]]:
         """`facets` of several dimensions, each kept as that one's own: the first not kept reads
         it and every one after it in one go (`facet_columns`)."""
-        mark = current_mark()
+        mark = mark_for(viewer.id, admin=viewer.is_admin)
         read: dict[str, list[FacetCount]] = {}
         answered: dict[str, list[FacetCount]] = {}
         wanted = list(dict.fromkeys(facets))
@@ -567,7 +569,7 @@ class BrowseService:
                 subject=Subject(kind="asset", id=asset_id),
                 payload=json.dumps({"fields": list(changed)}),
             )
-            announce(await who_may_see_a_file(connection), About.LIBRARY)
+            announce(await who_may_see_these_files(connection, [asset_id]), About.LIBRARY)
 
     async def links_of(self, asset_id: str) -> list[str]:
         """A file's links, for the detail view; the caller has resolved the asset, scoped."""

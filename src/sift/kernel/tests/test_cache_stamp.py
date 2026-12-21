@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from sift.kernel.access.stamps import bump_stamps_for_object, users_that_may_gain
+from sift.kernel.access.stamps import bump_stamps_for_object
 from sift.kernel.cache_stamp import bump_cache_stamp, bump_every_cache_stamp
 from sift.kernel.db import Database
 
@@ -216,42 +216,3 @@ def test_every_logical_object_has_a_statement_that_bumps_for_it() -> None:
     from sift.kernel.access.viewer import LOGICAL_TYPES
 
     assert set(_BUMP_FOR_OBJECT) == {str(kind) for kind in LOGICAL_TYPES}
-
-
-# --- who a file arriving could become visible to
-#
-# The grants table read the other way round. Admins are settled when a message is sent, since who
-# is an admin moves.
-
-
-async def test_a_user_holding_a_share_could_gain_a_file(database: Database) -> None:
-    async with database.write() as connection:
-        await connection.execute(_GRANT_WITH_EFFECT, ("tag", "t1", "guest", "share"))
-
-        assert (await users_that_may_gain(connection)).users == frozenset({"guest"})
-
-
-async def test_a_user_that_is_only_restricted_could_not(database: Database) -> None:
-    """A restrict is never why a new file becomes visible."""
-    async with database.write() as connection:
-        await connection.execute(_GRANT_WITH_EFFECT, ("tag", "t1", "guest", "restrict"))
-
-        assert (await users_that_may_gain(connection)).users == frozenset()
-
-
-async def test_a_user_reached_twice_is_named_once(database: Database) -> None:
-    """A user reached twice is named once: the audience is a set of users."""
-    async with database.write() as connection:
-        await connection.execute(_GRANT_WITH_EFFECT, ("tag", "t1", "guest", "share"))
-        await connection.execute(_GRANT_WITH_EFFECT, ("person", "p1", "guest", "share"))
-
-        assert (await users_that_may_gain(connection)).users == frozenset({"guest"})
-
-
-async def test_an_install_with_nothing_shared_names_nobody(database: Database) -> None:
-    """Nothing shared names nobody, cheaply, beside hashing every byte of the file."""
-    async with database.write() as connection:
-        gained = await users_that_may_gain(connection)
-
-        assert gained.users == frozenset()
-        assert not gained.every_admin, "admins are a reach settled when a message is sent"

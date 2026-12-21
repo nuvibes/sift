@@ -85,8 +85,8 @@ export const COPY = {
 		deleted: 'The tunnel this used has been deleted',
 		defaultLabel: 'Default for every Site',
 		defaultHelp: "What a Site uses when you haven't chosen for it.",
-		perSite: (count: number) =>
-			`Choose a tunnel for each of ${count.toLocaleString()} ${count === 1 ? 'Site' : 'Sites'}`,
+		/** What Show N more counts under the Sites. */
+		noun: 'Sites',
 		itsDeleted: 'Its tunnel has been deleted',
 		using: (tunnel: string) => `Using ${tunnel}`,
 		down: (tunnel: string) => `${tunnel} isn't connected`,

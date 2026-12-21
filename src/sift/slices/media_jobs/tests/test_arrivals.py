@@ -4,22 +4,25 @@ while only the arriving files run, the time left is theirs."""
 
 from __future__ import annotations
 
-import time
 from dataclasses import dataclass, field
 
 import pytest
 
 from sift.kernel.db import Database
-from sift.kernel.jobs import register_handler
+from sift.kernel.jobs import ledger as ledger_module
+from sift.kernel.jobs import ledger_estimates, ledger_run, register_handler
 from sift.kernel.jobs.families import Family
 from sift.kernel.jobs.holding import Holding, Pause
 from sift.kernel.jobs.ledger import Ledger
 from sift.kernel.jobs.queue_rows import LiveWork
 from sift.kernel.jobs.switchboard import Switchboard
+from sift.kernel.jobs.time_left import RATIO, Steady
+from sift.slices.media_jobs import activity_families, pooled
 from sift.slices.media_jobs.activity_families import _families
 from sift.slices.media_jobs.pooled import FIRST_FILES
 from sift.slices.media_jobs.presses import Presses
 from sift.slices.media_jobs.router import FamilyOfWork, KindOfWork
+from sift.slices.media_jobs.tests.replay import Clock
 
 pytestmark = pytest.mark.integration
 
@@ -27,6 +30,22 @@ pytestmark = pytest.mark.integration
 POLLS = ((17, 2729, 30, 0), (33, 2727, 40, 2), (71, 2727, 24, 33))
 FINISHED = 136
 STANDING = 2691
+#: The modules whose clock prices a row.
+TIMED = (ledger_module, ledger_estimates, ledger_run, pooled, activity_families)
+
+
+@pytest.fixture(autouse=True)
+def clock(monkeypatch: pytest.MonkeyPatch) -> Clock:
+    """One clock for every module that prices a row, at the turn of a minute: a rate is kept by
+    the minute, so a figure read on the wall clock moves with the second it is read in."""
+    stand_in = Clock()
+    stand_in.now = 20.0
+    assert stand_in.monotonic() % 60 == 0
+    for module in TIMED:
+        monkeypatch.setattr(module, "time", stand_in)
+    monkeypatch.setattr(pooled, "_STEADY", Steady())
+    pooled.LAST_RAN.clear()
+    return stand_in
 
 
 async def _kept(_pause: Pause) -> None:
@@ -64,12 +83,12 @@ async def _ledger(temp_db: Database) -> Ledger:
     return book
 
 
-def _running_for(book: Ledger, seconds: float, files: int) -> None:
+def _running_for(book: Ledger, clock: Clock, seconds: float, files: int) -> None:
     book._open.clear()
     book.started("facing")
     run = book.open_run(Family.IDENTIFY)
     assert run is not None
-    run.began = time.monotonic() - seconds
+    run.began = clock.monotonic() - seconds
     for _ in range(files):
         book.finished("facing", duration_ms=12_000.0, ok=True, media_type="video")
 
@@ -84,12 +103,14 @@ async def _identify(book: Ledger, waiting: int, outstanding: int, **asked: objec
     return families["identify"]
 
 
-async def test_while_only_arriving_files_run_the_time_left_is_theirs(temp_db: Database) -> None:
+async def test_while_only_arriving_files_run_the_time_left_is_theirs(
+    temp_db: Database, clock: Clock
+) -> None:
     register_handler("facing", _nothing, name="Facing", family=Family.IDENTIFY, by_itself=True)
     book = await _ledger(temp_db)
 
     for seconds, waiting, outstanding, finished in POLLS:
-        _running_for(book, seconds, finished)
+        _running_for(book, clock, seconds, finished)
         arriving = waiting - STANDING
         row = await _identify(
             book,
@@ -103,25 +124,32 @@ async def test_while_only_arriving_files_run_the_time_left_is_theirs(temp_db: Da
         assert row.for_task == "2,691 more wait for their task."
         assert row.waiting == waiting
 
-    # With a pool and no rate of its own measured yet, the row says so rather than guess.
+    # With a pool and no rate of its own measured yet, the row says so rather than guess. The
+    # files finished above are a rate too, so the pool starts from none.
+    book.throughput(Family.IDENTIFY).clear()
     before = await _identify(book, 2727, 24, pool=_Pool())
     assert (before.quick_seconds, before.time_unknown) == (None, FIRST_FILES)
-    # Thirty files in five minutes of work due: the whole backlog at that rate is hours.
-    clock = time.monotonic()
-    for _tick in range(20):
-        book.throughput(Family.IDENTIFY).busy(clock, 15.0)
-    book.throughput(Family.IDENTIFY).done(clock, 30)
+    # Thirty files in five minutes of work due, fed as the pool feeds it: a tick of fifteen busy
+    # seconds every fifteen seconds, three files of ten worker seconds each on every other one.
+    # The pass alone keeps the one worker busy at 0.1 tasks a second, so its 2,727 files take
+    # 27,270 seconds, and the row says the pass's own swing either side of that.
+    for tick in range(1, 21):
+        clock.now += 15.0
+        book.throughput(Family.IDENTIFY).busy(clock.monotonic(), 15.0)
+        if tick % 2 == 0:
+            book.throughput(Family.IDENTIFY).done(clock.monotonic(), 3, worked=30.0, tasks=3)
     priced = await _identify(book, 2727, 24, pool=_Pool(), states={"facing": {"running": 1}})
-    assert priced.quick_seconds is not None and priced.quick_seconds > 3600
+    whole = 27_270
+    assert (priced.quick_seconds, priced.slow_seconds) == (int(whole / RATIO), int(whole * RATIO))
     assert priced.for_task is None
 
 
 async def test_with_no_arriving_file_left_to_price_the_time_says_what_waits(
-    temp_db: Database,
+    temp_db: Database, clock: Clock
 ) -> None:
     register_handler("facing", _nothing, name="Facing", family=Family.IDENTIFY, by_itself=True)
     book = await _ledger(temp_db)
-    _running_for(book, 71, 33)
+    _running_for(book, clock, 71, 33)
 
     row = await _identify(book, STANDING, 1, standing={"facing": STANDING}, arriving={})
 

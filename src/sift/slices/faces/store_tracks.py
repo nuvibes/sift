@@ -9,8 +9,7 @@ import json
 from collections.abc import Sequence
 from typing import Any
 
-from sift.kernel.audience import EVERY_ADMIN
-from sift.kernel.changes import About, announce
+from sift.kernel.changes import About, announce, who_may_see_this_thing
 from sift.kernel.db import Connection, in_clause, point_read
 from sift.kernel.ledger import Actor, record_event
 from sift.kernel.paging import MAX_PAGE_SIZE
@@ -562,7 +561,8 @@ class TracksStore(PicturesStore):
                     payload=json.dumps({"cover": "none"}),
                 )
                 # The person's picture is drawn on every screen that lists them.
-                announce(EVERY_ADMIN, About.LIBRARY)
+                shown = await who_may_see_this_thing(connection, "person", person_id)
+                announce(shown, About.LIBRARY)
         return bool(rows)
 
     async def unattributed(self, recognizer: str) -> list[tuple[str, str, Vector]]:

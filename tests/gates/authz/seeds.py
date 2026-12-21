@@ -44,6 +44,9 @@ A_FACE = "01HX0000000000000000000016"
 A_GUEST_USER = "01HX0000000000000000000090"
 A_DELETABLE_GUEST_USER = "01HX0000000000000000000091"
 
+#: A group of guests, empty: the guest above is put in it and taken out by their own rows.
+A_GROUP = "01HX0000000000000000000098"
+
 #: The site has no usernames: one with some answers an admin 409, which reads as a refusal.
 A_PERSON = "01HX0000000000000000000010"
 

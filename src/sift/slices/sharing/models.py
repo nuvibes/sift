@@ -22,6 +22,13 @@ class GrantWrite(Wire):
     effect: Effect
 
 
+class GroupName(Wire):
+    """A group of guests, as a grant names the one that gives it."""
+
+    group_id: str
+    name: str
+
+
 class GrantResponse(Wire):
     """One grant as the panel draws it."""
 
@@ -29,6 +36,69 @@ class GrantResponse(Wire):
     username: str
     effect: Effect
     created_at: int
+    #: Made to the user themselves; false where only a group gives it.
+    direct: bool
+    #: Each group the user is in that gives it.
+    through: list[GroupName]
+
+
+class GroupResponse(Wire):
+    """One group of guests: how many are in it and how many things it was given."""
+
+    id: str
+    name: str
+    members: int
+    things: int
+
+
+class GroupMemberResponse(Wire):
+    user_id: str
+    username: str
+
+
+class GroupDetailResponse(Wire):
+    """One group with its guests, and what removing it would take from them."""
+
+    id: str
+    name: str
+    things: int
+    members: list[GroupMemberResponse]
+    #: How many guests would lose a shared thing, and how many things, were the group removed.
+    losing_guests: int
+    losing_things: int
+
+
+class GroupWrite(Wire):
+    name: str = Field(min_length=1, max_length=60)
+
+
+class GroupMembersWrite(Wire):
+    user_ids: list[str] = Field(min_length=1, max_length=200)
+
+
+class GroupGrantWrite(Wire):
+    """One share or restrict for a group, made or taken back."""
+
+    group_id: str = _UserId
+    object_type: ObjectType
+    object_id: str | None = _ObjectId
+    effect: Effect
+
+
+class GroupGrantResponse(Wire):
+    """One group a thing is shared with or kept from, and how many guests that is."""
+
+    group_id: str
+    name: str
+    effect: Effect
+    members: int
+
+
+class SharePanel(Wire):
+    """Everybody a thing is shared with or kept from: guests, and groups of them."""
+
+    grants: list[GrantResponse]
+    groups: list[GroupGrantResponse]
 
 
 class GrantSourceResponse(Wire):
@@ -94,6 +164,9 @@ class GrantedThingResponse(Wire):
     hidden_files: int
     hidden: bool
     restricted: bool
+    #: Made to the User themselves, and the groups that give it, by name.
+    direct: bool
+    through: list[str]
 
 
 class GrantedThings(Wire):

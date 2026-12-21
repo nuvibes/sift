@@ -126,33 +126,43 @@ describe('past swaps', () => {
 		expect(said()).toContain("Past swaps couldn't be loaded.");
 	});
 
-	it('shows the five newest, and the rest behind Show all with its count', async () => {
+	const receipts = () =>
+		[...host.querySelectorAll('button')].filter((one) => one.textContent?.trim() === 'Receipt');
+	const showMore = () =>
+		[...host.querySelectorAll('button')].find((one) =>
+			/^Show \d+ more$/.test(one.textContent?.trim() ?? '')
+		);
+
+	it('shows the five newest, then five more a press, saying how many the press adds', async () => {
 		read.mockResolvedValue({ swaps: Array.from({ length: 7 }, (_, n) => swap(n)), total: 7 });
 		await draw();
-		const receipts = () =>
-			[...host.querySelectorAll('button')].filter((one) => one.textContent?.trim() === 'Receipt');
 		expect(receipts()).toHaveLength(5);
-		const fold = host.querySelector('details summary');
-		expect(fold?.textContent?.trim()).toBe('Show all 7 swaps');
-		(fold as HTMLElement).click();
+		expect(showMore()?.textContent?.trim()).toBe('Show 2 more');
+		showMore()!.click();
 		await settle();
 		expect(receipts()).toHaveLength(7);
+		expect(said()).toContain('7 of 7 swaps');
 	});
 
-	it('draws no Show all where five or fewer have ended', async () => {
+	it('draws no Show more where five or fewer have ended', async () => {
 		read.mockResolvedValue({ swaps: Array.from({ length: 5 }, (_, n) => swap(n)), total: 5 });
 		await draw();
-		expect(host.querySelector('details')).toBeNull();
+		expect(showMore()).toBeUndefined();
 	});
 
-	it('pages through more than one page', async () => {
-		read.mockResolvedValue({ swaps: Array.from({ length: 25 }, (_, n) => swap(n)), total: 30 });
+	it('reads the next page from the server when a step reaches past the one held', async () => {
+		read.mockResolvedValueOnce({ swaps: Array.from({ length: 25 }, (_, n) => swap(n)), total: 30 });
+		read.mockResolvedValueOnce({
+			swaps: Array.from({ length: 5 }, (_, n) => swap(25 + n)),
+			total: 30
+		});
 		await draw();
-		const next = host.querySelector<HTMLButtonElement>('button[aria-label^="Next"]');
-		expect(next).not.toBeNull();
-		next?.click();
-		await settle();
+		for (let step = 0; step < 5; step += 1) {
+			showMore()!.click();
+			await settle();
+		}
 		expect(read).toHaveBeenLastCalledWith(25, 25);
+		expect(receipts()).toHaveLength(30);
 	});
 
 	it('reads the list once for a run of job bells, and once more when the run is over', async () => {

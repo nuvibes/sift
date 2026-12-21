@@ -7,7 +7,7 @@ Downloads takes a link you paste, downloads what it points to, and adds the file
 
 ![Downloads, with the paste box and an empty queue](../../../assets/screens/library-downloads.jpg)
 
-Sift downloads with yt-dlp and gallery-dl, two open-source downloaders that read each Site's pages. It finds who posted the file and adds it to their Username. To see every Site it can download from, click **Show all Sites**.
+Sift downloads with yt-dlp and gallery-dl, two open-source downloaders that read each Site's pages. It finds who posted the file and adds it to their Username. To see every Site it can download from, click **Open supported Sites**.
 
 ## Download a link
 

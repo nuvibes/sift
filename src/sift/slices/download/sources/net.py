@@ -187,7 +187,8 @@ async def feed_session(caller: str, url: str) -> AsyncIterator[aiohttp.ClientSes
     looked up here and held to public. With no proxy, exactly `guarded_session`."""
     route = await asyncio.to_thread(system_proxy_for, caller, url)
     if route is None:
-        async with guarded_session() as session:
+        # One of Sift's own feeds, never a site's: this machine's address, and no tunnel.
+        async with guarded_session(proxy=None) as session:
             yield session
         return
     await vet_url(url)

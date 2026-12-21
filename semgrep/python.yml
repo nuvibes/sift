@@ -430,6 +430,9 @@ rules:
         - src/sift/slices/player/router.py
         - src/sift/slices/player/service.py
         - src/sift/slices/player/transcode.py
+        # The last few diagnostics recordings, under Sift's own data directory: only names this
+        # feature wrote (a ULID and `.json`) are considered, and the oldest are dropped past ten.
+        - src/sift/slices/diagnosis/kept.py
         - "**/tests/**"
         - src/sift/testing/*
     patterns:

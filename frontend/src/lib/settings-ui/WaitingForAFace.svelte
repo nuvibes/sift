@@ -2,7 +2,14 @@
 	/* Settings > Faces: the people a facial fingerprints file or a folder brought whom no face
 	 * in the library matches yet. */
 	import { goto } from '$app/navigation';
-	import { Button, ConfirmDialog, Empty, Fold, NarrowBox, Pager } from '$lib/components/common';
+	import {
+		Button,
+		ConfirmDialog,
+		Empty,
+		FirstFew,
+		NarrowBox,
+		ShowMore
+	} from '$lib/components/common';
 	import { ApiError } from '$lib/api/client';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import { onRecord } from '$lib/shell/when';
@@ -35,28 +42,9 @@
 		const needle = lookingFor.trim().toLowerCase();
 		return needle ? held.filter((one) => one.name.toLowerCase().includes(needle)) : held;
 	});
-	/* A page of them on the pane, as the list of People Sift can recognize above pages its own:
-	   never a scroll inside the pane's scroll. */
-	const PAGE = 50;
-	let at = $state(0);
-	/** Where the last page of this many begins. */
-	const lastPage = (count: number) => Math.max(0, Math.ceil(count / PAGE) - 1) * PAGE;
-	/* A list that shrank under the page on screen shows its last page instead. */
-	const from = $derived(Math.min(at, lastPage(shown.length)));
-	const onPage = $derived(shown.slice(from, from + PAGE));
-	const pager = $derived({
-		offset: from,
-		shown: onPage.length,
-		total: shown.length,
-		noun: 'people',
-		one: 'person',
-		perPage: PAGE,
-		onfirst: () => (at = 0),
-		onprevious: () => (at = Math.max(0, from - PAGE)),
-		onnext: () => (at = Math.min(from + PAGE, lastPage(shown.length))),
-		onlast: () => (at = lastPage(shown.length)),
-		onjump: (position: number) => (at = Math.floor(Math.max(0, position - 1) / PAGE) * PAGE)
-	});
+	/* A first few on the pane, as the list of People Sift can recognize above: never a scroll
+	   inside the pane's scroll. */
+	const steps = new FirstFew(() => shown.length);
 	let busy = $state<string | null>(null);
 	let removing = $state<{ id: string; name: string } | null>(null);
 	let removeOpen = $state(false);
@@ -113,9 +101,6 @@
 <SettingGroup id="faces.waiting" heading={COPY.lists.waiting.name} help={COPY.lists.waiting.help}>
 	{#if held.length === 0}
 		<Empty scope="block">{COPY.waiting.none}</Empty>
-	{:else if held.length >= COPY.lists.foldAt}
-		<!-- A long list is folded with its count, so the pane opens short. -->
-		<Fold summary={COPY.lists.showAll(held.length)}>{@render list()}</Fold>
 	{:else}
 		{@render list()}
 	{/if}
@@ -123,13 +108,13 @@
 
 {#snippet list()}
 	<div class="stack">
-		<NarrowBox label={COPY.waiting.search} bind:value={lookingFor} oninput={() => (at = 0)} />
+		<NarrowBox label={COPY.waiting.search} bind:value={lookingFor} oninput={() => steps.fewer()} />
 		{#if shown.length === 0}
 			<Empty scope="block">{COPY.waiting.noMatch(lookingFor.trim())}</Empty>
 		{:else}
 			<p class="count">{COPY.waiting.count(shown.length)}</p>
 			<ul class="held">
-				{#each onPage as entry (entry.entry_id)}
+				{#each steps.of(shown) as entry (entry.entry_id)}
 					<li>
 						<span class="entry">
 							<span class="who">{entry.name}</span>
@@ -166,7 +151,7 @@
 					</li>
 				{/each}
 			</ul>
-			{#if shown.length > PAGE}<Pager {...pager} />{/if}
+			<ShowMore of={steps} noun={COPY.lists.noun} />
 		{/if}
 	</div>
 {/snippet}

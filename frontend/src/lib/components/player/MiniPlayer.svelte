@@ -9,7 +9,8 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { Button, Empty, KeyEcho, Withheld } from '$lib/components/common';
+	import { Button, Empty, Hint, KeyEcho, Withheld } from '$lib/components/common';
+	import { answerTheWindow, keepOnTop, offersWindow } from '$lib/player/popout-window';
 	import { muteEcho, type Echo } from '$lib/theater/echoes';
 	import Player from './Player.svelte';
 	import MiniBar from './MiniBar.svelte';
@@ -23,7 +24,8 @@
 	import type { PlaybackPlan } from '$lib/player/playback';
 	import StillView from './StillView.svelte';
 	import { toasts } from '$lib/shell/toasts.svelte';
-	import { handover, heldOf, mini, resized, shapedTo, type Grip } from '$lib/player/mini.svelte';
+	import { handover, heldOf, mini, shapedTo } from '$lib/player/mini.svelte';
+	import { panelDrag, within } from './mini-drag';
 	import {
 		canStepBack,
 		canStepForward,
@@ -49,6 +51,8 @@
 	import type { components } from '$lib/api/schema';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import { ACTS, keyOf } from '$lib/player/acts';
+
+	const KEEP_ON_TOP = 'Watch in a window of its own that stays above your other windows.';
 
 	/** What the panel is showing. Null the rest of the time, and then nothing is drawn. */
 	const asset = $derived(mini.asset);
@@ -82,19 +86,6 @@
 
 	/** How far the panel has got, so going back to full size lands where it left off. */
 	let playedTo = $state(0);
-
-	/** The window, as the thing the panel is kept inside, less whatever is drawn above the app. */
-	function within() {
-		/* The desktop shell's drag strip, where a panel could not be grabbed back. */
-		const chrome = Number.parseFloat(
-			getComputedStyle(document.documentElement).getPropertyValue('--window-chrome')
-		);
-		return {
-			width: window.innerWidth,
-			height: window.innerHeight,
-			top: Number.isFinite(chrome) ? chrome : 0
-		};
-	}
 
 	/* The same file open at full size: one of the two players goes, whichever arrived first. */
 	const openFullSize = $derived(
@@ -155,15 +146,6 @@
 		return () => window.removeEventListener('resize', onResize);
 	});
 
-	/* A drag in progress, its shape read once at the start so it never chases its own frame. */
-	let gesture: {
-		kind: 'move' | Grip;
-		x: number;
-		y: number;
-		place: typeof mini.place;
-		shape?: number;
-	} | null = null;
-
 	/** What is in the panel as width over height, or nothing where there is no single answer. */
 	function shapeOf(): number | undefined {
 		if (mini.wall) return undefined;
@@ -172,45 +154,7 @@
 		return size.width / size.height;
 	}
 
-	function begin(kind: 'move' | Grip, event: PointerEvent) {
-		if (event.button !== 0) return;
-		/* Never a press on a header button: the header captures the pointer, so the release would go
-		   to the header and the button's click would never happen. */
-		if ((event.target as HTMLElement | null)?.closest('button')) return;
-		gesture = {
-			kind,
-			x: event.clientX,
-			y: event.clientY,
-			place: { ...mini.place },
-			shape: kind === 'move' ? undefined : (mini.shape ?? shapeOf())
-		};
-		// So a fast drag that outruns the panel does not stop when it leaves it.
-		(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
-		event.preventDefault();
-	}
-
-	/** Where the panel would be, given how far the pointer has come since the gesture began. */
-	function reached(event: PointerEvent) {
-		const acrossBy = event.clientX - gesture!.x;
-		const downBy = event.clientY - gesture!.y;
-		const from = gesture!.place;
-		return gesture!.kind === 'move'
-			? { ...from, x: from.x + acrossBy, y: from.y + downBy }
-			: resized(from, gesture!.kind, acrossBy, downBy, gesture!.shape);
-	}
-
-	function drag(event: PointerEvent) {
-		if (!gesture) return;
-		// Stored only at the end: a synchronous write per pointer event would stall the drag.
-		mini.moveTo(reached(event), within());
-	}
-
-	function end(event: PointerEvent) {
-		if (!gesture) return;
-		mini.settle(reached(event), within());
-		gesture = null;
-		(event.currentTarget as HTMLElement).releasePointerCapture?.(event.pointerId);
-	}
+	const { begin, drag, end } = panelDrag(shapeOf);
 
 	/* Back to full size where the panel had got to, as a new entry so closing returns here. */
 	function expand(fill = false) {
@@ -225,6 +169,15 @@
 		if (fill) handover.fillsTheScreen(returning);
 		reopenAsset(returning, at > 0 ? at : undefined);
 	}
+
+	/* Into a window of its own above every other (the Sift app only), from where the panel had got. */
+	function popOut() {
+		if (!asset) return;
+		const paused = player?.isPaused() ?? false;
+		const at = showsPicture ? 0 : playedTo;
+		void keepOnTop({ asset: asset.id, at, paused, shape: shapeOf() ?? null });
+	}
+	onMount(answerTheWindow);
 
 	/*
 	 * A wall going back to full size: closing the panel hands the wall back, and the navigation puts
@@ -523,6 +476,17 @@
 						onclick={() => mini.toBar()}
 					/>
 				</Tooltip>
+			{/if}
+			{#if asset !== null && !mini.wall && !concealed && offersWindow()}
+				<Hint heading={ACTS.keepOnTop} sentence={KEEP_ON_TOP}>
+					<Button
+						tone="ghost"
+						size="small"
+						icon="keep"
+						aria-label={ACTS.keepOnTop}
+						onclick={popOut}
+					/>
+				</Hint>
 			{/if}
 			<Tooltip label={ACTS.close}>
 				<Button

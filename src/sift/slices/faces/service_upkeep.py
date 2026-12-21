@@ -5,6 +5,7 @@ deletes every face.
 
 from __future__ import annotations
 
+from collections.abc import Awaitable, Callable
 from typing import TYPE_CHECKING
 
 from sift.kernel.ledger import Actor
@@ -35,4 +36,10 @@ class UpkeepMixin(FaceServiceBase):
         unnamed = await self._store.forget_everything(
             actor=actor, touched=self._reindexer.touched_many, progress=progress
         )
+        for also in self._also_forgotten:
+            await also()
         log.info("faces.forgotten", files_renamed=unnamed)
+
+    def forgets_too(self, also: Callable[[], Awaitable[object]]) -> None:
+        """Delete face data runs this as well: face data another part of Sift keeps."""
+        self._also_forgotten.append(also)

@@ -25,8 +25,8 @@ from dataclasses import dataclass
 
 from sift.kernel.access import ObjectType, Viewer
 from sift.kernel.access.stamps import bump_stamps_for_object
-from sift.kernel.audience import EVERY_ADMIN, Audience
-from sift.kernel.changes import About, announce, telling, who_may_see_a_file
+from sift.kernel.audience import EVERY_ADMIN, EVERY_VIEW, Audience
+from sift.kernel.changes import About, announce, telling, who_may_see_this_thing, whoever_sees
 from sift.kernel.content import songs
 from sift.kernel.content.entity_state import opinion_before
 from sift.kernel.content.user_state import OpinionKind, record_opinion
@@ -214,7 +214,7 @@ class SongService:
         if cleaned == was.name:
             return Changed(done=True)
         files = await self.files_of(song_id)
-        async with telling(self._db, EVERY_ADMIN, About.LIBRARY) as connection:
+        async with telling(self._db, whoever_sees("song", song_id), About.LIBRARY) as connection:
             rows = list(
                 await connection.execute_fetchall(_RENAME, (cleaned, sort_key(cleaned), song_id))
             )
@@ -228,7 +228,7 @@ class SongService:
                 payload=json.dumps({"before": was.name}),
             )
             if files:
-                announce(await who_may_see_a_file(connection), About.LIBRARY)
+                announce(await who_may_see_this_thing(connection, "song", song_id), About.LIBRARY)
         return Changed(done=True, files=tuple(files))
 
     async def set_notes(self, song_id: str, notes: str | None, *, actor: Actor) -> bool:
@@ -236,7 +236,7 @@ class SongService:
         was = await self.get(song_id)
         if was is None:
             return False
-        async with telling(self._db, EVERY_ADMIN, About.LIBRARY) as connection:
+        async with telling(self._db, whoever_sees("song", song_id), About.LIBRARY) as connection:
             rows = list(await connection.execute_fetchall(_SET_NOTES, (notes, song_id)))
             if rows:  # pragma: no branch (resolved a moment ago)
                 await record_event(
@@ -267,7 +267,7 @@ class SongService:
         frame: CoverFrame | None = None,
     ) -> bool:
         """Choose the picture the song is drawn as. See `PhotoSetService.set_cover`."""
-        async with telling(self._db, EVERY_ADMIN, About.LIBRARY) as connection:
+        async with telling(self._db, whoever_sees("song", song_id), About.LIBRARY) as connection:
             was = list(await connection.execute_fetchall(_CHOSEN_COVER, (song_id,)))
             change = cover_change(
                 chosen_from_row(was[0]) if was else ChosenCover(),
@@ -301,7 +301,7 @@ class SongService:
         was = await self.get(song_id)
         if was is None:
             return Changed(done=False)
-        async with telling(self._db, EVERY_ADMIN, About.LIBRARY) as connection:
+        async with telling(self._db, whoever_sees("song", song_id), About.LIBRARY) as connection:
             # Every file taken off it by hand, so no pass names the song on them again.
             files = await songs.let_go_of(connection, song_id)
             cursor = await connection.execute(_DELETE, (song_id,))
@@ -317,7 +317,7 @@ class SongService:
                 payload=json.dumps({"files": len(files)}),
             )
             if files:
-                announce(await who_may_see_a_file(connection), About.LIBRARY)
+                announce(await who_may_see_this_thing(connection, "song", song_id), About.LIBRARY)
         return Changed(done=True, files=tuple(files))
 
     async def add(self, song_id: str, asset_ids: Sequence[str], *, actor: Actor) -> list[str]:
@@ -371,11 +371,15 @@ class SongService:
         if weighed is None or found is None:
             return None
         kept, gone = found
-        async with telling(self._db, EVERY_ADMIN, About.LIBRARY) as connection:
+        async with telling(
+            self._db, whoever_sees("song", into, *going), About.LIBRARY
+        ) as connection:
             await fold(connection, kept, gone)
             await record_merged(connection, kept, gone, actor=actor)
             if weighed.files:
-                announce(await who_may_see_a_file(connection), About.LIBRARY)
+                announce(
+                    await who_may_see_this_thing(connection, "song", into, *going), About.LIBRARY
+                )
         return weighed
 
     async def set_favorite(
@@ -444,7 +448,7 @@ class SongService:
         if was is None:
             return Credited(done=False)
         made = songs.by_user(actor.id) if actor.kind == ACTOR_USER else songs.UNSAID
-        async with telling(self._db, EVERY_ADMIN, About.LIBRARY) as connection:
+        async with telling(self._db, whoever_sees("song", song_id), About.LIBRARY) as connection:
             before, after = await songs.credit(
                 connection, song_id, list(names), made=made, source=None
             )
@@ -462,13 +466,13 @@ class SongService:
                         }
                     ),
                 )
-                announce(await who_may_see_a_file(connection), About.LIBRARY)
+                announce(await who_may_see_this_thing(connection, "song", song_id), About.LIBRARY)
         return Credited(done=True, artists=tuple(after))
 
     async def rename_artist(self, artist_id: str, name: str, *, actor: Actor) -> bool:
         """Rename an artist on every song that credits it (`songs.rename_artist`), one History line
         on each of those songs. False where there is no such artist."""
-        async with telling(self._db, EVERY_ADMIN, About.LIBRARY) as connection:
+        async with telling(self._db, EVERY_VIEW, About.LIBRARY) as connection:
             renamed = await songs.rename_artist(connection, artist_id, name)
             if renamed is None:
                 return False
@@ -487,7 +491,7 @@ class SongService:
                     ),
                 )
             if renamed.songs:
-                announce(await who_may_see_a_file(connection), About.LIBRARY)
+                announce(EVERY_VIEW, About.LIBRARY)
         return True
 
     async def set_rating(
@@ -591,7 +595,7 @@ async def _paced(
                     object=Object(kind="song", id=song.id, name=song.name),
                     into=act,
                 )
-                announce(await who_may_see_a_file(connection), About.LIBRARY)
+                announce(await who_may_see_this_thing(connection, "song", song.id), About.LIBRARY)
         moved += landed
         pacer.held((time.monotonic() - began) * 1000)
         if start < len(wanted):

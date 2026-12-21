@@ -141,16 +141,70 @@ def _pin_driver_logger() -> None:
     logging.getLogger("aiosqlite").setLevel(logging.INFO)
 
 
+#: The person's own Log detail, last applied; a recording's hold never writes it.
+_chosen_detailed = False
+#: Set while a diagnostics recording keeps Detailed for its window.
+_held_detailed = False
+
+
+def _set_root_level() -> None:
+    # Never louder than the boot level, so SIFT_LOG_LEVEL holds once the library opens.
+    detailed = _chosen_detailed or _held_detailed
+    logging.getLogger().setLevel(logging.DEBUG if detailed else max(_boot_level, logging.INFO))
+
+
+def hold_detailed(on: bool) -> None:
+    """Log in full detail while a recording runs, then put back what the setting says."""
+    global _held_detailed
+    _held_detailed = on
+    _set_root_level()
+
+
+def root_level() -> int:
+    return logging.getLogger().level
+
+
+def listen(handler: logging.Handler, on: bool) -> None:
+    """Hand every line, after redaction, to a handler of the recorder's, or stop."""
+    root = logging.getLogger()
+    if on:
+        root.addHandler(handler)
+    else:
+        root.removeHandler(handler)
+
+
+def listening[H: logging.Handler](kind: type[H]) -> list[H]:
+    return [one for one in logging.getLogger().handlers if isinstance(one, kind)]
+
+
+#: Set while a recording joins each request's lines to its answer.
+_tag_requests = False
+
+
+def tag_requests(on: bool) -> None:
+    global _tag_requests
+    _tag_requests = on
+
+
+@contextmanager
+def request_tagged(correlation_id: str) -> Iterator[None]:
+    """While a recording runs, every line a request writes carries its correlation id."""
+    if not _tag_requests:
+        yield
+        return
+    with structlog.contextvars.bound_contextvars(correlation_id=correlation_id):
+        yield
+
+
 def apply_log_preferences(
     *, detailed: bool, per_file_bytes: int, hide_personal: bool | None = None
 ) -> None:
     """Move the running handlers to the stored level and per-file cap, without a restart."""
-    global _redact_personal
+    global _redact_personal, _chosen_detailed
     if hide_personal is not None:
         _redact_personal = hide_personal
-    root = logging.getLogger()
-    # Never louder than the boot level, so SIFT_LOG_LEVEL holds once the library opens.
-    root.setLevel(logging.DEBUG if detailed else max(_boot_level, logging.INFO))
+    _chosen_detailed = detailed
+    _set_root_level()
     _pin_driver_logger()
     for handler in written_through():
         if isinstance(handler, RotatingFileHandler):
@@ -544,6 +598,25 @@ def _report_rows(stage: str, rows: int, sql: str | None) -> None:
     # A diagnostic must never be the reason a request fails.
     with suppress(Exception):
         _rows_sink(stage, rows, sql)
+
+
+#: Where every write block is told when it lets the writer go, while a recording listens; else None.
+_write_sink: Callable[[float, float, float], None] | None = None
+
+
+def set_write_sink(sink: Callable[[float, float, float], None] | None) -> None:
+    """Tell write blocks where to report themselves, or that nobody listens."""
+    global _write_sink
+    _write_sink = sink
+
+
+def report_write_block(asked: float, got: float, ended: float) -> None:
+    """A write block asked for the writer, got it and let it go, `time.perf_counter` seconds."""
+    if _write_sink is None:
+        return
+    # A diagnostic must never be the reason a write fails.
+    with suppress(Exception):
+        _write_sink(asked, got, ended)
 
 
 _TIMING_LOGGER = "sift.timing"

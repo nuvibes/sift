@@ -42,6 +42,30 @@ _GIVE = """
 INSERT INTO acl_grants (id, object_type, object_id, subject_user_id, effect, created_at)
 VALUES (?, 'folder', ?, ?, ?, ?)
 ON CONFLICT (object_type, object_id, subject_user_id, effect) DO NOTHING
+RETURNING id
+"""
+
+# A grant given here stands as a group's alone where every grant it came down from did.
+_AS_THE_GROUPS = """
+INSERT INTO acl_grants_by_group (grant_id)
+SELECT :made WHERE NOT EXISTS (
+  SELECT 1 FROM acl_grants g
+   WHERE g.subject_user_id = :user AND g.effect = :effect
+     AND ((g.object_type = 'folder'
+           AND g.object_id IN (SELECT ancestor_id FROM folder_ancestry
+                                WHERE folder_id = :folder AND depth > 0))
+          OR (g.object_type = 'root' AND g.object_id = :root))
+     AND NOT EXISTS (SELECT 1 FROM acl_grants_by_group b WHERE b.grant_id = g.id))
+"""
+# And each group that reached the folder from above is given the folder itself.
+_GIVE_THE_GROUPS = """
+INSERT OR IGNORE INTO acl_group_grants
+       (group_id, object_type, object_id, effect, created_at, made)
+SELECT DISTINCT gg.group_id, 'folder', :folder, gg.effect, :now, :made FROM acl_group_grants gg
+ WHERE (gg.object_type = 'folder'
+        AND gg.object_id IN (SELECT ancestor_id FROM folder_ancestry
+                              WHERE folder_id = :folder AND depth > 0))
+    OR (gg.object_type = 'root' AND gg.object_id = :root)
 """
 
 _HIDDEN_FROM_ABOVE = """
@@ -111,7 +135,7 @@ async def register(
         for one in inherit:
             await one(connection, change)
         await connection.execute(*then)
-        await announce_arrival(connection)
+        announce_arrival()
 
 
 async def _give_what_reached_it(connection: Connection, change: FolderChange, *, now: int) -> None:
@@ -120,9 +144,25 @@ async def _give_what_reached_it(connection: Connection, change: FolderChange, *,
             _REACHED_FROM_ABOVE, (effect, change.folder_id, change.from_root_id)
         )
         for row in reached:
-            await connection.execute(
-                _GIVE, (new_id(), change.folder_id, str(row["user_id"]), effect, now)
+            user = str(row["user_id"])
+            made = await connection.execute_fetchall(
+                _GIVE, (new_id(), change.folder_id, user, effect, now)
             )
+            for one in made:
+                await connection.execute(
+                    _AS_THE_GROUPS,
+                    {
+                        "made": str(one["id"]),
+                        "user": user,
+                        "effect": effect,
+                        "folder": change.folder_id,
+                        "root": change.from_root_id,
+                    },
+                )
+    await connection.execute(
+        _GIVE_THE_GROUPS,
+        {"folder": change.folder_id, "root": change.from_root_id, "now": now, "made": new_id()},
+    )
     hidden = await connection.execute_fetchall(
         _HIDDEN_FROM_ABOVE, (change.from_root_id, change.folder_id)
     )

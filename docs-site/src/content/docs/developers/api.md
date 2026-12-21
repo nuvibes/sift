@@ -124,6 +124,9 @@ This reference lists every route Sift answers, grouped by what it's about. The f
 - `POST /api/dedup/groups/dismiss`: Dismiss Groups
 - `GET /api/dedup/groups/{method}/{first}`: One Group
 - `GET /api/reclaim`: Reclaim Space
+- `GET /api/reclaim/automatic`: Extra Copies Now
+- `POST /api/reclaim/automatic`: Choose Extra Copies
+- `GET /api/reclaim/automatic/count`: Extra Copies Count
 - `POST /api/reclaim/release-many`: Release Many
 - `POST /api/reclaim/{asset_id}/release`: Release Copy
 
@@ -148,6 +151,16 @@ This reference lists every route Sift answers, grouped by what it's about. The f
 - `GET /api/desktop/storage`: Read Storage
 - `POST /api/desktop/storage/move`: Move Storage
 - `POST /api/desktop/update`: Install Update
+
+## Diagnosis
+
+- `GET /api/diagnosis`: State
+- `GET /api/diagnosis/probe`: Probe
+- `GET /api/diagnosis/probe/download`: Probe Download
+- `POST /api/diagnosis/start`: Start
+- `GET /api/diagnosis/{recording_id}`: One
+- `GET /api/diagnosis/{recording_id}/export`: Export
+- `POST /api/diagnosis/{recording_id}/stop`: Stop
 
 ## Download
 
@@ -237,6 +250,11 @@ This reference lists every route Sift answers, grouped by what it's about. The f
 - `GET /api/faces/settings`: Face Settings State
 - `GET /api/faces/starters`: Starters Offer
 - `POST /api/faces/starters`: Use Starters
+- `GET /api/faces/subscriptions`: List Subscriptions
+- `POST /api/faces/subscriptions`: Subscribe
+- `PATCH /api/faces/subscriptions/{subscription_id}`: Pause Subscription
+- `DELETE /api/faces/subscriptions/{subscription_id}`: Unsubscribe
+- `POST /api/faces/subscriptions/{subscription_id}/check`: Check Subscription
 - `GET /api/faces/to-check`: To Check
 - `POST /api/faces/weights/fetch`: Fetch Weights
 - `GET /api/faces/work-left`: Work Left
@@ -357,6 +375,15 @@ This reference lists every route Sift answers, grouped by what it's about. The f
 - `GET /api/loops/{loop_id}/tags`: Loop Tags
 - `POST /api/loops/{loop_id}/tags`: Set Loop Tag
 - `GET /api/loops/{loop_id}/thumb`: Loop Thumb
+
+## Messages
+
+- `GET /api/messages`: List Messages
+- `POST /api/messages/read`: Read Every Message
+- `GET /api/messages/unread`: Unread Count
+- `DELETE /api/messages/{message_id}`: Remove Message
+- `POST /api/messages/{message_id}/answers/{action}`: Answer Message
+- `POST /api/messages/{message_id}/read`: Read Message
 
 ## Music
 
@@ -562,6 +589,16 @@ This reference lists every route Sift answers, grouped by what it's about. The f
 - `PUT /api/sharing`: Share
 - `GET /api/sharing/granted`: Granted
 - `GET /api/sharing/granted/things`: Granted Page
+- `GET /api/sharing/groups`: Guest Groups
+- `POST /api/sharing/groups`: Create Group
+- `PUT /api/sharing/groups/grants`: Share With Group
+- `POST /api/sharing/groups/grants/revoke`: Take Back From Group
+- `GET /api/sharing/groups/on`: Groups On Object
+- `GET /api/sharing/groups/{group_id}`: Guest Group
+- `PUT /api/sharing/groups/{group_id}`: Rename Group
+- `DELETE /api/sharing/groups/{group_id}`: Remove Group
+- `PUT /api/sharing/groups/{group_id}/members`: Add To Group
+- `DELETE /api/sharing/groups/{group_id}/members/{user_id}`: Take Out Of Group
 - `GET /api/sharing/hidden-by`: Vault Sources
 - `POST /api/sharing/revoke`: Revoke
 - `GET /api/sharing/sources`: Grant Sources
@@ -663,6 +700,12 @@ This reference lists every route Sift answers, grouped by what it's about. The f
 - `POST /api/swap/people/{person_id}/held-faces`: Add Held Faces
 - `GET /api/swap/receipts/{session_id}`: Swap Receipt
 - `POST /api/swap/receipts/{session_id}/undo`: Undo Swap
+- `GET /api/swap/requests`: Swap Requests
+- `POST /api/swap/requests`: Ask For Swap
+- `GET /api/swap/requests/mine`: My Swap Requests
+- `POST /api/swap/requests/{request_id}/approve`: Approve Swap Request
+- `POST /api/swap/requests/{request_id}/decline`: Decline Swap Request
+- `POST /api/swap/requests/{request_id}/withdraw`: Withdraw Swap Request
 - `GET /api/swap/sessions/{session_id}`: Swap Session
 - `POST /api/swap/sessions/{session_id}/code`: Answer Code
 - `POST /api/swap/sessions/{session_id}/end`: End Swap

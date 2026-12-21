@@ -1163,9 +1163,9 @@ describe("applying an update", () => {
       await ipcRenderer.invoke(APPLY_UPDATE);
 
       expect(info.mock.calls).toEqual([
-        ["update.checking", { running: "a checkout" }],
+        ["update.checking", { running: "a checkout", silent: false }],
         ["update.installing", { version: "0.1.157" }],
-        ["update.checking", { running: "a checkout" }],
+        ["update.checking", { running: "a checkout", silent: false }],
       ]);
       expect(warning.mock.calls).toEqual([
         ["update.not_installed", { reason: "unverified" }],

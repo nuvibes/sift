@@ -44,7 +44,8 @@ const AVAILABLE: UpdateState = {
 		'## What changed\n\nFaster **thumbnails**.\n\n- one fix\n- [read more](https://releases.example/sift/tag/v1.5.0)\n- [elsewhere](https://evil.example/)\n\n<img src=x onerror=steal(1)>',
 	release_page: 'https://releases.example/sift/tag/v1.5.0',
 	last_checked: 0,
-	dismissed: false
+	dismissed: false,
+	last_check: null
 };
 
 const NOTHING_KNOWN: UpdateState = {
@@ -54,7 +55,8 @@ const NOTHING_KNOWN: UpdateState = {
 	notes: '',
 	release_page: '',
 	last_checked: 0,
-	dismissed: false
+	dismissed: false,
+	last_check: null
 };
 
 function show(state: UpdateState) {
@@ -272,7 +274,16 @@ describe('when an update is available', () => {
 		flushSync();
 	}
 
-	it('installs on the computer running Sift, and says to confirm the installer there', async () => {
+	/* The confirm before anything is asked of that computer, answered Install. */
+	async function confirmThere() {
+		await settleThere();
+		[...document.body.querySelectorAll('button')]
+			.find((b) => b.textContent?.trim() === COPY.there.confirm.confirm)
+			?.click();
+		await settleThere();
+	}
+
+	it('installs on the computer running Sift once confirmed, and says it is updating there', async () => {
 		const post = showThere({ ok: true, version: '1.5.0', reason: null });
 		await settleThere();
 
@@ -282,9 +293,11 @@ describe('when an update is available', () => {
 		expect(press, 'the install-there button').toBeTruthy();
 		press?.click();
 		await settleThere();
+		expect(post).not.toHaveBeenCalled();
+		await confirmThere();
 
 		expect(post).toHaveBeenCalledWith('/desktop/update');
-		expect(text()).toContain(COPY.there.agreeThere('DESK-ONE'));
+		expect(text()).toContain(COPY.there.updating('DESK-ONE'));
 		expect(followSwitch).toHaveBeenCalledOnce();
 	});
 
@@ -296,9 +309,9 @@ describe('when an update is available', () => {
 		[...host.querySelectorAll('button')]
 			.find((b) => b.textContent?.includes(COPY.there.action('1.5.0', 'DESK-ONE')))
 			?.click();
-		await settleThere();
+		await confirmThere();
 
-		expect(text()).not.toContain(COPY.there.agreeThere('DESK-ONE'));
+		expect(text()).not.toContain(COPY.there.updating('DESK-ONE'));
 		expect(followSwitch).not.toHaveBeenCalled();
 	});
 
@@ -340,9 +353,9 @@ describe('when nothing is known', () => {
 
 describe('when the running version is the newest', () => {
 	it('says so and offers nothing to install', () => {
-		show({ ...NOTHING_KNOWN, latest_version: '1.4.0' });
+		show({ ...NOTHING_KNOWN, latest_version: '1.4.0', last_check: 'Sift is up to date.' });
 
-		expect(text()).toContain('This is the newest version');
+		expect(text()).toContain('Sift is up to date.');
 		expect(text()).not.toContain('How to update');
 	});
 });
@@ -410,7 +423,7 @@ describe('when the application and the library are different computers', () => {
 
 		await settled(answer);
 		expect(text()).toContain(COPY.availableHere('0.2.1'));
-		expect(text()).not.toContain(COPY.newest);
+		expect(text()).not.toContain('Sift is up to date.');
 	});
 
 	/* The download is offered to THIS copy, on this device, even with the library's own computer
@@ -448,11 +461,12 @@ describe('when the application and the library are different computers', () => {
 			current_version: '0.2.1',
 			latest_version: '0.2.1',
 			update_available: false,
-			last_checked: Math.floor(Date.now() / 1000)
+			last_checked: Math.floor(Date.now() / 1000),
+			last_check: 'Sift is up to date.'
 		});
 
 		await settled(answer);
-		expect(text()).toContain(COPY.newest);
+		expect(text()).toContain('Sift is up to date.');
 		expect(text()).not.toContain('is available');
 	});
 

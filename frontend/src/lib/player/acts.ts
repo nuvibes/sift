@@ -22,6 +22,7 @@ export const ACTS = {
 	miniPlayer: 'Open mini player',
 	audioPlayer: 'Open audio player',
 	fullSize: 'Back to full size',
+	keepOnTop: 'Keep on top',
 	close: 'Close',
 	shuffle: 'Shuffle',
 	randomize: 'Randomize',

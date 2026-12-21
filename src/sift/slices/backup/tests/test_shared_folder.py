@@ -18,6 +18,7 @@ import pytest
 
 from sift.slices.backup.naming import LIBRARY_MARK_FILENAME, filename_for, mark_of_library
 from sift.slices.backup.service import FOLDER_KEY, KEEP_KEY, BackupService
+from sift.slices.backup.tests.test_export import NO_PERIODS
 from sift.slices.settings_hub import SettingsService
 from sift.testing.fixtures import Actors, FakeClock
 
@@ -42,7 +43,7 @@ async def test_rotation_never_deletes_another_librarys_backups_in_a_shared_folde
     for one in other:
         one.write_bytes(b"the other library's backup")
 
-    await preferences.apply(actors.admin, {FOLDER_KEY: str(elsewhere), KEEP_KEY: 1})
+    await preferences.apply(actors.admin, {FOLDER_KEY: str(elsewhere), KEEP_KEY: 1, **NO_PERIODS})
     written = []
     for _ in range(3):
         written.append(await backup.run_scheduled())

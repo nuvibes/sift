@@ -135,31 +135,34 @@ describe('a press on many files under "Show each"', () => {
 		[...host.querySelectorAll('button')].find((one) => one.textContent?.trim().startsWith('Show '));
 	const rows = () => host.querySelectorAll('ul[aria-label] li');
 
-	it('stays shut with the count on the line, and lists the first page as files to open', () => {
+	it('stays shut with the count on the line, and lists a first few as files to open', () => {
 		drawPress(250, 100, vi.fn());
 		const each = host.querySelector('details') as HTMLDetailsElement;
 		expect(each.open).toBe(false);
 		expect(host.textContent).toContain('You tagged 250 files with Dusk');
-		expect(rows()).toHaveLength(100);
+		expect(rows()).toHaveLength(5);
+		expect(host.textContent).toContain('5 of 250');
 		expect(host.querySelector('ul')?.getAttribute('aria-label')).toBe('100 of 250 files');
 		expect(host.querySelector('a.asset-link')?.getAttribute('href')).toBe('/asset/f0');
 	});
 
-	it('reads the next page from where the list has got to, until every file is listed', async () => {
+	it('steps five at a time, reading the next page where a step reaches past what it holds', async () => {
 		const more = vi.fn(async (offset: number) =>
-			Array.from({ length: Math.min(100, 250 - offset) }, (_, at) => link(`f${offset + at}`))
+			Array.from({ length: Math.min(100, 12 - offset) }, (_, at) => link(`f${offset + at}`))
 		);
-		drawPress(250, 100, more);
-		expect(button()?.textContent?.trim()).toBe('Show 100 more of 150');
+		drawPress(12, 5, more);
+		expect(button()?.textContent?.trim()).toBe('Show 5 more');
 
 		button()?.click();
-		await vi.waitFor(() => expect(rows()).toHaveLength(200));
-		expect(more).toHaveBeenLastCalledWith(100);
-		expect(button()?.textContent?.trim()).toBe('Show 50 more of 50');
+		await vi.waitFor(() => expect(rows()).toHaveLength(10));
+		expect(more).toHaveBeenCalledTimes(1);
+		expect(more).toHaveBeenLastCalledWith(5);
+		expect(button()?.textContent?.trim()).toBe('Show 2 more');
 
 		button()?.click();
-		await vi.waitFor(() => expect(rows()).toHaveLength(250));
-		expect(more).toHaveBeenLastCalledWith(200);
-		expect(button()).toBeUndefined();
+		flushSync();
+		expect(rows()).toHaveLength(12);
+		expect(more, 'the last two were read with the page').toHaveBeenCalledTimes(1);
+		expect(button()?.textContent?.trim()).toBe('Show fewer');
 	});
 });

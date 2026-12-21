@@ -891,9 +891,9 @@ def test_a_merge_tells_every_screen_once_it_has_landed(client: TestClient) -> No
             )
 
     class Listening(changes.ChangeBus):
-        def publish(self, audience, about, *, picture=False, now=None):  # type: ignore[no-untyped-def]
+        def publish(self, audience, about, *, picture=False):  # type: ignore[no-untyped-def]
             heard.append((str(about), still_there()))
-            super().publish(audience, about, now=now)
+            super().publish(audience, about)
 
     was = changes._LISTENER
     changes.listens(Listening())

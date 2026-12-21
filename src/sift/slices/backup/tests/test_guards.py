@@ -32,6 +32,7 @@ from sift.slices.backup.service import (
     BackupService,
     Busy,
 )
+from sift.slices.backup.tests.test_export import NO_PERIODS
 from sift.slices.settings_hub import SettingsService
 from sift.testing.fixtures import Actors, FakeClock
 
@@ -62,7 +63,7 @@ async def test_rotation_keeps_a_backup_somebody_saved_into_the_folder(
     kept = elsewhere / filename_for(fake_clock.now() - 3600, library=mine, saved=True)
     kept.write_bytes(b"a backup somebody saved")
 
-    await preferences.apply(actors.admin, {FOLDER_KEY: str(elsewhere), KEEP_KEY: 1})
+    await preferences.apply(actors.admin, {FOLDER_KEY: str(elsewhere), KEEP_KEY: 1, **NO_PERIODS})
     for _ in range(2):
         await backup.run_scheduled()
         fake_clock.advance(24 * 3600)

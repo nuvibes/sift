@@ -85,7 +85,7 @@ class UpdateTaken(Wire):
 
     ok: bool
     version: str | None
-    reason: Literal["none", "unreachable", "incomplete", "unverified", "failed"] | None
+    reason: Literal["none", "unreachable", "incomplete", "unverified", "failed", "busy"] | None
 
 
 class AppLog(Wire):

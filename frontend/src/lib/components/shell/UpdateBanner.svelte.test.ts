@@ -23,6 +23,7 @@ const AVAILABLE: UpdateState = {
 	notes: 'Faster thumbnails.',
 	release_page: '',
 	last_checked: 0,
+	last_check: null,
 	dismissed: false
 };
 

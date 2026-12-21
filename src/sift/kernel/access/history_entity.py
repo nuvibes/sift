@@ -241,14 +241,21 @@ _SITE_FILES_NO_BOX_NO_LEDGER = splice(
     TAKEN=NOTHING_TAKEN,
 )
 
-#: Grants on the thing itself, the object type bound so the admin-only rule is written once.
+#: Grants on the thing itself, the object type bound so the admin-only rule is written once. A
+#: share with a group is one row, whoever is in it.
 _GRANTS = """
 SELECT u.username AS username, g.effect AS effect, g.created_at AS created_at,
-       g.subject_user_id AS user_id
+       g.subject_user_id AS user_id, 0 AS to_group, g.id AS made
   FROM acl_grants g
   JOIN users u ON u.id = g.subject_user_id
- WHERE g.object_type = ? AND g.object_id = ?
- ORDER BY g.id ASC
+ WHERE g.object_type = :type AND g.object_id = :thing
+   AND NOT EXISTS (SELECT 1 FROM acl_grants_by_group b WHERE b.grant_id = g.id)
+UNION ALL
+SELECT gr.name, gg.effect, gg.created_at, gg.group_id, 1, gg.made
+  FROM acl_group_grants gg
+  JOIN acl_groups gr ON gr.id = gg.group_id
+ WHERE gg.object_type = :type AND gg.object_id = :thing
+ ORDER BY made, to_group
 """
 
 
@@ -299,7 +306,7 @@ async def _grant_events(
     database: Database, viewer: Viewer, object_type: str, object_id: str
 ) -> list[Event]:
     """Who this was shared with or kept from. Admin only: the caller decides."""
-    granted = list(await database.fetch_all(_GRANTS, (object_type, object_id)))
+    granted = list(await database.fetch_all(_GRANTS, {"type": object_type, "thing": object_id}))
     makers = await share_makers(database, viewer, object_type, object_id, granted)
     return [
         Event(
@@ -312,6 +319,7 @@ async def _grant_events(
                 str(row["username"]),
                 share=str(row["effect"]) == "share",
                 here="it",
+                group=bool(row["to_group"]),
             ),
         )
         for row, (maker, maker_name) in zip(granted, makers, strict=True)

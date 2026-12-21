@@ -7,7 +7,6 @@ message with no payload still says that something exists.
 
 from __future__ import annotations
 
-import time
 from collections.abc import AsyncIterator, Iterator
 from pathlib import Path
 from typing import cast
@@ -15,7 +14,7 @@ from typing import cast
 import pytest
 
 from sift.kernel import changes
-from sift.kernel.audience import EVERY_ADMIN, NOBODY, Audience
+from sift.kernel.audience import EVERY_ADMIN, EVERY_VIEW, NOBODY, Audience
 from sift.kernel.changes import (
     MAX_COMMANDS_PER_BEAT,
     MAX_OPINIONS_PER_BEAT,
@@ -528,45 +527,51 @@ def test_something_never_written_down_can_still_be_announced(bus: ChangeBus) -> 
 # --- files arriving
 
 
-async def test_a_file_arriving_reaches_every_admin_and_the_users_a_share_names(
-    bus: ChangeBus, database: Database
-) -> None:
-    """An arrival is announced to every admin then and to every user holding any share once its
-    stretch has ended: the resolver is per viewer and has no place on the path taking a file in."""
-    admin = bus.subscribe("admin")
-    holder = bus.subscribe("holder")
-    nobody = bus.subscribe("has-nothing")
-
-    async def resolve(_connection: object) -> Audience:
-        return Audience(frozenset({"holder"}))
-
-    changes.resolves_arrivals(resolve)
+def test_a_library_change_told_to_admins_reaches_whoever_the_write_moved() -> None:
+    """Each user whose own files the write moved, as the permission layer names them when the
+    write settles, hears what is told of the library, whoever it was told to, and nothing else."""
+    settled = changes._MOVED.set(frozenset({"holder"}))
     try:
-        async with database.write() as connection:
-            await connection.execute("INSERT INTO note (id) VALUES ('one')")
-            await changes.announce_arrival(connection)
+        for about in (About.LIBRARY, About.ARRIVALS, About.SAME_MUSIC):
+            told = changes._with_the_moved(EVERY_ADMIN, about)
+            assert told.users == frozenset({"holder"}) and told.every_admin
+        assert changes._with_the_moved(EVERY_ADMIN, About.JOBS) is EVERY_ADMIN
+        assert changes._with_the_moved(EVERY_ADMIN, About.SETTINGS) is EVERY_ADMIN
+        one = Audience.of_user("somebody")
+        assert changes._with_the_moved(one, About.MINE) is one
+        # Whoever else the change named: a tag put on a file is told to the users the tag is for.
+        named = changes._with_the_moved(one, About.LIBRARY)
+        assert named.users == frozenset({"somebody", "holder"}) and not named.every_admin
     finally:
-        changes.resolves_arrivals(None)
-
-    assert admin.take(as_admin=True).about == (About.ARRIVALS,)
-    assert holder.take(as_admin=False).about == ()
-    bus.mark_for("holder", admin=False, now=time.monotonic() + 2 * changes.COALESCE_SECONDS)
-    assert holder.take(as_admin=False).about == (About.ARRIVALS,)
-    assert nobody.take(as_admin=False).about == ()
+        changes._MOVED.reset(settled)
 
 
-async def test_a_file_arriving_still_reaches_admins_when_nobody_said_how(
+async def test_a_file_arriving_where_nothing_moved_is_the_admins_alone(
     bus: ChangeBus, database: Database
 ) -> None:
-    """Without an arrivals resolver, admins alone are told."""
-    changes.resolves_arrivals(None)
     admin = bus.subscribe("admin")
+    nobody = bus.subscribe("has-nothing")
+    before = bus.mark_for("has-nothing", admin=False)
 
     async with database.write() as connection:
         await connection.execute("INSERT INTO note (id) VALUES ('one')")
-        await changes.announce_arrival(connection)
+        changes.announce_arrival()
 
     assert admin.take(as_admin=True).about == (About.ARRIVALS,)
+    assert nobody.take(as_admin=False).about == ()
+    assert bus.mark_for("has-nothing", admin=False) == before
+
+
+async def test_a_file_that_went_is_told_to_whoever_saw_it(
+    bus: ChangeBus, database: Database
+) -> None:
+    holder = bus.subscribe("holder")
+
+    async with database.write() as connection:
+        await connection.execute("INSERT INTO note (id) VALUES ('one')")
+        changes.announce_arrival(Audience(frozenset({"holder"})))
+
+    assert holder.take(as_admin=False).about == (About.ARRIVALS,)
 
 
 async def test_a_picture_is_an_arrival_on_the_wire_that_a_mark_can_leave_out(
@@ -574,14 +579,13 @@ async def test_a_picture_is_an_arrival_on_the_wire_that_a_mark_can_leave_out(
 ) -> None:
     """Every screen drawing the file is told as for an arrival; an answer that draws no picture
     is kept under a mark the picture does not move, and a file arriving moves both."""
-    changes.resolves_arrivals(None)
     admin = bus.subscribe("admin")
     without = bus.mark_of({About.ARRIVALS}, pictures=False)
     with_them = bus.mark_of({About.ARRIVALS})
 
     async with database.write() as connection:
         await connection.execute("INSERT INTO note (id) VALUES ('one')")
-        await changes.announce_picture(connection)
+        changes.announce_picture(EVERY_ADMIN)
 
     assert admin.take(as_admin=True).about == (About.ARRIVALS,)
     assert bus.mark_of({About.ARRIVALS}, pictures=False) == without
@@ -589,7 +593,7 @@ async def test_a_picture_is_an_arrival_on_the_wire_that_a_mark_can_leave_out(
 
     async with database.write() as connection:
         await connection.execute("INSERT INTO note (id) VALUES ('two')")
-        await changes.announce_arrival(connection)
+        changes.announce_arrival()
     assert bus.mark_of({About.ARRIVALS}, pictures=False) != without
 
 
@@ -714,24 +718,60 @@ def test_each_users_mark_moves_only_for_what_that_user_is_told() -> None:
     assert ChangeBus().mark_for("guest", admin=False) != guest, "a restart kept a mark"
 
 
-def test_a_change_that_may_not_concern_a_user_waits_out_its_stretch(bus: ChangeBus) -> None:
-    """A change nothing resolved is told to a guest it may not concern once its stretch has ended,
-    and once for all of it, so the guest learns nothing of when or how much anybody else did."""
-    start = changes.COALESCE_SECONDS * 100
+def test_a_write_that_names_nobody_lets_every_kept_answer_go_and_tells_no_guest(
+    bus: ChangeBus,
+) -> None:
     waiting = bus.subscribe("guest")
-    before = bus.mark_for("guest", admin=False, now=start)
-    maybe = Audience(frozenset(), every_admin=True, maybe=frozenset({"guest"}))
+    guest, admin = bus.mark_for("guest", admin=False), bus.mark_for("admin", admin=True)
 
-    bus.publish(maybe, About.ARRIVALS, now=start + 1)
-    bus.publish(maybe, About.ARRIVALS, now=start + 2)
+    bus.publish(EVERY_VIEW, About.LIBRARY)
 
-    assert bus.mark_for("guest", admin=False, now=start + 3) == before
+    assert bus.mark_for("guest", admin=False) != guest
+    assert bus.mark_for("admin", admin=True) != admin
+    assert waiting.take(as_admin=False).about == ()
+    assert waiting.take(as_admin=True).about == ()
+
+
+def test_a_view_that_moved_untold_moves_its_mark_and_sends_nothing(bus: ChangeBus) -> None:
+    waiting = bus.subscribe("guest")
+    guest, other = bus.mark_for("guest", admin=False), bus.mark_for("other", admin=False)
+
+    bus.moved({"guest"})
+
+    assert bus.mark_for("guest", admin=False) != guest
+    assert bus.mark_for("other", admin=False) == other
     assert waiting.take(as_admin=False).about == ()
 
-    later = bus.mark_for("guest", admin=False, now=start + changes.COALESCE_SECONDS)
-    assert later != before
-    assert waiting.take(as_admin=False).about == (About.ARRIVALS,)
-    assert bus.mark_for("guest", admin=False, now=start + changes.COALESCE_SECONDS * 3) == later
+
+async def test_what_is_one_users_own_moves_nobody_elses_mark(
+    bus: ChangeBus, database: Database
+) -> None:
+    """A write that says its rows are one user's own narrows whoever the settling names."""
+    mine, theirs = bus.mark_for("mine", admin=False), bus.mark_for("theirs", admin=False)
+
+    async with database.write() as connection:
+        await connection.execute("INSERT INTO note (id) VALUES ('one')")
+        changes.theirs_alone("mine")
+        changes.view_moved(frozenset({"mine", "theirs"}))
+
+    assert bus.mark_for("mine", admin=False) != mine
+    assert bus.mark_for("theirs", admin=False) == theirs
+
+
+async def test_a_write_rolled_back_narrows_nothing_after_it(
+    bus: ChangeBus, database: Database
+) -> None:
+    theirs = bus.mark_for("theirs", admin=False)
+    with pytest.raises(RuntimeError):
+        async with database.write():
+            changes.theirs_alone("mine")
+            raise RuntimeError("stopped")
+
+    async with database.write() as connection:
+        await connection.execute("INSERT INTO note (id) VALUES ('one')")
+        changes.view_moved(frozenset({"theirs"}))
+
+    assert bus.mark_for("theirs", admin=False) != theirs
 
 
 def test_a_users_mark_counts_nothing() -> None:
@@ -746,19 +786,18 @@ def test_a_users_mark_counts_nothing() -> None:
     assert not {"1", "2", "3"} & set(marks)
 
 
-async def test_a_file_change_nothing_resolved_is_held_for_guests(database: Database) -> None:
-    """The wide answer names guests only as users a change may not concern."""
+async def test_with_no_permission_layer_a_write_names_nobody(
+    database: Database, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Unanswered, each question lets every kept answer go: never a stale one."""
+    monkeypatch.setattr(changes, "_OF_FILES", None)
+    monkeypatch.setattr(changes, "_OF_THINGS", None)
+    monkeypatch.setattr(changes, "_MOVED_SO_FAR", None)
 
-    async def given(_connection: Connection) -> Audience:
-        return Audience(frozenset({"guest"}))
-
-    changes.resolves_arrivals(given)
-    try:
-        async with database.write() as connection:
-            told = await changes.who_may_see_a_file(connection)
-    finally:
-        changes.resolves_arrivals(None)
-
-    assert told.users == frozenset()
-    assert told.every_admin
-    assert told.maybe == frozenset({"guest"})
+    async with database.write() as connection:
+        assert await changes.who_may_see_these_files(connection, ["a"]) == EVERY_VIEW
+        assert await changes.who_may_see_this_thing(connection, "tag", "t") == EVERY_VIEW
+        assert await changes.who_may_see_this_thing(connection, changes.A_FILE, "a") == EVERY_VIEW
+        assert await changes.whose_files_went(connection) == EVERY_VIEW
+        assert await changes.whoever_sees("tag", "t")(connection) == EVERY_VIEW
+        assert await changes.whoever_sees_once_named("tag", ["t"])(connection) == EVERY_VIEW

@@ -16,7 +16,7 @@ from typing import Final
 
 from sift.kernel.access import merge_pages, merging
 from sift.kernel.access.merge_pages import Moved, Paged, paced
-from sift.kernel.changes import About, announce, telling, who_may_see_a_file
+from sift.kernel.changes import About, announce, telling, who_may_see_this_thing, whoever_sees
 from sift.kernel.db import Database
 from sift.kernel.db_writer import PagePacer
 from sift.kernel.jobs import STOP_TO_HAND_BACK, JobContext, JobQueue, register_handler
@@ -64,7 +64,7 @@ async def begin(
         return None
     kept, gone = found
     marks = [merging.Going(one.id, one.name, await rows_of(database, one.id)) for one in gone]
-    async with telling(database, who_may_see_a_file, About.LIBRARY) as connection:
+    async with telling(database, whoever_sees("song", into, *going), About.LIBRARY) as connection:
         await merging.mark(connection, SONG, marks, keeping=into, now=int(time.time()))
         await record_merged(connection, kept, gone, actor=actor)
     log.info("songs.merge_begun", songs=len(gone), files=len(weighed.files))
@@ -79,7 +79,7 @@ async def _finish(database: Database, going: merging.Going, *, keeping: str) -> 
         if kept is not None and one is not None:
             await fold(connection, kept, [one])
         await merging.done(connection, SONG, going.id)
-        announce(await who_may_see_a_file(connection), About.LIBRARY)
+        announce(await who_may_see_this_thing(connection, "song", keeping, going.id), About.LIBRARY)
 
 
 async def carry_out(database: Database, keeping: str, *, moved: Moved) -> int:
@@ -92,7 +92,7 @@ async def carry_out(database: Database, keeping: str, *, moved: Moved) -> int:
     if not going:
         return 0
     if await database.fetch_one(_NAME, (keeping,)) is None:
-        async with telling(database, who_may_see_a_file, About.LIBRARY) as connection:
+        async with telling(database, whoever_sees("song", keeping), About.LIBRARY) as connection:
             await merging.let_go(connection, SONG, keeping)
         log.warning("songs.merge_survivor_gone", left=len(going))
         return 0

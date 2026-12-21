@@ -24,6 +24,7 @@
 	import FieldRow from './FieldRow.svelte';
 	import FactRow from './FactRow.svelte';
 	import SettingGroup from './SettingGroup.svelte';
+	import GuestGroups from './GuestGroups.svelte';
 	import GuestRules from './GuestRules.svelte';
 	import UserGrants from './UserGrants.svelte';
 	import { drilldown } from './drilldown.svelte';
@@ -527,6 +528,8 @@
 				</div>
 			{/if}
 		</SettingGroup>
+
+		<GuestGroups {guests} />
 
 		{#if renaming}
 			<SettingGroup

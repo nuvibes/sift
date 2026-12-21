@@ -64,6 +64,7 @@
 	import { lockOnLaunch } from '$lib/shell/vault-preferences';
 	import { lockSift } from '$lib/shell/lock-sift';
 	import { leaveAssetPanel } from '$lib/player/asset-view';
+	import { closeWhatTheVaultHidesInTheWindow } from '$lib/player/popout-window';
 	import { tellShellLogDetail } from '$lib/desktop/shell-log-detail';
 
 	let { children } = $props();
@@ -104,6 +105,9 @@
 	const SHELL_ROUTES = ['/connect', '/start', '/library-location'];
 	const onShellScreen = $derived(SHELL_ROUTES.includes(page.url.pathname));
 
+	/* The player's own window in the Sift app: the session's, the player alone, none of the frame. */
+	const onPopout = $derived(page.url.pathname === '/popout');
+
 	// Not a 401, which the session handles: the server down or broken. Without this nothing renders.
 	let unreachable = $state(false);
 
@@ -123,7 +127,8 @@
 	 * queue's glance, the log detail) wait for it, so the screen's read is not queued behind them. */
 	let screenAsked = $state(false);
 	$effect(() => {
-		if (launching || !ready || !session.isSignedIn) return;
+		/* Not in the player's window: opening it is not a launch, and must not lock Hidden. */
+		if (launching || onPopout || !ready || !session.isSignedIn) return;
 		/* A locked session shut Hidden with it and refuses every vault request. */
 		if (session.viewer?.locked === true) {
 			vault.sessionLocked();
@@ -263,12 +268,13 @@
 			forgetVaultScopedCaches();
 			// The one question rather than a sweep: whether the mini player's file is now concealed.
 			void closeWhatTheVaultNowHides();
+			void closeWhatTheVaultHidesInTheWindow();
 		});
 	});
 
 	$effect(() => {
 		// Signed out on a screen that needs an account: to sign in.
-		if (onShellScreen) return;
+		if (onShellScreen || onPopout) return;
 		if (ready && !session.isSignedIn && !onAuthScreen) {
 			void goto('/login', { replace: true });
 		}
@@ -279,7 +285,13 @@
 	const shut = $derived(ready && session.isSignedIn && session.viewer?.locked === true);
 
 	$effect(() => {
-		if (shut && !onAuthScreen) void goto('/locked', { replace: true });
+		if (shut && !onAuthScreen && !onPopout) void goto('/locked', { replace: true });
+	});
+
+	/* Signed out or locked, the player's window closes: from either window, so it never outlives
+	   the session it plays in. */
+	$effect(() => {
+		if (ready && (shut || !session.isSignedIn)) void bridge.closePopout();
 	});
 
 	/* What the work queue is doing, for the busy indicator: it outlives any screen. */
@@ -393,6 +405,7 @@
 		'/library',
 		'/more',
 		'/swap',
+		'/swap/requests',
 		'/loops',
 		'/organize',
 		'/organize/[queue]',
@@ -427,6 +440,7 @@
 	 * disagree. */
 	const framed = $derived(
 		!onShellScreen &&
+			!onPopout &&
 			!unreachable &&
 			!(ready && onAuthScreen) &&
 			ready &&
@@ -506,6 +520,12 @@
 		<p>The computer running Sift didn't respond. Sift may still be starting up.</p>
 		<Button onclick={() => location.reload()}>Try again</Button>
 	</main>
+{:else if onPopout}
+	<!-- The player's own window: what it plays and nothing else (`PopoutWindow`). -->
+	{#if ready && session.isSignedIn && !shut}
+		{@render children()}
+	{/if}
+	<Toaster />
 {:else if ready && onAuthScreen}
 	<!-- No shell: these screens belong to somebody who is not inside the application yet. -->
 	<DamagedLibraryBanner />

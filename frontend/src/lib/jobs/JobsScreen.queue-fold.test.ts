@@ -81,7 +81,7 @@ describe('the Task Queue', () => {
 	it('is folded shut on a first visit, its strip and its rows behind the fold', async () => {
 		const fold = await open();
 		expect(fold.open).toBe(false);
-		expect(fold.querySelector('summary')?.textContent).toBe('Show all 575 runs');
+		expect(fold.querySelector('summary')?.textContent).toBe('Show the queue of 575 runs');
 		expect(fold.querySelector('.filters'), 'the strip is outside the fold').not.toBeNull();
 		expect(fold.querySelector('[role="tabpanel"]'), 'the list is outside the fold').not.toBeNull();
 		expect(visibleRows(), 'queue rows shown while shut').toBe(0);

@@ -168,40 +168,25 @@ it('draws the list on the pane, Remove first and Create a person last', async ()
 	expect(presses).toEqual(['Remove', 'Create a person']);
 });
 
-it('pages a long list on the pane, never scrolling it inside the pane', async () => {
-	const many = Array.from({ length: 120 }, (_, index) => ({
+it('draws a first five on the pane and five more a press, never scrolling it inside the pane', async () => {
+	const many = Array.from({ length: 12 }, (_, index) => ({
 		...WREN,
 		entry_id: `e${index}`,
 		name: `Wren ${index}`
 	}));
 	held.waiting.mockResolvedValue({ items: many });
 	const host = await draw();
-	expect(host.querySelectorAll('.held li')).toHaveLength(50);
+	expect(host.querySelectorAll('.held li')).toHaveLength(5);
 	expect(host.querySelector('.scroll-root')).toBeNull();
-	pressNamed(host, '3').click();
-	await settle();
-	const names = [...host.querySelectorAll('.held .who')].map((one) => one.textContent);
-	expect(names).toEqual(many.slice(100).map((one) => one.name));
-});
-
-it('folds a long list under its count, so the pane opens short, and draws a short one open', async () => {
-	const many = Array.from({ length: 12 }, (_, n) => ({
-		...WREN,
-		entry_id: `e${n}`,
-		name: `P ${n}`
-	}));
-	held.waiting.mockResolvedValue({ items: many });
-	let host = await draw();
-	const fold = host.querySelector('details');
-	expect(fold?.querySelector('summary')?.textContent?.trim()).toBe('Show all 12 people');
-	expect(fold?.hasAttribute('open')).toBe(false);
-	// The search box is folded with the list it searches.
-	expect(fold?.querySelector('input')).not.toBeNull();
-
-	unmount(drawn as Record<string, unknown>);
-	drawn = null;
-	held.waiting.mockResolvedValue({ items: many.slice(0, 9) });
-	host = await draw();
 	expect(host.querySelector('details')).toBeNull();
-	expect(host.textContent).toContain('P 8');
+	pressNamed(host, 'Show 5 more').click();
+	await settle();
+	expect(host.querySelectorAll('.held li')).toHaveLength(10);
+	expect(host.textContent).toContain('10 of 12 people');
+	// A search starts again at the first few.
+	const box = host.querySelector<HTMLInputElement>('input')!;
+	box.value = 'Wren';
+	box.dispatchEvent(new Event('input', { bubbles: true }));
+	await settle();
+	expect(host.querySelectorAll('.held li')).toHaveLength(5);
 });

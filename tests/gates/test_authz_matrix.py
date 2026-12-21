@@ -60,6 +60,7 @@ from sift.testing.library import (
     seed_decision,
     seed_face,
     seed_grant,
+    seed_guest_group,
     seed_guest_user,
     seed_link,
     seed_loop,
@@ -104,6 +105,7 @@ from tests.gates.authz.seeds import (
     A_FINISHED_RUN,
     A_FOLDER,
     A_GRANT,
+    A_GROUP,
     A_GUEST_USER,
     A_LINK,
     A_LINKED_PERSON,
@@ -315,6 +317,7 @@ def seed_the_library(db_path: Path, tmp_path: Path) -> None:
     seed_username(db_path, A_DELETABLE_USERNAME, A_DELETABLE_SITE, name="deletable_username")
     seed_guest_user(db_path, A_GUEST_USER)
     seed_guest_user(db_path, A_DELETABLE_GUEST_USER, username="deletable guest")
+    seed_guest_group(db_path, A_GROUP)
     # Left at its default the capability refuses every guest, and the route would look
     # role-restricted when it is not.
     set_app_setting(db_path, "guests.can_save_to_device", "true")

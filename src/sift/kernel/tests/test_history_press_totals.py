@@ -9,7 +9,7 @@ import pytest
 
 # Imported for its side effect: registering the record's tables, so a kernel database has them.
 import sift.slices.workbench.schema  # noqa: F401
-from sift.kernel.access.history_press_totals import TOTALS_DIFFERENCES, TOTALS_DROPS
+from sift.kernel.access.history_press_totals import TOTALS_DROPS, totals_differences
 from sift.kernel.access.history_presses import PRESS_DIFFERENCES
 from sift.kernel.db import Database
 
@@ -46,7 +46,13 @@ async def _act(
 
 
 async def _exact(db: Database) -> bool:
-    return not await db.fetch_all(TOTALS_DIFFERENCES) and not await db.fetch_all(PRESS_DIFFERENCES)
+    return not await totals_differences(db) and not await db.fetch_all(PRESS_DIFFERENCES)
+
+
+async def _owed(db: Database) -> int:
+    row = await db.fetch_one("SELECT COUNT(*) AS n FROM workbench_press_totals WHERE whole = 0")
+    assert row is not None
+    return int(row["n"])
 
 
 async def _presses(db: Database) -> int:
@@ -164,6 +170,8 @@ async def test_a_random_walk_of_every_change_keeps_them_exact(record: Database) 
                 (f"file{pick.randrange(6)}", _id(pick.choice(alive))),
             )
         assert await _exact(db), f"step {step}"
+    # Every press here began after the totals did, so each is whole and was checked whole.
+    assert await _owed(db) == 0
 
 
 async def test_totals_lost_while_their_triggers_stand_are_summed_again(record: Database) -> None:

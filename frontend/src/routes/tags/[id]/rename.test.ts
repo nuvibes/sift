@@ -88,6 +88,23 @@ it('renames the tag by its id from the Options menu', async () => {
 	expect(put).toHaveBeenCalledWith('/tags/t1', { body: { name: 'Harbour' } });
 });
 
+it('offers Edit sharing on the tag itself, as its wall does', async () => {
+	session.viewer = { role: 'admin' } as NonNullable<typeof session.viewer>;
+	host = document.createElement('div');
+	document.body.append(host);
+	drawn = mount(Page, { target: host });
+	await settle();
+
+	button('Options').click();
+	await settle();
+	button('Edit sharing').click();
+	await settle();
+
+	// The panel names what it is open on.
+	expect(document.body.textContent).toContain('Harbor');
+	expect(document.querySelector('[role="dialog"], [role="alertdialog"]')).not.toBeNull();
+});
+
 it("says a name in use in the wall's words", async () => {
 	const shown = vi.spyOn(toasts, 'show');
 	put.mockRejectedValueOnce(new ApiError(409, 'Conflict'));

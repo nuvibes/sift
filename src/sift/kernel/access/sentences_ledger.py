@@ -83,6 +83,7 @@ A_THING: Mapping[str, str] = {
     "pile": "a group of faces",
     "username": "a username",
     "login": "a user",
+    "guest_group": "a group",
     "tag": "a tag",
     "site": "a Site",
     "collection": "a Collection",

@@ -21,7 +21,7 @@ from sift.kernel.config import get_settings
 from sift.kernel.front_door import SAFE_METHODS, Reach, reach_of
 from sift.kernel.jobs import WorkerPool
 from sift.main import create_app
-from sift.slices.dedup import DedupService
+from sift.slices.dedup import DedupService, ExtraCopies
 from sift.slices.delete import Deleter
 from sift.slices.organize import Organizer
 from tests.gates.test_authz_matrix import _leaf_routes
@@ -29,7 +29,7 @@ from tests.gates.test_authz_matrix import _leaf_routes
 pytestmark = pytest.mark.unit
 
 #: What deletes or moves a file on disk, as a route is handed it.
-REMOVERS = (Deleter, Organizer, DedupService)
+REMOVERS = (Deleter, Organizer, DedupService, ExtraCopies)
 
 #: Writes handed one of those that never delete or move a file, and why.
 REACHES_NO_FILE: dict[tuple[str, str], str] = {
@@ -102,6 +102,7 @@ def test_every_write_that_can_remove_or_move_a_file_asks_from_outside(app: FastA
         ("POST", "/api/assets/{asset_id}/rename"),
         ("POST", "/api/assets/move"),
         ("POST", "/api/reclaim/{asset_id}/release"),
+        ("POST", "/api/reclaim/automatic"),
     } <= removing
     open_ = {
         (method, path)

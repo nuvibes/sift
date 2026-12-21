@@ -18,7 +18,7 @@ from sift.kernel.access import ObjectType, Repository
 from sift.kernel.access.default_covers import assign_if_empty
 from sift.kernel.access.merged import follow
 from sift.kernel.access.sentences import MERGE_NAMES_KEPT
-from sift.kernel.changes import About, announce, who_may_see_a_file
+from sift.kernel.changes import About, announce, who_may_see_this_thing
 from sift.kernel.db import Connection, Database
 from sift.kernel.ids import new_id
 from sift.kernel.ledger import Actor, Object, record_event
@@ -545,9 +545,8 @@ async def merge_many(
                 # Raising rolls the whole set back; returning would commit part of it.
                 raise _PartialMerge(one)
         await record_merged(connection, ready, keeping=keeping, actor=actor)
-        # Told on the commit, to everyone a change to a file could concern (`who_may_see_a_file`): a
-        # merge moves files between people.
-        announce(await who_may_see_a_file(connection), About.LIBRARY)
+        # Whoever is shown the one kept reads what it took on; whose files moved is told anyway.
+        announce(await who_may_see_this_thing(connection, "person", keeping), About.LIBRARY)
 
     log.info("people.merged_many", people=len(ready.going), files=ready.weighed.files)
     return ready.weighed

@@ -12,11 +12,26 @@ from typing import get_args
 
 import pytest
 
-from sift.kernel.db import Database
-from sift.slices.download.schema import _CREATE_DOWNLOADS, DOWNLOAD_VERSION, initialize_download
+from sift.kernel.db import Connection, Database
+from sift.slices.download.schema import (
+    _BY_ID,
+    _CREATE_DOWNLOADS,
+    DOWNLOAD_VERSION,
+    initialize_download,
+)
 from sift.slices.download.service import UsernameFrom
 
 pytestmark = pytest.mark.anyio
+
+
+async def _named_by_id(connection: Connection) -> None:
+    """The two columns the step to 34 added, which every library past it holds, and the tables
+    they name."""
+    await connection.execute("CREATE TABLE sites (id TEXT PRIMARY KEY)")
+    await connection.execute("CREATE TABLE people (id TEXT PRIMARY KEY)")
+    for statement in _BY_ID[:2]:
+        await connection.execute(statement)
+
 
 _TABLES = "SELECT name FROM sqlite_master WHERE type = 'table'"
 
@@ -121,6 +136,7 @@ async def test_the_step_to_38_adds_the_refused_reads_and_leaves_older_rows_witho
             ):
                 await connection.execute(owner)
             await connection.execute(_CREATE_DOWNLOADS)
+            await _named_by_id(connection)
             await connection.execute(
                 "INSERT INTO downloads (id, url, url_hash, created_at) VALUES ('d1', 'u', 'h', 0)"
             )
@@ -144,6 +160,7 @@ async def test_the_step_to_39_adds_why_a_download_waits_and_leaves_older_rows_wi
             ):
                 await connection.execute(owner)
             await connection.execute(_CREATE_DOWNLOADS)
+            await _named_by_id(connection)
             await connection.execute("ALTER TABLE downloads ADD COLUMN reads_refused TEXT")
             await connection.execute(
                 "INSERT INTO downloads (id, url, url_hash, created_at) VALUES ('d1', 'u', 'h', 0)"

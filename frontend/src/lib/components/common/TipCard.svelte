@@ -97,7 +97,7 @@
 <style>
 	.card {
 		position: fixed;
-		z-index: var(--z-toast);
+		z-index: var(--z-tip);
 		inline-size: var(--tip-card-width);
 		max-inline-size: calc(100vw - var(--space-8));
 		padding: var(--space-4);

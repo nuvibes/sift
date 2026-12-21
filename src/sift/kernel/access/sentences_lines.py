@@ -35,6 +35,7 @@ from sift.kernel.access.sentences_ledger import (
     mention,
 )
 from sift.kernel.access.sentences_pieces import (
+    GUEST_GROUP,
     HERE,
     SIFT,
     VANTAGE_FILE,
@@ -323,7 +324,8 @@ def _said_from_template(
     elif not from_object and obj is not None:
         template = _kind_once(template, "object", object_kind, [obj])
     was = non_empty_str(payload.get("before"))
-    if verb == "renamed":
+    # A group's rename carries the name it had as its object, and is worded with the group's lines.
+    if verb == "renamed" and GUEST_GROUP not in (object_kind, first):
         template = FEED["renamed"].line if was else FEED["renamed"].alone or template
     line = _fill(template, {**slots, "by": said(by), "was": said(was or "")})
     return Said(
@@ -620,7 +622,7 @@ def _feed_template_line(
     if object_piece is not None:
         template = _kind_once(template, "object", object_kind, [object_piece])
     was = non_empty_str(payload.get("before"))
-    if verb == "renamed":
+    if verb == "renamed" and GUEST_GROUP not in (object_kind, kept[0][0] if kept else None):
         template = FEED["renamed"].line if was else FEED["renamed"].alone or template
     line = _fill(
         template,

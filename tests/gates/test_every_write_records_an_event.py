@@ -118,6 +118,7 @@ NOT_AN_ACT: dict[str, str] = {
     "slices.suggestions.store.unfile_on": "a helper on the caller's connection; the undo that calls it writes the receipt",
     "slices.suggestions.store.unfile_from_a_name_on": "a helper on the caller's connection; the undo that calls it writes the receipt",
     "slices.watermarks.store.unfile_on": "a helper on the caller's connection; the undo that calls it writes the receipt",
+    "slices.photo_sets.service._empty": "a page of a set's files taken out ahead of its delete, so no write holds the whole set; the delete records the event",
     "slices.photo_sets.service._edit_back": "the Undo of one event from History, on its connection; `taken_back` marks that event, which is the record of the act",
     "slices.photo_sets.service._out_again": "the taking-out half of the same Undo; the same mark is the record",
     "slices.photo_sets.service.rename_back": "the Undo of one event from History, on its connection; `taken_back` marks that event, which is the record of the act",

@@ -185,7 +185,7 @@ _cov() {  # _cov <test-path>... <--cov=...>...
 
 # Ingress decides whether untrusted bytes are allowed in at all. An untested line here is not a
 # coverage statistic, it is a way into the system that nobody has looked at.
-_cov_ingress() { _cov src/sift/kernel/tests/test_ingress.py --cov=sift.kernel.ingress; }
+_cov_ingress() { _cov src/sift/kernel/tests/test_ingress.py src/sift/kernel/tests/test_warnings_worth_looking_at.py --cov=sift.kernel.ingress; }
 # Held at 100% for a different reason: an untested branch in the claim, the fence or the reclaim is
 # not a missing feature, it is work run twice or work lost, and both of those look exactly like
 # success from the outside, right up until a user notices their library is half-scanned.
@@ -225,6 +225,9 @@ _cov_benchmarks() { _cov src/sift/kernel/tests/test_benchmarks.py --cov=sift.ker
 # the ceiling is a gigabyte, so a version that read the file to find its end would be correct on
 # every test fixture and unusable on a real log.
 _cov_logs() { _cov src/sift/slices/logs/tests --cov=sift.slices.logs --cov=sift.logbundle; }
+# The diagnostics recorder: a verdict that names a cause without its evidence is worse than none, so
+# every rule's two sides and every bound are pinned.
+_cov_diagnosis() { _cov src/sift/slices/diagnosis/tests --cov=sift.slices.diagnosis; }
 # The typed lookup every route reads the application through, and the sealing helpers under it.
 # Both are on the path of ordinary requests, which is exactly why they are pinned: their lines are
 # executed by any test that calls any route, so their coverage reads as high whether or not one
@@ -447,7 +450,7 @@ _cov_collections() { _cov src/sift/slices/collections/tests --cov=sift.slices.co
 # Duplicate-finding proposes removals over somebody's whole library, and both of its surfaces are
 # admin-only. Every line here is either a refusal, a comparison that decides whether two files are
 # the same, or the seam that hands a removal to the one feature allowed to make one.
-_cov_dedup() { _cov src/sift/slices/dedup/tests --cov=sift.slices.dedup; }
+_cov_dedup() { _cov src/sift/slices/dedup/tests --cov=sift.slices.dedup --cov=sift.kernel.content.extra_copies; }
 # A photo set is a grouping over files, so the same three things are permission-scoped that a
 # collection's are: what it shows, the count beside it, and the cover it wears, each a way to
 # report the size of a set somebody was not shown. The rest is the promise that grouping pictures
@@ -551,6 +554,9 @@ _cov_stash_migration() { _cov src/sift/slices/stash_migration/tests --cov=sift.s
 # rather than surfacing an error, and the interval that stops a check becoming a retry storm. An
 # untested branch in any of those is a screen telling somebody to run a command on wrong evidence.
 _cov_update_notify() { _cov src/sift/slices/update_notify/tests --cov=sift.slices.update_notify; }
+# Messages: the one read that leaves out what a User may not be shown now, and the writes that
+# take a message back. An untested branch is a name shown to somebody it was taken from.
+_cov_messages() { _cov src/sift/slices/messages/tests --cov=sift.slices.messages --cov=sift.kernel.messages; }
 # How hard the machine is worked, as settings. Every value here is 0 = automatic, and the resolvers
 # are what spend that sentinel: an untested branch is a stored zero read as "stop working", or a
 # bad row read as a wrong number of workers in the loop that runs every job. Pure functions with no
@@ -603,7 +609,7 @@ _cov_landing() { _cov src/sift/kernel/tests/test_landing.py --cov=sift.kernel.la
 # here is reported as untested code.
 _cov_ml() {
   # The device-wide model store is exercised by its own test file.
-  _cov src/sift/kernel/tests/test_ml.py src/sift/kernel/tests/test_child.py src/sift/kernel/tests/test_steps.py src/sift/kernel/tests/test_shared.py src/sift/kernel/tests/test_accel.py src/sift/kernel/tests/test_model_store.py src/sift/kernel/tests/test_gather.py src/sift/kernel/tests/test_tuned.py --cov=sift.kernel.ml
+  _cov src/sift/kernel/tests/test_ml.py src/sift/kernel/tests/test_child.py src/sift/kernel/tests/test_child_relay_text.py src/sift/kernel/tests/test_steps.py src/sift/kernel/tests/test_shared.py src/sift/kernel/tests/test_accel.py src/sift/kernel/tests/test_model_store.py src/sift/kernel/tests/test_gather.py src/sift/kernel/tests/test_tuned.py --cov=sift.kernel.ml
 }
 # Searching by meaning. The lines worth a gate are the ones that do nothing visible when they work:
 # the whole feature going dark rather than the application when an add-on cannot be loaded, and a
@@ -871,6 +877,7 @@ COV_LABELS=(
   "coverage: hardware probe gate"
   "coverage: scan benchmarks gate"
   "coverage: logs slice gate"
+  "coverage: diagnostics recorder gate"
   "coverage: content identity gate"
   "coverage: library store gate"
   "coverage: perceptual hash gate"
@@ -919,6 +926,7 @@ COV_LABELS=(
   "coverage: search slice gate"
   "coverage: backup slice gate"
   "coverage: update notify gate"
+  "coverage: messages gate"
   "coverage: performance slice gate"
   "coverage: faces slice gate"
   "coverage: theming slice gate"
@@ -1010,6 +1018,7 @@ COV_FNS=(
   _cov_hardware
   _cov_benchmarks
   _cov_logs
+  _cov_diagnosis
   _cov_content
   _cov_library
   _cov_perceptual
@@ -1058,6 +1067,7 @@ COV_FNS=(
   _cov_search
   _cov_backup
   _cov_update_notify
+  _cov_messages
   _cov_performance
   _cov_faces
   _cov_theming

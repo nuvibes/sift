@@ -37,11 +37,6 @@ ON CONFLICT(object_type, subject_user_id, effect) WHERE object_id IS NULL DO UPD
 RETURNING *
 """
 
-_DELETE_GRANT = """
-DELETE FROM acl_grants
- WHERE object_type = ? AND object_id IS ? AND subject_user_id = ? AND effect = ?
-"""
-
 _DELETE_OBJECT_GRANTS = (
     "DELETE FROM acl_grants WHERE object_type = ? AND object_id IS ? RETURNING subject_user_id"
 )

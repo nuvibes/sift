@@ -75,15 +75,20 @@ def is_database_busy(error: BaseException) -> bool:
 SETTLE_PATIENCE_SECONDS = 60.0
 
 
-async def through_a_busy_database[T](job: Job, write: Callable[[], Awaitable[T]]) -> T:
-    """`write`, again after a doubling pause while the database is held, for up to
-    `SETTLE_PATIENCE_SECONDS`: finished work is not run twice for a lock its settle met."""
+async def through_a_busy_database[T](
+    job: Job, write: Callable[[], Awaitable[T]], *, stopping: Callable[[], bool] = lambda: True
+) -> T:
+    """`write`, again after a doubling pause while the database is held: finished work is not run
+    twice for a lock its settle met. Given up past `SETTLE_PATIENCE_SECONDS` only once `stopping`,
+    when the row is handed back without charging an attempt."""
     began, pause = time.monotonic(), 0.25
     while True:
         try:
             return await write()
         except Exception as error:
-            if not is_database_busy(error) or time.monotonic() - began >= SETTLE_PATIENCE_SECONDS:
+            if not is_database_busy(error):
+                raise
+            if time.monotonic() - began >= SETTLE_PATIENCE_SECONDS and stopping():
                 raise
         log.info("job.settle_waited", job_id=job.id, seconds=round(time.monotonic() - began, 2))
         await asyncio.sleep(pause)

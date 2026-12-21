@@ -132,8 +132,9 @@ async def test_a_folded_line_pages_its_files_past_one_page_and_never_a_hidden_on
 
     (press,), _total = await presses_recent(temp_db, viewer, verb="linked")
     assert press.folded == 2 and press.files is None
-    # What the line is about is only what this admin may see.
-    assert {one.id for one in press.subjects if one.kind == "asset"} == set(files[2:])
+    # What the line is about is only what this admin may see: counted, and its first page by id.
+    assert press.subject_counts["asset"] == 208
+    assert [one.id for one in press.first_files] == sorted(files[2:])[:100]
 
     view = LedgerEventView(
         id=press.event.id,

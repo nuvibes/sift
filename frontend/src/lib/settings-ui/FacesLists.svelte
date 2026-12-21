@@ -4,14 +4,13 @@
 	import {
 		ChooseFile,
 		Empty,
-		Fold,
+		FirstFew,
 		LabelledRow,
 		MoreAbout,
 		NarrowBox,
-		Pager,
 		Problem,
-		Scroller,
-		SettingLink
+		SettingLink,
+		ShowMore
 	} from '$lib/components/common';
 	import type { SettingEntry } from '$lib/settings-ui/settings';
 	import SettingRow from './SettingRow.svelte';
@@ -39,6 +38,7 @@
 	import type { components } from '$lib/api/schema';
 	import WaitingForAFace from './WaitingForAFace.svelte';
 	import InstalledPacks from './InstalledPacks.svelte';
+	import FingerprintSubscriptions from './FingerprintSubscriptions.svelte';
 	import ExportPeopleSheet from './ExportPeopleSheet.svelte';
 	import { stampForAFileName } from '$lib/shell/when';
 
@@ -89,19 +89,13 @@
 	let lookingFor = $state('');
 	const knownList = new KnownList();
 	const readKnown = () => knownList.read(lookingFor.trim());
-	/* How many the list is folded under, or 0 for a list drawn open: set by the first read with
-	   nothing typed, and kept, so a search never folds the box being typed in. */
-	let foldKnown = $state<number | null>(null);
-	$effect(() => {
-		if (foldKnown !== null || !knownList.loaded || lookingFor.trim()) return;
-		foldKnown = knownList.total >= COPY.lists.foldAt ? knownList.total : 0;
-	});
 
 	/* Starter pictures: counted before the press, which asks a stash-box for each. */
 	let starterPeople = $state<number | null>(null);
 	/* Who they are, by name, so the count can be checked as people before the press. */
 	let starterWho = $state<{ id: string; name: string }[]>([]);
 	let startingStarters = $state(false);
+	const starterSteps = new FirstFew(() => starterWho.length);
 
 	async function readStarters() {
 		try {
@@ -231,7 +225,7 @@
 	{/if}
 {/snippet}
 
-<!-- The list of who Sift can recognize: its search box, the table and its pager. -->
+<!-- The list of who Sift can recognize: its search box, the table and Show N more. -->
 {#snippet known()}
 	<div class="stack">
 		<NarrowBox
@@ -264,8 +258,8 @@
 				A table: the name, then each count in a column of its own under a heading that says
 				what it counts, right-aligned, and a quiet dash where there is none.
 			-->
-			<!-- A page of the list on the pane itself, never a scroll inside the pane's scroll: the
-			     pager below turns the page. The list stands on the pane's edges by its own option. -->
+			<!-- A first few on the pane itself, never a scroll inside the pane's scroll. The list
+			     stands on the pane's edges by its own option. -->
 			<DataRows
 				items={knownList.onPage}
 				key={(person: KnownPerson) => person.id || person.name}
@@ -293,7 +287,7 @@
 					{#snippet starters()}{@render tally(person.starters)}{/snippet}
 				{/snippet}
 			</DataRows>
-			{#if knownList.paged}<Pager {...knownList.pager} />{/if}
+			<ShowMore of={knownList.steps} noun={COPY.lists.noun} />
 		{/if}
 	</div>
 {/snippet}
@@ -301,13 +295,8 @@
 <SettingGroup id="faces.people" heading={COPY.lists.people.name} help={COPY.lists.people.help}>
 	<!-- What the Confirmed faces column counts, under the group's line rather than the table. -->
 	<MoreAbout text={COPY.lists.confirmed} />
-	<!-- A long list is folded with its count, so the pane opens short. Decided on the first
-	     unfiltered read, so typing in its search box never folds it away. -->
-	{#if foldKnown}
-		<Fold summary={COPY.lists.showAll(foldKnown)}>{@render known()}</Fold>
-	{:else}
-		{@render known()}
-	{/if}
+	<!-- A first few, so the pane opens short; the search box finds anybody past them. -->
+	{@render known()}
 	<!-- The starter pictures are about who Sift can recognize, so their row closes this
 	     group rather than opening a group of its own with no heading. -->
 	{#if starterPeople !== null}
@@ -324,17 +313,14 @@
 			<!-- Which People the count is: each name opens that person, so the press can be
 			     checked before it reaches out to a stash-box for every one of them. -->
 			{#if starterWho.length > 0}
-				<Fold summary={COPY.starters.who(starterWho.length)} id="faces.starters.who">
-					<div class="known-box">
-						<Scroller>
-							<ul class="starter-names">
-								{#each starterWho as person (person.id)}
-									<li><a class="who" href="/people/{person.id}">{person.name}</a></li>
-								{/each}
-							</ul>
-						</Scroller>
-					</div>
-				</Fold>
+				<div id="faces.starters.who">
+					<ul class="starter-names">
+						{#each starterSteps.of(starterWho) as person (person.id)}
+							<li><a class="who" href="/people/{person.id}">{person.name}</a></li>
+						{/each}
+					</ul>
+					<ShowMore of={starterSteps} noun={COPY.lists.noun} />
+				</div>
 			{/if}
 		</ActionRow>
 	{/if}
@@ -390,6 +376,15 @@
 	<!-- Each file taken in, with its Remove: what it brought goes, and History puts it back. -->
 	<InstalledPacks
 		read={waitingRead}
+		onchanged={() => {
+			void readKnown();
+			waitingRead += 1;
+		}}
+	/>
+	<!-- Files somebody publishes at an address, asked once a day while recognition is on. -->
+	<FingerprintSubscriptions
+		{enabled}
+		switchLabel={consentEntry?.label ?? ENABLED_KEY}
 		onchanged={() => {
 			void readKnown();
 			waitingRead += 1;
@@ -512,11 +507,6 @@
 
 	.none {
 		color: var(--sift-ink-3);
-	}
-
-	/* The cap goes on the box that scrolls, drawn by the shared region, hence `:global`. */
-	.known-box :global(.scroll-root) {
-		max-block-size: var(--settings-list-cap);
 	}
 
 	/* The names the starters are for, one to a line, as the table's names read. */

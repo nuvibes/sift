@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from sift.kernel.access import ObjectType
 from sift.kernel.access.stamps import bump_stamps_for_object
 from sift.kernel.audience import EVERY_ADMIN, NOBODY, Audience
-from sift.kernel.changes import About, announce, telling
+from sift.kernel.changes import About, announce, telling, whoever_sees, whoever_sees_once_named
 from sift.kernel.cover_frame import CoverFrame
 from sift.kernel.covers import ChosenCover, chosen_from_row, cover_change
 from sift.kernel.db import Connection, IntegrityError
@@ -106,6 +106,9 @@ ADD_MOST_PAGE = 2000
 #: A removal is a press: pages sized for a press's hold, not a background add's.
 REMOVE_FIRST_PAGE = PRESS_FIRST_PAGE
 REMOVE_MOST_PAGE = PRESS_MOST_PAGE
+#: A set's pictures let go before the set, a press's page per write: each one held about 1.4 ms
+#: of visibility work, so a set of a few hundred in one write held the writer past its budget.
+DELETE_FIRST_PAGE = 50
 
 #: Who made it and which pass are both read off `origin`, so no second answer can disagree.
 _INSERT = """
@@ -132,6 +135,11 @@ _SET_COVER = (
     " cover_cleared_at = ?, cover_by_default = NULL WHERE id = ? RETURNING *"
 )
 _DELETE = "DELETE FROM photo_sets WHERE id = ?"
+_STOP_FILLING = "DELETE FROM photo_set_filling WHERE photo_set_id = ?"
+_EMPTY_PAGE = (
+    "DELETE FROM photo_set_items WHERE photo_set_id = ? AND asset_id IN"
+    " (SELECT asset_id FROM photo_set_items WHERE photo_set_id = ? LIMIT ?)"
+)
 
 # What Undo reads and writes (`schema`): the details or cover an edit replaced, the places of the
 # files a press took out.
@@ -276,34 +284,60 @@ class PhotoSetService(OpinionsMixin):
     ) -> PhotoSet:
         """A new, empty set; the database refuses a second set over the same folder or archive.
         `by_user` is the person who asked for it, whatever it was created from."""
-        by_hand = origin == "manual" or by_user is not None
         async with telling(self._db, EVERY_ADMIN, About.LIBRARY) as connection:
-            rows = list(
-                await connection.execute_fetchall(
-                    _INSERT,
-                    (
-                        new_id(),
-                        name,
-                        sort_key(name),
-                        origin,
-                        origin_url,
-                        folder_id,
-                        archive_root_id,
-                        archive_rel_path,
-                        self._now(),
-                        # See `_INSERT`: the origin answers which pass, a person's press who.
-                        "user" if by_hand else "sift",
-                        None if by_hand else origin,
-                        by_user if by_hand else None,
-                    ),
-                )
+            return await self.create_on(
+                connection,
+                name,
+                origin=origin,
+                origin_url=origin_url,
+                folder_id=folder_id,
+                archive_root_id=archive_root_id,
+                archive_rel_path=archive_rel_path,
+                by_user=by_user,
             )
+
+    async def create_on(
+        self,
+        connection: Connection,
+        name: str,
+        *,
+        origin: str = "manual",
+        origin_url: str | None = None,
+        folder_id: str | None = None,
+        archive_root_id: str | None = None,
+        archive_rel_path: str | None = None,
+        by_user: str | None = None,
+    ) -> PhotoSet:
+        """`create` inside the caller's write, which tells every admin."""
+        by_hand = origin == "manual" or by_user is not None
+        rows = list(
+            await connection.execute_fetchall(
+                _INSERT,
+                (
+                    new_id(),
+                    name,
+                    sort_key(name),
+                    origin,
+                    origin_url,
+                    folder_id,
+                    archive_root_id,
+                    archive_rel_path,
+                    self._now(),
+                    # See `_INSERT`: the origin answers which pass, a person's press who.
+                    "user" if by_hand else "sift",
+                    None if by_hand else origin,
+                    by_user if by_hand else None,
+                ),
+            )
+        )
         return photo_set_from_row(rows[0])
 
     async def rename(self, photo_set_id: str, name: str, *, actor: Actor) -> PhotoSet | None:
         """Rename, recording the old name; None when there is no such grouping."""
         was_called = await self._name_of(photo_set_id)
-        async with telling(self._db, EVERY_ADMIN, About.LIBRARY) as connection:
+        async with telling(
+            self._db, whoever_sees("photo_set", photo_set_id), About.LIBRARY
+        ) as connection:
             rows = list(
                 await connection.execute_fetchall(_RENAME, (name, sort_key(name), photo_set_id))
             )
@@ -319,10 +353,13 @@ class PhotoSetService(OpinionsMixin):
 
     async def rename_back(self, event_id: str) -> PhotoSet | None:
         """Take a rename back from History; None where that rename cannot be taken back."""
-        async with telling(self._db, EVERY_ADMIN, About.LIBRARY) as connection:
+        named: list[str] = []
+        told = whoever_sees_once_named("photo_set", named)
+        async with telling(self._db, told, About.LIBRARY) as connection:
             renamed = await rename_to_take_back(connection, "photo_set", event_id)
             if renamed is None:
                 return None
+            named.append(renamed.subject_id)
             rows = list(
                 await connection.execute_fetchall(
                     _RENAME, (renamed.before, sort_key(renamed.before), renamed.subject_id)
@@ -436,7 +473,9 @@ class PhotoSetService(OpinionsMixin):
 
     async def _edit_back(self, event_id: str, photo_set_id: str, sort: str) -> TakenBack | None:
         """The details or the cover an edit replaced, put back from where they were kept."""
-        async with telling(self._db, EVERY_ADMIN, About.LIBRARY) as connection:
+        async with telling(
+            self._db, whoever_sees("photo_set", photo_set_id), About.LIBRARY
+        ) as connection:
             kept = list(await connection.execute_fetchall(_BEFORE, (event_id,)))
             if not kept or kept[0]["field"] != sort:
                 return None
@@ -479,7 +518,9 @@ class PhotoSetService(OpinionsMixin):
     ) -> PhotoSet | None:
         """Write the note somebody typed on it. None when there is no such grouping."""
         named = await self._name_of(photo_set_id)
-        async with telling(self._db, EVERY_ADMIN, About.LIBRARY) as connection:
+        async with telling(
+            self._db, whoever_sees("photo_set", photo_set_id), About.LIBRARY
+        ) as connection:
             was = list(await connection.execute_fetchall(_NOTES_NOW, (photo_set_id,)))
             rows = list(await connection.execute_fetchall(_SET_NOTES, (notes, photo_set_id)))
             if rows:
@@ -519,7 +560,9 @@ class PhotoSetService(OpinionsMixin):
         actor: Actor,
         frame: CoverFrame | None = None,
     ) -> PhotoSet | None:
-        async with telling(self._db, EVERY_ADMIN, About.LIBRARY) as connection:
+        async with telling(
+            self._db, whoever_sees("photo_set", photo_set_id), About.LIBRARY
+        ) as connection:
             # The cover as it was, so a new window on the same picture reads as a reframe.
             was = list(await connection.execute_fetchall(_CHOSEN_COVER, (photo_set_id,)))
             columns = list(await connection.execute_fetchall(_COVER_NOW, (photo_set_id,)))
@@ -562,14 +605,26 @@ class PhotoSetService(OpinionsMixin):
         return [str(row["id"]) for row in rows]
 
     async def delete(
-        self, photo_set_id: str, *, actor: Actor, under_floor: int | None = None
+        self,
+        photo_set_id: str,
+        *,
+        actor: Actor,
+        under_floor: int | None = None,
+        recorded: bool = True,
     ) -> None:
-        """Delete the set and the grants naming it; pictures untouched. `under_floor` says why."""
+        """Delete the set and the grants naming it; pictures untouched. `under_floor` says why;
+        `recorded=False` where the caller's own receipt is the line, as an Undo's is."""
         # Read before the row goes: afterwards there is no name left anywhere to write down.
         was_called = await self._name_of(photo_set_id)
-        async with telling(self._db, EVERY_ADMIN, About.LIBRARY) as connection:
+        # First, so no page lands while the set empties.
+        async with self._db.write() as connection:
+            await connection.execute(_STOP_FILLING, (photo_set_id,))
+        await self._empty(photo_set_id)
+        async with telling(
+            self._db, whoever_sees("photo_set", photo_set_id), About.LIBRARY
+        ) as connection:
             cursor = await connection.execute(_DELETE, (photo_set_id,))
-            if cursor.rowcount:
+            if cursor.rowcount and recorded:
                 await record_event(
                     connection,
                     actor=actor,
@@ -580,6 +635,21 @@ class PhotoSetService(OpinionsMixin):
                     ),
                 )
         await self._access.forget_object(ObjectType.PHOTO_SET, photo_set_id)
+
+    async def _empty(self, photo_set_id: str) -> None:
+        """The set's pictures let go a paced page per write, as its deletion would let them go."""
+        pacer = PagePacer(DELETE_FIRST_PAGE, most=REMOVE_MOST_PAGE, target_ms=PRESS_HOLD_TARGET_MS)
+        while True:
+            size = pacer.size
+            async with telling(
+                self._db, whoever_sees("photo_set", photo_set_id), About.LIBRARY
+            ) as connection:
+                began = time.monotonic()
+                cursor = await connection.execute(_EMPTY_PAGE, (photo_set_id, photo_set_id, size))
+            pacer.held((time.monotonic() - began) * 1000)
+            if cursor.rowcount < size:
+                return
+            await asyncio.sleep(pacer.pause)
 
     async def add(self, photo_set_id: str, asset_ids: Sequence[str], *, actor: Actor) -> int:
         """Put pictures in, at the end, in order; returns how many rows were new. A paced page per
@@ -615,13 +685,28 @@ class PhotoSetService(OpinionsMixin):
         stamps. Answers how many landed and how long it held the writer."""
         async with self._db.write() as connection:
             began = time.monotonic()
-            landed = await self._add_rows(
-                connection, photo_set_id, asset_ids, now, actor, named, acts
+            landed = await self.add_on(
+                connection, photo_set_id, asset_ids, now=now, actor=actor, named=named, acts=acts
             )
-            if landed:
-                moved = await bump_stamps_for_object(connection, ObjectType.PHOTO_SET, photo_set_id)
-                announce(moved, About.LIBRARY)
         return landed, (time.monotonic() - began) * 1000
+
+    async def add_on(
+        self,
+        connection: Connection,
+        photo_set_id: str,
+        asset_ids: Sequence[str],
+        *,
+        now: int,
+        actor: Actor,
+        named: str | None,
+        acts: dict[str, str],
+    ) -> int:
+        """One page of `add` inside the caller's write: the rows, their act, the stamps."""
+        landed = await self._add_rows(connection, photo_set_id, asset_ids, now, actor, named, acts)
+        if landed:
+            moved = await bump_stamps_for_object(connection, ObjectType.PHOTO_SET, photo_set_id)
+            announce(moved, About.LIBRARY)
+        return landed
 
     async def _add_rows(
         self,

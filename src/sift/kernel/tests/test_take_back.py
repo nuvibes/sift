@@ -273,8 +273,10 @@ async def test_a_row_comes_off_only_while_it_still_carries_its_source_and_is_tol
         filed = await filed_by_on(connection, world.loose, SOURCE)
     # Somebody filed the tag again by hand between the read and the take-back: it stays.
     await _run(temp_db, "UPDATE asset_tags SET source = NULL WHERE tag_id = ?", ("t-out",))
-    # Told: whoever was shared her. Not told: whoever was shared only the tag that stays.
-    sharer, bystander = (
+    # Told: whoever was shared her, and whoever holds the file through the tag that stays, whose
+    # own file lost what was filed on it. Not told: a guest the file was never shared with.
+    sharer, bystander, stranger = (
+        await create_user(temp_db, Role.GUEST),
         await create_user(temp_db, Role.GUEST),
         await create_user(temp_db, Role.GUEST),
     )
@@ -286,13 +288,15 @@ async def test_a_row_comes_off_only_while_it_still_carries_its_source_and_is_tol
         ("g-2", "tag", "t-out", bystander.id),
     )
     window, elsewhere = told.subscribe(sharer.id), told.subscribe(bystander.id)
+    nowhere = told.subscribe(stranger.id)
 
     async with temp_db.write() as connection:
         went = await take_off_filed_on(connection, filed)
 
     assert [one.target_id for one in went] == ["p-wren", "t-sun", "u-adrift", "u-blank", "u-wren"]
     assert window.take(as_admin=False).about == (About.LIBRARY,)
-    assert elsewhere.take(as_admin=False).about == ()
+    assert elsewhere.take(as_admin=False).about == (About.LIBRARY,)
+    assert nowhere.take(as_admin=False).about == ()
     people = await temp_db.fetch_all(
         "SELECT person_id FROM asset_people WHERE asset_id = ?", (world.loose,)
     )

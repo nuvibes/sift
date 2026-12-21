@@ -12,7 +12,8 @@ import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 
-from sift.kernel.changes import About, telling, who_may_see_a_file
+from sift.kernel.audience import EVERY_ADMIN
+from sift.kernel.changes import About, telling
 from sift.kernel.db import Database, in_clause
 from sift.kernel.db_writer import PagePacer
 
@@ -35,7 +36,7 @@ class Paged:
 
 async def page_of(database: Database, paged: Paged, *, losing: str, keeping: str, size: int) -> int:
     """Move the next rows of one table in one write; how many it took."""
-    async with telling(database, who_may_see_a_file, About.LIBRARY) as connection:
+    async with telling(database, EVERY_ADMIN, About.LIBRARY) as connection:
         rows = await connection.execute_fetchall(paged.page, (losing, size))
         keys = [row[0] for row in rows]
         if not keys:

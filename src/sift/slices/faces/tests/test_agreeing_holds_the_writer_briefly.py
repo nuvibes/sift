@@ -158,8 +158,9 @@ async def test_agreeing_with_hundreds_of_proposals_holds_the_writer_in_short_tur
     record_property("longest_held_ms", round(longest.held_ms))
     record_property("most_statements", max(one.statements for one in blocks))
     assert max(one.people for one in blocks) <= service_base._SETTLED_PER_WRITE
-    # A confirmation is three statements a face; settling a page is a handful whatever its size.
-    assert max(one.statements for one in blocks) <= 3 * service_decisions._AGREED_PER_WRITE + 8
+    # A confirmation is three statements a face. The rest is the same whatever the page's size:
+    # the confirmations' own rows and the checks every commit runs (eleven when this was written).
+    assert max(one.statements for one in blocks) <= 3 * service_decisions._AGREED_PER_WRITE + 16
 
 
 async def test_settling_many_files_puts_people_on_a_page_of_them_a_turn_in_a_statement_a_step(

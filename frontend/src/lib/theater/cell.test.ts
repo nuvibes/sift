@@ -731,6 +731,29 @@ describe('a file Sift has not read', () => {
 	});
 });
 
+describe('a file no copy of which can be read now', () => {
+	it('is stepped over as one Sift cannot reach, never attached', async () => {
+		served.page = page(['a', 'b']);
+		plans.a = { ...plan(), unreadable: 'away' };
+		const cell = new Cell();
+		cell.orderBy(null);
+		await cell.restart();
+
+		expect(asked).toEqual(['a', 'b']);
+		expect(cell.playing?.id).toBe('b');
+	});
+
+	it('pressed, gives way to the next one that can be read', async () => {
+		served.page = page(['a', 'b']);
+		plans.a = { ...plan(), unreadable: 'gone' };
+		const cell = new Cell();
+		cell.orderBy(null);
+		await cell.startOn({ id: 'a' } as never);
+
+		expect(cell.playing?.id).toBe('b');
+	});
+});
+
 describe('a file this browser cannot play', () => {
 	it('steps over it when the cell plays through', async () => {
 		served.page = page(['a', 'b']);

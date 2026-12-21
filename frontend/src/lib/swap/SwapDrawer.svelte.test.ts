@@ -18,7 +18,7 @@ vi.mock('$lib/api/client', () => ({
 }));
 
 import SwapDrawer from './SwapDrawer.svelte';
-import { SHOWN_FOLDED, SHOWN_STEP } from './held-from';
+import { FIRST_FEW } from '$lib/components/common/first-few';
 import { swapMode } from './mode.svelte';
 import { api } from '$lib/api/client';
 
@@ -75,21 +75,17 @@ it('shows a long group a batch at a time, and folds it back', () => {
 		[...document.querySelectorAll('button')].find((one) => one.textContent?.trim() === words);
 	const held = swapMode.picks.filter((pick) => pick.kind === 'asset').length;
 
-	expect(fileChips()).toBe(SHOWN_FOLDED);
-	expect(press('Show less'), 'nothing to fold yet').toBeUndefined();
+	expect(fileChips()).toBe(FIRST_FEW);
+	expect(press('Show fewer'), 'nothing to fold yet').toBeUndefined();
 
-	press(`Show ${SHOWN_STEP} more`)?.click();
+	press(`Show ${FIRST_FEW} more`)?.click();
 	flushSync();
-	expect(fileChips()).toBe(SHOWN_FOLDED + SHOWN_STEP);
+	expect(fileChips()).toBe(FIRST_FEW * 2);
+	expect(document.body.textContent).toContain(`${FIRST_FEW * 2} of ${held}`);
 
-	// The last batch is what is left, and says so.
-	press(`Show ${held - SHOWN_FOLDED - SHOWN_STEP} more`)?.click();
+	press('Show fewer')?.click();
 	flushSync();
-	expect(fileChips()).toBe(held);
-
-	press('Show less')?.click();
-	flushSync();
-	expect(fileChips()).toBe(SHOWN_FOLDED);
+	expect(fileChips()).toBe(FIRST_FEW);
 });
 
 it('lists a picked folder under Folders', () => {

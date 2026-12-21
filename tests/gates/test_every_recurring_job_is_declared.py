@@ -28,7 +28,13 @@ pytestmark = [pytest.mark.gate, pytest.mark.unit]
 _ENQUEUERS = frozenset({"enqueue", "enqueue_child", "enqueue_when_settled"})
 
 #: Delayed job types that are NOT a scheduled task, each with why: waiting is not recurring.
-NOT_A_SCHEDULE: dict[str, str] = {}
+NOT_A_SCHEDULE: dict[str, str] = {
+    "face_subscription_check": (
+        "one address's check, placed at random within the hour after the daily run of the "
+        "scheduled task that queues it, so many installations do not ask at once; it never "
+        "queues itself again"
+    ),
+}
 
 #: Call sites whose job type is worked out at run time, by file, each with why it is not a schedule.
 COMPUTED_AND_NOT_A_SCHEDULE: dict[str, str] = {

@@ -303,7 +303,12 @@ def _folded_from_template(
     preferred = act.about_kind if act is not None and act.about_kind in by_kind else None
     kinds = [preferred] if preferred else [kind for kind in by_kind if kind != object_kind]
     kinds = kinds or list(by_kind)
-    about = [said(_counted(kind, counts.get(kind, 0))) for kind in kinds]
+    about = [
+        said(by_kind[kind][0])
+        if kind in NAMED_WHEN_ONE and counts.get(kind, 0) == 1 and len(by_kind[kind]) == 1
+        else said(_counted(kind, counts.get(kind, 0)))
+        for kind in kinds
+    ]
     # A press whose acts recorded no subject this viewer may be told about still says how many:
     # in the words the act counts in ("3 files"), never "3 times".
     subject_line = (
@@ -372,7 +377,24 @@ _GROUP_WORDS: Mapping[str, tuple[str, str]] = {
     "download": ("download", "downloads"),
     "swap": ("swap", "swaps"),
     "saved_filter": ("saved filter", "saved filters"),
+    "backup": ("backup", "backups"),
+    "shoot": ("shoot", "shoots"),
+    "box": ("stash-box", "stash-boxes"),
+    "grant": ("share", "shares"),
+    "setting": ("setting", "settings"),
+    "login": ("user", "users"),
+    "guest_group": ("group of guests", "groups of guests"),
+    "run": ("task", "tasks"),
+    "database_file": ("database file", "database files"),
+    "recap": ("recap", "recaps"),
 }
+
+#: The kinds a press names when it is about one of them: a user has no list to open, so "1 user"
+#: would say nobody.
+NAMED_WHEN_ONE: frozenset[str] = frozenset({"login"})
+
+#: The kinds there is only ever one of, so no line counts them.
+ONLY_ONE: frozenset[str] = frozenset({"computer"})
 
 
 def subject_line_of(pieces: Sequence[Piece]) -> Line:

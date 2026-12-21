@@ -5,6 +5,7 @@ shown. An admin's statements are `asset_facets`' own, untouched."""
 
 from __future__ import annotations
 
+import re
 from functools import cache
 
 from sift.kernel.access.filter_parts import (
@@ -70,6 +71,21 @@ THEIR_FACETS: dict[str, tuple[str, str]] = {
 }
 
 
+#: A name two rows share is counted from their files. An admin's statement lists each thing's files
+#: and asks which are shown; anybody else's walks the files they are shown and asks which sit under
+#: the thing, so no row of a file they are not shown is read.
+_SHARED_NAMES = "FROM shared h CROSS JOIN counted s"
+_MEMBERS_FIRST = re.compile(
+    r"  CROSS JOIN (\w+) m ON m\.(\w+) = s\.object_id\n"
+    r"  CROSS JOIN viewer_assets v ON v\.user_id = :viewer AND v\.asset_id = m\.asset_id\n"
+)
+_THEIR_FILES_FIRST = (
+    "  CROSS JOIN viewer_assets v ON v.user_id = :viewer\n"
+    r"  CROSS JOIN \1 m ON m.asset_id = v.asset_id AND m.\2 = s.object_id"
+    "\n"
+)
+
+
 @cache
 def counts_first(statement: str) -> str:
     """A stored column's statement for anybody but an admin: from their own count rows to the
@@ -79,6 +95,10 @@ def counts_first(statement: str) -> str:
         "FROM viewer_entity_counts c\n",
         "FROM json_each('[0]') lead CROSS JOIN viewer_entity_counts c\n",
     )
+    if _SHARED_NAMES in led:
+        led, turned = _MEMBERS_FIRST.subn(_THEIR_FILES_FIRST, led)
+        if turned != 1:
+            raise ValueError("a shared name's count is no longer written as this module reads it")
     return concealed_from_above(from_theirs(led))
 
 

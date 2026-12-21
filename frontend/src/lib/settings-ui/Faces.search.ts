@@ -52,6 +52,11 @@ const WAITING_FOR_A_FACE = {
 
 /** The words the pane writes itself, in one place: the status line, the two pages one level in,
  * and the rows on them that are not registered settings. */
+/** What removing a file takes out: "42 faces given to People, 3 people waiting". */
+function fileHolds(faces: number, waiting: number): string {
+	return `${faces.toLocaleString()} ${faces === 1 ? 'face' : 'faces'} given to People, ${waiting.toLocaleString()} ${waiting === 1 ? 'person' : 'people'} waiting`;
+}
+
 export const COPY = {
 	lede: 'Set up face recognition, and see who Sift can recognize in your files.',
 	status: {
@@ -112,9 +117,8 @@ export const COPY = {
 		packs: FACIAL_FINGERPRINTS,
 		folder: CREATING_FINGERPRINTS,
 		waiting: WAITING_FOR_A_FACE,
-		/** A list this long is folded, so the pane opens short; under it, the list is drawn open. */
-		foldAt: 10,
-		showAll: (count: number) => `Show all ${count.toLocaleString()} people`
+		/** What Show N more counts under a list of People. */
+		noun: 'people'
 	},
 	pack: {
 		/** The line under the export: who the file would carry, recognized and waiting. */
@@ -215,8 +219,7 @@ export const COPY = {
 	installed: {
 		label: 'Facial fingerprints files you imported',
 		/** What removing a file takes out, as the row under its name says it. */
-		holds: (faces: number, waiting: number) =>
-			`${faces.toLocaleString()} ${faces === 1 ? 'face' : 'faces'} given to People, ${waiting.toLocaleString()} ${waiting === 1 ? 'person' : 'people'} waiting`,
+		holds: fileHolds,
 		/** Where a file named nothing. */
 		unnamed: 'A facial fingerprints file',
 		remove: 'Remove',
@@ -239,6 +242,58 @@ export const COPY = {
 		removed: (name: string) => `Removed ${name}.`,
 		couldNotRemove: "Couldn't remove that file."
 	},
+	/* Facial fingerprints files somebody publishes at an address, asked once a day. */
+	subscriptions: {
+		label: 'Facial fingerprints files you subscribe to',
+		subscribe: 'Subscribe to a facial fingerprints file',
+		subscribeHelp:
+			'Give the https address of a file another Sift library publishes, and Sift recognizes its people here without adding anything to your library.',
+		subscribeMore:
+			'Once a day, Sift checks the address for a newer file and sends nothing about your library.',
+		name: 'Name',
+		address: 'Address',
+		action: 'Subscribe',
+		busy: 'Subscribing\u2026',
+		/* Said while recognition is off: the switch's registered name goes between, as a link. */
+		off: ['Sift checks these addresses only while ', ' is on.'] as const,
+		needsBoth: 'Give the subscription a name and an https address.',
+		checkNeedsSwitch: (label: string) => `Turn on ${label} to check an address.`,
+		/** Where it comes from and what it holds: "faces.example \u00b7 12 people". */
+		holds: (host: string, people: number) =>
+			`${host} \u00b7 ${counted(people)} ${people === 1 ? 'person' : 'people'}`,
+		/** What the last check did, and when. */
+		said: (outcome: 'unchanged' | 'updated' | 'refused' | null, fresh: number, when: string) =>
+			outcome === null
+				? 'Not checked yet'
+				: outcome === 'updated'
+					? `Took in a newer file with ${counted(fresh)} ${fresh === 1 ? 'new person' : 'new people'} \u2014 checked ${when}`
+					: `Up to date \u2014 checked ${when}`,
+		/** After the reason a check failed: what it had stays. */
+		kept: (people: number) =>
+			people > 0
+				? `Sift kept the ${counted(people)} ${people === 1 ? 'person' : 'people'} it brought.`
+				: '',
+		paused: 'Paused',
+		pause: 'Pause',
+		resume: 'Resume',
+		checkNow: 'Check now',
+		checking: (name: string) => `Checking ${name}.`,
+		remove: 'Remove',
+		removeTitle: (name: string) => `Remove the subscription to ${name}?`,
+		/** Kept, or taken out with what the file brought, as the switch under it says. */
+		removeConsequence: (also: boolean) =>
+			also
+				? 'Sift stops checking its address, forgets it and removes what it brought.'
+				: 'Sift stops checking its address and forgets it, and the people it brought stay.',
+		/** The switch that takes out what it brought too, with the counts the file's own Remove says. */
+		alsoRemove: (faces: number, waiting: number) =>
+			`Also remove what it brought \u2014 ${fileHolds(faces, waiting)}`,
+		removeBoth: 'Remove both',
+		removed: (name: string) => `Removed the subscription to ${name}.`,
+		couldNot: "Couldn't change that subscription.",
+		couldNotRead: "Couldn't read your subscriptions.",
+		noun: 'subscriptions'
+	},
 	/** The mark on a person Sift created from facial fingerprints, naming the file or folder. */
 	fromFingerprints: (source: string) => `Created from facial fingerprints in ${source}`,
 	groups: {
@@ -260,9 +315,6 @@ export const COPY = {
 		/* Folded under More about this: how the starters behave once they are there. */
 		more: "Sift checks each picture the way it checks an imported folder. A face that looks like the person waits under Needs your input, because Sift never names a face from a starter without you. Sift stops using the starters once you confirm one of the person's faces, or answer No about one.",
 		none: 'Everyone linked to a stash-box already has confirmed faces or starter pictures.',
-		/* The fold under the row that names them: "Show all 120 people". */
-		who: (people: number) =>
-			people === 1 ? 'Show this person' : `Show all ${people.toLocaleString()} people`,
 		action: 'Run',
 		started: (people: number) =>
 			`Adding starter pictures for ${people.toLocaleString()} ${people === 1 ? 'person' : 'people'}. Activity shows the task.`,
@@ -404,6 +456,14 @@ export const SEARCHABLE: Searchable[] = [
 		key: 'faces.pack-import',
 		section: 'faces',
 		keywords: 'import add facial fingerprints file people recognize'
+	},
+	{
+		name: COPY.subscriptions.subscribe,
+		key: 'faces.subscribe',
+		section: 'faces',
+		help: COPY.subscriptions.subscribeHelp,
+		keywords:
+			'subscribe subscription address url link publish publisher daily newer facial fingerprints file'
 	},
 	{
 		name: COPY.folder.import,

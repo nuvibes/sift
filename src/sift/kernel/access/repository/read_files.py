@@ -81,6 +81,10 @@ _WORDS_STAND_ON = point_read(
     " FROM viewer_stats s WHERE s.user_id = ?",
 )
 
+#: The same for anybody else, of their own index: another's file written to the library's moves
+#: nothing they keep.
+_THEIR_WORDS_STAND_ON = point_read("access.their_words_stand_on", viewer_words.STANDS_ON)
+
 _WORD_IDS = "SELECT a.id FROM assets a WHERE "
 
 #: The most files a list stands for conditions alone with: a list costs each column about six
@@ -242,8 +246,10 @@ class FileReads(FileFacets, FilePositions):
         return (int(row["permitted"]), int(row["concealed"]))
 
     async def words_stand_on(self, viewer: Viewer) -> tuple[int, int, bytes | None]:
-        """`visible_counts` and the word index's structure record (None: no index to keep on)."""
-        row = await self._db.fetch_one(_WORDS_STAND_ON, (viewer.id,))
+        """`visible_counts` and the structure record of the word index that answers this viewer:
+        the library's for an admin, their own for anybody else (None: no index to keep on)."""
+        asked = _WORDS_STAND_ON if viewer.is_admin else _THEIR_WORDS_STAND_ON
+        row = await self._db.fetch_one(asked, (viewer.id,))
         if row is None:
             return (0, 0, None)
         written = None if row["written"] is None else bytes(row["written"])
@@ -288,7 +294,7 @@ class FileReads(FileFacets, FilePositions):
         if held is None:
             asked = AssetFilter(where=AllOf(tuple(map(Where, leaves))), text=text)
             where, bound = asked.predicate()
-            rows = await self._db.fetch_all(_word_ids(where), bound | {"viewer": viewer.id})
+            rows = await self._db.fetch_all(_word_ids(where), bound | self._theirs(viewer))
         else:
             indexed, short = "text_match" in leaves, "text_contains" in leaves
             terms = {"text_match": fts_match(text)} if indexed else {}
@@ -297,6 +303,14 @@ class FileReads(FileFacets, FilePositions):
                 terms | ({"text_contains": fts_contains(text)} if short else {}),
             )
         return [str(row["id"]) for row in rows], held is not None
+
+    def _theirs(self, viewer: Viewer) -> dict[str, object]:
+        """What a filter's own text binds of the viewer: who, and what an open vault brings back."""
+        return {
+            "viewer": viewer.id,
+            "reveal": self._reveal_existence(viewer),
+            "reveal_named": self._reveal_named(viewer),
+        }
 
     async def _passing(
         self,
@@ -313,7 +327,7 @@ class FileReads(FileFacets, FilePositions):
         if among is not None:
             more = {"among": json.dumps(among)}
         rows = await self._db.fetch_all(
-            _passing_ids(where, among=among is not None), bound | {"viewer": viewer.id} | more
+            _passing_ids(where, among=among is not None), bound | self._theirs(viewer) | more
         )
         if among is None and len(rows) > THINGS_LISTED:
             return None

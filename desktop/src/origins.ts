@@ -100,6 +100,18 @@ export function looksLikeSift(status: number, headers: Headers, body: string): s
 	return 'Something answered at that address, but it did not answer the way Sift does.';
 }
 
+/** The player's own window's page, on whichever Sift it plays from. */
+export const POPOUT_PATH = '/popout';
+
+/** Whether an address is the player's own window's page: such a page is offered only closing. */
+export function onPopoutPage(url: string): boolean {
+	try {
+		return new URL(url).pathname === POPOUT_PATH;
+	} catch {
+		return false;
+	}
+}
+
 /* Asked for every navigation and every window the page tries to open, so a redirect chain cannot
  * walk out of a trusted origin while keeping the bridge attached. */
 export function isTrusted(settings: DesktopSettings, url: string): boolean {

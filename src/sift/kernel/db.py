@@ -226,7 +226,7 @@ from sift.kernel.db_writer import (
     keep_the_log_folded,
 )
 from sift.kernel.foreground import screens_first
-from sift.kernel.log import get_logger, job_cost
+from sift.kernel.log import get_logger, job_cost, report_write_block
 
 log = get_logger(__name__)
 
@@ -777,6 +777,7 @@ class Database(InlinePointReads, SchemaAtStart):
                 cost = job_cost()
                 if cost is not None:
                     cost.wrote(asked, got, time.perf_counter())
+                report_write_block(asked, got, time.perf_counter())
                 self._waits_said.waited((got - asked) * 1000)
                 self._last_wrote = time.monotonic()
         # Outside the lock, deliberately: the next writer is already free to start. Nothing here is

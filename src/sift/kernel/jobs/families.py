@@ -100,6 +100,7 @@ BACKGROUND: frozenset[str] = frozenset(
     {
         "scan",
         "scan_count",
+        "extra_copies",
         "library_reconcile",
         "keep_probes",
         "identify_file",

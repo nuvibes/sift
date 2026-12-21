@@ -87,7 +87,7 @@ CHANGE_ALSO = {
 }
 
 #: Empty between two writes, so a row seeded there means nothing.
-SCRATCH = ("default_cover_owed",)
+SCRATCH = ("default_cover_owed", "visibility_decided", "visibility_undecided")
 
 
 #: A table's columns and its foreign keys, the table named as a parameter.

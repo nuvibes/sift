@@ -16,8 +16,8 @@ import weakref
 from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
+from sift.kernel.access import shown_to, visibility_verdict
 from sift.kernel.access import visibility_tables as vt
-from sift.kernel.access import visibility_verdict
 from sift.kernel.access.visibility_deferred import (
     _DEFERRED,
     _FILED_LATER,
@@ -36,6 +36,7 @@ from sift.kernel.access.visibility_deferred import (
     filing_page,
 )
 from sift.kernel.audience import Audience
+from sift.kernel.changes import view_moved
 from sift.kernel.db import Connection, before_commit
 from sift.kernel.log import get_logger
 
@@ -778,14 +779,22 @@ async def decide_once(connection: Connection) -> bool:
 
 async def move_counts_once(connection: Connection) -> None:
     """Before a write commits: the answers it left undecided decided, then the counts of every file
-    it touched moved once (`visibility_settled`). Two reads when it touched none."""
+    it touched moved once (`visibility_settled`). Two reads when it touched none. The users whose
+    own files it touched are named to the change bus, read before the fold lets the pairs go."""
+    view_moved(await _settled(connection))
+
+
+async def _settled(connection: Connection) -> frozenset[str]:
     if connection not in _HOLDING:
         if not await connection.execute_fetchall(_HOLDS):
-            return
+            return frozenset()
         _HOLDING.add(connection)
     await decide_once(connection)
-    if await connection.execute_fetchall(ANY_TOUCHED):
-        await connection.execute(RUN_FOLD)
+    if not await connection.execute_fetchall(ANY_TOUCHED):
+        return frozenset()
+    moved = (await shown_to.moved_so_far(connection)).users
+    await connection.execute(RUN_FOLD)
+    return moved
 
 
 async def owe_large_shares(connection: Connection) -> None:

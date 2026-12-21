@@ -43,6 +43,7 @@ from sift.slices.swap import (
     router_held_faces,
     router_keep_out,
     router_probe,
+    router_requests,
     undo_plan,
     undo_task,
 )
@@ -90,6 +91,7 @@ from sift.slices.swap.token import SENTENCE, TokenRefused, parse
 
 router = APIRouter(tags=["swap"])
 router.include_router(router_probe.router)
+router.include_router(router_requests.router)
 
 # ================================================================================================
 # THE SESSION'S ROUTES

@@ -520,5 +520,10 @@ export const MORE_ICON_USES = {
 		what: "Enriched by the creators' stash-box",
 		where:
 			'The Enriched by and Created by marks when FansDB filled in the file. Shown on a file, a preview, an entity page and their facet rows.'
+	},
+	mail: {
+		what: 'Messages',
+		where:
+			'The top bar, left of the tile size. It opens your own messages and wears how many are unread.'
 	}
 } satisfies Partial<Record<IconName, IconUse>>;

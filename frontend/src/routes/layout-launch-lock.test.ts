@@ -18,11 +18,12 @@ it('draws a screen for somebody signed in nowhere but the framed shell', () => {
 	const markup = source.slice(source.indexOf('{#if onShellScreen}'));
 	const renders = (text: string) => text.split('{@render children()}').length - 1;
 	const before = markup.slice(0, markup.indexOf('{:else if framed}'));
-	// Before the framed shell: the screen before the server (`/connect`) and the sign-in screens.
-	expect(renders(before)).toBe(2);
+	// Before the framed shell: the screen before the server (`/connect`), the player's own window
+	// (signed in, `layout-popout.test.ts`) and the sign-in screens.
+	expect(renders(before)).toBe(3);
 	expect(before).toMatch(/\{#if onShellScreen\}[\s\S]*\{:else if ready && onAuthScreen\}/);
 	// Inside it: a full-bleed screen and every other one.
-	expect(renders(markup)).toBe(4);
+	expect(renders(markup)).toBe(5);
 });
 
 it('asks nothing of Hidden on a session the server reports locked', () => {

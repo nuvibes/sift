@@ -55,7 +55,7 @@ export const TOURS: readonly Tour[] = [
 				at: 'rail-settings',
 				mark: 'calendar_clock',
 				heading: 'Library tasks',
-				sentence: 'Settings, Tasks and Activity shows what Sift is doing with your files.',
+				sentence: 'Settings > Tasks and Activity shows what Sift is doing with your files.',
 				placement: 'right'
 			},
 			{

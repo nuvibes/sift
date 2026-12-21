@@ -647,9 +647,15 @@ class WorkerPool:
             )
             return "lost"
 
-        landed, paused, held, state, outcome = await through_a_busy_database(
-            job, lambda: self._settle_row(job, worker_id, error, pressed)
-        )
+        self._queue.settling.add(job.id)
+        try:
+            landed, paused, held, state, outcome = await through_a_busy_database(
+                job,
+                lambda: self._settle_row(job, worker_id, error, pressed),
+                stopping=self._stop.is_set,
+            )
+        finally:
+            self._queue.settling.discard(job.id)
         outcome = _settled_as(outcome, paused=paused, state=state)
 
         if not landed:
@@ -715,7 +721,10 @@ class WorkerPool:
             landed = held
             outcome = "held"
         elif isinstance(error, JobFailedPermanently) or cannot_change(error):
-            state = await self._queue.fail(job.id, worker_id, stored(error), permanent=True)
+            expected = isinstance(error, JobFailedPermanently) and error.expected
+            state = await self._queue.fail(
+                job.id, worker_id, stored(error), permanent=True, expected=expected
+            )
             landed = state is not None
         else:
             # A pause asked since the last heartbeat makes `fail` answer `paused`.

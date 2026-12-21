@@ -24,7 +24,7 @@ import { gridAutoplay } from '$lib/grid/grid.svelte';
 import { pageTrail } from './trail.svelte';
 
 /* Left unanswered on purpose: whether Smart Search is ready, read on the way past. */
-noServerAt('/api/semantic/available');
+noServerAt('/api/semantic/available', '/api/messages/unread');
 
 const mocks = vi.hoisted(() => ({
 	session: {

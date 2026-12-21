@@ -10,10 +10,12 @@
 		DataRow,
 		DataRows,
 		Empty,
+		FirstFew,
 		Problem,
 		Select,
 		Selection,
 		SharingMark,
+		ShowMore,
 		Skeleton,
 		TileGesture,
 		Tree,
@@ -97,6 +99,8 @@
 	/* A press on a folder OPENS IT OUT: the root rows here and the subfolders in the tree alike. */
 
 	const library = new Library();
+	/* The library folders, a first few and the next few a press. */
+	const rootSteps = new FirstFew(() => library.roots.length);
 	const picker = new Picker();
 	const grants = new Grants();
 	grants.follow();
@@ -527,7 +531,12 @@
 			<div class="add-folder">
 				<AddFolder {library} {grants} {picker} />
 			</div>
-			<DataRows items={library.roots} key={(root: Root) => root.id} label="Library folders" edges>
+			<DataRows
+				items={rootSteps.of(library.roots)}
+				key={(root: Root) => root.id}
+				label="Library folders"
+				edges
+			>
 				{#snippet row(root: Root)}
 					<!-- Picked with the folders inside it, as its top folder; a picked row's menu
 					     acts on everything picked and says how many. -->
@@ -659,6 +668,7 @@
 					</DataRow>
 				{/snippet}
 			</DataRows>
+			<ShowMore of={rootSteps} noun="library folders" />
 
 			{#if library.roots.length === 0}
 				<Empty scope="block">No folders yet. Add one and Sift will read what is in it.</Empty>

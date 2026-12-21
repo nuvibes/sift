@@ -9,6 +9,9 @@ from dataclasses import dataclass, replace
 from urllib.parse import quote
 
 #: Sift itself, wherever a sentence has to name it.
+#: The kind a group of guests goes by in the record.
+GUEST_GROUP = "guest_group"
+
 SIFT = "Sift"
 
 #: The viewer, as a line names them.

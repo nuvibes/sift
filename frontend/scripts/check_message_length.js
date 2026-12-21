@@ -62,6 +62,8 @@ export const ASSEMBLED = {
 		'a failure line, set from the server or the copy module',
 	'lib/settings-ui/Maintenance.svelte  ConfirmDialog consequence={tidyConsequence}':
 		"each tidying's `lost`, one sentence, held by src/sift/kernel/tests/test_tidy.py",
+	'lib/settings-ui/Recorder.svelte  Note children':
+		"a recording's notes and what would settle it, the server's sentences, held by src/sift/slices/diagnosis/tests",
 	'lib/settings-ui/RecognitionNote.svelte  Note children':
 		'the recognition status, handed in by its caller',
 	'lib/settings-ui/ServerFirewall.svelte  Note children':

@@ -55,6 +55,7 @@ from sift.slices.faces.service_may_be import (
     ToCheckView,
 )
 from sift.slices.faces.service_pack_removal import PackRemovalMixin
+from sift.slices.faces.service_pack_update import PackUpdateMixin
 from sift.slices.faces.service_packs import AliasClash, PackOutcome, PacksMixin
 from sift.slices.faces.service_references import ReferencesMixin, Strength, Strengths
 from sift.slices.faces.service_review import GroupView, ReviewMixin
@@ -153,6 +154,7 @@ class FaceService(
     ScanningMixin,
     SweepMixin,
     FingerprintsMixin,
+    PackUpdateMixin,
     ReferencesMixin,
     PacksMixin,
     PackRemovalMixin,

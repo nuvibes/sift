@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import json
 
-from sift.kernel.access import creator_studios, default_covers, edited, merging
+from sift.kernel.access import creator_studios, default_covers, edited, groups, merging
 from sift.kernel.access.schema_indexes import (
     _ACCESS_INDEXES,
     _CATALOG_82_INDEXES,
@@ -30,7 +30,7 @@ CATALOG_COMPONENT = "catalog"
 CATALOG_VERSION = 100
 
 ACCESS_COMPONENT = "access"
-ACCESS_VERSION = 5
+ACCESS_VERSION = 6
 
 
 #: Access version 5: the fragment of the stored CHECK widened so a grant can name a song.
@@ -177,6 +177,10 @@ async def initialize_access(connection: Connection, on_disk: int) -> None:
     # Version 5: only the stored CHECK widens, so no grant moves and no trigger is lost.
     if 0 < on_disk < 5 and not await check_allows(connection, "acl_grants", "song"):
         await widen_a_check(connection, "acl_grants", was=_GRANT_KINDS_WAS, now=_GRANT_KINDS_NOW)
+    # Version 6: named groups of guests, and which grants stand only because a group gives them.
+    if on_disk < 6:
+        for statement in (*groups.TABLES, *groups.INDEXES):
+            await connection.execute(statement)
 
 
 async def file_tags_in_a_tree(connection: Connection) -> None:

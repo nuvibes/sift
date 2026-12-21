@@ -238,6 +238,8 @@ def test_upkeep_nobody_times_is_on_no_pane_and_still_has_its_when() -> None:
     out of what a pane draws."""
     unshown = {task.id for task in registered_schedules().values() if not task.shown}
     assert unshown == {
+        "face-subscriptions",
+        "messages-prune",
         "quarantine-prune",
         "search-records-prune",
         "unplayed-copies",

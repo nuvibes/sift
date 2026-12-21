@@ -446,6 +446,16 @@ def seed_guest_user(db_path: Path, user_id: str, username: str = "seeded guest")
     _write(db_path, [(_INSERT_GUEST, (user_id, username))])
 
 
+_INSERT_GUEST_GROUP = (
+    "INSERT INTO acl_groups (id, name, name_folded, created_at) VALUES (?, ?, lower(?), 0)"
+)
+
+
+def seed_guest_group(db_path: Path, group_id: str, name: str = "seeded group") -> None:
+    """One empty group of guests at a known id, for a route that takes one."""
+    _write(db_path, [(_INSERT_GUEST_GROUP, (group_id, name, name))])
+
+
 # Hiding is an upsert: the row may already carry a heart, a rating or a resume point.
 
 _HIDE_ASSET = """

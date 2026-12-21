@@ -8,7 +8,8 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
-from sift.kernel.changes import announce_picture
+from sift.kernel.audience import EVERY_ADMIN
+from sift.kernel.changes import announce_picture, who_may_see_these_files
 from sift.kernel.content.hashing import digest_cache_file
 from sift.kernel.content.identity_models import (
     PICTURE_KINDS,
@@ -197,14 +198,19 @@ class Derivatives(StoreCore):
         # work. One hop, not two (see `_confined_cache_file`).
         return await on_serving_thread(_confined_cache_file, candidate, self._settings.cache_dir)
 
-    async def _write_pictures(self, sql: str, params: tuple[Any, ...]) -> list[Row]:
-        """A write to one of a file's pictures, told as an arrival when a row moved: a picture
-        never touches the file's own row, so an open tile would not otherwise redraw."""
+    async def _write_pictures(
+        self, sql: str, params: tuple[Any, ...], *, of: str | None = None
+    ) -> list[Row]:
+        """A write to the pictures of the file `of`, told as an arrival when a row moved: a
+        picture never touches the file's own row, so an open tile would not otherwise redraw.
+        A sweep of many files' pictures names none and is the admins' to hear."""
         async with self._db.write() as connection:
             before = connection.total_changes
             rows = list(await connection.execute_fetchall(sql, params))
             if connection.total_changes != before:
-                await announce_picture(connection)
+                announce_picture(
+                    EVERY_ADMIN if of is None else await who_may_see_these_files(connection, [of])
+                )
             return rows
 
     async def add_derivative(
@@ -239,6 +245,7 @@ class Derivatives(StoreCore):
                 RECIPE_VERSIONS[kind],
                 self._now(),
             ),
+            of=asset_id,
         )
         return derivative_from_row(rows[0])
 
@@ -280,7 +287,7 @@ class Derivatives(StoreCore):
         rows = await self._db.fetch_all(_SUPERSEDED_PREVIEWS, (asset_id, params_key(params)))
         paths = [str(row["rel_cache_path"]) for row in rows]
         for row in rows:
-            await self._write_pictures(_FORGET_DERIVATIVE, (str(row["id"]),))
+            await self._write_pictures(_FORGET_DERIVATIVE, (str(row["id"]),), of=asset_id)
         return paths
 
     async def thumbnailable_count(self) -> int:

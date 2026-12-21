@@ -26,6 +26,7 @@ from sift.kernel.hardware import HardwareReport
 from sift.kernel.jobs import (
     JobContext,
 )
+from sift.kernel.jobs.failure_words import why_left_out
 from sift.kernel.log import get_logger, timing_hook
 from sift.kernel.media import (
     MissingAsset,
@@ -481,11 +482,26 @@ async def fingerprint_one(
     None where the file could not be reached, left for the next pass. Otherwise whether the
     stash-box grid was made; a file that is there and will not be read gets empty fingerprints.
     """
+    written, _refused = await _fingerprint_one(
+        store, asset_id, settings=settings, arriving=arriving, source=source
+    )
+    return written
+
+
+async def _fingerprint_one(
+    store: ContentStore,
+    asset_id: str,
+    *,
+    settings: Settings,
+    arriving: bool,
+    source: Source | None,
+) -> tuple[bool | None, Unusable | None]:
+    """`fingerprint_one`, and the refusal written on the file where it could not be read."""
     if source is None:
         try:
             source = await resolve_decodable(store, asset_id, settings=settings)
         except (MissingAsset, NoReadableCopy):
-            return None
+            return None, None
 
     video = source.asset.media_type not in (_IMAGE, _GIF)
     try:
@@ -505,7 +521,13 @@ async def fingerprint_one(
             # taken back. The passes over the library have no retry, so they write one.
             raise
         await _unreadable(store, asset_id, source, exc, refused, arriving=arriving, video=video)
-        return False
+        return False, refused
+
+    if frame is None:
+        # Not one frame decoded: a still the decoder refused says so here, never as a fingerprint.
+        nothing = Unusable("no frame of this file could be decoded")
+        await _unreadable(store, asset_id, source, nothing, nothing, arriving=arriving, video=video)
+        return False, nothing
 
     if video and exact is None:
         # Too small to have an exact-file hash at all, which is also permanent: empty, not NULL.
@@ -525,7 +547,7 @@ async def fingerprint_one(
         name=source.asset.title or source.location.filename or source.asset.original_filename,
         arriving=arriving,
     )
-    return scene is not None
+    return scene is not None, None
 
 
 async def _unreadable(
@@ -580,10 +602,15 @@ async def fingerprint_arrival(
         log.info("probe.fingerprints_already_kept", asset_id=asset_id)
         return
     with timing_hook("fingerprint.file", asset_id=asset_id, media_type=asset.media_type):
-        written = await fingerprint_one(context.content, asset_id, settings=settings, arriving=True)
+        written, refused = await _fingerprint_one(
+            context.content, asset_id, settings=settings, arriving=True, source=None
+        )
     if written is None:
         # Not there to read just now. Left without them, so the catch-up pass finds it again.
         log.info("fingerprint.file_unreachable", asset_id=asset_id)
         return
+    if refused is not None:
+        # Nothing to fingerprint: the run says why, in the words the file's page uses.
+        await context.set_note(why_left_out(refused.code, str(refused)))
     await context.queue.settle_into(settles_into)
     await context.set_progress(1.0)

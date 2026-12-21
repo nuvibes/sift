@@ -10,8 +10,7 @@ from fastapi import HTTPException, Request, status
 
 from sift.kernel.access import Repository, Viewer
 from sift.kernel.access.catalog import KEPT_LOCAL_KINDS, refused_here, refused_over, set_refused_on
-from sift.kernel.audience import EVERY_ADMIN
-from sift.kernel.changes import About, announce_now
+from sift.kernel.changes import About, announce_now, who_may_see_this_thing
 from sift.kernel.db import Database
 from sift.kernel.ledger import Actor, record_event
 from sift.kernel.reach import (
@@ -240,6 +239,7 @@ async def set_folder_kept_local(
     async with database.write() as connection:
         if not await set_refused_on(connection, "enrich", FOLDER, folder_id, kept):
             return False
+        told = await who_may_see_this_thing(connection, FOLDER, folder_id)
         if moved:
             await record_event(
                 connection,
@@ -248,5 +248,5 @@ async def set_folder_kept_local(
                 subject=DecisionSubject(kind=FOLDER, id=folder_id, name=name),
             )
     if moved:
-        announce_now(EVERY_ADMIN, About.LIBRARY)
+        announce_now(told, About.LIBRARY)
     return True

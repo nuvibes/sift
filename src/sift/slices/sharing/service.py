@@ -20,7 +20,9 @@ from sift.kernel.access import (
 from sift.kernel.db import Database, in_clause
 from sift.kernel.ledger import NAME_NOW
 from sift.kernel.log import get_logger, security_event
+from sift.kernel.messages import WHOLE_LIBRARY, Kind, Thing, take_back, tell
 from sift.kernel.wiring import Part
+from sift.slices.sharing.groups import GroupSharing
 
 log = get_logger(__name__)
 
@@ -92,6 +94,9 @@ class GrantView:
     username: str
     effect: Effect
     created_at: int
+    #: Made to the user themselves, and each group that gives it, as its id and name.
+    direct: bool = True
+    through: tuple[tuple[str, str], ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -111,6 +116,14 @@ class SharingService:
         self._access = access
         self._folding: asyncio.Task[None] | None = None
         self._fold_asked = False
+        self.groups = GroupSharing(
+            database,
+            access,
+            checked=self._require_shareable,
+            about=_about,
+            kinds=_SHARED_KINDS,
+            fold_soon=self._fold_soon,
+        )
 
     async def users(self) -> list[ShareableUser]:
         """Everybody a grant could be made to, admins included and marked, in list order."""
@@ -124,9 +137,11 @@ class SharingService:
         """Who this one thing is shared with, and who it is restricted from."""
         try:
             grants = await self._access.grants_on(object_type, object_id)
+            reasons = await self._access.reasons_on(object_type, object_id)
         except AccessError as exc:
             raise InertGrant(str(exc)) from exc
         names = {user.id: user.username for user in await self.users()}
+        why = {(one.user_id, one.effect): one for one in reasons}
         return [
             GrantView(
                 subject_user_id=grant.subject_user_id,
@@ -134,8 +149,11 @@ class SharingService:
                 username=names.get(grant.subject_user_id, "(removed user)"),
                 effect=grant.effect,
                 created_at=grant.created_at,
+                direct=why[grant.subject_user_id, grant.effect].direct,
+                through=why[grant.subject_user_id, grant.effect].groups,
             )
             for grant in grants
+            if (grant.subject_user_id, grant.effect) in why
         ]
 
     async def share(
@@ -148,11 +166,7 @@ class SharingService:
     ) -> list[GrantView]:
         """Make one grant, replacing the opposite effect, and hand back the whole panel."""
         await self._require_guest(subject_user_id)
-        await self._require_object(object_type, object_id)
-        if object_type is ObjectType.COLLECTION and (
-            await self._db.fetch_one(_GUEST_SHELF, (object_id,)) is not None
-        ):
-            raise NoSuchObject(f"there's no such {_WORDS[object_type]}")
+        await self._require_shareable(object_type, object_id)
         opposite = Effect.RESTRICT if effect is Effect.SHARE else Effect.SHARE
         made = await self._recording(viewer, "shared", object_type, object_id, subject_user_id)
         await self._db.execute(visibility_deferred.MAY_DEFER)
@@ -171,6 +185,10 @@ class SharingService:
             subject_user_id=subject_user_id,
             effect=effect.value,
         )
+        if effect is Effect.SHARE:
+            await tell(self._db, subject_user_id, Kind.SHARED, _about(object_type, object_id))
+        else:
+            await take_back(self._db, subject_user_id, _about(object_type, object_id))
         await self._fold_soon()
         return await self.grants_on(object_type, object_id)
 
@@ -199,6 +217,8 @@ class SharingService:
             subject_user_id=subject_user_id,
             effect=effect.value,
         )
+        if effect is Effect.SHARE:
+            await take_back(self._db, subject_user_id, _about(object_type, object_id))
         await self._fold_soon()
         return await self.grants_on(object_type, object_id)
 
@@ -265,6 +285,14 @@ class SharingService:
         if await self._db.fetch_one(asked, values) is None:
             raise NoSuchObject(f"there's no such {_WORDS[object_type]}")
 
+    async def _require_shareable(self, object_type: ObjectType, object_id: str | None) -> None:
+        """The thing is there, and is not a collection a guest created for themselves."""
+        await self._require_object(object_type, object_id)
+        if object_type is ObjectType.COLLECTION and (
+            await self._db.fetch_one(_GUEST_SHELF, (object_id,)) is not None
+        ):
+            raise NoSuchObject(f"there's no such {_WORDS[object_type]}")
+
     async def _require_guest(self, subject_user_id: str) -> None:
         """The user a grant is about to name, proved to be one a grant can mean something to."""
         row = await self._db.fetch_one(_USER_ROLE, (subject_user_id,))
@@ -272,6 +300,14 @@ class SharingService:
             raise NoSuchSubject("there's no such user")
         if str(row["role"]) != "guest":
             raise SubjectNotAGuest("an admin already sees everything, so a grant would do nothing")
+
+
+def _about(object_type: ObjectType, object_id: str | None) -> Thing:
+    """What a message about this grant is about: the thing, or a whole library or folder."""
+    kind = _SHARED_KINDS.get(object_type)
+    if kind is None or object_id is None:
+        return Thing("library", object_id or WHOLE_LIBRARY)
+    return Thing(kind, object_id)
 
 
 SERVICE: Part[SharingService] = Part("sharing")

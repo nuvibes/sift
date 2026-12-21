@@ -56,6 +56,8 @@ const CHOOSE_LIBRARY = 'sift:chooseLibrary';
 const SETUP_BACK = 'sift:setupBack';
 const RESTART_APP = 'sift:restartApp';
 const SHOW_FILE = 'sift:showFile';
+const OPEN_POPOUT = 'sift:openPopout';
+const CLOSE_POPOUT = 'sift:closePopout';
 
 /** The end of the shell's own log. Declared here rather than imported, for the reason every other
  *  shape in this file is: a preload may import nothing but `electron`. */
@@ -354,7 +356,12 @@ const api = {
 	windowStage: (
 		stage: 'painted' | 'usable',
 		look: { theme: string | null; canvas: string }
-	): Promise<boolean> => ipcRenderer.invoke(WINDOW_STAGE, stage, look)
+	): Promise<boolean> => ipcRenderer.invoke(WINDOW_STAGE, stage, look),
+
+	/* The player in a window of its own, kept on top: a file by id, a second, a flag and a shape
+	 * cross, never an address; the shell opens the asking page's own origin. */
+	openPopout: (hand: unknown): Promise<boolean> => ipcRenderer.invoke(OPEN_POPOUT, hand),
+	closePopout: (): Promise<boolean> => ipcRenderer.invoke(CLOSE_POPOUT)
 };
 
 /* The channel each method speaks on, so the list the main process answers can be applied here. */
@@ -409,7 +416,9 @@ const CHANNEL_OF: Record<Exclude<keyof typeof api, 'isDesktop'>, string> = {
 	addLibrary: ADD_LIBRARY,
 	forgetLibrary: FORGET_LIBRARY,
 	setTitleBar: SET_TITLE_BAR,
-	windowStage: WINDOW_STAGE
+	windowStage: WINDOW_STAGE,
+	openPopout: OPEN_POPOUT,
+	closePopout: CLOSE_POPOUT
 };
 
 /* Which channels this page may use, asked once, as the page loads and before its own scripts run.

@@ -433,20 +433,22 @@ def copied_into(by: str | None, operation: object, made: Piece) -> Line:
 
 
 def shared_with(
-    by: str | None, guest: Part, *, share: bool = True, here: str = "this file"
+    by: str | None, guest: Part, *, share: bool = True, here: str = "this file", group: bool = False
 ) -> Line:
-    """A thing was shared with a guest, or kept private from one. `acl_grants` records who a grant
-    is FOR and never who wrote it, so the line is passive; the guest is never the actor."""
+    """A thing was shared with a guest or a group of them, or kept private from one. `acl_grants`
+    records who a grant is FOR and never who wrote it, so the line is passive; the guest is never
+    the actor."""
+    whom = "the group " if group else "guest "
     if share:
         return _active(
             by,
-            said(f"shared {here} with guest ", guest),
-            said(f"{here} was shared with guest ", guest),
+            said(f"shared {here} with {whom}", guest),
+            said(f"{here} was shared with {whom}", guest),
         )
     return _active(
         by,
-        said(f"kept {here} private from guest ", guest),
-        said(f"{here} was kept private from guest ", guest),
+        said(f"kept {here} private from {whom}", guest),
+        said(f"{here} was kept private from {whom}", guest),
     )
 
 

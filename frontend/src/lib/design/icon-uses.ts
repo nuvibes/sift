@@ -442,9 +442,9 @@ const FIRST_ICON_USES = {
 			'The heart, on a tile, on a card, and on a person, and the Favorites column of the filter panel on a wall of files. A shortlist, not a rating.'
 	},
 	keep: {
-		what: 'Pinned to the top of its wall',
+		what: 'Pinned to the top',
 		where:
-			'The pin, on a person, a Site, a collection, a tag or a Photo Set. It says WHERE a row sits. The heart beside it says what you think of it.'
+			'The pin on a person, a Site, a collection, a tag or a Photo Set: the row is pinned to the top of its wall. On the mini player in the Sift app, the Keep on top press. The heart beside a row is for what you think of it.'
 	},
 	keep_off: {
 		what: 'Unpin',

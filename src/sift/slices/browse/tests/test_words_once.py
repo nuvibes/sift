@@ -61,7 +61,7 @@ class _Access:
 @pytest.fixture
 def mark(monkeypatch: pytest.MonkeyPatch) -> list[str | None]:
     now: list[str | None] = ["first"]
-    monkeypatch.setattr(browse, "current_mark", lambda: now[0])
+    monkeypatch.setattr(browse, "mark_for", lambda *_, **__: now[0])
     return now
 
 

@@ -337,3 +337,40 @@ async def test_a_site_hidden_or_kept_local_from_above_reads_for_a_guest_as_for_a
         assert theirs == every, column
         named = {"seen", "over"} & {row.value for row in theirs}
         assert named == ({"seen"} if column == "tags" else set()), column
+
+
+#: A second thing of one name, and a file put under it, by column.
+_TWINS = {
+    "photo_sets": (
+        "INSERT INTO photo_sets (id, name, created_at) VALUES (?, 'seen', ?)",
+        "INSERT INTO photo_set_items (asset_id, photo_set_id, added_at) VALUES (?, ?, 0)",
+    ),
+    "collections": (
+        "INSERT INTO collections (id, name, created_at) VALUES (?, 'seen', ?)",
+        "INSERT INTO collection_items (asset_id, collection_id, added_at) VALUES (?, ?, 0)",
+    ),
+}
+
+
+@pytest.mark.parametrize("column", sorted(_TWINS))
+async def test_a_name_two_things_share_costs_a_guest_the_same_whatever_kept_files_sit_under_them(
+    actors: Actors, library: dict[str, Any], temp_db: Database, column: str
+) -> None:
+    """Two things of one name are counted once from their files: a guest's count reads the files
+    they are shown, however many kept files sit under either."""
+    create, put = _TWINS[column]
+    twin = new_id()
+    shown = await temp_db.fetch_one(
+        "SELECT object_id FROM acl_grants WHERE subject_user_id = ? ORDER BY id LIMIT 1",
+        (actors.guest.id,),
+    )
+    assert shown is not None
+    await temp_db.execute(create, (twin, _EPOCH))
+    await temp_db.execute(put, (str(shown["object_id"]), twin))
+    before = await _read(temp_db, actors.guest, AssetFilter(), (column,))
+    assert ("seen", _SHOWN) in cast(Any, before[column][1])
+
+    for asset_id in library["new"]:
+        await temp_db.execute(put, (asset_id, twin))
+
+    assert _moved(before, await _read(temp_db, actors.guest, AssetFilter(), (column,))) == {}

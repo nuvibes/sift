@@ -43,6 +43,14 @@ vi.mock('$lib/settings-ui/maintenance-state.svelte', async (importOriginal) => {
 });
 
 vi.mock('$lib/organize/organize.svelte', () => ({ answered: { changed: vi.fn() } }));
+/* Removing extra copies has its own test (`ExtraCopiesBar.svelte.test.ts`); here it reads nothing. */
+vi.mock('$lib/organize/extra-copies.svelte', async (importOriginal) => {
+	const real = await importOriginal<typeof import('$lib/organize/extra-copies.svelte')>();
+	class Quiet extends real.ExtraCopies {
+		load = async () => {};
+	}
+	return { ...real, ExtraCopies: Quiet };
+});
 vi.mock('$lib/player/asset-view', () => ({ openAsset: shared.openAsset }));
 
 import CopiesPanel from './CopiesPanel.svelte';

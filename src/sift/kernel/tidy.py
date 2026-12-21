@@ -177,6 +177,24 @@ def build_all(resources: Resources) -> list[Tidying]:
     return [builder(resources) for builder in _BUILDERS.values()]
 
 
+#: How long a count that read the disk may stand behind a permanent delete. The confirm quotes
+#: it, and the delete removes whatever is there by then.
+SURVEY_FRESH_FOR = 3600
+
+
+def is_stale(leftovers: Leftovers, *, now: float | None = None) -> bool:
+    """Whether a kept count is too old to delete from. A count taken just now never is."""
+    if leftovers.surveyed_at is None:
+        return False
+    moment = time.time() if now is None else now
+    return moment - leftovers.surveyed_at > SURVEY_FRESH_FOR
+
+
+async def current(resources: Resources, tidying: Tidying) -> Leftovers:
+    """What one tidying would remove, reading no directory."""
+    return await _current(resources, tidying)
+
+
 async def survey_all(resources: Resources) -> list[Leftovers]:
     """What every tidying would remove, reading no directory: a costly one gives its last survey."""
     return [await _current(resources, tidying) for tidying in build_all(resources)]

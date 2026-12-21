@@ -25,6 +25,7 @@
 	import type { KeptFigure, UnmarkedBackup } from './backup-state.svelte';
 	import KeptBackupList from './KeptBackupList.svelte';
 	import { filesSaid } from '$lib/entity/entity-counts';
+	import { size as sizeSaid } from '$lib/library/facts';
 	import LastRun from '$lib/jobs/LastRun.svelte';
 	import { taskList } from '$lib/jobs/tasks.svelte';
 	import { runWords } from '$lib/jobs/last-run';
@@ -35,7 +36,7 @@
 
 	/* The backup task, as its row on Tasks says its last run, so a reload still says it. */
 	const BACKUP_TASK = 'backup';
-	const LAST_BACKUP = runWords('The last automatic backup');
+	const LAST_BACKUP = runWords('The last backup');
 
 	const view = backup;
 	/* The backup task's settings that mean something under its When now: How often, Time of day. */
@@ -131,11 +132,7 @@
 		await view.loadContents();
 	}
 
-	function sayBytes(bytes: number): string {
-		if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
-		if (bytes < 1024 * 1024 * 1024) return `${Math.round(bytes / (1024 * 1024))} MB`;
-		return `${(bytes / (1024 * 1024 * 1024)).toFixed(1)} GB`;
-	}
+	const sayBytes = (bytes: number): string => sizeSaid(bytes) ?? '';
 
 	/* One sentence, measured by the server off the request: what the next file holds beside the
 	   database. A folder not measured yet says so, never a nought. */

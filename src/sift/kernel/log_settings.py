@@ -27,7 +27,8 @@ def hide_personal_from(value: object) -> bool:
     return value is True
 
 
-#: About a fortnight at normal detail; less than a day of log is useless for a fault.
+#: Two to three days of continuous importing at Normal, longer on quieter days; less than a day
+#: of log is useless for a fault.
 DEFAULT_KEEP_MB = 1024
 #: The most the setting allows.
 MOST_KEEP_MB = 10_000
@@ -96,7 +97,7 @@ register_setting(
     choice_labels=("Normal", "Detailed"),
     choice_notes={
         NORMAL: "Records what happened",
-        DETAILED: "Also records each step, which fills the log faster",
+        DETAILED: "Also records every line Normal leaves out, which fills the log faster",
     },
     section="Logs",
     label="Log detail",
@@ -126,8 +127,9 @@ register_setting(
     section="Logs",
     label="Maximum log size",
     disclosure=(
-        "Sift deletes the oldest entries as it fills. The default holds about two weeks at normal detail, counting the current file and the "
-        "older ones kept in the same folder. The log never grows past this size."
+        "Sift deletes the oldest entries as it fills, counting the current file and the older ones "
+        "kept in the same folder. How many days that covers depends on how busy your library is, "
+        "and Detailed fills it faster."
     ),
     help="Set the most disk space the log may use.",
 )

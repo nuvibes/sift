@@ -14,9 +14,11 @@
 		Button,
 		Checkbox,
 		Empty,
+		FirstFewEach,
 		Modal,
 		Pressable,
 		Problem,
+		ShowMore,
 		TextInput,
 		type CheckState
 	} from '$lib/components/common';
@@ -60,10 +62,8 @@
 	let answers = $state<BoxAnswer[]>([]);
 	let looking = $state(false);
 
-	/* Per box: each answers separately. Reset with every search. */
-	let opened = $state(new Set<string>());
-
-	const FIRST = 3;
+	/* Per box, a first few at a time: each answers separately. Reset with every search. */
+	let answerSteps = $state.raw(new FirstFewEach());
 
 	/* Every configured box, on or not, so the sheet can say which were NOT asked. */
 	const boxes = new StashBoxes();
@@ -145,7 +145,7 @@
 		if (!wanted || looking) return;
 		looking = true;
 		problem = undefined;
-		opened = new Set();
+		answerSteps = new FirstFewEach();
 		try {
 			// A record kept local is refused before its name goes anywhere (`search`).
 			answers = await search(subject, wanted, id);
@@ -372,15 +372,16 @@
 								<Empty scope="block">Nothing by that name.</Empty>
 							{:else}
 								<!--
-								Three from each box, those matching EVERY word first; the rest
-								folded, never dropped.
+								A first few from each box, those matching EVERY word first; the
+								rest a step away, never dropped.
 								-->
-								{@const close = answer.records.filter((one) => one.every_word)}
-								{@const best = (close.length > 0 ? close : answer.records).slice(0, FIRST)}
-								{@const showing = opened.has(answer.box_id)}
-								{@const more = answer.records.length - best.length}
+								{@const ranked = [
+									...answer.records.filter((one) => one.every_word),
+									...answer.records.filter((one) => !one.every_word)
+								]}
+								{@const steps = answerSteps.of(answer.box_id, () => ranked.length)}
 								<ul class="found">
-									{#each showing ? answer.records : best as found (found.remote_id)}
+									{#each ranked.slice(0, steps.shown) as found (found.remote_id)}
 										<!--
 										The pack's logo first, the box's picture behind it
 										(`chooserPicture`).
@@ -414,16 +415,7 @@
 										</li>
 									{/each}
 								</ul>
-								{#if more > 0 && !showing}
-									<Button
-										type="button"
-										tone="ghost"
-										size="small"
-										onclick={() => (opened = new Set([...opened, answer.box_id]))}
-									>
-										Show {counted(more)} more {more === 1 ? 'answer' : 'answers'} from this box
-									</Button>
-								{/if}
+								<ShowMore of={steps} noun="answers" />
 							{/if}
 						</li>
 					{/each}

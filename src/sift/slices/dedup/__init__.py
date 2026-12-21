@@ -26,6 +26,12 @@ from __future__ import annotations
 from sift.kernel.jobs.schedules import ScheduledTask, register_schedule
 from sift.kernel.settings_registry import register_setting
 from sift.slices.dedup import schema
+from sift.slices.dedup.copies_pass import REMOVED_QUEUE, ExtraCopies
+from sift.slices.dedup.copies_router import COPIES
+from sift.slices.dedup.copies_task import EXTRA_COPIES, MODE_LABELS, MODES
+from sift.slices.dedup.copies_task import KEY as EXTRA_COPIES_KEY
+from sift.slices.dedup.copies_task import register as register_extra_copies
+from sift.slices.dedup.copies_undo import CopiesRemoved, Returning
 from sift.slices.dedup.grouping import DEFAULT_MAX_GROUP, Group, Rule
 from sift.slices.dedup.jobs import DEDUP_SCAN, register_handlers
 from sift.slices.dedup.matcher import (
@@ -53,6 +59,7 @@ from sift.slices.dedup.service import (
     DedupError,
     DedupService,
     Dials,
+    HeldOpen,
     Method,
     NotAllowed,
     NotFound,
@@ -159,6 +166,25 @@ register_setting(
 )
 
 
+#: Removing the newer copies of a file stored twice on one storage, off until a person turns it on
+#: from the exact duplicates panel, which names the count first.
+register_setting(
+    key=EXTRA_COPIES_KEY,
+    scope="app",
+    default="off",
+    choices=MODES,
+    choice_labels=MODE_LABELS,
+    section="Maintenance",
+    label="Remove extra copies automatically",
+    help="Choose whether Sift removes newer copies of a file stored twice on the same disk.",
+    disclosure=(
+        "The copy Sift found first is always kept, and so is a copy that's the only one on its "
+        "disk or share. Turning it on checks once every file stored twice, then only copies "
+        "found after that."
+    ),
+)
+
+
 #: Looking for duplicates, as a task: the sweep a scan asks for once it settles, and Run now.
 register_schedule(
     ScheduledTask(
@@ -172,17 +198,21 @@ register_schedule(
 
 __all__ = [
     "CARRY_QUEUE",
+    "COPIES",
     "DEDUP_SCAN",
     "DEFAULT_ACCURACY",
     "DEFAULT_MAX_DURATION_GAP_MS",
     "DEFAULT_MAX_GROUP",
     "DEFAULT_RULE",
+    "EXTRA_COPIES",
+    "EXTRA_COPIES_KEY",
     "KEEP_KEY",
     "LEVELS",
     "LEVEL_KEY",
     "MAX_DURATION_GAP_KEY",
     "NEAR_FRAME_BITS",
     "NEAR_VIDEO_FRAMES",
+    "REMOVED_QUEUE",
     "RULES",
     "RULE_LABELS",
     "SCAN_KEY",
@@ -193,11 +223,14 @@ __all__ = [
     "Candidate",
     "CarriedAttributions",
     "CarryOffer",
+    "CopiesRemoved",
     "DedupError",
     "DedupQueue",
     "DedupService",
     "Dials",
+    "ExtraCopies",
     "Group",
+    "HeldOpen",
     "Matcher",
     "Method",
     "NotAllowed",
@@ -206,10 +239,12 @@ __all__ = [
     "ReclaimQueue",
     "RemovalRefused",
     "Remover",
+    "Returning",
     "Rule",
     "Settled",
     "Status",
     "Verdict",
+    "register_extra_copies",
     "register_handlers",
     "router",
     "schema",

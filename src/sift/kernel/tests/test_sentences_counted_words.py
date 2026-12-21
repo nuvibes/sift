@@ -7,6 +7,7 @@ from collections.abc import Callable
 
 import pytest
 
+from sift.kernel.access import sentences_folded
 from sift.kernel.access import sentences_pieces as say
 
 
@@ -28,3 +29,8 @@ def test_one_is_singular_and_none_and_many_are_plural(
         f"2 {more}",
         f"7,726 {more}",
     ]
+
+
+def test_backups_deleted_in_one_press_are_counted_as_backups() -> None:
+    assert sentences_folded._counted("backup", 4) == "4 backups"
+    assert sentences_folded._counted("backup", 1) == "1 backup"

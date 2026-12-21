@@ -96,21 +96,30 @@ describe('the Cookies column', () => {
 	});
 });
 
-/* The table is folded under words that say how many Sites are behind them, in the pane's one
-   fold shape, and the legend's sentences start in one column. */
-it('folds the table under a count of Sites, as the one fold shape', async () => {
+/* The table draws its first five Sites and five more a press, the legend above the rows. */
+it('draws the first five Sites, five more a press, with what the badges mean above them', async () => {
+	const many = Array.from({ length: 12 }, (_, at) =>
+		site(`s${at}`, `Site ${at}`, 'not_needed', 'Everything downloads without them.')
+	);
+	mocks.get.mockResolvedValue(many);
 	await render();
 
-	const fold = document.querySelector('details.fold');
-	expect(fold?.querySelector('summary')?.textContent).toBe(`Show all ${SITES.length} Sites`);
-	expect(document.querySelector('details.matrix')).toBeNull();
-	// What the badges mean is read with the rows, so it is folded with them, above the list.
+	const rows = () => document.querySelectorAll('tbody tr').length;
+	expect(rows()).toBe(5);
+	expect(document.querySelector('details')).toBeNull();
 	const legend = document.querySelector('.answer-key');
-	expect(legend?.closest('details')).toBe(fold);
 	expect(
-		legend!.compareDocumentPosition(fold!.querySelector('table, .site-cards')!) &
+		legend!.compareDocumentPosition(document.querySelector('table')!) &
 			Node.DOCUMENT_POSITION_FOLLOWING
 	).toBeTruthy();
+	const more = [...document.querySelectorAll('button')].find((one) =>
+		one.textContent?.includes('more')
+	)!;
+	expect(more.textContent?.trim()).toBe('Show 5 more');
+	more.click();
+	flushSync();
+	expect(rows()).toBe(10);
+	expect(document.body.textContent).toContain('10 of 12 Sites');
 });
 
 /* On a phone the table would scroll sideways inside the pane (650 pixels wide at 393), so each

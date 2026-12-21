@@ -10,7 +10,7 @@ from sift.kernel.access import (
     UsernameNumber,
 )
 from sift.kernel.audience import EVERY_ADMIN
-from sift.kernel.changes import About, telling
+from sift.kernel.changes import About, telling, whoever_sees
 from sift.kernel.db import Connection, in_clause
 from sift.kernel.ids import new_id
 from sift.kernel.ledger import Actor, Object, record_event
@@ -47,10 +47,20 @@ class UsernamesMixin(PeopleBase):
         """Write what a username is called and where its page is. Blank clears either."""
         if not isinstance(display_name, Unchanged):
             cleaned = (display_name or "").strip()
-            await self._write_shared(_UPDATE_USERNAME_DISPLAY_NAME, (cleaned or None, username_id))
+            await self._write_shared(
+                _UPDATE_USERNAME_DISPLAY_NAME,
+                (cleaned or None, username_id),
+                kind="username",
+                of=username_id,
+            )
         if not isinstance(url, Unchanged):
             cleaned = (url or "").strip()
-            await self._write_shared(_UPDATE_USERNAME_URL, (cleaned or None, username_id))
+            await self._write_shared(
+                _UPDATE_USERNAME_URL,
+                (cleaned or None, username_id),
+                kind="username",
+                of=username_id,
+            )
 
     async def attach_username(
         self,
@@ -84,7 +94,9 @@ class UsernamesMixin(PeopleBase):
         # lands on their History (and on the whole-install feed) with the username named as what
         # was joined.
         person_name = await self._person_name(landed)
-        async with telling(self._db, EVERY_ADMIN, About.LIBRARY) as connection:
+        async with telling(
+            self._db, whoever_sees("username", username_id), About.LIBRARY
+        ) as connection:
             written = list(
                 await connection.execute_fetchall(_SET_USERNAME_PERSON, (landed, username_id))
             )
@@ -185,7 +197,9 @@ class UsernamesMixin(PeopleBase):
         held = row["person_id"]
         name = await self._person_name(str(held)) if held else ""
         alias_holder = await self._person_name(alias[0]) if alias is not None else ""
-        async with telling(self._db, EVERY_ADMIN, About.LIBRARY) as connection:
+        async with telling(
+            self._db, whoever_sees("username", username_id), About.LIBRARY
+        ) as connection:
             rows = list(
                 await connection.execute_fetchall(_SET_USERNAME_PERSON, (None, username_id))
             )

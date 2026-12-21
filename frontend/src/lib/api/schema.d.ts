@@ -2828,11 +2828,143 @@ export interface paths {
          * Install Update
          * @description Install a newer Sift on the computer running it.
          *
-         *     Takes nothing: the app there reads its own release feed, checks the signature, refuses anything
-         *     not newer than itself, and opens the installer ON THAT COMPUTER'S SCREEN, where somebody agrees
-         *     to it. It answers once the installer is checked, before Sift stops for it.
+         *     Takes nothing: the app there reads its own release feed, checks the signature and the hash
+         *     against the keys it was built with, refuses anything not newer than itself, and refuses while
+         *     an update is already under way. It answers once the installer is checked, then stops Sift and
+         *     runs the installer with no window, which opens Sift again when it has finished.
          */
         post: operations["install_update_api_desktop_update_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/diagnosis": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** State */
+        get: operations["state_api_diagnosis_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/diagnosis/probe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Probe
+         * @description Answers nothing at once: a browser times the round trip.
+         */
+        get: operations["probe_api_diagnosis_probe_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/diagnosis/probe/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Probe Download
+         * @description A fixed size that does not compress, so a browser times the network's own rate.
+         */
+        get: operations["probe_download_api_diagnosis_probe_download_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/diagnosis/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start
+         * @description One recording at a time per installation.
+         */
+        post: operations["start_api_diagnosis_start_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/diagnosis/{recording_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One */
+        get: operations["one_api_diagnosis__recording_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/diagnosis/{recording_id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export
+         * @description Save as a file: the redacted copy, names hidden whatever the log's own setting says.
+         */
+        get: operations["export_api_diagnosis__recording_id__export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/diagnosis/{recording_id}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stop */
+        post: operations["stop_api_diagnosis__recording_id__stop_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4191,6 +4323,76 @@ export interface paths {
          *     off, and when there is nobody to act on: a press that would do nothing is refused in words.
          */
         post: operations["use_starters_api_faces_starters_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/faces/subscriptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Subscriptions
+         * @description Every subscription, newest first, listed with faces off too: nothing is asked then.
+         */
+        get: operations["list_subscriptions_api_faces_subscriptions_get"];
+        put?: never;
+        /**
+         * Subscribe
+         * @description Keep an address, sealed, and ask it now as a press while faces are on. Answers the first
+         *     check's job.
+         */
+        post: operations["subscribe_api_faces_subscriptions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/faces/subscriptions/{subscription_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Unsubscribe
+         * @description Stop asking an address and forget it. `keep` false takes out the file it brought too, as
+         *     removing that file does, with its History line and Undo.
+         */
+        delete: operations["unsubscribe_api_faces_subscriptions__subscription_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Pause Subscription
+         * @description Pause the daily check of one address, or resume it.
+         */
+        patch: operations["pause_subscription_api_faces_subscriptions__subscription_id__patch"];
+        trace?: never;
+    };
+    "/api/faces/subscriptions/{subscription_id}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check Subscription
+         * @description Ask one address now. 409 with faces off: nothing is asked then.
+         */
+        post: operations["check_subscription_api_faces_subscriptions__subscription_id__check_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6011,6 +6213,126 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Messages
+         * @description A page of the asker's own messages, newest first.
+         */
+        get: operations["list_messages_api_messages_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/messages/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read Every Message
+         * @description Mark all of the asker's messages read.
+         */
+        post: operations["read_every_message_api_messages_read_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/messages/unread": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Unread Count
+         * @description How many of the asker's messages are unread: the envelope's number.
+         */
+        get: operations["unread_count_api_messages_unread_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/messages/{message_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove Message
+         * @description Remove one of the asker's messages.
+         */
+        delete: operations["remove_message_api_messages__message_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/messages/{message_id}/answers/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer Message
+         * @description Answer one of the asker's messages by a press its kind offers; it is read once answered.
+         */
+        post: operations["answer_message_api_messages__message_id__answers__action__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/messages/{message_id}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read Message
+         * @description Mark one of the asker's messages read.
+         */
+        post: operations["read_message_api_messages__message_id__read_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/moves/{move_id}/undo": {
         parameters: {
             query?: never;
@@ -7282,6 +7604,51 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/reclaim/automatic": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Extra Copies Now
+         * @description The setting, what the last pass did, and a page of the copies it left.
+         */
+        get: operations["extra_copies_now_api_reclaim_automatic_get"];
+        put?: never;
+        /**
+         * Choose Extra Copies
+         * @description Turn it off, or on in a mode; turning it on or changing the mode starts one pass.
+         */
+        post: operations["choose_extra_copies_api_reclaim_automatic_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reclaim/automatic/count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Extra Copies Count
+         * @description How many copies of how many files a pass would remove now, a page of files at a time, for
+         *     the confirm to add up; reads only.
+         */
+        get: operations["extra_copies_count_api_reclaim_automatic_count_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/reclaim/release-many": {
         parameters: {
             query?: never;
@@ -7982,6 +8349,155 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sharing/groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Guest Groups
+         * @description Every group of guests, by name.
+         */
+        get: operations["guest_groups_api_sharing_groups_get"];
+        put?: never;
+        /**
+         * Create Group
+         * @description Create an empty group of guests.
+         */
+        post: operations["create_group_api_sharing_groups_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sharing/groups/grants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Share With Group
+         * @description Share this thing with every guest in a group, or keep it from them.
+         */
+        put: operations["share_with_group_api_sharing_groups_grants_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sharing/groups/grants/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take Back From Group
+         * @description Take a thing back from a group, effective on each guest's very next request.
+         */
+        post: operations["take_back_from_group_api_sharing_groups_grants_revoke_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sharing/groups/on": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Groups On Object
+         * @description Who this thing is shared with or kept from: guests with why, and groups.
+         */
+        get: operations["groups_on_object_api_sharing_groups_on_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sharing/groups/{group_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Guest Group
+         * @description One group, its guests, and what removing it would take from them.
+         */
+        get: operations["guest_group_api_sharing_groups__group_id__get"];
+        /** Rename Group */
+        put: operations["rename_group_api_sharing_groups__group_id__put"];
+        post?: never;
+        /**
+         * Remove Group
+         * @description Remove a group: each guest in it loses at once what only the group gave them.
+         */
+        delete: operations["remove_group_api_sharing_groups__group_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sharing/groups/{group_id}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Add To Group
+         * @description Put guests in a group: each sees what the group was given.
+         */
+        put: operations["add_to_group_api_sharing_groups__group_id__members_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sharing/groups/{group_id}/members/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Take Out Of Group
+         * @description Take a guest out of a group: what only it gave them is gone on their next request.
+         */
+        delete: operations["take_out_of_group_api_sharing_groups__group_id__members__user_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -10257,6 +10773,110 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/swap/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Swap Requests
+         * @description Every guest's requests, waiting first.
+         */
+        get: operations["swap_requests_api_swap_requests_get"];
+        put?: never;
+        /**
+         * Ask For Swap
+         * @description A guest asks for these files to be swapped into their own Sift; an admin must approve.
+         */
+        post: operations["ask_for_swap_api_swap_requests_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/swap/requests/mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My Swap Requests
+         * @description The asker's own requests, newest first.
+         */
+        get: operations["my_swap_requests_api_swap_requests_mine_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/swap/requests/{request_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve Swap Request
+         * @description Open a swap holding the files the guest may still see, through the chosen tunnel.
+         */
+        post: operations["approve_swap_request_api_swap_requests__request_id__approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/swap/requests/{request_id}/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decline Swap Request
+         * @description Decline a waiting request; the guest is told it was declined and nothing more.
+         */
+        post: operations["decline_swap_request_api_swap_requests__request_id__decline_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/swap/requests/{request_id}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Withdraw Swap Request
+         * @description Withdraw one of the asker's own requests while it waits.
+         */
+        post: operations["withdraw_swap_request_api_swap_requests__request_id__withdraw_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/swap/sessions/{session_id}": {
         parameters: {
             query?: never;
@@ -11431,7 +12051,7 @@ export interface components {
          * @description What a message is about: one connection carries every kind, told apart by this.
          * @enum {string}
          */
-        About: "library" | "arrivals" | "same_music" | "jobs" | "downloads" | "settings" | "mine" | "opinions" | "screens" | "remote";
+        About: "library" | "arrivals" | "same_music" | "jobs" | "downloads" | "settings" | "mine" | "opinions" | "screens" | "remote" | "messages";
         /**
          * AcceleratorTestView
          * @description What happened when the card was actually asked to run a model.
@@ -11645,6 +12265,14 @@ export interface components {
             settle?: components["schemas"]["SettleField"][];
         };
         /**
+         * ApproveRequest
+         * @description The tunnel the swap is opened through, chosen beside Approve as it is beside Start.
+         */
+        ApproveRequest: {
+            /** Tunnel Id */
+            tunnel_id: string;
+        };
+        /**
          * ArrangementBody
          * @description A wall as it is saved: a shape, a name, and a cell for each place in it.
          */
@@ -11717,6 +12345,14 @@ export interface components {
             link: string;
             /** Said */
             said: string;
+        };
+        /**
+         * AskForSwap
+         * @description The files a guest asks for; any they may not see is left out, as a missing one is.
+         */
+        AskForSwap: {
+            /** Asset Ids */
+            asset_ids: string[];
         };
         /**
          * AssetDetail
@@ -12377,6 +13013,66 @@ export interface components {
             read_only_mount: boolean;
             /** Writable */
             writable: boolean;
+        };
+        /** BrowserHalf */
+        BrowserHalf: {
+            /** @default {} */
+            device: components["schemas"]["RecordedDevice-Input"];
+            /**
+             * @default {
+             *       "frames": 0,
+             *       "slow_frames": 0,
+             *       "slow_frames_ms": 0,
+             *       "worst_ms": 0
+             *     }
+             */
+            frames: components["schemas"]["ScrollFrames"];
+            /**
+             * Long Tasks
+             * @default []
+             */
+            long_tasks: components["schemas"]["RecordedLongTask"][];
+            /**
+             * @default {
+             *       "latency_ms": []
+             *     }
+             */
+            probe: components["schemas"]["NetworkProbe-Input"];
+            /**
+             * Requests
+             * @default []
+             */
+            requests: components["schemas"]["BrowserRequest"][];
+            /**
+             * Videos
+             * @default []
+             */
+            videos: components["schemas"]["RecordedVideo"][];
+        };
+        /**
+         * BrowserRequest
+         * @description One of Sift's own requests as the browser timed it, by route template and id only.
+         */
+        BrowserRequest: {
+            /** Correlation Id */
+            correlation_id?: string | null;
+            /** Download Ms */
+            download_ms: number;
+            /** Queued Ms */
+            queued_ms: number;
+            /** Route */
+            route: string;
+            /** Started Ms */
+            started_ms: number;
+            /** Total Ms */
+            total_ms: number;
+            /**
+             * Transfer Bytes
+             * @default 0
+             */
+            transfer_bytes: number;
+            /** Waiting Ms */
+            waiting_ms: number;
         };
         /**
          * BuildRequest
@@ -14206,6 +14902,60 @@ export interface components {
             /** Tag Id */
             tag_id: string;
         };
+        /** ExtraCopiesChoice */
+        ExtraCopiesChoice: {
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "off" | "sift" | "disk";
+        };
+        /**
+         * ExtraCopiesChosen
+         * @description The mode now, and the pass that started, if one did.
+         */
+        ExtraCopiesChosen: {
+            /** Job Id */
+            job_id: string | null;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "off" | "sift" | "disk";
+        };
+        /**
+         * ExtraCopiesCount
+         * @description What a pass would remove now by the rule among one page of files, before any file is
+         *     looked at; `after` asks for the next page, None once every file is counted.
+         */
+        ExtraCopiesCount: {
+            /** After */
+            after: string | null;
+            /** Copies */
+            copies: number;
+            /** Files */
+            files: number;
+            /** Size Bytes */
+            size_bytes: number;
+        };
+        /**
+         * ExtraCopiesView
+         * @description The setting as it stands, what the last pass did, and a page of what it left.
+         */
+        ExtraCopiesView: {
+            /** Choices */
+            choices: components["schemas"]["ChoiceView"][];
+            last: components["schemas"]["LastPassView"] | null;
+            /** Left */
+            left: components["schemas"]["LeftCopyView"][];
+            /** Left Total */
+            left_total: number;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "off" | "sift" | "disk";
+        };
         /**
          * FaceSettingsView
          * @description What the settings screen draws; `ready` is apart from `enabled`, as models may be missing.
@@ -14980,6 +15730,13 @@ export interface components {
             /** Value */
             value: string;
         };
+        /** FindingLink */
+        FindingLink: {
+            /** Section */
+            section: string;
+            /** Setting */
+            setting: string | null;
+        };
         /**
          * FingerprintOfferView
          * @description A group that looks like somebody a fingerprints file holds; a Yes sends `entry_id`.
@@ -15014,6 +15771,110 @@ export interface components {
              * @default []
              */
             items: components["schemas"]["FingerprintOfferView"][];
+        };
+        /**
+         * FingerprintSubscribe
+         * @description A name and the https address of one facial fingerprints file.
+         */
+        FingerprintSubscribe: {
+            /** Address */
+            address: string;
+            /** Name */
+            name: string;
+        };
+        /**
+         * FingerprintSubscription
+         * @description One subscription as its row shows it.
+         */
+        FingerprintSubscription: {
+            /** Checked At */
+            checked_at: number | null;
+            /**
+             * Created At
+             * @default 0
+             */
+            created_at: number;
+            /**
+             * Faces
+             * @default 0
+             */
+            faces: number;
+            /**
+             * Fresh
+             * @default 0
+             */
+            fresh: number;
+            /** Host */
+            host: string;
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Outcome */
+            outcome: ("unchanged" | "updated" | "refused") | null;
+            /**
+             * Paused
+             * @default false
+             */
+            paused: boolean;
+            /**
+             * People
+             * @default 0
+             */
+            people: number;
+            /** Said */
+            said: string | null;
+            /**
+             * Waiting
+             * @default 0
+             */
+            waiting: number;
+        };
+        /**
+         * FingerprintSubscriptionAsked
+         * @description The check queued, for a screen to follow; None where faces are off and nothing is asked.
+         */
+        FingerprintSubscriptionAsked: {
+            /** Job Id */
+            job_id: string | null;
+        };
+        /**
+         * FingerprintSubscriptionWrite
+         * @description Pause a subscription, or resume it.
+         */
+        FingerprintSubscriptionWrite: {
+            /** Paused */
+            paused: boolean;
+        };
+        /**
+         * FingerprintSubscriptions
+         * @description Every subscription, newest first.
+         */
+        FingerprintSubscriptions: {
+            /**
+             * Items
+             * @default []
+             */
+            items: components["schemas"]["FingerprintSubscription"][];
+        };
+        /**
+         * FingerprintUnsubscribed
+         * @description What removing a subscription took out with it, and the History line whose Undo puts the
+         *     file back; zeros and no line where its people were kept.
+         */
+        FingerprintUnsubscribed: {
+            /** Decision Id */
+            decision_id: string | null;
+            /**
+             * Faces
+             * @default 0
+             */
+            faces: number;
+            /**
+             * Waiting
+             * @default 0
+             */
+            waiting: number;
         };
         /**
          * FirewallView
@@ -15450,9 +16311,13 @@ export interface components {
         GrantResponse: {
             /** Created At */
             created_at: number;
+            /** Direct */
+            direct: boolean;
             effect: components["schemas"]["Effect"];
             /** Subject User Id */
             subject_user_id: string;
+            /** Through */
+            through: components["schemas"]["GroupName"][];
             /** Username */
             username: string;
         };
@@ -15536,6 +16401,8 @@ export interface components {
         GrantedThingResponse: {
             /** Created At */
             created_at: number;
+            /** Direct */
+            direct: boolean;
             /** Files */
             files: number;
             /** Hidden */
@@ -15550,6 +16417,8 @@ export interface components {
             place: string | null;
             /** Restricted */
             restricted: boolean;
+            /** Through */
+            through: string[];
             /** Within */
             within: string | null;
         };
@@ -15616,6 +16485,24 @@ export interface components {
             total: number;
         };
         /**
+         * GroupDetailResponse
+         * @description One group with its guests, and what removing it would take from them.
+         */
+        GroupDetailResponse: {
+            /** Id */
+            id: string;
+            /** Losing Guests */
+            losing_guests: number;
+            /** Losing Things */
+            losing_things: number;
+            /** Members */
+            members: components["schemas"]["GroupMemberResponse"][];
+            /** Name */
+            name: string;
+            /** Things */
+            things: number;
+        };
+        /**
          * GroupFiles
          * @description A page of one group's files.
          */
@@ -15630,6 +16517,31 @@ export interface components {
              * @default 0
              */
             total: number;
+        };
+        /**
+         * GroupGrantResponse
+         * @description One group a thing is shared with or kept from, and how many guests that is.
+         */
+        GroupGrantResponse: {
+            effect: components["schemas"]["Effect"];
+            /** Group Id */
+            group_id: string;
+            /** Members */
+            members: number;
+            /** Name */
+            name: string;
+        };
+        /**
+         * GroupGrantWrite
+         * @description One share or restrict for a group, made or taken back.
+         */
+        GroupGrantWrite: {
+            effect: components["schemas"]["Effect"];
+            /** Group Id */
+            group_id: string;
+            /** Object Id */
+            object_id?: string | null;
+            object_type: components["schemas"]["ObjectType"];
         };
         /**
          * GroupList
@@ -15714,6 +16626,28 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** GroupMemberResponse */
+        GroupMemberResponse: {
+            /** User Id */
+            user_id: string;
+            /** Username */
+            username: string;
+        };
+        /** GroupMembersWrite */
+        GroupMembersWrite: {
+            /** User Ids */
+            user_ids: string[];
+        };
+        /**
+         * GroupName
+         * @description A group of guests, as a grant names the one that gives it.
+         */
+        GroupName: {
+            /** Group Id */
+            group_id: string;
+            /** Name */
+            name: string;
+        };
         /**
          * GroupPage
          * @description One page of piles, and how many of them this viewer may see altogether.
@@ -15752,6 +16686,20 @@ export interface components {
             in_folder: number | null;
             /** Kind */
             kind: string;
+        };
+        /**
+         * GroupResponse
+         * @description One group of guests: how many are in it and how many things it was given.
+         */
+        GroupResponse: {
+            /** Id */
+            id: string;
+            /** Members */
+            members: number;
+            /** Name */
+            name: string;
+            /** Things */
+            things: number;
         };
         /**
          * GroupSetAside
@@ -15832,6 +16780,11 @@ export interface components {
              * @default false
              */
             too_big: boolean;
+        };
+        /** GroupWrite */
+        GroupWrite: {
+            /** Name */
+            name: string;
         };
         /**
          * GroupsWrite
@@ -16518,6 +17471,17 @@ export interface components {
             /** Value */
             value: string;
         };
+        /** KeptRecording */
+        KeptRecording: {
+            /** Headline */
+            headline: string;
+            /** Id */
+            id: string;
+            /** Seconds */
+            seconds: number;
+            /** Started At */
+            started_at: string;
+        };
         /** KeyWrite */
         KeyWrite: {
             /** Api Key */
@@ -16632,6 +17596,27 @@ export interface components {
             root_ids: string[];
             /** To Start */
             to_start: string;
+        };
+        /**
+         * LastPassView
+         * @description What the last run that judged anything did.
+         */
+        LastPassView: {
+            /** Ended At */
+            ended_at: number;
+            /** Files */
+            files: number;
+            /** Freed Bytes */
+            freed_bytes: number;
+            /** Left */
+            left: components["schemas"]["ReasonCount"][];
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "sift" | "disk";
+            /** Removed */
+            removed: number;
         };
         /**
          * LastRunView
@@ -16906,6 +17891,20 @@ export interface components {
             name: string | null;
         };
         /**
+         * LeftCopyView
+         * @description One copy the last pass left, where it is and why it stayed.
+         */
+        LeftCopyView: {
+            /** Asset Id */
+            asset_id: string;
+            /** Location Id */
+            location_id: string;
+            /** Path */
+            path: string | null;
+            /** Reason */
+            reason: string;
+        };
+        /**
          * LeftOut
          * @description A pick that wears a mark on its own row, and how many of its files the mark keeps back.
          */
@@ -17008,6 +18007,12 @@ export interface components {
              * @default false
              */
             running: boolean;
+            /**
+             * Stale
+             * @description Whether the kept count is too old to delete from: the delete is refused until a survey takes it again.
+             * @default false
+             */
+            stale: boolean;
             /**
              * Surveyed At
              * @description When a kept count was taken, as a unix time, or null for one taken just now. Only a count that reads the disk is kept.
@@ -18038,6 +19043,50 @@ export interface components {
             usernames_named: components["schemas"]["MergeNamed"][];
         };
         /**
+         * MessageAction
+         * @description A press a message offers on its row.
+         */
+        MessageAction: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+        };
+        /**
+         * MessageOut
+         * @description One message as the reader may see it now, in words built for them.
+         */
+        MessageOut: {
+            /** Actions */
+            actions: components["schemas"]["MessageAction"][];
+            /** At */
+            at: number;
+            /** Id */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Pieces */
+            pieces: components["schemas"]["HistoryPiece"][];
+            /** Read */
+            read: boolean;
+            /** What */
+            what: string;
+        };
+        /**
+         * MessagesPage
+         * @description A page of the reader's messages, newest first, with how many there are and are unread.
+         */
+        MessagesPage: {
+            /** Messages */
+            messages: components["schemas"]["MessageOut"][];
+            /** Offset */
+            offset: number;
+            /** Total */
+            total: number;
+            /** Unread */
+            unread: number;
+        };
+        /**
          * MissingRef
          * @description One ticked row, by kind and name, so a person and a tag of the same name stay apart.
          */
@@ -18323,6 +19372,32 @@ export interface components {
             name: string;
         };
         /**
+         * MySwapRequest
+         * @description One of the asker's own requests: its state, how many of its files they may see now, and
+         *     while the swap waits for their Sift, its token; once their Sift has joined, the code.
+         */
+        MySwapRequest: {
+            /** Asked At */
+            asked_at: number;
+            /** Code */
+            code: string | null;
+            /** Expires At */
+            expires_at: number;
+            /** Files */
+            files: number;
+            /** Id */
+            id: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "waiting" | "expired" | "withdrawn" | "declined" | "open" | "moving" | "done" | "ended";
+            /** Token */
+            token: string | null;
+            /** Token Expires */
+            token_expires: number | null;
+        };
+        /**
          * NameAFolder
          * @description Who a folder is, said by a person rather than worked out.
          *
@@ -18452,6 +19527,32 @@ export interface components {
             site: string | null;
             /** Username */
             username: string;
+        };
+        /**
+         * NetworkProbe
+         * @description Three tiny timed requests and one fixed-size download, made on Stop.
+         */
+        "NetworkProbe-Input": {
+            /**
+             * Latency Ms
+             * @default []
+             */
+            latency_ms: number[];
+            /** Megabytes Per Second */
+            megabytes_per_second?: number | null;
+        };
+        /**
+         * NetworkProbe
+         * @description Three tiny timed requests and one fixed-size download, made on Stop.
+         */
+        "NetworkProbe-Output": {
+            /**
+             * Latency Ms
+             * @default []
+             */
+            latency_ms: number[];
+            /** Megabytes Per Second */
+            megabytes_per_second: number | null;
         };
         /**
          * NewFolder
@@ -19259,6 +20360,16 @@ export interface components {
             vault: boolean;
         };
         /**
+         * PhotoSetFilling
+         * @description A set still taking in the photos of the folder it was created from: how many are in.
+         */
+        PhotoSetFilling: {
+            /** Done */
+            done: number;
+            /** Of */
+            of: number;
+        };
+        /**
          * PhotoSetList
          * @description One page of the Photo Sets wall, and how many there are for whoever asked.
          */
@@ -19310,6 +20421,7 @@ export interface components {
              * @default false
              */
             favorite: boolean;
+            filling: components["schemas"]["PhotoSetFilling"] | null;
             /** Id */
             id: string;
             /**
@@ -20029,6 +21141,16 @@ export interface components {
             removed: number;
         };
         /**
+         * ReasonCount
+         * @description How many copies stayed for one reason.
+         */
+        ReasonCount: {
+            /** Count */
+            count: number;
+            /** Reason */
+            reason: string;
+        };
+        /**
          * Rebuilding
          * @description How many files a rebuild is about, and how many it queued.
          */
@@ -20451,6 +21573,214 @@ export interface components {
             site_code?: string | null;
             /** Title */
             title?: string | null;
+        };
+        /**
+         * RecordedDevice
+         * @description What the browser says of its device, where it says anything.
+         */
+        "RecordedDevice-Input": {
+            /** Connection */
+            connection?: ("slow-2g" | "2g" | "3g" | "4g") | null;
+            /** Cores */
+            cores?: number | null;
+            /** Memory Gb */
+            memory_gb?: number | null;
+        };
+        /**
+         * RecordedDevice
+         * @description What the browser says of its device, where it says anything.
+         */
+        "RecordedDevice-Output": {
+            /** Connection */
+            connection: ("slow-2g" | "2g" | "3g" | "4g") | null;
+            /** Cores */
+            cores: number | null;
+            /** Memory Gb */
+            memory_gb: number | null;
+        };
+        /** RecordedLongTask */
+        RecordedLongTask: {
+            /** Duration Ms */
+            duration_ms: number;
+            /** Started Ms */
+            started_ms: number;
+        };
+        /** RecordedRequest */
+        RecordedRequest: {
+            /** Browser Ms */
+            browser_ms: number | null;
+            /** Correlation Id */
+            correlation_id: string | null;
+            /** Database Ms */
+            database_ms: number;
+            /** Database Wait Ms */
+            database_wait_ms: number;
+            /** Network Ms */
+            network_ms: number | null;
+            /** Queued Ms */
+            queued_ms: number | null;
+            /** Route */
+            route: string;
+            /** Server Ms */
+            server_ms: number | null;
+            /** Slow */
+            slow: boolean;
+            /** Status */
+            status: number | null;
+            /** Total Ms */
+            total_ms: number;
+        };
+        /** RecordedSample */
+        RecordedSample: {
+            /** At Ms */
+            at_ms: number;
+            /** Backlog Ms */
+            backlog_ms: number | null;
+            /** Engine Others */
+            engine_others: number | null;
+            /** Memory Free */
+            memory_free: number | null;
+            /** Processor Others */
+            processor_others: number | null;
+            /** Processor Sift */
+            processor_sift: number | null;
+            /** Read Wait Ms */
+            read_wait_ms: number | null;
+            /**
+             * Stepping Back
+             * @default false
+             */
+            stepping_back: boolean;
+            /** Thread Wait Ms */
+            thread_wait_ms: number | null;
+            /**
+             * Turbo
+             * @default false
+             */
+            turbo: boolean;
+            /** Workers */
+            workers: number | null;
+        };
+        /** RecordedStatement */
+        RecordedStatement: {
+            /** Budget Ms */
+            budget_ms: number;
+            /** Over Budget */
+            over_budget: number;
+            /** Runs */
+            runs: number;
+            /** Stage */
+            stage: string;
+            /** Statement */
+            statement: string;
+            /** Total Ms */
+            total_ms: number;
+            /** Worst Ms */
+            worst_ms: number;
+        };
+        /** RecordedVideo */
+        RecordedVideo: {
+            /** Bitrate Bps */
+            bitrate_bps?: number | null;
+            /**
+             * Dropped
+             * @default 0
+             */
+            dropped: number;
+            /**
+             * Stalled Ms
+             * @default 0
+             */
+            stalled_ms: number;
+            /**
+             * Stalls
+             * @default 0
+             */
+            stalls: number;
+            /**
+             * Total
+             * @default 0
+             */
+            total: number;
+        };
+        /** RecorderState */
+        RecorderState: {
+            /** Kept */
+            kept: components["schemas"]["KeptRecording"][];
+            running: components["schemas"]["RecordingRunning"] | null;
+        };
+        /** Recording */
+        Recording: {
+            device: components["schemas"]["RecordedDevice-Output"] | null;
+            /** Ended By Itself */
+            ended_by_itself: boolean;
+            /** Explained Share */
+            explained_share: number;
+            /** Findings */
+            findings: components["schemas"]["RecordingFinding"][];
+            /** Id */
+            id: string;
+            /** Not Explained */
+            not_explained: string | null;
+            /** Notes */
+            notes: string[];
+            probe: components["schemas"]["NetworkProbe-Output"] | null;
+            /** Requests */
+            requests: components["schemas"]["RecordedRequest"][];
+            /** Samples */
+            samples: components["schemas"]["RecordedSample"][];
+            /** Seconds */
+            seconds: number;
+            /** Settle */
+            settle: string | null;
+            /** Started At */
+            started_at: string;
+            /** Statements */
+            statements: components["schemas"]["RecordedStatement"][];
+            /** Waited Ms */
+            waited_ms: number;
+        };
+        /** RecordingFinding */
+        RecordingFinding: {
+            /** At The Same Time */
+            at_the_same_time: boolean;
+            /** Context */
+            context: string;
+            /** Figure */
+            figure: string;
+            /** Headline */
+            headline: string;
+            link: components["schemas"]["FindingLink"] | null;
+            /** Name */
+            name: string;
+            /** Share */
+            share: number;
+        };
+        /** RecordingRunning */
+        RecordingRunning: {
+            /** Ended By Itself */
+            ended_by_itself: boolean;
+            /** Id */
+            id: string;
+            /** Seconds Left */
+            seconds_left: number;
+            /** Started At */
+            started_at: string;
+        };
+        /** RecordingStarted */
+        RecordingStarted: {
+            /** Id */
+            id: string;
+            /** Most Seconds */
+            most_seconds: number;
+            /** Routes */
+            routes: string[];
+            /** Started At */
+            started_at: string;
+        };
+        /** RecordingStop */
+        RecordingStop: {
+            browser?: components["schemas"]["BrowserHalf"] | null;
         };
         /**
          * RedundancyView
@@ -21613,6 +22943,32 @@ export interface components {
             volume: number;
         };
         /**
+         * ScrollFrames
+         * @description Frame pacing while scrolling: how many frames, how many over 50 ms, and those frames' time.
+         */
+        ScrollFrames: {
+            /**
+             * Frames
+             * @default 0
+             */
+            frames: number;
+            /**
+             * Slow Frames
+             * @default 0
+             */
+            slow_frames: number;
+            /**
+             * Slow Frames Ms
+             * @default 0
+             */
+            slow_frames_ms: number;
+            /**
+             * Worst Ms
+             * @default 0
+             */
+            worst_ms: number;
+        };
+        /**
          * SearchOpenedRequest
          * @description A file opened from the wall a typed search narrowed: the words, and the file.
          */
@@ -21934,12 +23290,22 @@ export interface components {
          * @description One set a press created, and the folder it was created from.
          */
         SetFromFolder: {
+            /**
+             * Filling
+             * @default false
+             */
+            filling: boolean;
             /** Folder Id */
             folder_id: string;
             /** Id */
             id: string;
             /** Name */
             name: string;
+            /**
+             * Pictures
+             * @default 0
+             */
+            pictures: number;
         };
         /**
          * SetSiteOptionsRequest
@@ -22082,6 +23448,16 @@ export interface components {
             rows: number;
             /** Slots */
             slots: components["schemas"]["SlotBody"][];
+        };
+        /**
+         * SharePanel
+         * @description Everybody a thing is shared with or kept from: guests, and groups of them.
+         */
+        SharePanel: {
+            /** Grants */
+            grants: components["schemas"]["GrantResponse"][];
+            /** Groups */
+            groups: components["schemas"]["GroupGrantResponse"][];
         };
         /**
          * ShareableUserResponse
@@ -23445,6 +24821,34 @@ export interface components {
             why: string;
         };
         /**
+         * SwapRequestRow
+         * @description A request as the Swaps page lists it: who asked, the files they may still see, and how many
+         *     they asked for that are no longer shared with them.
+         */
+        SwapRequestRow: {
+            /** Asked At */
+            asked_at: number;
+            /** Expires At */
+            expires_at: number;
+            /** Files */
+            files: string[];
+            /** Guest Id */
+            guest_id: string;
+            /** Guest Name */
+            guest_name: string;
+            /** Id */
+            id: string;
+            /** No Longer Shared */
+            no_longer_shared: number;
+            /** Session Id */
+            session_id: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "waiting" | "expired" | "withdrawn" | "declined" | "emptied" | "open" | "moving" | "done" | "ended";
+        };
+        /**
          * SwapRoom
          * @description The free space an answer is weighed against: on the drive with the least to spare, what the
          *     files need there and what it has. `folder` names the library folder whose drive it is, or is
@@ -24428,6 +25832,14 @@ export interface components {
             recycle_bin: boolean;
         };
         /**
+         * UnreadCount
+         * @description How many of the reader's messages are unread, counted over what they may be shown now.
+         */
+        UnreadCount: {
+            /** Unread */
+            unread: number;
+        };
+        /**
          * UpdateTaken
          * @description What the app said to an update: the version it is installing, or why it installs nothing.
          */
@@ -24435,7 +25847,7 @@ export interface components {
             /** Ok */
             ok: boolean;
             /** Reason */
-            reason: ("none" | "unreachable" | "incomplete" | "unverified" | "failed") | null;
+            reason: ("none" | "unreachable" | "incomplete" | "unverified" | "failed" | "busy") | null;
             /** Version */
             version: string | null;
         };
@@ -29868,6 +31280,181 @@ export interface operations {
             };
         };
     };
+    state_api_diagnosis_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecorderState"];
+                };
+            };
+        };
+    };
+    probe_api_diagnosis_probe_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    probe_download_api_diagnosis_probe_download_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": unknown;
+                };
+            };
+        };
+    };
+    start_api_diagnosis_start_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordingStarted"];
+                };
+            };
+        };
+    };
+    one_api_diagnosis__recording_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                recording_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Recording"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_api_diagnosis__recording_id__export_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                recording_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stop_api_diagnosis__recording_id__stop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                recording_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordingStop"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Recording"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     read_routes_api_download_routes_get: {
         parameters: {
             query?: never;
@@ -31724,6 +33311,158 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StartersQueued"];
+                };
+            };
+        };
+    };
+    list_subscriptions_api_faces_subscriptions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FingerprintSubscriptions"];
+                };
+            };
+        };
+    };
+    subscribe_api_faces_subscriptions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FingerprintSubscribe"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FingerprintSubscriptionAsked"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unsubscribe_api_faces_subscriptions__subscription_id__delete: {
+        parameters: {
+            query?: {
+                keep?: boolean;
+            };
+            header?: never;
+            path: {
+                subscription_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FingerprintUnsubscribed"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pause_subscription_api_faces_subscriptions__subscription_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subscription_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FingerprintSubscriptionWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_subscription_api_faces_subscriptions__subscription_id__check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subscription_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FingerprintSubscriptionAsked"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -34505,6 +36244,164 @@ export interface operations {
             };
         };
     };
+    list_messages_api_messages_get: {
+        parameters: {
+            query?: {
+                offset?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessagesPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_every_message_api_messages_read_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    unread_count_api_messages_unread_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnreadCount"];
+                };
+            };
+        };
+    };
+    remove_message_api_messages__message_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                message_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    answer_message_api_messages__message_id__answers__action__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                message_id: string;
+                action: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_message_api_messages__message_id__read_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                message_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     undo_api_moves__move_id__undo_post: {
         parameters: {
             query?: never;
@@ -36903,6 +38800,102 @@ export interface operations {
             };
         };
     };
+    extra_copies_now_api_reclaim_automatic_get: {
+        parameters: {
+            query?: {
+                offset?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtraCopiesView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    choose_extra_copies_api_reclaim_automatic_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExtraCopiesChoice"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtraCopiesChosen"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    extra_copies_count_api_reclaim_automatic_count_get: {
+        parameters: {
+            query?: {
+                after?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtraCopiesCount"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     release_many_api_reclaim_release_many_post: {
         parameters: {
             query?: never;
@@ -38088,6 +40081,319 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GrantedThings"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    guest_groups_api_sharing_groups_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupResponse"][];
+                };
+            };
+        };
+    };
+    create_group_api_sharing_groups_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GroupWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    share_with_group_api_sharing_groups_grants_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GroupGrantWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharePanel"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    take_back_from_group_api_sharing_groups_grants_revoke_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GroupGrantWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharePanel"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    groups_on_object_api_sharing_groups_on_get: {
+        parameters: {
+            query: {
+                object_type: components["schemas"]["ObjectType"];
+                object_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharePanel"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    guest_group_api_sharing_groups__group_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                group_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupDetailResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rename_group_api_sharing_groups__group_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                group_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GroupWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupDetailResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_group_api_sharing_groups__group_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                group_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_to_group_api_sharing_groups__group_id__members_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                group_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GroupMembersWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupDetailResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    take_out_of_group_api_sharing_groups__group_id__members__user_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                group_id: string;
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupDetailResponse"];
                 };
             };
             /** @description Validation Error */
@@ -41840,6 +44146,172 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["SwapReceipt"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    swap_requests_api_swap_requests_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SwapRequestRow"][];
+                };
+            };
+        };
+    };
+    ask_for_swap_api_swap_requests_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AskForSwap"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MySwapRequest"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    my_swap_requests_api_swap_requests_mine_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MySwapRequest"][];
+                };
+            };
+        };
+    };
+    approve_swap_request_api_swap_requests__request_id__approve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApproveRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SwapRequestRow"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    decline_swap_request_api_swap_requests__request_id__decline_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    withdraw_swap_request_api_swap_requests__request_id__withdraw_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

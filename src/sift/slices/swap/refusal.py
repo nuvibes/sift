@@ -12,8 +12,7 @@ from sift.kernel.access.catalog import (
     refusers_of_file,
     set_refused_on,
 )
-from sift.kernel.audience import EVERY_ADMIN
-from sift.kernel.changes import About, announce_now
+from sift.kernel.changes import About, announce_now, who_may_see_this_thing
 from sift.kernel.db import Database
 from sift.kernel.ledger import Actor, record_event
 from sift.kernel.vocabulary import Subject as DecisionSubject
@@ -91,6 +90,7 @@ async def set_kept_from_swaps(
     async with database.write() as connection:
         if not await set_refused_on(connection, "swap", kind, local_id, kept):
             return False
+        told = await who_may_see_this_thing(connection, kind, local_id)
         if moved:
             await record_event(
                 connection,
@@ -99,5 +99,5 @@ async def set_kept_from_swaps(
                 subject=DecisionSubject(kind=kind, id=local_id, name=name),
             )
     if moved:
-        announce_now(EVERY_ADMIN, About.LIBRARY)
+        announce_now(told, About.LIBRARY)
     return True

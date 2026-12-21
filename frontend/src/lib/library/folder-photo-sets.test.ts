@@ -19,6 +19,13 @@ import { leftSaid, tellCreated } from './folder-photo-sets';
 
 type Why = 'already' | 'no_photos' | 'not_found';
 const left = (name: string, why: Why) => ({ folder_id: `id-${name}`, name, why });
+const made = (id: string, name: string, pictures = 2, filling = false) => ({
+	id,
+	name,
+	folder_id: `folder-${id}`,
+	pictures,
+	filling
+});
 
 /** A toast's words as read: its pieces' text in order. */
 const text = (words: unknown): string =>
@@ -57,10 +64,7 @@ describe('what a press over folders says', () => {
 
 		tellCreated(
 			{
-				created: [
-					{ id: 's1', name: 'Garden', folder_id: 'f1' },
-					{ id: 's2', name: 'Pier', folder_id: 'f2' }
-				],
+				created: [made('s1', 'Garden'), made('s2', 'Pier')],
 				left: [left('Beach', 'already')],
 				receipt: 'receipt-1'
 			},
@@ -78,10 +82,7 @@ describe('what a press over folders says', () => {
 	});
 
 	it('names the one set it created, and offers no Undo when nothing was created', () => {
-		tellCreated(
-			{ created: [{ id: 's1', name: 'Garden', folder_id: 'f1' }], left: [], receipt: 'r' },
-			vi.fn()
-		);
+		tellCreated({ created: [made('s1', 'Garden')], left: [], receipt: 'r' }, vi.fn());
 		tellCreated({ created: [], left: [left('Clips', 'no_photos')], receipt: null }, vi.fn());
 
 		// One sentence, so no full stop; the set's name is a piece that opens it.
@@ -93,5 +94,22 @@ describe('what a press over folders says', () => {
 			'Clips has no photos of its own. A Photo Set holds the photos directly in a folder.'
 		);
 		expect(mocks.shown[1].options?.action).toBeUndefined();
+	});
+
+	it('says the pictures are still being added while the press leaves them to the task', () => {
+		tellCreated({ created: [made('s1', 'Harbour', 6000, true)], left: [], receipt: 'r' }, vi.fn());
+		tellCreated(
+			{
+				created: [made('s1', 'Harbour', 1, true), made('s2', 'Pier', 2, false)],
+				left: [],
+				receipt: 'r'
+			},
+			vi.fn()
+		);
+
+		expect(text(mocks.shown[0].words)).toBe(
+			'Created the Photo Set Harbour \u2014 adding 6,000 pictures to it'
+		);
+		expect(text(mocks.shown[1].words)).toBe('Created 2 Photo Sets \u2014 adding 1 picture to them');
 	});
 });

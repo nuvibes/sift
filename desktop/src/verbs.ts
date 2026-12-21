@@ -76,7 +76,7 @@ import { readClipboard, writeClipboardPicture, type ClipboardContents } from './
 import { firewallState, openFirewall, type FirewallReport, type FirewallScope } from './firewall';
 import { GESTURE_WINDOW_MS, takeGesture } from './gesture';
 import { linesAsked, log, setDetail, setHidePersonal, tail as tailShellLog } from './log';
-import { isHomeNetworkAddress, type Reach } from './origins';
+import { isHomeNetworkAddress, onPopoutPage, type Reach } from './origins';
 import { machineName, thisMachine, type LocalMachine } from './machine';
 import { mayUseShare, shareOf, type ShareBook } from './shareask';
 import { isHomeNetworkHost, isSharePath } from './shares';
@@ -177,18 +177,26 @@ export const REMOTE_VERBS: ReadonlySet<string> = new Set([
 	SAVE_LOG_ARCHIVE,
 	APPLY_UPDATE,
 	WINDOW_STAGE,
-	SHOW_FILE
+	SHOW_FILE,
+	channels.OPEN_POPOUT,
+	channels.CLOSE_POPOUT
 ]);
+
+/** All the player's own window's page is offered: closing itself, which hands its file back. */
+export const POPOUT_VERBS: ReadonlySet<string> = new Set([channels.CLOSE_POPOUT]);
 
 /** Every channel the page can be offered, read off `channels.ts` so a new one cannot be missed. */
 const EVERY_VERB: readonly string[] = (Object.values(channels) as string[])
 	.filter((name) => name !== channels.BRIDGE_VERBS)
 	.concat(WINDOW_STAGE);
 
-/** The channels a page with this reach may use. The preload builds `window.sift` from this list. */
-export function verbsFor(reach: Reach | null): string[] {
+/** The channels a page with this reach, at this address, may use. The preload builds
+ * `window.sift` from this list. */
+export function verbsFor(reach: Reach | null, url = ''): string[] {
 	if (reach === null) return [];
-	return reach === 'local' ? [...EVERY_VERB] : EVERY_VERB.filter((one) => REMOTE_VERBS.has(one));
+	const reached =
+		reach === 'local' ? [...EVERY_VERB] : EVERY_VERB.filter((one) => REMOTE_VERBS.has(one));
+	return onPopoutPage(url) ? reached.filter((one) => POPOUT_VERBS.has(one)) : reached;
 }
 
 /** What the settings screen needs in order to offer this library to the network. */
@@ -312,6 +320,7 @@ export function askingFrame(event: IpcMainInvokeEvent, reachOf: ReachCheck, chan
 	if (frame === null || frame.parent !== null) return null;
 	const reach = reachOf(frame.url);
 	if (reach === null || (reach === 'remote' && !REMOTE_VERBS.has(channel))) return null;
+	if (onPopoutPage(frame.url) && !POPOUT_VERBS.has(channel)) return null;
 	return frame;
 }
 
@@ -381,14 +390,35 @@ export type MoveOutcome =
 
 /** Install a release NEWER than this copy, from `feed`: the page's Install button, and the
  * backend's ask from another computer (`shelllink.ts`), by one rule. */
+/* One update at a time: a second would clear the staging folder under the first's download. */
+let updating = false;
+
 export async function installNewer(
 	feed: string,
-	beforeLaunch: (version: string) => Promise<void>
+	beforeLaunch: (version: string) => Promise<void>,
+	{ silent = false }: { silent?: boolean } = {}
+): Promise<UpdateOutcome> {
+	if (updating) {
+		log.info('update.not_installed', { reason: 'busy' });
+		return { ok: false, reason: 'busy' };
+	}
+	updating = true;
+	try {
+		return await checkAndInstall(feed, beforeLaunch, silent);
+	} finally {
+		updating = false;
+	}
+}
+
+async function checkAndInstall(
+	feed: string,
+	beforeLaunch: (version: string) => Promise<void>,
+	silent: boolean
 ): Promise<UpdateOutcome> {
 	/* The version this copy IS; a checkout has none, and is not updated by a release. */
 	const running = app.isPackaged ? app.getVersion() : null;
-	log.info('update.checking', { running: running ?? 'a checkout' });
-	const outcome = await applyUpdate(feed, undefined, { running, beforeLaunch });
+	log.info('update.checking', { running: running ?? 'a checkout', silent });
+	const outcome = await applyUpdate(feed, undefined, { running, beforeLaunch, silent });
 	/* The line a report of an update that never arrived needs first; a refused release warns. */
 	if (outcome.ok) log.info('update.installing', { version: outcome.version });
 	else if (outcome.reason === 'unverified' || outcome.reason === 'failed')
@@ -478,9 +508,8 @@ export function registerVerbs(reachOf: ReachCheck, hooks: ShellHooks = {}): void
 	ipcMain.on(BRIDGE_VERBS, (event, href: unknown) => {
 		const named = typeof href === 'string' ? reachOf(href) : null;
 		const frame = event.senderFrame;
-		event.returnValue = verbsFor(
-			named ?? (frame !== null && frame.parent === null ? reachOf(frame.url) : null)
-		);
+		const top = frame !== null && frame.parent === null ? frame.url : '';
+		event.returnValue = verbsFor(named ?? reachOf(top), named === null ? top : (href as string));
 	});
 
 	ipcMain.handle(CHOOSE_MODE, async (event, chosen: unknown): Promise<Settled> => {

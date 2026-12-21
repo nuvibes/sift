@@ -78,6 +78,8 @@ class ScheduledTask:
     title: str
     #: One line saying what it does.
     explain: str
+    #: What a run a person pressed is called in History, where `title` says it runs by itself.
+    pressed_title: str | None = None
     #: The queue type that carries one run of it.
     job_type: str | None = None
     #: What Run now's job carries. Read, never mutated.
@@ -102,6 +104,9 @@ class ScheduledTask:
     set_in: str = ""
     #: Whether each run of `job_type` writes its own History line; a paged pass's ledger does.
     records_runs: bool = False
+    #: With `records_runs`: a run on its schedule that left no sentence of what it did writes no
+    #: line. For upkeep that mostly finds nothing to do; never for a task drawn with a last run.
+    records_only_what_it_did: bool = False
     #: What its press says.
     press: str = RUN_NOW
     #: False for upkeep nobody times: it keeps its default When and no pane draws it.

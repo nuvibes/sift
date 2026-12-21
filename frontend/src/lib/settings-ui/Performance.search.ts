@@ -200,13 +200,13 @@ export const COPY = {
 		/* The worst of the four since Sift started, in the words of the thing that was slow. */
 		was: {
 			loop: (times: string, pause: string) =>
-				`Not always. Since it started, Sift stopped responding ${times}; the longest pause was ${pause}.`,
+				`Not always. Since it started, Sift stopped responding ${times}, and the longest pause was ${pause}.`,
 			threads: (times: string, pause: string) =>
-				`Not always. Since Sift started, video and file work waited for a free worker ${times}; the longest wait was ${pause}.`,
+				`Not always. Since Sift started, video and file work waited for a free worker ${times}, and the longest wait was ${pause}.`,
 			database: (times: string, pause: string) =>
-				`Not always. Since Sift started, screens waited for the database ${times}; the longest wait was ${pause}.`,
+				`Not always. Since Sift started, screens waited for the database ${times}, and the longest wait was ${pause}.`,
 			queue: (times: string, pause: string) =>
-				`Not always. Since Sift started, it fell behind with its work ${times}; the longest it was behind was ${pause}.`
+				`Not always. Since Sift started, it fell behind with its work ${times}, and the longest it was behind was ${pause}.`
 		},
 		/* Happening at this moment, which outranks anything in the past. */
 		now: {

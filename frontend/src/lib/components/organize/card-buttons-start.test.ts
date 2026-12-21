@@ -28,5 +28,5 @@ it('has every button line inside a card read the card, keeping the end outside o
 	expect(ruleOf(answers, '.answers')).toContain(
 		'margin-inline-start: var(--card-actions-push, auto)'
 	);
-	expect(ruleOf(filed, '.fold')).toContain('var(--card-actions-justify, flex-end)');
+	expect(ruleOf(filed, '.steps')).toContain('var(--card-actions-justify, flex-end)');
 });

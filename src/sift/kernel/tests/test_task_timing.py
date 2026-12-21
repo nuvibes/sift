@@ -333,6 +333,38 @@ async def test_a_declared_tasks_run_writes_its_line_in_the_history(job_queue: Jo
     assert "Tidied three things." in rows[0]["payload"]
 
 
+async def test_upkeep_that_did_nothing_writes_no_line_and_one_that_did_writes_its_sentence(
+    job_queue: JobQueue,
+) -> None:
+    """A task declared to record only what it did: a run on its schedule that left no note is not
+    in History; one that left a note is, and so is one that failed."""
+    _noop("tidy_up")
+    job_queue.record_runs_of("tidy_up", task_id="tidy", title="Tidy up", only_what_it_did=True)
+
+    async def lines() -> list[str]:
+        rows = await job_queue._db.fetch_all(
+            "SELECT d.payload FROM workbench_decisions d"
+            " JOIN workbench_decision_subjects s ON s.decision_id = d.id"
+            " WHERE s.kind = 'run' AND s.subject_id = 'tidy' ORDER BY d.id",
+            (),
+        )
+        return [str(row["payload"]) for row in rows]
+
+    await job_queue.enqueue("tidy_up", {})
+    quiet = await job_queue.claim(WORKER)
+    assert quiet is not None
+    await job_queue.complete(quiet.id, WORKER)
+    assert await lines() == []
+
+    await job_queue.enqueue("tidy_up", {})
+    said = await job_queue.claim(WORKER)
+    assert said is not None
+    await job_queue.set_note(said.id, WORKER, "Deleted 2 copies.")
+    await job_queue.complete(said.id, WORKER)
+    (line,) = await lines()
+    assert "Deleted 2 copies." in line
+
+
 def _tidy(task_id: str = "tidy", job_type: str = "tidy_up", **more: object) -> ScheduledTask:
     fields: dict[str, object] = {
         "id": task_id,
@@ -573,6 +605,34 @@ async def test_a_run_somebody_pressed_is_written_as_theirs(job_queue: JobQueue) 
         (),
     )
     assert [(row["actor_kind"], row["actor_id"]) for row in rows] == [("user", presser.id)]
+
+
+async def test_a_pressed_run_is_not_called_automatic(job_queue: JobQueue) -> None:
+    """A task named for running by itself has another name for a run a person pressed."""
+    from sift.kernel.access import Role
+    from sift.testing.fixtures import create_user
+
+    presser = await create_user(job_queue._db, Role.ADMIN)
+    _noop("tidy_up")
+    job_queue.record_runs_of(
+        "tidy_up", task_id="tidy", title="Automatic tidy", pressed_title="Tidy"
+    )
+    for requested_by in (presser.id, None):
+        await job_queue.enqueue("tidy_up", {}, requested_by=requested_by)
+        job = await job_queue.claim(WORKER)
+        assert job is not None
+        await job_queue.complete(job.id, WORKER)
+
+    rows = await job_queue._db.fetch_all(
+        "SELECT d.actor_kind, s.name FROM workbench_decisions d"
+        " JOIN workbench_decision_subjects s ON s.decision_id = d.id"
+        " WHERE s.kind = 'run' AND s.subject_id = 'tidy' ORDER BY d.id",
+        (),
+    )
+    assert [(row["actor_kind"], row["name"]) for row in rows] == [
+        ("user", "Tidy"),
+        ("sift", "Automatic tidy"),
+    ]
 
 
 # --- a press never moves the schedule --------------------------------------------------------------

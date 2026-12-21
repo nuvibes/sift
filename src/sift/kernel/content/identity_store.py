@@ -7,7 +7,7 @@ import time
 from collections.abc import Callable, Sequence
 from typing import Any
 
-from sift.kernel.changes import About, announce, announce_arrival, who_may_see_a_file
+from sift.kernel.changes import About, announce, announce_arrival, who_may_see_these_files
 from sift.kernel.config import Settings
 from sift.kernel.content.identity_models import Asset, Location, asset_from_row, location_from_row
 from sift.kernel.db import Connection, Database, Row, in_clause
@@ -109,14 +109,14 @@ class StoreCore:
         async with self._db.write() as connection:
             return list(await connection.execute_fetchall(sql, params))
 
-    async def _write_record(self, sql: str, params: tuple[Any, ...]) -> list[Row]:
-        """A write to a file's own record, told to whoever may be drawing that file, here once
+    async def _write_record(self, sql: str, params: tuple[Any, ...], *, of: str) -> list[Row]:
+        """A write to the record of the file `of`, told to whoever is shown that file, here once
         for every caller, and only when a row moved."""
         async with self._db.write() as connection:
             before = connection.total_changes
             rows = list(await connection.execute_fetchall(sql, params))
             if connection.total_changes != before:
-                announce(await who_may_see_a_file(connection), About.LIBRARY)
+                announce(await who_may_see_these_files(connection, [of]), About.LIBRARY)
             return rows
 
     async def _write_moving_files(
@@ -135,7 +135,7 @@ class StoreCore:
             if rows:
                 if then is not None:
                     await connection.execute(*then)
-                await announce_arrival(connection)
+                announce_arrival()
             return rows
 
     async def _upsert_asset(

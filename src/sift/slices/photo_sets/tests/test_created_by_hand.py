@@ -10,6 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from sift.kernel.ids import new_id
+from sift.slices.photo_sets import by_hand
 from sift.slices.photo_sets.tests.conftest import (
     Shoot,
     db_path,
@@ -175,10 +176,8 @@ def test_the_sets_history_says_who_created_it_and_from_which_folder(
 
     assert events[0]["what"] == "You created shoot from the folder shoot"
     assert events[0]["actor"] == "you"
-    assert [one["what"] for one in events[1:]] == [
-        "You added 2 files to it",
-        "You chose one.jpg as the cover",
-    ]
+    # The cover is the default one: nobody chose it, so no line says somebody did.
+    assert [one["what"] for one in events[1:]] == ["You added 2 files to it"]
 
 
 def test_the_press_reads_in_history_with_its_undo(client: TestClient, shoot: Shoot) -> None:
@@ -200,3 +199,13 @@ def test_a_guest_cannot_create_sets(client: TestClient, shoot: Shoot, tmp_path: 
 
     assert client.post(ROUTE, json={"folder_ids": [shoot.folder]}).status_code == 403
     assert _sets(client) == []
+
+
+def test_two_sets_created_apart_are_two_lines_in_history() -> None:
+    # History folds receipts of one queue by their title, so the title names the set.
+    one = by_hand._title([by_hand.Created("a", "harbour", "f1")])
+    other = by_hand._title([by_hand.Created("b", "quay", "f2")])
+    assert one == "Created the Photo Set harbour from a folder"
+    assert one != other
+    both = [by_hand.Created("a", "harbour", "f1"), by_hand.Created("b", "quay", "f2")]
+    assert by_hand._title(both) == "Created 2 Photo Sets from folders"

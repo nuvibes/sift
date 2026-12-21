@@ -5,7 +5,14 @@ import * as client from '../api/client';
 import { holds, put, readingOf, standingOf, type Grant, type ShareTarget } from './sharing';
 
 function grant(subject: string, effect: 'share' | 'restrict'): Grant {
-	return { subject_user_id: subject, username: subject, effect, created_at: 0 };
+	return {
+		subject_user_id: subject,
+		username: subject,
+		effect,
+		created_at: 0,
+		direct: true,
+		through: []
+	};
 }
 
 describe('what one account currently holds', () => {

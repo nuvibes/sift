@@ -16,8 +16,7 @@ from dataclasses import dataclass, replace
 from sift.kernel.access import ObjectType, Repository
 from sift.kernel.access.merged import follow
 from sift.kernel.access.sites import site_address
-from sift.kernel.audience import EVERY_ADMIN
-from sift.kernel.changes import About, telling
+from sift.kernel.changes import About, telling, whoever_sees
 from sift.kernel.db import Connection, Database, Params
 from sift.kernel.ids import new_id
 from sift.kernel.ledger import Actor, Object, record_event
@@ -487,7 +486,7 @@ async def merge_many(
     ready = await prepare(database, access, losing=losing, keeping=keeping)
     if ready is None:
         return None
-    async with telling(database, EVERY_ADMIN, About.LIBRARY) as connection:
+    async with telling(database, whoever_sees("site", keeping), About.LIBRARY) as connection:
         for one in ready.going:
             name = ready.names[one]
             if not await _one_into(connection, losing=one, keeping=keeping, name=name):

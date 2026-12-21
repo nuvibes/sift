@@ -596,6 +596,9 @@
 	--z-settings-close: 62;
 	--z-dialog-veil: 70;
 	--z-dialog-sheet: 71;
+	/* A tip or a Guide step floats beside the control it points at, on a page or in a dialog. It
+	   is not opened by a press, so a menu or a panel that is opens over it. */
+	--z-tip: 75;
 	--z-menu: 80;
 	--z-toast: 85;
 	--z-tooltip: 90;

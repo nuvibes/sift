@@ -28,6 +28,8 @@ export interface UpdateState {
 	/** Unix time of the last attempt, or 0 if none has happened. */
 	last_checked: number;
 	dismissed: boolean;
+	/** What the last check found, in the server's own sentence; null before any check. */
+	last_check: string | null;
 }
 
 export class Updates {

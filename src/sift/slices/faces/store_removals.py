@@ -17,7 +17,7 @@ from sift.kernel.access import (
     refuse_person_on,
 )
 from sift.kernel.audience import EVERY_ADMIN, NOBODY
-from sift.kernel.changes import About, announce, who_may_see_a_file
+from sift.kernel.changes import About, announce
 from sift.kernel.db import Connection, Row, in_clause
 from sift.kernel.db_writer import PRESS_HOLD_TARGET_MS, PRESS_MOST_PAGE, PagePacer
 from sift.kernel.ids import new_id
@@ -188,7 +188,7 @@ class RemovalsStore(TracksStore):
                 # A person is what a share or a hide is attached to, so who is on a file moves
                 # what somebody may see. In the same transaction, as every filing does.
                 told = await bump_stamps_for_object(connection, ObjectType.PERSON, person_id)
-                announce(told | await who_may_see_a_file(connection), About.LIBRARY)
+                announce(told | EVERY_ADMIN, About.LIBRARY)
                 if receipt is not None:
                     await receipt(connection, [*before, *taken], taken)
         return taken
@@ -237,7 +237,7 @@ class RemovalsStore(TracksStore):
                     back.append(row.asset_id)
             if back:
                 told = await bump_stamps_for_object(connection, ObjectType.PERSON, person_id)
-                announce(told | await who_may_see_a_file(connection), About.LIBRARY)
+                announce(told | EVERY_ADMIN, About.LIBRARY)
         return back
 
     # --- faces somebody removed --------------------------------------------------------------
@@ -623,5 +623,5 @@ async def _bring_into_line(
         moved |= await bump_stamps_for_object(connection, ObjectType.PERSON, person_id)
     # Once, over everybody who moved, in the transaction: who is on a file moves what
     # somebody may see.
-    announce(moved | await who_may_see_a_file(connection), About.LIBRARY)
+    announce(moved | EVERY_ADMIN, About.LIBRARY)
     return {one: (added[one], removed[one]) for one in wanted}

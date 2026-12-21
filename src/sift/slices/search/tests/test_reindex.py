@@ -247,7 +247,7 @@ def test_the_job_reindexes_named_assets_a_chunk_at_a_time_and_tells_the_library(
 
     told: list[object] = []
     monkeypatch.setattr(jobs, "IDS_PER_WRITE", 1)
-    monkeypatch.setattr(jobs, "announce", lambda _audience, about: told.append(about))
+    monkeypatch.setattr(jobs, "announce_now", lambda _audience, about: told.append(about))
     written: list[list[str]] = []
     from sift.kernel.access import index_assets as real
 

@@ -307,7 +307,7 @@ it('says what else the read found: favorites, stash-box ids and saved filters', 
 	expect(host.textContent).toContain('30 saved filters, 11 of them over files');
 });
 
-it('lists what waits for its file under a fold: by name, by Stash path, with what waits on it', async () => {
+it('lists what waits for its file: by name, by Stash path, with what waits on it', async () => {
 	calls.get.mockImplementation(async (path: string, options?: { query?: { offset?: number } }) => {
 		if (path === '/stash-migration') {
 			return {
@@ -355,8 +355,8 @@ it('lists what waits for its file under a fold: by name, by Stash path, with wha
 	for (let turn = 0; turn < 6; turn++) await tick();
 	flushSync();
 
-	const fold = host.querySelector('#stash-waiting') as HTMLDetailsElement;
-	expect(fold.querySelector('summary')?.textContent).toBe('Show all 2 waiting for their files');
+	const fold = host.querySelector('#stash-waiting') as HTMLElement;
+	expect(fold.querySelector('summary')).toBeNull();
 	const rows = [...fold.querySelectorAll('li')].map((one) => one.textContent ?? '');
 	expect(rows[0]).toContain('Waiting on the roofFile');
 	expect(rows[0]).toContain('/media/stash/Clips/third.mp4');
@@ -367,6 +367,54 @@ it('lists what waits for its file under a fold: by name, by Stash path, with wha
 	expect(rows[1]).toContain('/media/stash/Clips/still.jpg');
 	// Two rows fit on one page, so there is nothing to page through.
 	expect(fold.textContent).not.toContain('of 2 waiting');
+});
+
+it('draws a first five of what waits, and five more a press, reading the next page when needed', async () => {
+	const row = (n: number) => ({
+		id: `w${n}`,
+		kind: 'scene',
+		label: `Waiting ${n}`,
+		paths: [`/media/stash/Clips/${n}.mp4`],
+		rating: null,
+		markers: [],
+		people: [],
+		sites: [],
+		tags: []
+	});
+	const pages: number[] = [];
+	calls.get.mockImplementation(async (path: string, options?: { query?: { offset?: number } }) => {
+		if (path === '/stash-migration') {
+			return { ...EARLIER, ran: { ended_at: 1_790_000_000, said: 'Imported.' }, waiting: 52 };
+		}
+		if (path === '/stash-migration/waiting') {
+			const offset = options?.query?.offset ?? 0;
+			pages.push(offset);
+			const rows = Array.from({ length: Math.min(50, 52 - offset) }, (_, at) => row(offset + at));
+			return { total: 52, offset, rows };
+		}
+		return null;
+	});
+	const host = document.createElement('div');
+	document.body.append(host);
+	drawn = mount(FromStash, { target: host }) as Record<string, unknown>;
+	for (let turn = 0; turn < 6; turn++) await tick();
+	flushSync();
+
+	const list = () => host.querySelectorAll('#stash-waiting li');
+	const more = () =>
+		[...host.querySelectorAll('#stash-waiting button')].find((one) =>
+			/^Show \d+ more$/.test(one.textContent?.trim() ?? '')
+		) as HTMLButtonElement | undefined;
+	expect(list()).toHaveLength(5);
+	expect(more()?.textContent?.trim()).toBe('Show 5 more');
+	for (let step = 0; step < 10; step++) {
+		more()!.click();
+		for (let turn = 0; turn < 4; turn++) await tick();
+		flushSync();
+	}
+	expect(list()).toHaveLength(52);
+	expect(pages).toEqual([0, 50]);
+	expect(more()).toBeUndefined();
 });
 
 it('draws no list when nothing waits, and never asks for one', async () => {

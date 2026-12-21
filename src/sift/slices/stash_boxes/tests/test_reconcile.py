@@ -180,7 +180,7 @@ async def test_the_disagreements_are_kept_until_the_library_moves(
     await _a_person_link(temp_db, "p1", box, {"birth_date": "1991-02-02"})
     reconciler = _reconciler(service, _Writer({"birth_date": "1990-01-01"}))
     marks = iter(["m1", "m1", "m2"])
-    monkeypatch.setattr(module, "current_mark", lambda: next(marks))
+    monkeypatch.setattr(module, "mark_for", lambda *_, **__: next(marks))
 
     first = await reconciler.disagreements(ADMIN)
     again = await reconciler.disagreements(ADMIN)

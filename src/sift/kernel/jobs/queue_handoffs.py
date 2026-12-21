@@ -52,14 +52,26 @@ class HandOffs(QueueCore):
             except Exception:
                 log.exception("job.stop_listener_failed", job_count=len(job_ids))
 
-    def record_runs_of(self, job_type: str, *, task_id: str, title: str) -> None:
+    def record_runs_of(
+        self,
+        job_type: str,
+        *,
+        task_id: str,
+        title: str,
+        pressed_title: str | None = None,
+        only_what_it_did: bool = False,
+    ) -> None:
         """Write a line in the history for every run of this type, as a run of this task.
 
         Written in the transaction that settles the row, the only place the line is exact. Its
         subject is the task, so the task's history is one read. Only a run that STARTED writes a
-        line; a pass made of pages has its run written by the ledger instead.
+        line; a pass made of pages has its run written by the ledger instead. A run a person
+        pressed is named `pressed_title` where the task has one. With `only_what_it_did`, a run
+        nobody pressed that finished without a note writes no line.
         """
-        self._runs_recorded[job_type] = (task_id, title)
+        self._runs_recorded[job_type] = (task_id, title, pressed_title or title)
+        if only_what_it_did:
+            self._quiet_unrecorded.add(job_type)
 
     def listen_for_settled(self, job_type: str, listener: Callable[[str], Awaitable[None]]) -> None:
         """Be told the id of each job of this type that settles: done, failed for good, cancelled.
@@ -86,14 +98,18 @@ class HandOffs(QueueCore):
             named = self._runs_recorded.get(str(row["type"]))
             if named is None or row["started_at"] is None:
                 continue
-            task_id, title = named
+            task_id, title, pressed_title = named
             actor = Actor.sift()
             requested_by = row["requested_by"]
             if requested_by is not None and await connection.execute_fetchall(
                 _USER_STILL_THERE, (requested_by,)
             ):
                 actor = Actor.user(str(requested_by))
+                title = pressed_title
             said = row["error"] if outcome == "failed" else row["note"]
+            quiet = said is None and outcome == "done" and actor.kind == "sift"
+            if quiet and str(row["type"]) in self._quiet_unrecorded:
+                continue
             await record_event(
                 connection,
                 actor=actor,

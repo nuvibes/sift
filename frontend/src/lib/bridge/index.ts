@@ -9,6 +9,15 @@ export type DragOutcome = 'dragged' | 'unavailable';
 const SHOW_FILE_OUTCOMES = ['shown', 'elsewhere', 'missing', 'unavailable'] as const;
 export type ShowFileOutcome = (typeof SHOW_FILE_OUTCOMES)[number];
 
+/** What the popout's own window is handed: the file, the second it is at, whether it was paused,
+ *  and its width over its height where known. */
+export interface PopoutHand {
+	asset: string;
+	at: number;
+	paused: boolean;
+	shape: number | null;
+}
+
 interface SuggestedLibrary {
 	path: string;
 	existing: boolean;
@@ -177,6 +186,11 @@ interface NativeBridge {
 	dressTitleBar(colors: { color: string; symbolColor: string }): Promise<boolean>;
 	/** Tell the window how far its page has drawn, with the look the next start opens in. */
 	tellDrawn(stage: WindowStage): void;
+	/** Whether the player can have a window of its own, kept above other windows. */
+	canKeepOnTop(): boolean;
+	/** Open that window on a file, or move the one open to it; false where it did not open. */
+	openPopout(hand: PopoutHand): Promise<boolean>;
+	closePopout(): Promise<boolean>;
 }
 
 type WindowStage = 'painted' | 'usable';
@@ -312,6 +326,8 @@ interface InjectedBridge {
 	addLibrary?: () => Promise<Settled>;
 	forgetLibrary?: (dataDir: string) => Promise<LibraryList | null>;
 	windowStage?: (stage: WindowStage, look: Look) => Promise<boolean>;
+	openPopout?: (hand: PopoutHand) => Promise<boolean>;
+	closePopout?: () => Promise<boolean>;
 }
 
 declare global {
@@ -566,6 +582,14 @@ export const bridge: NativeBridge = {
 		if (typeof tell !== 'function') return;
 		const seen = look();
 		if (seen !== null) void tell(stage, seen).catch(() => false);
+	},
+
+	canKeepOnTop: () => typeof injected()?.openPopout === 'function',
+	async openPopout(hand: PopoutHand) {
+		return (await injected()?.openPopout?.(hand)) === true;
+	},
+	async closePopout() {
+		return (await injected()?.closePopout?.()) === true;
 	},
 
 	async dressTitleBar(colors: { color: string; symbolColor: string }) {

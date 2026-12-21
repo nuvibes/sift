@@ -100,17 +100,19 @@ async def start_long_lived(
     from sift.kernel.subprocess import SubprocessError
     from sift.kernel.subprocess_policy import tool_environment
 
-    def launch() -> subprocess.Popen[bytes]:
-        child = subprocess.Popen(  # noqa: S603 (a list, never a shell; see the module header)
+    def start(paused: int) -> subprocess.Popen[bytes]:
+        return subprocess.Popen(  # noqa: S603 (a list, never a shell; see the module header)
             argv,
             stdin=subprocess.DEVNULL,
             stdout=stdout,
             stderr=stderr,
             # The launcher's kept few: nothing of Sift's own, its desktop bridge's token included.
             env=tool_environment(),
+            creationflags=paused,
         )
-        _contain(child)
-        return child
+
+    def launch() -> subprocess.Popen[bytes]:
+        return started_contained(start)
 
     launching = asyncio.ensure_future(asyncio.to_thread(launch))
     try:

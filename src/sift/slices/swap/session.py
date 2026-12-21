@@ -279,6 +279,13 @@ def _said_started(live: HostSession) -> None:
     log.info("swap.started", swap=live.short_id, swap_row=live.id)
 
 
+StillAsked = Callable[[str, Sequence[Chosen]], Awaitable[Sequence[Chosen]]]
+
+
+async def _all_of_it(session_id: str, chosen: Sequence[Chosen]) -> Sequence[Chosen]:
+    return chosen
+
+
 class SwapSessions(GuestTunnelMixin):
     """Every live session on this device, the presses that start and steer them, and the task.
 
@@ -327,6 +334,8 @@ class SwapSessions(GuestTunnelMixin):
         self.staging = staging
         self.prepare = prepare
         self.make_offer: MakeOffer = make_offer or _not_wired("the offer")
+        #: What of a session's picks may still go when its offer is made (`still_asked`).
+        self.still_asked: StillAsked = _all_of_it
         self.assess: Assess = assess or _not_wired("the diff")
         self.land: Land = land or _not_wired("the landing")
         self.land_fingerprints: LandFingerprints = land_fingerprints or _no_fingerprints

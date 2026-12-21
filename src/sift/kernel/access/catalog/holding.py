@@ -102,11 +102,21 @@ POINTING_AT: Mapping[str, tuple[tuple[str, str, str | None], ...]] = {
 }
 
 #: What holds one of these and is no foreign key: a grant names its object by kind and id, so a
-#: person, a Site or a tag shared with or kept from somebody is held while the grant stands.
+#: person, a Site or a tag shared with or kept from somebody, or from a group, is held while the
+#: grant stands.
 NOT_DECLARED: Mapping[str, tuple[tuple[str, str, str], ...]] = {
-    "people": (("acl_grants", "object_id", "object_type = 'person'"),),
-    "sites": (("acl_grants", "object_id", "object_type = 'site'"),),
-    "tags": (("acl_grants", "object_id", "object_type = 'tag'"),),
+    "people": (
+        ("acl_grants", "object_id", "object_type = 'person'"),
+        ("acl_group_grants", "object_id", "object_type = 'person'"),
+    ),
+    "sites": (
+        ("acl_grants", "object_id", "object_type = 'site'"),
+        ("acl_group_grants", "object_id", "object_type = 'site'"),
+    ),
+    "tags": (
+        ("acl_grants", "object_id", "object_type = 'tag'"),
+        ("acl_group_grants", "object_id", "object_type = 'tag'"),
+    ),
 }
 
 #: A brought row a delete would only clear, removed with its shell instead: a Site's nameless row

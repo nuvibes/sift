@@ -38,6 +38,12 @@
 
 	let { title, help, onsubmit, active = false, children, actions, ...rest }: Props = $props();
 
+	/* The browser's own submit reloads the page, so it is stopped here and never left to a pane. */
+	function submitted(event: SubmitEvent) {
+		event.preventDefault();
+		onsubmit?.(event);
+	}
+
 	/* A press inside is a row's small one; its answers are the default size. */
 	givePressSize('small');
 </script>
@@ -52,7 +58,7 @@
 {/snippet}
 
 {#if onsubmit}
-	<form {...rest} class="card ruled-row" class:active {onsubmit}>{@render inside()}</form>
+	<form {...rest} class="card ruled-row" class:active onsubmit={submitted}>{@render inside()}</form>
 {:else}
 	<div {...rest} class="card ruled-row" class:active>{@render inside()}</div>
 {/if}

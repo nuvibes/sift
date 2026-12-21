@@ -7,6 +7,7 @@ from typing import Final
 
 from sift.kernel.db import Connection
 from sift.kernel.machine_acts import record_act_on
+from sift.kernel.messages import Kind, post_message
 
 VERB: Final = "signed_in_outside"
 
@@ -25,4 +26,5 @@ async def record_outside_sign_in(
     if not rows:
         return False
     await record_act_on(connection, str(rows[0]["id"]), VERB, device)
+    await post_message(connection, str(rows[0]["id"]), Kind.OUTSIDE_SIGN_IN)
     return True

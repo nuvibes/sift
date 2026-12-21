@@ -11,7 +11,7 @@ from typing import Any, NamedTuple
 
 from sift.kernel import lanes
 from sift.kernel.archives import extract_member
-from sift.kernel.changes import announce_arrival
+from sift.kernel.changes import announce_arrival, whose_files_went
 from sift.kernel.content.identity_local_copies import LocalCopies, _handed_out
 from sift.kernel.content.identity_models import Carrier, Location, location_from_row
 from sift.kernel.content.identity_paths import _confine_to_root, check_rel_path
@@ -302,7 +302,7 @@ class Places(LocalCopies):
             ended = await self._end_unplaced(connection, [asset_id])
             if not ended:
                 return False
-            await announce_arrival(connection)
+            announce_arrival()
 
         # The stores SQLite cannot cascade, cleared OUTSIDE the write: they open their own, and the
         # guard refuses one inside another. See `kernel/forgetting.py`.
@@ -330,11 +330,13 @@ class Places(LocalCopies):
                 sql, params = in_clause(_DELETE_LOCATIONS, wanted[start : start + MAX_PAGE_SIZE])
                 rows = await connection.execute_fetchall(sql, params)
                 touched.extend(str(row["asset_id"]) for row in rows)
+            # Read before a file's row goes: its viewers are told it went.
+            gone = await whose_files_went(connection)
             ended = await self._end_unplaced(connection, touched)
             if recorded is not None and ended:
                 await recorded(connection, ended)
             if touched:
-                await announce_arrival(connection)
+                announce_arrival(gone)
         cleared = await forget_everywhere(self._db, ended)
         log.info(
             "content.locations_forgotten",

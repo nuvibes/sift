@@ -13,7 +13,8 @@
           "mine",
           "opinions",
           "screens",
-          "remote"
+          "remote",
+          "messages"
         ],
         "title": "About",
         "type": "string"
@@ -452,6 +453,22 @@
         "title": "ApplyMatches",
         "type": "object"
       },
+      "ApproveRequest": {
+        "description": "The tunnel the swap is opened through, chosen beside Approve as it is beside Start.",
+        "properties": {
+          "tunnel_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Tunnel Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tunnel_id"
+        ],
+        "title": "ApproveRequest",
+        "type": "object"
+      },
       "ArrangementBody": {
         "description": "A wall as it is saved: a shape, a name, and a cell for each place in it.",
         "properties": {
@@ -622,6 +639,27 @@
           "href"
         ],
         "title": "AsideView",
+        "type": "object"
+      },
+      "AskForSwap": {
+        "description": "The files a guest asks for; any they may not see is left out, as a missing one is.",
+        "properties": {
+          "asset_ids": {
+            "items": {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 1000,
+            "minItems": 1,
+            "title": "Asset Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "asset_ids"
+        ],
+        "title": "AskForSwap",
         "type": "object"
       },
       "AssetDetail": {
@@ -2220,6 +2258,127 @@
           "files"
         ],
         "title": "BrowseView",
+        "type": "object"
+      },
+      "BrowserHalf": {
+        "properties": {
+          "device": {
+            "$ref": "#/components/schemas/RecordedDevice-Input",
+            "default": {}
+          },
+          "frames": {
+            "$ref": "#/components/schemas/ScrollFrames",
+            "default": {
+              "frames": 0,
+              "slow_frames": 0,
+              "slow_frames_ms": 0.0,
+              "worst_ms": 0.0
+            }
+          },
+          "long_tasks": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/RecordedLongTask"
+            },
+            "maxItems": 1000,
+            "title": "Long Tasks",
+            "type": "array"
+          },
+          "probe": {
+            "$ref": "#/components/schemas/NetworkProbe-Input",
+            "default": {
+              "latency_ms": []
+            }
+          },
+          "requests": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/BrowserRequest"
+            },
+            "maxItems": 3000,
+            "title": "Requests",
+            "type": "array"
+          },
+          "videos": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/RecordedVideo"
+            },
+            "maxItems": 8,
+            "title": "Videos",
+            "type": "array"
+          }
+        },
+        "title": "BrowserHalf",
+        "type": "object"
+      },
+      "BrowserRequest": {
+        "description": "One of Sift's own requests as the browser timed it, by route template and id only.",
+        "properties": {
+          "correlation_id": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Correlation Id"
+          },
+          "download_ms": {
+            "maximum": 3600000.0,
+            "minimum": 0.0,
+            "title": "Download Ms",
+            "type": "number"
+          },
+          "queued_ms": {
+            "maximum": 3600000.0,
+            "minimum": 0.0,
+            "title": "Queued Ms",
+            "type": "number"
+          },
+          "route": {
+            "maxLength": 160,
+            "title": "Route",
+            "type": "string"
+          },
+          "started_ms": {
+            "maximum": 3600000.0,
+            "minimum": 0.0,
+            "title": "Started Ms",
+            "type": "number"
+          },
+          "total_ms": {
+            "maximum": 3600000.0,
+            "minimum": 0.0,
+            "title": "Total Ms",
+            "type": "number"
+          },
+          "transfer_bytes": {
+            "default": 0,
+            "maximum": 10000000.0,
+            "minimum": 0.0,
+            "title": "Transfer Bytes",
+            "type": "integer"
+          },
+          "waiting_ms": {
+            "maximum": 3600000.0,
+            "minimum": 0.0,
+            "title": "Waiting Ms",
+            "type": "number"
+          }
+        },
+        "required": [
+          "route",
+          "started_ms",
+          "queued_ms",
+          "waiting_ms",
+          "download_ms",
+          "total_ms"
+        ],
+        "title": "BrowserRequest",
         "type": "object"
       },
       "BuildRequest": {
@@ -6869,6 +7028,142 @@
         "title": "EntityTagWrite",
         "type": "object"
       },
+      "ExtraCopiesChoice": {
+        "properties": {
+          "mode": {
+            "enum": [
+              "off",
+              "sift",
+              "disk"
+            ],
+            "title": "Mode",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mode"
+        ],
+        "title": "ExtraCopiesChoice",
+        "type": "object"
+      },
+      "ExtraCopiesChosen": {
+        "description": "The mode now, and the pass that started, if one did.",
+        "properties": {
+          "job_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Id"
+          },
+          "mode": {
+            "enum": [
+              "off",
+              "sift",
+              "disk"
+            ],
+            "title": "Mode",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mode",
+          "job_id"
+        ],
+        "title": "ExtraCopiesChosen",
+        "type": "object"
+      },
+      "ExtraCopiesCount": {
+        "description": "What a pass would remove now by the rule among one page of files, before any file is\nlooked at; `after` asks for the next page, None once every file is counted.",
+        "properties": {
+          "after": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After"
+          },
+          "copies": {
+            "title": "Copies",
+            "type": "integer"
+          },
+          "files": {
+            "title": "Files",
+            "type": "integer"
+          },
+          "size_bytes": {
+            "title": "Size Bytes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "copies",
+          "files",
+          "size_bytes",
+          "after"
+        ],
+        "title": "ExtraCopiesCount",
+        "type": "object"
+      },
+      "ExtraCopiesView": {
+        "description": "The setting as it stands, what the last pass did, and a page of what it left.",
+        "properties": {
+          "choices": {
+            "items": {
+              "$ref": "#/components/schemas/ChoiceView"
+            },
+            "title": "Choices",
+            "type": "array"
+          },
+          "last": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LastPassView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "left": {
+            "items": {
+              "$ref": "#/components/schemas/LeftCopyView"
+            },
+            "title": "Left",
+            "type": "array"
+          },
+          "left_total": {
+            "title": "Left Total",
+            "type": "integer"
+          },
+          "mode": {
+            "enum": [
+              "off",
+              "sift",
+              "disk"
+            ],
+            "title": "Mode",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mode",
+          "choices",
+          "last",
+          "left",
+          "left_total"
+        ],
+        "title": "ExtraCopiesView",
+        "type": "object"
+      },
       "FaceSettingsView": {
         "description": "What the settings screen draws; `ready` is apart from `enabled`, as models may be missing.",
         "properties": {
@@ -8665,6 +8960,31 @@
         "title": "FilterProblem",
         "type": "object"
       },
+      "FindingLink": {
+        "properties": {
+          "section": {
+            "title": "Section",
+            "type": "string"
+          },
+          "setting": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Setting"
+          }
+        },
+        "required": [
+          "section",
+          "setting"
+        ],
+        "title": "FindingLink",
+        "type": "object"
+      },
       "FingerprintOfferView": {
         "description": "A group that looks like somebody a fingerprints file holds; a Yes sends `entry_id`.",
         "properties": {
@@ -8729,6 +9049,216 @@
           "items"
         ],
         "title": "FingerprintOffers",
+        "type": "object"
+      },
+      "FingerprintSubscribe": {
+        "description": "A name and the https address of one facial fingerprints file.",
+        "properties": {
+          "address": {
+            "maxLength": 2048,
+            "minLength": 1,
+            "title": "Address",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "address"
+        ],
+        "title": "FingerprintSubscribe",
+        "type": "object"
+      },
+      "FingerprintSubscription": {
+        "description": "One subscription as its row shows it.",
+        "properties": {
+          "checked_at": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked At"
+          },
+          "created_at": {
+            "default": 0,
+            "title": "Created At",
+            "type": "integer"
+          },
+          "faces": {
+            "default": 0,
+            "title": "Faces",
+            "type": "integer"
+          },
+          "fresh": {
+            "default": 0,
+            "title": "Fresh",
+            "type": "integer"
+          },
+          "host": {
+            "title": "Host",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "enum": [
+                  "unchanged",
+                  "updated",
+                  "refused"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome"
+          },
+          "paused": {
+            "default": false,
+            "title": "Paused",
+            "type": "boolean"
+          },
+          "people": {
+            "default": 0,
+            "title": "People",
+            "type": "integer"
+          },
+          "said": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Said"
+          },
+          "waiting": {
+            "default": 0,
+            "title": "Waiting",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "host",
+          "paused",
+          "created_at",
+          "checked_at",
+          "outcome",
+          "said",
+          "people",
+          "fresh",
+          "faces",
+          "waiting"
+        ],
+        "title": "FingerprintSubscription",
+        "type": "object"
+      },
+      "FingerprintSubscriptionAsked": {
+        "description": "The check queued, for a screen to follow; None where faces are off and nothing is asked.",
+        "properties": {
+          "job_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Id"
+          }
+        },
+        "required": [
+          "job_id"
+        ],
+        "title": "FingerprintSubscriptionAsked",
+        "type": "object"
+      },
+      "FingerprintSubscriptionWrite": {
+        "description": "Pause a subscription, or resume it.",
+        "properties": {
+          "paused": {
+            "title": "Paused",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "paused"
+        ],
+        "title": "FingerprintSubscriptionWrite",
+        "type": "object"
+      },
+      "FingerprintSubscriptions": {
+        "description": "Every subscription, newest first.",
+        "properties": {
+          "items": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/FingerprintSubscription"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "FingerprintSubscriptions",
+        "type": "object"
+      },
+      "FingerprintUnsubscribed": {
+        "description": "What removing a subscription took out with it, and the History line whose Undo puts the\nfile back; zeros and no line where its people were kept.",
+        "properties": {
+          "decision_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision Id"
+          },
+          "faces": {
+            "default": 0,
+            "title": "Faces",
+            "type": "integer"
+          },
+          "waiting": {
+            "default": 0,
+            "title": "Waiting",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "faces",
+          "waiting",
+          "decision_id"
+        ],
+        "title": "FingerprintUnsubscribed",
         "type": "object"
       },
       "FirewallView": {
@@ -9677,12 +10207,23 @@
             "title": "Created At",
             "type": "integer"
           },
+          "direct": {
+            "title": "Direct",
+            "type": "boolean"
+          },
           "effect": {
             "$ref": "#/components/schemas/Effect"
           },
           "subject_user_id": {
             "title": "Subject User Id",
             "type": "string"
+          },
+          "through": {
+            "items": {
+              "$ref": "#/components/schemas/GroupName"
+            },
+            "title": "Through",
+            "type": "array"
           },
           "username": {
             "title": "Username",
@@ -9693,7 +10234,9 @@
           "subject_user_id",
           "username",
           "effect",
-          "created_at"
+          "created_at",
+          "direct",
+          "through"
         ],
         "title": "GrantResponse",
         "type": "object"
@@ -9891,6 +10434,10 @@
             "title": "Created At",
             "type": "integer"
           },
+          "direct": {
+            "title": "Direct",
+            "type": "boolean"
+          },
           "files": {
             "title": "Files",
             "type": "integer"
@@ -9933,6 +10480,13 @@
             "title": "Restricted",
             "type": "boolean"
           },
+          "through": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Through",
+            "type": "array"
+          },
           "within": {
             "anyOf": [
               {
@@ -9954,7 +10508,9 @@
           "files",
           "hidden_files",
           "hidden",
-          "restricted"
+          "restricted",
+          "direct",
+          "through"
         ],
         "title": "GrantedThingResponse",
         "type": "object"
@@ -10079,6 +10635,48 @@
         "title": "GroupDetail",
         "type": "object"
       },
+      "GroupDetailResponse": {
+        "description": "One group with its guests, and what removing it would take from them.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "losing_guests": {
+            "title": "Losing Guests",
+            "type": "integer"
+          },
+          "losing_things": {
+            "title": "Losing Things",
+            "type": "integer"
+          },
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/GroupMemberResponse"
+            },
+            "title": "Members",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "things": {
+            "title": "Things",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "things",
+          "members",
+          "losing_guests",
+          "losing_things"
+        ],
+        "title": "GroupDetailResponse",
+        "type": "object"
+      },
       "GroupFiles": {
         "description": "A page of one group's files.",
         "properties": {
@@ -10101,6 +10699,70 @@
           "total"
         ],
         "title": "GroupFiles",
+        "type": "object"
+      },
+      "GroupGrantResponse": {
+        "description": "One group a thing is shared with or kept from, and how many guests that is.",
+        "properties": {
+          "effect": {
+            "$ref": "#/components/schemas/Effect"
+          },
+          "group_id": {
+            "title": "Group Id",
+            "type": "string"
+          },
+          "members": {
+            "title": "Members",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "group_id",
+          "name",
+          "effect",
+          "members"
+        ],
+        "title": "GroupGrantResponse",
+        "type": "object"
+      },
+      "GroupGrantWrite": {
+        "description": "One share or restrict for a group, made or taken back.",
+        "properties": {
+          "effect": {
+            "$ref": "#/components/schemas/Effect"
+          },
+          "group_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Group Id",
+            "type": "string"
+          },
+          "object_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Object Id"
+          },
+          "object_type": {
+            "$ref": "#/components/schemas/ObjectType"
+          }
+        },
+        "required": [
+          "group_id",
+          "object_type",
+          "effect"
+        ],
+        "title": "GroupGrantWrite",
         "type": "object"
       },
       "GroupList": {
@@ -10234,6 +10896,61 @@
         "title": "GroupList",
         "type": "object"
       },
+      "GroupMemberResponse": {
+        "properties": {
+          "user_id": {
+            "title": "User Id",
+            "type": "string"
+          },
+          "username": {
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "username"
+        ],
+        "title": "GroupMemberResponse",
+        "type": "object"
+      },
+      "GroupMembersWrite": {
+        "properties": {
+          "user_ids": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "User Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "user_ids"
+        ],
+        "title": "GroupMembersWrite",
+        "type": "object"
+      },
+      "GroupName": {
+        "description": "A group of guests, as a grant names the one that gives it.",
+        "properties": {
+          "group_id": {
+            "title": "Group Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "group_id",
+          "name"
+        ],
+        "title": "GroupName",
+        "type": "object"
+      },
       "GroupPage": {
         "description": "One page of piles, and how many of them this viewer may see altogether.",
         "properties": {
@@ -10332,6 +11049,35 @@
           "box_names"
         ],
         "title": "GroupReasonView",
+        "type": "object"
+      },
+      "GroupResponse": {
+        "description": "One group of guests: how many are in it and how many things it was given.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "members": {
+            "title": "Members",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "things": {
+            "title": "Things",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "members",
+          "things"
+        ],
+        "title": "GroupResponse",
         "type": "object"
       },
       "GroupSetAside": {
@@ -10453,6 +11199,21 @@
           "too_big"
         ],
         "title": "GroupView",
+        "type": "object"
+      },
+      "GroupWrite": {
+        "properties": {
+          "name": {
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "GroupWrite",
         "type": "object"
       },
       "GroupsWrite": {
@@ -12031,6 +12792,34 @@
         "title": "KeptNameOut",
         "type": "object"
       },
+      "KeptRecording": {
+        "properties": {
+          "headline": {
+            "title": "Headline",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "seconds": {
+            "title": "Seconds",
+            "type": "number"
+          },
+          "started_at": {
+            "title": "Started At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "started_at",
+          "seconds",
+          "headline"
+        ],
+        "title": "KeptRecording",
+        "type": "object"
+      },
       "KeyWrite": {
         "properties": {
           "api_key": {
@@ -12299,6 +13088,52 @@
           "root_ids"
         ],
         "title": "LastLocationChange",
+        "type": "object"
+      },
+      "LastPassView": {
+        "description": "What the last run that judged anything did.",
+        "properties": {
+          "ended_at": {
+            "title": "Ended At",
+            "type": "integer"
+          },
+          "files": {
+            "title": "Files",
+            "type": "integer"
+          },
+          "freed_bytes": {
+            "title": "Freed Bytes",
+            "type": "integer"
+          },
+          "left": {
+            "items": {
+              "$ref": "#/components/schemas/ReasonCount"
+            },
+            "title": "Left",
+            "type": "array"
+          },
+          "mode": {
+            "enum": [
+              "sift",
+              "disk"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "removed": {
+            "title": "Removed",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ended_at",
+          "mode",
+          "removed",
+          "files",
+          "freed_bytes",
+          "left"
+        ],
+        "title": "LastPassView",
         "type": "object"
       },
       "LastRunView": {
@@ -12922,6 +13757,42 @@
         "title": "LedgerThingView",
         "type": "object"
       },
+      "LeftCopyView": {
+        "description": "One copy the last pass left, where it is and why it stayed.",
+        "properties": {
+          "asset_id": {
+            "title": "Asset Id",
+            "type": "string"
+          },
+          "location_id": {
+            "title": "Location Id",
+            "type": "string"
+          },
+          "path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Path"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "location_id",
+          "asset_id",
+          "reason",
+          "path"
+        ],
+        "title": "LeftCopyView",
+        "type": "object"
+      },
       "LeftOut": {
         "description": "A pick that wears a mark on its own row, and how many of its files the mark keeps back.",
         "properties": {
@@ -13092,6 +13963,12 @@
             "title": "Running",
             "type": "boolean"
           },
+          "stale": {
+            "default": false,
+            "description": "Whether the kept count is too old to delete from: the delete is refused until a survey takes it again.",
+            "title": "Stale",
+            "type": "boolean"
+          },
           "surveyed_at": {
             "anyOf": [
               {
@@ -13119,6 +13996,7 @@
           "count",
           "frees_bytes",
           "surveyed_at",
+          "stale",
           "places",
           "running",
           "job"
@@ -15436,6 +16314,107 @@
         "title": "MergeWeighed",
         "type": "object"
       },
+      "MessageAction": {
+        "description": "A press a message offers on its row.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label"
+        ],
+        "title": "MessageAction",
+        "type": "object"
+      },
+      "MessageOut": {
+        "description": "One message as the reader may see it now, in words built for them.",
+        "properties": {
+          "actions": {
+            "items": {
+              "$ref": "#/components/schemas/MessageAction"
+            },
+            "title": "Actions",
+            "type": "array"
+          },
+          "at": {
+            "title": "At",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "pieces": {
+            "items": {
+              "$ref": "#/components/schemas/HistoryPiece"
+            },
+            "title": "Pieces",
+            "type": "array"
+          },
+          "read": {
+            "title": "Read",
+            "type": "boolean"
+          },
+          "what": {
+            "title": "What",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "at",
+          "read",
+          "pieces",
+          "what",
+          "actions"
+        ],
+        "title": "MessageOut",
+        "type": "object"
+      },
+      "MessagesPage": {
+        "description": "A page of the reader's messages, newest first, with how many there are and are unread.",
+        "properties": {
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/MessageOut"
+            },
+            "title": "Messages",
+            "type": "array"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "unread": {
+            "title": "Unread",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "messages",
+          "total",
+          "unread",
+          "offset"
+        ],
+        "title": "MessagesPage",
+        "type": "object"
+      },
       "MissingRef": {
         "description": "One ticked row, by kind and name, so a person and a tag of the same name stay apart.",
         "properties": {
@@ -16109,6 +17088,86 @@
         "title": "MusicFrom",
         "type": "object"
       },
+      "MySwapRequest": {
+        "description": "One of the asker's own requests: its state, how many of its files they may see now, and\nwhile the swap waits for their Sift, its token; once their Sift has joined, the code.",
+        "properties": {
+          "asked_at": {
+            "title": "Asked At",
+            "type": "integer"
+          },
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
+          "expires_at": {
+            "title": "Expires At",
+            "type": "integer"
+          },
+          "files": {
+            "title": "Files",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "waiting",
+              "expired",
+              "withdrawn",
+              "declined",
+              "open",
+              "moving",
+              "done",
+              "ended"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Token"
+          },
+          "token_expires": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Token Expires"
+          }
+        },
+        "required": [
+          "id",
+          "asked_at",
+          "expires_at",
+          "state",
+          "files",
+          "token",
+          "token_expires",
+          "code"
+        ],
+        "title": "MySwapRequest",
+        "type": "object"
+      },
       "NameAFolder": {
         "description": "Who a folder is, said by a person rather than worked out.\n\nThe name is taken as written. It is cleaned the way any stored name is and nothing else is done\nto it: no stripping of words the reader thinks are noise, no splitting on a joiner. Somebody\ntyping a name into this box has already decided, and second-guessing them here would be the\nreader making the same mistake twice.",
         "properties": {
@@ -16391,6 +17450,72 @@
           "person_id"
         ],
         "title": "NarrowedToUsername",
+        "type": "object"
+      },
+      "NetworkProbe-Input": {
+        "description": "Three tiny timed requests and one fixed-size download, made on Stop.",
+        "properties": {
+          "latency_ms": {
+            "default": [],
+            "items": {
+              "maximum": 3600000.0,
+              "minimum": 0.0,
+              "type": "number"
+            },
+            "maxItems": 3,
+            "title": "Latency Ms",
+            "type": "array"
+          },
+          "megabytes_per_second": {
+            "anyOf": [
+              {
+                "maximum": 100000.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Megabytes Per Second"
+          }
+        },
+        "title": "NetworkProbe",
+        "type": "object"
+      },
+      "NetworkProbe-Output": {
+        "description": "Three tiny timed requests and one fixed-size download, made on Stop.",
+        "properties": {
+          "latency_ms": {
+            "default": [],
+            "items": {
+              "maximum": 3600000.0,
+              "minimum": 0.0,
+              "type": "number"
+            },
+            "maxItems": 3,
+            "title": "Latency Ms",
+            "type": "array"
+          },
+          "megabytes_per_second": {
+            "anyOf": [
+              {
+                "maximum": 100000.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Megabytes Per Second"
+          }
+        },
+        "required": [
+          "latency_ms",
+          "megabytes_per_second"
+        ],
+        "title": "NetworkProbe",
         "type": "object"
       },
       "NewFolder": {
@@ -18075,6 +19200,25 @@
         "title": "PersonWrite",
         "type": "object"
       },
+      "PhotoSetFilling": {
+        "description": "A set still taking in the photos of the folder it was created from: how many are in.",
+        "properties": {
+          "done": {
+            "title": "Done",
+            "type": "integer"
+          },
+          "of": {
+            "title": "Of",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "done",
+          "of"
+        ],
+        "title": "PhotoSetFilling",
+        "type": "object"
+      },
       "PhotoSetList": {
         "description": "One page of the Photo Sets wall, and how many there are for whoever asked.",
         "properties": {
@@ -18207,6 +19351,16 @@
             "title": "Favorite",
             "type": "boolean"
           },
+          "filling": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PhotoSetFilling"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -18322,7 +19476,8 @@
           "counts",
           "shared",
           "restricted",
-          "locked"
+          "locked",
+          "filling"
         ],
         "title": "PhotoSetSummary",
         "type": "object"
@@ -19806,6 +20961,25 @@
         "title": "ReadingsRemoved",
         "type": "object"
       },
+      "ReasonCount": {
+        "description": "How many copies stayed for one reason.",
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason",
+          "count"
+        ],
+        "title": "ReasonCount",
+        "type": "object"
+      },
       "Rebuilding": {
         "description": "How many files a rebuild is about, and how many it queued.",
         "properties": {
@@ -20790,6 +21964,724 @@
           }
         },
         "title": "RecordWrite",
+        "type": "object"
+      },
+      "RecordedDevice-Input": {
+        "description": "What the browser says of its device, where it says anything.",
+        "properties": {
+          "connection": {
+            "anyOf": [
+              {
+                "enum": [
+                  "slow-2g",
+                  "2g",
+                  "3g",
+                  "4g"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Connection"
+          },
+          "cores": {
+            "anyOf": [
+              {
+                "maximum": 1024.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cores"
+          },
+          "memory_gb": {
+            "anyOf": [
+              {
+                "maximum": 4096.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Memory Gb"
+          }
+        },
+        "title": "RecordedDevice",
+        "type": "object"
+      },
+      "RecordedDevice-Output": {
+        "description": "What the browser says of its device, where it says anything.",
+        "properties": {
+          "connection": {
+            "anyOf": [
+              {
+                "enum": [
+                  "slow-2g",
+                  "2g",
+                  "3g",
+                  "4g"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Connection"
+          },
+          "cores": {
+            "anyOf": [
+              {
+                "maximum": 1024.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cores"
+          },
+          "memory_gb": {
+            "anyOf": [
+              {
+                "maximum": 4096.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Memory Gb"
+          }
+        },
+        "required": [
+          "cores",
+          "memory_gb",
+          "connection"
+        ],
+        "title": "RecordedDevice",
+        "type": "object"
+      },
+      "RecordedLongTask": {
+        "properties": {
+          "duration_ms": {
+            "maximum": 3600000.0,
+            "minimum": 0.0,
+            "title": "Duration Ms",
+            "type": "number"
+          },
+          "started_ms": {
+            "maximum": 3600000.0,
+            "minimum": 0.0,
+            "title": "Started Ms",
+            "type": "number"
+          }
+        },
+        "required": [
+          "started_ms",
+          "duration_ms"
+        ],
+        "title": "RecordedLongTask",
+        "type": "object"
+      },
+      "RecordedRequest": {
+        "properties": {
+          "browser_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Browser Ms"
+          },
+          "correlation_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Correlation Id"
+          },
+          "database_ms": {
+            "title": "Database Ms",
+            "type": "number"
+          },
+          "database_wait_ms": {
+            "title": "Database Wait Ms",
+            "type": "number"
+          },
+          "network_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Network Ms"
+          },
+          "queued_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Queued Ms"
+          },
+          "route": {
+            "title": "Route",
+            "type": "string"
+          },
+          "server_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Server Ms"
+          },
+          "slow": {
+            "title": "Slow",
+            "type": "boolean"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "total_ms": {
+            "title": "Total Ms",
+            "type": "number"
+          }
+        },
+        "required": [
+          "route",
+          "correlation_id",
+          "status",
+          "total_ms",
+          "browser_ms",
+          "queued_ms",
+          "network_ms",
+          "server_ms",
+          "database_wait_ms",
+          "database_ms",
+          "slow"
+        ],
+        "title": "RecordedRequest",
+        "type": "object"
+      },
+      "RecordedSample": {
+        "properties": {
+          "at_ms": {
+            "title": "At Ms",
+            "type": "number"
+          },
+          "backlog_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Backlog Ms"
+          },
+          "engine_others": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Engine Others"
+          },
+          "memory_free": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Memory Free"
+          },
+          "processor_others": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Processor Others"
+          },
+          "processor_sift": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Processor Sift"
+          },
+          "read_wait_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Read Wait Ms"
+          },
+          "stepping_back": {
+            "default": false,
+            "title": "Stepping Back",
+            "type": "boolean"
+          },
+          "thread_wait_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thread Wait Ms"
+          },
+          "turbo": {
+            "default": false,
+            "title": "Turbo",
+            "type": "boolean"
+          },
+          "workers": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Workers"
+          }
+        },
+        "required": [
+          "at_ms",
+          "processor_sift",
+          "processor_others",
+          "engine_others",
+          "memory_free",
+          "workers",
+          "stepping_back",
+          "turbo",
+          "backlog_ms",
+          "thread_wait_ms",
+          "read_wait_ms"
+        ],
+        "title": "RecordedSample",
+        "type": "object"
+      },
+      "RecordedStatement": {
+        "properties": {
+          "budget_ms": {
+            "title": "Budget Ms",
+            "type": "number"
+          },
+          "over_budget": {
+            "title": "Over Budget",
+            "type": "integer"
+          },
+          "runs": {
+            "title": "Runs",
+            "type": "integer"
+          },
+          "stage": {
+            "title": "Stage",
+            "type": "string"
+          },
+          "statement": {
+            "title": "Statement",
+            "type": "string"
+          },
+          "total_ms": {
+            "title": "Total Ms",
+            "type": "number"
+          },
+          "worst_ms": {
+            "title": "Worst Ms",
+            "type": "number"
+          }
+        },
+        "required": [
+          "statement",
+          "stage",
+          "runs",
+          "total_ms",
+          "worst_ms",
+          "over_budget",
+          "budget_ms"
+        ],
+        "title": "RecordedStatement",
+        "type": "object"
+      },
+      "RecordedVideo": {
+        "properties": {
+          "bitrate_bps": {
+            "anyOf": [
+              {
+                "maximum": 10000000000.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bitrate Bps"
+          },
+          "dropped": {
+            "default": 0,
+            "maximum": 10000000.0,
+            "minimum": 0.0,
+            "title": "Dropped",
+            "type": "integer"
+          },
+          "stalled_ms": {
+            "default": 0.0,
+            "maximum": 3600000.0,
+            "minimum": 0.0,
+            "title": "Stalled Ms",
+            "type": "number"
+          },
+          "stalls": {
+            "default": 0,
+            "maximum": 10000000.0,
+            "minimum": 0.0,
+            "title": "Stalls",
+            "type": "integer"
+          },
+          "total": {
+            "default": 0,
+            "maximum": 10000000.0,
+            "minimum": 0.0,
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "title": "RecordedVideo",
+        "type": "object"
+      },
+      "RecorderState": {
+        "properties": {
+          "kept": {
+            "items": {
+              "$ref": "#/components/schemas/KeptRecording"
+            },
+            "title": "Kept",
+            "type": "array"
+          },
+          "running": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecordingRunning"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "running",
+          "kept"
+        ],
+        "title": "RecorderState",
+        "type": "object"
+      },
+      "Recording": {
+        "properties": {
+          "device": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecordedDevice-Output"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ended_by_itself": {
+            "title": "Ended By Itself",
+            "type": "boolean"
+          },
+          "explained_share": {
+            "title": "Explained Share",
+            "type": "number"
+          },
+          "findings": {
+            "items": {
+              "$ref": "#/components/schemas/RecordingFinding"
+            },
+            "title": "Findings",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "not_explained": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Not Explained"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "probe": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NetworkProbe-Output"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "requests": {
+            "items": {
+              "$ref": "#/components/schemas/RecordedRequest"
+            },
+            "title": "Requests",
+            "type": "array"
+          },
+          "samples": {
+            "items": {
+              "$ref": "#/components/schemas/RecordedSample"
+            },
+            "title": "Samples",
+            "type": "array"
+          },
+          "seconds": {
+            "title": "Seconds",
+            "type": "number"
+          },
+          "settle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Settle"
+          },
+          "started_at": {
+            "title": "Started At",
+            "type": "string"
+          },
+          "statements": {
+            "items": {
+              "$ref": "#/components/schemas/RecordedStatement"
+            },
+            "title": "Statements",
+            "type": "array"
+          },
+          "waited_ms": {
+            "title": "Waited Ms",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "started_at",
+          "seconds",
+          "ended_by_itself",
+          "findings",
+          "waited_ms",
+          "explained_share",
+          "not_explained",
+          "settle",
+          "notes",
+          "requests",
+          "statements",
+          "samples",
+          "device",
+          "probe"
+        ],
+        "title": "Recording",
+        "type": "object"
+      },
+      "RecordingFinding": {
+        "properties": {
+          "at_the_same_time": {
+            "title": "At The Same Time",
+            "type": "boolean"
+          },
+          "context": {
+            "title": "Context",
+            "type": "string"
+          },
+          "figure": {
+            "title": "Figure",
+            "type": "string"
+          },
+          "headline": {
+            "title": "Headline",
+            "type": "string"
+          },
+          "link": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FindingLink"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "share": {
+            "title": "Share",
+            "type": "number"
+          }
+        },
+        "required": [
+          "name",
+          "share",
+          "headline",
+          "figure",
+          "context",
+          "link",
+          "at_the_same_time"
+        ],
+        "title": "RecordingFinding",
+        "type": "object"
+      },
+      "RecordingRunning": {
+        "properties": {
+          "ended_by_itself": {
+            "title": "Ended By Itself",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "seconds_left": {
+            "title": "Seconds Left",
+            "type": "number"
+          },
+          "started_at": {
+            "title": "Started At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "started_at",
+          "seconds_left",
+          "ended_by_itself"
+        ],
+        "title": "RecordingRunning",
+        "type": "object"
+      },
+      "RecordingStarted": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "most_seconds": {
+            "title": "Most Seconds",
+            "type": "number"
+          },
+          "routes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Routes",
+            "type": "array"
+          },
+          "started_at": {
+            "title": "Started At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "started_at",
+          "most_seconds",
+          "routes"
+        ],
+        "title": "RecordingStarted",
+        "type": "object"
+      },
+      "RecordingStop": {
+        "properties": {
+          "browser": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BrowserHalf"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "RecordingStop",
         "type": "object"
       },
       "RedundancyView": {
@@ -23673,6 +25565,41 @@
         "title": "ScreenReport",
         "type": "object"
       },
+      "ScrollFrames": {
+        "description": "Frame pacing while scrolling: how many frames, how many over 50 ms, and those frames' time.",
+        "properties": {
+          "frames": {
+            "default": 0,
+            "maximum": 10000000.0,
+            "minimum": 0.0,
+            "title": "Frames",
+            "type": "integer"
+          },
+          "slow_frames": {
+            "default": 0,
+            "maximum": 10000000.0,
+            "minimum": 0.0,
+            "title": "Slow Frames",
+            "type": "integer"
+          },
+          "slow_frames_ms": {
+            "default": 0.0,
+            "maximum": 3600000.0,
+            "minimum": 0.0,
+            "title": "Slow Frames Ms",
+            "type": "number"
+          },
+          "worst_ms": {
+            "default": 0.0,
+            "maximum": 3600000.0,
+            "minimum": 0.0,
+            "title": "Worst Ms",
+            "type": "number"
+          }
+        },
+        "title": "ScrollFrames",
+        "type": "object"
+      },
       "SearchOpenedRequest": {
         "description": "A file opened from the wall a typed search narrowed: the words, and the file.",
         "properties": {
@@ -24313,6 +26240,11 @@
       "SetFromFolder": {
         "description": "One set a press created, and the folder it was created from.",
         "properties": {
+          "filling": {
+            "default": false,
+            "title": "Filling",
+            "type": "boolean"
+          },
           "folder_id": {
             "title": "Folder Id",
             "type": "string"
@@ -24324,12 +26256,19 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "pictures": {
+            "default": 0,
+            "title": "Pictures",
+            "type": "integer"
           }
         },
         "required": [
           "id",
           "name",
-          "folder_id"
+          "folder_id",
+          "pictures",
+          "filling"
         ],
         "title": "SetFromFolder",
         "type": "object"
@@ -24628,6 +26567,31 @@
           "slots"
         ],
         "title": "ShapeBody",
+        "type": "object"
+      },
+      "SharePanel": {
+        "description": "Everybody a thing is shared with or kept from: guests, and groups of them.",
+        "properties": {
+          "grants": {
+            "items": {
+              "$ref": "#/components/schemas/GrantResponse"
+            },
+            "title": "Grants",
+            "type": "array"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/GroupGrantResponse"
+            },
+            "title": "Groups",
+            "type": "array"
+          }
+        },
+        "required": [
+          "grants",
+          "groups"
+        ],
+        "title": "SharePanel",
         "type": "object"
       },
       "ShareableUserResponse": {
@@ -27942,6 +29906,81 @@
         "title": "SwapRefusal",
         "type": "object"
       },
+      "SwapRequestRow": {
+        "description": "A request as the Swaps page lists it: who asked, the files they may still see, and how many\nthey asked for that are no longer shared with them.",
+        "properties": {
+          "asked_at": {
+            "title": "Asked At",
+            "type": "integer"
+          },
+          "expires_at": {
+            "title": "Expires At",
+            "type": "integer"
+          },
+          "files": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Files",
+            "type": "array"
+          },
+          "guest_id": {
+            "title": "Guest Id",
+            "type": "string"
+          },
+          "guest_name": {
+            "title": "Guest Name",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "no_longer_shared": {
+            "title": "No Longer Shared",
+            "type": "integer"
+          },
+          "session_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session Id"
+          },
+          "state": {
+            "enum": [
+              "waiting",
+              "expired",
+              "withdrawn",
+              "declined",
+              "emptied",
+              "open",
+              "moving",
+              "done",
+              "ended"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "guest_id",
+          "guest_name",
+          "asked_at",
+          "expires_at",
+          "state",
+          "files",
+          "no_longer_shared",
+          "session_id"
+        ],
+        "title": "SwapRequestRow",
+        "type": "object"
+      },
       "SwapRoom": {
         "description": "The free space an answer is weighed against: on the drive with the least to spare, what the\nfiles need there and what it has. `folder` names the library folder whose drive it is, or is\nNone for the drive received files wait on before they land.",
         "properties": {
@@ -30133,6 +32172,20 @@
         "title": "UnmarkedBackupsView",
         "type": "object"
       },
+      "UnreadCount": {
+        "description": "How many of the reader's messages are unread, counted over what they may be shown now.",
+        "properties": {
+          "unread": {
+            "title": "Unread",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "unread"
+        ],
+        "title": "UnreadCount",
+        "type": "object"
+      },
       "UpdateTaken": {
         "description": "What the app said to an update: the version it is installing, or why it installs nothing.",
         "properties": {
@@ -30148,7 +32201,8 @@
                   "unreachable",
                   "incomplete",
                   "unverified",
-                  "failed"
+                  "failed",
+                  "busy"
                 ],
                 "type": "string"
               },
@@ -39797,7 +41851,7 @@
     },
     "/api/desktop/update": {
       "post": {
-        "description": "Install a newer Sift on the computer running it.\n\nTakes nothing: the app there reads its own release feed, checks the signature, refuses anything\nnot newer than itself, and opens the installer ON THAT COMPUTER'S SCREEN, where somebody agrees\nto it. It answers once the installer is checked, before Sift stops for it.",
+        "description": "Install a newer Sift on the computer running it.\n\nTakes nothing: the app there reads its own release feed, checks the signature and the hash\nagainst the keys it was built with, refuses anything not newer than itself, and refuses while\nan update is already under way. It answers once the installer is checked, then stops Sift and\nruns the installer with no window, which opens Sift again when it has finished.",
         "operationId": "install_update_api_desktop_update_post",
         "parameters": [
           {
@@ -39843,6 +41897,218 @@
         "summary": "Install Update",
         "tags": [
           "desktop"
+        ]
+      }
+    },
+    "/api/diagnosis": {
+      "get": {
+        "operationId": "state_api_diagnosis_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecorderState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "State",
+        "tags": [
+          "diagnosis"
+        ]
+      }
+    },
+    "/api/diagnosis/probe": {
+      "get": {
+        "description": "Answers nothing at once: a browser times the round trip.",
+        "operationId": "probe_api_diagnosis_probe_get",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Probe",
+        "tags": [
+          "diagnosis"
+        ]
+      }
+    },
+    "/api/diagnosis/probe/download": {
+      "get": {
+        "description": "A fixed size that does not compress, so a browser times the network's own rate.",
+        "operationId": "probe_download_api_diagnosis_probe_download_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {}
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Probe Download",
+        "tags": [
+          "diagnosis"
+        ]
+      }
+    },
+    "/api/diagnosis/start": {
+      "post": {
+        "description": "One recording at a time per installation.",
+        "operationId": "start_api_diagnosis_start_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordingStarted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Start",
+        "tags": [
+          "diagnosis"
+        ]
+      }
+    },
+    "/api/diagnosis/{recording_id}": {
+      "get": {
+        "operationId": "one_api_diagnosis__recording_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "recording_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+              "title": "Recording Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Recording"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "One",
+        "tags": [
+          "diagnosis"
+        ]
+      }
+    },
+    "/api/diagnosis/{recording_id}/export": {
+      "get": {
+        "description": "Save as a file: the redacted copy, names hidden whatever the log's own setting says.",
+        "operationId": "export_api_diagnosis__recording_id__export_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "recording_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+              "title": "Recording Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Export",
+        "tags": [
+          "diagnosis"
+        ]
+      }
+    },
+    "/api/diagnosis/{recording_id}/stop": {
+      "post": {
+        "operationId": "stop_api_diagnosis__recording_id__stop_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "recording_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+              "title": "Recording Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordingStop"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Recording"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Stop",
+        "tags": [
+          "diagnosis"
         ]
       }
     },
@@ -42689,6 +44955,213 @@
           }
         },
         "summary": "Use Starters",
+        "tags": [
+          "faces"
+        ]
+      }
+    },
+    "/api/faces/subscriptions": {
+      "get": {
+        "description": "Every subscription, newest first, listed with faces off too: nothing is asked then.",
+        "operationId": "list_subscriptions_api_faces_subscriptions_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FingerprintSubscriptions"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Subscriptions",
+        "tags": [
+          "faces"
+        ]
+      },
+      "post": {
+        "description": "Keep an address, sealed, and ask it now as a press while faces are on. Answers the first\ncheck's job.",
+        "operationId": "subscribe_api_faces_subscriptions_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FingerprintSubscribe"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FingerprintSubscriptionAsked"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Subscribe",
+        "tags": [
+          "faces"
+        ]
+      }
+    },
+    "/api/faces/subscriptions/{subscription_id}": {
+      "delete": {
+        "description": "Stop asking an address and forget it. `keep` false takes out the file it brought too, as\nremoving that file does, with its History line and Undo.",
+        "operationId": "unsubscribe_api_faces_subscriptions__subscription_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "subscription_id",
+            "required": true,
+            "schema": {
+              "title": "Subscription Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "keep",
+            "required": false,
+            "schema": {
+              "default": true,
+              "title": "Keep",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FingerprintUnsubscribed"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Unsubscribe",
+        "tags": [
+          "faces"
+        ]
+      },
+      "patch": {
+        "description": "Pause the daily check of one address, or resume it.",
+        "operationId": "pause_subscription_api_faces_subscriptions__subscription_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "subscription_id",
+            "required": true,
+            "schema": {
+              "title": "Subscription Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FingerprintSubscriptionWrite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Pause Subscription",
+        "tags": [
+          "faces"
+        ]
+      }
+    },
+    "/api/faces/subscriptions/{subscription_id}/check": {
+      "post": {
+        "description": "Ask one address now. 409 with faces off: nothing is asked then.",
+        "operationId": "check_subscription_api_faces_subscriptions__subscription_id__check_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "subscription_id",
+            "required": true,
+            "schema": {
+              "title": "Subscription Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FingerprintSubscriptionAsked"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check Subscription",
         "tags": [
           "faces"
         ]
@@ -46879,6 +49352,230 @@
         "summary": "Loop Thumb",
         "tags": [
           "loops"
+        ]
+      }
+    },
+    "/api/messages": {
+      "get": {
+        "description": "A page of the asker's own messages, newest first.",
+        "operationId": "list_messages_api_messages_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 100000,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessagesPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Messages",
+        "tags": [
+          "messages"
+        ]
+      }
+    },
+    "/api/messages/read": {
+      "post": {
+        "description": "Mark all of the asker's messages read.",
+        "operationId": "read_every_message_api_messages_read_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Read Every Message",
+        "tags": [
+          "messages"
+        ]
+      }
+    },
+    "/api/messages/unread": {
+      "get": {
+        "description": "How many of the asker's messages are unread: the envelope's number.",
+        "operationId": "unread_count_api_messages_unread_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnreadCount"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Unread Count",
+        "tags": [
+          "messages"
+        ]
+      }
+    },
+    "/api/messages/{message_id}": {
+      "delete": {
+        "description": "Remove one of the asker's messages.",
+        "operationId": "remove_message_api_messages__message_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "message_id",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[0-9A-Za-z]+$",
+              "title": "Message Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Message",
+        "tags": [
+          "messages"
+        ]
+      }
+    },
+    "/api/messages/{message_id}/answers/{action}": {
+      "post": {
+        "description": "Answer one of the asker's messages by a press its kind offers; it is read once answered.",
+        "operationId": "answer_message_api_messages__message_id__answers__action__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "message_id",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[0-9A-Za-z]+$",
+              "title": "Message Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "action",
+            "required": true,
+            "schema": {
+              "maxLength": 32,
+              "minLength": 1,
+              "pattern": "^[a-z_]+$",
+              "title": "Action",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Answer Message",
+        "tags": [
+          "messages"
+        ]
+      }
+    },
+    "/api/messages/{message_id}/read": {
+      "post": {
+        "description": "Mark one of the asker's messages read.",
+        "operationId": "read_message_api_messages__message_id__read_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "message_id",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[0-9A-Za-z]+$",
+              "title": "Message Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Message",
+        "tags": [
+          "messages"
         ]
       }
     },
@@ -51846,6 +54543,151 @@
         ]
       }
     },
+    "/api/reclaim/automatic": {
+      "get": {
+        "description": "The setting, what the last pass did, and a page of the copies it left.",
+        "operationId": "extra_copies_now_api_reclaim_automatic_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtraCopiesView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Extra Copies Now",
+        "tags": [
+          "dedup",
+          "dedup"
+        ]
+      },
+      "post": {
+        "description": "Turn it off, or on in a mode; turning it on or changing the mode starts one pass.",
+        "operationId": "choose_extra_copies_api_reclaim_automatic_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExtraCopiesChoice"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtraCopiesChosen"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Choose Extra Copies",
+        "tags": [
+          "dedup",
+          "dedup"
+        ]
+      }
+    },
+    "/api/reclaim/automatic/count": {
+      "get": {
+        "description": "How many copies of how many files a pass would remove now, a page of files at a time, for\nthe confirm to add up; reads only.",
+        "operationId": "extra_copies_count_api_reclaim_automatic_count_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 64,
+              "title": "After",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtraCopiesCount"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Extra Copies Count",
+        "tags": [
+          "dedup",
+          "dedup"
+        ]
+      }
+    },
     "/api/reclaim/release-many": {
       "post": {
         "description": "Let go of a page of copies; a refusal counts rather than stopping the page.",
@@ -53484,6 +56326,459 @@
           }
         },
         "summary": "Granted Page",
+        "tags": [
+          "sharing"
+        ]
+      }
+    },
+    "/api/sharing/groups": {
+      "get": {
+        "description": "Every group of guests, by name.",
+        "operationId": "guest_groups_api_sharing_groups_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/GroupResponse"
+                  },
+                  "title": "Response Guest Groups Api Sharing Groups Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Guest Groups",
+        "tags": [
+          "sharing"
+        ]
+      },
+      "post": {
+        "description": "Create an empty group of guests.",
+        "operationId": "create_group_api_sharing_groups_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GroupWrite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Group",
+        "tags": [
+          "sharing"
+        ]
+      }
+    },
+    "/api/sharing/groups/grants": {
+      "put": {
+        "description": "Share this thing with every guest in a group, or keep it from them.",
+        "operationId": "share_with_group_api_sharing_groups_grants_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GroupGrantWrite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharePanel"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Share With Group",
+        "tags": [
+          "sharing"
+        ]
+      }
+    },
+    "/api/sharing/groups/grants/revoke": {
+      "post": {
+        "description": "Take a thing back from a group, effective on each guest's very next request.",
+        "operationId": "take_back_from_group_api_sharing_groups_grants_revoke_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GroupGrantWrite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharePanel"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Take Back From Group",
+        "tags": [
+          "sharing"
+        ]
+      }
+    },
+    "/api/sharing/groups/on": {
+      "get": {
+        "description": "Who this thing is shared with or kept from: guests with why, and groups.",
+        "operationId": "groups_on_object_api_sharing_groups_on_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "object_type",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ObjectType"
+            }
+          },
+          {
+            "in": "query",
+            "name": "object_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Object Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharePanel"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Groups On Object",
+        "tags": [
+          "sharing"
+        ]
+      }
+    },
+    "/api/sharing/groups/{group_id}": {
+      "delete": {
+        "description": "Remove a group: each guest in it loses at once what only the group gave them.",
+        "operationId": "remove_group_api_sharing_groups__group_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "group_id",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Group Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Group",
+        "tags": [
+          "sharing"
+        ]
+      },
+      "get": {
+        "description": "One group, its guests, and what removing it would take from them.",
+        "operationId": "guest_group_api_sharing_groups__group_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "group_id",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Group Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupDetailResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Guest Group",
+        "tags": [
+          "sharing"
+        ]
+      },
+      "put": {
+        "operationId": "rename_group_api_sharing_groups__group_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "group_id",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Group Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GroupWrite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupDetailResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Rename Group",
+        "tags": [
+          "sharing"
+        ]
+      }
+    },
+    "/api/sharing/groups/{group_id}/members": {
+      "put": {
+        "description": "Put guests in a group: each sees what the group was given.",
+        "operationId": "add_to_group_api_sharing_groups__group_id__members_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "group_id",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Group Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GroupMembersWrite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupDetailResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add To Group",
+        "tags": [
+          "sharing"
+        ]
+      }
+    },
+    "/api/sharing/groups/{group_id}/members/{user_id}": {
+      "delete": {
+        "description": "Take a guest out of a group: what only it gave them is gone on their next request.",
+        "operationId": "take_out_of_group_api_sharing_groups__group_id__members__user_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "group_id",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Group Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupDetailResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Take Out Of Group",
         "tags": [
           "sharing"
         ]
@@ -60441,6 +63736,238 @@
         },
         "summary": "Undo Swap",
         "tags": [
+          "swap"
+        ]
+      }
+    },
+    "/api/swap/requests": {
+      "get": {
+        "description": "Every guest's requests, waiting first.",
+        "operationId": "swap_requests_api_swap_requests_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SwapRequestRow"
+                  },
+                  "title": "Response Swap Requests Api Swap Requests Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Swap Requests",
+        "tags": [
+          "swap",
+          "swap"
+        ]
+      },
+      "post": {
+        "description": "A guest asks for these files to be swapped into their own Sift; an admin must approve.",
+        "operationId": "ask_for_swap_api_swap_requests_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AskForSwap"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MySwapRequest"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ask For Swap",
+        "tags": [
+          "swap",
+          "swap"
+        ]
+      }
+    },
+    "/api/swap/requests/mine": {
+      "get": {
+        "description": "The asker's own requests, newest first.",
+        "operationId": "my_swap_requests_api_swap_requests_mine_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MySwapRequest"
+                  },
+                  "title": "Response My Swap Requests Api Swap Requests Mine Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "My Swap Requests",
+        "tags": [
+          "swap",
+          "swap"
+        ]
+      }
+    },
+    "/api/swap/requests/{request_id}/approve": {
+      "post": {
+        "description": "Open a swap holding the files the guest may still see, through the chosen tunnel.",
+        "operationId": "approve_swap_request_api_swap_requests__request_id__approve_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[0-9A-Za-z]+$",
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApproveRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SwapRequestRow"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Approve Swap Request",
+        "tags": [
+          "swap",
+          "swap"
+        ]
+      }
+    },
+    "/api/swap/requests/{request_id}/decline": {
+      "post": {
+        "description": "Decline a waiting request; the guest is told it was declined and nothing more.",
+        "operationId": "decline_swap_request_api_swap_requests__request_id__decline_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[0-9A-Za-z]+$",
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Decline Swap Request",
+        "tags": [
+          "swap",
+          "swap"
+        ]
+      }
+    },
+    "/api/swap/requests/{request_id}/withdraw": {
+      "post": {
+        "description": "Withdraw one of the asker's own requests while it waits.",
+        "operationId": "withdraw_swap_request_api_swap_requests__request_id__withdraw_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[0-9A-Za-z]+$",
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Withdraw Swap Request",
+        "tags": [
+          "swap",
           "swap"
         ]
       }

@@ -85,7 +85,7 @@ describe('the band of things called something', () => {
 		await settle();
 
 		const more = [...host.querySelectorAll('button')].find(
-			(one) => one.textContent?.trim() === 'Show all'
+			(one) => one.textContent?.trim() === 'Open in People'
 		);
 		// `tone="quiet"` is what the filter bar's "Clear all" wears. It is a word that acts, not a
 		// thing to aim at beside four buttons.
@@ -98,7 +98,7 @@ describe('the band of things called something', () => {
 		await settle();
 
 		const more = [...host.querySelectorAll('button')].find(
-			(one) => one.textContent?.trim() === 'Show all'
+			(one) => one.textContent?.trim() === 'Open in People'
 		);
 		expect(more).toBeUndefined();
 	});

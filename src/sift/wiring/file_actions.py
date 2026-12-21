@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import time
+from collections.abc import Sequence
 from functools import partial
 
 from fastapi import FastAPI
@@ -29,6 +30,9 @@ from sift.slices import (
     settings_hub,
     workbench,
 )
+from sift.slices.delete.service import IN_USE, NOT_DELETED
+from sift.slices.delete.unlinking import held_open
+from sift.slices.library_roots.jobs import MOST_NAMED_PATHS
 from sift.wiring.built import Storage
 
 
@@ -148,7 +152,20 @@ def build_file_actions(
         arrived=partial(_folder_arrived, app, queue),
     )
 
-    # Duplicate-finding, handed the deleter so it can remove a copy no other way.
+    duplicates = _build_dedup(app, store, hub, recorder, deleter)
+
+    _build_media_edit(app, settings, store, queue, hub, organizer, duplicates)
+
+
+def _build_dedup(
+    app: FastAPI,
+    store: Storage,
+    hub: settings_hub.SettingsService,
+    recorder: workbench.Store,
+    deleter: delete.Deleter,
+) -> dedup.DedupService:
+    """Duplicate-finding, handed the deleter so it can remove a copy no other way, and removing
+    extra copies by themselves through the same remover as a press."""
     duplicates = dedup.DedupService(
         store.database,
         DuplicateReads(store.database),
@@ -158,8 +175,36 @@ def build_file_actions(
     )
     provide(app, dedup.SERVICE, duplicates)
     dedup.register_handlers(service=duplicates)
+    copies = dedup.ExtraCopies(
+        store.database, store.content, _RemovalSeam(deleter), recorder=recorder
+    )
+    provide(app, dedup.COPIES, copies)
+    dedup.register_extra_copies(copies=copies, viewers=store.access, settings=hub)
+    return duplicates
 
-    _build_media_edit(app, settings, store, queue, hub, organizer, duplicates)
+
+class Returning:
+    """Copies removed from Sift let back in and their places scanned, for an Undo."""
+
+    def __init__(self, app: FastAPI) -> None:
+        self._app = app
+
+    async def bring_back(self, places: Sequence[tuple[str, str]]) -> int:
+        service = wiring.part_of_app(self._app, library_roots.SERVICE)
+        # Asked when somebody presses Undo: the queue is published after the reversers are.
+        queue = wiring.part_of_app(self._app, wiring.QUEUE)
+        reasons = await service.bring_back_many(places)
+        by_root: dict[str, list[str]] = {}
+        for root_id, rel_path in places:
+            by_root.setdefault(root_id, []).append(rel_path)
+        for root_id, paths in by_root.items():
+            for start in range(0, len(paths), MOST_NAMED_PATHS):
+                await library_roots.queue_scan(
+                    queue,
+                    {"root_id": root_id, "paths": paths[start : start + MOST_NAMED_PATHS]},
+                    requested_by=None,
+                )
+        return sum(1 for reason in reasons if reason is not None)
 
 
 async def _import_answers(connection: Connection, change: FolderChange) -> None:
@@ -203,3 +248,8 @@ class _RemovalSeam:
             raise dedup.NotAllowed(str(refused)) from refused
         except delete.DeleteRefused as refused:
             raise dedup.RemovalRefused(str(refused)) from refused
+        except OSError as kept:
+            # The disk itself said no; the delete flow has logged which program holds it.
+            if held_open(kept):
+                raise dedup.HeldOpen(IN_USE) from kept
+            raise dedup.RemovalRefused(NOT_DELETED) from kept

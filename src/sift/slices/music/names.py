@@ -8,7 +8,8 @@ from collections.abc import Awaitable, Callable, Sequence
 
 from sift.kernel.access import Viewer
 from sift.kernel.access.history import files_called
-from sift.kernel.changes import About, announce, who_may_see_a_file
+from sift.kernel.audience import EVERY_ADMIN
+from sift.kernel.changes import About, announce, who_may_see_these_files
 from sift.kernel.content import songs
 from sift.kernel.content.identity import (
     MUSIC_SHARED,
@@ -129,7 +130,7 @@ class SongNames:
             )
             if not written:
                 return False
-            announce(await who_may_see_a_file(connection), About.LIBRARY)
+            announce(await who_may_see_these_files(connection, [asset_id]), About.LIBRARY)
         return True
 
 
@@ -160,7 +161,7 @@ class SharedNameReceipts:
             )
             await NameStore.refuse_on(connection, asset_id, song)
             # Told either way: the receipt itself is taken back.
-            announce(await who_may_see_a_file(connection), About.LIBRARY)
+            announce(EVERY_ADMIN, About.LIBRARY)
         if cleared:
             await self._touched([asset_id])
         log.info("music.name_refused", asset_id=asset_id, cleared=cleared)

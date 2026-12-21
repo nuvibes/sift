@@ -798,8 +798,8 @@ async def test_reading_a_file_is_announced_the_way_an_arrival_is(
     and the read is what makes it playable, so the read has to be heard."""
     heard: list[object] = []
 
-    async def hear(connection: object) -> None:
-        heard.append(connection)
+    def hear(*gone: object) -> None:
+        heard.append(gone)
 
     for module in (identity_arrivals, identity_places, identity_store):
         monkeypatch.setattr(module, "announce_arrival", hear)

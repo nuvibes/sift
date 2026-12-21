@@ -23,6 +23,13 @@ vi.mock('$lib/api/client', async () => {
 });
 vi.mock('$lib/shell/session.svelte', () => ({ session: mocks.session }));
 vi.mock('$lib/shell/toasts.svelte', () => ({ toasts: { show: vi.fn() } }));
+/* No groups of guests in this file: the groups on this pane are `GuestGroups.svelte.test.ts`. */
+vi.mock('$lib/library/guest-groups', async () => {
+	const actual = await vi.importActual<typeof import('$lib/library/guest-groups')>(
+		'$lib/library/guest-groups'
+	);
+	return { ...actual, fetchGroups: async () => [] };
+});
 
 const ADMIN = { id: 'u1', username: 'kate', role: 'admin', disabled: false, created_at: 0 };
 const GUEST = { id: 'u2', username: 'sam', role: 'guest', disabled: false, created_at: 1 };

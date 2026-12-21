@@ -615,11 +615,16 @@ describe('a press on many files', () => {
 			}),
 			pressFiles
 		});
-		const more = [...host.querySelectorAll('button')].find((one) =>
-			one.textContent?.trim().startsWith('Show 50 more')
-		);
-		expect(more).toBeDefined();
-		more?.click();
+		const more = () =>
+			[...host.querySelectorAll('button')].find((one) => one.textContent?.trim() === 'Show 5 more');
+		// A step at a time through the hundred it holds; the step past them reads the next page.
+		for (let step = 0; step < 19; step += 1) {
+			expect(more()).toBeDefined();
+			more()?.click();
+			flushSync();
+		}
+		expect(pressFiles).not.toHaveBeenCalled();
+		more()?.click();
 		await vi.waitFor(() => expect(pressFiles).toHaveBeenCalledWith('p1', 100));
 	});
 
@@ -632,8 +637,8 @@ describe('a press on many files', () => {
 				files: 150
 			})
 		});
-		const more = [...host.querySelectorAll('button')].find((one) =>
-			one.textContent?.includes('more of')
+		const more = [...host.querySelectorAll('button')].find(
+			(one) => one.textContent?.trim() === 'Show 5 more'
 		);
 		expect(more).toBeUndefined();
 	});

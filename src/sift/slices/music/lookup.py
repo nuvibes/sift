@@ -17,7 +17,7 @@ from typing import Any, Protocol
 
 from sift.kernel.access.catalog import kept_local_over
 from sift.kernel.audience import EVERY_ADMIN
-from sift.kernel.changes import About, announce, who_may_see_a_file
+from sift.kernel.changes import About, announce, who_may_see_these_files
 from sift.kernel.content import songs
 from sift.kernel.content.identity import MUSIC_FROM_ACOUSTID, cleaned_song, seed_music_on
 from sift.kernel.jobs import (
@@ -516,7 +516,7 @@ class LookupTask:
                 )
             if written or credited:
                 # Told as a record edit is.
-                announce(await who_may_see_a_file(connection), About.LIBRARY)
+                announce(await who_may_see_these_files(connection, [asset_id]), About.LIBRARY)
             # And the counts beside the lookup (`NameStore.keep_lookup`).
             announce(EVERY_ADMIN, About.JOBS)
         log.info("music.lookup_named", asset_id=asset_id, written=written, sent=len(sent))

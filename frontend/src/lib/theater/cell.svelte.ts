@@ -837,11 +837,13 @@ export class Cell {
 		return { chosen, fallback, held, looked };
 	}
 
-	/** The server's plan for this file; null only on a 404, anything else asked once more. */
+	/** The server's plan for this file; null on a 404 and for a file no copy of which can be
+	 * read now (gone from its folder, or its drive away); anything else asked once more. */
 	async #planOr(id: string): Promise<PlaybackPlan | null> {
 		for (let attempt = 0; ; attempt += 1) {
 			try {
-				return await planFor(id);
+				const plan = await planFor(id);
+				return plan.unreadable ? null : plan;
 			} catch (error) {
 				if (error instanceof ApiError && error.status === 404) return null;
 				if (attempt >= 1) throw error;
