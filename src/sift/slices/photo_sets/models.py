@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 
 from sift.kernel.content.user_state import MAX_RATING, MIN_RATING
 from sift.kernel.cover_frame import CoverFrame
@@ -82,10 +82,25 @@ class ItemsWrite(Wire):
     asset_ids: list[str] = Field(min_length=1, max_length=MAX_BULK_ITEMS)
 
 
-class FoldersWrite(Wire):
-    """The folders to create a Photo Set from, one set each, by id."""
+class ZipChosen(Wire):
+    """A ZIP file by the folder that holds it and its name there, which names one file."""
 
-    folder_ids: list[str] = Field(min_length=1, max_length=MAX_BULK_ITEMS)
+    folder_id: str
+    name: str = Field(min_length=1, max_length=255)
+
+
+class FoldersWrite(Wire):
+    """The folders and ZIP files to create a Photo Set from, one set each."""
+
+    folder_ids: list[str] = Field(default=[], max_length=MAX_BULK_ITEMS)
+    zips: list[ZipChosen] = Field(default=[], max_length=MAX_BULK_ITEMS)
+
+    @model_validator(mode="after")
+    def _some_and_bounded(self) -> FoldersWrite:
+        chosen = len(self.folder_ids) + len(self.zips)
+        if not 1 <= chosen <= MAX_BULK_ITEMS:
+            raise ValueError(f"choose between 1 and {MAX_BULK_ITEMS} folders or ZIP files")
+        return self
 
 
 class SetFromFolder(Wire):
@@ -94,6 +109,8 @@ class SetFromFolder(Wire):
     id: str
     name: str
     folder_id: str
+    #: The ZIP file's name in that folder, where the set was created from one.
+    zip: str | None = None
     #: The photos it takes in, and whether they are still being put in behind the press.
     pictures: int = 0
     filling: bool = False
@@ -106,6 +123,20 @@ class FolderLeft(Wire):
     folder_id: str
     name: str
     why: Literal["already", "no_photos", "not_found"]
+    #: Set where it was a ZIP file in that folder; `name` is then the file's name.
+    zip: str | None = None
+
+
+class ZipInFolder(Wire):
+    """A ZIP file of pictures directly in a folder, and the Photo Set it is, if it is one."""
+
+    folder_id: str
+    name: str
+    photo_set_id: str | None = None
+
+
+class ZipsInFolder(Wire):
+    zips: list[ZipInFolder] = Field(default=[])
 
 
 class SetsFromFolders(Wire):

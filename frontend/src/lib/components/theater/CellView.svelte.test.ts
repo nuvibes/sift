@@ -26,8 +26,8 @@ vi.mock('$lib/player/playback', async () => {
 	const real = await vi.importActual<typeof import('$lib/player/playback')>('$lib/player/playback');
 	return {
 		...real,
-		attach: () => {
-			attached();
+		attach: (_element: unknown, plan: unknown) => {
+			attached(plan);
 			return { detach };
 		}
 	};
@@ -1100,6 +1100,24 @@ describe('a picture that stops arriving', () => {
 		expect(failed, 'a file that stalled twice left the cell frozen').toHaveBeenCalledWith(
 			STALLED_WORDS
 		);
+	});
+
+	it('asks again at the size chosen in Quality, not the first one', () => {
+		const { cell, video } = playingCell();
+		cell.quality = {
+			url: '/api/assets/a/small',
+			label: '720p',
+			detail: null,
+			height: 720,
+			auto: false,
+			smooth: true,
+			route: 'transcode'
+		};
+
+		video.dispatchEvent(new Event('waiting'));
+		vi.advanceTimersByTime(STALL_MS);
+
+		expect(attached).toHaveBeenCalledWith(expect.objectContaining({ url: '/api/assets/a/small' }));
 	});
 
 	it('is not a stall when the picture moves', () => {

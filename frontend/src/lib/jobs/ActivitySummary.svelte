@@ -11,6 +11,7 @@
 	import Icon from '$lib/components/Icon.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import Hint from '$lib/components/common/Hint.svelte';
+	import HintPress from '$lib/tips/HintPress.svelte';
 	import SectionHeading from '$lib/components/common/SectionHeading.svelte';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import TasksLeftOut from '$lib/settings-ui/TasksLeftOut.svelte';
@@ -243,13 +244,15 @@
 				{/snippet}
 				{#snippet title()}
 					{#if line.kind === 'pass' && line.pass.id in COPY.taskHint}
-						<Hint
-							heading={one.title}
-							sentence={COPY.taskHint[line.pass.id as keyof typeof COPY.taskHint]}
-							shrinks
-						>
+						<!-- A name is not a control, so the press at its end carries the Hint. -->
+						<span class="pass-named">
 							<span class="pass-title">{one.title}</span>
-						</Hint>
+							<HintPress
+								heading={one.title}
+								sentence={COPY.taskHint[line.pass.id as keyof typeof COPY.taskHint]}
+								label="About {one.title}"
+							/>
+						</span>
 					{:else}<span class="pass-title">{one.title}</span>{/if}
 				{/snippet}
 				<!-- The state as a pill, the shape Done and Failed wear on the rows under it: up to
@@ -368,6 +371,13 @@
 	.pass-title {
 		color: var(--sift-ink-2);
 		font: var(--text-body-sm);
+	}
+
+	.pass-named {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-1);
+		min-inline-size: 0;
 	}
 
 	/* How the last run went, where a pass draws its bar and count. */

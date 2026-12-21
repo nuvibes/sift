@@ -18,11 +18,17 @@ vi.mock('$lib/api/history', () => ({ undoDecision: mocks.undo }));
 import { leftSaid, tellCreated } from './folder-photo-sets';
 
 type Why = 'already' | 'no_photos' | 'not_found';
-const left = (name: string, why: Why) => ({ folder_id: `id-${name}`, name, why });
+const left = (name: string, why: Why, zip: string | null = null) => ({
+	folder_id: `id-${name}`,
+	name,
+	why,
+	zip
+});
 const made = (id: string, name: string, pictures = 2, filling = false) => ({
 	id,
 	name,
 	folder_id: `folder-${id}`,
+	zip: null,
 	pictures,
 	filling
 });
@@ -54,6 +60,27 @@ describe('what a press over folders says', () => {
 			'Clips has no photos of its own',
 			'A Photo Set holds the photos directly in a folder',
 			'1 folder is gone or out of reach',
+			"Open the folder again to see what's there now"
+		]);
+	});
+
+	it('says a ZIP file by its name, in the same sentences as a folder', () => {
+		expect(
+			leftSaid([
+				left('Beach', 'already'),
+				left('trip.zip', 'already', 'trip.zip'),
+				left('empty.zip', 'no_photos', 'empty.zip'),
+				left('', 'not_found'),
+				left('gone.zip', 'not_found', 'gone.zip')
+			])
+		).toEqual([
+			'Beach and trip.zip are already Photo Sets',
+			'empty.zip has no photos in it',
+			'1 folder and gone.zip are gone or out of reach',
+			"Open the folder again to see what's there now"
+		]);
+		expect(leftSaid([left('gone.zip', 'not_found', 'gone.zip')])).toEqual([
+			'gone.zip is gone or out of reach',
 			"Open the folder again to see what's there now"
 		]);
 	});

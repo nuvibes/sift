@@ -231,7 +231,8 @@ export const ICON_NAMES = [
 	'alternate_email',
 	'cognition_2',
 	'cinematic_blur',
-	'mail'
+	'mail',
+	'folder_zip'
 ] as const;
 
 export type IconName = (typeof ICON_NAMES)[number];

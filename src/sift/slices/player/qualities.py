@@ -21,6 +21,9 @@ class Quality(Wire):
     url: str
     """Where to attach for this choice. A different address, not a parameter on the same one."""
 
+    route: str
+    """How that address reaches the browser: the plan's own route, or a converted stream."""
+
     auto: bool = False
     """True for the entry that lets the player choose, and change its mind while watching."""
 
@@ -66,7 +69,15 @@ def _qualities(
 
     entries: list[Quality] = []
     if plan.route is not policy.Route.DIRECT:
-        entries.append(Quality(label="Auto", height=None, url=f"{base}/hls/master.m3u8", auto=True))
+        entries.append(
+            Quality(
+                label="Auto",
+                height=None,
+                url=f"{base}/hls/master.m3u8",
+                route=policy.Route.TRANSCODE.value,
+                auto=True,
+            )
+        )
 
     # The file as it is, by the plan made; a reduced plan's entry is the full-size conversion.
     reduced = plan.scale_height is not None
@@ -84,6 +95,7 @@ def _qualities(
             label="Original",
             height=None,
             url=f"{base}/hls/index.m3u8{rung_query(None)}" if reduced else default_url,
+            route=policy.Route.TRANSCODE.value if reduced else plan.route.value,
             smooth=(native is None or native >= tuning.MIN_REALTIME_RATIO)
             if reduced
             else plan.streamable,
@@ -98,10 +110,27 @@ def _qualities(
                 label=f"{min(across or 0, plan.scale_height or 0)}p",
                 height=plan.scale_height,
                 url=default_url,
+                route=plan.route.value,
                 smooth=plan.streamable,
             )
         )
 
+    entries.extend(
+        _converted(asset, ladder, base=base, cpu_count=cpu_count, encoder_rate=encoder_rate)
+    )
+    return entries
+
+
+def _converted(
+    asset: Asset,
+    ladder: tuple[policy.Rung, ...],
+    *,
+    base: str,
+    cpu_count: int,
+    encoder_rate: float | None,
+) -> list[Quality]:
+    """The sizes under the file's own, each a converted stream."""
+    entries: list[Quality] = []
     for rung in ladder:
         ratio = policy.projected_realtime(
             width=asset.width,
@@ -118,6 +147,7 @@ def _qualities(
                 label=f"{rung.short}p",
                 height=rung.height,
                 url=f"{base}/hls/index.m3u8{rung_query(rung.height)}",
+                route=policy.Route.TRANSCODE.value,
                 smooth=ratio is None or ratio >= tuning.MIN_REALTIME_RATIO,
             )
         )

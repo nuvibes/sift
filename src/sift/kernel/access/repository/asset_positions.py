@@ -11,6 +11,7 @@ from sift.kernel.access.repository.asset_orders import (
     _SEEK_CLOSE,
     _SEEK_OPEN,
     ORDER_INDEXES,
+    _kept,
     _shuffle_key,
     _shuffled_row,
     seek_sides,
@@ -187,15 +188,22 @@ def _capped_count_query(where: str, drive: str | None) -> str:
     )
 
 
-def position_counts(sort: str, where: str) -> tuple[str, str, str]:
+def position_counts(
+    sort: str, where: str, theirs: tuple[str, str] | None = None
+) -> tuple[str, str, str]:
     """Where one file sits, counted rather than ranked: whether `:position_of` is in the set, and
     how many rows come after it and before it under the page's own continuation (`:after_key`,
     `:after_id`), each counted no further than `:cap`, so its place is read from the nearer end.
     Each a count off the page's seams: no window over every file, and the rows either side are
-    read on the order's own index where it has one. `sort` may be a rest order (`seek_sides`)."""
-    after, before = (where + _SEEK_OPEN + side + _SEEK_CLOSE for side in seek_sides(sort))
+    read on the order's own index where it has one. `sort` may be a rest order (`seek_sides`).
+    `theirs` is the drive and order of a viewer's own keys (`asset_orders.their_order`): both
+    sides are then counted over their own files alone."""
+    sides = seek_sides(sort if theirs is None else theirs[1])
+    after, before = (where + _SEEK_OPEN + side + _SEEK_CLOSE for side in sides)
     # Off the order's own index, from the file on: the verdict walked first would be every file.
     drive = DRIVE_LIBRARY if sort in _INDEX_ORDERED or sort in _ID_ORDERED else None
+    if theirs is not None:
+        drive = theirs[0]
     return (
         member_count_query(where),
         _capped_count_query(after, drive),
@@ -303,7 +311,10 @@ EDITED_CONCEALED_BEFORE = (
 )
 
 
-def edited_before_query(where: str) -> str:
+def edited_before_query(where: str, theirs: str | None = None) -> str:
     """How many of the edited files `where` keeps come before one under the Edited sort: a count
-    off their moments' index from the newest to the file's own, never the window it ranks with."""
+    off their moments' index from the newest to the file's own, never the window it ranks with.
+    `theirs` is the drive of a viewer's own keys, whose edited files alone are then counted."""
+    if theirs is not None:
+        return assets_count_query(where + _SEEK_OPEN + _kept(_EDITED_BEFORE) + _SEEK_CLOSE, theirs)
     return assets_count_query(where + _SEEK_OPEN + _EDITED_BEFORE + _SEEK_CLOSE, "edits:edited")

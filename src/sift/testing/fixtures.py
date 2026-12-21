@@ -252,6 +252,15 @@ def clean_handlers() -> Iterator[None]:
         yield
 
 
+@pytest.fixture
+def tmp_path(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[Path]:
+    """The test's own folder, removed only after the test's stubs are undone."""
+    yield tmp_path
+    # A passed test's folder is removed with `os` calls, which a test may have stubbed.
+    if "monkeypatch" in request.fixturenames:
+        request.getfixturevalue("monkeypatch").undo()
+
+
 @pytest.fixture(autouse=True)
 def nobody_at_the_keyboard(monkeypatch: pytest.MonkeyPatch) -> None:
     """Read the computer as left alone, so a booted pool runs its full count in every test."""

@@ -25,6 +25,14 @@ describe('who is offered a tour', () => {
 		]);
 	});
 
+	it("leaves the first swap tour to swap mode's drawer, over the tunnel and Start", () => {
+		const swap = tourOf('tour.first_swap');
+		expect(swap.on).toBe(true);
+		expect(swap.pageOffers).toBe(true);
+		expect(shellOffers('admin', '/browse')).not.toContain('tour.first_swap');
+		expect(swap.steps.map((step) => step.at)).toEqual(['swap-tunnel', 'swap-start']);
+	});
+
 	it('Browse offers it to an admin whose library has no folder', () => {
 		expect(isNewLibrary(asked)).toBe(true);
 	});

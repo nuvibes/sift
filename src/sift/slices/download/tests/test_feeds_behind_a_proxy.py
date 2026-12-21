@@ -387,7 +387,7 @@ async def test_with_no_proxy_set_the_feeds_open_exactly_the_guarded_session(
         assert session.connector._resolver._trusted is None  # type: ignore[union-attr]
         assert session._default_proxy is None
         assert session.trust_env is False
-    assert opened == [{}]
+    assert opened == [{"proxy": None}]
 
 
 class _NoSettings:

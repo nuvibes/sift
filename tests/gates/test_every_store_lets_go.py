@@ -124,6 +124,13 @@ CLEARED_BY_TRIGGERS |= {
     for slot in range(1, viewer_words.SLOTS + 1)
 }
 
+CLEARED_BY_TRIGGERS |= {
+    "viewer_order_keys": (
+        "One viewer's own sort keys, a row per file they are shown: deleted with the file's "
+        "verdict in the write that removes it (`viewer_orders_unshown`)."
+    )
+}
+
 #: Tables that hold an asset id only inside one write: staged and emptied before it commits. The
 #: module that creates one must also hold an unconditional `DELETE FROM` it.
 SCRATCH: dict[str, str] = {

@@ -5,6 +5,7 @@
  */
 import type { IconName } from '$lib/design/icons';
 import type { TipSide } from '$lib/components/common/tip-place';
+import { swapMode } from '$lib/swap/mode.svelte';
 
 export type TourId = 'tour.first_run' | 'tour.guest' | 'tour.first_swap' | 'tour.theater';
 
@@ -29,11 +30,10 @@ export interface Tour {
 	on: boolean;
 	/** Its page offers it, where only the page knows it applies; the shell never does. */
 	pageOffers?: true;
+	/** Brings up what it walks when it is started again, where its page alone does not. */
+	opens?: () => void;
 	steps: readonly TourStep[];
 }
-
-/** Turned on once the swap's screens stand: its anchors are checked either way. */
-const FIRST_SWAP_TOUR_ON = false;
 
 export const TOURS: readonly Tour[] = [
 	{
@@ -104,19 +104,23 @@ export const TOURS: readonly Tour[] = [
 		name: 'Your first swap',
 		who: 'admin',
 		page: '/browse',
-		on: FIRST_SWAP_TOUR_ON,
+		on: true,
+		// Offered by swap mode's drawer the first time it opens; the code needs a running tunnel.
+		pageOffers: true,
+		opens: () => swapMode.enter(),
 		steps: [
 			{
-				at: 'swap-mode',
-				mark: 'swap_horiz',
-				heading: 'Swap mode',
-				sentence: 'Pick files on any wall to offer them, and your picks are kept as you move.'
+				at: 'swap-tunnel',
+				mark: 'hub',
+				heading: 'Choose a tunnel',
+				sentence: 'Choose the tunnel your swap goes through, or add one in Sites and Tunnels first.'
 			},
 			{
 				at: 'swap-start',
 				mark: 'play_arrow',
 				heading: 'Start',
-				sentence: 'Starting hands you a code to give the other side, who joins with it.'
+				sentence:
+					'Press Start for a token to send the other person. When they join, you both compare a code before anything is shown.'
 			}
 		]
 	},

@@ -6,7 +6,7 @@ from __future__ import annotations
 from sift.kernel.jobs.schedules import when_key
 from sift.kernel.photo_sets import MIN_PICTURES
 from sift.kernel.settings_registry import register_setting, remove_setting
-from sift.slices.photo_sets import schema, shoots_retired
+from sift.slices.photo_sets import deleting, schema, shoots_retired
 from sift.slices.photo_sets.by_hand import BY_HAND, SetsByHand
 from sift.slices.photo_sets.derive import (
     set_from_archive,
@@ -67,6 +67,7 @@ __all__ = [
     "PhotoSetService",
     "SetsByHand",
     "UnknownItem",
+    "deleting",
     "register_filling",
     "register_handlers",
     "router",

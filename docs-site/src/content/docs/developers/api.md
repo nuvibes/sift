@@ -498,6 +498,7 @@ This reference lists every route Sift answers, grouped by what it's about. The f
 - `POST /api/photo-sets/changes/{event_id}/undo`: Undo Photo Set Change
 - `GET /api/photo-sets/facets`: Photo Set Facets
 - `POST /api/photo-sets/from-folders`: Create Photo Sets From Folders
+- `GET /api/photo-sets/zips`: Zips In Folder
 - `GET /api/photo-sets/{photo_set_id}`: Get Photo Set
 - `PUT /api/photo-sets/{photo_set_id}`: Rename Photo Set
 - `DELETE /api/photo-sets/{photo_set_id}`: Delete Photo Set

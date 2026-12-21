@@ -83,6 +83,8 @@ from sift.slices.photo_sets.models import (
     SetsFromFolders,
     TagOnPhotoSet,
     VaultWrite,
+    ZipInFolder,
+    ZipsInFolder,
 )
 from sift.slices.photo_sets.service import (
     SERVICE,
@@ -307,24 +309,44 @@ async def create_photo_sets_from_folders(
     request: Request,
     viewer: Annotated[Viewer, Depends(require_admin)],
 ) -> SetsFromFolders:
-    """One Photo Set per folder, of the photos directly in it; each folder left is said with why."""
+    """One Photo Set per folder, of the photos directly in it, and per ZIP file, of the photos in
+    it; each one left is said with why."""
     makers: SetsByHand = part_of(request, BY_HAND)
-    pressed = await makers.from_folders(viewer, body.folder_ids)
+    zips = [(one.folder_id, one.name) for one in body.zips]
+    pressed = await makers.from_folders(viewer, body.folder_ids, zips)
     return SetsFromFolders(
         created=[
             SetFromFolder(
                 id=one.id,
                 name=one.name,
                 folder_id=one.folder_id,
+                zip=one.zip,
                 pictures=one.pictures,
                 filling=one.filling,
             )
             for one in pressed.created
         ],
         left=[
-            FolderLeft(folder_id=one.folder_id, name=one.name, why=one.why) for one in pressed.left
+            FolderLeft(folder_id=one.folder_id, name=one.name, why=one.why, zip=one.zip)
+            for one in pressed.left
         ],
         receipt=pressed.receipt,
+    )
+
+
+# Before `/photo-sets/{photo_set_id}`: FastAPI matches in declaration order.
+@router.get("/photo-sets/zips")
+async def zips_in_folder(
+    folder: Annotated[str, Query(min_length=1)],
+    request: Request,
+    viewer: Annotated[Viewer, Depends(require_admin)],
+) -> ZipsInFolder:
+    """The ZIP files of pictures directly in one folder, which a Photo Set can be created from;
+    empty for a folder this viewer cannot see. Admin-only, as creating one is."""
+    makers: SetsByHand = part_of(request, BY_HAND)
+    found = await makers.zips_in(viewer, folder)
+    return ZipsInFolder(
+        zips=[ZipInFolder(folder_id=folder, name=name, photo_set_id=made) for name, made in found]
     )
 
 

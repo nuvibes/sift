@@ -538,8 +538,10 @@
 		transition: margin-block-end var(--dur-slow) var(--ease);
 	}
 
-	/* The same corner on every feed, since an 8px gap shows every corner. */
+	/* The same corner on every feed, since an 8px gap shows every corner; what a feed draws on its
+	   edge turns that corner too. */
 	.grid :global(.cell) {
+		--stage-radius: var(--radius-sm);
 		border-radius: var(--radius-sm);
 		overflow: hidden;
 	}

@@ -3,6 +3,7 @@
 	import Scroller from '$lib/components/common/Scroller.svelte';
 	/* The file explorer: Browse, taken out of tiles and into folders. */
 	import { onMount, untrack } from 'svelte';
+	import { goto } from '$app/navigation';
 	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 	import { whenNear } from '$lib/grid/near';
 	import { api } from '$lib/api/client';
@@ -20,7 +21,13 @@
 	import FolderProperties, { countOf } from '$lib/library/FolderProperties.svelte';
 	import { folderMarks, folderMenuParts, refusedOf } from '$lib/library/folder-verbs';
 	import { browseFolderVerbs } from '$lib/library/browse-folder-verbs';
-	import { createSetsFrom } from '$lib/library/folder-photo-sets';
+	import {
+		createSetVerb,
+		createSetsFrom,
+		zipKey,
+		zipsIn,
+		type Zip
+	} from '$lib/library/folder-photo-sets';
 	import { BrowseFolderPicks } from '$lib/library/browse-folder-picks.svelte';
 	import { swapMode } from '$lib/swap/mode.svelte';
 	import { menuGroups, type Verb } from '$lib/components/common/verbs';
@@ -107,7 +114,33 @@
 
 	/* And again the moment a share, a restrict or a rearrangement moves, which changes the marks or
 	 * the list itself, as on the Library screen and the entity walls. */
-	reloadOnLibraryChange(() => void load());
+	reloadOnLibraryChange(() => {
+		void load();
+		void loadZips(here);
+	});
+
+	/* THE ZIP FILES OF PICTURES IN THE OPEN FOLDER, drawn after its folders: what a Photo Set can be
+	 * created from beside them. An admin's only, as that press is; none at the top of the tree. */
+	let zips = $state<Zip[]>([]);
+	let zipsReading = 0;
+	const zipByKey = $derived(new Map(zips.map((zip) => [zipKey(zip), zip])));
+
+	$effect(() => void loadZips(here));
+
+	async function loadZips(folderId: string | null): Promise<void> {
+		const ticket = ++zipsReading;
+		if (folderId === null || !session.isAdmin) {
+			zips = [];
+			return;
+		}
+		try {
+			const found = await zipsIn(folderId);
+			if (ticket === zipsReading) zips = found;
+		} catch {
+			// A folder gone since: its ZIP files go with it.
+			if (ticket === zipsReading) zips = [];
+		}
+	}
 
 	/* Only the newest read may land: a bell rings about once a second while files are imported. */
 	let reading = 0;
@@ -252,14 +285,17 @@
 	/* SEVERAL FOLDERS PICKED, as every wall picks; a picked row's menu acts on all of them. */
 	const picks = new BrowseFolderPicks({
 		folder: (id) => byId.get(id),
-		drawn: () => children.map((folder) => folder.id),
+		zip: (id) => zipByKey.get(id),
+		drawn: () => [...children.map((folder) => folder.id), ...zips.map(zipKey)],
 		share: (picked) => sheets?.share(picked),
-		reload: load
+		reload: async () => {
+			await Promise.all([load(), loadZips(here)]);
+		}
 	});
 
 	/* Walking into another folder lets go of the picks this one had. */
 	$effect(() => {
-		const here = children.map((folder) => folder.id);
+		const here = [...children.map((folder) => folder.id), ...zips.map(zipKey)];
 		untrack(() => picks.selection.retain(here));
 	});
 
@@ -504,7 +540,7 @@
 		{:else if children.length === 0 && here === null}
 			<!-- Only at the TOP is an empty answer worth a sentence: no folders at all. -->
 			<Empty scope="block">No folders yet. Add one in Settings and it will appear here.</Empty>
-		{:else if children.length > 0}
+		{:else if children.length > 0 || zips.length > 0}
 			<!-- As a BAND it caps itself and scrolls inside; as the WHOLE screen the frame scrolls, and a
 			     second scrollbar is forbidden. -->
 			{#if whole}
@@ -576,7 +612,56 @@
 				</ContextMenu>
 			</li>
 		{/each}
+		{#each zips as zip (zipKey(zip))}
+			<li>
+				<ContextMenu triggerClass="menu-wrap" label={zip.name}>
+					{@render zipRow(zip)}
+					{#snippet items()}{@render zipMenu(zip)}{/snippet}
+				</ContextMenu>
+			</li>
+		{/each}
 	</ul>
+{/snippet}
+
+<!-- A ZIP file among the folders: picked as they are, and opening the Photo Set it already is. -->
+{#snippet zipRow(zip: Zip)}
+	{@const key = zipKey(zip)}
+	<Pressable
+		class={shape}
+		feedback="wash"
+		radius="md"
+		picked={picks.selection.has(key)}
+		data-tile-id={key}
+		onclick={(event) => {
+			if (picks.gesture.handled(key, event) || zip.photo_set_id === null) return;
+			void goto(`/photo-sets/${encodeURIComponent(zip.photo_set_id)}`);
+		}}
+		onpointerdown={(event) => picks.gesture.pressStart(key, event)}
+		onpointerup={() => picks.gesture.pressEnd()}
+		onpointerleave={() => picks.gesture.pressEnd()}
+		onpointercancel={() => picks.gesture.pressEnd()}
+	>
+		{#if view === 'thumbs'}
+			<span class="art"><Icon name="folder_zip" size={20} /></span>
+		{:else}
+			<Icon name="folder_zip" size={18} />
+		{/if}
+		<span class="foot"><span class="what">{zip.name}</span></span>
+	</Pressable>
+{/snippet}
+
+<!-- A ZIP file offers one thing, or the one thing it shares with every folder picked beside it. -->
+{#snippet zipMenu(zip: Zip)}
+	{@const on = picks.targets(zipKey(zip))}
+	{@const verbs =
+		on.length > 1
+			? picks.verbs(on)
+			: [createSetVerb(() => void createSetsFrom([], () => void loadZips(here), [zip]))]}
+	{#each menuGroups(verbs) as part (part[0].id)}
+		<ContextMenuGroup>
+			<VerbMenuItems verbs={part} ids={on} />
+		</ContextMenuGroup>
+	{/each}
 {/snippet}
 
 <!-- The row itself, written once and rendered with or without the label around it. -->

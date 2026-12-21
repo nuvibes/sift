@@ -525,5 +525,9 @@ export const MORE_ICON_USES = {
 		what: 'Messages',
 		where:
 			'The top bar, left of the tile size. It opens your own messages and wears how many are unread.'
+	},
+	folder_zip: {
+		what: 'A ZIP file of pictures you can create a Photo Set from',
+		where: "Browse, among a folder's folders, for an admin."
 	}
 } satisfies Partial<Record<IconName, IconUse>>;

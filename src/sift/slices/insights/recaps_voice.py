@@ -101,9 +101,9 @@ def _nearest(value: int, unit: int) -> int:
 def spoken(ms: int) -> str:
     """A length said the way a person rounds it: "40 minutes", "an hour and a half", "3 hours".
     Under an hour it is the minutes the card's figure shows."""
-    minutes = _nearest(ms, _MINUTE)
-    if minutes < 1:
+    if ms < _MINUTE:
         return "under a minute"
+    minutes = _nearest(ms, _MINUTE)
     if minutes < 60:
         return statements.counted(minutes, "minute", "minutes")
     if minutes < 75:

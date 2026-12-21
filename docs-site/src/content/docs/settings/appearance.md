@@ -228,7 +228,7 @@ The clock in the bottom corner of a video.
 
 Choose how many stars a rating shows.
 
-There are no half stars, and ratings you already gave keep their meaning.
+There are no half stars. Sift stores every rating out of 10, so switching loses nothing. Three out of five is six out of 10, and switching back shows three again.
 
 - **Path**: [Settings > Appearance > Rating scale](/settings/appearance#ratings.scale)
 - **Default**: Five stars

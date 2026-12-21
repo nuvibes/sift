@@ -124,6 +124,42 @@ function drawnAt(to: DOMRect) {
 	return new DOMRect(to.left + x, to.top + y, to.width * sx, to.height * sy);
 }
 
+describe('the bar at the least width', () => {
+	/** Whether the wall keeps a band for its bar with its box this wide. */
+	function drawAt(width: number) {
+		vi.stubGlobal(
+			'ResizeObserver',
+			class {
+				observe() {}
+				unobserve() {}
+				disconnect() {}
+			}
+		);
+		vi.spyOn(Element.prototype, 'clientWidth', 'get').mockImplementation(function (this: Element) {
+			return this.classList.contains('grid') ? width : 0;
+		});
+		draw();
+		/* The band the pictures leave for the bar: none where it is not drawn. A bar going away
+		   stays in jsdom, which runs no outro, so the band is what is read. */
+		return wallOf().style.getPropertyValue('--band') !== '0px';
+	}
+
+	afterEach(() => vi.unstubAllGlobals());
+
+	/* All and a phone's mark lead the bar now, where the cell numbers once took 112 px. */
+	it('draws the bar from 536 px, which the cell numbers once kept under 582', () => {
+		expect(drawAt(560), 'the bar still kept room for the cell numbers').toBe(true);
+	});
+
+	it('draws it at exactly the least width', () => {
+		expect(drawAt(536)).toBe(true);
+	});
+
+	it('leaves it out a pixel under', () => {
+		expect(drawAt(535)).toBe(false);
+	});
+});
+
 describe('a file deleted elsewhere', () => {
 	afterEach(() => unmount(running));
 

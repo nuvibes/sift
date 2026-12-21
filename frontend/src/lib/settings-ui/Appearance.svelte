@@ -201,12 +201,6 @@
 				onchange={(next: unknown) => void declarations.save(RATING_SCALE_KEY, String(next))}
 			/>
 		{/if}
-
-		<!-- What the choice looks like, in the thing being chosen. -->
-		<p class="note">
-			Sift stores every rating out of 10, so switching loses nothing. Three out of five is six out
-			of 10, and switching back shows three again.
-		</p>
 	</section>
 
 	<!-- Every time Sift shows carries its seconds; this chooses the clock they are written on. -->

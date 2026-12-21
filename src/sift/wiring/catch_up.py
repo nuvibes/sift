@@ -142,6 +142,8 @@ async def catch_up(
     # Photo Sets a stop left part way filled, handed back to their task.
     if filling is not None:
         await filling.resume(queue)
+    # And a Photo Set's delete a stop cut short, finished as it was asked.
+    await photo_sets.deleting.resume(sets, queue)
     if meaning is not None:
         await _sets_owed(queue, meaning)
     await _what_a_stop_left(fetches, data_dir)

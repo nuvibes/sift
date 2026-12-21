@@ -1,9 +1,9 @@
 <script module lang="ts">
-	/* The least room the bar is worth drawing in, as the sum of its parts (two-column picker). */
+	/* The least room the bar is worth drawing in, as the sum of its parts. */
 
 	const LEAST_FOR_THE_CONTROLS = 400;
-	/** Measured. */
-	const LEADING_EDGE = 112;
+	/** All (44), and the mark of a phone driving the wall (18) a `--space-1` after it. */
+	const LEADING_EDGE = 44 + 4 + 18;
 	const THE_BAR_ITSELF = 24 + 12 + 2;
 	/** `--space-8`, doubled. */
 	const CLEAR_OF_THE_EDGES = 32;

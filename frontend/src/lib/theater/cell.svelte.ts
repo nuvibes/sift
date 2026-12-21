@@ -197,7 +197,7 @@ export class Cell {
 	#startedOn: string | null = null;
 
 	/* Files handed over in order (`Wall.playList`), played instead of the filter until one is set. */
-	#list: string[] | null = null;
+	#list = $state.raw<string[] | null>(null);
 
 	/** Whether this cell plays files handed to it rather than its filter. */
 	get listed(): boolean {
@@ -209,6 +209,21 @@ export class Cell {
 		this.#pending = null;
 		this.#list = [...ids];
 		this.orderBy(null);
+		await this.restart();
+	}
+
+	/** The handed files from the one after the file on screen, so a copy shows the next one. */
+	get listAfter(): string[] | null {
+		const list = this.#list;
+		if (list === null) return null;
+		const at = this.playing === null ? -1 : list.indexOf(this.playing.id);
+		return [...list.slice(at + 1), ...list.slice(0, at + 1)];
+	}
+
+	/** Another cell's settings and handed files, from the first of `ids`. */
+	async takeOverList(saved: SavedCell, ids: readonly string[]): Promise<void> {
+		this.#take(saved);
+		this.#list = [...ids];
 		await this.restart();
 	}
 

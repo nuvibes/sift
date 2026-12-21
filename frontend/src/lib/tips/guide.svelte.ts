@@ -70,10 +70,11 @@ class Guide {
 		this.#running = null;
 	}
 
-	/** Started again from Get to know Sift: unmarked, then walked where it starts. */
+	/** Started again from Get to know Sift: unmarked, its screen brought up, walked where it starts. */
 	again(id: TourId): void {
 		markSeen(id, '');
 		this.#running = null;
+		tourOf(id).opens?.();
 	}
 }
 

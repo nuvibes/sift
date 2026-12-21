@@ -10,6 +10,11 @@ vi.mock('$lib/player/playback', async () => {
 });
 
 const copied = vi.hoisted(() => vi.fn(async () => true));
+const kept = vi.hoisted(() => ({ last: vi.fn(async () => {}), shot: vi.fn(async () => {}) }));
+vi.mock('$lib/player/snapshot', async () => {
+	const real = await vi.importActual<typeof import('$lib/player/snapshot')>('$lib/player/snapshot');
+	return { ...real, keepTheLast: kept.last, takeShot: kept.shot };
+});
 vi.mock('$lib/shell/clipboard', () => ({ copyText: copied }));
 
 vi.mock('$lib/api/client', () => ({
@@ -20,6 +25,7 @@ import CellView from './CellView.svelte';
 import CellChoice from './CellChoice.svelte';
 import { Wall, showing } from '$lib/theater/wall.svelte';
 import type { Playable } from '$lib/theater/cell.svelte';
+import type { PlaybackPlan } from '$lib/player/playback';
 import { toasts } from '$lib/shell/toasts.svelte';
 
 const PLAN = {
@@ -83,7 +89,19 @@ function row(label: string): HTMLElement {
 	return found;
 }
 
-async function openMenu(): Promise<{
+/* A flyout row opened the way a pointer opens it (see `ContextMenuItem`'s own test). */
+function flyOut(label: string): void {
+	/* Its text ends on the flyout's arrow, so it is found by its label alone. */
+	const opener = rows().find(
+		(one) => one.querySelector('.said > span')?.textContent?.trim() === label
+	)!;
+	opener.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
+	opener.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, button: 0 }));
+	opener.click();
+	flushSync();
+}
+
+async function openMenu(plan: PlaybackPlan = PLAN): Promise<{
 	wall: Wall;
 	picked: ReturnType<typeof vi.fn>;
 	filled: ReturnType<typeof vi.fn>;
@@ -91,7 +109,7 @@ async function openMenu(): Promise<{
 	const wall = new Wall();
 	const cell = wall.all[0];
 	cell.playing = playable('a');
-	cell.plan = PLAN;
+	cell.plan = plan;
 	cell.state = 'ready';
 	const picked = vi.fn();
 	const filled = vi.fn();
@@ -141,6 +159,74 @@ describe("a cell's menu", () => {
 		expect(named.slice(0, 3)).toEqual(['Randomize', 'Hear only this', 'Full screen']);
 		const first = rows()[2].closest('.menu-group');
 		expect(first?.contains(rows()[3]), 'no line after the first three').toBe(false);
+	});
+
+	const SIZES = [
+		{
+			url: '/a/full',
+			label: 'Original',
+			detail: null,
+			height: 1080,
+			auto: false,
+			smooth: true,
+			route: 'direct'
+		},
+		{
+			url: '/a/small',
+			label: '720p',
+			detail: 'smaller',
+			height: 720,
+			auto: false,
+			smooth: true,
+			route: 'direct'
+		}
+	];
+
+	it('offers Clip, Screenshot and Quality straight after the three', async () => {
+		await openMenu({ ...PLAN, qualities: SIZES });
+		const named = rows().map((one) => one.querySelector('.said > span')?.textContent?.trim() ?? '');
+		expect(named.slice(3, 6)).toEqual(['Clip', 'Screenshot', 'Quality']);
+	});
+
+	it('takes a screenshot of the cell as the drawer does', async () => {
+		await openMenu();
+		row('Screenshot').click();
+		expect(kept.shot).toHaveBeenCalledWith('frame', expect.objectContaining({ of: 'a' }));
+	});
+
+	it('clips the last seconds from where the cell is playing, as the drawer does', async () => {
+		const { wall } = await openMenu();
+		wall.all[0].position = 12;
+		flyOut('Clip');
+		await vi.waitFor(() => row('Last 10 seconds'));
+		row('Last 10 seconds').click();
+		expect(kept.last).toHaveBeenCalledWith('a', 12, 10);
+	});
+
+	it('changes the size through the act the drawer calls, which the cell view installs', async () => {
+		const { wall } = await openMenu({ ...PLAN, qualities: SIZES });
+		const cell = wall.all[0];
+		expect(cell.changeQuality, 'nothing installed the size change: Quality did nothing').not.toBe(
+			null
+		);
+		flyOut('Quality');
+		/* One size of several, so a radio row. */
+		const smaller = () =>
+			[...document.querySelectorAll<HTMLElement>('[role="menuitemradio"]')].find((one) =>
+				one.textContent?.includes('720p (smaller)')
+			);
+		await vi.waitFor(() => expect(smaller()).toBeTruthy());
+		smaller()!.click();
+		expect(cell.quality).toEqual(SIZES[1]);
+		expect(document.querySelector('video')?.getAttribute('src') ?? '').toContain('/a/small');
+	});
+
+	it('leaves Clip and Quality out for a file with one size that is not a video', async () => {
+		const { wall } = await openMenu();
+		expect(wall.all[0].playing?.media_type).toBe('video');
+		const named = rows().map((one) => one.querySelector('.said > span')?.textContent?.trim() ?? '');
+		expect(named).not.toContain('Quality');
+		expect(named).toContain('Clip');
 	});
 
 	it('draws another file at random on Randomize', async () => {

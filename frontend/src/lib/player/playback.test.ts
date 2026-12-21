@@ -433,9 +433,38 @@ describe('changing quality', () => {
 			auto: false,
 			smooth: true,
 			detail: null,
+			route: 'transcode',
 			...overrides
 		};
 	}
+
+	it('attaches a converted size as a stream when the file was playing as it is', () => {
+		const element = video();
+		const asItIs = plan({ route: 'direct', url: '/api/assets/a/stream' });
+		const first = attach(element, asItIs);
+
+		changeQuality(element, first, asItIs, rung());
+
+		expect(loadSource).toHaveBeenLastCalledWith(rung().url);
+		expect(element.getAttribute('src')).toBeNull();
+	});
+
+	it('goes back to the file as it is from a converted size', () => {
+		const element = video();
+		const converted = plan({ route: 'transcode' });
+		const first = attach(element, converted);
+		loadSource.mockClear();
+
+		changeQuality(
+			element,
+			first,
+			converted,
+			rung({ route: 'direct', url: '/api/assets/a/stream', height: null })
+		);
+
+		expect(loadSource).not.toHaveBeenCalled();
+		expect(element.getAttribute('src')).toBe('/api/assets/a/stream');
+	});
 
 	it('tears the old player down before starting the new one', () => {
 		/*

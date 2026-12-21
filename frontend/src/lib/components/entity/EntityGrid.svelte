@@ -201,7 +201,7 @@ to the frame's footer, absent when the screen pages nothing. -->
 	}
 
 	/* Three columns on a phone by default: two make a card taller than half the screen. */
-	@media (max-width: 640px) {
+	@media (max-width: 767px) {
 		.wall {
 			--card-floor: 104px;
 			gap: var(--space-3);

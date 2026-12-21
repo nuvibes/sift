@@ -10,7 +10,7 @@ from __future__ import annotations
 from sift.kernel.db import Connection, register_schema_initializer
 
 UNDO_COMPONENT = "photo_set_undo"
-UNDO_VERSION = 2
+UNDO_VERSION = 3
 
 #: Where each file taken out of a set stood, so Undo puts it back in its place.
 _CREATE_PLACES = """
@@ -55,6 +55,19 @@ CREATE TABLE IF NOT EXISTS photo_set_chosen (
 )
 """
 
+#: A set being deleted, kept from the first write until the last, so a stop part way is finished
+#: at the next start with the line its delete owes: who asked, and whether it writes one.
+_CREATE_DELETING = """
+CREATE TABLE IF NOT EXISTS photo_set_deleting (
+  photo_set_id TEXT PRIMARY KEY REFERENCES photo_sets(id) ON DELETE CASCADE,
+  actor_kind   TEXT NOT NULL,
+  actor_id     TEXT,
+  recorded     INTEGER NOT NULL,
+  under_floor  INTEGER,
+  started_at   INTEGER NOT NULL
+)
+"""
+
 #: The sets still filling, which a start hands back to the task.
 _FILLING_INDEX = (
     "CREATE INDEX IF NOT EXISTS ix_photo_set_filling_left"
@@ -70,6 +83,8 @@ async def initialize_photo_set_undo(connection: Connection, on_disk: int) -> Non
         await connection.execute(_CREATE_FILLING)
         await connection.execute(_CREATE_CHOSEN)
         await connection.execute(_FILLING_INDEX)
+    if on_disk < 3:
+        await connection.execute(_CREATE_DELETING)
 
 
 register_schema_initializer(

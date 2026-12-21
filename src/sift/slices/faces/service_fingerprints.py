@@ -30,8 +30,7 @@ from sift.kernel.access import (
     remove_alias_on,
     remove_person_on,
 )
-from sift.kernel.audience import EVERY_ADMIN
-from sift.kernel.changes import About, announce
+from sift.kernel.changes import About, announce, who_may_see_this_thing
 from sift.kernel.db import Connection, Row
 from sift.kernel.log import get_logger
 from sift.kernel.vocabulary import VIA_FACIAL_FINGERPRINTS, Subject
@@ -400,7 +399,8 @@ class FingerprintsMixin(ReferencesMixin, MatchingMixin):
                 filed = await self._store.reconcile_people_on(
                     connection, [str(one["file"]) for one in named]
                 )
-                announce(EVERY_ADMIN, About.LIBRARY)
+                shown = await who_may_see_this_thing(connection, "person", person_id)
+                announce(shown, About.LIBRARY)
                 await self._record_fingerprints_on(
                     connection,
                     entry,
@@ -568,11 +568,9 @@ class FingerprintsMixin(ReferencesMixin, MatchingMixin):
         async with self._store.database.write() as connection:
             for alias in aliases:
                 await remove_alias_on(connection, person_id=person_id, alias=alias)
+            announce(await who_may_see_this_thing(connection, "person", person_id), About.LIBRARY)
             if payload.get("act") == MADE and await person_is_bare_on(connection, person_id):
-                announce(EVERY_ADMIN, About.LIBRARY)
                 removed = await remove_person_on(connection, person_id)
-            else:
-                announce(EVERY_ADMIN, About.LIBRARY)
         if removed and await self.enabled():
             await self.release_deleted()
         log.info("faces.fingerprints.undone", removed=removed, references=len(references))

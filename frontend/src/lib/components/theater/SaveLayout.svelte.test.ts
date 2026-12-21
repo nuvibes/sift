@@ -18,7 +18,7 @@ vi.mock('$lib/api/client', async (importOriginal) => ({
 	api: { get: mocks.get, post: mocks.post, patch: mocks.patch, del: vi.fn() }
 }));
 
-import SaveLayout from './SaveLayout.svelte';
+import SaveLayout, { HANDED_NOT_KEPT } from './SaveLayout.svelte';
 import { presets, type Preset } from '$lib/theater/presets.svelte';
 import { showing } from '$lib/theater/wall.svelte';
 
@@ -75,6 +75,21 @@ it('shows what the wall on screen keeps, and what it does not', () => {
 	expect(sheet.querySelectorAll('.behaviour')).toHaveLength(3);
 	expect(sheet.querySelector('.behaviour')?.textContent).toContain('Video and GIF');
 	expect(sheet.textContent).toContain("It doesn't keep the file each cell is playing");
+});
+
+it('says the files handed to a cell are not kept, only while a cell plays some', () => {
+	const wall = draw();
+	presets.ask();
+	flushSync();
+	expect(document.querySelector('.sheet')?.textContent).not.toContain(HANDED_NOT_KEPT);
+	presets.asking = null;
+	flushSync();
+
+	void wall.all[0].playList(['handed-one']);
+	presets.ask();
+	flushSync();
+
+	expect(document.querySelector('.sheet')?.textContent).toContain(HANDED_NOT_KEPT);
 });
 
 it('says Everything once for a cell drawing everything of every kind', () => {

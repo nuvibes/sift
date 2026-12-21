@@ -24,9 +24,10 @@ from sift.kernel.access.repository.asset_facets import FACETS_RENAMED as FACETS_
 from sift.kernel.access.repository.asset_facets import concealed_value as concealed_value
 from sift.kernel.access.repository.asset_orders import _ORDER_TAILS as _ORDER_TAILS
 from sift.kernel.access.repository.asset_orders import (
-    _SEEK_AFTER,
     _SEEK_CLOSE,
     _SEEK_OPEN,
+    THEIR_DRIVES,
+    THEIR_WALKS,
     order_tail,
     outer_order,
 )
@@ -410,6 +411,23 @@ _DRIVES["edits:edited"] = (
     ),
 )
 
+# A viewer's own kept keys in an order's index, each file and its verdict read after its key: the
+# walk of anybody but an admin, which passes no file they are not shown.
+_DRIVES.update(
+    {
+        drive: (
+            "\n  FROM viewer_order_keys k INDEXED BY " + index,
+            _JOINS.replace(
+                _VERDICT_JOIN,
+                "\n  CROSS JOIN assets a ON a.id = k.asset_id AND k.user_id = :viewer"
+                + keyed
+                + "\n  CROSS JOIN viewer_assets v ON v.asset_id = a.id AND v.user_id = :viewer",
+            ),
+        )
+        for drive, (index, keyed) in THEIR_DRIVES.items()
+    }
+)
+
 
 def drive_for(permitted: int, library: int) -> str:
     """Which side a page should walk first, from how much of the library the user may see.
@@ -676,7 +694,7 @@ _MERGED_ORDERS = {
 
 def _sorts_ids_first(sort: str, *, arranged: bool) -> bool:
     """Whether a page sorts every row, so it sorts their ids and reads its own rows after."""
-    return arranged or sort not in _INDEX_ORDERED
+    return arranged or sort not in _INDEX_ORDERED | THEIR_WALKS
 
 
 @ranked_by_its_list
@@ -709,7 +727,7 @@ def assets_query(
         # Named, not left to the planner: the likelihood that keeps the verdict unfiltered also
         # makes a sort of every kept file look cheap.
         from_at = from_at if index is None else from_at + " INDEXED BY " + index
-    narrowing = where + _SEEK_OPEN + _SEEK_AFTER[sort] + _SEEK_CLOSE if continued else where
+    narrowing = where + _SEEK_OPEN + seek_sides(sort)[0] + _SEEK_CLOSE if continued else where
     ordered = _ordered_by(sort, arranged=arranged)
     tail = _WHERE_AT + _WHERE_OPEN + narrowing + _CONDITIONS + ordered + _PAGE_TAIL
     if counted or not (narrowed or _sorts_ids_first(sort, arranged=arranged)):

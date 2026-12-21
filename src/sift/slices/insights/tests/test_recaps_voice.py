@@ -100,6 +100,12 @@ def test_lengths_counts_and_hours_are_said_as_people_say_them() -> None:
         "2 hours",
         "3 hours",
     ]
+    # Under a minute is said as the card's figure says it, never rounded up to one.
+    assert [spoken(ms) for ms in (59_999, MINUTE, 89_999)] == [
+        "under a minute",
+        "1 minute",
+        "1 minute",
+    ]
     films = recaps_voice.films
     assert [films(ms) for ms in (10 * MINUTE, 40 * MINUTE, 70 * MINUTE, 2 * HOUR)] == [
         None,

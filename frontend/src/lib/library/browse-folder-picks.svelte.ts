@@ -11,7 +11,7 @@ import { vault } from '$lib/shell/vault.svelte';
 import { setHidden } from './hiding';
 import { pickedFolderVerbs } from './folder-verbs';
 import { swapVerb } from './browse-folder-verbs';
-import { createSetVerb, createSetsFrom } from './folder-photo-sets';
+import { createSetVerb, createSetsFrom, type Zip } from './folder-photo-sets';
 import { swapMode } from '$lib/swap/mode.svelte';
 import {
 	actsOn,
@@ -27,6 +27,8 @@ import type { Folder } from './tree';
 interface Around {
 	/** Every folder this screen knows, by id. */
 	folder: (id: string) => Folder | undefined;
+	/** A ZIP file drawn among them, by the key it is picked by (`zipKey`). */
+	zip: (id: string) => Zip | undefined;
 	/** The folders drawn, in their order: what a run and a menu's targets resolve against. */
 	drawn: () => string[];
 	share: (folders: Folder[]) => void;
@@ -58,19 +60,22 @@ export class BrowseFolderPicks {
 		return actsOn(this.selection, id, this.#around.drawn());
 	}
 
-	/** The rows for several picked folders. */
+	/** The rows for several picked folders, or only the one a ZIP file shares with a folder where
+	 *  one is among them. */
 	verbs(ids: string[]): Verb[] {
+		const zips = ids.flatMap((id) => this.#around.zip(id) ?? []);
+		if (zips.length > 0) {
+			if (!session.isAdmin) return [];
+			const folders = ids.filter((id) => this.#around.zip(id) === undefined);
+			return [createSetVerb(() => this.#settled(createSetsFrom(folders, () => undefined, zips)))];
+		}
 		const every = (has: (folder: Folder) => boolean) =>
 			ids.length > 0 &&
 			ids.every((id) => {
 				const folder = this.#around.folder(id);
 				return folder !== undefined && has(folder);
 			});
-		const settled = (pressed: Promise<unknown>) =>
-			void pressed.then(() => {
-				this.selection.clear();
-				return this.#around.reload();
-			});
+		const settled = (pressed: Promise<unknown>) => this.#settled(pressed);
 		const rows = pickedFolderVerbs({
 			isAdmin: session.isAdmin,
 			ids,
@@ -90,6 +95,14 @@ export class BrowseFolderPicks {
 		const inSwap = ids.every((id) => swapMode.has('folder', id));
 		const create = createSetVerb(() => settled(createSetsFrom(ids, () => undefined)));
 		return [create, ...rows, swapVerb(inSwap, () => this.swap(ids))];
+	}
+
+	/* After a press over the picks: they are let go and the folders read again. */
+	#settled(pressed: Promise<unknown>): void {
+		void pressed.then(() => {
+			this.selection.clear();
+			return this.#around.reload();
+		});
 	}
 
 	/** Offer the folders in a swap, opening swap mode, or take them all back out of it. */

@@ -4,10 +4,12 @@ seek that continues a page after a row."""
 
 from __future__ import annotations
 
+import re
 from typing import TYPE_CHECKING
 
 import numpy as np
 
+from sift.kernel.access import viewer_orders
 from sift.kernel.when import day_start, today
 
 if TYPE_CHECKING:
@@ -175,7 +177,7 @@ _OUTER_ORDERS = {"edited_drive": "edited"}
 
 def outer_order(sort: str) -> str:
     """The order the second read of an ids-first page sorts its rows by (`_OUTER_ORDERS`)."""
-    return _OUTER_ORDERS.get(sort, sort)
+    return _OUTER_ORDERS.get(sort) or _THEIR_OUTER.get(sort, sort)
 
 
 #: How many shuffles there are; the route bounds a seed by it and the client mints below it.
@@ -327,9 +329,12 @@ _REST_SEEKS: dict[str, tuple[str, str]] = {
 
 
 def seek_sides(sort: str) -> tuple[str, str]:
-    """The rows after and before one row under `sort`, a seekable sort or a rest order."""
+    """The rows after and before one row under `sort`: a seekable sort, a rest order, or either
+    as a viewer's own keys hold it (`THEIR_ORDERS`)."""
     if sort in _REST_SEEKS:
         return _REST_SEEKS[sort]
+    if sort in _THEIR_SEEKS:
+        return _THEIR_SEEKS[sort]
     return _SEEK_AFTER[sort], _SEEK_BEFORE[sort]
 
 
@@ -398,6 +403,87 @@ def seek_anchor(sort: str) -> str:
     return _SEEK_ANCHORS[sort]
 
 
+# --- the same orders off a viewer's own kept keys (`viewer_orders`) ------------------------------
+
+#: A file's keys as its viewer's own row `k` holds them, by the text a library order reads. The
+#: verdict's own key stands for the id where the verdict is what is walked.
+_KEPT_KEYS = (
+    ("COALESCE(a.filename_sort, a.original_filename)", "k.name"),
+    ("a.added_at", "k.added_at"),
+    ("a.duration_ms", "k.duration_ms"),
+    ("a.size_bytes", "k.size_bytes"),
+    ("e.edited_at", "k.edited_at"),
+    ("a.id", "k.asset_id"),
+)
+_VERDICT_KEYS = (("a.id", "v.asset_id"),)
+
+
+def _kept(text: str, keys: tuple[tuple[str, str], ...] = _KEPT_KEYS) -> str:
+    """An order's text reading the viewer's own row in place of the file's."""
+    for library, theirs in keys:
+        text = text.replace(library, theirs)
+    if re.search(r"\b[ae]\.", text):  # pragma: no cover (an order added with a key not kept)
+        raise RuntimeError("an order reads a key no viewer's row keeps")
+    return text
+
+
+#: The kept key each indexed order leads with (`viewer_orders.INDEXES`).
+_LEADS = {
+    "newest": "added_at",
+    "oldest": "added_at",
+    "name_az": "name",
+    "name_za": "name",
+    "longest": "duration_ms",
+    "shortest": "duration_ms",
+    "largest": "size_bytes",
+    "smallest": "size_bytes",
+}
+
+if set(_LEADS) != set(ORDER_INDEXES):  # pragma: no cover (an edit to one table)
+    raise RuntimeError("an order an index walks has no kept key")
+
+#: The verdict walked in its own key's order: the drive `assets._DRIVES` already holds.
+_BY_VERDICT = "verdict"
+
+#: The orders anybody but an admin walks off their own rows, so a page or a place passes no file
+#: they are not shown: by sort, the drive (`assets._DRIVES`) and the order it is read in.
+THEIR_ORDERS: dict[str, tuple[str, str]] = (
+    {sort: ("theirs:" + sort, sort + "_theirs") for sort in ORDER_INDEXES}
+    | {rest: (_BY_VERDICT, rest + "_theirs") for rest in _REST_SEEKS}
+    | {"edited": ("theirs:edited", "edited_theirs")}
+)
+
+#: Each drive's index and what it adds to the viewer's seek: the Edited order's index is sparse.
+THEIR_DRIVES: dict[str, tuple[str, str]] = {
+    "theirs:" + sort: (viewer_orders.INDEXES[lead], "") for sort, lead in _LEADS.items()
+} | {"theirs:edited": (viewer_orders.INDEXES["edited_at"], " AND k.edited_at IS NOT NULL")}
+
+_THEIR_TAILS: dict[str, str] = (
+    {sort + "_theirs": _kept(_ORDER_TAILS[sort]) for sort in ORDER_INDEXES}
+    | {rest + "_theirs": _kept(_REST_TAILS[rest], _VERDICT_KEYS) for rest in _REST_SEEKS}
+    | {"edited_theirs": _kept(_REST_TAILS["edited_drive"])}
+)
+
+_THEIR_SEEKS: dict[str, tuple[str, str]] = {
+    sort + "_theirs": (_kept(_SEEK_AFTER[sort]), _kept(_SEEK_BEFORE[sort]))
+    for sort in ORDER_INDEXES
+} | {
+    rest + "_theirs": (_kept(after, _VERDICT_KEYS), _kept(before, _VERDICT_KEYS))
+    for rest, (after, before) in _REST_SEEKS.items()
+}
+
+_THEIR_OUTER = {order: sort for sort, (_, order) in THEIR_ORDERS.items()}
+
+#: Each walked off an index of the viewer's own rows, so a page of it stops at its last row.
+THEIR_WALKS: frozenset[str] = frozenset(_THEIR_TAILS)
+
+
+def their_order(sort: str, *, admin: bool) -> tuple[str, str] | None:
+    """The drive and order a walk under `sort` reads for anybody but an admin, or None: an admin,
+    or an order no kept key holds."""
+    return None if admin else THEIR_ORDERS.get(sort)
+
+
 #: What a request gets when it names no sort or one not offered; the added_at index serves it.
 DEFAULT_SORT = "newest"
 
@@ -414,7 +500,8 @@ SORT_KEYS: frozenset[str] = frozenset(_ORDER_TAILS)
 def order_tail(sort: str) -> str:
     """The ORDER BY tail of a sort, or of a rest order (`_REST_TAILS`); an unknown key is the
     default."""
-    return _ORDER_TAILS.get(sort) or _REST_TAILS.get(sort) or _ORDER_TAILS[DEFAULT_SORT]
+    known = _ORDER_TAILS.get(sort) or _REST_TAILS.get(sort) or _THEIR_TAILS.get(sort)
+    return known or _ORDER_TAILS[DEFAULT_SORT]
 
 
 def ordering_for(sort: str | None, asset_filter: AssetFilter, *, by_meaning: bool = False) -> str:

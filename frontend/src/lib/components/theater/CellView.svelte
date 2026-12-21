@@ -11,7 +11,13 @@
 	import { noticeLabel, noticeWords } from '$lib/player/facts';
 	import { seekTo } from '$lib/player/seek';
 	import StatsPanel from '$lib/components/player/StatsPanel.svelte';
-	import { attach, type Attachment, type PlaybackPlan } from '$lib/player/playback';
+	import {
+		attach,
+		changeQuality,
+		type Attachment,
+		type PlaybackPlan,
+		type Quality
+	} from '$lib/player/playback';
 	import { canDriveAnimations, driveAnimation, type Animation } from '$lib/player/animation';
 	import { restFor } from '$lib/player/dwell.svelte';
 	import { letGo, releaseVideo } from '$lib/player/let-go';
@@ -212,7 +218,8 @@
 	/* Hand the element the plan and start it unless the wall is held, for a new file or a stalled
 	   one asked again. `attach` retries the recoverable errors and reports a fatal one. */
 	function connect(element: HTMLVideoElement, plan: PlaybackPlan): void {
-		attachment = attach(element, plan, brokeDown);
+		const sized = cell.quality === null ? plan : { ...plan, url: cell.quality.url };
+		attachment = attach(element, sized, brokeDown);
 		settle(element, { muted: muted(), volume: cell.volume / 100, rate: cell.rate });
 		if (!wall.paused) start(element);
 	}
@@ -557,12 +564,23 @@
 		cell.seek = seek;
 		cell.replay = replay;
 		cell.shot = pictured;
+		cell.changeQuality = resize;
 		return () => {
 			if (cell.seek === seek) cell.seek = null;
 			if (cell.replay === replay) cell.replay = null;
 			if (cell.shot === pictured) cell.shot = null;
+			if (cell.changeQuality === resize) cell.changeQuality = null;
 		};
 	});
+
+	/* Another size of the file on screen, from where it is, as the player swaps one. */
+	function resize(quality: Quality): void {
+		const element = video;
+		const plan = cell.plan;
+		if (!element || plan === null || attachment === null) return;
+		cell.quality = quality;
+		attachment = changeQuality(element, attachment, plan, quality, brokeDown);
+	}
 
 	/* What a screenshot is taken from: the video or the picture showing, and the cell's box. */
 	function pictured(): CellPicture {
@@ -752,7 +770,7 @@
 		align-self: center;
 		justify-self: center;
 		--stage-height: 100%;
-		/* Square corners: on a wall the feeds meet, and a rounded corner between two is a notch. */
+		/* Square unless the wall rounds its feeds. */
 		--stage-radius: 0;
 		/* A cell arriving says the wall changed shape (`rise`). */
 		animation: rise var(--dur-base) var(--ease);

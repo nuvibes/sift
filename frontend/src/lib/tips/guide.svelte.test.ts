@@ -8,6 +8,7 @@ vi.mock('$lib/shell/interface-state.svelte', () => ({
 
 const { guide } = await import('./guide.svelte');
 const { tourOf } = await import('./tours');
+const mode = await import('$lib/swap/mode.svelte');
 
 function anchors(...names: string[]) {
 	for (const name of names) {
@@ -76,9 +77,30 @@ describe('a tour', () => {
 	});
 
 	it('is never offered while it is switched off', async () => {
-		anchors('swap-mode', 'swap-start');
-		expect(tourOf('tour.first_swap').on).toBe(false);
+		anchors('swap-tunnel', 'swap-start');
+		const tour = tourOf('tour.first_swap') as { on: boolean };
+		tour.on = false;
+		try {
+			await guide.offer('tour.first_swap');
+			expect(guide.step).toBeNull();
+		} finally {
+			tour.on = true;
+		}
+	});
+
+	it('walks the first swap over its tunnel and Start', async () => {
+		anchors('swap-tunnel', 'swap-start');
 		await guide.offer('tour.first_swap');
-		expect(guide.step).toBeNull();
+		expect(guide.step?.at).toBe('swap-tunnel');
+		guide.next();
+		expect(guide.step?.at).toBe('swap-start');
+	});
+
+	it('brings swap mode up when the first swap is started again', () => {
+		const { swapMode } = mode;
+		swapMode.leave();
+		guide.again('tour.first_swap');
+		expect(swapMode.on, 'Start again left nothing on screen to walk').toBe(true);
+		swapMode.leave();
 	});
 });

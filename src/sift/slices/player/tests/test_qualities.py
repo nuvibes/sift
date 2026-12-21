@@ -174,3 +174,15 @@ def test_a_machine_with_an_encoder_keeps_up_where_one_without_does_not() -> None
     that could not manage the top of the ladder manages all of it."""
     fast = _menu(width=3840, height=2160, cpu_count=2, encoder_rate=1_000_000_000.0)
     assert all(entry.smooth for entry in fast[1:])
+
+
+def test_every_entry_says_how_its_address_is_attached() -> None:
+    """A file that plays as it is offers smaller sizes that are converted streams."""
+    menu = _menu(route=policy.Route.DIRECT)
+    assert [(entry.label, entry.route) for entry in menu][:2] == [
+        ("Original", "direct"),
+        (menu[1].label, "transcode"),
+    ]
+    assert {entry.route for entry in menu[1:]} == {"transcode"}
+    converted = _menu(route=policy.Route.TRANSCODE)
+    assert {entry.route for entry in converted} == {"transcode"}

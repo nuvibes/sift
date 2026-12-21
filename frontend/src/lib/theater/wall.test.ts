@@ -475,6 +475,38 @@ describe('what a wall waits for', () => {
 		expect(cell.playing?.id).toBe('c');
 	});
 
+	it('copies a handed cell onto the same files, from the one after the original', async () => {
+		library(['a', 'b', 'c', 'd'].map((id) => file(id)));
+		const wall = new Wall();
+		wall.reshape(LAYOUTS.find((one) => one.shape.slots.length === 1)!.shape);
+		await wall.open();
+		wall.playList(['a', 'b', 'c', 'd']);
+		await vi.waitFor(() => expect(wall.cells[0].playing?.id).toBe('a'));
+		await wall.cells[0].advance();
+
+		wall.duplicate(0);
+		const copy = wall.cells[1];
+		await vi.waitFor(() => expect(copy.playing?.id).toBe('c'));
+		expect(copy.listed, 'the copy dropped the handed files for its filter').toBe(true);
+		await copy.advance();
+		expect(copy.playing?.id).toBe('d');
+		await copy.advance();
+		expect(copy.playing?.id).toBe('a');
+	});
+
+	it('copies a cell handed one file onto that file', async () => {
+		library([file('a')]);
+		const wall = new Wall();
+		wall.reshape(LAYOUTS.find((one) => one.shape.slots.length === 1)!.shape);
+		await wall.open();
+		wall.playList(['a']);
+		await vi.waitFor(() => expect(wall.cells[0].playing?.id).toBe('a'));
+
+		wall.duplicate(0);
+
+		await vi.waitFor(() => expect(wall.cells[1].playing?.id).toBe('a'));
+	});
+
 	it('leaves a cell the list does not reach empty, for the person to choose', async () => {
 		library([file('a')]);
 		const wall = new Wall();

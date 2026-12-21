@@ -150,12 +150,17 @@
 			{both ? 'An exchange' : 'A swap'} goes through one of your tunnels, and there are none yet.
 		</p>
 		<div class="finish">
-			<Button size="small" onclick={() => openSettings('sites', 'sites.tunnels')}>
+			<Button
+				size="small"
+				data-tip="swap-tunnel"
+				onclick={() => openSettings('sites', 'sites.tunnels')}
+			>
 				Open Sites and Tunnels settings
 			</Button>
 		</div>
 	{/if}
-	<div class:gone={tunnels !== null && tunnels.length === 0}>
+	<!-- The first swap's tour points here, or at the press above while there is no tunnel. -->
+	<div class:gone={tunnels !== null && tunnels.length === 0} data-tip="swap-tunnel">
 		<SwapTunnelChooser
 			side="host"
 			bind:value={tunnelId}

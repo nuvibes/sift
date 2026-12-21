@@ -1,3 +1,9 @@
+<script module lang="ts">
+	/** A Saved Layout keeps filters, and files handed over from a selection are not one. */
+	export const HANDED_NOT_KEPT =
+		"It doesn't keep the files you selected, so those cells play what's shown above.";
+</script>
+
 <script lang="ts">
 	/*
 	 * Saving the wall on screen as a Saved Layout, or over one: the name, then everything loading it
@@ -13,6 +19,7 @@
 
 	const over = $derived(presets.asking?.over ?? null);
 	const wall = $derived(showing.wall?.preset ?? null);
+	const handed = $derived(showing.wall?.cells.some((cell) => cell.listed) ?? false);
 
 	let name = $state('');
 	let keeping = $state(false);
@@ -84,6 +91,9 @@
 			It doesn't keep the file each cell is playing or its position, the loop, Quality, speed, the
 			volume, or which cell has the sound.
 		</p>
+		{#if handed}
+			<p class="not-kept">{HANDED_NOT_KEPT}</p>
+		{/if}
 	</form>
 	{#snippet footer()}
 		<div class="decide">

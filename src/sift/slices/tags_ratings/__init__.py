@@ -20,7 +20,10 @@ register_setting(
     choice_labels=("Five stars", "Ten stars"),
     section="Appearance",
     label="Rating scale",
-    disclosure="There are no half stars, and ratings you already gave keep their meaning.",
+    disclosure=(
+        "There are no half stars. Sift stores every rating out of 10, so switching loses "
+        "nothing. Three out of five is six out of 10, and switching back shows three again."
+    ),
     help="Choose how many stars a rating shows.",
     # Not asked at first run: switching is free, so nothing is saved by settling it early.
 )

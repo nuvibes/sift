@@ -15,7 +15,7 @@ from sift.kernel.audience import EVERY_ADMIN, NOBODY, Audience
 from sift.kernel.changes import About, announce, telling, whoever_sees, whoever_sees_once_named
 from sift.kernel.cover_frame import CoverFrame
 from sift.kernel.covers import ChosenCover, chosen_from_row, cover_change
-from sift.kernel.db import Connection, IntegrityError
+from sift.kernel.db import Connection, IntegrityError, Row
 from sift.kernel.db_writer import (
     PRESS_FIRST_PAGE,
     PRESS_HOLD_TARGET_MS,
@@ -136,6 +136,18 @@ _SET_COVER = (
 )
 _DELETE = "DELETE FROM photo_sets WHERE id = ?"
 _STOP_FILLING = "DELETE FROM photo_set_filling WHERE photo_set_id = ?"
+#: Kept until the set goes, by cascade (`schema._CREATE_DELETING`); a delete taken up again keeps
+#: what was first asked.
+_KEEP_DELETING = (
+    "INSERT INTO photo_set_deleting"
+    " (photo_set_id, actor_kind, actor_id, recorded, under_floor, started_at)"
+    " SELECT id, ?, ?, ?, ?, ? FROM photo_sets WHERE id = ?"
+    " ON CONFLICT(photo_set_id) DO NOTHING"
+)
+_DELETING_LEFT = (
+    "SELECT photo_set_id, actor_kind, actor_id, recorded, under_floor FROM photo_set_deleting"
+    " ORDER BY started_at, photo_set_id"
+)
 _EMPTY_PAGE = (
     "DELETE FROM photo_set_items WHERE photo_set_id = ? AND asset_id IN"
     " (SELECT asset_id FROM photo_set_items WHERE photo_set_id = ? LIMIT ?)"
@@ -616,9 +628,13 @@ class PhotoSetService(OpinionsMixin):
         `recorded=False` where the caller's own receipt is the line, as an Undo's is."""
         # Read before the row goes: afterwards there is no name left anywhere to write down.
         was_called = await self._name_of(photo_set_id)
-        # First, so no page lands while the set empties.
+        # First, so no page lands while the set empties, and a stop part way is finished later.
         async with self._db.write() as connection:
             await connection.execute(_STOP_FILLING, (photo_set_id,))
+            await connection.execute(
+                _KEEP_DELETING,
+                (actor.kind, actor.id, int(recorded), under_floor, self._now(), photo_set_id),
+            )
         await self._empty(photo_set_id)
         async with telling(
             self._db, whoever_sees("photo_set", photo_set_id), About.LIBRARY
@@ -635,6 +651,10 @@ class PhotoSetService(OpinionsMixin):
                     ),
                 )
         await self._access.forget_object(ObjectType.PHOTO_SET, photo_set_id)
+
+    async def deleting_left(self) -> list[Row]:
+        """The deletes a stop cut short, oldest first, as each was asked (`deleting`)."""
+        return list(await self._db.fetch_all(_DELETING_LEFT, ()))
 
     async def _empty(self, photo_set_id: str) -> None:
         """The set's pictures let go a paced page per write, as its deletion would let them go."""

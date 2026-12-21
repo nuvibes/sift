@@ -21,7 +21,7 @@ from sift.kernel.access.constraints import (
     fts_contains,
     fts_match,
 )
-from sift.kernel.access.repository.asset_orders import walks_order
+from sift.kernel.access.repository.asset_orders import their_order, walks_order
 from sift.kernel.access.repository.asset_positions import (
     shuffled_query,
     shuffled_rows,
@@ -413,7 +413,9 @@ class FileReads(FileFacets, FilePositions):
         stats = await self._db.fetch_one(_VIEWER_STATS, (viewer.id,))
         asset_filter = listed_now(asset_filter, stats)
         where, outer, bound = _narrowed(viewer, asset_filter, words)
-        count_where, _, count_bound = _narrowed(viewer, asset_filter, words, whole=True)
+        # An admin's kind is listed off its index; anybody else's files are each asked theirs.
+        listed = viewer.is_admin
+        count_where, _, count_bound = _narrowed(viewer, asset_filter, words, whole=listed)
         kept = (
             _shown(stored[0], reveal=reveal, named=1, hidden_only=hidden_only)[0]
             if whole and stored and words is None
@@ -680,26 +682,11 @@ class FileReads(FileFacets, FilePositions):
         )
         if len(first) == limit:
             return first
-        if first:
-            ahead = offset + len(first)
-        else:
-            count_where, _, count_bound = _narrowed(
-                viewer, asset_filter, words, AllOf((*pins, Where(mark))), whole=True
+        ahead = offset + len(first)
+        if not first:
+            ahead = await self._keyed_ahead(
+                viewer, asked, asset_filter, words, mark, pins, reveal=reveal
             )
-            params = self._asked_params(
-                viewer,
-                asked,
-                reveal=reveal,
-                limit=1,
-                offset=0,
-                pinned_first=False,
-                bound=count_bound,
-            )
-            theirs = not viewer.is_admin and _asks_rows(asset_filter.where)
-            counted = await self._db.fetch_all(
-                assets_count_query(count_where, theirs=theirs), params
-            )
-            ahead = int(counted[0]["total_count"])
         where, outer, bound = _narrowed(
             viewer, asset_filter, words, AllOf((*pins, Not(Where(mark))))
         )
@@ -721,6 +708,35 @@ class FileReads(FileFacets, FilePositions):
         )
         return [*first, *then]
 
+    async def _keyed_ahead(
+        self,
+        viewer: Viewer,
+        asked: _Asked,
+        asset_filter: AssetFilter,
+        words: WordMatches | None,
+        mark: str,
+        pins: tuple[Node, ...],
+        *,
+        reveal: int,
+    ) -> int:
+        """How many keyed files a `_keyed_first` wall holds, for a page that starts past them."""
+        counted, _, bound = _narrowed(
+            viewer, asset_filter, words, AllOf((*pins, Where(mark))), whole=viewer.is_admin
+        )
+        theirs = not viewer.is_admin and _asks_rows(asset_filter.where)
+        counting = assets_count_query(counted, theirs=theirs)
+        kept = their_order(asked.sort, admin=viewer.is_admin)
+        if kept is not None and asked.sort in ORDER_DRIVES:
+            # Their own keyed files counted off their own keys, the key's condition left out.
+            less = _less(asset_filter, Where(mark))
+            counted, _, bound = _narrowed(viewer, less, words, AllOf(pins), walked=True)
+            counting = assets_count_query(counted, kept[0])
+        params = self._asked_params(
+            viewer, asked, reveal=reveal, limit=1, offset=0, pinned_first=False, bound=bound
+        )
+        rows = await self._db.fetch_all(counting, params)
+        return int(rows[0]["total_count"])
+
     async def _keyed_files(
         self,
         viewer: Viewer,
@@ -740,6 +756,8 @@ class FileReads(FileFacets, FilePositions):
         pins left out): off the table holding the key in its order where an index holds it, so the
         walk stops at the page; else the keyed files read first and sorted."""
         driven = ORDER_DRIVES.get(asked.sort)
+        if driven is not None:
+            driven = their_order(asked.sort, admin=viewer.is_admin) or driven
         if driven is None:
             where, outer, bound = _narrowed(
                 viewer, asset_filter, words, AllOf((*pins, Where(mark)))
@@ -806,7 +824,16 @@ class FileReads(FileFacets, FilePositions):
         filter `where` was written from (`_theirs_first`)."""
         if limit <= 0:
             return []
-        if not positions:
+        sorted_members = arranged or (narrowed and members)
+        kept = (
+            None
+            if sorted_members or drive != DRIVE_LIBRARY
+            else their_order(asked.sort, admin=viewer.is_admin)
+        )
+        if kept is not None and not positions:
+            # Anybody but an admin walks their own files in the order, never the library's.
+            drive, asked = kept[0], replace(asked, sort=kept[1])
+        elif not positions:
             where, drive = _theirs_first(viewer, asset_filter, where, bound, drive, members=members)
         params = self._asked_params(
             viewer,
@@ -832,6 +859,7 @@ class FileReads(FileFacets, FilePositions):
             narrowed=narrowed,
             members=members,
         )
+        # nosemgrep: sift-no-string-built-sql (the filter's own text and module constants)
         return await self._db.fetch_all(walk, params)
 
     async def count_visible(self, viewer: Viewer, asset_filter: AssetFilter) -> int:
@@ -841,7 +869,7 @@ class FileReads(FileFacets, FilePositions):
         stored, whole, asset_filter = await self._stored_terms(viewer, asset_filter, asked)
         stats = await self._db.fetch_one(_VIEWER_STATS, (viewer.id,))
         asset_filter = listed_now(asset_filter, stats)
-        where, bound = asset_filter.predicate(whole=True)
+        where, bound = asset_filter.predicate(whole=viewer.is_admin)
         total, _ = await self._page_total(
             viewer,
             stats,

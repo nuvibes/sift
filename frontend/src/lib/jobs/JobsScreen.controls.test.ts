@@ -224,6 +224,25 @@ function items(): HTMLElement[] {
 	return [...document.querySelectorAll<HTMLElement>('[role="menu"] [role="menuitem"]')];
 }
 
+describe("the Identify name's Hint", () => {
+	it('is on a press the keyboard reaches, and opens on its focus', async () => {
+		await open();
+		const press = [...host.querySelectorAll<HTMLButtonElement>('button')].find(
+			(one) => one.getAttribute('aria-label') === 'About Identify'
+		);
+		expect(press, 'nothing a keyboard can reach carries the Hint').toBeTruthy();
+		expect(press!.tabIndex, 'the press is not a tab stop').toBe(0);
+
+		press!.focus();
+
+		await vi.waitFor(() =>
+			expect(document.querySelector('[role="tooltip"]')?.textContent).toContain(
+				'Looks inside each file'
+			)
+		);
+	});
+});
+
 describe("a pass's presses on Activity", () => {
 	it('runs its task, pauses and resumes it, and pauses one sub-task', async () => {
 		await open();

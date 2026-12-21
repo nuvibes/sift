@@ -88,6 +88,14 @@ SELECT * FROM asset_locations
  ORDER BY first_seen_at, id
 """
 
+#: The pictures on disk inside each archive one folder holds, a seek on the folder index; an
+#: archive is filed under the folder that holds it (`FOLDER_OF_LOCATION`).
+_ARCHIVES_IN_FOLDER = """
+SELECT root_id, archive_rel_path, asset_id FROM asset_locations
+ WHERE folder_id = ? AND archive_rel_path IS NOT NULL AND status = 'present'
+ ORDER BY root_id, archive_rel_path, first_seen_at, id
+"""
+
 _DELETE_LOCATION = "DELETE FROM asset_locations WHERE id = ? RETURNING id"
 
 
@@ -280,6 +288,15 @@ class Places(LocalCopies):
             _ARCHIVE_MEMBERS, (root_id, *_under(archive_rel_path), archive_rel_path)
         )
         return [location_from_row(row) for row in rows]
+
+    async def archives_in(self, folder_id: str) -> dict[tuple[str, str], list[str]]:
+        """Each archive directly in this folder with a picture on disk, as `(root_id,
+        archive_rel_path)`, and those pictures in the order they were first recorded. Unscoped."""
+        found: dict[tuple[str, str], list[str]] = {}
+        for row in await self._db.fetch_all(_ARCHIVES_IN_FOLDER, (folder_id,)):
+            where = (str(row["root_id"]), str(row["archive_rel_path"]))
+            found.setdefault(where, []).append(str(row["asset_id"]))
+        return found
 
     async def remove_location(self, location_id: str) -> bool:
         """Forget one place an asset sits, touching no file and never the asset

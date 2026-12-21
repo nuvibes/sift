@@ -45,7 +45,8 @@
 	import type { IconName } from '$lib/design/icons';
 	import { reloadOnLibraryChange } from '$lib/library/changes.svelte';
 	import { askNames, nameNow } from '$lib/entity/names-now.svelte';
-	import { untrack } from 'svelte';
+	import { tick, untrack } from 'svelte';
+	import { guide } from '$lib/tips/guide.svelte';
 	import { swapMode, type SwapKind } from './mode.svelte';
 	import { keepExchangePicks } from './exchange';
 
@@ -143,6 +144,11 @@
 	let entered = $state(false);
 	$effect(() => {
 		if (swapMode.on) entered = true;
+	});
+
+	/* The first swap's tour, the first time the drawer opens, once its doors are drawn. */
+	$effect(() => {
+		if (swapMode.on) void tick().then(() => guide.offer('tour.first_swap'));
 	});
 
 	function joined(sessionId: string): void {

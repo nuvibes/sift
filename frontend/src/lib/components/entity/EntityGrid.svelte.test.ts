@@ -139,7 +139,7 @@ describe("the wall at a phone's width", () => {
 	it('floors a card at three to a phone, not two', () => {
 		draw({ drawn: 1 });
 		const wall = host.querySelector('.wall') as HTMLElement;
-		const media = '@media (max-width: 640px)';
+		const media = '@media (max-width: 767px)';
 		expect(gridSource, 'the wall has no phone rule').toContain(media);
 		applyStyles(gridSource.replaceAll(media, '@media screen'), wall);
 

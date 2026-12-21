@@ -21,6 +21,7 @@ import SwapDrawer from './SwapDrawer.svelte';
 import { FIRST_FEW } from '$lib/components/common/first-few';
 import { swapMode } from './mode.svelte';
 import { api } from '$lib/api/client';
+import { guide } from '$lib/tips/guide.svelte';
 
 let drawn: ReturnType<typeof mount> | null = null;
 
@@ -54,6 +55,18 @@ it('draws each entity as the Enrichment chip: its page, its picture, the hover c
 	expect(person?.closest('.hovered'), 'no hover card around the chip').not.toBeNull();
 	expect(person?.querySelector('img, .avatar, [class*="shot"]'), 'no picture').not.toBeNull();
 	expect(link('beach')?.getAttribute('href')).toBe('/tags/t1');
+});
+
+it('offers the first swap tour once the drawer opens on its tunnel and Start', async () => {
+	const offered = vi.spyOn(guide, 'offer').mockResolvedValue();
+	draw();
+	await vi.waitFor(() => expect(offered).toHaveBeenCalledWith('tour.first_swap'));
+	expect(
+		document.querySelector('[data-tip="swap-tunnel"]'),
+		'no tunnel to point at'
+	).not.toBeNull();
+	expect(document.querySelector('[data-tip="swap-start"]'), 'no Start to point at').not.toBeNull();
+	offered.mockRestore();
 });
 
 it('opens a file from its chip', () => {

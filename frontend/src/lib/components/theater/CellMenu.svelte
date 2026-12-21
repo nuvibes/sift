@@ -23,6 +23,14 @@
 	import { pressShuffle } from '$lib/theater/orders';
 	import { stage } from '$lib/components/shell/stage.svelte';
 	import { clipTheStretch } from '$lib/edit/edit.svelte';
+	import {
+		LAST_SECONDS,
+		SHOT_LABELS,
+		keepTheLast,
+		shotsOffered,
+		takeShot,
+		type Shot
+	} from '$lib/player/snapshot';
 
 	interface Props {
 		wall: Wall;
@@ -88,6 +96,18 @@
 		);
 	}
 
+	/* Clip, Screenshot and Quality: the drawer's own acts on this cell, offered while they apply. */
+	const clippable = $derived(playing?.media_type === 'video');
+	const pictured = $derived(playing !== null && cell.shot !== null);
+	const shots = shotsOffered();
+	const rungs = $derived(cell.plan?.qualities ?? []);
+	const watchingAt = $derived(cell.quality?.url ?? cell.plan?.url);
+
+	function shoot(shot: Shot): void {
+		const from = cell.shot?.();
+		if (from) void takeShot(shot, { ...from, of: cell.playing?.id ?? null });
+	}
+
 	function fill(): void {
 		wall.focus(index);
 		if (stage.filling) stage.toggle();
@@ -116,6 +136,47 @@
 		onselect={fill}
 	/>
 </ContextMenuGroup>
+
+{#if clippable || pictured || rungs.length > 1}
+	<ContextMenuGroup>
+		{#if clippable && playing}
+			{@const file = playing.id}
+			<ContextMenuItem label={ACTS.clip} icon="content_cut">
+				{#each LAST_SECONDS as seconds (seconds)}
+					<ContextMenuItem
+						label={`Last ${seconds} seconds`}
+						onselect={() => void keepTheLast(file, cell.position, seconds)}
+					/>
+				{/each}
+			</ContextMenuItem>
+		{/if}
+		{#if pictured && shots.length > 1}
+			<ContextMenuItem label={ACTS.screenshot} icon="screenshot_region">
+				{#each shots as shot (shot)}
+					<ContextMenuItem label={SHOT_LABELS[shot]} onselect={() => shoot(shot)} />
+				{/each}
+			</ContextMenuItem>
+		{:else if pictured}
+			<ContextMenuItem
+				label={ACTS.screenshot}
+				icon="screenshot_region"
+				onselect={() => shoot('frame')}
+			/>
+		{/if}
+		{#if rungs.length > 1}
+			<ContextMenuItem label={ACTS.quality} icon="video_settings">
+				{#each rungs as rung (rung.url)}
+					<ContextMenuItem
+						label={rung.detail ? `${rung.label} (${rung.detail})` : rung.label}
+						checked={watchingAt === rung.url}
+						oneOf
+						onselect={() => cell.changeQuality?.(rung)}
+					/>
+				{/each}
+			</ContextMenuItem>
+		{/if}
+	</ContextMenuGroup>
+{/if}
 
 <ContextMenuGroup>
 	<ContextMenuItem

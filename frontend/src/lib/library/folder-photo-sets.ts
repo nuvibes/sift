@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* Create a Photo Set of each chosen folder: one press, one set a folder, one toast that says what
- * was created and why any folder was left, and an Undo that takes back only what this press made. */
+/* Create a Photo Set of each chosen folder and ZIP file: one press, one set each, one toast that
+ * says what was created and why any was left, and an Undo that takes back only what this press made. */
 
 import { api, ApiError } from '$lib/api/client';
 import type { components } from '$lib/api/schema';
@@ -13,6 +13,8 @@ import { foldersSaid, namesOf } from './folders-picked';
 
 type Pressed = components['schemas']['SetsFromFolders'];
 type Left = components['schemas']['FolderLeft'];
+/** A ZIP file of pictures in a folder, by that folder and its name there. */
+export type Zip = components['schemas']['ZipInFolder'];
 
 /** The row, the same for one folder and for several: each becomes a set of its own. */
 export function createSetVerb(run: () => void): Verb {
@@ -47,15 +49,28 @@ export function leftSaid(left: readonly Left[]): string[] {
 	if (already.length === 1) out.push(`${named(already)} is already a Photo Set`);
 	if (already.length > 1) out.push(`${named(already)} are already Photo Sets`);
 	const empty = by('no_photos');
-	if (empty.length > 0) {
-		const has = empty.length === 1 ? 'has no photos of its own' : 'have no photos of their own';
-		out.push(`${named(empty)} ${has}`, 'A Photo Set holds the photos directly in a folder');
+	const emptyFolders = empty.filter((one) => !one.zip);
+	if (emptyFolders.length > 0) {
+		const has =
+			emptyFolders.length === 1 ? 'has no photos of its own' : 'have no photos of their own';
+		out.push(`${named(emptyFolders)} ${has}`, 'A Photo Set holds the photos directly in a folder');
+	}
+	const emptyZips = empty.filter((one) => one.zip);
+	if (emptyZips.length > 0) {
+		const has = emptyZips.length === 1 ? 'has no photos in it' : 'have no photos in them';
+		out.push(`${named(emptyZips)} ${has}`);
 	}
 	const gone = by('not_found');
-	if (gone.length > 0) {
-		const is = gone.length === 1 ? 'is' : 'are';
+	const goneFolders = gone.filter((one) => !one.zip).length;
+	const goneZips = gone.filter((one) => one.zip);
+	if (goneFolders > 0 || goneZips.length > 0) {
+		const whose = [
+			...(goneFolders > 0 ? [foldersSaid(goneFolders)] : []),
+			...(goneZips.length > 0 ? [named(goneZips)] : [])
+		];
+		const is = goneFolders + goneZips.length === 1 ? 'is' : 'are';
 		out.push(
-			`${foldersSaid(gone.length)} ${is} gone or out of reach`,
+			`${whose.join(' and ')} ${is} gone or out of reach`,
 			"Open the folder again to see what's there now"
 		);
 	}
@@ -104,11 +119,18 @@ async function undo(receipt: string, made: number, onundone: () => void): Promis
 	}
 }
 
-/** Press it: one set of each folder that can be one, said once. */
-export async function createSetsFrom(ids: readonly string[], onchanged: () => void): Promise<void> {
+/** Press it: one set of each folder and ZIP file that can be one, said once. */
+export async function createSetsFrom(
+	ids: readonly string[],
+	onchanged: () => void,
+	zips: readonly Zip[] = []
+): Promise<void> {
 	try {
 		const pressed = await api.post<Pressed>('/photo-sets/from-folders', {
-			body: { folder_ids: [...ids] }
+			body: {
+				folder_ids: [...ids],
+				zips: zips.map((one) => ({ folder_id: one.folder_id, name: one.name }))
+			}
 		});
 		tellCreated(pressed, onchanged);
 		if (pressed.created.length) onchanged();
@@ -116,4 +138,17 @@ export async function createSetsFrom(ids: readonly string[], onchanged: () => vo
 		const why = failure instanceof ApiError ? failure.detail : null;
 		toasts.show(why ?? 'No Photo Set could be created', { tone: 'error' });
 	}
+}
+
+/** How a ZIP file is picked among a folder's folders: its name, which is one file in that folder. */
+export function zipKey(zip: Zip): string {
+	return `zip:${zip.name}`;
+}
+
+/** The ZIP files of pictures directly in one folder. An admin's, as creating a set is. */
+export async function zipsIn(folderId: string): Promise<Zip[]> {
+	const said = await api.get<components['schemas']['ZipsInFolder']>('/photo-sets/zips', {
+		query: { folder: folderId }
+	});
+	return said.zips;
 }

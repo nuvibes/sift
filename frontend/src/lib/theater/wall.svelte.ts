@@ -314,7 +314,10 @@ export class Wall {
 		const spare = this.all[next.slots.length - 1];
 		this.all.splice(next.slots.length - 1, 1);
 		this.all.splice(index + 1, 0, spare);
-		void spare.takeOver(source.saved, source.playing);
+		// A handed cell's copy goes on through the same files, one ahead, rather than its filter.
+		const list = source.listAfter;
+		if (list !== null) void spare.takeOverList(source.saved, list);
+		else void spare.takeOver(source.saved, source.playing);
 		this.reshape(next);
 	}
 

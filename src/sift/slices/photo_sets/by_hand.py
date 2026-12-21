@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Photo Sets a person creates from the folders they chose: one set per folder, one receipt per press.
+"""Photo Sets a person creates from the folders and ZIP files they chose: one set each, one receipt
+per press.
 
 The press creates every set and its receipt in one write and answers; a folder too large for that
 write is filled behind it by a task (`filling`). The receipt is what Undo reads: it names the sets
@@ -12,6 +13,7 @@ import json
 import time
 from collections.abc import Sequence
 from dataclasses import dataclass
+from pathlib import PurePosixPath
 from typing import Literal
 
 from sift.kernel.access import ObjectType, Repository, Viewer
@@ -44,6 +46,13 @@ IN_THE_PRESS = 30
 #: The set already over this folder, whoever made it: read inside the press's write, so no other
 #: press can create one between the read and the insert.
 _FOLDER_IS_A_SET = "SELECT 1 FROM photo_sets WHERE folder_id = ?"
+_ARCHIVE_IS_A_SET = "SELECT 1 FROM photo_sets WHERE archive_root_id = ? AND archive_rel_path = ?"
+
+#: The sets over these archives of one library, as the import keys them.
+_SETS_OF_ARCHIVES = (
+    "SELECT id, archive_rel_path FROM photo_sets WHERE archive_root_id = ?"
+    " AND archive_rel_path IN (SELECT value FROM json_each(?))"
+)
 
 #: The receipt's moment, which "changed since" is read from.
 _DECIDED_AT = "SELECT decided_at FROM workbench_decisions WHERE id = ?"
@@ -75,6 +84,8 @@ class Created:
     #: The photos it takes in, and whether the task is still putting them in.
     pictures: int = 0
     filling: bool = False
+    #: The ZIP file's name in the folder, where the set was created from one.
+    zip: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -82,6 +93,9 @@ class _Chosen:
     folder_id: str
     name: str
     stills: list[str]
+    #: A ZIP file's `(root_id, rel_path)` and its name, or None for the folder itself.
+    archive: tuple[str, str] | None = None
+    zip: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -89,6 +103,7 @@ class Left:
     folder_id: str
     name: str
     why: Why
+    zip: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -125,23 +140,31 @@ class SetsByHand:
         self._filling = filling
         self._queue = queue
 
-    async def from_folders(self, viewer: Viewer, folder_ids: Sequence[str]) -> Pressed:
+    async def from_folders(
+        self,
+        viewer: Viewer,
+        folder_ids: Sequence[str],
+        zips: Sequence[tuple[str, str]] = (),
+    ) -> Pressed:
         """One set per folder, named after it, of the photos directly in it that this viewer may
-        change; a folder already a set, with no photos, or out of reach is left and said."""
+        change, and one per ZIP file, given as its folder and its name there, of the photos in it;
+        one already a set, with no photos, or out of reach is left and said."""
         chosen: list[_Chosen] = []
         left: list[Left] = []
-        asked = list(dict.fromkeys(folder_ids))
-        for folder_id in asked:
-            folder = await self._access.get_folder(viewer, folder_id)
-            if folder is None:
-                left.append(Left(folder_id, "", "not_found"))
-                continue
-            media = await self._content.folder_media(folder_id)
-            stills = list((await self._access.actionable_of(viewer, media.still_ids)).allowed)
-            if not stills:
-                left.append(Left(folder_id, folder.name, "no_photos"))
-                continue
-            chosen.append(_Chosen(folder_id, folder.name, stills))
+        asked: list[tuple[str, str | None]] = [
+            *((one, None) for one in dict.fromkeys(folder_ids)),
+            *dict.fromkeys(zips),
+        ]
+        for folder_id, zip_name in asked:
+            found = await (
+                self._folder_chosen(viewer, folder_id)
+                if zip_name is None
+                else self._zip_chosen(viewer, folder_id, zip_name)
+            )
+            if isinstance(found, Left):
+                left.append(found)
+            else:
+                chosen.append(found)
         created: list[Created] = []
         receipt: str | None = None
         if chosen:
@@ -153,9 +176,58 @@ class SetsByHand:
             await self._filling.start(self._queue, by=viewer.id)
         log.info("photo_sets.created_by_hand", created=len(created), left=len(left))
         # Said in the order chosen, whichever read or write left each one.
-        place = {folder_id: at for at, folder_id in enumerate(asked)}
-        left.sort(key=lambda one: place[one.folder_id])
+        place = {key: at for at, key in enumerate(asked)}
+        left.sort(key=lambda one: place[(one.folder_id, one.zip)])
         return Pressed(tuple(created), tuple(left), receipt)
+
+    async def _folder_chosen(self, viewer: Viewer, folder_id: str) -> _Chosen | Left:
+        folder = await self._access.get_folder(viewer, folder_id)
+        if folder is None:
+            return Left(folder_id, "", "not_found")
+        media = await self._content.folder_media(folder_id)
+        stills = list((await self._access.actionable_of(viewer, media.still_ids)).allowed)
+        if not stills:
+            return Left(folder_id, folder.name, "no_photos")
+        return _Chosen(folder_id, folder.name, stills)
+
+    async def _zip_chosen(self, viewer: Viewer, folder_id: str, name: str) -> _Chosen | Left:
+        """The ZIP file of this name directly in the folder, named after it as an import names
+        one, with its photos on disk that this viewer may change. A file gone from the disk has
+        its photos marked missing, so it reads as gone."""
+        folder = None if "/" in name else await self._access.get_folder(viewer, folder_id)
+        if folder is None:
+            return Left(folder_id, name, "not_found", zip=name)
+        archive = (folder.root_id, f"{folder.rel_path}/{name}" if folder.rel_path else name)
+        members = await self._content.archive_members(*archive)
+        present = [one.asset_id for one in members if one.status == "present"]
+        if not present:
+            return Left(folder_id, name, "not_found", zip=name)
+        stills = await self._content.stills_among(present)
+        allowed = list((await self._access.actionable_of(viewer, stills)).allowed)
+        if not allowed:
+            return Left(folder_id, name, "no_photos", zip=name)
+        return _Chosen(folder_id, PurePosixPath(name).stem, allowed, archive=archive, zip=name)
+
+    async def zips_in(self, viewer: Viewer, folder_id: str) -> list[tuple[str, str | None]]:
+        """The ZIP files directly in a folder that this viewer is shown a picture of, by name,
+        each with the Photo Set it already is, where this viewer may see that set."""
+        folder = await self._access.get_folder(viewer, folder_id)
+        if folder is None:
+            return []
+        found = await self._content.archives_in(folder_id)
+        shown = await self._access.standing_of(
+            viewer, [one for ids in found.values() for one in ids]
+        )
+        drawn = [rel for (_, rel), ids in found.items() if any(one in shown for one in ids)]
+        rows = await self._db.fetch_all(_SETS_OF_ARCHIVES, (folder.root_id, json.dumps(drawn)))
+        sets = {str(row["archive_rel_path"]): str(row["id"]) for row in rows}
+        zips: list[tuple[str, str | None]] = []
+        for rel_path in drawn:
+            made = sets.get(rel_path)
+            if made is not None and await self._access.visible_photo_set(viewer, made) is None:
+                made = None
+            zips.append((PurePosixPath(rel_path).name, made))
+        return sorted(zips, key=lambda one: one[0].casefold())
 
     async def _create_on(
         self,
@@ -172,11 +244,17 @@ class SetsByHand:
         actor = Actor.user(viewer.id)
         acts: dict[str, str] = {}
         for one in chosen:
-            if list(await connection.execute_fetchall(_FOLDER_IS_A_SET, (one.folder_id,))):
-                left.append(Left(one.folder_id, one.name, "already"))
+            if await self._already(connection, one):
+                left.append(Left(one.folder_id, one.zip or one.name, "already", zip=one.zip))
                 continue
             made = await self._service.create_on(
-                connection, one.name, origin="folder", folder_id=one.folder_id, by_user=viewer.id
+                connection,
+                one.name,
+                origin="folder" if one.archive is None else "archive",
+                folder_id=one.folder_id if one.archive is None else None,
+                archive_root_id=None if one.archive is None else one.archive[0],
+                archive_rel_path=None if one.archive is None else one.archive[1],
+                by_user=viewer.id,
             )
             here = len(one.stills) <= room
             if here:
@@ -198,13 +276,28 @@ class SetsByHand:
                 act_id=acts.get(made.id),
                 user_id=viewer.id,
             )
-            created.append(Created(made.id, made.name, one.folder_id, len(one.stills), not here))
+            created.append(
+                Created(made.id, made.name, one.folder_id, len(one.stills), not here, one.zip)
+            )
         return list(acts.values())
+
+    @staticmethod
+    async def _already(connection: Connection, one: _Chosen) -> bool:
+        """Whether a set is over this folder or ZIP file already, whoever made it."""
+        if one.archive is None:
+            found = await connection.execute_fetchall(_FOLDER_IS_A_SET, (one.folder_id,))
+        else:
+            found = await connection.execute_fetchall(_ARCHIVE_IS_A_SET, one.archive)
+        return bool(list(found))
 
     async def _receipt_on(
         self, connection: Connection, viewer: Viewer, created: Sequence[Created], own: list[str]
     ) -> str:
-        sets = [{"id": one.id, "name": one.name, "folder_id": one.folder_id} for one in created]
+        sets = [
+            {"id": one.id, "name": one.name, "folder_id": one.folder_id}
+            | ({} if one.zip is None else {"zip": one.zip})
+            for one in created
+        ]
         return await self._recorder.record_on(
             connection,
             queue=QUEUE,
@@ -262,17 +355,27 @@ class SetsByHand:
             named = Named(
                 kind="photo_set", id=str(one.get("id")), recorded=one.get("name"), kind_said=True
             )
-            return Worded(said=(DOER, " created ", named, " from a folder"))
-        said = f" created {_sets(len(sets))} from folders"  # nosemgrep: sift-no-asset-sql-outside-kernel
-        return Worded(said=(DOER, said))
+            return Worded(said=(DOER, " created ", named, _from([one.get("zip")])))
+        said = f" created {_sets(len(sets))}"  # nosemgrep: sift-no-asset-sql-outside-kernel
+        return Worded(said=(DOER, said + _from([one.get("zip") for one in sets])))
 
 
 def _title(created: Sequence[Created]) -> str:
+    came = _from([one.zip for one in created])
     if len(created) == 1:
-        return f"Created the Photo Set {created[0].name} from a folder"
-    return (
-        f"Created {_sets(len(created))} from folders"  # nosemgrep: sift-no-asset-sql-outside-kernel
-    )
+        return f"Created the Photo Set {created[0].name}{came}"
+    return f"Created {_sets(len(created))}{came}"  # nosemgrep: sift-no-asset-sql-outside-kernel
+
+
+def _from(zips: Sequence[str | None]) -> str:
+    """Where the sets came from, by whether each had a ZIP file's name."""
+    some = sum(1 for one in zips if one)
+    if len(zips) == 1:
+        return " from a ZIP file" if some else " from a folder"
+    if some == len(zips):
+        return " from ZIP files"
+    mixed = " from folders and ZIP files"  # nosemgrep: sift-no-asset-sql-outside-kernel
+    return mixed if some else " from folders"  # nosemgrep: sift-no-asset-sql-outside-kernel
 
 
 def _sets(count: int) -> str:

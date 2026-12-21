@@ -7305,9 +7305,31 @@ export interface paths {
         put?: never;
         /**
          * Create Photo Sets From Folders
-         * @description One Photo Set per folder, of the photos directly in it; each folder left is said with why.
+         * @description One Photo Set per folder, of the photos directly in it, and per ZIP file, of the photos in
+         *     it; each one left is said with why.
          */
         post: operations["create_photo_sets_from_folders_api_photo_sets_from_folders_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/photo-sets/zips": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Zips In Folder
+         * @description The ZIP files of pictures directly in one folder, which a Photo Set can be created from;
+         *     empty for a folder this viewer cannot see. Admin-only, as creating one is.
+         */
+        get: operations["zips_in_folder_api_photo_sets_zips_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -16052,6 +16074,8 @@ export interface components {
              * @enum {string}
              */
             why: "already" | "no_photos" | "not_found";
+            /** Zip */
+            zip: string | null;
         };
         /**
          * FolderLeftOut
@@ -16228,11 +16252,19 @@ export interface components {
         };
         /**
          * FoldersWrite
-         * @description The folders to create a Photo Set from, one set each, by id.
+         * @description The folders and ZIP files to create a Photo Set from, one set each.
          */
         FoldersWrite: {
-            /** Folder Ids */
+            /**
+             * Folder Ids
+             * @default []
+             */
             folder_ids: string[];
+            /**
+             * Zips
+             * @default []
+             */
+            zips: components["schemas"]["ZipChosen"][];
         };
         /**
          * ForgetLibrary
@@ -20940,6 +20972,8 @@ export interface components {
             height: number | null;
             /** Label */
             label: string;
+            /** Route */
+            route: string;
             /**
              * Smooth
              * @default true
@@ -23306,6 +23340,8 @@ export interface components {
              * @default 0
              */
             pictures: number;
+            /** Zip */
+            zip: string | null;
         };
         /**
          * SetSiteOptionsRequest
@@ -26391,6 +26427,36 @@ export interface components {
              * @default 0
              */
             moments: number;
+        };
+        /**
+         * ZipChosen
+         * @description A ZIP file by the folder that holds it and its name there, which names one file.
+         */
+        ZipChosen: {
+            /** Folder Id */
+            folder_id: string;
+            /** Name */
+            name: string;
+        };
+        /**
+         * ZipInFolder
+         * @description A ZIP file of pictures directly in a folder, and the Photo Set it is, if it is one.
+         */
+        ZipInFolder: {
+            /** Folder Id */
+            folder_id: string;
+            /** Name */
+            name: string;
+            /** Photo Set Id */
+            photo_set_id: string | null;
+        };
+        /** ZipsInFolder */
+        ZipsInFolder: {
+            /**
+             * Zips
+             * @default []
+             */
+            zips: components["schemas"]["ZipInFolder"][];
         };
         /**
          * CoverWrite
@@ -38181,6 +38247,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SetsFromFolders"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    zips_in_folder_api_photo_sets_zips_get: {
+        parameters: {
+            query: {
+                folder: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ZipsInFolder"];
                 };
             };
             /** @description Validation Error */

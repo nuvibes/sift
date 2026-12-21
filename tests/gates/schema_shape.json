@@ -1,6 +1,7 @@
 {
   "versions": {
     "identity": 4,
+    "viewer_orders": 1,
     "workbench": 22,
     "access": 6,
     "benchmarks": 3,
@@ -25,7 +26,7 @@
     "ml_tuned": 1,
     "move_rules": 2,
     "performance": 3,
-    "photo_set_undo": 2,
+    "photo_set_undo": 3,
     "placeless": 1,
     "produced_files": 1,
     "save_log": 1,
@@ -1933,6 +1934,18 @@
       "constraints": [],
       "options": ""
     },
+    "photo_set_deleting": {
+      "columns": {
+        "photo_set_id": "text primary key references photo_sets ( id ) on delete cascade",
+        "actor_kind": "text not null",
+        "actor_id": "text",
+        "recorded": "integer not null",
+        "under_floor": "integer",
+        "started_at": "integer not null"
+      },
+      "constraints": [],
+      "options": ""
+    },
     "photo_set_filling": {
       "columns": {
         "photo_set_id": "text primary key references photo_sets ( id ) on delete cascade",
@@ -3174,6 +3187,21 @@
       ],
       "options": "without rowid"
     },
+    "viewer_order_keys": {
+      "columns": {
+        "user_id": "text not null references users ( id ) on delete cascade",
+        "asset_id": "text not null",
+        "added_at": "integer not null",
+        "name": "text",
+        "duration_ms": "integer",
+        "size_bytes": "integer",
+        "edited_at": "integer"
+      },
+      "constraints": [
+        "primary key ( user_id , asset_id )"
+      ],
+      "options": "without rowid"
+    },
     "viewer_pair_counts": {
       "columns": {
         "user_id": "text not null references users ( id ) on delete cascade",
@@ -3830,6 +3858,11 @@
     "ix_usernames_person": "create index ix_usernames_person on usernames ( person_id )",
     "ix_usernames_site": "create index ix_usernames_site on usernames ( site_id )",
     "ix_viewer_assets_concealed": "create index ix_viewer_assets_concealed on viewer_assets ( user_id , asset_id ) where concealed = 1",
+    "ix_viewer_order_added": "create index ix_viewer_order_added on viewer_order_keys ( user_id , added_at , asset_id )",
+    "ix_viewer_order_duration": "create index ix_viewer_order_duration on viewer_order_keys ( user_id , duration_ms , asset_id )",
+    "ix_viewer_order_edited": "create index ix_viewer_order_edited on viewer_order_keys ( user_id , edited_at , added_at , asset_id ) where edited_at is not null",
+    "ix_viewer_order_name": "create index ix_viewer_order_name on viewer_order_keys ( user_id , name , asset_id )",
+    "ix_viewer_order_size": "create index ix_viewer_order_size on viewer_order_keys ( user_id , size_bytes , asset_id )",
     "ix_viewer_pair_counts_b": "create index ix_viewer_pair_counts_b on viewer_pair_counts ( user_id , kind_b , id_b , kind_a , id_a , permitted , concealed )",
     "ix_viewer_pair_counts_empty": "create index ix_viewer_pair_counts_empty on viewer_pair_counts ( user_id ) where permitted <= 0",
     "ix_visibility_owed_now": "create index ix_visibility_owed_now on visibility_owed ( asset_id ) where owed = 0",
@@ -4079,6 +4112,14 @@
     "stored_twice_listed": "stored_twice",
     "stored_twice_unlisted": "stored_twice",
     "undo_rows_go_with_their_receipt": "workbench_decisions",
+    "viewer_orders_edited": "asset_edits",
+    "viewer_orders_edited_again": "asset_edits",
+    "viewer_orders_file": "assets",
+    "viewer_orders_shown": "viewer_assets",
+    "viewer_orders_unedited": "asset_edits",
+    "viewer_orders_unshown": "viewer_assets",
+    "viewer_orders_user_narrowed": "users",
+    "viewer_orders_user_widened": "users",
     "viewer_words_shown": "viewer_assets",
     "viewer_words_unshown": "viewer_assets",
     "viewer_words_unwritten": "assets_fts_rows",

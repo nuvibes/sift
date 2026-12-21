@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The one pass that revisits photo sets: dissolving those Sift made under a lower floor."""
+"""The passes that revisit photo sets: dissolving those Sift made under a lower floor, and
+finishing a delete a stop cut short (`deleting`)."""
 
 from __future__ import annotations
 
@@ -9,6 +10,7 @@ from sift.kernel.ledger import Actor
 from sift.kernel.log import get_logger
 from sift.kernel.photo_sets import MIN_PICTURES
 from sift.kernel.vocabulary import VIA_PHOTO_SET_FLOOR
+from sift.slices.photo_sets.deleting import register as register_deleting
 from sift.slices.photo_sets.service import PhotoSetService
 
 log = get_logger(__name__)
@@ -41,7 +43,8 @@ def _dissolved(count: int) -> str:
 
 
 def register_handlers(*, service: PhotoSetService) -> None:
-    """Claim the one job type. Called once, at boot, by whoever built the service."""
+    """Claim the slice's job types. Called once, at boot, by whoever built the service."""
+    register_deleting(service)
     register_handler(
         DISSOLVE_UNDER_FLOOR,
         lambda context: dissolve_under_floor(context, service=service),

@@ -16,7 +16,7 @@ import pytest
 from sift.kernel.access import AssetFilter, Repository, Where
 from sift.kernel.access.constraints import PREDICATES
 from sift.kernel.access.repository import read_files
-from sift.kernel.access.repository.asset_orders import _ORDER_TAILS, ORDER_DRIVES
+from sift.kernel.access.repository.asset_orders import _ORDER_TAILS, ORDER_DRIVES, their_order
 from sift.kernel.access.repository.assets import (
     _DRIVES,
     DRIVE_CONCEALED,
@@ -144,8 +144,10 @@ async def test_a_keyed_sort_of_its_keyed_files_alone_walks_them_off_the_key(
     await _marked(temp_db, actors, files)
     mark = KEYED_FIRST[sort][0]
     keyed_alone = AssetFilter(where=Where(mark))
-    drive_from = _DRIVES[ORDER_DRIVES[sort][0]][0]
     for viewer in _ways(actors):
+        # Anybody but an admin walks their own keyed files where a key of theirs is kept.
+        driven = their_order(sort, admin=viewer.is_admin) or ORDER_DRIVES[sort]
+        drive_from = _DRIVES[driven[0]][0]
         for offset, limit in ((0, 200), (0, 4), (3, 5)):
             asked = {"asset_filter": keyed_alone, "offset": offset, "limit": limit}
             keyed = await _ids(access, viewer, sort, **asked)

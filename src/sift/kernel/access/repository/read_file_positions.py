@@ -13,7 +13,12 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from sift.kernel.access.constraints import NO_FILTER, AssetFilter, Where
-from sift.kernel.access.repository.asset_orders import RELEVANCE, shuffle_binds, shuffle_keys
+from sift.kernel.access.repository.asset_orders import (
+    RELEVANCE,
+    shuffle_binds,
+    shuffle_keys,
+    their_order,
+)
 from sift.kernel.access.repository.asset_positions import (
     CONCEALED_ROWS,
     EDITED_CONCEALED_BEFORE,
@@ -110,10 +115,12 @@ class FilePositions(FileCounts):
 
         stats = await self._db.fetch_one(_VIEWER_STATS, (viewer.id,))
         asset_filter = listed_now(asset_filter, stats)
-        where, bound = asset_filter.predicate(whole=True)
+        # An admin's kind is listed off its index; anybody else's files are each asked theirs.
+        listed = viewer.is_admin
+        where, bound = asset_filter.predicate(whole=listed)
         if sort == RELEVANCE and words is not None and words.ranked:
             # The page's own ranking, or the place is one in another order.
-            where, _, bound = _narrowed(viewer, asset_filter, words, whole=True)
+            where, _, bound = _narrowed(viewer, asset_filter, words, whole=listed)
         asked = _Asked(sort, tag_id, collection_id, None, hidden_only, False, seed)
         if sort in _KEYED_IN_MEMORY and not pinned_first and photo_set_id is None:
             return await self._shuffled_position(
@@ -279,6 +286,7 @@ class FilePositions(FileCounts):
         params = self._asked_params(
             viewer, asked, reveal=reveal, limit=1, offset=0, pinned_first=False, bound=bound
         )
+        theirs = their_order(order, admin=viewer.is_admin)
         member, after, before = position_counts(order, where)
         inside = await self._db.fetch_all(member, params | {"position_of": asset_id})
         if not inside or int(inside[0]["total_count"]) == 0:
@@ -294,6 +302,18 @@ class FilePositions(FileCounts):
         total, _ = await self._page_total(
             viewer, stats, asset_filter, asked, where, bound, reveal=reveal, limit=1, offset=0
         )
+        if theirs is not None:
+            # Their own files either side, each asked the filter as the count passes it, counted
+            # no further than half of what the wall keeps.
+            walked, asked_of = asset_filter.predicate(walked=True)
+            _, after, before = position_counts(order, walked, theirs)
+            seek = seek | asked_of
+            near = await self._db.fetch_all(before, seek | {"cap": total // 2 + 1})
+            ahead = int(near[0]["total_count"])
+            if ahead <= total // 2:
+                return ahead
+            far = await self._db.fetch_all(after, seek | {"cap": -1})
+            return total - int(far[0]["total_count"]) - 1
         nearer, library_before = await self._nearer_side(order, seek, _library_of(stats))
         side = await self._every_file_side(
             viewer, stats, asked, asset_filter, order, seek, nearer, library_before
@@ -349,6 +369,30 @@ class FilePositions(FileCounts):
         held = await self._db.fetch_all(statement, params)
         return int(held[0]["total_count"])
 
+    async def _edited_before(
+        self,
+        viewer: Viewer,
+        stats: Row | None,
+        asked: _Asked,
+        asset_filter: AssetFilter,
+        keyed_where: str,
+        seek: dict[str, object],
+    ) -> int:
+        """How many edited files of a wall come before an edited one under the Edited sort."""
+        kept = their_order(asked.sort, admin=viewer.is_admin)
+        if kept is not None:
+            # Their own edited files before it, off their own keys.
+            walked, asked_of = asset_filter.predicate(walked=True)
+            ahead = await self._db.fetch_all(edited_before_query(walked, kept[0]), seek | asked_of)
+            return int(ahead[0]["total_count"])
+        if await self._sees_every_file(viewer, stats, asked, asset_filter):
+            # Every edited file is on the wall: their moments' index counts them.
+            ahead = await self._db.fetch_all(EDITED_LIBRARY_BEFORE, seek)
+            held = await self._held_back(viewer, stats, EDITED_CONCEALED_BEFORE, seek)
+            return int(ahead[0]["total_count"]) - held
+        ahead = await self._db.fetch_all(edited_before_query(keyed_where), seek)
+        return int(ahead[0]["total_count"])
+
     async def _keyed_position(
         self,
         viewer: Viewer,
@@ -364,7 +408,8 @@ class FilePositions(FileCounts):
         ever edited, counted off their moments' index; any other's, every keyed file and then its
         place among the rest in their own order, counted from the nearer end."""
         mark, rest = KEYED_FIRST[asked.sort]
-        keyed_where, keyed_bound = asset_filter.also(Where(mark)).predicate(whole=True)
+        listed = viewer.is_admin
+        keyed_where, keyed_bound = asset_filter.also(Where(mark)).predicate(whole=listed)
         reveal = self._reveal_existence(viewer)
         keyed = self._asked_params(
             viewer, asked, reveal=reveal, limit=1, offset=0, pinned_first=False, bound=keyed_bound
@@ -382,13 +427,9 @@ class FilePositions(FileCounts):
                     "after_key": moment["added_at"],
                     "after_id": asset_id,
                 }
-                if await self._sees_every_file(viewer, stats, asked, asset_filter):
-                    # Every edited file is on the wall: their moments' index counts them.
-                    ahead = await self._db.fetch_all(EDITED_LIBRARY_BEFORE, seek)
-                    held = await self._held_back(viewer, stats, EDITED_CONCEALED_BEFORE, seek)
-                    return int(ahead[0]["total_count"]) - held
-                ahead = await self._db.fetch_all(edited_before_query(keyed_where), seek)
-                return int(ahead[0]["total_count"])
+                return await self._edited_before(
+                    viewer, stats, asked, asset_filter, keyed_where, seek
+                )
         else:
             # The file's own row first: a file nobody keyed is ranked among no keyed files.
             keyed_here = await self._db.fetch_all(
@@ -414,6 +455,14 @@ class FilePositions(FileCounts):
         after = assets_count_query(
             splice(_KEYED_AFTER, KEYED=keyed_where, AFTER=seek_sides(rest)[0])
         )
+        kept = their_order(asked.sort, admin=viewer.is_admin)
+        if kept is not None:
+            # Off their own keyed files, the key's condition left out with the list it reads.
+            walked, asked_of = asset_filter.predicate(walked=True)
+            after = assets_count_query(
+                splice(_KEYED_AFTER, KEYED=walked, AFTER=seek_sides(rest)[0]), kept[0]
+            )
+            keyed = keyed | asked_of
         anchor = (
             await self._db.fetch_one(seek_anchor(rest), (asset_id,))
             if rest in SEEKABLE_SORTS

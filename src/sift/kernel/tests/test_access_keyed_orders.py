@@ -148,7 +148,7 @@ async def test_the_edited_sort_walks_its_moments_under_a_real_librarys_statistic
     access: Repository, actors: Actors, world: World, temp_db: Database
 ) -> None:
     """Two in three files edited: the page walks the moments' index newest first, never every
-    file sorted."""
+    file sorted; anybody but an admin walks their own edited files' keys the same way."""
     files = await library(temp_db, access, world, actors)
     await _marked(temp_db, actors, files)
     await temp_db.execute("ANALYZE")
@@ -163,8 +163,16 @@ async def test_the_edited_sort_walks_its_moments_under_a_real_librarys_statistic
             await reads.visible_assets(viewer, sort="edited", limit=3)
             plans = []
             sent = list(heard.sent)
+            walked, index = (
+                ("FROM asset_edits e", "SCAN e USING COVERING INDEX ix_asset_edits_at")
+                if viewer.is_admin
+                else (
+                    "FROM viewer_order_keys k",
+                    "SEARCH k USING COVERING INDEX ix_viewer_order_edited",
+                )
+            )
             for statement in sent:
-                if "FROM asset_edits e" not in statement:
+                if walked not in statement:
                     continue
                 rows = heard.connection.execute(
                     "EXPLAIN QUERY PLAN " + statement,  # nosemgrep: sift-no-string-built-sql
@@ -175,7 +183,9 @@ async def test_the_edited_sort_walks_its_moments_under_a_real_librarys_statistic
             heard.connection.close()
         assert plans, sent
         for plan in plans:
-            assert "SCAN e USING COVERING INDEX ix_asset_edits_at" in plan, plan
+            assert index in plan, plan
+            # Their page is one statement in the index's order: nothing is sorted.
+            assert viewer.is_admin or "TEMP B-TREE" not in plan, plan
             assert "SCAN a " not in plan + " " and "SCAN a\n" not in plan, plan
 
 

@@ -9696,12 +9696,24 @@
             ],
             "title": "Why",
             "type": "string"
+          },
+          "zip": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Zip"
           }
         },
         "required": [
           "folder_id",
           "name",
-          "why"
+          "why",
+          "zip"
         ],
         "title": "FolderLeft",
         "type": "object"
@@ -10016,21 +10028,27 @@
         "type": "object"
       },
       "FoldersWrite": {
-        "description": "The folders to create a Photo Set from, one set each, by id.",
+        "description": "The folders and ZIP files to create a Photo Set from, one set each.",
         "properties": {
           "folder_ids": {
+            "default": [],
             "items": {
               "type": "string"
             },
             "maxItems": 500,
-            "minItems": 1,
             "title": "Folder Ids",
+            "type": "array"
+          },
+          "zips": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ZipChosen"
+            },
+            "maxItems": 500,
+            "title": "Zips",
             "type": "array"
           }
         },
-        "required": [
-          "folder_ids"
-        ],
         "title": "FoldersWrite",
         "type": "object"
       },
@@ -20528,6 +20546,10 @@
             "title": "Label",
             "type": "string"
           },
+          "route": {
+            "title": "Route",
+            "type": "string"
+          },
           "smooth": {
             "default": true,
             "title": "Smooth",
@@ -20542,6 +20564,7 @@
           "label",
           "height",
           "url",
+          "route",
           "auto",
           "smooth",
           "detail"
@@ -26261,12 +26284,24 @@
             "default": 0,
             "title": "Pictures",
             "type": "integer"
+          },
+          "zip": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Zip"
           }
         },
         "required": [
           "id",
           "name",
           "folder_id",
+          "zip",
           "pictures",
           "filling"
         ],
@@ -33561,6 +33596,75 @@
           "moments"
         ],
         "title": "WorkLeft",
+        "type": "object"
+      },
+      "ZipChosen": {
+        "description": "A ZIP file by the folder that holds it and its name there, which names one file.",
+        "properties": {
+          "folder_id": {
+            "title": "Folder Id",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "folder_id",
+          "name"
+        ],
+        "title": "ZipChosen",
+        "type": "object"
+      },
+      "ZipInFolder": {
+        "description": "A ZIP file of pictures directly in a folder, and the Photo Set it is, if it is one.",
+        "properties": {
+          "folder_id": {
+            "title": "Folder Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "photo_set_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photo Set Id"
+          }
+        },
+        "required": [
+          "folder_id",
+          "name",
+          "photo_set_id"
+        ],
+        "title": "ZipInFolder",
+        "type": "object"
+      },
+      "ZipsInFolder": {
+        "properties": {
+          "zips": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ZipInFolder"
+            },
+            "title": "Zips",
+            "type": "array"
+          }
+        },
+        "required": [
+          "zips"
+        ],
+        "title": "ZipsInFolder",
         "type": "object"
       },
       "sift__slices__collections__models__CoverWrite": {
@@ -53540,7 +53644,7 @@
     },
     "/api/photo-sets/from-folders": {
       "post": {
-        "description": "One Photo Set per folder, of the photos directly in it; each folder left is said with why.",
+        "description": "One Photo Set per folder, of the photos directly in it, and per ZIP file, of the photos in\nit; each one left is said with why.",
         "operationId": "create_photo_sets_from_folders_api_photo_sets_from_folders_post",
         "requestBody": {
           "content": {
@@ -53575,6 +53679,50 @@
           }
         },
         "summary": "Create Photo Sets From Folders",
+        "tags": [
+          "photo sets"
+        ]
+      }
+    },
+    "/api/photo-sets/zips": {
+      "get": {
+        "description": "The ZIP files of pictures directly in one folder, which a Photo Set can be created from;\nempty for a folder this viewer cannot see. Admin-only, as creating one is.",
+        "operationId": "zips_in_folder_api_photo_sets_zips_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "folder",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "title": "Folder",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ZipsInFolder"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Zips In Folder",
         "tags": [
           "photo sets"
         ]

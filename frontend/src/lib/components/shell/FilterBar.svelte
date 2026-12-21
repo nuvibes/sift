@@ -914,8 +914,9 @@
 		align-items: center;
 		flex-wrap: wrap;
 		gap: var(--space-2);
-		/* A control's height and the padding, so an empty row is as tall as a full one. */
-		min-block-size: calc(var(--control-height) + var(--space-1) * 2);
+		/* Measured inside the padding and the edge, so an empty row is as tall as a full one. */
+		box-sizing: content-box;
+		min-block-size: var(--control-height);
 		/* The panel's inset, ground, edge and corner: two halves of one thing. */
 		margin-inline: var(--space-6);
 		margin-block: var(--space-2);

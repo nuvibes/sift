@@ -212,7 +212,7 @@ export function changeQuality(
 	const wasPlaying = !video.paused;
 	current.detach();
 
-	const attachment = attach(video, { ...plan, url: quality.url }, onfail);
+	const attachment = attach(video, { ...plan, url: quality.url, route: quality.route }, onfail);
 	const restore = () => {
 		video.removeEventListener('loadedmetadata', restore);
 		// A length not known yet cannot be seeked into.

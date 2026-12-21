@@ -98,7 +98,9 @@ def test_a_folder_already_a_set_is_left_and_said(client: TestClient, shoot: Shoo
     again = client.post(ROUTE, json={"folder_ids": [shoot.folder]}).json()
 
     assert again["created"] == []
-    assert again["left"] == [{"folder_id": shoot.folder, "name": "shoot", "why": "already"}]
+    assert again["left"] == [
+        {"folder_id": shoot.folder, "name": "shoot", "why": "already", "zip": None}
+    ]
     assert again["receipt"] is None
     assert len(_sets(client)) == 1
 
