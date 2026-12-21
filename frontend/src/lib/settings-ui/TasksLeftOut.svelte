@@ -64,7 +64,7 @@
 	}
 </script>
 
-<Button {tone} size="small" onclick={() => void open()}>{@render children()}</Button>
+<Button {tone} onclick={() => void open()}>{@render children()}</Button>
 
 {#snippet page()}
 	{#if failed}

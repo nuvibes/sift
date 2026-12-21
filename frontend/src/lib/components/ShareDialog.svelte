@@ -437,7 +437,6 @@
 					{#if canUnhide(source)}
 						<!-- On each line: unhiding the folder is not unhiding the file. -->
 						<Button
-							size="small"
 							icon="visibility"
 							disabled={unhiding !== null}
 							onclick={() => void takeOut(source)}
@@ -492,7 +491,6 @@
 							</span>
 							<span class="choices">
 								<Button
-									size="small"
 									class="choice"
 									icon="group"
 									pressed={held === 'shared'}
@@ -502,7 +500,6 @@
 									Share
 								</Button>
 								<Button
-									size="small"
 									class="choice restrict"
 									icon="block"
 									pressed={held === 'restricted'}
@@ -571,7 +568,6 @@
 
 							<span class="choices">
 								<Button
-									size="small"
 									class="choice {reachedShare ? 'reached' : ''} {beatenShare ? 'beaten' : ''}"
 									icon="group"
 									pressed={shared && !beatenShare}
@@ -581,7 +577,6 @@
 									Share
 								</Button>
 								<Button
-									size="small"
 									class="choice restrict {reachedRestrict ? 'reached' : ''} {beatenRestrict
 										? 'beaten'
 										: ''}"
@@ -601,7 +596,7 @@
 										{user.username} still sees this through {one.name}. Or remove them from the
 										group in <SettingLink section="users">Users</SettingLink>.
 									</span>
-									<Button size="small" onclick={() => stopSharingWith(one.group_id)}>
+									<Button onclick={() => stopSharingWith(one.group_id)}>
 										Stop sharing with {one.name}
 									</Button>
 								</p>

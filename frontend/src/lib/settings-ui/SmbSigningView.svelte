@@ -37,12 +37,7 @@
 			{/if}
 		{/snippet}
 		{#if report.state !== 'unknown'}
-			<Button
-				tone={off ? 'primary' : 'secondary'}
-				{busy}
-				disabled={busy}
-				onclick={() => onturn(off)}
-			>
+			<Button {busy} disabled={busy} onclick={() => onturn(off)}>
 				{off ? (report.offFromSift ? COPY.turnBackOn : COPY.turnOn) : COPY.turnOff}
 			</Button>
 		{/if}

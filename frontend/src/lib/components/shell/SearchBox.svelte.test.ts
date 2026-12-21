@@ -539,7 +539,7 @@ describe('the search-by-meaning control', () => {
 	});
 
 	/* The two glyphs are one choice with two settings, so they are drawn as one control: the
-	   segmented tab row, named as one choice, a sunk track with one small control's height. */
+	   segmented tab row, named as one choice, a sunk track the field's height less its inset. */
 	it('draws the two ways of searching as one control', async () => {
 		meaning.available = true;
 		await box();
@@ -552,7 +552,7 @@ describe('the search-by-meaning control', () => {
 		applyStyles(tabsSource, pair);
 		try {
 			expect(getComputedStyle(pair).getPropertyValue('block-size')).toBe(
-				'var(--control-height-sm)'
+				'calc(var(--control-height) - var(--space-1))'
 			);
 			expect(getComputedStyle(pair).background).toBe('var(--sift-surface-1)');
 		} finally {

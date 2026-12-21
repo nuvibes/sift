@@ -395,6 +395,46 @@ def _sites(halves: _Recompute) -> _Named:
     ]
 
 
+_EVERY_USER_FILES_OF_PERSON = (
+    "SELECT DISTINCT u.id AS user_id, ap.asset_id FROM users u, asset_people ap"
+    " WHERE ap.person_id = {person}"
+)
+_PERSON_KEYS: tuple[tuple[str, ...], ...] = (("id",),)
+
+
+def _people(halves: _Recompute) -> _Named:
+    """A person's nationality changing, and a person going: a stored count reads the column, so
+    the take runs while the old value is there, and before a delete's cascade reads it gone."""
+    return [
+        *_pair(
+            "vis_people_country",
+            "UPDATE OF country",
+            "people",
+            *halves.split(_EVERY_USER_FILES_OF_PERSON.format(person="NEW.id")),
+            when=_changed(["country"])
+            + " AND "
+            + _not_already_held("people", _PERSON_KEYS, updating=True),
+        ),
+        (
+            "vis_people_delete_before",
+            _trigger(
+                "vis_people_delete_before",
+                "DELETE",
+                "people",
+                [
+                    _CLEAR_PENDING,
+                    _filled(
+                        _STAGE_PAIRS, PAIRS=_EVERY_USER_FILES_OF_PERSON.format(person="OLD.id")
+                    ),
+                    *halves.take(),
+                    _CLEAR_PENDING,
+                ],
+                timing="BEFORE",
+            ),
+        ),
+    ]
+
+
 _ONE_USER_EVERY_FILE_OF = "SELECT {user} AS user_id, a.id AS asset_id FROM assets a"
 _ONE_USER_ROWS = "SELECT user_id, asset_id FROM viewer_assets WHERE user_id = {user}"
 
@@ -757,11 +797,12 @@ def build(halves: _Recompute, watched: Sequence[Counted]) -> list[tuple[str, str
     viewed = by_table.pop(visibility_by_viewed.TABLE)
     named = [
         *_folders(halves),
-        *_pair(*panel.renamed),
+        panel.renamed,
         *_file_going(halves),
         *_pair(*panel.sized),
         *_memberships(halves, by_table),
         *_sites(halves),
+        *_people(halves),
         *_grants(halves),
         *_hiding(halves, viewed),
         *_users(halves),

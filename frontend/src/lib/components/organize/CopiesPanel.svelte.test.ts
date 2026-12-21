@@ -204,6 +204,19 @@ it('asks for the still by the address that names it, so a second visit asks noth
 	expect(shown.querySelector('img')?.getAttribute('src')).toBe('/api/assets/asset-a/thumb?v=tok1');
 });
 
+it('leaves the ground where a still cannot be drawn, and groups a long count', () => {
+	const shown = draw((one) => {
+		one.redundancies = [asset({ art: 'tok1' })];
+		one.totalRedundant = 1390;
+		one.loaded = true;
+	});
+
+	const picture = shown.querySelector('img') as HTMLImageElement;
+	picture.dispatchEvent(new Event('error'));
+	expect(picture.getAttribute('src')).not.toContain('/thumb');
+	expect(shown.textContent).toContain('across 1,390 files.');
+});
+
 it('draws where each copy is as the server says it, never the path inside the library', () => {
 	/* The server says a folder Hidden hides as "..."; the path inside the library still names it,
 	   so drawing that in its place, or when the server sent none, would print the folder. */

@@ -61,10 +61,18 @@ afterEach(() => {
 
 describe('the guests on Users', () => {
 	it('start their names and end their three dots on the edges every other row stands on', async () => {
-		mocks.get.mockResolvedValue([
-			{ id: 'u1', username: 'kate', role: 'admin', disabled: false, created_at: 0 },
-			{ id: 'u2', username: 'sam', role: 'guest', disabled: false, created_at: 1 }
-		]);
+		// Users for the Users read and no group for the groups read: one answer for both drew each
+		// User as a group with no guest count.
+		mocks.get.mockImplementation((path: string) =>
+			Promise.resolve(
+				path === '/auth/users'
+					? [
+							{ id: 'u1', username: 'kate', role: 'admin', disabled: false, created_at: 0 },
+							{ id: 'u2', username: 'sam', role: 'guest', disabled: false, created_at: 1 }
+						]
+					: []
+			)
+		);
 		drawn = mount(Users, { target: document.body });
 		flushSync();
 		await tick();

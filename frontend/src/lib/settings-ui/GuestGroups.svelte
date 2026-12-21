@@ -212,7 +212,7 @@
 				/>
 			{/snippet}
 			{#snippet press()}
-				<Button type="submit" tone="primary" icon="add">
+				<Button type="submit" icon="add">
 					{GROUPS.create}
 				</Button>
 			{/snippet}
@@ -257,7 +257,6 @@
 												{#snippet trailing()}
 													<Button
 														tone="ghost"
-														size="small"
 														aria-label="Remove {one.username} from {group.name}"
 														onclick={() =>
 															void act(
@@ -290,7 +289,6 @@
 												{#snippet trailing()}
 													<Button
 														tone="ghost"
-														size="small"
 														icon="add"
 														aria-label="Add {one.username} to {group.name}"
 														onclick={() =>

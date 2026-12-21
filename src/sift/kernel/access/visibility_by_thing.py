@@ -32,10 +32,11 @@ THING_TERMS: dict[str, str] = {"sites": "site", "people": "person"}
 #: values the panel's own columns group by.
 _COLUMNS: dict[str, tuple[str, str, str]] = {
     "person": (" JOIN asset_people bcp ON bcp.asset_id = {file}", "bcp.person_id", ""),
-    # A folder's own name, as `in:` reads it.
+    # The name of each folder above a copy, as `in:` takes a name's folders with their subtrees.
     "place": (
         " JOIN asset_locations bcl ON bcl.asset_id = {file}"
-        " JOIN folders bcf ON bcf.id = bcl.folder_id",
+        " JOIN folder_ancestry bcn ON bcn.folder_id = bcl.folder_id"
+        " JOIN folders bcf ON bcf.id = bcn.ancestor_id",
         "bcf.name",
         "",
     ),
@@ -158,6 +159,10 @@ KEPT_ON: dict[str, tuple[str, str, tuple[tuple[str, ...], ...]]] = {
 
 #: Every kind counts files: a file reaches one Site through two usernames.
 KINDS = frozenset(SOURCES)
+
+#: The folder column under each thing, filled with the folder column's other kinds
+#: (`visibility_by_media.BY_COLUMN`), not with the rest of these.
+PLACE_KINDS = tuple(kind_of(thing, "place") for thing in _KEPT)
 
 
 def kept(thing: str, column: str) -> bool:

@@ -117,8 +117,8 @@
 									/>
 								{/snippet}
 							</Field>
-							<Button tone="ghost" size="small" onclick={() => (renaming = null)}>Cancel</Button>
-							<Button size="small" icon="save" onclick={() => void commitRename(one)}>Save</Button>
+							<Button tone="ghost" onclick={() => (renaming = null)}>Cancel</Button>
+							<Button icon="save" onclick={() => void commitRename(one)}>Save</Button>
 						</div>
 					{:else}
 						<PresetPill
@@ -136,7 +136,7 @@
 	{/if}
 
 	<div class="keeping">
-		<Button size="small" icon="save" onclick={() => presets.ask()}>Save as new</Button>
+		<Button icon="save" onclick={() => presets.ask()}>Save as new</Button>
 	</div>
 </BarPanel>
 

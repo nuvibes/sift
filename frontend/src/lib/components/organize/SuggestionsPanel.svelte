@@ -315,7 +315,7 @@
 	.facts {
 		display: flex;
 		align-items: center;
-		min-block-size: var(--control-height-sm);
+		min-block-size: var(--control-height);
 		margin: 0;
 		font: var(--text-body-sm);
 		color: var(--sift-ink-2);

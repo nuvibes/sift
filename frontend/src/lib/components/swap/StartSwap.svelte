@@ -272,7 +272,7 @@
 {#snippet pickers()}
 	<div class="pickers">
 		{#each PICKERS as picker (picker.kind)}
-			<Button size="small" icon={picker.icon} onclick={() => void open(picker)}>
+			<Button icon={picker.icon} onclick={() => void open(picker)}>
 				{picker.label}
 			</Button>
 		{/each}

@@ -315,7 +315,7 @@
 	<!-- After the count, so the line coming and going moves nothing. -->
 	{#snippet status()}
 		{#if held.waiting > 0}
-			<Button size="small" tone="secondary" icon="arrow_upward" onclick={() => held.letIn()}>
+			<Button tone="secondary" icon="arrow_upward" onclick={() => held.letIn()}>
 				{held.waiting.toLocaleString()}
 				new
 			</Button>

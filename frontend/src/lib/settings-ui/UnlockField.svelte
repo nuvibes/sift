@@ -78,7 +78,7 @@
 				/>
 			{/snippet}
 			{#snippet press()}
-				<Button tone="primary" type="submit" disabled={busy || !password}>Unlock</Button>
+				<Button type="submit" disabled={busy || !password}>Unlock</Button>
 			{/snippet}
 		</FieldRow>
 	</FormCard>

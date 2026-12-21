@@ -33,7 +33,7 @@
 	}
 
 	/** The arrow's track: one small glyph button. */
-	export const FOLD_TRACK = 'var(--control-height-sm)';
+	export const FOLD_TRACK = 'var(--control-height)';
 
 	export const COLUMNS = Symbol('data-rows-columns');
 

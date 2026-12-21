@@ -304,7 +304,6 @@
 							<div class="who">
 								<p class="after">{COPY.afterReset(nameOf(site.scope))}</p>
 								<Button
-									size="small"
 									onclick={() => void follow(site.scope)}
 									aria-label={COPY.resetSite(nameOf(site.scope))}
 								>

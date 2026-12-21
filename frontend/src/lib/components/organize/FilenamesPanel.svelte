@@ -273,7 +273,6 @@
 													<Button
 														icon="undo"
 														tone="ghost"
-														size="small"
 														busy={undoing === one.asset_id}
 														disabled={undoing !== null}
 														aria-label={`Undo adding ${one.filename} to ${nameOf(group)}`}

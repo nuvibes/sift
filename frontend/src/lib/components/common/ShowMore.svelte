@@ -81,14 +81,12 @@
 {#if stepping.total > FIRST_FEW}
 	<div class="show-more" bind:this={row}>
 		{#if step > 0}
-			<Button tone="ghost" size="small" data-step="more" {busy} onclick={() => void more()}>
+			<Button tone="ghost" data-step="more" {busy} onclick={() => void more()}>
 				Show {counted(step)} more
 			</Button>
 		{/if}
 		{#if folds}
-			<Button tone="ghost" size="small" data-step="fewer" onclick={() => void fewer()}>
-				Show fewer
-			</Button>
+			<Button tone="ghost" data-step="fewer" onclick={() => void fewer()}>Show fewer</Button>
 		{/if}
 		<span class="count" aria-live="polite">
 			{counted(stepping.shown)} of {counted(stepping.total)}{noun ? ` ${noun}` : ''}

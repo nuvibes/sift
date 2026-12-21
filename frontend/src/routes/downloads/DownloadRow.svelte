@@ -24,9 +24,9 @@
 		];
 	}
 
-	/** Two hover glyphs, the three dots and the arrow: their track where there is no hover. */
-	export const DOWNLOAD_ACTIONS =
-		'calc(2 * var(--control-height) + 2 * var(--control-height-sm) + 3 * var(--space-1))';
+	/** Two hover glyphs, the three dots and the arrow, all small: their track where there is no
+	 * hover. */
+	export const DOWNLOAD_ACTIONS = 'calc(4 * var(--control-height-sm) + 3 * var(--space-1))';
 
 	/* The actions track on a phone: the three dots and the arrow. */
 	export const PHONE_ACTIONS = 'calc(2 * var(--control-height-sm) + var(--space-1))';
@@ -52,6 +52,8 @@
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import ProgressBar from '$lib/components/common/ProgressBar.svelte';
 	import DownloadDetail, { detailOffers } from './DownloadDetail.svelte';
+	import PressSize from '$lib/components/common/PressSize.svelte';
+	import { givePressSize } from '$lib/components/common/press-size';
 	import { copyText } from '$lib/shell/clipboard';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import { goto } from '$app/navigation';
@@ -112,6 +114,9 @@
 		narrow = false,
 		phone = false
 	}: Props = $props();
+
+	/* A row of a dense table: its presses are the small ones (`press-size`). */
+	givePressSize('small');
 
 	/* The failure sentence, chosen from `error_code` on the server so every screen says one
 	 * thing. */
@@ -605,7 +610,6 @@
 	<span class="fix">
 		{#if fix && !inDetail.has(fix.id)}
 			<Button
-				size="small"
 				tone="secondary"
 				icon={fix.icon}
 				iconFilled={fix.filled ?? false}
@@ -670,18 +674,21 @@
 >
 	{#snippet expansion()}
 		{#if expanded}
+			<!-- The opened detail is a panel, not the row: its presses start again. -->
 			<div class="opened" style:grid-column={`${DETAIL_FROM} / -1`}>
-				<DownloadDetail
-					{item}
-					{now}
-					{sentence}
-					raw={rawFailure}
-					{oncookies}
-					{onretry}
-					{onresume}
-					{onopen}
-					{gone}
-				/>
+				<PressSize size={undefined}>
+					<DownloadDetail
+						{item}
+						{now}
+						{sentence}
+						raw={rawFailure}
+						{oncookies}
+						{onretry}
+						{onresume}
+						{onopen}
+						{gone}
+					/>
+				</PressSize>
 			</div>
 		{/if}
 	{/snippet}

@@ -130,8 +130,6 @@
 				{/snippet}
 				{#snippet press()}
 					<Button
-						tone="link"
-						size="small"
 						aria-expanded={open === one.session_id}
 						onclick={() => (open = open === one.session_id ? null : one.session_id)}
 					>

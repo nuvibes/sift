@@ -461,7 +461,7 @@
 		<div class="folding" data-glance>
 			<Note>
 				{glance}
-				{#if failedTasks > 0}<Button tone="link" size="small" onclick={showFailed}>
+				{#if failedTasks > 0}<Button tone="link" onclick={showFailed}>
 						{COPY.list.showFailed}
 					</Button>{/if}
 			</Note>

@@ -82,7 +82,7 @@
 			<span class="mark" aria-hidden="true"><Icon name={mark} size={16} /></span>
 			<span class="title" {id}>{heading}</span>
 			<Tooltip label="Dismiss">
-				<Button tone="ghost" size="small" icon="close" aria-label="Dismiss" onclick={ondismiss} />
+				<Button tone="ghost" icon="close" aria-label="Dismiss" onclick={ondismiss} />
 			</Tooltip>
 		</div>
 		<p>{sentence}</p>
@@ -92,12 +92,12 @@
 					<i class:now={one === at}></i>
 				{/each}
 			</span>
-			<Button tone="quiet" size="small" onclick={ondismiss}>Dismiss</Button>
+			<Button tone="quiet" onclick={ondismiss}>Dismiss</Button>
 			{#if at > 0}
-				<Button tone="secondary" size="small" onclick={onback}>Back</Button>
+				<Button tone="secondary" onclick={onback}>Back</Button>
 			{/if}
 			<span class="next" bind:this={next}>
-				<Button tone="primary" size="small" onclick={onnext}>{last ? 'Done' : 'Next'}</Button>
+				<Button tone="primary" onclick={onnext}>{last ? 'Done' : 'Next'}</Button>
 			</span>
 		</div>
 	</div>

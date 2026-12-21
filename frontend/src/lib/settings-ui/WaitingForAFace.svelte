@@ -129,7 +129,6 @@
 							     the act that makes something stands where every row's act stands. -->
 						<span class="presses">
 							<Button
-								size="small"
 								tone="ghost"
 								disabled={busy !== null}
 								onclick={() => {
@@ -140,7 +139,6 @@
 								{COPY.waiting.remove}
 							</Button>
 							<Button
-								size="small"
 								busy={busy === entry.entry_id}
 								disabled={busy !== null || !enabled}
 								onclick={() => void create(entry.entry_id, entry.name)}

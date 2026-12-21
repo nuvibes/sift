@@ -90,7 +90,7 @@
 	<!-- The facet panel's quiet small button, so the two read as one kind. -->
 
 	{#if hidden > 0}
-		<Button tone="quiet" size="small" class="see" onclick={() => (open = !open)}>
+		<Button tone="quiet" class="see" onclick={() => (open = !open)}>
 			{open ? 'Show fewer' : `Show ${counted(hidden)} more`}
 		</Button>
 	{/if}

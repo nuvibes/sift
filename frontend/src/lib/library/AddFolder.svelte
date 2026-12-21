@@ -69,9 +69,7 @@
 </script>
 
 {#snippet press()}
-	<Button tone="secondary" size="small" icon="add" onclick={() => void openAdd()}>
-		Add a folder
-	</Button>
+	<Button tone="secondary" icon="add" onclick={() => void openAdd()}>Add a folder</Button>
 {/snippet}
 
 {#if offer}

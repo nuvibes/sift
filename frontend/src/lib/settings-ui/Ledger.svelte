@@ -509,24 +509,17 @@
 					{#if runOf(one)}
 						{@const run = runOf(one) ?? ''}
 						{#if reports.has(run)}
-							<Button tone="link" size="small" onclick={() => void copyReport(run)}>
+							<Button icon="content_copy" onclick={() => void copyReport(run)}>
 								{reportCopied === run ? COPY.copied : COPY.copyReport}
 							</Button>
 						{/if}
-						<Button
-							tone="link"
-							size="small"
-							aria-expanded={reports.has(run)}
-							onclick={() => void toggleReport(run)}
-						>
+						<Button aria-expanded={reports.has(run)} onclick={() => void toggleReport(run)}>
 							{reports.has(run) ? COPY.hideReport : COPY.showReport}
 						</Button>
 					{/if}
 					{#if swapOf(one)}
 						{@const session = swapOf(one) ?? ''}
 						<Button
-							tone="link"
-							size="small"
 							aria-expanded={openReceipts.has(session)}
 							onclick={() => toggleReceipt(session)}
 						>
@@ -534,21 +527,11 @@
 						</Button>
 					{/if}
 					{#if canUndo(one)}
-						<Button
-							tone="link"
-							size="small"
-							disabled={undoing !== null}
-							onclick={() => void undo(one)}
-						>
+						<Button icon="undo" disabled={undoing !== null} onclick={() => void undo(one)}>
 							{undoing === one.id ? COPY.undoing : COPY.undo}
 						</Button>
 					{:else if canUndoAll(one)}
-						<Button
-							tone="link"
-							size="small"
-							disabled={undoing !== null}
-							onclick={() => askToUndoEvery(one)}
-						>
+						<Button icon="undo" disabled={undoing !== null} onclick={() => askToUndoEvery(one)}>
 							{undoing === one.id ? COPY.undoing : COPY.undoAll}
 						</Button>
 					{/if}

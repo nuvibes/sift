@@ -72,9 +72,7 @@
 <!-- What the list is, with the way to the other list beside it; a caller without the device
      names the list itself. -->
 {#snippet explorerPress()}
-	<Button tone="quiet" size="small" onclick={() => void explore()}>
-		Choose in Explorer&hellip;
-	</Button>
+	<Button tone="quiet" onclick={() => void explore()}>Choose in Explorer&hellip;</Button>
 {/snippet}
 
 {#if device}
@@ -83,11 +81,11 @@
 		<span class="head-presses">
 			{#if canExplore}{@render explorerPress()}{/if}
 			{#if picker.scope === 'granted'}
-				<Button tone="quiet" size="small" onclick={() => void picker.look('machine')}>
+				<Button tone="quiet" onclick={() => void picker.look('machine')}>
 					Browse the computer running Sift
 				</Button>
 			{:else}
-				<Button tone="quiet" size="small" onclick={() => void picker.look('granted')}>
+				<Button tone="quiet" onclick={() => void picker.look('granted')}>
 					Back to the folders Sift has
 				</Button>
 			{/if}
@@ -108,7 +106,6 @@
 				{/if}
 				<Button
 					tone="ghost"
-					size="small"
 					class="crumb"
 					aria-current={index === picker.breadcrumb.length - 1 ? 'true' : undefined}
 					disabled={picker.loading}
@@ -173,7 +170,6 @@
 						<Tooltip label="Open {entry.name}">
 							<Button
 								tone="ghost"
-								size="small"
 								icon="chevron_right"
 								aria-label="Open {entry.name}"
 								disabled={picker.loading}

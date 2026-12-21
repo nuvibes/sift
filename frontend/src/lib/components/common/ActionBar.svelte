@@ -122,7 +122,7 @@
 
 		{#if more}
 			<span class="all">
-				<Button tone="ghost" size="small" disabled={picking} onclick={pickEverything}>
+				<Button tone="ghost" disabled={picking} onclick={pickEverything}>
 					{picking ? 'Selecting\u2026' : allLabel}
 				</Button>
 			</span>
@@ -194,18 +194,18 @@
 		min-inline-size: 0;
 	}
 
-	/* The callers' buttons, dressed here through the slot. */
+	/* The callers' buttons, dressed here through the slot, at the one press height. */
 	.actions :global(button) {
 		display: inline-flex;
 		align-items: center;
 		gap: var(--space-2);
-		block-size: 32px;
-		padding-inline: var(--space-3);
+		block-size: var(--control-height);
+		padding-inline: var(--space-4);
 		border: 0;
 		border-radius: var(--radius-md);
 		background: var(--sift-surface-4);
 		color: var(--sift-ink);
-		font: var(--text-body-sm);
+		font: var(--text-body);
 		font-weight: 500;
 		white-space: nowrap;
 		cursor: pointer;
@@ -237,8 +237,8 @@
 	.clear {
 		display: grid;
 		place-items: center;
-		inline-size: 32px;
-		block-size: 32px;
+		inline-size: var(--control-height);
+		block-size: var(--control-height);
 		border: 0;
 		border-radius: var(--radius-md);
 		background: transparent;

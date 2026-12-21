@@ -119,7 +119,7 @@
 								<!-- `quiet`: a word that acts on a heading, as Clear all after chips is, with
 								     no slab and no underline until pointed at. `link` is a run inside a
 								     sentence and wears its underline always. -->
-								<Button tone="quiet" size="small" onmousedown={onclearrecent}>Clear</Button>
+								<Button tone="quiet" onmousedown={onclearrecent}>Clear</Button>
 							{/if}
 						</li>
 					{/if}
@@ -191,7 +191,6 @@
 								<Tooltip label="Remove from recent searches">
 									<Button
 										tone="ghost"
-										size="small"
 										icon="close"
 										tabindex={-1}
 										aria-label="Remove {remembered.label} from recent searches"

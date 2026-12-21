@@ -20,12 +20,8 @@
 	import PathText from '$lib/components/PathText.svelte';
 	import FileName from '$lib/components/organize/FileName.svelte';
 	import { openAsset } from '$lib/player/asset-view';
-	import { thumbUrl } from '$lib/entity/art';
-	import { SvelteSet } from 'svelte/reactivity';
-	import { whenNear } from '$lib/grid/near';
+	import Thumb from '$lib/components/organize/Thumb.svelte';
 
-	/* The pictures asked for: those that have come near the screen. */
-	const near = new SvelteSet<string>();
 	import { anchorIn, rememberAnchor } from '$lib/grid/anchor';
 	import { CardPaging } from '$lib/grid/cards.svelte';
 	import { libraryChanges, whenChanged } from '$lib/library/changes.svelte';
@@ -161,7 +157,7 @@
 		/* The pager says the position; no second readout. */
 		const shown = '';
 		const hidden = view.concealed > 0 ? ' Some are hidden in the vault.' : '';
-		return `${formatBytes(view.totalReclaimable)} could be freed across ${view.totalRedundant} ${files}.${shown}${hidden}`;
+		return `${formatBytes(view.totalReclaimable)} could be freed across ${counted(view.totalRedundant)} ${files}.${shown}${hidden}`;
 	});
 </script>
 
@@ -214,15 +210,9 @@
 								>
 									<!--
 									The same picture on every tile; the path tells them apart.
+									`Thumb` leaves the ground for a missing still.
 									-->
-									<img
-										src={near.has(copy.location_id)
-											? thumbUrl({ id: asset.asset_id, art: asset.art })
-											: undefined}
-										alt=""
-										decoding="async"
-										{@attach whenNear(() => near.add(copy.location_id))}
-									/>
+									<Thumb kind="asset" id={asset.asset_id} art={asset.art} fit="whole" />
 								</Pressable>
 
 								<p class="name"><FileName name={copy.filename} /></p>
@@ -397,16 +387,9 @@
 		outline-offset: 2px;
 	}
 
-	.file img {
-		display: block;
-		inline-size: 100%;
-		block-size: auto;
-		/* Square and uncropped: nothing may be hidden when choosing a copy to delete. */
-		aspect-ratio: 1 / 1;
+	/* `Thumb` draws it square and uncropped: nothing may be hidden when choosing a copy. */
+	.file :global(.preview img) {
 		max-block-size: 300px;
-		object-fit: contain;
-		background: var(--sift-surface-3);
-		border-radius: var(--radius-sm);
 	}
 
 	.name,

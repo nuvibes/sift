@@ -503,7 +503,8 @@ class FolderRuleMixin(SuggestionBase):
             linked = await self._store.remember_folder_person_on(
                 connection, folder_id=folder_id, person_id=person_id
             )
-            if decided:
+            # A folder read again files nothing new: no line in History for nothing done.
+            if decided and (written or linked):
                 await self._record_silent(connection, folder_id, person_id, written, linked=linked)
         log.info("suggestions.attributed", folder_id=folder_id, files=len(written))
         return len(written)

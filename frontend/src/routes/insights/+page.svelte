@@ -76,9 +76,9 @@
 {#snippet stats()}
 	<div class="presses">
 		{#if deck}
-			<Button size="small" tone="secondary" onclick={() => void openDeck()}>{see}</Button>
+			<Button tone="secondary" onclick={() => void openDeck()}>{see}</Button>
 		{/if}
-		<Button size="small" tone="secondary" onclick={() => void goto(addressOf(data, STATS_PATH))}>
+		<Button tone="secondary" onclick={() => void goto(addressOf(data, STATS_PATH))}>
 			{STATS_WORDS.title}
 		</Button>
 	</div>

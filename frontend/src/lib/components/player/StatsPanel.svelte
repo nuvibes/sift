@@ -140,7 +140,6 @@
 		<Tooltip label={copied ? 'Copied' : 'Copy'} staysOnPress>
 			<Button
 				tone="ghost"
-				size="small"
 				icon={copied ? 'check' : 'content_copy'}
 				aria-label="Copy these readings"
 				onclick={() => void copyReadings()}

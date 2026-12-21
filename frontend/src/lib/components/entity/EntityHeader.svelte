@@ -394,7 +394,6 @@
 	<Button
 		icon={band.on ? 'expand_less' : 'expand_more'}
 		tone="ghost"
-		size="small"
 		onclick={() => (band.on = !band.on)}
 		aria-expanded={band.on}
 	>

@@ -228,14 +228,14 @@ describe('a list that declares its columns', () => {
 		);
 	});
 
-	it('keeps one small track for the arrow where a row folds, the one thing seen at rest', () => {
+	it('keeps one track of the press height for the arrow where a row folds, the one thing seen at rest', () => {
 		const list = renderColumned(DECLARED, '8rem', true);
 
 		expect(list.style.getPropertyValue('--data-tracks')).toBe(
-			'minmax(0, 3fr) 7rem minmax(0, 1fr) var(--control-height-sm)'
+			'minmax(0, 3fr) 7rem minmax(0, 1fr) var(--control-height)'
 		);
 		expect(touchTracksOf({ columns: DECLARED, actions: undefined, folds: true })).toBe(
-			'minmax(0, 3fr) 7rem minmax(0, 1fr) var(--control-height-sm)'
+			'minmax(0, 3fr) 7rem minmax(0, 1fr) var(--control-height)'
 		);
 	});
 

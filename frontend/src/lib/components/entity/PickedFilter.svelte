@@ -23,7 +23,7 @@
 {#if count > 0}
 	<span class="picked-filter">
 		<Tooltip label={`The files are filtered to all of: ${said}`} placement="bottom">
-			<Button tone="ghost" size="small" icon="close" onclick={clear}>
+			<Button tone="ghost" icon="close" onclick={clear}>
 				Clear picks <span class="count">{counted(count)}</span>
 			</Button>
 		</Tooltip>

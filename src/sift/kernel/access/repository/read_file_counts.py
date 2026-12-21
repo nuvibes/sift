@@ -28,6 +28,7 @@ from sift.kernel.access.repository.assets import (
 )
 from sift.kernel.access.repository.core import RepositoryCore
 from sift.kernel.access.viewer import Viewer
+from sift.kernel.access.visibility_by_media import COLUMN_WHOLE_NOW
 from sift.kernel.changes import mark_for
 from sift.kernel.db import Row, point_read
 from sift.kernel.sql_splice import splice
@@ -380,7 +381,11 @@ class FileCounts(RepositoryCore):
 
     async def _whole(self, marker: str) -> bool:
         """Whether a set of counts filled after start-up holds every file (`visibility_by_media`):
-        once it does, it always does, so the answer is kept."""
+        once it does, it always does, so the answer is kept. All but the fourth set's, which a
+        folder's rename makes stale."""
+        if marker == COLUMN_WHOLE_NOW:
+            held = await self._db.fetch_one(marker)
+            return held is not None and bool(held["done"])
         if marker not in self._filled:
             held = await self._db.fetch_one(marker)
             if held is None or not bool(held["done"]):

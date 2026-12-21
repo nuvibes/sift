@@ -28,6 +28,7 @@
 	import PageShield from '$lib/components/common/PageShield.svelte';
 	import { ownsTheMenu } from '$lib/components/common/menu-portal';
 	import { menuClosings } from '$lib/components/common/menu-chain';
+	import { pressSize, pressSizeFor } from '$lib/components/common/press-size';
 	import { escapeWhileClosing } from '$lib/components/common/menu-closing.svelte';
 	import {
 		CHOOSER_MENU,
@@ -84,6 +85,10 @@
 		trigger,
 		children
 	}: Props = $props();
+
+	/* The dots' square, from the holder as every press's height is (`press-size`). */
+	const given = pressSize();
+	const dots = $derived(pressSizeFor(given));
 
 	/*
 	 * A row's flyout goes and dresses as this door does, inside the filled box when there is one.
@@ -157,7 +162,12 @@
 	{:else}
 		<!-- Three dots alone, so a tooltip names them, as every glyph-only control is named. -->
 		<Tooltip {label}>
-			<DropdownMenu.Trigger class="more menu-dots" aria-label={label} {disabled} bind:ref={door}>
+			<DropdownMenu.Trigger
+				class="more menu-dots {dots}"
+				aria-label={label}
+				{disabled}
+				bind:ref={door}
+			>
 				<Icon name="more_vert" size={18} />
 			</DropdownMenu.Trigger>
 		</Tooltip>
@@ -220,8 +230,8 @@
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
-		inline-size: 2rem;
-		block-size: var(--control-height-sm);
+		inline-size: var(--control-height);
+		block-size: var(--control-height);
 		padding: 0;
 		border: 0;
 		border-radius: var(--radius-sm);
@@ -232,6 +242,12 @@
 		transition:
 			background var(--dur-instant) var(--ease),
 			color var(--dur-instant) var(--ease);
+	}
+
+	/* A square of the one press height, or of the small one where the holder is kept small. */
+	:global(button.more.menu-dots.small) {
+		inline-size: var(--control-height-sm);
+		block-size: var(--control-height-sm);
 	}
 
 	/* The state layer over no ground, so it answers on any surface. */

@@ -808,14 +808,15 @@
 	/* A SEGMENTED ROW OF GLYPHS, sized to sit inside a field without growing it. */
 	.segmented.glyphs .track {
 		display: inline-grid;
-		block-size: var(--control-height-sm);
+		/* The field's height less its inset. */
+		block-size: calc(var(--control-height) - var(--space-1));
 		vertical-align: middle;
 	}
 
 	.segmented.glyphs .track .tab {
 		display: grid;
 		place-items: center;
-		inline-size: calc(var(--control-height-sm) - 2 * var(--space-1));
+		inline-size: calc(var(--control-height) - 3 * var(--space-1));
 		block-size: 100%;
 		padding: 0;
 	}

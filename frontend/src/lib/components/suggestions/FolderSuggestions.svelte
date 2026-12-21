@@ -371,7 +371,6 @@
 							<div class="toggle">
 								<Button
 									tone="link"
-									size="small"
 									aria-expanded={detailed.has(row.id)}
 									onclick={() => toggleDetail(row.id)}
 								>

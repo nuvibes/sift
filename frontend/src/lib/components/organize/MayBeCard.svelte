@@ -245,7 +245,7 @@
 	}
 
 	.ticks {
-		min-block-size: var(--control-height-sm);
+		min-block-size: var(--control-height);
 	}
 
 	.ticks :global(.tick) {

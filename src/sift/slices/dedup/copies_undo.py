@@ -17,7 +17,7 @@ from sift.slices.dedup.copies_task import KEY, OFF
 class Returning(Protocol):
     """Lets copies removed from Sift back in, and has their places scanned; how many were."""
 
-    async def bring_back(self, places: Sequence[tuple[str, str]]) -> int: ...
+    async def bring_back(self, places: Sequence[tuple[str, str]], *, by: str) -> int: ...
 
 
 class SettingsWriter(Protocol):
@@ -71,5 +71,5 @@ class CopiesRemoved:
         # Off before the places come back, so nothing removes them again.
         await self._copies.disarm()
         await self._settings.apply(viewer, {KEY: OFF})
-        brought = await self._returning.bring_back(places)
+        brought = await self._returning.bring_back(places, by=viewer.id)
         return Reversal(put_back=brought, of=len(places))

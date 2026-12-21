@@ -611,13 +611,17 @@ def _answers_moved(
 
 
 def split_kinds(kinds: Sequence[Counted]) -> tuple[list[Counted], list[Counted]]:
-    """The kinds read in a step's own statement, and the kinds kept under one Site or person
-    (`visibility_by_thing`), read in a step of their own: every statement of a trigger is one
-    program, and the engine opens a cursor for each table each of them reads."""
+    """The kinds read in a step's own statement, and the kinds read in a step of their own: those
+    kept under one Site or person (`visibility_by_thing`) and those a column of the filter panel
+    is counted by (`visibility_by_media.BY_COLUMN_KINDS`). Every statement of a trigger is one
+    program, and the engine opens a cursor for each table each of them reads: with every kind in
+    one step its program held 805 cursors, over half the 1,000 the engine compiles."""
+    from sift.kernel.access.visibility_by_media import BY_COLUMN_KINDS
     from sift.kernel.access.visibility_by_thing import KINDS
 
-    return [one for one in kinds if one.kind not in KINDS], [
-        one for one in kinds if one.kind in KINDS
+    apart = {*KINDS, *BY_COLUMN_KINDS}
+    return [one for one in kinds if one.kind not in apart], [
+        one for one in kinds if one.kind in apart
     ]
 
 

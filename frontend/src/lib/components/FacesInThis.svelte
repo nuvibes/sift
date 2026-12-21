@@ -30,7 +30,7 @@
 		type Sighting
 	} from '$lib/people/faces.svelte';
 	import { goto } from '$app/navigation';
-	import { Note } from '$lib/components/common';
+	import { Note, PressSize } from '$lib/components/common';
 	import { loadRunNowGroups, runNow, runNowGroups } from '$lib/jobs/run-now.svelte';
 	import { peopleNamed, people as peopleStore } from '$lib/people/people.svelte';
 	import { personRow } from '$lib/people/person-row';
@@ -379,16 +379,18 @@ Turned away: matched, but never grouped or a reference; a mark, so the card keep
 {/snippet}
 
 {#snippet verbButton(face: Sighting, verb: Verb)}
+	<!-- A face card's own presses, on a card that is itself small: the small ones. -->
 	<Tooltip label={verb.why ?? oneFaceSays(verb.id) ?? verb.label} placement="top">
-		<Button
-			tone={verb.destructive ? 'danger-ghost' : 'ghost'}
-			size="small"
-			icon={verb.icon}
-			iconFilled={verb.filled ?? false}
-			aria-label={verb.label}
-			disabled={verb.disabled ?? false}
-			onclick={() => verb.run?.([face.track_id])}
-		/>
+		<PressSize size="small">
+			<Button
+				tone={verb.destructive ? 'danger-ghost' : 'ghost'}
+				icon={verb.icon}
+				iconFilled={verb.filled ?? false}
+				aria-label={verb.label}
+				disabled={verb.disabled ?? false}
+				onclick={() => verb.run?.([face.track_id])}
+			/>
+		</PressSize>
 	</Tooltip>
 {/snippet}
 
@@ -471,7 +473,6 @@ Turned away: matched, but never grouped or a reference; a mark, so the card keep
 	<Tooltip label={words}>
 		<Button
 			tone="ghost"
-			size="small"
 			icon={name}
 			iconSize={16}
 			tall
@@ -492,7 +493,7 @@ Turned away: matched, but never grouped or a reference; a mark, so the card keep
 		{#if identify && session.isAdmin}
 			{@const pass = identify}
 			<Tooltip label={pass.help} placement="top">
-				<Button tone="ghost" size="small" onclick={() => void runNow([id], pass.key)}>
+				<Button tone="ghost" onclick={() => void runNow([id], pass.key)}>
 					{pass.label}
 				</Button>
 			</Tooltip>

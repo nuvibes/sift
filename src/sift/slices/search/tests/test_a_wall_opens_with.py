@@ -23,7 +23,8 @@ def _opens(client: TestClient) -> dict[str, object]:
 
 
 def _put(client: TestClient, saved_id: object, wall: str | None) -> int:
-    return client.put(f"/api/search/saved/{saved_id}/opens-with", json={"wall": wall}).status_code
+    put = client.put(f"/api/search/saved/{saved_id}/opens-with", json={"wall": wall})
+    return int(put.status_code)
 
 
 def test_one_saved_filter_per_wall_opens_it_and_keeps_through_an_update(

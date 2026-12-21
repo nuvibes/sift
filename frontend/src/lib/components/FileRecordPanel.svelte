@@ -128,13 +128,13 @@
 	     reaching the form through `form=`, the way back first and the act last. -->
 	{#snippet leading()}
 		{#if session.isAdmin && !editing}
-			<Button icon="edit" tone="ghost" size="small" onclick={() => onedit(null)}>Edit</Button>
+			<Button icon="edit" tone="ghost" onclick={() => onedit(null)}>Edit</Button>
 		{/if}
 	{/snippet}
 	{#snippet actions()}
 		{#if session.isAdmin && editing}
-			<Button type="button" tone="ghost" size="small" onclick={onclose}>Cancel</Button>
-			<Button type="submit" form={formId} tone="primary" size="small" icon="save">Save</Button>
+			<Button type="button" tone="ghost" onclick={onclose}>Cancel</Button>
+			<Button type="submit" form={formId} tone="primary" icon="save">Save</Button>
 		{/if}
 	{/snippet}
 	<Panel inset="md" corner="lg">

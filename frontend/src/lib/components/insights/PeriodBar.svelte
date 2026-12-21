@@ -56,7 +56,6 @@
 			<Tooltip label={INSIGHTS_WORDS.earlier}>
 				<Button
 					icon="chevron_left"
-					size="small"
 					tone="ghost"
 					aria-label={INSIGHTS_WORDS.earlier}
 					disabled={steps.earlier === null}
@@ -67,7 +66,6 @@
 			<Tooltip label={INSIGHTS_WORDS.later}>
 				<Button
 					icon="chevron_right"
-					size="small"
 					tone="ghost"
 					aria-label={INSIGHTS_WORDS.later}
 					disabled={steps.later === null}

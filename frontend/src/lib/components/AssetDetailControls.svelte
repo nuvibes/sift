@@ -57,7 +57,6 @@
 				<Button
 					{...props}
 					tone="quiet"
-					size="small"
 					class="mark-press"
 					icon="water_drop"
 					iconFilled={counted.count > 0}
@@ -73,7 +72,6 @@
 		<ContextMenu label="O counter" triggerClass="o-counter">
 			<Button
 				tone="quiet"
-				size="small"
 				class="mark-press"
 				icon="water_drop"
 				iconFilled={counted.count > 0}

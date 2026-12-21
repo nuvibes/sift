@@ -219,9 +219,7 @@
 				{/snippet}
 				{#snippet press()}
 					<Button tone="ghost" onclick={cancel}>Cancel</Button>
-					<Button type="submit" tone="primary" busy={working} disabled={!code.trim()}>
-						Turn on
-					</Button>
+					<Button type="submit" busy={working} disabled={!code.trim()}>Turn on</Button>
 				{/snippet}
 			</FieldRow>
 		</FormCard>
@@ -238,7 +236,7 @@
 					/>
 				{/snippet}
 				{#snippet press()}
-					<Button type="submit" tone="primary" busy={working} disabled={!password}>Continue</Button>
+					<Button type="submit" busy={working} disabled={!password}>Continue</Button>
 				{/snippet}
 			</FieldRow>
 		</FormCard>

@@ -31,7 +31,6 @@
 		<Tooltip label="Close">
 			<Button
 				tone="ghost"
-				size="small"
 				icon="close"
 				aria-label="Close"
 				onclick={() => void recapShelf.dismiss(recap.id)}

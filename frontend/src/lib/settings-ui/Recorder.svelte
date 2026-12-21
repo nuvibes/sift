@@ -111,11 +111,11 @@
 			help={running ? COPY.endsByItself : COPY.otherDevice}
 		>
 			{#if running}
-				<Button tone="primary" busy={recorder.busy} onclick={() => void recorder.stop()}>
+				<Button busy={recorder.busy} onclick={() => void recorder.stop()}>
 					{COPY.stop}
 				</Button>
 			{:else}
-				<Button tone="primary" busy={recorder.busy} onclick={() => void recorder.start()}>
+				<Button busy={recorder.busy} onclick={() => void recorder.start()}>
 					{COPY.start}
 				</Button>
 			{/if}

@@ -175,7 +175,7 @@ describe('the menu it opens', () => {
 describe('the three dots', () => {
 	afterEach(removeStyles);
 
-	it("are a small square, and another file's `more` button is not made one", () => {
+	it("are a square of the one press height, and another file's `more` button is not made one", () => {
 		draw();
 		applyStyles(source);
 
@@ -187,7 +187,6 @@ describe('the three dots', () => {
 			target: panel,
 			props: {
 				tone: 'quiet',
-				size: 'small',
 				class: 'more',
 				children: createRawSnippet(() => ({ render: () => '<span>View 4 more</span>' }))
 			}
@@ -197,10 +196,10 @@ describe('the three dots', () => {
 		applyStyles(buttonSource, viewMore);
 
 		const dots = getComputedStyle(door());
-		expect(dots.blockSize).toBeTruthy();
-		expect(dots.inlineSize).toBe('2rem');
+		expect(dots.blockSize).toBe('var(--control-height)');
+		expect(dots.inlineSize).toBe('var(--control-height)');
 		expect(getComputedStyle(viewMore).blockSize).not.toBe(dots.blockSize);
-		expect(getComputedStyle(viewMore).inlineSize).not.toBe('2rem');
+		expect(getComputedStyle(viewMore).inlineSize).not.toBe(dots.inlineSize);
 	});
 });
 

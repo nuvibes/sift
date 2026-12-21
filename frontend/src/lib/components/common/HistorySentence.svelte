@@ -160,7 +160,6 @@
 					piece.rest
 				)}{:else}{piece.lead}<Button
 					tone="link"
-					size="small"
 					aria-expanded="false"
 					onclick={() => (opened = true)}
 				>

@@ -347,7 +347,7 @@
 						{:else}
 							<p>{COPY.leave}</p>
 						{/if}
-						<Button size="small" tone="secondary" onclick={() => (stoppingSwitch = true)}>
+						<Button tone="secondary" onclick={() => (stoppingSwitch = true)}>
 							{COPY.switchOver.stop}
 						</Button>
 					{/if}

@@ -282,12 +282,7 @@
 			</span>
 			{words.slice(0, lastBreak + 1)}<span class="with-press">
 				{words.slice(lastBreak + 1)}
-				<Button
-					tone="link"
-					size="small"
-					disabled={retrying !== null}
-					onclick={() => void retry(row.key)}
-				>
+				<Button tone="link" disabled={retrying !== null} onclick={() => void retry(row.key)}>
 					{retrying === row.key ? COPY.tryingAgain : COPY.tryAgain}
 				</Button>
 			</span>

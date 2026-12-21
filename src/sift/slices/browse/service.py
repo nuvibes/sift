@@ -30,7 +30,8 @@ from sift.kernel.access import (
     ServedDerivative,
     Viewer,
 )
-from sift.kernel.access.repository.asset_facets import SEARCHED_NAMES, folders_named
+from sift.kernel.access.entity_facets import ENTITY_AMONG_MOST
+from sift.kernel.access.repository.asset_facets import CODED_FACETS, SEARCHED_NAMES, folders_named
 from sift.kernel.access.repository.read_files import WordMatches, things_of, words_of
 from sift.kernel.access.repository.read_one_file import FileRecord
 from sift.kernel.audience import Audience
@@ -70,11 +71,16 @@ RECORD_FIELDS = (
 MATCH_LENGTH = MAX_NAME_LENGTH
 
 
-def askable(facet: str, viewer: Viewer, match: str | None) -> bool:
+def askable(
+    facet: str, viewer: Viewer, match: str | None, among: Sequence[str] | None = None
+) -> bool:
     """Whether this viewer may ask about a dimension: one that exists, an admin's only for an
-    admin, and searched by name only where its values are names (`SEARCHED_NAMES`, the folders)."""
+    admin, searched by name only where its values are names (`SEARCHED_NAMES`, the folders), and
+    by codes only where its values are codes (`CODED_FACETS`), never both at once."""
     if facet not in FACETS or (facet in ADMIN_FACETS and not viewer.is_admin):
         return False
+    if among is not None:
+        return match is None and facet in CODED_FACETS and len(among) <= ENTITY_AMONG_MOST
     return match is None or facet == FACETS_RENAMED["folder"] or facet in SEARCHED_NAMES
 
 
@@ -215,9 +221,21 @@ class BrowseService:
         hidden_only: bool,
         limit: int,
         match: str | None = None,
+        among: Sequence[str] | None = None,
     ) -> list[FacetCount]:
         """How many files this query reaches carry each value of one dimension, cached. With
-        `match`, the values whose name holds it: a folder counted with everything below it."""
+        `match`, the values whose name holds it: a folder counted with everything below it. With
+        `among`, a column of codes' values among those codes."""
+        if among is not None:
+            return await self._access.facet_values_among(
+                viewer,
+                facet,
+                among,
+                asset_filter=asset_filter,
+                hidden_only=hidden_only,
+                limit=limit,
+                words=await self._words(viewer, asset_filter),
+            )
         if match is not None and match.strip() and facet in SEARCHED_NAMES:
             return await self._access.facet_names_matched(
                 viewer,

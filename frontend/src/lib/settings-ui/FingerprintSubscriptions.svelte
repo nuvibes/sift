@@ -166,7 +166,6 @@
 					</span>
 					<span class="presses">
 						<Button
-							size="small"
 							tone="ghost"
 							onclick={() => void act(row, () => pauseSubscription(row.id, !row.paused))}
 						>
@@ -177,7 +176,6 @@
 							sentence={enabled ? undefined : WORDS.checkNeedsSwitch(switchLabel)}
 						>
 							<Button
-								size="small"
 								tone="ghost"
 								disabled={!enabled}
 								onclick={() =>
@@ -190,7 +188,6 @@
 							</Button>
 						</Hint>
 						<Button
-							size="small"
 							tone="ghost"
 							busy={busy === row.id}
 							onclick={() => {

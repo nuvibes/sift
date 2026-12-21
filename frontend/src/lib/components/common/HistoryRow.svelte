@@ -110,9 +110,7 @@
 	</div>
 
 	{#if canUndo}
-		<Button icon="undo" tone="ghost" size="small" busy={undoing} onclick={() => onundo?.(event)}>
-			Undo
-		</Button>
+		<Button icon="undo" tone="ghost" busy={undoing} onclick={() => onundo?.(event)}>Undo</Button>
 	{/if}
 </div>
 

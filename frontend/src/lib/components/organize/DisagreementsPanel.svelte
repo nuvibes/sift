@@ -319,7 +319,6 @@
 							<Tooltip label={`Take ${name} off this file`}>
 								<Button
 									tone="ghost"
-									size="small"
 									icon="close"
 									aria-label={`No, take ${name} off this file`}
 									busy={busy === item.id}
@@ -330,7 +329,6 @@
 							<Tooltip label={`This is ${name}`}>
 								<Button
 									tone="secondary"
-									size="small"
 									icon="check"
 									aria-label={`Yes, this face is ${name}`}
 									busy={busy === item.id}

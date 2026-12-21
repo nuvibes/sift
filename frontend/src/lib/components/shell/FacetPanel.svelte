@@ -422,7 +422,6 @@
 	<Tooltip label="Earlier filters">
 		<Button
 			tone="ghost"
-			size="small"
 			icon="chevron_left"
 			aria-label="Show earlier filters"
 			disabled={from === 0}
@@ -512,7 +511,6 @@
 	<Tooltip label="Further filters">
 		<Button
 			tone="ghost"
-			size="small"
 			icon="chevron_right"
 			aria-label="Show further filters"
 			disabled={from >= ORDER.length - COLUMNS}

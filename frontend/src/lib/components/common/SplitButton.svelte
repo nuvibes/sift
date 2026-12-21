@@ -18,7 +18,7 @@
 	import type { Snippet } from 'svelte';
 	import type { HTMLButtonAttributes } from 'svelte/elements';
 
-	import Button, { type ButtonSize, type ButtonTone } from '$lib/components/common/Button.svelte';
+	import Button, { type ButtonTone } from '$lib/components/common/Button.svelte';
 	import MenuButton from '$lib/components/common/MenuButton.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import type { IconName } from '$lib/design/icons';
@@ -27,7 +27,6 @@
 	interface Props extends Omit<HTMLButtonAttributes, 'class'> {
 		/** How loud the pair is. Both halves take it, so they read as one control. */
 		tone?: ButtonTone;
-		size?: ButtonSize;
 		/** The glyph on the main half, before its words. */
 		icon?: IconName;
 		children?: Snippet;
@@ -63,7 +62,6 @@
 
 	let {
 		tone = 'secondary',
-		size,
 		icon,
 		children,
 		leadMenu,
@@ -106,7 +104,7 @@
 				scrolls={leadMenuScrolls}
 			>
 				{#snippet trigger({ props })}
-					<Button {...props} {tone} {size} {icon} {full} {busy} type="button">
+					<Button {...props} {tone} {icon} {full} {busy} type="button">
 						{#if children}{@render children()}{/if}
 					</Button>
 				{/snippet}
@@ -115,7 +113,6 @@
 		{:else}
 			<Button
 				{tone}
-				{size}
 				{icon}
 				{full}
 				{busy}
@@ -138,7 +135,6 @@
 						<Button
 							{...props}
 							{tone}
-							{size}
 							icon={trailingIcon}
 							type="button"
 							aria-label={trailingLabel}
@@ -153,7 +149,6 @@
 			<Tooltip label={trailingLabel} placement="bottom">
 				<Button
 					{tone}
-					{size}
 					icon={trailingIcon}
 					type="button"
 					disabled={trailingDisabled || busy || rest.disabled}

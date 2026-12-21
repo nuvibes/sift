@@ -169,10 +169,10 @@
 						-->
 						<td class="acts">
 							<div class="both">
-								<Button type="button" tone="quiet" size="small" onclick={() => choose(one, false)}>
+								<Button type="button" tone="quiet" onclick={() => choose(one, false)}>
 									Keep yours
 								</Button>
-								<Button type="button" tone="primary" size="small" onclick={() => choose(one, true)}>
+								<Button type="button" tone="primary" onclick={() => choose(one, true)}>
 									Take theirs
 								</Button>
 							</div>

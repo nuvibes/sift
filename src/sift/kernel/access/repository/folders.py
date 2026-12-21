@@ -140,6 +140,22 @@ SELECT object_id AS folder_id, {{FILES}} AS files
     FILES=_FOLDER_FILES,
 )
 
+#: The kept count of each of these folder names: each file once under every folder of the name,
+#: with their subtrees.
+NAMES_KEPT = splice(
+    """
+SELECT n.value AS name, {{FILES}} AS files
+  FROM json_each(:names) n
+  CROSS JOIN viewer_entity_counts c
+    ON c.user_id = :viewer AND c.kind = 'place' AND c.object_id = n.value
+""",
+    FILES=_FOLDER_FILES,
+)
+
+#: How many folders bear each name, for a name the kept count reads only when the viewer is shown
+#: every one of them.
+FOLDERS_PER_NAME = "SELECT name, COUNT(*) AS folders FROM folders GROUP BY name"
+
 # The newest file under each folder the user may see; asked only for the folders on a screen.
 _FOLDER_COVERS = """
 SELECT w.value AS folder_id,

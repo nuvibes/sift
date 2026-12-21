@@ -526,7 +526,6 @@
 					<Tooltip label={copied ? COPY.hardware.copied : COPY.hardware.copy}>
 						<Button
 							tone="ghost"
-							size="small"
 							icon={copied ? 'check' : 'content_copy'}
 							aria-label={COPY.hardware.copyDetails}
 							onclick={() => void copyMachine()}

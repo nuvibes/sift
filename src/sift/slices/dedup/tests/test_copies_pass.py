@@ -306,9 +306,11 @@ async def test_the_count_names_copies_files_and_size_before_anything_is_read(
 @dataclass
 class Returned:
     asked: list[tuple[str, str]] = field(default_factory=list)
+    by: list[str] = field(default_factory=list)
 
-    async def bring_back(self, places: Sequence[tuple[str, str]]) -> int:
+    async def bring_back(self, places: Sequence[tuple[str, str]], *, by: str) -> int:
         self.asked.extend(places)
+        self.by.append(by)
         return len(places)
 
 
@@ -345,6 +347,7 @@ async def test_undo_turns_it_off_and_brings_every_removed_copy_back(
     assert settings.applied == [{"dedup.extra_copies": "off"}]
     assert await service.armed() is None
     assert not isinstance(done, bool) and done.put_back == 2
+    assert returned.by == [admin.id]
 
 
 async def test_a_copy_a_link_puts_on_another_disk_stays(

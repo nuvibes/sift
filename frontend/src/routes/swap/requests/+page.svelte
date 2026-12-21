@@ -104,7 +104,7 @@
 	<div class="requests">
 		<Problem message={problem}>
 			{#snippet action()}
-				<Button size="small" onclick={() => void read()}>{REQUEST_WORDS.again}</Button>
+				<Button onclick={() => void read()}>{REQUEST_WORDS.again}</Button>
 			{/snippet}
 		</Problem>
 
@@ -197,7 +197,7 @@
 								<p class="note">{REQUEST_WORDS.tokenHow}</p>
 								<div class="token">
 									<code>{one.token}</code>
-									<Button size="small" onclick={() => void copy(one.token ?? '')}>
+									<Button onclick={() => void copy(one.token ?? '')}>
 										{REQUEST_WORDS.copy}
 									</Button>
 								</div>

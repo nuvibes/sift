@@ -217,8 +217,8 @@
 						/>
 					{/snippet}
 				</Field>
-				<Button type="submit" tone="primary" size="small" icon="save" disabled={busy}>Save</Button>
-				<Button size="small" onclick={() => (naming = null)}>Cancel</Button>
+				<Button type="submit" tone="primary" icon="save" disabled={busy}>Save</Button>
+				<Button onclick={() => (naming = null)}>Cancel</Button>
 			</form>
 		{/if}
 	{/snippet}

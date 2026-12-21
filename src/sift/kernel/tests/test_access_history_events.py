@@ -34,6 +34,8 @@ from sift.testing.fixtures import Actors, World, hide
 
 pytestmark = pytest.mark.anyio
 
+_OVER_THE_CLOSINGS = r"USING (COVERING )?INDEX ix_workbench_closing(s|_keys)\b"
+
 AT = 1_700_000_000
 BOX = "01HX0000000000000000000951"
 
@@ -342,7 +344,10 @@ async def test_a_page_of_the_feed_reads_the_presses_it_draws(
         )
         steps = [str(row["detail"]) for row in plan]
         walks = [step for step in steps if re.match(r"SCAN (c|d|t|o|x|me)\b", step)]
-        assert all("USING INDEX ix_workbench_closings" in step for step in walks), steps
+        # Either index of the closings alone: the page is ordered by the first, a count takes
+        # whichever the planner prices lower.
+        bad = [step for step in walks if not re.search(_OVER_THE_CLOSINGS, step)]
+        assert not bad, (bad, statement[:60])
 
 
 async def test_a_narrowed_feed_keeps_a_press_whole(

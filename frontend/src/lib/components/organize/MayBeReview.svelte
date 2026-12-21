@@ -244,7 +244,6 @@
 						<Tooltip label={`Not ${who}`}>
 							<Button
 								tone="ghost"
-								size="small"
 								icon="close"
 								aria-label={`No, this face isn't ${who}`}
 								busy={busy === face.track_id}
@@ -255,7 +254,6 @@
 						<Tooltip label={`This is ${who}`}>
 							<Button
 								tone="secondary"
-								size="small"
 								icon="check"
 								aria-label={`Yes, this face is ${who}`}
 								busy={busy === face.track_id}

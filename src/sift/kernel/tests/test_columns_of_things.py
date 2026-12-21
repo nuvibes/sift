@@ -266,7 +266,7 @@ async def test_the_counts_under_each_thing_are_the_facts_after_every_kind_of_wri
 async def _refill(temp_db: Database) -> None:
     """The counts under each thing as an upgraded library has them: none, the fill not begun."""
     async with temp_db.write() as connection:
-        for kind in bt.KINDS:
+        for kind in bm.BY_THING.sources:
             await connection.execute("DELETE FROM viewer_entity_counts WHERE kind = ?", (kind,))
         await connection.execute("UPDATE visibility_by_thing SET upto = '', done = 0")
 
@@ -306,11 +306,15 @@ async def test_a_library_at_version_twenty_four_keeps_its_counts_and_fills_after
     """The version 25 step: the triggers rewritten, nothing rebuilt, the marker at nothing held,
     and run again it changes nothing; the panel walks until the fill makes the counts whole."""
     things = await _things(temp_db, access, world, actors)
+    # This test pages the fill itself: the step leaves the fourth set stale.
+    monkeypatch.setattr(bm, "RUN_FILLS", False)
     async with temp_db.write() as connection:
         for kind in bt.KINDS:
             await connection.execute("DELETE FROM viewer_entity_counts WHERE kind = ?", (kind,))
         await visibility._drop_triggers(connection)
         await connection.execute("DROP TABLE visibility_by_thing")
+        # Nor had it the folder column's set, which keeps the folder column under each thing.
+        await connection.execute("DROP TABLE visibility_by_column")
     stored = await temp_db.fetch_all("SELECT * FROM viewer_assets ORDER BY user_id, asset_id")
 
     async def no_rebuild(_connection: object) -> None:

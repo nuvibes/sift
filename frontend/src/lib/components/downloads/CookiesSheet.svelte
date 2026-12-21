@@ -336,7 +336,6 @@
 								{#if entry.row.state === 'none'}
 									<Button
 										tone="secondary"
-										size="small"
 										icon="cookie"
 										onclick={() => openForm(entry.row.site)}
 										aria-label="Add cookies for {entry.name}"
@@ -346,7 +345,6 @@
 								{:else}
 									<Button
 										tone="ghost"
-										size="small"
 										disabled={cookies.busy}
 										onclick={() => void check(entry.row)}
 										aria-label="Test the {entry.name} cookies"
@@ -355,7 +353,6 @@
 									</Button>
 									<Button
 										tone="secondary"
-										size="small"
 										onclick={() => openForm(entry.row.site)}
 										aria-label="Replace the {entry.name} cookies"
 									>
@@ -409,7 +406,6 @@
 						in to {name}.
 					</p>
 					<ChooseFile
-						size="small"
 						icon="upload"
 						accept=".txt,.json,text/plain,application/json"
 						label="Choose a cookie file"
@@ -462,7 +458,7 @@
 				<!-- Below its press, over the sheet's foot: nothing there is needed while reading the steps. -->
 				<Popover label="Show how to get this" side="bottom" align="start">
 					{#snippet trigger({ props })}
-						<Button {...props} tone="ghost" size="small" type="button">Show how to get this</Button>
+						<Button {...props} tone="ghost" type="button">Show how to get this</Button>
 					{/snippet}
 					<ol class="steps">
 						<li>Open {name} in your browser and use it as you usually do.</li>

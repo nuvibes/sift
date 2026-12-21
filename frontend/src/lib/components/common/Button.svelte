@@ -54,7 +54,6 @@
 
 	interface Common extends HTMLButtonAttributes {
 		tone?: ButtonTone;
-		size?: ButtonSize;
 		/** Waiting: no second press; an arc takes the glyph's place, so the width holds. */
 		busy?: boolean;
 		/** A toggle that is on: the accent and `aria-pressed` together. */
@@ -96,7 +95,6 @@
 
 	let {
 		tone = 'secondary',
-		size: named,
 		shape = 'box',
 		icon,
 		iconSize = 18,
@@ -113,9 +111,9 @@
 		...rest
 	}: Props = $props();
 
-	/* The holder decides the height when the caller named none (`press-size`). */
+	/* The holder decides the height; a press cannot ask for the small one (`press-size`). */
 	const given = pressSize();
-	const size = $derived(pressSizeFor(named, type, given));
+	const size = $derived(pressSizeFor(given));
 </script>
 
 <button

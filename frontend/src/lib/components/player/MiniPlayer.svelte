@@ -9,7 +9,7 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { Button, Empty, Hint, KeyEcho, Withheld } from '$lib/components/common';
+	import { Button, Empty, Hint, KeyEcho, PressSize, Withheld } from '$lib/components/common';
 	import { answerTheWindow, keepOnTop, offersWindow } from '$lib/player/popout-window';
 	import { muteEcho, type Echo } from '$lib/theater/echoes';
 	import Player from './Player.svelte';
@@ -453,50 +453,39 @@
 			onpointerup={end}
 			onpointercancel={end}
 		>
-			<!-- Back to full size, for a wall as for a clip; at the far end from the close button,
+			<!-- The mini player's bar is itself small: its presses are the small ones. -->
+			<PressSize size="small">
+				<!-- Back to full size, for a wall as for a clip; at the far end from the close button,
 			     its opposite. Named by a tooltip, as every glyph-only control is. -->
-			<Tooltip label={ACTS.fullSize} shortcut={keyOf('fullSize', 'mini')}>
-				<Button
-					tone="ghost"
-					size="small"
-					icon="open_in_full"
-					aria-label={ACTS.fullSize}
-					onclick={mini.wall ? backToWall : () => expand()}
-				/>
-			</Tooltip>
-			<span class="what">{holding}</span>
-			{#if asset !== null && !mini.wall && !concealed && !showsPicture}
-				<!-- Smaller again: the sound carries on in a strip along the foot of the window. -->
-				<Tooltip label={ACTS.audioPlayer} shortcut={keyOf('audioPlayer', 'mini')}>
+				<Tooltip label={ACTS.fullSize} shortcut={keyOf('fullSize', 'mini')}>
 					<Button
 						tone="ghost"
-						size="small"
-						icon="cadence"
-						aria-label={ACTS.audioPlayer}
-						onclick={() => mini.toBar()}
+						icon="open_in_full"
+						aria-label={ACTS.fullSize}
+						onclick={mini.wall ? backToWall : () => expand()}
 					/>
 				</Tooltip>
-			{/if}
-			{#if asset !== null && !mini.wall && !concealed && offersWindow()}
-				<Hint heading={ACTS.keepOnTop} sentence={KEEP_ON_TOP}>
-					<Button
-						tone="ghost"
-						size="small"
-						icon="keep"
-						aria-label={ACTS.keepOnTop}
-						onclick={popOut}
-					/>
-				</Hint>
-			{/if}
-			<Tooltip label={ACTS.close}>
-				<Button
-					tone="ghost"
-					size="small"
-					icon="close"
-					aria-label={ACTS.close}
-					onclick={() => mini.close()}
-				/>
-			</Tooltip>
+				<span class="what">{holding}</span>
+				{#if asset !== null && !mini.wall && !concealed && !showsPicture}
+					<!-- Smaller again: the sound carries on in a strip along the foot of the window. -->
+					<Tooltip label={ACTS.audioPlayer} shortcut={keyOf('audioPlayer', 'mini')}>
+						<Button
+							tone="ghost"
+							icon="cadence"
+							aria-label={ACTS.audioPlayer}
+							onclick={() => mini.toBar()}
+						/>
+					</Tooltip>
+				{/if}
+				{#if asset !== null && !mini.wall && !concealed && offersWindow()}
+					<Hint heading={ACTS.keepOnTop} sentence={KEEP_ON_TOP}>
+						<Button tone="ghost" icon="keep" aria-label={ACTS.keepOnTop} onclick={popOut} />
+					</Hint>
+				{/if}
+				<Tooltip label={ACTS.close}>
+					<Button tone="ghost" icon="close" aria-label={ACTS.close} onclick={() => mini.close()} />
+				</Tooltip>
+			</PressSize>
 		</header>
 
 		{#if besideBar && asset}

@@ -189,7 +189,8 @@ const SEARCHED_ON_THE_SERVER: readonly string[] = [
 	'collections',
 	'photo_sets',
 	'songs',
-	'network'
+	'network',
+	'nationality'
 ];
 
 /** The same on the other walls: each wall's named columns, which its own route searches. */
@@ -207,6 +208,7 @@ const SEARCHED_ON_A_WALL: Partial<Record<Subject, readonly string[]>> = {
  * name shown, so it is sent the codes whose names were typed.
  */
 const CODED: Partial<Record<Subject, Record<string, (text: string) => string[]>>> = {
+	asset: { nationality: countriesMatching },
 	person: { country: countriesMatching }
 };
 

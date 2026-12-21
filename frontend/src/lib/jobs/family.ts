@@ -42,8 +42,7 @@ export const ACTIVITY_ACTIONS = '11rem';
 export const ACTIVITY_CARD: readonly Column[] = [{ id: 'card', width: 'minmax(0, 1fr)' }];
 
 /** The actions track on a phone's cards: a job's two glyph presses and its arrow. */
-export const ACTIVITY_CARD_ACTIONS =
-	'calc(2 * var(--control-height) + var(--control-height-sm) + 2 * var(--space-1))';
+export const ACTIVITY_CARD_ACTIONS = 'calc(3 * var(--control-height) + 2 * var(--space-1))';
 
 /** A pile an Options action names: the rows it acts on, and where the list shows fewer (its steps
  * are folded under their tasks), the tasks the list shows first: "77 failed, 101 with their

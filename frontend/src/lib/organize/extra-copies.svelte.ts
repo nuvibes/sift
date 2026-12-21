@@ -43,13 +43,20 @@ export function askTitle(mode: Mode): string {
 
 /** The confirm's two sentences: what goes now and later, and whether it can come back. */
 export function askConsequence(mode: Mode, count: ExtraCopiesCount): string {
-	const now =
-		count.copies === 0
-			? 'No extra copy goes now'
-			: `${copies(count.copies)} of ${files(count.files)} ${mode === 'disk' ? `are deleted from your disk now, freeing ${formatBytes(count.size_bytes)}` : 'leave Sift now'}`;
+	const later =
+		mode === 'disk'
+			? "There's no Trash and nothing to restore from."
+			: 'They stay on your disk, and Undo in History brings them back.';
+	if (count.copies === 0) {
+		return mode === 'disk'
+			? `No extra copy is deleted now, but each one found later is deleted from your disk. ${later}`
+			: `No extra copy leaves Sift now, but each one found later does. ${later}`;
+	}
+	const one = count.copies === 1;
+	const what = `${copies(count.copies)} of ${files(count.files)}`;
 	return mode === 'disk'
-		? `${now}, and so does each extra copy found later. There's no Trash and nothing to restore from.`
-		: `${now}, and so does each extra copy found later. They stay on your disk, and Undo in History brings them back.`;
+		? `${what} ${one ? 'is' : 'are'} deleted from your disk now, freeing ${formatBytes(count.size_bytes)}, and so is each extra copy found later. ${later}`
+		: `${what} ${one ? 'leaves' : 'leave'} Sift now, and so does each extra copy found later. ${later}`;
 }
 
 /** Folded under the confirm: which copy stays, and that every copy is checked first. */

@@ -196,6 +196,11 @@ async def holds_pages(database: Database) -> bool:
     return bool(await database.fetch_all(_HOLDS))
 
 
+def database_of(connection: Connection) -> Database | None:
+    """The database a write is on, once the start has finished; None before."""
+    return _DATABASES.get(connection)
+
+
 async def remember(database: Database) -> None:
     """After start-up: the writer known, so a write that leaves a page owed starts the pages, and
     what a stop left owed is taken up by this write's own check."""

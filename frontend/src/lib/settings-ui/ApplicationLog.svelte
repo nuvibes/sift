@@ -279,20 +279,18 @@
 				</span>
 			</Tooltip>
 			<div class="words">
-				<NarrowBox bind:value={words} label={COPY.narrow} oninput={() => narrowAgain()} />
+				<NarrowBox
+					bind:value={words}
+					size="medium"
+					label={COPY.narrow}
+					oninput={() => narrowAgain()}
+				/>
 			</div>
 		</div>
-		<Button
-			size="small"
-			tone="secondary"
-			icon="cached"
-			onclick={() => narrowAgain(true)}
-			disabled={loading}
-		>
+		<Button tone="secondary" icon="cached" onclick={() => narrowAgain(true)} disabled={loading}>
 			{COPY.refresh}
 		</Button>
 		<Button
-			size="small"
 			tone="secondary"
 			icon="content_copy"
 			onclick={() => void copyShown()}
@@ -302,13 +300,7 @@
 		</Button>
 		<!-- The button and the line under it are one control: the line says what the file is. -->
 		<div class="download">
-			<Button
-				size="small"
-				tone="secondary"
-				icon="download"
-				onclick={() => void download()}
-				busy={downloading}
-			>
+			<Button tone="secondary" icon="download" onclick={() => void download()} busy={downloading}>
 				{downloading ? COPY.creating : COPY.download}
 			</Button>
 			<span class="trailer">{COPY.downloadTrailer}</span>

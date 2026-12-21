@@ -311,12 +311,7 @@
 					width="min(28rem, 90vw)"
 				>
 					{#snippet trigger({ props })}
-						<Button
-							{...props}
-							tone="link"
-							size="small"
-							class={dry.outcome === 'failed' ? 'dry failed' : 'dry'}
-						>
+						<Button {...props} tone="link" class={dry.outcome === 'failed' ? 'dry failed' : 'dry'}>
 							{drySaid(row)}
 						</Button>
 					{/snippet}

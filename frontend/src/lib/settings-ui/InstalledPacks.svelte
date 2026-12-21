@@ -73,7 +73,6 @@
 						</span>
 					</span>
 					<Button
-						size="small"
 						tone="ghost"
 						busy={busy === file.id}
 						disabled={busy !== null}

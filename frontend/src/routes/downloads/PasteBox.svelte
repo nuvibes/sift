@@ -186,12 +186,8 @@
 			{#if found.truncated}Up to {found.limit} at a time.{/if}
 		</p>
 		<div class="answers">
-			<Button tone="primary" size="small" icon="download" disabled={busy} onclick={onall}>
-				Download all
-			</Button>
-			<Button size="small" icon="download" disabled={busy} onclick={onjustone}>
-				Download only this one
-			</Button>
+			<Button tone="primary" icon="download" disabled={busy} onclick={onall}>Download all</Button>
+			<Button icon="download" disabled={busy} onclick={onjustone}>Download only this one</Button>
 		</div>
 	</div>
 {/if}

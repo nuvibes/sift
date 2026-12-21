@@ -795,6 +795,9 @@ class _Sets:
     async def under_floor(self, _floor: int) -> list[str]:
         return [f"set-{index}" for index in range(self.short)]
 
+    async def deleting_left(self) -> list[object]:
+        return []
+
 
 class _Fetches:
     """The download ledger's orphan sweep, counted: always asked, being one indexed read."""

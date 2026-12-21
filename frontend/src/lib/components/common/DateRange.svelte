@@ -186,8 +186,9 @@
 	.step {
 		display: inline-grid;
 		place-items: center;
-		inline-size: var(--control-height-sm);
-		block-size: var(--control-height-sm);
+		/* Inside the field: its height less its inset. */
+		inline-size: calc(var(--control-height) - var(--space-1));
+		block-size: calc(var(--control-height) - var(--space-1));
 		padding: 0;
 		border: 0;
 		border-radius: var(--radius-sm);

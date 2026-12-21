@@ -482,9 +482,6 @@
 	/* The warm folder yellow, which is the whole reason this rule survives: everything else
 	   about the control (the box, the corner, the hover, the focus ring) is the shared button's. */
 	:global(.btn.folders) {
-		inline-size: 32px;
-		block-size: 32px;
-		border-radius: var(--radius-md);
 		color: var(--sift-folder);
 	}
 

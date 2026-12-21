@@ -109,7 +109,6 @@
 		     bar goes back to the chosen cell. A fixed word. -->
 		<Tooltip label={ACTS.everyCell} placement="top" shortcut={keyOf('everyCell', 'theater')}>
 			<Button
-				size="small"
 				tone="ghost"
 				class="pick every {wall.everyCell ? 'on' : ''}"
 				data-tip="theater-all"

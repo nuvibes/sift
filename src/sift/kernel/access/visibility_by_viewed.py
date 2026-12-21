@@ -33,13 +33,6 @@ _SOURCES = {
         " WHERE vs.last_viewed_at IS NOT NULL)",
         False,
     ),
-    # As `place`: a folder's own name, a file once under it however many copies sit there.
-    "viewed_place": (
-        "(SELECT vs.asset_id, vs.user_id || '/' || vf.name AS viewed_place"
-        " FROM asset_user_state vs JOIN asset_locations vl ON vl.asset_id = vs.asset_id"
-        " JOIN folders vf ON vf.id = vl.folder_id WHERE vs.last_viewed_at IS NOT NULL)",
-        True,
-    ),
     "viewed_person": (
         "(SELECT vs.asset_id, vs.user_id || '/' || vp.person_id AS viewed_person"
         " FROM asset_user_state vs JOIN asset_people vp ON vp.asset_id = vs.asset_id"
@@ -77,11 +70,21 @@ _SOURCES = {
     ),
 }
 
+#: As `place`, filled with it (`visibility_by_media.BY_COLUMN`).
+PLACE = "viewed_place"
+PLACE_SOURCE = (
+    "(SELECT vs.asset_id, vs.user_id || '/' || vf.name AS viewed_place"
+    " FROM asset_user_state vs JOIN asset_locations vl ON vl.asset_id = vs.asset_id"
+    " JOIN folder_ancestry vn ON vn.folder_id = vl.folder_id"
+    " JOIN folders vf ON vf.id = vn.ancestor_id<<KEPT>> WHERE vs.last_viewed_at IS NOT NULL)",
+    "vs.asset_id",
+)
+
 #: The kinds the version 23 step added.
 VIEWED_FILE_KINDS = ("viewed_filetype", "viewed_site", "viewed_has_sites")
 
-#: The kinds' names, in the order the kernel's list carries them.
-VIEWED_KINDS = tuple(_SOURCES)
+#: The kinds the version 22 step added.
+VIEWED_KINDS = ("viewed_media", PLACE, *(kind for kind in _SOURCES if kind != "viewed_media"))
 
 #: The files `opened` takes in by their resume point alone, for one viewer, read off `ix_aus_held`.
 #: `hs`, `ha` and `hv` are the state, the file and the verdict; a column joins its own table
@@ -99,7 +102,7 @@ HELD_WHERE = (
 
 
 def kinds() -> tuple[Counted, ...]:
-    """The four kinds, each kept on `asset_user_state`."""
+    """The kinds but `PLACE`, each kept on `asset_user_state`."""
     from sift.kernel.access.visibility_kinds import Counted
 
     return tuple(

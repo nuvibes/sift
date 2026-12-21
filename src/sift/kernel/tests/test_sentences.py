@@ -262,6 +262,7 @@ _NOT_A_LINE = frozenset(
         "things_in",
         "capitalized",
         "listed",
+        "listed_under",
         "many",
         "plural",
         "files",

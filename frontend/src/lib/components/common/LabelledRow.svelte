@@ -19,7 +19,6 @@
 	import type { Snippet } from 'svelte';
 	import MoreAbout from './MoreAbout.svelte';
 	import PathCopy from '$lib/settings-ui/PathCopy.svelte';
-	import { givePressSize } from './press-size';
 	import { paneHeld } from '$lib/settings-ui/read-only';
 
 	interface Props {
@@ -48,7 +47,7 @@
 		wide?: boolean;
 		/** A line under the help about the row's state, on the left with the words. */
 		foot?: Snippet;
-		/** A field with a press beside it: the press takes the field's height. */
+		/** A field with a press beside it: the two laid out as one control row. */
 		besideField?: boolean;
 		/** The control under the name, the row's whole width (a text area). */
 		stacked?: boolean;
@@ -69,9 +68,6 @@
 		besideField = false,
 		stacked = false
 	}: Props = $props();
-
-	// svelte-ignore state_referenced_locally
-	givePressSize(besideField ? 'medium' : 'small');
 
 	/* A read-only pane holds the control in a disabled fieldset, whatever it is made of. */
 	const held = paneHeld();

@@ -289,12 +289,7 @@
 						onerror={() => (unseen = new Set([...unseen, one.id]))}
 					/>
 				{/if}
-				<Button
-					tone="link"
-					size="small"
-					aria-label="{shownAs(one)}, username details"
-					onclick={() => show(one)}
-				>
+				<Button tone="link" aria-label="{shownAs(one)}, username details" onclick={() => show(one)}>
 					{shownAs(one)}
 				</Button>
 				<span class="facts">
@@ -336,7 +331,7 @@
 						<!-- The picker "Who is this?" opens on Usernames Waiting: one act, one picker. -->
 						<MenuButton label="Who is {shownAs(open)}?" disabled={choosing} scrolls={false}>
 							{#snippet trigger({ props })}
-								<Button {...props} tone="secondary" size="small" busy={choosing} type="button">
+								<Button {...props} tone="secondary" busy={choosing} type="button">
 									{open?.person_id ? 'Choose another person' : 'Choose a person'}
 								</Button>
 							{/snippet}
@@ -352,13 +347,7 @@
 							/>
 						</MenuButton>
 						{#if open.person_id}
-							<Button
-								tone="ghost"
-								size="small"
-								icon="close"
-								busy={parting}
-								onclick={() => void takeOff()}
-							>
+							<Button tone="ghost" icon="close" busy={parting} onclick={() => void takeOff()}>
 								Remove from {open.person_name ?? 'them'}
 							</Button>
 						{/if}
@@ -373,7 +362,7 @@
 					{#if open.number_said}<p class="said">{open.number_said}</p>{/if}
 					{#if session.isAdmin}
 						<div class="line-actions">
-							<Button tone="secondary" size="small" icon="edit" onclick={editId}>Edit ID</Button>
+							<Button tone="secondary" icon="edit" onclick={editId}>Edit ID</Button>
 						</div>
 					{/if}
 				{:else if session.isAdmin}
@@ -399,14 +388,11 @@
 						</Field>
 						<div class="line-actions">
 							{#if editingId}
-								<Button tone="ghost" size="small" onclick={() => (editingId = false)}>
-									Cancel
-								</Button>
+								<Button tone="ghost" onclick={() => (editingId = false)}>Cancel</Button>
 							{/if}
 							<Button
 								type="submit"
 								tone="secondary"
-								size="small"
 								icon="save"
 								busy={savingId}
 								disabled={!typedId.trim()}
@@ -449,9 +435,7 @@
 						{/snippet}
 					</Field>
 					<div class="line-actions">
-						<Button type="submit" tone="secondary" size="small" icon="save" busy={savingDetails}>
-							Save
-						</Button>
+						<Button type="submit" tone="secondary" icon="save" busy={savingDetails}>Save</Button>
 					</div>
 				</form>
 			{/if}

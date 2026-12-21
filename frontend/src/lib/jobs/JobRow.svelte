@@ -14,6 +14,8 @@
 	import type { Queue } from './queue.svelte';
 	import { doingOf, fileOf, subjectOf, whyOf } from './row-words';
 	import JobRow from './JobRow.svelte';
+	import PressSize from '$lib/components/common/PressSize.svelte';
+	import { givePressSize } from '$lib/components/common/press-size';
 
 	let {
 		job,
@@ -40,6 +42,10 @@
 	const state = $derived(shownState(job));
 	const line = $derived(step ? null : stepsLine(job.steps));
 	const folds = $derived(queue.folded && !step && (job.steps?.count ?? 0) > 0);
+
+	/* A row of a dense table: its presses are the small ones (`press-size`); on a phone the row is
+	   a card, and its presses a finger's. */
+	givePressSize(() => (phoneWidth.yes ? undefined : 'small'));
 </script>
 
 <!-- One row of the queue: a family's top row folded (its steps counted, one badge, failed if
@@ -95,7 +101,7 @@
 				</DataRows>
 				{#if opened.jobs.length < opened.total}
 					<div class="steps-note">
-						<Button tone="ghost" size="small" onclick={() => void queue.moreSteps(job.id)}>
+						<Button tone="ghost" onclick={() => void queue.moreSteps(job.id)}>
 							{COPY.moreSteps}
 						</Button>
 					</div>
@@ -137,10 +143,12 @@
 		{/if}
 		{#if job.waits_for_password && session.secretsLocked}
 			{#if unlocking === job.id}
-				<span class="unlock-here"><UnlockField layout="inline" focus /></span>
+				<span class="unlock-here">
+					<PressSize size={undefined}><UnlockField layout="inline" focus /></PressSize>
+				</span>
 			{:else}
 				<span class="unlock-door">
-					<Button tone="link" size="small" onclick={() => onunlock(job.id)}>Unlock</Button>
+					<Button tone="link" onclick={() => onunlock(job.id)}>Unlock</Button>
 				</span>
 			{/if}
 		{/if}

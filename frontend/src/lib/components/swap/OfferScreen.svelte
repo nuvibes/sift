@@ -158,12 +158,8 @@
 			<span class="here">{here(row)}</span>
 		</span>
 		<span class="choice">
-			<Button size="small" tone="quiet" pressed={!skipped.has(row.index)} onclick={() => take(row)}>
-				Take
-			</Button>
-			<Button size="small" tone="quiet" pressed={skipped.has(row.index)} onclick={() => skip(row)}>
-				Skip
-			</Button>
+			<Button tone="quiet" pressed={!skipped.has(row.index)} onclick={() => take(row)}>Take</Button>
+			<Button tone="quiet" pressed={skipped.has(row.index)} onclick={() => skip(row)}>Skip</Button>
 		</span>
 	</li>
 {/snippet}
@@ -196,7 +192,6 @@
 	{#if screen.layout === 'whole'}
 		<div class="fold">
 			<Button
-				size="small"
 				tone="quiet"
 				trailing={everyoneOpen ? 'expand_less' : 'expand_more'}
 				onclick={() => (everyoneOpen = !everyoneOpen)}
@@ -224,7 +219,6 @@
 	{#if screen.held.length > 0}
 		<div class="fold">
 			<Button
-				size="small"
 				tone="quiet"
 				trailing={heldOpen ? 'expand_less' : 'expand_more'}
 				onclick={() => (heldOpen = !heldOpen)}

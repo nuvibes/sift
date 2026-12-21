@@ -17,7 +17,7 @@ import pytest
 import sift.slices.stash_boxes.schema  # noqa: F401
 from sift.kernel.access import Effect, ObjectType, Repository, Viewer
 from sift.kernel.access.constraints import NO_FILTER, AssetFilter, Where
-from sift.kernel.access.repository import read_file_facets
+from sift.kernel.access.repository import facet_column, read_file_facets
 from sift.kernel.access.repository.read_files import FileReads
 from sift.kernel.access.viewer import Concealment
 from sift.kernel.db import Database
@@ -159,7 +159,7 @@ async def test_the_linked_columns_answer_as_the_walk_for_every_viewer(
         "videos": AssetFilter(where=Where("media_type", ("video",))),
         "resuming": AssetFilter(resume_min_ms=1000),
     }
-    rest = {k: v for k, v in read_file_facets._MARKED_REST.items() if k != "enrichment"}
+    rest = {k: v for k, v in facet_column._MARKED_REST.items() if k != "enrichment"}
     for (label, viewer), (named, asked), hidden in (
         (pair, kind, hidden)
         for pair in viewers.items()
@@ -172,6 +172,7 @@ async def test_the_linked_columns_answer_as_the_walk_for_every_viewer(
         with monkeypatch.context() as walked:
             walked.setattr(read_file_facets, "_ONLY_LINKED", {})
             walked.setattr(read_file_facets, "_MARKED_REST", rest)
+            walked.setattr(facet_column, "_MARKED_REST", rest)
             assert linked == await _columns(access, viewer, asked, hidden), (label, named, hidden)
     # Listed first wherever the wall's total is stored: not one of these went to the walk alone.
     assert listed["first"] >= len(_LINKED) * 2 * 2

@@ -88,6 +88,9 @@ let host: HTMLElement;
  * same loop at ITS position, so the marks read as somebody else's. The describe block for `a file
  * Sift has not read` keeps its own handle for the same reason. */
 let mounted: ReturnType<typeof mount> | null = null;
+/* A test that hands a clip to a second player mounts twice; a first one left alive answers the
+   next test's keys. */
+const everyMount: ReturnType<typeof mount>[] = [];
 
 beforeEach(() => {
 	vi.clearAllMocks();
@@ -98,7 +101,7 @@ beforeEach(() => {
 
 afterEach(() => {
 	vi.useRealTimers();
-	if (mounted) unmount(mounted);
+	for (const one of everyMount.splice(0)) unmount(one);
 	mounted = null;
 	host?.remove();
 	/* The loop is one object shared by every player, which is what makes the handover work, and
@@ -115,6 +118,7 @@ async function render(
 	host = document.createElement('div');
 	document.body.append(host);
 	mounted = mount(PlayerHarness, { target: host, props: { id, sprite, art } });
+	everyMount.push(mounted);
 	// The plan is a promise, so the bar does not exist until it has settled. Two turns: one for the
 	// plan, one for the preferences read that follows it.
 	await Promise.resolve();
@@ -129,6 +133,7 @@ async function renderDraggable() {
 	host = document.createElement('div');
 	document.body.append(host);
 	mounted = mount(PlayerHarness, { target: host, props: { id: 'asset-1', draggable: true } });
+	everyMount.push(mounted);
 	await Promise.resolve();
 	await Promise.resolve();
 	flushSync();
@@ -140,6 +145,7 @@ async function renderCompact() {
 	host = document.createElement('div');
 	document.body.append(host);
 	mounted = mount(PlayerHarness, { target: host, props: { id: 'asset-1', compact: true } });
+	everyMount.push(mounted);
 	await Promise.resolve();
 	await Promise.resolve();
 	flushSync();
@@ -151,6 +157,7 @@ async function renderWith(known: Partial<FileFacts>) {
 	host = document.createElement('div');
 	document.body.append(host);
 	mounted = mount(PlayerHarness, { target: host, props: { id: 'asset-1', file } });
+	everyMount.push(mounted);
 	await Promise.resolve();
 	await Promise.resolve();
 	flushSync();
@@ -539,6 +546,7 @@ describe('the keys', () => {
 			target: host,
 			props: { id: 'asset-1', onprevious: back, onnext: on }
 		});
+		everyMount.push(mounted);
 		await Promise.resolve();
 		await Promise.resolve();
 		flushSync();
@@ -1228,6 +1236,7 @@ describe('repeat this, then Shuffle, then the repeat control', () => {
 		host = document.createElement('div');
 		document.body.append(host);
 		mounted = mount(PlayerHarness, { target: host, props: { id: 'asset-1', onplayedthrough } });
+		everyMount.push(mounted);
 		await Promise.resolve();
 		await Promise.resolve();
 		flushSync();

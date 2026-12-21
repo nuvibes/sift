@@ -324,7 +324,6 @@
 			{#snippet press()}
 				<Button
 					type="submit"
-					tone="primary"
 					icon="add"
 					busy={boxes.busy}
 					disabled={!name.trim() || !endpoint.trim()}
@@ -351,9 +350,7 @@
 				<TextInput {id} {describedBy} autocomplete="off" bind:value={term} />
 			{/snippet}
 			{#snippet press()}
-				<Button type="submit" tone="primary" icon="search" busy={looking} disabled={!term.trim()}>
-					Search
-				</Button>
+				<Button type="submit" icon="search" busy={looking} disabled={!term.trim()}>Search</Button>
 			{/snippet}
 		</FieldRow>
 	</FormCard>

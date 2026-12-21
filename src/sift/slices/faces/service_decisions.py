@@ -36,9 +36,10 @@ from sift.slices.faces.store_records import Scan
 
 log = get_logger(__name__)
 
-#: The most faces agreed with per turn at the writer; a turn's size is `PagePacer`'s. 200 a turn
-#: held it 410 ms on a library's shape.
-_AGREED_PER_WRITE = 200
+#: The most faces agreed with per turn at the writer; a turn's size is `PagePacer`'s. A face costs
+#: up to 2.25 ms where its file's counts move (200 a turn held the writer 450 ms), so 64 stays
+#: under the 250 ms a write may hold it.
+_AGREED_PER_WRITE = 64
 
 
 @dataclass(frozen=True, slots=True)

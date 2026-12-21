@@ -37,7 +37,7 @@
 <div class="panel">
 	{#snippet readAll()}
 		{#if inbox.unread > 0}
-			<Button tone="ghost" size="small" icon="done_all" onclick={() => void inbox.readAll()}>
+			<Button tone="ghost" icon="done_all" onclick={() => void inbox.readAll()}>
 				{MESSAGES.readAll}
 			</Button>
 		{/if}
@@ -53,7 +53,7 @@
 		<Empty scope="block" icon="mail">
 			{MESSAGES.failed}
 			{#snippet action()}
-				<Button tone="secondary" size="small" onclick={() => void inbox.open()}>
+				<Button tone="secondary" onclick={() => void inbox.open()}>
 					{MESSAGES.again}
 				</Button>
 			{/snippet}

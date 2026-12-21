@@ -101,20 +101,13 @@
 	<div class="both">
 		<Button
 			type="button"
-			size="small"
 			tone="ghost"
 			disabled={chosen.length === names.length}
 			onclick={() => (chosen = [...names])}
 		>
 			Select all
 		</Button>
-		<Button
-			type="button"
-			size="small"
-			tone="ghost"
-			disabled={chosen.length === 0}
-			onclick={() => (chosen = [])}
-		>
+		<Button type="button" tone="ghost" disabled={chosen.length === 0} onclick={() => (chosen = [])}>
 			Clear
 		</Button>
 		<span class="tally">{chosen.length} of {names.length} would be created</span>
@@ -126,12 +119,7 @@
 				<Icon name={group.icon} size={16} />
 				<span>{group.label}</span>
 				<span class="count">{counted(group.rows.length)}</span>
-				<Button
-					type="button"
-					size="small"
-					tone="ghost"
-					onclick={() => setGroup(group.rows, !allOf(group.rows))}
-				>
+				<Button type="button" tone="ghost" onclick={() => setGroup(group.rows, !allOf(group.rows))}>
 					{allOf(group.rows) ? 'Clear' : 'Select all'}
 				</Button>
 			</p>

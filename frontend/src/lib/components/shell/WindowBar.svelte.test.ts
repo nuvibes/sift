@@ -94,8 +94,8 @@ describe('where the arrows stand', () => {
 	it('start the drawn arrow on the mark, whichever mark the rail is drawing', () => {
 		const open = rule(":global(:root[data-window='overlaid']) .arrows");
 		const tight = rule(":global(:root[data-window='overlaid']) .arrows.tight");
-		// The button's padding (7px) and the glyph's own side bearing (4px).
-		expect(open).toContain('--arrow-lead: 11px;');
+		// The button's padding (9px, at the one press height) and the glyph's own side bearing (4px).
+		expect(open).toContain('--arrow-lead: 13px;');
 		// The lockup: the rail body's padding and the brand's.
 		expect(open).toContain(
 			'inset-inline-start: calc(var(--space-3) + var(--space-2) - var(--arrow-lead));'

@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The Filter panel's counts of people and folder names per kind of file, so a column under one
-kind (Theater's people, Photos' folders) reads the kind's stored rows rather than every file of it;
+"""The Filter panel's counts of people per kind of file, so a column under one kind (Theater's
+people) reads the kind's stored rows rather than every file of it;
 of each file's type and Site, whole and per kind of file (`BY_FILE`); and of its video codec,
-resolution and size, whole and per kind (`BY_MEASURE`).
+resolution and size, whole and per kind (`BY_MEASURE`); and of the folder column by subtree, every
+way it is kept, each file's orientation and the nationalities of its people (`BY_COLUMN`).
 
 Kept by the same triggers and fold as every other count. A library that had none is filled after
 start-up, a page of files per write in the order of their ids: the counts hold every file up to
@@ -16,12 +17,22 @@ set added later is filled while the others are read.
 from __future__ import annotations
 
 import asyncio
+import json
 import time
+import weakref
+from collections import Counter
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from sift.kernel.access import visibility_by_thing, visibility_settled
+from sift.kernel.access import (
+    visibility_by_thing,
+    visibility_by_viewed,
+    visibility_refill,
+    visibility_settled,
+)
 from sift.kernel.access import visibility_tables as vt
+from sift.kernel.db import after_commit, before_commit
+from sift.kernel.db_base import OperationalError
 from sift.kernel.db_writer import PagePacer
 from sift.kernel.log import get_logger
 
@@ -62,6 +73,13 @@ _KEPT = " JOIN <<MARKER>> bm ON bm.done = 1 OR <<ID>> <= bm.upto"
 _MOVED = "UPDATE <<MARKER>> SET upto = ? WHERE id = 1"
 _FINISHED = "UPDATE <<MARKER>> SET done = 1 WHERE id = 1"
 
+#: `upto` where a set's rows are of another moment (a folder renamed, a recount that differed):
+#: nothing is held, and the rows are dropped before the fill starts over. Below every file id.
+STALE = "!"
+_STALED = "UPDATE <<MARKER>> SET upto = '!', done = 0 WHERE id = 1"
+_STALE_NOW = "SELECT 1 FROM <<MARKER>> WHERE id = 1 AND upto = '!'"
+_DROPPED_WHOLE = "UPDATE <<MARKER>> SET upto = '' WHERE id = 1 AND upto = '!'"
+
 # Each kind's memberships, a file's kind before the thing it is counted under. `<<KEPT>>` is the
 # files the counts hold, or nothing for the fill.
 _SOURCES = {
@@ -69,13 +87,6 @@ _SOURCES = {
         "(SELECT mp.asset_id, ma.media_type || '/' || mp.person_id AS media_person"
         " FROM asset_people mp JOIN assets ma ON ma.id = mp.asset_id<<KEPT>>)",
         "mp.asset_id",
-    ),
-    # As `place`: a folder's own name, a file once under it however many copies sit there.
-    "media_place": (
-        "(SELECT ml.asset_id, ma.media_type || '/' || mf.name AS media_place"
-        " FROM asset_locations ml JOIN folders mf ON mf.id = ml.folder_id"
-        " JOIN assets ma ON ma.id = ml.asset_id<<KEPT>>)",
-        "ml.asset_id",
     ),
     # The files of a kind carrying any person, for the people column's Has row.
     "media_has_people": (
@@ -199,9 +210,74 @@ _MEASURE_SOURCES = {
 #: The third set's names, in the order the kernel's list carries them.
 BY_MEASURE_KINDS = tuple(_MEASURE_SOURCES)
 
+
+def orientation(width: str, height: str) -> str:
+    """The word `orientation:` takes for a file; NULL when never measured."""
+    return (
+        f"CASE WHEN {width} IS NULL OR {height} IS NULL THEN NULL"
+        f" WHEN {width} > {height} THEN 'landscape'"
+        f" WHEN {width} < {height} THEN 'portrait'"
+        " ELSE 'square' END"
+    )
+
+
+def nationality(person: str) -> str:
+    """The `nationality` value of the person aliased `person`."""
+    return f"UPPER({person}.country)"
+
+
+# A file once under the name of each folder above any copy of it, as `in:` takes a name's folders
+# with their subtrees: whole, per kind of file, under each Site and person and per viewer of what
+# they viewed; its orientation; and once under each nationality of the people on it.
+_COLUMN_SOURCES = {
+    "place": (
+        "(SELECT pl.asset_id, pf.name AS place FROM asset_locations pl"
+        " JOIN folder_ancestry pn ON pn.folder_id = pl.folder_id"
+        " JOIN folders pf ON pf.id = pn.ancestor_id<<KEPT>>)",
+        "pl.asset_id",
+    ),
+    "media_place": (
+        "(SELECT mpl.asset_id, mpa.media_type || '/' || mpf.name AS media_place"
+        " FROM asset_locations mpl JOIN folder_ancestry mpn ON mpn.folder_id = mpl.folder_id"
+        " JOIN folders mpf ON mpf.id = mpn.ancestor_id"
+        " JOIN assets mpa ON mpa.id = mpl.asset_id<<KEPT>>)",
+        "mpl.asset_id",
+    ),
+    **{kind: visibility_by_thing.SOURCES[kind] for kind in visibility_by_thing.PLACE_KINDS},
+    visibility_by_viewed.PLACE: visibility_by_viewed.PLACE_SOURCE,
+    "orientation": (
+        "(SELECT mo.id AS asset_id, "  # noqa: S608 (constant words)
+        + orientation("mo.width", "mo.height")
+        + " AS orientation FROM assets mo<<KEPT>>"
+        " WHERE mo.width IS NOT NULL AND mo.height IS NOT NULL)",
+        "mo.id",
+    ),
+    "nationality": (
+        "(SELECT np.asset_id, "  # noqa: S608
+        + nationality("npp")
+        + " AS nationality FROM asset_people np JOIN people npp ON npp.id = np.person_id<<KEPT>>"
+        " WHERE npp.country <> '')",
+        "np.asset_id",
+    ),
+}
+
+#: The fourth set's names, in the order the kernel's list carries them.
+BY_COLUMN_KINDS = tuple(_COLUMN_SOURCES)
+
 # The kinds counted per file, not per row: a file reaches one Site through two usernames.
 _ONCE_A_FILE = (
-    frozenset({"media_place", "media_has_people", "filed_site", "media_site", "media_has_sites"})
+    frozenset(
+        {
+            "media_has_people",
+            "filed_site",
+            "media_site",
+            "media_has_sites",
+            "place",
+            "media_place",
+            visibility_by_viewed.PLACE,
+            "nationality",
+        }
+    )
     | visibility_by_thing.KINDS
 )
 
@@ -211,11 +287,6 @@ _FILE_KEYS = (("id",), ("identity",))
 _FILED_KEYS = (("asset_id", "username_id"),)
 _KEPT_ON: dict[str, tuple[str, str, tuple[tuple[str, ...], ...]]] = {
     "media_person": ("asset_people", "UPDATE", _PEOPLE_KEYS),
-    "media_place": (
-        "asset_locations",
-        "UPDATE OF asset_id, root_id, folder_id",
-        (("id",), ("root_id", "rel_path")),
-    ),
     "media_has_people": ("asset_people", "UPDATE", _PEOPLE_KEYS),
     "filetype": ("assets", "UPDATE OF container", _FILE_KEYS),
     "filed_site": ("asset_usernames", "UPDATE", _FILED_KEYS),
@@ -228,6 +299,19 @@ _KEPT_ON: dict[str, tuple[str, str, tuple[tuple[str, ...], ...]]] = {
     "media_vcodec": ("assets", "UPDATE OF media_type, vcodec", _FILE_KEYS),
     "media_resolution": ("assets", "UPDATE OF media_type, width, height", _FILE_KEYS),
     "media_size": ("assets", "UPDATE OF media_type, size_bytes", _FILE_KEYS),
+    "place": (
+        "asset_locations",
+        "UPDATE OF asset_id, root_id, folder_id",
+        (("id",), ("root_id", "rel_path")),
+    ),
+    "media_place": (
+        "asset_locations",
+        "UPDATE OF asset_id, root_id, folder_id",
+        (("id",), ("root_id", "rel_path")),
+    ),
+    visibility_by_viewed.PLACE: (visibility_by_viewed.TABLE, "UPDATE", visibility_by_viewed.KEYS),
+    "orientation": ("assets", "UPDATE OF width, height", _FILE_KEYS),
+    "nationality": ("asset_people", "UPDATE", _PEOPLE_KEYS),
     **visibility_by_thing.KEPT_ON,
 }
 
@@ -248,15 +332,25 @@ class Fill:
         return template.replace("<<KEPT>>", held)
 
 
-#: Theater's people and Photos' folders.
+#: Theater's people.
 BY_MEDIA = Fill("visibility_by_media", _SOURCES)
 #: Every file's type and Sites, whole and per kind.
 BY_FILE = Fill("visibility_by_file", _FILE_SOURCES)
 #: The panel's columns under one Site or person (`visibility_by_thing`).
-BY_THING = Fill("visibility_by_thing", visibility_by_thing.SOURCES)
+BY_THING = Fill(
+    "visibility_by_thing",
+    {
+        kind: source
+        for kind, source in visibility_by_thing.SOURCES.items()
+        if kind not in visibility_by_thing.PLACE_KINDS
+    },
+)
 #: Every file's video codec, resolution and size, whole and per kind.
 BY_MEASURE = Fill("visibility_by_measure", _MEASURE_SOURCES)
-FILLS = (BY_MEDIA, BY_FILE, BY_THING, BY_MEASURE)
+#: The folder column by subtree, whole, per kind, under each thing and of what each user viewed;
+#: each file's orientation, its people's nationalities.
+BY_COLUMN = Fill("visibility_by_column", _COLUMN_SOURCES)
+FILLS = (BY_MEDIA, BY_FILE, BY_THING, BY_MEASURE, BY_COLUMN)
 
 CREATE = BY_MEDIA.sql(_CREATE)
 WHOLE = BY_MEDIA.sql(_WHOLE)
@@ -267,6 +361,13 @@ FILE_WHOLE_NOW = BY_FILE.sql(_WHOLE_NOW)
 THING_WHOLE_NOW = BY_THING.sql(_WHOLE_NOW)
 #: Whether the counts of each file's measures hold every file.
 MEASURE_WHOLE_NOW = BY_MEASURE.sql(_WHOLE_NOW)
+#: Whether the counts of the fourth set hold every file.
+COLUMN_WHOLE_NOW = BY_COLUMN.sql(_WHOLE_NOW)
+_COLUMN_HELD = BY_COLUMN.sql(_HELD)
+#: A trigger's statement: the fourth set made stale, in a write of any size.
+COLUMN_STALED = BY_COLUMN.sql(_STALED)
+_COLUMN_STALE_NOW = BY_COLUMN.sql(_STALE_NOW)
+_COLUMN_HOLDS = BY_COLUMN.sql(_HOLDS)
 
 
 def kinds() -> tuple[Counted, ...]:
@@ -337,9 +438,25 @@ FILL_STATEMENTS = _FILLED[BY_MEDIA.marker]
 async def mark_unfilled(connection: Connection, fill: Fill = BY_MEDIA) -> None:
     """A step's first half, safe to run again: the set's marker, at nothing held unless a rebuild
     already made its counts whole (`BY_MEDIA` version 21, `BY_FILE` 23, `BY_THING` 25,
-    `BY_MEASURE` 31)."""
+    `BY_MEASURE` 31, `BY_COLUMN` 34)."""
     await connection.execute(fill.sql(_CREATE))
     await connection.execute(fill.sql(_UNFILLED))
+
+
+_EVERY_USER = "SELECT id FROM users ORDER BY id"
+_DROPPED_FOR_ONE = "DELETE FROM viewer_entity_counts WHERE user_id = ? AND kind = ?"
+
+
+async def restart_columns(connection: Connection) -> None:
+    """The version 34 step's last half, safe to run again: unless a rebuild in the same upgrade
+    made them whole, the fourth set made stale, so its rows are dropped and filled again behind
+    the start. Its folder kinds counted a folder's own files before."""
+    # nosemgrep: sift-no-string-built-sql (module constants filled with module constants)
+    held = next(iter(await connection.execute_fetchall(_COLUMN_HELD)), None)
+    if held is not None and held["done"]:
+        return
+    # nosemgrep: sift-no-string-built-sql (module constants filled with module constants)
+    await connection.execute(COLUMN_STALED)
 
 
 async def make_whole(connection: Connection) -> None:
@@ -357,6 +474,9 @@ async def fill_page(
     held = next(iter(await connection.execute_fetchall(fill.sql(_HELD))), None)
     if held is None or held["done"]:
         return False
+    if held["upto"] == STALE:
+        # Its rows go first (`_drop_stale`): nothing is counted on top of them.
+        return True
     if await connection.execute_fetchall(visibility_settled.ANY_OWED):
         return None
     after = str(held["upto"])
@@ -386,9 +506,36 @@ async def fill_owed(database: Database) -> bool:
     return any([await _short_of_whole(database, fill) is not None for fill in FILLS])
 
 
+async def _drop_stale(database: Database, fill: Fill) -> None:
+    """A stale set's rows dropped, a User and kind per write, then its fill started over. A write
+    that finds the set stale no longer stops: another run finished the drop."""
+    if not await database.fetch_all(fill.sql(_STALE_NOW)):
+        return
+    log.info("visibility.by_media_dropping", marker=fill.marker)
+    for user in await database.fetch_all(_EVERY_USER):
+        for kind in fill.sources:
+            async with database.write() as connection:
+                if not await connection.execute_fetchall(fill.sql(_STALE_NOW)):
+                    return
+                await connection.execute(_DROPPED_FOR_ONE, (user["id"], kind))
+            await asyncio.sleep(0)
+    async with database.write() as connection:
+        await connection.execute(fill.sql(_DROPPED_WHOLE))
+
+
+_FILLS_ONE_AT_A_TIME: weakref.WeakKeyDictionary[Database, asyncio.Lock] = (
+    weakref.WeakKeyDictionary()
+)
+
+
 async def fill_in_background(database: Database) -> None:
-    """After start-up: each set's counts filled a page per write until whole. A stop leaves `upto`
-    where the last write put it, and the next start goes on from there."""
+    """Each set's counts filled a page per write until whole, one run at a time. A stop leaves
+    `upto` where the last write put it, and the next start goes on from there."""
+    async with _FILLS_ONE_AT_A_TIME.setdefault(database, asyncio.Lock()):
+        await _fill(database)
+
+
+async def _fill(database: Database) -> None:
     try:
         for fill in FILLS:
             held = await _short_of_whole(database, fill)
@@ -397,6 +544,7 @@ async def fill_in_background(database: Database) -> None:
             log.info("visibility.by_media_filling", marker=fill.marker, upto=str(held["upto"]))
             pacer = PagePacer(FILL_FIRST_PAGE, most=FILL_PAGE)
             while True:
+                await _drop_stale(database, fill)
                 async with database.write() as connection:
                     began = time.monotonic()
                     more = await fill_page(connection, pacer.size, fill)
@@ -410,3 +558,94 @@ async def fill_in_background(database: Database) -> None:
     except Exception:
         # Left where the last write put it: the next start goes on from there.
         log.exception("visibility.by_media_fill_stopped")
+
+
+# --- a set made stale by a write, filled again behind it ------------------------------------------
+
+_ASKED: weakref.WeakSet[Database] = weakref.WeakSet()
+_FILLING: weakref.WeakKeyDictionary[Database, asyncio.Task[None]] = weakref.WeakKeyDictionary()
+#: Off in a test that drives the fill itself.
+RUN_FILLS = True
+#: The name of the task that fills a stale set again.
+FILL_TASK = "visibility.columns"
+
+
+async def wake_columns(connection: Connection) -> None:
+    """Before a write commits: where it left the fourth set stale, its drop and fill start once
+    the write has landed."""
+    database = visibility_refill.database_of(connection)
+    if database is None or not RUN_FILLS:
+        return
+    try:
+        # nosemgrep: sift-no-string-built-sql (module constants filled with module constants)
+        stale = await connection.execute_fetchall(_COLUMN_STALE_NOW)
+    except OperationalError:
+        # No such set: a write must never fail on this question.
+        return
+    if not stale:
+        return
+    _ASKED.add(database)
+    running = _FILLING.get(database)
+    if running is None or running.done():
+        after_commit(lambda: _fill_soon(database))
+
+
+def _fill_soon(database: Database) -> None:
+    task = asyncio.get_running_loop().create_task(_fill_while_asked(database), name=FILL_TASK)
+    _FILLING[database] = task
+    database.stop_on_close(task)
+
+
+async def _fill_while_asked(database: Database) -> None:
+    while database in _ASKED:
+        _ASKED.discard(database)
+        await fill_in_background(database)
+
+
+before_commit(wake_columns)
+
+
+# --- the fourth set held to a recount after start-up --------------------------------------------
+
+# Its counts as the facts give them and as kept, in one read so both are of one moment.
+_SIDES = (
+    "SELECT 1 AS side, user_id, kind, object_id, permitted, concealed FROM (<<ROWS>>)"
+    " UNION ALL SELECT 0, user_id, kind, object_id, permitted, concealed FROM viewer_entity_counts"
+    " WHERE kind IN (SELECT value FROM json_each(:kinds))"
+)
+
+
+async def columns_whole(database: Database) -> bool:
+    """Asked by the start: whether the fourth set's counts hold every file, so there is a recount
+    to hold them to."""
+    return await _short_of_whole(database, BY_COLUMN) is None and bool(
+        # nosemgrep: sift-no-string-built-sql (module constants)
+        await database.fetch_all(_COLUMN_HOLDS)
+    )
+
+
+async def check_columns(database: Database) -> None:
+    """After start-up, off the writer: the fourth set's counts against a recount from the facts
+    (a read of several seconds on a large library). Any row out of step makes the set stale: its
+    counts are dropped and filled again, and no column reads them meanwhile."""
+    from sift.kernel.access.visibility_kinds import _every_kind_joined, counted
+    from sift.kernel.access.visibility_tables import _ENTITY_COUNT_ROWS_ONE
+
+    mine = [one for one in counted() if one.kind in BY_COLUMN_KINDS]
+    rows = vt._filled(_every_kind_joined(_ENTITY_COUNT_ROWS_ONE, mine), SCOPE="")
+    kinds = json.dumps(list(BY_COLUMN_KINDS))
+    began = time.monotonic()
+    sides: tuple[Counter[tuple[object, ...]], Counter[tuple[object, ...]]] = (Counter(), Counter())
+    # nosemgrep: sift-no-string-built-sql (module constants filled with module constants)
+    for row in await database.fetch_all(vt._filled(_SIDES, ROWS=rows), {"kinds": kinds}):
+        sides[int(row["side"])][tuple(row)[1:]] += 1
+    differing = sum((sides[0] - sides[1]).values()) + sum((sides[1] - sides[0]).values())
+    ms = round((time.monotonic() - began) * 1000)
+    if not differing:
+        log.info("visibility.by_column_checked", ms=ms)
+        return
+    log.warning("visibility.by_column_out_of_step", rows=differing, ms=ms)
+    async with database.write() as connection:
+        # nosemgrep: sift-no-string-built-sql (module constants filled with module constants)
+        await connection.execute(COLUMN_STALED)
+    await fill_in_background(database)

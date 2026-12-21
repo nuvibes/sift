@@ -136,7 +136,7 @@
 					{/snippet}
 					{#snippet press()}
 						<Button tone="ghost" onclick={() => (renaming = null)}>{COPY.cancel}</Button>
-						<Button type="submit" tone="primary" icon="edit_square">{COPY.save}</Button>
+						<Button type="submit" tone="primary" icon="save">{COPY.save}</Button>
 					{/snippet}
 				</FieldRow>
 			</FormCard>

@@ -531,7 +531,7 @@ merge runs. -->
 				</ChoiceGroup>
 				<div class="again">
 					<!-- "Somebody" is a person's word; a Site is not somebody, as the title above knows. -->
-					<Button tone="quiet" size="small" onclick={() => (changing = true)}>
+					<Button tone="quiet" onclick={() => (changing = true)}>
 						{ANOTHER[kind].pick}
 					</Button>
 				</div>

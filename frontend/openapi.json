@@ -34993,6 +34993,25 @@
               ],
               "title": "Match"
             }
+          },
+          {
+            "in": "query",
+            "name": "among",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Among"
+            }
           }
         ],
         "responses": {

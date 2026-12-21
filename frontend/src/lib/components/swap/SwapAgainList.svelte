@@ -51,7 +51,7 @@
 						<span class="name">{deviceWords(partner.name, partner.device) ?? partner.device}</span>
 						<span class="when">Last swap {sayWhen(partner.last_at, now)}</span>
 					</span>
-					<Button size="small" onclick={() => onagain(partner.device)}>Swap again</Button>
+					<Button onclick={() => onagain(partner.device)}>Swap again</Button>
 				</li>
 			{/each}
 		</ul>

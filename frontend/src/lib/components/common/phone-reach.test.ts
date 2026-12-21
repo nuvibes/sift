@@ -163,10 +163,10 @@ describe("a small press's reach at a phone width", () => {
 		expect(rule).toContain(`inset-inline: ${RING}`);
 	});
 
-	it('keeps the pager presses a finger apart, centre to centre', () => {
-		expect(phoneRules(pager)).toMatch(
-			/\.steps \{\s*gap: calc\(var\(--touch-target\) - var\(--control-height-sm\)\);/
-		);
+	it('keeps the pager presses a finger each, at the one press height', () => {
+		/* Each press is `--control-height`, the touch target on a phone, so no ring needs room. */
+		expect(pager).not.toContain('--control-height-sm');
+		expect(phoneRules(pager)).not.toMatch(/\.steps \{/);
 	});
 });
 

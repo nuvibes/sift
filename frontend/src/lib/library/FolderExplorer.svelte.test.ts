@@ -49,6 +49,8 @@ function serving(over: { folders?: unknown | 'refuse'; assets?: unknown } = {}) 
 				users: []
 			});
 		}
+		// An admin's folder also asks for its ZIP files.
+		if (path.endsWith('/photo-sets/zips')) return json({ zips: [] });
 		return json({});
 	});
 	globalThis.fetch = mock as unknown as typeof fetch;

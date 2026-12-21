@@ -422,7 +422,6 @@
 					{#snippet press()}
 						<Button
 							type="submit"
-							tone="primary"
 							icon="add"
 							disabled={creating ||
 								!newUsername ||
@@ -550,9 +549,7 @@
 						{/snippet}
 						{#snippet press()}
 							<Button tone="ghost" onclick={() => (renaming = null)}>Cancel</Button>
-							<Button type="submit" tone="primary" icon="edit_square" disabled={!newName}>
-								Rename
-							</Button>
+							<Button type="submit" icon="edit_square" disabled={!newName}>Rename</Button>
 						{/snippet}
 					</FieldRow>
 				</FormCard>
@@ -588,7 +585,7 @@
 							>
 								Cancel
 							</Button>
-							<Button type="submit" tone="primary" disabled={!resetPassword || !resetPasswordAgain}>
+							<Button type="submit" disabled={!resetPassword || !resetPasswordAgain}>
 								Reset password
 							</Button>
 						{/snippet}

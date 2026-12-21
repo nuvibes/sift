@@ -115,7 +115,6 @@
 		<Tooltip label="Copy link">
 			<Button
 				tone="ghost"
-				size="small"
 				icon="link"
 				aria-label="Copy link"
 				onclick={() =>

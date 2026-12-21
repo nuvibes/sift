@@ -19,6 +19,7 @@ from sift.kernel.access import (
     Viewer,
     Where,
     visibility,
+    visibility_by_media,
     visibility_panel,
 )
 from sift.kernel.access.repository import read_file_counts
@@ -51,6 +52,9 @@ def _ways(actors: Actors) -> list[Viewer]:
 
 
 async def _nothing_differs(temp_db: Database) -> None:
+    # A folder's rename leaves the counts by folder name stale, filled again behind the write.
+    if await temp_db.fetch_all("SELECT 1 FROM visibility_by_column WHERE upto = '!'"):
+        await visibility_by_media.fill_in_background(temp_db)
     async with temp_db.write() as connection:
         found = await visibility.differences(connection)
     assert found == [], f"the stored counts disagree with the facts: {found[:5]}"

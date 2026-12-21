@@ -317,17 +317,11 @@
 									</span>
 								</Tooltip>
 							</span>
-							<Button
-								type="button"
-								size="small"
-								busy={busy === one.box_id}
-								onclick={() => askAgain(one.box_id)}
-							>
+							<Button type="button" busy={busy === one.box_id} onclick={() => askAgain(one.box_id)}>
 								Ask again
 							</Button>
 							<Button
 								type="button"
-								size="small"
 								tone="ghost"
 								icon="close"
 								disabled={busy === one.box_id}

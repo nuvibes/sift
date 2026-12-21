@@ -6,17 +6,14 @@ import button from '$lib/components/common/Button.svelte?raw';
 describe('StageNotice', () => {
 	/*
 	 * On a phone every press on the viewer reaches 44, and so must the mark in the picture's corner.
-	 * Its box is the small control's height (32 on every width, since a small press inside something
-	 * keeps its size on a phone), and the reach comes from the ring `Button` draws round a SMALL
-	 * button at a phone's width. So the mark has to stay a small Button: a bare element, or another size,
-	 * would draw no ring.
+	 * The mark is the shared Button's square at the one press height, which is the touch target on a
+	 * phone, so it sets no size of its own: a size here would undo that.
 	 */
-	it("sizes the mark from the small control's height and reaches a finger through the small button's ring", () => {
+	it('sizes the mark as every glyph press, the one height, a finger on a phone', () => {
 		const rule = source.slice(source.indexOf('.notice :global(.mark) {'));
-		expect(rule).toMatch(/^[^}]*inline-size: var\(--control-height-sm\);/);
-		expect(rule).toMatch(/^[^}]*block-size: var\(--control-height-sm\);/);
-		expect(source).toMatch(/<Button[^>]*size="small"[^>]*class="mark"/);
-		const phone = button.slice(button.indexOf('@media (max-width: 767px)'));
-		expect(phone).toMatch(/\.btn\.small::after/);
+		expect(rule).not.toMatch(/^[^}]*(inline|block)-size:/);
+		expect(source).toMatch(/<Button[^>]*class="mark"/);
+		expect(source).not.toMatch(/<Button[^>]*size=/);
+		expect(button).toContain('inline-size: var(--control-height);');
 	});
 });

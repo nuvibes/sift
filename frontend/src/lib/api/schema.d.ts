@@ -26922,6 +26922,7 @@ export interface operations {
                 limit?: number;
                 username?: string | null;
                 match?: string | null;
+                among?: string[] | null;
             };
             header?: never;
             path?: never;

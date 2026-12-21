@@ -213,7 +213,6 @@
 										<Button
 											icon="undo"
 											tone="ghost"
-											size="small"
 											busy={taking === `${one.folder_id}:${one.person_id}`}
 											disabled={taking !== null}
 											aria-label={`Undo adding ${one.path || one.folder} to ${person.person}`}

@@ -653,7 +653,6 @@
 						     centred on the row by `.named` and `.ends` sharing its free space, is a disclosure. -->
 						<Button
 							tone="ghost"
-							size="small"
 							icon={expanded ? 'expand_less' : 'expand_more'}
 							aria-expanded={expanded}
 							aria-controls={FOLD}

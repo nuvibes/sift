@@ -19,6 +19,7 @@
 	import PageShield from '$lib/components/common/PageShield.svelte';
 	import { fromBar, fromEdge, surface } from '$lib/shell/motion.svelte';
 	import Scroller from '$lib/components/common/Scroller.svelte';
+	import PressSize from '$lib/components/common/PressSize.svelte';
 	import { phoneWidth } from './phone-width.svelte';
 	import { sheetPresses } from './menu-touch';
 	import { strokes } from '$lib/components/player/swipe';
@@ -152,7 +153,8 @@
 							</p>
 							<Scroller>
 								<div class="sheet-body" class:rows={shape === 'menu'}>
-									{@render children()}
+									<!-- A surface of its own: whatever held the trigger, its presses start again. -->
+									<PressSize size={undefined}>{@render children()}</PressSize>
 								</div>
 							</Scroller>
 						</div>
@@ -179,7 +181,7 @@
 									corner={shape === 'menu' ? 'lg' : 'md'}
 									elevated
 								>
-									{@render children()}
+									<PressSize size={undefined}>{@render children()}</PressSize>
 								</Panel>
 							</div>
 						</div>

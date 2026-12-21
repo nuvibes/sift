@@ -6,6 +6,7 @@
 	 */
 	import type { Snippet } from 'svelte';
 	import { Button, Hint } from '$lib/components/common';
+	import { givePressSize } from '$lib/components/common/press-size';
 
 	interface Props {
 		heading: string;
@@ -19,12 +20,14 @@
 	let { heading, sentence = '', rich, label = heading }: Props = $props();
 
 	let held = $state(false);
+
+	/* The press stands at the end of a line of words, a Hint's own: the small one (`press-size`). */
+	givePressSize('small');
 </script>
 
 <Hint {heading} {sentence} {rich} {held}>
 	<Button
 		tone="ghost"
-		size="small"
 		icon="info"
 		aria-label={label}
 		onclick={() => (held = !held)}

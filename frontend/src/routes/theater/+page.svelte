@@ -695,7 +695,7 @@
 <!-- THE WALL'S TWO VERBS, BESIDE THE CELL CHIP WHILE THE SCREEN IS FILLED: the top bar holding
      them is not drawn then. -->
 {#snippet wallVerbs()}
-	<TheaterTools size="small" pauseToo />
+	<TheaterTools pauseToo />
 {/snippet}
 
 <!-- One layout, drawn as its own shape, for the chooser on the bar. -->

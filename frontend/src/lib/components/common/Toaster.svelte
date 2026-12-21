@@ -19,6 +19,7 @@
 	import ProgressBar from '$lib/components/common/ProgressBar.svelte';
 	import { reflow, surface } from '$lib/shell/motion.svelte';
 	import HistorySentence from './HistorySentence.svelte';
+	import { givePressSize } from './press-size';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import type { IconName } from '$lib/design/icons';
 	import type { ToastTone } from '$lib/shell/toasts.svelte';
@@ -30,6 +31,9 @@
 	$effect(() => finishedDownloads.follow(session.adminUnlocked));
 	/* The first-folder benchmark: that it runs, and what it set, in every admin window. */
 	$effect(() => benchmarkRun.follow(session.adminUnlocked));
+
+	/* A toast is itself small: a press in its sentence is the small one (`press-size`). */
+	givePressSize('small');
 
 	const GLYPH: Record<ToastTone, IconName> = {
 		info: 'info',

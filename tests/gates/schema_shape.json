@@ -17,7 +17,7 @@
     "importing": 1,
     "user_state": 9,
     "music": 6,
-    "visibility": 33,
+    "visibility": 34,
     "player": 7,
     "theater": 8,
     "ledger": 8,
@@ -3265,6 +3265,15 @@
       "constraints": [],
       "options": ""
     },
+    "visibility_by_column": {
+      "columns": {
+        "id": "integer primary key check ( id = 1 )",
+        "upto": "text not null",
+        "done": "integer not null"
+      },
+      "constraints": [],
+      "options": ""
+    },
     "visibility_by_file": {
       "columns": {
         "id": "integer primary key check ( id = 1 )",
@@ -4239,7 +4248,6 @@
     "vis_folders_insert": "folders",
     "vis_folders_move": "folders",
     "vis_folders_name": "folders",
-    "vis_folders_name_before": "folders",
     "vis_loops_delete": "loops",
     "vis_loops_delete_before": "loops",
     "vis_loops_insert": "loops",
@@ -4255,6 +4263,9 @@
     "vis_pair_counts_delete": "viewer_pair_counts",
     "vis_pair_counts_insert": "viewer_pair_counts",
     "vis_pair_counts_update": "viewer_pair_counts",
+    "vis_people_country": "people",
+    "vis_people_country_before": "people",
+    "vis_people_delete_before": "people",
     "vis_person_user_state_delete": "person_user_state",
     "vis_person_user_state_insert": "person_user_state",
     "vis_person_user_state_update": "person_user_state",
@@ -4437,6 +4448,13 @@
         "version": "the running release"
       }
     ],
+    "visibility_by_column": [
+      {
+        "id": 1,
+        "upto": "",
+        "done": 1
+      }
+    ],
     "visibility_by_file": [
       {
         "id": 1,
@@ -4468,7 +4486,7 @@
     "visibility_triggers_made": [
       {
         "id": 1,
-        "digest": "4e07ecd73350d0cc6a1656ae6d297a473bc0a3ede195df1b97297aa8f9367171"
+        "digest": "29856fe9526dd01e6499bd01c9f64ea9eb8568bc04328f02223f3c895411a15c"
       }
     ],
     "stash_waiting_run": [

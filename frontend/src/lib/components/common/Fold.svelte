@@ -114,7 +114,6 @@
 					<Tooltip label={open ? 'Collapse' : 'Expand'}>
 						<Button
 							tone="ghost"
-							size="small"
 							icon={open ? 'expand_less' : 'expand_more'}
 							aria-label={summary}
 							aria-expanded={open}
@@ -130,7 +129,6 @@
 			<SectionHeading band leading={open ? lead : undefined}>
 				<Button
 					tone="ghost"
-					size="small"
 					class="fold-press"
 					trailing={open ? 'expand_less' : 'expand_more'}
 					aria-expanded={open}

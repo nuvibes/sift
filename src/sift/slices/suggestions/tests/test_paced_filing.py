@@ -17,6 +17,7 @@ from sift.slices.suggestions import service_folders
 from sift.slices.suggestions.service import SuggestionService
 from sift.slices.suggestions.tests.conftest import SOMEBODY_KNOWN, FakeFaces, Library
 from sift.slices.suggestions.tests.test_suggestions import people_of, person_named
+from sift.slices.workbench.store import Store as DecisionStore
 
 pytestmark = pytest.mark.integration
 
@@ -58,6 +59,44 @@ async def test_a_folder_filed_silently_is_written_a_page_per_write_and_recorded_
     assert pages == [2, 2, 1]
     filed = await service.filed(admin)
     assert [(one.person_id, one.files) for one in filed] == [(SOMEBODY_KNOWN, 5)]
+
+
+async def test_a_folder_filed_again_with_nothing_new_records_nothing(
+    service: SuggestionService,
+    library: Library,
+    add_file: Callable[..., Any],
+    temp_db: Database,
+    faces: FakeFaces,
+    name_folders: Callable[[], Any],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """One pass reached the same folder five times and wrote five lines, four about nothing."""
+    for index in range(3):
+        await add_file(library, f"Nadia Vance/clip{index}.mp4")
+    await temp_db.execute(
+        "INSERT INTO people (id, name, created_at) VALUES (?, ?, 0)",
+        (SOMEBODY_KNOWN, "Nadia Vance"),
+    )
+    await name_folders()
+    faces.looked = {"Nadia Vance": (3, 3)}
+    faces.named_here = {"Nadia Vance": {SOMEBODY_KNOWN: 3}}
+    monkeypatch.setattr(service, "_recorder", DecisionStore(temp_db))
+    await service.rebuild()
+    folder = await temp_db.fetch_one("SELECT id FROM folders WHERE name = 'Nadia Vance'")
+    assert folder is not None
+    files = await temp_db.fetch_all(
+        "SELECT asset_id FROM asset_locations WHERE folder_id = ?", (folder["id"],)
+    )
+
+    again = await service._attribute(
+        str(folder["id"]), SOMEBODY_KNOWN, [str(one["asset_id"]) for one in files], decided=True
+    )
+
+    assert again == 0
+    lines = await temp_db.fetch_one(
+        "SELECT COUNT(*) AS n FROM workbench_decisions WHERE queue = 'filed'"
+    )
+    assert lines is not None and lines["n"] == 1
 
 
 async def test_a_site_folder_read_again_is_named_a_page_per_write(

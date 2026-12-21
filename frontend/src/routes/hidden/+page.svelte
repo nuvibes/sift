@@ -75,7 +75,7 @@
 				Enter your PIN to view your hidden items.
 			{/if}
 			{#snippet action()}
-				<UnlockButton big />
+				<UnlockButton />
 			{/snippet}
 		</Empty>
 	</PageFrame>

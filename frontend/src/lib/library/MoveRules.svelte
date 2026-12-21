@@ -78,18 +78,12 @@
 			{/snippet}
 			<div class="presses">
 				<Button
-					size="small"
 					icon="drive_file_move"
 					onclick={() => void said(rules.moveNow(rule.id), MOVE_COPY.queued)}
 				>
 					{MOVE_COPY.moveNow}
 				</Button>
-				<Button
-					size="small"
-					tone="quiet"
-					icon="delete"
-					onclick={() => void said(rules.remove(rule.id))}
-				>
+				<Button tone="quiet" icon="delete" onclick={() => void said(rules.remove(rule.id))}>
 					{MOVE_COPY.remove}
 				</Button>
 			</div>
@@ -98,11 +92,11 @@
 	<LabelledRow label={MOVE_COPY.add} help={MOVE_COPY.addHelp} wide>
 		<div class="presses">
 			{#if rules.rules.length > 1}
-				<Button size="small" onclick={() => void said(rules.moveNow(), MOVE_COPY.queued)}>
+				<Button onclick={() => void said(rules.moveNow(), MOVE_COPY.queued)}>
 					{MOVE_COPY.moveAll}
 				</Button>
 			{/if}
-			<Button tone="secondary" size="small" icon="add" onclick={() => void begin()}>
+			<Button tone="secondary" icon="add" onclick={() => void begin()}>
 				{MOVE_COPY.add}
 			</Button>
 		</div>

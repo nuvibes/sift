@@ -123,7 +123,7 @@ log = get_logger(__name__)
 
 
 COMPONENT = "visibility"
-VERSION = 33
+VERSION = 34
 
 
 def register_counted(new: Counted, *, component: str) -> None:
@@ -368,6 +368,8 @@ def triggered_tables() -> frozenset[str]:
 #: Names earlier builds used, dropped wherever this build's are made: a name is the only handle a
 #: trigger has.
 RETIRED_TRIGGERS = (
+    # A rename recounted its subtree in the write, in two halves: now one trigger marks the set.
+    "vis_folders_name_before",
     "vis_recompute_take",
     "vis_recompute_give",
     "vis_stats_insert",
@@ -551,6 +553,7 @@ def _steps() -> tuple[tuple[int, int, _Step], ...]:
         (1, 23, _alone(functools.partial(by.mark_unfilled, fill=by.BY_FILE))),
         (1, 25, _alone(functools.partial(by.mark_unfilled, fill=by.BY_THING))),
         (1, 31, _alone(functools.partial(by.mark_unfilled, fill=by.BY_MEASURE))),
+        (1, 34, _alone(functools.partial(by.mark_unfilled, fill=by.BY_COLUMN))),
         (1, 15, _timed_columns),
         (1, 11, _alone(_size_the_counts)),
         (11, 13, _rebuilt),
@@ -566,7 +569,19 @@ def _steps() -> tuple[tuple[int, int, _Step], ...]:
         (1, 29, _alone(count_files_under_folders)),
         (1, 32, _alone(decide_a_filing_once)),
         (32, 33, _alone(list_read_files_once)),
+        (1, 34, _alone(count_the_columns)),
     )
+
+
+async def count_the_columns(connection: Connection) -> None:
+    """The version 34 step, safe to run again: the triggers rewritten to keep the folder column by
+    subtree every way it is kept, each file's orientation and its people's nationalities, which
+    the fill after start-up makes; the folder counts kept by a folder's own files dropped. Nothing
+    stored is read whole here."""
+    await _drop_triggers(connection)
+    await _create_triggers(connection)
+    await visibility_by_media.restart_columns(connection)
+    log.info("visibility.columns_kept")
 
 
 async def decide_a_filing_once(connection: Connection) -> None:
@@ -764,4 +779,5 @@ register_schema_initializer(
 )
 register_schema_invariant(COMPONENT, keep_true)
 after_boot(visibility_by_media.fill_in_background, visibility_by_media.fill_owed)
+after_boot(visibility_by_media.check_columns, visibility_by_media.columns_whole)
 after_boot(visibility_refill.remember, visibility_refill.holds_pages)

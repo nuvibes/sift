@@ -214,7 +214,6 @@
 				{#if showsFolder}
 					<Button
 						tone="secondary"
-						size="small"
 						icon="folder"
 						onclick={() => void bridge.showInFolder(saved.path)}
 					>
@@ -223,7 +222,6 @@
 				{:else}
 					<Button
 						tone="secondary"
-						size="small"
 						icon="download"
 						aria-label={COPY.now.copyLabel(saved.name)}
 						onclick={() => view.copyOf(saved.name)}

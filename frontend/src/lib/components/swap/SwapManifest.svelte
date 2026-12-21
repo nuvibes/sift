@@ -323,9 +323,7 @@
 									</span>
 									{#if href}
 										<span class="open">
-											<Button size="small" tone="quiet" onclick={() => void goto(href)}>
-												Open what landed
-											</Button>
+											<Button tone="quiet" onclick={() => void goto(href)}>Open what landed</Button>
 										</span>
 									{/if}
 								{/if}
@@ -346,9 +344,7 @@
 					{/snippet}
 					{#snippet landed()}
 						{#if href}
-							<Button size="small" tone="quiet" onclick={() => void goto(href)}>
-								Open what landed
-							</Button>
+							<Button tone="quiet" onclick={() => void goto(href)}>Open what landed</Button>
 						{/if}
 					{/snippet}
 					<DataRow
@@ -439,10 +435,10 @@
 		color: var(--sift-bad-text);
 	}
 
-	/* The picture's box: a disc a small control's height, the size the Avatar fills. */
+	/* The picture's box: a disc the row's control height, the size the Avatar fills. */
 	.face {
 		display: block;
-		inline-size: var(--control-height-sm);
+		inline-size: var(--control-height);
 		flex: none;
 		border-radius: var(--radius-full);
 		overflow: hidden;
@@ -456,8 +452,8 @@
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
-		inline-size: var(--control-height-sm);
-		block-size: var(--control-height-sm);
+		inline-size: var(--control-height);
+		block-size: var(--control-height);
 		flex: none;
 		color: var(--sift-ink-2);
 	}

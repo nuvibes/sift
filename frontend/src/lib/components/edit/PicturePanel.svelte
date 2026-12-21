@@ -63,7 +63,7 @@
 <div class="tools">
 	<div class="modes" role="group" aria-label="What shape">
 		{#each SHAPES as one (one.id)}
-			<Button size="small" pressed={shape === one.id} onclick={() => chooseShape(one.id)}>
+			<Button pressed={shape === one.id} onclick={() => chooseShape(one.id)}>
 				{one.label}
 			</Button>
 		{/each}
@@ -74,7 +74,6 @@
 			<Tooltip label={turn.label}>
 				<!-- Mirroring down is the mirror glyph turned a quarter. -->
 				<Button
-					size="small"
 					class={turn.id === 'down' ? 'quartered' : ''}
 					icon={turn.id === 'left' ? 'rotate_left' : turn.id === 'right' ? 'rotate_right' : 'flip'}
 					aria-label={turn.label}

@@ -134,7 +134,6 @@
 						{#if words.name}<span class="named">{words.name}</span>{/if}
 					</span>
 					<Button
-						size="small"
 						icon="visibility"
 						busy={taking === (source.source_id ?? 'here')}
 						onclick={() => void takeOut(source)}

@@ -122,17 +122,11 @@
 		</p>
 		<Problem message={problem} />
 		<div class="answers">
-			<Button
-				tone="primary"
-				size="small"
-				icon="create_new_folder"
-				disabled={busy}
-				onclick={() => void use()}
-			>
+			<Button tone="primary" icon="create_new_folder" disabled={busy} onclick={() => void use()}>
 				Create this folder
 			</Button>
-			<Button size="small" disabled={busy} onclick={change}>Choose another</Button>
-			<Button size="small" disabled={busy} onclick={skip}>Skip</Button>
+			<Button disabled={busy} onclick={change}>Choose another</Button>
+			<Button disabled={busy} onclick={skip}>Skip</Button>
 		</div>
 	</Panel>
 {/if}

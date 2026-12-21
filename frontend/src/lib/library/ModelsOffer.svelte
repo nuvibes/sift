@@ -163,17 +163,11 @@
 
 		{#if !running}
 			<div class="answers">
-				<Button
-					tone="primary"
-					size="small"
-					icon="download"
-					disabled={busy}
-					onclick={() => void press()}
-				>
+				<Button tone="primary" icon="download" disabled={busy} onclick={() => void press()}>
 					{failed ? 'Try again' : 'Download the models'}
 				</Button>
 				{#if placed === 'browse'}
-					<Button size="small" disabled={busy} onclick={() => void later()}>Not now</Button>
+					<Button disabled={busy} onclick={() => void later()}>Not now</Button>
 				{/if}
 			</div>
 		{/if}

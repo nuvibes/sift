@@ -1,6 +1,6 @@
-/* One press height per pane, decided by what holds the press: a settings row's press and a press
- * in a pane's form are the small control, a press beside a field in the same control column
- * takes the field's height, and a form's answers and a dialog's presses are the default size. */
+/* One press height, decided by what holds the press: every press is the default size, a settings
+ * row's, a form's and a dialog's alike, and only a holder that is itself small gives the small
+ * one to what it draws. */
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, expect, it } from 'vitest';
 
@@ -26,26 +26,27 @@ it('draws each press at the size its holder gives it', () => {
 	drawn = mount(Probe, { target: host });
 	flushSync();
 
-	expect(sizeOf('row')).toBe('small');
-	expect(sizeOf('named'), 'a size the caller names wins').toBe('medium');
-	expect(sizeOf('row-submit'), 'a submit is the default size wherever it stands').toBe('medium');
-	expect(sizeOf('form-body')).toBe('small');
-	expect(sizeOf('cancel'), "a form's answers stand level with its submit").toBe('medium');
+	expect(sizeOf('row'), "a settings row's press is the default size").toBe('medium');
+	expect(sizeOf('row-submit')).toBe('medium');
+	expect(sizeOf('form-body')).toBe('medium');
+	expect(sizeOf('cancel')).toBe('medium');
 	expect(sizeOf('submit')).toBe('medium');
-	expect(sizeOf('opener')).toBe('small');
+	expect(sizeOf('kept'), 'a holder kept small gives the small size').toBe('small');
 	expect(sizeOf('dialog'), 'a dialog starts again').toBe('medium');
 	expect(sizeOf('alone')).toBe('medium');
 
 	const chooser = [...host.querySelectorAll('button')].find(
 		(one) => one.textContent?.trim() === 'Choose a file'
 	);
-	expect(chooser?.classList.contains('small'), 'the file chooser in a row').toBe(true);
+	expect(chooser?.classList.contains('medium'), 'the file chooser in a row').toBe(true);
 
-	const beside = [...host.querySelectorAll('.split button')];
-	expect(beside.length).toBeGreaterThan(0);
-	for (const half of beside) {
-		expect(half.classList.contains('medium'), 'a press beside a select takes its height').toBe(
-			true
-		);
-	}
+	const splits = [...host.querySelectorAll('.split')];
+	expect(splits).toHaveLength(2);
+	const [beside, kept] = splits.map((split) => [...split.querySelectorAll('button')]);
+	expect(beside.every((half) => half.classList.contains('medium'))).toBe(true);
+	expect(kept.length).toBe(2);
+	expect(
+		kept.every((half) => half.classList.contains('small')),
+		"a split's halves are one height"
+	).toBe(true);
 });

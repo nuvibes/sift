@@ -814,12 +814,7 @@
 						<!-- What has arrived or moved above this page, held still for somebody reading further down,
 						     and the press that takes it. The count is the label. -->
 						{#if current.offersTheNew}
-							<Button
-								size="small"
-								tone="secondary"
-								icon="arrow_upward"
-								onclick={() => current.takeTheNewOnes()}
-							>
+							<Button tone="secondary" icon="arrow_upward" onclick={() => current.takeTheNewOnes()}>
 								{grid.newer.toLocaleString()}
 								{grid.newerSaid}
 							</Button>

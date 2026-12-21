@@ -293,16 +293,11 @@
 			<!-- Keeping the colour in force, at the foot of the picker it was chosen in. -->
 			<div class="keep">
 				{#if keptNow}
-					<Button
-						tone="ghost"
-						size="small"
-						icon="close"
-						onclick={() => void unkeep(theme.accentHex)}
-					>
+					<Button tone="ghost" icon="close" onclick={() => void unkeep(theme.accentHex)}>
 						Remove from saved colors
 					</Button>
 				{:else}
-					<Button size="small" icon="save" onclick={() => void keepIt()}>Save this color</Button>
+					<Button icon="save" onclick={() => void keepIt()}>Save this color</Button>
 				{/if}
 				{#if keepSaid}<p class="keep-said" role="status">{keepSaid}</p>{/if}
 			</div>

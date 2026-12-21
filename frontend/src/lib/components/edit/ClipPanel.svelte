@@ -272,13 +272,13 @@
 
 <!-- Both rows wrap rather than widen the sheet. -->
 <div class="tools">
-	<Button size="small" icon={playing ? 'pause' : 'play_arrow'} pressed={playing} onclick={playClip}>
+	<Button icon={playing ? 'pause' : 'play_arrow'} pressed={playing} onclick={playClip}>
 		{playing ? 'Stop' : 'Play selection'}
 	</Button>
 	<div class="modes" role="group" aria-label="How long a clip">
 		<span class="lengths-label"><Icon name="content_cut" size={18} /> Clip</span>
 		{#each LENGTHS as seconds (seconds)}
-			<Button size="small" pressed={asked === seconds} onclick={() => keepFor(seconds)}>
+			<Button pressed={asked === seconds} onclick={() => keepFor(seconds)}>
 				{seconds}s
 			</Button>
 		{/each}
@@ -286,7 +286,7 @@
 		Create GIF whatever format is written; its length limit is the server's, said in its
 		refusal.
 		-->
-		<Button size="small" icon="gif_box" pressed={animating} onclick={animate}>Create GIF</Button>
+		<Button icon="gif_box" pressed={animating} onclick={animate}>Create GIF</Button>
 	</div>
 </div>
 

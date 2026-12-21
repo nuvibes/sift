@@ -17,8 +17,6 @@
 	/* A short form on a settings pane, drawn as the pane's rows (label left, box in the control
 	 * column, submit at the right edge); a real <form>, so Enter submits. */
 	import type { Snippet } from 'svelte';
-	import { givePressSize } from './press-size';
-	import PressSize from './PressSize.svelte';
 
 	interface Props {
 		/** What the form is for, as a heading; left out where the section's heading says it. */
@@ -43,9 +41,6 @@
 		event.preventDefault();
 		onsubmit?.(event);
 	}
-
-	/* A press inside is a row's small one; its answers are the default size. */
-	givePressSize('small');
 </script>
 
 {#snippet inside()}
@@ -53,7 +48,7 @@
 	{#if help}<p class="help">{help}</p>{/if}
 	{@render children()}
 	{#if actions}<div class="actions">
-			<PressSize size="medium">{@render actions()}</PressSize>
+			{@render actions()}
 		</div>{/if}
 {/snippet}
 

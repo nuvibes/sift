@@ -3,13 +3,7 @@
 	 * Screenshot, in a video's or a picture's drawer: one press in a browser, a menu of three in
 	 * the app (`takeShot`).
 	 */
-	import {
-		Button,
-		ContextMenuItem,
-		MenuButton,
-		Tooltip,
-		type ButtonSize
-	} from '$lib/components/common';
+	import { Button, ContextMenuItem, MenuButton, Tooltip } from '$lib/components/common';
 	import { ACTS } from '$lib/player/acts';
 	import { SHOT_LABELS, shotsOffered, takeShot, type Shot } from '$lib/player/snapshot';
 
@@ -20,7 +14,6 @@
 		portalTo?: HTMLElement | null;
 		open?: boolean;
 		side?: 'top' | 'bottom';
-		size?: ButtonSize;
 		label?: string;
 		of?: string | null;
 	}
@@ -32,7 +25,6 @@
 		portalTo = null,
 		open = $bindable(false),
 		side = 'top',
-		size = 'medium',
 		label = ACTS.screenshot,
 		of = null
 	}: Props = $props();
@@ -48,7 +40,7 @@
 	<MenuButton {label} {side} bind:open {portalTo}>
 		{#snippet trigger({ props })}
 			<Tooltip {label} placement={side}>
-				<Button {...props} tone="ghost" {size} icon="screenshot_region" aria-label={label} />
+				<Button {...props} tone="ghost" icon="screenshot_region" aria-label={label} />
 			</Tooltip>
 		{/snippet}
 		{#each shots as shot (shot)}
@@ -59,7 +51,6 @@
 	<Tooltip {label} placement={side}>
 		<Button
 			tone="ghost"
-			{size}
 			icon="screenshot_region"
 			aria-label={label}
 			onclick={() => take('frame')}

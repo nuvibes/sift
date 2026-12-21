@@ -268,7 +268,6 @@
 			<Tooltip label={expanded ? 'Show less' : 'Show more'}>
 				<Button
 					tone="ghost"
-					size="small"
 					icon={expanded ? 'expand_less' : 'expand_more'}
 					aria-label="{expanded ? 'Show less' : 'Show more'}: {toggleLabel}"
 					aria-expanded={expanded}
@@ -354,10 +353,9 @@
 		border-block-start: 0;
 	}
 
-	/* Compact redefines --control-height, so every control in the row shrinks too. */
+	/* Compact: the row as tall as its presses and no taller. */
 	.row.compact {
-		min-block-size: 36px;
-		--control-height: var(--control-height-sm);
+		min-block-size: var(--control-height);
 	}
 
 	/* State layers on the row's ground; only a pressable row has a pressed state. */

@@ -76,7 +76,6 @@
 		<div class="row">
 			<span class="number">{said} {whence}</span>
 			<Button
-				size="small"
 				tone="secondary"
 				icon="add"
 				busy={adding}

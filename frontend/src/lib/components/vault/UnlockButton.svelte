@@ -11,13 +11,6 @@
 	import { Button } from '$lib/components/common';
 	import { vault, vaultPrompt } from '$lib/shell/vault.svelte';
 
-	interface Props {
-		/** Big and centred, for a screen whose whole content is behind this. */
-		big?: boolean;
-	}
-
-	let { big = false }: Props = $props();
-
 	function press() {
 		if (vault.unlocked) {
 			void vault.lock();
@@ -28,11 +21,7 @@
 </script>
 
 <!-- Named for what pressing it will do: with no PIN yet, that is making one. -->
-<Button
-	size={big ? 'medium' : 'small'}
-	icon={vault.unlocked ? 'visibility' : 'lock'}
-	onclick={press}
->
+<Button icon={vault.unlocked ? 'visibility' : 'lock'} onclick={press}>
 	{vault.unlocked ? 'Hide' : vault.loaded && !vault.pinSet ? 'Create a PIN' : 'Unlock'}
 </Button>
 

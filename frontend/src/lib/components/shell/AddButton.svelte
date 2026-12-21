@@ -172,7 +172,7 @@
 								onpaste={pasted}
 								bind:value={url}
 							/>
-							<Button type="submit" tone="primary" size="small" icon="add">Add</Button>
+							<Button type="submit" tone="primary" icon="add">Add</Button>
 						</div>
 					{/snippet}
 				</Field>

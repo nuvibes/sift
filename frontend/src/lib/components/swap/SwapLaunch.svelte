@@ -150,11 +150,7 @@
 			{both ? 'An exchange' : 'A swap'} goes through one of your tunnels, and there are none yet.
 		</p>
 		<div class="finish">
-			<Button
-				size="small"
-				data-tip="swap-tunnel"
-				onclick={() => openSettings('sites', 'sites.tunnels')}
-			>
+			<Button data-tip="swap-tunnel" onclick={() => openSettings('sites', 'sites.tunnels')}>
 				Open Sites and Tunnels settings
 			</Button>
 		</div>

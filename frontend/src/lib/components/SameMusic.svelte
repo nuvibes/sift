@@ -87,7 +87,6 @@
 	<Tooltip label={words}>
 		<Button
 			tone="ghost"
-			size="small"
 			{icon}
 			iconSize={16}
 			tall

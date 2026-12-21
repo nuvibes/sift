@@ -112,7 +112,6 @@
 		<!-- Where each tunnel says whether it can host a swap: its own row under Tunnels. -->
 		<span class="link">
 			<Button
-				size="small"
 				tone="ghost"
 				aria-label="Open the tunnels in Sites and Tunnels"
 				onclick={() => openSettings('sites', 'sites.tunnels')}

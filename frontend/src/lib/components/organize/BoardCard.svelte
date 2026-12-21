@@ -111,7 +111,7 @@
 <!-- Named with the card, so a screen reader can tell the buttons apart. -->
 {#snippet door()}
 	<span class="door">
-		<Button size="small" trailing="arrow_forward" aria-label={`${REVIEW} ${title}`} onclick={open}>
+		<Button trailing="arrow_forward" aria-label={`${REVIEW} ${title}`} onclick={open}>
 			{REVIEW}
 		</Button>
 	</span>

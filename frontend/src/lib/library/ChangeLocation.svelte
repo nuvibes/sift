@@ -82,7 +82,7 @@
 				<Note>
 					{COPY.last(moving.last.root_ids.length, moving.last.from_start, moving.last.to_start)}
 				</Note>
-				<Button size="small" icon="undo" disabled={moving.busy} onclick={() => void moving.undo()}>
+				<Button icon="undo" disabled={moving.busy} onclick={() => void moving.undo()}>
 					{COPY.undo}
 				</Button>
 			</div>
@@ -115,7 +115,6 @@
 						<Button
 							{id}
 							aria-describedby={describedBy}
-							size="small"
 							icon="folder"
 							onclick={() => void sheet?.show()}
 						>

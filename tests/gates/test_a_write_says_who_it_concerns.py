@@ -120,7 +120,8 @@ SILENT: dict[str, str] = {
     "photo_sets.service._add_page": "a page of files added to a set; add_on, which it calls on the same connection, announces to whoever may see the set",
     "kernel.access.history_press_totals.fill_owed": "sums a press already shown; its line reads the same walked or stored",
     "dedup.changes.let_go": "forgets pair changes a grouping just kept no longer reads; no screen draws them",
-    "kernel.access.visibility_by_media.fill_in_background": "fills counts a column reads only once whole, the figures it worked out before; nothing shown changes",
+    "kernel.access.visibility_by_media._fill": "fills counts a column reads only once whole, the figures it worked out before; nothing shown changes",
+    "kernel.access.visibility_by_media._drop_stale": "drops counts a column no longer reads (the set is marked stale first), a User and kind per write; the column walks the files meanwhile and says the same figures",
     "kernel.access.visibility_refill.remember": "an empty write at start-up that learns the writer, so the pages a press leaves start; each page announces to its User",
     "kernel.db_boot._recorded_versions": "the schema's own version table, made at start-up with nobody connected to tell",
     "library_roots.service.remember_taken_whole": "the size and age of an archive whose pictures are all taken in, read only by the next scan; no screen draws it",
@@ -545,6 +546,10 @@ SILENT: dict[str, str] = {
     "kernel.access.search_index.index_assets": (
         "the search index for one file or many, which no screen lists; a search reads it afresh"
         " each time it runs, and the edit that changed the text announces"
+    ),
+    "kernel.access.visibility_by_media.check_columns": (
+        "drops kept counts found out of step after start so the fill makes them again; a column"
+        " reads them only once whole, and walks the files until then: the same figures"
     ),
     "stash_migration.waiting._write_rows": (
         "a page of a Stash run's waiting rows under a run number that is not the list yet; the one"

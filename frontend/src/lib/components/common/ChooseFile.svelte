@@ -17,7 +17,7 @@
 	 * it from the keyboard), and cleared after every choice so the same file can be retried. */
 	import type { Snippet } from 'svelte';
 	import Button from './Button.svelte';
-	import type { ButtonSize, ButtonTone } from './Button.svelte';
+	import type { ButtonTone } from './Button.svelte';
 	import type { IconName } from '$lib/design/icons';
 
 	interface Props {
@@ -32,7 +32,6 @@
 		/** Which kinds the dialog offers; a hint, the server decides. */
 		accept?: string;
 		tone?: ButtonTone;
-		size?: ButtonSize;
 		icon?: IconName;
 		disabled?: boolean;
 		busy?: boolean;
@@ -48,7 +47,6 @@
 		children,
 		accept,
 		tone = 'secondary',
-		size,
 		icon,
 		disabled = false,
 		busy = false,
@@ -79,7 +77,7 @@
 		onchange={chosen}
 		{disabled}
 	/>
-	<Button type="button" {tone} {size} {icon} {disabled} {busy} onclick={() => input?.click()}>
+	<Button type="button" {tone} {icon} {disabled} {busy} onclick={() => input?.click()}>
 		{@render children()}
 	</Button>
 </span>

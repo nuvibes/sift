@@ -311,7 +311,6 @@
 						<Tooltip label="Move {entry.label}">
 							<Button
 								tone="ghost"
-								size="small"
 								class="handle"
 								icon="drag_indicator"
 								aria-label="Move {entry.label}"

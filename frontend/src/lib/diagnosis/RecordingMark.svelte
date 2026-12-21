@@ -15,7 +15,6 @@
 		{COPY.recording} —
 		<Button
 			tone="secondary"
-			size="small"
 			aria-label={COPY.markLabel}
 			busy={recorder.busy}
 			onclick={() => void recorder.stop()}

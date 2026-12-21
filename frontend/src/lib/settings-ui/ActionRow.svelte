@@ -88,7 +88,6 @@
 					{#if trailingIcon && trailingLabel}
 						<SplitButton
 							tone={destructive ? 'danger-quiet' : 'secondary'}
-							size="small"
 							icon={glyph}
 							disabled={disabled || busy}
 							leadDisabled={actDisabled}
@@ -104,7 +103,6 @@
 					{:else}
 						<Button
 							tone={destructive ? 'danger-quiet' : 'secondary'}
-							size="small"
 							icon={glyph}
 							disabled={disabled || busy}
 							{busy}
@@ -175,7 +173,7 @@
 		justify-content: flex-end;
 		align-items: center;
 		gap: var(--space-3);
-		min-height: 2rem;
+		min-block-size: var(--control-height);
 	}
 
 	/* The press never shrinks and ends at the column's edge whether or not a figure precedes it. */

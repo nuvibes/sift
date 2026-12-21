@@ -16,7 +16,8 @@ if TYPE_CHECKING:
     from sift.kernel.access.visibility import Counted, _Recompute
     from sift.kernel.db import Connection
 
-#: The counted kinds the v16 step added, sides of no pair.
+#: The counted kinds the v16 step added, sides of no pair. `place` is kept with the folder column's
+#: other kinds since version 34 (`visibility_by_media.BY_COLUMN`).
 PANEL_KINDS = (
     "media",
     "place",
@@ -59,14 +60,6 @@ SHELVES_EMPTIED_FIRST: tuple[tuple[str, str, str], ...] = (
     ),
 )
 
-_EVERY_USER_IN_FOLDER = (
-    "SELECT DISTINCT u.id AS user_id, l.asset_id FROM users u, asset_locations l"
-    " WHERE l.folder_id = {folder}"
-)
-
-#: The keys of `folders`, for the guard on its rename's BEFORE half.
-_FOLDER_KEYS: tuple[tuple[str, ...], ...] = (("id",), ("root_id", "rel_path"))
-
 _EMPTIED_KEYS = {
     "viewer_entity_counts": ("user_id", "kind", "object_id"),
     "viewer_pair_counts": ("user_id", "kind_a", "id_a", "kind_b", "id_b"),
@@ -78,7 +71,7 @@ Pair = tuple[str, str, str, Sequence[str], Sequence[str], str]
 
 
 class Panel(NamedTuple):
-    renamed: Pair
+    renamed: tuple[str, str]
     sized: Pair
     emptied: list[tuple[str, str, str]]
     given: tuple[str, ...]
@@ -98,17 +91,6 @@ def kinds() -> tuple[Counted, ...]:
             "UPDATE OF media_type",
             keys=(("id",), ("identity",)),
             sized=True,
-        ),
-        # The name of the folder a copy sits in itself, the file once, as `in:` reads a name.
-        Counted(
-            "place",
-            "(SELECT pl.asset_id, pf.name AS folder_name FROM asset_locations pl"
-            " JOIN folders pf ON pf.id = pl.folder_id)",
-            "folder_name",
-            "asset_locations",
-            "UPDATE OF asset_id, root_id, folder_id",
-            keys=(("id",), ("root_id", "rel_path")),
-            distinct=True,
         ),
         # Whether a file carries any of a dimension at all, for the Has and No rows.
         *(
@@ -134,15 +116,19 @@ def triggers(halves: _Recompute, own: Counted | None) -> Panel:
 
     `own` is the watcher of `assets`, whose columns a file's own update moves with its size."""
     from sift.kernel.access import visibility as v
+    from sift.kernel.access import visibility_by_media
 
-    renamed: Pair = (
+    # Only the counts by folder name read a name, every one in the fourth set. Recounting the
+    # subtree here held the writer about 1 ms a file: the set goes stale and is filled again.
+    renamed = (
         "vis_folders_name",
-        "UPDATE OF name",
-        "folders",
-        *halves.split(_EVERY_USER_IN_FOLDER.format(folder="NEW.id")),
-        v._changed(["name"])
-        + " AND "
-        + v._not_already_held("folders", _FOLDER_KEYS, updating=True),
+        v._trigger(
+            "vis_folders_name",
+            "UPDATE OF name",
+            "folders",
+            [visibility_by_media.COLUMN_STALED],
+            when=v._changed(["name"]),
+        ),
     )
     columns = [
         "size_bytes",

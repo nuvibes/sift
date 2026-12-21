@@ -115,11 +115,10 @@
 			<ul class="saved" aria-label="Saved addresses">
 				{#each servers as one (one.origin)}
 					<li>
-						<Button tone="ghost" size="small" onclick={() => use(one)}>{one.label}</Button>
+						<Button tone="ghost" onclick={() => use(one)}>{one.label}</Button>
 						<Tooltip label="Forget {one.label}">
 							<Button
 								tone="ghost"
-								size="small"
 								icon="close"
 								aria-label="Remove {one.label}"
 								onclick={() => void forget(one)}

@@ -173,7 +173,6 @@
 						{#if session.isAdmin && chain.files.length > 1}
 							<Button
 								tone="ghost"
-								size="small"
 								icon="check_circle"
 								aria-label="Keep {nameOf(file)} and delete the other {chain.files.length - 1}"
 								onclick={() => keepOnly(chain, file)}

@@ -204,7 +204,6 @@
 						<Tooltip label="Move up">
 							<Button
 								icon="arrow_upward"
-								size="small"
 								tone="ghost"
 								type="button"
 								aria-label={`Move ${entry} up`}
@@ -215,7 +214,6 @@
 						<Tooltip label="Move down">
 							<Button
 								icon="arrow_downward"
-								size="small"
 								tone="ghost"
 								type="button"
 								aria-label={`Move ${entry} down`}
@@ -227,7 +225,6 @@
 					<Tooltip label="Remove {entry}">
 						<Button
 							icon="close"
-							size="small"
 							tone="ghost"
 							type="button"
 							aria-label="Remove {entry}"

@@ -49,11 +49,20 @@ class CopyFacts:
     folder_id: str | None = None
     #: The folder a Photo Set holding this file was made from is this copy's folder.
     anchors_a_set: bool = False
+    #: When the file itself last changed, in seconds; None where nobody read it.
+    changed_at: int | None = None
 
     @property
-    def order(self) -> tuple[int, str, str]:
-        """Oldest first; two seen in the same second go by their place, so the choice repeats."""
-        return (self.first_seen_at, self.root_id, self.rel_path)
+    def order(self) -> tuple[int, bool, int, str, str]:
+        """Oldest first. One scan sees a folder's copies in the same second: those go by the
+        file's own time, then by their place, so the choice repeats."""
+        return (
+            self.first_seen_at,
+            self.changed_at is None,
+            self.changed_at or 0,
+            self.root_id,
+            self.rel_path,
+        )
 
 
 @dataclass(frozen=True, slots=True)

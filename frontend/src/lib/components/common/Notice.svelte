@@ -21,7 +21,11 @@
 	 */
 	import Button from './Button.svelte';
 	import TipCard from './TipCard.svelte';
+	import { givePressSize } from './press-size';
 	import type { TipSide } from './tip-place';
+
+	/* A card that is itself small: its presses are the small ones (`press-size`). */
+	givePressSize('small');
 
 	interface Props {
 		/** The word over the sentence: "New in 0.2.7", "Needs a tunnel". */
@@ -63,8 +67,8 @@
 	<span class="badge" data-tone={tone}>{badge}</span>
 	<p {id}>{sentence}</p>
 	<div class="foot">
-		<Button tone="quiet" size="small" onclick={onclose}>Not now</Button>
-		<Button tone="primary" size="small" onclick={onaction}>{action}</Button>
+		<Button tone="quiet" onclick={onclose}>Not now</Button>
+		<Button tone="primary" onclick={onaction}>{action}</Button>
 	</div>
 </TipCard>
 

@@ -3,13 +3,12 @@
 	 * Theater's own controls on the shared bar: a component, since a snippet would be styled where
 	 * rendered.
 	 */
-	import { Button, type ButtonSize } from '$lib/components/common';
+	import { Button } from '$lib/components/common';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import { showing } from '$lib/theater/wall.svelte';
 	import { ACTS, keyOf } from '$lib/player/acts';
 
 	interface Props {
-		size?: ButtonSize;
 		/**
 		 * On the top bar it is the bar's own; beside the cell chip while filled, it comes from
 		 * here.
@@ -17,7 +16,7 @@
 		pauseToo?: boolean;
 	}
 
-	let { size = 'medium', pauseToo = false }: Props = $props();
+	let { pauseToo = false }: Props = $props();
 
 	const wall = $derived(showing.wall);
 </script>
@@ -31,7 +30,6 @@
 		>
 			<Button
 				tone="ghost"
-				{size}
 				icon={wall.paused ? 'autoplay' : 'autostop'}
 				aria-label={wall.paused ? ACTS.playEverything : ACTS.pauseEverything}
 				pressed={!wall.paused}
@@ -45,7 +43,6 @@
 	>
 		<Button
 			tone="ghost"
-			{size}
 			icon={wall.masterMuted ? 'volume_off' : 'volume_up'}
 			aria-label={wall.masterMuted ? ACTS.unmuteEverything : ACTS.muteEverything}
 			pressed={wall.masterMuted}

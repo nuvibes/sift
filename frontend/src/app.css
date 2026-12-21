@@ -1061,9 +1061,9 @@
 
 	/* --- Controls. Two heights, and no more. ----------------------------------------------------
 	 * Five heights (30, 32, 34, 36 and 38) are why a toolbar's contents never quite line up with
-	 * each other. The row a page header draws
-	 * centres on `--control-height`, so anything sitting in that row wants this one; `--sm` is for
-	 * a control inside something else: a tile, a dense row, a chip strip. */
+	 * each other. Every press is `--control-height`; `--sm` is a press inside a holder that is
+	 * itself small, given by that holder (`press-size`) and held to the list in
+	 * `scripts/lib/press-height.js`. */
 	--control-height: 36px;
 	--control-height-sm: 32px;
 	--tab-box-floor: 10ch;

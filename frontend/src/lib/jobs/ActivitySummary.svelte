@@ -215,7 +215,7 @@
 				{#snippet lineActions()}
 					<span class="row-actions">
 						{#if pressesOf(one).length > 0}
-							<Button tone="link" size="small" onclick={() => void runNow(one)}>
+							<Button tone="link" onclick={() => void runNow(one)}>
 								{COPY.runNow}
 							</Button>
 						{/if}
@@ -330,7 +330,7 @@
 					{#if line.kind === 'chore' && line.chore.why}
 						<span class="pass-last">
 							<Hint heading={COPY.failed} sentence={COPY.failedWhy(line.chore.why)}>
-								<Button tone="link" size="small" class="failed-run" onclick={showFailed}>
+								<Button tone="link" class="failed-run" onclick={showFailed}>
 									{line.chore.last}
 								</Button>
 							</Hint>

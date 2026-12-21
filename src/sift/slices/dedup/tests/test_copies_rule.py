@@ -23,6 +23,7 @@ def _copy(
     sharing: str = "",
     folder_id: str | None = None,
     anchors_a_set: bool = False,
+    changed: int | None = None,
 ) -> CopyFacts:
     return CopyFacts(
         location_id=name,
@@ -36,6 +37,7 @@ def _copy(
         sharing=sharing,
         folder_id=folder_id,
         anchors_a_set=anchors_a_set,
+        changed_at=changed,
     )
 
 
@@ -57,6 +59,17 @@ def test_with_three_copies_every_copy_but_the_oldest_goes() -> None:
 
 def test_a_tie_in_age_goes_to_the_lower_path() -> None:
     assert _going([_copy("zz", seen=10), _copy("aa", seen=10)]) == ["zz"]
+
+
+def test_copies_one_scan_saw_together_keep_the_file_that_changed_first() -> None:
+    # One scan reads a folder's copies in the same second; the copy made later is the newer one.
+    copies = [_copy("a-copy", seen=10, changed=200), _copy("a", seen=10, changed=100)]
+
+    assert _going(copies) == ["a-copy"]
+
+
+def test_a_copy_whose_own_time_nobody_read_is_the_newer_of_a_tie() -> None:
+    assert _going([_copy("a", seen=10), _copy("b", seen=10, changed=100)]) == ["a"]
 
 
 def test_a_copy_alone_on_its_storage_stays() -> None:

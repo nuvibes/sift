@@ -76,7 +76,6 @@
 				{#snippet trailing()}
 					<Button
 						tone="ghost"
-						size="small"
 						icon="edit"
 						aria-label="Edit sharing for {labelOf(thing)}"
 						onclick={() => onedit({ type: kind, id: thing.id, label: labelOf(thing) })}

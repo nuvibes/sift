@@ -23,7 +23,6 @@
 		<span class="says">Filtering</span>
 		<!-- Every cell together: writes go to all; the panel reads one cell's counts. -->
 		<Button
-			size="small"
 			tone={wall.everyCell ? 'primary' : 'ghost'}
 			pressed={wall.everyCell}
 			{...aims(wall, 'every')}
@@ -34,7 +33,6 @@
 		{#each wall.cells as one, at (one.key)}
 			<!-- The cell's name only: the chips say what its filter is. -->
 			<Button
-				size="small"
 				tone={at === editing && !wall.everyCell ? 'primary' : 'ghost'}
 				pressed={at === editing && !wall.everyCell}
 				{...aims(wall, at)}

@@ -58,7 +58,6 @@
 			<Tooltip label="Back" placement="bottom">
 				<Button
 					tone="ghost"
-					size="small"
 					icon="arrow_back"
 					aria-label="Back"
 					disabled={!canGoBack}
@@ -68,7 +67,6 @@
 			<Tooltip label="Forward" placement="bottom">
 				<Button
 					tone="ghost"
-					size="small"
 					icon="arrow_forward"
 					aria-label="Forward"
 					disabled={!canGoForward}
@@ -86,7 +84,6 @@
 				<Button
 					tone="ghost"
 					shape="circle"
-					size="small"
 					icon="upgrade"
 					aria-label="Open Updates and Info: Sift {updates.state?.latest_version} is available"
 					onclick={() => openSettings('updates', 'updates.version')}
@@ -130,11 +127,11 @@
 	}
 
 	/*
-	 * The back arrow's ink lines up on the mark's left edge: the button's 7px padding and the
-	 * glyph's 4px side bearing make 11px. Out of the drag region, or presses would start a move.
+	 * The back arrow's ink lines up on the mark's left edge: the button's 9px padding and the
+	 * glyph's 4px side bearing make 13px. Out of the drag region, or presses would start a move.
 	 */
 	:global(:root[data-window='overlaid']) .arrows {
-		--arrow-lead: 11px;
+		--arrow-lead: 13px;
 		position: absolute;
 		inset-block: 0;
 		inset-inline-start: calc(var(--space-3) + var(--space-2) - var(--arrow-lead));

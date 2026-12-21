@@ -14,6 +14,8 @@ from sift.kernel.access.repository.asset_facets import (
     BY_THING_COLUMNS,
     BY_THING_MATCHED,
     FILLED_LATER,
+    KEPT_FILLED_LATER,
+    NATIONALITIES_AMONG,
     PRESENCE_WORDS,
     SEARCHED_NAMES,
     STORED_COLUMNS,
@@ -52,6 +54,9 @@ SELECT COALESCE(SUM(c.permitted), 0) AS files
     ON c.user_id = :viewer AND c.kind = '<<KIND>>' AND c.object_id = fxn.id
  WHERE instr(LOWER(fxn.name), LOWER(:match)) > 0
 """
+# A walked column kept to the codes asked.
+_AMONG = "\n   AND {value} IN (SELECT value FROM json_each(:among))"
+
 NAMES_FILES = {
     facet: _NAMES_FILES.replace("<<TABLE>>", table).replace("<<KIND>>", kind)
     for facet, table, kind in (("tags", "tags", "tag"), ("photo_sets", "photo_sets", "photo_set"))
@@ -135,6 +140,50 @@ class FacetSearch(FileCounts):
             if str(row["facet_value"]).lower() not in PRESENCE_WORDS
         ]
 
+    async def facet_values_among(
+        self,
+        viewer: Viewer,
+        facet: str,
+        among: Sequence[str],
+        *,
+        asset_filter: AssetFilter = NO_FILTER,
+        hidden_only: bool = False,
+        limit: int = 24,
+        words: WordMatches | None = None,
+    ) -> list[FacetCount]:
+        """The values of a column of codes (`CODED_FACETS`) among `among`, each counted as the
+        column counts it: asked of nothing else, off the viewer's kept counts, a seek per code;
+        else from the files the filter keeps, kept to those codes."""
+        reveal = self._reveal_existence(viewer)
+        asked = _Asked(DEFAULT_SORT, None, None, None, hidden_only, False, None)
+        locked = reveal == 1 and not self._reveal_named(viewer)
+        _, _, asset_filter = await self._stored_terms(viewer, asset_filter, asked)
+        theirs = not viewer.is_admin
+        where, _, bound = _narrowed(viewer, asset_filter, words, whole=not theirs)
+        params = self._asked_params(
+            viewer,
+            asked,
+            reveal=reveal,
+            limit=max(1, min(limit, MAX_PAGE_SIZE)),
+            offset=0,
+            pinned_first=False,
+            bound=bound,
+        ) | {"among": json.dumps([code.strip().upper() for code in among])}
+        if words is None and await self._stored_column(viewer, facet, asset_filter, None, locked):
+            query = NATIONALITIES_AMONG
+        else:
+            joins, value = facet_of(facet, theirs=theirs)
+            query = facet_query(
+                where,
+                joins=joins,
+                value=value,
+                extra=concealed_value(facet) + _AMONG.format(value=value),
+                theirs=theirs,
+            )
+        # nosemgrep: sift-no-string-built-sql (the filter's own text and module constants)
+        rows = await self._db.fetch_all(query, params)
+        return [FacetCount(value=str(row["facet_value"]), count=int(row["files"])) for row in rows]
+
     async def _from_names(
         self,
         viewer: Viewer,
@@ -201,7 +250,7 @@ class FacetSearch(FileCounts):
         hides = facet == "in" and locked
         if hides and await self._db.fetch_one(HIDES_A_FOLDER, (viewer.id,)) is not None:
             return None
-        if not await self._whole(THING_WHOLE_NOW):
+        if not await self._whole(KEPT_FILLED_LATER.get(facet, THING_WHOLE_NOW)):
             return None
         return thing, str(term.values[0])
 
@@ -222,5 +271,7 @@ class FacetSearch(FileCounts):
         hides = facet == "in" and locked
         if hides and await self._db.fetch_one(HIDES_A_FOLDER, (viewer.id,)) is not None:
             return None
-        whole = await self._whole(FILLED_LATER.get(facet, WHOLE_NOW))
+        whole = await self._whole(
+            KEPT_FILLED_LATER.get(facet) or FILLED_LATER.get(facet, WHOLE_NOW)
+        )
         return kinds if whole else None

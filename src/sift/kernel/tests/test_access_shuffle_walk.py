@@ -135,6 +135,9 @@ class _Counted:
         self.connection = sqlite3.connect(path)
         self.connection.row_factory = sqlite3.Row
         self.steps: list[int] = []
+        # A connection's first statement reads the whole schema, about seven steps an object:
+        # read here, so no statement counted below carries it.
+        self.connection.execute("SELECT COUNT(*) FROM sqlite_schema").fetchall()
         self.connection.set_progress_handler(self._step, 1)
 
     def _step(self) -> int:
@@ -261,9 +264,11 @@ async def test_a_column_few_files_carry_is_read_from_its_links(
     )
     images = AssetFilter(where=Where("media_type", ("image",)))
     # While the counts kept per kind are filled, the folders column reads the kind's list; once
-    # they are whole, it reads those counts and no file.
+    # they are whole, it reads those counts and no file. Its own are filled with the folder
+    # column's other kinds.
     for whole in (False, True):
         await temp_db.execute("UPDATE visibility_by_media SET done = ?", (int(whole),))
+        await temp_db.execute("UPDATE visibility_by_column SET done = ?", (int(whole),))
         for facet, listed in (("tags", False), ("in", not whole)):
             counted = _Texts(temp_db.path)
             try:
@@ -348,9 +353,11 @@ async def test_a_column_of_most_kinds_is_the_whole_less_the_rest(
             (asset_id, people[side if n % 5 else 2]),
         )
     stills = AssetFilter(where=Where("media_type", ("image",)))
-    # The whole less the rest is how a column of most kinds is read while the counts kept per
-    # kind are filled; once whole, those counts answer, the same.
+    # The whole less the rest is how the people column of most kinds is read while the counts
+    # kept per kind are filled; once whole, those counts answer, the same. The folder column's
+    # whole is filled with its counts per kind, so meanwhile it is walked, the same.
     await temp_db.execute("UPDATE visibility_by_media SET done = 0")
+    await temp_db.execute("UPDATE visibility_by_column SET done = 0")
     taken = 0
     original = read_files.FileReads._by_complement
 
@@ -375,8 +382,9 @@ async def test_a_column_of_most_kinds_is_the_whole_less_the_rest(
             assert cut == await access.facet_counts(
                 actors.admin, facet, asset_filter=stills, limit=2
             )
-    assert taken == 4
+    assert taken == 2
     await temp_db.execute("UPDATE visibility_by_media SET done = 1")
+    await temp_db.execute("UPDATE visibility_by_column SET done = 1")
     for facet in ("people", "in"):
         kept = await access.facet_counts(actors.admin, facet, asset_filter=stills, limit=200)
 
@@ -389,7 +397,7 @@ async def test_a_column_of_most_kinds_is_the_whole_less_the_rest(
             assert kept == await access.facet_counts(
                 actors.admin, facet, asset_filter=stills, limit=200
             )
-    assert taken == 4
+    assert taken == 2
 
 
 async def test_a_shuffle_walked_while_the_library_passes_a_power_of_two_is_one_permutation(

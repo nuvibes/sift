@@ -176,13 +176,7 @@
 					/>
 				{/snippet}
 				{#snippet press()}
-					<Button
-						type="submit"
-						tone="primary"
-						icon="edit_square"
-						busy={renaming}
-						disabled={!nameChanged}
-					>
+					<Button type="submit" icon="edit_square" busy={renaming} disabled={!nameChanged}>
 						Rename
 					</Button>
 				{/snippet}

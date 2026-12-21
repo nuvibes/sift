@@ -256,14 +256,14 @@
 								</p>
 								<SwapLaunch chosen={[]} onstarted={started} way="receive" />
 								<div class="instead">
-									<Button size="small" tone="quiet" onclick={() => (asking = false)}>
+									<Button tone="quiet" onclick={() => (asking = false)}>
 										Join their swap instead
 									</Button>
 								</div>
 							{:else if which === 'receive'}
 								<JoinSwap framed={false} onjoined={joined} />
 								<div class="instead">
-									<Button size="small" tone="quiet" onclick={() => (asking = true)}>
+									<Button tone="quiet" onclick={() => (asking = true)}>
 										Start the swap instead
 									</Button>
 								</div>
@@ -274,7 +274,7 @@
 								</p>
 								<JoinSwap framed={false} exchange onjoined={joinedExchange} />
 								<div class="instead">
-									<Button size="small" tone="quiet" onclick={() => (pasting = false)}>
+									<Button tone="quiet" onclick={() => (pasting = false)}>
 										Start the exchange instead
 									</Button>
 								</div>
@@ -286,7 +286,7 @@
 								/>
 								{#if which === 'both'}
 									<div class="instead">
-										<Button size="small" tone="quiet" onclick={() => (pasting = true)}>
+										<Button tone="quiet" onclick={() => (pasting = true)}>
 											Join their exchange instead
 										</Button>
 									</div>

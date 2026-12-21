@@ -143,9 +143,7 @@
 			{/if}
 		</ul>
 	{/if}
-	<Button tone="link" size="small" onclick={() => openSettings('sites', 'sites.routing')}>
-		Edit
-	</Button>
+	<Button tone="link" onclick={() => openSettings('sites', 'sites.routing')}>Edit</Button>
 </div>
 
 <style>

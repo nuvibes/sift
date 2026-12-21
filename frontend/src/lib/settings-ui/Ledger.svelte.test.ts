@@ -104,10 +104,11 @@ async function agree(): Promise<string> {
 	return asked;
 }
 
+/** A press by its words: the label, since a glyph's ligature is part of the button's text. */
+const says = (one: Element) => (one.querySelector('.label') ?? one).textContent?.trim();
+
 function undoButton(): HTMLButtonElement | null {
-	const found = [...host.querySelectorAll('button')].find(
-		(one) => one.textContent?.trim() === 'Undo'
-	);
+	const found = [...host.querySelectorAll('button')].find((one) => says(one) === 'Undo');
 	return (found as HTMLButtonElement | undefined) ?? null;
 }
 
@@ -406,9 +407,7 @@ it('sends Decisions back with Undo all, so the press is read the way its line wa
 	mocks.undoAll.mockResolvedValue({ undone: 3, of: 3 });
 	await draw({ decisions: true });
 
-	[...host.querySelectorAll('button')]
-		.find((one) => one.textContent?.trim() === 'Undo all')
-		?.click();
+	[...host.querySelectorAll('button')].find((one) => says(one) === 'Undo all')?.click();
 	await settle();
 	await agree();
 
@@ -461,9 +460,7 @@ it('offers Undo all on a folded line of decisions, and asks for that press', asy
 	await draw();
 
 	expect(undoButton()).toBeNull();
-	const all = [...host.querySelectorAll('button')].find(
-		(one) => one.textContent?.trim() === 'Undo all'
-	);
+	const all = [...host.querySelectorAll('button')].find((one) => says(one) === 'Undo all');
 	expect(all).toBeTruthy();
 
 	all?.click();

@@ -147,7 +147,6 @@
 		<Tooltip label="First">
 			<Button
 				icon="first_page"
-				size="small"
 				tone="ghost"
 				aria-label="Go to the first page"
 				disabled={atStart}
@@ -157,7 +156,6 @@
 		<Tooltip label="Previous">
 			<Button
 				icon="chevron_left"
-				size="small"
 				tone="ghost"
 				aria-label="Previous page"
 				disabled={atStart}
@@ -176,7 +174,6 @@
 				<li>
 					{#if 'page' in mark}
 						<Button
-							size="small"
 							tone="ghost"
 							class={mark.page === page ? 'number current' : 'number'}
 							aria-label="Show page {mark.page}"
@@ -235,7 +232,6 @@
 		<Tooltip label="Next">
 			<Button
 				icon="chevron_right"
-				size="small"
 				tone="ghost"
 				aria-label="Next page"
 				disabled={atEnd}
@@ -245,7 +241,6 @@
 		<Tooltip label="Last">
 			<Button
 				icon="last_page"
-				size="small"
 				tone="ghost"
 				aria-label="Go to the last page"
 				disabled={atEnd}
@@ -284,7 +279,7 @@
 	}
 
 	.numbers :global(.number) {
-		min-inline-size: var(--control-height-sm);
+		min-inline-size: var(--control-height);
 		font: var(--text-data);
 		font-variant-numeric: tabular-nums;
 	}
@@ -310,7 +305,7 @@
 		gap: var(--space-2);
 		min-inline-size: 12ch;
 		justify-content: center;
-		block-size: var(--control-height-sm);
+		block-size: var(--control-height);
 		padding-inline: var(--space-3);
 		border: 1px solid transparent;
 		border-radius: var(--radius-md);
@@ -329,11 +324,6 @@
 
 	/* A finger's reach on a phone through Pressable's ring. */
 	@media (max-width: 767px) {
-		/* The presses a finger apart, so their rings do not overlap. */
-		.steps {
-			gap: calc(var(--touch-target) - var(--control-height-sm));
-		}
-
 		.where {
 			position: relative;
 		}
@@ -374,7 +364,7 @@
 	 * it.
 	 */
 	.jump :global(input) {
-		block-size: var(--control-height-sm);
+		block-size: var(--control-height);
 		border-color: var(--sift-accent);
 		text-align: center;
 	}

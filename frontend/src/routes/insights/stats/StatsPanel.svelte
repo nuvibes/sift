@@ -113,7 +113,6 @@
 									{/snippet}
 									<Button
 										tone="ghost"
-										size="small"
 										icon="info"
 										aria-label={INSIGHTS_WORDS.defines}
 										onclick={() => (held = !held)}
@@ -130,7 +129,6 @@
 				{#if table}
 					{@const copied = table}
 					<Button
-						size="small"
 						tone="ghost"
 						icon="content_copy"
 						aria-label={STATS_WORDS.copyLabel}

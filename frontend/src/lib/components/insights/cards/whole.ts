@@ -8,7 +8,7 @@
 const CUT = 'data-cut';
 
 /** Whether the card's edge cuts the words. */
-export function runsOver(words: HTMLElement): boolean {
+function runsOver(words: HTMLElement): boolean {
 	const card = words.closest<HTMLElement>('.card');
 	if (card === null) return false;
 	const room = card.getBoundingClientRect();

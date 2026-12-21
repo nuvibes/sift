@@ -194,7 +194,6 @@
 						{#snippet actions()}
 							<ChooseFile
 								tone="ghost"
-								size="small"
 								icon="upload"
 								accept=".conf,text/plain"
 								disabled={tunnels.busy}
@@ -206,7 +205,6 @@
 							<Tooltip label="Delete">
 								<Button
 									tone="ghost"
-									size="small"
 									icon="delete"
 									disabled={tunnels.busy}
 									onclick={() => {
@@ -296,7 +294,6 @@
 			{/snippet}
 			{#snippet press()}
 				<Button
-					tone="primary"
 					type="submit"
 					icon="upload"
 					disabled={!sendable || importing || tunnels.busy || session.secretsLocked}

@@ -97,7 +97,6 @@
 						<Button
 							{id}
 							aria-describedby={describedBy}
-							size="small"
 							icon="folder"
 							onclick={() => void sheet?.show()}
 						>

@@ -65,14 +65,13 @@
 	{/if}
 	<span class="after">
 		{#each message.actions as action (action.id)}
-			<Button tone="secondary" size="small" onclick={() => onanswer(message, action.id)}>
+			<Button tone="secondary" onclick={() => onanswer(message, action.id)}>
 				{action.label}
 			</Button>
 		{/each}
 		<Tooltip label={MESSAGES.remove}>
 			<Button
 				tone="ghost"
-				size="small"
 				icon="close"
 				aria-label={MESSAGES.remove}
 				onclick={() => onremove(message)}
@@ -117,8 +116,8 @@
 		flex: none;
 		display: grid;
 		place-items: center;
-		inline-size: var(--control-height-sm);
-		block-size: var(--control-height-sm);
+		inline-size: var(--control-height);
+		block-size: var(--control-height);
 		border-radius: var(--radius-full);
 		background: var(--sift-surface-3);
 		color: var(--sift-ink-2);

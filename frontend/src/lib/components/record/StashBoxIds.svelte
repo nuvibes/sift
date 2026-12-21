@@ -34,7 +34,7 @@
 
 	let { subject, id, name, links, mayForget = false, onforgot }: Props = $props();
 
-	const ACTIONS = 'var(--control-height-sm)';
+	const ACTIONS = 'var(--control-height)';
 
 	let asking = $state<StashBoxLink | null>(null);
 	let open = $state(false);
@@ -109,7 +109,6 @@
 					<Tooltip label="Remove">
 						<Button
 							tone="ghost"
-							size="small"
 							icon="close"
 							busy={busy === one.box_id}
 							aria-label="Remove the link to {one.box_name}"

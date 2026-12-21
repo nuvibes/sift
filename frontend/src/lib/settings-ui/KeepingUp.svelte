@@ -235,7 +235,6 @@
 								<Tooltip label={reportCopied ? COPY.report.copied : COPY.report.copy}>
 									<Button
 										tone="ghost"
-										size="small"
 										icon={reportCopied ? 'check' : 'content_copy'}
 										aria-label={COPY.report.copyLabel}
 										onclick={() => void copyReport()}

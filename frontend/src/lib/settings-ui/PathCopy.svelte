@@ -40,7 +40,6 @@
 			<Button
 				icon="content_copy"
 				tone="ghost"
-				size="small"
 				iconSize={16}
 				aria-label={LABEL}
 				tabindex={-1}

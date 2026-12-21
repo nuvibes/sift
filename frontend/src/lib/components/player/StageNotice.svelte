@@ -18,7 +18,7 @@
 </script>
 
 <div class="notice">
-	<Button tone="ghost" size="small" shape="circle" class="mark" icon="info" aria-label={label} />
+	<Button tone="ghost" shape="circle" class="mark" icon="info" aria-label={label} />
 	<p class="words">{@render children()}</p>
 </div>
 
@@ -31,14 +31,12 @@
 		gap: var(--space-2);
 	}
 
-	/* A box for the glyph, the small control's height; on a phone the reach grows, not the size. */
+	/* A disc for the glyph, at the one press height (the button's own square). */
 	.notice :global(.mark) {
 		flex: none;
 		transition:
 			background var(--dur-fast) var(--ease),
 			color var(--dur-fast) var(--ease);
-		inline-size: var(--control-height-sm);
-		block-size: var(--control-height-sm);
 		line-height: 1;
 		border-radius: var(--radius-full);
 		background: var(--sift-scrim);

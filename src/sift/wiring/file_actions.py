@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import time
+from asyncio import sleep
 from collections.abc import Sequence
 from functools import partial
 
@@ -183,17 +184,24 @@ def _build_dedup(
     return duplicates
 
 
+#: Places let back in per write: 591 in one held the writer 284 ms.
+BROUGHT_BACK_PER_WRITE = 200
+
+
 class Returning:
     """Copies removed from Sift let back in and their places scanned, for an Undo."""
 
     def __init__(self, app: FastAPI) -> None:
         self._app = app
 
-    async def bring_back(self, places: Sequence[tuple[str, str]]) -> int:
+    async def bring_back(self, places: Sequence[tuple[str, str]], *, by: str) -> int:
         service = wiring.part_of_app(self._app, library_roots.SERVICE)
         # Asked when somebody presses Undo: the queue is published after the reversers are.
         queue = wiring.part_of_app(self._app, wiring.QUEUE)
-        reasons = await service.bring_back_many(places)
+        reasons: list[str | None] = []
+        for start in range(0, len(places), BROUGHT_BACK_PER_WRITE):
+            reasons += await service.bring_back_many(places[start : start + BROUGHT_BACK_PER_WRITE])
+            await sleep(0)
         by_root: dict[str, list[str]] = {}
         for root_id, rel_path in places:
             by_root.setdefault(root_id, []).append(rel_path)
@@ -202,7 +210,8 @@ class Returning:
                 await library_roots.queue_scan(
                     queue,
                     {"root_id": root_id, "paths": paths[start : start + MOST_NAMED_PATHS]},
-                    requested_by=None,
+                    # The Undo is a press: a scan nobody asked for is refused with Scan turned off.
+                    requested_by=by,
                 )
         return sum(1 for reason in reasons if reason is not None)
 

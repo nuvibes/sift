@@ -494,7 +494,6 @@
 				<Tooltip label="Hide {item.label}">
 					<Button
 						tone="ghost"
-						size="small"
 						shape="circle"
 						class="put-away"
 						icon="close"

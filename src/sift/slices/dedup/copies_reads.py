@@ -95,6 +95,7 @@ class CopyReads:
             sharing=sharing,
             folder_id=location.folder_id,
             anchors_a_set=anchors,
+            changed_at=location.mtime,
         )
         return Copy(facts=facts, location=location, path=path)
 

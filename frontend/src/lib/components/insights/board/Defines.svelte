@@ -28,7 +28,6 @@
 			{/snippet}
 			<Button
 				tone="ghost"
-				size="small"
 				icon="info"
 				aria-label={INSIGHTS_WORDS.defines}
 				onclick={() => (held = !held)}

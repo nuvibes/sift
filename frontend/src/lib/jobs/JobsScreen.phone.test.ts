@@ -115,7 +115,7 @@ describe('the Activity list on a phone', () => {
 		const list = await open();
 
 		expect(list.style.getPropertyValue('--data-tracks')).toBe(
-			'minmax(0, 1fr) var(--control-height-sm)'
+			'minmax(0, 1fr) var(--control-height)'
 		);
 		expect(list.querySelector('.heads')).toBeNull();
 	});

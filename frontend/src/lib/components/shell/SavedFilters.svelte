@@ -258,8 +258,8 @@
 
 			<!-- Cancel is closed off during the write, which would leave what is kept unknown. -->
 			<div class="decide">
-				<Button tone="ghost" size="small" disabled={saving} onclick={stopEditing}>Cancel</Button>
-				<Button size="small" icon="save" busy={saving} onclick={() => void saveEdit()}>Save</Button>
+				<Button tone="ghost" disabled={saving} onclick={stopEditing}>Cancel</Button>
+				<Button icon="save" busy={saving} onclick={() => void saveEdit()}>Save</Button>
 			</div>
 		</div>
 	{/if}

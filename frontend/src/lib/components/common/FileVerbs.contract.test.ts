@@ -145,8 +145,6 @@ describe('every endpoint that changes a file has a named caller', () => {
 const ONE_USER_IS_RIGHT: Record<string, string> = {
 	'GuideStep.svelte':
 		"the one step every tour draws, by the shell's one host, so two tours cannot come to look or walk differently; it is in common beside the Notice and the card it is built on",
-	'PressSize.svelte':
-		"the one holder that draws two kinds of press in one form (a form's answers beside its small rows); every other holder gives one size from its own script, and a second holder with two kinds would be the second user",
 	'Meter.svelte':
 		'the one bar that draws a share of a whole as a measure (how sure Sift is about a person, under the faces on a person page); a second share drawn anywhere comes through here',
 	'EntityRow.svelte':

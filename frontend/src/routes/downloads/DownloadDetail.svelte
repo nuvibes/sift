@@ -130,7 +130,7 @@
 			<p class="consequence">Paused. What is downloaded so far is kept.</p>
 			<div class="fixes">
 				{#if offers.has('resume')}
-					<Button size="small" tone="primary" icon="play_arrow" onclick={() => onresume?.(item.id)}>
+					<Button tone="primary" icon="play_arrow" onclick={() => onresume?.(item.id)}>
 						Resume
 					</Button>
 				{/if}
@@ -159,7 +159,6 @@
 			<div class="fixes">
 				{#if offers.has('cookies')}
 					<Button
-						size="small"
 						tone="primary"
 						icon="cookie"
 						onclick={() => oncookies?.(item.site_key ?? item.site ?? '')}
@@ -168,11 +167,9 @@
 					</Button>
 				{/if}
 				{#if offers.has('retry')}
-					<Button size="small" tone="secondary" icon="sync" onclick={() => onretry?.(item.id)}>
-						Try again
-					</Button>
+					<Button tone="secondary" icon="sync" onclick={() => onretry?.(item.id)}>Try again</Button>
 				{/if}
-				<Button size="small" tone="quiet" onclick={copyDetails}>Copy the details</Button>
+				<Button tone="quiet" onclick={copyDetails}>Copy the details</Button>
 			</div>
 		</div>
 	{/if}

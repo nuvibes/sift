@@ -261,3 +261,8 @@ async def test_a_turn_is_sized_by_how_long_the_one_before_held_the_writer(
     assert pages == [first, *[100] * ((FACES - first) // 100), (FACES - first) % 100]
     assert all(held > 0 for held in pacer.told[1:]) and len(pacer.told) == 1 + len(pages)
     assert slept == [0.5] * (len(pages) - 1)
+
+
+def test_a_full_page_holds_the_writer_under_its_budget_at_the_dearest_face_measured() -> None:
+    # 200 faces whose files' counts all moved held the writer 450 ms: 2.25 ms a face.
+    assert service_decisions._AGREED_PER_WRITE * 2.25 <= db_writer.WRITE_HELD_BUDGET_MS

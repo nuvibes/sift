@@ -397,17 +397,24 @@ async def asset_facets(
     limit: Annotated[int, Query(ge=1, le=200)] = 24,
     username: Annotated[str | None, Query()] = None,
     match: Annotated[str | None, Query(max_length=MATCH_LENGTH)] = None,
+    among: Annotated[list[str] | None, Query()] = None,
 ) -> FacetCounts:
     """What the files this query reaches are made of, along one dimension, with counts."""
     wanted = FACETS_RENAMED.get(facet, facet)
     # A dimension a guest may not ask about is refused in the words an invented one is, on purpose.
-    if not askable(wanted, viewer, match):
+    if not askable(wanted, viewer, match, among):
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"unknown facet {facet!r}")
     facet = wanted
 
     asset_filter = await _wall_filter(request, engine, viewer, username)
     counted = await service.facets(
-        viewer, facet, asset_filter=asset_filter, hidden_only=hidden, limit=limit, match=match
+        viewer,
+        facet,
+        asset_filter=asset_filter,
+        hidden_only=hidden,
+        limit=limit,
+        match=match,
+        among=among,
     )
     return FacetCounts(
         facet=facet,

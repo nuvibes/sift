@@ -19,8 +19,11 @@ from sift.kernel.access.filter_parts import ASKED_BANDS, foreign_owner, guest_ow
 from sift.kernel.access.loop_reach import loop_shown
 from sift.kernel.access.sites import SITE_CONCEALED, SITE_REACH
 from sift.kernel.access.visibility_by_media import (
+    COLUMN_WHOLE_NOW,
     FILE_WHOLE_NOW,
     MEASURE_WHOLE_NOW,
+    nationality,
+    orientation,
     resolution_band,
     size_band,
 )
@@ -123,10 +126,13 @@ FACETS: dict[str, tuple[str, str]] = {
         "fx.name",
     ),
     # By the folder's NAME, not its path, because the name is what `in:` reads back: two "2024"
-    # folders are one row, as `in:2024` is one filter. A file in two places counts under each.
+    # folders are one row, as `in:2024` is one filter. A file counts once under every folder above
+    # a copy of it, as `in:` takes a folder's subtree, and only under folders the viewer is shown
+    # (`:folders_shown`), as `in:` resolves a name.
     "in": (
         "\n  JOIN asset_locations fxl ON fxl.asset_id = a.id"
-        "\n  JOIN folders fx ON fx.id = fxl.folder_id"
+        "\n  JOIN folder_ancestry fxn ON fxn.folder_id = fxl.folder_id"
+        "\n  JOIN folders fx ON fx.id = fxn.ancestor_id"
         "\n  LEFT JOIN folder_user_state fxh ON fxh.folder_id = fx.id AND fxh.user_id = :viewer",
         "fx.name",
     ),
@@ -194,13 +200,7 @@ FACETS: dict[str, tuple[str, str]] = {
     # Six half-open bands, as `duration`'s.
     "size": ("", size_band("a.size_bytes")),
     # The three words `orientation:` takes; NULL, left out of the column, for a file never measured.
-    "orientation": (
-        "",
-        "CASE WHEN a.width IS NULL OR a.height IS NULL THEN NULL"
-        " WHEN a.width > a.height THEN 'landscape'"
-        " WHEN a.width < a.height THEN 'portrait'"
-        " ELSE 'square' END",
-    ),
+    "orientation": ("", orientation("a.width", "a.height")),
     # How a file came to be enriched without a person doing it, one row per way and per box with a
     # word (a file recognised by two boxes is under both), each arm reading the tables its
     # `enriched:` predicate reads. The username arms are FILINGS, not namings. A box Sift has no
@@ -312,7 +312,7 @@ FACETS: dict[str, tuple[str, str]] = {
     "nationality": (
         "\n  JOIN asset_people fxa ON fxa.asset_id = a.id"
         "\n  JOIN people fxp ON fxp.id = fxa.person_id",
-        "UPPER(fxp.country)",
+        nationality("fxp"),
     ),
     "breasts": (
         "\n  JOIN asset_people fxa ON fxa.asset_id = a.id"
@@ -444,9 +444,17 @@ _CONCEALED_USERNAME = (
     "\n   AND (:reveal_named = 1 OR NOT " + SITE_CONCEALED.format(site="fx.site_id") + ")"
 )
 
+#: ...and a folder the viewer is not shown, whose name `in:` would not resolve to it.
+FOLDERS_SHOWN = "folders_shown"
+_SHOWN_FOLDER = "\n   AND +fx.id IN (SELECT value FROM json_each(:folders_shown))"
+
 _CONCEALED_BY_FACET: dict[str, str] = {
     name: (_CONCEALED_SITE if name == "sites" else _CONCEALED_VALUE) for name in _NAMED_FACETS
-} | {"collections": _CONCEALED_VALUE + _FOREIGN_SHELF, "usernames": _CONCEALED_USERNAME}
+} | {
+    "collections": _CONCEALED_VALUE + _FOREIGN_SHELF,
+    "usernames": _CONCEALED_USERNAME,
+    "in": _CONCEALED_VALUE + _SHOWN_FOLDER,
+}
 
 
 def concealed_value(facet: str) -> str:
@@ -674,6 +682,10 @@ SEARCHED_NAMES: dict[str, tuple[str, str]] = {
 }
 
 
+#: The columns whose values are codes the client names, searched by the codes whose names match.
+CODED_FACETS = frozenset({"nationality"})
+
+
 def searched_files(facet: str) -> str:
     """The files under a name holding `:match`, as a list a searched column's walk starts from
     (`SEARCHED_NAMES`): the walk costs the files under those names, not the library."""
@@ -717,6 +729,8 @@ STORED_COLUMNS: dict[str, str] = {facet: _stored(facet) for facet in _STORED_NAM
     "vcodec": _column(_KEYED_COLUMN, SHOWN=_SHOWN, KIND="vcodec"),
     "resolution": _column(_KEYED_COLUMN, SHOWN=_SHOWN, KIND="resolution"),
     "size": _column(_KEYED_COLUMN, SHOWN=_SHOWN, KIND="size"),
+    "orientation": _column(_KEYED_COLUMN, SHOWN=_SHOWN, KIND="orientation"),
+    "nationality": _column(_KEYED_COLUMN, SHOWN=_SHOWN, KIND="nationality"),
 }
 
 #: The stored columns of `SEARCHED_NAMES`, kept to the names holding `:match`: a seek on the
@@ -735,7 +749,28 @@ FILLED_LATER: dict[str, str] = {
     "vcodec": MEASURE_WHOLE_NOW,
     "resolution": MEASURE_WHOLE_NOW,
     "size": MEASURE_WHOLE_NOW,
+    "orientation": COLUMN_WHOLE_NOW,
+    "nationality": COLUMN_WHOLE_NOW,
 }
+
+#: The columns whose counts kept per kind, under one thing, of what was viewed and whole by name
+#: are filled after start-up, by the same statement: read off them only once it says whole.
+KEPT_FILLED_LATER: dict[str, str] = {"in": COLUMN_WHOLE_NOW}
+
+# The nationality column's values among the codes asked (`:among`), off the viewer's kept counts:
+# a seek per code, whatever the column holds.
+NATIONALITIES_AMONG = _column(
+    """
+SELECT c.object_id AS facet_value, <<SHOWN>> AS files
+  FROM json_each(:among) k
+  CROSS JOIN viewer_entity_counts c
+    ON c.user_id = :viewer AND c.kind = 'nationality' AND c.object_id = k.value
+ WHERE <<SHOWN>> > 0
+ ORDER BY files DESC, facet_value ASC
+ LIMIT :limit
+""",
+    SHOWN=_SHOWN,
+)
 
 
 def _named_by_kind(facet: str, also: str = "") -> str:
@@ -925,11 +960,12 @@ _HELD_ROWS = {
         "SELECT hp.person_id, 1, hv.concealed<<FROM>>"
         " CROSS JOIN asset_people hp ON hp.asset_id = hs.asset_id<<WHERE>>"
     ),
-    # A file once under a name, however many of its copies sit in folders so named.
+    # A file once under the name of each folder above any copy of it, as `in:` takes a name.
     "in": (
         "SELECT name, 1, concealed FROM (SELECT DISTINCT hs.asset_id, hf.name, hv.concealed<<FROM>>"
         " CROSS JOIN asset_locations hl ON hl.asset_id = hs.asset_id"
-        " CROSS JOIN folders hf ON hf.id = hl.folder_id<<WHERE>>)"
+        " CROSS JOIN folder_ancestry hn ON hn.folder_id = hl.folder_id"
+        " CROSS JOIN folders hf ON hf.id = hn.ancestor_id<<WHERE>>)"
     ),
     "has_people": (
         "SELECT 'any', 1, hv.concealed<<FROM>><<WHERE>>"
