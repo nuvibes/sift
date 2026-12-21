@@ -20,9 +20,11 @@ import pytest
 
 import sift.slices.importing.schema
 import sift.slices.workbench.schema  # noqa: F401
+from sift.kernel import library_write
 from sift.kernel.access import Effect, ObjectType, Repository, Role, Viewer
 from sift.kernel.config import Settings
 from sift.kernel.content import ContentStore, LibraryError, LibraryStore, Root, rehoming
+from sift.kernel.content.library import NotWritable, check_folder_writable
 from sift.kernel.content.transfers import FolderChanges, FolderStep, TransferStore
 from sift.kernel.db import Connection, Database
 from sift.kernel.jobs import JobHeld, JobQueue
@@ -788,4 +790,86 @@ async def test_a_user_who_hid_the_library_folder_still_has_the_folder_hidden_aft
         "SELECT folder_id FROM folder_user_state WHERE user_id = ? AND hidden = 1", (hider.id,)
     )
     assert [str(one["folder_id"]) for one in hidden] == [italy.id]
+    assert await FolderChanges(temp_db).open() == []
+
+
+def _read_only_under(directory: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The filesystem will not let Sift write under this folder: the one blocking predicate is
+    made to fail, since `chmod` is ignored on Windows."""
+    real = check_folder_writable
+
+    def refuse(candidate: Path, **options: str) -> None:
+        if candidate == directory or directory in candidate.parents:
+            raise NotWritable("This folder is read-only, so nothing can change anything in it.")
+        real(candidate, **options)
+
+    monkeypatch.setattr(library_write, "check_folder_writable", refuse)
+
+
+async def test_a_folder_sift_may_not_write_in_is_refused_before_anything_is_queued(
+    mover: Mover,
+    placed: Any,
+    library_store: LibraryStore,
+    root: Root,
+    root_path: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    italy = await library_store.upsert_folder(root.id, "trips/italy")
+    _read_only_under(root_path.resolve(), monkeypatch)
+    assert isinstance(mover.changer, FolderChanger)
+
+    with pytest.raises(OrganizeRefused, match="read-only"):
+        await mover.changer.start(italy.id, str(tmp_path / "elsewhere" / "italy"), by="someone")
+
+    assert await mover._queue.queued_payloads(MOVE_FILES) == []
+
+
+async def test_a_folder_that_became_read_only_keeps_the_files_with_no_row(
+    mover: Mover,
+    placed: Any,
+    temp_db: Database,
+    library_store: LibraryStore,
+    root: Root,
+    root_path: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    target = tmp_path / "elsewhere" / "italy"
+    task = await _start(mover, library_store, root, target)
+    assert isinstance(mover.changer, FolderChanger)
+    registered = mover.changer._write_registration
+
+    async def then_read_only(*args: Any) -> None:
+        await registered(*args)
+        _read_only_under(root_path.resolve(), monkeypatch)
+
+    monkeypatch.setattr(mover.changer, "_write_registration", then_read_only)
+
+    with pytest.raises(JobHeld, match="read-only"):
+        await mover.run(task)  # type: ignore[arg-type]
+
+    assert (root_path / "trips" / "italy" / "notes.txt").read_text() == "kept with the folder"
+    assert not (target / "notes.txt").exists()
+    assert await FolderChanges(temp_db).open() != []
+
+
+async def test_a_folder_read_only_when_its_task_runs_is_left_whole_and_the_change_taken_back(
+    mover: Mover,
+    placed: Any,
+    temp_db: Database,
+    library_store: LibraryStore,
+    root: Root,
+    root_path: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    target = tmp_path / "elsewhere" / "italy"
+    task = await _start(mover, library_store, root, target)
+    _read_only_under(root_path.resolve(), monkeypatch)
+
+    await mover.run(task)  # type: ignore[arg-type]
+
+    assert (root_path / "trips" / "italy" / "notes.txt").read_text() == "kept with the folder"
+    assert not target.exists()
     assert await FolderChanges(temp_db).open() == []

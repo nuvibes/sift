@@ -68,6 +68,7 @@ from sift.slices.backup.recycle import NoRecycleBin, to_recycle_bin
 from sift.slices.backup.service import (
     DELETING,
     DUPLICATING,
+    NOT_WRITABLE,
     SWITCHING,
     BackupService,
     Busy,
@@ -897,6 +898,13 @@ class LibrariesService:
         known = await asyncio.to_thread(self._known)
         if await asyncio.to_thread(_inside_a_library, folder, known):
             raise BadPlace("Choose a folder outside every library's own folders.")
+        if await self._backup.in_a_library_folder(await asyncio.to_thread(folder.resolve)):
+            raise BadPlace(
+                "That folder is part of your library, where Sift keeps none of its own files. "
+                "Choose a folder outside your libraries."
+            )
+        if not await asyncio.to_thread(is_writable, folder):
+            raise BadPlace(NOT_WRITABLE)
         if any(library.name.lower() == chosen.lower() for library in known):
             raise NameTaken("There's already a library by that name. Choose another.")
         root = folder / chosen

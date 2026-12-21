@@ -370,8 +370,8 @@ rules:
         # The two features that own this. The whole point of the rule.
         - src/sift/slices/delete/service.py
         - src/sift/slices/organize/service.py
-        # The organizer's move between two disks, reached only through it: it removes only its
-        # own staging copy, and the first copy once the file's location names the new one.
+        # The organizer's move between two disks, reached through it, and a folder's files with
+        # no row, carried by the folder's change of location past the same check.
         - src/sift/slices/organize/transfer.py
         # A small note written whole or not at all: the rename IS the atomicity, and the kernel
         # owns it so no slice reaches for os.replace itself.

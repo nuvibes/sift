@@ -41,6 +41,7 @@ from sift.kernel.content.transfers import FolderChange, FolderChanges, FolderSte
 from sift.kernel.db import Connection, Database
 from sift.kernel.ids import new_id
 from sift.kernel.jobs import JobContext, JobHeld, JobQueue
+from sift.kernel.library_write import LibraryWriteRefused, check_folder_may_change
 from sift.kernel.log import get_logger
 from sift.slices.organize import transfer
 from sift.slices.organize.flight import Flight, Held
@@ -167,6 +168,11 @@ class FolderChanger:
             raise OrganizeRefused(str(reserved)) from reserved
         if not await asyncio.to_thread(_empty_or_absent, target):
             raise OrganizeRefused(NOT_EMPTY)
+        if await asyncio.to_thread(os.path.isdir, source):
+            try:
+                await check_folder_may_change(Path(source))
+            except LibraryWriteRefused as refusal:
+                raise OrganizeRefused(str(refusal)) from refusal
         return Asked(folder, root, target)
 
     async def start(self, folder_id: str, typed: str, *, by: str | None) -> str:
@@ -354,6 +360,23 @@ class FolderChanger:
         )
         return True
 
+    async def _carry_the_rest(
+        self, old: Path, change: FolderChange, kept: set[str], tally: _Tally
+    ) -> bool:
+        """Move what has no row and remove the folders left empty, where Sift may write in the
+        folder; whether it is gone."""
+        try:
+            await check_folder_may_change(old)
+        except LibraryWriteRefused as refusal:
+            tally.left(str(refusal))
+            return False
+        _moved, left, why = await asyncio.to_thread(
+            transfer.carry_loose, old, Path(change.to_abs_path), change.id, kept
+        )
+        for _ in range(left):
+            tally.left(why or STILL_THERE)
+        return await asyncio.to_thread(transfer.prune_empty, old)
+
     async def _finish(
         self, context: JobContext, change: FolderChange, source: Root, tally: _Tally
     ) -> None:
@@ -367,12 +390,7 @@ class FolderChanger:
             )
         }
         if await asyncio.to_thread(old.is_dir):
-            _moved, left, why = await asyncio.to_thread(
-                transfer.carry_loose, old, Path(change.to_abs_path), change.id, kept
-            )
-            for _ in range(left):
-                tally.left(why or STILL_THERE)
-            gone = await asyncio.to_thread(transfer.prune_empty, old)
+            gone = await self._carry_the_rest(old, change, kept, tally)
         else:
             gone = True
         if kept or not gone:

@@ -19,6 +19,7 @@ import pytest
 
 from sift.kernel.access import Role, Viewer
 from sift.kernel.config import LIBRARIES_HOME, Settings, libraries_folder, models_folder
+from sift.kernel.content import LibraryStore
 from sift.kernel.db import (
     DATABASE_FILENAME,
     Database,
@@ -27,6 +28,7 @@ from sift.kernel.db import (
     fetch_blocking,
     too_old_to_bring_forward,
 )
+from sift.slices.backup import libraries
 from sift.slices.backup.libraries import (
     HANDOFF_FILENAME,
     OPENS_AT_START,
@@ -245,6 +247,31 @@ async def test_a_place_that_is_no_folder_or_is_a_librarys_own_is_refused_and_not
         await service.create("Work", MAKER, place=place)
     assert not (Path(place) / "Work").exists()
     assert not (settings.data_dir / HANDOFF_FILENAME).exists()
+
+
+async def test_a_place_inside_a_library_folder_is_refused_and_nothing_is_made(
+    service: LibrariesService, settings: Settings, prepared_db: Database, tmp_path: Path
+) -> None:
+    media = tmp_path / "media"
+    (media / "trips").mkdir(parents=True)
+    await LibraryStore(prepared_db, settings).create_root(name="Media", abs_path=media)
+
+    for place in (media, media / "trips"):
+        with pytest.raises(BadPlace, match="part of your library"):
+            await service.create("Work", MAKER, place=str(place))
+        assert not (place / "Work").exists()
+
+
+async def test_a_place_sift_cannot_write_in_is_refused_and_nothing_is_made(
+    service: LibrariesService, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    place = tmp_path / "locked"
+    place.mkdir()
+    monkeypatch.setattr(libraries, "is_writable", lambda folder: folder != place)
+
+    with pytest.raises(BadPlace, match="can't write"):
+        await service.create("Work", MAKER, place=str(place))
+    assert not (place / "Work").exists()
 
 
 async def test_a_place_whose_name_is_taken_by_another_library_is_refused(

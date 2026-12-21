@@ -99,6 +99,9 @@ INCLUDE_DETECTED_KEY = "backup.include_detected_faces"
 #: The retired "How often", carried into `EVERY_DAYS_KEY` by the settings step.
 RETIRED_SCHEDULE_KEY = "backup.schedule"
 
+#: Said wherever a chosen folder is one Sift cannot write in.
+NOT_WRITABLE = "Sift can't write to that folder. It's read-only, or it belongs to another user."
+
 #: The task's address on the Tasks screen, and the one its When is stored under.
 TASK_ID = "backup"
 
@@ -413,6 +416,11 @@ class BackupService:
         """The backup folder, proven writable and made if missing; a chosen one must be granted."""
         return await self.resolve_folder(str(await self._read(FOLDER_KEY) or ""), ensuring=True)
 
+    async def in_a_library_folder(self, folder: Path) -> bool:
+        """Whether a resolved folder is, or is inside, a folder Sift reads media from."""
+        libraries = [Path(root.abs_path) for root in await self._library.roots()]
+        return any(folder == library or library in folder.parents for library in libraries)
+
     async def resolve_folder(self, chosen: str, *, ensuring: bool = False) -> Path:
         """The folder a setting names, proven usable and outside every library."""
         chosen = chosen.strip()
@@ -423,8 +431,7 @@ class BackupService:
             return folder
 
         folder = await asyncio.to_thread(_resolved, chosen)
-        libraries = [Path(root.abs_path) for root in await self._library.roots()]
-        if any(folder == library or library in folder.parents for library in libraries):
+        if await self.in_a_library_folder(folder):
             raise DestinationRefused(
                 "That folder is part of your library, so Sift would read its own backups back in "
                 "as files. Choose a folder outside your libraries."
@@ -433,9 +440,7 @@ class BackupService:
         if not await asyncio.to_thread(folder.is_dir):
             raise DestinationRefused("That folder isn't there any more. Pick another one.")
         if not await asyncio.to_thread(is_writable, folder):
-            raise DestinationRefused(
-                "Sift can't write to that folder. It's read-only, or it belongs to another user."
-            )
+            raise DestinationRefused(NOT_WRITABLE)
         if ensuring:
             await self._library.ensure_grant(folder)
         return folder
