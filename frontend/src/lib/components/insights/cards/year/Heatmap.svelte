@@ -83,4 +83,23 @@
 		white-space: nowrap;
 		color: var(--sift-accent-tint-1);
 	}
+
+	/* In a short tile the squares keep the room: the key goes, then the day is named small, then
+	   only its tooltip names it. */
+	@container tile (height < 135px) {
+		.heat :global(.key) {
+			display: none;
+		}
+
+		.day {
+			font: var(--text-label);
+			font-weight: 700;
+		}
+	}
+
+	@container tile (height < 100px) {
+		.best {
+			display: none;
+		}
+	}
 </style>

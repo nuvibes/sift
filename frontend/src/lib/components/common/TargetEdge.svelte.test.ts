@@ -72,6 +72,8 @@ describe('the edge on whatever is about to be acted on', () => {
 		expect(source).toContain('will-change: transform;');
 		expect(source).toContain('pointer-events: none;');
 		expect(css).toMatch(/--dur-march: \d{4,}ms;/);
-		expect(css).toContain('var(--march-dash) 0,');
+		expect(css).toContain('stroke-dashoffset: calc(-1 * var(--march-dash));');
+		// The line turns the corner of the thing it edges, which straight strips cannot.
+		expect(source).toContain('rx: max(0px, calc(var(--edge-radius) - var(--focus-width) / 2));');
 	});
 });

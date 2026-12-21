@@ -9,7 +9,7 @@
 //     `popover` attribute, `showModal`, a floating-position library): HARD BAN;
 //   - the headless library imported anywhere but the primitives folder, so a screen builds its
 //     own menu or dialog beside the shared one: HARD BAN;
-//   - a raw `<svg>` outside the brand marks: a ratchet, because one plotted curve is legitimate;
+//   - a raw `<svg>` outside the brand marks: a ratchet; a plotted curve and the target edge's line are the two;
 //   - a `@keyframes` of a screen's own, a literal duration on a transition, a literal length where
 //     a token exists, a box drawn by hand (radius, ground and an edge or an inset in one rule), an
 //     inline `style=` attribute: RATCHETS, each recorded at the number found and only ever lower;
@@ -110,7 +110,7 @@ const RATCHETS = [
 		id: 'svg',
 		what: 'a raw <svg> outside lib/brand',
 		instead:
-			'an icon is `Icon` (a name from the sanctioned set); a picture is an <img>; only a plotted figure is a vector of its own',
+			'an icon is `Icon` (a name from the sanctioned set); a picture is an <img>; only a plotted figure or a drawn line that must turn a corner is a vector of its own',
 		find: (code) => markupOf(code).match(/<svg\b/g)?.length ?? 0,
 		only: (where) => !where.startsWith(BRAND)
 	},

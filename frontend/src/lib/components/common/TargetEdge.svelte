@@ -24,11 +24,11 @@
 
 <script lang="ts">
 	/*
-	 * WHY NOT BITS-UI: bits-ui has no such primitive; this is a drawn line with no behaviour. Four
-	 * dashed gradients rather than a dashed border, because a border's dashes cannot move: each
-	 * gradient's position walks one dash along, on the edge's own layer (`will-change`), so the
-	 * picture under it is never painted again; it stands still under reduced motion and in a
-	 * hidden tab.
+	 * WHY NOT BITS-UI: bits-ui has no such primitive; this is a drawn line with no behaviour. A
+	 * stroked rectangle rather than a dashed border, because a border's dashes cannot move and
+	 * straight strips cannot turn a corner: the stroke follows the thing's own corner and its
+	 * dashes walk one along, on the edge's own layer (`will-change`), so the picture under it is
+	 * never painted again; it stands still under reduced motion and in a hidden tab.
 	 */
 	import { motion } from '$lib/shell/motion.svelte';
 
@@ -57,6 +57,7 @@
 	aria-hidden="true"
 	data-target-edge
 >
+	<svg class="line" focusable="false"><rect class="dashes" width="100%" height="100%" /></svg>
 </span>
 
 <style>
@@ -97,28 +98,29 @@
 		background-color: var(--sift-accent-wash);
 	}
 
-	/* Top and bottom run across, the sides run down; one dash and its gap are `--march-dash`. */
 	.target-edge {
-		background-image:
-			linear-gradient(90deg, var(--sift-accent) 60%, transparent 0),
-			linear-gradient(90deg, var(--sift-accent) 60%, transparent 0),
-			linear-gradient(0deg, var(--sift-accent) 60%, transparent 0),
-			linear-gradient(0deg, var(--sift-accent) 60%, transparent 0);
-		background-repeat: repeat-x, repeat-x, repeat-y, repeat-y;
-		background-size:
-			var(--march-dash) var(--focus-width),
-			var(--march-dash) var(--focus-width),
-			var(--focus-width) var(--march-dash),
-			var(--focus-width) var(--march-dash);
-		background-position:
-			0 0,
-			0 100%,
-			0 0,
-			100% 0;
 		will-change: transform;
 	}
 
-	.moving {
+	/* Inset by half the line, so the whole stroke stands inside the thing's edge. */
+	.line {
+		position: absolute;
+		inset: calc(var(--focus-width) / 2);
+		inline-size: calc(100% - var(--focus-width));
+		block-size: calc(100% - var(--focus-width));
+		overflow: visible;
+	}
+
+	/* One dash and its gap are `--march-dash`; the corner is the thing's own, less half the line. */
+	.dashes {
+		fill: none;
+		stroke: var(--sift-accent);
+		stroke-width: var(--focus-width);
+		stroke-dasharray: calc(var(--march-dash) * 0.6) calc(var(--march-dash) * 0.4);
+		rx: max(0px, calc(var(--edge-radius) - var(--focus-width) / 2));
+	}
+
+	.moving .dashes {
 		animation: march var(--dur-march) linear infinite;
 	}
 </style>

@@ -2,7 +2,8 @@
 	/*
 	 * The top five as faces, never a bar chart: the first large with her name and her figure, the
 	 * rest a row of small faces, each with its place. A face that has no picture draws its letter.
-	 * Each name is a way to the person.
+	 * Each name is a way to the person. In a board's tile it gives up names as the tile gets
+	 * shorter, and in a short one lays its faces along one line.
 	 */
 	import { Avatar, HistorySentence } from '$lib/components/common';
 	import type { components } from '$lib/api/schema';
@@ -14,18 +15,16 @@
 		rows: readonly NamedRow[];
 		/** Square faces for People; a Site's mark is drawn whole. */
 		marks?: boolean;
-		/** One line of faces, the first larger, for a holder with no height to stack them. */
-		flat?: boolean;
 	}
 
-	let { rows, marks = false, flat = false }: Props = $props();
+	let { rows, marks = false }: Props = $props();
 
 	const lead = $derived(rows[0]);
 	const rest = $derived(rows.slice(1, 5));
 </script>
 
 {#if lead}
-	<div class="podium" class:flat>
+	<div class="podium">
 		<div class="lead">
 			<span class="face lead-face">
 				<Avatar src={lead.cover} name={lead.piece.text} mark={marks} decorative lazy />
@@ -151,23 +150,38 @@
 		list-style: none;
 	}
 
-	/* Flat: the first and the rest along one line, the pictures alone: a holder this short has no room for names. */
-	.flat {
-		flex-direction: row;
-		align-items: center;
+	/* In a tile too short for the small names, the faces alone under the first. */
+	@container tile (height < 230px) {
+		.name.small {
+			display: none;
+		}
 	}
 
-	.flat .lead {
-		flex: none;
-	}
+	/* A tile with no height to stack them: the first and the rest along one line, the pictures
+	   alone. */
+	@container tile (height < 200px) {
+		.podium {
+			--card-face: var(--tile-face-flat);
+			--card-face-small: var(--tile-face-flat-small);
+			flex-direction: row;
+			align-items: center;
+		}
 
-	.flat .rest {
-		flex: 1;
-	}
+		.lead {
+			flex: none;
+		}
 
-	.flat .who,
-	.flat .name.small {
-		display: none;
+		.rest {
+			flex: 1;
+		}
+
+		.who {
+			display: none;
+		}
+
+		.lead-place {
+			font: var(--text-micro);
+		}
 	}
 
 	.rest li {

@@ -264,9 +264,6 @@ describe('the pictures a card draws', () => {
 			'4',
 			'5'
 		]);
-		clear();
-		draw(card('top_five', { rows }), { size: 'tile', shape: '2x1' });
-		expect(host.querySelector('.podium.flat')).not.toBeNull();
 	});
 
 	it('draws a list of Sites as their marks, and a list with no pictures as a list', () => {
@@ -443,6 +440,10 @@ describe('the key words', () => {
 			{ text: '.', key: false }
 		]);
 		expect(keyWords('No numbers here')).toEqual([{ text: 'No numbers here', key: false }]);
+		expect(keyWords('1 minute there, then 3 hours.').filter((part) => part.key)).toEqual([
+			{ text: '1 minute', key: true },
+			{ text: '3 hours', key: true }
+		]);
 	});
 
 	it('are none of a voice left empty, which falls back to the fact sentence', () => {

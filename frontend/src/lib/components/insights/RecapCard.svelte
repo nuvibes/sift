@@ -60,6 +60,7 @@
 	import type { SessionPath } from '$lib/components/insights/cards/kinds';
 	import type { RecapCard } from '$lib/library/recaps.svelte';
 	import { keyWords } from '$lib/components/insights/cards/voice';
+	import { shedToFit } from '$lib/components/insights/cards/whole';
 	import { arrive, motion } from '$lib/shell/motion.svelte';
 
 	type NamedRow = components['schemas']['NamedRow'];
@@ -108,6 +109,10 @@
 	const kin = $derived(family ?? familyOf(card.kind));
 	const swatch = $derived(swatchOf(kin, accent ?? designed.accent_hue));
 	const roomy = $derived(size !== 'micro' && !(size === 'tile' && shape === '1x1'));
+	/* Designs whose sentence is a band of its own under a picture or faces, cut by an ellipsis. */
+	const BANDED: readonly string[] = ['picture', 'podium', 'marks'];
+	/* What a tile's words give up to fit, the least first. */
+	const LEAST: readonly string[] = ['.said', '.context', '.tally'];
 
 	/* The kind whose picture is a drawing of its own. */
 	const own = $derived.by(() => {
@@ -125,8 +130,6 @@
 	const rows = $derived(
 		(card.rows ?? []).map((row) => ({ ...row, said: saidOf(row.said, row.value, row.unit) }))
 	);
-	/* A tile one row tall lays its faces along one line. */
-	const flat = $derived(size === 'tile' && (shape === '2x1' || shape === '1x1'));
 	const covered = $derived(rows.some((row) => row.cover));
 
 	/* A Site's picture is its mark, drawn whole (the top Site, or a card whose sentence names one);
@@ -168,6 +171,14 @@
 	const headline = $derived(designed.headline ?? null);
 	const context = $derived(designed.context ?? null);
 	const voiced = $derived(Boolean(context && context.length > 0));
+	/* Nothing to say in words at all: a picture alone. */
+	const mute = $derived(
+		!card.figure &&
+			!(headline && headline.length > 0) &&
+			card.statement.length === 0 &&
+			card.figures.length === 0 &&
+			card.hidden_things.length === 0
+	);
 
 	/* Past this many letters a sentence is set a step smaller, so it fits beside a picture. */
 	const LONG = 90;
@@ -230,9 +241,9 @@
 	{:else if design === 'wall' && designed.wall}
 		<div class="picture"><Wall wall={designed.wall} {rows} /></div>
 	{:else if design === 'podium'}
-		<Podium {rows} {flat} />
+		<Podium {rows} />
 	{:else if design === 'marks'}
-		<Podium {rows} marks {flat} />
+		<Podium {rows} marks />
 	{:else if design === 'days' && card.calendar}
 		<Days
 			days={card.calendar.days}
@@ -271,6 +282,7 @@
 	data-card={card.kind}
 	data-family={kin}
 	data-swatch={swatch}
+	style:--family-hue="var(--family-{kin}-{swatch})"
 	data-shape={size === 'tile' ? shape : undefined}
 	data-design={design}
 	data-built={beat === 2}
@@ -300,7 +312,12 @@
 				{#if design !== null}
 					<div class="art">{@render picture()}</div>
 				{/if}
-				<div class="words" class:quiet={!card.figure && !(headline && headline.length > 0)}>
+				<div
+					class="words"
+					class:quiet={!card.figure && !(headline && headline.length > 0)}
+					class:mute
+					use:shedToFit={size === 'tile' && !BANDED.includes(design ?? '') ? LEAST : []}
+				>
 					{#if headline && headline.length > 0 && size !== 'micro'}
 						<p class="headline">{@render line(headline)}</p>
 					{/if}
@@ -359,9 +376,9 @@
 <style>
 	/* The ground is the family's run, deepest at the foot; the pictures, when there are any, lie
 	   over it under its shade (`Ground`). The edge is an outline, which takes no room. The run is
-	   the accent's tokens restated in the family's hue, so everything inside reads one name. */
+	   the accent's tokens restated in the family's hue (its swatch's token, `--family-hue`), so
+	   everything inside reads one name. */
 	.recap-card {
-		--family-hue: var(--family-viewing-b);
 		--sift-accent-shade-1: color-mix(in oklch, var(--family-hue) 46%, black);
 		--sift-accent-shade-2: color-mix(in oklch, var(--family-hue) 24%, black);
 		--sift-accent-tint-1: color-mix(in oklch, var(--family-hue) 42%, white);
@@ -381,86 +398,6 @@
 			linear-gradient(180deg, var(--sift-accent-shade-1), var(--sift-accent-shade-2));
 		box-shadow: var(--elev-3);
 		color: var(--sift-ink);
-	}
-
-	.recap-card[data-family='viewing'][data-swatch='a'] {
-		--family-hue: var(--family-viewing-a);
-	}
-
-	.recap-card[data-family='viewing'][data-swatch='c'] {
-		--family-hue: var(--family-viewing-c);
-	}
-
-	.recap-card[data-family='people'][data-swatch='a'] {
-		--family-hue: var(--family-people-a);
-	}
-
-	.recap-card[data-family='people'][data-swatch='b'] {
-		--family-hue: var(--family-people-b);
-	}
-
-	.recap-card[data-family='people'][data-swatch='c'] {
-		--family-hue: var(--family-people-c);
-	}
-
-	.recap-card[data-family='sites'][data-swatch='a'] {
-		--family-hue: var(--family-sites-a);
-	}
-
-	.recap-card[data-family='sites'][data-swatch='b'] {
-		--family-hue: var(--family-sites-b);
-	}
-
-	.recap-card[data-family='sites'][data-swatch='c'] {
-		--family-hue: var(--family-sites-c);
-	}
-
-	.recap-card[data-family='organizing'][data-swatch='a'] {
-		--family-hue: var(--family-organizing-a);
-	}
-
-	.recap-card[data-family='organizing'][data-swatch='b'] {
-		--family-hue: var(--family-organizing-b);
-	}
-
-	.recap-card[data-family='organizing'][data-swatch='c'] {
-		--family-hue: var(--family-organizing-c);
-	}
-
-	.recap-card[data-family='theater'][data-swatch='a'] {
-		--family-hue: var(--family-theater-a);
-	}
-
-	.recap-card[data-family='theater'][data-swatch='b'] {
-		--family-hue: var(--family-theater-b);
-	}
-
-	.recap-card[data-family='theater'][data-swatch='c'] {
-		--family-hue: var(--family-theater-c);
-	}
-
-	.recap-card[data-family='downloads'][data-swatch='a'] {
-		--family-hue: var(--family-downloads-a);
-	}
-
-	.recap-card[data-family='downloads'][data-swatch='b'] {
-		--family-hue: var(--family-downloads-b);
-	}
-
-	.recap-card[data-family='downloads'][data-swatch='c'] {
-		--family-hue: var(--family-downloads-c);
-	}
-
-	.recap-card[data-family='alongside'][data-swatch='a'] {
-		--family-hue: var(--family-alongside-a);
-	}
-
-	.recap-card[data-family='alongside'][data-swatch='b'] {
-		--family-hue: var(--family-alongside-b);
-	}
-
-	.recap-card[data-family='alongside'][data-swatch='c'] {
-		--family-hue: var(--family-alongside-c);
 	}
 
 	/* Stood up the way a phone is held: as wide as its holder, 9:16. A container, so what is
@@ -484,11 +421,13 @@
 		margin-inline: auto;
 	}
 
-	/* A board's tile: its holder's box both ways, its type counted in that box. */
+	/* A board's tile: its holder's box both ways, its type counted in that box. Its one column is
+	   the tile's width, never its content's. */
 	.tile {
 		--card-face: var(--tile-face);
 		--card-face-small: var(--tile-face-small);
-		container-type: size;
+		container: tile / size;
+		grid-template-columns: minmax(0, 1fr);
 		inline-size: 100%;
 		block-size: 100%;
 	}
@@ -739,25 +678,73 @@
 		color: var(--sift-ink-2);
 	}
 
-	/* A TILE, by its shape: a square tile the number alone, a wide one the words beside the
-	   picture, a tall one the picture over the words. */
+	/* A TILE lays itself out by its own box, never by its shape's name (a phone draws a wide tile
+	   one unit high): a square stands its picture over its words, a wide one its words beside it. */
 	.tile .words {
 		--text-figure: var(--tile-text-hero);
 	}
 
+	/* Nothing in a tile's words is squeezed: what has no room is given up whole, below. */
+	.tile .words > *,
+	.tile .later > :global(*) {
+		flex-shrink: 0;
+	}
+
+	/* What the card's edge would cut through is given up whole (`whole.ts`). */
+	.tile .words :global([data-cut]) {
+		display: none;
+	}
+
+	/* A card with nothing to say beside its picture is its picture. */
+	.tile .words.mute {
+		display: none;
+	}
+
+	/* The headline keeps to its lines rather than climbing over the tile's heading. */
 	.tile .headline {
+		display: -webkit-box;
+		overflow: hidden;
 		font: var(--tile-text-headline);
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
 	}
 
-	.tile[data-shape='2x1'] {
-		--card-face: var(--tile-face-flat);
-		--card-face-small: var(--tile-face-flat-small);
-	}
-
+	/* A drawing keeps to its own room, so it never paints over the words. */
 	.tile .art {
 		--days-high: var(--tile-days-high);
 		--podium-gap: var(--space-2);
 		--podium-lead-gap: var(--space-1);
+		overflow: hidden;
+	}
+
+	/* What the room cannot hold falls off the foot, never over the heading. */
+	.tile .card {
+		justify-content: safe flex-end;
+		overflow: hidden;
+	}
+
+	.tile .card:not(.pictured) {
+		justify-content: safe center;
+	}
+
+	/* A list or a stack shows the rows that fit whole: a row with no room wraps into a column
+	   past the drawing's edge, which cuts it away. */
+	.tile .art :global(.ranked-list) {
+		flex: 1;
+		min-block-size: 0;
+	}
+
+	.tile .art :global(:is(.ranked-list ol, ol.shares)) {
+		flex: 1;
+		flex-wrap: wrap;
+		column-gap: var(--space-4);
+		min-block-size: 0;
+		overflow: hidden;
+	}
+
+	.tile .art :global(:is(.ranked-list li, ol.shares > li)) {
+		inline-size: 100%;
 	}
 
 	/* A tile's sentence stops at its room: a long name breaks anywhere, and past its lines it is
@@ -775,11 +762,6 @@
 		line-clamp: 3;
 	}
 
-	/* A short tile with a picture and no figure is its picture alone. */
-	.tile[data-shape='2x1'] .card.pictured .words.quiet {
-		display: none;
-	}
-
 	/* Under a file or a podium the sentence is a band of its own: the name on one line, cut with
 	   an ellipsis; two lines under faces. */
 	.tile[data-design='picture'] .said {
@@ -793,42 +775,6 @@
 		line-clamp: 2;
 	}
 
-	/* Nothing in a tile is drawn past its own box, its heading included. */
-	.tile .card {
-		overflow: hidden;
-	}
-
-	/* A short wide tile: the figure a step smaller, its other figures left to Stats. */
-	.tile[data-shape='2x1'] .words,
-	.tile[data-shape='2x1'] .number.number {
-		--text-figure: var(--tile-text-hero-far);
-	}
-
-	.tile[data-shape='2x1'] .tally {
-		display: none;
-	}
-
-	/* A wide tile with no picture stands its words in the middle, the figure large. */
-	.tile[data-shape='4x2'] .card:not(.pictured) .words,
-	.tile[data-shape='6x2'] .card:not(.pictured) .words {
-		--text-figure: var(--tile-text-hero-lone);
-		align-items: center;
-		justify-content: center;
-		text-align: center;
-	}
-
-	.tile[data-shape='4x2'] .card:not(.pictured) .number:is(.wide, .far),
-	.tile[data-shape='6x2'] .card:not(.pictured) .number:is(.wide, .far) {
-		--text-figure: var(--tile-text-hero-lone-far);
-	}
-
-	/* A file with no picture yet: its letter small in the corner, clear of the words. */
-	.tile[data-design='picture'] .fit :global(.monogram) {
-		place-items: start end;
-		padding: var(--space-4);
-		font: var(--text-display-lg);
-	}
-
 	.tile .number.wide {
 		--text-figure: var(--tile-text-hero-wide);
 	}
@@ -837,27 +783,142 @@
 		--text-figure: var(--tile-text-hero-far);
 	}
 
-	.tile[data-shape='4x2'] .card,
-	.tile[data-shape='6x2'] .card,
-	.tile[data-shape='2x1'] .card {
-		flex-direction: row-reverse;
-		align-items: stretch;
-	}
-
-	.tile[data-shape='4x2'] .words,
-	.tile[data-shape='6x2'] .words,
-	.tile[data-shape='2x1'] .words {
-		flex: 1;
-		justify-content: flex-end;
-	}
-
-	.tile[data-shape='2x1'] .words:not(.quiet) .said,
-	.tile[data-shape='1x1'] .said {
-		display: none;
-	}
-
+	/* The smallest square has no picture: its figure, or its one line small. */
 	.tile[data-shape='1x1'] .card {
-		justify-content: flex-end;
+		justify-content: safe flex-end;
+	}
+
+	@container tile (aspect-ratio > 3 / 2) {
+		.tile .card {
+			flex-direction: row-reverse;
+			align-items: stretch;
+		}
+
+		.tile .words {
+			flex: 1;
+			justify-content: safe flex-end;
+		}
+	}
+
+	/* A wide tile with no picture stands its words in the middle, the figure large, where it has
+	   the room: from 250 px (it faults up to 242 px). */
+	@container tile (aspect-ratio > 3 / 2) and (height >= 250px) {
+		.tile .card:not(.pictured) .words {
+			--text-figure: var(--tile-text-hero-lone);
+			align-items: center;
+			justify-content: safe center;
+			text-align: center;
+		}
+
+		.tile .card:not(.pictured) .number:is(.wide, .far) {
+			--text-figure: var(--tile-text-hero-lone-far);
+		}
+	}
+
+	/*
+	 * AS THE ROOM GOES, a card gives things up in one order. The headline and the heavy number are
+	 * the card and stay; the fact sentence goes first (the Stats a tile opens says it whole), then
+	 * the other figures, then the context line, then the drawing where the words cannot stand
+	 * beside it; then the headline keeps to one line and the figure is set a step smaller. Each
+	 * step sits just above the highest tile that faults without it, read by `FIT_SWEEP` in
+	 * `e2e/insights-fit.spec.ts` over windows 360 to 2400 wide; a square needs fewer steps.
+	 */
+	/* Wide: faults up to 324 px high. */
+	@container tile (aspect-ratio > 3 / 2) and (height < 330px) {
+		.tile .words:not(.quiet) .said {
+			display: none;
+		}
+	}
+
+	/* Square: up to 194 px. Under a file the sentence is its name, and it fits at every size. */
+	@container tile (height < 200px) {
+		.tile:not([data-design='picture']) .words:not(.quiet) .said {
+			display: none;
+		}
+	}
+
+	/* Up to 222 px. */
+	@container tile (aspect-ratio > 3 / 2) and (height < 230px) {
+		.tile :global(.tally) {
+			display: none;
+		}
+	}
+
+	/* Up to 286 px. */
+	@container tile (aspect-ratio > 3 / 2) and (height < 290px) {
+		.tile .context {
+			display: none;
+		}
+	}
+
+	/* Up to 125 px. */
+	@container tile (height < 130px) {
+		.tile .words,
+		.tile .number.number {
+			--text-figure: var(--tile-text-hero-far);
+		}
+	}
+
+	/* A short tile with a picture and no figure is its picture alone. */
+	@container tile (height < 200px) {
+		.tile .card.pictured .words.quiet {
+			display: none;
+		}
+	}
+
+	/* Up to 180 px. */
+	@container tile (aspect-ratio > 3 / 2) and (height < 190px) {
+		.tile .headline {
+			-webkit-line-clamp: 1;
+			line-clamp: 1;
+		}
+	}
+
+	/* A figure's label keeps to one line: up to 168 px. */
+	@container tile (height < 180px) {
+		.tile .number :global(.label) {
+			overflow: hidden;
+			text-overflow: ellipsis;
+			white-space: nowrap;
+		}
+	}
+
+	/* Too narrow for the words beside the drawing: tiles up to 184 px wide. */
+	@container tile (aspect-ratio > 3 / 2) and (width < 190px) {
+		.tile .card:has(> .words:not(.quiet)) > .art {
+			display: none;
+		}
+	}
+
+	/* The smallest tiles give up some padding: up to 87 px high. */
+	@container tile (height < 100px) {
+		.tile > .inside {
+			padding: var(--space-3);
+		}
+	}
+
+	/* A card whose one line is all it says sets it smaller: up to 252 px, then up to 194 px. */
+	@container tile (height < 260px) {
+		.tile .words.quiet .said {
+			font: var(--text-h2);
+			letter-spacing: var(--tracking-h2);
+			-webkit-line-clamp: 3;
+			line-clamp: 3;
+		}
+	}
+
+	@container tile (height < 200px) {
+		.tile .words.quiet .said {
+			font: var(--text-label);
+			letter-spacing: normal;
+		}
+	}
+
+	/* A file with no picture yet: its letter small in the corner, clear of the words. */
+	.tile[data-design='picture'] .fit :global(.monogram) {
+		place-items: start end;
+		padding: var(--space-4);
+		font: var(--text-display-lg);
 	}
 
 	/* The file itself fills its tile, the words over its foot on the family's shade. */

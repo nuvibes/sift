@@ -5,7 +5,7 @@
 
 /** A number, then the word it counts or the half of the day it is in, if one follows. */
 const KEY =
-	/\d+(?:[,.:]\d+)*(?:\s(?:AM|PM|h|min|hours?|minutes?|files?|views?|times?|days?|weeks?|people|Sites?))?/g;
+	/\d+(?:[,.:]\d+)*(?:\s(?:AM|PM|hours?|minutes?|min|h|files?|views?|times?|days?|weeks?|people|Sites?)\b)?/g;
 
 /** A run of plain text cut into its key words and the words between them, in order. */
 export function keyWords(text: string): { text: string; key: boolean }[] {

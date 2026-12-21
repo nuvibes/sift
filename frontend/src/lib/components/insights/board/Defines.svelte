@@ -50,6 +50,14 @@
 		z-index: 1;
 	}
 
+	/* A tile this small has no room for the mark beside its figure (it covers the label up to 104 px
+	   wide); Stats says what counts. */
+	@container board-tile (width < 110px) {
+		.defines {
+			display: none;
+		}
+	}
+
 	.defined {
 		display: block;
 	}

@@ -228,9 +228,9 @@ describe('the tiles about using Sift', () => {
 		const tiles = useTiles(tilesOf(answer('all', season())));
 		expect(tiles.map((one) => [one.slot, one.title, one.shape])).toEqual([
 			['use_visits', 'Time in Sift', '4x2'],
-			['opened_from', 'Where you open files', '2x2'],
-			['devices', 'Your devices', '2x2'],
-			['screens', 'Your screens', '2x2']
+			['opened_from', 'Where you open files', '4x2'],
+			['devices', 'Your devices', '4x2'],
+			['screens', 'Your screens', '4x2']
 		]);
 	});
 

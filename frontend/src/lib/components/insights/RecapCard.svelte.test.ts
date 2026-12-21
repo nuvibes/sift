@@ -238,3 +238,25 @@ describe('the three sizes', () => {
 		expect(token('story-width')).toBe('360px');
 	});
 });
+
+describe("a tile's room", () => {
+	/* The rules a tile sheds by are a tile's alone: a story or a hero card never meets one. */
+	it('asks only the tile its size, and says every rule of a size query under .tile', () => {
+		const sources = [
+			source,
+			readFileSync(resolve('src/lib/components/insights/cards/Podium.svelte'), 'utf8'),
+			readFileSync(resolve('src/lib/components/insights/cards/year/Heatmap.svelte'), 'utf8')
+		];
+		for (const one of sources) {
+			const queries = [...one.matchAll(/@container\s+([\w-]+)?\s*\(/g)].map((m) => m[1]);
+			expect(queries.length).toBeGreaterThan(0);
+			expect(queries.every((name) => name === 'tile')).toBe(true);
+		}
+		const blocks = [...source.matchAll(/@container tile [^{]*\{([\s\S]*?)\n\t\}\n/g)];
+		expect(blocks.length).toBeGreaterThan(5);
+		for (const [, block] of blocks)
+			for (const [, selectors] of block.matchAll(/\n\t\t([^{}\n][^{}]*)\{/g))
+				for (const selector of selectors.split(/,(?![^(]*\))/))
+					expect(selector.trim()).toMatch(/^\.tile[ :]/);
+	});
+});

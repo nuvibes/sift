@@ -13,13 +13,16 @@ import { ANSWERS } from './insights-fit-answers';
  * other edge it reaches is a cut. A letter drawn in place of a missing picture is a picture.
  */
 
+/* The widths read: a phone, each column count, and 904 and 1480, where eight and twelve columns
+   draw their smallest tile. `FIT_SWEEP=from:to:step` reads every window width of that range
+   instead: how the tiles' thresholds are measured. */
 const SWEEP = process.env.FIT_SWEEP?.split(':').map(Number);
 const WIDTHS = SWEEP
 	? Array.from(
 			{ length: Math.floor((SWEEP[1] - SWEEP[0]) / SWEEP[2]) + 1 },
 			(_, at) => SWEEP[0] + at * SWEEP[2]
 		)
-	: [375, 480, 700, 1024, 1210, 1280, 1600, 2286];
+	: [375, 480, 700, 904, 1024, 1210, 1280, 1480, 1600, 2286];
 const PIXEL =
 	'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
 
@@ -30,7 +33,7 @@ interface Fault {
 }
 
 /* Runs in the page: every fault of every tile on the board. */
-function faultsOnTheBoard(): { faults: Fault[]; holes: string[]; board: number } {
+function faultsOnTheBoard(): { faults: Fault[]; board: number } {
 	type Box = { l: number; t: number; r: number; b: number };
 	const SLACK = 3;
 	const faults: Fault[] = [];
@@ -171,37 +174,8 @@ function faultsOnTheBoard(): { faults: Fault[]; holes: string[]; board: number }
 		}
 	}
 
-	/* Cells of the grid no tile covers, above its last row. */
-	const grid = document.querySelector('.board .grid');
-	const holes: string[] = [];
-	if (grid) {
-		const style = getComputedStyle(grid);
-		const cols = style.gridTemplateColumns.split(' ').length;
-		const unit = parseFloat(style.gridAutoRows);
-		const gap = parseFloat(style.rowGap);
-		const top = grid.getBoundingClientRect();
-		const taken = new Set<string>();
-		let last = 0;
-		for (const tile of grid.querySelectorAll('li.tile')) {
-			const one = tile.getBoundingClientRect();
-			const [c0, r0] = [
-				Math.round((one.left - top.left) / (unit + gap)),
-				Math.round((one.top - top.top) / (unit + gap))
-			];
-			const [w, h] = [
-				Math.round((one.width + gap) / (unit + gap)),
-				Math.round((one.height + gap) / (unit + gap))
-			];
-			for (let r = r0; r < r0 + h; r += 1)
-				for (let c = c0; c < c0 + w; c += 1) taken.add(`${r}:${c}`);
-			last = Math.max(last, r0 + h);
-		}
-		for (let r = 0; r < last - 1; r += 1)
-			for (let c = 0; c < cols; c += 1)
-				if (!taken.has(`${r}:${c}`)) holes.push(`row ${r + 1} col ${c + 1}`);
-	}
 	const board = Math.round(document.querySelector('.board')?.getBoundingClientRect().width ?? 0);
-	return { faults, holes, board };
+	return { faults, board };
 }
 
 test.beforeEach(async ({ page }) => {
@@ -257,32 +231,7 @@ for (const { name, answer } of ANSWERS) {
 					.filter((one) => one.effect?.getComputedTiming().endTime !== Infinity);
 				await Promise.all(running.map((one) => one.finished.catch(() => undefined)));
 			});
-			const { faults, holes, board } = await page.evaluate(faultsOnTheBoard);
-			if (process.env.FIT_PHOTOS)
-				await page.screenshot({
-					path: `${process.env.FIT_PHOTOS}/${name}-${width}.png`,
-					fullPage: true
-				});
-			if (process.env.FIT_DEBUG)
-				console.log(
-					width,
-					await page.evaluate(
-						([slot, sel]) => {
-							const out = [];
-							let at = document.querySelector(`li.tile[data-slot="${slot}"] ${sel}`);
-							while (at && !at.matches('li.tile')) {
-								const r = at.getBoundingClientRect();
-								const st = getComputedStyle(at);
-								out.push(
-									`${at.tagName}.${at.className.toString().split(' ')[0]} x${Math.round(r.left)}-${Math.round(r.right)} y${Math.round(r.top)}-${Math.round(r.bottom)} ${st.display} ${st.flexDirection} sh${at.scrollHeight}`
-								);
-								at = at.parentElement;
-							}
-							return out.join('\n');
-						},
-						[process.env.FIT_DEBUG, process.env.FIT_DEBUG_SEL ?? '.figure']
-					)
-				);
+			const { faults, board } = await page.evaluate(faultsOnTheBoard);
 			const sideways = await page.evaluate(
 				() => document.documentElement.scrollWidth > window.innerWidth
 			);
@@ -295,10 +244,8 @@ for (const { name, answer } of ANSWERS) {
 				]);
 			for (const [slot, what] of bySlot)
 				found.push(`${name} ${width} (board ${board}): ${slot}: ${what.join(', ')}`);
-			if (holes.length > 0)
-				console.log(`${name} ${width} (board ${board}) holes: ${holes.join('; ')}`);
 		}
-		console.log(`${name}: ${found.length} faulty tiles\n${found.join('\n')}`);
+		if (found.length > 0) console.log(`${name}: ${found.length} faulty tiles\n${found.join('\n')}`);
 		expect(found).toEqual([]);
 	});
 }

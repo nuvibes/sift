@@ -1281,10 +1281,13 @@
 	--tile-text-headline: 650 clamp(1.0625rem, 10cqb, 2rem) / 1.12 var(--font-display);
 	--tile-face: clamp(2rem, 22cqb, 6rem);
 	--tile-face-small: clamp(1.25rem, 12cqb, 2.5rem);
-	--tile-face-flat: clamp(2rem, 46cqb, 5rem);
+	/* The height a tile's card has under its heading: less its padding, the heading and the gap. */
+	--tile-room: calc(100cqb - 2 * var(--space-4) - var(--space-2) - 0.8125rem);
+	/* A face along one line, with its place under it, keeps inside that room. */
+	--tile-face-flat: clamp(1rem, min(46cqb, (var(--tile-room) - 1rem) / 0.84), 5rem);
 	--tile-face-flat-small: clamp(1.25rem, 30cqb, 3rem);
-	/* The most of a tile's height a calendar's squares take. */
-	--tile-days-high: 36cqb;
+	/* The most of a tile's height a calendar's squares take, leaving its caption its line. */
+	--tile-days-high: min(36cqb, var(--tile-room) - 1.5rem);
 	--lead-cover: 96px;
 	/* The narrowest column of the Organize board. The board takes the frame's whole width and lays as
 	 * many columns as fit at this width, each stretched to share what is left: three at 1280 wide, four
@@ -3025,14 +3028,10 @@ button:is(.btn, .heart).mark-press:hover:not(:disabled) {
 }
 
 /* The dashed edge of whatever is about to be acted on, walking clockwise round it (`TargetEdge`):
-   each side one whole dash a cycle, so the loop has no seam. */
+   one whole dash a cycle, so the loop has no seam. */
 @keyframes march {
 	to {
-		background-position:
-			var(--march-dash) 0,
-			calc(-1 * var(--march-dash)) 100%,
-			0 calc(-1 * var(--march-dash)),
-			100% var(--march-dash);
+		stroke-dashoffset: calc(-1 * var(--march-dash));
 	}
 }
 

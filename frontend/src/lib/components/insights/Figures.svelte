@@ -19,7 +19,7 @@
 	 * digits.
 	 */
 	import Icon from '$lib/components/Icon.svelte';
-	import { Button, Hint } from '$lib/components/common';
+	import HintPress from '$lib/tips/HintPress.svelte';
 	import FigureCard from '$lib/components/charts/FigureCard.svelte';
 	import HistorySentence from '$lib/components/common/HistorySentence.svelte';
 
@@ -39,8 +39,6 @@
 	let { figures, size = 'large', lead = false, bare = false }: Props = $props();
 
 	const shown = $derived(figures.filter(worthACard));
-	/* The figure whose definition a press is holding up. */
-	let held = $state<number | null>(null);
 </script>
 
 {#if shown.length > 0}
@@ -53,20 +51,9 @@
 				{/if}
 				{#if figure.defines.length > 0}
 					<span class="defines">
-						<Hint heading={INSIGHTS_WORDS.defines} held={held === index}>
+						<HintPress heading={INSIGHTS_WORDS.defines}>
 							{#snippet rich()}<HistorySentence pieces={figure.defines} quiet />{/snippet}
-							<Button
-								tone="ghost"
-								size="small"
-								icon="info"
-								aria-label={INSIGHTS_WORDS.defines}
-								onclick={() => (held = held === index ? null : index)}
-								onkeydown={(event: KeyboardEvent) => {
-									if (event.key === 'Escape') held = null;
-								}}
-								onblur={() => (held = null)}
-							/>
-						</Hint>
+						</HintPress>
 					</span>
 				{/if}
 			{/snippet}

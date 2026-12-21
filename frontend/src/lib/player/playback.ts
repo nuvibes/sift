@@ -212,9 +212,13 @@ export function changeQuality(
 	const wasPlaying = !video.paused;
 	current.detach();
 
+	// An element told to load nothing would wait for the play that `restore` is waiting to make.
+	const preload = video.preload;
+	if (preload === 'none') video.preload = 'metadata';
 	const attachment = attach(video, { ...plan, url: quality.url, route: quality.route }, onfail);
 	const restore = () => {
 		video.removeEventListener('loadedmetadata', restore);
+		video.preload = preload;
 		// A length not known yet cannot be seeked into.
 		if (Number.isFinite(at) && at > 0 && Number.isFinite(video.duration) && at < video.duration) {
 			video.currentTime = at;

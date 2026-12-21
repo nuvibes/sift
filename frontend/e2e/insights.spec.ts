@@ -59,7 +59,8 @@ const page = {
 			),
 			lists: [],
 			calendar: null,
-			notes: []
+			notes: [],
+			voices: []
 		},
 		{
 			id: 'alongside',
@@ -70,7 +71,8 @@ const page = {
 			chart: null,
 			lists: [],
 			calendar: null,
-			notes: []
+			notes: [],
+			voices: []
 		},
 		{
 			id: 'when',
@@ -84,7 +86,8 @@ const page = {
 			),
 			lists: [],
 			calendar: null,
-			notes: []
+			notes: [],
+			voices: []
 		}
 	]
 };

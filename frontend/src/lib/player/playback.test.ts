@@ -466,6 +466,26 @@ describe('changing quality', () => {
 		expect(element.getAttribute('src')).toBe('/api/assets/a/stream');
 	});
 
+	it('loads a file as it is on an element told to load nothing, then leaves it as it was', () => {
+		const element = video();
+		element.preload = 'none';
+		const converted = plan({ route: 'transcode' });
+		const first = attach(element, converted);
+
+		changeQuality(
+			element,
+			first,
+			converted,
+			rung({ route: 'direct', url: '/api/assets/a/stream', height: null })
+		);
+
+		expect(element.preload, 'nothing asks for the file, so the place is never restored').toBe(
+			'metadata'
+		);
+		element.dispatchEvent(new Event('loadedmetadata'));
+		expect(element.preload).toBe('none');
+	});
+
 	it('tears the old player down before starting the new one', () => {
 		/*
 		 * On this design a player left running keeps asking for segments, and every segment request

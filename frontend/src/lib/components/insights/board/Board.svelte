@@ -114,6 +114,8 @@
 		min-inline-size: 0;
 		min-block-size: 0;
 		border-radius: var(--radius-lg);
+		/* What a tile draws beside its card asks the tile's own size. */
+		container: board-tile / size;
 	}
 
 	.tile:has(.open) {

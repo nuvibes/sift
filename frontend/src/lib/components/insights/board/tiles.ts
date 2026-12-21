@@ -265,9 +265,10 @@ function useTiles(
 	for (const id of ['opened_from', 'devices', 'screens']) {
 		const block = by.get(id);
 		if (!block?.floor_reached || block.voices.length === 0) continue;
+		// A list beside its words needs the wide tile: a square has room for one or the other.
 		add(block, {
 			slot: id,
-			shape: '2x2',
+			shape: '4x2',
 			family: 'viewing',
 			card: voicedCard(id, 'headline', block)
 		});
