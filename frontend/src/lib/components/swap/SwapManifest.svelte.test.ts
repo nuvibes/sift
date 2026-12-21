@@ -383,3 +383,39 @@ describe('the waiting steps', () => {
 		);
 	});
 });
+
+describe('the Manifest in a narrow box on a wide window', () => {
+	const own = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientWidth');
+
+	afterEach(() => {
+		if (own) Object.defineProperty(HTMLElement.prototype, 'clientWidth', own);
+		else Reflect.deleteProperty(HTMLElement.prototype, 'clientWidth');
+	});
+
+	function roomOf(width: number): void {
+		Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
+			configurable: true,
+			get: () => width
+		});
+	}
+
+	const two = [group(), group({ key: 'person:1', index: 1, name: 'Bea Example' })];
+
+	it('puts the files and bytes under the name, where a drawer has no room for a column', () => {
+		roomOf(352);
+		const root = draw(SwapManifest, { groups: two, label: 'What you are offering' });
+		expect(root.querySelectorAll('.words .context').length).toBe(2);
+		/* A number and its unit never part: the line may break only between two figures. */
+		expect(root.querySelector('.words .context')?.textContent).toMatch(
+			/612\u00a0files \S 18\u00a0GB/
+		);
+		expect(root.querySelector('.figure')).toBeNull();
+	});
+
+	it('keeps its columns where the box is wide', () => {
+		roomOf(900);
+		const root = draw(SwapManifest, { groups: two, label: 'What you are offering' });
+		expect(root.querySelectorAll('.words .context').length).toBe(0);
+		expect(root.querySelector('.figure')).not.toBeNull();
+	});
+});

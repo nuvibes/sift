@@ -158,15 +158,25 @@
 		open = open === group.key ? null : group.key;
 	}
 
+	/* The narrow form is chosen by the room the table has, not only by the window: a drawer on a
+	   wide window is as narrow as a phone. Zero is "not measured yet". */
+	const TIGHT_UNDER = 576;
+	let room = $state(0);
+	const tight = $derived(phoneWidth.yes || (room > 0 && room < TIGHT_UNDER));
+
+	/* A number stays on the line of its unit, so a narrow line breaks between two figures. */
+	function unbroken(text: string): string {
+		return text.replace(/(\d) (?=\p{L})/gu, '$1\u00a0');
+	}
+
 	/* A track for Open what landed only while a landed group has a page to open; on a phone the
 	   press stands under the name instead, leaving the row its width. */
 	const openable = $derived(
-		!phoneWidth.yes &&
-			rows.some((one) => stateOf(one, null) === 'landed' && landedHref(one) !== null)
+		!tight && rows.some((one) => stateOf(one, null) === 'landed' && landedHref(one) !== null)
 	);
 
 	const sheetGroup = $derived(
-		phoneWidth.yes && open ? (rows.find((one) => one.key === open) ?? null) : null
+		tight && open ? (rows.find((one) => one.key === open) ?? null) : null
 	);
 
 	const COLUMNS = $derived([
@@ -263,92 +273,101 @@
 		<p class="now">Now: {now.title}, {size(now.size)}</p>
 	{/if}
 {:else}
-	<DataRows
-		items={rows}
-		key={(group: ManifestGroup) => group.key}
-		{label}
-		columns={phoneWidth.yes ? PHONE_COLUMNS : COLUMNS}
-		actions={openable ? '10rem' : undefined}
-		folds
-	>
-		{#snippet row(group: ManifestGroup)}
-			{@const href = stateOf(group, null) === 'landed' ? landedHref(group) : null}
-			{#snippet what()}
-				<span class="what" class:out={group.left_out !== null}>
-					{#if canTick(group)}
-						<Checkbox
-							state={ticked(group) ? 'on' : 'off'}
-							label="Take {groupName(group)}"
-							onchange={(next) => tickGroup(group, next === 'on')}
-						/>
-					{/if}
-					{@render picture(group)}
-					<span class="words">
-						<span class="name">{groupName(group)}</span>
-						{#if group.left_out}
-							<span class="context reason">{leftOutWords(group)}</span>
-						{:else}
-							{#if groupContext(group)}<span class="context">{groupContext(group)}</span>{/if}
-							{#if choose && haveWords(group)}<span class="context">{haveWords(group)}</span>{/if}
-							{#if now && now.group === group.key}
-								<span class="context now">Now: {now.title}, {size(now.size)}</span>
-							{/if}
-							{#if group.failed > 0}
-								<span class="context reason">{counted(group.failed)} refused on import</span>
-							{/if}
-						{/if}
-						{#if phoneWidth.yes && !group.left_out}
-							<span class="context">
-								{joined(
-									filesAndBytes(group.files, group.bytes),
-									choose ? afterNumber(group, ticked(group) === true) : null
-								)}
-							</span>
-							{#if href}
-								<span class="open">
-									<Button size="small" tone="quiet" onclick={() => void goto(href)}>
-										Open what landed
-									</Button>
-								</span>
-							{/if}
-						{/if}
-					</span>
-				</span>
-			{/snippet}
-			{#snippet sized()}
-				{#if !group.left_out}<span class="figure">
-						{filesAndBytes(group.files, group.bytes)}
-					</span>{/if}
-			{/snippet}
-			{#snippet after()}
-				{@const said = afterNumber(group, ticked(group) === true)}
-				{#if said && !group.left_out}<span class="figure">{said}</span>{/if}
-			{/snippet}
-			{#snippet state()}
-				{@render pill(group)}
-			{/snippet}
-			{#snippet landed()}
-				{#if href}
-					<Button size="small" tone="quiet" onclick={() => void goto(href)}>
-						Open what landed
-					</Button>
-				{/if}
-			{/snippet}
-			<DataRow
-				cells={{ what, size: sized, after, state }}
-				expanded={open === group.key && !phoneWidth.yes}
-				ontoggle={group.left_out || group.files === 0 ? undefined : () => toggle(group)}
-				toggleLabel="the files of {groupName(group)}"
-				actions={href && openable ? landed : undefined}
+	<div class="fit" bind:clientWidth={room}>
+		<!-- A list declares its columns once, so the other form is another list. -->
+		{#key tight}
+			<DataRows
+				items={rows}
+				key={(group: ManifestGroup) => group.key}
+				{label}
+				columns={tight ? PHONE_COLUMNS : COLUMNS}
+				actions={openable ? '10rem' : undefined}
+				folds
 			>
-				{#snippet expansion()}
-					{#if open === group.key && !phoneWidth.yes}
-						{@render fileList(group, true)}
-					{/if}
+				{#snippet row(group: ManifestGroup)}
+					{@const href = stateOf(group, null) === 'landed' ? landedHref(group) : null}
+					{#snippet what()}
+						<span class="what" class:out={group.left_out !== null}>
+							{#if canTick(group)}
+								<Checkbox
+									state={ticked(group) ? 'on' : 'off'}
+									label="Take {groupName(group)}"
+									onchange={(next) => tickGroup(group, next === 'on')}
+								/>
+							{/if}
+							{@render picture(group)}
+							<span class="words">
+								<span class="name">{groupName(group)}</span>
+								{#if group.left_out}
+									<span class="context reason">{leftOutWords(group)}</span>
+								{:else}
+									{#if groupContext(group)}<span class="context">{groupContext(group)}</span>{/if}
+									{#if choose && haveWords(group)}<span class="context">
+											{haveWords(group)}
+										</span>{/if}
+									{#if now && now.group === group.key}
+										<span class="context now">Now: {now.title}, {size(now.size)}</span>
+									{/if}
+									{#if group.failed > 0}
+										<span class="context reason">{counted(group.failed)} refused on import</span>
+									{/if}
+								{/if}
+								{#if tight && !group.left_out}
+									<span class="context">
+										{unbroken(
+											joined(
+												filesAndBytes(group.files, group.bytes),
+												choose ? afterNumber(group, ticked(group) === true) : null
+											)
+										)}
+									</span>
+									{#if href}
+										<span class="open">
+											<Button size="small" tone="quiet" onclick={() => void goto(href)}>
+												Open what landed
+											</Button>
+										</span>
+									{/if}
+								{/if}
+							</span>
+						</span>
+					{/snippet}
+					{#snippet sized()}
+						{#if !group.left_out}<span class="figure">
+								{filesAndBytes(group.files, group.bytes)}
+							</span>{/if}
+					{/snippet}
+					{#snippet after()}
+						{@const said = afterNumber(group, ticked(group) === true)}
+						{#if said && !group.left_out}<span class="figure">{said}</span>{/if}
+					{/snippet}
+					{#snippet state()}
+						{@render pill(group)}
+					{/snippet}
+					{#snippet landed()}
+						{#if href}
+							<Button size="small" tone="quiet" onclick={() => void goto(href)}>
+								Open what landed
+							</Button>
+						{/if}
+					{/snippet}
+					<DataRow
+						cells={{ what, size: sized, after, state }}
+						expanded={open === group.key && !tight}
+						ontoggle={group.left_out || group.files === 0 ? undefined : () => toggle(group)}
+						toggleLabel="the files of {groupName(group)}"
+						actions={href && openable ? landed : undefined}
+					>
+						{#snippet expansion()}
+							{#if open === group.key && !tight}
+								{@render fileList(group, true)}
+							{/if}
+						{/snippet}
+					</DataRow>
 				{/snippet}
-			</DataRow>
-		{/snippet}
-	</DataRows>
+			</DataRows>
+		{/key}
+	</div>
 {/if}
 
 {#if sheetGroup}
@@ -367,6 +386,11 @@
 {/if}
 
 <style>
+	/* The box whose width picks the form: never widened by what is in it. */
+	.fit {
+		min-inline-size: 0;
+	}
+
 	.single {
 		display: flex;
 		align-items: center;
