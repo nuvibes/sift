@@ -269,11 +269,12 @@ class EditService:
         )
         if not taken:
             return verdict
+        # The name stays in the answer: it is what the person is asked to change, ending included.
         return _refused(
             verdict.asset_id,
             f"There's already a file called \u2018{verdict.output_filename}\u2019 in the same "
             "folder. Rename it, or move the old copy, and Sift will save this.",
-        )
+        ).model_copy(update={"output_filename": verdict.output_filename})
 
     async def _writability(
         self, asset_id: str, request: EditRequest, *, viewer: Viewer

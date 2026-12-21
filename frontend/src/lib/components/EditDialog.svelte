@@ -325,8 +325,9 @@
 							Nothing is re-encoded, so Sift creates the copy in seconds. It may begin up to a
 							moment earlier than you asked, at the last full frame before it. Never later.
 						</p>
-					{:else if answer.allowed && !isStill}
-						<p class="quiet">Nothing is re-encoded, so the copy is made in seconds.</p>
+					{:else if answer.allowed && !isStill && kind !== 'gif'}
+						<!-- A GIF is encoded, so this is never said of one. -->
+						<p class="quiet">Nothing is re-encoded, so Sift creates the copy in seconds.</p>
 					{:else if answer.allowed && answer.lossy}
 						<p class="quiet">Saving in this format compresses the picture again.</p>
 					{/if}

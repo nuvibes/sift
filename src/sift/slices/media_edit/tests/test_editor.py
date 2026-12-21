@@ -830,6 +830,7 @@ async def test_a_picture_stored_in_two_places_is_saved_beside_the_copy_chosen(
     (managed.path / "copy" / answer.output_filename).write_bytes(b"there already")
     taken = await editor.verdict(original.asset.id, chosen, viewer=admin)
     assert taken.allowed is False, "the name was looked for beside the other copy"
+    assert taken.output_filename == answer.output_filename, "the name to change is still said"
     (managed.path / "copy" / answer.output_filename).unlink()
 
     await editor.start(original.asset.id, chosen, viewer=admin)

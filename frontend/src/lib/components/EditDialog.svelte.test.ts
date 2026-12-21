@@ -207,6 +207,15 @@ describe('which door the panel was opened by', () => {
 
 		expect(asked().steps[0].operation).toBe('trim');
 	});
+
+	it('says nothing is re-encoded of a cut, and never of a GIF, which is encoded', async () => {
+		await render(A_VIDEO);
+		expect(onScreen()).toContain('Nothing is re-encoded, so Sift creates the copy in seconds.');
+
+		document.body.innerHTML = '';
+		await render(A_VIDEO, 'gif');
+		expect(onScreen()).not.toContain('Nothing is re-encoded');
+	});
 });
 
 describe('the editor panel', () => {
