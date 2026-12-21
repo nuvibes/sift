@@ -8,7 +8,7 @@ from sift.kernel.db import Connection, register_schema_initializer, register_sch
 from sift.kernel.migrations import column_exists
 
 COMPONENT = "workbench"
-VERSION = 22
+VERSION = 23
 
 # `actor_kind` and `actor_id` outlive a deleted user; `object_name` is the name at the time.
 _CREATE_DECISIONS = """
@@ -62,6 +62,14 @@ _USER_INDEX = (
     " WHERE user_id IS NOT NULL"
 )
 
+#: Version 23: the receipt an act was written under (`ledger.record_event`), and the acts under
+#: one receipt as a seek. No foreign key: the act is written as its own row and keeps the pointer.
+_ADD_UNDER = "ALTER TABLE workbench_decisions ADD COLUMN under TEXT"
+_UNDER_INDEX = (
+    "CREATE INDEX IF NOT EXISTS ix_workbench_under"
+    " ON workbench_decisions(under, decided_at, id) WHERE under IS NOT NULL"
+)
+
 # No foreign key on `subject_id`: a link vanishing with the person would rewrite the past.
 _CREATE_SUBJECTS = """
 CREATE TABLE IF NOT EXISTS workbench_decision_subjects (
@@ -100,10 +108,19 @@ async def initialize_workbench(connection: Connection, on_disk: int) -> None:
             await connection.execute(statement)
     if 0 < on_disk < 21:
         await connection.execute(_USER_INDEX)
-    if on_disk < 22:
-        # The presses (19), then each press's own totals (22): owed, and summed behind the start a
-        # page per write (`history_press_totals.fill_owed`). One step, since each makes the other.
+    if on_disk < 23:
+        # What the fold's key reads (23), then the presses (19) and each press's own totals (22):
+        # owed, and summed behind the start a page per write (`history_press_totals.fill_owed`).
+        # One step, since each makes the next: a key whose rule changed marks every act again.
+        await _add_under(connection)
         await keep_presses(connection)
+
+
+async def _add_under(connection: Connection) -> None:
+    """The column an act names its receipt in, and its index, where either is missing."""
+    if not await column_exists(connection, "workbench_decisions", "under"):
+        await connection.execute(_ADD_UNDER)
+    await connection.execute(_UNDER_INDEX)
 
 
 register_schema_initializer(

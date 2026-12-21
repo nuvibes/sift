@@ -17,6 +17,7 @@ from sift.kernel.access.history_events import (
     _SETTING_KEY,
     FEED_FOLD_GAP,
     FEED_SITTING_GAP,
+    FEED_UNDER_GAP,
     LedgerEvent,
     presses_of_asset,
 )
@@ -243,8 +244,12 @@ def verdict_said_by(product: str) -> str | None:
 
 # --- the press marks: what the feed's fold reads (`history_events`, the fold's key and gaps) ---
 
-#: The longest gap one press of this act's key may hold: a sitting for a setting, else a minute.
-_FOLD_GAP = f"CASE WHEN {_SETTING_KEY} IS NOT NULL THEN {FEED_SITTING_GAP} ELSE {FEED_FOLD_GAP} END"
+#: The longest gap one press of this act's key may hold: none parts the acts under a receipt; a
+#: sitting for a setting, else a minute.
+_FOLD_GAP = (
+    f"CASE WHEN under IS NOT NULL THEN {FEED_UNDER_GAP}"
+    f" WHEN {_SETTING_KEY} IS NOT NULL THEN {FEED_SITTING_GAP} ELSE {FEED_FOLD_GAP} END"
+)
 
 #: The press marks, as columns added to the record: the key and the gap generated from the act's own
 #: row, and whether a press opens or closes on it, kept by `PRESS_TRIGGERS`.
@@ -355,7 +360,8 @@ def _labelled(template: str, before: str, after: str, own: str = "NULL") -> str:
 
 #: The columns an act's key, gap and place in the record are read from.
 _PLACED_BY = (
-    "id, queue, title, payload, decided_at, verb, actor_kind, actor_id, object_kind, object_id"
+    "id, queue, title, payload, decided_at, verb, actor_kind, actor_id, object_kind, object_id,"
+    " under"
 )
 
 #: The marks kept wherever an act arrives, moves (its key or its moment changes) or goes: the act
@@ -479,6 +485,14 @@ _UNKEYED: Final = (
     "ALTER TABLE workbench_decisions DROP COLUMN fold_gap",
 )
 
+#: Whether the rule as it reads now gives any act another key or gap than the one it has.
+_KEY_MOVES: Final = splice(
+    "SELECT 1 FROM workbench_decisions"
+    " WHERE fold_key IS NOT ({{KEY}}) OR fold_gap IS NOT ({{GAP}}) LIMIT 1",
+    KEY=_FOLD_KEY,
+    GAP=_FOLD_GAP,
+)
+
 #: The columns the key is generated from: a table without them (a test's own) is left alone.
 _KEYED_FROM: Final = (
     "verb",
@@ -488,6 +502,7 @@ _KEYED_FROM: Final = (
     "object_kind",
     "object_id",
     "title",
+    "under",
 )
 
 
@@ -511,9 +526,15 @@ async def keep_presses(connection: Connection) -> None:
     )
     defined = " ".join(str(row["sql"]) for row in table)
     if "fold_key" in columns and not (_FOLD_KEY in defined and _FOLD_GAP in defined):
+        moves = bool(await connection.execute_fetchall(_KEY_MOVES, ()))
         for statement in _UNKEYED:
             await connection.execute(statement)
         columns -= {"fold_key", "fold_gap"}
+        if not moves:
+            # Every act keeps its key: its marks, label and totals stand, and only what reads
+            # the column is made again. A record of a million acts is otherwise walked whole.
+            await _keyed_again(connection)
+            columns |= {"fold_key", "fold_gap"}
     added = False
     for column, ddl in PRESS_COLUMNS:
         if column not in columns:
@@ -522,6 +543,18 @@ async def keep_presses(connection: Connection) -> None:
     for index in PRESS_INDEXES:
         await connection.execute(index)
     await _keep_the_triggers(connection, added=added)
+
+
+async def _keyed_again(connection: Connection) -> None:
+    """The key and gap columns, their indexes and every trigger, as they were before a rule that
+    moved no act was generated again."""
+    for column, ddl in PRESS_COLUMNS:
+        if column in ("fold_key", "fold_gap"):
+            await connection.execute(ddl)
+    for index in PRESS_INDEXES:
+        await connection.execute(index)
+    for _name, ddl in (*PRESS_TRIGGERS, *TOTALS_TRIGGERS, *ROLLUP_TRIGGERS):
+        await connection.execute(ddl)
 
 
 async def _keep_the_triggers(connection: Connection, *, added: bool) -> None:

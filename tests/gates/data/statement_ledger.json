@@ -757,7 +757,7 @@
     "20000": 96,
     "80000": 96
    },
-   "count": 608
+   "count": 613
   },
   "insert:backlog_files#d9fa6ccb": {
    "stage": "db.write",
@@ -765,7 +765,7 @@
     "20000": 15504,
     "80000": 15504
    },
-   "count": 608
+   "count": 613
   },
   "insert:backlog_terms#d29c6586": {
    "stage": "db.write",
@@ -898,14 +898,14 @@
    "count": 6,
    "why": "a press names every file it wrote as a subject of its one act in one statement, and each row now also keeps the press's stored totals by trigger: about 155 steps a file (was about 80), as many as the press's files (the walk presses ten), flat with the library"
   },
-  "insert:workbench_decisions#21060eec": {
+  "insert:workbench_decisions#414ed260": {
    "stage": "db.write",
    "steps": {
-    "20000": 2432,
-    "80000": 2432
+    "20000": 2608,
+    "80000": 2608
    },
    "count": 6,
-   "why": "one decision row a write; the acting User is read by id, so a User no longer there is stored as none; flat with the library"
+   "why": "one decision row a write, with the receipt it was written under beside it and that column's index kept; the acting User is read by id, so a User no longer there is stored as none; flat with the library"
   },
   "insert:workbench_press_objects#79fc56e2": {
    "stage": "db.write",
@@ -1067,7 +1067,7 @@
     "20000": 7024,
     "80000": 7024
    },
-   "count": 152
+   "count": 150
   },
   "select:asset_locations#13eb00b0": {
    "stage": "db.write",
@@ -1177,7 +1177,7 @@
     "20000": 8512,
     "80000": 8512
    },
-   "count": 92
+   "count": 93
   },
   "select:asset_locations#a1d387f1": {
    "stage": "db.write",
@@ -1193,7 +1193,7 @@
     "20000": 23616,
     "80000": 23536
    },
-   "count": 94,
+   "count": 95,
    "why": "one page of a kept count's build, run in the background: priced by the page"
   },
   "select:asset_locations#c4bbfcbb": {
@@ -1202,7 +1202,7 @@
     "20000": 7024,
     "80000": 7024
    },
-   "count": 138
+   "count": 135
   },
   "select:asset_locations#d68a36fe": {
    "stage": "db.write",
@@ -1210,7 +1210,7 @@
     "20000": 26080,
     "80000": 26016
    },
-   "count": 106,
+   "count": 107,
    "why": "one page of a kept count's build, run in the background: priced by the page"
   },
   "select:asset_locations#db4c60df": {
@@ -1228,7 +1228,7 @@
     "20000": 33520,
     "80000": 33520
    },
-   "count": 213,
+   "count": 215,
    "why": "one page of a kept count's build: the same plan costs about 14% more steps on this SQLite; flat with the library"
   },
   "select:asset_people#2030b6cc": {
@@ -2154,7 +2154,7 @@
     "20000": 352,
     "80000": 368
    },
-   "count": 8
+   "count": 6
   },
   "select:jobs#65eb48bf": {
    "stage": "db.read",
@@ -5535,17 +5535,17 @@
    "why": "the counts on a page of cards, read from the stored pairs and totals, with the People, Sites, Collections and Photo Sets a tag carries itself sought through each link's tag index; a card counts the distinct partners its pairs reach, less another guest's own collections sought by their id, and the larger library files more people beside each card, so it grows with the people and not with the files; a guest's card takes off the Loops they are not shown, sought through the card's own pairs",
    "per": "library"
   },
-  "with:viewer_assets#53f4a673": {
+  "with:viewer_assets#018aca64": {
    "stage": "db.read",
    "steps": {
-    "20000": 6224,
-    "80000": 13456
+    "20000": 6256,
+    "80000": 13504
    },
    "count": 1,
    "scans": [
     "assets"
    ],
-   "why": "an admin's History page with Hidden shut: the closings it holds back are found from what Hidden holds, by the object index; as many as the files and things in their Hidden",
+   "why": "an admin's History page with Hidden shut: the closings it holds back are found from what Hidden holds, by the object index, and the acts written under a receipt are left to the receipt's line; as many as the files and things in their Hidden",
    "per": "library"
   },
   "with:viewer_entity_counts#034c9667": {

@@ -65,6 +65,38 @@ def _capped(kind: str, things: Sequence[Piece], total: int, *, newest: bool = Tr
     return Group(kind=things[0].kind or kind if things else kind, words=words, things=tuple(things))
 
 
+def listed_under(
+    objects: Sequence[tuple[str, Piece]],
+    objects_total: int,
+    subjects: Sequence[tuple[str, Piece]],
+    subject_counts: Mapping[str, int],
+    *,
+    newest: bool = True,
+) -> tuple[Group, ...]:
+    """WHAT WAS WRITTEN UNDER A RECEIPT, as its line's "Show each": the things its acts were done
+    with where there are several (one is already named on the line), then what they were about,
+    a group per kind, counted as a folded press counts them. Things done with of several kinds
+    are a group each, headed by those listed: only their sum is kept."""
+    about: dict[str, list[Piece]] = {}
+    for kind, one in subjects:
+        about.setdefault(kind, []).append(one)
+    found = [
+        _capped(kind, things, subject_counts.get(kind, 0), newest=newest)
+        for kind, things in about.items()
+    ]
+    done_with: dict[str, list[Piece]] = {}
+    for kind, one in objects:
+        done_with.setdefault(kind, []).append(one)
+    if objects_total > 1:
+        found[:0] = [
+            _capped(
+                kind, things, objects_total if len(done_with) == 1 else len(things), newest=False
+            )
+            for kind, things in done_with.items()
+        ]
+    return tuple(found)
+
+
 def feed_folded(
     verb: str,
     *,

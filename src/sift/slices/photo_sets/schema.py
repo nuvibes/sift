@@ -8,9 +8,11 @@ set before an edit never reach a guest. A row goes with its act, its set, or its
 from __future__ import annotations
 
 from sift.kernel.db import Connection, register_schema_initializer
+from sift.kernel.ledger import place_under
+from sift.kernel.migrations import column_exists
 
 UNDO_COMPONENT = "photo_set_undo"
-UNDO_VERSION = 3
+UNDO_VERSION = 4
 
 #: Where each file taken out of a set stood, so Undo puts it back in its place.
 _CREATE_PLACES = """
@@ -46,6 +48,26 @@ CREATE TABLE IF NOT EXISTS photo_set_filling (
   created_at   INTEGER NOT NULL
 )
 """
+
+#: Version 4: the receipt of the press that created the set, which the task's acts are written
+#: under. NULL on a set from before, whose pages go on as lines of their own.
+_ADD_RECEIPT = "ALTER TABLE photo_set_filling ADD COLUMN receipt_id TEXT"
+
+#: The presses from before version 4, each receipt with the acts its payload names and the acts
+#: its sets' filling rows name: the acts its Undo takes back with it.
+_PRESSES_BEFORE = """
+SELECT r.id AS receipt, a.value AS act, NULL AS photo_set_id
+  FROM workbench_decisions r, json_each(r.payload, '$.acts') a
+ WHERE r.queue = :queue AND json_valid(r.payload)
+UNION
+SELECT r.id, f.act_id, f.photo_set_id
+  FROM workbench_decisions r, json_each(r.payload, '$.sets') s
+  JOIN photo_set_filling f ON f.photo_set_id = json_extract(s.value, '$.id')
+ WHERE r.queue = :queue AND json_valid(r.payload)
+"""
+_FILLING_UNDER = (
+    "UPDATE photo_set_filling SET receipt_id = ? WHERE photo_set_id = ? AND receipt_id IS NULL"
+)
 
 #: The photos chosen, in order, until the last is in: apart, so a page's count never rewrites them.
 _CREATE_CHOSEN = """
@@ -85,6 +107,26 @@ async def initialize_photo_set_undo(connection: Connection, on_disk: int) -> Non
         await connection.execute(_FILLING_INDEX)
     if on_disk < 3:
         await connection.execute(_CREATE_DELETING)
+    if on_disk < 4 and not await column_exists(connection, "photo_set_filling", "receipt_id"):
+        await connection.execute(_ADD_RECEIPT)
+        await _presses_before_on(connection)
+
+
+async def _presses_before_on(connection: Connection) -> None:
+    """The presses already recorded, said once as well: their acts written under their receipts
+    and each filling row given its press's receipt."""
+    # Imported here: the slice's services import this module.
+    from sift.slices.photo_sets.by_hand import QUEUE
+
+    acts: dict[str, list[str]] = {}
+    for row in await connection.execute_fetchall(_PRESSES_BEFORE, {"queue": QUEUE}):
+        receipt = str(row["receipt"])
+        if row["act"] is not None:
+            acts.setdefault(receipt, []).append(str(row["act"]))
+        if row["photo_set_id"] is not None:
+            await connection.execute(_FILLING_UNDER, (receipt, str(row["photo_set_id"])))
+    for receipt, own in acts.items():
+        await place_under(connection, receipt, own)
 
 
 register_schema_initializer(

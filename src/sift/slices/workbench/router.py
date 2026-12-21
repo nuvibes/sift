@@ -30,7 +30,7 @@ from sift.kernel.access.history_events import (
     press_files,
     subjects_present,
 )
-from sift.kernel.access.history_feed import Press, press_of, presses_recent
+from sift.kernel.access.history_feed import Press, acts_under, press_of, presses_recent
 from sift.kernel.access.history_removals import removals_named
 from sift.kernel.access.sentences import today_words, username_opens
 from sift.kernel.access.worded import StoredRow, worded_or_stored
@@ -492,6 +492,37 @@ def _with_fold(
     return view.model_copy(update=drawn)
 
 
+def _with_under(
+    press: Press,
+    view: LedgerEventView,
+    present: Mapping[tuple[str, str], str],
+    called: Mapping[tuple[str, str], str],
+    usernames: Mapping[str, str],
+) -> LedgerEventView:
+    """A receipt's line with what was written under it listed under "Show each"; its files past
+    one page are paged by the client, as a folded line's are."""
+    under = press.under
+    if under is None:
+        return view
+    objects, subjects = _shown(under)
+    paged = _fold_paged(under)
+
+    def piece(one: Thing) -> say.Piece:
+        return _piece(_thing(one, present, called, usernames))
+
+    groups = say.listed_under(
+        [(one.kind, piece(one)) for one in objects],
+        under.objects_total,
+        [(one.kind, piece(one)) for one in subjects],
+        under.subject_counts,
+        newest=paged is None,
+    )
+    drawn: dict[str, object] = {"detail": [*view.detail, *_detail(say.Said((), groups=groups))]}
+    if paged is not None:
+        drawn["files"] = paged
+    return view.model_copy(update=drawn)
+
+
 async def _username_hrefs(
     database: Database, present: Mapping[tuple[str, str], str]
 ) -> dict[str, str]:
@@ -592,6 +623,9 @@ def _things_of(presses: Sequence[Press]) -> list[Thing]:
         if press.folded > 1 and press.files is None:
             objects, subjects = _shown(press)
             things.extend([*objects, *subjects])
+        if press.under is not None:
+            objects, subjects = _shown(press.under)
+            things.extend([*objects, *subjects])
     return things
 
 
@@ -669,12 +703,7 @@ async def ledger(
             folded=press.folded,
             first=event.id if press.first is None else press.first.id,
             standing=press.standing,
-            report=next(
-                (one.id for one in event.subjects if one.kind == "run" and one.id in reported),
-                None,
-            )
-            if event.verb == "ran"
-            else None,
+            report=_report_of(event, reported),
         )
         if (fill := fills.get(event.id)) is not None:
             # Said by the act that filled in, under the press's own id and moment.
@@ -694,6 +723,10 @@ async def ledger(
             else _with_fold(press, view, viewer, present, called, usernames)
         )
     items = await _decisions_worded(database, bench, viewer, presses, items)
+    items = [
+        _with_under(press, view, present, called, usernames)
+        for press, view in zip(presses, items, strict=True)
+    ]
     items = await covered_lines(access, viewer, items)
     if decisions and access is not None:
         stills = await _stills(bench, access, viewer, presses)
@@ -712,6 +745,15 @@ async def _removals_boxed(database: Database, presses: Sequence[Press]) -> dict[
             database, [press.event for press in presses if press.folded == 1]
         )
     }
+
+
+def _report_of(event: LedgerEvent, reported: set[str]) -> str | None:
+    """The run a "ran" line's report opens, where it has one."""
+    if event.verb != "ran":
+        return None
+    return next(
+        (one.id for one in event.subjects if one.kind == "run" and one.id in reported), None
+    )
 
 
 async def _reports_among(runs: Ledger, found: Sequence[LedgerEvent]) -> set[str]:
@@ -839,9 +881,11 @@ async def press_files_page(
     this viewer may see, each by the name its line uses and the way to it; the count is of the same
     files. 404 where none."""
     folded = [one for one, _queue in await press_of(database, viewer, event_id)]
+    # A receipt's line pages the files of the acts written under it.
+    under = await acts_under(database, viewer, event_id) if len(folded) <= 1 else []
     things, total = (
-        await fold_files(database, viewer, folded, offset=offset)
-        if len(folded) > 1
+        await fold_files(database, viewer, under or folded, offset=offset)
+        if under or len(folded) > 1
         else await press_files(database, viewer, event_id, offset=offset, limit=limit)
     )
     if not total:

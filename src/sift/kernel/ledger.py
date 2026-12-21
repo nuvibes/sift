@@ -188,10 +188,13 @@ _RECORD = (
     "INSERT INTO workbench_decisions"
     " (id, queue, user_id, title, detail, payload, decided_at, reversed_at,"
     " verb, actor_kind, actor_id, object_kind, object_id, object_name, touched,"
-    " client_kind, device_id)"
+    " client_kind, device_id, under)"
     " VALUES (?, ?, (SELECT id FROM users WHERE id = ?), ?, ?, ?, ?, NULL,"
-    " ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+    " ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
 )
+
+#: The receipt an act names as the one it was written under: there, and a receipt.
+_IS_A_RECEIPT = "SELECT 1 FROM workbench_decisions WHERE id = ? AND queue <> ?"
 
 # `OR IGNORE`: a subject handed twice is the same true thing said twice.
 _RECORD_SUBJECT = (
@@ -214,9 +217,14 @@ async def record_event(
     count: int | None = None,
     payload: str | None = None,
     receipt: Reversal | None = None,
+    under: str | None = None,
 ) -> str:
-    """Write one event on the caller's own connection; its id is also its receipt id."""
+    """Write one event on the caller's own connection; its id is also its receipt id.
+
+    `under` is the receipt of the press this act is part of, written before it: History says the
+    press once, by its receipt, and lists the act under that line."""
     _refuse_actor(actor, verb)
+    await _refuse_under(connection, under, receipt)
 
     subjects = [subject] if isinstance(subject, Subject) else list(subject)
     if not subjects and receipt is None:
@@ -260,6 +268,7 @@ async def record_event(
             count,
             None if stamped is None else stamped.kind,
             None if stamped is None else stamped.device,
+            under,
         ),
     )
     await connection.executemany(
@@ -267,6 +276,22 @@ async def record_event(
         [(event_id, one.kind, one.id, one.name) for one in subjects],
     )
     return event_id
+
+
+async def _refuse_under(
+    connection: Connection, under: str | None, receipt: Reversal | None = None
+) -> None:
+    """An act is written under a receipt that is there, and a receipt under nothing: an act
+    naming one that never came would be on no line of History at all."""
+    if under is None:
+        return
+    if receipt is not None:
+        raise LedgerError("a receipt is the line of its press, and is written under no other")
+    if not list(await connection.execute_fetchall(_IS_A_RECEIPT, (under, LEDGER_QUEUE))):
+        raise LedgerError(
+            f"{under!r} is not a receipt in the record. Write the press's receipt first, then"
+            " the acts under it, in the same write"
+        )
 
 
 #: A press's files counted on its own row as each page lands; `touched` moves no fold mark.
@@ -281,8 +306,10 @@ async def record_press(
     files: Sequence[str],
     object: Object,
     into: str | None = None,
+    under: str | None = None,
 ) -> str:
     """One act for a whole press on many files, every file a subject and `touched` their count.
+    `under` as `record_event` takes it; an act added to (`into`) keeps the one it was written with.
 
     A press written in pages calls this once per page, in that page's own write, handing back the
     id the first page answered as `into`: the files land on the one act as their rows do, so a
@@ -301,6 +328,7 @@ async def record_press(
             )
             return into
     _refuse_actor(actor, verb)
+    await _refuse_under(connection, under)
     found, called = await _named(connection, subjects, object)
     object = called or object
     stamped = current_client() if actor.kind == ACTOR_USER else None
@@ -324,6 +352,7 @@ async def record_press(
             len(named),
             None if stamped is None else stamped.kind,
             None if stamped is None else stamped.device,
+            under,
         ),
     )
     await connection.executemany(
@@ -359,6 +388,22 @@ async def extend_receipt(
         [(receipt_id, one.kind, one.id, one.name) for one in named],
     )
     return True
+
+
+_PLACE_UNDER = (
+    "UPDATE workbench_decisions SET under = ? WHERE id = ? AND queue = ? AND under IS NULL"
+)
+
+
+async def place_under(connection: Connection, receipt_id: str, acts: Sequence[str]) -> int:
+    """Name `receipt_id` as the receipt these acts were written under, for acts a press wrote
+    before an act could say so: how many took it. A receipt and an act under one are left."""
+    await _refuse_under(connection, receipt_id)
+    placed = 0
+    for one in acts:
+        cursor = await connection.execute(_PLACE_UNDER, (receipt_id, one, LEDGER_QUEUE))
+        placed += cursor.rowcount
+    return placed
 
 
 def _refuse_actor(actor: Actor, verb: str) -> None:

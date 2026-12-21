@@ -2,8 +2,9 @@
 """Photo Sets a person creates from the folders and ZIP files they chose: one set each, one receipt
 per press.
 
-The press creates every set and its receipt in one write and answers; a folder too large for that
-write is filled behind it by a task (`filling`). The receipt is what Undo reads: it names the sets
+The press writes its receipt and every set in one write and answers; a folder too large for that
+write is filled behind it by a task (`filling`). The acts that put the photos in are written under
+the receipt, so History says the press once. The receipt is what Undo reads: it names the sets
 the press created, and with their filling rows the acts written on them, so taking it back deletes
 exactly those sets and never one somebody has changed since."""
 
@@ -22,7 +23,7 @@ from sift.kernel.changes import About, telling
 from sift.kernel.content import ContentStore
 from sift.kernel.db import Connection, Database
 from sift.kernel.jobs import JobQueue
-from sift.kernel.ledger import Actor
+from sift.kernel.ledger import Actor, extend_receipt
 from sift.kernel.log import get_logger
 from sift.kernel.vocabulary import LEDGER_QUEUE
 from sift.kernel.wiring import Part
@@ -169,9 +170,18 @@ class SetsByHand:
         receipt: str | None = None
         if chosen:
             async with telling(self._db, EVERY_ADMIN, About.LIBRARY) as connection:
-                own = await self._create_on(connection, viewer, chosen, created, left)
-                if created:
-                    receipt = await self._receipt_on(connection, viewer, created, own)
+                fresh = await self._not_sets_yet(connection, chosen, left)
+                if fresh:
+                    # The receipt first: every act of the press is written under it.
+                    receipt = await self._receipt_on(connection, viewer, fresh)
+                    own = await self._create_on(connection, viewer, fresh, created, receipt)
+                    await extend_receipt(
+                        connection,
+                        receipt,
+                        title=_title(fresh),
+                        payload=_payload(created, own),
+                        subjects=(),
+                    )
         if any(one.filling for one in created):
             await self._filling.start(self._queue, by=viewer.id)
         log.info("photo_sets.created_by_hand", created=len(created), left=len(left))
@@ -229,24 +239,33 @@ class SetsByHand:
             zips.append((PurePosixPath(rel_path).name, made))
         return sorted(zips, key=lambda one: one[0].casefold())
 
+    async def _not_sets_yet(
+        self, connection: Connection, chosen: Sequence[_Chosen], left: list[Left]
+    ) -> list[_Chosen]:
+        """The folders and ZIP files chosen that no set is over yet; the others are left, said."""
+        fresh: list[_Chosen] = []
+        for one in chosen:
+            if await self._already(connection, one):
+                left.append(Left(one.folder_id, one.zip or one.name, "already", zip=one.zip))
+            else:
+                fresh.append(one)
+        return fresh
+
     async def _create_on(
         self,
         connection: Connection,
         viewer: Viewer,
         chosen: Sequence[_Chosen],
         created: list[Created],
-        left: list[Left],
+        receipt: str,
     ) -> list[str]:
         """Each set, in the press's one write: a folder within what is left of `IN_THE_PRESS` is
-        filled here, a larger one is written down for the task. Answers the acts written. The
-        cover is the default one, since nobody chose it."""
+        filled here, a larger one is written down for the task. Answers the acts written, each
+        under the press's receipt. The cover is the default one, since nobody chose it."""
         room = IN_THE_PRESS
         actor = Actor.user(viewer.id)
         acts: dict[str, str] = {}
         for one in chosen:
-            if await self._already(connection, one):
-                left.append(Left(one.folder_id, one.zip or one.name, "already", zip=one.zip))
-                continue
             made = await self._service.create_on(
                 connection,
                 one.name,
@@ -267,6 +286,7 @@ class SetsByHand:
                     actor=actor,
                     named=made.name,
                     acts=acts,
+                    under=receipt,
                 )
             await self._filling.record(
                 connection,
@@ -275,6 +295,7 @@ class SetsByHand:
                 done=len(one.stills) if here else 0,
                 act_id=acts.get(made.id),
                 user_id=viewer.id,
+                receipt_id=receipt,
             )
             created.append(
                 Created(made.id, made.name, one.folder_id, len(one.stills), not here, one.zip)
@@ -291,21 +312,17 @@ class SetsByHand:
         return bool(list(found))
 
     async def _receipt_on(
-        self, connection: Connection, viewer: Viewer, created: Sequence[Created], own: list[str]
+        self, connection: Connection, viewer: Viewer, chosen: Sequence[_Chosen]
     ) -> str:
-        sets = [
-            {"id": one.id, "name": one.name, "folder_id": one.folder_id}
-            | ({} if one.zip is None else {"zip": one.zip})
-            for one in created
-        ]
+        """The press's receipt, before its sets: what it holds is written once they are there."""
         return await self._recorder.record_on(
             connection,
             queue=QUEUE,
             user_id=viewer.id,
             # The fold reads the title: two sets are two lines, never one "2 times".
-            title=_title(created),
-            detail=", ".join(one.name for one in created[:3]),
-            payload=json.dumps({"sets": sets, "acts": own}),
+            title=_title(chosen),
+            detail=", ".join(one.name for one in chosen[:3]),
+            payload=_payload((), []),
         )
 
     async def pictures_of(self, viewer: Viewer, payload: str) -> tuple[Preview, ...]:
@@ -360,7 +377,17 @@ class SetsByHand:
         return Worded(said=(DOER, said + _from([one.get("zip") for one in sets])))
 
 
-def _title(created: Sequence[Created]) -> str:
+def _payload(created: Sequence[Created], own: list[str]) -> str:
+    """The receipt as Undo reads it: the sets the press created and the acts written on them."""
+    sets = [
+        {"id": one.id, "name": one.name, "folder_id": one.folder_id}
+        | ({} if one.zip is None else {"zip": one.zip})
+        for one in created
+    ]
+    return json.dumps({"sets": sets, "acts": own})
+
+
+def _title(created: Sequence[_Chosen | Created]) -> str:
     came = _from([one.zip for one in created])
     if len(created) == 1:
         return f"Created the Photo Set {created[0].name}{came}"

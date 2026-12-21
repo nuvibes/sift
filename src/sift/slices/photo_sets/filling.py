@@ -32,8 +32,9 @@ log = get_logger(__name__)
 FILL: Final = "photo_sets_fill"
 
 _RECORD = """
-INSERT INTO photo_set_filling (photo_set_id, total, done, act_id, user_id, created_at)
-VALUES (?, ?, ?, ?, ?, ?)
+INSERT INTO photo_set_filling
+       (photo_set_id, total, done, act_id, user_id, created_at, receipt_id)
+VALUES (?, ?, ?, ?, ?, ?, ?)
 """
 _RECORD_CHOSEN = "INSERT INTO photo_set_chosen (photo_set_id, asset_ids) VALUES (?, ?)"
 _NEXT = (
@@ -44,7 +45,7 @@ _NEXT = (
 #: Read inside each page's write: gone means the set was deleted, and the task lets it go.
 _STATE = (
     "SELECT f.done AS done, f.total AS total, f.act_id AS act_id, f.user_id AS user_id,"
-    " ps.name AS name FROM photo_set_filling f JOIN photo_sets ps ON ps.id = f.photo_set_id"
+    " f.receipt_id AS receipt_id, ps.name AS name FROM photo_set_filling f JOIN photo_sets ps ON ps.id = f.photo_set_id"
     " WHERE f.photo_set_id = ? AND f.done < f.total"
 )
 #: The row stays once full, as the record of the act its pages wrote; the list goes.
@@ -90,10 +91,13 @@ class Filling:
         done: int,
         act_id: str | None,
         user_id: str,
+        receipt_id: str | None = None,
     ) -> None:
-        """What the set takes in, in the press's own write; a set the press filled is done."""
+        """What the set takes in, in the press's own write; a set the press filled is done. The
+        press's receipt is kept, so the pages the task writes are acts under it too."""
         await connection.execute(
-            _RECORD, (photo_set_id, len(chosen), done, act_id, user_id, int(time.time()))
+            _RECORD,
+            (photo_set_id, len(chosen), done, act_id, user_id, int(time.time()), receipt_id),
         )
         if done < len(chosen):
             await connection.execute(_RECORD_CHOSEN, (photo_set_id, json.dumps(list(chosen))))
@@ -173,6 +177,7 @@ class Filling:
                 actor=Actor.user(str(state["user_id"])),
                 named=str(state["name"]),
                 acts=acts,
+                under=None if state["receipt_id"] is None else str(state["receipt_id"]),
             )
             moved = done + len(page)
             finished = moved >= int(state["total"])

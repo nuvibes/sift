@@ -641,13 +641,18 @@ async def first_presses(database: Database, kind: str, subject_id: str) -> dict[
 
 
 # The feed's fold: one line per press. A press is a run of acts sharing a key with no gap over
-# `FEED_FOLD_GAP`; triggers keep it at the door (`history_presses.PRESS_TRIGGERS`).
+# `FEED_FOLD_GAP`; triggers keep it at the door (`history_presses.PRESS_TRIGGERS`). The acts
+# written under a receipt (`ledger.record_event`) are a press apart, which the feed lists under
+# the receipt's line and never as lines of their own.
 
 #: A minute, so a pass on a slow disk is still one press but a person repeating is not.
 FEED_FOLD_GAP: Final = 60
 
 #: The gap for a setting: a sitting, so a dragged slider is one change.
 FEED_SITTING_GAP: Final = 600
+
+#: No gap parts the acts written under one receipt: a press filled behind itself is one press.
+FEED_UNDER_GAP: Final = 1 << 40
 
 FEED_FOLD_SHOWN: Final = 100
 
@@ -675,6 +680,7 @@ _PRESSED_PASSES = "(CASE WHEN verb = 'pressed' AND json_valid(payload) THEN json
 _FOLD_KEY = splice(
     """
 CASE
+  WHEN under IS NOT NULL THEN 'under|' || under
   WHEN verb IN ('ran', 'merged', 'renamed', 'forgot', 'swap_started', 'swap_ended') THEN id
   WHEN verb IN ('sharing_turned_on', 'sharing_turned_off', 'start_with_windows_on',
                 'start_with_windows_off', 'firewall_opened', 'storage_moved',

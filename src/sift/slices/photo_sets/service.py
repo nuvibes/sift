@@ -720,9 +720,13 @@ class PhotoSetService(OpinionsMixin):
         actor: Actor,
         named: str | None,
         acts: dict[str, str],
+        under: str | None = None,
     ) -> int:
-        """One page of `add` inside the caller's write: the rows, their act, the stamps."""
-        landed = await self._add_rows(connection, photo_set_id, asset_ids, now, actor, named, acts)
+        """One page of `add` inside the caller's write: the rows, their act, the stamps. `under`
+        is the receipt of the press that asked, where it wrote one."""
+        landed = await self._add_rows(
+            connection, photo_set_id, asset_ids, now, actor, named, acts, under
+        )
         if landed:
             moved = await bump_stamps_for_object(connection, ObjectType.PHOTO_SET, photo_set_id)
             announce(moved, About.LIBRARY)
@@ -737,6 +741,7 @@ class PhotoSetService(OpinionsMixin):
         actor: Actor,
         named: str | None,
         acts: dict[str, str],
+        under: str | None = None,
     ) -> int:
         landed: list[str] = []
         row = await (await connection.execute(_NEXT_POSITION, (photo_set_id,))).fetchone()
@@ -755,6 +760,7 @@ class PhotoSetService(OpinionsMixin):
                 files=landed,
                 object=Object(kind="photo_set", id=photo_set_id, name=named),
                 into=acts.get(photo_set_id),
+                under=under,
             )
         return len(landed)
 

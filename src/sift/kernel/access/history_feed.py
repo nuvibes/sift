@@ -38,9 +38,11 @@ from sift.kernel.vocabulary import LEDGER_QUEUE
 _IN_PRESS = "d.press_id = {{C}}.press_id"
 
 # A press is on the feed when the vault and the narrowing leave it an act. Its verb and its queue
-# are its key's, so those two narrow on the closing before any act is read.
+# are its key's, so those two narrow on the closing before any act is read; so is whether it was
+# written under a receipt, and such a press is no line: its receipt's line lists it (`_UNDER`).
 _SHOWN = """(:verb IS NULL OR {{C}}.verb = :verb)
    AND (:decisions = 0 OR {{C}}.queue <> :ledger)
+   AND {{C}}.under IS NULL
    AND EXISTS (SELECT 1 FROM workbench_decisions d WHERE {{IN_PRESS}}
 {{NOTHING_HIDDEN}}
 {{FILTERED}})"""
@@ -112,7 +114,10 @@ _FOLDED_TOTAL = splice(
 # of every press. A closing the narrowing keeps is on the feed unless no act of its press passes the
 # vault; then the closing itself fails it, so it is among the acts held back (`history_held`), and
 # only those closings are asked. A page deep in the feed so steps over each closing above it once.
-_NARROWED = "(:verb IS NULL OR {{C}}.verb = :verb) AND (:decisions = 0 OR {{C}}.queue <> :ledger)"
+_NARROWED = (
+    "(:verb IS NULL OR {{C}}.verb = :verb) AND (:decisions = 0 OR {{C}}.queue <> :ledger)"
+    " AND {{C}}.under IS NULL"
+)
 
 _UNSHOWN = splice(
     """,
@@ -186,6 +191,7 @@ WITH hits AS MATERIALIZED (
                     ORDER BY x.decided_at DESC, x.id DESC LIMIT 1) AS id
     FROM workbench_decisions d
    WHERE d.id IN (SELECT s.decision_id FROM workbench_decision_subjects s WHERE s.kind = :kind)
+     AND d.under IS NULL
 {{NOTHING_HIDDEN}}
 {{FILTERED}}
 )"""
@@ -317,6 +323,32 @@ SELECT 2, s.press_id, s.kind, s.subject_id, s.name, s.acts, s.at, s.latest
  WHERE k.by_id = 1
 """
 
+# The press written under each of the receipts `:receipts`, as a line's span is read: its newest
+# and oldest act this viewer is told of and its label. No row for a receipt with nothing under it.
+_UNDER = splice(
+    """
+SELECT r.value AS receipt,
+       (SELECT d.id FROM workbench_decisions d WHERE d.under = r.value
+{{NOTHING_HIDDEN}}
+         ORDER BY d.decided_at DESC, d.id DESC LIMIT 1) AS id,
+       (SELECT d.id FROM workbench_decisions d WHERE d.under = r.value
+{{NOTHING_HIDDEN}}
+         ORDER BY d.decided_at, d.id LIMIT 1) AS first,
+       (SELECT d.press_id FROM workbench_decisions d WHERE d.under = r.value LIMIT 1) AS press_id
+  FROM json_each(:receipts) r
+ WHERE EXISTS (SELECT 1 FROM workbench_decisions d WHERE d.under = r.value)
+""",
+    NOTHING_HIDDEN=NOTHING_HIDDEN,
+)
+
+# The acts written under one receipt that this viewer is told of: what its line's files are paged
+# from.
+_ACTS_UNDER = splice(
+    "SELECT d.id AS id FROM workbench_decisions d WHERE d.under = :receipt\n{{NOTHING_HIDDEN}}\n"
+    " ORDER BY d.decided_at, d.id\n",
+    NOTHING_HIDDEN=NOTHING_HIDDEN,
+)
+
 # Every act of the press one act belongs to that the feed holds, newest first: what "Undo all" puts
 # back.
 _FOLDED_MEMBERS = splice(
@@ -379,6 +411,9 @@ class Press:
     #: A press on many files recorded as one act: how many of its files this viewer may see, its
     #: first page in `event.subjects` and the rest paged (`press_files`). None for any other line.
     files: int | None = None
+    #: On a receipt's line: the acts written under it, as a folded press holds its acts (its
+    #: `folded` their count). The line is the receipt's and these are what it opens to.
+    under: Press | None = None
 
 
 def _fold_values(
@@ -443,6 +478,11 @@ async def presses_recent(
     if viewer.is_admin and kind is None and not decisions and spans:
         held = await _stored(database, values, spans)
     held |= await _held(database, values, [one for one in spans if one[0] not in held])
+    # A line of one act that is a receipt may have acts written under it.
+    alone = [key for row in rows if (key := str(row["id"])) not in firsts and key in events]
+    under = await _written_under(
+        database, viewer, [one for one in alone if events[one].queue != LEDGER_QUEUE]
+    )
     presses: list[Press] = []
     for line in rows:
         key = str(line["id"])
@@ -450,7 +490,7 @@ async def presses_recent(
         if event is None:
             continue
         if key not in firsts:
-            presses.append(Press(event=event, files=files.get(key)))
+            presses.append(Press(event=event, files=files.get(key), under=under.get(key)))
             continue
         parts = held.get(key, _Held())
         presses.append(
@@ -649,6 +689,49 @@ async def _held(
                 )
             )
     return held
+
+
+async def _written_under(
+    database: Database, viewer: Viewer, receipts: Sequence[str]
+) -> dict[str, Press]:
+    """What was written under each of these receipts, by receipt: its acts as a folded press is
+    read, from the stored totals where they are whole, with no narrowing but the vault's."""
+    if not receipts:
+        return {}
+    values = _fold_values(viewer, None, None, False)
+    found = [
+        dict(row)
+        for row in await database.fetch_all(_UNDER, {**values, "receipts": json.dumps(receipts)})
+        if row["id"] is not None
+    ]
+    if not found:
+        return {}
+    wanted = sorted({str(row[end]) for row in found for end in ("id", "first")})
+    statement, bound = in_clause(_EVENTS_BY_ID, wanted)
+    ends = {
+        one.id: one for one in (_event(row) for row in await database.fetch_all(statement, bound))
+    }
+    spans: list[list[object]] = [
+        [str(row["id"]), row["press_id"], ends[str(row["first"])].at, str(row["first"]),
+         ends[str(row["id"])].at]
+        for row in found
+    ]  # fmt: skip
+    held: dict[str, _Held] = {}
+    if viewer.is_admin:
+        values["missing"] = int(await rows_missing(database, viewer))
+        held = await _stored(database, values, spans)
+    held |= await _held(database, values, [one for one in spans if one[0] not in held])
+    return {
+        str(row["receipt"]): replace(parts.shaped(), folded=max(parts.acts, 1))
+        for row in found
+        if (parts := held.get(str(row["id"]))) is not None
+    }
+
+
+async def acts_under(database: Database, viewer: Viewer, receipt_id: str) -> list[str]:
+    """The acts written under one receipt that this viewer is told of, oldest first."""
+    rows = await database.fetch_all(_ACTS_UNDER, {**verdict_of(viewer), "receipt": receipt_id})
+    return [str(row["id"]) for row in rows]
 
 
 async def press_of(

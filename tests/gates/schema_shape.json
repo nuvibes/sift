@@ -2,7 +2,7 @@
   "versions": {
     "identity": 4,
     "viewer_orders": 1,
-    "workbench": 22,
+    "workbench": 23,
     "access": 6,
     "benchmarks": 3,
     "library": 7,
@@ -26,7 +26,7 @@
     "ml_tuned": 1,
     "move_rules": 2,
     "performance": 3,
-    "photo_set_undo": 3,
+    "photo_set_undo": 4,
     "placeless": 1,
     "produced_files": 1,
     "save_log": 1,
@@ -1953,7 +1953,8 @@
         "done": "integer not null default 0",
         "act_id": "text",
         "user_id": "text not null",
-        "created_at": "integer not null"
+        "created_at": "integer not null",
+        "receipt_id": "text"
       },
       "constraints": [],
       "options": ""
@@ -3535,11 +3536,12 @@
         "touched": "integer",
         "client_kind": "text",
         "device_id": "text",
-        "fold_key": "text generated always as ( case when verb in ( 'ran' , 'merged' , 'renamed' , 'forgot' , 'swap_started' , 'swap_ended' ) then id when verb in ( 'sharing_turned_on' , 'sharing_turned_off' , 'start_with_windows_on' , 'start_with_windows_off' , 'firewall_opened' , 'storage_moved' , 'update_started' , 'library_opened' , 'restarted' , 'signed_in_outside' ) then id when ( case when verb = 'added' and json_valid ( payload ) then json_extract ( payload , '$.backfilled' ) end ) then 'added|backfilled|' || coalesce ( object_kind , '' ) else verb || '|' || queue || '|' || coalesce ( actor_kind , '' ) || '|' || coalesce ( actor_id , '' ) || '|' || coalesce ( object_kind , '' ) || '|' || case when verb = 'edited' then coalesce ( ( case when verb = 'edited' and object_kind is null and json_valid ( payload ) then json_extract ( payload , '$.key' ) end ) , id ) when verb = 'decided' then title when verb = 'song_named' then coalesce ( object_id , '' ) || '|' || coalesce ( ( case when verb = 'song_named' and json_valid ( payload ) then json_extract ( payload , '$.song' ) end ) , '' ) when ( case when verb = 'added' and actor_kind = 'sift' and actor_id = 'swap' and json_valid ( payload ) then json_extract ( payload , '$.session' ) end ) is not null then ( case when verb = 'added' and actor_kind = 'sift' and actor_id = 'swap' and json_valid ( payload ) then json_extract ( payload , '$.session' ) end ) when ( case when verb = 'pressed' and json_valid ( payload ) then json_extract ( payload , '$.passes' ) end ) is not null then ( case when verb = 'pressed' and json_valid ( payload ) then json_extract ( payload , '$.passes' ) end ) when actor_kind is null or actor_kind = 'user' then coalesce ( object_id , '' ) else '' end || '|' || coalesce ( ( case when verb = 'deleted' and json_valid ( payload ) then json_extract ( payload , '$.from' ) end ) , '' ) end ) virtual",
-        "fold_gap": "integer generated always as ( case when ( case when verb = 'edited' and object_kind is null and json_valid ( payload ) then json_extract ( payload , '$.key' ) end ) is not null then 600 else 60 end ) virtual",
+        "fold_key": "text generated always as ( case when under is not null then 'under|' || under when verb in ( 'ran' , 'merged' , 'renamed' , 'forgot' , 'swap_started' , 'swap_ended' ) then id when verb in ( 'sharing_turned_on' , 'sharing_turned_off' , 'start_with_windows_on' , 'start_with_windows_off' , 'firewall_opened' , 'storage_moved' , 'update_started' , 'library_opened' , 'restarted' , 'signed_in_outside' ) then id when ( case when verb = 'added' and json_valid ( payload ) then json_extract ( payload , '$.backfilled' ) end ) then 'added|backfilled|' || coalesce ( object_kind , '' ) else verb || '|' || queue || '|' || coalesce ( actor_kind , '' ) || '|' || coalesce ( actor_id , '' ) || '|' || coalesce ( object_kind , '' ) || '|' || case when verb = 'edited' then coalesce ( ( case when verb = 'edited' and object_kind is null and json_valid ( payload ) then json_extract ( payload , '$.key' ) end ) , id ) when verb = 'decided' then title when verb = 'song_named' then coalesce ( object_id , '' ) || '|' || coalesce ( ( case when verb = 'song_named' and json_valid ( payload ) then json_extract ( payload , '$.song' ) end ) , '' ) when ( case when verb = 'added' and actor_kind = 'sift' and actor_id = 'swap' and json_valid ( payload ) then json_extract ( payload , '$.session' ) end ) is not null then ( case when verb = 'added' and actor_kind = 'sift' and actor_id = 'swap' and json_valid ( payload ) then json_extract ( payload , '$.session' ) end ) when ( case when verb = 'pressed' and json_valid ( payload ) then json_extract ( payload , '$.passes' ) end ) is not null then ( case when verb = 'pressed' and json_valid ( payload ) then json_extract ( payload , '$.passes' ) end ) when actor_kind is null or actor_kind = 'user' then coalesce ( object_id , '' ) else '' end || '|' || coalesce ( ( case when verb = 'deleted' and json_valid ( payload ) then json_extract ( payload , '$.from' ) end ) , '' ) end ) virtual",
+        "fold_gap": "integer generated always as ( case when under is not null then 1099511627776 when ( case when verb = 'edited' and object_kind is null and json_valid ( payload ) then json_extract ( payload , '$.key' ) end ) is not null then 600 else 60 end ) virtual",
         "opens": "integer not null default 1",
         "closes": "integer not null default 1",
-        "press_id": "text"
+        "press_id": "text",
+        "under": "text"
       },
       "constraints": [],
       "options": ""
@@ -3892,6 +3894,7 @@
     "ix_workbench_press_subjects_newest": "create index ix_workbench_press_subjects_newest on workbench_press_subjects ( press_id , kind , at , latest , subject_id )",
     "ix_workbench_press_totals_owed": "create index ix_workbench_press_totals_owed on workbench_press_totals ( press_id ) where whole = 0",
     "ix_workbench_subject": "create index ix_workbench_subject on workbench_decision_subjects ( kind , subject_id )",
+    "ix_workbench_under": "create index ix_workbench_under on workbench_decisions ( under , decided_at , id ) where under is not null",
     "ix_workbench_user": "create index ix_workbench_user on workbench_decisions ( user_id ) where user_id is not null",
     "ux_acl_global": "create unique index ux_acl_global on acl_grants ( object_type , subject_user_id , effect ) where object_id is null",
     "ux_artists_name": "create unique index ux_artists_name on artists ( name collate nocase )",

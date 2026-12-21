@@ -111,6 +111,7 @@ from sift.kernel.access.sentences_folded import (
     TASK_TAIL_MANY,
     _grouped,
     feed_folded,
+    listed_under,
     subject_line_of,
 )
 from sift.kernel.access.sentences_gone import (
@@ -434,6 +435,7 @@ __all__ = [
     "kept_mine",
     "linked_before_recorded",
     "listed",
+    "listed_under",
     "looked_for_faces",
     "machine_line",
     "made_ready",
