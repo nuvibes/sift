@@ -226,6 +226,8 @@ ROWS: dict[tuple[str, str], Case] = {
     ("POST", "/api/photo-sets"): Case(Policy.ADMIN),
     # Creating a set of each chosen folder writes a grouping over the library.
     ("POST", "/api/photo-sets/from-folders"): Case(Policy.ADMIN),
+    # The ZIP files a set can be created from name files in a folder, as creating one does.
+    ("GET", "/api/photo-sets/zips"): Case(Policy.ADMIN, query={"folder": "a-folder"}),
     # Deriving a set from a folder writes a grouping over the library.
     ("GET", "/api/photo-sets/{photo_set_id}"): Case(
         Policy.AUTHENTICATED, params={"photo_set_id": A_PHOTO_SET}

@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import time
-from asyncio import sleep
 from typing import Any
 
 from sift.kernel.access import (
@@ -59,12 +58,12 @@ def keep_days_from(value: object) -> int:
         return DEFAULT_KEEP_DAYS
 
 
-#: A rename's files, a chunk per write transaction so no other write waits long.
+#: A rename's files; `index_assets` sizes each write so no other write waits long.
 FTS_REINDEX_FILES = "fts_reindex_files"
 ASSET_IDS = "asset_ids"
 IDS_PER_JOB = 2000
-IDS_PER_WRITE = 100
-PAUSE_BETWEEN_WRITES = 0.005
+#: Files between two looks at whether the task was canceled, and two steps of its progress.
+IDS_PER_LOOK = 100
 
 
 async def reindex_files(context: JobContext, *, database: Database) -> None:
@@ -74,12 +73,11 @@ async def reindex_files(context: JobContext, *, database: Database) -> None:
         raise ValueError("asset_ids must be a list of asset ids")
     await context.set_note(_files(len(asset_ids), "For"))
     written = 0
-    for at in range(0, len(asset_ids), IDS_PER_WRITE):
+    for at in range(0, len(asset_ids), IDS_PER_LOOK):
         await context.raise_if_canceled()
-        chunk = asset_ids[at : at + IDS_PER_WRITE]
+        chunk = asset_ids[at : at + IDS_PER_LOOK]
         written += await index_assets(database, asset_ids=chunk)
-        await context.set_progress(min(1.0, (at + IDS_PER_WRITE) / len(asset_ids)))
-        await sleep(PAUSE_BETWEEN_WRITES)
+        await context.set_progress(min(1.0, (at + IDS_PER_LOOK) / len(asset_ids)))
     await sweep_orphans(database)
     announce_now(await who_may_see_many_files(database, asset_ids), About.LIBRARY)
     await context.set_note(_files(written, "Indexed"))

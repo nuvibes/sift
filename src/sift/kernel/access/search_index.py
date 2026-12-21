@@ -4,18 +4,23 @@ decided when it is read."""
 
 from __future__ import annotations
 
-import asyncio
 import json
 import time
+from asyncio import sleep
 from collections.abc import Sequence
 from typing import Any
 
 from sift.kernel.db import Connection, Database
-from sift.kernel.db_writer import PagePacer
+from sift.kernel.db_writer import PRESS_FIRST_PAGE, PRESS_HOLD_TARGET_MS, PagePacer
 from sift.kernel.forgetting import register_forgetting
 
 #: Assets per pass and per write, so no pass holds the writer long and a rebuild can stop between.
 BATCH = 500
+
+#: Named files in the first write of a set; later writes are sized by `PagePacer` at a press's
+#: aim. A write here costs about 20 ms whatever it holds, so the background aim of 25 ms shrank
+#: pages to 5 files: 1,000 files took 88 writes and 3.2 s, against 1.5 s.
+NAMED_FIRST_PAGE = PRESS_FIRST_PAGE
 
 #: Map rows the orphan sweep reads in its first write; later writes are sized by `PagePacer`.
 SWEEP_FIRST_PAGE = 5_000
@@ -184,19 +189,32 @@ async def index_assets(
     returns how many.
 
     A named file's old rows go by rowid whether or not it still exists, so a removed file leaves
-    nothing behind without a sweep of the whole map; one write per page of files."""
+    nothing behind without a sweep of the whole map; one write per page of files, each page sized
+    by what the last held the writer for."""
     if rebuild:
         return await _rebuild(database)
     if asset_id is not None or asset_ids is not None:
         named = [asset_id] if asset_id is not None else list(dict.fromkeys(asset_ids or ()))
-        written = 0
-        for at in range(0, len(named), BATCH):
-            async with database.write() as connection:
-                written += await _write_named(connection, named[at : at + BATCH])
-        return written
+        return await _index_named(database, named)
     async with database.write() as connection:
         written = await _write_pages(connection, asset_id=None, asset_ids=None)
         await _sweep_orphans(connection)
+    return written
+
+
+async def _index_named(database: Database, named: Sequence[str]) -> int:
+    pacer = PagePacer(NAMED_FIRST_PAGE, most=BATCH, target_ms=PRESS_HOLD_TARGET_MS)
+    written = 0
+    at = 0
+    while at < len(named):
+        page = named[at : at + pacer.size]
+        at += len(page)
+        async with database.write() as connection:
+            began = time.monotonic()
+            written += await _write_named(connection, page)
+        pacer.held((time.monotonic() - began) * 1000)
+        if at < len(named):
+            await sleep(pacer.pause)
     return written
 
 
@@ -289,7 +307,7 @@ async def sweep_orphans(database: Database) -> None:
             )
         after = int(last)
         pacer.held((time.monotonic() - began) * 1000)
-        await asyncio.sleep(pacer.pause)
+        await sleep(pacer.pause)
 
 
 async def _sweep_orphans(connection: Connection) -> None:

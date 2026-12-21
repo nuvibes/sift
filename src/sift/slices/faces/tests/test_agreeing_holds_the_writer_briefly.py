@@ -13,6 +13,7 @@ from typing import Any, cast
 import numpy as np
 import pytest
 
+from sift.kernel import db_writer
 from sift.kernel.content.library import Root
 from sift.kernel.db import Database
 from sift.kernel.db_judged import _JudgedWriter
@@ -197,18 +198,66 @@ async def test_a_press_stopped_part_way_leaves_the_faces_it_agreed_with_on_their
     person = await make_person(temp_db, "Ada Lovelace")
     faces = await _seeded(temp_db, store, library, person)
     real = service._confirm_together
-    turns = 0
+    turns: list[int] = []
 
-    async def stops_on_the_third(tracks: Any, *, taught: Any) -> Any:
-        nonlocal turns
-        turns += 1
-        if turns == 3:
+    async def stops_on_the_third(tracks: Any, **more: Any) -> Any:
+        if len(turns) == 2:
             raise RuntimeError("stopped")
-        return await real(tracks, taught=taught)
+        turns.append(len(tracks))
+        return await real(tracks, **more)
 
     monkeypatch.setattr(service, "_confirm_together", stops_on_the_third)
 
     with pytest.raises(RuntimeError):
         await service.accept_suggestions(faces)
 
-    assert await _people_on_files(temp_db) == 2 * service_decisions._AGREED_PER_WRITE
+    assert await _people_on_files(temp_db) == sum(turns)
+
+
+async def test_a_turn_is_sized_by_how_long_the_one_before_held_the_writer(
+    service: FaceService,
+    store: Store,
+    temp_db: Database,
+    library: Root,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The first turn is small, each later one what the pacer makes of the hold it was told,
+    with its pause before it."""
+    person = await make_person(temp_db, "Ada Lovelace")
+    faces = await _seeded(temp_db, store, library, person)
+    made: list[Any] = []
+    slept: list[float] = []
+
+    class Pacer:
+        def __init__(self, first: int, *, most: int, target_ms: float) -> None:
+            self.size, self.pause = first, 0.0
+            self.told: list[Any] = [(first, most, target_ms)]
+            made.append(self)
+
+        def held(self, held_ms: float) -> None:
+            self.told.append(held_ms)
+            self.size, self.pause = 100, 0.5
+
+    async def sleep(seconds: float) -> None:
+        slept.append(seconds)
+
+    monkeypatch.setattr(service_decisions, "PagePacer", Pacer)
+    monkeypatch.setattr(service_decisions, "sleep", sleep)
+    real = service._confirm_together
+    pages: list[int] = []
+
+    async def counted(tracks: Any, **more: Any) -> Any:
+        pages.append(len(tracks))
+        return await real(tracks, **more)
+
+    monkeypatch.setattr(service, "_confirm_together", counted)
+
+    assert await service.accept_suggestions(faces) == FACES
+
+    (pacer,) = made
+    first = db_writer.PRESS_FIRST_PAGE
+    most = service_decisions._AGREED_PER_WRITE
+    assert pacer.told[0] == (first, most, db_writer.PRESS_HOLD_TARGET_MS)
+    assert pages == [first, *[100] * ((FACES - first) // 100), (FACES - first) % 100]
+    assert all(held > 0 for held in pacer.told[1:]) and len(pacer.told) == 1 + len(pages)
+    assert slept == [0.5] * (len(pages) - 1)

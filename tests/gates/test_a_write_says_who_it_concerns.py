@@ -546,6 +546,10 @@ SILENT: dict[str, str] = {
         "the search index for one file or many, which no screen lists; a search reads it afresh"
         " each time it runs, and the edit that changed the text announces"
     ),
+    "kernel.access.search_index._index_named": (
+        "the search index for the files a press named, a paced page per write, which no screen"
+        " lists; the edit that changed the text announces"
+    ),
     "kernel.access.search_index._rebuild": (
         "every file's search index rows replaced a page at a time, which no screen lists; a"
         " search reads the index afresh each time it runs"

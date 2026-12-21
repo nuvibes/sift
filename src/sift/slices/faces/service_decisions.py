@@ -6,6 +6,8 @@ from __future__ import annotations
 
 import asyncio
 import json
+import time
+from asyncio import sleep
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -14,6 +16,7 @@ from typing import Any
 from sift.kernel.access import Viewer
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, announce
+from sift.kernel.db_writer import PRESS_FIRST_PAGE, PRESS_HOLD_TARGET_MS, PagePacer
 from sift.kernel.ledger import Actor
 from sift.kernel.log import get_logger
 from sift.kernel.vocabulary import FACE_SAID_YES, RECEIPT_FACES, Subject
@@ -32,7 +35,8 @@ from sift.slices.faces.store_records import Scan
 
 log = get_logger(__name__)
 
-#: Faces agreed with per turn at the writer: one turn for them all would hold every other write.
+#: The most faces agreed with per turn at the writer; a turn's size is `PagePacer`'s. 200 a turn
+#: held it 410 ms on a library's shape.
 _AGREED_PER_WRITE = 200
 
 
@@ -423,20 +427,29 @@ class DecisionsMixin(PicturesMixin):
         ]
         landed = 0
         # A turn at the writer per batch, never per face, its files settled before the next.
-        for start in range(0, len(agreeing), _AGREED_PER_WRITE):
-            done = await self._confirm_together(
-                agreeing[start : start + _AGREED_PER_WRITE], taught=taught
-            )
+        pacer = PagePacer(PRESS_FIRST_PAGE, most=_AGREED_PER_WRITE, target_ms=PRESS_HOLD_TARGET_MS)
+        start = 0
+        while start < len(agreeing):
+            if start:
+                await sleep(pacer.pause)
+            page = agreeing[start : start + pacer.size]
+            start += len(page)
+            done = await self._confirm_together(page, taught=taught, pacer=pacer)
             await self._settle_all([track.asset_id for track in done])
             landed += len(done)
         return landed
 
     async def _confirm_together(
-        self, tracks: Sequence[StoredTrack], *, taught: Taught | None
+        self,
+        tracks: Sequence[StoredTrack],
+        *,
+        taught: Taught | None,
+        pacer: PagePacer | None = None,
     ) -> list[StoredTrack]:
         """`confirm` for a batch of proposed faces, read first and written in one turn.
 
         A face answered between the read and the write keeps that answer. The faces it landed.
+        `pacer` is told how long the turn held the writer.
         """
         chosen = await self._references_to_file(tracks)
         if taught is not None:
@@ -445,6 +458,7 @@ class DecisionsMixin(PicturesMixin):
                     taught.starters[person_id] = await self._store.starters_in_use(person_id)
         pictures: list[tuple[Path, bytes]] = []
         async with self._store.database.write() as connection:
+            began = time.monotonic()
             landed = await self._store.restate_on(
                 connection,
                 [
@@ -479,6 +493,8 @@ class DecisionsMixin(PicturesMixin):
                     taught.references.setdefault(track.id, []).extend(made)
             if done:
                 announce(EVERY_ADMIN, About.LIBRARY)
+        if pacer is not None:
+            pacer.held((time.monotonic() - began) * 1000)
         await self._store.write_pictures(pictures)
         return done
 

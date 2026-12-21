@@ -246,7 +246,7 @@ def test_the_job_reindexes_named_assets_a_chunk_at_a_time_and_tells_the_library(
     from sift.slices.search import jobs
 
     told: list[object] = []
-    monkeypatch.setattr(jobs, "IDS_PER_WRITE", 1)
+    monkeypatch.setattr(jobs, "IDS_PER_LOOK", 1)
     monkeypatch.setattr(jobs, "announce_now", lambda _audience, about: told.append(about))
     written: list[list[str]] = []
     from sift.kernel.access import index_assets as real
@@ -332,13 +332,12 @@ def test_a_chunk_of_files_is_replaced_by_one_statement_per_table_and_swept_once(
     chunk whatever its size, and the orphan sweep deletes nothing where nothing is orphaned."""
     from sift.slices.search import jobs
 
-    monkeypatch.setattr(jobs, "PAUSE_BETWEEN_WRITES", 0)
     one = _writes_to_the_index(client, [world.beach])
     two = _writes_to_the_index(client, [world.beach, world.walk])
     inserts = [name for name in two if name.startswith("insert:assets_fts#")]
     assert len(two) - len(one) == 1 and len(inserts) == 2, f"{one} against {two}"
 
-    monkeypatch.setattr(jobs, "IDS_PER_WRITE", 1)
+    monkeypatch.setattr(jobs, "IDS_PER_LOOK", 1)
     chunked = _writes_to_the_index(client, [world.beach, world.walk])
     sweeps = [name for name in chunked if name.startswith("delete:") and name not in two[:2]]
     # A second chunk adds its own delete, forget and map insert; the index inserts only move.
@@ -346,28 +345,28 @@ def test_a_chunk_of_files_is_replaced_by_one_statement_per_table_and_swept_once(
     assert not sweeps, f"the orphans were swept by a delete over the whole map: {chunked}"
 
 
-def test_the_job_pauses_after_each_chunk_so_a_waiting_write_goes_first(
+def test_a_set_is_written_a_small_page_first_and_pauses_so_a_waiting_write_goes_first(
     client: TestClient, world: World, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from sift.kernel.access import index_assets as real_index
-    from sift.slices.search import jobs
+    from sift.kernel.access import search_index
 
     order: list[str] = []
+    real_write = search_index._write_named
     real_sleep = asyncio.sleep
 
-    async def chunk(database: Database, **kwargs: object) -> int:
-        order.append("chunk")
-        return await real_index(database, **kwargs)  # type: ignore[arg-type]
+    async def page(connection: object, named: list[str]) -> int:
+        order.append(f"write {len(named)}")
+        return await real_write(connection, named)  # type: ignore[arg-type]
 
     async def pause(seconds: float) -> None:
-        order.append(f"pause {seconds}")
+        order.append("pause" if seconds > 0 else "no pause")
         await real_sleep(0)
 
-    monkeypatch.setattr(jobs, "IDS_PER_WRITE", 1)
-    monkeypatch.setattr(jobs, "index_assets", chunk)
-    monkeypatch.setattr(jobs, "sleep", pause)
+    monkeypatch.setattr(search_index, "NAMED_FIRST_PAGE", 1)
+    monkeypatch.setattr(search_index, "_write_named", page)
+    monkeypatch.setattr(search_index, "sleep", pause)
     asyncio.run(_run_job(db_path(client), {"asset_ids": [world.beach, world.walk]}, files=True))
 
-    wait = f"pause {jobs.PAUSE_BETWEEN_WRITES}"
-    assert order == ["chunk", wait, "chunk", wait], order
-    assert jobs.PAUSE_BETWEEN_WRITES > 0
+    writes = [at for at, one in enumerate(order) if one.startswith("write")]
+    assert [order[at] for at in writes] == ["write 1", "write 1"], order
+    assert "pause" in order[writes[0] : writes[1]], order
