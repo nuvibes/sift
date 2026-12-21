@@ -276,9 +276,9 @@ ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
-# A test's temporary folder is removed as the test ends: kept until the next run, a whole run's
-# folders add up to more than a hundred gigabytes.
-tmp_path_retention_policy = "none"
+# A passed test's temporary folder is removed as the test ends ("none" keeps every folder until
+# the next run starts): a whole run's folders add up to more than a hundred gigabytes.
+tmp_path_retention_policy = "failed"
 tmp_path_retention_count = 0
 # Slice tests live beside the code they cover (kernel/tests, slices/<name>/tests), so the whole
 # package is a test path, not just one directory.
