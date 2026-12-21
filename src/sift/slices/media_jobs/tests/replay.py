@@ -39,6 +39,7 @@ FAMILIES = {
     "face_scan": Family.IDENTIFY,
     "watermark_read": Family.IDENTIFY,
     "semantic_describe": Family.SEMANTIC,
+    "semantic_describe_beside": Family.SEMANTIC,
     "identify_file": Family.IDENTIFY,
 }
 WALKS = ("scan", "scan_count")

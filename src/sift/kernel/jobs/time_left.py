@@ -302,6 +302,128 @@ def each_item(
     return total
 
 
+#: How hard a kind's fitted price is pulled to its live one: a price twice the live one costs as
+#: much as this many whole minutes unexplained. On a recorded 11-hour pass of 10,600 videos and
+#: 203,000 pictures, the videos first, its words held the end in 67.7% of minutes at 0.3, 69.6%
+#: at 1, 71.1% at 10 and 71.2% at 30.
+FIT_PULL = 10.0
+#: The newest whole minutes of a run its kinds are fitted over: on the same pass 60 held 70.8% at
+#: a median width of 3.3, 180 held 71.1% at 3.1, 360 held 72.1% at 3.4.
+FIT_OVER = 180
+#: The fewest minutes a kind's share is fitted from: on a recorded 25-minute pass the shares moved
+#: by half from one minute to the next and its words held the end in 90% of polls against 94%;
+#: from 30 they held in 94%, from 15 in 90%.
+FIT_FEWEST = 30
+#: The newest whole minutes whose work the fit must still explain in sum where it is not told the
+#: span: the live pace's own.
+FIT_HELD = 10
+
+
+@dataclass(frozen=True, slots=True)
+class Fit:
+    """What a run's minutes say each key's item costs."""
+
+    #: The elapsed seconds one item takes, at the pace of the newest minutes.
+    elapsed: dict[Key, float]
+    #: The live price moved by the fit, each type's newest minutes still costing what they did.
+    prices: dict[Key, float]
+    #: The seconds with work due of the newest minutes.
+    busy: float
+
+
+def fitted_elapsed(
+    minutes: Sequence[tuple[Mapping[Key, float], float]],
+    prices: Mapping[Key, float],
+    held: int = FIT_HELD,
+    pull: float = FIT_PULL,
+) -> Fit | None:
+    """What a run's whole minutes, oldest first, say an item of each priced key costs; None with
+    no priced work in the newest `held` of them. Each minute's seconds are the sum over its items
+    of what one takes. Fitted by least squares pulled to the live prices at the pace of the newest
+    `held` minutes, each type's work over those kept: where every minute did the same mix, each
+    is its live price at that pace."""
+    # A minute with an item nothing prices cannot say what the priced ones cost.
+    kept = [
+        (counts, seconds)
+        for counts, seconds in minutes
+        if seconds > 0 and all(prices.get(key, 0) > 0 or n <= 0 for key, n in counts.items())
+    ]
+    keys = sorted({key for counts, _seconds in kept for key, n in counts.items() if n > 0})
+    rows = [([float(counts.get(key, 0.0)) for key in keys], seconds) for counts, seconds in kept]
+    recent = [sum(row[0][i] for row in rows[-held:]) for i in range(len(keys))]
+    work = sum(n * prices[key] for n, key in zip(recent, keys, strict=True))
+    busy = sum(seconds for _row, seconds in rows[-held:])
+    if not keys or work <= 0 or busy <= 0:
+        return None
+    # Worker seconds a second: the workers the newest minutes kept busy.
+    pace = work / busy
+    prior = [prices[key] / pace for key in keys]
+    groups = [key[0] for key in keys]
+    fixed: set[int] = set() if len(rows) >= FIT_FEWEST else set(range(len(keys)))
+    while True:
+        found = _fit(rows, prior, recent, groups, pull, fixed)
+        # A kind the minutes would price at nothing or less keeps its live price.
+        negative = {i for i, e in enumerate(found) if e <= 0 and i not in fixed}
+        if not negative:
+            break
+        fixed |= negative
+    # A kind not in these minutes is taken at the newest minutes' pace.
+    elapsed = {key: price / pace for key, price in prices.items()}
+    elapsed.update(zip(keys, found, strict=True))
+    moved = dict(prices)
+    moved.update({key: prices[key] * e / p for key, e, p in zip(keys, found, prior, strict=True)})
+    return Fit(elapsed, moved, busy)
+
+
+def _fit(
+    rows: Sequence[tuple[list[float], float]],
+    prior: Sequence[float],
+    recent: Sequence[float],
+    groups: Sequence[str],
+    pull: float,
+    fixed: set[int],
+) -> list[float]:
+    """The elapsed price of each key: least squares over `rows` pulled to `prior`, the sum over
+    the `recent` counts of each group's keys held at the prior's, the `fixed` keys at their prior."""
+    free = [i for i in range(len(prior)) if i not in fixed]
+    held = sorted({groups[i] for i in free if recent[i] > 0})
+    size = len(free) + len(held)
+    a = [[0.0] * (size + 1) for _ in range(size)]
+    for counts, seconds in rows:
+        residual = seconds - sum(n * p for n, p in zip(counts, prior, strict=True))
+        for r, i in enumerate(free):
+            if counts[i]:
+                for c, j in enumerate(free):
+                    a[r][c] += counts[i] * counts[j]
+                a[r][size] += counts[i] * residual
+    for r, i in enumerate(free):
+        a[r][r] += pull * 3600.0 / prior[i] ** 2
+        if groups[i] in held:
+            row = len(free) + held.index(groups[i])
+            a[r][row] = a[row][r] = recent[i]
+    solved = _solve(a)
+    found = list(prior)
+    if solved is not None:
+        for r, i in enumerate(free):
+            found[i] = prior[i] + solved[r]
+    return found
+
+
+def _solve(a: list[list[float]]) -> list[float] | None:
+    """The solution of the augmented square system `a`, by elimination; None where it is singular."""
+    size = len(a)
+    for col in range(size):
+        pivot = max(range(col, size), key=lambda r: abs(a[r][col]))
+        if abs(a[pivot][col]) < 1e-12:
+            return None
+        a[col], a[pivot] = a[pivot], a[col]
+        for r in range(size):
+            if r != col and a[r][col]:
+                ratio = a[r][col] / a[col][col]
+                a[r] = [x - ratio * y for x, y in zip(a[r], a[col], strict=True)]
+    return [a[r][size] / a[r][r] for r in range(size)]
+
+
 def measured(work_seconds: float, rate: float | None, workers: int) -> tuple[int, int]:
     """The window of this much work at the run's measured rate, else spread over the workers."""
     quick, slow = band(work_seconds / (rate or max(1, workers)))

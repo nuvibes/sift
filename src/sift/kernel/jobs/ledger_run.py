@@ -54,7 +54,8 @@ class Run:
     #: What names a run made for several tasks' products after the one that was pressed. Not kept
     #: on the row: it is read once, when the run's line is written. See `Ledger.run_name`.
     pressed_for: set[str] = field(default_factory=set)
-    #: Each minute's finished items by type and kind, and its seconds stepped back, for the pace.
+    #: Each minute's finished items by type and kind, and its seconds stepped back and with work
+    #: due, for the pace.
     minutes: deque[tuple[float, Counter[Key], list[float]]] = field(
         default_factory=lambda: deque(maxlen=MINUTES_KEPT)
     )

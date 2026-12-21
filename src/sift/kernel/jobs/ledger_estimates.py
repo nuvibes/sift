@@ -135,6 +135,51 @@ class Estimates:
         )
         return done / unpaused if done > 0 else None
 
+    def fitted(
+        self,
+        family: Family,
+        prices: Mapping[Key, float],
+        within: float = time_left.PACE_AT_LEAST,
+        job_type: str | None = None,
+    ) -> time_left.Fit | None:
+        """What an item of each key costs in the family's open run (of `job_type` alone where
+        given), fitted to its newest whole minutes at the pace of those covering `within`
+        (`time_left.fitted_elapsed`); None before any. A kind that keeps fewer workers busy takes
+        more of the pass's time than its worker seconds say."""
+        run = self._open.get(family)
+        if run is None:
+            return None
+        whole = int((time.monotonic() - run.began) // 60)
+        held = {one[0]: one for one in run.minutes}
+        minutes = []
+        for index in range(max(0, whole - time_left.FIT_OVER), whole):
+            one = held.get(index)
+            if one is None:
+                continue
+            counts: Mapping[Key, float] = one[1]
+            if job_type is not None:
+                counts = {key: n for key, n in counts.items() if key[0] == job_type}
+            # Its seconds with work due, as the pace counts them.
+            minutes.append((counts, one[2][1]))
+        return time_left.fitted_elapsed(minutes, prices, max(1, int(-(-within // 60))))
+
+    def type_seconds(
+        self, family: Family, left: Mapping[Key, float], prices: Mapping[Key, float], within: float
+    ) -> dict[str, float]:
+        """The seconds each type's items `left` take at what it finished over the newest whole
+        minutes covering `within`, each kind at its fitted share of the type's time; a type with
+        under `time_left.PACE_AT_LEAST` of them, or a kind with no price, is not timed."""
+        out: dict[str, float] = {}
+        for job_type in {key[0] for key, n in left.items() if n > 0}:
+            found = self.fitted(family, prices, within, job_type)
+            if found is None or found.busy < time_left.PACE_AT_LEAST:
+                continue
+            mine = {key: n for key, n in left.items() if key[0] == job_type}
+            took = time_left.work(mine, found.elapsed)
+            if took is not None:
+                out[job_type] = took
+        return out
+
     def done_by_type(
         self, family: Family, within: float, ending: float = 0.0
     ) -> tuple[dict[str, int], float] | None:
@@ -373,7 +418,13 @@ class Estimates:
     ) -> Estimate | None:
         """The open run's own finished items, at its measured rate, or None with too few timed."""
         prices = self.prices()
-        each = time_left.each_item(prices, job_types, shares)
+        # A pass of one type has each kind at its share of its time, as `pooled` prices it.
+        found = (
+            self.fitted(family, prices, time_left.PACE_AT_LEAST, job_types[0])
+            if len(job_types) == 1
+            else None
+        )
+        each = time_left.each_item(prices if found is None else found.prices, job_types, shares)
         if family not in self._open or each is None:
             return None
         rate = self.realized(family, prices, time_left.PACE_AT_LEAST)

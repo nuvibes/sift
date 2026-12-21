@@ -670,14 +670,22 @@ async def test_the_switch_over_is_timed_from_the_pace_and_the_workers() -> None:
             return 3
 
     class Ledger:
-        def __init__(self, rate: float | None) -> None:
+        def __init__(self, rate: float | None, moved: float | None = None) -> None:
             self.rate = rate
+            self.moved = moved
 
         def prices(self) -> dict[tuple[str, str], float]:
             return {(SEMANTIC_DESCRIBE_BESIDE, time_left.ANY_KIND): 6.0}
 
         def realized(self, *_: object) -> float | None:
             return self.rate
+
+        def fitted(self, *_: object) -> SimpleNamespace | None:
+            if self.moved is None:
+                return None
+            return SimpleNamespace(
+                prices={(SEMANTIC_DESCRIBE_BESIDE, time_left.ANY_KIND): self.moved}
+            )
 
     pool = SimpleNamespace(limits={SEMANTIC_DESCRIBE: 2})
     request = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(pool=pool)))
@@ -694,3 +702,5 @@ async def test_the_switch_over_is_timed_from_the_pace_and_the_workers() -> None:
     assert await timed(Ledger(None), request) == time_left.measured(60.0, None, 2)
     assert await timed(Ledger(None), alone) == time_left.measured(60.0, None, 1)
     assert await timed(Ledger(4.0), request) == time_left.measured(60.0, 4.0, 2)
+    # The kinds as this run's minutes priced them, not the live price alone.
+    assert await timed(Ledger(4.0, moved=15.0), request) == time_left.measured(150.0, 4.0, 2)

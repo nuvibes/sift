@@ -30,8 +30,11 @@ TYPES = {
     for family in ("scan", "generate", "fingerprint", "identify", "semantic")
 }
 HOUR = 3600.0
-#: A job: when it was claimed and ended, its type, its seconds, and whether it was done.
-Job = tuple[float, float, str, float, bool]
+#: A job: when it was claimed and ended, its type, its seconds, whether it was done, and the media
+#: kind of its file (a recording that names none: a picture).
+Job = tuple[float, float, str, float, bool, str]
+#: The pool's workers where a recording does not say.
+WORKERS = 23
 
 
 @dataclass(frozen=True, slots=True)
@@ -55,9 +58,12 @@ class Day:
     rows: dict[float, dict[str, Row]] = field(default_factory=dict)
     #: At each read, each type's files left and done, and its total.
     kinds: dict[float, dict[str, tuple[int, int, int]]] = field(default_factory=dict)
+    #: At each read, each type's files left by media kind, where the recording counted them.
+    media: dict[float, dict[str, dict[str, float]]] = field(default_factory=dict)
+    workers: int = WORKERS
 
     def ends(self, job_type: str) -> list[float]:
-        return [end for _at, end, one, _took, ok in self.jobs if one == job_type and ok]
+        return [end for _at, end, one, _took, ok, _kind in self.jobs if one == job_type and ok]
 
     def left(self, at: float, family: str) -> dict[str, int]:
         """Each of the family's types' files left, its count grown in proportion to the family's
@@ -87,7 +93,13 @@ def load(name: str) -> Day:
             elif part[0] == "job":
                 end += float(part[2])
                 took = int(part[3]) / 10
-                day.jobs.append((end - took, end, part[1], took, part[4] == "1"))
+                kind = part[5] if len(part) > 5 and part[5] else "image"
+                day.jobs.append((end - took, end, part[1], took, part[4] == "1", kind))
+            elif part[0] == "pool":
+                day.workers = int(part[1])
+            elif part[0] == "media":
+                mix = day.media.setdefault(float(part[1]), {}).setdefault(part[2], {})
+                mix[part[3]] = float(part[4])
             elif part[0] == "family":
                 at = float(part[1])
                 day.rows.setdefault(at, {})[part[2]] = Row(
@@ -192,10 +204,10 @@ async def play(day: Day, database: Database) -> list[Said]:
             elif what == "claim" and job is not None:
                 book.started(job[2])
             elif what == "end" and job is not None:
-                _claimed, _end, job_type, took, ok = job
+                _claimed, _end, job_type, took, ok, kind = job
                 units = 0 if job_type in WALKS else 1
                 book.finished(
-                    job_type, duration_ms=took * 1000, ok=ok, media_type="image", units=units
+                    job_type, duration_ms=took * 1000, ok=ok, media_type=kind, units=units
                 )
             elif what == "tick" and latest is not None:
                 rows = day.rows[latest]
@@ -227,11 +239,11 @@ async def _page(day: Day, at: float, book: ledger_module.Ledger) -> list[Said]:
         work,
         book,
         Switchboard(),
-        _Pool(23),  # type: ignore[arg-type]
+        _Pool(day.workers),  # type: ignore[arg-type]
         None,
         states,
         held={},
-        kinds={},
+        kinds=day.media.get(at, {}),
         unread=FilesToRead(uncounted=int(counting)),
         pool_bound=not any(row.paced for row in rows.values()),
     )
@@ -287,7 +299,7 @@ def scored(day: Day, said: list[Said], over: float | None) -> dict[str, dict[str
     point to (None: to the end of the day) fell inside the window (a floor: above its time), its
     width (slow end over quick end), and how far its quick end's finish moved an hour."""
     ends = {one: day.ends(one) for types in TYPES.values() for one in types}
-    last = max(end for _at, end, _type, _took, _ok in day.jobs)
+    last = max(end for _at, end, _type, _took, _ok, _kind in day.jobs)
     out: dict[str, dict[str, float | None]] = {}
     for family in TYPES:
         mine = [one for one in said if one.family == family and one.waiting > 0]

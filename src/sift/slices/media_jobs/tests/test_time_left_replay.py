@@ -23,8 +23,8 @@ WHOLE = {
         "import-with-hold.csv.gz",
         {
             "scan": (100, [100, 100, 100], 91, 0, 34, 57, 8),
-            "generate": (100, [100, 100, 100], 78, 0, 34, 92, 10),
-            "fingerprint": (98, [86, 100, 100], 79, 0, 27, 49, 11),
+            "generate": (100, [100, 100, 100], 78, 0, 38, 90, 11),
+            "fingerprint": (98, [86, 100, 100], 79, 0, 31, 52, 11),
         },
     ),
     # Recorded under the family hold, which no longer exists: the passes' first third waited for
@@ -33,15 +33,15 @@ WHOLE = {
         "import-stall-and-eco.csv.gz",
         {
             "scan": (100, [None, 100, 100], 62, 0, 28, 0, 29),
-            "generate": (94, [None, 87, 100], 63, 0, 34, 70, 11),
-            "fingerprint": (94, [None, 88, 100], 64, 0, 22, 68, 10),
+            "generate": (94, [None, 87, 100], 63, 0, 34, 67, 10),
+            "fingerprint": (94, [None, 88, 100], 64, 0, 27, 68, 10),
         },
     ),
     "import-stall-and-eco.csv.gz": (
         "import-without-hold.csv.gz",
         {
             "scan": (97, [88, 100, 100], 90, 0, 39, 49, 5),
-            "generate": (87, [100, 74, 100], 66, 1, 42, 5, 12),
+            "generate": (87, [100, 74, 100], 66, 1, 45, 5, 13),
             "fingerprint": (94, [100, 88, 100], 69, 0, 35, 70, 15),
         },
     ),
@@ -85,7 +85,8 @@ RANGED = {
     "import-with-hold.csv.gz": {
         "scan": (100, 5.0),
         "generate": (93, 5.0),
-        "fingerprint": (93, 4.0),
+        # Its kinds fitted from its own minutes: one step of the words wider at the median.
+        "fingerprint": (93, 5.0),
     },
     "import-stall-and-eco.csv.gz": {
         "scan": (95, 4.0),

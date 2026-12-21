@@ -127,8 +127,13 @@ async def _switch(
     lack = await service.switch_lack()
     left = await service.content.count_lacking_by_kind([lack], kept_only=True)
     prices = ledger.prices()
+    # A kind that keeps fewer workers busy takes more of the pass than its worker seconds say.
+    found = ledger.fitted(
+        Family.SEMANTIC, prices, time_left.PACE_AT_LEAST, SEMANTIC_DESCRIBE_BESIDE
+    )
     work = time_left.work(
-        {(SEMANTIC_DESCRIBE_BESIDE, kind): one.files for kind, one in left.items()}, prices
+        {(SEMANTIC_DESCRIBE_BESIDE, kind): one.files for kind, one in left.items()},
+        prices if found is None else found.prices,
     )
     if work is not None and state.waiting:
         pool = wiring.part_or_none(request, wiring.POOL)

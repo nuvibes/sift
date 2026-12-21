@@ -111,6 +111,26 @@ def _read_falling(files: float, now: float) -> float | None:
     return (first - files) / (now - began)
 
 
+def _fitted(
+    ledger: Ledger, family: Family, mine: Mapping[Key, float], prices: Mapping[Key, float]
+) -> tuple[float, bool]:
+    """The pass's worker seconds left, each kind at its share of its type's time as its own run's
+    minutes measured it over the span its pace is read over, and whether every kind had a price."""
+    worked, whole = time_left.priced_part(mine, prices)
+    pace = _pace(ledger, family, worked)
+    if not worked or not pace:
+        return worked, whole
+    # Types that make products of the same files rise and fall together: no minute can say which
+    # of them took its time, so only a pass of one type has its kinds fitted.
+    types = {job_type for (job_type, _kind), n in mine.items() if n > 0}
+    if len(types) != 1:
+        return worked, whole
+    found = ledger.fitted(family, prices, time_left.rate_over(worked / pace), types.pop())
+    if found is None:
+        return worked, whole
+    return time_left.priced_part(mine, found.prices)[0], whole
+
+
 def _at_its_cost(ledger: Ledger, family: Family, priced: Priced, tasks: float) -> float:
     """`priced`'s worker seconds left, never more than its `tasks` left at the worker seconds a
     task it finished over the same busy seconds: its pace and its tasks a second read over two
@@ -380,7 +400,7 @@ def _seconds(
     counting: bool,
     alone: Mapping[Family, float],
     items: Mapping[Family, float],
-    types_left: Mapping[str, float] | None = None,
+    types_left: Mapping[Key, float] | None = None,
     spare: bool = False,
     tasks: float | None = None,
     carried: float | None = None,
@@ -392,7 +412,7 @@ def _seconds(
     if family is Family.SCAN:
         work = time_left.work(job.read, job.prices)
         if spare and read_seconds is not None:
-            slowest, job_type = _slowest(ledger, family, types_left or {}, read_seconds)
+            slowest, job_type = _slowest(ledger, family, types_left or {}, job.prices, read_seconds)
             if job_type is not None and slowest > read_seconds:
                 swing = _swing(ledger, family, job_type)
                 return Priced(slowest, counting, job.read_pace, work, None, slowest, swing)
@@ -412,7 +432,7 @@ def _seconds(
     worked = _same_window(ledger, family, worked, pace, tasks, carried)
     seconds: float | None = worked / pace
     if spare:
-        slowest, job_type = _slowest(ledger, family, types_left or {}, worked / pace)
+        slowest, job_type = _slowest(ledger, family, types_left or {}, job.prices, worked / pace)
         if job_type is None or slowest <= worked / pace:
             return Priced(worked / pace, counting or not whole, pace, worked, None, read_seconds)
         swing = _swing(ledger, family, job_type)
@@ -491,16 +511,17 @@ SWING_MOST = 3.0**0.5
 
 
 def _slowest(
-    ledger: Ledger, family: Family, types_left: Mapping[str, float], seconds: float
+    ledger: Ledger,
+    family: Family,
+    left: Mapping[Key, float],
+    prices: Mapping[Key, float],
+    seconds: float,
 ) -> tuple[float, str | None]:
-    """The seconds the slowest of the pass's types takes at the files a second it finished over
-    the span its pace is read over, and that type; a type that finished none is not timed."""
-    found = ledger.done_by_type(family, time_left.rate_over(seconds))
-    if found is None or found[1] < time_left.PACE_AT_LEAST:
-        return 0.0, None
-    done, span = found
-    timed = [(left * span / done[one], one) for one, left in types_left.items() if done.get(one)]
-    return max(timed, default=(0.0, None))
+    """The seconds the slowest of the pass's types takes at what it finished over the span its
+    pace is read over, each of its kinds at its own share of that time, and that type; a type
+    that finished none is not timed."""
+    found = ledger.type_seconds(family, left, prices, time_left.rate_over(seconds))
+    return max(((took, one) for one, took in found.items()), default=(0.0, None))
 
 
 def _swing(ledger: Ledger, family: Family, job_type: str) -> float:
@@ -528,19 +549,16 @@ def _spare(rows: Mapping[Family, FamilyOfWork], workers: int) -> bool:
 
 def _types_left(
     own: Mapping[Key, float], row: FamilyOfWork, work: Mapping[str, KindOfWork]
-) -> dict[str, float]:
-    """The pass's files left by type, none while a carrier of its products is going: its files
-    are then the carrier's, priced by `_carried_prices`."""
+) -> dict[Key, float]:
+    """The pass's files left by type and kind, none while a carrier of its products is going: its
+    files are then the carrier's, priced by `_carried_prices`."""
     carriers = registered_product_carriers()
     if any(
         (kind := work.get(one)) is not None and kind.outstanding
         for one in carriers & set(row.types)
     ):
         return {}
-    out: dict[str, float] = {}
-    for (job_type, _kind), n in own.items():
-        out[job_type] = out.get(job_type, 0.0) + n
-    return out
+    return {key: n for key, n in own.items() if n > 0}
 
 
 def _shown(
@@ -686,7 +704,7 @@ async def priced_together(
     if read_seconds is None and settling is not None and not counting:
         read_seconds = sum(read.values()) / settling
     # A kind nothing has priced yet is left out: the rest is the least the pass takes.
-    priced = {family: time_left.priced_part(mine, prices) for family, mine in own.items()}
+    priced = {family: _fitted(ledger, family, mine, prices) for family, mine in own.items()}
     after = {**prices, **_carried_prices(ledger.prices(alone=True), rows, work, kinds)}
     by_itself = {family: time_left.priced_part(mine, after)[0] for family, mine in own.items()}
     spare = pool_bound and _spare(rows, workers)

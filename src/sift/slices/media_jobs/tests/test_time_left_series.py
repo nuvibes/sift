@@ -21,7 +21,7 @@ BAR = 89
 DAY = {
     "scan": (90.9, 1.70),
     "fingerprint": (94.7, 1.70),
-    "identify": (90.5, 2.06),
+    "identify": (91.2, 2.07),
     "semantic": (91.2, 1.70),
 }
 

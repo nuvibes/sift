@@ -444,14 +444,32 @@ def _counts(**hours: tuple[dict[str, int], float] | None) -> SimpleNamespace:
     return SimpleNamespace(done_by_type=done_by_type)
 
 
+def _timed(**seconds: float) -> SimpleNamespace:
+    """A ledger whose types' files left take these seconds (`Ledger.type_seconds`)."""
+    return SimpleNamespace(type_seconds=lambda _family, _left, _prices, _within: dict(seconds))
+
+
 def test_a_pass_with_workers_to_spare_ends_with_its_slowest_type_at_its_own_pace() -> None:
-    book = _counts(h0=({"face_scan": 10, "watermark_read": 100}, 600.0))
-    left = {"face_scan": 100.0, "watermark_read": 100.0, "sprite": 5.0}
-    # The faces at ten files in ten minutes take 6,000 s; a type that finished none is not timed.
-    assert pooled._slowest(book, Family.IDENTIFY, left, 60.0) == (6000.0, "face_scan")  # type: ignore[arg-type]
-    short = _counts(h0=({"face_scan": 10}, 300.0))
-    assert pooled._slowest(short, Family.IDENTIFY, left, 60.0) == (0.0, None)  # type: ignore[arg-type]
-    assert pooled._slowest(_counts(), Family.IDENTIFY, left, 60.0) == (0.0, None)  # type: ignore[arg-type]
+    left = {("face_scan", "image"): 100.0, ("watermark_read", "image"): 100.0}
+    book = _timed(face_scan=6000.0, watermark_read=600.0)
+    assert pooled._slowest(book, Family.IDENTIFY, left, {}, 60.0) == (6000.0, "face_scan")  # type: ignore[arg-type]
+    # A type that finished none, or too few minutes of it, is not timed.
+    assert pooled._slowest(_timed(), Family.IDENTIFY, left, {}, 60.0) == (0.0, None)  # type: ignore[arg-type]
+    assert pooled._slowest(_timed(), Family.IDENTIFY, {}, {}, 60.0) == (0.0, None)  # type: ignore[arg-type]
+
+
+def test_only_a_pass_of_one_type_has_its_kinds_fitted() -> None:
+    prices = {("a", "video"): 4.0, ("a", "image"): 1.0, ("b", "image"): 1.0}
+    moved = {**prices, ("a", "video"): 8.0}
+    book = SimpleNamespace(
+        rate=lambda _family, _what, _within=None: SimpleNamespace(per_second=2.0),
+        fitted=lambda _family, _prices, _within, _type: SimpleNamespace(prices=moved),
+    )
+    one = {("a", "video"): 10.0, ("a", "image"): 10.0}
+    assert pooled._fitted(book, Family.IDENTIFY, one, prices) == (90.0, True)  # type: ignore[arg-type]
+    # Two types make products of the same files: no minute says which took its time.
+    two = {**one, ("b", "image"): 10.0}
+    assert pooled._fitted(book, Family.IDENTIFY, two, prices) == (60.0, True)  # type: ignore[arg-type]
 
 
 def test_a_types_range_reaches_as_far_as_its_pace_moved_hour_to_hour() -> None:
