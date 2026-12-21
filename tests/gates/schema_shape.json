@@ -17,7 +17,7 @@
     "importing": 1,
     "user_state": 9,
     "music": 6,
-    "visibility": 35,
+    "visibility": 36,
     "player": 7,
     "theater": 8,
     "ledger": 8,
@@ -4486,7 +4486,7 @@
     "visibility_triggers_made": [
       {
         "id": 1,
-        "digest": "370677b336390a058fdedc1a923cc41813030f0a7f36b226a1f8bb48f46160a3"
+        "digest": "640a6deca5d1ba93322b2db392f625a33c7bcb84907f8dddf0123911683cbf89"
       }
     ],
     "stash_waiting_run": [

@@ -61,8 +61,13 @@ class Watching:
         self.sorts.append(kwargs["sort"])
         return type("Page", (), {"items": [], "total": 0})()
 
-    async def reaches(self, viewer: Any, asset_filter: Any, *, at_most: int) -> int:
+    async def reaches(
+        self, viewer: Any, asset_filter: Any, *, at_most: int, words: Any = None
+    ) -> int:
         return 0
+
+    async def word_matches(self, viewer: Any, asset_filter: Any) -> None:
+        return None
 
 
 class Found(NamedTuple):
@@ -330,7 +335,12 @@ class Selective:
         self.totals.append(len(kept))
         return type("Page", (), {"items": kept, "total": len(kept)})()
 
-    async def reaches(self, viewer: Any, asset_filter: Any, *, at_most: int) -> int:
+    async def word_matches(self, viewer: Any, asset_filter: Any) -> None:
+        return None
+
+    async def reaches(
+        self, viewer: Any, asset_filter: Any, *, at_most: int, words: Any = None
+    ) -> int:
         self.reached.append(at_most)
         kept = [name for name in _named(asset_filter.where) if name in self._allowed]
         return min(len(kept), at_most)

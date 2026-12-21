@@ -663,6 +663,19 @@ _MERGED_RANKINGS = (
 #: A ranked page's rows joined to their own scores, which the page carries.
 _PAGE_SCORES = "\n  JOIN paged pg ON pg.paged_id = a.id"
 
+#: The files a ranked page's walk kept, read once for the page's order and once for its total.
+_KEPT_FILES = (
+    ",\nkept_files(id, added_at, shown_bytes) AS MATERIALIZED (\nSELECT a.id, a.added_at,"
+    " CASE WHEN :reveal_named = 1 OR v.concealed = 0 THEN a.size_bytes END"
+)
+
+#: A ranked page's total, each row carrying it: the count of the same files its page was sorted from.
+KEPT_TOTAL = ("kept_count", "kept_bytes")
+_KEPT_TOTALS = (
+    ",\n       (SELECT COUNT(*) FROM kept_files) AS kept_count,"
+    "\n       (SELECT COALESCE(SUM(shown_bytes), 0) FROM kept_files) AS kept_bytes"
+)
+
 
 def _rescored(sort: str, scores: tuple[str, str], added: str, ident: str) -> str:
     """A ranked sort's order with its scores, its date and its id read from other columns."""
@@ -768,14 +781,16 @@ def assets_query(
 def _ranked_page(sort: str, kept: str, columns: str, again: str) -> str:
     """A page in a ranking's order (`_MERGED_ORDERS`): the files the walk keeps and the rankings'
     rows sorted together by id, each file's scores read off its own group, so no ranking is
-    searched once per file; the page's rows then read their scores off the page alone."""
+    searched once per file; the page's rows then read their scores off the page alone, and each
+    carries the count of the kept files (`KEPT_TOTAL`), so no second walk counts them."""
     merged, outer = _MERGED_ORDERS[sort]
     return (
-        _CTES + ",\npaged(paged_id, rl_score, sm_score) AS (\nSELECT merged.id,"
-        " MIN(merged.rl_score), MIN(merged.sm_score) FROM ("
-        + "\nSELECT a.id AS id, 1 AS kept, a.added_at AS added_at,"
-        " NULL AS rl_score, NULL AS sm_score"
+        _CTES
+        + _KEPT_FILES
         + kept
+        + "\n),\npaged(paged_id, rl_score, sm_score) AS (\nSELECT merged.id,"
+        " MIN(merged.rl_score), MIN(merged.sm_score) FROM ("
+        + "\nSELECT id, 1 AS kept, added_at, NULL AS rl_score, NULL AS sm_score FROM kept_files"
         + _MERGED_RANKINGS
         + "\n) merged\n GROUP BY merged.id HAVING MAX(merged.kept) = 1\n ORDER BY\n"
         + merged
@@ -783,6 +798,7 @@ def _ranked_page(sort: str, kept: str, columns: str, again: str) -> str:
         + ")"
         + _COLUMNS_AT
         + columns
+        + _KEPT_TOTALS
         + _FROM_AT
         + _JOINS.replace(_RANKED_JOINS, _PAGE_SCORES)
         + _WHERE_AT
@@ -831,6 +847,9 @@ def _counted_rows(where: str, drive: str | None, *, theirs: bool) -> str:
     if theirs:
         from_at, joins = _THEIR_FILES
     joins = joins.replace(_RANKED_JOINS, "")
+    # The viewer's own row adds no row to a count; joined only where the filter or a seek reads it.
+    if "mine." not in where:
+        joins = joins.replace(_MINE_JOIN, "")
     return from_at + joins + _WHERE_AT + _WHERE_OPEN + where + _CONDITIONS
 
 

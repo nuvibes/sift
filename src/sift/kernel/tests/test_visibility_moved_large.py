@@ -369,9 +369,19 @@ async def test_a_page_of_owed_files_reads_their_members_on_the_key(
     temp_db: Database, world: World
 ) -> None:
     """A move leaves the members of every file it owes: a page of a few of them never walks them all."""
-    body = next(ddl for name, _table, ddl in visibility.triggers() if name.endswith("_fold_page"))
+    await _members_read_on_the_key(temp_db, "_fold_page")
+
+
+async def test_a_write_folds_its_own_files_on_the_key_whatever_else_is_owed(
+    temp_db: Database, world: World
+) -> None:
+    """While a move's counts are owed, every other write folds beside the members of all it owes."""
+    await _members_read_on_the_key(temp_db, "_fold")
+
+
+async def _members_read_on_the_key(database: Database, fold: str) -> None:
+    body = next(ddl for name, _table, ddl in visibility.triggers() if name.endswith(fold))
     statements = body.split(" BEGIN\n", 1)[1].rsplit(";\nEND", 1)[0].split(";\n")
-    # The two a fold of one write drives from the members, few there, rather than its files.
     reading = [
         one
         for one in statements
@@ -381,5 +391,5 @@ async def test_a_page_of_owed_files_reads_their_members_on_the_key(
     for statement in reading:
         # A trigger's own statement, built from module constants: nothing from run time.
         # nosemgrep: sift-no-string-built-sql
-        plan = await temp_db.fetch_all("EXPLAIN QUERY PLAN " + statement)
+        plan = await database.fetch_all("EXPLAIN QUERY PLAN " + statement)
         assert not [row for row in plan if "SCAN visibility_members" in str(row["detail"])]

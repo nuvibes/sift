@@ -6,6 +6,7 @@ question where none does."""
 from __future__ import annotations
 
 import hashlib
+import json
 from collections import OrderedDict
 from collections.abc import Awaitable, Callable, Hashable, Mapping, Sequence
 from dataclasses import dataclass, replace
@@ -125,6 +126,46 @@ def _asks_words(node: Node) -> bool:
     return _is_word(node)
 
 
+def _words_alone(node: Node) -> bool:
+    terms = _terms(node)
+    return bool(terms) and all(map(_is_word, terms))
+
+
+def _beside_an_or(node: Node) -> tuple[Node, ...]:
+    """Each side of an OR, outside any NOT, that asks words and nothing else."""
+    if isinstance(node, AnyOf):
+        return tuple(
+            found
+            for part in node.parts
+            for found in ((part,) if _words_alone(part) else _beside_an_or(part))
+        )
+    if isinstance(node, AllOf):
+        return tuple(found for part in node.parts for found in _beside_an_or(part))
+    return ()
+
+
+def _swapped(node: Node, old: Node, new: Node) -> Node:
+    """A tree with every `old` in it replaced by `new`."""
+    if node == old:
+        return new
+    if isinstance(node, Not):
+        return Not(_swapped(node.part, old, new))
+    if isinstance(node, AllOf):
+        return AllOf(tuple(_swapped(part, old, new) for part in node.parts))
+    if isinstance(node, AnyOf):
+        return AnyOf(tuple(_swapped(part, old, new) for part in node.parts))
+    return node
+
+
+def _word_side(where: Node) -> Node | None:
+    """The one side of an OR asking every word the tree asks (a search by meaning's, the model's
+    files OR the words'); None where words are asked anywhere else."""
+    sides = _beside_an_or(where)
+    if len(sides) != 1 or _asks_words(_swapped(where, sides[0], AllOf())):
+        return None
+    return sides[0]
+
+
 #: What a condition on the viewer's own marks reads: only files they marked can pass it.
 _THEIR_MARKS = " FROM asset_user_state s WHERE s.user_id = :viewer"
 
@@ -234,15 +275,23 @@ def things_of(asset_filter: AssetFilter) -> tuple[Node, ...]:
 
 
 def words_of(asset_filter: AssetFilter) -> tuple[str, tuple[str, ...]] | None:
-    """Words every file must hold, and their leaves; None for none, or any under an OR or NOT."""
+    """Words every file must hold, or every file of one side of an OR (`_word_side`), and their
+    leaves; None for none, or any asked in more than one place or under a NOT."""
     parts = _conjuncts(asset_filter)
     leaves = tuple(
         sorted({part.key for part in parts if isinstance(part, Where) and _is_word(part)})
     )
     rest = [part for part in parts if not _is_word(part)]
-    if not leaves or asset_filter.text is None or any(_asks_words(part) for part in rest):
+    if asset_filter.text is None:
         return None
-    return asset_filter.text, leaves
+    if leaves:
+        return None if any(_asks_words(part) for part in rest) else (asset_filter.text, leaves)
+    side = _word_side(asset_filter.where)
+    if side is None:
+        return None
+    return asset_filter.text, tuple(
+        sorted({part.key for part in _terms(side) if isinstance(part, Where)})
+    )
 
 
 def _narrowed(
@@ -268,7 +317,13 @@ def _narrowed(
         else None
     )
     used = asset_filter
-    if listed is not None and words is not None:
+    side = None if listed is None or any(map(_is_word, parts)) else _word_side(used.where)
+    if side is not None and listed is not None:
+        # The list in the words' own place: it holds the conditions beside them too, which stay.
+        files = Where("assets", tuple(json.loads(listed)))
+        used = replace(asset_filter, where=_swapped(asset_filter.where, side, files))
+        listed = None
+    elif listed is not None and words is not None:
         stood_for = set(words.things)
         rest = tuple(
             part

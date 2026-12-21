@@ -277,14 +277,13 @@ CREATE_READ = (
 )
 CLEAR_READ = "DELETE FROM visibility_read"
 # Driven from the few files read (the unary + keeps it off the key), not from every file folded.
+# Driven from the files, on the key, here and where the members are let go: a large move leaves
+# the members of every file it owes, and no other write may walk them.
 _LIST_READ = (
     "INSERT INTO visibility_read (asset_id) SELECT DISTINCT asset_id FROM visibility_members"
-    " WHERE side = 0 AND +asset_id IN (<<ASSETS>>)"
+    " WHERE side = 0 AND asset_id IN (<<ASSETS>>)"
 )
 _READ_LISTED = "SELECT asset_id FROM visibility_read"
-# The same, and the members let go, for a page of owed files: few files by its size against the
-# members of every file a move left owed, so both are driven from the files, on the key.
-_LIST_READ_PAGED = _LIST_READ.replace("+asset_id", "asset_id")
 _COUNTS_MOVED_ONLY = "SUM(d.dn) != 0 OR SUM(d.dc) != 0"
 _BYTES_MOVED = _COUNTS_MOVED_ONLY + " OR SUM(d.dn * d.size) != 0 OR SUM(d.dc * d.size) != 0"
 _SUMS_MOVED = _BYTES_MOVED + " OR SUM(d.dn * d.time) != 0 OR SUM(d.dc * d.time) != 0"
@@ -370,8 +369,7 @@ ANY_OWED = "SELECT 1 FROM visibility_owed WHERE owed = 1 LIMIT 1"
 
 _PAID = "DELETE FROM visibility_owed WHERE asset_id IN (<<ASSETS>>)"
 # Driven from the members, which a fold of answers alone has none of (the + keeps it off the key).
-_MEMBERS_PAID = "DELETE FROM visibility_members WHERE +asset_id IN (<<ASSETS>>)"
-_MEMBERS_PAID_PAGED = _MEMBERS_PAID.replace("+asset_id", "asset_id")
+_MEMBERS_PAID = "DELETE FROM visibility_members WHERE asset_id IN (<<ASSETS>>)"
 CLEAR_OWED = "DELETE FROM visibility_owed"
 CLEAR_MEMBERS = "DELETE FROM visibility_members"
 
@@ -573,7 +571,7 @@ def fold(
         # thing are read by a step of their own (`FOLD_BEFORE`), over the files this write touched.
         *(
             [
-                _LIST_READ_PAGED if paged else _LIST_READ,
+                _LIST_READ,
                 RUN.replace("<<STEP>>", FOLD_BEFORE),
                 _read_members(head, 1, _READ_LISTED, own),
                 CLEAR_READ,
@@ -588,7 +586,7 @@ def fold(
         # The rest, where only an answer moved: their members are what the counts hold, since a
         # change to a member is read before it lands, so each moves by the answer's difference.
         RUN.replace("<<STEP>>", FOLD_ANSWERS),
-        _MEMBERS_PAID_PAGED if paged else _MEMBERS_PAID,
+        _MEMBERS_PAID,
         _PAID,
     ]
     return [one.replace(ASSETS, assets) for one in made]

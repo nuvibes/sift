@@ -32,6 +32,7 @@ from sift.kernel.access.repository.assets import (
     DEFAULT_SORT,
     DRIVE_LIBRARY,
     DRIVE_VERDICT,
+    KEPT_TOTAL,
     KEYED_FIRST,
     ORDER_DRIVES,
     SEEKABLE_SORTS,
@@ -134,6 +135,16 @@ def _bytes_of(rows: Sequence[Row], named: int) -> int:
     return sum(
         int(row["size_bytes"] or 0) for row in rows if named == 1 or not int(row["concealed"])
     )
+
+
+def _carried(rows: Sequence[Row], page: _Page) -> tuple[int, int] | None:
+    """The total a ranked page's rows carry (`KEPT_TOTAL`), where its walk kept the whole wall:
+    none where pins were read apart from it."""
+    if not rows or page.pinned or page.asked.pinned_first:
+        return None
+    if KEPT_TOTAL[0] not in rows[0].keys():  # noqa: SIM118 (a row is not a dict)
+        return None
+    return int(rows[0][KEPT_TOTAL[0]]), int(rows[0][KEPT_TOTAL[1]])
 
 
 def _drive_of(
@@ -390,8 +401,11 @@ class FileReads(FileFacets, FilePositions):
         rows = await self._past_pins(page, counted, limit - len(pins_here))
         shown = (*pins_here, *rows)
         items = [_asset_view(row, viewer) for row in shown]
+        carried = None if counted is not None else _carried(rows, page)
         if counted is not None:
             total, total_bytes = counted
+        elif carried is not None and count_total:
+            total, total_bytes = carried
         elif count_total and (offset > 0 or after is not None or len(shown) == limit):
             total, total_bytes = await self._totalled(page)
         else:
@@ -400,10 +414,20 @@ class FileReads(FileFacets, FilePositions):
         width = shuffle_bits(page.asked.library) if page.asked.sort == "random" else None
         return AssetPage(items=items, total=total, total_bytes=total_bytes, shuffle_width=width)
 
-    async def reaches(self, viewer: Viewer, asset_filter: AssetFilter, *, at_most: int) -> int:
-        """How many files `asset_filter` keeps for this viewer, counted no further than `at_most`."""
+    async def reaches(
+        self,
+        viewer: Viewer,
+        asset_filter: AssetFilter,
+        *,
+        at_most: int,
+        words: WordMatches | None = None,
+    ) -> int:
+        """How many files `asset_filter` keeps for this viewer, counted no further than `at_most`;
+        `words`, from `word_matches`."""
         asked = _Asked(DEFAULT_SORT, None, None, None, False, False, None)
-        page = await self._page_of(viewer, asked, asset_filter, None, limit=1, offset=0, after=None)
+        page = await self._page_of(
+            viewer, asked, asset_filter, words, limit=1, offset=0, after=None
+        )
         if page is None:
             return 0
         theirs = not viewer.is_admin and _asks_rows(page.asset_filter.where)

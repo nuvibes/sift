@@ -250,7 +250,7 @@
 
 {#snippet tray()}
 	<!--
-	The player's drawer, then the cell's own: always fourteen, a control that does not apply dimmed
+	The player's drawer, then the cell's own: always thirteen, a control that does not apply dimmed
 	with its reason.
 	-->
 	<ClipButton

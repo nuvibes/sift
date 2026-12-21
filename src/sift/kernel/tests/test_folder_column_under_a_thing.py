@@ -6,7 +6,6 @@ and a guest's read does not follow files they may not see."""
 
 from __future__ import annotations
 
-import sqlite3  # nosemgrep: sift-no-database-driver-outside-kernel
 from typing import Any, cast
 
 import pytest
@@ -34,6 +33,7 @@ from sift.kernel.ids import new_id
 from sift.kernel.sorting import sort_key
 from sift.kernel.tests.test_folder_column_counts_the_subtree import _file, _library
 from sift.testing.fixtures import Actors
+from sift.testing.steps import Counted
 
 pytestmark = pytest.mark.integration
 
@@ -69,30 +69,6 @@ async def _walls(access: Repository, viewer: Viewer, base: tuple[Where, ...]) ->
         if total:
             walls[name] = total
     return walls
-
-
-class _Read:
-    """A plain connection that counts the statement steps every read takes and keeps its text."""
-
-    def __init__(self, path: Any) -> None:
-        self.connection = sqlite3.connect(path)
-        self.connection.row_factory = sqlite3.Row
-        self.steps = 0
-        self.sent: list[str] = []
-        self.connection.set_progress_handler(self._step, 1)
-
-    def _step(self) -> int:
-        self.steps += 1
-        return 0
-
-    async def fetch_all(self, statement: Any, params: Any = ()) -> list[Any]:
-        text = getattr(statement, "sql", statement)
-        self.sent.append(text)
-        return self.connection.execute(text, params).fetchall()
-
-    async def fetch_one(self, statement: Any, params: Any = ()) -> Any:
-        rows = await self.fetch_all(statement, params)
-        return rows[0] if rows else None
 
 
 async def _things(db: Database, actors: Actors) -> dict[str, str]:
@@ -157,11 +133,11 @@ def _kept(thing: str, viewer: Viewer) -> str:
 
 
 async def _read(db: Database, viewer: Viewer, term: Where) -> tuple[int, list[str], object]:
-    read = _Read(db.path)
+    read = Counted(db.path)
     try:
         reads = FileReads(cast(Any, read), cast(Any, None))
         column = await reads.facet_counts(viewer, "in", asset_filter=_filter(term))
-        return read.steps, read.sent, sorted((one.value, one.count) for one in column)
+        return read.steps, read.texts, sorted((one.value, one.count) for one in column)
     finally:
         read.connection.close()
 

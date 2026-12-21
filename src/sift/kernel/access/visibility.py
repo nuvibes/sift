@@ -123,7 +123,7 @@ log = get_logger(__name__)
 
 
 COMPONENT = "visibility"
-VERSION = 35
+VERSION = 36
 
 
 def register_counted(new: Counted, *, component: str) -> None:
@@ -571,7 +571,16 @@ def _steps() -> tuple[tuple[int, int, _Step], ...]:
         (32, 33, _alone(list_read_files_once)),
         (1, 34, _alone(count_the_columns)),
         (34, 35, _alone(owe_large_moves)),
+        (35, 36, _alone(fold_on_the_key)),
     )
+
+
+async def fold_on_the_key(connection: Connection) -> None:
+    """The version 36 step, safe to run again: the triggers rewritten so every fold reads its
+    files' members on the key. The rules are the same, so nothing stored is read or moved."""
+    await _drop_triggers(connection)
+    await _create_triggers(connection)
+    log.info("visibility.fold_on_the_key")
 
 
 async def owe_large_moves(connection: Connection) -> None:

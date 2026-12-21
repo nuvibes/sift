@@ -6,6 +6,7 @@ from __future__ import annotations
 import time
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
+from typing import TYPE_CHECKING
 
 from sift.kernel.access import (
     MATCHES_NOTHING,
@@ -53,6 +54,9 @@ from sift.slices.search.filter_fields import (
     Term,
 )
 from sift.slices.search.filter_parse import over_budget, parse
+
+if TYPE_CHECKING:
+    from sift.kernel.access.repository.read_files import WordMatches
 
 
 @dataclass(frozen=True, slots=True)
@@ -133,6 +137,8 @@ class FilterCompiler:
         """Ask for a ranking, looking further down it until the page is full. None when the
         index declined to answer at all."""
         asked = CANDIDATES
+        # Every step asks the same words of the same files: matched once, on the first.
+        words: list[WordMatches | None] = []
         while True:
             answer = await ask(asked)
             if answer is None:
@@ -143,7 +149,11 @@ class FilterCompiler:
             if offered < asked:
                 return Narrowed(narrowed)
             # Counted only as far as the two conditions below can tell apart.
-            reached = await self._access.reaches(viewer, narrowed, at_most=max(need, offered))
+            if not words:
+                words.append(await self._access.word_matches(viewer, narrowed))
+            reached = await self._access.reaches(
+                viewer, narrowed, at_most=max(need, offered), words=words[0]
+            )
             # Far enough. TWO conditions, and the second is the one easily left out: the page is
             # full AND the filtering left most of the candidates standing. A full page off a pool
             # that has been more than halved is a page of whatever survived, not of the closest
