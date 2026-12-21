@@ -26,9 +26,7 @@
 	import KeptBackupList from './KeptBackupList.svelte';
 	import { filesSaid } from '$lib/entity/entity-counts';
 	import { size as sizeSaid } from '$lib/library/facts';
-	import LastRun from '$lib/jobs/LastRun.svelte';
 	import { taskList } from '$lib/jobs/tasks.svelte';
-	import { runWords } from '$lib/jobs/last-run';
 	import { bridge } from '$lib/bridge';
 	import { explainAbsentRows, hiddenByTaskWhen } from '$lib/settings-ui/settings-anchor.svelte';
 	import { toasts } from '$lib/shell/toasts.svelte';
@@ -36,7 +34,6 @@
 
 	/* The backup task, as its row on Tasks says its last run, so a reload still says it. */
 	const BACKUP_TASK = 'backup';
-	const LAST_BACKUP = runWords('The last backup');
 
 	const view = backup;
 	/* The backup task's settings that mean something under its When now: How often, Time of day. */
@@ -259,8 +256,7 @@
 	{:else}
 		<!-- When it runs first, then what is about the file: how many to keep and where. The When
 		     and its two rows are the task's own, changed here and nowhere else: its row on Tasks
-		     runs it and links here. -->
-		<p class="hint"><LastRun task={BACKUP_TASK} words={LAST_BACKUP} /></p>
+		     runs it and links here. The When's row says when the last one finished, once. -->
 		<SettingGroup>
 			<TaskWhen task={BACKUP_TASK} label={COPY.when} help="" press={false} />
 			{#each scheduleKeys as key (key)}

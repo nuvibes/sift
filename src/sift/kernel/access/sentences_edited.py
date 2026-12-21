@@ -311,11 +311,29 @@ def _ran_line(by: str, run: Line, payload: Mapping[str, object]) -> Line:
     if failed := _count_in(payload, "jobs_failed"):
         extent.append(f"{many(failed)} failed")
     listed_now = f": {', '.join(extent)}" if extent else ""
-    if payload.get("stopped") is True:
+    outcome = payload.get("outcome")
+    if payload.get("stopped") is True or outcome == "canceled":
         took = f" for {_took(seconds)}" if seconds is not None else ""
         return said(by, " ran ", run, took, " and it ended early", listed_now)
+    if outcome == "failed":
+        # Why is the task's own row's to say: an error's text is not a line of history.
+        took = f" for {_took(seconds)}" if seconds is not None else ""
+        return said(by, " ran ", run, took, " and it failed")
     took = f" in {_took(seconds)}" if seconds is not None else ""
+    did = _run_said(payload)
+    if did is not None and not extent:
+        return said(by, " ran ", run, took, ": ", did)
     return said(by, " ran ", run, took, listed_now)
+
+
+def _run_said(payload: Mapping[str, object]) -> str | None:
+    """What a task's one finished run said it did (`JobQueue.record_runs_of`), a sentence of its
+    own: "Deleted 50 copies nobody had played for 7 days." A report in fields is not one."""
+    note = payload.get("said")
+    done = payload.get("outcome") == "done"
+    if done and isinstance(note, str) and note.strip() and not note.startswith("{"):
+        return note.strip()
+    return None
 
 
 def _dry_run_said(payload: Mapping[str, object]) -> str | None:

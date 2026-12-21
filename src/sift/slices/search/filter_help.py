@@ -171,7 +171,7 @@ FILTERS: tuple[FilterHelp, ...] = (
     FilterHelp(
         Field.VIEWED,
         "View status",
-        "Finished, part-way through, started, or never opened",
+        "Not viewed, in progress or done",
         "viewed:started",
     ),
     FilterHelp(

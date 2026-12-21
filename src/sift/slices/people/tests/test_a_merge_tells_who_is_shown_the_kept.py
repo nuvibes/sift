@@ -39,7 +39,7 @@ async def test_a_guest_shown_only_the_person_kept_is_told_of_a_merge_into_her(
     going = await attribute_to_person(
         temp_db,
         asset_id=await _kept_file(temp_db, world.root),
-        name="Odile Varn",
+        name="Ada Byron",
         create_if_unknown=True,
         made=by_user(actors.admin.id),
     )

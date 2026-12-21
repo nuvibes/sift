@@ -440,7 +440,10 @@ it('says when the last automatic backup ran, from the task on record', async () 
 	};
 	await draw();
 
-	expect(host.textContent?.replace(/\s+/g, ' ')).toContain('The last backup ran 3 hours ago.');
+	const said = host.textContent?.replace(/\s+/g, ' ') ?? '';
+	expect(said).toContain('Last finished 3 hours ago');
+	// Once: the task's own line, and no second sentence of the pane's saying it again.
+	expect(said).not.toContain('The last backup ran');
 });
 
 it('says nothing under the rows that only repeats them', async () => {

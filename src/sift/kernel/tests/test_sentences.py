@@ -837,6 +837,40 @@ REWRITTEN: tuple[tuple[str, say.Line, str], ...] = (
         "You did a dry run in 3 s: Look up new files on stash-boxes would ask StashDB about 40 files.",
     ),
     (
+        "a task's finished run says what it did, in its own sentence",
+        _feed(
+            "ran",
+            by="Sift",
+            subjects=[("run", say.Piece("Delete copies nobody plays"))],
+            payload={
+                "task": "unplayed-copies",
+                "outcome": "done",
+                "seconds": 0,
+                "said": "Deleted 50 copies nobody had played for 7 days.",
+            },
+        ),
+        "Sift ran Delete copies nobody plays in 0 s: Deleted 50 copies nobody had played for 7 days.",
+    ),
+    (
+        "a task's run that failed says so, and never reads as one that finished",
+        _feed(
+            "ran",
+            by="Sift",
+            subjects=[("run", say.Piece("Automatic backup"))],
+            payload={"task": "backup", "outcome": "failed", "seconds": 5, "said": "disk I/O error"},
+        ),
+        "Sift ran Automatic backup for 5 s and it failed",
+    ),
+    (
+        "a task's run somebody canceled ended early",
+        _feed(
+            "ran",
+            subjects=[("run", say.Piece("Automatic backup"))],
+            payload={"task": "backup", "outcome": "canceled", "seconds": 5, "said": None},
+        ),
+        "You ran Automatic backup for 5 s and it ended early",
+    ),
+    (
         "a run whose note is only a sentence",
         _feed(
             "ran",
