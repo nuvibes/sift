@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from sift.kernel.access import Viewer
+from sift.kernel.access.sentences import counted_faces
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, announce
 from sift.kernel.db_writer import PRESS_FIRST_PAGE, PRESS_HOLD_TARGET_MS, PagePacer
@@ -307,7 +308,7 @@ class DecisionsMixin(PicturesMixin):
             answered = await self._faces_answered(track_ids, person_id, FACE_SAID_YES)
             learned = await self._taught_payload(person_id, taught, track_ids)
             one = len(run) == 1
-            counted = "1 face" if one else f"{len(run)} faces"
+            counted = counted_faces(len(run))
             if act == NAMED_GROUPS:
                 title = f"You named {counted} as {found.name}"
                 back = "takes the name off " + ("it" if one else "them")
@@ -605,7 +606,7 @@ class DecisionsMixin(PicturesMixin):
             return ""
         tracks = await self._store.pile_tracks(pile_id)
         faces = len(tracks)
-        many = "1 face" if faces == 1 else f"{faces} faces"
+        many = counted_faces(faces)
         subjects: list[Subject] = [Subject(kind="pile", id=pile_id)]
         subjects += [Subject(kind="asset", id=one.asset_id) for one in tracks]
         # "Discarded", the word on the button and the tab.

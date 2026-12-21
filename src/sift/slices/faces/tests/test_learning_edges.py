@@ -157,3 +157,90 @@ async def test_one_file_teaches_one_face_of_her_the_surest(
 
     assert await _learn(service, person) == 1
     assert await _learned(temp_db, person) == [recognize.pack(more)]
+
+
+async def test_what_sift_learns_is_filed_a_page_a_turn_sized_by_the_turn_before(
+    service: FaceService,
+    person: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Five faces to learn go to the writer in the pacer's pages, with its pause before each."""
+    from types import SimpleNamespace
+
+    from sift.kernel import db_writer
+    from sift.slices.faces import service_learning
+
+    made: list[SimpleNamespace] = []
+    slept: list[float] = []
+    pages: list[int] = []
+
+    def pacer(first: int, *, most: int) -> SimpleNamespace:
+        made.append(SimpleNamespace(size=2, pause=0.5, first=first, most=most))
+        return made[-1]
+
+    async def sleep(seconds: float) -> None:
+        slept.append(seconds)
+
+    face = SimpleNamespace(
+        quality=1.0, turned=lambda _line: False, crop_path="x", pixels=64, vector=person_vector(0)
+    )
+    store = service._store
+
+    async def to_learn(_person: str, **_: object) -> list[tuple[str, str, float]]:
+        return [(f"track-{n}", f"file-{n}", 0.95) for n in range(5)]
+
+    async def faces_of_many(tracks: list[str]) -> dict[str, list[SimpleNamespace]]:
+        return {track: [face] for track in tracks}
+
+    async def picture_bytes(_path: str) -> bytes:
+        return b"picture"
+
+    async def add(_person: str, rows: list[tuple[str, ...]], **more: object) -> dict[str, str]:
+        assert more["pacer"] is made[0]
+        pages.append(len(rows))
+        return {row[0]: f"reference of {row[0]}" for row in rows}
+
+    async def nothing(*_: object, **__: object) -> None:
+        return None
+
+    monkeypatch.setattr(service_learning, "PagePacer", pacer)
+    monkeypatch.setattr(service_learning, "sleep", sleep)
+    monkeypatch.setattr(store, "recognitions_to_learn", to_learn)
+    monkeypatch.setattr(store, "faces_of_many", faces_of_many)
+    monkeypatch.setattr(store, "picture_bytes", picture_bytes)
+    monkeypatch.setattr(store, "add_recognized_references", add)
+    monkeypatch.setattr(service, "settle_picks", nothing)
+    monkeypatch.setattr(service, "_record_learned", nothing)
+
+    learned = await service.learn_from_recognitions(
+        {person: WELL_KNOWN}, await service.configuration()
+    )
+
+    assert learned == 5
+    assert pages == [2, 2, 1]
+    assert slept == [0.5, 0.5, 0.5]
+    assert (made[0].first, made[0].most) == (
+        db_writer.PRESS_FIRST_PAGE,
+        service_learning._LEARNED_PER_WRITE,
+    )
+
+
+async def test_filing_what_sift_learned_tells_the_pacer_how_long_the_turn_held_the_writer(
+    store: Store,
+    person: str,
+) -> None:
+    told: list[float] = []
+
+    class Pacer:
+        def held(self, held_ms: float) -> None:
+            told.append(held_ms)
+
+    made = await store.add_recognized_references(
+        person,
+        [("no-such-track", "no-such-file", person_vector(0), 1.0, b"picture", 64)],
+        recognizer="test-recognizer",
+        pacer=Pacer(),  # type: ignore[arg-type]
+    )
+
+    assert made == {}
+    assert len(told) == 1 and told[0] > 0

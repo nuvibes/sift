@@ -5,12 +5,14 @@ names are written down with, which the learning's receipt shares so one Undo tak
 from __future__ import annotations
 
 import json
+from asyncio import sleep
 from collections.abc import Collection, Mapping, Sequence
 
 from sift.kernel.access import Viewer
 from sift.kernel.access.sentences import FACES_MATCHED, faces_of_person
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, announce
+from sift.kernel.db_writer import PRESS_FIRST_PAGE, PagePacer
 from sift.kernel.ledger import Object as LedgerObject
 from sift.kernel.log import get_logger
 from sift.kernel.vocabulary import VIA_FACES, Subject
@@ -22,6 +24,10 @@ from sift.slices.faces.service_base import Configured
 from sift.slices.faces.service_grouping import GroupingMixin
 
 log = get_logger(__name__)
+
+#: The most references filed per turn at the writer; a turn's size is `PagePacer`'s. A person's
+#: 800 in one turn held it 355 ms on a library's shape.
+_LEARNED_PER_WRITE = 200
 
 #: Sift's own picks of somebody taken out of her references past the cap (`settle_picks`). Final:
 #: the faces keep their name, and the next learning run files picks again within the cap.
@@ -110,6 +116,7 @@ class LearningMixin(GroupingMixin):
         await self.settle_picks()
         learned = 0
         line = configured.bar.min_frontality
+        pacer = PagePacer(PRESS_FIRST_PAGE, most=_LEARNED_PER_WRITE)
         for person_id, faces in sorted(confirmed.items()):
             if faces < tuning.LEARNING_REFERENCES:
                 continue
@@ -130,9 +137,15 @@ class LearningMixin(GroupingMixin):
                     pixels = face.box.long_side if face.pixels is None else face.pixels
                     rows.append((track_id, asset_id, face.vector, face.quality, crop, pixels))
                     break
-            made = await self._store.add_recognized_references(
-                person_id, rows, recognizer=configured.recognizer
-            )
+            made: dict[str, str] = {}
+            at = 0
+            while at < len(rows):
+                await sleep(pacer.pause)
+                page = rows[at : at + pacer.size]
+                at += len(page)
+                made |= await self._store.add_recognized_references(
+                    person_id, page, recognizer=configured.recognizer, pacer=pacer
+                )
             if not made:
                 continue
             filed = [one for one in candidates if one[0] in made]

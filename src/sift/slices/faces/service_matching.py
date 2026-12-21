@@ -13,7 +13,12 @@ from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from functools import partial
 
-from sift.kernel.access.sentences import FACES_MATCHED, faces_of_person, matched_sentence
+from sift.kernel.access.sentences import (
+    FACES_MATCHED,
+    counted_faces,
+    faces_of_person,
+    matched_sentence,
+)
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, announce_now
 from sift.kernel.ledger import Object as LedgerObject
@@ -252,7 +257,7 @@ def _matched_words(
     """
     one = len(pairs) == 1
     if during_a_scan:
-        many = "1 face" if one else f"{len(pairs)} faces"
+        many = counted_faces(len(pairs))
         return many, matched_sentence(name, [sure for _track, _asset, sure in pairs]), None
     many = "1 more face" if one else f"{len(pairs)} more faces"
     title = f"Sift recognized {many} as {name}{_how_sure(pairs)}"
@@ -270,7 +275,7 @@ def _from_groups_words(
 ) -> tuple[str, str, dict[str, str] | None]:
     """The count, title and link of the receipt for a group's questions a re-match named: one
     line per person per run, linked to the faces as a re-match's own receipt is."""
-    many = "1 face" if len(pairs) == 1 else f"{len(pairs):,} faces"
+    many = counted_faces(len(pairs))
     title = f"Sift named {many} as {name} from the groups that looked like them"
     link = {
         "kind": "faces",
@@ -630,7 +635,7 @@ class MatchingMixin(TakingBackMixin):
             if name is None:  # pragma: no cover (the person was read a moment ago to match on)
                 continue
             one = len(faces) == 1
-            many = "1 face" if one else f"{len(faces)} faces"
+            many = counted_faces(len(faces))
             subjects: list[Subject] = [Subject(kind="person", id=person_id)]
             subjects += [
                 Subject(kind="asset", id=asset_id)

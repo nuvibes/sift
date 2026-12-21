@@ -4,12 +4,14 @@
 from __future__ import annotations
 
 import asyncio
+import time
 from collections.abc import Sequence
 from pathlib import Path
 
 from sift.kernel.access import Viewer
 from sift.kernel.access.ranked import VIEWER_FILES, ranked_among
 from sift.kernel.db import Connection, in_clause
+from sift.kernel.db_writer import PagePacer
 from sift.kernel.ids import new_id
 from sift.kernel.paging import MAX_PAGE_SIZE
 from sift.kernel.sql_splice import splice
@@ -357,8 +359,10 @@ class ReferencesStore(StrengthStore):
         faces: Sequence[tuple[str, str, Vector, float, bytes, int | None]],
         *,
         recognizer: str,
+        pacer: PagePacer | None = None,
     ) -> dict[str, str]:
-        """File faces Sift recognized as her references (`Origin.RECOGNIZED`), in one transaction.
+        """File faces Sift recognized as her references (`Origin.RECOGNIZED`), in one transaction,
+        and tell `pacer` how long it held the writer.
 
         Each face is (appearance, file, vector, quality, picture, pixels). Returns the rows made,
         keyed by the appearance. A picture she already holds adds nothing (`add_reference`), and
@@ -369,6 +373,7 @@ class ReferencesStore(StrengthStore):
         written: list[tuple[Path, bytes]] = []
         made: dict[str, str] = {}
         async with self._db.write() as connection:
+            began = time.monotonic()
             room = await self.room_for_picks_on(connection, person_id)
             for track_id, asset_id, vector, quality, crop, pixels in faces:
                 if len(made) >= room:
@@ -404,6 +409,8 @@ class ReferencesStore(StrengthStore):
                 )
                 written.append((self.crop_path(self.reference_root, reference_id), crop))
                 made[track_id] = reference_id
+        if pacer is not None:
+            pacer.held((time.monotonic() - began) * 1000)
         if written:
             await asyncio.to_thread(_write_pictures, written)
         return made

@@ -8,6 +8,7 @@ import json
 from collections.abc import Collection, Mapping, Sequence
 
 from sift.kernel.access import Viewer
+from sift.kernel.access.sentences import counted_faces
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, announce
 from sift.kernel.log import get_logger
@@ -169,7 +170,7 @@ class RunsMixin(DecisionsMixin, IdentifiedMixin):
         if name is None:  # pragma: no cover (the person was resolved a moment ago)
             return ""
         one = len(refusing) == 1
-        many = "1 face" if one else f"{len(refusing)} faces"
+        many = counted_faces(len(refusing))
         was = (
             "waiting under Needs your input"
             if attribution is Attribution.SUGGESTED
@@ -279,12 +280,12 @@ class RunsMixin(DecisionsMixin, IdentifiedMixin):
         one = len(sure) == 1
         proposals = act == AGREED_WITH_PROPOSALS
         if proposals:
-            many = "1 face" if one else f"{len(sure)} faces"
+            many = counted_faces(len(sure))
             back = "waiting under Needs your input, as they were"
         else:
             many = "1 match" if one else f"{len(sure)} matches"
             back = "Recognized by Sift, as they were"
-        pictured = "1 face" if pictures == 1 else f"{pictures} faces"
+        pictured = counted_faces(pictures)
         answered = await self._faces_answered(list(sure), person_id, FACE_SAID_YES)
         learned = await self._taught_payload(person_id, taught, set(sure))
         subjects: list[Subject] = [Subject(kind="person", id=person_id)]
