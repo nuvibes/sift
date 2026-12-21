@@ -44,7 +44,7 @@
 	/* Global: the primitive renders the element; the progress bar's track. */
 	:global(.meter-track) {
 		position: relative;
-		block-size: 4px;
+		block-size: var(--space-1);
 		inline-size: 100%;
 		border-radius: var(--radius-full);
 		background: var(--sift-surface-4);

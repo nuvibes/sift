@@ -116,7 +116,7 @@
 	.words {
 		display: flex;
 		flex-direction: column;
-		gap: 2px;
+		gap: var(--space-half);
 		min-inline-size: 0;
 		/* The row help's reading measure, which the pane gives its paragraphs: these sentences are
 		   spans in a list, so the pane's rule does not reach them and they would run the width. */

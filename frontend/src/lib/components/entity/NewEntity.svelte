@@ -100,7 +100,7 @@
 		try {
 			await make({ name });
 		} catch (failure) {
-			problem = failure instanceof SaveRefused ? failure.message : 'That could not be saved.';
+			problem = failure instanceof SaveRefused ? failure.message : "That couldn't be saved.";
 		} finally {
 			busy = false;
 		}

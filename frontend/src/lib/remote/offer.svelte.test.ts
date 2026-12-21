@@ -181,7 +181,7 @@ describe('the label', () => {
 	it('names the browser and the system, or the application', () => {
 		expect(labelFor(true, WINDOWS_CHROME)).toBe('The Sift app on Windows');
 		expect(labelFor(false, 'Mozilla/5.0 (Macintosh; Intel Mac OS X) Firefox/140.0')).toBe(
-			'Firefox on a Mac'
+			'Firefox on macOS'
 		);
 		expect(labelFor(false, 'Something else entirely')).toBe('A browser');
 	});

@@ -157,6 +157,9 @@ export const NOT_COPY_NAMES = new Set([
 	'srcset',
 	'style',
 	'target',
+	// A canvas's settings.
+	'textAlign',
+	'textBaseline',
 	'tone',
 	'type',
 	'value',
@@ -180,12 +183,14 @@ const NOT_COPY_CALL =
 const FUNCTION_WORD =
 	/\b(?:the|a|an|of|to|in|is|for|and|or|on|with|this|that|it|not|from|by|your|you|be|are|was|has|have|can|will|no|any|all|at|as|its|yet|than|when|what|who|how)\b/i;
 
-/** Prose that looks like code: a semicolon between words, a breadcrumb's spaced `>`. */
-const PROSE_MARKS = /(?<=\w); (?=\w)| > (?=[A-Z])/g;
+/** Prose that looks like code: a semicolon between words, a breadcrumb's spaced `>`, a `name`. */
+const PROSE_MARKS = /(?<=\w); (?=\w)| > (?=[A-Z])|`[\w.-]+`/g;
 
 /** Characters prose does not use and code does. */
-const CODE_SHAPE =
-	/[{}<>=;\\|`$#]|\w\/\w|^\s*[-.:/]|^\s*[a-z-]+:\s*\S+;?$|\bvar\(|\d(?:px|rem|em|ms|s|%)\b/;
+const CODE_SHAPE = /[{}<>=;\\|`$#]|\w\/\w|^\s*[-.:/]|^\s*[a-z-]+:\s*\S+;?$|\bvar\(/;
+
+/** A length or a time: code in a style, a measurement in a sentence. */
+const UNIT = /\d(?:px|rem|em|ms|s|%)\b/;
 
 /**
  * A literal that only names something: a key, a path, a wire value, a camelCase name. One word of
@@ -202,7 +207,10 @@ const IDENTIFIER = /^(?![A-Za-z]+\.{2,}$)[\w-]*[_./:@][\w./:@-]*$|^[a-z]+[A-Z]\w
  */
 export function sentenceShaped(text) {
 	const plain = text.trim();
-	if (!/\s/.test(plain) || CODE_SHAPE.test(plain.replace(PROSE_MARKS, ' '))) return false;
+	const marked = plain.replace(PROSE_MARKS, ' ');
+	const sentence = /[A-Za-z)][.!?]$/.test(plain);
+	if (!/\s/.test(plain) || CODE_SHAPE.test(marked) || (!sentence && UNIT.test(marked)))
+		return false;
 	if (/^[A-Z][a-z\s']/.test(plain)) return true;
 	return FUNCTION_WORD.test(plain) && /[a-z]{2,}\s+[a-z]{2,}/i.test(plain);
 }
@@ -444,6 +452,14 @@ const inACopyModule = (at, name) =>
 		? { strength: 'shape', kind: `field:${name}`, control: false, named: true }
 		: null;
 
+/** A value read by the name it is held under. @param {string} name @param {string} kind @returns {Reading | null} */
+function heldUnder(name, kind) {
+	if (NOT_COPY_NAMES.has(name)) return null;
+	if (COPY_NAMES.has(name) || WORDY_NAME.test(name))
+		return { strength: 'position', kind, control: false };
+	return { strength: 'shape', kind, control: false };
+}
+
 /**
  * How one string literal reads, from where it sits: `null` for never copy, else
  * `{ strength: 'position' | 'shape', kind, control }`.
@@ -484,7 +500,7 @@ function classify(literal, top) {
 			continue;
 		}
 		if (ts.isBinaryExpression(at)) {
-			if (!PASSING_OPERATORS.has(at.operatorToken.kind)) return null;
+			if (!PASSING_OPERATORS.has(at.operatorToken.kind)) return assigned(at, child);
 			if (at.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken && child === at.left) {
 				return null;
 			}
@@ -541,10 +557,6 @@ function classify(literal, top) {
 			return { strength: 'position', kind: `value:${name}`, control: false };
 		return { strength: 'shape', kind: `value:${name}`, control: false };
 	}
-	if (ts.isBinaryExpression(at) && at.operatorToken.kind === ts.SyntaxKind.EqualsToken) {
-		if (child !== at.right) return null;
-		return { strength: 'shape', kind: 'assigned', control: false };
-	}
 	if (
 		ts.isImportDeclaration(at) ||
 		ts.isExportDeclaration(at) ||
@@ -561,7 +573,33 @@ function classify(literal, top) {
 	) {
 		return null;
 	}
-	return { strength: 'shape', kind: 'value', control: false };
+	const held = defaulted(at, child);
+	return held === undefined ? { strength: 'shape', kind: 'value', control: false } : held;
+}
+
+/** What `=` hands its target; any other operator's operand is never copy. @param {ts.BinaryExpression} at @param {ts.Node} child @returns {Reading | null} */
+function assigned(at, child) {
+	if (at.operatorToken.kind !== ts.SyntaxKind.EqualsToken || child !== at.right) return null;
+	const target = at.left;
+	const name = ts.isIdentifier(target)
+		? target.text
+		: ts.isPropertyAccessExpression(target)
+			? target.name.text
+			: '';
+	return heldUnder(name, `assigned:${name}`);
+}
+
+/** A prop's or a parameter's default, or undefined. @param {ts.Node} at @param {ts.Node} child @returns {Reading | null | undefined} */
+function defaulted(at, child) {
+	if (!(ts.isBindingElement(at) || ts.isParameter(at)) || child !== at.initializer)
+		return undefined;
+	const name =
+		ts.isBindingElement(at) && at.propertyName && ts.isIdentifier(at.propertyName)
+			? at.propertyName.text
+			: ts.isIdentifier(at.name)
+				? at.name.text
+				: '';
+	return heldUnder(name, `default:${name}`);
 }
 
 /**
@@ -598,6 +636,10 @@ function stringsInCode(code, top) {
 	const file = ts.createSourceFile('copy.ts', code, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
 	/** @type {CodeString[]} */
 	const found = [];
+	/** @type {Set<ts.Node>} */
+	const kept = new Set();
+	/** @type {{ node: ts.Node, text: string, reading: Reading }[]} */
+	const short = [];
 	/** @param {ts.Node} node */
 	const visit = (node) => {
 		const text = textOf(node);
@@ -608,13 +650,14 @@ function stringsInCode(code, top) {
 			if (reading) {
 				const keep = reading.strength === 'position' ? hasWords(text) : sentenceShaped(text);
 				if (keep) {
+					kept.add(node);
 					found.push({
 						offset: node.getStart(file),
 						text,
 						kind: reading.kind,
 						control: reading.control
 					});
-				}
+				} else if (hasWords(text)) short.push({ node, text, reading });
 			}
 			// A template's substitutions may hold words of their own: `${n === 1 ? 'file' : 'files'}`.
 			if (!ts.isTemplateExpression(node)) return;
@@ -622,7 +665,44 @@ function stringsInCode(code, top) {
 		ts.forEachChild(node, visit);
 	};
 	visit(file);
-	return found;
+	// One arm read makes the other arms of its ternary copy: `n === 1 ? 'it stays' : 'they stay'`.
+	for (const one of short) {
+		if (armsOf(one.node).some((arm) => kept.has(arm))) {
+			found.push({
+				offset: one.node.getStart(file),
+				text: one.text,
+				kind: one.reading.kind,
+				control: one.reading.control
+			});
+		}
+	}
+	return found.sort((a, b) => a.offset - b.offset);
+}
+
+/** The other literal arms of a literal's ternaries. @param {ts.Node} literal @returns {ts.Node[]} */
+function armsOf(literal) {
+	/** @type {(node: ts.Node) => ts.Node} */
+	const unwrapped = (node) =>
+		ts.isParenthesizedExpression(node) ? unwrapped(node.expression) : node;
+	let top = literal;
+	while (
+		top.parent &&
+		(ts.isParenthesizedExpression(top.parent) ||
+			(ts.isConditionalExpression(top.parent) && top !== top.parent.condition))
+	)
+		top = top.parent;
+	/** @type {ts.Node[]} */
+	const arms = [];
+	/** @param {ts.Node} node */
+	const collect = (node) => {
+		const plain = unwrapped(node);
+		if (ts.isConditionalExpression(plain)) {
+			collect(plain.whenTrue);
+			collect(plain.whenFalse);
+		} else if (plain !== literal && textOf(plain) !== null) arms.push(plain);
+	};
+	collect(top);
+	return arms;
 }
 
 /**
@@ -774,7 +854,7 @@ function copyInSvelte(source, resolveModule) {
 	 * An expression in the markup, read with the strength its context gives it.
 	 *
 	 * @param {ExpressionTag} tag
-	 * @param {Reading} top
+	 * @param {Reading | null} top
 	 */
 	const expression = (tag, top) => {
 		const { start, end } = spanOf(tag.expression);
@@ -782,6 +862,15 @@ function copyInSvelte(source, resolveModule) {
 		for (const one of stringsInCode(`(${source.slice(start, end)})`, top)) {
 			push(start + one.offset - 1, one.text, one.kind, one.control);
 		}
+	};
+
+	/** A handler, read as a script. @param {import('svelte/compiler').AST.Attribute} attribute */
+	const handler = (attribute) => {
+		if (!/^on/.test(attribute.name)) return false;
+		for (const part of Array.isArray(attribute.value) ? attribute.value : [attribute.value]) {
+			if (part !== true && part.type === 'ExpressionTag') expression(part, null);
+		}
+		return true;
 	};
 
 	/**
@@ -837,7 +926,7 @@ function copyInSvelte(source, resolveModule) {
 			for (const attribute of node.attributes) {
 				if (attribute.type !== 'Attribute') continue;
 				const name = attribute.name;
-				if (NOT_COPY_NAMES.has(name) || /^on/.test(name)) continue;
+				if (NOT_COPY_NAMES.has(name) || handler(attribute)) continue;
 				const copy = COPY_NAMES.has(name);
 				const namesTheValue =
 					CONTROL_ATTRIBUTES.has(name) ||

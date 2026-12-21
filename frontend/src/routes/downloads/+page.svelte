@@ -578,7 +578,7 @@
 	<Problem message={queue.problem} />
 
 	<!-- The one live region on the screen: the queue's milestones, read aloud and never drawn. -->
-	<p class="announcer" role="status" aria-live="polite">{announced}</p>
+	<p class="unseen" role="status" aria-live="polite">{announced}</p>
 
 	{#if queue.total > 0}
 		<!-- The state tabs, the strip every entity page and Organize draw (each a real address, so
@@ -723,19 +723,6 @@
 
 	.act-slot {
 		display: contents;
-	}
-
-	/* Read aloud, never looked at. Not `display: none`, which would take it out of the
-	   accessibility tree along with everything it is meant to announce. */
-	.announcer {
-		position: absolute;
-		inline-size: 1px;
-		block-size: 1px;
-		margin: -1px;
-		padding: 0;
-		overflow: hidden;
-		clip-path: inset(50%);
-		white-space: nowrap;
 	}
 
 	/* The tabs and the search, and what gives way when there is no room for both. */

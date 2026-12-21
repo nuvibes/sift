@@ -316,7 +316,7 @@
 		{#if icon}
 			<Icon name={icon} size={18} />
 			<!-- Announced, not drawn. -->
-			<span class="ui-select-said" id={valueId}><Select.Value {placeholder} /></span>
+			<span class="unseen" id={valueId}><Select.Value {placeholder} /></span>
 		{:else}
 			<!-- The chosen row's mark on the trigger, by the list's own snippet, where one is given. -->
 			{#if preview && chosen}
@@ -557,16 +557,6 @@
 	.ui-select-pin:hover {
 		color: var(--foreground);
 		background-color: color-mix(in srgb, currentColor var(--layer-hover), transparent);
-	}
-
-	/* Read out, never drawn, so not `display: none`. */
-	.ui-select-said {
-		position: absolute;
-		inline-size: 1px;
-		block-size: 1px;
-		overflow: hidden;
-		clip-path: inset(50%);
-		white-space: nowrap;
 	}
 
 	/* The primitive renders the trigger, the menu and each row, so their classes are reached globally. */

@@ -4,7 +4,6 @@ work of their next read is the same whatever anybody did to files they may not s
 
 from __future__ import annotations
 
-import sqlite3  # nosemgrep: sift-no-database-driver-outside-kernel
 from collections.abc import AsyncIterator
 from typing import Any, cast
 
@@ -27,29 +26,9 @@ from sift.kernel.ids import new_id
 from sift.kernel.tests.access_helpers import _EPOCH
 from sift.slices.browse.service import BrowseService
 from sift.testing.fixtures import Actors
+from sift.testing.steps import Counted
 
 _ASKED = AssetFilter(where=AllOf((Where("text_match"),)), text="zqxv")
-
-
-class _Counted:
-    """A plain connection that counts the statement steps every read takes."""
-
-    def __init__(self, path: Any) -> None:
-        self.connection = sqlite3.connect(path)
-        self.connection.row_factory = sqlite3.Row
-        self.steps = 0
-        self.connection.set_progress_handler(self._step, 1)
-
-    def _step(self) -> int:
-        self.steps += 1
-        return 0
-
-    async def fetch_all(self, statement: Any, params: Any = ()) -> list[Any]:
-        return self.connection.execute(getattr(statement, "sql", statement), params).fetchall()
-
-    async def fetch_one(self, statement: Any, params: Any = ()) -> Any:
-        rows = await self.fetch_all(statement, params)
-        return rows[0] if rows else None
 
 
 async def _file(db: Database, root: str, title: str = "") -> str:
@@ -94,7 +73,7 @@ class _Reader:
     """One guest's reads through the service, with what each cost."""
 
     def __init__(self, db: Database, access: Repository, actors: Actors) -> None:
-        self.counted = _Counted(db.path)
+        self.counted = Counted(db.path)
         self.reads = Repository(cast(Any, self.counted), cast(Any, None))
         self.service = BrowseService(
             cast(Any, self.counted), self.reads, cast(Any, None), cast(Any, None)

@@ -65,7 +65,7 @@
 		if (!root || busy) return;
 		const top = library.folders.find((one) => one.root_id === root.id && one.parent_id === null);
 		if (!top) {
-			problem = 'Sift could not find that library folder. Choose a folder in Settings instead.';
+			problem = "Sift couldn't find that library folder. Choose a folder in Settings instead.";
 			return;
 		}
 		busy = true;
@@ -94,7 +94,7 @@
 			problem =
 				error instanceof ApiError
 					? (error.detail ?? error.message)
-					: 'Sift could not create that folder.';
+					: "Sift couldn't create that folder.";
 		} finally {
 			busy = false;
 		}

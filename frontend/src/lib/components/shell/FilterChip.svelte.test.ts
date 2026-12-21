@@ -121,7 +121,7 @@ it('says a refusal three ways, one of which is not a colour', () => {
 	expect(host.querySelector('.value')?.className).toContain('struck');
 	// Read out to anybody not looking at it: a line through some text is not announced, and a chip
 	// that says "tags: runway" out loud while meaning the opposite is worse than a plain one.
-	expect(host.querySelector('.said')?.textContent).toBe('not');
+	expect(host.querySelector('.unseen')?.textContent).toBe('not');
 });
 
 it('refuses without striking, when the words are the refusal', () => {
@@ -132,7 +132,7 @@ it('refuses without striking, when the words are the refusal', () => {
 
 	expect(host.querySelector('.chip')?.className).toContain('refused');
 	expect(host.querySelector('.value')?.className).not.toContain('struck');
-	expect(host.querySelector('.said')).toBeNull();
+	expect(host.querySelector('.unseen')).toBeNull();
 });
 
 it('draws how the values combine as a mark nobody can press, where it only describes', () => {

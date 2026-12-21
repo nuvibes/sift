@@ -317,7 +317,7 @@
 		position: absolute;
 		inset-block-end: 0;
 		inset-inline: 0;
-		block-size: 44px;
+		block-size: var(--touch-target);
 		touch-action: none;
 	}
 

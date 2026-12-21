@@ -321,7 +321,7 @@
 		align-items: center;
 		gap: var(--space-3);
 		/* A floor, not a height, so five actions still fit. */
-		min-block-size: 44px;
+		min-block-size: var(--touch-target);
 		flex-wrap: wrap;
 		padding-block: var(--space-1);
 		padding-inline: var(--space-3);

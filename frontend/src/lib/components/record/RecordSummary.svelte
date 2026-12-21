@@ -193,8 +193,8 @@
 	}
 
 	.links img {
-		inline-size: 16px;
-		block-size: 16px;
+		inline-size: var(--icon-16);
+		block-size: var(--icon-16);
 		object-fit: contain;
 	}
 </style>

@@ -61,6 +61,9 @@ class Watching:
         self.sorts.append(kwargs["sort"])
         return type("Page", (), {"items": [], "total": 0})()
 
+    async def reaches(self, viewer: Any, asset_filter: Any, *, at_most: int) -> int:
+        return 0
+
 
 class Found(NamedTuple):
     """A page, and whether the search reached the end of what it was looking through."""
@@ -320,11 +323,17 @@ class Selective:
     def __init__(self, allowed: set[str]) -> None:
         self._allowed = allowed
         self.totals: list[int] = []
+        self.reached: list[int] = []
 
     async def visible_assets(self, viewer: Any, **kwargs: Any) -> Any:
         kept = [name for name in _named(kwargs["asset_filter"].where) if name in self._allowed]
         self.totals.append(len(kept))
         return type("Page", (), {"items": kept, "total": len(kept)})()
+
+    async def reaches(self, viewer: Any, asset_filter: Any, *, at_most: int) -> int:
+        self.reached.append(at_most)
+        kept = [name for name in _named(asset_filter.where) if name in self._allowed]
+        return min(len(kept), at_most)
 
 
 async def test_it_looks_past_the_first_ask_when_the_filter_cuts_that_far(
@@ -362,6 +371,25 @@ async def test_a_page_filled_by_the_first_ask_never_looks_further(
 
     assert seam.asked == [CANDIDATES]
     assert found.complete is True
+
+
+async def test_the_reach_is_counted_only_as_far_as_the_decision_needs(
+    temp_db: Database, access: Repository, actors: Any
+) -> None:
+    """The reach counts no further than the page or the ask, whichever is deeper; a ranking
+    shorter than the ask is the whole answer and is not counted at all."""
+    order = [f"asset-{at}" for at in range(900)]
+    read = Selective({f"asset-{at}" for at in range(0, 900, 4)})
+    await searching(read, Ranking(order))(
+        actors.admin, {"q": "a dog"}, limit=10, offset=290, sort=SIMILARITY
+    )
+    assert read.reached == [CANDIDATES * 3 // 2, CANDIDATE_CEILING]
+
+    short = Selective(set(order))
+    await searching(short, Ranking(order[:50]))(
+        actors.admin, {"q": "a dog"}, limit=10, offset=0, sort=SIMILARITY
+    )
+    assert short.reached == []
 
 
 async def test_it_looks_deeper_when_the_narrowing_cut_more_than_half_the_candidates(

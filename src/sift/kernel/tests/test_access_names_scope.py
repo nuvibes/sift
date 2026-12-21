@@ -3,7 +3,6 @@
 
 from __future__ import annotations
 
-import sqlite3  # nosemgrep: sift-no-database-driver-outside-kernel
 from collections.abc import Awaitable, Callable
 from typing import Any
 
@@ -22,6 +21,7 @@ from sift.kernel.sorting import sort_key
 from sift.kernel.tests.access_helpers import _EPOCH, carry_the_song
 from sift.testing.fixtures import Actors, World
 from sift.testing.library import _INSERT_SONG
+from sift.testing.steps import Counted
 
 #: The name every shared thing is given: it holds both words.
 _SHARED = "zqxv zqxw shared"
@@ -87,27 +87,6 @@ async def library(access: Repository, actors: Actors, temp_db: Database, world: 
     return world
 
 
-class _Counted:
-    """A plain connection that counts the statement steps every read takes."""
-
-    def __init__(self, path: Any) -> None:
-        self.connection = sqlite3.connect(path)
-        self.connection.row_factory = sqlite3.Row
-        self.steps = 0
-        self.connection.set_progress_handler(self._step, 1)
-
-    def _step(self) -> int:
-        self.steps += 1
-        return 0
-
-    async def fetch_all(self, statement: Any, params: Any = ()) -> list[Any]:
-        return self.connection.execute(getattr(statement, "sql", statement), params).fetchall()
-
-    async def fetch_one(self, statement: Any, params: Any = ()) -> Any:
-        rows = await self.fetch_all(statement, params)
-        return rows[0] if rows else None
-
-
 async def _ids(page: Awaitable[Any]) -> list[str]:
     return [one.id for one in (await page).items]
 
@@ -138,7 +117,7 @@ async def _resolved(db: Any, viewer: Viewer, term: str) -> list[str]:
 
 
 async def _steps(db: Database, read: _Read, viewer: Viewer, word: str) -> tuple[int, list[str]]:
-    counted = _Counted(db.path)
+    counted = Counted(db.path)
     try:
         found = await read(counted, viewer, word)
         return counted.steps, found

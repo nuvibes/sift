@@ -156,8 +156,8 @@
 		inset-inline-start: var(--space-2);
 		opacity: 0;
 		transition: opacity var(--dur-fast) var(--ease);
-		min-inline-size: 1.5rem;
-		padding: 2px var(--space-1);
+		min-inline-size: var(--space-6);
+		padding: var(--space-half) var(--space-1);
 		border-radius: var(--radius-sm);
 		background: var(--sift-scrim);
 		color: var(--sift-ink);

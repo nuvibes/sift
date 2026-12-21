@@ -151,11 +151,17 @@ const RATCHETS = [
 				const body = rule[1];
 				if (
 					/\bborder-radius\s*:/.test(body) &&
-					/\bbackground(?:-color)?\s*:/.test(body) &&
+					// A reset (`background: none`, `padding: 0`, `border: 0`) takes a look away: not a ground,
+					// an edge or an inset.
+					/\bbackground(?:-color)?\s*:(?!\s*(?:none|transparent|inherit|unset)\s*(?:;|$))/.test(
+						body
+					) &&
 					// An edge or an inset: `border`, `border-top` and the like, or a padding. Not
 					// `border-radius`, which is the radius already counted above: a rounded ground with
 					// no edge and no inset (a progress segment, a sliding highlight) is not a box.
-					/\b(?:padding(?:-[a-z]+)?|border(?!-radius)(?:-[a-z]+)?)\s*:/.test(body)
+					/\b(?:padding(?:-[a-z]+)?|border(?!-radius)(?:-[a-z]+)?)\s*:(?!\s*(?:0|none)\s*(?:;|$))/.test(
+						body
+					)
 				) {
 					found += 1;
 				}

@@ -257,8 +257,8 @@
 
 	.portrait {
 		flex: none;
-		inline-size: 3rem;
-		block-size: 3rem;
+		inline-size: var(--space-12);
+		block-size: var(--space-12);
 		border-radius: var(--radius-md);
 		overflow: hidden;
 	}

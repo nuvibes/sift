@@ -588,7 +588,9 @@
 							<NearCrop {face} />
 							<span class="when">{formatRange(face.started_ms, face.ended_ms)}</span>
 							{#if selection.has(face.track_id)}
-								<span class="tick" aria-hidden="true"><Icon name="check" size={16} /></span>
+								<span class="selected-check" aria-hidden="true">
+									<Icon name="check" size={16} />
+								</span>
 							{/if}
 						</Pressable>
 
@@ -731,18 +733,5 @@
 
 	.when {
 		text-align: center;
-	}
-
-	.tick {
-		position: absolute;
-		inset-block-start: var(--space-2);
-		inset-inline-end: var(--space-2);
-		display: grid;
-		place-items: center;
-		inline-size: 22px;
-		block-size: 22px;
-		border-radius: 50%;
-		background: var(--sift-accent);
-		color: var(--primary-foreground);
 	}
 </style>

@@ -413,7 +413,7 @@ const FIRST_ICON_USES = {
 	article: {
 		what: 'A file',
 		where:
-			"A folder's count in the explorer, the Files tab on every entity page, the Files figure on a person's hover card, and the Filename row on the search box. Not `news`: a folded newspaper is a publication, and at 14px the fold is all there is of it."
+			"A folder's count in the explorer, the Files tab on every entity page, the Files figure on a person's hover card. Also the Filename row on the search box. Not `news`: a folded newspaper is a publication, and at 14px the fold is all of it."
 	},
 	diversity_3: {
 		what: 'Who else is in these files',

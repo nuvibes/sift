@@ -6,7 +6,6 @@ library comes to hold."""
 from __future__ import annotations
 
 import json
-import sqlite3  # nosemgrep: sift-no-database-driver-outside-kernel
 from typing import Any, cast
 
 import pytest
@@ -26,6 +25,7 @@ from sift.kernel.db import Database
 from sift.kernel.ids import new_id
 from sift.kernel.tests.access_helpers import _EPOCH
 from sift.testing.fixtures import Actors
+from sift.testing.steps import Counted
 
 _SHOWN, _KEPT, _PAGE = 80, 20, 10
 #: Enough kept files that the side a walk starts from, were it chosen by the library's size,
@@ -120,34 +120,13 @@ async def _gain(db: Database, library: dict[str, Any], how_many: int) -> None:
     library["next"] += how_many
 
 
-class _Counted:
-    """A read-only connection that counts the engine's steps."""
-
-    def __init__(self, path: Any) -> None:
-        self.connection = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
-        self.connection.row_factory = sqlite3.Row
-        self.steps = 0
-        self.connection.set_progress_handler(self._step, 1)
-
-    def _step(self) -> int:
-        self.steps += 1
-        return 0
-
-    async def fetch_all(self, statement: Any, params: Any = ()) -> list[Any]:
-        return self.connection.execute(getattr(statement, "sql", statement), params).fetchall()
-
-    async def fetch_one(self, statement: Any, params: Any = ()) -> Any:
-        rows = await self.fetch_all(statement, params)
-        return rows[0] if rows else None
-
-
 async def _reads(
     db: Database, viewer: Viewer, library: dict[str, Any], asked: AssetFilter
 ) -> dict[str, tuple[int, object]]:
     """The steps and the answer of each read of one wall: its pages in each order, with the pins
     first, a Photo Set's own pages, its total, and the two folder names counted."""
     found: dict[str, tuple[int, object]] = {}
-    counted = _Counted(db.path)
+    counted = Counted(db.path)
     names = {"left": [library["folders"][0]], "right": [library["folders"][1]]}
     in_set, on_wall = library["shown"][7], library["shown"][_SHOWN // 2]
 

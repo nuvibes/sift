@@ -211,8 +211,9 @@ TABLES = (
 TOUCH, ANSWERS, ROWS, FOLD, OWE, GOING = "touch", "answers", "rows", "fold", "owe", "going"
 TOUCH_CALL, ROWS_CALL = (RUN.replace("<<STEP>>", step) for step in (TOUCH, ROWS))
 
-#: The fold of a page of owed files, after a large share: the same fold under its own name, so a
-#: page (bounded by its size) and a write (bounded by what it touched) are each priced as they are.
+#: The fold of a page of owed files, after a large share or write: the same fold under its own
+#: name, driven from the page's files, which its size bounds, where a write's is driven from the
+#: members, which a write of answers alone has few of.
 FOLD_PAGE = "fold_page"
 
 #: The parts every fold shares, each its own step: the members of the moved files not read yet,
@@ -281,6 +282,9 @@ _LIST_READ = (
     " WHERE side = 0 AND +asset_id IN (<<ASSETS>>)"
 )
 _READ_LISTED = "SELECT asset_id FROM visibility_read"
+# The same, and the members let go, for a page of owed files: few files by its size against the
+# members of every file a move left owed, so both are driven from the files, on the key.
+_LIST_READ_PAGED = _LIST_READ.replace("+asset_id", "asset_id")
 _COUNTS_MOVED_ONLY = "SUM(d.dn) != 0 OR SUM(d.dc) != 0"
 _BYTES_MOVED = _COUNTS_MOVED_ONLY + " OR SUM(d.dn * d.size) != 0 OR SUM(d.dc * d.size) != 0"
 _SUMS_MOVED = _BYTES_MOVED + " OR SUM(d.dn * d.time) != 0 OR SUM(d.dc * d.time) != 0"
@@ -367,12 +371,29 @@ ANY_OWED = "SELECT 1 FROM visibility_owed WHERE owed = 1 LIMIT 1"
 _PAID = "DELETE FROM visibility_owed WHERE asset_id IN (<<ASSETS>>)"
 # Driven from the members, which a fold of answers alone has none of (the + keeps it off the key).
 _MEMBERS_PAID = "DELETE FROM visibility_members WHERE +asset_id IN (<<ASSETS>>)"
+_MEMBERS_PAID_PAGED = _MEMBERS_PAID.replace("+asset_id", "asset_id")
 CLEAR_OWED = "DELETE FROM visibility_owed"
 CLEAR_MEMBERS = "DELETE FROM visibility_members"
 
 #: Whether this write touched anything: with `ANY_UNDECIDED`, the before-commit hook's whole
 #: cost when it did not.
 ANY_TOUCHED = "SELECT 1 FROM visibility_owed WHERE owed = 0 LIMIT 1"
+
+#: Whether this write touched `OWED_FROM` pairs or more (a Site or a folder moved, a subtree's
+#: paths rewritten): its counts are then owed past it, folded in pages, its rows already decided.
+_MANY_TOUCHED = (
+    "SELECT 1 WHERE (SELECT COUNT(*) FROM (SELECT 1 FROM visibility_owed WHERE owed = 0"
+    " LIMIT :most)) >= :most"
+)
+# A file some User lost, or now has held back, is counted in the write: a count never reads above
+# the rows it counts, so only the files nobody lost are owed.
+_OWE_TOUCHED = (
+    "UPDATE visibility_owed SET owed = 1 WHERE owed = 0 AND asset_id NOT IN ("
+    "SELECT o.asset_id FROM visibility_owed o"
+    " LEFT JOIN viewer_assets v ON v.user_id = o.user_id AND v.asset_id = o.asset_id"
+    " WHERE o.owed = 0 AND o.concealed IS NOT NULL"
+    " AND (v.asset_id IS NULL OR v.concealed > o.concealed))"
+)
 
 #: A page of owed files made due, for the fold after a large share and at boot.
 DUE_PAGE = (
@@ -532,9 +553,10 @@ def fold(
     assets: str,
     *,
     staying: bool = True,
+    paged: bool = False,
 ) -> list[str]:
     """Move the counts of the named files by what they hold now against what the counts hold,
-    and let go of them."""
+    and let go of them. `paged`: the files are a page of owed ones (`fold_owed`)."""
 
     paired = ", ".join(f"('{a.kind}', '{b.kind}')" for a, b in pairs)
     things, files = "m.kind != ''", "m.kind = ''"
@@ -551,7 +573,7 @@ def fold(
         # thing are read by a step of their own (`FOLD_BEFORE`), over the files this write touched.
         *(
             [
-                _LIST_READ,
+                _LIST_READ_PAGED if paged else _LIST_READ,
                 RUN.replace("<<STEP>>", FOLD_BEFORE),
                 _read_members(head, 1, _READ_LISTED, own),
                 CLEAR_READ,
@@ -566,7 +588,7 @@ def fold(
         # The rest, where only an answer moved: their members are what the counts hold, since a
         # change to a member is read before it lands, so each moves by the answer's difference.
         RUN.replace("<<STEP>>", FOLD_ANSWERS),
-        _MEMBERS_PAID,
+        _MEMBERS_PAID_PAGED if paged else _MEMBERS_PAID,
         _PAID,
     ]
     return [one.replace(ASSETS, assets) for one in made]
@@ -735,7 +757,7 @@ def moving_steps(
         ),
         (FOLD_ANSWERS_THINGS, _answers_moved(things, (), file=False)),
         (FOLD, fold(kinds, pairs, _TOUCHED)),
-        (FOLD_PAGE, [RUN_FOLD]),
+        (FOLD_PAGE, fold(kinds, pairs, _TOUCHED, paged=True)),
         (GOING, going),
     ]
 
@@ -809,6 +831,10 @@ async def _settled(connection: Connection) -> frozenset[str]:
     if not await connection.execute_fetchall(ANY_TOUCHED):
         return frozenset()
     moved = (await shown_to.moved_so_far(connection)).users
+    if await connection.execute_fetchall(_MANY_TOUCHED, {"most": OWED_FROM}):
+        await connection.execute(_OWE_TOUCHED)
+        if not await connection.execute_fetchall(ANY_TOUCHED):
+            return moved
     await connection.execute(RUN_FOLD)
     return moved
 

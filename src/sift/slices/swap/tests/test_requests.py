@@ -9,7 +9,6 @@ The swap it opens is a real one on loopback (`test_session`'s stand-ins): nothin
 from __future__ import annotations
 
 import json
-import sqlite3  # nosemgrep: sift-no-database-driver-outside-kernel
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from pathlib import Path
@@ -36,6 +35,7 @@ from sift.slices.swap.router_requests import REQUESTS, answers
 from sift.slices.swap.session import SwapSessions
 from sift.slices.swap.tests.test_session import _MASTER, _Hoster, _sessions
 from sift.testing.fixtures import Actors, World, create_user
+from sift.testing.steps import Counted
 
 pytestmark = [
     pytest.mark.integration,
@@ -177,33 +177,27 @@ def guest_name(viewer: Viewer) -> str:
     return f"guest-{viewer.id}"
 
 
-def _steps(path: Path, statement: str, params: dict[str, object]) -> int:
-    connection = sqlite3.connect(path)
-    steps = 0
-
-    def step() -> int:
-        nonlocal steps
-        steps += 1
-        return 0
-
-    connection.set_progress_handler(step, 1)
+async def _steps(path: Path, statement: str, params: dict[str, object]) -> int:
+    counted = Counted(path)
     try:
-        connection.execute(statement, params).fetchall()
+        await counted.fetch_all(statement, params)
     finally:
-        connection.close()
-    return steps
+        counted.connection.close()
+    return counted.steps
 
 
 async def test_a_hidden_file_costs_what_a_missing_one_does(rig: Rig) -> None:
     world, guest = rig.world, rig.actors.guest
     path = Path(rig.database.path)
 
-    def cost(*ids: str) -> int:
-        return _steps(path, requests._SEEN, {"ids": json.dumps(sorted(ids)), "guest": guest.id})
+    async def cost(*ids: str) -> int:
+        return await _steps(
+            path, requests._SEEN, {"ids": json.dumps(sorted(ids)), "guest": guest.id}
+        )
 
-    hidden, missing = cost(world.loose), cost(new_id())
+    hidden, missing = await cost(world.loose), await cost(new_id())
     assert hidden == missing, (hidden, missing)
-    assert cost(world.loose, world.solo) == cost(new_id(), world.solo)
+    assert await cost(world.loose, world.solo) == await cost(new_id(), world.solo)
 
 
 async def test_approve_opens_a_swap_of_exactly_what_the_guest_may_still_see(rig: Rig) -> None:

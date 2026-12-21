@@ -143,7 +143,7 @@
 	.stall {
 		display: flex;
 		flex-direction: column;
-		gap: 2px;
+		gap: var(--space-half);
 		overflow: hidden;
 		min-inline-size: 0;
 		padding: var(--space-1);
@@ -171,7 +171,7 @@
 
 	.sources .at {
 		flex: none;
-		inline-size: 1.25rem;
+		inline-size: var(--space-5);
 	}
 
 	.cell {
@@ -183,7 +183,7 @@
 	.parts {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 2px;
+		gap: var(--space-half);
 		min-inline-size: 0;
 	}
 

@@ -10,7 +10,6 @@ from dataclasses import dataclass, replace
 from sift.kernel.access import (
     MATCHES_NOTHING,
     MAX_PAGE_SIZE,
-    SIMILARITY,
     AllOf,
     AnyOf,
     AssetFilter,
@@ -139,11 +138,12 @@ class FilterCompiler:
             if answer is None:
                 return None
             narrowed, offered = answer
-            reached = await self._reach(viewer, narrowed)
             # There is nothing further to look through: a list shorter than the ask is the index
             # saying it has run out, which makes this the whole answer however much was cut.
             if offered < asked:
                 return Narrowed(narrowed)
+            # Counted only as far as the two conditions below can tell apart.
+            reached = await self._access.reaches(viewer, narrowed, at_most=max(need, offered))
             # Far enough. TWO conditions, and the second is the one easily left out: the page is
             # full AND the filtering left most of the candidates standing. A full page off a pool
             # that has been more than halved is a page of whatever survived, not of the closest
@@ -194,14 +194,6 @@ class FilterCompiler:
 
         widened = await self._widen(viewer, ask, need=need)
         return Narrowed(plain) if widened is None else widened
-
-    async def _reach(self, viewer: Viewer, narrowed: AssetFilter) -> int:
-        """How many rows this filter reaches, for this viewer. One row is fetched; the total is
-        the answer, and it comes from the same statement the page will come from."""
-        page = await self._access.visible_assets(
-            viewer, limit=1, offset=0, asset_filter=narrowed, sort=SIMILARITY
-        )
-        return int(page.total)
 
     async def compile_query(
         self,

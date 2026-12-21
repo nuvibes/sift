@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The Folder column under one person, one Site and what a viewer opened counts each name as
+"""Under one person, one Site and what a viewer opened, the Folder column counts each name as
 choosing it filters, every file in a folder of that name or anywhere below one, for an admin and
 for a guest; off the counts kept under it, so its read follows that question's values and no file;
 and a guest's read does not follow files they may not see."""
@@ -101,7 +101,7 @@ async def _things(db: Database, actors: Actors) -> dict[str, str]:
     files = [str(row["id"]) for row in await db.fetch_all("SELECT id FROM assets ORDER BY id")]
     person, site, username = new_id(), new_id(), new_id()
     await db.execute(
-        "INSERT INTO people (id, name, created_at) VALUES (?, 'Vela Orr', 0)", (person,)
+        "INSERT INTO people (id, name, created_at) VALUES (?, 'Bryn Calloway', 0)", (person,)
     )
     await db.execute(
         "INSERT INTO sites (id, name, name_sort, parent_id, created_at) VALUES (?, ?, ?, NULL, 0)",

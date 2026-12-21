@@ -252,6 +252,12 @@ describe('the last page, emptied', () => {
 		   the queue is not. The shared rule in `CardPaging` shows the page the queue now ends on. */
 		let size = 51;
 		suggestions.mockImplementation(queueOf(() => size));
+		// The bar really moves here: a place is dropped from the address the bar shows.
+		const was = window.location.href;
+		window.history.replaceState({}, '', '/organize/folders');
+		vi.mocked(replaceState).mockImplementation(async (to) => {
+			window.history.replaceState({}, '', String(to));
+		});
 		let pager: PagerProps | null = null;
 		host = document.createElement('div');
 		document.body.append(host);
@@ -274,9 +280,9 @@ describe('the last page, emptied', () => {
 		expect(suggestions).toHaveBeenLastCalledWith({ limit: 50, offset: 0 });
 		expect(host.textContent).not.toContain('Nothing to review');
 		expect(host.textContent).toContain('nadia vance n0');
-		expect(vi.mocked(replaceState).mock.calls.at(-1)?.[0]).toBe(
-			'/organize/folders?from=claim-0&near=0'
-		);
+		// Back on the first page: the address names no place.
+		expect(window.location.pathname + window.location.search).toBe('/organize/folders');
+		window.history.replaceState({}, '', was);
 	});
 });
 

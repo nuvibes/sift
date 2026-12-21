@@ -112,8 +112,8 @@
 		box-sizing: border-box;
 		place-items: center;
 		flex: none;
-		inline-size: 16px;
-		block-size: 16px;
+		inline-size: var(--space-4);
+		block-size: var(--space-4);
 	}
 
 	.box {
@@ -187,7 +187,7 @@
 	/* The bar, drawn once for `out` and `partly`; only the colour differs. */
 	.out .mark,
 	.partly .mark {
-		inline-size: 8px;
+		inline-size: var(--space-2);
 		block-size: 0;
 		border: 0;
 		border-block-start: 2px solid var(--sift-bad);

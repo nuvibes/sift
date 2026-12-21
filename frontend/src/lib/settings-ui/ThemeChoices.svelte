@@ -498,7 +498,7 @@
 		display: inline-flex;
 		align-items: center;
 		gap: var(--space-2);
-		min-block-size: 36px;
+		min-block-size: var(--control-height);
 		padding-inline: var(--space-3);
 		border: 1px solid var(--sift-line-strong);
 		background: var(--sift-surface-2);

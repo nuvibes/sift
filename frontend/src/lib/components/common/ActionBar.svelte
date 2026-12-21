@@ -48,7 +48,7 @@
 
 	let {
 		count,
-		noun = 'item',
+		noun = 'file',
 		plural,
 		total,
 		onselectall,

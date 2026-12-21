@@ -234,7 +234,9 @@ def _folder_moves(halves: _Recompute) -> tuple[str, str]:
             "vis_folders_move",
             "UPDATE OF parent_id, root_id",
             "folders",
-            [
+            # A rename writes the parent it already has: nothing moved, so nothing is restaged.
+            when=_changed(["parent_id", "root_id"]),
+            body=[
                 _CLEAR_PENDING,
                 _filled(_STAGE_PAIRS, PAIRS=_EVERY_USER_UNDER_FOLDER.format(folder="NEW.id")),
                 *halves.take(),
@@ -349,7 +351,9 @@ def _sites(halves: _Recompute) -> _Named:
             "UPDATE OF site_id",
             "usernames",
             *halves.split(_EVERY_USER_FILES_OF_USERNAME.format(username="NEW.id")),
-            when=_not_already_held("usernames", _USERNAME_KEYS, updating=True),
+            when=_changed(["site_id"])
+            + " AND "
+            + _not_already_held("usernames", _USERNAME_KEYS, updating=True),
         ),
         (
             "vis_usernames_delete_before",
@@ -375,7 +379,9 @@ def _sites(halves: _Recompute) -> _Named:
             "UPDATE OF parent_id",
             "sites",
             *halves.split(_EVERY_USER_UNDER_SITE.format(site="NEW.id")),
-            when=_not_already_held("sites", _SITE_KEYS, updating=True),
+            when=_changed(["parent_id"])
+            + " AND "
+            + _not_already_held("sites", _SITE_KEYS, updating=True),
         ),
         (
             "vis_sites_delete_before",

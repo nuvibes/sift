@@ -98,7 +98,7 @@
 
 	/* A file over it: the accent ring, so nothing moves. */
 	.card.active {
-		box-shadow: inset 0 0 0 1px var(--sift-accent);
+		box-shadow: inset 0 0 0 var(--hairline) var(--sift-accent);
 		background: var(--sift-surface-2);
 	}
 
@@ -162,7 +162,7 @@
 	/* The strength meter reads the box above it, so it stands under that box. */
 	.card > :global(.strength) {
 		align-self: flex-end;
-		inline-size: var(--settings-control-col-wide, min(26rem, 60%));
+		inline-size: var(--settings-control-col-wide);
 		margin-block-start: calc(-1 * var(--space-3));
 	}
 

@@ -41,7 +41,7 @@
 </script>
 
 <div class="field" class:bare={hideLabel}>
-	<label class="label" for={id}>{label}</label>
+	<label class="label" class:unseen={hideLabel} for={id}>{label}</label>
 
 	<div class="control">
 		{@render control({ id, describedBy, invalid: Boolean(error) })}
@@ -92,16 +92,6 @@
 	.label {
 		font: var(--text-label);
 		color: var(--sift-ink-2);
-	}
-
-	/* Clipped, not hidden, so the control keeps its name. */
-	.bare .label {
-		position: absolute;
-		width: 1px;
-		height: 1px;
-		clip-path: inset(50%);
-		overflow: hidden;
-		white-space: nowrap;
 	}
 
 	.bare {

@@ -315,7 +315,7 @@
 	dd {
 		margin: 0;
 		min-inline-size: 0;
-		min-block-size: 2.25rem;
+		min-block-size: var(--control-height);
 		display: grid;
 		align-content: center;
 	}

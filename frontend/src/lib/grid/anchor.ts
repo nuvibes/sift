@@ -56,6 +56,8 @@ export function rememberAnchor(
 	near: number
 ): void {
 	if (url.pathname !== path || !id || leaving()) return;
+	// The top of a wall is no place at all: an address kept there opens at whatever is first then.
+	if (near === 0) return forgetAnchor(url, path);
 	const now = inTheBar(url);
 	const wanted = new URL(now.href);
 	wanted.searchParams.set(ANCHOR, id);

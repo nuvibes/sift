@@ -124,8 +124,8 @@
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
-		inline-size: 2.5rem;
-		block-size: 2.5rem;
+		inline-size: var(--space-10);
+		block-size: var(--space-10);
 		border: 0;
 		border-radius: var(--radius-full);
 		background: var(--sift-surface-2);

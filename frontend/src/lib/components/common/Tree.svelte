@@ -371,7 +371,7 @@
 		display: flex;
 		align-items: center;
 		gap: var(--space-2);
-		block-size: 32px;
+		block-size: var(--space-8);
 		padding-inline: var(--space-2);
 		/* Square-ish on purpose. The folders are the physical world (the actual files on the actual
 		   disk) and they should not look like the pills that stand for tags and people. */
@@ -403,8 +403,8 @@
 		left: 0;
 		top: 50%;
 		translate: 0 -50%;
-		inline-size: 3px;
-		block-size: 16px;
+		inline-size: var(--marker-bar-width);
+		block-size: var(--space-4);
 		border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
 		background: var(--sift-accent);
 	}
@@ -416,7 +416,7 @@
 
 	/* One per level of depth, each carrying the line that shows which parent a row hangs from. */
 	.guide {
-		inline-size: 16px;
+		inline-size: var(--space-4);
 		block-size: 100%;
 		flex: none;
 		border-inline-start: 1px solid var(--sift-line);
@@ -426,8 +426,8 @@
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		inline-size: 16px;
-		block-size: 16px;
+		inline-size: var(--icon-16);
+		block-size: var(--icon-16);
 		flex: none;
 		border: 0;
 		padding: 0;

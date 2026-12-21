@@ -596,8 +596,8 @@
 		position: absolute;
 		inset-block-start: -2px;
 		inset-inline-end: -2px;
-		inline-size: 8px;
-		block-size: 8px;
+		inline-size: var(--space-2);
+		block-size: var(--space-2);
 		border-radius: var(--radius-full);
 		border: 1.5px solid var(--sift-surface-1);
 		box-sizing: content-box;
@@ -694,7 +694,7 @@
 	.group {
 		display: flex;
 		flex-direction: column;
-		gap: 2px;
+		gap: var(--space-half);
 	}
 
 	/* The top half takes the empty space, so the gap belongs to its drop handler. */
@@ -732,7 +732,7 @@
 	.zone.between {
 		flex: none;
 		/* Tall enough to aim at: a smaller band can be crossed between two `dragover` events. */
-		block-size: 40px;
+		block-size: var(--space-10);
 		margin-block: var(--space-1);
 		transition:
 			border-color var(--dur-fast) var(--ease),
@@ -814,8 +814,8 @@
 		left: calc(var(--space-2) * -1);
 		top: 50%;
 		translate: 0 -50%;
-		width: 3px;
-		height: 20px;
+		width: var(--marker-bar-width);
+		height: var(--space-5);
 		border-radius: var(--radius-sm);
 		background: var(--sidebar-primary);
 	}
@@ -874,8 +874,8 @@
 	}
 
 	.row :global(.put-away) {
-		inline-size: 20px;
-		block-size: 20px;
+		inline-size: var(--space-5);
+		block-size: var(--space-5);
 		/* A ring in the sidebar's colour, so the cross sits ON the row. */
 		border: 1.5px solid var(--sidebar);
 		background: var(--sift-surface-4);
@@ -918,7 +918,7 @@
 
 	.rail.collapsed .item {
 		justify-content: center;
-		width: 40px;
+		width: var(--space-10);
 		padding-inline: 0;
 	}
 
@@ -926,7 +926,7 @@
 	.rail.collapsed .row :global(.trigger),
 	.rail.collapsed :global(.done),
 	.rail.collapsed :global(.cancel) {
-		width: 40px;
+		width: var(--space-10);
 	}
 
 	.rail.collapsed .brand {

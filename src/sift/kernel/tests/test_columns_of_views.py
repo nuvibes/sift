@@ -171,7 +171,7 @@ async def test_a_column_of_views_reads_no_more_rows_in_a_larger_library(
 
     async def counted() -> list[int]:
         return [
-            _steps(temp_db.path, statement, params)
+            await _steps(temp_db.path, statement, params)
             for statement in (*BY_VIEWED_COLUMNS.values(), *BY_VIEWED_PRESENCE.values())
         ]
 

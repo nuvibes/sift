@@ -36,7 +36,7 @@
 	   classes it is handed, dressed here through :global as every bits-ui class in this app is). */
 	:global(.separator.horizontal) {
 		flex: none;
-		block-size: 1px;
+		block-size: var(--hairline);
 		inline-size: 100%;
 		background: var(--sift-line);
 	}
@@ -44,8 +44,8 @@
 	:global(.separator.vertical) {
 		flex: none;
 		align-self: center;
-		inline-size: 1px;
-		block-size: 20px;
+		inline-size: var(--hairline);
+		block-size: var(--space-5);
 		margin-inline: var(--space-2);
 		background: var(--sift-line);
 	}

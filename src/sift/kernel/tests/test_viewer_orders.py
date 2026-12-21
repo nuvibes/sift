@@ -5,7 +5,6 @@ never follows the files they are not shown."""
 
 from __future__ import annotations
 
-import sqlite3  # nosemgrep: sift-no-database-driver-outside-kernel
 from typing import Any, cast
 
 import pytest
@@ -27,6 +26,7 @@ from sift.kernel.db import Database
 from sift.kernel.ids import new_id
 from sift.kernel.tests.access_helpers import _EPOCH
 from sift.testing.fixtures import Actors, create_user
+from sift.testing.steps import Counted
 
 _SHOWN, _KEPT, _PAGE = 80, 20, 10
 
@@ -212,35 +212,13 @@ async def test_keys_that_fell_out_of_step_are_written_again_at_the_next_start(
     assert await _differences(temp_db) == []
 
 
-class _Counted:
-    """A plain connection that counts the statement steps every read takes."""
-
-    def __init__(self, path: Any) -> None:
-        self.connection = sqlite3.connect(path)
-        self.connection.row_factory = sqlite3.Row
-        self.connection.execute("SELECT COUNT(*) FROM sqlite_master").fetchone()
-        self.steps = 0
-        self.connection.set_progress_handler(self._step, 1)
-
-    def _step(self) -> int:
-        self.steps += 1
-        return 0
-
-    async def fetch_all(self, statement: Any, params: Any = ()) -> list[Any]:
-        return self.connection.execute(getattr(statement, "sql", statement), params).fetchall()
-
-    async def fetch_one(self, statement: Any, params: Any = ()) -> Any:
-        rows = await self.fetch_all(statement, params)
-        return rows[0] if rows else None
-
-
 async def _walls(
     db: Database, viewer: Viewer, asked: AssetFilter, places: list[str]
 ) -> dict[str, tuple[int, object]]:
     """Each order's steps and answer for a first page, a page far in, a page continued from a
     row and the place of each of `places`."""
     found: dict[str, tuple[int, object]] = {}
-    counted = _Counted(db.path)
+    counted = Counted(db.path)
 
     async def read(name: str, **more: Any) -> list[str]:
         reads, began = FileReads(cast(Any, counted), cast(Any, None)), counted.steps

@@ -4,8 +4,6 @@ kind of write, and its reads cost the same however many files the library holds.
 
 from __future__ import annotations
 
-import sqlite3  # nosemgrep: sift-no-database-driver-outside-kernel
-from contextlib import closing
 from typing import Any
 
 import pytest
@@ -14,6 +12,7 @@ from sift.kernel.content import stored_twice
 from sift.kernel.content.duplicates import DuplicateReads
 from sift.kernel.db import Database
 from sift.kernel.tests.test_duplicates import add_asset, add_location
+from sift.testing.steps import Counted
 
 pytestmark = pytest.mark.unit
 
@@ -111,17 +110,13 @@ async def test_a_trigger_gone_is_put_back_at_boot_and_the_list_taken_again(db: D
     assert await _agree(db) == (1, 200)
 
 
-def _steps(path: Any, sql: str, params: dict[str, Any]) -> int:
-    counted = [0]
-
-    def step() -> int:
-        counted[0] += 1
-        return 0
-
-    with closing(sqlite3.connect(path)) as connection:
-        connection.set_progress_handler(step, 1)
-        connection.execute(sql, params).fetchall()
-    return counted[0]
+async def _steps(path: Any, sql: str, params: dict[str, Any]) -> int:
+    counted = Counted(path)
+    try:
+        await counted.fetch_all(sql, params)
+    finally:
+        counted.connection.close()
+    return counted.steps
 
 
 async def _library(db: Database, start: int, files: int) -> None:
@@ -154,9 +149,9 @@ async def test_the_totals_and_the_first_page_cost_the_same_on_a_library_four_tim
         (stored_twice.POSITION, {"asset_id": "f000000"}),
     )
     await _library(db, 0, 100)
-    small = [_steps(db.path, sql, params) for sql, params in asked]
+    small = [await _steps(db.path, sql, params) for sql, params in asked]
     await _library(db, 100, 300)
-    large = [_steps(db.path, sql, params) for sql, params in asked]
+    large = [await _steps(db.path, sql, params) for sql, params in asked]
     assert await _agree(db) == (40, 400)
     assert large == small
     assert all(small)

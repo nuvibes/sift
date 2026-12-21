@@ -985,8 +985,8 @@
 
 	/* The same in-progress colour the rest of the app uses, so a glance reads it without a legend. */
 	.pip {
-		width: 8px;
-		height: 8px;
+		width: var(--space-2);
+		height: var(--space-2);
 		border-radius: var(--radius-full);
 		background: var(--sift-warn);
 	}

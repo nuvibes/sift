@@ -1,0 +1,260 @@
+/*
+ * Naming a face on a file's strip and taking a name off it, a photograph's card opening the face's
+ * group, and what the strip says when discarding or deleting a face is refused.
+ */
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { flushSync, mount, unmount } from 'svelte';
+
+const who = vi.hoisted(() => ({ isAdmin: true }));
+const said = vi.hoisted(() => [] as unknown[]);
+const faces = vi.hoisted(() => ({
+	list: [] as Record<string, unknown>[],
+	named: { changed: 1, skipped: 0, offered: 0 } as Record<string, number>,
+	refuse: false
+}));
+
+vi.mock('$lib/shell/session.svelte', () => ({ session: who }));
+vi.mock('$app/navigation', () => ({ goto: vi.fn(), beforeNavigate: vi.fn() }));
+vi.mock('$app/paths', () => ({ resolve: (path: string) => path }));
+vi.mock('$lib/shell/toasts.svelte', () => ({
+	toasts: { show: (words: unknown) => said.push(words) }
+}));
+
+const refusing = async <T>(answer: T): Promise<T> => {
+	if (faces.refuse) throw new Error('down');
+	return answer;
+};
+
+vi.mock('$lib/people/faces.svelte', () => ({
+	facesOf: vi.fn(async () => ({ faces: faces.list, looked: true })),
+	formatRange: () => '0:00 to 0:02',
+	cropUrl: () => '/api/faces/t1/crop',
+	nameFaces: vi.fn(async () => refusing(faces.named)),
+	rejectFace: vi.fn(async () => refusing({})),
+	removeFaces: vi.fn(async () => refusing({ changed: 1, skipped: 0, offered: 0 })),
+	setAsideFaces: vi.fn(async () => refusing({ changed: 1, skipped: 0, offered: 0 }))
+}));
+vi.mock('$lib/jobs/run-now.svelte', () => ({
+	loadRunNowGroups: vi.fn(),
+	runNow: vi.fn(async () => {}),
+	runNowGroups: () => []
+}));
+vi.mock('$lib/people/people.svelte', () => ({
+	peopleNamed: vi.fn(async () => []),
+	people: {
+		items: [{ id: 'p1', name: 'Fenn Marchetti', asset_count: 2 }],
+		load: vi.fn(async () => {}),
+		create: vi.fn(async () => ({ id: 'p2', name: 'Esme Wrenfield' }))
+	}
+}));
+vi.mock('$lib/api/client', () => ({
+	api: {
+		get: vi.fn(async () => ({ state: {} })),
+		put: vi.fn(async () => ({})),
+		post: vi.fn(async () => ({}))
+	},
+	request: vi.fn(async () => ({})),
+	ApiError: class extends Error {}
+}));
+
+import FacesInThis from './FacesInThis.svelte';
+import { goto } from '$app/navigation';
+import { nameFaces, rejectFace } from '$lib/people/faces.svelte';
+import { pileHref } from '$lib/organize/addresses';
+import { rereadInterfaceState } from '$lib/shell/interface-state.svelte';
+
+function face(over: Record<string, unknown> = {}) {
+	return {
+		track_id: 't1',
+		asset_id: 'asset-1',
+		person_id: null,
+		person_name: null,
+		started_ms: 0,
+		ended_ms: 2_000,
+		picture_ms: 1_500,
+		art: null,
+		pile_id: null,
+		pile_status: null,
+		...over
+	};
+}
+
+let host: HTMLElement;
+let mounted: Record<string, unknown> | null = null;
+
+beforeEach(() => {
+	vi.clearAllMocks();
+	who.isAdmin = true;
+	faces.list = [face()];
+	faces.named = { changed: 1, skipped: 0, offered: 0 };
+	faces.refuse = false;
+	said.length = 0;
+	rereadInterfaceState();
+	for (const name of ['setPointerCapture', 'releasePointerCapture', 'hasPointerCapture'] as const) {
+		if (!(name in Element.prototype)) {
+			Object.defineProperty(Element.prototype, name, { value: () => false, writable: true });
+		}
+	}
+});
+
+afterEach(() => {
+	if (mounted) unmount(mounted);
+	mounted = null;
+	host?.remove();
+	document.body.innerHTML = '';
+});
+
+async function settle() {
+	for (let turn = 0; turn < 8; turn += 1) {
+		await Promise.resolve();
+		flushSync();
+	}
+	await new Promise((done) => setTimeout(done, 0));
+	flushSync();
+}
+
+async function strip() {
+	host = document.createElement('div');
+	document.body.append(host);
+	mounted = mount(FacesInThis, { target: host, props: { id: 'asset-1' } });
+	await settle();
+}
+
+const words = (one: Element) => (one.textContent ?? '').replace(/[\uE000-\uF8FF]/g, '').trim();
+
+function verb(label: string): HTMLButtonElement {
+	const found = host.querySelector(`.doings [aria-label="${label}"]`)?.closest('button');
+	if (!found) throw new Error(`no ${label} on the card`);
+	return found as HTMLButtonElement;
+}
+
+function sheetButton(name: string): HTMLButtonElement {
+	const found = [...document.querySelectorAll<HTMLButtonElement>('.sheet button')].find(
+		(one) => words(one) === name
+	);
+	if (!found) throw new Error(`no ${name} in the sheet`);
+	return found;
+}
+
+const text = (words: unknown) =>
+	typeof words === 'string'
+		? words
+		: (words as (string | { text: string })[])
+				.map((part) => (typeof part === 'string' ? part : part.text))
+				.join('');
+
+async function nameAs(person: string) {
+	verb('Add as person').click();
+	await settle();
+	[...document.querySelectorAll<HTMLButtonElement>('.sheet li button')]
+		.find((one) => words(one).includes(person))
+		?.click();
+	flushSync();
+	sheetButton('Name them').click();
+	await settle();
+}
+
+describe('naming a face', () => {
+	it('names that one face for the person chosen, and says who it is now', async () => {
+		await strip();
+
+		await nameAs('Fenn Marchetti');
+
+		expect(nameFaces).toHaveBeenCalledWith(['t1'], { personId: 'p1' }, true);
+		expect(said.map(text)).toContain('That face is Fenn Marchetti now');
+	});
+
+	it('says how many more were grouped with it, with a way to their page', async () => {
+		faces.named = { changed: 1, skipped: 0, offered: 4 };
+		await strip();
+
+		await nameAs('Fenn Marchetti');
+
+		expect(said.map(text)[0]).toContain('4 more were grouped with it.');
+	});
+
+	it('says when the face already had a name', async () => {
+		faces.named = { changed: 0, skipped: 0, offered: 0 };
+		await strip();
+
+		await nameAs('Fenn Marchetti');
+
+		expect(said.map(text)).toContain('That face already has a name');
+	});
+
+	it('says so when the face could not be named', async () => {
+		await strip();
+		faces.refuse = true;
+
+		await nameAs('Fenn Marchetti');
+
+		expect(said.map(text)).toContain("That face couldn't be named");
+	});
+});
+
+describe('taking a name off', () => {
+	beforeEach(() => {
+		faces.list = [face({ person_id: 'p1', person_name: 'Fenn Marchetti' })];
+	});
+
+	it('takes the name off the face, in the name it wears', async () => {
+		await strip();
+
+		verb('Remove Fenn Marchetti from this').click();
+		await settle();
+
+		expect(rejectFace).toHaveBeenCalledWith('t1', 'p1');
+		expect(said.map(text)).toContain('That name has been taken off');
+	});
+
+	it('says so when the name could not be taken off', async () => {
+		faces.refuse = true;
+		await strip();
+
+		verb('Remove Fenn Marchetti from this').click();
+		await settle();
+
+		expect(said.map(text)).toContain("That name couldn't be taken off");
+	});
+});
+
+describe("a photograph's card", () => {
+	it("opens the face's group", async () => {
+		faces.list = [face({ pile_id: 'pile-4', pile_status: 'open' })];
+		await strip();
+
+		host
+			.querySelector<HTMLButtonElement>('[aria-label="Show the face group for this face"]')
+			?.click();
+		await settle();
+
+		expect(vi.mocked(goto)).toHaveBeenCalledWith(pileHref({ id: 'pile-4', status: 'open' }));
+	});
+});
+
+describe('discarding and deleting, refused', () => {
+	it('says a face could not be discarded', async () => {
+		faces.refuse = true;
+		await strip();
+
+		verb('Discard').click();
+		await settle();
+		sheetButton('Discard').click();
+		await settle();
+
+		expect(said.map(text)).toContain("That face couldn't be discarded");
+	});
+
+	it('says a face could not be deleted', async () => {
+		faces.refuse = true;
+		await strip();
+
+		verb('Delete').click();
+		await settle();
+		sheetButton('Delete').click();
+		await settle();
+
+		expect(said.map(text)).toContain("That face couldn't be deleted");
+	});
+});

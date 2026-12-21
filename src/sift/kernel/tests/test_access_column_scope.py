@@ -4,7 +4,6 @@ never follows what the files they may not see carry."""
 
 from __future__ import annotations
 
-import sqlite3  # nosemgrep: sift-no-database-driver-outside-kernel
 from dataclasses import replace
 from typing import Any, cast
 
@@ -27,6 +26,7 @@ from sift.kernel.db import Database
 from sift.kernel.ids import new_id
 from sift.kernel.tests.access_helpers import _EPOCH
 from sift.testing.fixtures import Actors
+from sift.testing.steps import Counted
 
 _SHOWN, _KEPT = 30, 60
 
@@ -157,35 +157,13 @@ async def library(access: Repository, actors: Actors, temp_db: Database) -> dict
     return {"kept": kept + last, "new": kept, "site": site}
 
 
-class _Counted:
-    """A plain connection that counts the statement steps every read takes."""
-
-    def __init__(self, path: Any) -> None:
-        self.connection = sqlite3.connect(path)
-        self.connection.row_factory = sqlite3.Row
-        self.connection.execute("SELECT COUNT(*) FROM sqlite_master").fetchone()
-        self.steps = 0
-        self.connection.set_progress_handler(self._step, 1)
-
-    def _step(self) -> int:
-        self.steps += 1
-        return 0
-
-    async def fetch_all(self, statement: Any, params: Any = ()) -> list[Any]:
-        return self.connection.execute(getattr(statement, "sql", statement), params).fetchall()
-
-    async def fetch_one(self, statement: Any, params: Any = ()) -> Any:
-        rows = await self.fetch_all(statement, params)
-        return rows[0] if rows else None
-
-
 async def _read(
     db: Database, viewer: Viewer, asked: AssetFilter, columns: tuple[str, ...] = _COLUMNS
 ) -> dict[str, tuple[int, object]]:
     """Each column's steps and answer, read as a panel reads one: the kept list, then the column.
     Then all of them as a panel reads several, in one walk."""
     found: dict[str, tuple[int, object]] = {}
-    counted = _Counted(db.path)
+    counted = Counted(db.path)
     try:
         for column in columns:
             reads, began = FileReads(cast(Any, counted), cast(Any, None)), counted.steps

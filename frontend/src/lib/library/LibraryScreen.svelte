@@ -840,8 +840,8 @@
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
-		inline-size: 1.5rem;
-		block-size: 1.5rem;
+		inline-size: var(--space-6);
+		block-size: var(--space-6);
 		border-radius: var(--radius-full);
 		background: var(--sift-ok-bg);
 		color: var(--sift-ok);

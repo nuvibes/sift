@@ -48,9 +48,9 @@
 <header class="page-header" class:inset>
 	<div class="row" class:tabbed={titleHidden}>
 		{#if level === 2}
-			<h2 class:clipped={titleHidden}>{title}</h2>
+			<h2 class:unseen={titleHidden}>{title}</h2>
 		{:else}
-			<h1 class:clipped={titleHidden}>
+			<h1 class:unseen={titleHidden}>
 				{#if icon}<Icon name={icon} size={20} />{/if}
 				{title}
 			</h1>
@@ -104,7 +104,7 @@
 		align-items: center;
 		gap: var(--space-2);
 		/* A toolbar control's height, so the title sits at one line with or without controls. */
-		min-block-size: 36px;
+		min-block-size: var(--control-height);
 		/* Pinned to the top, so taller controls (People's tabs) do not carry the title down. */
 		align-self: flex-start;
 		margin: 0;
@@ -115,7 +115,7 @@
 
 	/* Quieter when the row is a section of a page; the controls are the same. */
 	h2 {
-		min-block-size: 36px;
+		min-block-size: var(--control-height);
 		display: flex;
 		align-items: center;
 		align-self: flex-start;
@@ -131,7 +131,7 @@
 	}
 
 	.count {
-		padding: 2px var(--space-2);
+		padding: var(--space-half) var(--space-2);
 		border-radius: var(--radius-full);
 		background: var(--sift-surface-3);
 		color: var(--sift-ink-3);
@@ -155,16 +155,6 @@
 			min-block-size: var(--control-height);
 			min-inline-size: var(--tab-box-floor);
 		}
-	}
-
-	/* Clipped, not hidden, so the section stays named in the accessible tree. */
-	.clipped {
-		position: absolute;
-		width: 1px;
-		height: 1px;
-		clip-path: inset(50%);
-		overflow: hidden;
-		white-space: nowrap;
 	}
 
 	/* On a phone the controls take the line under the title; nothing scrolls sideways. */

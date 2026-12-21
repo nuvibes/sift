@@ -81,7 +81,7 @@
 			failure = await vault.unlock(pin);
 		} catch {
 			// Not a refusal: without this the box stays disabled with no message.
-			error = 'Sift could not be reached. Try again.';
+			error = "Sift couldn't be reached. Try again.";
 			pin = '';
 			working = false;
 			return;

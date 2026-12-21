@@ -160,6 +160,8 @@
 
 	const agreeable = $derived(proposalsIn(aiming));
 	const undoable = $derived(namedIn(aiming));
+	/** The question counts what was chosen: the menu that asked has let its aim go by then. */
+	const clearing = $derived(namedIn(acting));
 
 	/*
 	 * No naming here: everything already has a name. The two rows that can apply to nothing are dim
@@ -676,7 +678,9 @@
 								<span class="when">{formatRange(face.started_ms, face.ended_ms)}</span>
 							</span>
 							{#if selection.has(face.track_id)}
-								<span class="tick" aria-hidden="true"><Icon name="check" size={16} /></span>
+								<span class="selected-check" aria-hidden="true">
+									<Icon name="check" size={16} />
+								</span>
 							{/if}
 						</Pressable>
 
@@ -702,7 +706,7 @@
 
 <ConfirmDialog
 	bind:open={confirmUndo}
-	title={undoable.length === 1 ? 'Clear this name?' : `Clear ${undoable.length} names?`}
+	title={clearing.length === 1 ? 'Clear this name?' : `Clear ${clearing.length} names?`}
 	consequence={"Sift won't suggest that person for these faces again. Nothing is deleted and " +
 		'no file is touched.'}
 	confirmLabel={personName ? `Remove ${personName} from this` : 'Remove the name from this'}
@@ -836,19 +840,6 @@
 	.when {
 		text-align: center;
 		font: var(--text-micro);
-	}
-
-	.tick {
-		position: absolute;
-		inset-block-start: var(--space-2);
-		inset-inline-end: var(--space-2);
-		display: grid;
-		place-items: center;
-		inline-size: 22px;
-		block-size: 22px;
-		border-radius: 50%;
-		background: var(--sift-accent);
-		color: var(--primary-foreground);
 	}
 
 	.row {

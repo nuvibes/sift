@@ -69,6 +69,7 @@
 <span class="choose">
 	<input
 		bind:this={input}
+		class="unseen"
 		type="file"
 		{accept}
 		multiple={multiple || directory}
@@ -86,15 +87,5 @@
 	.choose {
 		display: inline-flex;
 		position: relative;
-	}
-
-	/* Hidden from sight, not from the page. See the note at the top. */
-	input[type='file'] {
-		position: absolute;
-		inline-size: 1px;
-		block-size: 1px;
-		overflow: hidden;
-		clip-path: inset(50%);
-		white-space: nowrap;
 	}
 </style>

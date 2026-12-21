@@ -21,6 +21,7 @@ from sift.kernel.db import Database
 from sift.kernel.ids import new_id
 from sift.kernel.tests.test_columns_of_kinds import _file, _Heard, library
 from sift.testing.fixtures import Actors, World
+from sift.testing.steps import Counted
 
 _STATE = (
     "INSERT INTO asset_user_state (asset_id, user_id, favorite, rating, view_count,"
@@ -97,20 +98,6 @@ async def test_a_sort_led_by_the_viewers_own_keys_is_the_plain_walks_order(
                 assert keyed == plain, (sort, viewer.role, viewer.concealment, asked)
 
 
-class _Stepped(_Heard):
-    """A plain connection that counts the steps of SQLite's machine every statement takes."""
-
-    def __init__(self, path: object) -> None:
-        super().__init__(path)
-        self.steps = 0
-
-        def step() -> int:
-            self.steps += 1
-            return 0
-
-        self.connection.set_progress_handler(step, 1)
-
-
 async def test_a_keyed_sorts_first_page_reads_no_more_in_a_larger_library(
     access: Repository, actors: Actors, world: World, temp_db: Database
 ) -> None:
@@ -124,7 +111,7 @@ async def test_a_keyed_sorts_first_page_reads_no_more_in_a_larger_library(
         taken: dict[tuple[str, str], int] = {}
         for viewer in (actors.admin, actors.guest):
             for sort in sorted(KEYED_FIRST):
-                heard = _Stepped(temp_db.path)
+                heard = Counted(temp_db.path)
                 try:
                     await FileReads(cast(Any, heard), cast(Any, None)).visible_assets(
                         viewer, sort=sort, limit=3

@@ -65,7 +65,7 @@
 {#snippet inside()}
 	<Logo variant="lockup" height={32} />
 
-	<h1 class:named-only={!drawHeading}>{heading}</h1>
+	<h1 class:unseen={!drawHeading}>{heading}</h1>
 	{#if explain}
 		<p class="explain">{explain}</p>
 	{/if}
@@ -138,18 +138,6 @@
 
 	.centred :global(.note) {
 		justify-content: center;
-	}
-
-	/* Named for assistive technology and drawn nowhere. */
-	h1.named-only {
-		position: absolute;
-		inline-size: 1px;
-		block-size: 1px;
-		margin: -1px;
-		padding: 0;
-		overflow: hidden;
-		clip-path: inset(50%);
-		white-space: nowrap;
 	}
 
 	.explain {

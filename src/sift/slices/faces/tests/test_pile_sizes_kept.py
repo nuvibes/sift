@@ -152,8 +152,8 @@ async def test_a_page_of_groups_and_its_total_cost_the_same_however_many_groups_
             )
         steps.append(
             (
-                _steps(temp_db.path, _PAGES[(1, True)], {**bound, "limit": 24, "offset": 0}),
-                _steps(temp_db.path, _PILES_COUNTED, bound),
+                await _steps(temp_db.path, _PAGES[(1, True)], {**bound, "limit": 24, "offset": 0}),
+                await _steps(temp_db.path, _PILES_COUNTED, bound),
             )
         )
 

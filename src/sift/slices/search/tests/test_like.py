@@ -61,6 +61,12 @@ class Read:
         kept = [one for one in named if self._allowed is None or one in self._allowed]
         return SimpleNamespace(items=kept, total=len(kept))
 
+    async def reaches(self, viewer: Any, asset_filter: Any, *, at_most: int) -> int:
+        named = _named(asset_filter.where)
+        return min(
+            len([one for one in named if self._allowed is None or one in self._allowed]), at_most
+        )
+
 
 def _named(node: Any) -> tuple[str, ...]:
     if isinstance(node, Where) and node.key == "assets":

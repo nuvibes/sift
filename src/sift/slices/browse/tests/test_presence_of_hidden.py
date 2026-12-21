@@ -5,7 +5,6 @@ they open, in every vault state, for an admin and a guest."""
 from __future__ import annotations
 
 import asyncio
-import sqlite3  # nosemgrep: sift-no-database-driver-outside-kernel
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -19,6 +18,7 @@ from sift.kernel.access.repository.read_files import FileReads
 from sift.kernel.ids import new_id
 from sift.slices.auth import current_viewer
 from sift.slices.browse.tests.conftest import Library, db_path, share, sign_in, write
+from sift.testing.steps import Counted
 
 pytestmark = pytest.mark.integration
 
@@ -174,29 +174,8 @@ def test_a_locked_tile_counts_under_no_track(client: TestClient, library: Librar
             assert _column(client, "music") == shown
 
 
-class _Stepped:
-    """A plain connection counting the statement steps of every read."""
-
-    def __init__(self, path: Path) -> None:
-        self.connection = sqlite3.connect(path)
-        self.connection.row_factory = sqlite3.Row
-        self.steps = 0
-        self.connection.set_progress_handler(self._step, 1)
-
-    def _step(self) -> int:
-        self.steps += 1
-        return 0
-
-    async def fetch_all(self, statement: Any, params: Any = ()) -> list[Any]:
-        return self.connection.execute(getattr(statement, "sql", statement), params).fetchall()
-
-    async def fetch_one(self, statement: Any, params: Any = ()) -> Any:
-        rows = await self.fetch_all(statement, params)
-        return rows[0] if rows else None
-
-
 def _wall_steps(path: Path, user_id: str) -> tuple[int, int]:
-    stepped = _Stepped(path)
+    stepped = Counted(path)
     viewer = Viewer(id=user_id, role=Role.ADMIN)
     try:
         page = asyncio.run(

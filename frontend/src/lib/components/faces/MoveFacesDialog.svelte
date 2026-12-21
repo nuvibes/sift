@@ -168,8 +168,8 @@
 	}
 
 	.faces img {
-		inline-size: 40px;
-		block-size: 40px;
+		inline-size: var(--space-10);
+		block-size: var(--space-10);
 		border-radius: var(--radius-sm);
 		object-fit: cover;
 		background: var(--sift-surface-2);

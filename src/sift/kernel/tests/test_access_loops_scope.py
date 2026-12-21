@@ -3,7 +3,6 @@
 
 from __future__ import annotations
 
-import sqlite3  # nosemgrep: sift-no-database-driver-outside-kernel
 from typing import Any
 
 import pytest
@@ -15,6 +14,7 @@ from sift.kernel.ids import new_id
 from sift.kernel.sorting import sort_key
 from sift.kernel.tests.access_helpers import _EPOCH
 from sift.testing.fixtures import Actors, World
+from sift.testing.steps import Counted
 
 _SHARED = "zqxv zqxw shared"
 _HIDDEN = 40
@@ -73,27 +73,10 @@ async def _shaped(temp_db: Database, shape: str) -> None:
         await temp_db.execute("INSERT INTO sqlite_stat1 (tbl, idx, stat) VALUES (?, ?, ?)", row)
 
 
-class _Counted:
-    """A plain connection that counts the statement steps every read takes."""
-
-    def __init__(self, path: Any) -> None:
-        self.connection = sqlite3.connect(path)
-        self.connection.row_factory = sqlite3.Row
-        self.steps = 0
-        self.connection.set_progress_handler(self._step, 1)
-
-    def _step(self) -> int:
-        self.steps += 1
-        return 0
-
-    async def fetch_all(self, statement: Any, params: Any = ()) -> list[Any]:
-        return self.connection.execute(getattr(statement, "sql", statement), params).fetchall()
-
-
 async def _steps(
     db: Database, viewer: Viewer, called: str | None = None, tag: str | None = None
 ) -> tuple[int, list[str]]:
-    counted: Any = _Counted(db.path)
+    counted: Any = Counted(db.path)
     try:
         page = await LoopReads(counted, _NO_STORE).list_loops(
             viewer, limit=60, called=called, tag=tag

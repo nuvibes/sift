@@ -528,7 +528,7 @@
 		padding: 0;
 		display: flex;
 		flex-direction: column;
-		gap: 2px;
+		gap: var(--space-half);
 	}
 
 	/* One rule for both, so a row cannot look like a link on one screen and a button on the
@@ -575,7 +575,7 @@
 		position: absolute;
 		inset-block: 6px;
 		inset-inline-start: 0;
-		inline-size: 3px;
+		inline-size: var(--marker-bar-width);
 		border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
 		background: var(--sift-accent);
 	}

@@ -61,7 +61,7 @@
 				return;
 			}
 		} catch {
-			error = 'Sift could not be reached. Try again.';
+			error = "Sift couldn't be reached. Try again.";
 			return;
 		} finally {
 			working = false;

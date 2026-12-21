@@ -65,6 +65,7 @@ MOVES_THIS = {
     "backlog_moved": "when files last moved, for what reads only what changed",
     "viewer_entity_counts": "how many files each person sees in each place, counted again",
     "viewer_wall_totals": "how many files each person sees in each place, counted again",
+    "viewer_order_keys": "the keys a guest's pages are sorted by, kept again for the new place",
     "visibility_places": "the places visibility is decided by",
     "visibility_owed": "visibility worked out again for the new place",
     "visibility_pending": "visibility worked out again for the new place",
@@ -79,6 +80,7 @@ CHANGE_ALSO = {
     "folders.parent_id": "the folder is the new library folder's top",
     "folders.rel_path": "paths from the new top",
     "folders.name": "the top is named as the new place",
+    "visibility_by_column": "the counts by folder name are filled again after the new name",
     "folder_ancestry": "the folder's chain is the new library folder's",
     "acl_grants": "what was shared or kept from above is given on the folder",
     "folder_user_state": "Hidden from above is Hidden on the folder",
@@ -87,7 +89,7 @@ CHANGE_ALSO = {
 }
 
 #: Empty between two writes, so a row seeded there means nothing.
-SCRATCH = ("default_cover_owed", "visibility_decided", "visibility_undecided")
+SCRATCH = ("default_cover_owed", "visibility_decided", "visibility_read", "visibility_undecided")
 
 
 #: A table's columns and its foreign keys, the table named as a parameter.

@@ -5,7 +5,6 @@ the ranking is looked up for each file, never read through for each file."""
 from __future__ import annotations
 
 import asyncio
-import sqlite3  # nosemgrep: sift-no-database-driver-outside-kernel
 from dataclasses import replace
 from pathlib import Path
 from typing import Any, cast
@@ -20,29 +19,9 @@ from sift.kernel.access.search_index import index_assets
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
 from sift.testing.fixtures import Actors
+from sift.testing.steps import Counted
 
 pytestmark = pytest.mark.integration
-
-
-class _Stepped:
-    """A plain connection counting the statement steps of every read."""
-
-    def __init__(self, path: Path) -> None:
-        self.connection = sqlite3.connect(path)
-        self.connection.row_factory = sqlite3.Row
-        self.steps = 0
-        self.connection.set_progress_handler(self._step, 1)
-
-    def _step(self) -> int:
-        self.steps += 1
-        return 0
-
-    async def fetch_all(self, statement: Any, params: Any = ()) -> list[Any]:
-        return self.connection.execute(getattr(statement, "sql", statement), params).fetchall()
-
-    async def fetch_one(self, statement: Any, params: Any = ()) -> Any:
-        rows = await self.fetch_all(statement, params)
-        return rows[0] if rows else None
 
 
 async def _add(temp_db: Database, root_id: str, count: int, start: int, *, analysed: bool) -> None:
@@ -67,12 +46,12 @@ async def _add(temp_db: Database, root_id: str, count: int, start: int, *, analy
 
 
 def _page_steps(path: Path, actors: Actors, sort: str) -> tuple[int, int]:
-    stepped = _Stepped(path)
+    stepped = Counted(path)
     try:
         asked = AssetFilter(text="harbour")
         if sort == SIMILARITY:
             # Half the files named nearest by a model, as a search by meaning hands them in.
-            ids = stepped.connection.execute("SELECT id FROM assets ORDER BY rowid").fetchall()
+            ids = asyncio.run(stepped.fetch_all("SELECT id FROM assets ORDER BY rowid"))
             near = tuple((str(row[0]), index / 1000) for index, row in enumerate(ids[::2]))
             asked = replace(asked, neighbours=near)
         stepped.steps = 0

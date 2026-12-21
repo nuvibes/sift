@@ -4,7 +4,6 @@ work that follows the files they may not see."""
 
 from __future__ import annotations
 
-import sqlite3  # nosemgrep: sift-no-database-driver-outside-kernel
 from dataclasses import replace
 from typing import Any, cast
 
@@ -29,6 +28,7 @@ from sift.kernel.db import Database
 from sift.kernel.ids import new_id
 from sift.kernel.tests.access_helpers import _EPOCH
 from sift.testing.fixtures import Actors
+from sift.testing.steps import Counted
 
 #: Names a guest is given, each beside one they are not: other cases, a capital `upper()` never
 #: makes, a LIKE wildcard, a short term, a song's name.
@@ -111,31 +111,8 @@ async def test_a_guest_finds_what_the_index_finds_among_their_files(
     assert await _found(access, actors.guest, words) == every & library
 
 
-class _Counted:
-    """A plain connection that counts the statement steps every read takes."""
-
-    def __init__(self, path: Any) -> None:
-        self.connection = sqlite3.connect(path)
-        self.connection.row_factory = sqlite3.Row
-        self.steps = 0
-        self.texts: list[str] = []
-        self.connection.set_progress_handler(self._step, 1)
-
-    def _step(self) -> int:
-        self.steps += 1
-        return 0
-
-    async def fetch_all(self, statement: Any, params: Any = ()) -> list[Any]:
-        self.texts.append(getattr(statement, "sql", statement))
-        return self.connection.execute(self.texts[-1], params).fetchall()
-
-    async def fetch_one(self, statement: Any, params: Any = ()) -> Any:
-        rows = await self.fetch_all(statement, params)
-        return rows[0] if rows else None
-
-
 async def _steps(db: Database, viewer: Viewer, words: str, sort: str) -> tuple[int, int]:
-    counted = _Counted(db.path)
+    counted = Counted(db.path)
     try:
         page = await FileReads(cast(Any, counted), cast(Any, None)).visible_assets(
             viewer, limit=50, asset_filter=_searched(words), sort=sort
@@ -171,7 +148,7 @@ async def _address(
     listing: bool = True,
 ) -> tuple[int, int, WordMatches | None]:
     """The steps of one address: its word list unless one is kept, the page, its total, two columns."""
-    counted = _Counted(db.path)
+    counted = Counted(db.path)
     reads = FileReads(cast(Any, counted), cast(Any, None))
     try:
         searched = _searched(words)
@@ -266,7 +243,7 @@ async def test_a_page_read_from_a_list_reads_its_rows_without_it(
     actors: Actors, library: set[str], temp_db: Database
 ) -> None:
     """The second read of a sorted page takes the ids the first kept, every rule still applied."""
-    counted = _Counted(temp_db.path)
+    counted = Counted(temp_db.path)
     reads = FileReads(cast(Any, counted), cast(Any, None))
     try:
         kept = await reads.word_matches(actors.guest, _searched("zqxv shared"))

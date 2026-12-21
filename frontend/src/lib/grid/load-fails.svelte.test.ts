@@ -65,7 +65,7 @@ describe('a page that could not be read', () => {
 
 		await grid.loadAt({ q: 'beach' }, { at: 0 });
 
-		expect(grid.failed).toBe('That did not work.');
+		expect(grid.failed).toBe("That didn't work.");
 	});
 
 	it('leaves the page as it was when the catch-up nobody asked for fails', async () => {

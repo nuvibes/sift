@@ -1,11 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The Folder column under another filter counts each name as choosing it filters: every file in a
+"""Under another filter the Folder column counts each name as choosing it filters: every file in a
 folder of that name or anywhere below one, among the filter's files, for an admin and for a guest;
 under kinds alone off the counts kept per folder and kind; and a guest's read follows their files."""
 
 from __future__ import annotations
 
-import sqlite3  # nosemgrep: sift-no-database-driver-outside-kernel
 from typing import Any, cast
 
 import pytest
@@ -27,32 +26,12 @@ from sift.kernel.access.repository.read_files import FileReads
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
 from sift.testing.fixtures import Actors
+from sift.testing.steps import Counted
 
 pytestmark = pytest.mark.integration
 
 #: Three levels and a second top folder sharing the middle one's name.
 _TREE = (("top", None, "top"), ("mid", "top", "top/mid"), ("leaf", "mid", "top/mid/leaf"))
-
-
-class _Counted:
-    """A plain connection that counts the statement steps every read takes."""
-
-    def __init__(self, path: Any) -> None:
-        self.connection = sqlite3.connect(path)
-        self.connection.row_factory = sqlite3.Row
-        self.steps = 0
-        self.connection.set_progress_handler(self._step, 1)
-
-    def _step(self) -> int:
-        self.steps += 1
-        return 0
-
-    async def fetch_all(self, statement: Any, params: Any = ()) -> list[Any]:
-        return self.connection.execute(getattr(statement, "sql", statement), params).fetchall()
-
-    async def fetch_one(self, statement: Any, params: Any = ()) -> Any:
-        rows = await self.fetch_all(statement, params)
-        return rows[0] if rows else None
 
 
 async def _file(db: Database, root: str, folder: str, path: str, kind: str, tag: str | None) -> str:
@@ -158,7 +137,7 @@ async def test_each_folder_counts_what_choosing_it_shows_under_another_filter(
 
 
 async def _steps(db: Database, viewer: Viewer, base: tuple[Any, ...]) -> tuple[int, object]:
-    counted = _Counted(db.path)
+    counted = Counted(db.path)
     try:
         reads = FileReads(cast(Any, counted), cast(Any, None))
         column = await reads.facet_counts(viewer, "in", asset_filter=AssetFilter(where=AllOf(base)))

@@ -77,7 +77,7 @@
 	.at {
 		position: absolute;
 		inset: auto 0 0 0;
-		padding: 2px 0;
+		padding: var(--space-half) 0;
 		background: var(--sift-scrim);
 		color: var(--sift-ink);
 		font: var(--text-data);

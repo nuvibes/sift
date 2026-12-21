@@ -33,9 +33,9 @@
 		display: grid;
 		/* The wall Sift ships with, the same fallback the wall takes. */
 		grid-template: var(--shape, '. .' 1fr / 1fr 1fr);
-		gap: calc(2px * var(--glyph-scale));
+		gap: calc(var(--space-half) * var(--glyph-scale));
 		inline-size: calc(22px * var(--glyph-scale));
-		block-size: calc(16px * var(--glyph-scale));
+		block-size: calc(var(--space-4) * var(--glyph-scale));
 	}
 
 	.block {

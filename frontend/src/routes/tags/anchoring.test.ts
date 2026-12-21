@@ -97,7 +97,8 @@ describe('the Tags wall and the row in its address', () => {
 	it('leaves the address naming the page it is on, even the one it opened at', async () => {
 		await measuredWall(ARRIVAL);
 		await press('first');
-		expect(window.location.search).toBe('?from=tag0&near=0');
+		// The top of a wall is no place: the address names none, so the way back opens at the top.
+		expect(window.location.search).toBe('');
 		await press('last');
 		// Back where it started, and the address has to say so: the way back reads the address the
 		// wall was LEFT at, so an address still naming the front page opens the wall there.

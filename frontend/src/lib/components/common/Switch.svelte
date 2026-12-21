@@ -67,8 +67,8 @@
 	 */
 	:global(.switch) {
 		inline-size: 36px;
-		block-size: 20px;
-		padding: 2px;
+		block-size: var(--space-5);
+		padding: var(--space-half);
 		border: 0;
 		border-radius: var(--radius-full);
 		background-color: var(--sift-surface-4);
@@ -114,8 +114,8 @@
 
 	:global(.ui-switch-thumb) {
 		display: block;
-		inline-size: 16px;
-		block-size: 16px;
+		inline-size: var(--space-4);
+		block-size: var(--space-4);
 		border-radius: var(--radius-full);
 		background: var(--sift-ink);
 		transition: translate var(--dur-fast) var(--ease);

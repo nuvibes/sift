@@ -466,6 +466,43 @@ const other = { mode: 'Tonight' };`;
 		expect(read(`const style = 'color: red; margin: 0';`, 'lib/x.ts')).toEqual([]);
 	});
 
+	it('catches a wrong word in every kind of place a narrower reader passed by', () => {
+		const caught = (source: string, where = 'lib/X.svelte') =>
+			copyIn(source, where).flatMap((one: { text: string }) =>
+				offences('wrong_words', one.text, where).map((hit: { found: string }) => hit.found)
+			);
+		// Words assigned into the state a screen draws, and a prop's default.
+		expect(caught(`let problem = ''; problem = 'That performer is gone.';`, 'lib/x.ts')).toEqual([
+			'performer'
+		]);
+		expect(caught(`let { label = 'Performer' } = $props();`, 'lib/x.ts')).toEqual(['Performer']);
+		expect(caught(`function f(hint = 'Performer') { return hint; }`, 'lib/x.ts')).toEqual([
+			'Performer'
+		]);
+		// A handler in the markup.
+		expect(caught(`<Button onclick={() => toasts.show('Performer added')}>Go</Button>`)).toEqual([
+			'Performer'
+		]);
+		// The other arm of a ternary, whose words alone are too few to tell it by.
+		expect(caught(`const t = n === 1 ? 'it stays' : 'performers stay';`, 'lib/x.ts')).toEqual([
+			'performers'
+		]);
+		// A sentence with a \`name\` or a size in it.
+		expect(
+			caught(
+				`const u = { where: 'The bar draws \`autoplay\` on a performer at 14px.' };`,
+				'lib/x.ts'
+			)
+		).toEqual(['performer']);
+		// And still no style, mode or class: a canvas setting and a ternary of class names.
+		expect(
+			copyIn(
+				`context.textBaseline = 'alphabetic'; const c = on ? 'grid wide' : 'small'; const s = 'inset 0 0 4px';`,
+				'lib/x.ts'
+			)
+		).toEqual([]);
+	});
+
 	it('reports a file it cannot parse, rather than reading it as a file with nothing to say', () => {
 		expect(copyIn('<p>{unclosed</p>', 'lib/Broken.svelte')[0].kind).toBe('unreadable');
 	});

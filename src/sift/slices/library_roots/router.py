@@ -499,7 +499,7 @@ async def delete_quarantined(
             connection,
             queue=queues.QUARANTINE_QUEUE,
             user_id=viewer.id,
-            title="Deleted a file Sift had quarantined",
+            title=f"Deleted {name}, which Sift had quarantined",
             detail=(
                 f"{name} was removed from quarantine and from your disk. It was never imported, "
                 "so nothing else was recorded about it. This can't be undone."

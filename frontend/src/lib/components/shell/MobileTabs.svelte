@@ -48,7 +48,7 @@
 		flex-direction: column;
 		align-items: center;
 		justify-content: center;
-		gap: 2px;
+		gap: var(--space-half);
 		/* 44 is the smallest a finger reliably hits. Nothing tappable goes under it. */
 		min-height: var(--tab-bar-height);
 		color: var(--sift-ink-2);

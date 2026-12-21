@@ -177,7 +177,7 @@ const glyphOf = (name: string) =>
 	String.fromCodePoint(parseInt((codepoints as Record<string, string>)[name], 16));
 /* The badge's own word: its text nodes, without the icon's ligature beside them. */
 const rowBadge = (name: string) =>
-	(badgeOf(name)?.querySelector('.word, .said')?.textContent ?? '').replace(/\s+/g, ' ').trim();
+	(badgeOf(name)?.querySelector('.word, .unseen')?.textContent ?? '').replace(/\s+/g, ' ').trim();
 
 /** One named button, wherever it was portalled to. */
 function button(name: string): HTMLButtonElement {
@@ -314,7 +314,7 @@ describe('the read-back in front of Save', () => {
 		mocks.post.mockResolvedValueOnce({ cookies: 0, domains: [], expires_at: null, expired: false });
 		await paste('a shopping list');
 
-		const said = document.querySelector('.readback .badge .said');
+		const said = document.querySelector('.readback .badge .unseen');
 		expect(said?.textContent).toBe('Not a cookie file');
 		expect(
 			said?.closest('[aria-hidden="true"]'),

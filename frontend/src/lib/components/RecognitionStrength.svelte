@@ -181,7 +181,7 @@
 	.spectrum {
 		--band-orange: color-mix(in oklch, var(--sift-bad-text), var(--sift-warn));
 		block-size: 100%;
-		border-radius: 999px;
+		border-radius: var(--radius-full);
 		background: linear-gradient(90deg, var(--sift-bad-text), var(--band-orange));
 		transition: clip-path var(--dur-base) var(--ease);
 	}

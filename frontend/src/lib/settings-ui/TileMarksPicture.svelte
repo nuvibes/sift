@@ -255,8 +255,8 @@
 		position: absolute;
 		inset-block-start: 50%;
 		inset-inline-start: 50%;
-		inline-size: 16px;
-		block-size: 16px;
+		inline-size: var(--icon-16);
+		block-size: var(--icon-16);
 		translate: -50% -50%;
 	}
 
@@ -272,7 +272,7 @@
 		inset-block-start: calc(50% - 1px);
 		inset-inline: 0;
 		block-size: 2px;
-		border-radius: 1px;
+		border-radius: var(--radius-full);
 		background: var(--sift-ink);
 	}
 

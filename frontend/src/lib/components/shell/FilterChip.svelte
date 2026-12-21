@@ -121,7 +121,7 @@
 		{#if field}<span class="field">{shown ?? field}:</span>{/if}
 	{/snippet}
 	<!-- "not" for a screen reader, which does not announce a strike; it follows the strike. -->
-	{#if struck}<span class="said">not</span>{/if}
+	{#if struck}<span class="unseen">not</span>{/if}
 	<span class="value" class:struck>{joined}</span>
 </Chip>
 
@@ -141,7 +141,7 @@
 	.match {
 		display: grid;
 		place-items: center;
-		inline-size: 20px;
+		inline-size: var(--icon-20);
 		block-size: var(--chip-height);
 		margin-inline: 0 calc(var(--chip-pad) * -1);
 		color: var(--sift-ink-2);
@@ -156,7 +156,7 @@
 
 	/* A letter standing in for a glyph: weighted to match the arrow's 1.5px stroke. */
 	.amp {
-		font-size: 14px;
+		font-size: var(--icon-14);
 		font-weight: 600;
 		line-height: 1;
 	}
@@ -165,16 +165,6 @@
 	.box {
 		display: inline-flex;
 		pointer-events: none;
-	}
-
-	/* Read out, never drawn. Not `display: none`, which takes it from a screen reader as well. */
-	.said {
-		position: absolute;
-		inline-size: 1px;
-		block-size: 1px;
-		overflow: hidden;
-		clip-path: inset(50%);
-		white-space: nowrap;
 	}
 
 	.field {

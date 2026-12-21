@@ -200,8 +200,8 @@
 	/* The press aimed at without looking: bigger, at full ink. The class twice to outrank the
 	   shared button's own four-class size rule. */
 	.transport :global(.btn.play.play) {
-		inline-size: 44px;
-		block-size: 44px;
+		inline-size: var(--touch-target);
+		block-size: var(--touch-target);
 		color: var(--sift-ink);
 	}
 </style>

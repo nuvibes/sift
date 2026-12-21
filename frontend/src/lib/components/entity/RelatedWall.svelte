@@ -225,7 +225,7 @@
 			if (wanted !== generation) return;
 			// A quiet re-read that fails leaves the wall alone; a loud one says so.
 			if (!quiet) {
-				failed = 'That could not be loaded.';
+				failed = "That couldn't be loaded.";
 				rows = [];
 				total = 0;
 				answeredEmpty = null;

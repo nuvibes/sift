@@ -4,7 +4,6 @@ it was given do not exist, every read answers the same and takes the same statem
 
 from __future__ import annotations
 
-import sqlite3  # nosemgrep: sift-no-database-driver-outside-kernel
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Any, cast
@@ -19,31 +18,11 @@ from sift.kernel.content import ContentStore
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
 from sift.testing.fixtures import World, build_world
+from sift.testing.steps import Counted
 
 pytestmark = [pytest.mark.unit]
 
 SHARE, RESTRICT = Effect.SHARE, Effect.RESTRICT
-
-
-class _Counted:
-    """A plain connection that counts the statement steps every read takes."""
-
-    def __init__(self, path: Any) -> None:
-        self.connection = sqlite3.connect(path)
-        self.connection.row_factory = sqlite3.Row
-        self.steps = 0
-        self.connection.set_progress_handler(self._step, 1)
-
-    def _step(self) -> int:
-        self.steps += 1
-        return 0
-
-    async def fetch_all(self, statement: Any, params: Any = ()) -> list[Any]:
-        return self.connection.execute(getattr(statement, "sql", statement), params).fetchall()
-
-    async def fetch_one(self, statement: Any, params: Any = ()) -> Any:
-        rows = await self.fetch_all(statement, params)
-        return rows[0] if rows else None
 
 
 Read = Callable[[Repository, Viewer], Awaitable[object]]
@@ -119,7 +98,7 @@ async def _user(db: Database, user_id: str) -> None:
 
 
 async def _asked(path: Path, viewer: Viewer, read: Read) -> tuple[int, object]:
-    counted = _Counted(path)
+    counted = Counted(path)
     try:
         answer = await read(Repository(cast(Any, counted), cast(Any, None)), viewer)
         return counted.steps, answer

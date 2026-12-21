@@ -286,7 +286,7 @@
 
 	/* A long name gets room rather than being typed into a pill. */
 	.renaming {
-		min-inline-size: 18rem;
+		min-inline-size: var(--name-field-width);
 	}
 
 	/* A rule, not a second box; negative margins run it the full width. */

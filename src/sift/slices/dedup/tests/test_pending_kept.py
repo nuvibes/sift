@@ -4,8 +4,6 @@ kind of write, and read as one row however many pairs there are."""
 
 from __future__ import annotations
 
-import sqlite3  # nosemgrep: sift-no-database-driver-outside-kernel
-from contextlib import closing
 from typing import Any
 
 import pytest
@@ -17,6 +15,7 @@ from sift.slices.dedup.changes import PairChanges
 from sift.slices.dedup.service import _PENDING_HELD, DedupService
 from sift.slices.dedup.tests.conftest import Library
 from sift.slices.dedup.tests.test_dedup import _NEAR, _PHASH, dials, set_fingerprint
+from sift.testing.steps import Counted
 
 _FRESH = "SELECT COUNT(*) AS n FROM dedup_candidates WHERE status = 'pending'"
 
@@ -120,17 +119,13 @@ async def test_a_library_at_dedup_6_counts_its_waiting_pairs_once(
     assert await _kept(temp_db) == await _fresh(temp_db) == 3
 
 
-def _steps(path: Any) -> int:
-    counted = [0]
-
-    def step() -> int:
-        counted[0] += 1
-        return 0
-
-    with closing(sqlite3.connect(path)) as connection:
-        connection.set_progress_handler(step, 1)
-        connection.execute(_PENDING_HELD).fetchall()
-    return counted[0]
+async def _steps(path: Any) -> int:
+    counted = Counted(path)
+    try:
+        await counted.fetch_all(_PENDING_HELD)
+    finally:
+        counted.connection.close()
+    return counted.steps
 
 
 @pytest.mark.parametrize("pairs", [50])
@@ -138,9 +133,9 @@ async def test_the_count_reads_the_same_with_four_times_the_pairs(
     temp_db: Database, service: DedupService, pairs: int
 ) -> None:
     await _pairs(temp_db, pairs)
-    small = _steps(temp_db.path)
+    small = await _steps(temp_db.path)
     await _pairs(temp_db, 3 * pairs)
-    large = _steps(temp_db.path)
+    large = await _steps(temp_db.path)
     assert await _kept(temp_db) == 4 * pairs
     assert large == small > 0
 

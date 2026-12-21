@@ -135,7 +135,7 @@ export function labelFor(app: boolean, agent: string, machine: string | null = n
 		: /iPhone|iPad/.test(agent)
 			? 'an iPhone or iPad'
 			: /Macintosh|Mac OS X/.test(agent)
-				? 'a Mac'
+				? 'macOS'
 				: /Android/.test(agent)
 					? 'Android'
 					: /Linux/.test(agent)

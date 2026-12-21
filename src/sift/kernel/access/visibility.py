@@ -123,7 +123,7 @@ log = get_logger(__name__)
 
 
 COMPONENT = "visibility"
-VERSION = 34
+VERSION = 35
 
 
 def register_counted(new: Counted, *, component: str) -> None:
@@ -570,7 +570,17 @@ def _steps() -> tuple[tuple[int, int, _Step], ...]:
         (1, 32, _alone(decide_a_filing_once)),
         (32, 33, _alone(list_read_files_once)),
         (1, 34, _alone(count_the_columns)),
+        (34, 35, _alone(owe_large_moves)),
     )
+
+
+async def owe_large_moves(connection: Connection) -> None:
+    """The version 35 step, safe to run again: the triggers rewritten so a page of owed files is
+    folded from its files, as a write of many pairs now owes its counts past it. The rules are the
+    same, so nothing stored is read or moved."""
+    await _drop_triggers(connection)
+    await _create_triggers(connection)
+    log.info("visibility.large_moves_owed")
 
 
 async def count_the_columns(connection: Connection) -> None:

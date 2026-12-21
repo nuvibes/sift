@@ -120,6 +120,9 @@ class FacetSearch(FileCounts):
             )
             if names_first:
                 held += searched_files(facet)
+                # The names' files lead, so each is asked its kind rather than every one listed.
+                where, _, bound = _narrowed(viewer, asset_filter, words)
+                params |= bound
             query = facet_query(
                 where,
                 joins=joins,

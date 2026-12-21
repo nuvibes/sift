@@ -37,6 +37,7 @@ from sift.kernel.access.repository.assets import (
     SEEKABLE_SORTS,
     assets_count_query,
     assets_query,
+    assets_reach_query,
     drive_for,
     hidden_drive_for,
     seek_anchor,
@@ -398,6 +399,27 @@ class FileReads(FileFacets, FilePositions):
             total, total_bytes = offset + len(shown), _bytes_of(shown, self._reveal_named(viewer))
         width = shuffle_bits(page.asked.library) if page.asked.sort == "random" else None
         return AssetPage(items=items, total=total, total_bytes=total_bytes, shuffle_width=width)
+
+    async def reaches(self, viewer: Viewer, asset_filter: AssetFilter, *, at_most: int) -> int:
+        """How many files `asset_filter` keeps for this viewer, counted no further than `at_most`."""
+        asked = _Asked(DEFAULT_SORT, None, None, None, False, False, None)
+        page = await self._page_of(viewer, asked, asset_filter, None, limit=1, offset=0, after=None)
+        if page is None:
+            return 0
+        theirs = not viewer.is_admin and _asks_rows(page.asset_filter.where)
+        params = self._asked_params(
+            viewer,
+            asked,
+            reveal=page.reveal,
+            limit=1,
+            offset=0,
+            pinned_first=False,
+            bound=page.count_bound,
+        )
+        row = await self._db.fetch_one(
+            assets_reach_query(page.count_where, theirs=theirs), params | {"most": at_most}
+        )
+        return 0 if row is None else int(row["reached"])
 
     async def _page_of(
         self,

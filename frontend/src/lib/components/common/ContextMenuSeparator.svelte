@@ -33,7 +33,7 @@
 <style>
 	/* Portalled with the menu, so the rule has to be global to reach it. */
 	:global(.menu-separator) {
-		block-size: 1px;
+		block-size: var(--hairline);
 		margin: var(--space-1) var(--space-2);
 		background: var(--sift-line);
 	}

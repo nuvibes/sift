@@ -84,7 +84,7 @@
 				// Named after what was actually typed.
 				error = usingPin ? 'Incorrect PIN.' : 'Incorrect password.';
 			} else {
-				error = 'That did not work.';
+				error = "That didn't work.";
 			}
 			refuse();
 			// After the redraw, so a switch to the password lands in the field it just drew.

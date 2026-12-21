@@ -153,8 +153,8 @@
 	}
 
 	.close-slot :global(.close) {
-		inline-size: 40px;
-		block-size: 40px;
+		inline-size: var(--space-10);
+		block-size: var(--space-10);
 		border: 1px solid var(--sift-line);
 		background: var(--sift-surface-2);
 		color: var(--sift-ink-2);

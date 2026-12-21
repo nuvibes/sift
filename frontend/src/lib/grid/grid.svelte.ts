@@ -763,7 +763,7 @@ export class Grid {
 	#fail(error: unknown, options: { quiet?: boolean }): void {
 		if (options.quiet) return;
 		this.items = [];
-		this.failed = error instanceof Error ? error.message : 'That did not work.';
+		this.failed = error instanceof Error ? error.message : "That didn't work.";
 	}
 
 	#land(

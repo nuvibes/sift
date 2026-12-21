@@ -97,7 +97,7 @@
 		/* The groove's paint, named so a caller's `ground` reaches all four track rules. */
 		--ground: var(--sift-surface-4);
 		inline-size: 100%;
-		block-size: 16px;
+		block-size: var(--space-4);
 		margin: 0;
 		/* The browser's own furniture goes, or the track below is drawn underneath it. */
 		appearance: none;
@@ -116,7 +116,7 @@
 	.slider.vertical {
 		writing-mode: vertical-lr;
 		direction: rtl;
-		width: 16px;
+		width: var(--space-4);
 		height: 100%;
 	}
 

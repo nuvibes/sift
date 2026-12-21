@@ -414,7 +414,7 @@
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
-		gap: 2px;
+		gap: var(--space-half);
 		padding: 0;
 		border: 0;
 		/* The divider only on the menu, the one pressable half. */

@@ -539,8 +539,8 @@
 	}
 
 	.found img {
-		inline-size: 48px;
-		block-size: 64px;
+		inline-size: var(--space-12);
+		block-size: var(--space-16);
 		object-fit: cover;
 		border-radius: var(--radius-sm);
 	}

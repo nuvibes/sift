@@ -91,7 +91,7 @@
 	/* Fills whatever it is given, so the caller's box decides the size. */
 	.block {
 		block-size: 100%;
-		min-block-size: 48px;
+		min-block-size: var(--space-12);
 		border-radius: var(--radius-lg);
 	}
 

@@ -5,7 +5,6 @@ matches alone: the page and its total cost steps with the files matched, not wit
 from __future__ import annotations
 
 import asyncio
-import sqlite3  # nosemgrep: sift-no-database-driver-outside-kernel
 from pathlib import Path
 from typing import Any, cast
 
@@ -18,29 +17,9 @@ from sift.kernel.access.search_index import index_assets
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
 from sift.testing.fixtures import Actors
+from sift.testing.steps import Counted
 
 pytestmark = pytest.mark.integration
-
-
-class _Stepped:
-    """A plain connection counting the statement steps of every read."""
-
-    def __init__(self, path: Path) -> None:
-        self.connection = sqlite3.connect(path)
-        self.connection.row_factory = sqlite3.Row
-        self.steps = 0
-        self.connection.set_progress_handler(self._step, 1)
-
-    def _step(self) -> int:
-        self.steps += 1
-        return 0
-
-    async def fetch_all(self, statement: Any, params: Any = ()) -> list[Any]:
-        return self.connection.execute(getattr(statement, "sql", statement), params).fetchall()
-
-    async def fetch_one(self, statement: Any, params: Any = ()) -> Any:
-        rows = await self.fetch_all(statement, params)
-        return rows[0] if rows else None
 
 
 async def _add(temp_db: Database, root_id: str, names: list[str], start: int) -> None:
@@ -67,7 +46,7 @@ def _words(text: str) -> AllOf:
 
 
 def _read(path: Path, viewer: Any, text: str) -> tuple[int, list[str], int]:
-    stepped = _Stepped(path)
+    stepped = Counted(path)
     try:
         page = asyncio.run(
             FileReads(cast(Any, stepped), cast(Any, None)).visible_assets(

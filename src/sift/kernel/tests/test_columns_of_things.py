@@ -386,7 +386,9 @@ async def test_the_columns_under_a_thing_read_no_more_rows_in_a_larger_library(
                     (asset_id, things.tags[0]),
                 )
             await _nothing_differs(temp_db)
-            sizes.append([_steps(temp_db.path, statement, params) for statement in _statements()])
+            sizes.append(
+                [await _steps(temp_db.path, statement, params) for statement in _statements()]
+            )
         assert sizes[-2] == sizes[-1]
 
 

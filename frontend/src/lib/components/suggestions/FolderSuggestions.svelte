@@ -597,8 +597,8 @@
 	}
 
 	.odd img {
-		width: 48px;
-		height: 48px;
+		width: var(--space-12);
+		height: var(--space-12);
 		object-fit: cover;
 		border-radius: var(--radius-sm);
 		background: var(--sift-surface-3);

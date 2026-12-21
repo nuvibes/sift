@@ -408,7 +408,7 @@
 		display: flex;
 		align-items: center;
 		gap: var(--space-3);
-		min-block-size: 44px;
+		min-block-size: var(--touch-target);
 		border-block-end: 1px solid var(--sift-line);
 	}
 
@@ -434,7 +434,7 @@
 	 * is not a destination: it is the position that says which half of the sidebar everything
 	 * after it is in. */
 	.rows li.rule {
-		min-block-size: 36px;
+		min-block-size: var(--control-height);
 		border-block-end: 1px solid var(--sift-line-strong);
 	}
 

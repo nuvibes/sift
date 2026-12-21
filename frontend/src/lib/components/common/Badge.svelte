@@ -110,7 +110,9 @@
 		<Icon name={mark.name} size={16} filled={mark.filled} />
 	{:else}
 		<Spinner size={10} />
-	{/if}{#if wordless}<span class="said">{word}</span>{:else}<span class="word">{word}</span>{/if}
+	{/if}{#if wordless}<span class="unseen">{word}</span>{:else}<span class="word">
+			{word}
+		</span>{/if}
 </span>
 
 <style>
@@ -143,16 +145,6 @@
 	.badge.wordless {
 		padding-inline: var(--space-1);
 		gap: 0;
-	}
-
-	/* Read out, never drawn. Not `display: none`, which takes it from a screen reader as well. */
-	.said {
-		position: absolute;
-		inline-size: 1px;
-		block-size: 1px;
-		overflow: hidden;
-		clip-path: inset(50%);
-		white-space: nowrap;
 	}
 
 	/* The colour is the state's, from the `.state-*` properties in app.css. */

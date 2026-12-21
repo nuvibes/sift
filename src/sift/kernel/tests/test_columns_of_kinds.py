@@ -32,6 +32,7 @@ from sift.kernel.content.schema import initialize_user_state
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
 from sift.testing.fixtures import Actors, World, hide
+from sift.testing.steps import Counted
 
 #: True of every file, and no stored count answers it: the same question asked the counted way.
 _ALWAYS = Where("added_from", (0,))
@@ -340,22 +341,14 @@ async def test_the_background_fill_sizes_each_page_by_what_the_last_one_held(
     await columns_agree(access, actors)
 
 
-def _steps(path: Any, statement: str, params: dict[str, object]) -> int:
+async def _steps(path: Any, statement: str, params: dict[str, object]) -> int:
     """How many steps of SQLite's machine a statement takes, which grows with the rows it reads."""
-    connection = sqlite3.connect(path)
-    steps = 0
-
-    def step() -> int:
-        nonlocal steps
-        steps += 1
-        return 0
-
-    connection.set_progress_handler(step, 1)
+    counted = Counted(path)
     try:
-        connection.execute(statement, params).fetchall()
+        await counted.fetch_all(statement, params)
     finally:
-        connection.close()
-    return steps
+        counted.connection.close()
+    return counted.steps
 
 
 async def test_a_column_kept_per_kind_reads_no_more_rows_in_a_larger_library(
@@ -378,8 +371,11 @@ async def test_a_column_kept_per_kind_reads_no_more_rows_in_a_larger_library(
             await _link(temp_db, asset_id, people[index % 4])
         await _nothing_differs(temp_db)
         sizes.append(
-            [_steps(temp_db.path, BY_KIND_COLUMNS[facet], params) for facet in ("people", "in")]
-            + [_steps(temp_db.path, BY_KIND_PRESENCE["people"], params)]
+            [
+                await _steps(temp_db.path, BY_KIND_COLUMNS[facet], params)
+                for facet in ("people", "in")
+            ]
+            + [await _steps(temp_db.path, BY_KIND_PRESENCE["people"], params)]
         )
     assert sizes[0] == sizes[1]
 

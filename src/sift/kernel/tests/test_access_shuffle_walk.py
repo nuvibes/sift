@@ -24,6 +24,7 @@ from sift.kernel.access.repository.read_files import FileReads
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
 from sift.testing.fixtures import Actors, World
+from sift.testing.steps import Counted
 
 
 async def _shelf(database: Database, world: World, how_many: int) -> dict[str, str]:
@@ -128,43 +129,18 @@ def test_a_wide_wall_walks_and_a_narrow_one_sorts() -> None:
     assert not walks_positions(0, 60, 2)
 
 
-class _Counted:
-    """A plain connection counting the virtual machine steps of every statement."""
-
-    def __init__(self, path: Any) -> None:
-        self.connection = sqlite3.connect(path)
-        self.connection.row_factory = sqlite3.Row
-        self.steps: list[int] = []
-        # A connection's first statement reads the whole schema, about seven steps an object:
-        # read here, so no statement counted below carries it.
-        self.connection.execute("SELECT COUNT(*) FROM sqlite_schema").fetchall()
-        self.connection.set_progress_handler(self._step, 1)
-
-    def _step(self) -> int:
-        self.steps[-1] += 1
-        return 0
-
-    async def fetch_all(self, statement: Any, params: Any = ()) -> list[Any]:
-        self.steps.append(0)
-        return self.connection.execute(getattr(statement, "sql", statement), params).fetchall()
-
-    async def fetch_one(self, statement: Any, params: Any = ()) -> Any:
-        rows = await self.fetch_all(statement, params)
-        return rows[0] if rows else None
-
-
 async def _page_steps(
     database: Database, actors: Actors, asset_filter: AssetFilter, **asked: Any
 ) -> int:
     """The steps of the most expensive statement one page takes."""
-    counted = _Counted(database.path)
+    counted = Counted(database.path)
     try:
         await FileReads(cast(Any, counted), cast(Any, None)).visible_assets(
             actors.admin, asset_filter=asset_filter, **asked
         )
     finally:
         counted.connection.close()
-    return max(counted.steps)
+    return max(counted.each)
 
 
 async def test_a_shuffled_page_reads_about_a_page(
@@ -235,18 +211,6 @@ async def test_a_short_term_is_tested_only_on_what_the_rest_keeps(
     assert counted * 4 < scanned, (counted, scanned)
 
 
-class _Texts(_Counted):
-    """`_Counted`, keeping each statement's text."""
-
-    def __init__(self, path: Any) -> None:
-        super().__init__(path)
-        self.texts: list[str] = []
-
-    async def fetch_all(self, statement: Any, params: Any = ()) -> list[Any]:
-        self.texts.append(getattr(statement, "sql", statement))
-        return await super().fetch_all(statement, params)
-
-
 async def test_a_column_few_files_carry_is_read_from_its_links(
     actors: Actors, world: World, temp_db: Database
 ) -> None:
@@ -270,7 +234,7 @@ async def test_a_column_few_files_carry_is_read_from_its_links(
         await temp_db.execute("UPDATE visibility_by_media SET done = ?", (int(whole),))
         await temp_db.execute("UPDATE visibility_by_column SET done = ?", (int(whole),))
         for facet, listed in (("tags", False), ("in", not whole)):
-            counted = _Texts(temp_db.path)
+            counted = Counted(temp_db.path)
             try:
                 await FileReads(cast(Any, counted), cast(Any, None)).facet_counts(
                     actors.admin, facet, asset_filter=images
@@ -286,7 +250,7 @@ async def _counts(
     database: Database, actors: Actors, asset_filter: AssetFilter, **asked: Any
 ) -> tuple[int, int, int]:
     """A page's total and bytes, and how many count statements it took."""
-    counted = _Texts(database.path)
+    counted = Counted(database.path)
     try:
         page = await FileReads(cast(Any, counted), cast(Any, None)).visible_assets(
             actors.admin, asset_filter=asset_filter, **asked

@@ -27,6 +27,7 @@ from sift.kernel.messages import Kind, Thing
 from sift.main import create_app
 from sift.slices.messages import ACTIONS, ANSWERS, Action
 from sift.testing.auth import establish_session
+from sift.testing.steps import Counted
 
 pytestmark = [pytest.mark.integration]
 
@@ -179,19 +180,9 @@ def test_the_steps_for_a_forged_id_are_the_steps_for_a_missing_one(client: TestC
     reader = messages.Reader(user_id=admin, is_admin=True, hidden_open=False)
 
     async def steps(message_id: str) -> int:
-        import sqlite3  # nosemgrep: sift-no-database-driver-outside-kernel
-
-        connection = sqlite3.connect(_path(client))
-        count = 0
-
-        def step() -> int:
-            nonlocal count
-            count += 1
-            return 0
-
-        connection.set_progress_handler(step, 1)
+        counted = Counted(_path(client))
         try:
-            connection.execute(
+            await counted.fetch_all(
                 messages._SHOWN,
                 {
                     "viewer": reader.user_id,
@@ -201,10 +192,10 @@ def test_the_steps_for_a_forged_id_are_the_steps_for_a_missing_one(client: TestC
                     "limit": 1,
                     "offset": 0,
                 },
-            ).fetchall()
+            )
         finally:
-            connection.close()
-        return count
+            counted.connection.close()
+        return counted.steps
 
     assert asyncio.run(steps(theirs)) == asyncio.run(steps(new_id()))
 

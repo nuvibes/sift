@@ -128,9 +128,9 @@
 	}
 
 	.step {
-		block-size: 4px;
+		block-size: var(--space-1);
 		flex: 1 1 0;
-		border-radius: 2px;
+		border-radius: var(--radius-full);
 		background: var(--sift-surface-3);
 		transition: background-color var(--dur-instant) var(--ease);
 	}
@@ -179,7 +179,7 @@
 	li {
 		display: inline-flex;
 		align-items: center;
-		gap: 4px;
+		gap: var(--space-1);
 		font: var(--text-body-sm);
 		color: var(--sift-ink-3);
 	}

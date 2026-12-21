@@ -15,11 +15,11 @@ from sift.kernel.db import Database
 from sift.kernel.tests.test_access_column_scope import (
     _FILTERS,
     _carry,
-    _Counted,
     _moved,
     library,  # noqa: F401 (a fixture)
 )
 from sift.testing.fixtures import Actors
+from sift.testing.steps import Counted
 
 #: A network is named by its root, found for now by reading the whole tree of Sites.
 _SEARCHED = tuple(sorted(set(SEARCHED_NAMES) - {"network"}))
@@ -33,7 +33,7 @@ async def _searched(
 ) -> dict[str, tuple[int, object]]:
     """Each searched column's steps and answer, read as the box reads one."""
     found: dict[str, tuple[int, object]] = {}
-    counted = _Counted(db.path)
+    counted = Counted(db.path)
     try:
         for column in _SEARCHED:
             reads, began = FileReads(cast(Any, counted), cast(Any, None)), counted.steps

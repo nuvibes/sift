@@ -163,8 +163,9 @@ async def test_under_a_filter_the_walk_starts_from_whichever_side_holds_fewer_fi
     temp_db: Database,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A name holding fewer files than the kind kept is walked from its files; a kind holding
-    none is walked from the kind. The answer is the same either way (above)."""
+    """A name holding fewer files than the kind kept is walked from its files, each asked its kind
+    rather than the kind's every file listed; a kind holding none is walked from the kind. The
+    answer is the same either way (above)."""
     reef = new_id()
     await temp_db.execute(
         "INSERT INTO photo_sets (id, name, created_at) VALUES (?, 'reef', 0)", (reef,)
@@ -190,3 +191,4 @@ async def test_under_a_filter_the_walk_starts_from_whichever_side_holds_fewer_fi
         )
         walked = [sql for sql in asked if "fx.name AS facet_value" in sql]
         assert walked and ("fxn.name" in walked[-1]) is from_names, kind
+        assert ("SELECT k.rowid FROM assets k" in walked[-1]) is not from_names, kind

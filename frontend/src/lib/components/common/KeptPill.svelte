@@ -115,8 +115,8 @@ draws either menu while the screen is filled. -->
 	.kept {
 		display: inline-flex;
 		align-items: center;
-		gap: 2px;
-		min-block-size: 36px;
+		gap: var(--space-half);
+		min-block-size: var(--control-height);
 		padding-inline: var(--space-1);
 		border: 1px solid var(--sift-line);
 		border-radius: var(--radius-md);
@@ -148,7 +148,7 @@ draws either menu while the screen is filled. -->
 
 	/* The dots a size down, so the box matches the column headers' height. */
 	.kept :global(button.more) {
-		inline-size: 1.5rem;
-		block-size: 1.5rem;
+		inline-size: var(--space-6);
+		block-size: var(--space-6);
 	}
 </style>

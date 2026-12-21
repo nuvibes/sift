@@ -259,8 +259,8 @@
 	:global(.date-content .day) {
 		display: grid;
 		place-items: center;
-		inline-size: 32px;
-		block-size: 32px;
+		inline-size: var(--space-8);
+		block-size: var(--space-8);
 		border-radius: var(--radius-sm);
 		color: var(--sift-ink);
 		font: var(--text-body-sm);
@@ -299,7 +299,7 @@
 	}
 
 	:global(.date-content .day[data-today]:not([data-selected])) {
-		box-shadow: inset 0 0 0 1px var(--sift-line-strong);
+		box-shadow: inset 0 0 0 var(--hairline) var(--sift-line-strong);
 	}
 
 	:global(.date-content .day:focus-visible) {

@@ -8,7 +8,7 @@ import asyncio
 import sqlite3  # nosemgrep: sift-no-database-driver-outside-kernel
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
-from contextlib import asynccontextmanager, closing
+from contextlib import asynccontextmanager
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -31,6 +31,7 @@ from sift.kernel.content.identity import RECIPE_VERSIONS
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
 from sift.testing.fixtures import LibraryRoot
+from sift.testing.steps import Counted
 
 pytestmark = pytest.mark.unit
 
@@ -739,19 +740,15 @@ class _Told:
         return getattr(self._connection, name)
 
 
-def _steps(path: Path, told: Sequence[tuple[str, Any]]) -> int:
+async def _steps(path: Path, told: Sequence[tuple[str, Any]]) -> int:
     """SQLite's own count of the work these statements do, run again on the file."""
-    counted = [0]
-
-    def step() -> int:
-        counted[0] += 1
-        return 0
-
-    with closing(sqlite3.connect(path)) as connection:
-        connection.set_progress_handler(step, 1)
+    counted = Counted(path)
+    try:
         for sql, params in told:
-            connection.execute(sql, params).fetchall()
-    return counted[0]
+            await counted.fetch_all(sql, params)
+    finally:
+        counted.connection.close()
+    return counted.steps
 
 
 async def _due_read(size: int, tmp_path: Path, holds: list[str]) -> tuple[list[str], int]:
@@ -796,7 +793,7 @@ async def _due_read(size: int, tmp_path: Path, holds: list[str]) -> tuple[list[s
         (row,) = await database.fetch_all("SELECT checked_at FROM backlog_terms")
         assert row["checked_at"] > 0, "the check did not run behind the read"
         await kept.stop()
-        return [sql for sql, _ in told], _steps(path, told)
+        return [sql for sql, _ in told], await _steps(path, told)
     finally:
         await database.close()
 

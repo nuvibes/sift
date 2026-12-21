@@ -35,7 +35,7 @@
 	.readout {
 		display: grid;
 		grid-template-columns: auto auto;
-		gap: 2px var(--space-3);
+		gap: var(--space-half) var(--space-3);
 		margin: 0;
 	}
 

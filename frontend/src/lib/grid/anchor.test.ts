@@ -84,9 +84,9 @@ describe('writing where the page landed', () => {
 
 	it('goes as a path, never as an absolute address', () => {
 		/* Sift is reached through proxies and tunnels, so a rebuilt origin is a real failure. */
-		rememberAnchor(at('/people'), '/people', 'p7', 0);
+		rememberAnchor(at('/people'), '/people', 'p7', 24);
 
-		expect(String(went.mock.calls[0][0])).toBe('/people?from=p7&near=0');
+		expect(String(went.mock.calls[0][0])).toBe('/people?from=p7&near=24');
 	});
 
 	it('carries the page state, so a panel opened over the wall is not thrown away', () => {
@@ -96,25 +96,37 @@ describe('writing where the page landed', () => {
 		 */
 		showing.state = { settings: 'library' };
 
-		rememberAnchor(at('/people'), '/people', 'p7', 0);
+		rememberAnchor(at('/people'), '/people', 'p7', 24);
 
 		expect(went.mock.calls[0][1]).toEqual({ settings: 'library' });
 	});
 
 	it('says nothing when the screen it belongs to is no longer the one on top', () => {
 		/* Opening a file pushes an address over a wall still refreshing underneath. */
-		rememberAnchor(at('/assets/a1'), '/people', 'p7', 0);
+		rememberAnchor(at('/assets/a1'), '/people', 'p7', 24);
 
 		expect(went).not.toHaveBeenCalled();
 	});
 
 	it('says nothing for a row with no id', () => {
 		// A card that exists to have no name is not one an address should name.
-		rememberAnchor(at('/organize/identified'), '/organize/identified', null, 0);
-		rememberAnchor(at('/organize/identified'), '/organize/identified', undefined, 0);
-		rememberAnchor(at('/organize/identified'), '/organize/identified', '', 0);
+		rememberAnchor(at('/organize/identified'), '/organize/identified', null, 24);
+		rememberAnchor(at('/organize/identified'), '/organize/identified', undefined, 24);
+		rememberAnchor(at('/organize/identified'), '/organize/identified', '', 24);
 
 		expect(went).not.toHaveBeenCalled();
+	});
+
+	it('writes no place at the top of a wall', () => {
+		rememberAnchor(at('/people?sort=rating'), '/people', 'p1', 0);
+
+		expect(went).not.toHaveBeenCalled();
+	});
+
+	it('drops the place on coming back to the top, keeping what else was asked', () => {
+		rememberAnchor(at('/people?sort=rating&from=p7&near=24'), '/people', 'p1', 0);
+
+		expect(String(went.mock.calls[0][0])).toBe('/people?sort=rating');
 	});
 
 	it('says nothing when the address already names that row', () => {
@@ -143,7 +155,7 @@ describe('writing where the page landed', () => {
 		 */
 		partway();
 
-		rememberAnchor(at('/people'), '/people', 'p7', 0);
+		rememberAnchor(at('/people'), '/people', 'p7', 24);
 
 		expect(went).not.toHaveBeenCalled();
 	});
@@ -248,11 +260,11 @@ describe("the history entry's own record of the address it is for", () => {
 	});
 
 	it('is corrected to the address that was just written', async () => {
-		rememberAnchor(new URL('/people', window.location.origin), '/people', 'p7', 0);
+		rememberAnchor(new URL('/people', window.location.origin), '/people', 'p7', 24);
 
 		await vi.waitFor(() => {
-			expect(window.location.pathname + window.location.search).toBe('/people?from=p7&near=0');
-			expect(record().pageUrl).toBe(`${window.location.origin}/people?from=p7&near=0`);
+			expect(window.location.pathname + window.location.search).toBe('/people?from=p7&near=24');
+			expect(record().pageUrl).toBe(`${window.location.origin}/people?from=p7&near=24`);
 		});
 	});
 
@@ -269,7 +281,7 @@ describe("the history entry's own record of the address it is for", () => {
 	});
 
 	it('keeps everything else the router put on the entry', async () => {
-		rememberAnchor(new URL('/people', window.location.origin), '/people', 'p7', 0);
+		rememberAnchor(new URL('/people', window.location.origin), '/people', 'p7', 24);
 
 		await vi.waitFor(() => expect(record().pageUrl).not.toBe(STALE));
 		expect(record().historyIndex).toBe(1);
@@ -282,9 +294,9 @@ describe("the history entry's own record of the address it is for", () => {
 			history.replaceState(history.state, '', String(where));
 		});
 
-		rememberAnchor(new URL('/people', window.location.origin), '/people', 'p7', 0);
+		rememberAnchor(new URL('/people', window.location.origin), '/people', 'p7', 24);
 
-		await vi.waitFor(() => expect(window.location.search).toBe('?from=p7&near=0'));
+		await vi.waitFor(() => expect(window.location.search).toBe('?from=p7&near=24'));
 		expect(record()).toEqual({ historyIndex: 2 });
 	});
 

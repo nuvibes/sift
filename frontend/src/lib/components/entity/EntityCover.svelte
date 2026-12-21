@@ -142,8 +142,8 @@
 		inset-inline-end: var(--space-2);
 		display: grid;
 		place-items: center;
-		inline-size: 2.25rem;
-		block-size: 2.25rem;
+		inline-size: var(--control-height);
+		block-size: var(--control-height);
 		border: 1px solid var(--sift-line);
 		background: var(--sift-scrim);
 		backdrop-filter: blur(var(--blur-glass));

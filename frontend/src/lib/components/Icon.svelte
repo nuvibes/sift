@@ -62,39 +62,39 @@
 
 	/* The standing marks beside a folder: facts to glance at. */
 	.size-14 {
-		font-size: 14px;
-		width: 14px;
-		height: 14px;
+		font-size: var(--icon-14);
+		width: var(--icon-14);
+		height: var(--icon-14);
 	}
 
 	.size-16 {
-		font-size: 16px;
-		width: 16px;
-		height: 16px;
+		font-size: var(--icon-16);
+		width: var(--icon-16);
+		height: var(--icon-16);
 	}
 
 	.size-18 {
-		font-size: 18px;
-		width: 18px;
-		height: 18px;
+		font-size: var(--icon-18);
+		width: var(--icon-18);
+		height: var(--icon-18);
 	}
 
 	.size-20 {
-		font-size: 20px;
-		width: 20px;
-		height: 20px;
+		font-size: var(--icon-20);
+		width: var(--icon-20);
+		height: var(--icon-20);
 	}
 
 	.size-28 {
-		font-size: 28px;
-		width: 28px;
-		height: 28px;
+		font-size: var(--icon-28);
+		width: var(--icon-28);
+		height: var(--icon-28);
 	}
 
 	/* Play and pause fill less of their box, so they are drawn larger. */
 	.size-34 {
-		font-size: 34px;
-		width: 34px;
-		height: 34px;
+		font-size: var(--icon-34);
+		width: var(--icon-34);
+		height: var(--icon-34);
 	}
 </style>

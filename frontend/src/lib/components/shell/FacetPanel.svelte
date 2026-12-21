@@ -579,7 +579,7 @@
 	.column ul {
 		display: flex;
 		flex-direction: column;
-		gap: 2px;
+		gap: var(--space-half);
 		margin: 0;
 		padding: 0;
 		list-style: none;
@@ -589,7 +589,7 @@
 	.column-box {
 		display: grid;
 		grid-template-rows: minmax(0, 1fr);
-		max-block-size: 320px;
+		max-block-size: var(--drop-list-cap);
 	}
 
 	/* The presses under a long column, centred under it. */

@@ -262,7 +262,7 @@
 		inset-inline-start: var(--at, 0%);
 		translate: -50% -50%;
 		z-index: 3;
-		inline-size: 8px;
+		inline-size: var(--space-2);
 		block-size: 18px;
 		padding: 0;
 		border: 0;

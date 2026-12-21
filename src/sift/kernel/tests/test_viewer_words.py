@@ -5,7 +5,6 @@ gone with the viewer, and read at a cost that does not follow files they may not
 from __future__ import annotations
 
 import random
-import sqlite3  # nosemgrep: sift-no-database-driver-outside-kernel
 from pathlib import Path
 from typing import Any, cast
 
@@ -34,6 +33,7 @@ from sift.kernel.tests.access_helpers import _EPOCH
 from sift.kernel.tests.test_visibility_granted_membership import _Run, _set_up, _Stopped
 from sift.testing.fixture_library import fixture_library
 from sift.testing.fixtures import Actors, create_user
+from sift.testing.steps import Counted
 
 _SLOTS = "SELECT slot, user_id FROM viewer_word_slots ORDER BY slot"
 
@@ -113,29 +113,8 @@ async def _exact(database: Database, said: str) -> None:
     assert found == [], f"{said}: {found[:4]}"
 
 
-class _Counted:
-    """A plain connection that counts the statement steps every read takes."""
-
-    def __init__(self, path: Any) -> None:
-        self.connection = sqlite3.connect(path)
-        self.connection.row_factory = sqlite3.Row
-        self.steps = 0
-        self.connection.set_progress_handler(self._step, 1)
-
-    def _step(self) -> int:
-        self.steps += 1
-        return 0
-
-    async def fetch_all(self, statement: Any, params: Any = ()) -> list[Any]:
-        return self.connection.execute(getattr(statement, "sql", statement), params).fetchall()
-
-    async def fetch_one(self, statement: Any, params: Any = ()) -> Any:
-        rows = await self.fetch_all(statement, params)
-        return rows[0] if rows else None
-
-
 async def _steps(db: Database, viewer: Viewer, words: str) -> tuple[int, int]:
-    counted = _Counted(db.path)
+    counted = Counted(db.path)
     try:
         reads = FileReads(cast(Any, counted), cast(Any, None))
         kept = await reads.word_matches(viewer, _searched(words))
@@ -355,8 +334,8 @@ async def test_a_viewers_closest_match_is_by_how_well_their_own_files_match(
         )
 
 
-class _Texts(_Counted):
-    """`_Counted`, keeping each statement's text and what it bound."""
+class _Texts(Counted):
+    """`Counted`, keeping each statement's text and what it bound."""
 
     def __init__(self, path: Any) -> None:
         super().__init__(path)
@@ -446,7 +425,7 @@ async def test_one_viewers_list_is_never_read_for_another_shown_the_same_files(
 
 
 async def _page_steps(db: Database, viewer: Viewer, asked: AssetFilter) -> tuple[int, int]:
-    counted = _Counted(db.path)
+    counted = Counted(db.path)
     try:
         reads = FileReads(cast(Any, counted), cast(Any, None))
         page = await reads.visible_assets(viewer, limit=200, asset_filter=asked)

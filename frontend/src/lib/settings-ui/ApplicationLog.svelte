@@ -415,7 +415,7 @@
 	.lines {
 		/* The band the pinned day takes at the top of the list. */
 		--day-band: 2rem;
-		block-size: 22rem;
+		block-size: var(--settings-list-cap);
 		border: 1px solid var(--sift-line);
 		border-radius: var(--radius-md);
 		background: var(--sift-surface-2);

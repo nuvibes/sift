@@ -13,7 +13,7 @@ from typing import Any, cast
 
 import pytest
 
-from sift.kernel.access import Effect, ObjectType, Repository, Viewer
+from sift.kernel.access import Effect, ObjectType, Repository, Viewer, visibility_refill
 from sift.kernel.access.constraints import AssetFilter, Where
 from sift.kernel.access.repository import read_files
 from sift.kernel.access.repository.read_files import FileReads
@@ -176,6 +176,9 @@ async def test_a_large_folders_first_file_costs_a_page_not_the_folder(
     path = tmp_path / "test.sqlite3"
     small = await asyncio.to_thread(_cover_steps, path, actors.admin, ids["big"])
     await _add(temp_db, ids, 600, 200)
+    # A write this large owes its counts to the pages; the read is measured once they are in.
+    while await visibility_refill.next_page(temp_db):
+        pass
     await temp_db.execute("ANALYZE")
     large = await asyncio.to_thread(_cover_steps, path, actors.admin, ids["big"])
     assert large < 1.5 * small, f"{small} steps under 200 files, {large} under 800"

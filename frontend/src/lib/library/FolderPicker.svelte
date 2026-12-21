@@ -314,7 +314,7 @@
 		   push the row wider than the picker. */
 		flex: 1;
 		min-width: 0;
-		height: 2rem;
+		height: var(--space-8);
 		padding: 0 var(--space-3);
 		color: var(--sift-ink);
 		font: inherit;

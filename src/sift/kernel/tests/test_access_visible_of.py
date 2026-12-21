@@ -5,7 +5,6 @@ answers exactly what the wall's rows for those ids answer, for every way a viewe
 from __future__ import annotations
 
 import asyncio
-import sqlite3  # nosemgrep: sift-no-database-driver-outside-kernel
 from dataclasses import replace
 from pathlib import Path
 from typing import Any, cast
@@ -19,6 +18,7 @@ from sift.kernel.access.viewer import Concealment
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
 from sift.testing.fixtures import Actors, World, hide
+from sift.testing.steps import Counted
 
 pytestmark = pytest.mark.integration
 
@@ -112,25 +112,8 @@ async def test_each_id_is_one_seek_and_nothing_is_walked(
     ), plan
 
 
-class _Stepped:
-    """A plain connection counting the statement steps of every read."""
-
-    def __init__(self, path: Path) -> None:
-        self.connection = sqlite3.connect(path)
-        self.connection.row_factory = sqlite3.Row
-        self.steps = 0
-        self.connection.set_progress_handler(self._step, 1)
-
-    def _step(self) -> int:
-        self.steps += 1
-        return 0
-
-    async def fetch_all(self, statement: Any, params: Any = ()) -> list[Any]:
-        return self.connection.execute(getattr(statement, "sql", statement), params).fetchall()
-
-
 def _steps(path: Path, viewer: Viewer, ids: list[str]) -> int:
-    stepped = _Stepped(path)
+    stepped = Counted(path)
     try:
         found = asyncio.run(
             ListedFileReads(cast(Any, stepped), cast(Any, None)).visible_of(viewer, ids)

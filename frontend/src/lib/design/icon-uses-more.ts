@@ -6,7 +6,7 @@ export const MORE_ICON_USES = {
 	autostop: {
 		what: 'Stop previewing',
 		where:
-			'The top bar, on the preview toggle, and only while it is on. The same button draws `autoplay` when it is off, so the shape says what pressing it does rather than repeating the state it is already in.'
+			"The top bar, on the preview toggle, and only while it's on. The same button draws `autoplay` when it's off, so the shape says what pressing it does rather than repeating the state it's already in."
 	},
 	view_array: {
 		what: 'How the wall is divided',

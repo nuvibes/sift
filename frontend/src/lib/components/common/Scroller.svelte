@@ -275,7 +275,7 @@
 		display: flex;
 		touch-action: none;
 		user-select: none;
-		padding: 2px;
+		padding: var(--space-half);
 		background: transparent;
 		opacity: 0;
 		transition: opacity var(--dur-base) var(--ease);

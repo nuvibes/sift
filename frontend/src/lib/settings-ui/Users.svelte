@@ -698,7 +698,7 @@
 	.who {
 		display: flex;
 		flex-direction: column;
-		gap: 2px;
+		gap: var(--space-half);
 		min-inline-size: 0;
 	}
 

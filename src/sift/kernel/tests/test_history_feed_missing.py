@@ -5,7 +5,6 @@ library."""
 
 from __future__ import annotations
 
-import sqlite3  # nosemgrep: sift-no-database-driver-outside-kernel
 from collections.abc import AsyncIterator
 from pathlib import Path
 
@@ -16,6 +15,7 @@ from sift.kernel.db import Database
 from sift.kernel.ids import new_id
 from sift.testing.fixture_library import FixtureLibrary, fixture_library
 from sift.testing.fixtures import hide
+from sift.testing.steps import Counted
 
 pytestmark = pytest.mark.integration
 
@@ -138,23 +138,10 @@ async def test_the_kept_answer_is_the_counted_one_in_every_state(library: Librar
     assert not await _same(database, lib.admin)
 
 
-class _Stepped:
-    """A plain connection counting the statement steps of one read."""
-
-    def __init__(self, path: Path) -> None:
-        self.connection = sqlite3.connect(path)
-        self.steps = 0
-        self.connection.set_progress_handler(self._step, 1)
-
-    def _step(self) -> int:
-        self.steps += 1
-        return 0
-
-
-def _steps(path: Path, viewer: str) -> int:
-    stepped = _Stepped(path)
+async def _steps(path: Path, viewer: str) -> int:
+    stepped = Counted(path)
     try:
-        stepped.connection.execute(history_feed._ROWS_MISSING, {"viewer": viewer}).fetchall()
+        await stepped.fetch_all(history_feed._ROWS_MISSING, {"viewer": viewer})
         return stepped.steps
     finally:
         stepped.connection.close()
@@ -163,5 +150,6 @@ def _steps(path: Path, viewer: str) -> int:
 async def test_its_cost_is_not_the_library_s(tmp_path: Path) -> None:
     small = await fixture_library(1_000, 7, tmp_path / "small.sqlite3")
     large = await fixture_library(4_000, 7, tmp_path / "large.sqlite3")
-    few, many = _steps(small.path, small.admin), _steps(large.path, large.admin)
+    few = await _steps(small.path, small.admin)
+    many = await _steps(large.path, large.admin)
     assert many <= few * 1.1, f"{few} steps among 1,000 files, {many} among 4,000"

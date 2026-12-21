@@ -21,8 +21,9 @@ from sift.kernel.access.repository.read_files import FileReads
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
 from sift.kernel.tests.access_helpers import _EPOCH
-from sift.kernel.tests.test_access_column_scope import _Counted, _file
+from sift.kernel.tests.test_access_column_scope import _file
 from sift.testing.fixtures import Actors
+from sift.testing.steps import Counted
 
 _MARKS = ("favorite", "rated", "pinned", "opened", "o_counted")
 _COLUMNS = ("fav", "rating", "o_count", "viewed")
@@ -52,7 +53,7 @@ async def library(access: Repository, actors: Actors, temp_db: Database) -> dict
 async def _read(db: Database, viewer: Viewer) -> dict[str, tuple[int, Any]]:
     """Steps and answer of a page under each mark, and of each column of marks."""
     found: dict[str, tuple[int, Any]] = {}
-    counted = _Counted(db.path)
+    counted = Counted(db.path)
     try:
         reads = FileReads(cast(Any, counted), cast(Any, None))
         for mark in _MARKS:

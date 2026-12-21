@@ -36,7 +36,15 @@ substitution replaced by a space, because what it substitutes is data, not words
 6. **A saved decision title** (`history_copy`): the `title` and `detail` a receipt writer saves,
    which a decision card and a History line fall back to for a row that recorded nothing else.
    Found by the rules above; `history_copy` is where they are gathered for the History word table.
-7. **A sentence anywhere else** (`prose_shaped`): a string that starts with a capital and is mostly
+7. **The words a value is built from**: the strings an f-string read as copy substitutes (the
+   arms of `{'it' if one else 'they'}`, an `or` fallback, a `.get` default); the returns of a
+   module's own helper handed to a copy argument or a note (`decision=_kept_for(days)`), and the
+   words handed to that helper (`set_note(_files(n, "Indexed"))`); and a one-word value assigned
+   to a copy name (`title = "Quarantine"`), which rule 2 refuses for having no space in it.
+8. **A decision's line, wherever it is worded** (`LINE_PIECES`): every piece of words in a
+   function that builds a `Worded` or a line of pieces led by `DOER`, a History line by another
+   name, so the History word table reads it in any module.
+9. **A sentence anywhere else** (`prose_shaped`): a string that starts with a capital and is mostly
    lower-case words, three or more, wherever it sits: a returned sentence, a sentence a helper
    builds, a raised refusal of any class Sift defines, a CLI's answer. Code rarely holds a sentence
    like that for any reader but a person, so it is read as copy unless it is ruled out below.
@@ -115,6 +123,8 @@ COPY_ARGUMENTS = DISPLAY_ARGUMENTS | frozenset(
         "note",
         "named",
         "noun",
+        "press",
+        "pressed_title",
         "problem",
         "purpose",
         "question",
@@ -283,6 +293,16 @@ LINE_CALLS: dict[str, tuple[tuple[int, ...] | None, frozenset[str]]] = {
     "counted_line": ((1,), frozenset({"counted"})),
     "thing": ((2,), frozenset({"name"})),
 }
+
+#: THE CALLS A DECISION'S LINE IS PUT TOGETHER WITH, in any module: what they are handed is its
+#: pieces. Any other call in such a function (a `Named`, a lookup, a test) is read for nothing.
+LINE_PIECES = frozenset({"Worded", "Reversal", "append", "extend", *LINE_CALLS})
+
+#: What a decision's piece is read as, in any module (`history_copy_in`).
+PIECE = "piece"
+
+#: The suffix a word read inside a substitution carries after the rule that read its f-string.
+SUBSTITUTED = "+sub"
 
 #: THE MODULES WHOSE TABLES ARE WORDS: every string a dict holds as a VALUE is copy, whatever its
 #: shape: a mark's tooltip ("Renamed"), a vantage word ("this file"), a copy's verb ("trimmed"). The
@@ -582,13 +602,14 @@ def copy_in(source: str, where: str) -> list[Copy]:
     except SyntaxError:  # pragma: no cover - ruff would have failed first
         return []
     skip = _docstrings(tree) | _log_subtrees(tree) | _not_copy_constants(tree, where)
-    seen: set[tuple[int, str]] = set()
+    seen: dict[tuple[int, str], str] = {}
     found: list[Copy] = []
+    helpers = _helpers(tree)
 
     def emit(line: int, text: str, via: str) -> None:
         if (line, text) in seen or not text.strip():
             return
-        seen.add((line, text))
+        seen[(line, text)] = via
         found.append(Copy(where, line, text, via))
 
     for node in ast.walk(tree):
@@ -604,6 +625,9 @@ def copy_in(source: str, where: str) -> list[Copy]:
                     for line, text in _strings_in(keyword.value):
                         if not only_sentences or prose_shaped(text):
                             emit(line, text, keyword.arg)
+                    if not only_sentences:
+                        for line, text in _helped(keyword.value, helpers):
+                            emit(line, text, f"{keyword.arg}:helper")
                 elif keyword.arg in COPY_TABLE_ARGUMENTS:
                     for line, text in _words_in(keyword.value):
                         emit(line, text, keyword.arg)
@@ -635,10 +659,24 @@ def copy_in(source: str, where: str) -> list[Copy]:
                     for line, text in _words_in(node.value):
                         if sentence_shaped(text):
                             emit(line, text, f"assign:{name}")
+                if name in COPY_NAMES and isinstance(node.value, ast.Constant):
+                    word = _text_of(node.value)
+                    if word is not None and word_shaped(word) and not _KEY.fullmatch(word):
+                        emit(node.value.lineno, word, f"assign:{name}")
 
     for line, text, via in _notes_in(tree, skip):
         if sentence_shaped(text):
             emit(line, text, via)
+    for call in ast.walk(tree):
+        if id(call) not in skip and isinstance(call, ast.Call) and _callee(call) == NOTE_CALL:
+            for argument in call.args[:1]:
+                for line, text in _helped(argument, helpers):
+                    emit(line, text, "note:helper")
+
+    for function in ast.walk(tree):
+        if isinstance(function, ast.FunctionDef | ast.AsyncFunctionDef) and _words_a_line(function):
+            for line, text in _pieces_in(function, skip):
+                emit(line, text, PIECE)
 
     for line, text in _prose_in(tree, skip | _programming_errors(tree)):
         emit(line, text, "prose")
@@ -693,7 +731,128 @@ def copy_in(source: str, where: str) -> list[Copy]:
             written = _text_of(node)
             if written is not None and sentence_shaped(written):
                 emit(node.lineno, written, "module")
+
+    # The words an f-string read as copy substitutes are copy too, under the rule that read it.
+    for node in ast.walk(tree):
+        if isinstance(node, ast.JoinedStr) and id(node) not in skip:
+            read_as = seen.get((node.lineno, _text_of(node) or ""))
+            if read_as is not None:
+                for line, text in _substituted(node):
+                    emit(line, text, f"{read_as}{SUBSTITUTED}")
     return sorted(found, key=lambda one: (one.line, one.text))
+
+
+#: A key, a kind or a path, which a one-word value under a copy name can also be.
+_KEY = re.compile(r"[a-z0-9_.:/-]+")
+
+
+def _substituted(joined: ast.JoinedStr) -> Iterator[tuple[int, str]]:
+    """The words an f-string substitutes: a conditional's arms, an `or` fallback, a `.get` default,
+    at any depth, and never what is compared, looked up or called for anything else."""
+    stack = _substituted_values(joined)
+    while stack:
+        current = stack.pop()
+        text = _text_of(current)
+        if text is not None:
+            if word_shaped(text):
+                yield current.lineno, text
+            if isinstance(current, ast.JoinedStr):
+                stack.extend(_substituted_values(current))
+        elif isinstance(current, ast.IfExp):
+            stack.extend((current.body, current.orelse))
+        elif isinstance(current, ast.BoolOp):
+            stack.extend(current.values)
+        elif isinstance(current, ast.Call) and _callee(current) == "get" and len(current.args) == 2:
+            stack.append(current.args[1])
+
+
+def _substituted_values(joined: ast.JoinedStr) -> list[ast.expr]:
+    return [part.value for part in joined.values if isinstance(part, ast.FormattedValue)]
+
+
+def _helpers(tree: ast.Module) -> dict[str, ast.FunctionDef | ast.AsyncFunctionDef]:
+    """The module's own functions, by name."""
+    return {
+        node.name: node
+        for node in tree.body
+        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef)
+    }
+
+
+def _helped(
+    value: ast.expr, helpers: dict[str, ast.FunctionDef | ast.AsyncFunctionDef]
+) -> Iterator[tuple[int, str]]:
+    """When `value` calls one of the module's own helpers: the words it is handed and the words
+    it returns, whatever their shape, as a copy argument's own value is read."""
+    if not (
+        isinstance(value, ast.Call)
+        and isinstance(value.func, ast.Name)
+        and value.func.id in helpers
+    ):
+        return
+    for argument in [*value.args, *(keyword.value for keyword in value.keywords)]:
+        text = _text_of(argument)
+        if text is not None and word_shaped(text):
+            yield argument.lineno, text
+    for returned in ast.walk(helpers[value.func.id]):
+        if isinstance(returned, ast.Return) and returned.value is not None:
+            yield from _pieces([returned.value], set())
+
+
+def _words_a_line(function: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
+    """Whether a function puts a decision's line together: it builds a `Worded`, or returns
+    pieces led by `DOER`."""
+    for node in ast.walk(function):
+        if isinstance(node, ast.Call) and _callee(node) == "Worded":
+            return True
+        if (
+            isinstance(node, ast.Return)
+            and isinstance(node.value, ast.Tuple)
+            and node.value.elts
+            and isinstance(node.value.elts[0], ast.Name)
+            and node.value.elts[0].id == "DOER"
+        ):
+            return True
+    return False
+
+
+def _pieces_in(
+    function: ast.FunctionDef | ast.AsyncFunctionDef, skip: set[int]
+) -> Iterator[tuple[int, str]]:
+    """Every piece of words in a function that puts a decision's line together: rule 8. A
+    comparison, a lookup, a docstring and every call but `LINE_PIECES` are read for nothing."""
+    yield from _pieces(function.body[1:] if _has_docstring(function) else function.body, skip)
+
+
+def _pieces(nodes: list[ast.stmt] | list[ast.expr], skip: set[int]) -> Iterator[tuple[int, str]]:
+    """The words in some code that a value is built from, read the way `_pieces_in` says."""
+    stack: list[ast.AST] = list(nodes)
+    while stack:
+        current = stack.pop()
+        if id(current) in skip or isinstance(current, ast.Compare | ast.Subscript):
+            continue
+        if isinstance(current, ast.Call) and _callee(current) not in LINE_PIECES:
+            continue
+        if isinstance(current, ast.Call) and _callee(current) in LINE_CALLS:
+            stack.extend(_line_words(current))
+            continue
+        if isinstance(current, ast.Dict):
+            stack.extend(value for value in current.values if value is not None)
+            continue
+        if isinstance(current, ast.expr):
+            text = _text_of(current)
+            if text is not None:
+                if word_shaped(text):
+                    yield current.lineno, text
+                if isinstance(current, ast.JoinedStr):
+                    yield from _substituted(current)
+                continue
+        stack.extend(ast.iter_child_nodes(current))
+
+
+def _has_docstring(function: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
+    first = function.body[0] if function.body else None
+    return isinstance(first, ast.Expr) and isinstance(first.value, ast.Constant)
 
 
 def _is_warnings_append(call: ast.Call) -> bool:
@@ -853,15 +1012,19 @@ def history_copy_in(source: str, where: str) -> list[Copy]:
     writes a receipt, and nothing otherwise. See `history_copy`."""
     if is_history_module(where):
         return copy_in(source, where)
+    copy = copy_in(source, where)
+    pieces = [one for one in copy if one.via == PIECE]
     if writes_a_receipt(source):
-        saved = [one for one in copy_in(source, where) if one.via in SAVED_TITLE_VIAS]
+        saved = pieces + [
+            one for one in copy if one.via.removesuffix(SUBSTITUTED) in SAVED_TITLE_VIAS
+        ]
         known = {(one.line, one.text) for one in saved}
         return saved + [
             one
             for one in _substituted_into_titles(source, where)
             if (one.line, one.text) not in known
         ]
-    return []
+    return pieces
 
 
 def _substituted_into_titles(source: str, where: str) -> list[Copy]:

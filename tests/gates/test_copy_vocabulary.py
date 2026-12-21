@@ -311,6 +311,57 @@ async def sweep(context):
     assert len(held) == 1 and "still going through the library" in held[0]
 
 
+def test_a_wrong_word_is_caught_in_every_kind_of_place_a_narrower_reader_passed_by() -> None:
+    """A word the vocabulary refuses, planted in each place the reader once passed by: a word
+    substituted into an f-string, a one-word title, a helper handed to a copy argument and to a
+    note, a task's press, and a decision's line put together outside a History module."""
+    source = """
+class Queue:
+    title = "Performer"
+    key = "performers"
+    check = "performer"
+
+def _kept_for(days):
+    return f"{days} {'day' if days == 1 else 'performers'}, held here"
+
+def _files(count, verb):
+    return f"{verb} {count:,} files"
+
+async def run(context):
+    await context.set_note(_files(3, "Performer"))
+    Summary(decision=_kept_for(3), press="Performer")
+    detail = f"{'It' if one else 'Performers'} no longer look like {name}."
+    await recorder.record_on(connection, title=f"Kept {'it' if one else 'the performers'}")
+
+def worded(recorded):
+    if recorded.kind == "performer":
+        return None
+    to = thing("performer", "p2", "harbor walk")
+    return Worded(said=(DOER, " moved a performer ", Named(kind="performer", id="p1"), " to ", to))
+"""
+    found = server_copy.copy_in(source, "src/sift/x.py")
+    caught = sorted(
+        (one.via, hit) for one in found for hit, _ in vocabulary.offences("wrong_words", one.text)
+    )
+    assert caught == [
+        ("assign:detail+sub", "Performers"),
+        ("assign:title", "Performer"),
+        ("decision:helper", "performers"),
+        ("note:helper", "Performer"),
+        ("piece", "performer"),
+        ("press", "Performer"),
+        ("title+sub", "performers"),
+    ]
+    # A decision's line is History wherever it is worded, and so are the words a saved title
+    # substitutes; a kind, an id and a key are not words.
+    history = {one.text for one in server_copy.history_copy_in(source, "src/sift/x.py")}
+    assert history == {
+        *(" moved a performer ", " to ", "harbor walk"),
+        *("Performer", "  no longer look like  .", "It", "Performers"),
+        *("Kept  ", "it", "the performers"),
+    }
+
+
 def test_a_copy_module_is_read_whole_except_its_keys_and_comparisons() -> None:
     source = """
 TABLE = {"http-404": "Sift fetched nothing from {site}"}

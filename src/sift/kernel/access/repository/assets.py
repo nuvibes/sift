@@ -804,23 +804,34 @@ def assets_count_query(where: str, drive: str | None = None, *, theirs: bool = F
     the side walked first (`_DRIVES`), where the planner is not to choose it; `theirs` counts
     over the viewer's own files, each file's row read after its verdict (`_THEIR_FILES`).
     """
-    from_at, joins = (_FROM_AT, _JOINS) if drive is None else _DRIVES[drive]
-    if theirs:
-        from_at, joins = _THEIR_FILES
-    joins = joins.replace(_RANKED_JOINS, "")
     return (
         _CTES
         # A file the vault holds back adds no bytes while it is shut, even as a locked tile.
         + "\nSELECT COUNT(*) AS total_count,"
         + "\n       COALESCE(SUM(CASE WHEN :reveal_named = 1 OR v.concealed = 0"
         + "\n                         THEN a.size_bytes END), 0) AS total_bytes"
-        + from_at
-        + joins
-        + _WHERE_AT
-        + _WHERE_OPEN
-        + where
-        + _CONDITIONS
+        + _counted_rows(where, drive, theirs=theirs)
     )
+
+
+def assets_reach_query(where: str, *, theirs: bool = False) -> str:
+    """The count's files, counted no further than `:most`: whether a filter keeps enough costs
+    that many rows, not every one it keeps."""
+    return (
+        _CTES
+        + "\nSELECT COUNT(*) AS reached FROM (SELECT 1"
+        + _counted_rows(where, None, theirs=theirs)
+        + "\n LIMIT :most)"
+    )
+
+
+def _counted_rows(where: str, drive: str | None, *, theirs: bool) -> str:
+    """The rows a count reads, from its FROM on (`assets_count_query`)."""
+    from_at, joins = (_FROM_AT, _JOINS) if drive is None else _DRIVES[drive]
+    if theirs:
+        from_at, joins = _THEIR_FILES
+    joins = joins.replace(_RANKED_JOINS, "")
+    return from_at + joins + _WHERE_AT + _WHERE_OPEN + where + _CONDITIONS
 
 
 def point_query(where: str) -> str:

@@ -4,7 +4,6 @@ read costs the folder and not the library; a guest's read stays tied to their ow
 
 from __future__ import annotations
 
-import sqlite3  # nosemgrep: sift-no-database-driver-outside-kernel
 from typing import Any, cast
 
 from sift.kernel.access import AllOf, AssetFilter, Viewer, Where
@@ -13,27 +12,7 @@ from sift.kernel.db import Database
 from sift.kernel.ids import new_id
 from sift.kernel.tests.access_helpers import _EPOCH
 from sift.testing.fixtures import Actors
-
-
-class _Counted:
-    """A plain connection that counts the steps every read takes."""
-
-    def __init__(self, path: Any) -> None:
-        self.connection = sqlite3.connect(path)
-        self.connection.row_factory = sqlite3.Row
-        self.steps = 0
-        self.connection.set_progress_handler(self._step, 1)
-
-    def _step(self) -> int:
-        self.steps += 1
-        return 0
-
-    async def fetch_all(self, statement: Any, params: Any = ()) -> list[Any]:
-        return self.connection.execute(getattr(statement, "sql", statement), params).fetchall()
-
-    async def fetch_one(self, statement: Any, params: Any = ()) -> Any:
-        rows = await self.fetch_all(statement, params)
-        return rows[0] if rows else None
+from sift.testing.steps import Counted
 
 
 async def _files(db: Database, root: str, folder: str | None, n: int) -> list[str]:
@@ -56,7 +35,7 @@ async def _files(db: Database, root: str, folder: str | None, n: int) -> list[st
 
 async def _read(db: Database, viewer: Viewer, folder: str) -> tuple[int, int, list[str]]:
     """The folder's page and its total, as one count of steps and the answer."""
-    counted = _Counted(db.path)
+    counted = Counted(db.path)
     try:
         asked = AssetFilter(where=AllOf((Where("folder", (0,)),)), folder_scope=((folder,),))
         page = await FileReads(cast(Any, counted), cast(Any, None)).visible_assets(

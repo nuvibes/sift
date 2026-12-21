@@ -232,7 +232,7 @@
 
 	/* The ceiling is on the box that scrolls; the popover is a grid so it resolves to a height. */
 	.popover :global(.scroll-root) {
-		max-block-size: 320px;
+		max-block-size: var(--drop-list-cap);
 	}
 
 	/*

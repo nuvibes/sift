@@ -14,6 +14,7 @@ from sift.kernel.access import AssetFilter
 from sift.kernel.access.constraints import Where
 from sift.kernel.access.repository import assets
 from sift.testing.fixture_library import fixture_library
+from sift.testing.steps import Counted
 
 pytestmark = pytest.mark.integration
 
@@ -105,19 +106,15 @@ async def _steps(tmp_path: Path, files: int) -> int:
             )
         ]
         where, bound = AssetFilter().predicate()
-        counted = [0]
-
-        def step() -> int:
-            counted[0] += 1
-            return 0
-
-        connection.set_progress_handler(step, 1)
-        found = connection.execute(
-            assets.newest_filed_query(where), _values(lib.admin, names, 1, bound)
-        ).fetchall()
-        connection.set_progress_handler(None, 1)
+        counted = Counted(lib.path)
+        try:
+            found = await counted.fetch_all(
+                assets.newest_filed_query(where), _values(lib.admin, names, 1, bound)
+            )
+        finally:
+            counted.connection.close()
         assert len(found) == len(names)
-        return counted[0]
+        return counted.steps
     finally:
         connection.close()
 

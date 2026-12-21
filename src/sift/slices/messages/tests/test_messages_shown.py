@@ -9,7 +9,6 @@ thing's name now.
 
 from __future__ import annotations
 
-import sqlite3  # nosemgrep: sift-no-database-driver-outside-kernel
 from typing import Any
 
 import pytest
@@ -25,6 +24,7 @@ from sift.kernel.messages import Kind, Reader, Thing
 from sift.slices.messages.sentences import names_of, sentence_of
 from sift.slices.sharing.service import SharingService
 from sift.testing.fixtures import Actors, World, hide
+from sift.testing.steps import Counted
 
 pytestmark = [pytest.mark.integration]
 
@@ -207,22 +207,14 @@ async def test_a_user_removed_takes_their_messages(
 # --- the time a guest's read takes does not follow what is hidden from them ----------------------
 
 
-def _steps(path: Any, params: dict[str, object]) -> int:
+async def _steps(path: Any, params: dict[str, object]) -> int:
     """How many steps of SQLite's machine the one read takes, which grows with the rows it reads."""
-    connection = sqlite3.connect(path)
-    steps = 0
-
-    def step() -> int:
-        nonlocal steps
-        steps += 1
-        return 0
-
-    connection.set_progress_handler(step, 1)
+    counted = Counted(path)
     try:
-        connection.execute(messages._SHOWN, params).fetchall()
+        await counted.fetch_all(messages._SHOWN, params)
     finally:
-        connection.close()
-    return steps
+        counted.connection.close()
+    return counted.steps
 
 
 async def _taken_back_many(
@@ -250,9 +242,9 @@ async def test_a_guests_read_costs_the_same_however_much_was_taken_back(
         "limit": 10,
         "offset": 0,
     }
-    before = _steps(temp_db.path, params)
+    before = await _steps(temp_db.path, params)
     await _taken_back_many(temp_db, sharing, actors, 100)
-    assert _steps(temp_db.path, params) == before
+    assert await _steps(temp_db.path, params) == before
 
 
 # --- what a write refuses, and what the table keeps ----------------------------------------------

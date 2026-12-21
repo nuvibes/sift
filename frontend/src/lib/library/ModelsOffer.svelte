@@ -97,7 +97,7 @@
 			problem =
 				error instanceof ApiError
 					? (error.detail ?? error.message)
-					: 'Sift could not start the download.';
+					: "Sift couldn't start the download.";
 		} finally {
 			busy = false;
 		}
@@ -111,7 +111,7 @@
 			await saveSettings({ [SUGGEST_KEY]: false });
 			if (offer) offer = { ...offer, suggested: false };
 		} catch (error) {
-			problem = error instanceof Error ? error.message : 'Sift could not save that.';
+			problem = error instanceof Error ? error.message : "Sift couldn't save that.";
 		} finally {
 			busy = false;
 		}

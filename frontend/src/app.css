@@ -680,6 +680,8 @@
 	/* One reading measure for every paragraph of help or explanation: a length, not a count of
 	   characters, so a larger opening paragraph and a row's help wrap at the same edge. */
 	--reading-measure: 34rem;
+	/* Half a step: the room between two lines of one thing (a name over its detail). */
+	--space-half: 2px;
 	--space-1: 4px;
 	--space-2: 8px;
 	--space-3: 12px;
@@ -873,6 +875,8 @@
 	 * being outlined) writes its own shadow and says why. It must then make sure nothing above it
 	 * clips, which is the cost this token exists to stop everybody else paying. */
 	--focus-width: 2px;
+	/* A drawn line one pixel thick: a separator, or a ring drawn as an inset shadow. */
+	--hairline: 1px;
 	/* One dash and its gap on the moving edge (`TargetEdge`). */
 	--march-dash: 10px;
 	--focus-ring: inset 0 0 0 var(--focus-width) var(--sift-accent-ring-line);
@@ -1054,6 +1058,8 @@
 	 * so the two can never be mistaken for each other.
 	 */
 	--selected-ring-width: 3px;
+	/* The bar at the start of the current row in a list of places (the rail, Settings, a tree). */
+	--marker-bar-width: 3px;
 	--selected-ring: inset 0 0 0 var(--selected-ring-width) var(--sift-accent-ring-line);
 	/* SELECTED, for a row: the accent's tinted surface with the full ink on it. */
 	--selected-row: var(--sift-accent-bg);
@@ -1138,6 +1144,13 @@
 	/* One size at every chip height. The icon set's sanctioned sizes are a fixed list and each is
 	   a class; a chip does not get to add a sixth for the sake of two pixels. */
 	--chip-icon: 16px;
+	/* The icon set's sanctioned sizes, one per class in `Icon.svelte`. */
+	--icon-14: 14px;
+	--icon-16: 16px;
+	--icon-18: 18px;
+	--icon-20: 20px;
+	--icon-28: 28px;
+	--icon-34: 34px;
 
 	/* --- Furniture on a thumbnail. The same shape in every corner. ------------------------------
 	 * The clock, the rating, the sharing mark, the vault mark and the times-opened count are all a
@@ -1322,6 +1335,8 @@
 	 * width would be.
 	 */
 	--search-width: 560px;
+	/* The most a list hanging from the top bar stands before it scrolls in place. */
+	--drop-list-cap: 320px;
 	/* One chooser in a row of choices: wide enough for its longest answer, so the column holds. */
 	--chooser-width: 12rem;
 	/* One of a pair of answer buttons in a row (Share and Restrict): wide enough for the longer

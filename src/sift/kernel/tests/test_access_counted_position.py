@@ -23,6 +23,7 @@ from sift.kernel.db import Database
 from sift.kernel.ids import new_id
 from sift.kernel.tests.test_columns_of_kinds import _file, _Heard, _steps, _ways, library
 from sift.testing.fixtures import Actors, World
+from sift.testing.steps import Counted
 
 pytestmark = pytest.mark.anyio
 
@@ -261,14 +262,14 @@ async def test_the_rows_counted_after_a_file_do_not_grow_with_the_files_before_i
         "after_id": last,
         "cap": -1,
     }
-    before = _steps(temp_db.path, after, params)
+    before = await _steps(temp_db.path, after, params)
     for index in range(60):
         await temp_db.execute(
             "INSERT INTO assets (id, identity, identity_version, media_type, added_at)"
             " VALUES (?, ?, 1, 'image', ?)",
             (f"zz{index:04d}", f"digest-zz{index}", 5000 + index),
         )
-    assert _steps(temp_db.path, after, params) - before <= 2
+    assert await _steps(temp_db.path, after, params) - before <= 2
 
 
 async def test_a_place_near_the_top_costs_the_same_however_many_files_follow(
@@ -287,22 +288,14 @@ async def test_a_place_near_the_top_costs_the_same_however_many_files_follow(
     for _size in range(2):
         for _index in range(80):
             await _file(temp_db, "image", (world.root_two, None, f"f{new_id()}.jpg"))
-        counted = 0
-
-        def step() -> int:
-            nonlocal counted
-            counted += 1
-            return 0
-
-        heard = _Heard(temp_db.path)
-        heard.connection.set_progress_handler(step, 1)
+        heard = Counted(temp_db.path)
         try:
             reads = read_files.FileReads(cast(Any, heard), cast(Any, None))
             for sort in ("newest", "rating", "edited"):
                 assert await reads.position_of(actors.admin, top, sort=sort) == 0
         finally:
             heard.connection.close()
-        steps.append(counted)
+        steps.append(heard.steps)
     assert files and steps[0] == steps[1], steps
 
 

@@ -355,7 +355,7 @@ async def test_the_columns_read_no_more_rows_in_a_larger_library(
             await temp_db.execute("UPDATE assets SET container = 'jpg' WHERE id = ?", (asset_id,))
             await _filed(temp_db, asset_id, shelf.names["near_a" if index % 2 else "lone"])
         await _nothing_differs(temp_db)
-        sizes.append([_steps(temp_db.path, statement, params) for statement in statements])
+        sizes.append([await _steps(temp_db.path, statement, params) for statement in statements])
     assert sizes[0] == sizes[1]
 
 

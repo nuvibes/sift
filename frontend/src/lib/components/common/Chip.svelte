@@ -369,7 +369,7 @@
 		--chip-ground: var(--state-bg);
 		background-color: var(--chip-ground);
 		color: var(--state-ink);
-		box-shadow: inset 0 0 0 1px currentcolor;
+		box-shadow: inset 0 0 0 var(--hairline) currentcolor;
 	}
 
 	.chip.accent,

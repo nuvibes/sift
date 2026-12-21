@@ -61,7 +61,7 @@
 	/* Scoped, since a global `.track` reaches the tab strip's too. */
 	.track {
 		position: relative;
-		block-size: 4px;
+		block-size: var(--space-1);
 		inline-size: 100%;
 		border-radius: var(--radius-full);
 		background: var(--sift-surface-4);
