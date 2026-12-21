@@ -24,11 +24,8 @@ interface StageHandle {
 	/**
 	 * Whether the controls are on screen, or have faded out because nobody is doing anything.
 	 *
-	 * Read rather than guessed at, and that is the whole reason it is here. Anything the bar OPENS
-	 * (a menu, a popover) has to go when the bar goes, or it is left hanging over the picture
-	 * with nothing underneath it; and the alternative is a second idle clock kept in step with this
-	 * one by hand, which is the fault `holdBar`'s own note already records from the other direction.
-	 * One clock, asked.
+	 * Anything the bar opens (a menu, a popover) goes when the bar goes, or it hangs over the
+	 * picture with nothing under it. One clock, asked, never a second kept in step by hand.
 	 */
 	readonly showing: boolean;
 	/** Go fullscreen, or come back out. */
@@ -37,6 +34,8 @@ interface StageHandle {
 	wake(): void;
 	/** The pointer is on the controls. Keep them up until it leaves. */
 	hold(event?: PointerEvent): void;
+	/** A menu the controls opened is up, or has gone: neither clock hides them while one is. */
+	keep(up: boolean): void;
 }
 
 export function setStage(handle: StageHandle): void {

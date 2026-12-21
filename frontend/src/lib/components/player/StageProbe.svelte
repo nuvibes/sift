@@ -19,4 +19,6 @@
 	{frame?.isFullscreen ? 'leave' : 'enter'}
 </button>
 
+<button type="button" class="probe-keep" onclick={() => frame?.keep(true)}>keep</button>
+<button type="button" class="probe-release" onclick={() => frame?.keep(false)}>release</button>
 <span class="probe-has-frame">{frame ? 'yes' : 'no'}</span>

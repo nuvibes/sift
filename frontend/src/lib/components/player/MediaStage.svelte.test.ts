@@ -306,3 +306,68 @@ describe('a finger lifting off the picture', () => {
 		}
 	});
 });
+
+describe('a menu the controls opened', () => {
+	/* The shield under an open menu takes the pointer off the stage, which reads as leaving. */
+	function withProbe(): HTMLElement {
+		host = document.createElement('div');
+		document.body.append(host);
+		mount(StageHarness, { target: host });
+		flushSync();
+		return host.querySelector('.stage') as HTMLElement;
+	}
+
+	function press(stage: HTMLElement, probe: string) {
+		(stage.querySelector(probe) as HTMLElement).click();
+		flushSync();
+	}
+
+	function leave(stage: HTMLElement) {
+		stage.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
+		stage.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }));
+	}
+
+	it('keeps the controls after the pointer leaves, and lets them go once it has closed', () => {
+		vi.useFakeTimers();
+		try {
+			const stage = withProbe();
+			press(stage, '.probe-keep');
+			leave(stage);
+			vi.advanceTimersByTime(20_000);
+			flushSync();
+			expect(stage.classList.contains('resting'), 'the bar went from under its menu').toBe(false);
+
+			press(stage, '.probe-release');
+			leave(stage);
+			vi.advanceTimersByTime(1500);
+			flushSync();
+			expect(stage.classList.contains('resting'), 'the bar stayed with nothing open').toBe(true);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it('keeps the controls through a pointer that moves and then rests', () => {
+		vi.useFakeTimers();
+		vi.stubGlobal('matchMedia', (query: string) => ({
+			matches: query.includes('hover'),
+			media: query
+		}));
+		try {
+			const stage = withProbe();
+			press(stage, '.probe-keep');
+			stage.dispatchEvent(new PointerEvent('pointermove', { bubbles: true }));
+			vi.advanceTimersByTime(20_000);
+			flushSync();
+			expect(stage.classList.contains('resting')).toBe(false);
+
+			press(stage, '.probe-release');
+			vi.advanceTimersByTime(20_000);
+			flushSync();
+			expect(stage.classList.contains('resting'), 'the idle clock never came back').toBe(true);
+		} finally {
+			vi.useRealTimers();
+			vi.unstubAllGlobals();
+		}
+	});
+});

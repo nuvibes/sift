@@ -8,6 +8,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import PlayerBarMenuProbe from './PlayerBarMenuProbe.test.svelte';
+import PlayerBarInStage from './PlayerBarInStage.test.svelte';
 
 let host: HTMLElement;
 let mounted: ReturnType<typeof mount> | null = null;
@@ -111,5 +112,52 @@ describe('a menu inside the drawer', () => {
 		openDrawer();
 		leaveDrawer();
 		expect(host.querySelector('.tray .bridge'), 'the drawer stayed with nothing open').toBeNull();
+	});
+});
+
+describe('a menu inside the drawer, on a stage', () => {
+	it('keeps the stage from resting when its shield takes the pointer off the picture', async () => {
+		host = document.createElement('div');
+		document.body.append(host);
+		mounted = mount(PlayerBarInStage, { target: host });
+		flushSync();
+		const stage = host.querySelector('.stage') as HTMLElement;
+		openDrawer();
+		await openMenu();
+		expect(document.querySelector('[role="menu"]'), 'the menu never opened').not.toBeNull();
+
+		vi.useFakeTimers();
+		try {
+			stage.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }));
+			vi.advanceTimersByTime(5000);
+			flushSync();
+		} finally {
+			vi.useRealTimers();
+		}
+
+		expect(stage.classList.contains('resting'), 'the bar went from under its menu').toBe(false);
+	});
+});
+
+describe('Escape at the drawer', () => {
+	function escape(answered: boolean) {
+		const answer = (event: Event) => event.preventDefault();
+		if (answered) document.addEventListener('keydown', answer);
+		document.dispatchEvent(
+			new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+		);
+		document.removeEventListener('keydown', answer);
+		flushSync();
+	}
+
+	it('leaves the drawer open when a menu above it answered the key, and shuts it otherwise', () => {
+		render();
+		openDrawer();
+
+		escape(true);
+		expect(host.querySelector('.tray .bridge'), 'the drawer shut with its menu').not.toBeNull();
+
+		escape(false);
+		expect(host.querySelector('.tray .bridge'), 'Escape no longer shuts the drawer').toBeNull();
 	});
 });

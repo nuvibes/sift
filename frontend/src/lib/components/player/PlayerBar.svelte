@@ -12,6 +12,7 @@
 	import type { Snippet } from 'svelte';
 	import { onDestroy } from 'svelte';
 	import { getStage } from './stage.svelte';
+	import { keystrokeIsUnanswered } from '$lib/shell/layers';
 	import { Button, Slider } from '$lib/components/common';
 	import Panel from '$lib/components/common/Panel.svelte';
 	import { keepFocusOnPress } from '$lib/components/common/menu-touch';
@@ -203,6 +204,7 @@
 	$effect(() => {
 		if (menuUp === heldByMenu) return;
 		heldByMenu = menuUp;
+		stage?.keep(menuUp);
 		if (menuUp) onhold?.();
 		else if (stage?.showing !== false) onrelease?.();
 	});
@@ -246,9 +248,9 @@
 			: {}
 	);
 
-	/* Escape shuts the drawer ONLY while it is open, on the window. */
+	/* Escape shuts the drawer ONLY while it is open, on the window; one a menu answered is the menu's. */
 	function shutOnEscape(event: KeyboardEvent) {
-		if (event.key !== 'Escape' || !trayOpen) return;
+		if (event.key !== 'Escape' || !trayOpen || !keystrokeIsUnanswered(event)) return;
 		event.preventDefault();
 		releaseTray();
 	}

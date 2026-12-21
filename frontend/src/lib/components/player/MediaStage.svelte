@@ -42,6 +42,9 @@
 	let noticeTimer: ReturnType<typeof setTimeout> | null = null;
 	/* A touch screen has no pointer to rest, so its bar never hides. Read once on mount. */
 	let hoverCapable = false;
+	/* A menu the controls opened is up. The page shield under it reads to the stage as the pointer
+	   leaving, so neither clock may run until the menu has gone. */
+	let kept = false;
 
 	/*
 	 * Put the controls back and restart the idle clock; except on touch, where the bar stays put.
@@ -54,6 +57,7 @@
 		noticeUp = true;
 		if (idleTimer) clearTimeout(idleTimer);
 		if (noticeTimer) clearTimeout(noticeTimer);
+		if (kept) return;
 		if (!(isFullscreen || filling) && !hoverCapable) return;
 		idleTimer = setTimeout(() => (controlsUp = false), IDLE_MS);
 		noticeTimer = setTimeout(() => (noticeUp = false), NOTICE_IDLE_MS);
@@ -73,6 +77,7 @@
 	function left(event?: PointerEvent) {
 		/* A finger lifting is not looking away: on a phone the bar stays. */
 		if (event?.pointerType === 'touch' && !(isFullscreen || filling)) return;
+		if (kept) return;
 		if (idleTimer) clearTimeout(idleTimer);
 		if (leftTimer) clearTimeout(leftTimer);
 		leftTimer = setTimeout(() => {
@@ -92,6 +97,12 @@
 		noticeUp = true;
 		if (idleTimer) clearTimeout(idleTimer);
 		if (noticeTimer) clearTimeout(noticeTimer);
+	}
+
+	function keep(up: boolean) {
+		kept = up;
+		if (up) hold();
+		else if (controlsUp) wake();
 	}
 
 	/*
@@ -127,7 +138,8 @@
 		},
 		toggleFullscreen,
 		wake,
-		hold
+		hold,
+		keep
 	});
 
 	onMount(() => {
