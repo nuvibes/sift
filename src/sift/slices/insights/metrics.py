@@ -99,7 +99,7 @@ METRICS: Final = frozenset(
 )
 
 #: The statements' version: a recap keeps the one it was made at, so a correction can find it.
-METRICS_VERSION: Final = 7
+METRICS_VERSION: Final = 8
 
 #: What Sift did rather than the User (admins only), added up for every User since a role can change.
 ADMIN_ONLY: Final = frozenset({"work_ms:family", "faces_found", "fingerprints_made"})
@@ -187,7 +187,8 @@ SELECT EXISTS (SELECT 1 FROM plays p
 
 # --- the openings every family's statements share -----------------------------------------
 #
-# Seven openings recur, each copy held identical by `test_metrics.py`: v the day's views as the
+# Seven openings recur, each copy held identical by `test_metrics.py`: t a visit's time in Sift
+# (its pages in front and the files open over them); v the day's views as the
 # stretch each accrued inside the day (capped, cut at both midnights, `began` for counts); c every
 # cell's play reaching into the day; i each wall's played stretches (the union of its cells); w each
 # wall's time, hidden state, first day and Saved Layout; s the sittings for amounts; k the pickups.

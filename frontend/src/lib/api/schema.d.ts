@@ -8069,7 +8069,7 @@ export interface paths {
         get?: never;
         /**
          * Open Wall With
-         * @description Open this search's wall with it, or stop; the wall's other searches let go of it.
+         * @description Open a wall with this search, or stop; the wall's other search lets go of it.
          */
         put: operations["open_wall_with_api_search_saved__saved_id__opens_with_put"];
         post?: never;
@@ -19770,11 +19770,11 @@ export interface components {
         };
         /**
          * OpensWithRequest
-         * @description Whether a wall opens with this saved search.
+         * @description The wall to open with this saved search, by its word; null to stop.
          */
         OpensWithRequest: {
-            /** Opens With */
-            opens_with: boolean;
+            /** Wall */
+            wall?: string | null;
         };
         /**
          * Operation
@@ -22703,11 +22703,8 @@ export interface components {
             name: string;
             /** Named */
             named: components["schemas"]["KeptNameOut"][];
-            /**
-             * Opens With
-             * @default false
-             */
-            opens_with: boolean;
+            /** Opens Wall */
+            opens_wall: string | null;
             /** Query */
             query: string;
         };

@@ -546,6 +546,13 @@ SILENT: dict[str, str] = {
         "the search index for one file or many, which no screen lists; a search reads it afresh"
         " each time it runs, and the edit that changed the text announces"
     ),
+    "stash_migration.waiting._write_rows": (
+        "a page of a Stash run's waiting rows under a run number that is not the list yet; the one"
+        " write that makes the run the list announces"
+    ),
+    "stash_migration.waiting._forget_other_runs": (
+        "drops the rows of runs that are not the list, which no screen reads"
+    ),
     "kernel.access.search_index._index_named": (
         "the search index for the files a press named, a paced page per write, which no screen"
         " lists; the edit that changed the text announces"

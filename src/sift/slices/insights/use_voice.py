@@ -3,8 +3,8 @@
 first rule its figures meet, in the order written here. Every rule is named, so a test can hold
 each one to its figures.
 
-A length is only ever said of time that was recorded: a visit with no time between its first page
-and its last is not counted at all (`session_ms:session` files no zero).
+A length is only ever said of time that was recorded: a visit with no page in front and no file
+open is not counted at all (`session_ms:session` files no zero).
 """
 
 from __future__ import annotations
@@ -73,7 +73,7 @@ def visits(lengths: Sequence[int], per_day: Mapping[date, int], span_days: int) 
     if not lengths:
         return None
     if len(lengths) == 1:
-        return Voiced("one", "One visit", f"{spoken(lengths[0])} from opening Sift to closing it.")
+        return Voiced("one", "One visit", f"{spoken(lengths[0])} in Sift.")
     usual = int(median(lengths))
     if usual >= SETTLED_MS:
         return Voiced(

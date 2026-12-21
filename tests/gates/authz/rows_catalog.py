@@ -409,7 +409,7 @@ ROWS: dict[tuple[str, str], Case] = {
     ("PUT", "/api/search/saved/{saved_id}/opens-with"): Case(
         Policy.AUTHENTICATED,
         params={"saved_id": "01HX0000000000000000000091"},
-        body={"opens_with": True},
+        body={"wall": "favorites"},
         answers_anyway=404,
     ),
 }

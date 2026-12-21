@@ -56,13 +56,11 @@ DEFINITIONS: Mapping[str, str] = {
     "Views that day": "Times you viewed the file on the first day you opened it.",
     "Days away": "Days between your last view of the file and this one.",
     "Longest visit": (
-        "From opening Sift to closing it on one device, including time the window was left open."
+        "The most time in Sift in one visit on one device, counting pages in front and files open."
     ),
     "Downloaded": "The size of the downloads that finished.",
-    "Your visit": "From opening Sift to closing it on one device.",
-    "Usual visit": (
-        "The middle length of your visits, each from opening Sift to closing it on one device."
-    ),
+    "Your visit": "Your time in Sift on one device, counting pages in front and files open.",
+    "Usual visit": ("The middle length of your visits, each the time in Sift on one device."),
 }
 
 

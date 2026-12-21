@@ -296,12 +296,11 @@ PINNED += [
     ),
     (
         said_as("longest session"),
-        "Your longest visit in August ran 2 hours from opening Sift to closing it, across 34"
-        " pages.",
+        "Your longest visit in August ran 2 hours, across 34 pages.",
     ),
     (
         said_as("longest session, no pages"),
-        "Your longest visit today ran 40 minutes from opening Sift to closing it.",
+        "Your longest visit today ran 40 minutes.",
     ),
     (said_as("downloads"), "Sift finished 40 downloads for you in August."),
     (said_as("Theater showed"), "Theater showed you 1,240 files in August."),

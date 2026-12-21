@@ -132,14 +132,47 @@ SELECT asset_id AS key, unixepoch(first, 'unixepoch', 'localtime') / 86400 - uni
 """
 
 
-# A sitting with Sift on one device (`app_sessions`), its time inside this day: a session past
-# midnight is filed on both days, each with its own part. Nothing in it names a thing, so none of
-# it is hidden.
+# A visit to Sift on one device (`app_sessions`) as its time in Sift: its pages' time in front,
+# filed on the day each page opened as `front_ms:screen` files it, and its views over a page (the
+# panel), cut at midnight as `viewed_ms` cuts them. A view is the visit's whose User and device it
+# shares and which it began in, or within the visit gap after (`capture.SESSION_GAP_MS`), since a
+# page's last report stops where a file covered it. A view in the corner or in Theater plays while
+# a page is in front and is in that page's time already; one with no device is no visit's. Nothing
+# in it names a thing, so none of it is hidden.
 SESSION_MS_SESSION = """
-SELECT x.id AS key,
-       MIN(x.last_at_ms, :end * 1000) - MAX(x.started_at_ms, :start * 1000) AS whole, 0 AS hidden
-  FROM app_sessions x
- WHERE x.user_id = :user AND x.started_at_ms < :end * 1000 AND x.last_at_ms > :start * 1000
+WITH v AS (
+  SELECT *, MAX(0, b - a) AS ms
+    FROM (SELECT p.id, p.asset_id, COALESCE(p.kind, 'video') AS kind,
+                 COALESCE(p.screen, '') = 'theater' AS in_theater, p.theater_session,
+                 p.started_at, p.started_at >= :start AS began,
+                 MAX(p.started_at * 1000, :start * 1000) AS a,
+                 MIN(p.started_at * 1000
+                     + MIN(p.duration_ms, CASE WHEN COALESCE(p.kind, 'video') = 'video'
+                                               THEN MAX(900000, 3 * COALESCE(p.length_ms, 0))
+                                               ELSE 900000 END),
+                     :end * 1000) AS b,
+                 p.asset_id IN (SELECT value FROM json_each(:hidden)) AS hid
+            FROM plays p
+           WHERE p.id IN (SELECT value FROM json_each(:views)) AND p.user_id = :user)
+),
+t AS (
+  SELECT g.app_session_id AS session, g.front_ms AS ms
+    FROM page_visits g
+   WHERE g.user_id = :user AND g.opened_at_ms >= :start * 1000 AND g.opened_at_ms < :end * 1000
+  UNION ALL
+  SELECT (SELECT x.id FROM app_sessions x
+           WHERE x.user_id = :user AND x.device_id = p.device_id
+             AND x.started_at_ms <= v.started_at * 1000
+             AND x.last_at_ms >= v.started_at * 1000 - 1800000
+           ORDER BY x.started_at_ms DESC
+           LIMIT 1) AS session, v.ms
+    FROM v JOIN plays p ON p.id = v.id
+   WHERE p.screen = 'panel'
+)
+SELECT session AS key, SUM(ms) AS whole, 0 AS hidden
+  FROM t
+ WHERE session IS NOT NULL
+ GROUP BY session
 """
 
 

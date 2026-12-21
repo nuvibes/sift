@@ -107,8 +107,8 @@ async def test_each_metric_counts_its_own_kind_of_thing(world: World) -> None:
     }
     assert rows[("sittings:opened_from", "library")] == 2
     assert rows[("sittings:opened_from", "person")] == 1
-    assert rows[("session_ms:device", "phone")] == 40 * _MIN
-    assert rows[("session_ms:device", "computer")] == 10 * _MIN
+    assert rows[("session_ms:device", "phone")] == 25 * _MIN
+    assert rows[("session_ms:device", "computer")] == 3 * _MIN
     assert rows[("front_ms:screen", "wall:library")] == 20 * _MIN
     assert rows[("front_ms:screen", "person")] == 5 * _MIN
     assert rows[("front_ms:screen", "settings")] == 3 * _MIN
@@ -213,8 +213,8 @@ async def test_on_a_season_each_card_says_its_pattern(world: World) -> None:
         "use_visits": (
             "You keep coming back",
             "Usual visit",
-            "12 min",
-            "132 visits over 70 days, about 12 minutes each.",
+            "10 min",
+            "132 visits over 70 days, about 10 minutes each.",
         ),
         "opened_from": (
             "Mostly from Browse",
@@ -225,8 +225,8 @@ async def test_on_a_season_each_card_says_its_pattern(world: World) -> None:
         "devices": (
             "Split between devices",
             "Phone",
-            "1 d 4 h",
-            "28 hours on your phone, 11 hours on the Sift app.",
+            "19 h 47 min",
+            "20 hours on your phone, 7 hours on a computer.",
         ),
         "screens": (
             "Settings and Organize, neck and neck",
@@ -246,8 +246,8 @@ async def test_one_day_and_an_empty_period(world: World) -> None:
         "use_visits": (
             "One visit",
             "Your visit",
-            "12 min",
-            "12 minutes from opening Sift to closing it.",
+            "5 min",
+            "5 minutes in Sift.",
         ),
         "opened_from": (
             "From Browse",
@@ -258,8 +258,8 @@ async def test_one_day_and_an_empty_period(world: World) -> None:
         "devices": (
             "All on the Sift app",
             "Sift app",
-            "12 min",
-            "12 minutes in Sift, all of it there.",
+            "5 min",
+            "5 minutes in Sift, all of it there.",
         ),
         "screens": ("All on Favorites", "Favorites", "5 min", "5 minutes with Favorites in front."),
     }
@@ -385,5 +385,20 @@ async def test_version_nine_adds_up_again_from_the_first_recorded_visit(world: W
     await _visit(world, at(9), 30, "phone", [("wall", "library", _MIN)])
     async with world.db.write() as connection:
         await schema.initialize(connection, 8)
+    row = await world.db.fetch_one("SELECT dirty_from, dirty_mark FROM insight_progress")
+    assert row is not None and (row["dirty_from"], row["dirty_mark"]) == (DAY.isoformat(), 1)
+
+
+async def test_version_ten_adds_up_again_so_a_visit_is_its_time_in_sift(world: World) -> None:
+    """A library at version 9 holds days whose visits were counted by their span."""
+    from sift.slices.insights import schema
+
+    await world.run(
+        "INSERT INTO insight_progress (user_id, added_up_to) VALUES (?, ?)",
+        (world.user, "2026-03-20"),
+    )
+    await _visit(world, at(9), 30, "phone", [("wall", "library", _MIN)])
+    async with world.db.write() as connection:
+        await schema.initialize(connection, 9)
     row = await world.db.fetch_one("SELECT dirty_from, dirty_mark FROM insight_progress")
     assert row is not None and (row["dirty_from"], row["dirty_mark"]) == (DAY.isoformat(), 1)

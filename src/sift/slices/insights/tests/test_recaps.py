@@ -748,11 +748,7 @@ async def test_the_new_cards_say_what_the_new_figures_hold(world: World) -> None
         "Your first file in September was harbour.mp4, on September 2 at 10:00 AM, and your last"
         " lantern.jpg, on September 20 at 11:20 PM."
     )
-    assert (
-        card(recap, "session")
-        == "Your longest visit in September ran 2 hours from opening Sift to closing it,"
-        " across 34 pages."
-    )
+    assert card(recap, "session") == "Your longest visit in September ran 2 hours, across 34 pages."
     assert card(recap, "downloads") == "Sift finished 40 downloads for you in September."
     assert card(recap, "theater_files") == "Theater showed you 1,250 files in September."
     by_kind = {one.kind: one for one in recap.cards}

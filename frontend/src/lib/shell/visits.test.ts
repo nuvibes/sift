@@ -3,13 +3,13 @@ import { kindOf } from './client-kind';
 import { session } from './session.svelte';
 import {
 	placeOf,
-	RESUME_MS,
 	visits,
 	Visits,
 	watchVisits,
 	type Kept,
 	type VisitReport,
-	type Where
+	type Where,
+	VISIT_GAP_MS
 } from './visits';
 
 /* The record of pages somebody had in front of them: which pages are visits, how long each was in
@@ -182,7 +182,7 @@ describe('Visits', () => {
 				keep: {
 					read: () => kept,
 					write: (next) => void (next && ids.push(next.id)),
-					wall: () => RESUME_MS + 1
+					wall: () => VISIT_GAP_MS + 1
 				}
 			});
 		record().show(person, 'u-one');
@@ -279,6 +279,121 @@ describe('one request a visit', () => {
 		const again = watchVisits();
 		expect(again).not.toBe(first);
 		again();
+	});
+});
+
+describe('a visit out of sight past the gap', () => {
+	const MIN = 60_000;
+	const wall = { place: 'wall' as const, ref: 'library' };
+
+	/** Each report with the moment it says the visit was last in front. */
+	function harness(keep?: { read: () => Kept | null; wall: () => number }) {
+		let now = 0;
+		const ends: { id: string; front: number; last: number }[] = [];
+		const visits = new Visits({
+			now: () => now,
+			who: () => 'u-one',
+			send: async (reports) => {
+				for (const one of reports) {
+					ends.push({ id: one.id, front: one.front_ms, last: now - one.last_ago_ms });
+				}
+			},
+			keep: keep && { ...keep, write: () => undefined }
+		});
+		return { visits, ends, at: (ms: number) => (now = ms) };
+	}
+
+	async function away(ms: number) {
+		const h = harness();
+		h.visits.show(wall, 'u-one');
+		h.at(10_000);
+		h.visits.tab(false);
+		h.at(10_000 + ms);
+		h.visits.tab(true);
+		h.at(20_000 + ms);
+		await h.visits.flush();
+		return h.ends;
+	}
+
+	it('hidden 31 minutes then shown is two visits, the first ended when it was last in front', async () => {
+		const ends = await away(31 * MIN);
+		const ids = [...new Set(ends.map((one) => one.id))];
+		expect(ids).toHaveLength(2);
+		const first = ends.filter((one) => one.id === ids[0]);
+		expect(Math.max(...first.map((one) => one.last))).toBe(10_000);
+		expect(first.at(-1)?.front).toBe(10_000);
+		expect(ends.filter((one) => one.id === ids[1])).toEqual([
+			{ id: ids[1], front: 10_000, last: 20_000 + 31 * MIN }
+		]);
+	});
+
+	it('hidden 29 minutes is one visit', async () => {
+		const ends = await away(29 * MIN);
+		expect(new Set(ends.map((one) => one.id)).size).toBe(1);
+		expect(ends.at(-1)?.front).toBe(20_000);
+	});
+
+	it('a file over the page for two hours leaves it one visit', async () => {
+		const h = harness();
+		h.visits.show(wall, 'u-one');
+		h.at(10_000);
+		h.visits.cover(true);
+		h.at(10_000 + 120 * MIN);
+		h.visits.cover(false);
+		h.at(20_000 + 120 * MIN);
+		await h.visits.flush();
+		expect(new Set(h.ends.map((one) => one.id)).size).toBe(1);
+		expect(h.ends.at(-1)?.front).toBe(20_000);
+	});
+
+	it('a page taken up after a reload counts the time it was out of sight before it', () => {
+		const kept = (awayAgo?: number): Kept => ({
+			id: 'kept-visit',
+			place: 'wall',
+			ref: 'library',
+			user: 'u-one',
+			openedAgo: 1_000,
+			front: 1_000,
+			lastAgo: 0,
+			savedAt: 0,
+			...(awayAgo === undefined ? {} : { awayAgo })
+		});
+		const opened = (stored: Kept) => {
+			const h = harness({ read: () => stored, wall: () => 5 * MIN });
+			h.visits.show(wall, 'u-one');
+			void h.visits.flush();
+			return h.ends[0].id;
+		};
+		expect(opened(kept())).toBe('kept-visit');
+		expect(opened(kept(20 * MIN))).toBe('kept-visit');
+		expect(opened(kept(26 * MIN))).not.toBe('kept-visit');
+	});
+
+	it('keeps how long the tab was out of sight, so a reload after it is a new visit', async () => {
+		let kept: Kept | null = null;
+		let clock = 0;
+		const ids: string[] = [];
+		const record = (now: () => number) =>
+			new Visits({
+				now,
+				who: () => 'u-one',
+				send: async (reports) => void ids.push(...reports.map((one) => one.id)),
+				keep: { read: () => kept, write: (next) => (kept = next), wall: () => clock }
+			});
+		let first = 0;
+		const before = record(() => first);
+		before.show(wall, 'u-one');
+		first = clock = 10_000;
+		before.tab(false);
+		// Saved again while out of sight, twenty minutes on, then the document goes.
+		first = clock = 10_000 + 20 * MIN;
+		before.cover(true);
+		before.cover(false);
+		clock += 11 * MIN;
+		const after = record(() => 0);
+		after.show(wall, 'u-one');
+		await after.flush();
+		expect(new Set(ids).size).toBe(2);
 	});
 });
 

@@ -1,11 +1,24 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { savedSearches } from '$lib/search/saved-searches.svelte';
-import { isAWall, OpeningFilter } from './opening-filter.svelte';
+import { OpeningFilter, wallOf } from './opening-filter.svelte';
 
-const WOMEN = { id: 'k1', name: 'Women', query: 'gender=female', kind: 'person', opens_with: true };
+const WOMEN = {
+	id: 'k1',
+	name: 'Women',
+	query: 'gender=female',
+	kind: 'person',
+	opens_wall: 'person'
+};
 const BEACH = { id: 'k2', name: 'Beach', query: 'tags=beach', kind: 'asset' };
+const LIKED = {
+	id: 'k3',
+	name: 'Liked',
+	query: 'rating=5',
+	kind: 'asset',
+	opens_wall: 'favorites'
+};
 
-function kept(items: (typeof WOMEN | typeof BEACH)[]) {
+function kept(items: (typeof WOMEN | typeof BEACH | typeof LIKED)[]) {
 	savedSearches.items = items;
 	savedSearches.loaded = true;
 }
@@ -18,8 +31,7 @@ afterEach(() => {
 
 const arrive = (over: Partial<Parameters<OpeningFilter['seen']>[0]> = {}) => ({
 	path: '/people',
-	wall: true,
-	kind: 'person',
+	wall: 'person' as string | null,
 	filtered: false,
 	...over
 });
@@ -36,7 +48,7 @@ describe('the filter a wall opens with', () => {
 		opening.seen(arrive());
 		expect(apply.mock.calls).toEqual([['gender=female']]);
 
-		opening.seen(arrive({ path: '/browse', kind: 'asset' }));
+		opening.seen(arrive({ path: '/browse', wall: 'browse' }));
 		opening.seen(arrive());
 		expect(apply).toHaveBeenCalledTimes(2);
 	});
@@ -47,7 +59,7 @@ describe('the filter a wall opens with', () => {
 		const opening = new OpeningFilter(apply);
 		opening.seen(arrive({ filtered: true }));
 		opening.seen(arrive({ filtered: false }));
-		opening.seen(arrive({ path: '/browse', kind: 'asset' }));
+		opening.seen(arrive({ path: '/browse', wall: 'browse' }));
 		expect(apply).not.toHaveBeenCalled();
 	});
 
@@ -55,7 +67,7 @@ describe('the filter a wall opens with', () => {
 		const ensure = vi.spyOn(savedSearches, 'ensure').mockResolvedValue();
 		const apply = vi.fn();
 		const opening = new OpeningFilter(apply);
-		opening.seen(arrive({ path: '/people/p1', wall: false }));
+		opening.seen(arrive({ path: '/people/p1', wall: null }));
 		expect(ensure).not.toHaveBeenCalled();
 		opening.seen(arrive());
 		expect(ensure).toHaveBeenCalled();
@@ -64,10 +76,25 @@ describe('the filter a wall opens with', () => {
 		expect(apply).toHaveBeenCalledWith('gender=female');
 	});
 
-	it("counts a wall the query language filters, never a thing's page or a Theater cell", () => {
-		expect(isAWall({ filterable: true })).toBe(true);
-		expect(isAWall({ filterable: true, query: { people: 'p1' } })).toBe(false);
-		expect(isAWall({ filterable: true, narrowing: {} })).toBe(false);
-		expect(isAWall({ filterable: 'Nothing to filter on this screen' })).toBe(false);
+	it('opens each wall of files with its own, and another wall of files with none', () => {
+		kept([WOMEN, BEACH, LIKED]);
+		const apply = vi.fn();
+		const opening = new OpeningFilter(apply);
+		opening.seen(arrive({ path: '/favorites', wall: 'favorites' }));
+		opening.seen(arrive({ path: '/loops', wall: 'loops' }));
+		expect(apply.mock.calls).toEqual([['rating=5']]);
+	});
+
+	it("names a wall by its page, never a thing's page, a Theater cell or the page just left", () => {
+		expect(wallOf('/people', { filterable: true, subject: 'person' })).toBe('person');
+		// A wall of files publishes what it is as a question of its own: still a wall.
+		expect(wallOf('/favorites', { filterable: true })).toBe('favorites');
+		expect(wallOf('/browse', { filterable: true })).toBe('browse');
+		expect(wallOf('/browse', { filterable: 'These are your folders, not files' })).toBeNull();
+		expect(wallOf('/people/p1', { filterable: true })).toBeNull();
+		expect(wallOf('/theater', { filterable: true, narrowing: {} })).toBeNull();
+		expect(wallOf('/favorites', { filterable: true, narrowing: {} })).toBeNull();
+		// The address has moved on to Favorites while People still describes the screen.
+		expect(wallOf('/favorites', { filterable: true, subject: 'person' })).toBeNull();
 	});
 });

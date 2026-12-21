@@ -13,7 +13,7 @@
 	import { Button, Chip, Select, TextInput } from '$lib/components/common';
 	import FacetPanel from '$lib/components/shell/FacetPanel.svelte';
 	import SavedFilters from './SavedFilters.svelte';
-	import { isAWall, OpeningFilter } from './opening-filter.svelte';
+	import { OpeningFilter, wallOf } from './opening-filter.svelte';
 	import KeepFilter from '$lib/components/shell/KeepFilter.svelte';
 	import BarDrawers from '$lib/components/shell/BarDrawers.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
@@ -557,11 +557,11 @@
 
 	/* The filter a wall opens with, put on as it is arrived at unfiltered. */
 	const opening = new OpeningFilter(applyKept);
+	const wall = $derived(wallOf(page.url.pathname, tools));
 	$effect(() => {
 		opening.seen({
 			path: page.url.pathname,
-			wall: isAWall(tools),
-			kind: subject,
+			wall,
 			filtered: partsOf(describing.read().toString(), keptNames).length > 0
 		});
 	});
@@ -600,6 +600,7 @@
 		<SavedFilters
 			current={describing.read().toString()}
 			kind={subject}
+			{wall}
 			fields={filterNames}
 			onapply={applyKept}
 			onflip={(field, value) => flipValue(keptDraft, field, value)}

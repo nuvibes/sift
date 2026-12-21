@@ -76,7 +76,7 @@ from sift.kernel.vocabulary import DEPARTURES_KEPT, VIA_UPDATE, Subject
 log = get_logger(__name__)
 
 COMPONENT = "insights"
-VERSION = 9
+VERSION = 10
 
 _CREATE_DAYS = """
 CREATE TABLE IF NOT EXISTS insight_days (
@@ -675,7 +675,8 @@ async def initialize(connection: Connection, on_disk: int) -> None:
         await connection.execute(_FORGET_PROGRESS)
     if on_disk < 8 and not await column_exists(connection, "recaps", "left_out"):
         await connection.execute(_ADD_LEFT_OUT)
-    if 6 <= on_disk < 9:
+    # Version 10 counts a visit by its time in Sift, not by how long its window stayed open.
+    if 6 <= on_disk < 10:
         await connection.execute(_ADD_UP_USE_AGAIN)
 
 

@@ -84,7 +84,10 @@ async def test_version_seven_adds_every_day_up_again_and_dates_the_recaps_before
     assert await store.remake_recap(world.db, world.user, behind.id, "[1]")
     assert not await store.remake_recap(world.db, world.user, behind.id, "[2]")
     again = await store.recap(world.db, world.user, behind.id)
-    assert again is not None and (again.body, again.metrics_version) == ("[1]", 7)
+    assert again is not None and (again.body, again.metrics_version) == (
+        "[1]",
+        metrics.METRICS_VERSION,
+    )
     assert await store.recaps_behind(world.db, world.user) == []
 
 

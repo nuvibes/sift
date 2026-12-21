@@ -100,7 +100,7 @@ _HIDDEN = ("Hidden", "/hidden")
 
 _DEFINES = {
     "opened": "Views outside Theater of files you opened from this screen.",
-    "device": "Time in Sift on this kind of device, from opening Sift to closing it.",
+    "device": "Time in Sift on this kind of device, counting pages in front and files open.",
     "screen": "Time this screen was in front of you.",
 }
 

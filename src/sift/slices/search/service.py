@@ -132,22 +132,20 @@ ON CONFLICT(user_id, kind, name) DO UPDATE SET
 """
 
 _LIST_SAVED = """
-SELECT id, kind, name, query, opens_with FROM saved_searches
+SELECT id, kind, name, query, opens_wall FROM saved_searches
  WHERE user_id = :viewer
  ORDER BY id DESC
 """
 
 _DELETE_SAVED = "DELETE FROM saved_searches WHERE user_id = ? AND id = ?"
 
-# One opening filter per wall: the others on the same wall let go before this one is marked.
-_LET_GO_OPENS_WITH = """
-UPDATE saved_searches SET opens_with = 0
- WHERE user_id = ? AND opens_with = 1 AND id <> ?
-   AND kind = (SELECT kind FROM saved_searches WHERE user_id = ? AND id = ?)
-"""
-_MARK_OPENS_WITH = (
-    "UPDATE saved_searches SET opens_with = ? WHERE user_id = ? AND id = ? RETURNING id"
+_KIND_OF_SAVED = "SELECT kind FROM saved_searches WHERE user_id = ? AND id = ?"
+
+# One opening search per wall: the wall's other search lets go before this one takes it.
+_LET_GO_OF_WALL = (
+    "UPDATE saved_searches SET opens_wall = NULL WHERE user_id = ? AND opens_wall = ? AND id <> ?"
 )
+_OPEN_WALL = "UPDATE saved_searches SET opens_wall = ? WHERE user_id = ? AND id = ?"
 
 # Ids are whole words no other id or name contains, as a merge relies on (`access/merged.py`).
 _HOLDING = (
@@ -218,6 +216,15 @@ _NAMED_BY_VALUE: dict[str, Field] = {"tags": Field.TAGS, "in": Field.IN}
 ASSET_WALL = "asset"
 
 
+#: The walls of files, by the word each goes by. They share one kind of saved search.
+FILE_WALLS = frozenset({"browse", "favorites", "hidden", "loops", "recent"})
+
+
+def opens(kind: str, wall: str) -> bool:
+    """Whether a saved search of this kind can open this wall: a wall of things is its kind."""
+    return wall in FILE_WALLS if kind == ASSET_WALL else wall == kind
+
+
 def is_a_wall(kind: str) -> bool:
     """Whether a kept filter may say it is about this wall."""
     return kind == ASSET_WALL or kind in ENTITY_FACETS
@@ -251,8 +258,8 @@ class SavedSearch:
     #: What the chips need that the address cannot say: a name kept beside an id, or a thing gone.
     #: Empty on the stored form; filled only when the list is read to be SHOWN (see `stored`).
     noted: tuple[Noted, ...] = ()
-    #: Whether its wall opens with it, applied on arrival; one per wall at most.
-    opens_with: bool = False
+    #: The wall that opens with it, applied on arrival; one search per wall at most.
+    opens_wall: str | None = None
 
 
 class SearchService(SuggestionsMixin):
@@ -530,7 +537,7 @@ class SearchService(SuggestionsMixin):
                 name=row["name"],
                 query=row["query"],
                 kind=str(row["kind"]),
-                opens_with=bool(row["opens_with"]),
+                opens_wall=row["opens_wall"],
             )
             for row in rows
         ]
@@ -555,7 +562,7 @@ class SearchService(SuggestionsMixin):
                     query=query,
                     kind=kept.kind,
                     noted=noted,
-                    opens_with=kept.opens_with,
+                    opens_wall=kept.opens_wall,
                 )
             )
         return shown
@@ -580,20 +587,19 @@ class SearchService(SuggestionsMixin):
             )
         return bool(rows)
 
-    async def open_wall_with(self, viewer: Viewer, saved_id: str, on: bool) -> bool:
-        """Make this saved search the one its wall opens with, or stop it; False for no search of
-        this user's by that id."""
+    async def open_wall_with(self, viewer: Viewer, saved_id: str, wall: str | None) -> bool:
+        """Open this wall with this saved search, or with none of this user's for `None`; False
+        for no search of theirs by that id. A wall its kind cannot open is a `ValueError`."""
         async with telling(self._db, Audience.of_user(viewer.id), About.MINE) as connection:
-            if on:
-                await connection.execute(
-                    _LET_GO_OPENS_WITH, (viewer.id, saved_id, viewer.id, saved_id)
-                )
-            rows = list(
-                await connection.execute_fetchall(
-                    _MARK_OPENS_WITH, (1 if on else 0, viewer.id, saved_id)
-                )
-            )
-        return bool(rows)
+            rows = list(await connection.execute_fetchall(_KIND_OF_SAVED, (viewer.id, saved_id)))
+            if not rows:
+                return False
+            if wall is not None:
+                if not opens(str(rows[0]["kind"]), wall):
+                    raise ValueError(f"a saved search of this kind cannot open {wall!r}")
+                await connection.execute(_LET_GO_OF_WALL, (viewer.id, wall, saved_id))
+            await connection.execute(_OPEN_WALL, (wall, viewer.id, saved_id))
+        return True
 
     async def delete_saved_search(self, viewer: Viewer, saved_id: str) -> None:
         """Drop one saved search. Scoped to the asker in the statement: an id belonging to another

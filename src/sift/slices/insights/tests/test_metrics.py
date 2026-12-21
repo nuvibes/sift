@@ -56,7 +56,7 @@ def _opening(sql: str, name: str) -> str | None:
     return found.group(1) if found else None
 
 
-@pytest.mark.parametrize("name", ["v", "c", "i", "w", "s", "k"])
+@pytest.mark.parametrize("name", ["v", "c", "i", "w", "s", "k", "t"])
 def test_every_copy_of_a_shared_opening_says_the_same(name: str) -> None:
     copies = {
         metric: body

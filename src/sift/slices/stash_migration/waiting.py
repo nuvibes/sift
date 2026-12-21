@@ -9,6 +9,8 @@ asked by the service with the keys read here.
 from __future__ import annotations
 
 import json
+import time
+from asyncio import sleep
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
@@ -16,6 +18,7 @@ from typing import Any
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, announce, announce_now
 from sift.kernel.db import Database
+from sift.kernel.db_writer import PRESS_FIRST_PAGE, PagePacer
 from sift.kernel.sorting import sort_key
 
 #: One scene or image as the run would have written it, in the run's own shape: `fields` in
@@ -69,11 +72,31 @@ class KeptGroup:
     scenes: tuple[str, ...] = field(default_factory=tuple)
 
 
-_FORGET_ALL = ("DELETE FROM stash_waiting", "DELETE FROM stash_waiting_entities")
+#: The most rows of one table written or dropped per turn at the writer; a turn's size is
+#: `PagePacer`'s. A whole list of 100,000 in one turn held it 1,212 ms.
+WAITING_PER_WRITE = 2000
+
+_CURRENT = "SELECT current FROM stash_waiting_run"
+
+_MAKE_CURRENT = "UPDATE stash_waiting_run SET current = ?"
+
+#: What another run left: the list before this one, or the rows of a run that stopped part way.
+#: A row's files go with it.
+_FORGET_OTHER_WAITING = (
+    "DELETE FROM stash_waiting WHERE id IN (SELECT id FROM stash_waiting"
+    " WHERE run <> (SELECT current FROM stash_waiting_run) LIMIT ?)"
+)
+
+_FORGET_OTHER_ENTITIES = (
+    "DELETE FROM stash_waiting_entities WHERE (run, kind, name) IN"
+    " (SELECT run, kind, name FROM stash_waiting_entities"
+    " WHERE run <> (SELECT current FROM stash_waiting_run) LIMIT ?)"
+)
 
 _INSERT_WAITING = (
-    "INSERT INTO stash_waiting (id, kind, stash_id, read_at, user_id, label, label_key, package)"
-    " VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+    "INSERT INTO stash_waiting"
+    " (id, run, kind, stash_id, read_at, user_id, label, label_key, package)"
+    " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
 )
 
 _INSERT_FILE = (
@@ -87,19 +110,30 @@ _INSERT_FILE = (
 _OUR_WORD = {"scene": "file", "image": "picture"}
 _THEIR_WORD = {our: theirs for theirs, our in _OUR_WORD.items()}
 
-_INSERT_ENTITY = "INSERT INTO stash_waiting_entities (kind, name, record) VALUES (?, ?, ?)"
+_INSERT_ENTITY = "INSERT INTO stash_waiting_entities (run, kind, name, record) VALUES (?, ?, ?, ?)"
 
-_COUNT = "SELECT COUNT(*) AS n FROM stash_waiting"
+# Every read below is of the list: the rows of the current run and no other.
+_COUNT = (
+    "SELECT COUNT(*) AS n FROM stash_waiting WHERE run = (SELECT current FROM stash_waiting_run)"
+)
 
-_ANY = "SELECT EXISTS (SELECT 1 FROM stash_waiting) AS any_waiting"
+_ANY = (
+    "SELECT EXISTS (SELECT 1 FROM stash_waiting"
+    " WHERE run = (SELECT current FROM stash_waiting_run)) AS any_waiting"
+)
 
 #: Every waiting row's file identities, which is what the pass looks for among the files here.
 _KEYS = (
-    "SELECT waiting_id, path, here, oshash, phash, size_bytes, duration_ms"
-    " FROM stash_waiting_files ORDER BY waiting_id, position"
+    "SELECT f.waiting_id, f.path, f.here, f.oshash, f.phash, f.size_bytes, f.duration_ms"
+    " FROM stash_waiting w JOIN stash_waiting_files f ON f.waiting_id = w.id"
+    " WHERE w.run = (SELECT current FROM stash_waiting_run)"
+    " ORDER BY f.waiting_id, f.position"
 )
 
-_ROWS_BY_ID = "SELECT * FROM stash_waiting WHERE id IN (SELECT value FROM json_each(?)) ORDER BY id"
+_ROWS_BY_ID = (
+    "SELECT * FROM stash_waiting WHERE id IN (SELECT value FROM json_each(?))"
+    " AND run = (SELECT current FROM stash_waiting_run) ORDER BY id"
+)
 
 _FILES_OF = (
     "SELECT * FROM stash_waiting_files WHERE waiting_id IN (SELECT value FROM json_each(?))"
@@ -108,11 +142,20 @@ _FILES_OF = (
 
 #: A page of what waits, in the order a person reads a list of things: scenes before pictures,
 #: then by name, the id breaking a tie so a page never shifts under a reader.
-_PAGE = "SELECT * FROM stash_waiting ORDER BY kind, label_key, id LIMIT ? OFFSET ?"
+_PAGE = (
+    "SELECT * FROM stash_waiting WHERE run = (SELECT current FROM stash_waiting_run)"
+    " ORDER BY kind, label_key, id LIMIT ? OFFSET ?"
+)
 
-_ENTITY = "SELECT record FROM stash_waiting_entities WHERE kind = ? AND name = ?"
+_ENTITY = (
+    "SELECT record FROM stash_waiting_entities WHERE kind = ? AND name = ?"
+    " AND run = (SELECT current FROM stash_waiting_run)"
+)
 
-_FORGET_ENTITY = "DELETE FROM stash_waiting_entities WHERE kind = ? AND name = ?"
+_FORGET_ENTITY = (
+    "DELETE FROM stash_waiting_entities WHERE kind = ? AND name = ?"
+    " AND run = (SELECT current FROM stash_waiting_run)"
+)
 
 _FORGET = "DELETE FROM stash_waiting WHERE id = ?"
 
@@ -174,11 +217,47 @@ class WaitingStore:
     async def replace(
         self, rows: Sequence[Waiting], entities: Mapping[tuple[str, str], Mapping[str, Any]]
     ) -> None:
-        """What waits, as the newest run found it: every earlier row replaced, in one transaction,
-        so a second run leaves as many rows as the first and never twice as many."""
+        """What waits, as the newest run found it, in the place of the list before.
+
+        Written under a new run number a paced page a turn, then made the list in one small
+        write: a reader sees the earlier list whole until then and this one whole after, a stop
+        part way leaves the earlier one, and a second run leaves as many rows as the first."""
+        pacer = PagePacer(PRESS_FIRST_PAGE, most=WAITING_PER_WRITE)
+        # A run that stopped part way left rows under a number this one may take.
+        await self._forget_other_runs(pacer)
+        found = await self._db.fetch_one(_CURRENT)
+        run = (int(found["current"]) if found is not None else 0) + 1
+        at = 0
+        while at < len(rows):
+            await sleep(pacer.pause)
+            page = rows[at : at + pacer.size]
+            at += len(page)
+            await self._write_rows(run, page, pacer)
+        records = [
+            (run, kind, name, json.dumps(record, sort_keys=True))
+            for (kind, name), record in entities.items()
+        ]
+        at = 0
+        while at < len(records):
+            await sleep(pacer.pause)
+            batch = records[at : at + pacer.size]
+            at += len(batch)
+            async with self._db.write() as connection:
+                began = time.monotonic()
+                await connection.executemany(_INSERT_ENTITY, batch)
+            pacer.held((time.monotonic() - began) * 1000)
+        async with self._db.write() as connection:
+            await connection.execute(_MAKE_CURRENT, (run,))
+            # Settings > From Stash lists what waits, and an open pane re-reads on the settings bell.
+            announce(EVERY_ADMIN, About.SETTINGS)
+        await self._forget_other_runs(pacer)
+
+    async def _write_rows(self, run: int, page: Sequence[Waiting], pacer: PagePacer) -> None:
+        """One page of a run's rows and their files, in one turn at the writer."""
         waiting = [
             (
                 one.id,
+                run,
                 _OUR_WORD[one.kind],
                 one.stash_id,
                 one.read_at,
@@ -187,7 +266,7 @@ class WaitingStore:
                 sort_key(one.label),
                 json.dumps(one.package, sort_keys=True),
             )
-            for one in rows
+            for one in page
         ]
         files = [
             (
@@ -200,24 +279,27 @@ class WaitingStore:
                 stash_file.size_bytes,
                 stash_file.duration_ms,
             )
-            for one in rows
+            for one in page
             for position, stash_file in enumerate(one.files)
         ]
-        records = [
-            (kind, name, json.dumps(record, sort_keys=True))
-            for (kind, name), record in entities.items()
-        ]
-        # Built before the writer is taken and written as three batches, so a library of tens of
-        # thousands of waiting scenes holds the one writer for three statements, not for a
-        # statement per row.
         async with self._db.write() as connection:
-            for statement in _FORGET_ALL:
-                await connection.execute(statement)
+            began = time.monotonic()
             await connection.executemany(_INSERT_WAITING, waiting)
             await connection.executemany(_INSERT_FILE, files)
-            await connection.executemany(_INSERT_ENTITY, records)
-            # Settings > From Stash lists what waits, and an open pane re-reads on the settings bell.
-            announce(EVERY_ADMIN, About.SETTINGS)
+        pacer.held((time.monotonic() - began) * 1000)
+
+    async def _forget_other_runs(self, pacer: PagePacer) -> None:
+        """Every row that is not of the list dropped, a paced page a turn."""
+        while True:
+            await sleep(pacer.pause)
+            async with self._db.write() as connection:
+                began = time.monotonic()
+                gone = await connection.execute(_FORGET_OTHER_WAITING, (pacer.size,))
+                also = await connection.execute(_FORGET_OTHER_ENTITIES, (pacer.size,))
+                dropped = max(gone.rowcount, 0) + max(also.rowcount, 0)
+            pacer.held((time.monotonic() - began) * 1000)
+            if not dropped:
+                return
 
     async def count(self) -> int:
         row = await self._db.fetch_one(_COUNT)

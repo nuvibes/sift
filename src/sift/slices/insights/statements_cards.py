@@ -71,9 +71,8 @@ def rediscovered(period: Period, file: Named, days: int) -> Line:
 
 
 def longest_session(period: Period, ms: int, pages: int) -> Line:
-    """ "Your longest visit this month ran 2 hours from opening Sift to closing it, across 34
-    pages." Its span, which holds a window left open as well, so never said as time spent."""
-    head = f"Your longest visit {when(period)} ran {duration(ms)} from opening Sift to closing it"
+    """ "Your longest visit this month ran 2 hours, across 34 pages." Its time in Sift."""
+    head = f"Your longest visit {when(period)} ran {duration(ms)}"
     if pages <= 0:
         return said(f"{head}.")
     return said(f"{head}, across {counted(pages, 'page', 'pages')}.")

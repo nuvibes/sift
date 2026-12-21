@@ -20,7 +20,7 @@ from sift.slices.search.stored import TYPED, entity_values, swapped
 log = get_logger(__name__)
 
 COMPONENT = "search_history"
-VERSION = 12
+VERSION = 13
 
 # The box's memory: `subject` identifies the row (an id, or a value), `label` is only shown.
 _CREATE_SEARCH_HISTORY = """
@@ -53,17 +53,27 @@ CREATE TABLE IF NOT EXISTS saved_searches (
   name       TEXT NOT NULL,
   query      TEXT NOT NULL,
   created_at INTEGER NOT NULL,
-  opens_with INTEGER NOT NULL DEFAULT 0,
+  opens_wall TEXT,
   UNIQUE(user_id, kind, name)
 )
 """
 
-# The filter a wall opens with: a mark on the row, so a rename or an update keeps it and a delete
-# takes it; at most one per user and wall.
-_ADD_OPENS_WITH = "ALTER TABLE saved_searches ADD COLUMN opens_with INTEGER NOT NULL DEFAULT 0"
-_ONE_OPENS_WITH = (
-    "CREATE UNIQUE INDEX IF NOT EXISTS ux_saved_searches_opens_with"
-    " ON saved_searches(user_id, kind) WHERE opens_with = 1"
+# The wall a saved search opens: its word on the row, so a rename or an update keeps it and a
+# delete takes it; at most one search per user and wall.
+_ADD_OPENS_WALL = "ALTER TABLE saved_searches ADD COLUMN opens_wall TEXT"
+_ONE_OPENS_WALL = (
+    "CREATE UNIQUE INDEX IF NOT EXISTS ux_saved_searches_opens_wall"
+    " ON saved_searches(user_id, opens_wall) WHERE opens_wall IS NOT NULL"
+)
+
+# Version 12 kept one mark per kind. A wall of things is its kind, so its mark carries over; the
+# file walls share one kind and no file wall ever read the mark, so theirs is dropped.
+_OPENS_WALL_FROM_MARK = (
+    "UPDATE saved_searches SET opens_wall = kind WHERE opens_with = 1 AND kind <> 'asset'"
+)
+_DROP_OPENS_WITH = (
+    "DROP INDEX IF EXISTS ux_saved_searches_opens_with",
+    "ALTER TABLE saved_searches DROP COLUMN opens_with",
 )
 
 _SAVED_INDEXES = (
@@ -400,8 +410,8 @@ async def initialize(connection: Connection, on_disk: int) -> None:
     if 0 < on_disk < 11:
         rewritten, left = await _refusals_respelled(connection)
         log.info("search.refusals_respelled", rewritten=rewritten, left=left)
-    if on_disk < 12:
-        await _opens_with(connection)
+    if on_disk < 13:
+        await _opens_wall(connection)
 
 
 async def _client_and_opens(connection: Connection) -> None:
@@ -413,10 +423,14 @@ async def _client_and_opens(connection: Connection) -> None:
         await connection.execute(statement)
 
 
-async def _opens_with(connection: Connection) -> None:
-    if not await column_exists(connection, "saved_searches", "opens_with"):
-        await connection.execute(_ADD_OPENS_WITH)
-    await connection.execute(_ONE_OPENS_WITH)
+async def _opens_wall(connection: Connection) -> None:
+    if not await column_exists(connection, "saved_searches", "opens_wall"):
+        await connection.execute(_ADD_OPENS_WALL)
+    if await column_exists(connection, "saved_searches", "opens_with"):
+        await connection.execute(_OPENS_WALL_FROM_MARK)
+        for statement in _DROP_OPENS_WITH:
+            await connection.execute(statement)
+    await connection.execute(_ONE_OPENS_WALL)
 
 
 # The record of renames belongs to a slice this component must not require, so it is asked for.

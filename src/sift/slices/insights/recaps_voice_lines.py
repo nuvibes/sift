@@ -296,10 +296,10 @@ LINES: Mapping[str, tuple[Phrasing, ...]] = {
     ),
     "session": _kind(
         "session",
-        ("deep", "deep", "{pages_n} pages deep", "{time} from open to close."),
-        ("long", "long", "The long haul", "One visit, {time} from start to finish."),
+        ("deep", "deep", "{pages_n} pages deep", "{time} in Sift."),
+        ("long", "long", "The long haul", "One visit, {time} in Sift."),
         ("short", "short", "Quick and to the point", "Your longest visit ran {time}."),
-        ("open", "open", "A visit that kept going", "{time} from opening Sift to closing it."),
+        ("open", "open", "A visit that kept going", "{time} in Sift in one visit."),
         ("longest", "", "Your longest visit", "{time}, {pages} along the way."),
     ),
     "downloads": _kind(

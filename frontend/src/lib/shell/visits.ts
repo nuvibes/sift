@@ -24,8 +24,11 @@ export type VisitReport = components['schemas']['VisitReport'];
 
 const EVERY_MS = 60_000;
 
-/** The server's gap for a new sitting, so a visit never spans two. */
-export const RESUME_MS = 30 * 60_000;
+/**
+ * The server's `SESSION_GAP_MS`: a visit out of sight longer than this ended when it was last in
+ * front, so it never spans two sittings.
+ */
+export const VISIT_GAP_MS = 30 * 60_000;
 
 const MOST = 240;
 
@@ -133,6 +136,8 @@ export interface Kept {
 	front: number;
 	lastAgo: number;
 	savedAt: number;
+	/** How long the tab had been out of sight; absent while it showed. */
+	awayAgo?: number;
 }
 
 interface Waiting {
@@ -153,6 +158,7 @@ export class Visits {
 	#waiting = new Map<string, Waiting>();
 	#inFront = true;
 	#covered = false;
+	#awayFrom: number | null = null;
 	readonly #world: Surroundings;
 
 	constructor(world: Surroundings) {
@@ -174,7 +180,12 @@ export class Visits {
 		if (!place || !user) return;
 		const now = this.#world.now();
 		const showing = this.#inFront && !this.#covered;
-		this.#open = this.#takeUp(place, user, now, showing) ?? {
+		this.#open = this.#takeUp(place, user, now, showing) ?? this.#fresh(place, user, now, showing);
+		this.#save();
+	}
+
+	#fresh(place: Place, user: string, now: number, showing: boolean): Open {
+		return {
 			id: newVisitId(),
 			place,
 			user,
@@ -184,7 +195,6 @@ export class Visits {
 			lastAt: now,
 			sent: null
 		};
-		this.#save();
 	}
 
 	#takeUp(place: Place, user: string, now: number, showing: boolean): Open | null {
@@ -194,7 +204,7 @@ export class Visits {
 		if (kept.place !== place.place || kept.ref !== place.ref || kept.user !== user) return null;
 		// A clock stepped back reads as no time away.
 		const away = Math.max(0, keep.wall() - kept.savedAt);
-		if (away > RESUME_MS) return null;
+		if (away + (kept.awayAgo ?? 0) > VISIT_GAP_MS) return null;
 		return {
 			id: kept.id,
 			place,
@@ -224,14 +234,30 @@ export class Visits {
 			openedAgo: now - open.openedAt,
 			front: open.frontMs + (open.since === null ? 0 : now - open.since),
 			lastAgo: open.since === null ? now - open.lastAt : 0,
-			savedAt: keep.wall()
+			savedAt: keep.wall(),
+			...(this.#awayFrom === null ? {} : { awayAgo: now - this.#awayFrom })
 		});
 	}
 
 	tab(showing: boolean): void {
+		const now = this.#world.now();
+		if (!showing) this.#awayFrom ??= now;
+		else if (this.#awayFrom !== null) {
+			const away = now - this.#awayFrom;
+			this.#awayFrom = null;
+			if (away > VISIT_GAP_MS) this.#again(now);
+		}
 		this.#inFront = showing;
 		this.#settle();
 		if (!showing) void this.flush(true);
+	}
+
+	/** The open visit ends where it was last in front, and the page is a new visit from now. */
+	#again(now: number): void {
+		const open = this.#open;
+		if (!open) return;
+		this.#close();
+		this.#open = this.#fresh(open.place, open.user, now, false);
 	}
 
 	/** A file over the page is a sitting, not time on the page. */

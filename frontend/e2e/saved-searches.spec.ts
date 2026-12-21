@@ -426,3 +426,42 @@ test('an edit reorders the columns and does not overwrite the arrangement somebo
 	// Back at the front, where the editor had put People.
 	await expect.poll(async () => (await headings())[0]).toBe('Rating');
 });
+
+test('a wall opens with the saved filter chosen for it, and no other wall does', async ({
+	page
+}) => {
+	await narrowedTo(page, 'tags:beach');
+	await keepAs(page, 'Beach clips');
+
+	const chosen = () =>
+		page.waitForResponse(
+			(answer) => answer.url().endsWith('/opens-with') && answer.request().method() === 'PUT'
+		);
+	await page.goto('/browse');
+	let taken = chosen();
+	await (
+		await menuFor(page, 'Beach clips')
+	)
+		.getByRole('menuitem', { name: 'Open this page with this filter' })
+		.click();
+	await taken;
+
+	/* Another wall of files keeps its own: the list is read there, and nothing is put on. */
+	await page.goto('/favorites');
+	await keptList(page);
+	await expect(page).not.toHaveURL(/[?&]tags=beach/);
+
+	await page.goto('/browse');
+	await expect(page).toHaveURL(/[?&]tags=beach/);
+
+	taken = chosen();
+	await (
+		await menuFor(page, 'Beach clips')
+	)
+		.getByRole('menuitem', { name: "Don't open this page with this filter" })
+		.click();
+	await taken;
+	await page.goto('/browse');
+	await keptList(page);
+	await expect(page).not.toHaveURL(/[?&]tags=beach/);
+});

@@ -17858,16 +17858,21 @@
         "type": "object"
       },
       "OpensWithRequest": {
-        "description": "Whether a wall opens with this saved search.",
+        "description": "The wall to open with this saved search, by its word; null to stop.",
         "properties": {
-          "opens_with": {
-            "title": "Opens With",
-            "type": "boolean"
+          "wall": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wall"
           }
         },
-        "required": [
-          "opens_with"
-        ],
         "title": "OpensWithRequest",
         "type": "object"
       },
@@ -24702,10 +24707,16 @@
             "title": "Named",
             "type": "array"
           },
-          "opens_with": {
-            "default": false,
-            "title": "Opens With",
-            "type": "boolean"
+          "opens_wall": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opens Wall"
           },
           "query": {
             "title": "Query",
@@ -24718,7 +24729,7 @@
           "query",
           "kind",
           "named",
-          "opens_with"
+          "opens_wall"
         ],
         "title": "SavedSearchOut",
         "type": "object"
@@ -55809,7 +55820,7 @@
     },
     "/api/search/saved/{saved_id}/opens-with": {
       "put": {
-        "description": "Open this search's wall with it, or stop; the wall's other searches let go of it.",
+        "description": "Open a wall with this search, or stop; the wall's other search lets go of it.",
         "operationId": "open_wall_with_api_search_saved__saved_id__opens_with_put",
         "parameters": [
           {

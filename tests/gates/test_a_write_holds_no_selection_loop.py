@@ -292,6 +292,15 @@ BOUNDED: dict[str, str] = {
         "one fill batch"
     ),
     "slices/songs/service.py::_paced::page": "one paced page",
+    "slices/stash_migration/waiting.py::_write_rows::executemany files": (
+        "the files of one paced page of a run's waiting rows; 15 ms the longest write at 100,000"
+    ),
+    "slices/stash_migration/waiting.py::_write_rows::executemany waiting": (
+        "one paced page of a run's waiting rows, at most 2,000; 15 ms the longest at 100,000"
+    ),
+    "slices/stash_migration/waiting.py::replace::executemany batch": (
+        "one paced page of a run's waiting records, at most 2,000"
+    ),
     "slices/suggestions/store.py::remember_waiting_numbers::executemany [(site, number, files, now) for site, number, files in waiting]": (
         "the username numbers the library cannot name"
     ),
@@ -299,17 +308,7 @@ BOUNDED: dict[str, str] = {
 
 #: Loops inside one write measured or reckoned past 250 ms today, each with its size: owed a paced
 #: rewrite (or, for a change seen whole, a task that answers at the press). May only shrink.
-OWED: dict[str, str] = {
-    "slices/stash_migration/waiting.py::replace::executemany files": (
-        "a Stash migration's waiting list, seen whole; 1,212 ms at 100,000"
-    ),
-    "slices/stash_migration/waiting.py::replace::executemany records": (
-        "a Stash migration's waiting list, seen whole; 1,212 ms at 100,000"
-    ),
-    "slices/stash_migration/waiting.py::replace::executemany waiting": (
-        "a Stash migration's waiting list, seen whole; 1,212 ms at 100,000"
-    ),
-}
+OWED: dict[str, str] = {}
 
 
 def _is_write(item: ast.withitem) -> bool:

@@ -328,7 +328,7 @@ async def saved_searches(
                 name=item.name,
                 query=item.query,
                 kind=item.kind,
-                opens_with=item.opens_with,
+                opens_wall=item.opens_wall,
                 named=[
                     KeptNameOut(field=one.spelled, value=one.value, name=one.name)
                     for one in item.noted
@@ -395,8 +395,12 @@ async def open_wall_with(
     viewer: Annotated[Viewer, Depends(current_viewer)],
     _: Annotated[None, Depends(csrf_protect)] = None,
 ) -> Response:
-    """Open this search's wall with it, or stop; the wall's other searches let go of it."""
-    if not await service.open_wall_with(viewer, saved_id, body.opens_with):
+    """Open a wall with this search, or stop; the wall's other search lets go of it."""
+    try:
+        found = await service.open_wall_with(viewer, saved_id, body.wall)
+    except ValueError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+    if not found:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "not found")
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 

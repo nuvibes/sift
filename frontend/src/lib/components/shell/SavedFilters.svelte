@@ -26,6 +26,8 @@
 	interface Props {
 		/** Which wall these belong to: a kept filter is spelled in its wall's own vocabulary. */
 		kind?: string;
+		/** The wall on screen, by its word, where a saved filter may open it; null elsewhere. */
+		wall?: string | null;
 		/** This wall's filter parameter names, so a draft reads in the wall's language. */
 		fields?: readonly string[];
 		/** What filters the screen now, for "update from current filters". */
@@ -44,6 +46,7 @@
 		current,
 		onapply,
 		kind = ASSET_WALL,
+		wall = null,
 		fields = undefined,
 		editable = false,
 		onflip,
@@ -143,9 +146,10 @@
 	}
 
 	async function openWith(kept: SavedSearch) {
-		const on = !kept.opens_with;
+		if (wall === null) return;
+		const on = kept.opens_wall !== wall;
 		try {
-			await savedSearches.openWith(kept.id, on);
+			await savedSearches.openWith(kept.id, on ? wall : null);
 			toasts.show(
 				on ? `This page now opens with "${kept.name}"` : 'This page now opens with everything',
 				{ tone: 'success' }
@@ -209,7 +213,8 @@
 							onedit={editable ? beginEdit : undefined}
 							onrename={startRename}
 							onremove={remove}
-							onopenwith={openWith}
+							onopenwith={wall === null ? undefined : openWith}
+							opens={wall !== null && kept.opens_wall === wall}
 						/>
 					{/if}
 				</li>

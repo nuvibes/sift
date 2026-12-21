@@ -11,10 +11,10 @@ import { asNamedFilters } from '$lib/search/query-parts';
 
 type KeptName = components['schemas']['KeptNameOut'];
 
-/* The notes and the opening mark are optional here: absent reads as none. */
-export type SavedSearch = Omit<components['schemas']['SavedSearchOut'], 'named' | 'opens_with'> & {
+/* The notes and the wall it opens are optional here: absent reads as none. */
+export type SavedSearch = Omit<components['schemas']['SavedSearchOut'], 'named' | 'opens_wall'> & {
 	named?: KeptName[];
-	opens_with?: boolean;
+	opens_wall?: string | null;
 };
 
 /*
@@ -138,15 +138,15 @@ class SavedSearches {
 		await this.save(name, query, kind);
 	}
 
-	/** The filter this wall opens with, if one is set. */
-	opening(kind: string): SavedSearch | undefined {
-		return this.on(kind).find((item) => item.opens_with);
+	/** The filter this wall opens with, if one is set; a wall by its word (`wallOf`). */
+	opening(wall: string): SavedSearch | undefined {
+		return this.items.find((item) => item.opens_wall === wall);
 	}
 
-	/** Open its wall with this filter, or stop; the wall's others let go of it on the server. */
-	async openWith(id: string, on: boolean): Promise<void> {
+	/** Open this wall with this filter, or no wall for null; the wall's other lets go on the server. */
+	async openWith(id: string, wall: string | null): Promise<void> {
 		this.#writes += 1;
-		await api.put(`/search/saved/${id}/opens-with`, { body: { opens_with: on } });
+		await api.put(`/search/saved/${id}/opens-with`, { body: { wall } });
 		await this.reload();
 	}
 

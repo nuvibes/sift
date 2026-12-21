@@ -233,12 +233,13 @@ def _expected(f: dict[str, str]) -> dict[str, dict[str, tuple[int, int]]]:
         "last_file": {f["V2"]: (at(22, 15), 0)},
         "new_favourites:file": {f["V1"]: (3, 0)},
         "rediscovered:file": {f["R"]: ((at(12) - at(12, 0, LONG_AGO)) // 86400, 0)},
-        "session_ms:session": {"as-1": (95 * m, 0)},
+        # as-1 is its three pages' time in front; its device is not recorded, so no view is its.
+        "session_ms:session": {"as-1": (3, 0)},
         "session_pages:session": {"as-1": (3, 1)},
         # V1's three views and P's; V0 began the day before.
         "sittings:opened_from": {"library": (3, 0), "favorites": (1, 0)},
-        # as-1, 07:55 to 09:30, on a computer.
-        "session_ms:device": {"computer": (95 * m, 0)},
+        # as-1, on a computer.
+        "session_ms:device": {"computer": (3, 0)},
         # The three pages of as-1, a millisecond each in front, one about something hidden.
         "front_ms:screen": {"person": (3, 1)},
         "downloads": {"": (1, 0)},
