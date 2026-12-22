@@ -752,6 +752,7 @@
 	bind:open={relocating}
 	from={relocateFrom}
 	picked={relocatePicked}
+	{library}
 	onchanged={() => void library.load()}
 />
 

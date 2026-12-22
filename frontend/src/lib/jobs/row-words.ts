@@ -1,5 +1,6 @@
 import type { components } from '$lib/api/schema';
-import type { ToastPiece } from '$lib/components/common/toast-pieces';
+import type { HistoryPiece } from '$lib/components/common/history';
+import { pieceOf, type ToastPiece } from '$lib/components/common/toast-pieces';
 import { stepsLeft, subjectPiece, type Job } from './family';
 
 /* The words on a row of the queue. */
@@ -38,6 +39,18 @@ export function doingOf(job: Job, steps: string | null): string | null {
 	const note = job.state === 'running' || job.state === 'done' ? job.note : null;
 	const said = [doing, note, steps].filter((one): one is string => Boolean(one));
 	return said.length > 0 ? said.join(' \u00b7 ') : null;
+}
+
+/** The second line with its note as pieces, where the note names a file or a folder to link. */
+export function doingPieces(job: Job, steps: string | null): readonly HistoryPiece[] {
+	const note = job.state === 'running' || job.state === 'done' ? (job.names?.note ?? []) : [];
+	if (note.length === 0) return [];
+	const before = doingOf({ ...job, note: null }, null);
+	return [
+		...(before ? [pieceOf(`${before} \u00b7 `)] : []),
+		...note,
+		...(steps ? [pieceOf(` \u00b7 ${steps}`)] : [])
+	];
 }
 
 /* What a cancel calls off: a folded row's steps as the server counted them. */

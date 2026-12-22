@@ -394,6 +394,19 @@ describe('lowering a kept figure', () => {
 		expect(view.done).toBe('Deleted 2 older backups, 500 B in all.');
 	});
 
+	it('names the one backup it deleted by its day', async () => {
+		const one = { ...preview, going: going.slice(0, 1), going_bytes: 300 };
+		answers({ ok: true, body: one });
+		const view = new Backup();
+		await view.changeFigure('daily', 2);
+		answers(
+			{ ok: true, body: { ...preview, going: [], going_bytes: 0 } },
+			{ ok: true, body: { ...SCHEDULE } }
+		);
+		await view.deleteListed();
+		expect(view.done).toMatch(/^Deleted the backup from .*2023.*, 300 B\.$/);
+	});
+
 	it('is saved at once when nothing would go', async () => {
 		answers(
 			{ ok: true, body: { ...preview, going: [], going_bytes: 0 } },

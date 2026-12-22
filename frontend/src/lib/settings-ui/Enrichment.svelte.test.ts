@@ -168,6 +168,7 @@ it('says where lookups stand from the stash-boxes the section holds', async () =
 	);
 	const box = (over: Record<string, unknown>) => ({
 		id: String(Math.random()),
+		name: 'Riverbox',
 		enabled: true,
 		has_key: true,
 		key_ready: true,
@@ -175,7 +176,13 @@ it('says where lookups stand from the stash-boxes the section holds', async () =
 	});
 
 	await draw({ boxes: { items: [box({}), box({ enabled: false })] } });
-	expect(host.textContent).toContain('On. 1 stash-box is turned on.');
+	expect(host.textContent).toContain('On. Riverbox is turned on.');
+
+	unmount(drawn!);
+	drawn = null;
+	host.replaceChildren();
+	await draw({ boxes: { items: [box({}), box({})] } });
+	expect(host.textContent).toContain('On. 2 stash-boxes are turned on.');
 
 	unmount(drawn!);
 	drawn = null;

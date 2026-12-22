@@ -173,15 +173,15 @@
 	/* Where lookups stand, in one line under the switch, read from the list of stash-boxes the
 	   section already holds. */
 	const usable = $derived(
-		(boxes?.items ?? []).filter((box) => box.enabled && box.has_key && box.key_ready).length
+		(boxes?.items ?? []).filter((box) => box.enabled && box.has_key && box.key_ready)
 	);
 	const line = $derived.by((): string | null => {
 		if (!on) return consentEntry ? COPY.status.off : null;
 		const items = boxes?.items ?? [];
 		if (items.length === 0) return null;
 		if (!items.some((box) => box.enabled)) return COPY.status.allOff;
-		if (usable === 0) return COPY.status.noKey;
-		return COPY.status.ready(usable);
+		if (usable.length === 0) return COPY.status.noKey;
+		return COPY.status.ready(usable.map((box) => box.name));
 	});
 
 	const morePage: SubPage = $derived({
@@ -215,7 +215,7 @@
 			id="stash-boxes.status"
 			{on}
 			status={line}
-			statusReady={on && usable > 0}
+			statusReady={on && usable.length > 0}
 			task="enrichment"
 			{pages}
 		>

@@ -9540,6 +9540,13 @@
             "title": "Said",
             "type": "string"
           },
+          "said_pieces": {
+            "items": {
+              "$ref": "#/components/schemas/HistoryPiece"
+            },
+            "title": "Said Pieces",
+            "type": "array"
+          },
           "same": {
             "title": "Same",
             "type": "integer"
@@ -9578,6 +9585,15 @@
               }
             ],
             "title": "Verdict"
+          },
+          "which": {
+            "default": [],
+            "description": "The missing files and those with another size, at most 100 of each, where `said` counts several.",
+            "items": {
+              "$ref": "#/components/schemas/HistoryDetail"
+            },
+            "title": "Which",
+            "type": "array"
           }
         },
         "required": [
@@ -9595,7 +9611,9 @@
           "unknown",
           "sampled",
           "verdict",
-          "said"
+          "said",
+          "said_pieces",
+          "which"
         ],
         "title": "FolderCheckView",
         "type": "object"
@@ -11656,6 +11674,34 @@
         "title": "HistoryAway",
         "type": "object"
       },
+      "HistoryDetail": {
+        "description": "One group of things a folded line stands for, headed by the sentence's own words.",
+        "properties": {
+          "entries": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/HistoryLink"
+            },
+            "title": "Entries",
+            "type": "array"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "words": {
+            "title": "Words",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "words",
+          "entries"
+        ],
+        "title": "HistoryDetail",
+        "type": "object"
+      },
       "HistoryFilesPage": {
         "description": "A page of the files one press on many files named, those this viewer may see.",
         "properties": {
@@ -12365,6 +12411,16 @@
             "title": "Name",
             "type": "string"
           },
+          "names": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RowNames"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "note": {
             "anyOf": [
               {
@@ -12492,7 +12548,8 @@
           "updated_at",
           "steps",
           "waits_for_password",
-          "reason"
+          "reason",
+          "names"
         ],
         "title": "JobView",
         "type": "object"
@@ -14028,12 +14085,61 @@
         "title": "LeftOutFiles",
         "type": "object"
       },
+      "LeftoverFiles": {
+        "description": "A page of the files one tidying would delete, those this admin may be shown.",
+        "properties": {
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/HistoryLink"
+            },
+            "title": "Files",
+            "type": "array"
+          },
+          "next": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What to send as `after` for the next page, or null at the end.",
+            "title": "Next"
+          },
+          "unlisted": {
+            "default": 0,
+            "description": "How many on this page are in Hidden while Hidden is locked, so not named.",
+            "title": "Unlisted",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "files",
+          "next",
+          "unlisted"
+        ],
+        "title": "LeftoverFiles",
+        "type": "object"
+      },
       "LeftoverPlaceView": {
         "description": "How many of one kind of leftover a library folder held.",
         "properties": {
           "count": {
             "title": "Count",
             "type": "integer"
+          },
+          "folder_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The folder to open, or null.",
+            "title": "Folder Id"
           },
           "name": {
             "description": "The library folder's name.",
@@ -14043,7 +14149,8 @@
         },
         "required": [
           "name",
-          "count"
+          "count",
+          "folder_id"
         ],
         "title": "LeftoverPlaceView",
         "type": "object"
@@ -14091,6 +14198,12 @@
             ],
             "description": "The kind of task that removes these, to follow its progress; null for none.",
             "title": "Job"
+          },
+          "listed": {
+            "default": false,
+            "description": "Whether these can be read one by one before they go, from `/tidy/{name}/files`.",
+            "title": "Listed",
+            "type": "boolean"
           },
           "lost": {
             "description": "What deleting them loses, in one sentence.",
@@ -14162,7 +14275,8 @@
           "stale",
           "places",
           "running",
-          "job"
+          "job",
+          "listed"
         ],
         "title": "LeftoversView",
         "type": "object"
@@ -14889,6 +15003,13 @@
             "title": "Left Out",
             "type": "integer"
           },
+          "pieces": {
+            "items": {
+              "$ref": "#/components/schemas/HistoryPiece"
+            },
+            "title": "Pieces",
+            "type": "array"
+          },
           "queued": {
             "default": 0,
             "title": "Queued",
@@ -14903,7 +15024,8 @@
           "job_id",
           "queued",
           "left_out",
-          "said"
+          "said",
+          "pieces"
         ],
         "title": "LookupPressed",
         "type": "object"
@@ -24516,6 +24638,49 @@
           "available"
         ],
         "title": "RoutesResponse",
+        "type": "object"
+      },
+      "RowNames": {
+        "description": "A row's lines as pieces, where a line names a file or a folder. An empty one is said by the\nrow's own words, which name nothing the reader may not be shown.",
+        "properties": {
+          "note": {
+            "items": {
+              "$ref": "#/components/schemas/HistoryPiece"
+            },
+            "title": "Note",
+            "type": "array"
+          },
+          "reason": {
+            "items": {
+              "$ref": "#/components/schemas/HistoryPiece"
+            },
+            "title": "Reason",
+            "type": "array"
+          },
+          "title": {
+            "items": {
+              "$ref": "#/components/schemas/HistoryPiece"
+            },
+            "title": "Title",
+            "type": "array"
+          },
+          "which": {
+            "default": [],
+            "description": "The files or folders the line counts, at most 100 of them.",
+            "items": {
+              "$ref": "#/components/schemas/HistoryDetail"
+            },
+            "title": "Which",
+            "type": "array"
+          }
+        },
+        "required": [
+          "title",
+          "note",
+          "reason",
+          "which"
+        ],
+        "title": "RowNames",
         "type": "object"
       },
       "RunNowGroup": {
@@ -67543,6 +67708,71 @@
           }
         },
         "summary": "Run",
+        "tags": [
+          "tidy"
+        ]
+      }
+    },
+    "/api/tidy/{name}/files": {
+      "get": {
+        "description": "The files one tidying would delete, a page at a time, by name. Removes nothing.",
+        "operationId": "leftover_files_api_tidy__name__files_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "After",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeftoverFiles"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Leftover Files",
         "tags": [
           "tidy"
         ]

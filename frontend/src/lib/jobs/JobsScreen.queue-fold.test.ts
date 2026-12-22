@@ -14,7 +14,7 @@ function job(id: string, state: Job['state']): Job {
 		...{ id, state, name: `file-${id}.mp4`, type: 'thumbnail', attempts: 0, max_attempts: 3 },
 		...{ created_at: 1_700_000_000, updated_at: 1_700_000_000, error: null, note: null },
 		...{ parent_id: null, position: null, progress: 0, run_after: null, subject: `file-${id}` },
-		...{ subject_id: null, steps: null, waits_for_password: false, reason: null }
+		...{ subject_id: null, steps: null, names: null, waits_for_password: false, reason: null }
 	};
 }
 

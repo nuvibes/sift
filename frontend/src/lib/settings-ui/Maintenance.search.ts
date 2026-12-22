@@ -1,10 +1,21 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /* The Maintenance pane's words, and what somebody can type to find them. */
 import { counted, filesSaid } from '$lib/entity/entity-counts';
+import { thing, type ToastPiece } from '$lib/components/common/toast-pieces';
+import type { components } from '$lib/api/schema';
 import type { Searchable } from './search';
 
-/* How many library folders a Cleanup row names before it counts the rest. */
+/* How many library folders a Cleanup row names before it folds the rest behind their count. */
 const MOST_PLACES = 5;
+
+type Place = components['schemas']['LeftoverPlaceView'];
+
+function runsOf(places: readonly Place[]): ToastPiece[] {
+	return places.flatMap((one, at) => [
+		{ text: `${at ? ', ' : ''}${counted(one.count)} in ` },
+		one.folder_id ? thing('folder', one.folder_id, one.name) : { text: one.name }
+	]);
+}
 
 export const COPY = {
 	lede: 'Free disk space, and bring old thumbnails and previews up to date.',
@@ -88,18 +99,30 @@ export const COPY = {
 		/** The count and what it frees, in one sentence; the tidying's own `lost` follows it. */
 		consequence: (n: number, noun: string, nouns: string, frees: string | null) =>
 			`${counted(n)} ${n === 1 ? noun : nouns} ${n === 1 ? 'is' : 'are'} deleted permanently${frees ? `, freeing ${frees}` : ''}.`,
+		/** The same, for the one file it is about by its name. */
+		consequenceOfOne: (noun: string, file: string) =>
+			`The ${noun} for ${file} is deleted permanently.`,
 		confirm: 'Delete permanently',
-		/** "69,768 in Pictures, 2 in Videos": the library folders these were in, most first, the
-		    largest few by name. */
-		places: (held: readonly { name: string; count: number }[]) => {
+		/** What the list of files under the count is called, and what it leaves out. */
+		files: 'Files in this count',
+		inHidden: (n: number) =>
+			`${n === 1 ? '1 more is' : `${counted(n)} more are`} in Hidden and not named here.`,
+		cannotList: "Couldn't list the files. Close this and press Delete to try again.",
+		/** "69,768 in Pictures, 2 in Videos": the library folders these were in, most first, each the
+		    way to its files, and past the largest few the rest behind their count. */
+		places: (held: readonly Place[]): ToastPiece[] => {
 			const named = held.length > MOST_PLACES + 1 ? held.slice(0, MOST_PLACES) : held;
-			const said = named.map((one) => `${counted(one.count)} in ${one.name}`);
 			const rest = held.slice(named.length);
+			const said = runsOf(named);
 			if (rest.length) {
 				const more = rest.reduce((sum, one) => sum + one.count, 0);
-				said.push(`${counted(more)} in ${counted(rest.length)} other folders`);
+				said.push({
+					text: `${counted(more)} in ${counted(rest.length)} other folders`,
+					lead: ', ',
+					rest: [{ text: ', ' }, ...runsOf(rest)]
+				});
 			}
-			return said.join(', ');
+			return said;
 		},
 		working: 'Deleting in the background. You can follow or cancel the delete in Activity.'
 	}

@@ -37,6 +37,7 @@ function job(id: string, error: string, waits: boolean): Job {
 		subject: null,
 		subject_id: null,
 		steps: null,
+		names: null,
 		waits_for_password: waits,
 		reason: null
 	};

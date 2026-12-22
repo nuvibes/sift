@@ -242,8 +242,9 @@ class LookupStarter:
 
     async def start_for_files(
         self, asset_ids: Sequence[str], *, requested_by: str, again: bool = False
-    ) -> tuple[str | None, int]:
-        """A press of Enrich on some files: AcoustID asked about those files, as one press of the task.
+    ) -> tuple[str | None, list[str]]:
+        """A press of Enrich on some files: AcoustID asked about those files, as one press of the
+        task. The task, and the files it asks about.
 
         Each is asked what the task asks (`_worth_asking`); `again` asks only the files AcoustID did
         not know, whatever the age. Refused with `LookupNotReady`.
@@ -261,7 +262,7 @@ class LookupStarter:
             )
         ]
         if not wanted:
-            return None, 0
+            return None, []
         job_id = await self._enqueue(
             MUSIC_LOOKUP_CATCH_UP,
             {"files": wanted, "again": True} if again else {"files": wanted},
@@ -269,7 +270,7 @@ class LookupStarter:
             requested_by=requested_by,
             dedupe=True,
         )
-        return job_id, len(wanted)
+        return job_id, wanted
 
     async def catch_up(self, context: JobContext) -> None:
         """Walk the files still owed a lookup and queue one for each that wants it, under this job; the

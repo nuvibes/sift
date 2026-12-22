@@ -8,6 +8,7 @@ they have their own tests.
 
 from __future__ import annotations
 
+import sys
 from typing import Any, cast
 
 import pytest
@@ -16,6 +17,7 @@ from fastapi.testclient import TestClient
 
 from sift.kernel import wiring
 from sift.kernel.access import Role, Viewer
+from sift.kernel.access.sentences_pieces import Line, text_of, thing
 from sift.kernel.config import Settings
 from sift.kernel.db import Connection
 from sift.kernel.jobs import JobContext, registered_handlers, registered_job_names
@@ -29,7 +31,7 @@ from sift.slices.music.lookup import (
     LookupNotReady,
     LookupPlan,
 )
-from sift.slices.music.router import router
+from sift.slices.music.router import _left_out, router
 from sift.slices.music.service import SERVICE, MusicService
 
 pytestmark = [pytest.mark.unit]
@@ -222,11 +224,11 @@ class _Pressed:
 
     async def start_for_files(
         self, asset_ids: list[str], *, requested_by: str, again: bool = False
-    ) -> tuple[str | None, int]:
+    ) -> tuple[str | None, list[str]]:
         if not self.ready:
             raise LookupNotReady(NOT_READY)
         self.handed.append((list(asset_ids), requested_by, again))
-        return ("job-1" if self.queues else None), self.queues
+        return ("job-1" if self.queues else None), [*asset_ids, "another"][: self.queues]
 
     async def start_again(self, *, requested_by: str) -> tuple[str | None, int]:
         if not self.ready:
@@ -245,6 +247,14 @@ class _Actionable:
         )
 
 
+@pytest.fixture(autouse=True)
+def _named_by_id(monkeypatch: pytest.MonkeyPatch) -> None:
+    async def names(_database: object, asset_ids: list[str]) -> dict[str, str]:
+        return {one: f"{one}.mp4" for one in asset_ids}
+
+    monkeypatch.setattr(sys.modules["sift.slices.music.router"], "names_for_assets", names)
+
+
 def _press_app(starter: _Pressed) -> TestClient:
     from sift.slices.music.lookup import LOOKUP_STARTER
 
@@ -254,6 +264,7 @@ def _press_app(starter: _Pressed) -> TestClient:
     app.dependency_overrides[require_admin] = lambda: Viewer(id="user-1", role=Role.ADMIN)
     app.dependency_overrides[csrf_protect] = lambda: None
     app.dependency_overrides[wiring.access] = _Actionable
+    app.dependency_overrides[wiring.database] = lambda: None
     return TestClient(app)
 
 
@@ -264,8 +275,8 @@ def _press_app(starter: _Pressed) -> TestClient:
             False,
             1,
             2,
-            "Looking up 1 file on AcoustID. Left out 2 files that have a song already, were asked"
-            " before, or have no music to send.",
+            "Looking up 1 file on AcoustID. Left out b.mp4 and 1 more that have a song already,"
+            " were asked before, or have no music to send.",
         ),
         (False, 3, 0, "Looking up 3 files on AcoustID."),
         (False, 0, 3, "No file here needs looking up on AcoustID."),
@@ -297,8 +308,24 @@ def test_an_enrich_press_sends_only_what_the_user_may_act_on_and_says_what_it_di
         "queued": queues,
         "left_out": left_out,
         "said": said,
+        "pieces": answer.json()["pieces"],
     }
     assert starter.handed == [(["a", "b"], "user-1", again)]
+    linked = [one["id"] for one in answer.json()["pieces"] if one["kind"] == "asset"]
+    assert linked == (["b"] if left_out == 2 else [])
+
+
+def test_what_an_enrich_press_left_out_is_named_and_the_rest_opens() -> None:
+    def line(count: int, names: list[str]) -> Line:
+        return _left_out(count, [thing("asset", one, one) for one in names])
+
+    assert text_of(line(1, ["a"])).startswith(" Left out a, which has a song already, was asked")
+    assert text_of(line(1, [])).startswith(" Left out 1 file, which has a song already")
+    assert text_of(line(2, ["a", "b"])).startswith(" Left out a and b that have a song already")
+    several = line(30, ["a", "b", "c"])
+    assert text_of(several).startswith(" Left out a and 29 more that have a song already")
+    [fold] = [one for one in several if one.rest]
+    assert text_of(fold.rest) == ", b, c and 27 more"
 
 
 @pytest.mark.parametrize(

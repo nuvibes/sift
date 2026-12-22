@@ -48,6 +48,7 @@ function job(over: Partial<Job> = {}): Job {
 		created_at: sequence,
 		updated_at: sequence,
 		steps: null,
+		names: null,
 		waits_for_password: false,
 		reason: null,
 		...over

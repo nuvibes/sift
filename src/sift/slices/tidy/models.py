@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from pydantic import Field
 
-from sift.kernel.wire import Wire
+from sift.kernel.wire import HistoryLink, Wire
 
 
 class LeftoverPlaceView(Wire):
@@ -13,6 +13,7 @@ class LeftoverPlaceView(Wire):
 
     name: str = Field(description="The library folder's name.")
     count: int
+    folder_id: str | None = Field(default=None, description="The folder to open, or null.")
 
 
 class LeftoversView(Wire):
@@ -62,6 +63,24 @@ class LeftoversView(Wire):
     job: str | None = Field(
         default=None,
         description="The kind of task that removes these, to follow its progress; null for none.",
+    )
+    listed: bool = Field(
+        default=False,
+        description="Whether these can be read one by one before they go, from "
+        "`/tidy/{name}/files`.",
+    )
+
+
+class LeftoverFiles(Wire):
+    """A page of the files one tidying would delete, those this admin may be shown."""
+
+    files: list[HistoryLink]
+    next: str | None = Field(
+        default=None, description="What to send as `after` for the next page, or null at the end."
+    )
+    unlisted: int = Field(
+        default=0,
+        description="How many on this page are in Hidden while Hidden is locked, so not named.",
     )
 
 

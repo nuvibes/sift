@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+from dataclasses import replace
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
@@ -10,7 +12,10 @@ from pydantic import Field
 
 from sift.kernel import wiring
 from sift.kernel.access import Repository, Viewer
-from sift.kernel.wire import Wire
+from sift.kernel.access.sentences_pieces import Line, Piece, listed, said, text_of, thing
+from sift.kernel.content.dashboard_names import names_for_assets
+from sift.kernel.db import Database
+from sift.kernel.wire import HistoryPiece, Wire, pieces_of
 from sift.kernel.wiring import part_of
 from sift.slices.auth import csrf_protect, current_viewer, master_key, require_admin
 from sift.slices.music.lookup import (
@@ -104,9 +109,12 @@ class LookupPressed(Wire):
     #: The press's row on Activity, or None when no file wanted one.
     job_id: str | None = None
     queued: int = 0
-    #: Files left out, or not the user's to act on; counted, never named.
+    #: Files left out, or not the user's to act on.
     left_out: int = 0
     said: str
+    #: `said` as pieces: the files left out that this user may act on named and linked, the first
+    #: with the rest behind a press. Empty where nothing is named.
+    pieces: list[HistoryPiece] = Field(default_factory=list)
 
 
 class LookupKeyBody(Wire):
@@ -155,40 +163,74 @@ def _files(count: int) -> str:
     return "1 file" if count == 1 else f"{count:,} files"
 
 
+#: The most files a press's sentence names of those it left out.
+MOST_LEFT_OUT_NAMED = 21
+
+
+def _left_out(count: int, named: Sequence[Piece]) -> Line:
+    """What a press of Enrich left out and why: one by its name, several as the first and a press
+    that opens the others."""
+    files: Line = said(_files(count))
+    if named:
+        unnamed = count - len(named)
+        more = [said(f"{unnamed:,} more")] if unnamed else []
+        files = tuple(
+            replace(one, text=f"{count - 1:,} more") if one.rest else one
+            for one in listed([(one,) for one in named] + more, most=1 if count > 2 else None)
+        )
+    if count == 1:
+        return said(
+            " Left out ",
+            files,
+            ", which has a song already, was asked before, or has no music to send.",
+        )
+    return said(
+        " Left out ",
+        files,
+        " that have a song already, were asked before, or have no music to send.",
+    )
+
+
 @router.post("/music/lookup/files", dependencies=[Depends(csrf_protect)])
 async def look_up_files(
     body: LookupFiles,
     starter: Annotated[LookupStarter, Depends(_starter)],
     access: Annotated[Repository, Depends(wiring.access)],
+    database: Annotated[Database, Depends(wiring.database)],
     viewer: Annotated[Viewer, Depends(require_admin)],
 ) -> LookupPressed:
     """Enrich files with AcoustID now; files this user cannot act on are counted, never sent."""
     actionable = await access.actionable_of(viewer, body.asset_ids)
     allowed = list(actionable.allowed)
     try:
-        job_id, queued = await starter.start_for_files(
+        job_id, asking = await starter.start_for_files(
             allowed, requested_by=viewer.id, again=body.again
         )
     except LookupNotReady as refused:
         raise HTTPException(status.HTTP_409_CONFLICT, str(refused)) from refused
+    queued = len(asking)
     left = len(dict.fromkeys(body.asset_ids)) - queued
+    pieces: Line = ()
     if body.again:
-        said = (
+        words = (
             f"Asking AcoustID again about {_files(queued)}."
             if queued
             else "There's nothing to ask again, because AcoustID already knew this file or was "
             "never asked about it."
         )
     elif queued:
-        said = f"Looking up {_files(queued)} on AcoustID."
+        words = f"Looking up {_files(queued)} on AcoustID."
         if left:
-            said += (
-                f" Left out {_files(left)} that have a song already, were asked before, or have"
-                " no music to send."
-            )
+            kept = [one for one in allowed if one not in set(asking)][:MOST_LEFT_OUT_NAMED]
+            names = await names_for_assets(database, kept)
+            named = [thing("asset", one, names[one]) for one in kept if one in names]
+            pieces = said(words, _left_out(left, named))
+            words = text_of(pieces)
     else:
-        said = "No file here needs looking up on AcoustID."
-    return LookupPressed(job_id=job_id, queued=queued, left_out=left, said=said)
+        words = "No file here needs looking up on AcoustID."
+    return LookupPressed(
+        job_id=job_id, queued=queued, left_out=left, said=words, pieces=pieces_of(pieces)
+    )
 
 
 @router.post("/music/lookup/again", dependencies=[Depends(csrf_protect)])
@@ -201,8 +243,8 @@ async def ask_again(
         job_id, queued = await starter.start_again(requested_by=viewer.id)
     except LookupNotReady as refused:
         raise HTTPException(status.HTTP_409_CONFLICT, str(refused)) from refused
-    said = f"Asking AcoustID again about {_files(queued)}." if queued else NOTHING_TO_ASK_AGAIN
-    return LookupPressed(job_id=job_id, queued=queued, said=said)
+    words = f"Asking AcoustID again about {_files(queued)}." if queued else NOTHING_TO_ASK_AGAIN
+    return LookupPressed(job_id=job_id, queued=queued, said=words)
 
 
 @router.put("/music/lookup/key", dependencies=[Depends(csrf_protect)])

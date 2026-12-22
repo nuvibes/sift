@@ -6,6 +6,7 @@
 		Button,
 		Checkbox,
 		Field,
+		HistorySentence,
 		Note,
 		Problem,
 		ProgressBar,
@@ -18,6 +19,8 @@
 	import FolderSheet from './FolderSheet.svelte';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import { libraryChanges } from '$lib/library/changes.svelte';
+	import { pieceOf, type ToastPiece } from '$lib/components/common/toast-pieces';
+	import type { Library } from './library.svelte';
 	import { COPY } from '$lib/settings-ui/Library.search';
 	import { ChangeLocation, startsOf, type FolderCheck } from './change-location.svelte';
 	import { GREYED, momentary } from '$lib/tips/greyed';
@@ -28,11 +31,13 @@
 		from?: string;
 		/** The library folders picked, by id: only these are ticked. None named is all of them. */
 		picked?: string[];
+		/** The library's folders, so one named here is the way to its files. */
+		library?: Pick<Library, 'roots' | 'named'>;
 		/** Told once the folders changed, to read the library again. */
 		onchanged?: () => void;
 	}
 
-	let { open = $bindable(false), from = '', picked = [], onchanged }: Props = $props();
+	let { open = $bindable(false), from = '', picked = [], library, onchanged }: Props = $props();
 
 	const moving = new ChangeLocation();
 
@@ -64,17 +69,28 @@
 		void moving.plan(picked.length > 0 && moving.oldStart === from ? picked : undefined);
 	}
 
+	function named(rootId: string, name: string): ToastPiece | string {
+		return library?.named(rootId, name) ?? name;
+	}
+
+	/* The last change is kept as ids alone, so a folder removed since has no name. */
+	const lastFolders = $derived(
+		(moving.last?.root_ids ?? []).map((id) => {
+			const root = library?.roots.find((one) => one.id === id);
+			return root ? named(id, root.name) : COPY.removed;
+		})
+	);
+
 	const running = $derived(moving.check?.state === 'running');
 
 	async function change() {
 		const changed = await moving.change();
 		if (!changed) return;
+		const folders = changed.moved.map((one) => named(one.id, one.name));
 		open = false;
 		libraryChanges.changed();
 		onchanged?.();
-		toasts.show([COPY.changed(changed.moved.length), '. ', changed.notes.join(' ')].join(''), {
-			tone: 'success'
-		});
+		toasts.show([...COPY.changed(folders), `. ${changed.notes.join(' ')}`], { tone: 'success' });
 	}
 	/* Why Change is greyed: the first thing still to do. */
 	const whyNotYet = $derived.by(() => {
@@ -92,7 +108,11 @@
 		{#if moving.last && moving.planned === null}
 			<div class="last">
 				<Note>
-					{COPY.last(moving.last.root_ids.length, moving.last.from_start, moving.last.to_start)}
+					<HistorySentence
+						pieces={COPY.last(lastFolders, moving.last.from_start, moving.last.to_start).map(
+							pieceOf
+						)}
+					/>
 				</Note>
 				<Button icon="undo" disabled={momentary(moving.busy)} onclick={() => void moving.undo()}>
 					{COPY.undo}
@@ -202,7 +222,11 @@
 										class:bad={result.verdict === 'refused'}
 										class:caution={result.verdict === 'some_missing'}
 									>
-										{result.said}
+										<HistorySentence
+											pieces={result.said_pieces ?? []}
+											what={result.said}
+											detail={result.which ?? []}
+										/>
 									</span>
 								{/if}
 							</div>

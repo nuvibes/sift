@@ -10,13 +10,18 @@ from typing import TYPE_CHECKING, Annotated
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 
 from sift.kernel import wiring
-from sift.kernel.access import Viewer
+from sift.kernel.access import Repository, Viewer
+from sift.kernel.access.sentences_failed import FAILED
+from sift.kernel.access.sentences_ledger import Group
+from sift.kernel.access.sentences_pieces import Line, Piece, text_of, thing
+from sift.kernel.access.sentences_things import files_listed
 from sift.kernel.content import LibraryError, LibraryStore, Root
 from sift.kernel.jobs import JobQueue
 from sift.kernel.log import get_logger
 from sift.kernel.paths import is_writable
 from sift.kernel.seams import SettingsSeam
 from sift.kernel.where import blurred, profile_to_blur
+from sift.kernel.wire import details_on, pieces_of
 from sift.kernel.wiring import part_or_none
 from sift.slices.auth import csrf_protect, require_admin
 from sift.slices.library_roots.jobs import queue_scan
@@ -36,7 +41,7 @@ from sift.slices.library_roots.service import LibraryService
 
 if TYPE_CHECKING:
     from sift.slices.library_roots.relocating import Planned
-    from sift.slices.library_roots.relocation_check import Check
+    from sift.slices.library_roots.relocation_check import Check, CheckedFile, FolderCheck
 
 log = get_logger(__name__)
 
@@ -73,7 +78,43 @@ async def _offered(viewer: Viewer, library: LibraryStore, asked: LocationChange)
         ) from silent
 
 
-def _check_view(check: Check, profile: PurePath | None) -> LocationCheckView:
+async def _which(
+    access: Repository, viewer: Viewer, one: FolderCheck
+) -> tuple[Line, tuple[Group, ...]]:
+    """What one folder's result says and lists for this viewer. A file they may not be shown is
+    counted in the sentence and named nowhere."""
+    if one.state != "done" or one.unreadable or one.sample_differs or not one.same:
+        return one.line(), ()
+    listed = [*one.missing_files, *one.other_size_files]
+    standing = await access.standing_of(viewer, [key for each in listed for key in each.assets])
+    shown = {key for key, concealed in standing.items() if not concealed or viewer.show_hidden}
+    single: list[Piece | None] = []
+    groups: list[Group] = []
+    for files, count, what in (
+        (one.missing_files, one.missing, "missing"),
+        (one.other_size_files, one.other_size, "with a different size"),
+    ):
+        named = tuple(_checked(each) for each in files if shown.issuperset(each.assets))
+        single.append(named[0] if count == 1 and named else None)
+        if count > 1 and named:
+            total = count - (len(files) - len(named))
+            words = f"{files_listed(len(named), total)} {what}"
+            groups.append(Group(kind=FAILED, words=words, things=named))
+    return one.line(*single), tuple(groups)
+
+
+def _checked(one: CheckedFile) -> Piece:
+    """The file by its path under the folder: a way to it, or plain where it stands for several
+    or for none."""
+    if len(one.assets) == 1:
+        return thing("asset", one.assets[0], one.rel_path)
+    return Piece(one.rel_path)
+
+
+async def _check_view(
+    check: Check, profile: PurePath | None, *, access: Repository, viewer: Viewer
+) -> LocationCheckView:
+    said = [await _which(access, viewer, one) for one in check.folders]
     return LocationCheckView(
         id=check.id,
         state=check.state,
@@ -93,9 +134,11 @@ def _check_view(check: Check, profile: PurePath | None) -> LocationCheckView:
                 unknown=one.unknown,
                 sampled=one.sampled,
                 verdict=one.verdict,
-                said=one.said,
+                said=text_of(line),
+                said_pieces=pieces_of(line),
+                which=details_on(groups),
             )
-            for one in check.folders
+            for one, (line, groups) in zip(check.folders, said, strict=True)
         ],
     )
 
@@ -127,6 +170,7 @@ async def check_location_change(
     body: LocationCheckAsked,
     library: Annotated[LibraryStore, Depends(wiring.library)],
     service: Annotated[LibraryService, Depends(_service)],
+    access: Annotated[Repository, Depends(wiring.access)],
     preferences: Annotated[SettingsSeam, Depends(wiring.settings_hub)],
     viewer: Annotated[Viewer, Depends(require_admin)],
 ) -> LocationCheckView:
@@ -142,13 +186,15 @@ async def check_location_change(
         old_start=body.old_start.strip(),
         new_start=body.new_start.strip(),
     )
-    return _check_view(check, await profile_to_blur(viewer, preferences))
+    profile = await profile_to_blur(viewer, preferences)
+    return await _check_view(check, profile, access=access, viewer=viewer)
 
 
 @location_router.get("/roots/change-location/check/{check_id}")
 async def location_check(
     check_id: str,
     service: Annotated[LibraryService, Depends(_service)],
+    access: Annotated[Repository, Depends(wiring.access)],
     preferences: Annotated[SettingsSeam, Depends(wiring.settings_hub)],
     viewer: Annotated[Viewer, Depends(require_admin)],
 ) -> LocationCheckView:
@@ -159,7 +205,8 @@ async def location_check(
         raise HTTPException(
             status.HTTP_410_GONE, "That check has expired. Check the new location again."
         )
-    return _check_view(check, await profile_to_blur(viewer, preferences))
+    profile = await profile_to_blur(viewer, preferences)
+    return await _check_view(check, profile, access=access, viewer=viewer)
 
 
 @location_router.delete(

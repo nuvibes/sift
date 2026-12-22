@@ -2,12 +2,20 @@
 	/* One folder answering differently from the rest of the library. */
 	import { onMount } from 'svelte';
 	import { settingChanges, whenChanged } from '$lib/library/changes.svelte';
-	import { FirstFew, Note, Select, SettingLink, ShowMore } from '$lib/components/common';
+	import {
+		FirstFew,
+		HistorySentence,
+		Note,
+		Select,
+		SettingLink,
+		ShowMore
+	} from '$lib/components/common';
+	import { pieceOf, place } from '$lib/components/common/toast-pieces';
 	import LabelledRow from '$lib/components/common/LabelledRow.svelte';
 	import ActionRow from './ActionRow.svelte';
 	import SettingGroup from './SettingGroup.svelte';
 	import { drilldown } from './drilldown.svelte';
-	import { labelFor as sectionLabel } from './sections';
+	import { labelFor as sectionLabel, resolveAddress, settingsPath } from './sections';
 	import { refusalOf } from '$lib/settings-ui/settings';
 	import { fetchFolderAnswers, setFolderAnswers, type FolderAnswers } from '$lib/library/importing';
 	import { toasts } from '$lib/shell/toasts.svelte';
@@ -104,9 +112,24 @@
 		if (folder) edit(folder);
 	}
 
-	/* How many folders answer something for themselves: what the row on Tasks says. */
+	/** What this folder answers for itself, by the settings' names. */
+	function ownOf(folder: FolderAnswers): string {
+		const named = (on: boolean) =>
+			Object.keys(folder.answers)
+				.filter((key) => folder.answers[key] === on)
+				.map(labelFor);
+		return COPY.own(named(true), named(false));
+	}
+
+	/* The folders that answer something for themselves, each the way to where that is set: what the
+	   row on Tasks says. */
+	const FOLDERS_ROW = settingsPath(resolveAddress('library', 'importing.folders'));
 	const answering = $derived(
-		loaded ? folders.filter((folder) => differences(folder) > 0).length : null
+		loaded
+			? folders
+					.filter((folder) => differences(folder) > 0)
+					.map((folder) => place(folder.name, FOLDERS_ROW))
+			: null
 	);
 
 	/* The folder being edited, read out of the list rather than copied into a field of its own,
@@ -132,7 +155,15 @@
 {/snippet}
 
 {#if pointer}
-	<LabelledRow id="tasks.folder-settings" label={COPY.heading} help={COPY.pointer.help(answering)}>
+	{#snippet which()}
+		<HistorySentence pieces={COPY.pointer.answering(answering ?? []).map(pieceOf)} />
+	{/snippet}
+	<LabelledRow
+		id="tasks.folder-settings"
+		label={COPY.heading}
+		help={COPY.pointer.help(answering && answering.length)}
+		foot={answering?.length ? which : undefined}
+	>
 		<SettingLink section="library" setting="importing.folders">
 			{COPY.pointer.link}
 			{sectionLabel('library')}
@@ -150,9 +181,11 @@
 					label={folder.name}
 					action={COPY.edit}
 					actionLabel={COPY.editNamed(folder.name)}
-					note={differences(folder) === 0 ? COPY.follows : COPY.own(differences(folder))}
+					note={differences(folder) === 0 ? COPY.follows : undefined}
 					onclick={() => edit(folder)}
-				/>
+				>
+					{#if differences(folder) > 0}<p>{ownOf(folder)}</p>{/if}
+				</ActionRow>
 			{/each}
 			<ShowMore of={steps} noun={COPY.noun} />
 		{/if}

@@ -22,7 +22,7 @@ function deleted(state: Job['state'], error: string | null, maxAttempts: number)
 		...{ max_attempts: maxAttempts, created_at: 1_700_000_000, updated_at: 1_700_000_000 },
 		...{ error, note: 'Deleted 1 file from disk.', parent_id: null, position: null, progress: 1 },
 		...{ run_after: null, subject: null, subject_id: null, steps: null },
-		...{ waits_for_password: false, reason: error }
+		...{ names: null, waits_for_password: false, reason: error }
 	};
 }
 
@@ -66,4 +66,30 @@ it('says how many files failed on a delete that kept some, with no Try again', (
 it('still offers Try again on a failed run that may be attempted', () => {
 	const row = draw(deleted('failed', '2 files failed.', 3));
 	expect(row.querySelector('[aria-label^="Try again"]')).not.toBeNull();
+});
+
+it('links the file a row names and lists the files it counts', () => {
+	const link = { kind: 'asset', id: 'f1', name: 'orchid.mp4', gone: false, href: null };
+	const words = { href: null, gone: false, rest: [], lead: '' };
+	const row = draw({
+		...deleted('failed', '2 files failed.', 0),
+		name: 'Delete orchid.mp4 from disk',
+		names: {
+			title: [
+				{ ...words, text: 'Delete ', kind: null, id: null },
+				{ ...words, text: 'orchid.mp4', kind: 'asset', id: 'f1' },
+				{ ...words, text: ' from disk', kind: null, id: null }
+			],
+			note: [],
+			reason: [],
+			which: [
+				{ kind: 'failed', words: '2 files', entries: [link, { ...link, id: 'f2', name: 'b.mp4' }] }
+			]
+		}
+	});
+
+	expect(row.querySelector('.what a')?.getAttribute('href')).toBe('/asset/f1');
+	expect(row.querySelector('.which summary')?.textContent).toBe('Show which');
+	const listed = [...row.querySelectorAll('.which a')].map((one) => one.getAttribute('href'));
+	expect(listed).toEqual(['/asset/f1', '/asset/f2']);
 });

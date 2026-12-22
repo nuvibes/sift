@@ -18,6 +18,10 @@ from sift.slices.library_roots.tests.test_api import QUARANTINE, _decided, add_r
 from sift.testing.library import write_rows
 
 BRING_BACK = "/api/library/rejections/bring-back"
+_HIDE_ROOT = (
+    "INSERT INTO root_user_state (root_id, user_id, hidden, hidden_at, updated_at)"
+    " VALUES (?, ?, 1, 0, 0)"
+)
 
 
 @pytest.fixture
@@ -111,6 +115,15 @@ def test_a_page_of_skipped_files_is_brought_back_in_one_request(
     (written,) = _decided(client)
     assert written["title"] == "Brought skipped files back into Sift"
     assert written["detail"].startswith("2 skipped files were brought back.")
+    line = client.get("/api/ledger", params={"decisions": "true"}).json()["items"][0]
+    assert "".join(one["text"] for one in line["pieces"]) == (
+        "You asked Sift to include 2 skipped files in the next scan"
+    )
+    [group] = line["detail"]
+    assert (group["words"], [one["name"] for one in group["entries"]]) == (
+        "2 files",
+        ["a.mp4", "b.mp4"],
+    )
 
 
 def test_every_removed_file_is_brought_back_and_a_refusal_stays(
@@ -129,9 +142,29 @@ def test_every_removed_file_is_brought_back_and_a_refusal_stays(
     assert [one["rel_path"] for one in listed["rejections"]] == ["broken.mp4"]
     assert listed["removed_total"] == 0
     (written,) = _decided(client)
-    assert written["detail"].startswith(
-        "1 skipped file was brought back. The next scan looks at it"
+    assert written["title"] == "Brought a.mp4 back into Sift"
+    assert written["detail"].startswith("a.mp4 in media was removed from Sift")
+
+
+@pytest.mark.parametrize("every", [True, False], ids=["every removed file", "a page"])
+def test_a_receipt_lists_no_file_of_a_library_folder_in_hidden(
+    idle_client: TestClient, library: Path, every: bool
+) -> None:
+    client = idle_client
+    user_id = sign_in(client, "admin")
+    root = str(add_root(client, library)["id"])
+    _skipped(client, root, "a.mp4", "removed_from_sift", 1)
+    write_rows(
+        client.app.state.database.path,  # type: ignore[attr-defined]
+        [(_HIDE_ROOT, (root, user_id))],
     )
+
+    one = {"files": [{"root_id": root, "rel_path": "a.mp4"}]}
+    client.post(BRING_BACK, json={"every_removed": True} if every else one)
+
+    (written,) = _decided(client)
+    assert written["title"] == "Brought skipped files back into Sift"
+    assert "a.mp4" not in client.get("/api/ledger", params={"decisions": "true"}).text
 
 
 def test_nothing_to_bring_back_writes_nothing(idle_client: TestClient, library: Path) -> None:

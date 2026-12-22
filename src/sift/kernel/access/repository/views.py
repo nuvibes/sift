@@ -93,6 +93,8 @@ class Actionable:
     allowed: tuple[str, ...]
     concealed: tuple[str, ...]
     refused: tuple[str, ...]
+    #: Of `allowed`, the files in this viewer's own Hidden, so no lasting line names them.
+    hidden: tuple[str, ...] = ()
 
     @property
     def skipped(self) -> int:

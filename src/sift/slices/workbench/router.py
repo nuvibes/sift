@@ -857,6 +857,10 @@ async def _decisions_worded(
             update={
                 "pieces": pieces_of(say.said(line.pieces, times)),
                 "more": line.more if press.folded == 1 else "",
+                "detail": [
+                    *view.detail,
+                    *(_detail(say.Said((), folded=line.listed)) if press.folded == 1 else ()),
+                ],
             }
         )
     return [worded.get(one.id, one) for one in items]

@@ -134,6 +134,8 @@ class Line:
     #: each thing it names placed where it sits, so the client draws it and searches for nothing.
     #: `said` and `links` are the same line as words and a list, for a reader of the old shape.
     pieces: tuple[say.Piece, ...] = ()
+    #: What the line counts, for things with no page (`Worded.listed`).
+    listed: tuple[str, tuple[str, ...]] | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -382,7 +384,7 @@ def _line(said: Worded, recorded: Recorded, viewer: Viewer, now: _Now) -> Line:
     text, links, pieces = _draw(said.said, recorded, viewer, now)
     # The line under is drawn plain: only the title line links.
     more = _draw(said.more, recorded, viewer, now)[0] if said.more else ""
-    return Line(said=text, links=links, more=more, pieces=pieces)
+    return Line(said=text, links=links, more=more, pieces=pieces, listed=said.listed)
 
 
 def _draw(

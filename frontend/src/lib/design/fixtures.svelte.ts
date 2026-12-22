@@ -149,7 +149,8 @@ export function lookupInMemory(): LookupWire {
 			job_id: null,
 			queued: 0,
 			left_out: 0,
-			said: 'Nothing was sent. This is the gallery.'
+			said: 'Nothing was sent. This is the gallery.',
+			pieces: []
 		})
 	};
 }

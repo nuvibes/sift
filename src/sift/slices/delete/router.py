@@ -72,6 +72,8 @@ async def delete_asset(
 ) -> None:
     """Forget a file, or, on a folder Sift may write to, delete it from disk. Admin-only."""
     started_at = queue.now()
+    # Asked before it goes: nothing says afterwards whether it was in Hidden.
+    named = (asset_id,) if await deleter.named_on_a_row(asset_id, actor=viewer) else ()
     try:
         await deleter.remove(asset_id, mode=mode, actor=viewer, location_id=location_id)
     except DeleteRefused as refused:
@@ -79,7 +81,7 @@ async def delete_asset(
         # a refused person is nothing on Activity.
         if viewer.is_admin and not isinstance(refused, (NotFound, NotAllowed)):
             moved = int(isinstance(refused, Moved))
-            kept = Removal(0, 1, str(refused), str(refused), False, moved=moved)
+            kept = Removal(0, 1, str(refused), str(refused), False, moved=moved, stayed=named)
             await record(queue, kept, mode=mode, actor=viewer, total=1, started_at=started_at)
         raise _refusal(refused) from refused
     except OSError as error:
@@ -87,10 +89,10 @@ async def delete_asset(
         # failed, and the person is told in words rather than answered with a fault.
         held = held_open(error)
         said = IN_USE if held else NOT_DELETED
-        kept = Removal(0, 1, said, said, False, in_use=int(held))
+        kept = Removal(0, 1, said, said, False, in_use=int(held), stayed=named)
         await record(queue, kept, mode=mode, actor=viewer, total=1, started_at=started_at)
         raise HTTPException(status.HTTP_409_CONFLICT, said) from error
-    gone = Removal(1, 0, None, None, False)
+    gone = Removal(1, 0, None, None, False, went=named)
     await record(queue, gone, mode=mode, actor=viewer, total=1, started_at=started_at)
 
 

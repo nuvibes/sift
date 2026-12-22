@@ -8,6 +8,7 @@ import asyncio
 from pathlib import PurePosixPath
 
 from sift.kernel.access import Viewer
+from sift.kernel.access.sentences_things import heading
 from sift.kernel.config import Settings
 from sift.kernel.seams import SettingsSeam
 from sift.kernel.workbench import DOER, Band, Preview, Recorded, Summary, Worded
@@ -114,8 +115,19 @@ class SkippedQueue:
         return False
 
     def worded(self, recorded: Recorded) -> Worded | None:
-        """This decision's line, naming the file in plain words since it has no page."""
+        """This decision's line, naming the file in plain words since it has no page, or counting
+        several with their paths listed under it."""
         held = recorded.held()
+        paths = held.get("files")
+        if isinstance(paths, list) and paths:
+            total = int(str(held.get("brought_back") or len(paths)))
+            # A file in Hidden was left out of the list, so out of the list's own count too.
+            listed = total - int(str(held.get("unlisted") or 0))
+            words = heading("asset", len(paths), listed, newest=False)
+            return Worded(
+                said=(DOER, f" asked Sift to include {total:,} skipped files in the next scan"),
+                listed=(words, tuple(str(one) for one in paths)),
+            )
         path = held.get("rel_path")
         if not isinstance(path, str) or not path.strip():
             return None

@@ -114,7 +114,13 @@ async def test_the_count_names_each_library_folder(
 
     # The file recorded in both folders is one entry, and stands in each folder's figure.
     assert found.count == 2
-    assert found.places == (LeftoverPlace("Pictures", 2), LeftoverPlace("Videos", 1))
+    tops = [await library_store.folder_at(one.root.id, "") for one in (second, managed)]
+    pictures, videos = [one.id if one else None for one in tops]
+    assert None not in (pictures, videos)
+    assert found.places == (
+        LeftoverPlace("Pictures", 2, pictures),
+        LeftoverPlace("Videos", 1, videos),
+    )
     assert await content_store.existing_ids([one.asset.id, two.asset.id]) == {
         one.asset.id,
         two.asset.id,

@@ -23,6 +23,7 @@ from typing import Any, Final
 
 from sift.kernel.access import Repository, Viewer
 from sift.kernel.access.constraints import FILES_LEAVING_TASK
+from sift.kernel.access.job_lines import MOST_KEPT, Kept, Run, kept, plain
 from sift.kernel.jobs import (
     STOP_TO_HAND_BACK,
     JobContext,
@@ -57,7 +58,7 @@ async def start(queue: JobQueue, asset_ids: Sequence[str], *, mode: Mode, actor:
             "mode": mode,
             "asset_ids": wanted,
             "total": len(wanted),
-            "title": title_of(len(wanted), mode),
+            "title": plain(title_of(len(wanted), mode)),
         },
         requested_by=actor.id,
     )
@@ -67,15 +68,42 @@ async def record(
     queue: JobQueue, removal: Removal, *, mode: Mode, actor: Viewer, total: int, started_at: int
 ) -> str:
     """Write down a delete carried out while the request waited, as its row on Activity: titled,
-    noted and ended as the task's would be. Counts only, never a name."""
+    noted and ended as the task's would be. Its files are kept by id, never by name."""
+    title = title_of(total, mode, (*removal.went, *removal.stayed))
+    note, error = note_of(removal, mode), failed_of(removal)
     return await queue.record_settled(
         DELETE_FILES,
-        {"mode": mode, "total": total, "title": title_of(total, mode)},
+        {
+            "mode": mode,
+            "total": total,
+            "title": plain(title),
+            **_named(removal, title=title, note=note, error=error),
+        },
         units=total,
         started_at=started_at,
         requested_by=actor.id,
-        note=note_of(removal, mode),
-        error=failed_of(removal),
+        note=plain(note),
+        error=None if error is None else plain(error),
+    )
+
+
+def _named(
+    removal: Removal,
+    *,
+    title: Sequence[Run] = (),
+    note: Sequence[Run],
+    error: Sequence[Run] | None,
+) -> dict[str, Any]:
+    """What a delete's row names: its lines, and which files stayed where several did."""
+    stayed = removal.stayed if removal.skipped > 1 else ()
+    # A file nobody may be shown is not counted in the list either.
+    unlisted = removal.skipped - len(removal.stayed) if len(removal.stayed) < MOST_KEPT else 0
+    return kept(
+        title=title,
+        note=note,
+        error=error or (),
+        which=("asset", stayed),
+        total=removal.skipped - unlisted,
     )
 
 
@@ -83,13 +111,15 @@ def _files(count: int) -> str:
     return f"{count:,} {'file' if count == 1 else 'files'}"
 
 
-def title_of(count: int, mode: Mode) -> str:
+def _files_or_name(count: int, ids: Sequence[str]) -> Run:
+    """How many files, or the one there is by its name, where a row may name it."""
+    return Kept("asset", ids[0], _files(1)) if count == 1 and ids else _files(count)
+
+
+def title_of(count: int, mode: Mode, ids: Sequence[str] = ()) -> list[Run]:
     """A delete's row, in the words its confirm asked them in."""
-    return (
-        f"Delete {_files(count)} from disk"
-        if mode == "disk"
-        else f"Remove {_files(count)} from Sift"
-    )
+    files = _files_or_name(count, ids)
+    return ["Delete ", files, " from disk"] if mode == "disk" else ["Remove ", files, " from Sift"]
 
 
 def _ids(value: object) -> list[str]:
@@ -117,50 +147,55 @@ def _write_journal(path: Path, location_ids: list[str]) -> None:
         os.fsync(out.fileno())
 
 
-def note_of(removal: Removal, mode: Mode, *, left: int = 0) -> str:
+def note_of(removal: Removal, mode: Mode, *, left: int = 0) -> list[Run]:
     """What a delete did, in a sentence or a few: what went, and why anything stayed."""
-    one = removal.removed == 1
+    went = _files_or_name(removal.removed, removal.went)
+    said: list[Run]
     if removal.removed == 0:
         said = ["Nothing was deleted." if mode == "disk" else "Nothing was removed from Sift."]
     elif mode == "disk":
-        said = [f"Deleted {_files(removal.removed)} from disk."]
+        said = ["Deleted ", went, " from disk."]
     else:
-        stays = "It stays" if one else "They stay"
-        said = [f"Removed {_files(removal.removed)} from Sift. {stays} on disk."]
+        stays = "It stays" if removal.removed == 1 else "They stay"
+        said = ["Removed ", went, f" from Sift. {stays} on disk."]
     said += _why_kept(removal, counted=True)
     if left:
-        said.append(f"Stopped with {_files(left)} still to do.")
-    return " ".join(said)
+        said.append(f" Stopped with {_files(left)} still to do.")
+    return said
 
 
-def failed_of(removal: Removal) -> str | None:
+def failed_of(removal: Removal) -> list[Run] | None:
     """Why a delete ended Failed: how many files stayed and why, or None when every file went."""
     if removal.skipped == 0:
         return None
-    return " ".join([f"{_files(removal.skipped)} failed.", *_why_kept(removal, counted=False)])
+    stayed = _files_or_name(removal.skipped, removal.stayed)
+    return [stayed, " failed.", *_why_kept(removal, counted=False)]
 
 
-def _why_kept(removal: Removal, *, counted: bool) -> list[str]:
+def _why_kept(removal: Removal, *, counted: bool) -> list[Run]:
     """Why files stayed: moved, held open, or refused; `counted` says the refused ones' count."""
-    said: list[str] = []
+    said: list[Run] = []
     other = removal.skipped - removal.moved - removal.in_use
     if removal.moved:
         said.append(
-            f"{removal.moved:,} {'has' if removal.moved == 1 else 'have'} moved or "
+            f" {removal.moved:,} {'has' if removal.moved == 1 else 'have'} moved or "
             f"{'is' if removal.moved == 1 else 'are'} gone. If a file was moved, the next scan "
             f"finds {'it' if removal.moved == 1 else 'them'}."
         )
     if removal.in_use:
         said.append(
-            f"{removal.in_use:,} {'is' if removal.in_use == 1 else 'are'} open in another "
+            f" {removal.in_use:,} {'is' if removal.in_use == 1 else 'are'} open in another "
             "program and stayed."
         )
     if other > 0:
         why = removal.reason if other == 1 else removal.reason_many or removal.reason
         why = why if why and not removal.moved and not removal.in_use else None
         another = " for another reason" if removal.moved or removal.in_use else ""
-        kept = f"{_files(other)} failed{another}."
-        said += [one for one in (kept if counted else None, why) if one]
+        if counted:
+            only = removal.stayed if removal.skipped == 1 else ()
+            said += [" ", _files_or_name(other, only), f" failed{another}."]
+        if why:
+            said.append(f" {why}")
     return said
 
 
@@ -191,6 +226,8 @@ async def delete_files(context: JobContext, *, deleter: Deleter, access: Reposit
         locked=carried.get("vault_locked") is True,
         in_use=_count(carried.get("in_use")),
         moved=_count(carried.get("moved")),
+        went=_ids(carried.get("went")),
+        stayed=_ids(carried.get("stayed")),
     )
     # Checked again now, as when it was pressed: a file hidden since is counted out, and one no
     # longer there at all was finished by an earlier stretch.
@@ -222,16 +259,19 @@ async def delete_files(context: JobContext, *, deleter: Deleter, access: Reposit
                 "skipped": removal.skipped,
                 "in_use": removal.in_use,
                 "moved": removal.moved,
+                "went": list(removal.went),
+                "stayed": list(removal.stayed),
                 "reason": removal.reason,
                 "reason_many": removal.reason_many,
                 "vault_locked": removal.vault_locked,
             }
         )
-    await context.set_note(note_of(removal, mode, left=len(left)))
+    note, failed = note_of(removal, mode, left=len(left)), None if left else failed_of(removal)
+    await context.keep(_named(removal, note=note, error=failed))
+    await context.set_note(plain(note))
     log.info("delete.task_ended", mode=mode, removed=removal.removed, left=len(left))
-    failed = None if left else failed_of(removal)
     if failed is not None:
-        raise JobFailedPermanently(failed)
+        raise JobFailedPermanently(plain(failed))
 
 
 def register(*, deleter: Deleter, access: Repository) -> None:

@@ -149,6 +149,10 @@ DELETE FROM scan_rejections
 _REASON_AT = "SELECT reason FROM scan_rejections WHERE root_id = ? AND rel_path = ?"
 
 # Every file removed from Sift, in every folder, brought back in one write.
+_FIRST_REMOVED = (
+    "SELECT root_id, rel_path FROM scan_rejections WHERE reason = ? ORDER BY root_id, rel_path"
+    " LIMIT ?"
+)
 _FORGET_EVERY_REMOVED = "DELETE FROM scan_rejections WHERE reason = ?"
 
 #: How many files Skipped lists, read from their own index.
@@ -542,11 +546,15 @@ class LibraryService:
                 await connection.execute(_FORGET_WITH_COPIES, {"root": root_id, "path": rel_path})
         return reasons
 
-    async def bring_back_every_removed(self) -> int:
-        """Every file removed from Sift, in every folder, back in front of the next scan."""
+    async def bring_back_every_removed(self, *, name: int) -> tuple[int, list[tuple[str, str]]]:
+        """Every file removed from Sift, in every folder, back in front of the next scan: how many,
+        and the first `name` of them by folder and path."""
         async with telling(self._db, EVERY_ADMIN, About.LIBRARY) as connection:
+            rows = await connection.execute_fetchall(_FIRST_REMOVED, (REMOVED_FROM_SIFT, name))
             cursor = await connection.execute(_FORGET_EVERY_REMOVED, (REMOVED_FROM_SIFT,))
-            return int(cursor.rowcount)
+            return int(cursor.rowcount), [
+                (str(row["root_id"]), str(row["rel_path"])) for row in rows
+            ]
 
     async def removed_inside(self, *, root_id: str, archive_rel_path: str) -> dict[str, int]:
         """The pictures of one archive somebody removed from Sift: each path, with its size."""

@@ -19,16 +19,19 @@ it('names only the kinds that have favorites, and says so when none do', () => {
 	expect(COPY.switcher.stash.favorites(0, 0, 0)).toBe('No favorites to import');
 });
 
-it('says one gallery, one marker and one matching folder in the singular', () => {
+it('says one gallery, one marker in the singular, and one matching folder by its name', () => {
 	const stash = COPY.switcher.stash;
 	expect(stash.galleries(1)).toBe('1 gallery, which becomes a Photo Set');
 	expect(stash.galleries(2)).toBe('2 galleries, which become Photo Sets');
 	expect(stash.markers(1)).toBe('1 marker, which becomes a Loop on its video');
 	expect(stash.markers(1200)).toBe('1,200 markers, which become Loops on their videos');
-	expect(stash.matched(1)).toMatch(
-		/^1 of Stash's folders matches a folder in this library by name\./
+	expect(stash.matched([['/data/trips', 'D:\\Trips']])).toMatch(
+		/^Stash's folder \/data\/trips is matched to D:\\Trips in this library by name\./
 	);
-	expect(stash.matched(3)).toMatch(/^3 of Stash's folders match folders in this library by name\./);
+	const three = ['a', 'b', 'c'].map((one) => [one, one] as const);
+	expect(stash.matched(three)).toMatch(
+		/^3 of Stash's folders match folders in this library by name\./
+	);
 });
 
 /* The paragraph over the pane says what a person needs before pressing, and leaves to each row

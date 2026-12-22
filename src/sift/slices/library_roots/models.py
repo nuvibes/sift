@@ -8,7 +8,7 @@ from typing import Literal
 from pydantic import Field
 
 from sift.kernel.content import RootKind
-from sift.kernel.wire import Wire
+from sift.kernel.wire import HistoryDetail, HistoryPiece, Wire
 
 
 class RootView(Wire):
@@ -303,6 +303,13 @@ class FolderCheckView(Wire):
     #: None until the folder is checked: go, go knowingly, or not this place.
     verdict: Literal["go", "some_missing", "refused"] | None
     said: str
+    #: `said` as pieces, naming the file where there is one.
+    said_pieces: list[HistoryPiece] = Field(default_factory=list)
+    which: list[HistoryDetail] = Field(
+        default=[],
+        description="The missing files and those with another size, at most 100 of each, where "
+        "`said` counts several.",
+    )
 
 
 class LocationCheckView(Wire):

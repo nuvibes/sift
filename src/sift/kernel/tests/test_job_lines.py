@@ -1,0 +1,94 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""A task's line keeps ids and says names only to a reader who may be shown them."""
+
+from __future__ import annotations
+
+from dataclasses import replace
+
+import sift.slices.workbench.schema  # noqa: F401 (registers the tables a delete is recorded in)
+from sift.kernel.access import Repository, Role, Viewer
+from sift.kernel.access.job_lines import MOST_KEPT, Kept, RowLines, Run, kept, lines_for, plain
+from sift.kernel.access.sentences_pieces import text_of
+from sift.kernel.access.viewer import Concealment
+from sift.kernel.db import Database
+from sift.testing.fixtures import Actors, World
+
+GONE = "01HX0000000000000000000999"
+
+
+async def _read(
+    database: Database, access: Repository, viewer: Viewer, payload: object
+) -> RowLines:
+    assert isinstance(payload, dict)
+    return (await lines_for(database, access, viewer, {"row": payload}))["row"]
+
+
+async def test_a_file_and_a_folder_are_named_to_who_may_see_them_and_counted_to_the_rest(
+    access: Repository, actors: Actors, world: World, temp_db: Database
+) -> None:
+    line: list[Run] = [
+        "Deleted ",
+        Kept("asset", world.solo, "1 file"),
+        " in ",
+        Kept("folder", world.top, "it"),
+    ]
+    payload = kept(title=line, which=("asset", [world.solo, world.twin, GONE]), total=5)
+    assert "solo" not in str(payload), "a payload travels in backups, so it keeps no name"
+    assert plain(line) == "Deleted 1 file in it"
+
+    admin = await _read(temp_db, access, actors.admin, payload)
+    linked = [(one.kind, one.id) for one in admin.title if one.id]
+    assert linked == [("asset", world.solo), ("folder", world.top)]
+    assert "1 file" not in text_of(admin.title)
+    (group,) = admin.which
+    assert [one.id for one in group.things] == [world.solo, world.twin]
+    # The one that is gone, and named nowhere, leaves the count as well.
+    assert "4" in group.words
+
+    await access.set_asset_vault(actors.admin, world.solo, vault=True)
+    # Shown as a locked tile or not at all, a file in Hidden is counted and never named.
+    for reader in (actors.admin, replace(actors.admin, concealment=Concealment.PLACEHOLDER)):
+        hidden = await _read(temp_db, access, reader, payload)
+        assert text_of(hidden.title).startswith("Deleted 1 file in ")
+        assert [one.id for one in hidden.which[0].things] == [world.twin]
+
+
+async def test_a_reader_who_may_see_none_of_it_gets_the_counts_and_no_list(
+    access: Repository, world: World, temp_db: Database
+) -> None:
+    nobody = Viewer(id="01HX0000000000000000000998", role=Role.GUEST)
+    payload = kept(
+        note=[Kept("asset", world.solo, "1 file"), " went."], which=("asset", [world.twin])
+    )
+    row = await _read(temp_db, access, nobody, payload)
+    assert text_of(row.note) == "1 file went."
+    assert row.which == ()
+
+
+async def test_a_file_deleted_since_goes_by_the_name_its_history_line_kept_to_an_admin_alone(
+    access: Repository, actors: Actors, temp_db: Database
+) -> None:
+    await temp_db.execute(
+        "INSERT INTO workbench_decisions (id, queue, title, detail, payload, decided_at, verb)"
+        " VALUES ('d1', 'filing', 't', '', '{}', 1, 'deleted')"
+    )
+    await temp_db.execute(
+        "INSERT INTO workbench_decision_subjects (decision_id, kind, subject_id, name)"
+        " VALUES ('d1', 'asset', ?, 'clip.mp4')",
+        (GONE,),
+    )
+    payload = kept(title=["Delete ", Kept("asset", GONE, "1 file")])
+    admin = await _read(temp_db, access, actors.admin, payload)
+    assert text_of(admin.title) == "Delete clip.mp4"
+    assert all(one.id is None for one in admin.title), "a deleted file has nowhere to go"
+    guest = await _read(temp_db, access, actors.guest, payload)
+    assert text_of(guest.title) == "Delete 1 file"
+
+
+async def test_a_line_that_names_nothing_keeps_nothing_and_a_long_list_is_cut(
+    access: Repository, actors: Actors, temp_db: Database
+) -> None:
+    assert kept(title=["Deleted 3 files"]) == {}
+    listed = kept(which=("asset", [f"{n}" for n in range(MOST_KEPT + 5)]))["said"]["which"]
+    assert (len(listed["ids"]), listed["total"]) == (MOST_KEPT, MOST_KEPT + 5)
+    assert await lines_for(temp_db, access, actors.admin, {"a": None, "b": {"mode": "x"}}) == {}

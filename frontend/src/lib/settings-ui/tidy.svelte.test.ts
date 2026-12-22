@@ -35,6 +35,7 @@ function leftovers(
 		stale: false,
 		places: [],
 		running: false,
+		listed: false,
 		job: null
 	};
 }
@@ -42,6 +43,39 @@ function leftovers(
 beforeEach(() => {
 	get.mockReset();
 	post.mockReset();
+});
+
+describe('the files a row counts', () => {
+	const file = (id: string) => ({ kind: 'asset', id, name: `${id}.mp4` });
+	const row = (over: object = {}) => ({ ...leftovers(4, 'gone-files'), listed: true, ...over });
+
+	it('reads a page at a time from where the last one ended, and counts what it may not name', async () => {
+		get
+			.mockResolvedValueOnce({ files: [file('a'), file('b')], next: 'b', unlisted: 1 })
+			.mockResolvedValueOnce({ files: [file('d')], next: null, unlisted: 0 });
+		const view = new Tidy();
+		await view.list(row());
+		expect(get).toHaveBeenLastCalledWith('/tidy/gone-files/files', { query: {} });
+		expect(view.listing?.first).toHaveLength(2);
+
+		expect(await view.moreFiles()).toEqual([file('d')]);
+		expect(get).toHaveBeenLastCalledWith('/tidy/gone-files/files', { query: { after: 'b' } });
+		expect(view.listing).toMatchObject({ read: 3, unlisted: 1, next: null });
+		// Every page is read: nothing more is asked.
+		expect(await view.moreFiles()).toEqual([]);
+		expect(get).toHaveBeenCalledTimes(2);
+	});
+
+	it('asks for nothing where the files cannot be named, and says when a read failed', async () => {
+		const view = new Tidy();
+		await view.list(row({ listed: false }));
+		expect(get).not.toHaveBeenCalled();
+		expect(view.listing).toBeNull();
+
+		get.mockRejectedValueOnce(new Error('gone'));
+		await view.list(row());
+		expect(view.listing).toMatchObject({ failed: true, first: [] });
+	});
 });
 
 describe('what has built up', () => {

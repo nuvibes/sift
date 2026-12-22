@@ -16,8 +16,11 @@ export const COPY = {
 		off: "Turned off. Sift doesn't look up your files on any stash-box.",
 		allOff: 'On, but every stash-box is turned off.',
 		noKey: 'On, but no stash-box has a key Sift can use.',
-		ready: (count: number) =>
-			`On. ${count.toLocaleString()} ${count === 1 ? 'stash-box is' : 'stash-boxes are'} turned on.`
+		/** One by its name; more are counted, over the list that shows each. */
+		ready: (names: readonly string[]) =>
+			names.length === 1
+				? `On. ${names[0]} is turned on.`
+				: `On. ${names.length.toLocaleString()} stash-boxes are turned on.`
 	},
 	more: {
 		label: 'More settings',

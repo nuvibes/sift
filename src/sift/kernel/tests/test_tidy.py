@@ -30,7 +30,6 @@ from sift.kernel.tidy import (
     STRANDED_KEEP_DAYS,
     GoneFiles,
     LeftoverDerivatives,
-    LeftoverPlace,
     Leftovers,
     RepackagedCopies,
     Resources,
@@ -673,7 +672,11 @@ async def test_files_gone_from_disk_are_counted_and_left_to_their_task(
         "UPDATE asset_locations SET status = 'missing' WHERE asset_id = ?", (one,)
     )
     found = await GoneFiles(resources).survey()
-    assert (found.count, found.places) == (1, (LeftoverPlace("Pictures", 1),))
+    assert [(place.name, place.count) for place in found.places] == [("Pictures", 1)]
+    assert found.count == 1 and found.places[0].folder_id is not None
+    assert await GoneFiles(resources).files("", 10) == [one]
+    assert await GoneFiles(resources).files(one, 10) == []
+    assert (await tidy.names_of(resources, [one])).keys() == {one}
     assert job_of(GoneFiles.name) == CLEAR_GONE
     assert await GoneFiles(resources).run() == 0
     assert (await GoneFiles(resources).survey()).count == 1

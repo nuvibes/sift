@@ -8,7 +8,8 @@ import { words as wordsOn } from '$lib/design/testing.svelte';
 const ran = vi.hoisted(() => ({
 	optimized: null as { freed: number; now: number } | null,
 	extra: [] as object[],
-	runs: {} as Record<string, object>
+	runs: {} as Record<string, object>,
+	listing: null as object | null
 }));
 
 vi.mock('./tidy.svelte', () => ({
@@ -61,6 +62,9 @@ vi.mock('./tidy.svelte', () => ({
 		follow = async () => {};
 		load = async () => {};
 		survey = async () => {};
+		listing = ran.listing;
+		list = async () => {};
+		moreFiles = async () => [];
 	}
 }));
 
@@ -107,6 +111,7 @@ afterEach(() => {
 	ran.optimized = null;
 	ran.extra = [];
 	ran.runs = {};
+	ran.listing = null;
 	document.body.innerHTML = '';
 });
 
@@ -255,7 +260,7 @@ describe('a row whose entries were in library folders', () => {
 		nouns: 'entries',
 		count: 69_770,
 		places: [
-			{ name: 'Pictures', count: 69_768 },
+			{ name: 'Pictures', count: 69_768, folder_id: 'pics' },
 			{ name: 'Videos', count: 2 }
 		],
 		running: false
@@ -266,7 +271,7 @@ describe('a row whose entries were in library folders', () => {
 		);
 
 	it('says how many were in each, on the row and before the delete', async () => {
-		// The confirm says what is deleted and what goes with it; where, and what these are, folded.
+		// The confirm says what is deleted and what goes with it; where, and what these are, under it.
 		ran.extra = [gone];
 		await groups();
 		// Which folders the count is in is folded under the row; the count stays beside Delete.
@@ -283,8 +288,54 @@ describe('a row whose entries were in library folders', () => {
 		);
 		const folded = document.querySelector('[role="alertdialog"] details');
 		expect(folded?.hasAttribute('open')).toBe(false);
-		expect(folded?.textContent).toContain(
-			'69,768 in Pictures, 2 in Videos. Gone. A scan looks for each file first.'
+		expect(folded?.textContent).toContain('Gone. A scan looks for each file first.');
+		const dialog = document.querySelector('[role="alertdialog"]')!;
+		expect(wordsOn(dialog)).toContain('69,768 in Pictures, 2 in Videos');
+		expect(dialog.querySelector('a')?.getAttribute('href')).toContain('pics');
+	});
+
+	it('lists the files under the count before the delete, and says how many are in Hidden', async () => {
+		ran.extra = [{ ...gone, count: 3, listed: true }];
+		ran.listing = {
+			name: 'gone-files',
+			first: [
+				{ kind: 'asset', id: 'a1', name: 'one.mp4' },
+				{ kind: 'asset', id: 'a2', name: 'two.mp4' }
+			],
+			read: 2,
+			unlisted: 1,
+			next: null,
+			failed: false
+		};
+		await groups();
+		row()?.querySelector<HTMLButtonElement>('button')?.click();
+		await vi.waitFor(() =>
+			expect(document.querySelector('[role="alertdialog"] details.each')).not.toBeNull()
+		);
+		const dialog = document.querySelector('[role="alertdialog"]')!;
+		expect([...dialog.querySelectorAll('details.each a')].map((one) => wordsOn(one))).toEqual([
+			'one.mp4',
+			'two.mp4'
+		]);
+		expect(wordsOn(dialog)).toContain('1 more is in Hidden and not named here.');
+	});
+
+	it('asks about one file by its name', async () => {
+		ran.extra = [{ ...gone, count: 1, listed: true, places: [] }];
+		ran.listing = {
+			name: 'gone-files',
+			first: [{ kind: 'asset', id: 'a1', name: 'one.mp4' }],
+			read: 1,
+			unlisted: 0,
+			next: null,
+			failed: false
+		};
+		await groups();
+		row()?.querySelector<HTMLButtonElement>('button')?.click();
+		await vi.waitFor(() =>
+			expect(document.querySelector('[role="alertdialog"] .consequence')?.textContent).toBe(
+				'The entry for one.mp4 is deleted permanently. Their tags go with them.'
+			)
 		);
 	});
 

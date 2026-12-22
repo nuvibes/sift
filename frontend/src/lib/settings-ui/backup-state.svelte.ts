@@ -303,7 +303,10 @@ export class Backup {
 			});
 			Object.assign(this, figures);
 			this.dropPending();
-			this.done = COPY.kept.deleted(listed.going.length, listed.going_bytes);
+			this.done = COPY.kept.deleted(
+				listed.going.map((one) => onRecord(one.taken_at, { inline: true })),
+				listed.going_bytes
+			);
 		} catch (error) {
 			this.problem = refusal(error);
 			// The folder moved on: list again what the figures would delete now.

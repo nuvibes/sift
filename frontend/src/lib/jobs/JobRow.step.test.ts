@@ -21,7 +21,7 @@ function scan(state: Job['state'], note: string | null = null): Job {
 		...{ id: 's1', state, name: 'Scanning folder', type: 'scan', attempts: 1, max_attempts: 3 },
 		...{ created_at: 1_700_000_000, updated_at: 1_700_000_000, error: null, note },
 		...{ parent_id: 'top', position: null, progress: 1, run_after: null, subject: 'Holiday' },
-		...{ subject_id: null, steps: null, waits_for_password: false, reason: null }
+		...{ subject_id: null, steps: null, names: null, waits_for_password: false, reason: null }
 	};
 }
 

@@ -33,6 +33,7 @@ from sift.slices.tidy.jobs import TIDY_SURVEY
 from sift.testing.auth import establish_session
 from sift.testing.eventually import EVENTUALLY_SECONDS
 from sift.testing.jobs import pressed_by
+from sift.testing.library import hide_for, seed_asset, seed_root
 
 pytestmark = pytest.mark.integration
 
@@ -118,6 +119,77 @@ def surveyed_at(payload: dict[str, object], name: str) -> int | None:
 
 def cache_dir(client: TestClient) -> Path:
     return Path(get_settings().cache_dir)
+
+
+GONE = "/api/tidy/gone-files/files"
+A_ROOT, A_FOLDER = "01HX0000000000000000000001", "01HX0000000000000000000002"
+
+
+def _seed_gone(client: TestClient, count: int) -> list[str]:
+    """Files whose one copy a scan found gone, in a library folder that is still there."""
+    ids = [f"01HX0000000000000000001{nth}00" for nth in range(count)]
+    root = Path(get_settings().data_dir).parent / "media"
+    root.mkdir(exist_ok=True)
+    seed_root(db_path(client), A_ROOT, folder_id=A_FOLDER, path=root)
+    for nth, asset_id in enumerate(ids):
+        seed_asset(
+            db_path(client),
+            asset_id,
+            root_id=A_ROOT,
+            folder_id=A_FOLDER,
+            root_path=root,
+            cache_dir=cache_dir(client),
+            filename=f"f{nth}.mp4",
+        )
+    write(db_path(client), [("UPDATE asset_locations SET status = 'missing'", ())])
+    return ids
+
+
+def test_the_files_gone_from_disk_are_read_by_name_a_page_at_a_time(client: TestClient) -> None:
+    sign_in(client, "admin")
+    ids = _seed_gone(client, 3)
+    rows = {one["name"]: one["listed"] for one in client.get("/api/tidy").json()["leftovers"]}
+    assert [name for name, listed in rows.items() if listed] == ["gone-files"]
+    (gone,) = [
+        one for one in client.get("/api/tidy").json()["leftovers"] if one["name"] == "gone-files"
+    ]
+    assert gone["places"] == [{"name": "Videos", "count": 3, "folder_id": A_FOLDER}]
+
+    first = client.get(GONE, params={"limit": 2}).json()
+    rest = client.get(GONE, params={"limit": 2, "after": first["next"]}).json()
+
+    assert [(one["id"], one["name"]) for one in first["files"]] == [
+        (ids[0], "f0.mp4"),
+        (ids[1], "f1.mp4"),
+    ]
+    assert [one["name"] for one in rest["files"]] == ["f2.mp4"]
+    assert (rest["next"], rest["unlisted"]) == (None, 0)
+
+
+def test_a_gone_file_in_hidden_is_counted_out_of_the_list_and_never_named(
+    client: TestClient,
+) -> None:
+    user_id = sign_in(client, "admin")
+    ids = _seed_gone(client, 3)
+    hide_for(db_path(client), "asset", ids[0], user_id)
+
+    page = client.get(GONE).json()
+
+    assert [one["name"] for one in page["files"]] == ["f1.mp4", "f2.mp4"]
+    assert page["unlisted"] == 1
+    assert ids[0] not in str(page)
+
+
+def test_only_a_row_whose_files_can_be_named_is_listed_and_only_to_an_admin(
+    client: TestClient,
+) -> None:
+    """A file missing from every folder is not: with no folder left, whether it was in Hidden is
+    no longer known."""
+    sign_in(client, "admin")
+    for name in ("stranded-assets", "settled-failures", "no-such-tidying"):
+        assert client.get(f"/api/tidy/{name}/files").status_code == 404
+    sign_in(client, "guest")
+    assert client.get(GONE).status_code == 403
 
 
 # --- the refusals -----------------------------------------------------------------------------
@@ -538,7 +610,9 @@ def test_files_no_longer_on_disk_are_cleared_by_a_task(client: TestClient, tmp_p
     looked = client.get("/api/tidy").json()
     row = next(one for one in looked["leftovers"] if one["name"] == "gone-files")
     assert row["count"] == 1
-    assert row["places"] == [{"name": "Pictures", "count": 1}]
+    assert row["places"] == [
+        {"name": "Pictures", "count": 1, "folder_id": row["places"][0]["folder_id"]}
+    ]
     assert row["running"] is False
 
     answer = client.post("/api/tidy/gone-files").json()

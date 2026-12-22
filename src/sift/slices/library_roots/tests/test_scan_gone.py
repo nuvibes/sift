@@ -12,6 +12,9 @@ from pathlib import Path
 
 import pytest
 
+from sift.kernel.access import Repository, Role
+from sift.kernel.access.job_lines import lines_for, plain
+from sift.kernel.access.sentences_pieces import text_of
 from sift.kernel.archives import inspect as inspect_archive
 from sift.kernel.config import Settings
 from sift.kernel.content import LibraryStore, Root, still_there
@@ -21,6 +24,7 @@ from sift.kernel.jobs import JobContext, JobQueue, SystemCapabilities
 from sift.slices.library_roots import jobs, taking_in, walking
 from sift.slices.library_roots.service import LibraryService
 from sift.slices.library_roots.tests.conftest import WINDOWS_ONLY, RecordingReindexer
+from sift.testing.fixtures import create_user
 from sift.testing.library import a_png
 
 pytestmark = pytest.mark.usefixtures("handlers")
@@ -172,6 +176,8 @@ async def test_a_folder_gone_between_the_gate_and_the_read_is_one_finding(
     reindexer: RecordingReindexer,
     temp_db: Database,
     job_queue: JobQueue,
+    access: Repository,
+    library_store: LibraryStore,
 ) -> None:
     _pictures(root_path / "shoot", FILES)
     seen = _gate_that_moves(
@@ -180,7 +186,16 @@ async def test_a_folder_gone_between_the_gate_and_the_read_is_one_finding(
 
     context = await _scan(context_for, root, settings, service, reindexer)
 
-    assert await _note(job_queue, context) == jobs._went_quiet(1)
+    assert await _note(job_queue, context) == plain(jobs._went_quiet(1))
+    row = await job_queue.get(context.job.id)
+    assert row is not None
+    admin = await create_user(temp_db, role=Role.ADMIN)
+    said = await lines_for(temp_db, access, admin, {row.id: row.payload})
+    [folder] = [one for one in said[row.id].note if one.kind == "folder"]
+    assert text_of(said[row.id].note).startswith("shoot stopped answering partway through")
+    assert await library_store.folder_at(root.id, "shoot") == await library_store.get_folder(
+        str(folder.id)
+    )
     assert seen[str(Reason.UNREADABLE)] == 0, "found at the read, so no later file is opened"
     assert await _statuses(temp_db) == {"present": READ_FIRST}
 
@@ -364,7 +379,7 @@ async def test_a_folder_inside_going_never_ends_a_scan_nobody_pressed(
 
     await jobs.scan(context, settings=settings, service=service, reindexer=reindexer)
 
-    assert await _note(job_queue, context) == jobs._went_quiet(1)
+    assert await _note(job_queue, context) == plain(jobs._went_quiet(1))
     assert seen[str(Reason.UNREADABLE)] == 1
     assert await _statuses(temp_db) == {"present": READ_FIRST}
     assert context.units == READ_FIRST, "History counts the files read, not the files meant"
@@ -398,3 +413,27 @@ async def test_a_scan_ends_for_the_folder_pressed_and_for_the_library_folder(
     watched = await _claimed(job_queue, capabilities, named, None)
     with pytest.raises(walking.FolderStoppedAnswering):
         await jobs.scan(watched, settings=settings, service=service, reindexer=reindexer)
+
+
+async def test_several_folders_that_went_quiet_are_listed_and_one_without_an_entry_is_not(
+    root: Root,
+    temp_db: Database,
+    access: Repository,
+    job_queue: JobQueue,
+    capabilities: SystemCapabilities,
+    library_store: LibraryStore,
+) -> None:
+    await library_store.upsert_folder(root.id, "outer/batch")
+    await library_store.upsert_folder(root.id, "orchid")
+    context = await _claimed(job_queue, capabilities, {"root_id": root.id}, None)
+
+    await jobs._say_went_quiet(context, root.id, {"orchid", "outer/batch", "never/seen"})
+
+    row = await job_queue.get(context.job.id)
+    assert row is not None and row.note is not None
+    assert row.note.startswith("3 folders stopped answering")
+    admin = await create_user(temp_db, role=Role.ADMIN)
+    [listed] = (await lines_for(temp_db, access, admin, {row.id: row.payload}))[row.id].which
+    assert (listed.words, [one.text for one in listed.things]) == ("2 folders", ["orchid", "batch"])
+    guest = await create_user(temp_db, role=Role.GUEST)
+    assert (await lines_for(temp_db, access, guest, {row.id: row.payload}))[row.id].which == ()

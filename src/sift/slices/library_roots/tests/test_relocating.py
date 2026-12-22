@@ -10,11 +10,16 @@ import struct
 import threading
 import zlib
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
 import pytest
 
+from sift.kernel.access import Repository, Role, Viewer
+from sift.kernel.access.sentences_ledger import Group
+from sift.kernel.access.sentences_pieces import Line, text_of
+from sift.kernel.access.viewer import Concealment
 from sift.kernel.config import Settings
 from sift.kernel.content import LibraryStore, Root, identity_arrivals
 from sift.kernel.content.library import LibraryError, RootKind, RootOverlap
@@ -25,11 +30,13 @@ from sift.kernel.jobs import JobContext
 from sift.slices.library_roots import jobs, relocating, relocation_check, taking_in
 from sift.slices.library_roots.relocating import RelocationRefused, Relocations
 from sift.slices.library_roots.relocation_check import FolderCheck
+from sift.slices.library_roots.relocation_routes import _which
 from sift.slices.library_roots.schema import initialize_scan_memory
 from sift.slices.library_roots.service import LibraryService
 from sift.slices.library_roots.tests.conftest import RecordingReindexer, draw, refused_file
 from sift.slices.library_roots.tests.test_archive_scan import gallery
 from sift.slices.library_roots.walking import Walked, _Listing
+from sift.testing.fixtures import create_user
 
 Context = Callable[..., Awaitable[JobContext]]
 
@@ -282,6 +289,60 @@ async def test_an_empty_new_place_is_refused_and_a_partial_one_asks_first(
     with pytest.raises(RelocationRefused):
         await relocations.apply(check_id, [root.id], go_on=False, moved_by=None)
     await relocations.apply(check_id, [root.id], go_on=True, moved_by=None)
+
+
+async def test_a_check_names_the_file_it_misses_and_lists_several_but_never_one_in_hidden(
+    library_store: LibraryStore,
+    relocations: Relocations,
+    temp_db: Database,
+    access: Repository,
+    tmp_path: Path,
+    scan: Callable[[Root], Awaitable[None]],
+) -> None:
+    root, old = await _library(library_store, temp_db, tmp_path, scan)
+    admin = await create_user(temp_db, role=Role.ADMIN)
+    new = tmp_path / "new" / "Stash"
+    shutil.copytree(old, new)
+    (new / "Movies" / "p0.png").unlink()
+    with (new / "Movies" / "p1.png").open("ab") as grown:
+        grown.write(b"more")
+
+    async def read(viewer: Viewer) -> tuple[Line, tuple[Group, ...]]:
+        check_id = await _checked(relocations, root, old, new)
+        (folder,) = relocations.get(check_id).folders  # type: ignore[union-attr]
+        return await _which(access, viewer, folder)
+
+    line, groups = await read(admin)
+    assert "p0.png isn't there. Sift marks it missing" in text_of(line)
+    assert "p1.png has a different size at the new location" in text_of(line)
+    assert [one.text for one in line if one.kind == "asset"] == ["p0.png", "p1.png"]
+    assert groups == ()
+
+    (new / "Movies" / "album.zip").unlink()
+    line, (missing,) = await read(admin)
+    assert "2 files aren't there." in text_of(line)
+    assert missing.words == "2 files missing"
+    # A ZIP file holds several of Sift's files, so its path is said and leads nowhere.
+    assert {(one.text, one.kind) for one in missing.things} == {
+        ("p0.png", "asset"),
+        ("album.zip", None),
+    }
+
+    inside = await temp_db.fetch_one(
+        "SELECT asset_id FROM asset_locations WHERE archive_rel_path IS NOT NULL"
+    )
+    assert inside is not None
+    await access.set_asset_vault(admin, str(inside["asset_id"]), vault=True)
+    # Shown as a locked tile or not at all, a file in Hidden is counted and never named.
+    for reader in (admin, replace(admin, concealment=Concealment.PLACEHOLDER)):
+        line, (missing,) = await read(reader)
+        assert "2 files aren't there." in text_of(line)
+        assert (missing.words, [one.text for one in missing.things]) == (
+            "1 file missing",
+            ["p0.png"],
+        )
+    _line, (missing,) = await read(replace(admin, show_hidden=True))
+    assert missing.words == "2 files missing"
 
 
 async def test_a_place_holding_other_files_of_the_same_names_and_sizes_is_refused(

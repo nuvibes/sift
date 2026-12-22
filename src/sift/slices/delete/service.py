@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Final, Literal, cast
 
 from sift.kernel.access import ObjectType, Repository, Viewer
+from sift.kernel.access.job_lines import MOST_KEPT
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, announce, telling
 from sift.kernel.content import (
@@ -270,6 +271,9 @@ class Removal:
     #: Files left because they were not where Sift last saw them; counted in `skipped` too.
     moved: int = 0
     held: tuple[str, ...] = ()
+    #: The files that went and those that stayed, by id, as far as a row may name them.
+    went: tuple[str, ...] = ()
+    stayed: tuple[str, ...] = ()
 
 
 @dataclass
@@ -286,16 +290,38 @@ class _Tally:
     to_forget: list[Location] = field(default_factory=list)
     #: The files `in_use` counts in this stretch, by id, for a caller that tries them again.
     held: list[str] = field(default_factory=list)
+    went: list[str] = field(default_factory=list)
+    stayed: list[str] = field(default_factory=list)
+    #: The files in this admin's Hidden, which no row names.
+    hidden: frozenset[str] = frozenset()
 
-    def refused(self, reason: str, many: str) -> None:
+    def took(self, asset_id: str) -> None:
+        """One more file gone."""
+        self.removed += 1
+        if len(self.went) < MOST_KEPT and asset_id not in self.hidden:
+            self.went.append(asset_id)
+
+    def refused(self, reason: str, many: str, asset_id: str) -> None:
         """One more file kept, the first reason kept unless the vault's is said."""
         self.skipped += 1
+        if len(self.stayed) < MOST_KEPT and asset_id not in self.hidden:
+            self.stayed.append(asset_id)
         if not self.locked and self.reason is None:
             self.reason, self.many = reason, many
 
     def removal(self) -> Removal:
-        t, ids = self, tuple(self.held)
-        return Removal(t.removed, t.skipped, t.reason, t.many, t.locked, t.in_use, t.moved, ids)
+        return Removal(
+            self.removed,
+            self.skipped,
+            self.reason,
+            self.many,
+            self.locked,
+            self.in_use,
+            self.moved,
+            held=tuple(self.held),
+            went=tuple(self.went),
+            stayed=tuple(self.stayed),
+        )
 
 
 #: Told how many of the selection are done, and answers whether to go on.
@@ -368,6 +394,10 @@ class Deleter:
                 actor, [(asset_id, name)], was_on, removed_from=mode, archived=archived
             )
 
+    async def named_on_a_row(self, asset_id: str, *, actor: Viewer) -> bool:
+        """Whether the row a delete of this file leaves may name it: not one in Hidden."""
+        return (await self._access.standing_of(actor, [asset_id])).get(asset_id) is False
+
     async def remove_many(
         self, asset_ids: Sequence[str], *, mode: Mode, actor: Viewer, gone: bool = False
     ) -> Removal:
@@ -405,6 +435,7 @@ class Deleter:
             tally.skipped += len(standing.concealed)
             tally.reason, tally.many = VAULT_LOCKED, VAULT_LOCKED_MANY
             tally.locked = True
+        tally.hidden = frozenset(standing.hidden)
         return list(standing.allowed)
 
     async def carry_out(
@@ -482,11 +513,11 @@ class Deleter:
             if not found:
                 # Its last copy went from the list since it was checked: nothing here to remove.
                 tally.moved += 1
-                tally.refused(MOVED, MOVED_MANY)
+                tally.refused(MOVED, MOVED_MANY, asset_id)
                 continue
             if mode == "sift":
                 forgetting.extend(found)
-                tally.removed += 1
+                tally.took(asset_id)
                 continue
             if (taken := await self._taken_from(found, tally)) is not None:
                 on_disk[asset_id], absent, before = taken
@@ -519,10 +550,10 @@ class Deleter:
             there, absent = await self._paths_of(found, before)
         except Moved:
             tally.moved += 1
-            tally.refused(MOVED, MOVED_MANY)
+            tally.refused(MOVED, MOVED_MANY, found[0].asset_id)
         except DeleteRefused as no:
             # Such a refusal names no count, so it is true of thirty files.
-            tally.refused(str(no), _said_of_many(no))
+            tally.refused(str(no), _said_of_many(no), found[0].asset_id)
         else:
             return there, absent, before
         return None
@@ -567,7 +598,7 @@ class Deleter:
         for one in said:
             by_file.setdefault(one[0].asset_id, []).append(one)
         went: list[Location] = []
-        for copies in by_file.values():
+        for asset_id, copies in by_file.items():
             gone_here = [
                 location
                 for location, what, _ in copies
@@ -575,18 +606,20 @@ class Deleter:
             ]
             went.extend(gone_here)
             if len(gone_here) == len(copies):
-                tally.removed += 1
+                tally.took(asset_id)
                 continue
             errors = [error for _, what, error in copies if what == "kept" and error is not None]
             if not errors:
                 tally.moved += 1
-                tally.refused(MOVED, MOVED_MANY)
+                tally.refused(MOVED, MOVED_MANY, asset_id)
                 continue
             held = held_open(errors[0])
             tally.in_use += int(held)
-            tally.held.extend([copies[0][0].asset_id] if held else [])
+            tally.held.extend([asset_id] if held else [])
             tally.refused(
-                IN_USE if held else NOT_DELETED, IN_USE_MANY if held else NOT_DELETED_MANY
+                IN_USE if held else NOT_DELETED,
+                IN_USE_MANY if held else NOT_DELETED_MANY,
+                asset_id,
             )
         return went
 

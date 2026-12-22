@@ -20,15 +20,17 @@ export function place(text: string, href: string): ToastPiece {
 	return { text, kind: 'place', id: null, href };
 }
 
-export function pieceOf(one: ToastPiece): HistoryPiece {
+/** A run with every field the drawing reads (`HistorySentence`). */
+export function pieceOf(one: string | ToastPiece): HistoryPiece {
+	const run: ToastPiece = typeof one === 'string' ? { text: one } : one;
 	return {
-		text: one.text,
-		kind: one.kind ?? null,
-		id: one.id ?? null,
-		href: one.href ?? null,
+		text: run.text,
+		kind: run.kind ?? null,
+		id: run.id ?? null,
+		href: run.href ?? null,
 		gone: false,
-		rest: (one.rest ?? []).map(pieceOf),
-		lead: one.lead ?? ''
+		rest: (run.rest ?? []).map(pieceOf),
+		lead: run.lead ?? ''
 	};
 }
 
@@ -41,14 +43,27 @@ export function filesNamed(
 	total = files.length
 ): ToastPiece[] {
 	/* A file with no name to show is one this user cannot open. */
-	const named = files.map((one, at) =>
-		one.name ? thing('asset', one.id, one.name) : { text: at === 0 ? 'A file' : 'a file' }
+	return allNamed(
+		files.map((one, at) =>
+			one.name ? thing('asset', one.id, one.name) : { text: at === 0 ? 'A file' : 'a file' }
+		),
+		MOST_OPENED,
+		total
 	);
+}
+
+/** Things by name, folded as `filesNamed` folds files; `most` is how many the press opens onto. */
+export function allNamed(
+	things: readonly (string | ToastPiece)[],
+	most: number = Infinity,
+	total = things.length
+): ToastPiece[] {
+	const named = things.map((one) => (typeof one === 'string' ? { text: one } : one));
 	const count = Math.max(total, named.length);
 	if (count < 3 && count === named.length)
 		return named.flatMap((one, at) => (at ? [{ text: ' and ' }, one] : [one]));
 	const [first, ...others] = named;
-	const opened = others.slice(0, MOST_OPENED);
+	const opened = others.slice(0, most);
 	const unsaid = count - 1 - opened.length;
 	if (unsaid > 0) opened.push({ text: `${counted(unsaid)} more` });
 	const rest = opened.flatMap((one, at) => [

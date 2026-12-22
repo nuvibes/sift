@@ -507,7 +507,7 @@ async def test_a_press_of_enrich_on_some_files_asks_only_the_ones_that_want_it(
             names, SecretStore(database), cast(AcoustIDClient, None), _Settings({})
         ).set_key("k", _MASTER)
         answer = await starter.start_for_files(["pmv", "sung", "known", "pmv"], requested_by="u-1")
-        assert answer == ("job", 1)
+        assert answer == ("job", ["pmv"])
         [(job_type, payload, options)] = queued
         # One walk, carrying the files and the press (who asked), never the library's walk.
         assert (job_type, payload) == ("music_lookup_catch_up", {"files": ["pmv"]})
@@ -520,7 +520,7 @@ async def test_a_press_of_enrich_on_some_files_asks_only_the_ones_that_want_it(
         ]
         # Nothing here wants a lookup: nothing is queued, and the press says so.
         queued.clear()
-        assert await starter.start_for_files(["sung", "known"], requested_by="u-1") == (None, 0)
+        assert await starter.start_for_files(["sung", "known"], requested_by="u-1") == (None, [])
         assert queued == []
     finally:
         await database.close()

@@ -12,12 +12,12 @@ import time
 from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Protocol
+from typing import Protocol, runtime_checkable
 
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, telling
 from sift.kernel.config import Settings
-from sift.kernel.content import ContentStore, DerivativeKind, LibraryStore
+from sift.kernel.content import ROOT_REL_PATH, ContentStore, DerivativeKind, LibraryStore
 from sift.kernel.covers import CoverPictures
 from sift.kernel.db import Connection, Database, register_schema_initializer
 from sift.kernel.log import get_logger
@@ -60,6 +60,8 @@ class LeftoverPlace:
 
     name: str
     count: int
+    #: The folder's own id, for a link to it; None once Sift has no folder for it.
+    folder_id: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -110,6 +112,16 @@ class Tidying(Protocol):
     async def run(self) -> int: ...
 
 
+@runtime_checkable
+class Listed(Protocol):
+    """A tidying whose files can be read before they go. Not `StrandedAssets`: with no folder left,
+    whether one of its files is in Hidden is no longer known."""
+
+    async def files(self, after: str, limit: int) -> list[str]:
+        """The next of its files by id, after this one."""
+        ...
+
+
 @dataclass(frozen=True, slots=True)
 class Resources:
     """What a tidying is built from: the database, settings and the preference seam, if any."""
@@ -127,6 +139,19 @@ async def existing_asset_ids(resources: Resources, asset_ids: Sequence[str]) -> 
     return await ContentStore(resources.database, settings=resources.settings).existing_ids(
         asset_ids
     )
+
+
+async def names_of(resources: Resources, asset_ids: Sequence[str]) -> dict[str, str]:
+    """What these files are called; one with no copy left goes by its last one's name."""
+    from sift.kernel.content.dashboard_names import names_for_assets
+
+    names = await names_for_assets(resources.database, asset_ids)
+    unnamed = [one for one in asset_ids if one not in names]
+    if unnamed:
+        content = ContentStore(resources.database, settings=resources.settings)
+        for asset_id, places in (await content.locations_of(unnamed)).items():
+            names[asset_id] = places[0].filename
+    return names
 
 
 async def existing_job_ids(resources: Resources, job_ids: Sequence[str]) -> set[str]:
@@ -396,7 +421,10 @@ class GoneFiles:
     async def survey(self) -> Leftovers:
         held = await self._content.gone_by_root()
         names = {root.id: root.name for root in await self._library.roots()} if held else {}
-        places = [LeftoverPlace(names.get(one, one), count) for one, count in held.items()]
+        places = []
+        for one, count in held.items():
+            top = await self._library.folder_at(one, ROOT_REL_PATH)
+            places.append(LeftoverPlace(names.get(one, one), count, top.id if top else None))
         return Leftovers(
             name=self.name,
             title=self.title,
@@ -407,6 +435,9 @@ class GoneFiles:
             count=await self._content.gone_count() if held else 0,
             places=tuple(sorted(places, key=lambda one: (-one.count, one.name))),
         )
+
+    async def files(self, after: str, limit: int) -> list[str]:
+        return await self._content.gone_page(after, limit)
 
     async def run(self) -> int:
         """Nothing here: `CLEAR_GONE` does it, as it reads the disk for every entry."""

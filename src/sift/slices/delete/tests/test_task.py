@@ -12,6 +12,7 @@ from typing import Any
 import pytest
 
 from sift.kernel.access import Repository, Role, Viewer
+from sift.kernel.access.job_lines import plain
 from sift.kernel.config import get_settings
 from sift.kernel.content import ContentStore, LibraryStore
 from sift.kernel.db import Database
@@ -303,7 +304,7 @@ async def test_the_journal_lists_the_copies_before_any_goes(
 def test_the_note_says_what_went_and_why_the_rest_stayed(
     removal: Removal, mode: Any, said: str
 ) -> None:
-    assert task.note_of(removal, mode) == said
+    assert plain(task.note_of(removal, mode)) == said
 
 
 @pytest.mark.parametrize(
@@ -319,7 +320,8 @@ def test_the_note_says_what_went_and_why_the_rest_stayed(
     ],
 )
 def test_a_delete_that_kept_files_fails_with_their_count(removal: Removal, said: str) -> None:
-    assert task.failed_of(removal) == said
+    failed = task.failed_of(removal)
+    assert (None if failed is None else plain(failed)) == said
 
 
 @pytest.mark.parametrize(
@@ -331,7 +333,7 @@ def test_a_delete_that_kept_files_fails_with_their_count(removal: Removal, said:
     ],
 )
 def test_a_delete_is_titled_in_its_confirms_words(count: int, mode: Any, said: str) -> None:
-    assert task.title_of(count, mode) == said
+    assert plain(task.title_of(count, mode)) == said
 
 
 async def test_the_task_is_titled_and_fails_when_a_file_stayed(
@@ -357,7 +359,7 @@ async def test_the_task_is_titled_and_fails_when_a_file_stayed(
 
 def test_a_stopped_task_says_what_it_did_not_reach() -> None:
     said = task.note_of(Removal(1, 0, None, None, False), "disk", left=4)
-    assert said == "Deleted 1 file from disk. Stopped with 4 files still to do."
+    assert plain(said) == "Deleted 1 file from disk. Stopped with 4 files still to do."
 
 
 async def test_a_task_whose_asker_is_no_longer_an_admin_deletes_nothing_and_says_so(

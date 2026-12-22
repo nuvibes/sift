@@ -12,7 +12,7 @@ from sift.kernel.budget import STEP_BACK_SHARE
 from sift.kernel.jobs import (
     JobState,
 )
-from sift.kernel.wire import Wire
+from sift.kernel.wire import HistoryDetail, HistoryPiece, Wire
 
 
 class NamedTask(Wire):
@@ -100,6 +100,18 @@ class StepSummary(Wire):
     )
 
 
+class RowNames(Wire):
+    """A row's lines as pieces, where a line names a file or a folder. An empty one is said by the
+    row's own words, which name nothing the reader may not be shown."""
+
+    title: list[HistoryPiece] = Field(default_factory=list)
+    note: list[HistoryPiece] = Field(default_factory=list)
+    reason: list[HistoryPiece] = Field(default_factory=list)
+    which: list[HistoryDetail] = Field(
+        default=[], description="The files or folders the line counts, at most 100 of them."
+    )
+
+
 class JobView(Wire):
     """One row of the dashboard.
 
@@ -151,6 +163,8 @@ class JobView(Wire):
     waits_for_password: bool = False
     #: Why it failed, in one line (see `FailureLine.reason`); null for a row that did not fail.
     reason: str | None = None
+    #: The files and folders its lines name, for the row to link; null on most.
+    names: RowNames | None = None
 
 
 class StepsOfJob(Wire):

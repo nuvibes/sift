@@ -23,7 +23,9 @@ function folder(rootId: string, verdict: FolderCheck['verdict']): FolderCheck {
 		unknown: 0,
 		sampled: 1,
 		verdict,
-		said: ''
+		said: '',
+		said_pieces: [],
+		which: []
 	};
 }
 

@@ -65,15 +65,15 @@ _ARCHIVE_PICTURES_TIME = (
 _FOLDER_TIME = "UPDATE folders SET seen_mtime = ? WHERE root_id = ? AND rel_path = ?"
 
 _KNOWN = """
-SELECT l.rel_path, l.size_bytes, l.archive_rel_path, a.identity, a.identity_version
+SELECT l.asset_id, l.rel_path, l.size_bytes, l.archive_rel_path, a.identity, a.identity_version
   FROM asset_locations l JOIN assets a ON a.id = l.asset_id
  WHERE l.root_id = ?
 """
 
 
 async def known(database: Database, root_id: str) -> list[Row]:
-    """Each place a file has in one library: its path, size, the archive it is inside, if any,
-    and the fingerprint of what it holds."""
+    """Each place a file has in one library: the file, its path, size, the archive it is inside, if
+    any, and the fingerprint of what it holds."""
     return await database.fetch_all(_KNOWN, (root_id,))
 
 

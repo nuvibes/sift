@@ -103,6 +103,7 @@ ROWS: dict[tuple[str, str], Case] = {
     # Counts across the whole install, and clearing removes for good.
     ("GET", "/api/tidy"): Case(Policy.ADMIN),
     ("POST", "/api/tidy/survey"): Case(Policy.ADMIN),
+    ("GET", "/api/tidy/{name}/files"): Case(Policy.ADMIN, params={"name": "gone-files"}),
     ("POST", "/api/tidy/{name}"): Case(Policy.ADMIN, params={"name": "stranded-assets"}),
     # Removes nothing, but holds the database while it runs.
     ("POST", "/api/tidy/database/optimize"): Case(Policy.ADMIN),

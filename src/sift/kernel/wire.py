@@ -5,6 +5,7 @@ Every key is always sent, so the serialisation schema marks defaulted fields req
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from contextvars import ContextVar
 from typing import TYPE_CHECKING, Annotated, Any
 
@@ -14,7 +15,9 @@ if TYPE_CHECKING:  # pragma: no cover (an annotation, never imported at run time
     from sift.kernel.access.catalog import EntityMaker
     from sift.kernel.access.history import Event
     from sift.kernel.access.history import Link as HistoryLinkSource
+    from sift.kernel.access.history_line import Detail as HistoryDetailSource
     from sift.kernel.access.sentences import Piece
+    from sift.kernel.access.sentences_ledger import Group
 
 
 class Wire(BaseModel):
@@ -221,6 +224,19 @@ def pieces_of(line: tuple[Piece, ...]) -> list[HistoryPiece]:
     return [piece_of(one) for one in line]
 
 
+def details_on(groups: Sequence[Group]) -> list[HistoryDetail]:
+    """What a line's "Show which" opens to, on the wire."""
+    from sift.kernel.access.history_ledger import details_of
+
+    return [_detail_of(one) for one in details_of(groups)]
+
+
+def _detail_of(group: HistoryDetailSource) -> HistoryDetail:
+    return HistoryDetail(
+        kind=group.kind, words=group.words, entries=[link_of(one) for one in group.links]
+    )
+
+
 def history_event(event: Event) -> HistoryEvent:
     """One kernel event on the wire; `sentences` is imported late, as this base loads first."""
     from sift.kernel.access.sentences import means
@@ -235,14 +251,7 @@ def history_event(event: Event) -> HistoryEvent:
         means=means(event.kind, event.how, event.actor.value),
         undo=None if event.undo is None else UndoPoint(kind=event.undo.kind, id=event.undo.id),
         reversed=event.reversed,
-        detail=[
-            HistoryDetail(
-                kind=group.kind,
-                words=group.words,
-                entries=[link_of(one) for one in group.links],
-            )
-            for group in event.detail
-        ],
+        detail=[_detail_of(group) for group in event.detail],
         via=event.via,
         how=event.how,
         receipt=event.receipt,

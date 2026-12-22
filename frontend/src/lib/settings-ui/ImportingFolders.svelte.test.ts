@@ -78,6 +78,21 @@ it("names each folder's Edit by its folder, so a screen reader can tell them apa
 	expect(names).toEqual(['Edit Holiday', 'Edit Beach']);
 });
 
+it('says on a folder which of its own settings are on and which are off', async () => {
+	mocks.fetchFolderAnswers.mockResolvedValue({
+		folders: [
+			{ root_id: 'root-1', name: 'Holiday', answers: { a: true, b: false, c: true } },
+			{ root_id: 'root-2', name: 'Beach', answers: {} }
+		],
+		keys: ['a', 'b', 'c'],
+		labels: { a: 'Hover previews', b: 'Find faces', c: 'Watermarks' }
+	});
+	drawn = mount(ImportingFolders, { target: host }) as Record<string, unknown>;
+	await vi.waitFor(() =>
+		expect(host.textContent).toContain('On: Hover previews, Watermarks. Off: Find faces.')
+	);
+});
+
 it('falls back to the key only when the list names nothing for it', async () => {
 	await open({
 		folders: [{ root_id: 'root-1', name: 'Holiday', answers: {} }],
@@ -166,7 +181,7 @@ it("opens one folder's page by its root, as the folder's menu on Folders does", 
 	expect(drilldown.title, 'the menu opened no page').toBe('Beach');
 });
 
-it('says on Tasks how many folders answer for themselves, with a link to Folders', async () => {
+it('names on Tasks each folder that answers for itself, as the way to where that is set', async () => {
 	mocks.fetchFolderAnswers.mockResolvedValue({
 		folders: [
 			{ root_id: 'root-1', name: 'Holiday', answers: {} },
@@ -179,7 +194,7 @@ it('says on Tasks how many folders answer for themselves, with a link to Folders
 		string,
 		unknown
 	>;
-	await vi.waitFor(() => expect(host.textContent).toContain('1 library folder has'), {
+	await vi.waitFor(() => expect(host.textContent).toContain('Beach has its own settings.'), {
 		interval: 1
 	});
 
@@ -187,4 +202,5 @@ it('says on Tasks how many folders answer for themselves, with a link to Folders
 	expect(link?.getAttribute('href')).toBe('/settings/library#importing.folders');
 	expect(host.querySelector('[id="importing.folders"]'), 'the group is drawn twice').toBeNull();
 	expect(host.querySelector('button'), 'a setting is changed here').toBeNull();
+	expect([...host.querySelectorAll('a')].map((one) => words(one))).toContain('Beach');
 });

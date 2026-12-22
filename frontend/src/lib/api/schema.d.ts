@@ -11700,6 +11700,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tidy/{name}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Leftover Files
+         * @description The files one tidying would delete, a page at a time, by name. Removes nothing.
+         */
+        get: operations["leftover_files_api_tidy__name__files_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tunnels": {
         parameters: {
             query?: never;
@@ -16064,6 +16084,8 @@ export interface components {
             root_id: string;
             /** Said */
             said: string;
+            /** Said Pieces */
+            said_pieces: components["schemas"]["HistoryPiece"][];
             /** Same */
             same: number;
             /** Sampled */
@@ -16077,6 +16099,12 @@ export interface components {
             unknown: number;
             /** Verdict */
             verdict: ("go" | "some_missing" | "refused") | null;
+            /**
+             * Which
+             * @description The missing files and those with another size, at most 100 of each, where `said` counts several.
+             * @default []
+             */
+            which: components["schemas"]["HistoryDetail"][];
         };
         /**
          * FolderDeleted
@@ -17038,6 +17066,21 @@ export interface components {
             label: string;
         };
         /**
+         * HistoryDetail
+         * @description One group of things a folded line stands for, headed by the sentence's own words.
+         */
+        HistoryDetail: {
+            /**
+             * Entries
+             * @default []
+             */
+            entries: components["schemas"]["HistoryLink"][];
+            /** Kind */
+            kind: string;
+            /** Words */
+            words: string;
+        };
+        /**
          * HistoryFilesPage
          * @description A page of the files one press on many files named, those this viewer may see.
          */
@@ -17369,6 +17412,7 @@ export interface components {
             max_attempts: number;
             /** Name */
             name: string;
+            names: components["schemas"]["RowNames"] | null;
             /** Note */
             note: string | null;
             /** Parent Id */
@@ -18078,12 +18122,36 @@ export interface components {
             words: string;
         };
         /**
+         * LeftoverFiles
+         * @description A page of the files one tidying would delete, those this admin may be shown.
+         */
+        LeftoverFiles: {
+            /** Files */
+            files: components["schemas"]["HistoryLink"][];
+            /**
+             * Next
+             * @description What to send as `after` for the next page, or null at the end.
+             */
+            next: string | null;
+            /**
+             * Unlisted
+             * @description How many on this page are in Hidden while Hidden is locked, so not named.
+             * @default 0
+             */
+            unlisted: number;
+        };
+        /**
          * LeftoverPlaceView
          * @description How many of one kind of leftover a library folder held.
          */
         LeftoverPlaceView: {
             /** Count */
             count: number;
+            /**
+             * Folder Id
+             * @description The folder to open, or null.
+             */
+            folder_id: string | null;
             /**
              * Name
              * @description The library folder's name.
@@ -18115,6 +18183,12 @@ export interface components {
              * @description The kind of task that removes these, to follow its progress; null for none.
              */
             job: string | null;
+            /**
+             * Listed
+             * @description Whether these can be read one by one before they go, from `/tidy/{name}/files`.
+             * @default false
+             */
+            listed: boolean;
             /**
              * Lost
              * @description What deleting them loses, in one sentence.
@@ -18479,6 +18553,8 @@ export interface components {
              * @default 0
              */
             left_out: number;
+            /** Pieces */
+            pieces: components["schemas"]["HistoryPiece"][];
             /**
              * Queued
              * @default 0
@@ -22602,6 +22678,25 @@ export interface components {
             sites: {
                 [key: string]: string;
             };
+        };
+        /**
+         * RowNames
+         * @description A row's lines as pieces, where a line names a file or a folder. An empty one is said by the
+         *     row's own words, which name nothing the reader may not be shown.
+         */
+        RowNames: {
+            /** Note */
+            note: components["schemas"]["HistoryPiece"][];
+            /** Reason */
+            reason: components["schemas"]["HistoryPiece"][];
+            /** Title */
+            title: components["schemas"]["HistoryPiece"][];
+            /**
+             * Which
+             * @description The files or folders the line counts, at most 100 of them.
+             * @default []
+             */
+            which: components["schemas"]["HistoryDetail"][];
         };
         /**
          * RunNowGroup
@@ -46119,6 +46214,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TidyResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    leftover_files_api_tidy__name__files_get: {
+        parameters: {
+            query?: {
+                after?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeftoverFiles"];
                 };
             };
             /** @description Validation Error */

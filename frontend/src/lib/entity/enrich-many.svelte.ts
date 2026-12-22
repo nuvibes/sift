@@ -87,7 +87,9 @@ export async function lookUpSongs(ids: string[], again = false): Promise<boolean
 					}
 				}
 			);
-			toasts.show(pressed.said, { tone: pressed.queued > 0 ? 'success' : 'info' });
+			toasts.show(pressed.pieces?.length ? pressed.pieces : pressed.said, {
+				tone: pressed.queued > 0 ? 'success' : 'info'
+			});
 		}
 		return true;
 	} catch (error) {

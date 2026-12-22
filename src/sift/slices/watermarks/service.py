@@ -18,9 +18,10 @@ from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, announce
 from sift.kernel.config import Settings
 from sift.kernel.content import ContentStore, Lack, Within
-from sift.kernel.db import Connection
+from sift.kernel.db import Connection, in_clause
 from sift.kernel.hardware import HardwareReport
 from sift.kernel.ids import new_id
+from sift.kernel.ledger import NAME_NOW
 from sift.kernel.ledger import Object as LedgerObject
 from sift.kernel.log import get_logger
 from sift.kernel.memo import PacedAnswer
@@ -417,13 +418,19 @@ class WatermarkService:
             if username_id is not None
             else await self._store.unattributed_on(connection, site)
         )
+        asked, values = in_clause(NAME_NOW["asset"], [asset_id])
+        rows = await connection.execute_fetchall(asked, values)
+        name = next((str(row["name"]) for row in rows if row["name"]), None)
         await self._recorder.record_on(
             connection,
             queue=QUEUE,
             user_id=None,
             via=VIA_WATERMARK,
-            title=f"Added to {where} from a watermark",
-            detail=f"Sift read {where} from a watermark on the picture, and added the file there.",
+            title=f"Added {name or 'a file'} to {where} from a watermark",
+            detail=(
+                f"Sift read {where} from a watermark on {name or 'the picture'}, and added the "
+                "file there."
+            ),
             # The site travels too, to find its "poster unknown" row on Undo.
             payload=json.dumps(
                 {

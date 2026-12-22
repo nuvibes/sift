@@ -27,6 +27,7 @@ function job(id: string, state: Job['state'], name: string, over: Partial<Job> =
 		subject: name,
 		subject_id: null,
 		steps: null,
+		names: null,
 		waits_for_password: false,
 		reason: null,
 		...over

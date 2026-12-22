@@ -772,6 +772,7 @@ This reference lists every route Sift answers, grouped by what it's about. The f
 - `POST /api/tidy/database/optimize`: Optimize Database
 - `POST /api/tidy/survey`: Start Survey
 - `POST /api/tidy/{name}`: Run
+- `GET /api/tidy/{name}/files`: Leftover Files
 
 ## Update
 

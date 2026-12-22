@@ -12,6 +12,19 @@ import type { components } from '$lib/api/schema';
 
 export type Leftovers = components['schemas']['LeftoversView'];
 
+type LeftoverFiles = components['schemas']['LeftoverFiles'];
+type HistoryLink = components['schemas']['HistoryLink'];
+
+/** A Cleanup row's files as far as they are read; `next` null once every page is. */
+interface Listing {
+	name: string;
+	first: HistoryLink[];
+	read: number;
+	unlisted: number;
+	next: string | null;
+	failed: boolean;
+}
+
 type JobsPage = components['schemas']['JobsPage'];
 type JobRow = components['schemas']['JobView'];
 
@@ -74,6 +87,41 @@ export class Tidy {
 			this.surveying = true;
 		} catch (error) {
 			this.problem = refusal(error);
+		}
+	}
+
+	/* --- the files a Cleanup row counts, read before they go ---------------------------------- */
+
+	/** The files of the row being asked about, as far as they are read, or null while none is. */
+	listing = $state<Listing | null>(null);
+
+	/** Read the first page of what this row would delete, for a row whose files can be named. */
+	async list(one: Leftovers): Promise<void> {
+		this.listing = null;
+		if (!one.listed || !one.count) return;
+		const { name } = one;
+		this.listing = { name, first: [], unlisted: 0, next: '', read: 0, failed: false };
+		const first = await this.#page();
+		if (this.listing?.name === name) this.listing.first = first;
+	}
+
+	/** The next page, as `HistorySentence` asks for it. */
+	readonly moreFiles = (): Promise<HistoryLink[]> => this.#page();
+
+	async #page(): Promise<HistoryLink[]> {
+		const at = this.listing;
+		if (!at || at.next === null) return [];
+		try {
+			const page = await api.get<LeftoverFiles>(`/tidy/${at.name}/files`, {
+				query: at.next ? { after: at.next } : {}
+			});
+			at.next = page.next ?? null;
+			at.unlisted += page.unlisted ?? 0;
+			at.read += page.files.length;
+			return page.files;
+		} catch {
+			at.failed = true;
+			return [];
 		}
 	}
 

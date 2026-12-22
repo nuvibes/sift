@@ -85,6 +85,9 @@
 	let path = $state('');
 	let reading = $state(false);
 	let read = $state<StashRead | null>(null);
+	/* The folders the read matched by name, Stash's and this library's. */
+	const matched = $derived(Object.entries(read?.mapping ?? {}));
+	const matchedSteps = new FirstFew(() => matched.length);
 	let problem = $state<string | null>(null);
 	let asking = $state(false);
 	/** Asking for a new library: the name field and its press are drawn. */
@@ -468,10 +471,18 @@
 				{#each lines as line (line)}<li>{line}</li>{/each}
 			</ul>
 			<p class="note">
-				{Object.keys(read.mapping ?? {}).length > 0
-					? COPY.matched(Object.keys(read.mapping ?? {}).length)
-					: COPY.noneMatched}
+				{matched.length > 0 ? COPY.matched(matched) : COPY.noneMatched}
 			</p>
+			{#if matched.length > 1}
+				<Fold summary={COPY.matchedFold} id="stash-matched">
+					<ul class="counts">
+						{#each matchedSteps.of(matched) as [theirs, here] (theirs)}
+							<li>{COPY.matchedPair(theirs, here)}</li>
+						{/each}
+					</ul>
+					<ShowMore of={matchedSteps} noun={COPY.matchedNoun} />
+				</Fold>
+			{/if}
 			<Fold summary={COPY.notComingFold} id="stash-not-coming">
 				<ul class="counts">
 					{#each COPY.notComing as line (line)}<li>{line}</li>{/each}

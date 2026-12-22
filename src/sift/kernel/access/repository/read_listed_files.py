@@ -174,7 +174,10 @@ class ListedFileReads(FileReads):
             else:
                 allowed.append(asset_id)
         return Actionable(
-            allowed=tuple(allowed), concealed=tuple(concealed), refused=tuple(refused)
+            allowed=tuple(allowed),
+            concealed=tuple(concealed),
+            refused=tuple(refused),
+            hidden=tuple(one for one in allowed if standing[one]),
         )
 
     async def memberships_of(self, asset_ids: Sequence[str]) -> Memberships:

@@ -122,7 +122,7 @@ async def test_ask_again_takes_only_the_unknown_files_asked_long_enough_ago(
             ["fresh", "named"], requested_by="u-1", again=True
         ) == (
             "walk",
-            1,
+            ["fresh"],
         )
         assert queued[0][1] == {"files": ["fresh"], "again": True}
         # The lookup's own press never asks again.

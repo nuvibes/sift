@@ -76,15 +76,18 @@ export const COPY = {
 		none: 'There are no automatic backups in the backup folder yet.',
 		unreadable:
 			"Sift can't read the backup folder, so your new numbers weren't saved. Check that the folder's drive is connected, then try again.",
-		going: (n: number, bytes: number) =>
-			`${counted(n)} older ${n === 1 ? 'backup' : 'backups'} would be deleted (${size(bytes) ?? ''})`,
+		/** One by its day; more are counted, over the list that shows each. */
+		going: (days: readonly string[], bytes: number) =>
+			`${days.length === 1 ? `The backup from ${days[0]}` : `${counted(days.length)} older backups`} would be deleted (${size(bytes) ?? ''})`,
 		says: 'Nothing is deleted until you press Delete, and backups you saved yourself stay.',
 		delete: (n: number) => `Delete ${counted(n)} ${n === 1 ? 'backup' : 'backups'}`,
 		deleteLabel: (n: number) => `Delete ${counted(n)} older ${n === 1 ? 'backup' : 'backups'}`,
 		cancel: 'Cancel',
 		noun: 'backups',
-		deleted: (n: number, bytes: number) =>
-			`Deleted ${counted(n)} older ${n === 1 ? 'backup' : 'backups'}, ${size(bytes) ?? ''} in all.`
+		deleted: (days: readonly string[], bytes: number) =>
+			days.length === 1
+				? `Deleted the backup from ${days[0]}, ${size(bytes) ?? ''}.`
+				: `Deleted ${counted(days.length)} older backups, ${size(bytes) ?? ''} in all.`
 	},
 	restore: {
 		name: 'Restore from a backup',
@@ -265,8 +268,12 @@ export const COPY = {
 				`${counted(people)} People, ${counted(sites)} Sites and ${counted(scenes)} files matched to a stash-box, whose People and Sites stay linked`,
 			filters: (all: number, over: number) =>
 				`${counted(all)} saved filters, ${counted(over)} of them for files, which become saved searches where Sift has the same filter`,
-			matched: (n: number) =>
-				`${n === 1 ? "1 of Stash's folders matches a folder" : `${counted(n)} of Stash's folders match folders`} in this library by name. Sift matches the other files by their fingerprints where it can.`,
+			/** One pair of folders by name; more are counted, over the fold that lists each pair. */
+			matched: (pairs: readonly (readonly [string, string])[]) =>
+				`${pairs.length === 1 ? `Stash's folder ${pairs[0][0]} is matched to ${pairs[0][1]}` : `${counted(pairs.length)} of Stash's folders match folders`} in this library by name. Sift matches the other files by their fingerprints where it can.`,
+			matchedFold: 'Show which',
+			matchedPair: (theirs: string, here: string) => `${theirs} is matched to ${here}`,
+			matchedNoun: 'folders',
 			noneMatched:
 				"None of Stash's folders match a folder in this library by name, so Sift finds the files by their fingerprints alone.",
 			/* Everything that stays behind, said in full, one thing a line, under a fold on the

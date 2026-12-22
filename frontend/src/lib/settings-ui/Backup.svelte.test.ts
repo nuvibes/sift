@@ -2,6 +2,7 @@
 
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount } from 'svelte';
+import { onRecord } from '$lib/shell/when';
 import Backup from './Backup.svelte';
 
 const canSwitchLibrary = vi.hoisted(() => vi.fn(() => false));
@@ -684,6 +685,24 @@ it('draws the four figures in the order they are read, days first and the floor 
 	flushSync();
 	expect(changeFigure).toHaveBeenCalledWith('weekly', 1);
 	expect(saveRules).not.toHaveBeenCalled();
+});
+
+it('names the one backup that would go by its day', async () => {
+	declared.rows = true;
+	kept.pending = { daily: 2, weekly: 0, monthly: 0, keep: 1 };
+	const [only] = DAYS;
+	kept.preview = {
+		folder: 'D:\\backups',
+		readable: true,
+		kept: [],
+		going: [only],
+		going_bytes: 1_000_000_000
+	};
+	await draw();
+	const day = onRecord(only.taken_at, { inline: true });
+	expect(host.querySelector('[role="region"]')!.textContent).toContain(
+		`The backup from ${day} would be deleted (1.0 GB)`
+	);
 });
 
 it('says how many would go and how large before anything is deleted, a first few at a time', async () => {

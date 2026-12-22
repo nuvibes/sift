@@ -233,6 +233,8 @@ class Worded:
 
     said: tuple[Piece, ...]
     more: tuple[Piece, ...] = ()
+    #: What the line counts, for things with no page: how many, and each one's own words.
+    listed: tuple[str, tuple[str, ...]] | None = None
 
 
 @runtime_checkable

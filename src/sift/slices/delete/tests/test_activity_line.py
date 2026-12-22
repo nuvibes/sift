@@ -13,7 +13,15 @@ from fastapi.testclient import TestClient
 
 from sift.slices.delete import service
 from sift.slices.delete.tests import test_api as api
-from sift.slices.delete.tests.test_api import AN_ASSET, _share_with_current_guest, sign_in
+from sift.slices.delete.tests.test_api import (
+    AN_ASSET,
+    AN_ASSET_INSIDE,
+    _seed_a_subtree,
+    _share_with_current_guest,
+    sign_in,
+)
+from sift.testing.auth import TEST_PIN, give_pin
+from sift.testing.library import hide_for
 
 # The route tests' own app, client and library folder.
 app, client, library = api.app, api.client, api.library
@@ -32,6 +40,83 @@ def _rows(client: TestClient) -> list[dict[str, Any]]:
             " FROM jobs WHERE type = 'delete_files'"
         ).fetchall()
     return [dict(one) for one in found]
+
+
+def _listed(client: TestClient) -> list[dict[str, Any]]:
+    rows: list[dict[str, Any]] = client.get("/api/jobs", params={"type": "delete_files"}).json()[
+        "jobs"
+    ]
+    return rows
+
+
+def _linked(row: dict[str, Any]) -> list[tuple[str, str]]:
+    """Which files a row's lines link to, and in which line."""
+    return [
+        (part, piece["id"])
+        for part in ("title", "note", "reason")
+        for piece in row["names"][part]
+        if piece["kind"] == "asset"
+    ]
+
+
+def test_several_files_that_stayed_are_listed_under_the_row(
+    client: TestClient, library: Path
+) -> None:
+    sign_in(client, "admin")
+    _seed_a_subtree(client, library)
+    (library / "clip.mp4").rename(library / "elsewhere.mp4")
+    (library / "sets" / "inside.mp4").unlink()
+    both = [AN_ASSET, AN_ASSET_INSIDE]
+
+    client.post("/api/assets/delete", json={"asset_ids": both, "mode": "disk"})
+
+    [listed] = _listed(client)
+    assert listed["name"] == "Delete 2 files from disk"
+    assert listed["reason"].startswith("2 files failed.")
+    [which] = listed["names"]["which"]
+    assert (which["kind"], which["words"]) == ("failed", "2 files")
+    assert [(one["id"], one["name"]) for one in which["entries"]] == [
+        (AN_ASSET, "clip.mp4"),
+        (AN_ASSET_INSIDE, "inside.mp4"),
+    ]
+
+
+def test_a_file_in_hidden_is_counted_and_never_named(client: TestClient, library: Path) -> None:
+    """One that stays is named only while Hidden is open, and one deleted never is."""
+    user_id = sign_in(client, "admin")
+    _seed_a_subtree(client, library)
+    (library / "sets" / "inside.mp4").unlink()
+    both = [AN_ASSET, AN_ASSET_INSIDE]
+    client.post("/api/assets/delete", json={"asset_ids": both, "mode": "disk"})
+    assert _listed(client)[0]["reason"].startswith("inside.mp4 failed.")
+
+    hide_for(client.app.state.database.path, "asset", AN_ASSET_INSIDE, user_id)  # type: ignore[attr-defined]
+
+    [listed] = _listed(client)
+    assert listed["reason"].startswith("1 file failed.")
+    assert "inside" not in str(listed)
+
+
+@pytest.mark.parametrize("bulk", [True, False], ids=["a selection", "one file"])
+def test_a_file_deleted_out_of_hidden_leaves_a_row_that_only_counts_it(
+    client: TestClient, library: Path, bulk: bool
+) -> None:
+    user_id = sign_in(client, "admin")
+    hide_for(client.app.state.database.path, "asset", AN_ASSET, user_id)  # type: ignore[attr-defined]
+    give_pin(client.app.state.database.path, user_id)  # type: ignore[attr-defined]
+    assert client.post("/api/vault/unlock", json={"pin": TEST_PIN}).status_code < 300
+
+    if bulk:
+        client.post("/api/assets/delete", json={"asset_ids": [AN_ASSET], "mode": "disk"})
+    else:
+        client.delete(f"/api/assets/{AN_ASSET}?mode=disk")
+
+    [listed] = _listed(client)
+    assert (listed["name"], listed["note"]) == (
+        "Delete 1 file from disk",
+        "Deleted 1 file from disk.",
+    )
+    assert AN_ASSET not in _rows(client)[0]["payload"]
 
 
 def test_a_small_delete_from_disk_leaves_one_done_row_on_activity(
@@ -55,10 +140,13 @@ def test_a_small_delete_from_disk_leaves_one_done_row_on_activity(
     assert (row["units"], row["requested_by"], row["error"]) == (1, admin, None)
     assert row["started_at"] <= row["updated_at"]
     assert "clip" not in row["payload"]
-    listed = client.get("/api/jobs", params={"type": "delete_files"}).json()["jobs"]
-    assert [(one["name"], one["state"], one["note"]) for one in listed] == [
-        ("Delete 1 file from disk", "done", "Deleted 1 file from disk.")
-    ]
+    [listed] = _listed(client)
+    assert (listed["name"], listed["state"], listed["note"]) == (
+        "Delete clip.mp4 from disk",
+        "done",
+        "Deleted clip.mp4 from disk.",
+    )
+    assert _linked(listed) == []
 
 
 def test_a_file_that_could_not_go_ends_the_run_failed_with_its_count(
@@ -75,8 +163,13 @@ def test_a_file_that_could_not_go_ends_the_run_failed_with_its_count(
         "1 file failed. 1 has moved or is gone. If a file was moved, the next scan finds it."
     )
     assert row["note"].startswith("Nothing was deleted.")
-    [listed] = client.get("/api/jobs", params={"type": "delete_files"}).json()["jobs"]
-    assert listed["reason"] == row["error"]
+    [listed] = _listed(client)
+    assert listed["reason"] == (
+        "clip.mp4 failed. 1 has moved or is gone. If a file was moved, the next scan finds it."
+    )
+    # Still in Sift, so its name is a way to it, on the title and on the reason.
+    assert _linked(listed) == [("title", AN_ASSET), ("reason", AN_ASSET)]
+    assert listed["names"]["which"] == []
     assert client.post(f"/api/jobs/{row['id']}/retry").status_code == 404
 
 

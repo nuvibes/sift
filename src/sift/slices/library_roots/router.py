@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+from collections.abc import Sequence
 from pathlib import Path, PurePath, PurePosixPath
 from typing import Annotated, Literal
 
@@ -538,21 +539,7 @@ async def allow_rejection(
             status.HTTP_404_NOT_FOUND, "That library folder is no longer part of your library."
         )
     reason = await service.bring_back(root_id=root_id, rel_path=rel_path)
-    name = PurePosixPath(rel_path.replace("\\", "/")).name or rel_path
-    title, detail = (
-        (
-            f"Brought {name} back into Sift",
-            f"{rel_path} in {root.name} was removed from Sift and has been brought back. The next "
-            "scan imports the file again, with any copies. Nothing was moved or deleted.",
-        )
-        if reason == REMOVED_FROM_SIFT
-        else (
-            f"Asked Sift to look at {name} again",
-            f"Sift skipped {rel_path} in {root.name} because the file couldn't be imported. The "
-            "next scan reads the file again, and skips it again if nothing has changed. Nothing "
-            "was moved or deleted.",
-        )
-    )
+    title, detail = _said_of_one(rel_path, root.name, reason)
     async with database.write() as connection:
         await recorder.record_on(
             connection,
@@ -565,6 +552,27 @@ async def allow_rejection(
         announce(EVERY_ADMIN, About.LIBRARY)
 
 
+def _said_of_one(rel_path: str, root_name: str, reason: str | None) -> tuple[str, str]:
+    """The receipt of one skipped file brought back: its title and its detail."""
+    name = PurePosixPath(rel_path.replace("\\", "/")).name or rel_path
+    if reason == REMOVED_FROM_SIFT:
+        return (
+            f"Brought {name} back into Sift",
+            f"{rel_path} in {root_name} was removed from Sift and has been brought back. The next "
+            "scan imports the file again, with any copies. Nothing was moved or deleted.",
+        )
+    return (
+        f"Asked Sift to look at {name} again",
+        f"Sift skipped {rel_path} in {root_name} because the file couldn't be imported. The "
+        "next scan reads the file again, and skips it again if nothing has changed. Nothing "
+        "was moved or deleted.",
+    )
+
+
+#: The most files a receipt for several keeps by their paths.
+MOST_BROUGHT_BACK_NAMED = 100
+
+
 @router.post(
     "/rejections/bring-back",
     response_model=BroughtBack,
@@ -572,33 +580,61 @@ async def allow_rejection(
 )
 async def bring_back_skipped(
     body: BringBack,
+    library: Annotated[LibraryStore, Depends(wiring.library)],
     service: Annotated[LibraryService, Depends(_service)],
     database: Annotated[Database, Depends(wiring.database)],
     recorder: Annotated[Recorder, Depends(wiring.recorder)],
     viewer: Annotated[Viewer, Depends(require_admin)],
 ) -> BroughtBack:
     """Bring back a page of skipped files in one write, or every file removed from Sift."""
+    reason: str | None = REMOVED_FROM_SIFT
     if body.every_removed:
-        brought = await service.bring_back_every_removed()
+        brought, files = await service.bring_back_every_removed(name=MOST_BROUGHT_BACK_NAMED)
     else:
-        reasons = await service.bring_back_many([(one.root_id, one.rel_path) for one in body.files])
-        brought = sum(1 for reason in reasons if reason is not None)
+        asked = [(one.root_id, one.rel_path) for one in body.files]
+        reasons = await service.bring_back_many(asked)
+        files = [one for one, why in zip(asked, reasons, strict=True) if why is not None]
+        reason = next((why for why in reasons if why is not None), None)
+        brought = len(files)
     if brought:
+        title, detail, payload = await _brought_back(library, viewer, brought, files, reason)
         async with database.write() as connection:
             await recorder.record_on(
                 connection,
                 queue=queues.SKIPPED_QUEUE,
                 user_id=viewer.id,
-                title="Brought skipped files back into Sift",
-                detail=(
-                    f"{brought:,} skipped {'file was' if brought == 1 else 'files were'} brought "
-                    f"back. The next scan looks at {'it' if brought == 1 else 'them'} again. Nothing was "
-                    "moved or deleted."
-                ),
-                payload=json.dumps({"brought_back": brought, "every_removed": body.every_removed}),
+                title=title,
+                detail=detail,
+                payload=json.dumps({**payload, "every_removed": body.every_removed}),
             )
             announce(EVERY_ADMIN, About.LIBRARY)
     return BroughtBack(brought_back=brought)
+
+
+async def _brought_back(
+    library: LibraryStore,
+    viewer: Viewer,
+    brought: int,
+    files: Sequence[tuple[str, str]],
+    reason: str | None,
+) -> tuple[str, str, dict[str, object]]:
+    """The receipt of a press on Skipped: one file by its name, or how many with their paths kept
+    to list. A library folder in Hidden has none of its files named."""
+    names = {root.id: root.name for root in await library.roots()}
+    hidden = await library.hidden_roots(viewer.id)
+    named = [one for one in files if one[0] in names and one[0] not in hidden]
+    if brought == 1 and named:
+        root_id, rel_path = named[0]
+        title, detail = _said_of_one(rel_path, names[root_id], reason)
+        return title, detail, {"brought_back": 1, "root_id": root_id, "rel_path": rel_path}
+    title = "Brought skipped files back into Sift"
+    detail = (
+        f"{brought:,} skipped {'file was' if brought == 1 else 'files were'} brought back. The "
+        f"next scan looks at {'it' if brought == 1 else 'them'} again. Nothing was moved or deleted."
+    )
+    paths = [rel_path for _root, rel_path in named[:MOST_BROUGHT_BACK_NAMED]]
+    unlisted = len(files) - len(named)
+    return title, detail, {"brought_back": brought, "files": paths, "unlisted": unlisted}
 
 
 @router.get("/folders")

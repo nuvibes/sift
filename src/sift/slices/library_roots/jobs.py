@@ -7,12 +7,13 @@ from __future__ import annotations
 
 import asyncio
 import time
-from collections.abc import Awaitable, Callable, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Collection, Mapping, Sequence
 from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 from sift.kernel import lanes
+from sift.kernel.access.job_lines import MOST_KEPT, Kept, Run, kept, plain
 from sift.kernel.config import Settings
 from sift.kernel.content import (
     ROOT_REL_PATH,
@@ -183,11 +184,29 @@ STOPPED_ANSWERING = (
 )
 
 
-def _went_quiet(folders: int) -> str:
-    return (
-        f"{folders:,} folder{'' if folders == 1 else 's'} stopped answering partway through, so"
-        f" nothing in {'it' if folders == 1 else 'them'} was marked missing or unreadable."
-    )
+def _went_quiet(folders: int, ids: Sequence[str] = ()) -> list[Run]:
+    """What a scan says of the folders that stopped answering: the one by its name, or how many."""
+    said = f"{folders:,} folder{'' if folders == 1 else 's'}"
+    return [
+        Kept("folder", ids[0], said) if folders == 1 and ids else said,
+        " stopped answering partway through, so"
+        f" nothing in {'it' if folders == 1 else 'them'} was marked missing or unreadable.",
+    ]
+
+
+async def _say_went_quiet(context: JobContext, root_id: str, folders: Collection[str]) -> None:
+    """The scan's note, and the folders it is about, which its row on Activity names."""
+    found = [
+        await context.library.folder_at(root_id, "" if one == "." else one)
+        for one in sorted(folders)[:MOST_KEPT]
+    ]
+    ids = [one.id for one in found if one is not None]
+    note = _went_quiet(len(folders), ids)
+    which = ("folder", ids if len(folders) > 1 else ())
+    # A folder Sift has no entry for is counted in the note and not listed.
+    unlisted = len(found) - len(ids)
+    await context.keep(kept(note=note, which=which, total=len(folders) - unlisted))
+    await context.set_note(plain(note))
 
 
 async def _walk_for_scan(
@@ -302,7 +321,7 @@ async def scan(
         raise
     await context.set_progress(1.0)
     if one.went_quiet:
-        await context.set_note(_went_quiet(len(one.went_quiet)))
+        await _say_went_quiet(context, root_id, one.went_quiet)
     await _ask_for_what_settles(context, settles_into)
     await one.forget_plan()
     log.info(

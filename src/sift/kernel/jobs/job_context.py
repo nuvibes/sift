@@ -197,6 +197,11 @@ class JobContext:
         self.noted = note
         await self.queue.set_note(self.job.id, self.worker_id, note)
 
+    async def keep(self, added: Mapping[str, Any]) -> None:
+        """Add to this job's payload as it ends: what its row on Activity names, by id."""
+        if added:
+            await self.queue.carry_forward(self.job.id, self.worker_id, {**self.payload, **added})
+
     async def add_to_weight(self, added: Mapping[str, int]) -> None:
         """Raise the run's weight per product by work handed out beyond it (`JobQueue.add_to_weight`)."""
         await self.queue.add_to_weight(self.job.id, self.worker_id, added)

@@ -58,6 +58,8 @@ export const ASSEMBLED = {
 		'one sentence per change, from a function over the change',
 	'lib/components/swap/SwapProgress.svelte  Empty children':
 		"each way's waiting line, from the each block's own table",
+	'lib/library/ChangeLocation.svelte  Note children':
+		"one sentence naming the folders, `COPY.last` in the pane's words",
 	'lib/settings-ui/Documentation.svelte  Note children':
 		'a note from the documentation pages, written in docs/',
 	'lib/settings-ui/FacesLists.svelte  Empty children':

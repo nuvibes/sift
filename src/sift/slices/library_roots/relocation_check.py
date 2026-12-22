@@ -16,6 +16,8 @@ from pathlib import Path
 from typing import Literal
 
 from sift.kernel import lanes
+from sift.kernel.access.sentences_pieces import Line, Part, Piece, text_of
+from sift.kernel.access.sentences_pieces import said as say_line
 from sift.kernel.content.hashing import FileStillChanging, _identity_settled
 from sift.kernel.content.library import LibraryStore
 from sift.kernel.db import Database
@@ -27,6 +29,9 @@ log = get_logger(__name__)
 
 #: How many files of each folder are opened and fingerprinted at the new place.
 SAMPLE_SIZE = 24
+
+#: The most files of each kind a check keeps to list: missing, and with another size.
+MOST_LISTED = 100
 
 #: Below this share of its files found, a folder is refused: the wrong folder, or a copy not done.
 FOUND_AT_LEAST = 0.5
@@ -49,6 +54,8 @@ class Known:
     archives: set[str] = field(default_factory=set)
     #: The fingerprint of each plain file whose fingerprint is of the current kind.
     identities: dict[str, str] = field(default_factory=dict)
+    #: The files Sift has at each path, several for an archive and none for one it skipped.
+    assets: dict[str, list[str]] = field(default_factory=dict)
 
 
 async def known_files(database: Database, library: LibraryStore, root_id: str) -> Known:
@@ -60,6 +67,7 @@ async def known_files(database: Database, library: LibraryStore, root_id: str) -
     }
     for row in await library.known_places(root_id):
         archive = row["archive_rel_path"]
+        known.assets.setdefault(str(archive or row["rel_path"]), []).append(str(row["asset_id"]))
         if archive is not None:
             known.archives.add(str(archive))
             known.sizes[str(archive)] = archive_sizes.get(str(archive))
@@ -72,6 +80,15 @@ async def known_files(database: Database, library: LibraryStore, root_id: str) -
     for row in await database.fetch_all(_KNOWN_REFUSED, (root_id,)):
         known.sizes.setdefault(str(row["rel_path"]), int(row["size_bytes"]))
     return known
+
+
+@dataclass(frozen=True, slots=True)
+class CheckedFile:
+    """One file that isn't as Sift knows it at the new place: its path under the folder, and every
+    file of Sift's it stands for, which says who may be shown it."""
+
+    rel_path: str
+    assets: tuple[str, ...]
 
 
 @dataclass(slots=True)
@@ -99,6 +116,9 @@ class FolderCheck:
     #: and modified time there), and each folder's own time.
     seen: dict[str, tuple[int, int]] = field(default_factory=dict)
     archives: set[str] = field(default_factory=set)
+    #: The first of the files `missing` and `other_size` count.
+    missing_files: list[CheckedFile] = field(default_factory=list)
+    other_size_files: list[CheckedFile] = field(default_factory=list)
     folder_times: dict[str, float | None] = field(default_factory=dict)
 
     @property
@@ -113,7 +133,43 @@ class FolderCheck:
 
     @property
     def said(self) -> str:
-        """The result in plain words, for the screen."""
+        """The result in plain words, with no file named."""
+        return text_of(self.line())
+
+    def line(self, missing: Piece | None = None, other_size: Piece | None = None) -> Line:
+        """The result for the screen, naming the one missing file and the one with another size
+        where they are handed in."""
+        if self.state != "done" or self.verdict == "refused":
+            return say_line(self._unfinished_or_refused())
+        parts: list[Part] = [
+            _all_there(self.known)
+            if not (self.missing or self.other_size)
+            else f"{self.same:,} of {_files(self.known)} are at the new location."
+        ]
+        if self.missing:
+            parts += [
+                " ",
+                missing or _files(self.missing),
+                f" {'aren' if self.missing > 1 else 'isn'}'t there. Sift "
+                f"marks {'them' if self.missing > 1 else 'it'} missing and keeps everything you "
+                f"added, in case the missing {'files turn' if self.missing > 1 else 'file turns'} up.",
+            ]
+        if self.other_size:
+            parts += [
+                " ",
+                other_size or _files(self.other_size),
+                f" {'have' if self.other_size > 1 else 'has'} a "
+                "different size at the new location, so Sift reads "
+                f"{'them' if self.other_size > 1 else 'it'} again.",
+            ]
+        if self.unknown:
+            parts.append(
+                f" {_files(self.unknown)} at the new location "
+                f"{'are' if self.unknown > 1 else 'is'} new to Sift."
+            )
+        return say_line(*parts)
+
+    def _unfinished_or_refused(self) -> str:
         if self.state == "canceled":
             return "Not checked."
         if self.state != "done":
@@ -130,38 +186,14 @@ class FolderCheck:
                 "Sift has on record, so the new location looks like another folder. This "
                 "folder's location won't change."
             )
-        if self.known and self.same < self.known * FOUND_AT_LEAST:
-            if self.same == 0:
-                found = "none of this folder's files"
-            else:
-                found = f"only {self.same:,} of this folder's {self.known:,} files"
-            return (
-                f"Sift found {found} at the new location, so this folder's location won't change. "
-                "Check the path, and that the copy has finished."
-            )
-        parts = [
-            _all_there(self.known)
-            if not (self.missing or self.other_size)
-            else f"{self.same:,} of {_files(self.known)} are at the new location."
-        ]
-        if self.missing:
-            parts.append(
-                f"{_files(self.missing)} {'aren' if self.missing > 1 else 'isn'}'t there. Sift "
-                f"marks {'them' if self.missing > 1 else 'it'} missing and keeps everything you "
-                f"added, in case the missing {'files turn' if self.missing > 1 else 'file turns'} up."
-            )
-        if self.other_size:
-            parts.append(
-                f"{_files(self.other_size)} {'have' if self.other_size > 1 else 'has'} a "
-                "different size at the new location, so Sift reads "
-                f"{'them' if self.other_size > 1 else 'it'} again."
-            )
-        if self.unknown:
-            parts.append(
-                f"{_files(self.unknown)} at the new location "
-                f"{'are' if self.unknown > 1 else 'is'} new to Sift."
-            )
-        return " ".join(parts)
+        if self.same == 0:
+            found = "none of this folder's files"
+        else:
+            found = f"only {self.same:,} of this folder's {self.known:,} files"
+        return (
+            f"Sift found {found} at the new location, so this folder's location won't change. "
+            "Check the path, and that the copy has finished."
+        )
 
 
 def _all_there(known: int) -> str:
@@ -239,8 +271,10 @@ async def _check_folder(
         found = listed.get(rel_path)
         if found is None:
             folder.missing += 1
+            _list(folder.missing_files, rel_path, known)
         elif expected is not None and expected != found[0]:
             folder.other_size += 1
+            _list(folder.other_size_files, rel_path, known)
         else:
             folder.same += 1
             folder.seen[rel_path] = found
@@ -258,6 +292,11 @@ async def _check_folder(
         missing=folder.missing,
         sampled=folder.sampled,
     )
+
+
+def _list(files: list[CheckedFile], rel_path: str, known: Known) -> None:
+    if len(files) < MOST_LISTED:
+        files.append(CheckedFile(rel_path, tuple(known.assets.get(rel_path, ()))))
 
 
 def _list_place(
@@ -307,4 +346,4 @@ async def _sample(folder: FolderCheck, known: Known, stop: threading.Event) -> N
             folder.sample_differs += 1
 
 
-__all__ = ["Check", "FolderCheck", "new_check", "run_check"]
+__all__ = ["Check", "CheckedFile", "FolderCheck", "new_check", "run_check"]

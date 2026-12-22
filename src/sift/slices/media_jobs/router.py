@@ -16,6 +16,8 @@ from pydantic import Field
 from sift.kernel import attention, device_load, wiring
 from sift.kernel.access import Repository, Viewer
 from sift.kernel.access.granted import folder_of_root
+from sift.kernel.access.job_lines import RowLines, lines_for
+from sift.kernel.access.sentences_pieces import text_of
 from sift.kernel.attention import stepping_back, turbo_mode
 from sift.kernel.content import ContentStore
 from sift.kernel.content.dashboard_names import names_for_assets, names_for_roots
@@ -51,7 +53,7 @@ from sift.kernel.jobs.work_ahead import Ahead
 from sift.kernel.log import JobCost, costing, get_logger, timing_hook
 from sift.kernel.sampling import PREVIEW_SHAPE_SETTING, preview_shape
 from sift.kernel.seams import SettingsSeam
-from sift.kernel.wire import Wire
+from sift.kernel.wire import Wire, details_on, pieces_of
 from sift.kernel.wiring import ACCESS, DATABASE, LEDGER, LIBRARY, part_or_none
 from sift.slices.auth import csrf_protect, current_viewer, require_admin
 from sift.slices.media_jobs import pooled
@@ -80,6 +82,7 @@ from sift.slices.media_jobs.activity_wire import KindOfWork as KindOfWork
 from sift.slices.media_jobs.activity_wire import NamedFolder as NamedFolder
 from sift.slices.media_jobs.activity_wire import NamedTask as NamedTask
 from sift.slices.media_jobs.activity_wire import PartOfWork as PartOfWork
+from sift.slices.media_jobs.activity_wire import RowNames as RowNames
 from sift.slices.media_jobs.activity_wire import StepsOfJob as StepsOfJob
 from sift.slices.media_jobs.activity_wire import StepSummary as StepSummary
 from sift.slices.media_jobs.activity_wire import Stopped as Stopped
@@ -117,6 +120,12 @@ class _Shown:
             return set()
         standing = await self._access.standing_of(self._viewer, asset_ids)
         return {asset_id for asset_id, concealed in standing.items() if not concealed}
+
+    async def lines(self, database: Database | None, jobs: Sequence[Job]) -> dict[str, RowLines]:
+        """What each of these rows names, for this viewer."""
+        return await lines_for(
+            database, self._access, self._viewer, {job.id: job.payload for job in jobs}
+        )
 
 
 def _library(request: Request) -> LibraryStore | None:
@@ -157,12 +166,15 @@ def _view(
     subject_id: str | None = None,
     position: int | None = None,
     steps: StepSummary | None = None,
+    lines: RowLines | None = None,
 ) -> JobView:
+    said = lines or RowLines()
+    error = text_of(said.error) or job.error
     return JobView(
         id=job.id,
         parent_id=job.parent_id,
         type=job.type,
-        name=_name_of(job),
+        name=text_of(said.title) or _name_of(job),
         subject=subject,
         subject_id=subject_id,
         state=job.state,
@@ -170,16 +182,24 @@ def _view(
         attempts=job.attempts,
         max_attempts=job.max_attempts,
         # Already scrubbed on the way in: the queue stores what the redactor let through.
-        error=job.error,
+        error=error,
         # Scrubbed on the way in, like the error beside it.
-        note=job.note,
+        note=text_of(said.note) or job.note,
         run_after=job.run_after,
         position=position,
         created_at=job.created_at,
         updated_at=job.updated_at,
         steps=steps,
         waits_for_password=job.state is JobState.BLOCKED and waits_for_password(job.error),
-        reason=in_one_line(job.error) if job.state is JobState.FAILED and job.error else None,
+        reason=in_one_line(error) if job.state is JobState.FAILED and error else None,
+        names=None
+        if lines is None
+        else RowNames(
+            title=pieces_of(lines.title),
+            note=pieces_of(lines.note),
+            reason=pieces_of(lines.error),
+            which=details_on(lines.which),
+        ),
     )
 
 
@@ -441,10 +461,18 @@ def _views(
     assets: Mapping[str, str],
     places: Mapping[str, int],
     folded: Mapping[str, StepSummary],
+    lines: Mapping[str, RowLines],
 ) -> list[JobView]:
     """The page's rows as the screen draws them."""
     return [
-        _view(job, subjects.get(job.id), assets.get(job.id), places.get(job.id), folded.get(job.id))
+        _view(
+            job,
+            subjects.get(job.id),
+            assets.get(job.id),
+            places.get(job.id),
+            folded.get(job.id),
+            lines.get(job.id),
+        )
         for job in jobs
     ]
 
@@ -490,6 +518,17 @@ async def _one_failed(
         return here
     elsewhere = await listing(JobState.FAILED, limit=1, counted=False)
     return next(iter(elsewhere.jobs), None)
+
+
+def _stepping_back_now() -> dict[str, Any]:
+    """Whether Sift is stepping back for other work right now, and for what."""
+    return {
+        "stepping_back": stepping_back(),
+        "turbo_mode": turbo_mode(),
+        "step_back_share": attention.ATTENTION.share,
+        "step_back_for": attention.ATTENTION.cause,
+        "step_back_over": device_load.READER.over if attention.ATTENTION.cause == "others" else [],
+    }
 
 
 async def _page(
@@ -543,30 +582,28 @@ async def _page(
         older=gone if older else None,
         parent_id=parent_id,
     )
-    one_failed = await _timed("failed", _one_failed(listing, page, folded, tallies))
+    failed = _task_named(database, await _one_failed(listing, page, folded, tallies), shown)
+    lines = await _timed("lines", shown.lines(database, page.jobs))
     places = await _timed("places", queue.positions_of(_in_line(page.jobs)))
     unread = await _timed("unread", work_ahead.unread_now(counted))
     families, holds = await _timed(
         "families", _families_and_holds(queue, work, ledger, pool, listed, counted, library, unread)
     )
     chores = await _timed("housekeeping", _housekeeping(queue, summary, ledger, pool, *holds))
+    views = _views(page.jobs, subjects, assets, places, folded, lines)
     return JobsPage(
-        jobs=held_views(_views(page.jobs, subjects, assets, places, folded), page.jobs, pool),
+        jobs=held_views(views, page.jobs, pool),
         total=page.total,
         counts=counts,
         tallies=tallies,
-        failed_task=await _task_named(database, one_failed, shown),
+        failed_task=await _timed("failed", failed),
         by_type=listed,
         names={kind: claimed[kind] for kind in listed if kind in claimed},
         older=[kind for kind in gone if kind in listed],
         work=work,
         families=families,
         housekeeping=chores,
-        stepping_back=stepping_back(),
-        turbo_mode=turbo_mode(),
-        step_back_share=attention.ATTENTION.share,
-        step_back_for=attention.ATTENTION.cause,
-        step_back_over=device_load.READER.over if attention.ATTENTION.cause == "others" else [],
+        **_stepping_back_now(),
         working=await _timed("working", queue.working([_DOWNLOAD, *upkeep])),
         password_wanted=sum(holds.sealed.values()),
         paused=pool is not None and pool.holding.held_all,
@@ -739,14 +776,22 @@ async def list_steps(
     if top is None or top.parent_id is not None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "no such task heads a family")
     page = await queue.steps(job_id, limit=limit, offset=offset)
-    subjects = await _subjects(database, page.jobs, _Shown(access, viewer))
+    shown = _Shown(access, viewer)
+    subjects = await _subjects(database, page.jobs, shown)
+    lines = await shown.lines(database, page.jobs)
     assets = {
         one: asset_id for one, asset_id in _subject_assets(page.jobs).items() if one in subjects
     }
     places = await queue.positions_of([job.id for job in page.jobs if job.state is JobState.QUEUED])
     return StepsOfJob(
         jobs=[
-            _view(job, subjects.get(job.id), assets.get(job.id), places.get(job.id))
+            _view(
+                job,
+                subjects.get(job.id),
+                assets.get(job.id),
+                places.get(job.id),
+                lines=lines.get(job.id),
+            )
             for job in page.jobs
         ],
         total=page.total,

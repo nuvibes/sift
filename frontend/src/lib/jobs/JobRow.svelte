@@ -12,7 +12,8 @@
 	import { exactly, sayAgo } from '$lib/shell/when';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import type { Queue } from './queue.svelte';
-	import { doingOf, fileOf, subjectOf, whyOf } from './row-words';
+	import { doingOf, doingPieces, fileOf, subjectOf, whyOf } from './row-words';
+	import HistorySentence from '$lib/components/common/HistorySentence.svelte';
 	import JobRow from './JobRow.svelte';
 	import PressSize from '$lib/components/common/PressSize.svelte';
 	import { givePressSize } from '$lib/components/common/press-size';
@@ -127,19 +128,28 @@
 			>
 				{subjectOf(job)}
 			</a>
+		{:else if !job.subject && job.names?.title.length}
+			<span class="what"><HistorySentence pieces={job.names.title} /></span>
 		{:else}
 			<span class="what">{subjectOf(job)}</span>
 		{/if}
 		{#if doingOf(job, line)}
-			<span class="doing">{doingOf(job, line)}</span>
+			<span class="doing">
+				<HistorySentence pieces={doingPieces(job, line)} what={doingOf(job, line) ?? ''} />
+			</span>
 		{/if}
-		{#if whyOf(job)}
+		{#if job.names?.reason.length && !job.steps?.failure}
+			<span class="why"><HistorySentence pieces={job.names.reason} /></span>
+		{:else if whyOf(job)}
 			<!-- Already redacted on the way into the queue. This is the screen a screenshot in a
 			     bug report is most likely to be of, and a raw path would ride out on it. -->
 			<!-- The tool's own words whole on the hover; the line itself wraps to at most three. -->
 			<Tooltip label={job.error ?? whyOf(job) ?? ''}>
 				<span class="why">{whyOf(job)}</span>
 			</Tooltip>
+		{/if}
+		{#if job.names?.which.length}
+			<span class="which"><HistorySentence pieces={[]} detail={job.names.which} /></span>
 		{/if}
 		{#if job.waits_for_password && session.secretsLocked}
 			{#if unlocking === job.id}
@@ -230,6 +240,11 @@
 		flex-direction: row;
 		align-items: baseline;
 		gap: var(--space-2);
+	}
+
+	/* What "Show which" opens to takes a line of its own. */
+	.subject.compact:has(.which) {
+		flex-wrap: wrap;
 	}
 
 	/* Sharing a line, each part gives way, or the longest pushes the rest off the row's end. */

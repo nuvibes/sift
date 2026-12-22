@@ -52,6 +52,37 @@ afterEach(() => {
 	document.body.innerHTML = '';
 });
 
+it('names one folder it matched, and lists several behind Show which', async () => {
+	let mapping: Record<string, string> = { '/data/trips': 'D:\\Trips' };
+	calls.get.mockImplementation(async (path: string) =>
+		path === '/stash-migration' ? { ...EARLIER, mapping } : null
+	);
+	const draw = async () => {
+		const host = document.createElement('div');
+		document.body.append(host);
+		drawn = mount(FromStash, { target: host }) as Record<string, unknown>;
+		for (let turn = 0; turn < 4; turn++) await tick();
+		flushSync();
+		return host;
+	};
+	const one = await draw();
+	expect(one.textContent).toContain(
+		"Stash's folder /data/trips is matched to D:\\Trips in this library"
+	);
+	expect(one.querySelector('#stash-matched')).toBeNull();
+	unmount(drawn!);
+
+	mapping = { ...mapping, '/data/films': 'D:\\Films' };
+	const two = await draw();
+	expect(two.textContent).toContain("2 of Stash's folders match folders in this library");
+	const fold = two.querySelector('#stash-matched')!;
+	expect(fold.textContent).toContain('Show which');
+	expect([...fold.querySelectorAll('li')].map((li) => li.textContent)).toEqual([
+		'/data/trips is matched to D:\\Trips',
+		'/data/films is matched to D:\\Films'
+	]);
+});
+
 it('stops offering to import the last read once a new read starts', async () => {
 	calls.get.mockImplementation(async (path: string) =>
 		path === '/stash-migration' ? EARLIER : null

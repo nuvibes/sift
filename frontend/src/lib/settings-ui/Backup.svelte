@@ -311,12 +311,13 @@
 
 		{#if view.pending && view.preview}
 			{@const preview = view.preview}
+			{@const days = preview.going.map((one) => onRecord(one.taken_at, { inline: true }))}
 			<!-- Before anything goes: how many, how large, and which, then the one press that does it. -->
 			<div class="going" role="region" aria-label={COPY.kept.name}>
 				{#if preview.readable}
 					<!-- The one destructive treatment every pane has: the row draws the press. -->
 					<ActionRow
-						label={COPY.kept.going(preview.going.length, preview.going_bytes)}
+						label={COPY.kept.going(days, preview.going_bytes)}
 						help={COPY.kept.says}
 						action={COPY.kept.delete(preview.going.length)}
 						actionLabel={COPY.kept.deleteLabel(preview.going.length)}
@@ -327,7 +328,7 @@
 					/>
 					<KeptBackupList
 						backups={preview.going}
-						label={COPY.kept.going(preview.going.length, preview.going_bytes)}
+						label={COPY.kept.going(days, preview.going_bytes)}
 					/>
 				{:else}
 					<p class="lead">{COPY.kept.unreadable}</p>

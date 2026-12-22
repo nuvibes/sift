@@ -6,11 +6,13 @@
 	import {
 		ConfirmDialog,
 		Empty,
+		HistorySentence,
 		MoreAbout,
 		Problem,
 		ProgressBar,
 		Skeleton
 	} from '$lib/components/common';
+	import { pieceOf } from '$lib/components/common/toast-pieces';
 	import { splitHelp } from './help-split';
 	import { formatBytes } from './maintenance-state.svelte';
 	import { Tidy, type Leftovers } from './tidy.svelte';
@@ -47,7 +49,10 @@
 	let tidying = $state<Leftovers | null>(null);
 	let tidyOpen = $state(false);
 
-	function askToTidy(one: Leftovers) {
+	async function askToTidy(one: Leftovers) {
+		const listing = tidy.list(one);
+		// One file is asked about by its name, so its name is read first.
+		if (one.count === 1) await listing;
 		tidying = one;
 		tidyOpen = true;
 	}
@@ -61,15 +66,21 @@
 	const tidyConsequence = $derived.by(() => {
 		if (!tidying) return '';
 		const frees = tidying.frees_bytes ? formatBytes(tidying.frees_bytes) : null;
-		return `${COPY.tidy.consequence(tidying.count ?? 0, tidying.noun, tidying.nouns, frees)} ${tidying.lost}`;
+		const only = tidying.count === 1 ? tidy.listing?.first[0] : undefined;
+		const said = only
+			? COPY.tidy.consequenceOfOne(tidying.noun, only.name)
+			: COPY.tidy.consequence(tidying.count ?? 0, tidying.noun, tidying.nouns, frees);
+		return `${said} ${tidying.lost}`;
 	});
-	const tidyMore = $derived(
-		tidying
-			? [tidying.places?.length ? `${COPY.tidy.places(tidying.places)}.` : '', tidying.detail]
-					.filter(Boolean)
-					.join(' ')
-			: ''
-	);
+
+	/* The files under the count: how many can be named, less what is in Hidden. */
+	const tidyFiles = $derived.by(() => {
+		const at = tidy.listing;
+		if (!tidying || !at || at.name !== tidying.name || at.first.length === 0) return null;
+		const total =
+			at.next === null ? at.read : Math.max(at.read + 1, (tidying.count ?? 0) - at.unlisted);
+		return { of: at.name, total, more: tidy.moreFiles };
+	});
 
 	let problem = $state<string | undefined>(undefined);
 
@@ -266,7 +277,7 @@
 					destructive
 					disabled={tidy.busy || one.running || !one.count || one.stale}
 					why={whyNoDelete(one)}
-					onclick={() => askToTidy(one)}
+					onclick={() => void askToTidy(one)}
 				>
 					{#if run && !isFinished(run.state)}
 						<!-- The task's own count over its total, and Time left once there is a pace. -->
@@ -290,7 +301,9 @@
 							{#if said.more}<p>{said.more}</p>{/if}
 							{#if one.lost}<p>{one.lost}</p>{/if}
 							{#if lastNote}<p>{lastNote}</p>{/if}
-							{#if one.places?.length}<p>{COPY.tidy.places(one.places)}</p>{/if}
+							{#if one.places?.length}
+								<p><HistorySentence pieces={COPY.tidy.places(one.places).map(pieceOf)} /></p>
+							{/if}
 						</MoreAbout>
 					{/if}
 				</ActionRow>
@@ -339,11 +352,30 @@
 	bind:open={tidyOpen}
 	title={tidying ? COPY.tidy.title(tidying.title.toLowerCase()) : ''}
 	consequence={tidyConsequence}
-	more={tidyMore}
+	more={tidying?.detail ?? ''}
+	extra={tidyOpens}
 	confirmLabel={COPY.tidy.confirm}
 	destructive
 	onconfirm={doTidy}
 />
+
+<!-- What the count is made of, read before it goes: the library folders, and the files by name. -->
+{#snippet tidyOpens()}
+	{#if tidying?.places?.length}
+		<p class="opens"><HistorySentence pieces={COPY.tidy.places(tidying.places).map(pieceOf)} /></p>
+	{/if}
+	{#if tidyFiles && tidy.listing}
+		<div class="opens">
+			<HistorySentence
+				pieces={[]}
+				detail={[{ kind: 'asset', words: COPY.tidy.files, entries: tidy.listing.first }]}
+				files={tidyFiles}
+			/>
+		</div>
+	{/if}
+	{#if tidy.listing?.unlisted}<p class="opens">{COPY.tidy.inHidden(tidy.listing.unlisted)}</p>{/if}
+	{#if tidy.listing?.failed}<Problem message={COPY.tidy.cannotList} />{/if}
+{/snippet}
 
 <!-- The log is Activity's Log tab. See `Logs.svelte`. -->
 
@@ -352,6 +384,12 @@
 		margin: 0 0 var(--space-4);
 		color: var(--sift-ink-2);
 		font: var(--text-body);
+	}
+
+	.opens {
+		margin: 0;
+		color: var(--sift-ink-2);
+		font: var(--text-body-sm);
 	}
 
 	/* Machine facts line up in a column, so a stack of sizes can be read down rather than across. */
