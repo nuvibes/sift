@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # /// script
 # requires-python = ">=3.13"
-# dependencies = ["semgrep==1.178.0"]
+# dependencies = ["semgrep==1.190.0"]
 # ///
 """Semgrep at the one version this repository scans with, in an environment of its own.
 
