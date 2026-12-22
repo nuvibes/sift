@@ -326,6 +326,12 @@
 		width: 100%;
 	}
 
+	/* A box of its own line: inline, several in a row are measured side by side, and a menu that
+	   fits its rows comes out as wide as all of them together. */
+	.wrap.stretch {
+		display: flex;
+	}
+
 	/* Hidden until placed, or it flashes at the top-left. */
 	.lead[data-tone='share'] {
 		color: var(--sift-ok);
