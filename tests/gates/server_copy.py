@@ -178,6 +178,7 @@ COPY_MODULES = (
     "src/sift/kernel/access/sentences.py",
     "src/sift/kernel/access/sentences_downloads.py",
     "src/sift/kernel/access/sentences_edited.py",
+    "src/sift/kernel/access/sentences_failed.py",
     "src/sift/kernel/access/sentences_feed.py",
     "src/sift/kernel/access/sentences_file.py",
     "src/sift/kernel/access/sentences_folded.py",
@@ -190,6 +191,7 @@ COPY_MODULES = (
     "src/sift/kernel/access/sentences_songs.py",
     "src/sift/kernel/access/sentences_sources.py",
     "src/sift/kernel/access/sentences_swaps.py",
+    "src/sift/kernel/access/sentences_things.py",
     "src/sift/kernel/access/sentences_who.py",
     "src/sift/slices/download/sources/failures.py",
 )
@@ -205,6 +207,7 @@ HISTORY_MODULES = (
     "src/sift/kernel/access/sentences.py",
     "src/sift/kernel/access/sentences_downloads.py",
     "src/sift/kernel/access/sentences_edited.py",
+    "src/sift/kernel/access/sentences_failed.py",
     "src/sift/kernel/access/sentences_feed.py",
     "src/sift/kernel/access/sentences_file.py",
     "src/sift/kernel/access/sentences_folded.py",
@@ -217,6 +220,7 @@ HISTORY_MODULES = (
     "src/sift/kernel/access/sentences_songs.py",
     "src/sift/kernel/access/sentences_sources.py",
     "src/sift/kernel/access/sentences_swaps.py",
+    "src/sift/kernel/access/sentences_things.py",
     "src/sift/kernel/access/sentences_who.py",
     "src/sift/kernel/access/history.py",
     "src/sift/kernel/access/history_line.py",
@@ -312,6 +316,7 @@ WORD_TABLE_MODULES = (
     "src/sift/kernel/access/sentences.py",
     "src/sift/kernel/access/sentences_downloads.py",
     "src/sift/kernel/access/sentences_edited.py",
+    "src/sift/kernel/access/sentences_failed.py",
     "src/sift/kernel/access/sentences_feed.py",
     "src/sift/kernel/access/sentences_file.py",
     "src/sift/kernel/access/sentences_folded.py",
@@ -324,6 +329,7 @@ WORD_TABLE_MODULES = (
     "src/sift/kernel/access/sentences_songs.py",
     "src/sift/kernel/access/sentences_sources.py",
     "src/sift/kernel/access/sentences_swaps.py",
+    "src/sift/kernel/access/sentences_things.py",
     "src/sift/kernel/access/sentences_who.py",
 )
 

@@ -13,6 +13,7 @@
 			'a thing that has gone',
 			'folded list',
 			'show each',
+			'show which failed',
 			'a way out'
 		]
 	} satisfies DesignEntry;
@@ -40,7 +41,8 @@
 	 *
 	 * "Show each" is what a line STANDS FOR and does not name: the seventeen people one stash-box
 	 * named in a press, in groups, each headed by the words the line counted it in, each thing the
-	 * chip the file's own band draws, with its cover.
+	 * chip the file's own band draws, with its cover. A run's failures open the same way, a group per
+	 * reason, and are called "Show which".
 	 */
 	import AssetLink from './AssetLink.svelte';
 	import Button from './Button.svelte';
@@ -50,6 +52,7 @@
 	import Icon from '$lib/components/Icon.svelte';
 	import {
 		entityKindOf,
+		FAILED_KIND,
 		hrefOf,
 		hrefOfPiece,
 		markOfLinkKind,
@@ -132,6 +135,9 @@
 		});
 	});
 	const groupSteps = new FirstFewEach();
+	const opens = $derived(
+		detail.every((group) => group.kind === FAILED_KIND) ? 'Show which' : 'Show each'
+	);
 
 	/* The pieces, or the plain words where a reply sent none. */
 	const drawn = $derived(
@@ -191,7 +197,7 @@
      sentence ("Added by Northlight.") takes no space before the words that follow it. -->
 <span class="line" class:quiet>{@render runs(drawn)}</span>{#if detail.length > 0}
 	<details class="each">
-		<summary>Show each</summary>
+		<summary>{opens}</summary>
 		{#each detail as group, index (index)}
 			{@const mark = markOfLinkKind(group.kind)}
 			{@const steps =
@@ -206,11 +212,13 @@
 					{/if}
 					{group.words}
 				</p>
-				<ul aria-label={group.words}>
-					{#each rows.slice(0, steps.shown) as one, at (at)}
-						<li>{@render entry(one)}</li>
-					{/each}
-				</ul>
+				{#if rows.length > 0}
+					<ul aria-label={group.words}>
+						{#each rows.slice(0, steps.shown) as one, at (at)}
+							<li>{@render entry(one)}</li>
+						{/each}
+					</ul>
+				{/if}
 				{#key group.kind === 'asset' && press}<ShowMore of={steps} />{/key}
 			</div>
 		{/each}

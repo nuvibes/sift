@@ -35,6 +35,9 @@ VERBS: Final = frozenset(
         "revealed",
         "shared",
         "unshared",
+        # A thing kept from a guest, and let go of again: the opposite of a share, never one.
+        "restricted",
+        "unrestricted",
         "kept_local",
         "allowed",
         "kept_from_swaps",

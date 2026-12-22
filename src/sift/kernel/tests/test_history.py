@@ -289,7 +289,7 @@ async def test_a_move_that_was_taken_back_keeps_its_place_and_says_when(
     ]
     assert [event.undo for event in events] == [None, None, None]
     assert events[1].what == "You renamed this file to clip.mp4"
-    assert events[2].what == "That rename was undone"
+    assert events[2].what == "The rename was undone"
     # The mover is named on the move and NOT on the undo: the table records who moved a file and
     # the moment it was put back, and nothing about who put it back. Saying the mover did both
     # would attribute an act to a named user who may not have done it.

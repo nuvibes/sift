@@ -8,10 +8,10 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from urllib.parse import quote
 
-#: Sift itself, wherever a sentence has to name it.
 #: The kind a group of guests goes by in the record.
 GUEST_GROUP = "guest_group"
 
+#: Sift itself, wherever a sentence has to name it.
 SIFT = "Sift"
 
 #: The viewer, as a line names them.
@@ -186,12 +186,6 @@ def and_then(parts: Sequence[str]) -> str:
     return f"{', '.join(parts[:-1])} and {parts[-1]}"
 
 
-#: A vantage word as the subject of a passive line, and the verb that agrees with it.
-_SUBJECT_FORM: Mapping[str, str] = {"them": "They", "it": "It", "this file": "This file"}
-
-_BE: Mapping[str, str] = {"them": "were", "it": "was", "this file": "was"}
-
-
 def _were(count: int) -> str:
     """ "was" for one and "were" for more, so a passive line agrees with its count."""
     return "was" if count == 1 else "were"
@@ -225,6 +219,14 @@ def folder_named(folder_id: str, words: str) -> Piece:
     return thing("folder", folder_id, words, href=files_in_folder(folder_id))
 
 
+#: Where a guest and a group of guests are kept: neither has a page, and the pane that lists them
+#: opens at their list. Only an admin is ever told either name.
+USERS_PANE: Mapping[str, str] = {
+    "login": "/settings/users#users.guests",
+    GUEST_GROUP: "/settings/users#users.groups",
+}
+
+
 def download_row(download_id: str) -> str:
     """One row on the Downloads queue, picked out: a download that never landed has no other page."""
     return f"/downloads?row={_value(download_id)}"
@@ -252,21 +254,33 @@ VANTAGE_PERSON = "person"
 
 VANTAGE_ENTITY = "entity"
 
-#: What the thing whose page this is is CALLED in its own line; "them", since Sift knows only a name.
-HERE: Mapping[str, str] = {
-    VANTAGE_FILE: "this file",
-    VANTAGE_PERSON: "them",
-    VANTAGE_ENTITY: "it",
+#: What the thing whose page this is is CALLED in its own line: its kind, never "it" or "them",
+#: which name nothing to somebody reading the line on its own.
+THIS: Mapping[str, str] = {
+    "asset": "this file",
+    "person": "this person",
+    "site": "this Site",
+    "tag": "this tag",
+    "collection": "this Collection",
+    "photo_set": "this Photo Set",
+    "song": "this song",
+    "username": "this username",
+    "folder": "this folder",
 }
 
-#: The possessive the page takes: "their cover", "its cover".
-WHOSE: Mapping[str, str] = {VANTAGE_FILE: "its", VANTAGE_PERSON: "their", VANTAGE_ENTITY: "its"}
+HERE: Mapping[str, str] = {VANTAGE_FILE: THIS["asset"], VANTAGE_PERSON: THIS["person"]}
+
+
+def this_one(kind: str | None, here: str) -> str:
+    """The page's own thing, by its kind where the reader knows it, else by which page it is."""
+    return THIS.get(kind or "") or HERE.get(here, "this")
 
 
 def _fill(template: str, slots: Mapping[str, Line]) -> Line:
-    """A template with each `{slot}` replaced by its pieces."""
+    """A template with each `{slot}` replaced by its pieces; `{the slot}` is the slot said with its
+    kind before a name (`sentences_things.slot`)."""
     parts: list[Part] = []
-    for at, chunk in enumerate(re.split(r"\{(\w+)\}", template)):
+    for at, chunk in enumerate(re.split(r"\{((?:the )?\w+)\}", template)):
         parts.extend(slots.get(chunk, ()) if at % 2 else (chunk,))
     return said(*parts)
 

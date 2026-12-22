@@ -104,7 +104,7 @@ async def test_the_ledger_is_told_what_a_job_ended_with_only_once_it_will_not_be
 
     register_handler("probe", missing, name="Test job", family=Family.SCAN)
     register_handler("scan", gone, name="Test walk", family=Family.SCAN)
-    await job_queue.enqueue("probe", {}, max_attempts=2)
+    await job_queue.enqueue("probe", {"asset_id": "clip"}, max_attempts=2)
     await job_queue.enqueue("scan", {})
     ledger = Ledger(temp_db, families_of=worker_pool.registered_families())
     pool = WorkerPool(
@@ -124,6 +124,8 @@ async def test_the_ledger_is_told_what_a_job_ended_with_only_once_it_will_not_be
     assert run is not None and run.jobs_failed == 3
     assert sorted(run.ended_with.values()) == [1, 1]
     assert any(words.startswith("A file it needed wasn't there.") for words in run.ended_with)
+    # The file by id, once however often it was tried, and the walk that was about no one file.
+    assert list(run.failures.files) == ["clip"] and run.failures.others.total() == 1
 
 
 async def test_a_done_jobs_note_reaches_the_report_and_a_failed_ones_does_not(

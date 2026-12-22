@@ -159,7 +159,7 @@ async def test_a_yes_reads_on_history_as_a_sentence_with_the_person_and_the_fold
     # The person's own History says the same line, and what else the Yes wrote under it.
     thread = await history_of_person(decisions.database, admin, applied.person_id, bench=workbench)
     (said,) = [one for one in thread if one.what.startswith("You filed")]
-    assert said.what == "You filed 4 files under them from the folder Nadia Vance"
+    assert said.what == "You filed 4 files under this person from the folder Nadia Vance"
     assert history_event(said).more == line.more
 
 

@@ -205,11 +205,11 @@ def test_history_says_who_made_a_group_and_names_the_one_guest_added(
 
     assert "You created the group Zebrafinch" in lines()
     # One guest is named: "1 user" would say nobody.
-    assert "You added inside to the group Zebrafinch" in lines()
+    assert "You added guest inside to the group Zebrafinch" in lines()
 
     added = client.put(f"{GROUPS}/{group}/members", json={"user_ids": [also, third]})
     assert added.status_code == 200, added.text
-    assert "You added 3 users to the group Zebrafinch" in lines()
+    assert "You added 3 guests to the group Zebrafinch" in lines()
 
     renamed = client.put(f"{GROUPS}/{group}", json={"name": "Waxwing"})
     assert renamed.status_code == 200, renamed.text

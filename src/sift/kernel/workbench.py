@@ -240,7 +240,7 @@ class Words(Protocol):
     def worded(self, recorded: Recorded) -> Worded | None: ...
 
 
-TAKEN_BACK: Final = "Taken back."
+TAKEN_BACK: Final = "Undone."
 
 
 @runtime_checkable

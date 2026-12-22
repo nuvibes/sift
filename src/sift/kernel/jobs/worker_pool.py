@@ -770,6 +770,7 @@ class WorkerPool:
             units=units,
             arrived=arrived,
             failed_with=failed_with,
+            asset_id=asset_id if isinstance(asset_id, str) else None,
             noted=noted,
             made=made,
         )

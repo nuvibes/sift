@@ -465,7 +465,7 @@ def box_filled_in(
     box_id: str | None,
     pressed: bool | None,
     filled: Sequence[str] | None,
-    whose: str,
+    whom: str,
     again: bool = False,
     named: Sequence[FilledField] | None = None,
     presser: tuple[Actor, str | None] | None = None,
@@ -495,8 +495,7 @@ def box_filled_in(
     """
     folded = say.filled_folded(filled)
     by = None if presser is None else say.by_word(presser[0].value, presser[1])
-    whom = "them" if whose == "their" else "it"
-    who, line = say.box_line(box, pressed, filled, whose, again, whom=whom, named=named, by=by)
+    who, line = say.box_line(box, pressed, filled, again, whom=whom, named=named, by=by)
     shown = (
         [(one.label, say.text_of(say.filled_field(one, most=None))) for one in named]
         if named and filled is not None and len(named) == len(filled)
@@ -551,8 +550,8 @@ def enriched_by_box(
     nothing, else each field against how many rows it gained. By hand where a USER is the
     actor, which is how the writer records a press; the box is the actor of a run nobody pressed.
 
-    `kind` is whose thread this is, for the field words and the possessive: "their" on a person,
-    "its" on a site or a tag: the same one-word difference `box_filled_in`'s callers hand in.
+    `kind` is whose thread this is, for the field words and for what the
+    line calls it ("this person", "this Site").
     """
     box = event.object
     subject = next((one for one in Subject if one.value == kind), None)
@@ -562,7 +561,7 @@ def enriched_by_box(
         box_id=None if box is None else box.id,
         pressed=event.actor_kind == "user",
         filled=None if subject is None else fields_filled(subject, event.payload or None),
-        whose="their" if kind == "person" else "its",
+        whom=say.THIS[kind],
         again=again,
         named=named,
         presser=presser if event.actor_kind == "user" else None,
@@ -609,7 +608,7 @@ async def linked_line(
     subject: Subject,
     local_id: str,
     row: Row,
-    whose: str,
+    whom: str,
     viewer: Viewer | None = None,
 ) -> Event:
     """A link table's line for one box: its latest run, every field named with its values.
@@ -628,7 +627,7 @@ async def linked_line(
         box_id=box_id,
         pressed=_by_hand(row),
         filled=fields_filled(subject, row["applied"]),
-        whose=whose,
+        whom=whom,
         named=None
         if run_at is None
         else await filled_named(
@@ -705,7 +704,10 @@ async def thing_linked(
     says "their" for the same sentence, which is the one word the two threads differ by.
     """
     rows = await database.fetch_all(_LINKED[subject], (local_id,))
-    return [await linked_line(database, subject, local_id, row, "its", viewer) for row in rows]
+    return [
+        await linked_line(database, subject, local_id, row, say.THIS[subject.value], viewer)
+        for row in rows
+    ]
 
 
 def runs_not_drawn(linked: Sequence[Event], drawn: Sequence[Event]) -> list[Event]:

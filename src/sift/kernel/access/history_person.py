@@ -47,6 +47,7 @@ from sift.kernel.access.history_folds import (
     drawn_bound,
     drawn_receipts,
 )
+from sift.kernel.access.history_receipts import files_counted, the_one_files
 from sift.kernel.access.history_sources import _folders_seen
 from sift.kernel.access.history_unshown import unshown_said
 from sift.kernel.access.repository import Repository
@@ -99,7 +100,8 @@ _PERSON = (
 # Each group carries its receipt (`history_folds.RECEIPT_OF_A_NAMING`) so a card on this page
 # absorbs its own namings, grouped over a derived row as that constant says.
 _NAMED_SQL = """{{TAKEN}}
-SELECT source, box, day, receipt, COUNT(*) AS files, MAX(decided_at) AS at FROM (
+SELECT source, box, day, receipt, COUNT(*) AS files, MAX(decided_at) AS at,
+       MIN(asset_id) AS one_file FROM (
 SELECT link.source AS source,
        CASE WHEN link.source = 'stash_box' THEN (
          CASE WHEN link.box_id IS NOT NULL THEN (
@@ -113,7 +115,8 @@ SELECT link.source AS source,
        ) END AS box,
        unixepoch(link.decided_at, 'unixepoch', 'localtime') / 86400 AS day,
        {{RECEIPT}} AS receipt,
-       link.decided_at AS decided_at
+       link.decided_at AS decided_at,
+       link.asset_id AS asset_id
   FROM asset_people link
  WHERE link.person_id = :person AND {{SEEN}}
 )
@@ -128,12 +131,14 @@ _NAMED_NO_LEDGER = splice(
 
 #: The same without the stash-box tables; two fixed statements, since query text is never built.
 _NAMED_NO_BOX_SQL = """{{TAKEN}}
-SELECT source, box, day, receipt, COUNT(*) AS files, MAX(decided_at) AS at FROM (
+SELECT source, box, day, receipt, COUNT(*) AS files, MAX(decided_at) AS at,
+       MIN(asset_id) AS one_file FROM (
 SELECT link.source AS source,
        NULL AS box,
        unixepoch(link.decided_at, 'unixepoch', 'localtime') / 86400 AS day,
        {{RECEIPT}} AS receipt,
-       link.decided_at AS decided_at
+       link.decided_at AS decided_at,
+       link.asset_id AS asset_id
   FROM asset_people link
  WHERE link.person_id = :person AND {{SEEN}}
 )
@@ -243,6 +248,7 @@ _RULED_OUT = splice(
     """
 SELECT unixepoch(link.refused_at, 'unixepoch', 'localtime') / 86400 AS day,
        COUNT(*) AS files,
+       MIN(link.asset_id) AS one_file,
        MAX(link.refused_at) AS at
   FROM asset_person_refusals link
  WHERE link.person_id = :person AND {{SEEN}}
@@ -305,7 +311,9 @@ async def history_of_person(
     if {"person_stash_box_links", "stash_boxes"} <= here:
         for row in await database.fetch_all(_LINKED, (person_id,)):
             linked.append(
-                await linked_line(database, Subject.PERSON, person_id, row, "their", viewer)
+                await linked_line(
+                    database, Subject.PERSON, person_id, row, say.THIS["person"], viewer
+                )
             )
     events.extend(await _person_runs(database, person_id, here, seen))
     ledger = await _person_ledger(
@@ -355,7 +363,7 @@ async def _person_decisions(
     """Every decision naming the person, worded the one way the feed words it."""
     decided_files = await files_of_decisions(database, decided)
     said = await decided_said(
-        database, bench, viewer, decided, here=("person", person_id, say.HERE[say.VANTAGE_PERSON])
+        database, bench, viewer, decided, here=("person", person_id, say.THIS["person"])
     )
     worded = {key: line.pieces for key, line in said.items()}
     recognized = await recognized_lines(
@@ -398,19 +406,25 @@ async def _person_named_events(
         naming = _NAMED if receipts_here else _NAMED_NO_LEDGER
     else:
         naming = _NAMED_NO_BOX if receipts_here else _NAMED_NO_BOX_NO_LEDGER
-    for group in counted_apart_from_receipts(
+    groups = counted_apart_from_receipts(
         await database.fetch_all(
             naming, {**seen, "ledger": LEDGER_QUEUE, "drawn": drawn_bound(drawn_receipts(cards))}
         ),
         drawn_receipts(cards),
-    ):
+    )
+    called = await the_one_files(database, groups)
+    for group in groups:
         source = None if group["source"] is None else str(group["source"])
         folder = only_folder if source == "folder" else None
         count = int(group["files"])
         box = None if group["box"] is None else str(group["box"])
         actor, actor_name = actor_of_source(source, box)
-        counted = say.thing(
-            "files", person_id, files(count), href=files_of_filing("named", person_id, group)
+        counted = files_counted(
+            group,
+            called,
+            say.thing(
+                "files", person_id, files(count), href=files_of_filing("named", person_id, group)
+            ),
         )
         line: Line = say.named_on(
             say.by_word(actor.value, actor_name),
@@ -484,14 +498,18 @@ async def _person_runs(
                     via="faces",
                 )
             )
-    for row in await database.fetch_all(_RULED_OUT, seen):
+    ruled_out = [dict(row) for row in await database.fetch_all(_RULED_OUT, seen)]
+    called = await the_one_files(database, ruled_out)
+    for one in ruled_out:
         events.append(
             Event(
-                at=int(row["at"]),
+                at=int(one["at"]),
                 actor=Actor.SOMEBODY,
                 actor_name=None,
                 kind="ruled_out",
-                pieces=say.ruled_out_of(int(row["files"])),
+                pieces=say.ruled_out_of(
+                    files_counted(one, called, say.Piece(files(int(one["files"]))))
+                ),
             )
         )
     return events

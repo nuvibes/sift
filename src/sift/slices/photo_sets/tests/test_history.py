@@ -47,7 +47,7 @@ def test_a_set_made_by_hand_says_so_and_names_itself(client: TestClient) -> None
     assert answer.status_code == 200
     events = answer.json()
     assert [event["kind"] for event in events] == ["added"]
-    assert events[0]["what"] == "Pool shoot was created"
+    assert events[0]["what"] == "The Photo Set Pool shoot was created"
     assert events[0]["actor"] == "somebody"
     assert [
         (one["kind"], one["id"], one["text"]) for one in events[0]["pieces"] if one["kind"]

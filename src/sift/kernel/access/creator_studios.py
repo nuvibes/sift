@@ -437,8 +437,8 @@ def _said(name: str, home: Home, files: int, gone: bool) -> tuple[str, str]:
     title = f"{name} is a username on {home.site}, not a Site"
     detail = (
         f"{counted} moved to {home.handle} on {home.site}."
-        + (f" The Site {name} was removed." if gone else f" The Site {name} keeps the rest.")
-        + " Undo puts the Site back with its files."
+        + (f" The Site {name} was deleted." if gone else f" The Site {name} keeps the rest.")
+        + " Undo restores the Site with its files."
     )
     return title, detail
 
@@ -589,7 +589,7 @@ async def keep_as_site(connection: Connection, signs: Signs, *, actor: Actor) ->
         receipt=Reversal(
             queue=QUEUE,
             title=f"{signs.name} stays a Site",
-            detail="Undo asks about it again.",
+            detail="Undo asks about the Site again.",
         ),
     )
 

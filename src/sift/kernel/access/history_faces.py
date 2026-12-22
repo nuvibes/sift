@@ -254,7 +254,7 @@ async def recognized_lines(
     files: Mapping[str, Link | str],
     *,
     page: tuple[str, str] | None = None,
-    here: str = "them",
+    here: str = say.THIS["person"],
 ) -> dict[str, Line]:
     """The face-match receipts on a page that is not the file, as the one face-match sentence."""
     chosen = [

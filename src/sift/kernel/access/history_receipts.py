@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Mapping, Sequence
+from typing import Any
 
 from sift.kernel.access import sentences as say
 from sift.kernel.access.history_actors import _actor_of_act, _Who
@@ -204,6 +205,28 @@ async def files_called(database: Database, asset_ids: Sequence[str]) -> dict[str
         for row in await database.fetch_all(statement, bound)
         if row["name"]
     }
+
+
+#: How many files one read of their names binds, well under SQLite's variable limit.
+_NAMES_PER_READ = 500
+
+
+async def the_one_files(database: Database, rows: Sequence[Mapping[str, Any]]) -> dict[str, str]:
+    """What the one file of each counted group of one is called, read once for a page's groups."""
+    wanted = [str(one["one_file"]) for one in rows if int(one["files"]) == 1 and one["one_file"]]
+    called: dict[str, str] = {}
+    for start in range(0, len(wanted), _NAMES_PER_READ):
+        called |= await files_called(database, wanted[start : start + _NAMES_PER_READ])
+    return called
+
+
+def files_counted(row: Mapping[str, Any], called: Mapping[str, str], wall: Piece) -> Piece:
+    """The files a group stands for: the one file by its name (`the_one_files`), or the count,
+    which goes to the `wall` of exactly those files."""
+    one = str(row["one_file"] or "")
+    if int(row["files"]) == 1 and one in called:
+        return say.thing("asset", one, called[one])
+    return wall
 
 
 _HERE_IN_A_TITLE = re.compile(r"\bhere\b")

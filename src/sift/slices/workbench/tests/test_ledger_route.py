@@ -29,7 +29,7 @@ from sift.kernel.http import CSRF_HEADER_NAME, SESSION_COOKIE_NAME
 from sift.kernel.ids import new_id
 from sift.kernel.settings_registry import registered_settings
 from sift.main import create_app
-from sift.testing.auth import establish_session
+from sift.testing.auth import establish_session, hide_for_caller
 from sift.testing.library import seed_folder, seed_person, seed_root, seed_site, seed_username
 
 pytestmark = pytest.mark.integration
@@ -1067,3 +1067,126 @@ def test_a_filing_taken_off_on_a_stash_box_answer_names_the_box(client: TestClie
     assert len(lines) == 1
     assert lines[0].startswith("Sift removed the tag poolside")
     assert lines[0].endswith(" from FansDB's answer")
+
+
+# --- what a run failed at ---------------------------------------------------------------------
+
+
+def seed_named_file(client: TestClient, name: str) -> str:
+    asset_id, root_id, folder_id = new_id(), new_id(), new_id()
+    seed_root(db_path(client), root_id, folder_id=folder_id, path=Path(f"/{root_id}"), name=name)
+    write(
+        db_path(client),
+        [
+            (
+                "INSERT INTO assets (id, identity, media_type, original_filename, added_at)"
+                " VALUES (?, ?, 'video', ?, 0)",
+                (asset_id, f"digest-{asset_id}", name),
+            ),
+            (
+                "INSERT INTO asset_locations (id, asset_id, root_id, folder_id, rel_path, filename,"
+                " first_seen_at, last_seen_at) VALUES (?, ?, ?, ?, ?, ?, 0, 0)",
+                (new_id(), asset_id, root_id, folder_id, name, name),
+            ),
+        ],
+    )
+    return asset_id
+
+
+def seed_run(client: TestClient, payload: dict[str, Any], *, ended_with: str | None = None) -> None:
+    run_id = new_id()
+    write(
+        db_path(client),
+        [
+            (
+                "INSERT INTO work_runs (id, family, started_at, updated_at, finished_at, ended_with)"
+                " VALUES (?, 'generate', 1760000000, 1760000000, 1760000060, ?)",
+                (run_id, ended_with),
+            )
+        ],
+    )
+    seed_event(
+        client,
+        verb="ran",
+        subjects=(("run", run_id, "Generate"),),
+        payload=json.dumps({"seconds": 120, "files": 8, **payload}),
+    )
+
+
+def ran_line(client: TestClient) -> tuple[dict[str, Any], str]:
+    line = next(one for one in ledger(client)["items"] if one["verb"] == "ran")
+    return line, "".join(piece["text"] for piece in line["pieces"])
+
+
+def test_a_count_of_failures_opens_to_each_file_and_why(client: TestClient) -> None:
+    """ "8 files, 6 failed" had nothing to open. A file hidden from whoever asks is in neither the
+    list nor the count, and one deleted since is named with nowhere to go."""
+    sign_in(client, "admin")
+    beach, dune = (seed_named_file(client, one) for one in ("beach.mp4", "dune.mp4"))
+    hidden = seed_named_file(client, "sealed.mp4")
+    hide_for_caller(client, "asset", hidden)
+    files = [[beach, "beach.mp4"], [dune, "dune.mp4"], [hidden, "sealed.mp4"]]
+    seed_run(
+        client,
+        {
+            "jobs_failed": 9,
+            "failed": {
+                "total": 5,
+                "files": [
+                    {"why": "It couldn't be read.", "n": 3, "files": files},
+                    {"why": "It wasn't there.", "n": 1, "files": [[NEVER_THERE, "gone.mp4"]]},
+                ],
+                "others": [{"why": "The disk ran out of room.", "n": 1}],
+            },
+        },
+    )
+
+    line, what = ran_line(client)
+
+    assert what == "Sift ran Generate in 2 min: 8 files, 4 failed"
+    assert "sealed" not in json.dumps(line)
+    assert [
+        (group["kind"], group["words"], [(one["kind"], one["id"]) for one in group["entries"]])
+        for group in line["detail"]
+    ] == [
+        ("failed", "2 files: It couldn't be read.", [("asset", beach), ("asset", dune)]),
+        ("failed", "It wasn't there.", [("", "")]),
+        ("failed", "The disk ran out of room.", []),
+    ]
+    assert line["detail"][1]["entries"][0]["name"] == "gone.mp4 (since deleted)"
+
+
+def test_one_failure_names_its_file_on_the_line(client: TestClient) -> None:
+    sign_in(client, "admin")
+    beach = seed_named_file(client, "beach.mp4")
+    why = {"why": "It couldn't be read.", "n": 1, "files": [[beach, "beach.mp4"]]}
+    seed_run(client, {"jobs_failed": 3, "failed": {"total": 1, "files": [why], "others": []}})
+
+    line, what = ran_line(client)
+
+    assert what == "Sift ran Generate in 2 min: 8 files, beach.mp4 failed"
+    assert beach in [piece["id"] for piece in line["pieces"]]
+    assert [group["words"] for group in line["detail"]] == ["It couldn't be read."]
+
+
+def test_a_run_from_before_failures_were_kept_opens_to_the_reasons_it_has(
+    client: TestClient,
+) -> None:
+    sign_in(client, "admin")
+    seed_run(client, {"jobs_failed": 6}, ended_with='{"It couldn\'t be read.": 6}')
+
+    line, what = ran_line(client)
+
+    assert what.endswith("8 files, 6 failed")
+    assert [group["words"] for group in line["detail"]] == ["6 times: It couldn't be read."]
+
+
+def test_a_run_with_no_reason_on_record_says_so(client: TestClient) -> None:
+    sign_in(client, "admin")
+    seed_run(client, {"jobs_failed": 6})
+
+    line, _what = ran_line(client)
+
+    assert [group["words"] for group in line["detail"]] == [
+        "Sift recorded this run before it kept why its files failed."
+    ]

@@ -49,6 +49,9 @@ LINK_KINDS = (
     # No page of its own, so not in `sentences.LINKED_KINDS`: its address depends on a person.
     "username",
     "download",
+    # A guest and a group of guests, in the Settings pane that lists them.
+    "login",
+    "guest_group",
 )
 
 

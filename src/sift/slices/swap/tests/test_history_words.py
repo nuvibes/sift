@@ -115,7 +115,7 @@ def test_every_way_a_swap_ends_has_its_words() -> None:
         ),
         (
             _ended("guest", "used", 0),
-            f"The swap with device {DEVICE} ended with nothing sent, because that swap had been joined already",
+            f"The swap with device {DEVICE} ended with nothing sent, because the swap had been joined already",
         ),
         (_ended("host", "a reason from a later build", 3), f"The swap with device {DEVICE} ended"),
         # A swap that sends and receives is an exchange, and says both counts, from the side whose
@@ -150,7 +150,7 @@ def test_every_way_a_swap_ends_has_its_words() -> None:
         ),
         (
             _both("host", "older", 0, 0),
-            f"The exchange with device {DEVICE} ended with nothing sent, because their Sift can't send files back",
+            f"The exchange with device {DEVICE} ended with nothing sent, because the other person's Sift can't send files back",
         ),
         (
             say.text_of(say.added_by(VIA_SWAP, {"device": DEVICE, "session": "7Q4K2M9X"})),

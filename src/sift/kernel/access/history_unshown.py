@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING
 
 from sift.kernel.access import sentences as say
 from sift.kernel.access.history_line import Event, Link, without_paths
-from sift.kernel.access.sentences import A_THING, Line
+from sift.kernel.access.sentences import A_THING, KIND_BEFORE, Line
 from sift.kernel.access.viewer import Viewer
 from sift.kernel.db import Database, in_clause
 from sift.kernel.where import folder_said
@@ -70,8 +70,9 @@ async def unshown_unnamed(
 
 
 _FOLDER_PLACES = "SELECT id, root_id, rel_path FROM folders WHERE id IN (?*)"
-#: Kinds whose page is an admin's screen (the Downloads queue, Organize); a count keeps its words.
-_AN_ADMINS_PAGE = ("download", "face_pile", "faces")
+#: Kinds whose page is an admin's screen (the Downloads queue, Organize, the users); a count keeps
+#: its words.
+_AN_ADMINS_PAGE = ("download", "face_pile", "faces", "login", "guest_group")
 
 
 async def _unshown_of(
@@ -109,13 +110,8 @@ def _nameless(line: Line, unshown: set[tuple[str, str]]) -> Line:
             out.append(replace(one, rest=_nameless(one.rest, unshown)))
         elif one.kind is not None and (one.kind, one.id or "") in unshown:
             words = A_THING.get(one.kind, one.text)
-            before = f"the {words.split(' ', 1)[-1]} ".casefold()
-            if (
-                one.kind in A_THING
-                and out
-                and out[-1].kind is None
-                and out[-1].text.casefold().endswith(before)
-            ):
+            before = KIND_BEFORE.get(one.kind, "").casefold()
+            if before and out and out[-1].kind is None and out[-1].text.casefold().endswith(before):
                 out[-1] = say.Piece(out[-1].text[: -len(before)])
             out.append(say.Piece(words))
         else:

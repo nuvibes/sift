@@ -21,6 +21,7 @@ from sift.kernel.access.history_entity import (
 from sift.kernel.access.history_sources import _folders_seen
 from sift.kernel.access.repository import Repository
 from sift.kernel.access.sentences import SIFT, Line, files
+from sift.kernel.access.sentences_things import heading
 from sift.kernel.access.viewer import Viewer
 from sift.kernel.access.visibility_verdict import FILE_SEEN_BY_VIEWER, seen_by
 from sift.kernel.db import Database, Row
@@ -145,6 +146,7 @@ _FILLED_BY_THE_TASK = 60
 
 
 def _addition_events(
+    kind: str,
     rows: Sequence[Row],
     *,
     actor: Actor = Actor.SOMEBODY,
@@ -175,20 +177,21 @@ def _addition_events(
             Link(kind="asset", id=str(row["id"]), name=str(row["name"] or ""))
             for row in reversed(day_rows[-_ADDITIONS_LISTED:])
         )
-        heading = (
-            files(count)
-            if len(listed) == count
-            else f"The newest {len(listed):,} of {files(count)}"
-        )
         events.append(
             Event(
                 at=max(moments) if moments else None,
                 actor=who,
                 actor_name=SIFT if who is Actor.SIFT else None,
                 kind="added",
-                pieces=say.members_added(by_of(who, None), what, count, how if theirs else ""),
+                pieces=say.members_added(
+                    by_of(who, None), kind, what, count, how if theirs else ""
+                ),
                 detail=(
-                    (Detail(kind="asset", words=heading, links=listed),)
+                    (
+                        Detail(
+                            kind="asset", words=heading("asset", len(listed), count), links=listed
+                        ),
+                    )
                     if count > _ADDITIONS_NAMED
                     else ()
                 ),
@@ -229,6 +232,7 @@ async def history_of_collection(
     if "workbench_decisions" in here:
         events.extend(
             _addition_events(
+                "collection",
                 await database.fetch_all(
                     _SHELF_ADDITIONS, {**seen_by(viewer), "subject": collection_id}
                 ),
@@ -283,6 +287,7 @@ async def history_of_photo_set(
     if "workbench_decisions" in here:
         events.extend(
             _addition_events(
+                "photo_set",
                 await database.fetch_all(
                     _SET_ADDITIONS, {**seen_by(viewer), "subject": photo_set_id}
                 ),
@@ -335,11 +340,6 @@ def _song_events(rows: Sequence[Row]) -> list[Event]:
             Link(kind="asset", id=str(row["id"]), name=str(row["name"] or ""))
             for row in reversed(day_rows[-_ADDITIONS_LISTED:])
         )
-        heading = (
-            files(count)
-            if len(listed) == count
-            else f"The newest {len(listed):,} of {files(count)}"
-        )
         events.append(
             Event(
                 at=max(moments) if moments else None,
@@ -348,7 +348,11 @@ def _song_events(rows: Sequence[Row]) -> list[Event]:
                 kind="added",
                 pieces=say.song_named_here(SIFT if sift else None, what, count, source, came_from),
                 detail=(
-                    (Detail(kind="asset", words=heading, links=listed),)
+                    (
+                        Detail(
+                            kind="asset", words=heading("asset", len(listed), count), links=listed
+                        ),
+                    )
                     if count > _ADDITIONS_NAMED
                     else ()
                 ),

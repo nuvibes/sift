@@ -415,8 +415,8 @@ describe('the columns belong to the noun', () => {
 	});
 
 	it('reads who made a file in the words and the glyph of the Created by line', () => {
-		expect(facetValueLabel('created', 'compress')).toBe('Sift: from a copy it compressed');
-		expect(facetValueLabel('created', 'edit')).toBe('Sift: from a copy it edited');
+		expect(facetValueLabel('created', 'compress')).toBe('Sift: while compressing files');
+		expect(facetValueLabel('created', 'edit')).toBe('Sift: while editing files');
 		expect(facetValueLabel('created', 'download')).toBe('Sift: from a download');
 		expect(facetValueLabel('created', 'swap')).toBe('Sift: from a swap');
 		expect(facetValueLabel('created', 'library')).toBe('Sift: from a library folder');

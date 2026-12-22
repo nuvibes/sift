@@ -206,7 +206,7 @@ def _created(photo_set_id: str, *, recorded: str | None = None) -> Worded:
 async def test_the_kind_is_said_before_a_name_and_never_before_the_words_for_a_kind(
     store: Store, workbench: Workbench, admin: Viewer
 ) -> None:
-    """Never "Sift created the Photo Set a Photo Set that is gone from 3 photos": an area writing
+    """Never "Sift created the Photo Set a Photo Set that was deleted from 3 photos": an area writing
     "the Photo Set " before a thing the reader then says by its kind doubles it. The reader says the
     kind, before a name only."""
     workbench.register(WordingQueue(words=lambda _r: _created(new_id(), recorded="Cassia Lynn")))
@@ -221,7 +221,7 @@ async def test_the_kind_is_said_before_a_name_and_never_before_the_words_for_a_k
 
     said = sorted(line.said for line in lines if line is not None)
     assert said == [
-        "You created a Photo Set that is gone from 3 photos posted together",
+        "You created a Photo Set that was deleted from 3 photos posted together",
         "You created the Photo Set Cassia Lynn (since deleted) from 3 photos posted together",
     ]
 
@@ -419,7 +419,7 @@ async def test_a_history_page_says_a_decision_in_the_card_s_words_with_its_own_v
 
     assert card is not None and card.said == "You chose the box's height for Esme Wrenfield"
     said = [say.text_of(one.pieces) for one in page if one.kind == "decided"]
-    assert said == ["You chose the box's height for them"]
+    assert said == ["You chose the box's height for this person"]
     # Drawn with no registry to ask, a page keeps the stored title: nothing is worded on a guess.
     kept = [say.text_of(one.pieces) for one in without if one.kind == "decided"]
     assert kept == ["Took the box's answer for Esme Wrenfield"]

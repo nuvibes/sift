@@ -300,7 +300,7 @@ async def test_the_repair_takes_back_what_a_refused_answer_filed_and_the_shells_
     assert await _there(db, "tags", "t-held")
     [line] = await _receipts(db)
     assert (line["verb"], line["actor_kind"], line["actor_id"]) == ("removed", "sift", "update")
-    assert line["title"] == "Took back what FansDB said about 1 file"
+    assert line["title"] == "Undid the answer FansDB gave about 1 file"
     assert line["detail"] == (
         "Removed 2 people, 2 tags and 4 usernames. Also deleted 1 username, 1 person, 1 Site and 1 tag"
         " that nothing else used. Undo restores all of these."
@@ -643,4 +643,4 @@ async def test_a_person_and_a_tag_that_stay_without_the_file_have_the_line_on_th
         history_of_tag(db, opened, "t-held"),
     ):
         said = ["".join(piece.text for piece in event.pieces) for event in await read]
-        assert any("took back what fansdb said" in one.lower() for one in said), said
+        assert any("undid the answer fansdb gave" in one.lower() for one in said), said

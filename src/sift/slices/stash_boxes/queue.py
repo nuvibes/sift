@@ -9,7 +9,7 @@ from typing import Any
 
 from sift.kernel.access import Repository, Viewer
 from sift.kernel.access.creator_studios import QUEUE as STUDIOS
-from sift.kernel.access.sentences import TOOK_BACK, took_back_said
+from sift.kernel.access.sentences import TOOK_BACK, took_back_said, undid_answers
 from sift.kernel.ledger import Actor
 from sift.kernel.log import get_logger
 from sift.kernel.records import Subject
@@ -189,9 +189,9 @@ def _took_back_words(recorded: Recorded, boxes: list[str], why: str | None) -> t
         which.append(box)
     return (
         DOER,
-        " took back what ",
+        undid_answers(len(boxes)),
         *(which or ["a stash-box"]),
-        " said about ",
+        " gave about ",
         *what,
         *((why,) if why else ()),
     )

@@ -35,7 +35,7 @@ def test_the_file_says_which_boxes_were_taken_back_and_why() -> None:
     )
 
     assert text_of(line.pieces) == (
-        "Sift took back what StashDB and FansDB said about this file, because each matched on"
+        "Sift undid the answers StashDB and FansDB gave about this file, because each answer matched on"
         " the picture alone"
     )
 
@@ -51,7 +51,7 @@ def test_a_person_taking_an_answer_back_is_said_without_a_reason() -> None:
         payload={TOOK_BACK: BY_HAND, "boxes": ["StashDB"]},
     )
 
-    assert text_of(line.pieces) == "You took back what StashDB said about this file"
+    assert text_of(line.pieces) == "You undid the answer StashDB gave about this file"
 
 
 def test_the_feed_says_how_many_files_a_take_back_was_about() -> None:
@@ -65,7 +65,7 @@ def test_the_feed_says_how_many_files_a_take_back_was_about() -> None:
     )
 
     assert text_of(line.pieces) == (
-        "Sift took back what FansDB and PMVStash said about 370 files, because each matched on"
+        "Sift undid the answers FansDB and PMVStash gave about 370 files, because each answer matched on"
         " the picture alone"
     )
 
@@ -99,19 +99,19 @@ def test_a_take_back_receipt_on_a_files_page_says_who_which_boxes_this_file_and_
 
     assert said == (
         DOER,
-        " took back what ",
+        " undid the answers ",
         "FansDB",
         " and ",
         "StashDB",
-        " said about ",
+        " gave about ",
         Named(kind="asset", id="f2"),
-        ", because each matched on the picture alone",
+        ", because each answer matched on the picture alone",
     )
 
 
 def test_a_take_back_receipt_off_a_files_page_says_how_many_and_by_hand_gives_no_reason() -> None:
     many = _worded(_receipt({TOOK_BACK: PICTURE_ALONE, "boxes": ["FansDB"], "files": 3}, page=None))
-    assert many[-2:] == ("3 files", ", because it matched on the picture alone")
+    assert many[-2:] == ("3 files", ", because the answer matched on the picture alone")
 
     by_hand = _worded(_receipt({TOOK_BACK: BY_HAND, "boxes": ["FansDB"], "files": 3}, page=None))
     assert by_hand[-1] == "3 files"
@@ -132,13 +132,13 @@ def test_on_a_files_page_only_the_boxes_that_spoke_about_that_file_are_named() -
 
     assert on_its_page == (
         DOER,
-        " took back what ",
+        " undid the answer ",
         "FansDB",
-        " said about ",
+        " gave about ",
         Named(kind="asset", id="f2"),
-        ", because it matched on the picture alone",
+        ", because the answer matched on the picture alone",
     )
-    assert off_it[1:6] == (" took back what ", "FansDB", ", ", "PMVStash", " and ")
+    assert off_it[1:6] == (" undid the answers ", "FansDB", ", ", "PMVStash", " and ")
 
 
 def test_a_take_back_of_one_file_names_it_wherever_it_is_read() -> None:

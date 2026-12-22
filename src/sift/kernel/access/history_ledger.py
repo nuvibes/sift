@@ -20,13 +20,14 @@ from sift.kernel.access.history_line import (
     Undo,
     by_of,
     link_of_piece,
+    piece_of,
 )
 from sift.kernel.access.history_reads import _text_or_none
 from sift.kernel.access.history_removals import removals_named
 from sift.kernel.access.history_unshown import unshown_unnamed
 from sift.kernel.access.sentences import LINKED_KINDS as _LINKED_KINDS_OF
 from sift.kernel.access.sentences import SIFT, Line, Piece, Said
-from sift.kernel.access.sentences_folded import files_listed
+from sift.kernel.access.sentences_things import counted, files_listed, things_said
 from sift.kernel.access.viewer import Viewer
 from sift.kernel.db import Database, Row, point_read
 from sift.kernel.ledger import taken_back_sort
@@ -46,13 +47,19 @@ SELECT d.object_id AS user_id, d.actor_kind AS actor_kind, d.actor_id AS actor_i
        d.user_id AS by_user, d.decided_at AS at
   FROM workbench_decision_subjects s
   JOIN workbench_decisions d ON d.id = s.decision_id
- WHERE s.kind = ? AND s.subject_id = ? AND d.verb = 'shared'
+ WHERE s.kind = ? AND s.subject_id = ? AND d.verb IN ('shared', 'restricted')
    AND d.object_kind IN ('login', 'guest_group')
  ORDER BY d.decided_at ASC, d.id ASC
 """
 
 #: A grant and its event are written in one transaction from two reads of the clock.
 _SHARE_CLOCK_SLACK = 2
+
+
+def granted_to(grant: Row) -> Piece:
+    """The guest or the group a grant is for, as a way to the pane that lists them."""
+    kind = say.GUEST_GROUP if grant["to_group"] else "login"
+    return say.thing(kind, str(grant["user_id"]), str(grant["username"]), href=say.USERS_PANE[kind])
 
 
 async def share_makers(
@@ -97,7 +104,7 @@ async def share_makers(
 
 
 #: The verbs a link table already draws; an event with one is dropped while its row stands.
-LINK_VERBS = frozenset({"linked", "filed", "named", "shared"})
+LINK_VERBS = frozenset({"linked", "filed", "named", "shared", "restricted"})
 
 #: The pages that count their links, where an object-side link belongs to the counted source.
 COUNTED_ON_ITS_PAGE = frozenset({"person", "tag", "site"})
@@ -126,6 +133,9 @@ _STILL_GRANTED = point_read(
     "SELECT subject_user_id AS id FROM acl_grants WHERE object_type = :type AND object_id = :subject",
 )
 
+#: What was shared with whom, and what was kept from whom: an admin's to read.
+SHARING_VERBS: frozenset[str] = frozenset({"shared", "unshared", "restricted", "unrestricted"})
+
 _EVENT_KINDS: Mapping[str, str] = {
     "added": "added",
     "removed": "removed",
@@ -138,6 +148,8 @@ _EVENT_KINDS: Mapping[str, str] = {
     "revealed": "revealed",
     "shared": "shared",
     "unshared": "shared",
+    "restricted": "shared",
+    "unrestricted": "shared",
     "kept_local": "kept_local",
     "kept_from_swaps": "kept_from_swaps",
     "allowed_in_swaps": "allowed_in_swaps",
@@ -272,7 +284,7 @@ def _drawn_elsewhere(
     # A save and a wall sent are the user's own and an admin's to read, as the save log is.
     if event.verb in ("saved", "wall_sent") and event.user_id != viewer.id and not viewer.is_admin:
         return True
-    return event.verb in ("shared", "unshared") and not viewer.is_admin
+    return event.verb in SHARING_VERBS and not viewer.is_admin
 
 
 def _given_key(event: LedgerEvent) -> tuple[object, ...]:
@@ -372,12 +384,15 @@ def _resolved(
     line: Line,
     present: Mapping[tuple[str, str], str],
     unshown: frozenset[tuple[str, str]] = frozenset(),
+    *,
+    ended: bool = False,
 ) -> Line:
-    """A line's things as ways to them, or plain words where there is nowhere to go."""
+    """A line's things as ways to them, or plain words where there is nowhere to go: a deleted
+    thing says so, unless this act is what `ended` it."""
     out: list[Piece] = []
     for one in line:
         if one.rest:
-            out.append(replace(one, rest=_resolved(one.rest, present, unshown)))
+            out.append(replace(one, rest=_resolved(one.rest, present, unshown, ended=ended)))
             continue
         if one.kind is None or one.gone:
             out.append(one)
@@ -388,7 +403,9 @@ def _resolved(
             continue
         address = present.get((ledger_kind, one.id or ""))
         if address is None:
-            out.append(Piece(one.text))
+            named = one.text not in (say.A_THING.get(ledger_kind), say.A_GONE.get(ledger_kind))
+            deleted = named and not ended and ledger_kind in say.DELETED_KINDS
+            out.append(Piece(say.since_deleted(one.text) if deleted else one.text))
         elif ledger_kind == "folder":
             out.append(replace(one, href=say.files_in_folder(address)))
         elif ledger_kind == "download":
@@ -690,21 +707,25 @@ async def _said_oldest_first(
         said = _said_about(
             one, here, who, None if kind == "asset" else kind, from_object=on_object(one)
         )
-        line = _resolved(said.pieces, present, unshown)
+        line = _resolved(
+            said.pieces, present, unshown, ended=(one.verb or "") in say.ENDS_ITS_THING
+        )
         events.append(
             Event(
                 at=one.at,
                 actor=actor,
                 actor_name=actor_name,
                 kind=_event_kind(one),
-                pieces=line if one.id not in taken else say.as_then(line, taken[one.id], here),
+                pieces=line
+                if one.id not in taken
+                else say.as_then(line, taken[one.id], say.this_one(kind, here)),
                 detail=_folded_detail(said.folded) + details_of(said.groups),
                 via=_ledger_via(one),
                 undo=undone.get(one.id),
                 reversed=one.reversed_at is not None and _sort_of(one, kind) is not None,
             )
         )
-    events.extend(_downloads_by_day(fetched, here, present, who))
+    events.extend(_downloads_by_day(fetched, here, kind, present, who))
     return events
 
 
@@ -812,6 +833,7 @@ _NOT_TAKEN_AS = frozenset({"merged", "renamed"})
 def _downloads_by_day(
     days: Mapping[tuple[int, str, str | None], Sequence[tuple[LedgerEvent, Actor, str | None]]],
     here: str,
+    kind: str,
     present: Mapping[tuple[str, str], str],
     who: _Who,
 ) -> list[Event]:
@@ -830,7 +852,14 @@ def _downloads_by_day(
             for thing in one.subjects
             if thing.kind == "asset"
         )
-        line, words = say.downloads_folded(by_of(actor, actor_name) or SIFT, len(runs), here)
+        pieces = [
+            Piece(say.since_deleted(one.name)) if one.gone else piece_of(one) for one in files
+        ]
+        what = things_said("asset", pieces, len(runs))
+        line = say.downloads_folded(
+            by_of(actor, actor_name) or SIFT, what, here, say.this_one(kind, here)
+        )
+        opens = len(runs) > 1 and bool(files)
         last = runs[-1][0]
         events.append(
             Event(
@@ -839,7 +868,9 @@ def _downloads_by_day(
                 actor_name=actor_name,
                 kind=_event_kind(first),
                 pieces=line,
-                detail=(Detail(kind="asset", words=words, links=files),) if files else (),
+                detail=(Detail(kind="asset", words=counted("asset", len(runs)), links=files),)
+                if opens
+                else (),
                 via=_ledger_via(first),
                 since=None if len(runs) == 1 else first.at,
             )

@@ -101,7 +101,7 @@ SAID: tuple[tuple[str, str | None, say.Line], ...] = (
     ("file: faces too small", "Sift", say.looked_for_faces(0, (), small=3, closer=1)),
     ("file: Sift recognized a face", "Sift", say.recognized_face(PERSON, "here", [0.75])),
     ("file: a face confirmed", None, say.agreed_to_be(PERSON)),
-    ("file: a face marked not them", None, say.refused_as(PERSON)),
+    ("file: a face marked not this person", None, say.refused_as(PERSON)),
     ("file: copied from", "You", say.copied_from("You", "trim", OTHER_FILE)),
     ("file: copied from a file it may not see", "You", say.copied_from("You", "edit", None)),
     ("file: copied into", "You", say.copied_into("You", "gif", OTHER_FILE)),
@@ -160,33 +160,33 @@ SAID: tuple[tuple[str, str | None, say.Line], ...] = (
     ("person: named from their folders", "Sift", say.named_on("Sift", "folder", FILES, None, 2)),
     ("person: named by a box", A_BOX, say.named_on(A_BOX, "stash_box", FILES)),
     ("person: faces confirmed", None, say.faces_agreed(say.thing("faces", "p1", "12 faces"), 12)),
-    ("person: faces marked not them", None, say.faces_refused(3)),
+    ("person: faces marked not this person", None, say.faces_refused(3)),
     ("person: learned from faces", "Sift", say.taught_by(12)),
-    ("person: marked not in files", None, say.ruled_out_of(3)),
+    ("person: marked not in files", None, say.ruled_out_of("3 files")),
     (
         "person: a box filled in",
         A_BOX,
-        say.box_line(A_BOX, True, ["birthday"], "their", whom="them")[1],
+        say.box_line(A_BOX, True, ["birthday"], whom=say.THIS["person"])[1],
     ),
     (
         "person: linked to a box",
         "You",
-        say.box_line(A_BOX, True, None, "their", whom="them", by=say.YOU)[1],
+        say.box_line(A_BOX, True, None, whom=say.THIS["person"], by=say.YOU)[1],
     ),
     (
         "person: a box, nobody recorded",
         None,
-        say.box_line(A_BOX, None, None, "their", whom="them")[1],
+        say.box_line(A_BOX, None, None, whom=say.THIS["person"])[1],
     ),
     (
         "person: a box asked again",
         "Sift",
-        say.box_line(A_BOX, False, [], "their", True, whom="them")[1],
+        say.box_line(A_BOX, False, [], True, whom=say.THIS["person"])[1],
     ),
     (
-        "person: Sift recognized them",
+        "person: Sift recognized this person",
         "Sift",
-        say.recognized_face("them", say.said("in ", FILE), [0.76]),
+        say.recognized_face("this person", say.said("in ", FILE), [0.76]),
     ),
     # --- an entity's own thread
     ("entity: a tag arrived", "Sift", say.entity_added("Sift", TAG, " from a folder name")),
@@ -241,8 +241,16 @@ SAID: tuple[tuple[str, str | None, say.Line], ...] = (
         None,
         say.usernames_added(None, [say.thing("username", str(n), f"u{n}") for n in range(9)]),
     ),
-    ("entity: a day of downloads", "Sift", say.downloads_folded("Sift", 9, ENTITY_PAGE)[0]),
-    ("person: a download of theirs", "Sift", say.downloads_folded("Sift", 1, PERSON_PAGE)[0]),
+    (
+        "entity: a day of downloads",
+        "Sift",
+        say.downloads_folded("Sift", "9 files", ENTITY_PAGE, "this Site"),
+    ),
+    (
+        "person: a download of theirs",
+        "Sift",
+        say.downloads_folded("Sift", FILE, PERSON_PAGE, "this person"),
+    ),
     # --- the ledger's acts, at a vantage
     (
         "ledger: a tag added",
@@ -872,7 +880,7 @@ SAID: tuple[tuple[str, str | None, say.Line], ...] = (
         ),
     ),
     (
-        "feed: a box recognized them",
+        "feed: a box recognized this person",
         A_BOX,
         _feed(
             "enriched",
@@ -1075,9 +1083,13 @@ SAID: tuple[tuple[str, str | None, say.Line], ...] = (
     (
         "entity: files a task put in it",
         "Sift",
-        say.members_added("Sift", "6 files", 6, " from a folder"),
+        say.members_added("Sift", "collection", "6 files", 6, " from a folder"),
     ),
-    ("entity: a file put in it, nobody recorded", None, say.members_added(None, (FILE,), 1)),
+    (
+        "entity: a file put in it, nobody recorded",
+        None,
+        say.members_added(None, "collection", (FILE,), 1),
+    ),
     (
         "person: a box's answer refused, both values said",
         None,

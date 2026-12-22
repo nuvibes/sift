@@ -27,10 +27,10 @@ from sift.kernel.access.sentences_pieces import (
     many,
     said,
     times,
-    usernames,
 )
 from sift.kernel.access.sentences_songs import _song_line
 from sift.kernel.access.sentences_swaps import _arrived_by_swap, swap_ended, swap_started
+from sift.kernel.access.sentences_things import group_of, slot, things_said
 from sift.kernel.access.sentences_who import FROM_PASS_MANY, pressed_act, times_said, today_words
 from sift.kernel.text import non_empty_str
 from sift.kernel.vocabulary import UPDATE_TO
@@ -40,29 +40,6 @@ from sift.kernel.vocabulary import UPDATE_TO
 #: A TASK'S PHRASE WHEN IT ACTED ON MANY, with its leading space: `FROM_PASS_MANY`, the one table.
 #: A task this has no plural for reads its one phrase, which is still true of each file.
 TASK_TAIL_MANY: Mapping[str, str] = {word: f" {phrase}" for word, phrase in FROM_PASS_MANY.items()}
-
-
-def _counted(kind: str, count: int) -> str:
-    """ "4,200 files", "23 usernames", "700 Photo Sets": a count in the words a group is headed by."""
-    one_word, many_word = _GROUP_WORDS.get(kind, ("thing", "things"))
-    return f"1 {one_word}" if count == 1 else f"{many(count)} {many_word}"
-
-
-def files_listed(shown: int, total: int) -> str:
-    """A press's "Show each" heading where `shown` of its `total` files are listed: "100 of 149
-    files", or "149 files" where every one is."""
-    words = _counted("asset", total)
-    return f"{many(shown)} of {words}" if shown < total else words
-
-
-def _capped(kind: str, things: Sequence[Piece], total: int, *, newest: bool = True) -> Group:
-    """One "Show each" group, headed by its count; where only some are listed, it says so: "The
-    newest 100 of 4,200 files", or "100 of 3,600 usernames" where they are not in time order."""
-    words = _counted(kind, total)
-    if len(things) < total:
-        shown = many(len(things))
-        words = f"The newest {shown} of {words}" if newest else f"{shown} of {words}"
-    return Group(kind=things[0].kind or kind if things else kind, words=words, things=tuple(things))
 
 
 def listed_under(
@@ -81,7 +58,7 @@ def listed_under(
     for kind, one in subjects:
         about.setdefault(kind, []).append(one)
     found = [
-        _capped(kind, things, subject_counts.get(kind, 0), newest=newest)
+        group_of(kind, things, subject_counts.get(kind, 0), newest=newest)
         for kind, things in about.items()
     ]
     done_with: dict[str, list[Piece]] = {}
@@ -89,7 +66,7 @@ def listed_under(
         done_with.setdefault(kind, []).append(one)
     if objects_total > 1:
         found[:0] = [
-            _capped(
+            group_of(
                 kind, things, objects_total if len(done_with) == 1 else len(things), newest=False
             )
             for kind, things in done_with.items()
@@ -117,36 +94,38 @@ def feed_folded(
     """ONE PRESS OF MANY ACTS as one line of the feed, with what it stands for under "Show each".
 
     The press is the reader's (`history_feed.presses_recent`); this says it. The same templates as
-    one act (`FEED`), with the subjects and (where the press was done with several things) the
-    object COUNTED rather than named: "Sift filed 4,200 files under 23 usernames from file names",
-    and the 23 usernames and the files are what it opens to. The things are in `objects` and
+    one act (`FEED`), each set of things said by the one rule (`sentences_things`): the one thing
+    a press was about by name, several counted ("Sift filed 4,200 files under 23 usernames from
+    file names"), and what is counted is what it opens to. The things are in `objects` and
     `subjects` already resolved by the reader and may be only the newest of them;
     `objects_total` and `subject_counts` are how many in all; `newest` False: in no time order.
 
-    A setting says where it started (`first`) and where it was left (`payload`); backfilled
-    usernames say how many arrivals nobody recorded; decisions say their words and how many times;
-    a delete says where it took them; a song says itself and where it came from (`_song_line`).
+    A setting says where it started (`first`) and where it was left (`payload`); what each other
+    act says of its own is `_folded_own_words`.
     """
     payload = payload or {}
     first = first or {}
-    counts = dict(subject_counts or {})
-    for kind, _one in subjects:
-        counts.setdefault(kind, 0)
+    counts = {kind: 0 for kind, _one in subjects} | dict(subject_counts or {})
     by_kind: dict[str, list[Piece]] = {}
     for kind, one in subjects:
         by_kind.setdefault(kind, []).append(one)
     many_objects = (objects_total if objects_total is not None else len(objects)) > 1
 
     def groups_of(kinds: Sequence[str]) -> tuple[Group, ...]:
-        listed = [kind for kind in kinds if by_kind.get(kind)]
-        found = [_capped(k, by_kind[k], counts.get(k, 0), newest=newest) for k in listed]
+        # One thing is named on the line; a decision's words name nothing, so it is listed there.
+        fewest = 1 if verb == "decided" else 2
+        found = [
+            group_of(kind, things, counts.get(kind, 0), newest=newest)
+            for kind in kinds
+            if max(counts.get(kind, 0), len(things := by_kind.get(kind, []))) >= fewest and things
+        ]
         if many_objects and objects and object_kind is not None:
             found.insert(
-                0, _capped(object_kind, objects, objects_total or len(objects), newest=False)
+                0, group_of(object_kind, objects, objects_total or len(objects), newest=False)
             )
         return tuple(found)
 
-    said_0 = _folded_own_words(
+    own = _folded_own_words(
         verb=verb,
         by=by,
         acts=acts,
@@ -160,9 +139,7 @@ def feed_folded(
         by_kind=by_kind,
         groups_of=groups_of,
     )
-    if said_0 is not None:
-        return said_0
-    return _folded_from_template(
+    return own or _folded_from_template(
         verb=verb,
         by=by,
         task=task,
@@ -226,12 +203,17 @@ def _folded_own_words(
     if verb == "edited" and "setting" in by_kind and "after" in payload:
         return _folded_setting(by, by_kind["setting"][0], acts, first, payload)
     if verb == "added" and "username" in by_kind and payload.get("backfilled"):
-        total = counts.get("username", 0)
+        added = things_said(
+            "username", by_kind["username"], counts.get("username", 0), kind_said=True
+        )
+        one = max(counts.get("username", 0), len(by_kind["username"])) == 1
         return Said(
             said(
                 SIFT,
-                f" recorded how {usernames(total)} were added",
-                f", {many(untold)} of them from before this was recorded" if untold else None,
+                " recorded how ",
+                added,
+                " was added" if one else " were added",
+                f", and couldn't tell for {many(untold)} of them" if untold else None,
             ),
             groups=groups_of(["username"]),
         )
@@ -257,7 +239,7 @@ def _folded_own_words(
         # (`history_events._FOLD_KEY`), so the newest act's song and the one object are the whole
         # press's. The files named are counted and open under "Show each".
         song = non_empty_str(payload.get("song"))
-        named = said(_counted("asset", counts.get("asset", 0) or acts))
+        named = things_said("asset", by_kind.get("asset", []), counts.get("asset", 0) or acts)
         return Said(
             _song_line(
                 by,
@@ -286,12 +268,11 @@ def _pressed(
     and how many times, as its own page does; a run over many files counts them."""
     files = counts.get("asset", 0)
     named = by_kind.get("asset", [])
+    file_line = things_said("asset", named, files)
     if files == 1 and named:
-        line = said(
-            by, " had Sift ", pressed_act(passes_of(payload), said(named[0])), times_said(acts)
+        return Said(
+            said(by, " had Sift ", pressed_act(passes_of(payload), file_line), times_said(acts))
         )
-        return Said(line)
-    file_line = said(_counted("asset", files)) if files else said(A_THING["asset"])
     return Said(
         said(by, " had Sift ", pressed_act(passes_of(payload), file_line)),
         groups=groups_of(["asset"]),
@@ -313,6 +294,16 @@ def _tailed(
     )
 
 
+def _folded_delete(by: str, acts: int, what: Line, payload: Mapping[str, object]) -> Line:
+    floor = payload.get("under_floor")
+    if not isinstance(floor, int) or isinstance(floor, bool):
+        return said(by, " deleted ", what, deleted_where(payload, several=acts > 1))
+    # The floor deletes the SET, never a photo: said on the line, because "deleted 700 Photo Sets"
+    # read alone is 700 losses to whoever reads it.
+    why = f" with fewer than {many(floor)} photos and left every photo in place"
+    return said(by, " deleted ", what, why)
+
+
 def _folded_from_template(
     *,
     verb: str,
@@ -330,120 +321,63 @@ def _folded_from_template(
 ) -> Said:
     """Every other press: its FEED template, the subjects and objects counted."""
     if verb == "pressed":
+        if "asset" not in by_kind and object_kind == "asset":
+            by_kind = {**by_kind, "asset": list(objects)}
         return _pressed(by, acts, payload, counts, by_kind, groups_of)
     act = FEED.get(verb)
     preferred = act.about_kind if act is not None and act.about_kind in by_kind else None
     kinds = [preferred] if preferred else [kind for kind in by_kind if kind != object_kind]
     kinds = kinds or list(by_kind)
-    about = [
-        said(by_kind[kind][0])
-        if kind in NAMED_WHEN_ONE and counts.get(kind, 0) == 1 and len(by_kind[kind]) == 1
-        else said(_counted(kind, counts.get(kind, 0)))
-        for kind in kinds
-    ]
-    # A press whose acts recorded no subject this viewer may be told about still says how many:
-    # in the words the act counts in ("3 files"), never "3 times".
-    subject_line = (
-        listed(about)
-        if about
-        else said(counted_line(acts, act.counted if act is not None else "files"))
-    )
-    if many_objects and object_kind is not None:
-        object_line: Line = said(_counted(object_kind, objects_total or len(objects)))
-    elif objects:
-        object_line = said(objects[0])
-    else:
-        object_line = ()
+
+    def subjects_said(with_kind: bool, always: bool = False) -> Line:
+        # A press whose acts recorded no subject this viewer may be told about still says how
+        # many: in the words the act counts in ("3 files"), never "3 times".
+        return listed(
+            [
+                things_said(k, by_kind[k], counts.get(k, 0), kind_said=with_kind, always=always)
+                for k in kinds
+            ]
+        ) or counted_line(acts, act.counted if act is not None else "files")
+
+    def objects_said(with_kind: bool) -> Line:
+        if not objects or object_kind is None:
+            return ()
+        return things_said(object_kind, objects, objects_total, kind_said=with_kind)
 
     recognized = verb == "linked" and object_kind == "person" and by == SIFT and task == "faces"
     if verb == "deleted":
-        floor = payload.get("under_floor")
-        why = (
-            f" with fewer than {many(floor)} photos"
-            if isinstance(floor, int) and not isinstance(floor, bool)
-            else deleted_where(payload, several=acts > 1)
-        )
-        line = said(by, " deleted ", subject_line, why)
-        if isinstance(floor, int) and not isinstance(floor, bool):
-            # The floor deletes the SET, never a photo: said on the line, because "deleted 700
-            # Photo Sets" read alone is 700 losses to whoever reads it.
-            line = said(line, " and left every photo in place")
+        line = _folded_delete(by, acts, subjects_said(False, always=True), payload)
     elif recognized:
-        line = said(by, " recognized ", object_line, " in ", subject_line)
+        line = said(by, " recognized ", objects_said(False), " in ", subjects_said(False))
     elif verb == "enriched" and not many_objects and objects and objects[0].text == by:
         # A box filling in on its own is the line's actor and its object both: said once, as one
         # act says it (`_filled_in`), never "FansDB filled in 3 Sites from FansDB".
-        line = said(by, " filled in ", subject_line)
+        line = said(by, " filled in ", subjects_said(False))
     else:
         # `by` too: a save says whose device it went to, or a fold of your own saves would say
         # "their device".
         template = _template(
-            verb, object_kind, kinds[0] if kinds else None, bool(object_line), payload, by=by
+            verb,
+            object_kind,
+            kinds[0] if kinds else None,
+            bool(objects_said(False)),
+            payload,
+            by=by,
         )
-        if many_objects:
-            # "added the tag {object}" names ONE tag; a press over several counts them instead.
-            template = template.replace("the tag {object}", "{object}").replace(
-                "the username {subjects}", "{subjects}"
-            )
-        line = _fill(template, {"by": said(by), "subjects": subject_line, "object": object_line})
+        line = _fill(
+            template,
+            {"by": said(by), **slot("subjects", subjects_said), **slot("object", objects_said)},
+        )
     if _tailed(by, task, verb, object_kind, recognized=recognized):
-        line = said(line, TASK_TAIL_MANY.get(task or "") or TASK_TAIL.get(task or "", ""))
+        # Several acts on one file read one file's name: "from the file's name".
+        several = None if counts.get("asset", 0) == 1 else TASK_TAIL_MANY.get(task or "")
+        line = said(line, several or TASK_TAIL.get(task or "", ""))
     # ONE SWAP'S ARRIVALS FOLD APART FROM ANOTHER'S (the fold key holds the session), so the newest
     # act's device is the whole press's: "Sift added 38 files to the library by swap from device".
     line = _arrived_by_swap(line, by, verb, task, payload)
     return Said(line, groups=groups_of(kinds))
 
 
-#: What a group of things of one kind is called over its "Show each", by the ledger's kind.
-_GROUP_WORDS: Mapping[str, tuple[str, str]] = {
-    "asset": ("file", "files"),
-    "person": ("person", "people"),
-    "tag": ("tag", "tags"),
-    "site": ("Site", "Sites"),
-    "collection": ("Collection", "Collections"),
-    "photo_set": ("Photo Set", "Photo Sets"),
-    "song": ("song", "songs"),
-    "folder": ("folder", "folders"),
-    "username": ("username", "usernames"),
-    "pile": ("group of faces", "groups of faces"),
-    "download": ("download", "downloads"),
-    "swap": ("swap", "swaps"),
-    "saved_filter": ("saved filter", "saved filters"),
-    "backup": ("backup", "backups"),
-    "shoot": ("shoot", "shoots"),
-    "box": ("stash-box", "stash-boxes"),
-    "grant": ("share", "shares"),
-    "setting": ("setting", "settings"),
-    "login": ("user", "users"),
-    "guest_group": ("group of guests", "groups of guests"),
-    "run": ("task", "tasks"),
-    "database_file": ("database file", "database files"),
-    "recap": ("recap", "recaps"),
-}
-
-#: The kinds a press names when it is about one of them: a user has no list to open, so "1 user"
-#: would say nobody.
-NAMED_WHEN_ONE: frozenset[str] = frozenset({"login"})
-
-#: The kinds there is only ever one of, so no line counts them.
-ONLY_ONE: frozenset[str] = frozenset({"computer"})
-
-
 def subject_line_of(pieces: Sequence[Piece]) -> Line:
     """Several things said as a list, folded past `FEED_MOST`."""
     return listed([(one,) for one in pieces])
-
-
-def _grouped(subjects: Sequence[tuple[str, Piece]]) -> tuple[Group, ...]:
-    """What a decision was about, as one "Show each" group per kind of thing, in first-seen order."""
-    by_kind: dict[str, list[Piece]] = {}
-    for kind, one in subjects:
-        if one.kind is None:
-            continue
-        by_kind.setdefault(kind, []).append(one)
-    groups: list[Group] = []
-    for kind, things in by_kind.items():
-        one_word, many_word = _GROUP_WORDS.get(kind, ("thing", "things"))
-        words = f"1 {one_word}" if len(things) == 1 else f"{many(len(things))} {many_word}"
-        groups.append(Group(kind=things[0].kind or kind, words=words, things=tuple(things)))
-    return tuple(groups)

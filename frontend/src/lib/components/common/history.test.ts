@@ -119,15 +119,15 @@ describe('the mark', () => {
 		expect(markOf('added', 'produced', 'compress')).toBe('compress');
 		expect(markOf('added', 'produced', 'edit')).toBe('design_services');
 		expect(markWords({ via: 'produced', how: 'compress', means: 'x', actor: 'sift' })).toBe(
-			'Sift: from a copy it compressed'
+			'Sift: while compressing files'
 		);
 		expect(markWords({ via: 'produced', how: 'edit', means: 'x', actor: 'sift' })).toBe(
-			'Sift: from a copy it edited'
+			'Sift: while editing files'
 		);
 		// No act kept: the pass's general mark and words.
 		expect(markOf('added', 'produced', null)).toBe('auto_fix_high');
 		expect(markWords({ via: 'produced', means: 'x', actor: 'sift' })).toBe(
-			'Sift: from a copy it created'
+			'Sift: while creating a copy'
 		);
 	});
 

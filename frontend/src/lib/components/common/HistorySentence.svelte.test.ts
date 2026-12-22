@@ -108,6 +108,45 @@ describe('a person under "Show each"', () => {
 	});
 });
 
+describe("a run's failures", () => {
+	it('open under "Show which", each reason over the files it stopped, each file a way to it', () => {
+		host = document.createElement('div');
+		document.body.append(host);
+		drawn = mount(HistorySentence, {
+			target: host,
+			props: {
+				pieces: [words('Sift ran Generate in 2 min: 8 files, 3 failed')],
+				detail: [
+					{
+						kind: 'failed',
+						words: "2 files: A file couldn't be read.",
+						entries: ['a1', 'a2'].map((id) => ({
+							kind: 'asset',
+							id,
+							name: `${id}.mp4`,
+							href: null,
+							gone: false
+						}))
+					},
+					{ kind: 'failed', words: 'The disk ran out of room.', entries: [] }
+				]
+			}
+		});
+		flushSync();
+		expect(host.querySelector('summary')?.textContent).toBe('Show which');
+		const headings = [...host.querySelectorAll('.heading')].map((one) => one.textContent?.trim());
+		expect(headings.map((one) => one?.split(/\s{2,}|\n/).at(-1))).toEqual([
+			expect.stringContaining("2 files: A file couldn't be read."),
+			expect.stringContaining('The disk ran out of room.')
+		]);
+		expect([...host.querySelectorAll('li a')].map((one) => one.getAttribute('href'))).toEqual([
+			'/asset/a1',
+			'/asset/a2'
+		]);
+		expect(host.querySelectorAll('ul')).toHaveLength(1);
+	});
+});
+
 describe('a press on many files under "Show each"', () => {
 	function link(id: string): HistoryLink {
 		return { kind: 'asset', id, name: `${id}.jpg`, href: null, gone: false };

@@ -13,7 +13,7 @@ from typing import get_args
 
 import pytest
 
-from sift.kernel.access import sentences_folded
+from sift.kernel.access import sentences_things
 from sift.kernel.vocabulary import SubjectKind
 
 pytestmark = [pytest.mark.gate, pytest.mark.unit]
@@ -40,7 +40,7 @@ def test_every_kind_written_is_one_history_knows() -> None:
 
 
 def test_every_kind_that_can_be_counted_has_its_words() -> None:
-    countable = set(get_args(SubjectKind)) - sentences_folded.ONLY_ONE
-    assert sorted(countable - set(sentences_folded._GROUP_WORDS)) == []
+    countable = set(get_args(SubjectKind)) - sentences_things.ONLY_ONE
+    assert sorted(countable - set(sentences_things.KIND_WORDS)) == []
     for kind in countable:
-        assert "thing" not in sentences_folded._counted(kind, 4)
+        assert "thing" not in sentences_things.counted(kind, 4)

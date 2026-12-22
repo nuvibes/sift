@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from sift.kernel.access.sentences_downloads import A_FILE
 from sift.kernel.access.sentences_pieces import (
     FEED_MOST,
+    USERS_PANE,
     Line,
     Part,
     Piece,
@@ -93,7 +94,7 @@ A_THING: Mapping[str, str] = {
     # Reads old rows: proposing shoots is retired.
     "shoot": "a shoot",
     "box": "a stash-box",
-    "grant": "a share",
+    "grant": "part of the library",
     "setting": "a setting",
     "download": "a download",
     "run": "a task",
@@ -109,11 +110,11 @@ NOT_NAMED = "an unnamed thing"
 
 #: THE SAME, FOR SOMETHING THAT IS NOT THERE ANY MORE and never had its name written down. Only
 #: reached where Sift can ask (`history_events.can_be_found`).
-A_GONE: Mapping[str, str] = {kind: f"{words} that is gone" for kind, words in A_THING.items()}
+A_GONE: Mapping[str, str] = {kind: f"{words} that was deleted" for kind, words in A_THING.items()}
 
 #: WHICH LEDGER KINDS A LINE CAN LINK, and the word `history.LINK_KINDS` has for each. A kind not
-#: here is named in words and not linked: a sign-in, a stash-box, a share, a shoot, a setting and a
-#: task have no page to go to. A username has none either, but the reader that knows whether a
+#: here is named in words and not linked: a stash-box, a share, a shoot and a task have no page to
+#: go to, and a setting opens at its row, which its reader knows. A username has none either, but the reader that knows whether a
 #: person is behind it gives it an address (`username_opens`).
 LINKED_KINDS: Mapping[str, str] = {
     "asset": "asset",
@@ -127,6 +128,8 @@ LINKED_KINDS: Mapping[str, str] = {
     "pile": "face_pile",
     "username": "username",
     "download": "download",
+    "login": "login",
+    "guest_group": "guest_group",
 }
 
 
@@ -143,8 +146,15 @@ ENDS_ITS_THING: frozenset[str] = frozenset({"deleted", "merged", "forgot"})
 #: The kinds a thing's absence means it was DELETED. A download taken off the list keeps its row
 #: and is removed, not deleted; a folder, a group of faces and a username go for other reasons.
 DELETED_KINDS: frozenset[str] = frozenset(
-    {"asset", "person", "site", "tag", "collection", "photo_set", "song"}
+    {"asset", "person", "site", "tag", "collection", "photo_set", "song", "login", "guest_group"}
 )
+
+
+def ends_its_thing(verb: str | None, kind: str | None, object_kind: str | None) -> bool:
+    """Whether this act is why the thing it names is gone, so the line says its name bare."""
+    if verb == "removed" and kind == "guest_group" and object_kind is None:
+        return True
+    return verb in ENDS_ITS_THING
 
 
 def since_deleted(name: str) -> str:
@@ -163,7 +173,7 @@ def mention(one: Subject, *, gone: bool = False) -> Piece:
     drawn = LINKED_KINDS.get(one.kind)
     if drawn is None:
         return Piece(words)
-    return thing(drawn, one.id, words, gone=gone)
+    return thing(drawn, one.id, words, href=USERS_PANE.get(one.kind), gone=gone)
 
 
 @dataclass(frozen=True, slots=True)

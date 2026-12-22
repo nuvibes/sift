@@ -9,7 +9,7 @@ wording from a word table of its own drifts from the server's. So there is one b
 here, and every screen is handed what it builds: a file's thread,
 a person's, a tag's, a Site's, a Collection's and a Photo Set's, the Settings feed and Recent
 decisions. The ONLY thing a screen changes is the VANTAGE: what the thing whose page this is gets
-called in its own line: "this file", "them", "it", or, in the feed, which has no page, its name.
+called in its own line: "this file", "this person", "this Site", or, in the feed, which has no page, its name.
 
 ## Pieces, not a string and a list of names to search it for
 
@@ -48,7 +48,6 @@ from sift.kernel.access.sentences_downloads import (
     A_SITE,
     DOWNLOAD_SAID,
     FAILED_BECAUSE,
-    KIND_BEFORE,
     STALE_FAILURES,
     download_failed,
     download_line,
@@ -65,6 +64,7 @@ from sift.kernel.access.sentences_edited import (
     passes_of,
     setting_changed,
 )
+from sift.kernel.access.sentences_failed import Failure, Failures, failures_in
 from sift.kernel.access.sentences_feed import (
     FEED,
     MACHINE_ACTS,
@@ -109,7 +109,6 @@ from sift.kernel.access.sentences_file import (
 )
 from sift.kernel.access.sentences_folded import (
     TASK_TAIL_MANY,
-    _grouped,
     feed_folded,
     listed_under,
     subject_line_of,
@@ -145,6 +144,7 @@ from sift.kernel.access.sentences_ledger import (
     cover_changed,
     edited_fields,
     edited_folded,
+    ends_its_thing,
     filled_field,
     filled_fields,
     filled_in_fold,
@@ -181,13 +181,15 @@ from sift.kernel.access.sentences_pieces import (
     FACES_MATCHED,
     FACES_WAITING,
     FEED_MOST,
+    GUEST_GROUP,
     HERE,
     SIFT,
     THE_TOP,
+    THIS,
+    USERS_PANE,
     VANTAGE_ENTITY,
     VANTAGE_FILE,
     VANTAGE_PERSON,
-    WHOSE,
     YOU,
     Line,
     Part,
@@ -213,6 +215,7 @@ from sift.kernel.access.sentences_pieces import (
     text_of,
     thing,
     things_in,
+    this_one,
     times,
     username_opens,
     usernames,
@@ -263,7 +266,9 @@ from sift.kernel.access.sentences_swaps import (
     swap_ended,
     swap_started,
     took_back_said,
+    undid_answers,
 )
+from sift.kernel.access.sentences_things import KIND_BEFORE, KIND_WORDS, with_its_kind
 from sift.kernel.access.sentences_who import (
     ANSWER_OF,
     FROM_ACT,
@@ -316,8 +321,10 @@ __all__ = [
     "FROM_ACT",
     "FROM_PASS",
     "FROM_PASS_MANY",
+    "GUEST_GROUP",
     "HERE",
     "KIND_BEFORE",
+    "KIND_WORDS",
     "LINKED_KINDS",
     "MACHINE_ACTS",
     "MADE_READY",
@@ -343,14 +350,17 @@ __all__ = [
     "TASK_TAIL",
     "TASK_TAIL_MANY",
     "THE_TOP",
+    "THIS",
     "TOOK_BACK",
     "UNDONE",
+    "USERS_PANE",
     "VANTAGE_ENTITY",
     "VANTAGE_FILE",
     "VANTAGE_PERSON",
-    "WHOSE",
     "YOU",
     "Act",
+    "Failure",
+    "Failures",
     "FilledField",
     "Group",
     "Line",
@@ -361,7 +371,6 @@ __all__ = [
     "_edited_line",
     "_filled_in",
     "_filled_words",
-    "_grouped",
     "_song_line",
     "_template",
     "_took",
@@ -401,6 +410,7 @@ __all__ = [
     "downloads_folded",
     "edited_fields",
     "edited_folded",
+    "ends_its_thing",
     "entity_added",
     "entity_created",
     "event_said",
@@ -412,6 +422,7 @@ __all__ = [
     "faces_taken_off",
     "failed_because",
     "failure_today",
+    "failures_in",
     "feed_folded",
     "feed_line",
     "fields_of",
@@ -489,10 +500,12 @@ __all__ = [
     "text_of",
     "thing",
     "things_in",
+    "this_one",
     "times",
     "times_said",
     "today_words",
     "took_back_said",
+    "undid_answers",
     "undone",
     "username_opens",
     "usernames",
@@ -500,4 +513,5 @@ __all__ = [
     "watermark_found",
     "watermark_none",
     "watermark_refused",
+    "with_its_kind",
 ]

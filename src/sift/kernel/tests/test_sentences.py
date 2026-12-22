@@ -100,7 +100,7 @@ def test_a_face_match_is_one_sentence_on_every_screen() -> None:
     """The file, the person's page and the feed (its Decisions too) say ONE sentence, and only the
     vantage word changes."""
     on_the_file = say.text_of(say.recognized_face(PERSON, "here", [0.75]))
-    on_her_page = say.text_of(say.recognized_face("them", say.said("in ", FILE), [0.75]))
+    on_her_page = say.text_of(say.recognized_face("this person", say.said("in ", FILE), [0.75]))
     in_the_feed = say.text_of(
         _feed(
             "linked",
@@ -113,7 +113,7 @@ def test_a_face_match_is_one_sentence_on_every_screen() -> None:
         )
     )
     assert on_the_file == f"Sift recognized {SOMEBODY} here, 75% sure"
-    assert on_her_page == "Sift recognized them in holiday.mp4, 75% sure"
+    assert on_her_page == "Sift recognized this person in holiday.mp4, 75% sure"
     assert in_the_feed == f"Sift recognized {SOMEBODY} in holiday.mp4, 75% sure"
     assert say.matched_sentence(SOMEBODY, [0.75]) == on_the_file
 
@@ -159,13 +159,13 @@ def test_a_line_counting_many_files_says_whose_names_in_the_plural() -> None:
     many = say.thing("files", "p1", "4,000 files")
     one = say.thing("files", "p1", "1 file")
     assert say.text_of(say.filed_under("Sift", "filename", many, 4181)) == (
-        "Sift filed 4,000 files under it from file names"
+        "Sift filed 4,000 files under this Site from file names"
     )
     assert say.text_of(say.filed_under("Sift", "filename", one, 1)) == (
-        "Sift filed 1 file under it from the file's name"
+        "Sift filed 1 file under this Site from the file's name"
     )
     assert say.text_of(say.put_on("Sift", "filename", many, 4181)) == (
-        "Sift added it to 4,000 files from file names"
+        "Sift added this tag to 4,000 files from file names"
     )
     # A task with no plural phrase reads its one phrase, which is true of each file.
     assert say.from_pass("watermark", 9) == " from a watermark"
@@ -239,7 +239,7 @@ def test_every_kind_has_words_for_its_mark_and_none_says_settled() -> None:
 
     assert set(KINDS) <= set(say.MEANS)
     assert not [one for one in say.MEANS.values() if "workbench" in one.lower()]
-    assert say.means("renamed", actor="you") == "You did this"
+    assert say.means("renamed", actor="you") == "Done by you"
     assert say.means("copied_into", "trim") == "A copy with its ends trimmed"
 
 
@@ -283,6 +283,15 @@ _NOT_A_LINE = frozenset(
         # The pass with its act, and the parts a box's line and a merge's fold are built from:
         # each is a piece of a line the table reads whole (`box_filled_named`, `feed_folded`).
         "from_maker",
+        # Whether an act is why its thing is gone, and a thing with its kind before it: a rule and
+        # a piece of a line, held by `test_every_history_sentence_names_or_counts.py`.
+        "ends_its_thing",
+        "with_its_kind",
+        # What a run kept of its failures, read for the line (`test_ledger_route.py`).
+        "failures_in",
+        # Words the lines above are filled with.
+        "this_one",
+        "undid_answers",
         "filled_field",
         "filled_fields",
         "filled_in_fold",
@@ -484,7 +493,7 @@ def test_every_builder_is_in_the_table() -> None:
             ).pieces,
             "Sift named the song Blue on 3 files from Studio's page",
         ),
-        (say.undone("song_name"), "That song name was undone"),
+        (say.undone("song_name"), "The song name was undone"),
         (
             _feed("decided", title="Chose to fingerprint the music later"),
             "Chose to fingerprint the music later",
@@ -510,8 +519,8 @@ def test_every_builder_is_in_the_table() -> None:
         ),
         (say.shared_with("You", "fff"), "You shared this file with guest fff"),
         (
-            say.shared_with(None, "fff", share=False, here="it"),
-            "It was kept private from guest fff",
+            say.shared_with(None, "fff", share=False, here="this tag"),
+            "This tag was kept private from guest fff",
         ),
         (say.asked_and_found_nothing(A_BOX), "Sift asked StashDB and nothing matched"),
         (
@@ -522,7 +531,7 @@ def test_every_builder_is_in_the_table() -> None:
             say.kept_mine(None, A_BOX, "breast type"),
             "Your breast type was kept over StashDB's answer",
         ),
-        (_page("kept_local", PERSON_PAGE), "You turned off stash-box lookups for them"),
+        (_page("kept_local", PERSON_PAGE), "You turned off stash-box lookups for this person"),
         (_page("revealed", FILE_PAGE), "You unhid this file"),
     ],
 )
@@ -549,8 +558,10 @@ def _on_its_page(verb: str, kind: str, name: str, file: str = "holiday.mp4") -> 
 REWRITTEN: tuple[tuple[str, say.Line, str], ...] = (
     (
         "a face match on their page",
-        say.recognized_face("them", say.said("in ", say.thing("asset", "a", "image.png")), [0.76]),
-        "Sift recognized them in image.png, 76% sure",
+        say.recognized_face(
+            "this person", say.said("in ", say.thing("asset", "a", "image.png")), [0.76]
+        ),
+        "Sift recognized this person in image.png, 76% sure",
     ),
     (
         "a face chosen as their cover",
@@ -563,7 +574,7 @@ REWRITTEN: tuple[tuple[str, say.Line, str], ...] = (
             object_id="a",
             object_name="image.png",
         ),
-        "Sift chose their face in image.png as the cover",
+        "Sift chose this person's face in image.png as the cover",
     ),
     (
         "a file chosen as their cover",
@@ -613,17 +624,17 @@ REWRITTEN: tuple[tuple[str, say.Line, str], ...] = (
     (
         "a file added to a Collection",
         _on_its_page("linked", "collection", "d", "1600000000000.jpg"),
-        "You added 1600000000000.jpg to it",
+        "You added 1600000000000.jpg to this Collection",
     ),
     (
         "a file removed from a Collection",
         _on_its_page("unlinked", "collection", "d", "clip_12-34.jpg"),
-        "You removed clip_12-34.jpg from it",
+        "You removed clip_12-34.jpg from this Collection",
     ),
     (
         "a tag removed, on the tag's page",
         _on_its_page("unlinked", "tag", "poolside", "0f1e2d3c.mp4"),
-        "You removed it from 0f1e2d3c.mp4",
+        "You removed this tag from 0f1e2d3c.mp4",
     ),
     (
         "downloaded",
@@ -671,7 +682,7 @@ REWRITTEN: tuple[tuple[str, say.Line, str], ...] = (
             object_name="Studio",
             payload={"code": "http-410"},
         ),
-        "Sift could not download this file from Studio because it answered 410 Gone",
+        "Sift couldn't download this file from Studio because it answered 410 Gone",
     ),
     (
         "a download Sift cannot make yet",
@@ -685,7 +696,7 @@ REWRITTEN: tuple[tuple[str, say.Line, str], ...] = (
             from_object=True,
             payload={"code": "unsupported"},
         ),
-        "Sift could not finish a download from it because Sift can't download from it yet",
+        "Sift couldn't finish a download from this Site because Sift can't download from it yet",
     ),
     (
         "lookups turned off",
@@ -701,7 +712,7 @@ REWRITTEN: tuple[tuple[str, say.Line, str], ...] = (
             subjects=[Subject(kind="asset", id="a", name="9a8b7c6d.jpg")],
             payload={"from": "disk"},
         ),
-        "You deleted their file 9a8b7c6d.jpg from the disk",
+        "You deleted 9a8b7c6d.jpg, which this person was in, from the disk",
     ),
     (
         "a file with this tag deleted",
@@ -736,13 +747,13 @@ REWRITTEN: tuple[tuple[str, say.Line, str], ...] = (
     ),
     (
         "kept private from a guest",
-        say.shared_with(None, "fff", share=False, here="it"),
-        "It was kept private from guest fff",
+        say.shared_with(None, "fff", share=False, here="this tag"),
+        "This tag was kept private from guest fff",
     ),
     (
         "a watermark filing undone",
         say.watermark_refused(),
-        "The filing from its watermark was permanently undone",
+        "The filing from the watermark on this file was permanently undone",
     ),
     (
         "face data deleted",

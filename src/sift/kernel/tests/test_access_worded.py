@@ -196,7 +196,7 @@ async def test_the_doer_is_you_to_whoever_did_it_and_named_to_anybody_else(
     assert [lines[one.id].said for one in receipts] == [
         "You kept Jane Roe",
         f"{guest_name} kept Jane Roe",
-        "A user that is gone kept Jane Roe",
+        "A user that was deleted kept Jane Roe",
         "StashDB kept Jane Roe",
         "Sift kept Jane Roe",
     ]
@@ -231,7 +231,7 @@ async def test_each_thing_is_said_as_it_is_now(library: Database, actors: Actors
         ),
         "01HX0000000000000000000467": (
             Named("person", NAMELESS_GONE),
-            "a person that is gone",
+            "a person that was deleted",
         ),
         "01HX0000000000000000000468": (Named("person", "", recorded="Rowan Pike"), "Rowan Pike"),
         "01HX0000000000000000000469": (Named("shoot", SHOOT), "a shoot"),

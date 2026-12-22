@@ -69,7 +69,7 @@
 		collection: {
 			read: historyOfCollection,
 			busy: (who) => (who ? `Reading what happened to ${who}` : 'Reading what happened'),
-			nothing: 'Nothing has been recorded about this collection yet.',
+			nothing: 'Nothing has been recorded about this Collection yet.',
 			failed: "That history couldn't be read."
 		},
 		photo_set: {

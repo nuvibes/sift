@@ -143,7 +143,7 @@ def test_a_file_and_its_set_still_say_the_file_was_added(client: TestClient, sho
     set_lines = client.get(f"/api/photo-sets/{set_id}/history").json()
 
     assert "You added this file to kept" in [one["what"] for one in file_lines]
-    assert "You added 2 files to it" in [one["what"] for one in set_lines]
+    assert "You added 2 files to this Photo Set" in [one["what"] for one in set_lines]
 
 
 def test_undo_takes_the_sets_back_and_history_says_the_press_once(
@@ -177,7 +177,7 @@ def test_files_added_by_hand_afterwards_are_a_line_of_their_own(
     assert edit_items(client, set_id, shoot.pictures).status_code == 200
 
     assert _ledger(client) == [
-        "You added 2 files to day 00",
+        "You added 2 files to the Photo Set day 00",
         "You created the Photo Set day 00 from a folder",
     ]
 

@@ -17,12 +17,13 @@ from sift.kernel.access import (
     visibility_deferred,
     visibility_refill,
 )
+from sift.kernel.access.granted import folder_of_root
 from sift.kernel.db import Database, in_clause
 from sift.kernel.ledger import NAME_NOW
 from sift.kernel.log import get_logger, security_event
 from sift.kernel.messages import WHOLE_LIBRARY, Kind, Thing, take_back, tell
 from sift.kernel.wiring import Part
-from sift.slices.sharing.groups import GroupSharing
+from sift.slices.sharing.groups import GroupSharing, given, taken_back
 
 log = get_logger(__name__)
 
@@ -69,7 +70,7 @@ _WORDS: dict[ObjectType, str] = {
 #: One seek by id, never the whole user list: this runs on every press.
 _USERNAME = "SELECT username FROM users WHERE id = ?"
 
-#: The record's word for a grant's object; global, root and Site go against the user instead.
+#: The record's word for a grant's object; the whole library and a library folder: `_named`.
 _SHARED_KINDS: dict[ObjectType, str] = {
     ObjectType.ITEM: "asset",
     ObjectType.FOLDER: "folder",
@@ -121,7 +122,7 @@ class SharingService:
             access,
             checked=self._require_shareable,
             about=_about,
-            kinds=_SHARED_KINDS,
+            named=self._named,
             fold_soon=self._fold_soon,
         )
 
@@ -168,7 +169,7 @@ class SharingService:
         await self._require_guest(subject_user_id)
         await self._require_shareable(object_type, object_id)
         opposite = Effect.RESTRICT if effect is Effect.SHARE else Effect.SHARE
-        made = await self._recording(viewer, "shared", object_type, object_id, subject_user_id)
+        made = await self._recording(viewer, given(effect), object_type, object_id, subject_user_id)
         await self._db.execute(visibility_deferred.MAY_DEFER)
         try:
             # The opposite is cleared with no event: the share's own event says what happened.
@@ -202,7 +203,9 @@ class SharingService:
     ) -> list[GrantView]:
         """Take one grant back, effective on the subject's very next request."""
         await self._require_object(object_type, object_id)
-        taken = await self._recording(viewer, "unshared", object_type, object_id, subject_user_id)
+        taken = await self._recording(
+            viewer, taken_back(effect), object_type, object_id, subject_user_id
+        )
         await self._db.execute(visibility_deferred.MAY_DEFER)
         try:
             await self._access.revoke(object_type, object_id, subject_user_id, effect, event=taken)
@@ -254,22 +257,23 @@ class SharingService:
         subject_user_id: str,
     ) -> Recording:
         """What to write down, built before the write so a revoke still names the user."""
-        named = _SHARED_KINDS.get(object_type)
-        # `login` (a user who signs in) and not `username`, which is a name on a site.
-        user = Named("login", subject_user_id, await self._username(subject_user_id))
-        if named is None or object_id is None:
-            return Recording(
-                user_id=viewer.id,
-                verb=verb,
-                subjects=(user,),
-                object=Named("grant", object_type.value),
-            )
         return Recording(
             user_id=viewer.id,
             verb=verb,
-            subjects=(Named(named, object_id),),
-            object=user,
+            subjects=(await self._named(object_type, object_id),),
+            # `login` (a user who signs in) and not `username`, which is a name on a site.
+            object=Named("login", subject_user_id, await self._username(subject_user_id)),
         )
+
+    async def _named(self, object_type: ObjectType, object_id: str | None) -> Named:
+        """What a grant is about, as History names it: a library folder is the folder it is."""
+        kind = _SHARED_KINDS.get(object_type)
+        if object_id is None:
+            return Named("grant", object_type.value, "the whole library")
+        if kind is not None:
+            return Named(kind, object_id)
+        folder = await folder_of_root(self._db, object_id)
+        return Named("grant", object_id) if folder is None else Named("folder", *folder)
 
     async def _username(self, subject_user_id: str) -> str | None:
         """What the user is called, for the snapshot. None when it has gone between the two."""

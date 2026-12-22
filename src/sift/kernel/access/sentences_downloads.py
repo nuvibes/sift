@@ -17,28 +17,15 @@ from sift.kernel.access.sentences_pieces import (
 )
 from sift.kernel.text import non_empty_str
 
-#: The kind of a thing said before its name in the feed's delete line, because a name alone can
-#: lie. Public: a decision's worded line says the kind the same way (`Named.kind_said`).
-KIND_BEFORE: Mapping[str, str] = {
-    "asset": "the file ",
-    "person": "the person ",
-    "tag": "the tag ",
-    "site": "the Site ",
-    "collection": "the Collection ",
-    "photo_set": "the Photo Set ",
-    "song": "the song ",
-    "saved_filter": "the saved filter ",
-}
-
 #: A download on a page away from its file. A failed one names nothing: a guest may read it.
 _DOWNLOAD_AWAY: Mapping[str, Mapping[str, str]] = {
     "downloaded": {
-        VANTAGE_PERSON: "{by} downloaded {file} of theirs",
-        VANTAGE_ENTITY: "{by} downloaded {file} from it",
+        VANTAGE_PERSON: "{by} downloaded {file} for {page}",
+        VANTAGE_ENTITY: "{by} downloaded {file} from {page}",
     },
     "download_failed": {
-        VANTAGE_PERSON: "{by} could not finish a download of theirs",
-        VANTAGE_ENTITY: "{by} could not finish a download from it",
+        VANTAGE_PERSON: "{by} couldn't finish a download for {page}",
+        VANTAGE_ENTITY: "{by} couldn't finish a download from {page}",
     },
 }
 
@@ -46,12 +33,11 @@ _DOWNLOAD_AWAY: Mapping[str, Mapping[str, str]] = {
 A_FILE = files(1)
 
 
-def downloads_folded(by: str, count: int, vantage: str) -> tuple[Line, str]:
-    """A day's downloads as one line, and the phrase in it that heads the files it opens to. A
-    file's own page never folds, so a vantage with no folded wording is a KeyError."""
-    counted = files(count)
+def downloads_folded(by: str, what: Part, vantage: str, page: str) -> Line:
+    """A day's downloads as one line, `what` said by the one rule (`sentences_things`). A file's
+    own page never folds, so a vantage with no folded wording is a KeyError."""
     away = _DOWNLOAD_AWAY["downloaded"][vantage]
-    return _fill(away, {"by": said(by), "file": said(counted)}), counted
+    return _fill(away, {"by": said(by), "file": said(what), "page": said(page)})
 
 
 #: WHY A DOWNLOAD GAVE UP, after "because", by the code its writer records. `{it}` is the Site where
@@ -61,7 +47,7 @@ FAILED_BECAUSE: Mapping[str, str] = {
     "login-failed": "{it} turned the saved cookies away",
     "cookies-refused": "{it} turned the saved cookies away",
     "wall-age": "{it} wants proof of age",
-    "wall-region": "{it} does not show this in your region",
+    "wall-region": "{it} doesn't show this post in your region",
     "unsupported": "Sift can't download from {it} yet",
     "no-answer": "{it} stopped responding",
 }
@@ -94,6 +80,7 @@ def download_line(
     site: Part,
     subject: Part = None,
     payload: Mapping[str, object] | None = None,
+    page: str = "",
 ) -> Line:
     """A download that landed or gave up, on the file, away from it, or in the feed; one that gave
     up says why where its code was recorded."""
@@ -104,13 +91,15 @@ def download_line(
     )
     if vantage in (VANTAGE_PERSON, VANTAGE_ENTITY):
         away = _DOWNLOAD_AWAY[verb][vantage]
-        return said(_fill(away, {"by": said(by), "file": said(subject or A_FILE)}), why)
+        return said(
+            _fill(away, {"by": said(by), "file": said(subject or A_FILE), "page": said(page)}), why
+        )
     what: Part = subject if vantage is None and subject is not None else "this file"
     if verb == "downloaded":
         return said(by, " downloaded ", what, " from ", site or "the web")
     if not site:
-        return said(by, " could not download ", what, why)
-    return said(by, " could not download ", what, " from ", site, why)
+        return said(by, " couldn't download ", what, why)
+    return said(by, " couldn't download ", what, " from ", site, why)
 
 
 # --- what a download's failure says on the queue row ---------------------------------------------
@@ -144,8 +133,7 @@ DOWNLOAD_SAID: Mapping[str, str] = {
     # A verdict about SIFT, not the site: a line saying the site refused would send somebody to
     # fix a site that is not broken.
     "unsupported": "Sift can't download from {site} yet",
-    # Gone. Both statuses, because a site that has removed a post answers whichever it prefers and
-    # the difference is nothing a person can act on.
+    # A site that has removed a post answers either; the difference is nothing a person can act on.
     "http-404": "{site} answered 404 Not Found: the post is not there",
     "http-410": "{site} answered 410 Gone: the post has been removed",
     # Could not be reached: the site or the network in front of it, so the line says what happens
@@ -154,8 +142,7 @@ DOWNLOAD_SAID: Mapping[str, str] = {
     "http-502": "{site} answered 502 Bad Gateway: try again later",
     "http-503": "{site} answered 503 Service Unavailable: try again later",
     "http-504": "{site} answered 504 Gateway Timeout: try again later",
-    # Asked to slow down. Nothing to do and nothing wrong with the cookies, which is the whole
-    # reason this one is worth saying in its own words.
+    # Asked to slow down: nothing to do, and nothing wrong with the cookies.
     "http-429": "{site} answered 429 Too Many Requests: try again in a while",
 }
 

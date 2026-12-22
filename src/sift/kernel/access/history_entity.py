@@ -45,6 +45,8 @@ from sift.kernel.access.history_folds import (
     drawn_bound,
     drawn_receipts,
 )
+from sift.kernel.access.history_ledger import granted_to
+from sift.kernel.access.history_receipts import files_counted, the_one_files
 from sift.kernel.access.history_unshown import unshown_said
 from sift.kernel.access.history_usernames import site_username_lines
 from sift.kernel.access.repository import Repository
@@ -129,12 +131,14 @@ _SITE = (
 #: Every file this tag was put on, grouped by what decided it and by the machine's local day; only
 #: files this viewer may be shown.
 _TAG_FILES_SQL = """{{TAKEN}}
-SELECT source, box, day, receipt, COUNT(*) AS files, MAX(decided_at) AS at FROM (
+SELECT source, box, day, receipt, COUNT(*) AS files, MAX(decided_at) AS at,
+       MIN(asset_id) AS one_file FROM (
 SELECT link.source AS source,
        {{BOX}} AS box,
        unixepoch(link.decided_at, 'unixepoch', 'localtime') / 86400 AS day,
        {{RECEIPT}} AS receipt,
-       link.decided_at AS decided_at
+       link.decided_at AS decided_at,
+       link.asset_id AS asset_id
   FROM asset_tags link
  WHERE link.tag_id = :subject AND {{SEEN}}
 )
@@ -157,12 +161,14 @@ _TAG_FILES_NO_LEDGER = splice(
 
 #: Without the stash-box tables: NULL where the box would be.
 _TAG_FILES_NO_BOX_SQL = """{{TAKEN}}
-SELECT source, box, day, receipt, COUNT(*) AS files, MAX(decided_at) AS at FROM (
+SELECT source, box, day, receipt, COUNT(*) AS files, MAX(decided_at) AS at,
+       MIN(asset_id) AS one_file FROM (
 SELECT link.source AS source,
        NULL AS box,
        unixepoch(link.decided_at, 'unixepoch', 'localtime') / 86400 AS day,
        {{RECEIPT}} AS receipt,
-       link.decided_at AS decided_at
+       link.decided_at AS decided_at,
+       link.asset_id AS asset_id
   FROM asset_tags link
  WHERE link.tag_id = :subject AND {{SEEN}}
 )
@@ -183,12 +189,14 @@ _NOT_A_DOWNLOAD = "(link.source IS NULL OR link.source <> 'download')"
 
 #: Every filing made under this site, through its usernames.
 _SITE_FILES_SQL = """{{TAKEN}}
-SELECT source, box, day, receipt, COUNT(*) AS files, MAX(decided_at) AS at FROM (
+SELECT source, box, day, receipt, COUNT(*) AS files, MAX(decided_at) AS at,
+       MIN(asset_id) AS one_file FROM (
 SELECT link.source AS source,
        {{BOX}} AS box,
        unixepoch(link.decided_at, 'unixepoch', 'localtime') / 86400 AS day,
        {{RECEIPT}} AS receipt,
-       link.decided_at AS decided_at
+       link.decided_at AS decided_at,
+       link.asset_id AS asset_id
   FROM usernames ac
   JOIN asset_usernames link ON link.username_id = ac.id
  WHERE ac.site_id = :subject AND {{SEEN}} AND {{DOWNLOADS}}
@@ -214,12 +222,14 @@ _SITE_FILES_NO_LEDGER = splice(
 
 #: Without the stash-box tables: NULL where the box would be.
 _SITE_FILES_NO_BOX_SQL = """{{TAKEN}}
-SELECT source, box, day, receipt, COUNT(*) AS files, MAX(decided_at) AS at FROM (
+SELECT source, box, day, receipt, COUNT(*) AS files, MAX(decided_at) AS at,
+       MIN(asset_id) AS one_file FROM (
 SELECT link.source AS source,
        NULL AS box,
        unixepoch(link.decided_at, 'unixepoch', 'localtime') / 86400 AS day,
        {{RECEIPT}} AS receipt,
-       link.decided_at AS decided_at
+       link.decided_at AS decided_at,
+       link.asset_id AS asset_id
   FROM usernames ac
   JOIN asset_usernames link ON link.username_id = ac.id
  WHERE ac.site_id = :subject AND {{SEEN}} AND {{DOWNLOADS}}
@@ -275,18 +285,29 @@ def _filed_sentence(
     return actor, name, say.filed_under(by_of(actor, name), source, counted, count)
 
 
-def _counted_events(
-    rows: Sequence[Counted], kind: str, said_as: _Said, *, subject: str, parameter: str
+async def _counted_events(
+    database: Database,
+    rows: Sequence[Counted],
+    kind: str,
+    said_as: _Said,
+    *,
+    subject: str,
+    parameter: str,
 ) -> list[Event]:
-    """One event per group of a count by source and day, its number linking to exactly the files it
-    counted (`files_of_filing`)."""
+    """One event per group of a count by source and day: its one file by name, or a number linking
+    to exactly the files it counted (`files_of_filing`)."""
     events: list[Event] = []
+    called = await the_one_files(database, rows)
     for row in rows:
         source = None if row["source"] is None else str(row["source"])
         count = int(row["files"])
         box = None if row["box"] is None else str(row["box"])
-        counted = say.thing(
-            "files", subject, files(count), href=files_of_filing(parameter, subject, row)
+        counted = files_counted(
+            row,
+            called,
+            say.thing(
+                "files", subject, files(count), href=files_of_filing(parameter, subject, row)
+            ),
         )
         actor, actor_name, line = said_as(source, counted, count, box)
         events.append(
@@ -316,9 +337,9 @@ async def _grant_events(
             kind="shared",
             pieces=say.shared_with(
                 by_of(maker, maker_name),
-                str(row["username"]),
+                granted_to(row),
                 share=str(row["effect"]) == "share",
-                here="it",
+                here=say.THIS[object_type],
                 group=bool(row["to_group"]),
             ),
         )
@@ -358,7 +379,11 @@ def _made_event(
         actor=actor,
         actor_name=actor_name or (SIFT if actor is Actor.SIFT else None),
         kind="added",
-        pieces=made(by_of(actor, actor_name), say.thing(kind, subject_id, name), how),
+        pieces=made(
+            by_of(actor, actor_name),
+            say.with_its_kind(kind, say.thing(kind, subject_id, name)),
+            how,
+        ),
         via=via,
         how=act,
     )
@@ -417,7 +442,7 @@ async def _decided_events(
         ),
     )
     said = await decided_said(
-        database, bench, viewer, decided, here=(kind, entity_id, say.HERE[say.VANTAGE_ENTITY])
+        database, bench, viewer, decided, here=(kind, entity_id, say.THIS[kind])
     )
     return _decision_events(
         decided,
@@ -483,7 +508,8 @@ async def history_of_tag(
     # The receipts first, so a tagging a card says leaves the count.
     decided = await _decided_events(database, viewer, "tag", tag_id, here, final_queues, bench)
     events.extend(
-        _counted_events(
+        await _counted_events(
+            database,
             counted_apart_from_receipts(
                 await database.fetch_all(
                     _tag_files(here),
@@ -568,7 +594,8 @@ async def history_of_site(
     events.extend(await site_username_lines(database, viewer, site_id, here))
     decided = await _decided_events(database, viewer, "site", site_id, here, final_queues, bench)
     events.extend(
-        _counted_events(
+        await _counted_events(
+            database,
             counted_apart_from_receipts(
                 await database.fetch_all(
                     _site_files(here),

@@ -123,6 +123,7 @@ from sift.kernel.access.history_ledger import (
     LINK_VERBS,
     Lent,
     details_of,
+    granted_to,
     ledger_events,
     share_makers,
 )
@@ -750,7 +751,7 @@ async def _share_events(pane: _Pane) -> list[Event]:
                     kind="shared",
                     pieces=say.shared_with(
                         by_of(maker, maker_name),
-                        str(row["username"]),
+                        granted_to(row),
                         share=shared,
                         group=bool(row["to_group"]),
                     ),

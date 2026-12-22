@@ -1040,14 +1040,18 @@ def test_the_survivors_page_says_what_came_over_and_whose_acts_they_were(
     assert _merge(client, jane, doe).status_code == 200
     events = client.get(f"/api/people/{doe}/history").json()
 
-    (merged,) = [one for one in events if one["what"] == "You merged Jane into them"]
+    (merged,) = [one for one in events if one["what"] == "You merged Jane into this person"]
     (fold,) = merged["detail"]
     assert fold["words"] == "Brought over"
     assert [one["name"] for one in fold["entries"]] == ["1 file", "birthdate filled in"]
-    theirs = [one["what"] for one in events if one["what"].endswith(", when they were called Jane")]
+    theirs = [
+        one["what"] for one in events if one["what"].endswith(", when this person was called Jane")
+    ]
     assert theirs, [one["what"] for one in events]
     # The survivor's own acts are never said as somebody else's.
-    assert not [one for one in events if one["what"].endswith(", when they were called Jane Doe")]
+    assert not [
+        one for one in events if one["what"].endswith(", when this person was called Jane Doe")
+    ]
 
 
 def test_what_came_over_is_named_five_and_then_counted(
@@ -1089,7 +1093,7 @@ def test_what_came_over_is_named_five_and_then_counted(
     assert _merge(client, jane, doe).status_code == 200
     events = client.get(f"/api/people/{doe}/history").json()
 
-    (merged,) = [one for one in events if one["what"] == "You merged Jane into them"]
+    (merged,) = [one for one in events if one["what"] == "You merged Jane into this person"]
     (fold,) = merged["detail"]
     assert [one["name"] for one in fold["entries"]] == [
         "1 username (janedoe on Another Studio)",

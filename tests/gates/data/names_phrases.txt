@@ -229,6 +229,7 @@ People Sift
 Photo Set
 Photo Set Ada
 Photo Set Cassia
+Photo Set Pool
 Photo Set Sift
 Photo Sets
 Pictures Sift
@@ -296,6 +297,7 @@ Sift Downloads
 Simple Icons
 Site Discord
 Site Foo
+Site Studio
 Site Sift
 Skipped Files
 Slow Motion
@@ -570,6 +572,7 @@ Kept Song
 Other Song
 Internet Options
 Photo Set Beach
+Collection Best
 Proxy Authentication Required
 Restart Manager
 The Restart Manager

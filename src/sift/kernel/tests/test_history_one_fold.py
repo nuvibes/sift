@@ -178,7 +178,7 @@ async def test_the_person_tab_counts_only_the_files_no_card_accounts_for(
         if one.kind == "named"
     ]
 
-    assert named == ["They were named on 1 file"]
+    assert named == [f"This person was named on {OTHER_FILE}.mp4"]
 
 
 async def test_a_tagging_its_receipt_accounts_for_is_one_line_on_the_tag_and_the_file(
@@ -206,14 +206,38 @@ def test_the_groups_no_card_accounts_for_are_added_back_together_by_day() -> Non
     """Grouped by receipt in SQL, so two receipts not on the pane are one day's line again."""
     day = AT // 86400
     rows = [
-        {"source": None, "box": None, "day": day, "receipt": "drawn", "files": 5, "at": AT},
-        {"source": None, "box": None, "day": day, "receipt": "elsewhere", "files": 2, "at": AT + 9},
-        {"source": None, "box": None, "day": day, "receipt": None, "files": 1, "at": AT + 3},
+        {
+            "source": None,
+            "box": None,
+            "day": day,
+            "receipt": "drawn",
+            "files": 5,
+            "at": AT,
+            "one_file": "f",
+        },
+        {
+            "source": None,
+            "box": None,
+            "day": day,
+            "receipt": "elsewhere",
+            "files": 2,
+            "at": AT + 9,
+            "one_file": "f",
+        },
+        {
+            "source": None,
+            "box": None,
+            "day": day,
+            "receipt": None,
+            "files": 1,
+            "at": AT + 3,
+            "one_file": "f",
+        },
     ]
 
     (one,) = counted_apart_from_receipts(rows, {"drawn"})  # type: ignore[arg-type]
 
-    assert (one["files"], one["at"]) == (3, AT + 9)
+    assert (one["files"], one["at"], one["one_file"]) == (3, AT + 9, "f")
 
 
 def test_a_day_added_back_together_is_dated_by_its_newest_row_whichever_comes_first() -> None:
@@ -221,10 +245,42 @@ def test_a_day_added_back_together_is_dated_by_its_newest_row_whichever_comes_fi
     one was kept) is no moment at all: the line is dated by the newest moment any row has."""
     day = AT // 86400
     rows = [
-        {"source": None, "box": None, "day": day, "receipt": "a", "files": 1, "at": None},
-        {"source": None, "box": None, "day": day, "receipt": "b", "files": 2, "at": AT + 3},
-        {"source": None, "box": None, "day": day, "receipt": "c", "files": 4, "at": AT + 9},
-        {"source": None, "box": None, "day": day, "receipt": "d", "files": 8, "at": None},
+        {
+            "source": None,
+            "box": None,
+            "day": day,
+            "receipt": "a",
+            "files": 1,
+            "at": None,
+            "one_file": "f",
+        },
+        {
+            "source": None,
+            "box": None,
+            "day": day,
+            "receipt": "b",
+            "files": 2,
+            "at": AT + 3,
+            "one_file": "f",
+        },
+        {
+            "source": None,
+            "box": None,
+            "day": day,
+            "receipt": "c",
+            "files": 4,
+            "at": AT + 9,
+            "one_file": "f",
+        },
+        {
+            "source": None,
+            "box": None,
+            "day": day,
+            "receipt": "d",
+            "files": 8,
+            "at": None,
+            "one_file": "f",
+        },
     ]
 
     (one,) = counted_apart_from_receipts(rows, set())  # type: ignore[arg-type]

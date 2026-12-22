@@ -18,7 +18,8 @@ from sift.kernel.vocabulary import VIA_STASH
 @dataclass(frozen=True, slots=True)
 class Act:
     """One verb, said: the line with an object, the line without, and what a count counts. A page
-    fills the slot that is ITSELF with its vantage word."""
+    fills the slot that is ITSELF with its vantage word. `{the subjects}` says a name with its kind
+    ("the tag poolside"), a count and a vantage word without: no template writes the kind itself."""
 
     line: str
     alone: str | None = None
@@ -30,44 +31,43 @@ class Act:
     about_kind: str | None = None
 
 
-#: THE TWO REFUSALS ON A FOLDER, said with the word "folder": a bare folder name reads as a
-#: person or a tag, and the mark reaches every file under the folder, which the word says. The
-#: words around the folder's name, per act; `FEED` says the same acts about anything else.
-FOLDER_REFUSALS: Mapping[str, tuple[str, str]] = {
-    "kept_local": (" turned off stash-box lookups for the folder ", ""),
-    "allowed": (" turned on stash-box lookups for the folder ", ""),
-    "kept_from_swaps": (" kept the folder ", " out of swaps"),
-    "allowed_in_swaps": (" let the folder ", " into swaps again"),
-}
-
 #: EVERY ACT THE LEDGER CAN HOLD, one template each. `test_sentences` holds its keys to
 #: `kernel.ledger.VERBS` both ways: a verb nothing says draws "changed" on the screen that exists to
 #: explain the library, and a template nothing writes is a filter that always answers empty.
 FEED: Mapping[str, Act] = {
-    "added": Act("{by} added {subjects} to {object}", "{by} added {subjects} to the library"),
-    "removed": Act("{by} removed {object} from {subjects}", "{by} removed {subjects}"),
-    "renamed": Act("{by} renamed {subjects} from {was}", "{by} renamed {subjects}"),
+    "added": Act(
+        "{by} added {the subjects} to {object}", "{by} added {the subjects} to the library"
+    ),
+    "removed": Act("{by} removed {the object} from {subjects}", "{by} removed {the subjects}"),
+    "renamed": Act("{by} renamed {the subjects} from {was}", "{by} renamed {the subjects}"),
     "named": Act("{by} named {object} on {subjects}", "{by} named {subjects}"),
     "filed": Act("{by} filed {subjects} under {object}", "{by} filed {subjects}"),
-    "moved": Act("{by} moved {subjects} to {object}", "{by} moved {subjects}"),
+    "moved": Act("{by} moved {the subjects} to {the object}", "{by} moved {the subjects}"),
     # Faces attached to a person carry a count of FACES; calling them files would read perfectly
     # and say the wrong thing.
     "linked": Act("{by} linked {subjects} to {object}", "{by} linked {subjects}", counted="faces"),
     "unlinked": Act(
         "{by} removed {subjects} from {object}", "{by} removed {subjects}", counted="faces"
     ),
-    "hidden": Act("{by} hid {subjects}"),
-    "revealed": Act("{by} unhid {subjects}"),
-    # Only a guest can be shared with (`sharing.service._require_guest`), so the line says so: a
-    # bare name after "with" reads as another user of this install.
-    "shared": Act("{by} shared {subjects} with guest {object}", "{by} shared {subjects}"),
+    "hidden": Act("{by} hid {the subjects}"),
+    "revealed": Act("{by} unhid {the subjects}"),
+    # A guest or a group of guests: a bare name after "with" reads as another user.
+    "shared": Act("{by} shared {the subjects} with {the object}", "{by} shared {the subjects}"),
     "unshared": Act(
-        "{by} stopped sharing {subjects} with guest {object}", "{by} stopped sharing {subjects}"
+        "{by} stopped sharing {the subjects} with {the object}",
+        "{by} stopped sharing {the subjects}",
     ),
-    "kept_local": Act("{by} turned off stash-box lookups for {subjects}"),
-    "allowed": Act("{by} turned on stash-box lookups for {subjects}"),
-    "kept_from_swaps": Act("{by} kept {subjects} out of swaps"),
-    "allowed_in_swaps": Act("{by} let {subjects} into swaps again"),
+    "restricted": Act(
+        "{by} kept {the subjects} private from {the object}", "{by} kept {the subjects} private"
+    ),
+    "unrestricted": Act(
+        "{by} stopped keeping {the subjects} private from {the object}",
+        "{by} stopped keeping {the subjects} private",
+    ),
+    "kept_local": Act("{by} turned off stash-box lookups for {the subjects}"),
+    "allowed": Act("{by} turned on stash-box lookups for {the subjects}"),
+    "kept_from_swaps": Act("{by} kept {the subjects} out of swaps"),
+    "allowed_in_swaps": Act("{by} let {the subjects} into swaps again"),
     "merged": Act("{by} merged {subjects} into {object}", "{by} merged {subjects}"),
     "edited": Act("{by} edited {subjects}"),
     "enriched": Act(
@@ -90,8 +90,8 @@ FEED: Mapping[str, Act] = {
         "{by} downloaded {subjects} from {object}", "{by} downloaded {subjects}", about_kind="asset"
     ),
     "download_failed": Act(
-        "{by} could not download {subjects} from {object}",
-        "{by} could not download {subjects}",
+        "{by} couldn't download {subjects} from {object}",
+        "{by} couldn't download {subjects}",
         about_kind="download",
     ),
     "paused": Act("{by} paused {subjects}"),
@@ -163,8 +163,8 @@ MACHINE_ACTS: frozenset[str] = frozenset(
 _LINKED: Mapping[str, tuple[str, str]] = {
     "person": ("{by} named {object} in {subjects}", "{by} removed {object} from {subjects}"),
     "tag": (
-        "{by} added the tag {object} to {subjects}",
-        "{by} removed the tag {object} from {subjects}",
+        "{by} added {the object} to {subjects}",
+        "{by} removed {the object} from {subjects}",
     ),
     "site": ("{by} filed {subjects} under {object}", "{by} removed {subjects} from {object}"),
     "collection": ("{by} added {subjects} to {object}", "{by} removed {subjects} from {object}"),
@@ -172,14 +172,10 @@ _LINKED: Mapping[str, tuple[str, str]] = {
     # A file put on a song by hand is said in the family every song's naming is said in
     # (`_song_line`): the song is NAMED on the file, and taken off it.
     "song": (
-        "{by} named the song {object} on {subjects}",
-        "{by} removed the song {object} from {subjects}",
+        "{by} named {the object} on {subjects}",
+        "{by} removed {the object} from {subjects}",
     ),
 }
-
-#: `linked` and `unlinked` read on the TAG'S OWN PAGE, where the tag is "it": the plain template
-#: would say "You removed the tag it from 730f.mp4".
-_LINKED_TAG_PAGE = ("{by} added {object} to {subjects}", "{by} removed {object} from {subjects}")
 
 #: `linked` and `unlinked` read on the SONG'S OWN PAGE, in the words its own additions are said in
 #: (`song_named_here`): "You named this song on x.mp4", never "the song it".
@@ -187,8 +183,8 @@ _LINKED_SONG_PAGE = ("{by} named this song on {subjects}", "{by} removed this so
 
 #: A username joined to a person, which "named in" would misread as a file of that name.
 _LINKED_USERNAME = (
-    "{by} added the username {subjects} to {object}",
-    "{by} removed the username {subjects} from {object}",
+    "{by} added {the subjects} to {object}",
+    "{by} removed {the subjects} from {object}",
 )
 
 #: The line for a verb this build has no template for: true, and says less.
@@ -219,23 +215,18 @@ _TASK_SAID_BY_THE_ACT = frozenset(
 NO_TAIL_INTO: frozenset[tuple[str, str | None]] = frozenset({("folder", "photo_set")})
 
 
-#: The acts on a group of guests: a thing shared with one, a guest added or removed, a group
-#: removed. Each is one line however many guests the group holds.
+#: The acts on a group of guests: created, renamed, removed, and a guest added or taken out.
 _OF_A_GROUP: Mapping[str, tuple[str, str]] = {
-    "shared": ("{by} shared {subjects} with the group {object}", "{by} shared {subjects}"),
-    "unshared": (
-        "{by} stopped sharing {subjects} with the group {object}",
-        "{by} stopped sharing {subjects}",
-    ),
-    "added": ("{by} added {subjects} to the group {object}", "{by} created the group {subjects}"),
-    "renamed": (
-        "{by} renamed the group {object} to {subjects}",
-        "{by} renamed the group {subjects}",
-    ),
-    "removed": (
-        "{by} removed {object} from the group {subjects}",
-        "{by} removed the group {subjects}",
-    ),
+    "added": ("{by} added {the subjects} to {the object}", "{by} created {the subjects}"),
+    "renamed": ("{by} renamed {the object} to {subjects}", "{by} renamed {the subjects}"),
+    "removed": ("{by} removed {the object} from {the subjects}", "{by} removed {the subjects}"),
+}
+
+#: An older line about a share of the whole library or of a library folder: the guest was recorded
+#: as its subject and what was shared as its object, neither by name.
+_SHARED_WITH_THE_SUBJECT: Mapping[str, str] = {
+    "shared": "{by} shared {the object} with {the subjects}",
+    "unshared": "{by} stopped sharing {the object} with {the subjects}",
 }
 
 
@@ -338,11 +329,8 @@ def _template(
             if has_object
             else f"{{by}} {word} {{subjects}}"
         )
-    if verb == "added" and first_kind == "username" and has_object:
-        return "{by} added the username {subjects} to {object}"
-    if GUEST_GROUP in (object_kind, first_kind) and verb in _OF_A_GROUP:
-        with_one, alone = _OF_A_GROUP[verb]
-        return with_one if has_object else alone
+    if about_guests := _of_guests(verb, object_kind, first_kind, has_object):
+        return about_guests
     # An alias taken off a person names the alias; without it the line reads "You removed them",
     # which says nothing about what went. Quoted as it came, and only where it cannot read as a slot.
     alias = non_empty_str((payload or {}).get("alias"))
@@ -359,6 +347,21 @@ def _template(
     return act.line if has_object or act.alone is None else act.alone
 
 
+def _of_guests(
+    verb: str, object_kind: str | None, first_kind: str | None, has_object: bool
+) -> str | None:
+    """The template of an act on guests and their groups, where it has one of its own."""
+    if object_kind == "grant" and has_object:
+        return _SHARED_WITH_THE_SUBJECT.get(verb)
+    if verb == "added" and first_kind == "login" and not has_object:
+        # A guest is a user of this install, never something in its library.
+        return "{by} added {the subjects}"
+    if GUEST_GROUP in (object_kind, first_kind) and verb in _OF_A_GROUP:
+        with_one, alone = _OF_A_GROUP[verb]
+        return with_one if has_object else alone
+    return None
+
+
 def _linked_template(
     verb: str,
     object_kind: str | None,
@@ -371,8 +374,6 @@ def _linked_template(
         if object_kind == "person" and first_kind == "username"
         else _LINKED.get(object_kind or "")
     )
-    if pair is not None and object_is_page and object_kind == "tag":
-        pair = _LINKED_TAG_PAGE
     if pair is not None and object_is_page and object_kind == "song":
         pair = _LINKED_SONG_PAGE
     if pair is not None and has_object:

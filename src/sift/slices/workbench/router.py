@@ -7,6 +7,7 @@ import asyncio
 from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
+from functools import partial
 from typing import Annotated
 from urllib.parse import quote
 
@@ -57,6 +58,7 @@ from sift.kernel.workbench import (
     Workbench,
 )
 from sift.slices.auth import csrf_protect, require_admin
+from sift.slices.workbench.ledger_failures import failures_among
 from sift.slices.workbench.models import (
     AsideView,
     BoardView,
@@ -250,6 +252,8 @@ _ADDRESS = {
     "folder": "/browse?in={0}",
     # A download is its queue with that row picked out.
     "download": "/downloads?row={0}",
+    # A guest and a group of guests: the lists in Settings that hold them.
+    **say.USERS_PANE,
 }
 
 
@@ -341,10 +345,14 @@ def _said(
     viewer: Viewer,
     sures: Mapping[tuple[str, str], list[float | None]],
     named: Sequence[say.FilledField] | None = None,
+    failed: say.Failures | None = None,
 ) -> say.Said:
     """The one line for one event, built by the History builders with every slot a name."""
-    ended = (event.verb or "") in say.ENDS_ITS_THING
-    subjects = [(one.kind, _piece(one, ended_here=ended)) for one in view.subjects]
+    object_kind = None if event.object is None else event.object.kind
+    subjects = [
+        (one.kind, _piece(one, ended_here=say.ends_its_thing(event.verb, one.kind, object_kind)))
+        for one in view.subjects
+    ]
     person = None if event.object is None else event.object.id
     files = [one.id for one in view.subjects if one.kind == "asset"]
     return say.feed_line(
@@ -353,12 +361,17 @@ def _said(
         task=event.actor_id if view.actor.kind == ACTOR_SIFT else None,
         subjects=subjects,
         object_kind=None if view.object is None else view.object.kind,
-        object_piece=None if view.object is None else _piece(view.object, ended_here=ended),
+        object_piece=None
+        if view.object is None
+        else _piece(
+            view.object, ended_here=say.ends_its_thing(event.verb, view.object.kind, object_kind)
+        ),
         count=event.count,
         title=event.title,
         payload=say.payload_of(event.payload),
         sures=[sure for one in files for sure in sures.get((one, person or ""), [])],
         named=named,
+        failed=failed,
     )
 
 
@@ -380,9 +393,10 @@ def _with_line(
     viewer: Viewer,
     sures: Mapping[tuple[str, str], list[float | None]],
     named: Sequence[say.FilledField] | None = None,
+    failed: say.Failures | None = None,
 ) -> LedgerEventView:
     """The view with its line: the pieces and what its "Show each" opens to."""
-    said = _said(event, view, viewer, sures, named)
+    said = _said(event, view, viewer, sures, named, failed)
     return view.model_copy(update={"pieces": pieces_of(said.pieces), "detail": _detail(said)})
 
 
@@ -463,9 +477,10 @@ def _with_fold(
         objects, subjects = [event.object], list(event.subjects)
         counts, acts = Counter({"asset": press.files}), press.files
 
-    ended = (event.verb or "") in say.ENDS_ITS_THING
+    object_kind = None if event.object is None else event.object.kind
 
     def piece(one: Thing) -> say.Piece:
+        ended = say.ends_its_thing(event.verb, one.kind, object_kind)
         return _piece(_thing(one, present, called, usernames), ended_here=ended)
 
     said = say.feed_folded(
@@ -682,16 +697,17 @@ async def ledger(
     called |= await own_filters(database, viewer, _nameless(things).get("saved_filter", []))
     names = await actor_names(database, _acted(found))
     usernames = await _username_hrefs(database, present)
-    sures = await face_sures(database, _face_pairs(found))
     fills = {press.event.id: one for press in presses if (one := _one_fill(press)) is not None}
     named = await named_of_events(database, [*found, *fills.values()])
     boxed = await _removals_boxed(database, presses)
     reported = await _reports_among(runs, found)
+    failed = await failures_among(database, access, viewer, found, reported)
+    draw = partial(_with_line, viewer=viewer, sures=await face_sures(database, _face_pairs(found)))
     items: list[LedgerEventView] = []
     for press in presses:
-        event = press.event
+        event, key = press.event, press.event.id
         view = LedgerEventView(
-            id=event.id,
+            id=key,
             at=event.at,
             actor=_actor(event, names),
             verb=event.verb,
@@ -702,11 +718,11 @@ async def ledger(
             count=event.count,
             receipt=_receipt(event, bench),
             folded=press.folded,
-            first=event.id if press.first is None else press.first.id,
+            first=key if press.first is None else press.first.id,
             standing=press.standing,
             report=_report_of(event, reported),
         )
-        if (fill := fills.get(event.id)) is not None:
+        if (fill := fills.get(key)) is not None:
             # Said by the act that filled in, under the press's own id and moment.
             told = view.model_copy(
                 update={
@@ -716,10 +732,10 @@ async def ledger(
                     else _thing(fill.object, present, called, usernames),
                 }
             )
-            items.append(_with_line(told, fill, viewer, sures, named.get(fill.id)))
+            items.append(draw(told, fill, named=named.get(fill.id)))
             continue
         items.append(
-            _with_line(view, boxed.get(event.id, event), viewer, sures, named.get(event.id))
+            draw(view, boxed.get(key, event), named=named.get(key), failed=failed.get(key))
             if press.folded == 1 and press.files is None
             else _with_fold(press, view, viewer, present, called, usernames)
         )
@@ -748,7 +764,7 @@ async def _removals_boxed(database: Database, presses: Sequence[Press]) -> dict[
     }
 
 
-def _report_of(event: LedgerEvent, reported: set[str]) -> str | None:
+def _report_of(event: LedgerEvent, reported: Mapping[str, object]) -> str | None:
     """The run a "ran" line's report opens, where it has one."""
     if event.verb != "ran":
         return None
@@ -757,7 +773,7 @@ def _report_of(event: LedgerEvent, reported: set[str]) -> str | None:
     )
 
 
-async def _reports_among(runs: Ledger, found: Sequence[LedgerEvent]) -> set[str]:
+async def _reports_among(runs: Ledger, found: Sequence[LedgerEvent]) -> dict[str, dict[str, int]]:
     """Which "ran" lines have a report: a library pass does, a task's own run line does not."""
     return await runs.recorded_among(
         [

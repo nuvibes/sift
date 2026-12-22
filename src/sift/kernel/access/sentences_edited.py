@@ -8,7 +8,6 @@ from collections.abc import Mapping, Sequence
 from typing import TYPE_CHECKING
 
 from sift.kernel.access.field_changed import field_changed
-from sift.kernel.access.sentences_downloads import KIND_BEFORE
 from sift.kernel.access.sentences_ledger import (
     COVER_OBJECTS,
     FIELD_WORDS,
@@ -18,9 +17,7 @@ from sift.kernel.access.sentences_ledger import (
     edited_folded,
 )
 from sift.kernel.access.sentences_pieces import (
-    HERE,
     SIFT,
-    VANTAGE_PERSON,
     Line,
     Piece,
     and_then,
@@ -28,6 +25,7 @@ from sift.kernel.access.sentences_pieces import (
     many,
     said,
 )
+from sift.kernel.access.sentences_things import KIND_BEFORE
 from sift.kernel.text import non_empty_str
 from sift.kernel.vocabulary import UPDATE_TO
 
@@ -120,10 +118,10 @@ def _edited_line(
 
     `page` is the vantage word where the page is the thing that was edited, and None in the feed;
     `object_is_page` is a file's page reading "chosen as a cover" from the picture's side. A cover
-    the faces task chose is a FACE in that file, and says so: "Sift chose their face in image.png
+    the faces task chose is a FACE in that file, and says so: "Sift chose this person's face in image.png
     as the cover". The file alone would read as if the whole picture were the cover.
     """
-    whose = "their" if page == HERE[VANTAGE_PERSON] else "its"
+    whose = f"{page}'s"
     if object_kind in COVER_OBJECTS and object_line:
         face = by == SIFT and task == "faces" and object_kind == "asset"
         return _cover_chosen(
@@ -286,10 +284,14 @@ def _count_in(payload: Mapping[str, object], key: str) -> int | None:
     return value if isinstance(value, int) and not isinstance(value, bool) else None
 
 
-def _ran_line(by: str, run: Line, payload: Mapping[str, object]) -> Line:
+def _ran_line(
+    by: str,
+    run: Line,
+    payload: Mapping[str, object],
+    failed: Line = (),
+) -> Line:
     """A long task that finished, with what the run recorded (`jobs.ledger._finish`): how long it
-    took, how many files it went through, how many of them were new (a scan) and how many of its
-    jobs failed. "Sift ran Scan in 42 s: 1,203 files, 12 new, 3 failed". "Sift ran Scan" alone says nothing a reader could use.
+    took, how many files it went through, how many of them were new (a scan) and what `failed`. "Sift ran Scan in 42 s: 1,203 files, 12 new, 3 failed". "Sift ran Scan" alone says nothing a reader could use.
     A run somebody stopped says it ended early rather than guessing why. A dry run says what it
     found, which is the only thing it did: "You did a dry run in 3 s: Look up new files on
     stash-boxes would ask StashDB about 40 files. Nothing was changed."
@@ -299,18 +301,20 @@ def _ran_line(by: str, run: Line, payload: Mapping[str, object]) -> Line:
     if reported is not None:
         took = f" in {_took(seconds)}" if seconds is not None else ""
         return said(by, " did a dry run", took, ": ", reported)
-    extent = []
+    extent: list[Line] = []
     if file_count := _count_in(payload, "files"):
-        extent.append(files(file_count))
+        extent.append(said(files(file_count)))
     # A scan's new files (`jobs.ledger._finish`): the figure its line is read for. "none new" is
     # said too, because a scan that found nothing new is an answer; a run recorded before this was
     # kept carries no figure and says nothing about it.
     arrived = _count_in(payload, "new")
     if arrived is not None and file_count:
-        extent.append(f"{many(arrived)} new" if arrived else "none new")
-    if failed := _count_in(payload, "jobs_failed"):
-        extent.append(f"{many(failed)} failed")
-    listed_now = f": {', '.join(extent)}" if extent else ""
+        extent.append(said(f"{many(arrived)} new" if arrived else "none new"))
+    if failed:
+        extent.append(failed)
+    listed_now: Line = ()
+    for one in extent:
+        listed_now = said(listed_now or ":", " " if not listed_now else ", ", one)
     outcome = payload.get("outcome")
     if payload.get("stopped") is True or outcome == "canceled":
         took = f" for {_took(seconds)}" if seconds is not None else ""

@@ -1095,8 +1095,8 @@ async def test_only_the_runs_on_record_can_be_reported_on(ledger: Ledger) -> Non
     await ledger.settle({}, settings={})
     (run,) = await ledger.recent()
 
-    assert await ledger.recorded_among([]) == set()
-    assert await ledger.recorded_among([run.id, "tidy", run.id]) == {run.id}
+    assert await ledger.recorded_among([]) == {}
+    assert set(await ledger.recorded_among([run.id, "tidy", run.id])) == {run.id}
 
 
 async def test_a_run_of_a_family_since_retired_is_reported_under_the_name_it_was_written_with(

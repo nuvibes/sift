@@ -204,7 +204,7 @@ def test_a_refused_watermark_does_not_say_you() -> None:
     line = text_of(watermark_refused())
 
     assert not line.startswith("You")
-    assert line == "The filing from its watermark was permanently undone"
+    assert line == "The filing from the watermark on this file was permanently undone"
 
 
 # --- 6. "here" on a page that is not the file ------------------------------------------------------

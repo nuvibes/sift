@@ -6,19 +6,20 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 
 from sift.kernel.access.sentences_downloads import A_FILE
-from sift.kernel.access.sentences_pieces import Line, Part, Piece, and_then, many, said
+from sift.kernel.access.sentences_pieces import Line, Part, Piece, listed, many, said
 from sift.kernel.text import non_empty_str
 
 #: How many of the things a deleted file was on its own line names before it counts the rest.
 MOST_ON = 2
 
-#: A delete on the page of what the file was on, after its name; a person's says "their file".
+#: A delete on the page of what the file was on, after its name.
 DELETED_ON: Mapping[str, str] = {
     "tag": ", which had this tag",
-    "site": ", which was filed under it",
-    "collection": ", which was in it",
-    "photo_set": ", which was in it",
-    "song": ", which carried it",
+    "person": ", which this person was in",
+    "site": ", which was filed under this Site",
+    "collection": ", which was in this Collection",
+    "photo_set": ", which was in this Photo Set",
+    "song": ", which carried this song",
 }
 
 #: WHERE A DELETE TOOK THE FILE, by its payload's `from`; an older delete says the plain act.
@@ -76,19 +77,17 @@ def deleted_on(by: str, kind: str, file: Piece | None, payload: Mapping[str, obj
     """A delete read on the page of something the file was on. Where the file went comes LAST,
     after the clause saying why the line is on this page."""
     where = deleted_where(payload)
-    if kind == "person":
-        if file is None:
-            return said(by, f" deleted {A_FILE} of theirs", where)
-        return said(by, " deleted their file ", file, where)
     what: Part = file if file is not None else A_FILE
     clause = DELETED_ON.get(kind, "")
     return said(by, " deleted ", what, clause, "," if clause and where else "", where)
 
 
-def deleted_here(by: str, on: Sequence[str], more: int, payload: Mapping[str, object]) -> Line:
-    """A delete on the file's own page, naming what the file was on, in words, never a dash."""
+def deleted_here(by: str, on: Sequence[Piece], more: int, payload: Mapping[str, object]) -> Line:
+    """A delete on the file's own page, naming and linking what the file was on."""
     left = more + max(0, len(on) - MOST_ON)
-    named = [*on[:MOST_ON], f"{many(left)} more"] if left else list(on[:MOST_ON])
-    tail = f", which was on {and_then(named)}" if named else ""
+    named: list[Line] = [(one,) for one in on[:MOST_ON]]
+    if left:
+        named.append(said(f"{many(left)} more"))
+    tail = said(", which was on ", listed(named)) if named else ()
     where = deleted_where(payload)
     return said(by, " deleted this file", tail, "," if tail and where else "", where)

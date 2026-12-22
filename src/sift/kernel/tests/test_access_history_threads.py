@@ -297,7 +297,7 @@ async def test_a_tags_thread_says_what_it_was_called_when_another_was_merged_int
     events = await history_of_tag(temp_db, actors.admin, world.tag)
 
     lines = said(events)
-    assert any(line.endswith(", when it was called seaside") for line in lines)
+    assert any(line.endswith(", when this tag was called seaside") for line in lines)
     assert [one for one in events if one.actor is Actor.STASH_BOX]
     addresses = [href for one in events for href in hrefs(one.pieces)]
     assert any(href.startswith("/browse?in=") for href in addresses)

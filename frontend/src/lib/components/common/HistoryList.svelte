@@ -37,7 +37,7 @@
 		events,
 		onundo,
 		undoing = null,
-		emptyText = 'Nothing has been recorded about this yet.',
+		emptyText = 'Nothing has been recorded yet.',
 		pressFiles
 	}: Props = $props();
 </script>

@@ -17,16 +17,16 @@ MEANS: Mapping[str, str] = {
     "moved": "Moved to another folder",
     "renamed": "Renamed",
     "undone": "Undone",
-    "decided": "Decided in Organize. You can undo it.",
+    "decided": "Decided in Organize. You can undo the decision.",
     "named": "A person was named",
     "tagged": "A tag was added",
-    "filed": "Sift filed it under a username or a Site",
+    "filed": "Sift filed files under a username or a Site",
     "enriched": "A stash-box recognized this and filled in details",
     # A stash-box that matched nothing or holds a match still waiting, and AcoustID: each a service
     # somebody else runs, asked about this file.
     "asked": "A stash-box or AcoustID was asked about this file",
     "face_run": "Sift looked for faces",
-    "pressed": "A task run on this file at a press",
+    "pressed": "A task was run on this file",
     # Not "from the faces you confirmed": a person is recognized from reference pictures too.
     "matched": "Recognized by Sift",
     "confirmed": "A face confirmed as a person",
@@ -38,7 +38,7 @@ MEANS: Mapping[str, str] = {
     "downloaded": "Downloaded",
     "download_failed": "Download failed",
     "ready": "Thumbnails and previews generated",
-    "left_out": "Sift could not do this for the file",
+    "left_out": "Sift couldn't finish a task for the file",
     "face_off": "A face was removed or discarded",
     "ruled_out": "A person was marked as not in files",
     "hidden": "Hidden",
@@ -69,7 +69,7 @@ MEANS: Mapping[str, str] = {
     "song_named": "A song Sift named from a Site's page, AcoustID or another file with the song",
     "swap_started": "A swap with another Sift started",
     "swap_ended": "A swap with another Sift ended",
-    "swap_undone": "A swap was undone, and the files it landed were removed",
+    "swap_undone": "A swap was undone, and the files it added were removed",
     "restored": "This library was restored from a backup",
     "adopted": "This library was created from a database file",
     "sharing_turned_on": "The computer running Sift started sharing the library on its network",
@@ -99,7 +99,7 @@ def means(kind: str, how: str | None = None, actor: str | None = None) -> str:
     """What one line's mark means. Your own act is said first: the ring around it is the one thing
     colour is spent on, and a ring nobody has been told about is a ring nobody reads."""
     if actor == "you":
-        return "You did this"
+        return "Done by you"
     return (_COPY_MEANS.get(how or "") if how else None) or MEANS.get(
         kind, "An act this version of Sift has no words for"
     )

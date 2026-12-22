@@ -21,5 +21,5 @@ def test_a_guest_is_told_a_username_and_a_tag_and_nothing_about_either(
 
     assert [line["what"] for line in lines if line["kind"] == "enriched"] == [
         # Nobody is named: no record says who pressed, and it was not this guest.
-        "StashDB filled in their usernames (a username) and tags (a tag) by hand"
+        "StashDB filled in this person's usernames (a username) and tags (a tag) by hand"
     ]

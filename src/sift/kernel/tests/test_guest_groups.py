@@ -580,7 +580,7 @@ async def test_a_share_with_a_group_is_one_line_however_many_guests_it_holds(
     assert len(lines) == 2
     assert sum("the group Friends" in one for one in lines) == 1
     assert sum("with guest " in one for one in lines) == 1
-    assert "You shared it with the group Friends" in lines
+    assert "You shared this tag with the group Friends" in lines
     # Nobody added, nothing said.
     await access.add_to_group(
         group.id, [first], said=lambda added: joined(added) if added else None
@@ -590,26 +590,26 @@ async def test_a_share_with_a_group_is_one_line_however_many_guests_it_holds(
 
 def test_the_feed_says_each_act_on_a_group_in_its_own_words() -> None:
     said = {
-        ("shared", "guest_group", "tag", True): "{by} shared {subjects} with the group {object}",
+        ("shared", "guest_group", "tag", True): "{by} shared {the subjects} with {the object}",
         ("unshared", "guest_group", "tag", True): (
-            "{by} stopped sharing {subjects} with the group {object}"
+            "{by} stopped sharing {the subjects} with {the object}"
         ),
-        ("added", "guest_group", "login", True): "{by} added {subjects} to the group {object}",
+        ("added", "guest_group", "login", True): "{by} added {the subjects} to {the object}",
         (
             "removed",
             "login",
             "guest_group",
             True,
-        ): "{by} removed {object} from the group {subjects}",
-        ("removed", None, "guest_group", False): "{by} removed the group {subjects}",
-        ("added", None, "guest_group", False): "{by} created the group {subjects}",
-        # A guest is still said as a guest.
-        ("shared", "login", "tag", True): "{by} shared {subjects} with guest {object}",
+        ): "{by} removed {the object} from {the subjects}",
+        ("removed", None, "guest_group", False): "{by} removed {the subjects}",
+        ("added", None, "guest_group", False): "{by} created {the subjects}",
+        # The kind is said by `sentences_things`, so a guest is a guest and two groups are "2".
+        ("shared", "login", "tag", True): "{by} shared {the subjects} with {the object}",
     }
     for (verb, object_kind, first_kind, has_object), line in said.items():
         assert _template(verb, object_kind, first_kind, has_object) == line
-    assert text_of(shared_with(None, "Friends", share=False, here="it", group=True)) == (
-        "It was kept private from the group Friends"
+    assert text_of(shared_with(None, "Friends", share=False, here="this tag", group=True)) == (
+        "This tag was kept private from the group Friends"
     )
 
 

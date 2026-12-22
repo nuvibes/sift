@@ -90,7 +90,7 @@ async def test_a_music_fingerprint_made_is_a_line_and_an_empty_one_is_said_plain
     assert _words(made) == "Sift generated a music fingerprint for this file"
     assert (made.kind, made.actor, made.at) == ("scanned", Actor.SIFT, LATER)
     [empty] = await _lines(temp_db, access, actors, world.twin)
-    assert _words(empty) == "Sift could not read any sound in this file to fingerprint"
+    assert _words(empty) == "Sift couldn't read any sound in this file to fingerprint"
 
 
 async def test_a_music_fingerprint_beside_the_pictures_is_one_sitting_of_housekeeping(
@@ -181,8 +181,8 @@ async def test_a_pass_that_gave_up_says_what_it_could_not_do(
 
     lines = await _lines(temp_db, access, actors, world.solo)
     assert sorted(_words(one) for one in lines) == [
-        "Sift could not generate a thumbnail for this file",
-        "Sift could not look for faces in this file yet",
+        "Sift couldn't generate a thumbnail for this file",
+        "Sift couldn't look for faces in this file yet",
     ]
     assert {one.kind for one in lines} == {"left_out"}
     # The tool's own text never reaches the line.

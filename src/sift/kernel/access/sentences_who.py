@@ -53,7 +53,7 @@ FROM_PASS: Mapping[str, str] = {
     "download": "from a download",
     "faces": "from a face",
     "stash": "from a stash-box answer",
-    "produced": "from a copy it created",
+    "produced": "while creating a copy",
     "archive": "from an archive",
     # Reads old rows: proposing shoots is retired.
     "shoot": "from a shoot",
@@ -64,7 +64,7 @@ FROM_PASS: Mapping[str, str] = {
     # The People, Sites and Tags a Stash library imported (`vocabulary.VIA_STASH_LIBRARY`).
     "stash_library": "from a Stash library",
     # One Stash attached to nothing (`vocabulary.VIA_STASH_UNATTACHED`).
-    "stash_unattached": "from a Stash library, attached to nothing there",
+    "stash_unattached": "from a Stash library, on no file there",
     # A row carried onto a file from a copy of it (`catalog.COPIED`).
     "copy": "from a copy of this file",
     # A song AcoustID named, made where no song carried its recording
@@ -112,8 +112,8 @@ def from_pass(via: object, count: int = 1) -> str:
 
 #: WHICH ACT made the file a `produced` row came from, said as the row's own page says it.
 FROM_ACT: Mapping[str, str] = {
-    "compress": "from a copy it compressed",
-    "edit": "from a copy it edited",
+    "compress": "while compressing files",
+    "edit": "while editing files",
 }
 
 

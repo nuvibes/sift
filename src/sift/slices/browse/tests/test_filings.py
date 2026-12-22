@@ -18,7 +18,15 @@ import pytest
 from fastapi.testclient import TestClient
 
 from sift.kernel.ids import new_id
-from sift.slices.browse.tests.conftest import Library, db_path, share, sign_in, write
+from sift.slices.browse.tests.conftest import (
+    _INSERT_ASSET,
+    _INSERT_LOCATION,
+    Library,
+    db_path,
+    share,
+    sign_in,
+    write,
+)
 from sift.testing.auth import hide_for_caller
 
 pytestmark = [pytest.mark.integration]
@@ -44,7 +52,7 @@ _MATCH = (
 
 
 def _site_filed(client: TestClient, filings: list[tuple[str, str | None, int | None]]) -> str:
-    """A Site with one username, and these files filed under it by (source, moment)."""
+    """A Site with one username, and these files filed under this Site by (source, moment)."""
     site_id, username_id = new_id(), new_id()
     write(
         db_path(client),
@@ -55,6 +63,35 @@ def _site_filed(client: TestClient, filings: list[tuple[str, str | None, int | N
         ],
     )
     return site_id
+
+
+def _two_more(client: TestClient, library: Library) -> tuple[str, str]:
+    """Two more files in the library: a line about one file names it, so a count needs two."""
+    more = (new_id(), new_id())
+    write(
+        db_path(client),
+        [
+            statement
+            for asset_id in more
+            for statement in (
+                (_INSERT_ASSET, (asset_id, f"digest-{asset_id}", f"{asset_id}.mp4", 0)),
+                (
+                    _INSERT_LOCATION,
+                    (
+                        new_id(),
+                        asset_id,
+                        library.root,
+                        library.folder,
+                        f"clips/{asset_id}.mp4",
+                        f"{asset_id}.mp4",
+                        0,
+                        0,
+                    ),
+                ),
+            )
+        ],
+    )
+    return more
 
 
 def _ids(client: TestClient, **params: str) -> list[str]:
@@ -81,11 +118,18 @@ def test_a_history_count_opens_exactly_the_files_it_counted(
 ) -> None:
     """The line's number, pressed, is the wall's total.
 
-    Two filings by one source on two days are two lines; each opens its own day's file and not the
-    Site's two. The plain Site filter is asked beside it to show the difference is real."""
+    Filings by one source on two days are two lines; each opens its own day's two files and not the
+    Site's four. The plain Site filter is asked beside it to show the difference is real."""
     sign_in(client, "admin")
+    third, fourth = _two_more(client, library)
     site_id = _site_filed(
-        client, [(library.shared, "folder", DAY_ONE), (library.private, "folder", DAY_TWO)]
+        client,
+        [
+            (library.shared, "folder", DAY_ONE),
+            (third, "folder", DAY_ONE),
+            (library.private, "folder", DAY_TWO),
+            (fourth, "folder", DAY_TWO),
+        ],
     )
 
     lines = _counted_lines(client, site_id)
@@ -93,14 +137,16 @@ def test_a_history_count_opens_exactly_the_files_it_counted(
     for line in lines:
         query = urlsplit(line["href"]).query
         wall = client.get(f"/api/assets?{query}").json()
-        assert line["name"] == "1 file"
-        assert wall["total"] == 1, f"{line['href']} opened {wall['total']} files, not 1"
+        assert line["name"] == "2 files"
+        assert wall["total"] == 2, f"{line['href']} opened {wall['total']} files, not 2"
 
     first = client.get("/api/assets", params={"filed": f"{site_id}~folder~2023-11-14"}).json()
-    assert [one["id"] for one in first["items"]] == [library.shared]
-    assert _ids(client, filed=f"{site_id}~folder~2023-11-15") == [library.private]
+    assert sorted(one["id"] for one in first["items"]) == sorted([library.shared, third])
+    assert _ids(client, filed=f"{site_id}~folder~2023-11-15") == sorted([library.private, fourth])
     # The same Site's whole set, which is what the line must not open.
-    assert _ids(client, sites="SomeSite") == sorted([library.shared, library.private])
+    assert _ids(client, sites="SomeSite") == sorted(
+        [library.shared, library.private, third, fourth]
+    )
     # And it narrows rather than replaces: a word nothing matches still empties it.
     assert _ids(client, filed=f"{site_id}~folder~2023-11-14", q="nothing-like-this") == []
 
@@ -117,11 +163,14 @@ def test_a_filing_at_half_past_eleven_is_that_evenings_line(
     the 16th, one line, and the evening's filing would open a day it was not made on."""
     machine_zone("EST5EDT")
     sign_in(client, "admin")
+    third, fourth = _two_more(client, library)
     site_id = _site_filed(
         client,
         [
             (library.shared, "folder", HALF_PAST_ELEVEN),
+            (third, "folder", HALF_PAST_ELEVEN),
             (library.private, "folder", HALF_PAST_ELEVEN + 3_600),
+            (fourth, "folder", HALF_PAST_ELEVEN + 3_600),
         ],
     )
 
@@ -130,15 +179,15 @@ def test_a_filing_at_half_past_eleven_is_that_evenings_line(
         f"filed={site_id}~folder~2026-09-15",
         f"filed={site_id}~folder~2026-09-16",
     ]
-    assert _ids(client, filed=f"{site_id}~folder~2026-09-15") == [library.shared]
-    assert _ids(client, filed=f"{site_id}~folder~2026-09-16") == [library.private]
+    assert _ids(client, filed=f"{site_id}~folder~2026-09-15") == sorted([library.shared, third])
+    assert _ids(client, filed=f"{site_id}~folder~2026-09-16") == sorted([library.private, fourth])
 
 
 def test_a_filing_by_hand_and_an_undated_one_are_lines_of_their_own(
     client: TestClient, library: Library
 ) -> None:
     """A NULL source and a NULL day are real values of the group, not "any": the line that says
-    "60 files filed under it" with no date is exactly the rows with neither."""
+    "60 files filed under this Site" with no date is exactly the rows with neither."""
     sign_in(client, "admin")
     site_id = _site_filed(client, [(library.shared, None, None), (library.private, None, DAY_ONE)])
 

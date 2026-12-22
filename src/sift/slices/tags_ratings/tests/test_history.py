@@ -36,7 +36,7 @@ def test_a_tag_says_it_was_made_and_names_itself(client: TestClient) -> None:
     assert answer.status_code == 200
     events = answer.json()
     assert [event["kind"] for event in events] == ["added"]
-    assert events[0]["what"] == "You added poolside to the library"
+    assert events[0]["what"] == "You added the tag poolside to the library"
     assert [
         (one["kind"], one["id"], one["text"]) for one in events[0]["pieces"] if one["kind"]
     ] == [("tag", tag, "poolside")]

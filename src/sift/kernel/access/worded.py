@@ -27,7 +27,7 @@ page beside "You chose FansDB's breast type for Ada Byron, Natural, over your Fa
 Everything it reads is the kernel's (the registry is `kernel.workbench`, the names are
 `history_events`), so it lives here and every reader asks it: `WorkbenchService.worded` (Recent
 decisions and the feed) and `decided_said` (every History page, through
-`history._decision_events`). A page says a thing whose page it is by its vantage word ("them", "it",
+`history._decision_events`). A page says a thing whose page it is by its kind ("this person", "this Site",
 "this file"): see `decided_said`.
 
 ## Cost
@@ -145,7 +145,7 @@ class _Now:
     merged: Mapping[tuple[str, str], tuple[str, str, str | None]]
     actors: Mapping[tuple[str, str], str]
     #: THE PAGE'S OWN THING and its vantage word, `(kind, id, word)`, where a History page asks: a
-    #: line on a person's page says "them" where it would name her. None on the decision record
+    #: line on a person's page says "this person" where it would name her. None on the decision record
     #: and the feed, which are nobody's page.
     here: tuple[str, str, str] | None = None
 
@@ -393,7 +393,7 @@ def _draw(
     The doer is words; a thing is a piece placed where it sits, linked where it has a page and is
     still there; "(now X)" and "(since merged into X)" are words, the thing, and ")".
 
-    A line opening on this application's own words ("a group of faces that is gone") gets its
+    A line opening on this application's own words ("a group of faces that was deleted") gets its
     capital; one opening on a NAME keeps the name exactly as it is spelled: a username is
     lower case on purpose, and "Admin-7" is not what somebody called themselves "admin-7".
     """
@@ -441,7 +441,7 @@ def _named(piece: Named, now: _Now) -> tuple[str, HistoryLink | None, say.Line]:
     `kernel.workbench.Named` for the three answers."""
     kind, key = piece.kind, (piece.kind, piece.id)
     if _is_here(piece, now) and now.here is not None:
-        # The page's own thing, by its vantage word: "them", "it", "this file".
+        # The page's own thing, by its vantage word: "this person", "this Site", "this file".
         return now.here[2], None, say.said(now.here[2])
     if kind == "box":
         words = now.actors.get(("box", piece.id), piece.recorded or A_THING["box"])
@@ -458,7 +458,7 @@ def _named(piece: Named, now: _Now) -> tuple[str, HistoryLink | None, say.Line]:
     if piece.recorded:
         words = say.since_deleted(piece.recorded)
         return words, None, say.said(words)
-    words = A_GONE.get(kind, f"{NOT_NAMED} that is gone")
+    words = A_GONE.get(kind, f"{NOT_NAMED} that was deleted")
     return words, None, say.said(words)
 
 

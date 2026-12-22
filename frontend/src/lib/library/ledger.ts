@@ -104,6 +104,8 @@ export const VERBS: Record<string, { label: string }> = {
 	revealed: { label: 'Unhidden' },
 	shared: { label: 'Shared' },
 	unshared: { label: 'Stopped sharing' },
+	restricted: { label: 'Kept private from a guest' },
+	unrestricted: { label: 'No longer kept private' },
 	kept_local: { label: 'Stash-box lookups turned off' },
 	allowed: { label: 'Stash-box lookups turned on' },
 	kept_from_swaps: { label: 'Kept out of swaps' },

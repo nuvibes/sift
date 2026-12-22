@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 
-from sift.kernel.access.sentences_downloads import A_FILE, KIND_BEFORE, download_line
+from sift.kernel.access.sentences_downloads import A_FILE, download_line
 from sift.kernel.access.sentences_edited import (
     _edited_line,
     _ran_line,
@@ -13,9 +13,9 @@ from sift.kernel.access.sentences_edited import (
     passes_of,
     setting_changed,
 )
+from sift.kernel.access.sentences_failed import Failures, failed_groups, failed_said
 from sift.kernel.access.sentences_feed import (
     FEED,
-    FOLDER_REFUSALS,
     MACHINE_ACTS,
     Act,
     _template,
@@ -23,7 +23,7 @@ from sift.kernel.access.sentences_feed import (
     machine_line,
 )
 from sift.kernel.access.sentences_file import recognized_face
-from sift.kernel.access.sentences_folded import _grouped, subject_line_of
+from sift.kernel.access.sentences_folded import subject_line_of
 from sift.kernel.access.sentences_gone import deleted_here, deleted_on, deleted_where
 from sift.kernel.access.sentences_ledger import (
     A_GONE,
@@ -37,18 +37,17 @@ from sift.kernel.access.sentences_ledger import (
 )
 from sift.kernel.access.sentences_pieces import (
     GUEST_GROUP,
-    HERE,
     SIFT,
-    VANTAGE_FILE,
-    WHOSE,
     Line,
     Part,
     Piece,
     _fill,
+    capitalized,
     counted_line,
     files,
     listed,
     said,
+    this_one,
 )
 from sift.kernel.access.sentences_songs import (
     _song_line,
@@ -65,6 +64,13 @@ from sift.kernel.access.sentences_swaps import (
     swap_ended,
     swap_started,
     swap_undone,
+)
+from sift.kernel.access.sentences_things import (
+    grouped,
+    same_slot,
+    slot,
+    things_named,
+    with_its_kind,
 )
 from sift.kernel.access.sentences_who import pressed_act, today_words
 from sift.kernel.text import non_empty_str
@@ -98,7 +104,7 @@ def event_said(
     a delete reads differently on a person's page and on a tag's.
     """
     payload = payload or {}
-    word = HERE.get(here, HERE[VANTAGE_FILE])
+    word = this_one(object_kind if from_object else about_kind, here)
     obj = (
         mention(Subject(kind=object_kind, id=object_id, name=object_name))  # type: ignore[arg-type]
         if object_kind is not None and object_id is not None
@@ -228,7 +234,7 @@ def _said_built(
     """:A delete, a download, a merge, a take-back, an edit or a fill."""
     if verb == "deleted":
         if about_kind is None or about_kind == "asset":
-            on = [one.name for one in subjects if one.kind != "asset" and one.name]
+            on = [mention(one) for one in subjects if one.kind != "asset" and one.name]
             more = payload.get("more")
             return Said(
                 _with_task(
@@ -243,7 +249,7 @@ def _said_built(
         return Said(_with_task(deleted_on(by, about_kind, file, payload), by, verb, task))
     if verb in ("downloaded", "download_failed"):
         file = next((mention(one) for one in subjects if one.kind == "asset"), None)
-        return Said(download_line(by, verb, here, obj, file, payload=payload))
+        return Said(download_line(by, verb, here, obj, file, payload=payload, page=word))
     if verb == "merged":
         if from_object:
             return merged_line(
@@ -265,8 +271,7 @@ def _said_built(
     if verb == "enriched" and object_kind is None and not from_object:
         # The record writers' enrichment names no box (they are handed none), and a stash-box is
         # the only thing that fills a record in, so that much is said and no more.
-        whose = WHOSE.get(here, "its")
-        return Said(said(by, f" filled in {whose} details from a stash-box"))
+        return Said(said(by, f" filled in {word}'s details from a stash-box"))
     if verb == "edited":
         return _edited_line(
             by,
@@ -281,6 +286,13 @@ def _said_built(
             task=task,
         )
     return None
+
+
+def _object_slot(kind: str | None, one: Piece | None) -> dict[str, Line]:
+    """The thing an act was done with, in both of its slot's ways; nothing where there is none."""
+    if one is None:
+        return same_slot("object", ())
+    return slot("object", lambda with_kind: with_its_kind(kind, one) if with_kind else said(one))
 
 
 def _said_from_template(
@@ -304,27 +316,24 @@ def _said_from_template(
     act = FEED.get(verb)
     counted = counted or (act.counted if act is not None else "files")
     if from_object:
-        subject_line = (
-            counted_line(count, counted, others[0] if others else None)
+        kinded = [(one.kind, piece) for one, piece in zip(subjects, others, strict=True)]
+        slots = same_slot("object", said(word)) | (
+            same_slot("subjects", counted_line(count, counted, others[0] if others else None))
             if count is not None
-            else listed([(one,) for one in others])
-        ) or said(NOT_NAMED)
-        slots = {"subjects": subject_line, "object": said(word)}
+            else slot(
+                "subjects",
+                lambda with_kind: things_named(kinded, kind_said=with_kind) or said(NOT_NAMED),
+            )
+        )
         has_object = True
-    elif count is not None:
-        slots = {"subjects": counted_line(count, counted), "object": said(obj)}
-        has_object = obj is not None
     else:
-        slots = {"subjects": said(word), "object": said(obj)}
+        about = said(word) if count is None else counted_line(count, counted)
+        slots = same_slot("subjects", about) | _object_slot(object_kind, obj)
         has_object = obj is not None
     first = subjects[0].kind if subjects else about_kind
     template = _template(
         verb, object_kind, first, has_object, payload, object_is_page=from_object, by=by
     )
-    if from_object and count is None:
-        template = _kind_once(template, "subjects", first, others)
-    elif not from_object and obj is not None:
-        template = _kind_once(template, "object", object_kind, [obj])
     was = non_empty_str(payload.get("before"))
     # A group's rename carries the name it had as its object, and is worded with the group's lines.
     if verb == "renamed" and GUEST_GROUP not in (object_kind, first):
@@ -361,6 +370,7 @@ def feed_line(
     payload: Mapping[str, object] | None = None,
     sures: Sequence[float | None] | None = None,
     named: Sequence[FilledField] | None = None,
+    failed: Failures | None = None,
 ) -> Said:
     """ONE ledger event as a line in the feed, which names everything: the same builder the pages
     use, with every slot a name. `subjects` are (the ledger's kind, the thing as a piece), already
@@ -381,9 +391,8 @@ def feed_line(
     others = [one for one in chosen if (one[0], one[1].id) != printed]
     kept = others or chosen
     pieces = [one for _kind, one in kept]
-    where_counted = others[0][1] if others else None
-    by_line = said(by)
-
+    if verb == "ran":
+        return _ran(by, pieces, payload, failed)
     said_early = _feed_own_words(
         verb=verb,
         by=by,
@@ -424,9 +433,22 @@ def feed_line(
         count=count,
         kept=kept,
         pieces=pieces,
-        where_counted=where_counted,
+        where_counted=others[0][1] if others else None,
         act=act,
-        by_line=by_line,
+        by_line=said(by),
+    )
+
+
+def _ran(
+    by: str, pieces: Sequence[Piece], payload: Mapping[str, object], failed: Failures | None
+) -> Said:
+    """A run, whose count of failures always opens to something: `failed_groups` says so where the
+    reader handed over no reason."""
+    failed = failed or Failures(int(str(payload.get("jobs_failed") or 0)))
+    run = subject_line_of(pieces) or said("a task")
+    return Said(
+        _ran_line(by, run, payload, failed_said(failed)),
+        groups=failed_groups(failed),
     )
 
 
@@ -446,12 +468,8 @@ def _feed_own_words(
     pieces: list[Piece],
 ) -> Said | None:
     """The acts whose line is said by a builder of its own, before anything is counted."""
-    if verb in FOLDER_REFUSALS and len(kept) == 1 and kept[0][0] == "folder":
-        before, after = FOLDER_REFUSALS[verb]
-        before = _kind_once(f"{before}{{x}}", "x", "folder", pieces).removesuffix("{x}")
-        return Said(said(by, before, pieces[0], after) if after else said(by, before, pieces[0]))
     if verb == "decided":
-        return Said(said(today_words(title) or "A decision was taken"), groups=_grouped(subjects))
+        return Said(said(today_words(title) or "A decision was taken"), groups=grouped(subjects))
     if (own := _swapped_or_added(verb, by, payload, count)) is not None:
         return own
     if (
@@ -486,30 +504,11 @@ def _feed_own_words(
                 device=payload.get("device"),
             )
         )
-    if verb == "ran":
-        return Said(_ran_line(by, subject_line_of(pieces) or said("a task"), payload))
     if verb in MACHINE_ACTS:
         return Said(
             machine_line(verb, by, subject_line_of(pieces) or said(A_THING["computer"]), payload)
         )
     return None
-
-
-def _by_its_kind(kind: str | None, one: Piece | None) -> bool:
-    """A thing with no name, said by its kind ("a tag"): never "the tag a tag"."""
-    return kind is not None and one is not None and one.text == A_THING.get(kind)
-
-
-def _kind_before(kind: str, one: Piece) -> str:
-    if _by_its_kind(kind, one) or not (one.kind is not None or one.text):
-        return ""
-    return KIND_BEFORE.get(kind, "")
-
-
-def _kind_once(template: str, slot: str, kind: str | None, things: Sequence[Piece]) -> str:
-    if len(things) != 1 or kind is None or not _by_its_kind(kind, things[0]):
-        return template
-    return template.replace(f"the {A_THING[kind].split(' ', 1)[-1]} {{{slot}}}", f"{{{slot}}}")
 
 
 def _feed_built_lines(
@@ -540,8 +539,9 @@ def _feed_built_lines(
         took = f" and the names it added to {files(count)}" if count else ""
         return Said(said(by, " deleted everything in ", feature, took))
     if verb == "deleted":
-        gone_ones = [said(_kind_before(kind, one), one) for kind, one in kept]
-        about = counted_line(count, "files") if count is not None else listed(gone_ones)
+        about = (
+            counted_line(count, "files") if count is not None else things_named(kept, always=True)
+        )
         return Said(
             _with_task(
                 said(by, " deleted ", about or NOT_NAMED, deleted_where(payload)), by, verb, task
@@ -593,12 +593,13 @@ def _feed_template_line(
         # read: the line says so rather than crediting Sift with an act nobody recorded.
         where: Part = said(" to ", object_piece) if object_piece is not None else None
         return Said(
-            said(
-                "The username ",
-                subject_line_of(pieces),
-                " was added",
-                where,
-                " before Sift recorded how",
+            capitalized(
+                said(
+                    things_named(kept, kind_said=True),
+                    " was added" if len(kept) == 1 else " were added",
+                    where,
+                    " before Sift recorded how",
+                )
             )
         )
     if verb == "edited" and kept and kept[0][0] == "setting" and "after" in payload:
@@ -619,10 +620,6 @@ def _feed_template_line(
     template = _template(
         verb, object_kind, kept[0][0] if kept else None, object_piece is not None, payload, by=by
     )
-    if count is None:
-        template = _kind_once(template, "subjects", kept[0][0] if kept else None, pieces)
-    if object_piece is not None:
-        template = _kind_once(template, "object", object_kind, [object_piece])
     was = non_empty_str(payload.get("before"))
     if verb == "renamed" and GUEST_GROUP not in (object_kind, kept[0][0] if kept else None):
         template = FEED["renamed"].line if was else FEED["renamed"].alone or template
@@ -630,8 +627,12 @@ def _feed_template_line(
         template,
         {
             "by": by_line,
-            "subjects": subject_line,
-            "object": said(object_piece),
+            **(
+                slot("subjects", lambda with_kind: things_named(kept, kind_said=with_kind))
+                if count is None and pieces
+                else same_slot("subjects", subject_line)
+            ),
+            **_object_slot(object_kind, object_piece),
             "was": said(was or ""),
         },
     )

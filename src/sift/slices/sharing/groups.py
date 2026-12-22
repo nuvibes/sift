@@ -52,6 +52,16 @@ _SHARED_BY = (
 TOLD_PER_WRITE = 100
 
 
+def given(effect: Effect) -> str:
+    """The act of making a grant: sharing a thing, or keeping it private."""
+    return "shared" if effect is Effect.SHARE else "restricted"
+
+
+def taken_back(effect: Effect) -> str:
+    """The act of taking a grant back."""
+    return "unshared" if effect is Effect.SHARE else "unrestricted"
+
+
 class NoSuchGroup(Exception):
     """There is no group with that id."""
 
@@ -75,7 +85,7 @@ class GroupDetail:
 
 class GroupSharing:
     """The group half of the sharing service. `checked` proves a thing is there and may be shared,
-    `about` names it for a message, `fold_soon` files what a large press left owed: the sharing
+    `about` names it for a message and `named` for History, `fold_soon` files what a large press left owed: the sharing
     service's own, so a group is held to what a guest is."""
 
     def __init__(
@@ -85,14 +95,14 @@ class GroupSharing:
         *,
         checked: Callable[[ObjectType, str | None], Awaitable[None]],
         about: Callable[[ObjectType, str | None], Thing],
-        kinds: dict[ObjectType, str],
+        named: Callable[[ObjectType, str | None], Awaitable[Named]],
         fold_soon: Callable[[], Awaitable[None]],
     ) -> None:
         self._db = database
         self._access = access
         self._checked = checked
         self._about = about
-        self._kinds = kinds
+        self._named = named
         self._fold_soon = fold_soon
 
     async def listed(self) -> list[GuestGroup]:
@@ -201,7 +211,7 @@ class GroupSharing:
         group = (await self.detail(group_id)).group
         await self._checked(object_type, object_id)
         opposite = Effect.RESTRICT if effect is Effect.SHARE else Effect.SHARE
-        made = self._recording(viewer, "shared", object_type, object_id, group)
+        made = await self._recording(viewer, given(effect), object_type, object_id, group)
 
         async def press() -> list[str] | None:
             await self._access.take_from_group(group_id, object_type, object_id, opposite)
@@ -236,7 +246,7 @@ class GroupSharing:
     ) -> None:
         """Take a thing back from a group, effective on each guest's very next request."""
         group = (await self.detail(group_id)).group
-        taken = self._recording(viewer, "unshared", object_type, object_id, group)
+        taken = await self._recording(viewer, taken_back(effect), object_type, object_id, group)
         await self._deferring(
             lambda: self._access.take_from_group(
                 group_id, object_type, object_id, effect, said=lambda reached: taken
@@ -262,7 +272,7 @@ class GroupSharing:
         finally:
             await self._db.execute(visibility_deferred.NO_DEFER)
 
-    def _recording(
+    async def _recording(
         self,
         viewer: Viewer,
         verb: str,
@@ -271,17 +281,11 @@ class GroupSharing:
         group: GuestGroup,
     ) -> Recording:
         """One line for the press, whoever is in the group: the thing, and the group by name."""
-        named = self._kinds.get(object_type)
-        to = Named(GROUP, group.id, group.name)
-        if named is None or object_id is None:
-            return Recording(
-                user_id=viewer.id,
-                verb=verb,
-                subjects=(Named("grant", object_type.value),),
-                object=to,
-            )
         return Recording(
-            user_id=viewer.id, verb=verb, subjects=(Named(named, object_id),), object=to
+            user_id=viewer.id,
+            verb=verb,
+            subjects=(await self._named(object_type, object_id),),
+            object=Named(GROUP, group.id, group.name),
         )
 
     async def _tell_what_is_shared(self, group_id: str, users: list[str]) -> None:

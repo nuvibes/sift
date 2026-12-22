@@ -355,8 +355,8 @@ it('says which of its own passes made a thing, with that pass mark beside it', (
 it('draws a tag Sift made for a copy in the glyph and words of the act that made the copy', () => {
 	// Each copy's tag wears its act's own verb glyph.
 	for (const [act, said] of [
-		['compress', 'Created by Sift, from a copy it compressed'],
-		['edit', 'Created by Sift, from a copy it edited']
+		['compress', 'Created by Sift, while compressing files'],
+		['edit', 'Created by Sift, while editing files']
 	] as const) {
 		draw({
 			madeBy: { kind: 'sift', via: 'produced', act, box_id: null, box_name: null, box_slug: null }

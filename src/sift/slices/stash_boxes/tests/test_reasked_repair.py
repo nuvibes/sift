@@ -59,7 +59,7 @@ async def test_a_reopened_answer_s_rows_come_off_once_with_one_line(db: Database
     assert await _people(db, "file-1") == {"p-orla"}
     [line] = await _receipts(db)
     assert (line["actor_kind"], line["actor_id"]) == ("sift", "update")
-    assert line["title"] == "Took back what FansDB said about 1 file"
+    assert line["title"] == "Undid the answer FansDB gave about 1 file"
     payload = json.loads(str(line["payload"]))
     assert (payload[TOOK_BACK], payload["by_file"]) == (BY_HAND, {"file-1": ["FansDB"]})
 

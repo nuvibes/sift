@@ -97,7 +97,7 @@ describe('nothing yet', () => {
 		const { list, host: drawn } = render({ events: [] });
 
 		expect(list).toBeNull();
-		expect(words(drawn)).toContain('Nothing has been recorded about this yet.');
+		expect(words(drawn)).toContain('Nothing has been recorded yet.');
 	});
 
 	it('says it in the caller words when the caller knows what this is of', () => {

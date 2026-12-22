@@ -107,7 +107,7 @@ async def _name(database: Database, user_id: str) -> str:
 async def test_a_look_for_faces_somebody_pressed_says_who_to_each_reader(
     temp_db: Database, access: Repository, world: World, actors: Actors
 ) -> None:
-    """The admin is told the guest's name, the guest is told it was them, and the line is theirs."""
+    """The admin is told the guest's name, the guest is told it was this person, and the line is theirs."""
     await _share(temp_db, world.solo, actors.guest.id)
     await _scan_faces(temp_db, world.solo)
     await _press(temp_db, world.solo, "faces", actors.guest.id)
@@ -239,7 +239,7 @@ async def test_every_other_pressed_pass_says_who_in_its_own_words(
         f"{name} had Sift index this file for Smart Search",
         f"{name} had Sift generate a music fingerprint for this file",
         f"{name} had Sift ask AcoustID, and it didn't know the song",
-        f"{name} had Sift generate a hover preview for this file, and it could not yet",
+        f"{name} had Sift generate a hover preview for this file, and it couldn't yet",
         f"{name} had Sift read this file's details again",
     ]
     # A press is never folded into a sitting of Sift's housekeeping, which would lose who.

@@ -112,7 +112,7 @@ async def test_a_guest_is_told_no_site_or_folder_they_may_not_be_shown(
         assert said_["downloaded"] == "Sift downloaded this file from a Site"
         assert [one.what for one in events if one.kind == "named"] == [
             "Sift named Neve Alder in this file from a folder name",
-            "Sift named them on 1 file from a folder name",
+            f"Sift named this person on {ASSET}.mp4 from a folder name",
         ]
 
 
@@ -140,7 +140,7 @@ async def test_an_admin_is_told_the_site_and_the_folder_vault_shut_or_open(
         name = "Northlight Raw" if folder == TOP else "Sandbar Runways"
         assert [one.what for one in events if one.kind == "named"] == [
             f"Sift named Neve Alder in this file from the folder {name}",
-            f"Sift named them on 1 file from the folder {name}",
+            f"Sift named this person on {ASSET}.mp4 from the folder {name}",
         ]
 
 
@@ -157,7 +157,7 @@ async def test_a_library_s_hidden_top_folder_is_named_to_an_admin_only_with_hidd
     for open_, said_ in ((False, "a folder name"), (True, "the folder Northlight Raw")):
         admin = await _as(access, actors.admin, vault_open=open_)
         named = [one.what for one in await _said(temp_db, access, admin) if one.kind == "named"]
-        assert named[-1] == f"Sift named them on 1 file from {said_}"
+        assert named[-1] == f"Sift named this person on {ASSET}.mp4 from {said_}"
         made = (await history_of_photo_set(temp_db, admin, "set-1", access=access))[0]
         assert made.what.endswith(said_.removesuffix(" name"))
 
@@ -177,7 +177,7 @@ async def test_a_guest_is_told_the_site_username_and_folder_they_are_given(
     events = await _said(temp_db, access, await _as(access, actors.guest))
     said_ = {event.kind: event.what for event in events}
     assert said_["downloaded"] == "Sift downloaded this file from harlowquin on Pier Nine Media"
-    assert "Sift named them on 1 file from the folder Northlight Raw" in [
+    assert f"Sift named this person on {ASSET}.mp4 from the folder Northlight Raw" in [
         one.what for one in events
     ]
 

@@ -141,7 +141,7 @@ async def test_a_tag_that_was_deleted_is_named_in_words_with_nowhere_to_go(
 
     events = await history_of_asset(temp_db, access, actors.admin, world.solo)
 
-    assert said(events)[-1] == f"You removed the tag {A_TAG} from this file"
+    assert said(events)[-1] == f"You removed the tag {A_TAG} (since deleted) from this file"
     assert events[-1].links == ()
 
 
@@ -338,7 +338,7 @@ async def test_a_person_s_thread_says_what_they_used_to_be_called(
 
     events = await history_of_person(temp_db, actors.admin, PERSON)
 
-    assert said(events)[-1] == "You renamed them from Neve Alderman"
+    assert said(events)[-1] == "You renamed this person from Neve Alderman"
 
 
 async def test_a_tag_s_own_thread_says_it_was_kept_local(
@@ -355,7 +355,7 @@ async def test_a_tag_s_own_thread_says_it_was_kept_local(
 
     events = await history_of_tag(temp_db, actors.admin, TAG)
 
-    assert said(events)[-1] == "You turned off stash-box lookups for it"
+    assert said(events)[-1] == "You turned off stash-box lookups for this tag"
     assert events[-1].kind == "kept_local"
 
 
@@ -411,7 +411,7 @@ async def test_somebody_s_thread_says_a_file_of_theirs_was_deleted(
 
     events = await history_of_person(temp_db, actors.admin, PERSON)
 
-    assert said(events)[-1] == f"You deleted their file {A_FILE}"
+    assert said(events)[-1] == f"You deleted {A_FILE}, which this person was in"
 
 
 async def test_the_file_a_delete_names_is_drawn_and_never_linked(
@@ -517,7 +517,7 @@ async def test_a_site_says_a_file_was_downloaded_from_it(
 
     events = await history_of_site(temp_db, actors.admin, world.site)
 
-    assert "Sift downloaded 1 file from it" in said(events)
+    assert f"Sift downloaded {A_FILE} from this Site" in said(events)
 
 
 async def downloaded_at(database: Database, world: World, asset_id: str, name: str, at: int) -> str:
@@ -547,7 +547,7 @@ async def test_a_day_of_downloads_is_one_line_that_opens_to_its_files(
     temp_db: Database, access: Repository, world: World, actors: Actors
 ) -> None:
     """A day is one line counting its downloads, with the day's span and the files under it; a day
-    with one download counts one and opens to it."""
+    with one download names its file."""
     day = (ADDED_AT // 86400) * 86400
     await downloaded_at(temp_db, world, world.solo, A_FILE, day + 100)
     await downloaded_at(temp_db, world, world.twin, "twin.mp4", day + 200)
@@ -560,8 +560,8 @@ async def test_a_day_of_downloads_is_one_line_that_opens_to_its_files(
     ]
 
     assert [(one.what, one.since, one.at) for one in events] == [
-        ("Sift downloaded 2 files from it", day + 100, day + 200),
-        ("Sift downloaded 1 file from it", None, day + 86400 + 50),
+        ("Sift downloaded 2 files from this Site", day + 100, day + 200),
+        ("Sift downloaded loose.mp4 from this Site", None, day + 86400 + 50),
     ]
     assert [
         (group.words, [(link.kind, link.id, link.name) for link in group.links])
@@ -569,8 +569,9 @@ async def test_a_day_of_downloads_is_one_line_that_opens_to_its_files(
         for group in one.detail
     ] == [
         ("2 files", [("asset", world.solo, A_FILE), ("asset", world.twin, "twin.mp4")]),
-        ("1 file", [("asset", world.loose, "loose.mp4")]),
     ]
+    # The one file is named and linked on the line itself, so there is nothing to open.
+    assert [(one.kind, one.id) for one in events[1].links] == [("asset", world.loose)]
 
 
 async def test_a_site_says_a_download_from_it_failed(
@@ -582,8 +583,9 @@ async def test_a_site_says_a_download_from_it_failed(
 
     events = await history_of_site(temp_db, actors.admin, world.site)
 
-    assert "Sift could not finish a download from it because it answered 404 Not Found" in said(
-        events
+    assert (
+        "Sift couldn't finish a download from this Site because it answered 404 Not Found"
+        in said(events)
     )
     assert not any(A_LINK in one for one in said(events))
     assert [one.kind for one in events if one.kind == "download_failed"] == ["download_failed"]
@@ -688,9 +690,9 @@ async def test_one_enrichment_press_is_one_line_that_names_every_field(
         "breast type",
     ]
     assert not any(one.startswith("Enriched from") for one in lines)
-    assert "You filled in their details from a stash-box" not in lines
-    assert "Sift chose a new picture as their cover" in lines
-    assert "You edited them" not in lines
+    assert "You filled in this person's details from a stash-box" not in lines
+    assert "Sift chose a new picture as this person's cover" in lines
+    assert "You edited this person" not in lines
 
 
 #: What the box answered about SOMEBODY, as a link keeps it: the record the values are read from.
@@ -739,7 +741,7 @@ async def test_a_box_line_names_what_it_filled_in_with_the_values(
     lines = said(await history_of_person(temp_db, actors.admin, PERSON))
 
     assert (
-        "FansDB filled in their 2 aliases (Neve A and N. Alder) and gender (Female) automatically"
+        "FansDB filled in this person's 2 aliases (Neve A and N. Alder) and gender (Female) automatically"
         in lines
     )
 
@@ -778,7 +780,7 @@ async def test_an_enrichment_whose_box_was_forgotten_still_says_it_happened(
 
     lines = said(await history_of_person(temp_db, actors.admin, PERSON))
 
-    assert "You filled in their details from a stash-box" in lines
+    assert "You filled in this person's details from a stash-box" in lines
 
 
 async def two_presses_of_one_box(database: Database, admin_id: str, *, linked: bool = True) -> None:
@@ -826,11 +828,11 @@ async def test_each_press_of_one_box_is_its_own_line(
     events = await history_of_person(temp_db, actors.admin, PERSON)
 
     assert [one.what for one in events if one.kind == "enriched"] == [
-        "FansDB filled in their birthdate when you applied its answer",
-        "FansDB filled in their 3 aliases automatically",
+        "FansDB filled in this person's birthdate when you applied its answer",
+        "FansDB filled in this person's 3 aliases automatically",
     ]
     assert all(one.actor_name == "FansDB" for one in events if one.kind == "enriched")
-    assert "You filled in their details from a stash-box" not in said(events)
+    assert "You filled in this person's details from a stash-box" not in said(events)
 
 
 async def test_a_press_whose_box_link_was_forgotten_still_names_the_box(
@@ -842,8 +844,8 @@ async def test_a_press_whose_box_link_was_forgotten_still_names_the_box(
 
     lines = said(await history_of_person(temp_db, actors.admin, PERSON))
 
-    assert "FansDB filled in their birthdate when you applied its answer" in lines
-    assert "FansDB filled in their 3 aliases automatically" in lines
+    assert "FansDB filled in this person's birthdate when you applied its answer" in lines
+    assert "FansDB filled in this person's 3 aliases automatically" in lines
 
 
 async def test_a_site_draws_each_press_too(
@@ -883,8 +885,8 @@ async def test_a_site_draws_each_press_too(
 
     # The second press is a re-ask of a box already linked, and it filled nothing: it CHECKED.
     assert [one.what for one in events if one.kind == "enriched"] == [
-        "FansDB filled in its details when you applied its answer",
-        "You checked FansDB again and it had nothing new",
+        "FansDB filled in this Site's details when you applied its answer",
+        "You checked FansDB again and found nothing new",
     ]
 
 
@@ -903,8 +905,8 @@ async def test_a_cover_a_box_supplied_names_the_box(
 
     lines = said(await history_of_person(temp_db, actors.admin, PERSON))
 
-    assert "You chose FansDB's picture as their cover" in lines
-    assert "You chose a new picture as their cover" not in lines
+    assert "You chose FansDB's picture as this person's cover" in lines
+    assert "You chose a new picture as this person's cover" not in lines
 
 
 async def test_an_old_cover_choice_names_the_file_it_chose_while_the_file_is_there(
@@ -1042,7 +1044,7 @@ async def test_a_removal_on_a_two_box_take_back_names_the_box_whose_answer_named
 
     on_the_tag = removal_lines(await history_of_tag(temp_db, actors.admin, TAG))
 
-    assert on_the_tag == ["Sift removed it from solo.mp4 from FansDB's answer"]
+    assert on_the_tag == ["Sift removed this tag from solo.mp4 from FansDB's answer"]
 
 
 async def test_a_removal_on_a_one_box_take_back_names_that_box_on_the_files_page(
@@ -1071,13 +1073,13 @@ async def test_a_removal_with_no_receipt_falls_back_to_the_files_one_applied_ans
     await tag_taken_off(temp_db, world.solo, boxes=None)
 
     assert removal_lines(await history_of_tag(temp_db, actors.admin, TAG)) == [
-        "Sift removed it from solo.mp4 from FansDB's answer"
+        "Sift removed this tag from solo.mp4 from FansDB's answer"
     ]
 
     await temp_db.execute("UPDATE asset_stash_box_matches SET state = 'applied'")
 
     assert removal_lines(await history_of_tag(temp_db, actors.admin, TAG)) == [
-        "Sift removed it from solo.mp4 from a stash-box answer"
+        "Sift removed this tag from solo.mp4 from a stash-box answer"
     ]
 
 
@@ -1093,7 +1095,7 @@ async def test_a_removal_both_answers_named_by_another_name_names_both_boxes(
     await tag_taken_off(temp_db, world.solo, boxes=["FansDB", "StashDB"])
 
     assert removal_lines(await history_of_tag(temp_db, actors.admin, TAG)) == [
-        "Sift removed it from solo.mp4 from FansDB's and StashDB's answers"
+        "Sift removed this tag from solo.mp4 from FansDB's and StashDB's answers"
     ]
 
 
@@ -1133,11 +1135,11 @@ async def test_a_press_on_a_box_is_said_as_its_presser_to_every_other_viewer(
         return [one.what for one in events if one.kind == "enriched"]
 
     assert await told(actors.admin.id) == [
-        "FansDB filled in their height when you applied its answer"
+        "FansDB filled in this person's height when you applied its answer"
     ]
     assert await told(other.id) == [
-        f"FansDB filled in their height when {pressed_by['username']} applied its answer"
+        f"FansDB filled in this person's height when {pressed_by['username']} applied its answer"
     ]
     assert await told(actors.guest.id) == [
-        "FansDB filled in their height when another user applied its answer"
+        "FansDB filled in this person's height when another user applied its answer"
     ]

@@ -290,7 +290,7 @@ async def test_the_step_keeps_what_history_can_still_say_and_is_safe_twice(world
     worded = departures_kept("Sift", json.loads(line["payload"]))
     assert worded is not None
     assert text_of(worded) == (
-        "Sift kept the 1 file deleted before this update, so its days keep their figures"
+        "Sift kept the dates of the 1 file deleted before the update, for Insights"
     )
     (row,) = await _rows(world, "SELECT * FROM file_departures")
     assert row["asset_id"] == gone and row["ended_at"] == 500 and row["viewers_known"] == 0

@@ -244,6 +244,7 @@ class Ledger(RunReads, RowsSaid, Estimates):
         units: int = 1,
         arrived: int = 0,
         failed_with: str | None = None,
+        asset_id: str | None = None,
         noted: str | None = None,
         made: frozenset[str] = frozenset(),
     ) -> None:
@@ -251,7 +252,7 @@ class Ledger(RunReads, RowsSaid, Estimates):
 
         `arrived`: of those files, the ones new to the library (`JobContext.arrived`), never more
         than it finished, so a run's new files are a part of its files. `failed_with`: the error of a
-        job not tried again; `noted`, a done job's note naming a failure kind. `units`: files the
+        job not tried again, about `asset_id` where it was about one file; `noted`, a done job's note naming a failure kind. `units`: files the
         job FINISHED (`JobContext.units_done`), as a walk's files each get a probe of their own.
         """
         run = self.started(job_type)
@@ -262,6 +263,8 @@ class Ledger(RunReads, RowsSaid, Estimates):
         run.worker_ms += duration_ms
         run.arrived += min(max(0, arrived), max(0, units))
         said = in_plain_words(failed_with) if failed_with is not None else None
+        if said is not None:
+            run.failures.add(asset_id, said)
         if said is None and ok and noted and kind_of(noted) is not None:
             said = noted
         if said is not None:
@@ -496,6 +499,7 @@ class Ledger(RunReads, RowsSaid, Estimates):
                             "stopped": run.stopped,
                             "jobs_done": run.jobs_done,
                             "jobs_failed": run.jobs_failed,
+                            "failed": await run.failures.kept(connection),
                             "files": run.files_total,
                             "bytes": run.bytes_total,
                             # How many of them were new to the library: a scan's, the one pass

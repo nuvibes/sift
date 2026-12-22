@@ -160,7 +160,7 @@ async def scan_faces(
 
 
 async def landed_in(database: Database, to_rel_path: str) -> None:
-    """The folders a move landed in, as rows, the way a library that holds the file has them.
+    """The folders a move landed in, as rows, the way a library that holds the file has this person.
 
     A move names its folder only as far as the reader may see it (`history._landed`), read off the
     folder rows, so a move into a folder with no row is said as one nobody may see.

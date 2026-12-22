@@ -183,7 +183,7 @@ async def test_a_face_match_says_how_sure_it_was_on_the_persons_page(
 
     # A match of somebody else, read on this page, keeps its title.
     assert set(lines) == {"d1"}
-    assert say.text_of(lines["d1"]).startswith("Sift recognized them in clip.png")
+    assert say.text_of(lines["d1"]).startswith("Sift recognized this person in clip.png")
     assert await face_sures(temp_db, [(FILE, PERSON), (FILE, OTHER)]) == {
         (FILE, PERSON): [0.75],
         (FILE, OTHER): [None],

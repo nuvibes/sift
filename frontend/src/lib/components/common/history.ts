@@ -147,6 +147,9 @@ interface KindDrawing {
 	entity: EntityKind | null;
 }
 
+/** The kind of a group of a run's failures, headed by why they failed (`sentences_failed.FAILED`). */
+export const FAILED_KIND = 'failed';
+
 /** What this build knows about each kind: its page, mark and cover, in one table. */
 const DRAWN: Record<string, KindDrawing> = {
 	person: { page: (id) => pageOf('person', id), mark: iconOf('person'), entity: 'person' },
@@ -191,7 +194,11 @@ const DRAWN: Record<string, KindDrawing> = {
 		page: (id) => `/downloads?row=${encodeURIComponent(id)}`,
 		mark: 'download',
 		entity: null
-	}
+	},
+	/* A guest and a group of guests: the server's `href` is the list in Settings that holds them. */
+	login: { page: () => null, mark: 'group', entity: null },
+	guest_group: { page: () => null, mark: 'group', entity: null },
+	[FAILED_KIND]: { page: () => null, mark: 'warning', entity: null }
 };
 
 /** Where one link goes: the server's `href`, then the kind's page, else nowhere. */

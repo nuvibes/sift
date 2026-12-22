@@ -202,7 +202,7 @@ async def test_a_decision_taken_back_keeps_its_place_and_gains_a_line(
     ]
     assert events[1].reversed is True
     assert events[1].undo is None
-    assert events[2].what == "That decision was undone"
+    assert events[2].what == "The decision was undone"
     assert events[2].actor is Actor.SOMEBODY
     assert events[2].actor_name is None
 
@@ -227,7 +227,7 @@ async def test_a_song_name_taken_back_is_said_as_one(
 
     # The receipt wears the song's own mark, never the Organize tray: nobody decided it there.
     assert [event.kind for event in events][-2:] == ["song_named", "undone"]
-    assert events[-1].what == "That song name was undone"
+    assert events[-1].what == "The song name was undone"
 
 
 async def test_a_filing_and_the_receipt_that_restates_it_are_one_line(

@@ -82,8 +82,8 @@ def watermark_refused(by: str | None = None) -> Line:
     """
     return _active(
         by,
-        "permanently undid the filing from its watermark",
-        "the filing from its watermark was permanently undone",
+        "permanently undid the filing from the watermark on this file",
+        "the filing from the watermark on this file was permanently undone",
     )
 
 
@@ -179,11 +179,11 @@ def music_fingerprinted(*, empty: bool, by: str | None = None) -> Line:
     if by is not None:
         if empty:
             return had_sift(
-                by, "generate a music fingerprint for this file", "it could not read any sound"
+                by, "generate a music fingerprint for this file", "it couldn't read any sound"
             )
         return had_sift(by, "generate a music fingerprint for this file")
     if empty:
-        return said("Sift could not read any sound in this file to fingerprint")
+        return said("Sift couldn't read any sound in this file to fingerprint")
     return said("Sift generated a music fingerprint for this file")
 
 
@@ -256,7 +256,7 @@ def acoustid_answered(status: str, title: str | None = None, *, by: str | None =
 
 #: WHAT A PASS COULD NOT DO FOR ONE FILE, by the product its verdict is filed under
 #: (`file_verdicts.product`, `identity.VerdictProduct`). Each says the act in the words of the line
-#: the same pass draws when it does it, so "could not" is the only difference between the two.
+#: the same pass draws when it does it, so "couldn't" is the only difference between the two.
 COULD_NOT: Mapping[str, str] = {
     "probe": "read this file's details",
     "thumbnails": "generate a thumbnail for this file",
@@ -275,8 +275,8 @@ def could_not(product: str, *, again: bool, by: str | None = None) -> Line:
     "yet". The act only: why is the wall's to say. `by` is who pressed the pass."""
     act = COULD_NOT.get(product, "finish a step for this file")
     if by is not None:
-        return had_sift(by, act, f"it could not{' yet' if again else ''}")
-    return said(f"Sift could not {act}{' yet' if again else ''}")
+        return had_sift(by, act, f"it couldn't{' yet' if again else ''}")
+    return said(f"Sift couldn't {act}{' yet' if again else ''}")
 
 
 def person_refused(person: Part) -> Line:

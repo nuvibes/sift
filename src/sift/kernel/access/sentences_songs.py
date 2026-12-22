@@ -13,7 +13,6 @@ from sift.kernel.access.sentences_ledger import (
     brought_over,
 )
 from sift.kernel.access.sentences_pieces import (
-    VANTAGE_PERSON,
     Line,
     Part,
     Piece,
@@ -37,7 +36,7 @@ SONG_FROM_SWAP = " from a swap"
 
 def departures_kept(by: str, payload: Mapping[str, object]) -> Line | None:
     """The one line Insights' version 6 step writes for a library (`insights.schema`): "Sift kept
-    the 13 files deleted before this update, so their days keep their figures". None for any other
+    the dates of the 13 files deleted before the update, for Insights". None for any other
     `added`, which says itself.
 
     The files are what the step kept, so they are the number said; the rest is why, because kept
@@ -48,8 +47,7 @@ def departures_kept(by: str, payload: Mapping[str, object]) -> Line | None:
         return None
     return said(
         by,
-        f" kept the {files(kept)} deleted before this update, so {'its' if kept == 1 else 'their'}"
-        " days keep their figures",
+        f" kept the dates of the {files(kept)} deleted before the update, for Insights",
     )
 
 
@@ -183,8 +181,6 @@ def _bringing(count: object) -> str | None:
     return f", bringing {files(count)}"
 
 
-def as_then(line: Line, name: str, here: str = VANTAGE_PERSON) -> Line:
+def as_then(line: Line, name: str, page: str) -> Line:
     """A line about an act taken under ANOTHER name (somebody merged into this page), said so."""
-    if here == VANTAGE_PERSON:
-        return said(line, f", when they were called {name}")
-    return said(line, f", when it was called {name}")
+    return said(line, f", when {page} was called {name}")

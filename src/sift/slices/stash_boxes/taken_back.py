@@ -256,7 +256,8 @@ def _words(boxes: Sequence[str], taken: TakenBack) -> tuple[str, str]:
     counts = taken.counts()
     which = _and(list(boxes))
     files = "1 file" if counts["files"] == 1 else f"{counts['files']:,} files"
-    title = f"Took back what {which or 'a stash-box'} said about {files}"
+    answers = "answers" if len(boxes) > 1 else "answer"
+    title = f"Undid the {answers} {which or 'a stash-box'} gave about {files}"
     parts: list[str] = []
     for key, one, many in (
         ("people", "person", "people"),

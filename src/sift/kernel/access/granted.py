@@ -109,6 +109,16 @@ _FOLDER_PAGE = splice(
 )
 
 # A library folder is counted as the folder standing for it, under which every one of its files is.
+#: A library folder's own row, which a line about it names and opens.
+_FOLDER_OF_ROOT = "SELECT id, name FROM folders WHERE root_id = ? AND rel_path = ''"
+
+
+async def folder_of_root(database: Database, root_id: str) -> tuple[str, str] | None:
+    """The folder a whole library folder is, as its id and name; None before its first scan."""
+    row = await database.fetch_one(_FOLDER_OF_ROOT, (root_id,))
+    return None if row is None else (str(row["id"]), str(row["name"]))
+
+
 _ROOT_PAGE = splice(
     _PAGE,
     NAME="t.name",

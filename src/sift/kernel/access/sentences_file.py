@@ -111,16 +111,16 @@ def renamed(
 #: passive: carrying the original actor across would name somebody for an act they may not have
 #: taken.
 UNDONE: Mapping[str, str] = {
-    "move": "That move was undone",
-    "rename": "That rename was undone",
-    "decision": "That decision was undone",
-    "song_name": "That song name was undone",
+    "move": "The move was undone",
+    "rename": "The rename was undone",
+    "decision": "The decision was undone",
+    "song_name": "The song name was undone",
 }
 
 
 def undone(what: str) -> Line:
     """A move, a rename or a decision that was put back."""
-    return said(UNDONE.get(what, "That was undone"))
+    return said(UNDONE.get(what, "The act was undone"))
 
 
 def named_sentence(

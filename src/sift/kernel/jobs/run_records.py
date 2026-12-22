@@ -15,8 +15,8 @@ TOOK = "took_us"
 
 _RECENT = "SELECT * FROM work_runs ORDER BY started_at DESC LIMIT ?"
 _ONE = "SELECT * FROM work_runs WHERE id = ?"
-#: Which of these ids are runs on record. See `Ledger.recorded_among`.
-_RECORDED_AMONG = "SELECT id FROM work_runs WHERE id IN (?*)"
+#: Which of these ids are runs on record, and why their jobs failed. See `recorded_among`.
+_RECORDED_AMONG = "SELECT id, ended_with FROM work_runs WHERE id IN (?*)"
 #: The last run of a family that ENDED, a stopped one included, on whichever machine: what a long
 #: pass's row on Tasks says ran last. A stopped run is the last run, and it was canceled; the pace's
 #: own read leaves it out, because its pace is not the machine's.
@@ -187,8 +187,9 @@ class RunReads:
         row = await self._db.fetch_one(_ONE, (run_id,))
         return None if row is None else run_record(row)
 
-    async def recorded_among(self, run_ids: Sequence[str]) -> set[str]:
-        """Which of these ids are runs this ledger holds: the runs a report can be made for.
+    async def recorded_among(self, run_ids: Sequence[str]) -> dict[str, dict[str, int]]:
+        """Which of these ids are runs this ledger holds, the runs a report can be made for, each
+        with why its jobs failed (`RunRecord.ended_with`).
 
         One statement for a page of History, whose "ran" lines name two kinds of run under one
         subject kind: a pass over the library, which is a row here, and a task's own run, whose
@@ -196,6 +197,9 @@ class RunReads:
         """
         wanted = sorted(set(run_ids))
         if not wanted:
-            return set()
+            return {}
         asked, values = in_clause(_RECORDED_AMONG, wanted)
-        return {str(row["id"]) for row in await self._db.fetch_all(asked, values)}
+        return {
+            str(row["id"]): json.loads(str(row["ended_with"] or "{}"))
+            for row in await self._db.fetch_all(asked, values)
+        }

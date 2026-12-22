@@ -271,7 +271,7 @@ def test_a_folded_press_says_the_press() -> None:
         untold=3500,
     )
     assert backfill.what == (
-        "Sift recorded how 3,600 usernames were added, 3,500 of them from before this was recorded"
+        "Sift recorded how 3,600 usernames were added, and couldn't tell for 3,500 of them"
     )
 
 
@@ -393,7 +393,7 @@ async def test_a_shelf_says_every_file_put_in_it_once(
     before = [
         one.what for one in await history_of_collection(temp_db, actors.admin, world.collection)
     ]
-    assert sum(" added to it" in one for one in before) == 1
+    assert sum(" added to this Collection" in one for one in before) == 1
 
     await event(
         temp_db,
@@ -405,7 +405,7 @@ async def test_a_shelf_says_every_file_put_in_it_once(
     after = [
         one.what for one in await history_of_collection(temp_db, actors.admin, world.collection)
     ]
-    assert sum(" to it" in one and "added" in one for one in after) == 1
+    assert sum(" to this Collection" in one and "added" in one for one in after) == 1
     assert any(one.startswith("You added") for one in after)
 
 
@@ -416,13 +416,13 @@ async def test_a_download_s_filing_is_not_counted_again_on_its_site(
     it; a filing whose row says `download` is the download's and is not counted again, whatever
     the clock says: the row is read, not a time window."""
     filed = [one.what for one in await history_of_site(temp_db, actors.admin, world.site)]
-    assert any("filed under it" in one for one in filed)
+    assert any("filed under this Site" in one for one in filed)
 
     await temp_db.execute(
         "UPDATE asset_usernames SET source = ? WHERE asset_id = ?", (VIA_DOWNLOAD, world.solo)
     )
     once = [one.what for one in await history_of_site(temp_db, actors.admin, world.site)]
-    assert not any("filed under it" in one for one in once)
+    assert not any("filed under this Site" in one for one in once)
     # And the line is gone, not reworded: a filing counted under its download's own words
     # would still be one act said twice.
     assert len(once) == len(filed) - 1
@@ -473,4 +473,4 @@ def test_a_save_that_named_no_file_says_the_file_is_gone() -> None:
     a save naming none is a file that went before it could be named, and says so rather than "You
     saved something to your device"."""
     line = say.feed_line("saved", by=say.YOU)
-    assert line.what == "You saved 1 file that is gone to your device"
+    assert line.what == "You saved 1 file that was deleted to your device"

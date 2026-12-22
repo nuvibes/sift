@@ -488,7 +488,7 @@ async def test_an_undone_row_from_an_area_with_no_sentence_says_only_that_it_was
 
     (line,) = await decided(store, workbench, admin)
 
-    assert line.receipt is not None and line.receipt.taken_back == "Taken back."
+    assert line.receipt is not None and line.receipt.taken_back == "Undone."
 
 
 def test_the_duplicates_queue_says_the_pairs_can_come_up_again() -> None:

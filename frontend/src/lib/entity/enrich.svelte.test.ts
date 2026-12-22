@@ -198,13 +198,13 @@ it('says and draws the act that made a file Sift produced, and the general line 
 		box_slug: null
 	});
 
-	expect(madeBySaid(produced('compress'))).toBe('Created by Sift, from a copy it compressed');
+	expect(madeBySaid(produced('compress'))).toBe('Created by Sift, while compressing files');
 	expect(madeByGlyph(produced('compress'))).toBe('compress');
-	expect(madeBySaid(produced('edit'))).toBe('Created by Sift, from a copy it edited');
+	expect(madeBySaid(produced('edit'))).toBe('Created by Sift, while editing files');
 	expect(madeByGlyph(produced('edit'))).toBe('design_services');
 	// A tag made before the act was written down, or an act this build has no word for.
 	for (const act of [null, 'later']) {
-		expect(madeBySaid(produced(act))).toBe('Created by Sift, from a copy it created');
+		expect(madeBySaid(produced(act))).toBe('Created by Sift, while creating a copy');
 		expect(madeByGlyph(produced(act))).toBe('auto_fix_high');
 	}
 	// An act only ever qualifies the `produced` pass: any other pass keeps its own mark and words.

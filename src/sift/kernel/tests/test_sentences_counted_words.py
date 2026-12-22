@@ -7,8 +7,8 @@ from collections.abc import Callable
 
 import pytest
 
-from sift.kernel.access import sentences_folded
 from sift.kernel.access import sentences_pieces as say
+from sift.kernel.access import sentences_things
 
 
 @pytest.mark.parametrize(
@@ -32,5 +32,5 @@ def test_one_is_singular_and_none_and_many_are_plural(
 
 
 def test_backups_deleted_in_one_press_are_counted_as_backups() -> None:
-    assert sentences_folded._counted("backup", 4) == "4 backups"
-    assert sentences_folded._counted("backup", 1) == "1 backup"
+    assert sentences_things.counted("backup", 4) == "4 backups"
+    assert sentences_things.counted("backup", 1) == "1 backup"

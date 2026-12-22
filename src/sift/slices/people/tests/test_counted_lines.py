@@ -94,6 +94,6 @@ def test_a_guest_is_told_of_a_merge_without_its_count(client: TestClient, librar
     sign_in(client, "guest")
     said = [one["what"] for one in client.get(f"/api/people/{wren}/history").json()]
 
-    assert "Another user merged a person into them" in said
+    assert "Another user merged a person into this person" in said
     assert not [line for line in said if "bringing" in line or "Ada" in line]
     assert client.get("/api/ledger").status_code == 403

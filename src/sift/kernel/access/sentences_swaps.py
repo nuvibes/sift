@@ -8,6 +8,7 @@ from collections.abc import Mapping
 from sift.kernel.access.sentences_pieces import (
     SIFT,
     Line,
+    and_then,
     capitalized,
     counted_line,
     files,
@@ -15,6 +16,7 @@ from sift.kernel.access.sentences_pieces import (
     many,
     said,
 )
+from sift.kernel.access.sentences_things import counted
 from sift.kernel.access.sentences_who import _active, from_pass
 from sift.kernel.text import non_empty_str
 
@@ -38,20 +40,20 @@ SWAP_ENDED: Mapping[str, str] = {
     "wrong device": "{swap} ended with nothing sent, because a different device answered",
     # The host's token ran out, or the guest's was used: nothing connected, so nothing was lost.
     "expired": "{swap} ended with nothing sent, because nobody joined in time",
-    "used": "{swap} ended with nothing sent, because that swap had been joined already",
+    "used": "{swap} ended with nothing sent, because the swap had been joined already",
     # Each joining is a guess at the code, so a token tried too often ends the swap.
     "tried": "{swap} ended with nothing sent, after too many tries to join it",
     # A write on the receiving side found no room: the swap ends rather than dialling again.
     "disk full": "{swap} stopped: this device ran out of disk space",
     # A swap that sends and receives, and the other device's Sift cannot send back.
-    "older": "{swap} ended with nothing sent, because their Sift can't send files back",
+    "older": "{swap} ended with nothing sent, because the other person's Sift can't send files back",
     # The two Sifts speak different versions of a swap: which side needs updating.
-    "theirs older": "{swap} ended with nothing sent, because their Sift needs updating",
+    "theirs older": "{swap} ended with nothing sent, because the other person's Sift needs updating",
     "mine older": "{swap} ended with nothing sent, because this device's Sift needs updating",
     # Their Sift turned the token's key down: a token of a swap it had ended, or another one.
-    "not taken": "{swap} ended with nothing sent, because their Sift didn't take the join",
+    "not taken": "{swap} ended with nothing sent, because the other person's Sift didn't let this device join",
     # Swap again: a device other than the one the swap was for tried its token, and was refused.
-    "other guest": "{swap} ended with nothing sent, because a device it wasn't for tried to join",
+    "other guest": "{swap} ended with nothing sent, because the wrong device tried to join",
 }
 
 
@@ -165,8 +167,8 @@ def took_back_said(
     if file is not None and isinstance(by_file, Mapping) and isinstance(by_file.get(file), list):
         raw = by_file[file]
     boxes = [str(one) for one in raw if one] if isinstance(raw, list) else []
-    each = "each" if len(boxes) > 1 else "it"
-    why = f", because {each} matched on the picture alone" if reason == PICTURE_ALONE else None
+    answer = "each answer" if len(boxes) > 1 else "the answer"
+    why = f", because {answer} matched on the picture alone" if reason == PICTURE_ALONE else None
     return boxes, why
 
 
@@ -178,7 +180,11 @@ def _took_back_line(by: str, payload: Mapping[str, object], about: Line) -> Line
         return None
     boxes, why = took
     which = listed([said(one) for one in boxes]) or said("a stash-box")
-    return said(by, " took back what ", which, " said about ", about, why)
+    return said(by, undid_answers(len(boxes)), which, " gave about ", about, why)
+
+
+def undid_answers(boxes: int) -> str:
+    return " undid the answers " if boxes > 1 else " undid the answer "
 
 
 def _took_back_from(payload: Mapping[str, object], first: Line) -> Line:
@@ -191,14 +197,14 @@ def swap_undone(by: str | None, payload: Mapping[str, object]) -> Line:
     """A swap taken back on this device: the files it landed removed, with what it had made."""
     count = int(str(payload.get("files") or 0))
     made = [
-        f"{n} {word}{'' if n == 1 else 's'}"
-        for word, n in (
+        counted(kind, n)
+        for kind, n in (
             ("person", int(str(payload.get("people") or 0))),
-            ("Site", int(str(payload.get("sites") or 0))),
+            ("site", int(str(payload.get("sites") or 0))),
         )
         if n
     ]
-    tail = f", and the {' and '.join(made)} it made" if made else ""
+    tail = f", with the {and_then(made)} it created" if made else ""
     return capitalized(
         said(
             by or "This device",

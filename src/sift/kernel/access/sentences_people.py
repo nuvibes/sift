@@ -8,9 +8,8 @@ from collections.abc import Sequence
 from sift.kernel.access.sentences_file import _as_asked
 from sift.kernel.access.sentences_ledger import MOST_FIELDS, FilledField, filled_fields
 from sift.kernel.access.sentences_pieces import (
-    _BE,
-    _SUBJECT_FORM,
     SIFT,
+    THIS,
     Line,
     Part,
     Piece,
@@ -18,7 +17,6 @@ from sift.kernel.access.sentences_pieces import (
     and_then,
     capitalized,
     counted_faces,
-    files,
     listed,
     many,
     said,
@@ -46,7 +44,7 @@ def named_on(
     folder: Part = None,
     known: int = 0,
     *,
-    whom: str = "them",
+    whom: str = THIS["person"],
 ) -> Line:
     """Who put this person on a run of files, and where the name was read.
 
@@ -55,7 +53,7 @@ def named_on(
     "their folders" would take somebody to one of them; NONE recorded says only what it can.
     """
     if by is None:
-        return said(f"{_SUBJECT_FORM.get(whom, 'They')} {_BE.get(whom, 'were')} named on ", count)
+        return capitalized(said(f"{whom} was named on ", count))
     if source == "folder":
         if folder:
             return said(by, f" named {whom} on ", count, " from the folder ", folder)
@@ -71,32 +69,31 @@ def named_on(
 
 def faces_agreed(count: Part, faces_count: int) -> Line:
     """Faces somebody confirmed as this person. No user recorded, so passive."""
-    return said(count, f" {_were(faces_count)} confirmed as them")
+    return said(count, f" {_were(faces_count)} confirmed as {THIS['person']}")
 
 
 def faces_refused(faces_count: int) -> Line:
     """Faces somebody said are not this person. No wall of them to go to, so no link."""
-    return said(f"{counted_faces(faces_count)} {_were(faces_count)} marked as not them")
+    return said(f"{counted_faces(faces_count)} {_were(faces_count)} marked as not {THIS['person']}")
 
 
 def taught_by(faces_count: int) -> Line:
     """Pictures Sift now recognizes this person by."""
-    return said(f"Sift learned to recognize them from {counted_faces(faces_count)}")
+    return said(f"Sift learned to recognize {THIS['person']} from {counted_faces(faces_count)}")
 
 
-def ruled_out_of(file_count: int) -> Line:
+def ruled_out_of(count: Part) -> Line:
     """Files somebody said this person is not in. No user recorded, so passive."""
-    return said(f"They were marked as not in {files(file_count)}")
+    return capitalized(said(THIS["person"], " was marked as not in ", count))
 
 
 def box_line(
     box: str,
     pressed: bool | None = None,
     filled: Sequence[str] | None = None,
-    whose: str = "its",
     again: bool = False,
     *,
-    whom: str = "it",
+    whom: str,
     named: Sequence[FilledField] | None = None,
     by: str | None = None,
 ) -> tuple[str, Line]:
@@ -111,18 +108,16 @@ def box_line(
     if again and not filled:
         if linker is None:
             return "", said(f"{box} was checked again and had nothing new")
-        return linker, said(f"{linker} checked {box} again and it had nothing new")
+        return linker, said(f"{linker} checked {box} again and found nothing new")
     if filled is None or not filled:
         tail = "" if filled is None else ", which had nothing new to fill in"
         if linker is None:
-            return "", said(
-                f"{_SUBJECT_FORM.get(whom, 'It')} {_BE.get(whom, 'was')} linked to {box}{tail}"
-            )
+            return "", capitalized(said(f"{whom} was linked to {box}{tail}"))
         return linker, said(f"{linker} linked {whom} to {box}{tail}")
     folded = filled_folded(filled)
     if folded is None and named:
-        return box, said(f"{box} filled in {whose} ", filled_fields(named), _as_asked(pressed, by))
-    what = folded if folded is not None else f"{whose} {and_then(filled)}"
+        return box, said(f"{box} filled in {whom}'s ", filled_fields(named), _as_asked(pressed, by))
+    what = folded if folded is not None else f"{whom}'s {and_then(filled)}"
     return box, said(f"{box} filled in {what}{_as_asked(pressed, by)}")
 
 
@@ -177,13 +172,13 @@ def entity_created(by: str | None, entity: Part, how: Part = "") -> Line:
     return _active(by, said("created ", entity, how), said(entity, " was created", how))
 
 
-def members_added(by: str | None, what: Part, count: int, how: Part = "") -> Line:
-    """Files put in a shelf or a Photo Set, on its own page: "Sift added 6 files to it from a
-    folder", or "photo.jpg was added to it" where the row records nobody."""
+def members_added(by: str | None, kind: str, what: Part, count: int, how: Part = "") -> Line:
+    """Files put in a shelf or a Photo Set, on its own page: "Sift added 6 files to this
+    Collection from a folder", or "photo.jpg was added to this Photo Set" where the row records nobody."""
     return _active(
         by,
-        said("added ", what, " to it", how),
-        said(what, " was added to it" if count == 1 else " were added to it", how),
+        said("added ", what, f" to {THIS[kind]}", how),
+        said(what, f" {_were(count)} added to {THIS[kind]}", how),
     )
 
 
@@ -218,18 +213,22 @@ def song_named_here(
 def put_on(by: str | None, source: str | None, count: Part, file_count: int = 1) -> Line:
     """Who put this tag on a run of files, and which task decided it."""
     tail = "" if source in (None, "stash_box") else from_pass(source, file_count)
-    return _active(by, said("added it to ", count, tail), said("it was added to ", count))
+    return _active(
+        by,
+        said(f"added {THIS['tag']} to ", count, tail),
+        said(f"{THIS['tag']} was added to ", count),
+    )
 
 
 def filed_under(by: str | None, source: str | None, count: Part, file_count: int) -> Line:
     """Who filed a run of files under this Site, and which task decided it."""
     if source == "folder" and by == SIFT:
-        return said("Sift filed ", count, " under it from folder names")
+        return said("Sift filed ", count, f" under {THIS['site']} from folder names")
     tail = "" if source in (None, "stash_box") else from_pass(source, file_count)
     return _active(
         by,
-        said("filed ", count, " under it", tail),
-        said(count, f" {_were(file_count)} filed under it"),
+        said("filed ", count, f" under {THIS['site']}", tail),
+        said(count, f" {_were(file_count)} filed under {THIS['site']}"),
     )
 
 
@@ -241,9 +240,11 @@ def usernames_added(
     one = len(names) == 1
     what = said("the username " if one else "the usernames ", listed([(n,) for n in names]))
     if untold:
-        return capitalized(said(what, f" {_were(len(names))} added to it before Sift recorded how"))
+        return capitalized(
+            said(what, f" {_were(len(names))} added to {THIS['site']} before Sift recorded how")
+        )
     return _active(
         by,
-        said("added ", what, " to it", how),
-        said(what, f" {_were(len(names))} added to it", how),
+        said("added ", what, f" to {THIS['site']}", how),
+        said(what, f" {_were(len(names))} added to {THIS['site']}", how),
     )

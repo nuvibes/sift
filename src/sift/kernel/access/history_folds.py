@@ -203,6 +203,7 @@ def counted_apart_from_receipts(
                 "box": row["box"],
                 "day": row["day"],
                 "files": int(row["files"]),
+                "one_file": row["one_file"],
                 "at": at,
             }
             continue

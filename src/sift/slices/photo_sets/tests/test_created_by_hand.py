@@ -176,10 +176,10 @@ def test_the_sets_history_says_who_created_it_and_from_which_folder(
 
     events = client.get(f"/api/photo-sets/{made}/history").json()
 
-    assert events[0]["what"] == "You created shoot from the folder shoot"
+    assert events[0]["what"] == "You created the Photo Set shoot from the folder shoot"
     assert events[0]["actor"] == "you"
     # The cover is the default one: nobody chose it, so no line says somebody did.
-    assert [one["what"] for one in events[1:]] == ["You added 2 files to it"]
+    assert [one["what"] for one in events[1:]] == ["You added 2 files to this Photo Set"]
 
 
 def test_the_press_reads_in_history_with_its_undo(client: TestClient, shoot: Shoot) -> None:
