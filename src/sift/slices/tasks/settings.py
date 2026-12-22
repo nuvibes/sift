@@ -42,7 +42,7 @@ def register() -> None:
         section=SECTION,
         label="Quiet hours start",
         validator=_clock_time,
-        help="In the time zone of the computer running Sift, which may differ from yours.",
+        help="Choose when work set to run during quiet hours starts.",
     )
     register_setting(
         key=UNTIL_KEY,
@@ -53,8 +53,8 @@ def register() -> None:
         validator=_clock_time,
         help="Choose when work set to run during quiet hours pauses.",
         disclosure=(
-            "An end earlier than the start runs past midnight, which is the usual case. It goes by "
-            "the time zone of the computer running Sift."
+            "An end earlier than the start runs past midnight, which is the usual case. Quiet "
+            "hours use the time zone of the computer running Sift, which may differ from yours."
         ),
     )
     register_setting(
@@ -64,8 +64,9 @@ def register() -> None:
         section=SECTION,
         label="Keep the PC running Sift awake",
         disclosure=(
-            "Only while work set to run during quiet hours is waiting or running. The screen can "
-            "still turn off, and closing the lid or choosing Sleep still puts it to sleep."
+            "The computer is kept awake only while work set to run during quiet hours is "
+            "waiting or running. The screen can still turn off, and closing the lid or choosing "
+            "Sleep still puts the computer to sleep."
         ),
         help=(
             "Keep the computer running Sift from sleeping on its timer while quiet-hours work runs."

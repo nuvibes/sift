@@ -319,7 +319,7 @@ async def test_an_answer_to_an_earlier_ask_does_not_clear_the_one_out_now() -> N
 
 async def test_what_activity_reads_as_off_never_refuses_work() -> None:
     """A declaration for Activity's eye only: the claim-only work of a folder that said yes still
-    runs while the task's When is Only when you press it."""
+    runs while the task's When is Only when you press Run now."""
     board = Switchboard()
     told: list[bool] = [True]
 

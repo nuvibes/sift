@@ -26,13 +26,13 @@ const READY = 'Ready. Running on the CPU. 10 files scanned, 2 with a watermark.'
 
 it('says the files not read yet after the page still to read', () => {
 	expect(watermarksStatusLine(status({ waiting_files: 500, unread_files: 2 }), true, 'CPU')).toBe(
-		`${READY} 500 files not scanned yet, and 2 more waiting to be scanned.`
+		`${READY} 500 files not scanned yet, and 2 more waiting for the Scan task.`
 	);
 });
 
 it('never says every file is scanned while files are not read yet', () => {
 	expect(watermarksStatusLine(status({ unread_files: 1 }), true, 'CPU')).toBe(
-		`${READY} 1 file waiting to be scanned.`
+		`${READY} 1 file waiting for the Scan task.`
 	);
 });
 
@@ -48,6 +48,6 @@ it('says what it said before when nothing is unread', () => {
 
 it('says it is counting, never that every file is scanned, before the first count', () => {
 	expect(watermarksStatusLine(status({ counted: false }), true, 'CPU')).toBe(
-		`${READY} Calculating: counting the library.`
+		`${READY} Calculating: counting the files in your library.`
 	);
 });

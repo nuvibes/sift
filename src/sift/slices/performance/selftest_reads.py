@@ -204,7 +204,9 @@ _STEP = 0.6180339887498949
 
 #: Why a local disk is not measured where the system cannot read past its cache: a read from
 #: memory is not a read from the disk.
-NO_UNCACHED = "this system offers no way to read a disk past its own cache"
+NO_UNCACHED = (
+    "Sift can only read this disk through the system's cache, so a measured speed would be wrong"
+)
 
 
 @dataclass(frozen=True)

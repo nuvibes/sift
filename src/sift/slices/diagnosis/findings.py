@@ -107,7 +107,7 @@ def network(facts: Facts) -> Finding | None:
     return Finding(
         name="network",
         claimed_ms=outside,
-        headline="The time went between this device and Sift, not inside Sift.",
+        headline="The connection between this device and Sift was slow, not Sift itself.",
         figure=f"{took(outside)} on the way, against {took(inside)} for Sift to answer "
         f"{counted(len(hit), 'request', 'requests')}.",
         context=(", ".join(measured) + ".") if measured else "Sift answered quickly.",
@@ -129,8 +129,11 @@ def slow_statement(facts: Facts) -> Finding | None:
         headline="Sift answered slowly because a database statement was slow.",
         figure=f"{worst} ran for up to {took(total.get('worst_ms', 0.0))}, against its usual "
         f"{took(total.get('budget_ms', 0.0))}.",
-        context=f"It ran {counted(int(total.get('runs', 0)), 'time', 'times')} in the recording, "
-        f"{counted(int(total.get('over_budget', 0)), 'time', 'times')} over its usual cost.",
+        context=(
+            f"The statement ran {counted(int(total.get('runs', 0)), 'time', 'times')} in the "
+            f"recording, {counted(int(total.get('over_budget', 0)), 'time', 'times')} over its usual "
+            "cost."
+        ),
     )
 
 
@@ -170,9 +173,11 @@ def writer_held(facts: Facts) -> Finding | None:
         name="writer_held",
         claimed_ms=waited_ms,
         headline="Your changes waited while background work held the database.",
-        figure=f"{job_name(task)} held it for {took(held[task])} while "
-        f"{counted(hit, 'request', 'requests')} waited to write.",
-        context=f"A write that waits over {took(WRITE_HELD_BUDGET_MS)} is past Sift's budget.",
+        figure=(
+            f"{job_name(task)} held the database for {took(held[task])} while "
+            f"{counted(hit, 'request', 'requests')} waited to write."
+        ),
+        context=f"Sift counts a wait of over {took(WRITE_HELD_BUDGET_MS)} to write as too long.",
         link={"section": "tasks"},
     )
 
@@ -206,7 +211,9 @@ def loop_behind(facts: Facts) -> Finding | None:
         name="loop_behind",
         claimed_ms=claimed,
         headline="Sift was behind on its work at the same time.",
-        figure=f"It fell behind {counted(len(spans), 'time', 'times')}, by up to {took(longest)}.",
+        figure=(
+            f"Sift fell behind {counted(len(spans), 'time', 'times')}, by up to {took(longest)}."
+        ),
         context="Every request waits while Sift catches up"
         + (
             f", and {counted(touched, 'slow request', 'slow requests')} ran then."
@@ -250,9 +257,9 @@ def background_whole_device(facts: Facts) -> Finding | None:
         headline="Background work was using the whole computer running Sift at the same time.",
         figure=f"Sift used up to {round(most)}% of the CPU, with "
         f"{counted(int(workers), 'task', 'tasks')} running together.",
-        context="Turbo mode was on, so eco mode didn't step back."
+        context="Turbo mode was on, so Sift didn't use eco mode."
         if turbo
-        else "Eco mode wasn't stepping back.",
+        else "Sift wasn't in eco mode.",
         link={"section": PERFORMANCE, "setting": "performance.step_back_while_used"},
         at_the_same_time=True,
     )
@@ -284,9 +291,14 @@ def others_busy(facts: Facts) -> Finding | None:
         name="others_busy",
         claimed_ms=claimed,
         headline="Other programs were busy on the computer running Sift at the same time.",
-        figure=f"They used up to {round(processor)}% of the CPU and {round(graphics)}% of "
-        f"the GPU, with {round(memory)}% of memory free.",
-        context="Sift steps its own work back while other programs are busy, if you turn that on.",
+        figure=(
+            f"Other programs used up to {round(processor)}% of the CPU and {round(graphics)}% of the "
+            f"GPU, with {round(memory)}% of memory free."
+        ),
+        context=(
+            "To slow Sift's tasks at those times, turn on Use less system resources while other "
+            "programs are busy."
+        ),
         link={"section": PERFORMANCE, "setting": "performance.step_back_while_busy"},
         at_the_same_time=True,
     )

@@ -21,7 +21,7 @@ export class RemovalWatch extends DownloadWatch {
 				toasts.show(said, { tone: this.succeeded ? 'success' : 'error' });
 				return said;
 			},
-			"Couldn't follow the deletion. Open Activity to see it."
+			"Couldn't show the deletion's progress here. Open Activity to follow the deletion."
 		);
 		this.#failed = failed;
 	}

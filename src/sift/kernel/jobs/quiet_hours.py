@@ -11,7 +11,7 @@ from sift.kernel.when import moment_of, wall
 WHEN_WORK = "work"
 #: During quiet hours: the work waits for the range to open and pauses when it closes.
 WHEN_QUIET = "quiet"
-#: Only when you press it: nothing starts on its own. A press still runs, always.
+#: Only when you press Run now: nothing starts on its own. A press still runs, always.
 WHEN_PRESS = "press"
 
 WHENS: tuple[str, ...] = (WHEN_WORK, WHEN_QUIET, WHEN_PRESS)
@@ -20,7 +20,7 @@ WHENS: tuple[str, ...] = (WHEN_WORK, WHEN_QUIET, WHEN_PRESS)
 WHEN_LABELS: tuple[str, ...] = (
     "As files are imported",
     "During quiet hours",
-    "Only when you press it",
+    "Only when you press Run now",
 )
 ON_A_SCHEDULE = "On a schedule"
 

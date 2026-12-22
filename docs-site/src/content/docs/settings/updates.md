@@ -33,7 +33,7 @@ Hear about a new version within a few hours, or check only when you press Check 
 
 - **Path**: [Settings > Updates and Info > Check for new versions automatically](/settings/updates#updates.check_for_new_versions)
 - **Default**: On a schedule
-- **Choices**: On a schedule, Only when you press it
+- **Choices**: On a schedule, Only when you press Run now
 - **Who sets it**: an admin, for everyone on this Sift
 
 <a id="updates.dismissed_version"></a>

@@ -121,7 +121,7 @@ async def test_while_only_arriving_files_run_the_time_left_is_theirs(
         )
         left = FINISHED - seconds
         assert row.quick_seconds is None or row.quick_seconds <= left <= (row.slow_seconds or 0)
-        assert row.for_task == "2,691 more wait for their task."
+        assert row.for_task == "2,691 more wait until their own task runs."
         assert row.waiting == waiting
 
     # With a pool and no rate of its own measured yet, the row says so rather than guess. The
@@ -154,7 +154,7 @@ async def test_with_no_arriving_file_left_to_price_the_time_says_what_waits(
     row = await _identify(book, STANDING, 1, standing={"facing": STANDING}, arriving={})
 
     assert (row.quick_seconds, row.slow_seconds) == (None, None)
-    assert row.time_unknown == "2,691 wait for their task."
+    assert row.time_unknown == "2,691 wait until their own task runs."
     assert row.for_task is None
 
 

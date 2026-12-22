@@ -27,7 +27,7 @@ pytestmark = [pytest.mark.integration, pytest.mark.usefixtures("first_folder_ben
 def test_the_storage_note_says_how_long_the_last_one_took_here() -> None:
     assert benchmark.storage_said(last=None) == benchmark.MEASURING_STORAGE
     said = benchmark.storage_said(last=724.0)
-    assert said == f"{benchmark.ONE_STORAGE} The last one here took about 12 minutes."
+    assert said == f"{benchmark.ONE_STORAGE} The last measurement here took about 12 minutes."
 
 
 async def test_new_models_ask_for_one_short_run_and_none_asks_for_nothing(

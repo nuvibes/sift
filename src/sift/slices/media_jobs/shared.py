@@ -97,7 +97,7 @@ def broken_bytes(error: FFmpegError) -> Unusable | None:
     """The same refusal as an `Unusable`, or None where what the tool said is not about the bytes."""
     if not media.is_broken_data(str(error)):
         return None
-    return Unusable(f"this file could not be decoded ({error})", reason=Reason.NOT_DECODABLE)
+    return Unusable(f"this file couldn't be decoded ({error})", reason=Reason.NOT_DECODABLE)
 
 
 def _made_for(kind: DerivativeKind, asset: Asset) -> bool:
@@ -126,7 +126,7 @@ async def _render(argv: list[str], destination: Path, *, reads: Path | None = No
         # reads as zero, or whose only frames are unreadable, leaves no frame to save.
         if not await asyncio.to_thread(staging.exists):
             raise Unusable(
-                "ffmpeg read the file but produced no image from it \u2014 it has no frame that "
+                "ffmpeg read the file but produced no image from it, because it has no frame that "
                 "can be decoded at that point, which usually means the file is truncated or is not "
                 "the kind of media it claims to be"
             )
@@ -145,7 +145,7 @@ ROOM_FLOOR = 1024**3
 
 _NO_ROOM = (
     "Waiting for space, because the disk Sift keeps its pictures on has less than 1 GB free. "
-    "Free some space and it continues."
+    "Free some space and the task continues."
 )
 
 

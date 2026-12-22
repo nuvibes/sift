@@ -206,7 +206,7 @@ class CoverPictures:
                     f"{COVER_PICTURE_MAX_BYTES // (1024 * 1024)} MB."
                 )
         if not raw:
-            raise CoverPictureRefused("There was nothing in that file.")
+            raise CoverPictureRefused("That file is empty. Choose another picture.")
         if svg_raster.looks_like_svg(bytes(raw)):
             # ffmpeg cannot read an SVG; drawn once in memory, its PNG takes the same re-encode.
             try:
@@ -528,7 +528,8 @@ def upload_kept_by_put(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found")
     if frame is not None and asset_id is None and upload_id is None:
         raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_CONTENT, "A frame needs a picture to be a window of."
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "Choose a picture before you choose which part of it to show.",
         )
     return upload_id
 

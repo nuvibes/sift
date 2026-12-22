@@ -475,9 +475,21 @@ async def test_the_automatic_run_sets_what_it_found_as_one_receipt_sift_took(
     assert "(it was automatic)" in line["title"]
     assert line["title"].endswith("from the benchmark")
     assert first.run is not None and first.run.state == "set"
-    assert first.run.said == benchmark.set_sentence(len(expected))
+    assert first.run.said == benchmark.set_sentence(expected)
     assert first.run.receipt_id == line["id"]
     assert [one.after for one in first.run.changes] == [one.suggested for one in expected]
+
+
+def test_a_run_that_set_one_number_names_the_setting_and_its_values() -> None:
+    one, two = (
+        Recommendation(key="a", label=label, reason="Measured.", current=4, suggested=value)
+        for label, value in (("How many tasks run", 6), ("How many scans run", 2))
+    )
+    assert (
+        benchmark.set_sentence([one])
+        == "Sift set how many tasks run to 6 (it was 4) from the benchmark."
+    )
+    assert benchmark.set_sentence([one, two]) == "Sift set 2 settings from the benchmark."
 
 
 async def test_the_receipt_is_worded_from_what_it_recorded(
@@ -595,7 +607,7 @@ async def test_a_storage_run_sets_the_number_it_found_as_a_receipt_and_its_folde
     await go()
 
     assert first.run is not None and (first.run.state, first.run.holds) == ("set", True)
-    assert first.run.said == benchmark.set_sentence(1)
+    assert first.run.said.startswith("Sift set ") and "(it was 8)" in first.run.said
     assert told == [{selftest.SHARE_READS_KEY}]
     assert await hub.get_app(selftest.SHARE_READS_KEY) != 8
     receipts = await temp_db.fetch_all(
@@ -826,7 +838,7 @@ async def test_a_run_that_could_not_measure_says_why_and_sets_nothing(
     assert str(raised.value) == said
     assert said == (
         "Sift couldn't run the benchmark because the video encoder couldn't be run. "
-        "You can run it from Settings > Performance."
+        "You can run the benchmark from Settings > Performance."
     )
     assert first.run is not None and (first.run.state, first.run.said) == ("failed", said)
     assert told == [] and await _receipts(temp_db) == []
@@ -1158,7 +1170,7 @@ async def test_a_run_pauses_what_is_running_and_starts_it_again_after(
     assert drained.said() == [
         f"Sift paused 1 task while it measured, waited {round(drained.waited)} s for the ones "
         "running to stop, and started it again after.",
-        "1 task couldn't be paused and ran beside it: Ignoring a pause.",
+        "1 task couldn't be paused and ran beside the benchmark: Ignoring a pause.",
     ]
 
     await undrain(job_queue, drained)
@@ -1211,7 +1223,7 @@ async def test_a_run_pauses_the_waiting_work_it_holds_back_and_its_end_starts_it
 
     assert drained.paused == 1 and await state(waiting) is JobState.PAUSED
     assert drained.said() == ["Sift paused 1 task while it measured and started it again after."]
-    assert drained.holding() == "Sift paused 1 task until it's done."
+    assert drained.holding() == "Sift paused 1 task until the benchmark is done."
     assert await state(later) is JobState.QUEUED
     await undrain(job_queue, drained)
     assert await state(waiting) is JobState.QUEUED
@@ -1221,7 +1233,7 @@ async def test_a_run_pauses_the_waiting_work_it_holds_back_and_its_end_starts_it
 def test_the_note_says_how_long_the_last_run_of_its_kind_took_here() -> None:
     assert benchmark.running_said(last=724.0) == (
         "Benchmarking the computer running Sift so Sift can make the best use of it. "
-        "The last one here took about 12 minutes."
+        "The last benchmark here took about 12 minutes."
     )
     assert benchmark.running_said(last=1.2).endswith("took under a minute.")
     assert benchmark.running_said(last=None) == benchmark.RUNNING
@@ -1299,7 +1311,7 @@ async def test_a_first_folder_s_run_is_the_whole_one_and_nothing_is_left_for_lat
 
     assert runner.parts == [False] and benchmark.WHOLE_RUN in runner.lengths
     assert runner.seen == [f"{benchmark.MEASURING_FIRST} {benchmark.HELD}"]
-    changed = sum(one.changes_anything for one in advice)
+    changed = [one for one in advice if one.changes_anything]
     for one in advice:
         assert await hub.get_app(one.key) == one.suggested, "previews too: the run measured them"
     ended = benchmark.AGREED if suited else benchmark.set_sentence(changed)

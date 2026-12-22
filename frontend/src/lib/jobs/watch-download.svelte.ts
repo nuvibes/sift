@@ -58,7 +58,7 @@ export function sayWaiting(position: number | null): string {
 	if (position === null) return 'Waiting to start';
 	if (position === 1) return 'Next to start';
 	const ahead = position - 1;
-	return `Waiting to start — ${ahead.toLocaleString()} ahead`;
+	return `Waiting to start: ${ahead.toLocaleString()} ahead in the queue`;
 }
 
 export class DownloadWatch {
@@ -81,7 +81,7 @@ export class DownloadWatch {
 		/** What to say and do when it ends, however it ended. */
 		private readonly finished: () => Promise<string>,
 		/** What to say when following it became impossible. */
-		private readonly lost = "Couldn't follow the download. Open Activity to see it."
+		private readonly lost = "Couldn't show the download's progress here. Open Activity to follow the download."
 	) {}
 
 	/** Whether there is a download to draw a bar for. */
@@ -102,7 +102,7 @@ export class DownloadWatch {
 		if (this.waiting) return sayWaiting(this.position);
 		const percent = Math.round(this.fraction * 100);
 		const what = this.note ?? (this.fraction >= 1 ? 'finishing up' : 'downloading');
-		return `${percent}% — ${what}`;
+		return `${percent}%: ${what}`;
 	}
 
 	/** Follow a run just started here. */

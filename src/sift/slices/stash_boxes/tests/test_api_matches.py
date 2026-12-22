@@ -487,7 +487,7 @@ def test_a_scan_queues_a_sweep_and_comes_back_immediately(client: TestClient) ->
     job_id = answer.json()["job_id"]
     assert job_id
     # A press, and whose: its per-file questions follow it as the same press (`enqueue_child`).
-    # Marked as one on the row, so the lookups' When, "Only when you press it" by default, which
+    # Marked as one on the row, so the lookups' When, "Only when you press Run now" by default, which
     # refuses the run nobody pressed, never refuses this one.
     (row,) = _read(db_path(client), "SELECT requested_by, timing FROM jobs WHERE id = ?", (job_id,))
     assert row["requested_by"] == user_id

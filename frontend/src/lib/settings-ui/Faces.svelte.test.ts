@@ -397,7 +397,7 @@ it('offers stash-box starters with the count first, and the one press queues the
 	await draw(true, {});
 
 	const row = host.querySelector('[id="faces.starters"]');
-	expect(row?.textContent).toContain('Use stash-box pictures as starters for 500 people');
+	expect(row?.textContent).toContain('Add starter pictures for 500 people');
 	expect(mocks.useStarters).not.toHaveBeenCalled();
 	row?.querySelector('button')?.click();
 	await vi.waitFor(() => expect(mocks.useStarters).toHaveBeenCalledTimes(1), { interval: 1 });
@@ -444,7 +444,7 @@ it("keeps the starters' help to one sentence, the rest under More about this", a
 	expect(help.split('. ')).toHaveLength(1);
 	expect(help).not.toContain('\u2014');
 	expect(row.querySelector('details')?.textContent).toContain(
-		'never names a face from a starter without you'
+		'never names a face from a starter picture without you'
 	);
 });
 
@@ -590,7 +590,7 @@ it('says nobody can be recognized and nobody is waiting, with no count, when bot
 	await vi.waitFor(
 		() =>
 			expect(group.textContent).toContain(
-				"Sift can recognize nobody yet and nobody is waiting for a matching face, so there's nothing to export."
+				"Sift can't recognize anyone yet, and nobody is waiting for a matching face, so there's nothing to export."
 			),
 		{ interval: 1 }
 	);
@@ -632,7 +632,7 @@ it('exports the people waiting for a matching face from a library that recognize
 	await vi.waitFor(
 		() =>
 			expect(row.textContent).toContain(
-				'Sift can recognize nobody yet. The file will carry the 3 people waiting for a matching face.'
+				"Sift can't recognize anyone yet. The file will hold the 3 people waiting for a matching face."
 			),
 		{ interval: 1 }
 	);
@@ -1059,7 +1059,7 @@ it('takes a fingerprints file in with recognition off and says nothing is recogn
 	await tick();
 	host.querySelector<HTMLButtonElement>('[id="faces.pack-import"] .control button')?.click();
 	await vi.waitFor(
-		() => expect(host.textContent?.replace(/\s+/g, ' ')).toContain('Took in 4 faces of 1 person.'),
+		() => expect(host.textContent?.replace(/\s+/g, ' ')).toContain('Imported 4 faces of 1 person.'),
 		{ interval: 1 }
 	);
 	expect(host.textContent).not.toContain('started recognizing');
@@ -1112,7 +1112,7 @@ it.each([true, false])(
 			?.textContent?.replace(/\s+/g, ' ')
 			.trim();
 		expect(said).toBe(
-			'Took in 37 faces of 3 people. Sift has started recognizing who they are in your library.'
+			'Imported 37 faces of 3 people. Sift has started looking for these people in your library.'
 		);
 		expect(host.textContent).not.toContain('added to People');
 	}
@@ -1134,7 +1134,9 @@ it('says a file whose faces were all here already brought nothing, rather than a
 	host.querySelector<HTMLButtonElement>('[id="faces.pack-import"] .control button')?.click();
 	await vi.waitFor(
 		() =>
-			expect(host.textContent).toContain('Nothing new in this file. Its faces were already here.'),
+			expect(host.textContent).toContain(
+				'Sift already has every face in this file, so nothing was added.'
+			),
 		{ interval: 1 }
 	);
 });
@@ -1163,7 +1165,7 @@ it('says nothing about the switch after a file taken in with recognition on', as
 	await tick();
 	host.querySelector<HTMLButtonElement>('[id="faces.pack-import"] .control button')?.click();
 	await vi.waitFor(
-		() => expect(host.textContent?.replace(/\s+/g, ' ')).toContain('Took in 4 faces of 2 people.'),
+		() => expect(host.textContent?.replace(/\s+/g, ' ')).toContain('Imported 4 faces of 2 people.'),
 		{ interval: 1 }
 	);
 

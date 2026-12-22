@@ -270,8 +270,8 @@ class ChildStopped(DeviceUnavailable):
 
     def __init__(self, feature: str, how: str) -> None:
         super().__init__(
-            f"The model process stopped while {feature} was using it ({how}). "
-            "It starts again the next time it's needed."
+            f"The model process stopped while {feature} was using it ({how}). Sift starts the "
+            "process again the next time a task needs it."
         )
         self.how = how
 
@@ -533,15 +533,14 @@ class ChildRunner:
         except TimeoutError:
             self._end(patience=0)
             raise DeviceUnavailable(
-                f"The model process didn't answer {self._feature} within "
-                f"{limit:.0f} seconds and was stopped. "
-                "It starts again the next time it's needed."
+                f"The model process didn't answer {self._feature} within {limit:.0f} seconds and "
+                "was stopped. Sift starts the process again the next time a task needs it."
             ) from None
         except (OSError, ValueError, KeyError, TypeError) as error:
             self._end()
             raise DeviceUnavailable(
-                f"The model process stopped while {self._feature} was using it ({error}). "
-                "It starts again the next time it's needed."
+                f"The model process stopped while {self._feature} was using it ({error}). Sift "
+                "starts the process again the next time a task needs it."
             ) from error
         if answer is None:
             self._end()
@@ -573,8 +572,8 @@ class ChildRunner:
             self._end()
             self._lost_at = time.monotonic()
             self._lost_why = (
-                f"{_DEVICES.get(lost, ('', lost))[1]} stopped answering "
-                f"({why}). It is tried again in a minute; until then nothing runs on it."
+                f"{_DEVICES.get(lost, ('', lost))[1]} stopped answering ({why}). Sift tries the "
+                "GPU again in a minute, and nothing runs on the GPU until then."
             )
             log.error("ml.device.lost", device=self._device, feature=self._feature, detail=why)
             raise DeviceLost(self._lost_why)

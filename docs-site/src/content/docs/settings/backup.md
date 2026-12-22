@@ -46,7 +46,7 @@ Your media files aren't copied.
 
 ### Time of day
 
-Choose when the backup starts on the day it falls due, in the time zone of the computer running Sift.
+Choose what time backups start, in the time zone of the computer running Sift.
 
 - **Path**: [Settings > Backup and restore > Time of day](/settings/backup#backup.at)
 - **Default**: 03:00
@@ -59,8 +59,8 @@ Choose when the backup starts on the day it falls due, in the time zone of the c
 Saves your library's records into a folder, and keeps some from each day, week and month.
 
 - **Path**: [Settings > Backup and restore > Automatic backup](/settings/backup#tasks.backup.when)
-- **Default**: Only when you press it
-- **Choices**: On a schedule, During quiet hours, Only when you press it
+- **Default**: Only when you press Run now
+- **Choices**: On a schedule, During quiet hours, Only when you press Run now
 - **Who sets it**: an admin, for everyone on this Sift
 
 <a id="backup.keep_daily"></a>

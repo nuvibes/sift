@@ -54,7 +54,7 @@ RECEIPTS: Final = "benchmark"
 WHOLE: Final = "Benchmarking the computer running Sift so Sift can make the best use of it."
 
 #: Until a run here: a full run never past `budget.WHOLE_SECONDS`.
-RUNNING: Final = f"{WHOLE} It takes up to 10 minutes."
+RUNNING: Final = f"{WHOLE} The benchmark takes up to 10 minutes."
 
 #: The payload key of a quick first part an earlier version queued: run as a full run now.
 FIRST_PART: Final = "first_part"
@@ -64,12 +64,12 @@ FIRST: Final = (
     "Benchmarking the computer running Sift and the storage your new folder is on, so Sift imports its files "
     "on the best settings for it."
 )
-MEASURING_FIRST: Final = f"{FIRST} It takes up to 10 minutes."
+MEASURING_FIRST: Final = f"{FIRST} The benchmark takes up to 10 minutes."
 
 #: Said when a person skips that wait: the folder is imported on the usual settings.
 SKIPPED: Final = (
-    "Sift skipped the benchmark and is importing your folder on its usual settings. You can run "
-    "the benchmark from Settings > Performance."
+    "Sift skipped the benchmark and is importing your folder with the usual settings. You can "
+    "run the benchmark from Settings > Performance."
 )
 
 #: The payload key of that full run, which Sift asks for when nothing waits.
@@ -85,7 +85,10 @@ FOLDER_ADDED: Final = "Sift stopped the full benchmark to import the files in yo
 ASKED_FOR: Final = "Sift stopped the full benchmark so the task you asked for can run."
 IN_USE: Final = "Sift stopped the full benchmark because the computer running Sift is in use."
 PLAYING: Final = "Sift stopped the full benchmark because a video is playing in Sift."
-AGAIN: Final = "It runs again by itself once Sift has nothing else to do and nobody's using the computer running Sift."
+AGAIN: Final = (
+    "The benchmark runs again by itself once Sift has nothing else to do and nobody's using the "
+    "computer running Sift."
+)
 
 #: The payload key of a run of only the storage its folder (`root_id`) is on, and its kind.
 STORAGE: Final = "storage"
@@ -112,7 +115,7 @@ ON: Final = "on"
 ONE_STORAGE: Final = (
     "Measuring the storage your new folder is on to find the fastest way to read it."
 )
-MEASURING_STORAGE: Final = f"{ONE_STORAGE} It takes about a minute."
+MEASURING_STORAGE: Final = f"{ONE_STORAGE} Measuring takes about a minute."
 
 #: A run of one storage that found no library folder on it any more.
 GONE: Final = "No library folder is on that storage any more, so there was nothing to measure."
@@ -125,7 +128,7 @@ TUNED_NEW: Final = "Sift measured the new models on the GPU."
 #: Finished where the readings could not tell what suits this device: nothing is moved.
 UNSURE: Final = (
     "Sift couldn't tell for sure what suits the computer running Sift, so it kept your "
-    "settings. It measures again by itself when the computer is quiet."
+    "settings. Sift measures again by itself when the computer is quiet."
 )
 
 #: Finished on a device measured before it was claimed, by a pressed run.
@@ -141,7 +144,7 @@ WENT_WRONG: Final = "something went wrong while it ran"
 STOPPED: Final = "it was stopped"
 
 #: The end of a run that suggests.
-SUGGESTED: Final = "The benchmark finished. What it suggests is on Settings > Performance."
+SUGGESTED: Final = "The benchmark finished. See its suggestions in Settings > Performance."
 
 
 def length_said(seconds: float) -> str:
@@ -155,26 +158,28 @@ def running_said(*, last: float | None) -> str:
     """The note while a run waits and runs, with how long the last whole run here took."""
     if last is None:
         return RUNNING
-    return f"{WHOLE} The last one here took {length_said(last)}."
+    return f"{WHOLE} The last benchmark here took {length_said(last)}."
 
 
 def storage_said(*, last: float | None) -> str:
     """The note while a run of one storage waits and runs, with how long the last one took."""
     if last is None:
         return MEASURING_STORAGE
-    return f"{ONE_STORAGE} The last one here took {length_said(last)}."
+    return f"{ONE_STORAGE} The last measurement here took {length_said(last)}."
 
 
-def set_sentence(count: int) -> str:
-    """The end of a run that set something: how many settings, from what."""
-    return f"Sift set {count} {'setting' if count == 1 else 'settings'} from the benchmark."
+def set_sentence(changes: Sequence[Recommendation]) -> str:
+    """The end of a run that set something: the one setting by name, or how many."""
+    if len(changes) == 1:
+        return f"{receipt_title(changes)}."
+    return f"Sift set {len(changes)} settings from the benchmark."
 
 
 def failed_sentence(why: str) -> str:
     """The end of a run that could not finish, with why, and where it can be run by hand."""
     return (
-        f"Sift couldn't run the benchmark because {why}. "
-        "You can run it from Settings > Performance."
+        f"Sift couldn't run the benchmark because {why}. You can run the benchmark from Settings "
+        "> Performance."
     )
 
 
@@ -495,7 +500,7 @@ class Drain:
     waited: float = 0.0
 
     def holding(self) -> str:
-        return f"Sift paused {tasks_said(self.paused)} until it's done."
+        return f"Sift paused {tasks_said(self.paused)} until the benchmark is done."
 
     def said(self) -> list[str]:
         """The sentences for the screen and the job's note."""
@@ -513,8 +518,8 @@ class Drain:
             )
         if self.kept_running:
             told.append(
-                f"{tasks_said(len(self.kept_running))} couldn't be paused and ran beside it: "
-                f"{', '.join(sorted(set(self.kept_running)))}."
+                f"{tasks_said(len(self.kept_running))} couldn't be paused and ran beside the "
+                f"benchmark: {', '.join(sorted(set(self.kept_running)))}."
             )
         return told
 
@@ -677,7 +682,7 @@ async def _set(
         detail=QUIET_RECEIPT_DETAIL if quiet else RECEIPT_DETAIL,
     )
     await notify({one.key for one in changes})
-    said = " ".join([set_sentence(len(changes)), *([left_out] if left_out else [])])
+    said = " ".join([set_sentence(changes), *([left_out] if left_out else [])])
     first.now(
         AutomaticRun(
             job_id=job_id,

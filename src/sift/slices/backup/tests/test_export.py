@@ -576,7 +576,7 @@ async def test_saving_while_only_a_press_runs_it_does_not_ask_where_the_backups_
     backup: BackupService, preferences: SettingsService, actors: Actors
 ) -> None:
     """Saving has to work even when the folder it was pointing at has gone, while nothing starts
-    a backup on its own (the When is Only when you press it, which is how a failing schedule is
+    a backup on its own (the When is Only when you press Run now, which is how a failing schedule is
     stopped).
 
     Otherwise the one action that stops a failing schedule is refused by the same thing that is

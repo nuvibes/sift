@@ -108,12 +108,12 @@ it('evaluates a module that imports a sibling and a helper', () => {
 });
 
 /* A search typed part of the way, against the real index: the Faces row it means. */
-it('finds "import a structured fol" in the real settings index', () => {
+it('finds "create facial fingerprints from a fol" in the real settings index', () => {
 	const real = (name: string) => readFileSync(join(PANES, `${name}.ts`), 'utf8');
 	expect(
 		declaredNames(['Faces.search'], (module: string) => loadSearchModule(module, real))
-	).toContain(said('Import a structured folder to create facial fingerprints'));
-	const found = grouped(indexOf([], true), everySection(), 'import a structured fol');
+	).toContain(said('Create facial fingerprints from a folder'));
+	const found = grouped(indexOf([], true), everySection(), 'create facial fingerprints from a fol');
 	expect(found.map((group) => group.section.id)).toContain('faces');
 	expect(found.flatMap((group) => group.entries.map((one) => one.key))).toContain(
 		'faces.folder-import'

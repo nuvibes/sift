@@ -291,7 +291,7 @@ async def _cut_by_content(source: Path, destination: Path, span: int, *, setting
         chosen = _choose(cut)
         if chosen is None:
             raise Unusable(
-                "ffmpeg read the file but produced no image from it \u2014 it has no frame that "
+                "ffmpeg read the file but produced no image from it, because it has no frame that "
                 "can be decoded, which usually means the file is truncated or is not the kind of "
                 "media it claims to be"
             )

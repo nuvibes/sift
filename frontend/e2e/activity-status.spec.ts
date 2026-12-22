@@ -9,7 +9,7 @@ import { signInAsAdmin } from './admin';
 
 const LONG_STATE = '94 waiting, runs as files are imported';
 const PAUSED = 'Paused while Sift runs the benchmark';
-const PACE = 'Calculating: counting the library';
+const PACE = 'Calculating: counting the files in your library';
 
 async function longWords(page: Page): Promise<void> {
 	await page.route(

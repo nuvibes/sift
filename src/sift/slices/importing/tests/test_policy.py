@@ -529,7 +529,7 @@ async def test_the_files_a_folder_turns_work_on_for_are_the_ones_the_policy_allo
 async def test_a_press_is_not_asked_whether_the_work_starts_on_its_own(
     temp_db: Database, content_store: ContentStore
 ) -> None:
-    """With Generate or recognition set to "Only when you press it", a press of Run task, the Build
+    """With Generate or recognition set to "Only when you press Run now", a press of Run task, the Build
     or Run now is not refused with "switched off for this file". A When answers
     whether work starts ON ITS OWN, and a press has answered that; only what is made is asked."""
     import sift.main  # noqa: F401 (retires the old switches into the tasks' Whens)
@@ -573,7 +573,7 @@ def music_policy(
 async def test_a_press_reads_music_whatever_the_switch_says(
     temp_db: Database, content_store: ContentStore
 ) -> None:
-    """Music is "Only when you press it" out of the box, and Run now, the Build, a file's Run task
+    """Music is "Only when you press Run now" out of the box, and Run now, the Build, a file's Run task
     and the card work whatever that says: the music key is a When, and a press has answered it."""
     import sift.main  # noqa: F401 (retires the old switches into the tasks' Whens)
 

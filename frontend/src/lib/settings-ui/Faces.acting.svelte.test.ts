@@ -393,7 +393,7 @@ describe('a scan of every file, followed on the pane', () => {
 		await draw(true);
 
 		const text = host.querySelector('[id="faces.sweep"]')?.textContent ?? '';
-		expect(text).toContain('4 of 10 scanned. About a minute left.');
+		expect(text).toContain('4 of 10 files scanned. About a minute left.');
 		expect(text).toContain("couldn't be read.");
 		expect(text).toContain('The disk was busy.');
 	});
@@ -432,7 +432,7 @@ describe('what the pane says about the faces it has', () => {
 	it('says recognition is paused on a device it cannot use', async () => {
 		await draw(true, { device_problem: 'That GPU is not supported.' });
 
-		expect(host.textContent).toContain('Face recognition is paused.');
+		expect(host.textContent).toContain('Face recognition is paused, because');
 	});
 
 	it('says the settings could not be loaded when the read fails', async () => {

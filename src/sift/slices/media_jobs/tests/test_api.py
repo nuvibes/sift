@@ -1837,7 +1837,7 @@ async def test_a_swap_on_activity_waits_for_them_then_says_its_own_time_never_th
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A swap's length is the people's, not the machine's: before the files move its row says
-    "Waiting for them", then what its own measured rate leaves, and the swaps before it are
+    "Waiting for the other person", then what its own measured rate leaves, and the swaps before it are
     never asked."""
     from typing import Any
 
@@ -1866,7 +1866,7 @@ async def test_a_swap_on_activity_waits_for_them_then_says_its_own_time_never_th
         return next(one for one in chores if one.job_type == "swap_session")  # type: ignore[attr-defined]
 
     waiting = swaps(await _housekeeping(Queue(), summary, Ledger(), None))  # type: ignore[arg-type]
-    assert (waiting.reason, waiting.quick_seconds) == ("Waiting for them", None)
+    assert (waiting.reason, waiting.quick_seconds) == ("Waiting for the other person", None)
     said[0] = OwnEstimate(seconds=90)
     moving = swaps(await _housekeeping(Queue(), summary, Ledger(), None))  # type: ignore[arg-type]
     assert (moving.reason, moving.quick_seconds, moving.slow_seconds) == (None, 90, 90)

@@ -157,10 +157,7 @@ register_setting(
     validator=_clock_time,
     section="Scheduled tasks",
     label="Time of day",
-    help=(
-        "Choose when the backup starts on the day it falls due, in the time zone of the computer "
-        "running Sift."
-    ),
+    help="Choose what time backups start, in the time zone of the computer running Sift.",
 )
 
 

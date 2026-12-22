@@ -41,8 +41,8 @@ register_schedule(
         id="smart-search",
         title="Describe files for Smart Search",
         explain=(
-            f"{_DESCRIBES} While new models describe your files again, "
-            "Stop and delete is in Settings > Smart Search."
+            f"{_DESCRIBES} To stop new models from describing your files again, use Stop and "
+            "delete in Settings > Smart Search."
         ),
         when_help=_DESCRIBES,
         job_type=SEMANTIC_DESCRIBE,

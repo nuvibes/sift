@@ -11,7 +11,7 @@ Use Tasks and Activity to run a task now, change when it runs, and find out what
 
 ## The tabs
 
-- **Tasks**: every task, its **Edit** and its **Run now** press and its When. A When is **As files are imported**, **On a schedule**, **During quiet hours** or **Only when you press it**, as each task offers. Under the tasks, **Activity**: what is running and what ran, with each task's status, time left and progress, and the **Task Queue**. While a scan is still counting folders, the Scan row and every task after it show **Calculating: counting the library**. A task that waits for a scan to read its files shows **Waiting for the scan to finish.** When a network share holds the reading back, the Scan row names the library folders on that share. **Run now** on a bar opens that task's row.
+- **Tasks**: every task, its **Edit** and its **Run now** press and its When. A When is **As files are imported**, **On a schedule**, **During quiet hours** or **Only when you press Run now**, as each task offers. Under the tasks, **Activity**: what is running and what ran, with each task's status, time left and progress, and the **Task Queue**. While a scan is still counting folders, the Scan row and every task after it show **Calculating: counting the files in your library**. A task that waits for a scan to read its files shows **Waiting for the scan to finish.** When a network share holds the reading back, the Scan row names the library folders on that share. **Run now** on a bar opens that task's row.
 - <a id="activity.history"></a>**App History**: everything Sift and you have done in your library, newest first. Select a name to open what it happened to.
 - <a id="activity.log"></a>**Logs**: a record of what Sift did. Read it first when something goes wrong.
 
@@ -33,7 +33,7 @@ Use Tasks and Activity to run a task now, change when it runs, and find out what
 - **Type**: shows only one type of thing.
 - **Action**: shows only one action.
 - **Undo** and **Undo all**: take back a decision, or every decision one press made, while they still can.
-- **Report**: opens a task's report, with how many files it read, how long it took and on which device. **Copy report** copies it.
+- **Show report**: opens a task's report, with how many files it read, how long it took and on which device. **Copy report** copies it.
 - <a id="activity.decisions"></a>**Decisions**: App History showing only what was decided on Organize and what Sift filed by itself.
 - <a id="activity.saved"></a>**Saved to a device**: App History showing only the copies someone saved to their own device.
 - <a id="activity.runs"></a>**How long tasks take**: every task that ran over your library, from App History.
@@ -62,8 +62,8 @@ Use Tasks and Activity to run a task now, change when it runs, and find out what
 Saves your library's records into a folder, and keeps some from each day, week and month.
 
 - **Path**: [Settings > Tasks and Activity > Automatic backup](/settings/tasks#tasks.backup.when)
-- **When it runs**: Only when you press it
-- **Choices**: On a schedule, During quiet hours, Only when you press it
+- **When to run**: Only when you press Run now
+- **Choices**: On a schedule, During quiet hours, Only when you press Run now
 - **Its settings**: How often, Time of day
 - **More in**: [Settings > Backup and restore](/settings/backup)
 - **Who sets it**: an admin, for everyone on this Sift
@@ -75,8 +75,8 @@ Saves your library's records into a folder, and keeps some from each day, week a
 Generates thumbnails, hover previews, scrubber strips and fingerprints for new files.
 
 - **Path**: [Settings > Tasks and Activity > Generate](/settings/tasks#tasks.generate.when)
-- **When it runs**: As files are imported
-- **Choices**: As files are imported, During quiet hours, Only when you press it
+- **When to run**: As files are imported
+- **Choices**: As files are imported, During quiet hours, Only when you press Run now
 - **Who sets it**: an admin, for everyone on this Sift
 
 <a id="tasks.identify.when"></a>
@@ -95,19 +95,19 @@ Recognizes faces, describes files for Smart Search and reads watermarks.
 Finds new, changed and removed files in your library folders.
 
 - **Path**: [Settings > Tasks and Activity > Scan](/settings/tasks#tasks.scan.when)
-- **When it runs**: As files are imported
-- **Choices**: As files are imported, During quiet hours, Only when you press it
+- **When to run**: As files are imported
+- **Choices**: As files are imported, During quiet hours, Only when you press Run now
 - **Who sets it**: an admin, for everyone on this Sift
 
 <a id="tasks.smart-search.when"></a>
 
 ### Describe files for Smart Search
 
-Describes new files, so Smart Search can find them by what they show. While new models describe your files again, Stop and delete is in [Settings > Smart Search](/settings/semantic).
+Describes new files, so Smart Search can find them by what they show. To stop new models from describing your files again, use Stop and delete in [Settings > Smart Search](/settings/semantic).
 
 - **Path**: [Settings > Tasks and Activity > Describe files for Smart Search](/settings/tasks#tasks.smart-search.when)
-- **When it runs**: As files are imported
-- **Choices**: As files are imported, During quiet hours, Only when you press it
+- **When to run**: As files are imported
+- **Choices**: As files are imported, During quiet hours, Only when you press Run now
 - **More in**: [Settings > Smart Search](/settings/semantic)
 - **Who sets it**: an admin, for everyone on this Sift
 
@@ -118,8 +118,8 @@ Describes new files, so Smart Search can find them by what they show. While new 
 Looks for faces in new files and matches them to your People.
 
 - **Path**: [Settings > Tasks and Activity > Identify faces](/settings/tasks#tasks.faces.when)
-- **When it runs**: As files are imported
-- **Choices**: As files are imported, During quiet hours, Only when you press it
+- **When to run**: As files are imported
+- **Choices**: As files are imported, During quiet hours, Only when you press Run now
 - **More in**: [Settings > Faces](/settings/faces)
 - **Who sets it**: an admin, for everyone on this Sift
 
@@ -130,8 +130,8 @@ Looks for faces in new files and matches them to your People.
 Checks new files for a watermark, so the Sites on your files stay up to date.
 
 - **Path**: [Settings > Tasks and Activity > Read watermarks](/settings/tasks#tasks.watermarks.when)
-- **When it runs**: As files are imported
-- **Choices**: As files are imported, During quiet hours, Only when you press it
+- **When to run**: As files are imported
+- **Choices**: As files are imported, During quiet hours, Only when you press Run now
 - **More in**: [Settings > Watermarks](/settings/watermarks)
 - **Who sets it**: an admin, for everyone on this Sift
 
@@ -142,8 +142,8 @@ Checks new files for a watermark, so the Sites on your files stay up to date.
 Compares the fingerprints of your files to find exact and near duplicates.
 
 - **Path**: [Settings > Tasks and Activity > Find duplicate files](/settings/tasks#tasks.duplicates.when)
-- **When it runs**: As files are imported
-- **Choices**: As files are imported, During quiet hours, Only when you press it
+- **When to run**: As files are imported
+- **Choices**: As files are imported, During quiet hours, Only when you press Run now
 - **Who sets it**: an admin, for everyone on this Sift
 
 <a id="tasks.music.when"></a>
@@ -153,8 +153,8 @@ Compares the fingerprints of your files to find exact and near duplicates.
 Reads each file's sound track, so Sift can match files that share a song.
 
 - **Path**: [Settings > Tasks and Activity > Generate music fingerprints](/settings/tasks#tasks.music.when)
-- **When it runs**: Only when you press it
-- **Choices**: As files are imported, During quiet hours, Only when you press it
+- **When to run**: Only when you press Run now
+- **Choices**: As files are imported, During quiet hours, Only when you press Run now
 - **More in**: [Settings > Music](/settings/music)
 - **Who sets it**: an admin, for everyone on this Sift
 
@@ -165,8 +165,8 @@ Reads each file's sound track, so Sift can match files that share a song.
 Sends each file's music fingerprint and length to AcoustID, never the file, to name the song it uses.
 
 - **Path**: [Settings > Tasks and Activity > Name songs with AcoustID](/settings/tasks#tasks.music-lookup.when)
-- **When it runs**: Only when you press it
-- **Choices**: As files are imported, During quiet hours, Only when you press it
+- **When to run**: Only when you press Run now
+- **Choices**: As files are imported, During quiet hours, Only when you press Run now
 - **More in**: [Settings > Music](/settings/music)
 - **Who sets it**: an admin, for everyone on this Sift
 
@@ -177,8 +177,8 @@ Sends each file's music fingerprint and length to AcoustID, never the file, to n
 Looks up new files on the stash-boxes you added, once their fingerprints are ready.
 
 - **Path**: [Settings > Tasks and Activity > Look up new files on stash-boxes](/settings/tasks#tasks.enrichment.when)
-- **When it runs**: Only when you press it
-- **Choices**: As files are imported, During quiet hours, Only when you press it
+- **When to run**: Only when you press Run now
+- **Choices**: As files are imported, During quiet hours, Only when you press Run now
 - **More in**: [Settings > Stash-boxes](/settings/stash-boxes)
 - **Who sets it**: an admin, for everyone on this Sift
 
@@ -189,8 +189,8 @@ Looks up new files on the stash-boxes you added, once their fingerprints are rea
 Suggests a person for a folder that holds one person's files, for you to confirm.
 
 - **Path**: [Settings > Tasks and Activity > Suggest People from your folders](/settings/tasks#tasks.suggestions.when)
-- **When it runs**: As files are imported
-- **Choices**: As files are imported, During quiet hours, Only when you press it
+- **When to run**: As files are imported
+- **Choices**: As files are imported, During quiet hours, Only when you press Run now
 - **Who sets it**: an admin, for everyone on this Sift
 
 ## Settings
@@ -249,7 +249,7 @@ Sift deletes the oldest entries as it fills, counting the current file and the o
 
 Generate the fingerprint that finds duplicates and matches a file on the stash-boxes.
 
-When off, new files aren't fingerprinted, so they can't be matched on the stash-boxes or found as duplicates. To catch up, turn this on and choose Generate now.
+When off, new files aren't fingerprinted, so they can't be matched on the stash-boxes or found as duplicates. To catch up, turn on Generate fingerprints and press Run now on Generate.
 
 - **Path**: [Settings > Tasks and Activity > Generate fingerprints](/settings/tasks#performance.generate_fingerprints)
 - **Default**: On
@@ -318,7 +318,7 @@ Turn a ZIP file with 10 or more photos inside into a Photo Set named after it.
 
 ### Quiet hours start
 
-In the time zone of the computer running Sift, which may differ from yours.
+Choose when work set to run during quiet hours starts.
 
 - **Path**: [Settings > Tasks and Activity > Quiet hours start](/settings/tasks#tasks.quiet_from)
 - **Default**: 23:00
@@ -330,7 +330,7 @@ In the time zone of the computer running Sift, which may differ from yours.
 
 Choose when work set to run during quiet hours pauses.
 
-An end earlier than the start runs past midnight, which is the usual case. It goes by the time zone of the computer running Sift.
+An end earlier than the start runs past midnight, which is the usual case. Quiet hours use the time zone of the computer running Sift, which may differ from yours.
 
 - **Path**: [Settings > Tasks and Activity > Quiet hours end](/settings/tasks#tasks.quiet_until)
 - **Default**: 07:00
@@ -342,7 +342,7 @@ An end earlier than the start runs past midnight, which is the usual case. It go
 
 Keep the computer running Sift from sleeping on its timer while quiet-hours work runs.
 
-Only while work set to run during quiet hours is waiting or running. The screen can still turn off, and closing the lid or choosing Sleep still puts it to sleep.
+The computer is kept awake only while work set to run during quiet hours is waiting or running. The screen can still turn off, and closing the lid or choosing Sleep still puts the computer to sleep.
 
 - **Path**: [Settings > Tasks and Activity > Keep the PC running Sift awake](/settings/tasks#tasks.keep_awake)
 - **Default**: On

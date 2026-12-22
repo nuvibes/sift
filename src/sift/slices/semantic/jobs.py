@@ -41,8 +41,8 @@ SWITCH_WALKS = 3
 
 #: Said on the check once somebody canceled the switch-over's tasks: it waits for a press.
 SWITCH_ON_HOLD = (
-    "Describing with the new models is on hold because its tasks were canceled. "
-    "To carry on, press Describe again in Settings > Smart Search."
+    "Describing with the new models is on hold because its tasks were canceled. To continue, "
+    "press Describe again in Settings > Smart Search."
 )
 
 #: Once a second rather than once a chunk, so the write lock is not held for the download.
@@ -106,7 +106,7 @@ async def switch_walk(context: JobContext, *, service: SemanticService) -> None:
         # Nothing to hand out: decided here, as no file's job will ask.
         await _conclude(context, service=service, asking=1)
         return
-    await context.set_note(f"{handed:,} files handed out to describe with the new models.")
+    await context.set_note(f"{handed:,} files queued to describe with the new models.")
     # Asked once the files stop landing; each file's job asks again as it finishes.
     await context.queue.enqueue_when_settled(SEMANTIC_SWITCH_CHECK)
 
@@ -242,7 +242,7 @@ async def fetch_models(context: JobContext, *, service: SemanticService) -> None
                 # Across the whole set, so the bar only ever goes forward.
                 within = min(written / total, 1.0) if total else 0.0
                 await context.set_progress(min((index + within) / of, 1.0))
-                await context.set_note(f"{index + 1} of {of} - {role}")
+                await context.set_note(f"{role}, {index + 1} of {of}")
             elif total > 0:
                 await context.set_progress(min(written / total, 1.0))
             try:

@@ -62,7 +62,7 @@ Deletes quarantined files once they are older than the number of days you set.
 
 - **Path**: [Settings > Maintenance > Delete quarantined files](/settings/maintenance#maintenance.quarantine)
 - **Default**: During quiet hours
-- **Choices**: On a schedule, During quiet hours, Only when you press it
+- **Choices**: On a schedule, During quiet hours, Only when you press Run now
 - **Who sets it**: an admin, for everyone on this Sift
 
 <a id="dedup.level"></a>

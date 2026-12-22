@@ -8,7 +8,7 @@ import { counted, filesSaid } from '$lib/entity/entity-counts';
 const RUNS: Readonly<Record<string, string>> = {
 	work: 'runs as files are imported',
 	quiet: 'runs during quiet hours',
-	press: 'runs only when you press it'
+	press: 'runs only when you press Run now'
 };
 
 export const COPY = {
@@ -24,7 +24,7 @@ export const COPY = {
 	pausedAll: 'All tasks are paused: none starts until you resume them.',
 	cancelPass: (title: string) => `Cancel ${title}?`,
 	cancelPassSays:
-		"Every run of it that hasn't finished is canceled. Work already done is kept, and you can run it again afterwards.",
+		"Every run that hasn't finished is canceled. Work already done is kept, and you can run the task again afterwards.",
 	/* The heads of the Activity tab's columns, over Library tasks and the queue. */
 	columns: {
 		task: 'Task',
@@ -58,30 +58,31 @@ export const COPY = {
 	/* A pass with nothing under way: what is queued and, by its task's When, what starts it. */
 	waiting: (n: number, when: string | undefined): string | null => {
 		const starts = when ? RUNS[when] : undefined;
-		if (n > 0) return starts ? `${counted(n)} queued \u2014 ${starts}` : `${counted(n)} queued`;
+		if (n > 0) return starts ? `${counted(n)} queued: ${starts}` : `${counted(n)} queued`;
 		return starts ? starts.charAt(0).toUpperCase() + starts.slice(1) : null;
 	},
 	/* The files a pass's products gave up on, on the Failed chip beside its state. */
 	failedFiles: (n: number) => `${filesSaid(n)} failed`,
 	failedFilesWhy: (n: number) =>
-		`Sift couldn't finish ${n === 1 ? 'this file' : 'these files'} for this task \u2014 press to see each one and why.`,
+		`Sift couldn't finish ${n === 1 ? 'this file' : 'these files'} for this task. Press to see each one and why.`,
 	/* More of a family's steps than the first page held. */
 	moreSteps: 'Show more steps',
 	/* Why a task failed, on the hover of what says so. */
 	failedWhy: (why: string) =>
-		`${why.replace(/\.$/, '')} \u2014 press to see it with the other failed runs.`,
+		`${why.replace(/\.$/, '')}. Press to see this run among the failed runs.`,
 	/* The Hint's heading on a failed run. */
 	failed: 'Failed',
 	/* The Hint on a task's name, where the name alone does not say what it does. */
 	taskHint: {
-		identify: 'Looks inside each file for what is turned on: faces, Smart Search and watermarks.'
+		identify:
+			'Finds faces, describes files for Smart Search and reads Site watermarks, so you can search by person, content or Site. Only the parts you turned on run.'
 	},
 	/* The Hint on a task's state chip: what the state means, by the chip's tone. */
 	stateHint: {
 		good: 'This task is up to date.',
 		accent: 'This task is working through your files now.',
-		warn: 'This task is held up \u2014 the sentence beside it says why.',
-		plain: 'This task has files queued \u2014 the sentence beside it says when it runs.',
+		warn: 'This task is held up. The reason is shown next to this status.',
+		plain: 'This task has files queued. When the files run is shown next to this status.',
 		off: 'This task is turned off and does nothing until you turn it on.'
 	}
 } as const;

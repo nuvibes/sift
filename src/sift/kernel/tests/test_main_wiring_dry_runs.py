@@ -230,7 +230,7 @@ async def test_a_scan_counts_every_library_asked_for_and_names_only_what_the_vie
     assert planned.names == ("one.mp4", "new.mp4")
     assert planned.nameable == 5
     assert planned.doing == (
-        "would move 1 folder, take in 3 new files, read 1 changed file again, find 2 files back "
+        "would move 1 folder, import 3 new files, read 1 changed file again, find 2 files back "
         "where they were, look inside 1 archive and mark 1 file missing"
     )
 
@@ -308,7 +308,7 @@ async def test_suggestions_names_the_changed_folders_the_viewer_may_see(by_names
         ("Folders that changed", 3),
         ("Folders in all", 6),
     ]
-    tail = ", and read the names of new files that have no Site yet, to file them"
+    tail = ", and read the names of new files that have no Site yet, to add those files to a Site"
     assert (
         planned.doing
         == f"would read 3 folders that changed since it last looked{tail if by_names else ''}"

@@ -12,7 +12,8 @@ from sift.slices.diagnosis.verdict import REQUESTS_SHOWN, RULES, STATEMENTS_SHOW
 NOT_EXPLAINED = "Most of the wait isn't explained by what was recorded."
 SETTLE_BROWSER = "Record again from the browser where it was slow, and repeat the slow thing."
 SETTLE_AGAIN = (
-    "Record again and repeat the slow thing while recording, in case it came before Start."
+    "Record again and repeat the slow thing while recording, in case the slow thing happened "
+    "before you pressed Start."
 )
 
 
@@ -28,9 +29,9 @@ def nothing_slow(requests: list[Request]) -> Finding:
     return Finding(
         name="nothing_slow",
         claimed_ms=0.0,
-        headline="Nothing was slow by Sift's own bars.",
+        headline="Nothing was slower than Sift's own limits.",
         figure=figure,
-        context=f"A screen's answer within {quickest_bar} meets the bar.",
+        context=f"Sift counts an answer within {quickest_bar} as fast enough.",
     )
 
 

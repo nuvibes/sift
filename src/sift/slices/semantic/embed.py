@@ -18,7 +18,7 @@ from sift.kernel.ml.runtime import DeviceUnavailable, Loaded, Runner
 from sift.kernel.ml.steps import Step
 from sift.slices.semantic import weights
 
-FEATURE = "Search by meaning"
+FEATURE = "Smart Search"
 
 FRAME_SIZE = 224
 

@@ -66,8 +66,7 @@ def test_a_card_with_no_software_to_drive_it_fails_differently() -> None:
         resolve_provider("nvidia", machine(cuda=True), [CPU])
 
     message = str(failure.value)
-    assert "not installed" in message
-    assert "Sift can fetch it for you" in message
+    assert "until you download GPU support" in message
     assert "Set the device back to the processor" not in message
     assert "in Settings > Performance" in message
 

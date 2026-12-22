@@ -48,7 +48,7 @@ function task(over: Partial<TaskView> = {}): TaskView {
 		whens: [
 			{ value: 'work', label: 'As soon as there is work' },
 			{ value: 'quiet', label: 'During quiet hours' },
-			{ value: 'press', label: 'Only when you press it' }
+			{ value: 'press', label: 'Only when you press Run now' }
 		],
 		on: true,
 		cadence: 'During quiet hours',
@@ -199,27 +199,31 @@ it('says Run during quiet hours started when the run it landed on is not waiting
 
 	await choose('Run during quiet hours');
 	await vi.waitFor(() => expect(mocks.show).toHaveBeenCalled());
-	expect(wordsOf(mocks.show.mock.calls[0][0])).toBe('Started. Follow it in Activity.');
+	expect(wordsOf(mocks.show.mock.calls[0][0])).toBe('Started. Follow the task in Activity.');
 
 	mocks.show.mockClear();
 	mocks.post.mockResolvedValue({ job_ids: ['j-2'], starts_at: NOW + 3600 });
 	await choose('Run during quiet hours');
 	await vi.waitFor(() => expect(mocks.show).toHaveBeenCalled());
-	expect(wordsOf(mocks.show.mock.calls[0][0])).not.toBe('Started. Follow it in Activity.');
+	expect(wordsOf(mocks.show.mock.calls[0][0])).not.toBe('Started. Follow the task in Activity.');
 });
 
 it("says the server's own sentence when a press is refused", async () => {
-	/* "Smart Search is turned off. Turn it on under Smart Search." */
+	/* "Smart Search is turned off. Turn it on in Settings > Smart Search." */
 	const { ApiError } = await import('$lib/api/client');
 	mocks.post.mockRejectedValue(
-		new ApiError(409, 'Conflict', 'Smart Search is turned off. Turn it on under Smart Search.')
+		new ApiError(
+			409,
+			'Conflict',
+			'Smart Search is turned off. Turn it on in Settings > Smart Search.'
+		)
 	);
 	await draw(list(task()));
 
 	host.querySelector<HTMLButtonElement>('.press button')?.click();
 	await vi.waitFor(() => expect(mocks.show).toHaveBeenCalled());
 	expect(mocks.show.mock.calls[0][0]).toBe(
-		'Smart Search is turned off. Turn it on under Smart Search.'
+		'Smart Search is turned off. Turn it on in Settings > Smart Search.'
 	);
 	expect(mocks.show.mock.calls[0][1]).toEqual({ tone: 'error' });
 });
@@ -278,7 +282,7 @@ it('says work held for quiet hours is queued FOR them, and when the next run is'
 	await draw(list(task({ waiting: 1200, held: 1200, next_run: NOW + 3600 })));
 
 	const facts = host.querySelector('.facts')?.textContent ?? '';
-	expect(facts).toContain('1,200 files queued \u2014 runs during quiet hours');
+	expect(facts).toContain('1,200 files queued: runs during quiet hours');
 	expect(facts).toContain('Next in an hour');
 });
 
@@ -294,8 +298,8 @@ it('says what a queued count counts, several files', async () => {
 });
 
 it("takes the owning pane's label, and the task's own words where none is given", async () => {
-	await draw(list(task()), { task: 'faces', label: 'When it runs', help: '' });
-	expect(host.textContent).toContain('When it runs');
+	await draw(list(task()), { task: 'faces', label: 'When to run', help: '' });
+	expect(host.textContent).toContain('When to run');
 	expect(host.textContent).not.toContain('Finds faces in your files.');
 });
 
@@ -305,7 +309,7 @@ const TWO_HELPS = {
 };
 
 it("says the When's own help on the pane that owns the task", async () => {
-	await draw(list(task(TWO_HELPS)), { task: 'faces', label: 'When it runs', press: false });
+	await draw(list(task(TWO_HELPS)), { task: 'faces', label: 'When to run', press: false });
 	expect(host.textContent).toContain('Finds faces.');
 	expect(host.textContent).not.toContain('Stop is in Settings');
 });
@@ -363,7 +367,7 @@ it("draws the music task's When from the server's answer: press out of the box",
 	await draw(list(music('press')), { task: 'music', press: false });
 
 	expect(host.querySelector('[data-task="music"]')?.textContent).toContain(
-		'Only when you press it'
+		'Only when you press Run now'
 	);
 });
 
@@ -374,7 +378,7 @@ it("draws the music task's When from the answer, never from a default of the row
 
 	const said = host.querySelector('[data-task="music"]')?.textContent ?? '';
 	expect(said).toContain('As soon as there is work');
-	expect(said).not.toContain('Only when you press it');
+	expect(said).not.toContain('Only when you press Run now');
 });
 
 it('says Run now on every press, whatever the task calls its own and whatever its When', async () => {
@@ -408,21 +412,21 @@ it('runs from the main half, writes the When from the chevron, and moves the tic
 	await openMenu();
 	const quiet = item('During quiet hours (11 PM to 7 AM)');
 	expect(quiet.getAttribute('aria-checked')).toBe('true');
-	expect(item('Only when you press it').getAttribute('aria-checked')).toBe('false');
+	expect(item('Only when you press Run now').getAttribute('aria-checked')).toBe('false');
 
 	// What the server answers once the write has landed, as it would.
 	mocks.get.mockResolvedValue(list(task({ when: 'press' })));
-	item('Only when you press it').click();
+	item('Only when you press Run now').click();
 	svelte.flushSync();
 	await vi.waitFor(() =>
 		expect(mocks.saveSettings).toHaveBeenCalledWith({ 'tasks.faces.when': 'press' })
 	);
 	await vi.waitFor(() =>
-		expect(item('Only when you press it').getAttribute('aria-checked')).toBe('true')
+		expect(item('Only when you press Run now').getAttribute('aria-checked')).toBe('true')
 	);
 	expect(item('During quiet hours (11 PM to 7 AM)').getAttribute('aria-checked')).toBe('false');
 	expect(host.querySelector('.facts [data-fact="when"]')?.textContent).toBe(
-		'Only when you press it'
+		'Only when you press Run now'
 	);
 });
 
@@ -464,7 +468,7 @@ it('says which switch is off and where to turn it on, and offers no press that w
 	await draw(list(task({ off: { key: 'faces.enabled', section: 'Identify' } })));
 
 	const said = host.querySelector('.facts .off')?.textContent?.replace(/\s+/g, ' ').trim();
-	expect(said).toBe('Turned off. Turn it on under Faces.');
+	expect(said).toBe('Turned off. Turn the feature on under Faces.');
 	expect(host.querySelector('.facts .off a')?.getAttribute('href')).toBe(
 		'/settings/faces#faces.enabled'
 	);
@@ -492,19 +496,19 @@ it("offers the task's own parts with ticks, and runs only the ticked ones", asyn
 	);
 
 	await openMenu();
-	expect(item('Run the ticked ones now').getAttribute('data-disabled')).not.toBeNull();
+	expect(item("Run what's ticked now").getAttribute('data-disabled')).not.toBeNull();
 	item('Thumbnails').click();
 	svelte.flushSync();
 	expect(item('Thumbnails').getAttribute('aria-checked')).toBe('true');
 	expect(() => item('Holidays')).toThrow();
-	item('Run the ticked ones now').click();
+	item("Run what's ticked now").click();
 	await vi.waitFor(() => expect(mocks.post).toHaveBeenCalledTimes(1));
 	expect(mocks.post).toHaveBeenLastCalledWith('/tasks/generate/run', {
 		body: { at: 'now', parts: ['thumbnails'] }
 	});
 	await vi.waitFor(() => expect(mocks.show).toHaveBeenCalled());
 	expect(wordsOf(mocks.show.mock.calls[0][0])).toBe(
-		'Started for Thumbnails. Follow it in Activity.'
+		'Started for Thumbnails. Follow the task in Activity.'
 	);
 });
 
@@ -517,7 +521,7 @@ it('runs Scan for the ticked folders, and asks a dry run only of a task that has
 	expect(() => item('Dry run')).toThrow();
 	item('Holidays').click();
 	svelte.flushSync();
-	item('Run the ticked ones now').click();
+	item("Run what's ticked now").click();
 	await vi.waitFor(() => expect(mocks.post).toHaveBeenCalledTimes(1));
 	expect(mocks.post).toHaveBeenLastCalledWith('/tasks/scan/run', {
 		body: { at: 'now', locations: ['root-a'] }
@@ -607,7 +611,7 @@ it('asks for a dry run through the same route, and says its report on the row', 
 		expect(document.querySelector('[role="dialog"] .report')?.textContent).toBe(report)
 	);
 	phrase.click();
-	await choose('Dry run');
+	await choose(`${COPY.when.dryRun} ${COPY.when.dryRunNote}`);
 	await vi.waitFor(() => expect(mocks.post).toHaveBeenCalledTimes(1));
 	expect(mocks.post).toHaveBeenLastCalledWith('/tasks/faces/run', {
 		body: { at: 'now', dry: true }
@@ -709,7 +713,7 @@ it('heads the parts and the folders in its menu, so the two lists read apart', a
 });
 
 it('puts every way to run at the top, and filters the parts and folders with the box under them', async () => {
-	/* Under a long list of folders, Run the ticked ones now would be a scroll away from the
+	/* Under a long list of folders, Run what's ticked now would be a scroll away from the
 	   ticks it runs; and a long list needs a box to find a folder in, as every Add to list has. */
 	const { COPY } = await import('./ScheduledTasks.search');
 	await draw(
@@ -743,9 +747,13 @@ it('puts every way to run at the top, and filters the parts and folders with the
 	expect(rows().slice(0, 3)).toEqual([
 		'As soon as there is work',
 		'During quiet hours (11 PM to 7 AM)',
-		'Only when you press it'
+		'Only when you press Run now'
 	]);
-	expect(rows().slice(3, 6)).toEqual([COPY.when.atQuiet, COPY.when.runTicked, COPY.when.dryRun]);
+	expect(rows().slice(3, 6)).toEqual([
+		COPY.when.atQuiet,
+		COPY.when.runTicked,
+		`${COPY.when.dryRun} ${COPY.when.dryRunNote}`
+	]);
 	expect(rows()).toContain('Thumbnails');
 
 	const box = document.querySelector<HTMLInputElement>('[role="menu"] input');
@@ -771,9 +779,9 @@ it('leaves the schedule out of its menu and links to the pane that holds it', as
 	const link = host.querySelector('.facts [data-fact="set-on"] a');
 	expect(link?.textContent?.trim()).toBe('Backup and restore');
 	expect(host.querySelector('.facts [data-fact="set-on"]')?.textContent).toContain(
-		'Change when it runs on'
+		'You set when this task runs on'
 	);
 	await openMenu();
-	expect(() => item('Only when you press it')).toThrow();
+	expect(() => item('Only when you press Run now')).toThrow();
 	expect(() => item('Run during quiet hours')).not.toThrow();
 });

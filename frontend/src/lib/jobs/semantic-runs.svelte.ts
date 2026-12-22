@@ -26,7 +26,7 @@ class ModelFetch extends ModelFetchWatch {
 		super(FETCHING_MODELS, async () => {
 			const state = await semanticStatus().catch(() => null);
 			void availability.refresh();
-			return state?.ready ? 'The models are downloaded. Sift can search by meaning now.' : null;
+			return state?.ready ? 'The models are downloaded. You can use Smart Search now.' : null;
 		});
 	}
 }
@@ -118,7 +118,8 @@ class Describing {
 			if (!state.ready) {
 				// Switched off, or the models went. Every job stops on its own (each checks the
 				// switch first), so there is nothing to cancel, only a screen to stop lying.
-				if (under) this.outcome = 'Stopped. Nothing described so far has been lost.';
+				if (under)
+					this.outcome = 'Describing stopped. The descriptions Sift already created are kept.';
 				return;
 			}
 			under ||= state.running_jobs > 0;
@@ -127,12 +128,12 @@ class Describing {
 				// Nothing running and work left. Stopped, not finished, and said so plainly,
 				// because the alternative is a bar that never moves again and no way to tell why.
 				this.outcome =
-					`Stopped with ${state.waiting_files} still to do. ` +
-					'Run now on Identify, under Import tasks, picks up where it left off.';
+					`Describing stopped with ${state.waiting_files} of your files still to describe. ` +
+					'To continue, press Run now on Identify under Import tasks.';
 				return;
 			}
 			if (this.outcome === null && this.done > 0) {
-				this.outcome = 'Everything Sift can see has been described.';
+				this.outcome = 'Every file Sift can read has been described for Smart Search.';
 			}
 			return;
 		}

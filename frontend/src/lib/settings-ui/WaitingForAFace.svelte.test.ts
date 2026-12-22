@@ -132,7 +132,7 @@ it('says a failed remove, after the confirm', async () => {
 	await settle();
 
 	expect(held.remove).toHaveBeenCalledWith('e1');
-	expect(held.show).toHaveBeenCalledWith("Couldn't remove them.", { tone: 'error' });
+	expect(held.show).toHaveBeenCalledWith("Couldn't remove that person.", { tone: 'error' });
 });
 
 it('narrows the list as the box is typed into, by any part of the name, and says how many', async () => {

@@ -94,12 +94,13 @@ async def resolve(store: ContentStore, asset_id: str) -> Source:
 
     if away:
         raise CopiesAway(
-            f"none of the {len(locations)} known copies of this file could be opened. "
-            "A drive or network share it lives on is probably not connected, so it waits for it."
+            f"none of the {len(locations)} known copies of this file could be opened. The drive "
+            "or network share the file is on is probably not connected, so the task waits for "
+            "the drive or share."
         )
     raise CopiesGone(
-        f"none of the {len(locations)} known copies of this file is where it was. It may have been "
-        "moved or deleted; a scan of its folder brings the library up to date."
+        f"none of the {len(locations)} known copies of this file is where it was. The file may "
+        "have been moved or deleted, and scanning its folder brings the library up to date."
     )
 
 
@@ -145,8 +146,9 @@ async def _opened(store: ContentStore, location: Location, container: Path) -> P
     except ArchiveRefused as refused:
         if is_disk_full(refused):
             raise WaitingForSpace(
-                "Waiting for space. The disk Sift keeps its cache on is full, so a picture inside "
-                "an archive couldn't be read out. Free some space and it continues."
+                "Waiting for space. The disk Sift keeps its cache on is full, so a picture "
+                "inside an archive couldn't be read out. Free some space and the task "
+                "continues."
             ) from refused
         if isinstance(refused.__cause__, OSError):
             log.warning("media.archive_unread", location_id=location.id, reason=str(refused))

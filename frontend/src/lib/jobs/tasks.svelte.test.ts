@@ -43,7 +43,7 @@ describe('the toast after Run now', () => {
 	it('sends somebody to Activity for work Activity draws', async () => {
 		mocks.answer = answered(true);
 		await pressTask('duplicates', 'now');
-		expect(mocks.shown.map(wordsOf)).toEqual(['Started. Follow it in Activity.']);
+		expect(mocks.shown.map(wordsOf)).toEqual(['Started. Follow the task in Activity.']);
 		// Activity is the way to it, not a word.
 		expect(mocks.shown[0]).toContainEqual(
 			expect.objectContaining({ href: '/settings/tasks?show=now' })
@@ -54,7 +54,7 @@ describe('the toast after Run now', () => {
 		mocks.answer = { ...answered(true), paused: true };
 		const queued = await pressTask('scan', 'now');
 		expect(mocks.shown.map(wordsOf)).toEqual([
-			"Queued, but it's paused. It starts when you resume it in Activity."
+			'Queued, but the task is paused. To start it, resume the task in Activity.'
 		]);
 		expect(mocks.shown[0]).toContainEqual(
 			expect.objectContaining({ href: '/settings/tasks?show=now' })
@@ -66,7 +66,7 @@ describe('the toast after Run now', () => {
 		mocks.answer = { ...answered(true), starts_at: null, paused: true };
 		await pressTask('scan', 'quiet');
 		expect(mocks.shown.map(wordsOf)).toEqual([
-			"Queued, but it's paused. It starts when you resume it in Activity."
+			'Queued, but the task is paused. To start it, resume the task in Activity.'
 		]);
 	});
 
@@ -82,7 +82,7 @@ describe('a press of several tasks', () => {
 		mocks.answer = answered(true);
 		mocks.byPath['/tasks/generate/run'] = { ...answered(true), job_ids: [] };
 		await pressTasks([{ task: 'generate', parts: ['fingerprints'] }, { task: 'music' }], 'now');
-		expect(mocks.shown.map(wordsOf)).toEqual(['Started. Follow it in Activity.']);
+		expect(mocks.shown.map(wordsOf)).toEqual(['Started. Follow the task in Activity.']);
 	});
 
 	it('says nothing was to run once when none of them found any', async () => {

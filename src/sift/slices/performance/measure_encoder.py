@@ -169,8 +169,11 @@ class CardCurve:
             return [f"Previews on the GPU weren't measured: {self.failed}."]
         said = [] if self.from_library else [f"On the GPU, {NO_LIBRARY_VIDEOS}."]
         said += [
-            f"On the GPU, {one.at_once - one.finished} of {one.at_once} previews built at the same "
-            f"time failed, so {one.at_once} wasn't counted and nothing wider was tried."
+            (
+                f"On the GPU, {one.at_once - one.finished} of {one.at_once} previews generated at "
+                f"the same time failed, so {one.at_once} wasn't counted and no higher number was "
+                "tried."
+            )
             for one in self.levels
             if one.finished < one.at_once
         ]
@@ -223,7 +226,9 @@ CARD_VIDEOS = 8
 #: The longest one video's reading of its length and codec may take before it is passed over.
 PROBE_SECONDS = 20.0
 
-NO_LIBRARY_VIDEOS = "no videos were found in the library's folders, so a made 1080p clip was used"
+NO_LIBRARY_VIDEOS = (
+    "no videos were found in the library's folders, so a 1080p clip Sift created was used"
+)
 
 
 @dataclass(frozen=True)
@@ -566,12 +571,16 @@ def recommend_previews(
     suggested = max(1, min(best.at_once, tasks))
     widest = max(one.at_once for one in curve.levels)
     if best.at_once == widest and all(one.counted for one in curve.levels):
-        why = "nothing wider was tried"
+        why = "no higher number was tried"
     elif any(not one.counted and one.at_once > best.at_once for one in curve.levels):
-        why = "wider failed, or Sift stopped keeping up"
+        why = "higher numbers failed, or Sift stopped keeping up"
     else:
-        why = f"building more at the same time added under {round((1 - NEAR_BEST) * 100)}%"
-    capped = f" The task count, {tasks}, is the most it can be." if suggested < best.at_once else ""
+        why = f"generating more at the same time added under {round((1 - NEAR_BEST) * 100)}%"
+    capped = (
+        f" The number can't be higher than the task count, {tasks}."
+        if suggested < best.at_once
+        else ""
+    )
     sure = sureness(best.low, best.high, best.throughput, "previews a second")
     if curve.why is not None:
         sure = how_sure(
@@ -590,6 +599,6 @@ def recommend_previews(
         reason=(
             f"Measured on the GPU with the command previews use ({curve.encoder}"
             f"{', decoding on the GPU' if curve.decodes_on_card else ''}): {best.at_once} at the same time "
-            f"built {best.throughput:.2g} previews a second, and {why}.{capped}{sure}"
+            f"generated {best.throughput:.2g} previews a second, and {why}.{capped}{sure}"
         ),
     )

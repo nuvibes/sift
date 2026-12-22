@@ -177,7 +177,7 @@ def _register_faces_and_meaning(
             key=faces.PRODUCT,
             family=Family.IDENTIFY,
             label="Faces",
-            help="Who is in each file, for the people screens.",
+            help="Who is in each file, so you can find files by person.",
             switched_on=faces_switched_on,
             lack=face_service.lack,
             lacking_among=face_service.needs_scanning_among,
@@ -198,8 +198,8 @@ def _register_faces_and_meaning(
         importing.Product(
             key="meaning",
             family=Family.IDENTIFY,
-            label="Meaning",
-            help="What each file shows, for searching by description.",
+            label="Smart Search",
+            help="What each file shows, so Smart Search can find it.",
             switched_on=meaning_switched_on,
             lack=meaning.lack,
             lacking_among=meaning.waiting_among,
@@ -321,7 +321,7 @@ def _register_music(
     #
     # THE SERVICE IS HANDED THE PRESS'S ANSWER (`wanted`), because every one of its questions is
     # asked for a press: the Build's count and page, a file's Run task, the card's count and the
-    # job those start. The music task is "Only when you press it" out of the box, and asked the
+    # job those start. The music task is "Only when you press Run now" out of the box, and asked the
     # arrival way every one of those would answer off: the Build would count nothing, the card
     # would never appear and a pressed job would return without reading. The scan's follow-on reaches the same
     # job and is kept from reading by `CLAIM_ONLY`, not by the switch.
@@ -353,7 +353,7 @@ def _register_music(
             # which of the two runs makes it. The stash-box fingerprints are split the same way.
             family=Family.GENERATE,
             label="Music fingerprints",
-            help="What lets Sift tell you which song a file's sound is.",
+            help="What tells Sift which song plays in a file.",
             switched_on=music_on_arrival,
             lack=music_service.lack,
             lacking_among=music_service.lacking_among,

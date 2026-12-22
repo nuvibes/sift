@@ -37,6 +37,8 @@ STORED = [
         "this file could not be decoded (ffmpeg.exe failed: [webp @ 01ab] image data not found",
         "unreadable",
     ),
+    ("this file could not be decoded (no frame came out)", "unreadable"),
+    ("this file couldn't be decoded (no frame came out)", "unreadable"),
     (
         "FFmpegError: ffmpeg.exe failed: [h264 @ 01ab] Invalid NAL unit size (1088342112 > 21767).",
         "unreadable",

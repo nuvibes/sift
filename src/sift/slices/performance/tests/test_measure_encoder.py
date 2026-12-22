@@ -150,12 +150,12 @@ async def test_a_width_whose_encodes_fail_is_not_counted_and_nothing_wider_is_tr
     assert six.finished == 5 and not six.counted
     assert curve.best is not None and curve.best.at_once == 4
     assert curve.said() == [
-        "On the GPU, 1 of 6 previews built at the same time failed, so 6 wasn't counted and "
-        "nothing wider was tried."
+        "On the GPU, 1 of 6 previews generated at the same time failed, so 6 wasn't counted and "
+        "no higher number was tried."
     ]
     found = me.recommend_previews(curve, tasks=12, current={"k": 8}, key="k", label="Previews")
     assert found is not None and (found.current, found.suggested) == (8, 4)
-    assert "wider failed, or Sift stopped keeping up" in found.reason
+    assert "higher numbers failed, or Sift stopped keeping up" in found.reason
 
 
 async def test_a_width_read_while_other_programs_were_busy_is_taken_again(
@@ -176,8 +176,8 @@ async def test_previews_are_advised_from_the_gpu_and_never_above_the_tasks(tmp_p
     found = me.recommend_previews(curve, tasks=5, current={}, key="k", label="Previews")
     assert found is not None and (found.current, found.suggested) == (0, 5)
     assert "(h264_nvenc, decoding on the GPU): 8 at the same time" in found.reason
-    assert "nothing wider was tried" in found.reason and "The task count, 5" in found.reason
-    assert "Sift is sure of this" in found.reason
+    assert "no higher number was tried" in found.reason and "than the task count, 5" in found.reason
+    assert "Sift is sure of this number" in found.reason
     flat = await _measure(tmp_path, cap=2)
     advised = me.recommend_previews(flat, tasks=8, current={}, key="k", label="Previews")
     assert advised is not None and advised.suggested == 2

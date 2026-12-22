@@ -130,7 +130,7 @@ def test_a_fresh_install_has_nothing_waiting_and_says_so(client: TestClient) -> 
     sign_in(client, "admin")
     backup = task(client, "backup")
     assert backup["on"] is False
-    assert backup["cadence"] == "Only when you run it"
+    assert backup["cadence"] == "Only when you press Run now"
     assert backup["next_run"] is None
     assert backup["last"] is None
     # What a waiting count counts, said on the row: a backup is a run, Identify faces files.
@@ -436,7 +436,7 @@ def test_scan_for_one_folder_plans_what_its_walk_would_read_and_mark_missing(
     report = portal.call(service.rehearse, "scan", tasks.Selection(locations=(root.id,)), user_id)
 
     assert report.said.startswith(
-        "Scan for holidays would take in 1 new file and mark 1 file missing."
+        "Scan for holidays would import 1 new file and mark 1 file missing."
     ), report.said
     assert report.names == ("arrived.mp4",)
     held = portal.call(

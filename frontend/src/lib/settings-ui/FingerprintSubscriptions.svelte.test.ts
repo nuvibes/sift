@@ -34,7 +34,7 @@ const NIGHT = {
 	created_at: Date.now(),
 	checked_at: Date.now(),
 	outcome: 'refused' as const,
-	said: "That file isn't a file of facial fingerprints.",
+	said: "That file doesn't hold facial fingerprints. Choose a file another Sift library exported.",
 	people: 12,
 	fresh: 0,
 	faces: 30,
@@ -85,7 +85,7 @@ it('names the host alone, and a failing one says why and keeps what it had', asy
 	expect(host.textContent).toContain('Night Shift');
 	expect(host.textContent).toContain('faces.example \u00b7 12 people');
 	expect(host.textContent).toContain(
-		"That file isn't a file of facial fingerprints. Sift kept the 12 people it brought."
+		"That file doesn't hold facial fingerprints. Choose a file another Sift library exported. Sift kept the 12 people from this subscription's last file."
 	);
 	expect(host.textContent).toContain('sends nothing about your library');
 });
@@ -108,10 +108,10 @@ it('removes keeping what it brought unless the switch is turned on', async () =>
 	const open = document.body.querySelector<HTMLElement>('[role="alertdialog"], [role="dialog"]');
 	if (!open) throw new Error('the confirm did not open');
 	expect(open.textContent).toContain(
-		'Sift stops checking its address and forgets it, and the people it brought stay.'
+		"Sift stops checking the subscription's address, and the people the subscription added stay."
 	);
 	expect(open.textContent).toContain(
-		'Also remove what it brought \u2014 30 faces given to People, 4 people waiting'
+		'Also remove what this subscription added: 30 faces added to People, 4 people waiting for a matching face'
 	);
 	pressNamed(open, 'Remove').click();
 	await settle();

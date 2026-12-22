@@ -40,8 +40,11 @@ def register() -> None:
         scope="app",
         default=False,
         section="Smart Search",
-        label="Search using natural language and similarity",
-        help="Search your library by describing what you want, and see files that look alike.",
+        label="Search by describing what you want",
+        help=(
+            "Find files by typing what they show, such as a beach at sunset, and see files that "
+            "look alike."
+        ),
         # Names the download size, short: the breakdown and licence belong on the Smart Search pane.
         disclosure=(
             "A small AI model runs on the computer running Sift. Sift ships no search models. When you choose Download the models, Sift downloads "

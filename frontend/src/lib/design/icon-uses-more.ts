@@ -358,7 +358,7 @@ export const MORE_ICON_USES = {
 	sync: {
 		what: 'Working on it, or going round again',
 		where:
-			'A task in flight, a download running, a folder being scanned. Also the button that closes Sift and opens it again after the GPU runtime is installed.'
+			'A task in flight, a download running, a folder being scanned. Also the button that closes Sift and opens it again after GPU support is installed.'
 	},
 	filter_alt: {
 		what: 'Filter it',

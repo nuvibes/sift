@@ -244,7 +244,7 @@ def test_a_search_that_kept_the_advice_and_tried_nothing_else_says_nothing_was_f
     advised = Mix(4, 2)
     kept = mixes.Tried(advised, "", 1.0, kept=True)
     assert mixes.Search(advised, advised, (kept,)).said() == [
-        "Run together as advised, nothing was full."
+        "With the suggested numbers running together, nothing was fully used."
     ]
     unscored = mixes.Tried(advised, "", kept=True)
     assert mixes.Search(advised, advised, (unscored,)).said() == []

@@ -20,7 +20,7 @@ export const WATERMARK_RESULTS = {
 
 /** The words the pane writes itself: the status line, the page one level in, and the download. */
 export const COPY = {
-	lede: "Scan your files for a Site's watermark, and choose what the scan runs on.",
+	lede: 'Find out which Site a file came from by reading its watermark, and choose what the scan runs on.',
 	status: {
 		off: 'Turned off.',
 		offKept: 'Turned off. The watermark results are kept.',
@@ -29,8 +29,8 @@ export const COPY = {
 		counts: (read: number, marks: number) =>
 			`${read.toLocaleString()} ${read === 1 ? 'file' : 'files'} scanned, ${marks.toLocaleString()} with a watermark.`,
 		waiting: (count: number, unread = 0) =>
-			`${filesSaid(count)} not scanned yet${unread > 0 ? `, and ${counted(unread)} more waiting to be scanned` : ''}.`,
-		unread: (count: number) => `${filesSaid(count)} waiting to be scanned.`,
+			`${filesSaid(count)} not scanned yet${unread > 0 ? `, and ${counted(unread)} more waiting for the Scan task` : ''}.`,
+		unread: (count: number) => `${filesSaid(count)} waiting for the Scan task.`,
 		done: 'Every file is scanned.'
 	},
 	about: 'Sift scans a file again only if its contents change.',
@@ -41,7 +41,7 @@ export const COPY = {
 	},
 	models: {
 		heading: 'Models',
-		help: 'Download the models once, from their publisher.',
+		help: 'Download the models this feature needs, once, from their publisher.',
 		download: 'Download the models',
 		downloading: 'Downloading\u2026',
 		bar: 'Downloading the models',

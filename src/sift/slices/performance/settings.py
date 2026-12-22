@@ -73,10 +73,13 @@ def register() -> None:
         section="Performance",
         label="Suggest downloading the models",
         help=(
-            "Suggest downloading the face, Smart Search and watermark models from Browse on a new "
-            "install."
+            "Show a suggestion on Browse to download the models that faces, Smart Search and "
+            "watermarks need."
         ),
-        disclosure="Not now turns this off. The button stays here under Models.",
+        disclosure=(
+            "Pressing Not now on the suggestion stops Sift from showing it. You can still download the "
+            "models here, under Models."
+        ),
     )
     # Retired into `tasks.faces.when`; the key stays as the name the import gate reads.
 
@@ -94,7 +97,10 @@ def _register_counts() -> None:
             "Automatic chooses from your CPU, which is usually right. A change takes effect within "
             "seconds, with no restart."
         ),
-        help="Choose how many background tasks run at the same time, such as scans and thumbnails.",
+        help=(
+            "Run more background tasks together to finish sooner, or fewer to keep the computer "
+            "running Sift quick."
+        ),
         minimum=AUTOMATIC,
         maximum=MAX_MANUAL_WORKERS,
     )
@@ -106,8 +112,8 @@ def _register_counts() -> None:
         label="Previews at the same time",
         automatic_label="Automatic",
         disclosure=(
-            "They use the most CPU. Automatic is half the tasks above, so previews never take every "
-            "task."
+            "Previews use the most CPU. Automatic is half the tasks above, so previews never "
+            "take every task."
         ),
         help="Limit how many hover previews and scrubber strips are generated at the same time.",
         minimum=AUTOMATIC,
@@ -122,9 +128,9 @@ def _register_counts() -> None:
         automatic_label="Automatic",
         # A limit, never topped up with an idle share (`kernel.budget`).
         disclosure=(
-            "Automatic lets scans share the tasks above, and use all of them when nothing else is "
-            "running. A number is a limit, and Sift never runs more scans at the same time than "
-            "that."
+            "Automatic lets scans share the tasks above, and use all of them when nothing else "
+            "is running. A number is a limit, and Sift never runs more scans at the same time "
+            "than that number."
         ),
         help="Limit scans when they keep a slow disk or a network share too busy to browse.",
         minimum=AUTOMATIC,
@@ -138,10 +144,10 @@ def _register_counts() -> None:
         label="Files read per share",
         automatic_label="Automatic",
         disclosure=(
-            "A share slows down when too many files are read together. Automatic reads each share "
-            "at the number the benchmark measured for it, and two from "
-            "a share not measured yet. A number here is used for every share instead. A local "
-            "drive is never limited by this."
+            "A share slows down when too many files are read together. Automatic reads each "
+            "share at the number the benchmark measured for it, and two from a share not "
+            "measured yet. A number here is used for every share instead. A "
+            "local drive is never limited."
         ),
         help="Limit how many files Sift opens at the same time from each network share.",
         minimum=AUTOMATIC,
@@ -159,7 +165,8 @@ def _register_import_work() -> None:
         label="Generate fingerprints",
         disclosure=(
             "When off, new files aren't fingerprinted, so they can't be matched on the "
-            "stash-boxes or found as duplicates. To catch up, turn this on and choose Generate now."
+            "stash-boxes or found as duplicates. To catch up, turn on Generate fingerprints and press "
+            "Run now on Generate."
         ),
         help="Generate the fingerprint that finds duplicates and matches a file on the stash-boxes.",
     )
@@ -247,9 +254,10 @@ def _register_step_back() -> None:
         section="Performance",
         label="Use less system resources while other programs are busy",
         disclosure=(
-            "Sift is then in eco mode. Sift checks every few seconds how busy the CPU and GPU are with other programs, "
-            "not counting its own work. Once they have been quiet for a minute, it goes back "
-            "to its usual number of tasks. This works only on Windows."
+            "Sift is then in eco mode. Sift checks every few seconds how busy the CPU and GPU "
+            "are with other programs, not counting its own work. Once other programs have been "
+            "quiet for a minute, Sift goes back to its usual number of tasks. Reading what "
+            "other programs use works only on Windows."
         ),
         help=(
             "Give background tasks only a share of the computer running Sift while other programs "
@@ -266,9 +274,10 @@ def _register_step_back() -> None:
         unit="%",
         label="System resource usage in eco mode",
         disclosure=(
-            "Sift is in eco mode while you're working or using Sift, a video is playing or other "
-            "programs are busy. The two settings above choose which. Every kind of task shares this amount. A task's own share, such as the one for "
-            "recognizing faces, is a share of it."
+            "Sift is in eco mode while you're working or using Sift, a video is playing or "
+            "other programs are busy. The two settings above choose which. Every kind of task "
+            "shares this amount. A task's own share, such as the one for recognizing faces, is "
+            "a share of this amount."
         ),
         help="Choose how much of the computer running Sift background tasks use in eco mode.",
     )

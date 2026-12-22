@@ -306,7 +306,7 @@ def claim[T](answer: T, tell: Callable[[dict[str, Any]], None]) -> T:
         with contextlib.suppress(OSError, ValueError):
             tell({"op": "let_go", "names": names, "claimed": False})
         raise StepFailed(
-            type(error).__name__, f"a shared answer could not be opened ({error})"
+            type(error).__name__, f"a shared answer couldn't be opened ({error})"
         ) from error
     # A process that is gone took its handles with it; the blocks are ours either way.
     with contextlib.suppress(OSError, ValueError):

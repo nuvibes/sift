@@ -26,13 +26,13 @@ The first rows, with no heading, hold the switch, how many files are described, 
 
 <a id="semantic.enabled"></a>
 
-### Search using natural language and similarity
+### Search by describing what you want
 
-Search your library by describing what you want, and see files that look alike.
+Find files by typing what they show, such as a beach at sunset, and see files that look alike.
 
 A small AI model runs on the computer running Sift. Sift ships no search models. When you choose Download the models, Sift downloads SigLIP 2 (base, patch16-224), from the onnx-community repository on Hugging Face. The download is about 755 MB.
 
-- **Path**: [Settings > Smart Search > Search using natural language and similarity](/settings/semantic#semantic.enabled)
+- **Path**: [Settings > Smart Search > Search by describing what you want](/settings/semantic#semantic.enabled)
 - **Default**: Off
 - **Who sets it**: an admin, for everyone on this Sift
 
@@ -40,12 +40,12 @@ A small AI model runs on the computer running Sift. Sift ships no search models.
 
 ### Run descriptions on
 
-Choose whether the GPU or the CPU does the work.
+Choose whether to use the GPU, which is faster, or the CPU.
 
-Automatic uses the GPU once its runtime is here, never one built into the CPU. If the GPU fails or runs out of memory, Sift carries on with the CPU and says so. Sift can download the GPU's runtime in [Settings > Performance](/settings/performance), about 1.3 GB for NVIDIA or 25 MB for AMD. It's kept next to your libraries so an update doesn't remove it, and needs only a current driver.
+Automatic uses the GPU once GPU support is downloaded, but never a GPU built into the CPU. If the GPU fails or runs out of memory, Sift continues on the CPU and tells you. You can download GPU support in [Settings > Performance](/settings/performance), about 1.3 GB for NVIDIA or 25 MB for AMD. GPU support is kept next to your libraries, so an update doesn't remove it, and needs only a current driver.
 
 - **Path**: [Settings > Smart Search > Run descriptions on](/settings/semantic#semantic.device)
 - **Default**: Automatic
 - **Choices**: Automatic, CPU, NVIDIA GPU, AMD GPU
-- **Automatic**: Any GPU Sift can reach, and the CPU otherwise
+- **Automatic**: a GPU if Sift can use one, otherwise the CPU
 - **Who sets it**: an admin, for everyone on this Sift

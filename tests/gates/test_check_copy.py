@@ -120,13 +120,13 @@ def said(x):
     count(what="every folder")
     query = "SELECT a AS name FROM files WHERE the rows are kept"
     Field(description="What the API says about this field and its use.")
-    warnings.append("The GPU runtime isn't installed yet on this device.")
+    warnings.append("The GPU driver isn't installed yet on this device.")
     return "Sift couldn't read that file just now."
 '''
     read = {one.text for one in server_copy.copy_in(source, "src/sift/x.py")}
     assert read == {
         "That folder isn't one Sift watches.",
-        "The GPU runtime isn't installed yet on this device.",
+        "The GPU driver isn't installed yet on this device.",
         "Sift couldn't read that file just now.",
     }
 

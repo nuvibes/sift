@@ -109,8 +109,8 @@ describe('the graphics card panel', () => {
 
 		const said = await draw();
 
-		expect(said).toMatch(/already has a runtime/i);
-		expect(said).toMatch(/doesn't replace it/i);
+		expect(said).toMatch(/already has its own GPU support/i);
+		expect(said).toMatch(/Sift doesn't replace/i);
 		expect(host.querySelector('button')).toBeNull();
 	});
 
@@ -132,7 +132,7 @@ describe('the graphics card panel', () => {
 
 		// `\s+` rather than a space: the sentence wraps in the markup, so the rendered text carries
 		// a newline and an indent in the middle of it.
-		expect(await draw()).toMatch(/installing an update doesn't\s+delete it/i);
+		expect(await draw()).toMatch(/installing an update doesn't\s+delete GPU support/i);
 	});
 
 	it('does not claim the card works merely because the runtime is installed', async () => {

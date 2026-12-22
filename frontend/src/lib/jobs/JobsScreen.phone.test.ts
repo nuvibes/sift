@@ -107,7 +107,7 @@ describe('the Activity list on a phone', () => {
 		expect(running.querySelector('.track')).not.toBeNull();
 		const failed = cards.find((one) => one.textContent?.includes('odile-fenwick.mp4'))!;
 		expect(failed.querySelector('.when')).not.toBeNull();
-		expect(failed.querySelector('.attempts')?.textContent).toBe('try 2/3');
+		expect(failed.querySelector('.attempts')?.textContent).toBe('try 2 of 3');
 	});
 
 	it('declares one column and no heading row over it', async () => {

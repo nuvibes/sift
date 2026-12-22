@@ -47,7 +47,7 @@ NOT_SEARCHABLE: dict[str, str] = {
     "ServerSharing.svelte": "drawn inside General for a window on another computer; its one switch wears the Network sharing entry's own name, which the index already finds",
     "NameTemplateField.svelte": "drawn inside NamingTemplate, whose 'Name template' entry IS this",
     "FingerprintSubscriptions.svelte": "drawn inside Faces, whose 'Subscribe to a facial fingerprints file' entry IS this",
-    "FolderImportRow.svelte": "drawn inside Faces, whose 'Import a structured folder' entry IS this",
+    "FolderImportRow.svelte": "drawn inside Faces, whose 'Create facial fingerprints from a folder' entry IS this",
     # Every control is a registered setting, chosen by looking at a swatch rather than from a row,
     # so a declaration would put each in the results twice.
     "ThemeChoices.svelte": "every control on it is a registered setting, drawn as a swatch",

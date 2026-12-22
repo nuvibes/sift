@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The v13 step: the backup's How often becomes a count of days (1, 7), and Off becomes a When
-of "Only when you press it"; the old key stays answerable (see `retire_setting`)."""
+of "Only when you press Run now"; the old key stays answerable (see `retire_setting`)."""
 
 from __future__ import annotations
 

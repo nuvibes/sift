@@ -686,7 +686,7 @@ async def test_the_watchdog_runs_inside_the_pool(job_queue: JobQueue) -> None:
     finally:
         await pool.stop()
 
-    assert job.error == "the worker running this task stopped responding"
+    assert job.error == "This task stopped responding, so Sift ended it."
 
 
 @pytest.mark.integration

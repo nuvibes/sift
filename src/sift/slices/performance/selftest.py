@@ -138,7 +138,7 @@ CLIP_FRAMES = CLIP_SECONDS * CLIP_RATE
 
 #: Why a stage measured less than it would have: its part of the run's time was used.
 OUT_OF_TIME = "its time ran out"
-OUT_OF_TIME_UNTRIED = f"nothing wider was tried: {OUT_OF_TIME}."
+OUT_OF_TIME_UNTRIED = f"no higher number was tried: {OUT_OF_TIME}."
 
 
 # --- taking the measurement ---------------------------------------------------------------------
@@ -265,10 +265,11 @@ SMALL_FILES = MAX_READS_AT_ONCE
 #: The fewest large files measuring a storage takes, and what one with fewer is told.
 FEWEST_LARGE = 2
 TOO_FEW_LARGE = (
-    f"measuring it takes at least {FEWEST_LARGE} files of {size_said(SAMPLE_FLOOR_BYTES)} or more"
+    f"measuring a drive or share takes at least {FEWEST_LARGE} files of "
+    f"{size_said(SAMPLE_FLOOR_BYTES)} or more"
 )
 #: Why it was not measured where the walk `missed` a folder, which another walk may read.
-TOO_FEW_FOUND = "Sift didn't find enough files to measure it with"
+TOO_FEW_FOUND = "Sift didn't find enough files there to measure with"
 
 
 def sample_files(roots: Sequence[Path], *, wanted: int = SAMPLE_FILES) -> list[Path]:
@@ -336,7 +337,7 @@ STORAGE_FIRST_WIDTHS = 5
 #: Where a storage can't tell, it is read with this many until measured again: careful anywhere.
 CAREFUL_READS = 2
 
-SEEKS_TOO_SLOW = "one reader waited past the quarter second a person notices for each seek"
+SEEKS_TOO_SLOW = "each jump inside a file took longer than the quarter second a person notices"
 
 
 def _mixed(files: Sequence[Path]) -> list[Path]:

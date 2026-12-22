@@ -207,7 +207,7 @@ async def test_a_machine_without_the_add_on_says_which_of_the_four_it_is(wired: 
     assert readiness.supported is False
     assert readiness.ready is False
     assert readiness.problem is not None
-    assert "everything else in Sift works without it" in readiness.problem
+    assert "Everything else in Sift works without it" in readiness.problem
 
 
 async def test_switched_off_is_not_a_problem_to_report(wired: Any) -> None:
@@ -1251,7 +1251,7 @@ async def test_a_runtime_that_cannot_start_is_said_in_words_rather_than_raised(
 
     assert readiness.ready is False
     assert readiness.problem == (
-        "Search by meaning can't run on this device: the model runtime couldn't start "
+        "Smart Search can't run on this device: the model runtime couldn't start "
         "(it stopped with code 0xC0000005). Restart Sift to try again."
     )
 
@@ -1264,7 +1264,7 @@ async def test_a_vocabulary_that_cannot_load_is_said_and_the_search_takes_the_or
     service, preferences, embedder, _reader = wired
     preferences.values[semantic_settings.ENABLED_KEY] = True
     refused = (
-        "Search by meaning can't run on this device: the model runtime couldn't start "
+        "Smart Search can't run on this device: the model runtime couldn't start "
         "(it stopped with code 0xC0000005). Restart Sift to try again."
     )
 

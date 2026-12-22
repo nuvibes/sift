@@ -65,7 +65,7 @@ def sureness(low: float | None, high: float | None, figure: float, unit: str) ->
         return ""
     apart = round((high - low) / figure * 100)
     margin = round((1 - NEAR_BEST) * 100)
-    said = f" Its runs ranged from {low:.3g} to {high:.3g} {unit}, {apart}% apart"
+    said = f" The readings ranged from {low:.3g} to {high:.3g} {unit}, {apart}% apart"
     if apart > margin:
         return f"{said}: wider than the {margin}% the choice rests on, so another run may differ."
     return f"{said}, inside the {margin}% the choice rests on."
@@ -75,7 +75,7 @@ def sureness(low: float | None, high: float | None, figure: float, unit: str) ->
 CANT_TELL = {
     choosing.BUSY: f"{choosing.DISTURBED} for most of the time it had",
     choosing.OUT_OF_TIME: "its time ran out before it had read each number often enough",
-    choosing.TOO_CLOSE: "the readings were too close together for the spread between them",
+    choosing.TOO_CLOSE: "the readings varied too much to tell the numbers apart",
     choosing.NONE_FIT: "none of the numbers it tried finished without Sift falling behind",
 }
 
@@ -96,23 +96,23 @@ def how_sure(
         if why == choosing.TIE:
             margin = round((1 - NEAR_BEST) * 100)
             return (
-                f" Sift is sure of this, because each number was read {rounds} times in turn{between}. "
-                f"The numbers still in the running did the same work within {margin}%, so the "
-                f"smallest of them runs."
+                f" Sift is sure of this number, because each number was read {rounds} times in "
+                f"turn{between}. The best numbers did the same work within {margin}%, so Sift "
+                "uses the smallest of those numbers."
             )
         if why == choosing.SMALLER:
             return (
-                f" Sift is sure of this, because each number was read {rounds} times in turn{between}. "
-                f"No larger number did better by more than the readings spread. So the "
-                f"smaller one runs, because more at the same time would cost more for nothing."
+                f" Sift is sure of this number, because each number was read {rounds} times in "
+                f"turn{between}. No larger number was measurably better, so Sift uses the smaller "
+                "one, because doing more at the same time would gain nothing."
             )
         return (
-            f" Sift is sure of this, because each number was read {rounds} times in turn{between}. "
-            f"Nothing wider did better by more than the readings spread."
+            f" Sift is sure of this number, because each number was read {rounds} times in "
+            f"turn{between}. No higher number was measurably better."
         )
     return (
-        f" Sift couldn't tell for sure: {CANT_TELL.get(why, why)}. It keeps this until the "
-        f"benchmark runs again."
+        f" Sift couldn't tell for sure: {CANT_TELL.get(why, why)}. Sift keeps this number until "
+        "the benchmark runs again."
     )
 
 
@@ -265,9 +265,11 @@ class StorageCurve:
         if self.archived_share is None:
             return []
         said = [
-            f"On {self.name}, about {self.archived_share:.0%} of the photos are inside archives. "
-            "Photos opened a second counts them in that share, each pulled out of its archive "
-            "as it's read."
+            (
+                f"On {self.name}, about {self.archived_share:.0%} of the photos are inside archives. "
+                "The Photos opened per second figure counts those photos too, each read out of its "
+                "archive."
+            )
         ]
         if self.archives_at is not None:
             wide, at_wide, half, at_half = self.archives_at
@@ -276,9 +278,9 @@ class StorageCurve:
                 f"Photos inside archives opened {at_wide:.1f} a second with {wide} reading at the "
                 f"same time and {at_half:.1f} with {half}, so "
                 + (
-                    f"{wide} serves them too."
+                    f"{wide} suits those photos too."
                     if holds
-                    else f"they would do better with fewer; {wide} was kept for the files around them."
+                    else f"fewer would suit those photos better, but {wide} was kept for the files around them."
                 )
             )
         return said

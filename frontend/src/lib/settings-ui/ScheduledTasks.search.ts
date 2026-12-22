@@ -5,10 +5,10 @@ import type { Searchable } from './search';
 
 export const COPY = {
 	lede: 'Choose when each task runs, and see what Sift is doing.',
-	cannotLoad: "Couldn't load the tasks. Refresh the page to try again.",
+	cannotLoad: "Couldn't load the tasks. Reload the page to try again.",
 	quiet: {
 		heading: 'Quiet hours',
-		help: 'Set a stretch of each day when the computer running Sift is usually free, for tasks set to run then.',
+		help: 'Choose the hours when nobody uses the computer running Sift, so tasks can run then without slowing anyone down.',
 		more: 'Every task set to run during quiet hours waits for them to begin and pauses when they end.',
 		range: (from: string, until: string) => `${from} to ${until}`,
 		edit: 'Edit quiet hours',
@@ -19,19 +19,19 @@ export const COPY = {
 	},
 	stages: {
 		heading: 'Import tasks',
-		help: "The three things Sift does with each file as it's imported, in the order it does them."
+		help: "Choose when each imported file goes through Sift's three steps, listed in the order they happen."
 	},
 	others: {
 		name: 'When other tasks run',
-		help: 'Work Sift does for the library as a whole, such as finding duplicates and creating backups.'
+		help: 'Choose when Sift does work for the whole library, such as finding duplicates and creating backups.'
 	},
 	activity: {
 		heading: 'Activity',
-		help: 'What Sift is working on now, what is waiting, and how each task ended.'
+		help: 'See what Sift is working on now, what is waiting, and how each task ended.'
 	},
 	other: {
 		name: 'Other settings',
-		help: 'Settings filed with the tasks that belong to no task above.'
+		help: "Change the task settings that don't belong to any task above."
 	},
 	/* The row, wherever it is drawn. */
 	when: {
@@ -40,19 +40,20 @@ export const COPY = {
 		atQuiet: 'Run during quiet hours',
 		/* The press's menu: when it runs, the rarer ways to run it, and part of it. */
 		more: (title: string) => `When to run ${title}, and more ways to run it`,
-		whenHeading: 'When it runs',
+		whenHeading: 'When to run',
 		parts: 'Parts to run',
-		folders: 'Folders to run it for',
+		folders: 'Folders to include',
 		/* The box over the parts and folders, the one every Add to list has. */
 		narrow: (title: string) => `Filter the parts of ${title}`,
 		nothingMatches: 'Nothing matches.',
-		runTicked: 'Run the ticked ones now',
+		runTicked: "Run what's ticked now",
 		dryRun: 'Dry run',
-		dryRunTicked: 'Dry run of the ticked ones',
+		dryRunNote: 'See what the task would do, without changing anything',
+		dryRunTicked: "Dry run of what's ticked",
 		dryStarted:
-			'Dry run started. It changes nothing, and its report appears on this row when it finishes.',
+			'Dry run started. Nothing is changed, and the report appears on this row when the dry run finishes.',
 		/* The lead of a sentence that ends in Activity, as a link. */
-		startedPart: (named: string) => `Started for ${named}. Follow it in`,
+		startedPart: (named: string) => `Started for ${named}. Follow the task in`,
 		lastDry: (when: string) => `Dry run ${when}`,
 		/* A dry run going now, on the In progress chip: the chip's word, saying which run. */
 		dryRunning: 'Dry run in progress',
@@ -60,9 +61,9 @@ export const COPY = {
 		lastDryFailed: (when: string) => `Dry run failed ${when}`,
 		mixed: 'Mixed',
 		off: 'Turned off.',
-		turnOn: 'Turn it on under',
+		turnOn: 'Turn the feature on under',
 		/* A task whose schedule is another pane's: the row says where, before the link. */
-		setOn: 'Change when it runs on',
+		setOn: 'You set when this task runs on',
 		/* With how long it took where that is known, as Activity's Other tasks say it. */
 		lastRan: (when: string, took: string | null) =>
 			took ? `Last finished ${when}, ${took}` : `Last finished ${when}`,
@@ -71,18 +72,17 @@ export const COPY = {
 		next: (when: string) => `Next ${when}`,
 		/* The count says what it counts: "3 files queued", "1 run queued". */
 		waiting: (n: number, unit: string) => `${counted(n)} ${unit} queued`,
-		held: (n: number, unit: string) =>
-			`${counted(n)} ${unit} queued \u2014 runs during quiet hours`,
+		held: (n: number, unit: string) => `${counted(n)} ${unit} queued: runs during quiet hours`,
 		said: (exact: string, said: string) => `${exact}. ${said}`,
-		started: 'Started. Follow it in',
+		started: 'Started. Follow the task in',
 		/* A press on work somebody paused queues it, and it waits for their Resume: the lead of a
 		   sentence that ends in Activity, where Resume is. */
-		paused: "Queued, but it's paused. It starts when you resume it in",
+		paused: 'Queued, but the task is paused. To start it, resume the task in',
 		/* The upkeep Activity does not list (the backup): its run is read on its own row. */
-		startedHere: 'Started. How it went shows on this row when it ends.',
+		startedHere: 'Started. The result shows on this row when the task ends.',
 		nothingToDo: 'This task is up to date.',
-		startsAt: (at: string) => `Queued \u2014 runs during quiet hours, which begin at ${at}.`,
-		startsNow: 'Queued \u2014 runs during quiet hours, which are on now.',
+		startsAt: (at: string) => `Queued. This task runs during quiet hours, which begin at ${at}.`,
+		startsNow: 'Queued. This task runs during quiet hours, which are on now.',
 		cannotLoad: "Couldn't load this task.",
 		cannotRun: "Couldn't start the task. Check that Sift is still running."
 	}

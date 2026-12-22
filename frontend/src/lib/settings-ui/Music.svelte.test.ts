@@ -27,7 +27,7 @@ let svelte: typeof import('svelte');
 const WHENS = [
 	{ value: 'work', label: 'As files arrive' },
 	{ value: 'quiet', label: 'During quiet hours' },
-	{ value: 'press', label: 'Only when you press it' }
+	{ value: 'press', label: 'Only when you press Run now' }
 ];
 
 function task(id: string, title: string, explain: string): TaskView {
@@ -42,7 +42,7 @@ function task(id: string, title: string, explain: string): TaskView {
 		when_key: `tasks.${id}.when`,
 		whens: WHENS,
 		on: false,
-		cadence: 'Only when you run it',
+		cadence: 'Only when you press Run now',
 		setting_keys: [],
 		drawn_keys: [],
 		set_in: 'music',
@@ -142,7 +142,7 @@ async function shown(on: boolean, owed: number, notKnown = 0, again = 0): Promis
 	const { default: Music } = await import('./Music.svelte');
 	drawn = svelte.mount(Music, { target: host }) as Record<string, unknown>;
 	await vi.waitFor(() => expect(host.querySelector('[id="tasks.music.when"]')).not.toBeNull());
-	await vi.waitFor(() => expect(host.textContent).toContain('Only when you press it'));
+	await vi.waitFor(() => expect(host.textContent).toContain('Only when you press Run now'));
 	return (host.textContent ?? '').replace(/\s+/g, ' ');
 }
 

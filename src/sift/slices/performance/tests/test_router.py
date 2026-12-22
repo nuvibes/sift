@@ -110,7 +110,7 @@ def a_finished_run() -> SelfTest:
         recommendations=[
             Recommendation(
                 key=selftest.GENERATION_LIMIT_KEY,
-                label="How many previews are built at the same time",
+                label="How many previews are generated at the same time",
                 current=0,
                 suggested=4,
                 reason="measured",
@@ -650,7 +650,9 @@ def test_a_storage_with_no_number_yet_is_named_with_why(client: TestClient) -> N
         return [selftest.StorageToMeasure(storage="E:\\", label="Clips", remote=False, roots=())]
 
     runner._storages = now_on
-    runner.unmeasured["E:\\"] = "Sift measures it by itself once nothing else is reading it"
+    runner.unmeasured["E:\\"] = (
+        "Sift measures this storage by itself once nothing else is reading from it"
+    )
 
     body = _as_admin(client).get("/api/performance/self-test").json()
 

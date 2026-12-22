@@ -154,10 +154,10 @@ __all__ = [
 ]
 
 _NO_HANDLER = "this task's type no longer exists in this version of Sift"
-_WAITING_FOR_LOGIN = "waiting for someone to log in"
+_WAITING_FOR_LOGIN = "Waiting for someone to sign in"
 
 
-_PAUSED_MID_JOB = "stopped partway through because it was paused"
+_PAUSED_MID_JOB = "Paused partway through"
 
 
 def _check_concurrency(concurrency: int) -> None:

@@ -119,7 +119,7 @@ export function queueGlance(page: JobsPage | null, folded: boolean): string {
 const FAMILY_ORDER = ['scan', 'generate', 'fingerprint', 'identify', 'semantic'];
 
 /** What a pass's time column says when the work cannot run at all and the server gave no reason. */
-export const WAITING_FOR_RUNTIME = 'Waiting for the recognition runtime';
+export const WAITING_FOR_RUNTIME = 'Waiting until recognition can run';
 
 /** The tone of the word in the "Now" column, in the shared Badge/pill vocabulary. */
 type PassTone = 'good' | 'warn' | 'accent' | 'plain';

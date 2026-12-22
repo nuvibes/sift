@@ -1,6 +1,7 @@
 <script lang="ts">
 	/* Recognizing faces. The switch is a consent gate: nothing loads or is written until it is on. */
 	import { runsOn } from './runs-on.svelte';
+	import { filesSaid } from '$lib/entity/entity-counts';
 	import { onMount } from 'svelte';
 	import { ConfirmDialog, MoreAbout, Problem, ProgressBar } from '$lib/components/common';
 	import {
@@ -357,24 +358,32 @@
 				{#if feature.measured_by_another_model > 0}
 					<!-- The family changed. -->
 					<p>
-						{feature.measured_by_another_model.toLocaleString()} files still have faces measured by the
-						previous model. The task Measuring faces with the chosen model measures them again from the
-						face crops Sift kept, without opening your files.
+						{filesSaid(feature.measured_by_another_model)} still {feature.measured_by_another_model ===
+						1
+							? 'has'
+							: 'have'} faces measured by the previous model. The task Measuring faces with the chosen
+						model measures those faces again from the face crops Sift kept, without opening your files.
 					</p>
 				{/if}
 				{#if feature.references_without_pictures > 0}
 					<!-- THE ONE PLACE THE WORD "REFERENCE" IS STILL SAID TO A PERSON. -->
 					<p>
-						{feature.references_without_pictures.toLocaleString()} faces from a file of facial fingerprints
-						were imported without their pictures. The chosen model can't measure them, so they no longer
-						help recognize anyone. Add a file made with this model.
+						{#if feature.references_without_pictures === 1}
+							1 face from a file of facial fingerprints was imported without its picture. The chosen
+							model can't measure that face, so the face no longer helps recognize anyone.
+						{:else}
+							{feature.references_without_pictures.toLocaleString()} faces from a file of facial fingerprints
+							were imported without their pictures. The chosen model can't measure those faces, so they
+							no longer help recognize anyone.
+						{/if}
+						Import a facial fingerprints file created with the chosen model.
 					</p>
 				{/if}
 				{#if feature.device_problem}
 					<!-- No scan at all. -->
 					<p>
-						Face recognition is paused. Choose CPU or another GPU under More settings, Run
-						recognition on.
+						Face recognition is paused, because Sift can't use the device you chose. Choose CPU or
+						another GPU in More settings > Run recognition on.
 					</p>
 				{/if}
 				{#if modelFetch.outcome && !modelFetch.running}
@@ -423,7 +432,7 @@
 						     over the last minute, and two readings seconds apart is a guess. -->
 						<ProgressBar value={(sweep.done / sweep.total) * 100} label="Scanning for faces" />
 						<p class="status">
-							{sweep.scanned} of {sweep.total} scanned. {COPY.timeLeft(sweep.timeLeft)}.
+							{sweep.scanned} of {filesSaid(sweep.total)} scanned. {COPY.timeLeft(sweep.timeLeft)}.
 						</p>
 					{:else}
 						<p class="status">

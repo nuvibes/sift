@@ -43,9 +43,12 @@ def storage_waits(facts: Facts) -> Finding | None:
     return Finding(
         name="storage_slow",
         claimed_ms=claimed,
-        headline="The storage your files are on was slow to answer.",
-        figure=f"{counted(count, 'read', 'reads')} waited for it, the longest {took(longest)}.",
-        context="Each storage is read a few files at a time, so the rest wait their turn.",
+        headline="The drive or network share your files are on was slow to answer.",
+        figure=(
+            f"{counted(count, 'read', 'reads')} waited for the drive or share, the longest "
+            f"{took(longest)}."
+        ),
+        context=("Each drive or share is read a few files at a time, so the rest wait their turn."),
         link={"section": "library"},
     )
 
@@ -68,9 +71,15 @@ def storage_stopped(facts: Facts) -> Finding | None:
     return Finding(
         name="storage_stopped",
         claimed_ms=claimed,
-        headline="A storage your files are on stopped answering at the same time.",
-        figure=f"It stopped {counted(len(stopped), 'time', 'times')} while recording.",
-        context="Sift waits for it to answer again and marks nothing missing meanwhile.",
+        headline="The drive or network share your files are on stopped answering at the same time.",
+        figure=(
+            f"The drive or share stopped answering {counted(len(stopped), 'time', 'times')} during "
+            "the recording."
+        ),
+        context=(
+            "Sift waits for the drive or share to answer again, and marks no files missing until "
+            "then."
+        ),
         link={"section": "library"},
         at_the_same_time=True,
     )
@@ -85,9 +94,8 @@ _TOP_CONNECTION_CLASS = "4g"
 def _memory_said(reported: object) -> str | None:
     if not isinstance(reported, int | float) or not reported:
         return None
-    if reported >= _TOP_MEMORY_CLASS_GB:
-        return f"{reported:g} GB of memory or more"
-    return f"about {reported:g} GB of memory"
+    said = f"{reported:g} GB of memory"
+    return f"{said} or more" if reported >= _TOP_MEMORY_CLASS_GB else f"about {said}"
 
 
 def _connection_said(kind: object) -> str | None:
@@ -118,7 +126,7 @@ def browser_busy(facts: Facts) -> Finding | None:
     return Finding(
         name="browser_busy",
         claimed_ms=facts.waited.long_tasks_ms + facts.waited.frames_ms,
-        headline="This device's browser was busy itself while Sift answered quickly.",
+        headline="The browser on this device was busy, while Sift answered quickly.",
         figure=f"The page was held for {took(held)} by {counted(len(tasks), 'long task', 'long tasks')}"
         f", and {counted(slow_frames, 'frame', 'frames')} took over 50 ms while scrolling.",
         context=("This device reports " + ", ".join(said) + ".")
@@ -155,9 +163,9 @@ def video_storage(facts: Facts) -> Finding | None:
     return Finding(
         name="video_storage",
         claimed_ms=stalled,
-        headline="The video stopped to wait for its file while its storage was slow.",
-        figure=f"It stalled {counted(stalls, 'time', 'times')}, {took(stalled)} in all.",
-        context="The storage's reads waited at the same time."
+        headline="The video paused because the drive or share its file is on was slow.",
+        figure=f"The video stalled {counted(stalls, 'time', 'times')}, {took(stalled)} in all.",
+        context="Reads from the drive or share were waiting at the same time."
         + (f" The video needs {needs / 1_000_000:.1f} Mbps." if needs else ""),
         link={"section": "playback"},
         at_the_same_time=True,
@@ -180,7 +188,10 @@ def video_decoding(facts: Facts) -> Finding | None:
         name="video_decoding",
         claimed_ms=dropped * FRAME_MS,
         headline="This device couldn't decode the video fast enough.",
-        figure=f"It dropped {dropped:,} of {total:,} frames while its data came in time.",
+        figure=(
+            f"This device dropped {dropped:,} of {total:,} frames, even though the video's data came "
+            "in time."
+        ),
         context="A smaller version plays more smoothly on this device.",
         link={"section": "playback"},
     )

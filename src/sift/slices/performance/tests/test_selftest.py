@@ -174,7 +174,7 @@ def test_a_run_that_reached_the_top_of_the_ladder_says_so_rather_than_claiming_a
     assert turned.at_ceiling is False
 
     words = " ".join(one.reason for one in recommend(ceiling, current={}))
-    assert "the widest the test goes" in words
+    assert "the most the test tries" in words
     assert "finished no more work" not in words
 
     words = " ".join(one.reason for one in recommend(turned, current={}))
@@ -219,13 +219,13 @@ def test_the_reason_says_the_ladder_stopped_because_sift_fell_behind_not_for_no_
         (
             24,
             2,
-            "so 4 is the 2 clips measured plus 2 for the tasks that aren't \u2014 a judgment "
+            "so 4 is the 2 clips measured plus 2 for the tasks that aren't, a judgment "
             "rather than something the test measured.",
         ),
         (
             5,
             2,
-            "so 4 is the 2 clips measured plus 2 for the tasks that aren't \u2014 a judgment "
+            "so 4 is the 2 clips measured plus 2 for the tasks that aren't, a judgment "
             "rather than something the test measured, and no more, because one of the 5 threads "
             "this device reports is kept for everything that isn't a task.",
         ),
@@ -564,7 +564,7 @@ def test_the_share_recommendation_says_when_nothing_wider_was_tried() -> None:
     found = selftest.recommend_share_reads([share], current={})
     assert found is not None and found.suggested == selftest_advice.AS_MEASURED
     assert "\\\\nas\\photos: 2 files at the same time" in found.reason
-    assert "nothing wider was tried" in found.reason
+    assert "no higher number was tried" in found.reason
 
 
 def test_a_share_that_keeps_delivering_more_is_read_to_its_widest_level() -> None:
@@ -971,7 +971,7 @@ def test_the_rule_on_two_kept_runs_and_one_kept_share() -> None:
     assert share.best is not None and share.best.at_once == 4
     assert share.too_slow is not None and share.too_slow.at_once == 8
     reason = selftest.recommend_share_reads([share], current={})
-    assert reason is not None and "waited 0.33 s for each seek" in reason.reason
+    assert reason is not None and "each jump inside a file took 0.33 s" in reason.reason
 
 
 def test_a_level_whose_seeks_pass_the_bound_is_never_the_answer_unless_it_is_the_first() -> None:
@@ -1505,7 +1505,7 @@ async def test_a_width_whose_seeks_pass_the_bound_is_not_counted_nor_any_wider()
     slow = curve.too_slow
     assert slow is not None and slow.at_once == 4
     reason = selftest.recommend_share_reads((curve,), current={})
-    assert reason is not None and "waited 0.30 s for each seek" in reason.reason
+    assert reason is not None and "each jump inside a file took 0.30 s" in reason.reason
 
 
 async def test_a_storage_reading_while_busy_is_thrown_away_and_taken_again() -> None:
@@ -1789,6 +1789,6 @@ async def test_the_chosen_readers_are_checked_on_photos_inside_archives(tmp_path
         storage="\\\\nas\\photos\\", label="NAS", remote=True, archived_share=0.61, archives_at=held
     )
     said = curve.archives_said()
-    assert "61%" in said[0] and said[1].endswith("so 8 serves them too.")
+    assert "61%" in said[0] and said[1].endswith("so 8 suits those photos too.")
     worse = replace(curve, archives_at=(8, 2.0, 4, 3.0))
-    assert "would do better with fewer" in worse.archives_said()[1]
+    assert "fewer would suit those photos better" in worse.archives_said()[1]

@@ -66,7 +66,7 @@ class Wheel:
 PIN = "1.28.0-cp313-cu13"
 
 #: Regenerate with `uv pip compile ... 'onnxruntime-gpu[cuda,cudnn]==<version>'` and keep only the
-#: GPU runtime and `nvidia-*` lines; the rest is already inside Sift, and a second numpy breaks it.
+#: GPU support and `nvidia-*` lines; the rest is already inside Sift, and a second numpy breaks it.
 WHEELS: tuple[Wheel, ...] = (
     Wheel(
         "onnxruntime-gpu",
@@ -376,7 +376,7 @@ print(json.dumps({"ok": True, "version": onnxruntime.__version__}))
 async def works(settings: Settings) -> str | None:
     """Prove the card runs a model, in a process of its own; None when it does, else a reason."""
     if not installed(settings):
-        return "The GPU runtime isn't installed."
+        return "GPU support isn't downloaded."
 
     argv = [sys.executable, "-I", "-c", _PROOF, str(directory(settings)), _PROOF_MODEL]
     return await prove(argv, pin=PIN)
@@ -390,11 +390,11 @@ async def prove(argv: list[str], *, pin: str) -> str | None:
             run_once(argv, time_limit=_PROOF_TIMEOUT), timeout=_PROOF_TIMEOUT
         )
     except (SubprocessError, TimeoutError) as exc:
-        why = str(exc) or "it did not answer in time"
+        why = str(exc) or "it didn't answer in time"
         return (
-            "Sift couldn't test the GPU. It couldn't run the check, or the check didn't answer "
-            f"within two minutes. That usually means the graphics driver is busy or has stopped "
-            f"responding, and restarting the computer is what clears it. ({why})"
+            "Sift couldn't test the GPU, because the check didn't start or didn't answer within "
+            "two minutes. That usually means the graphics driver is busy or has stopped "
+            f"responding, so restart the computer running Sift. ({why})"
         )
     if finished.returncode == 0:
         log.info("ml.accel.proved", pin=pin)
@@ -403,8 +403,8 @@ async def prove(argv: list[str], *, pin: str) -> str | None:
     said = _readable(finished.stderr or finished.stdout)
     log.warning("ml.accel.proof_failed", detail="\n".join(said[-8:])[:800])
     return (
-        "The GPU runtime is installed but the GPU wouldn't run a model. "
-        f"The reason it gave was: {_last_sentence(said)}"
+        "GPU support is downloaded, but the GPU couldn't run a model. The error was: "
+        f"{_last_sentence(said)}"
     )
 
 

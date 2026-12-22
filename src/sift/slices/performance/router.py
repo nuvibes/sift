@@ -420,8 +420,8 @@ async def install_accelerator(
     if not report.cuda:
         raise HTTPException(
             status.HTTP_409_CONFLICT,
-            "Sift can't see a GPU it can use on the computer running Sift, so there's nothing "
-            "to install this for. It needs an NVIDIA GPU with a working driver.",
+            "Sift can't see a GPU it can use on the computer running Sift, so GPU support would "
+            "change nothing. GPU support needs an NVIDIA GPU with a working driver.",
         )
     settings = part_of(request, SETTINGS)
     if accel.installed(settings):
@@ -429,9 +429,8 @@ async def install_accelerator(
     if accel.already_capable():
         raise HTTPException(
             status.HTTP_409_CONFLICT,
-            "The computer running Sift already has a runtime that can drive the GPU, so there's "
-            "nothing to download. Sift won't replace it, because you decide which version is "
-            "installed there.",
+            "The computer running Sift already has its own GPU support, so there's nothing to "
+            "download. Sift won't replace GPU support you installed yourself.",
         )
     # The room it needs, checked before a byte comes down. The wheels and what they unpack to
     # are both on the disk while the last one is unpacked; a download that fills the disk three
@@ -440,9 +439,9 @@ async def install_accelerator(
     if free < accel.PEAK_BYTES:
         raise HTTPException(
             status.HTTP_409_CONFLICT,
-            f"Installing this needs about {accel.PEAK_BYTES / 1_000_000_000:.1f} GB free on the "
-            f"drive Sift keeps its data on while it installs, and there's "
-            f"{free / 1_000_000_000:.1f} GB. Free some room and try again.",
+            f"Installing GPU support needs about {accel.PEAK_BYTES / 1_000_000_000:.1f} GB free "
+            f"on the drive Sift keeps its data on, and there's {free / 1_000_000_000:.1f} GB. "
+            "Free some room and try again.",
         )
     queue = part_of(request, QUEUE)
     job_id = await queue.enqueue(ACCEL_INSTALL, {}, requested_by=admin.id)
@@ -458,8 +457,8 @@ async def _install_dml(request: Request, admin: Viewer) -> AcceleratorView:
     if not dml.pinned():
         raise HTTPException(
             status.HTTP_409_CONFLICT,
-            "GPU support for this card isn't available in this version of Sift yet, so nothing "
-            "was downloaded. The features run on the CPU.",
+            "This version of Sift doesn't have GPU support for your GPU yet, so nothing was "
+            "downloaded. Faces, Smart Search and Watermarks run on the CPU.",
         )
     job_id = await part_of(request, QUEUE).enqueue(
         ACCEL_INSTALL, {"kind": "amd"}, requested_by=admin.id
@@ -610,8 +609,8 @@ async def restart_server(
     if not lifecycle.ask_to_restart():
         raise HTTPException(
             status.HTTP_409_CONFLICT,
-            "Nothing is watching this copy of Sift, so stopping it would leave it stopped. "
-            "Restart it the way it was started.",
+            "Sift can't restart itself here, because nothing would start it again. Close Sift "
+            "and open it the way you usually do.",
         )
     log.info("performance.restart_asked")
     # Written while this request is still being served, which the restart waits for.

@@ -134,7 +134,7 @@ class _DryRuns:
             one
             for count, one in (
                 (moved, f"move {_counted(moved, 'folder', 'folders')}"),
-                (new, f"take in {_counted(new, 'new file', 'new files')}"),
+                (new, f"import {_counted(new, 'new file', 'new files')}"),
                 (changed, f"read {_counted(changed, 'changed file', 'changed files')} again"),
                 (returned, f"find {_counted(returned, 'file', 'files')} back where they were"),
                 (archives, f"look inside {_counted(archives, 'archive', 'archives')}"),
@@ -197,7 +197,7 @@ class _DryRuns:
         planned = await service.plan()
         moved = len(planned.moved)
         by_names = (
-            ", and read the names of new files that have no Site yet, to file them"
+            ", and read the names of new files that have no Site yet, to add those files to a Site"
             if planned.by_names
             else ""
         )
@@ -223,8 +223,10 @@ class _DryRuns:
                 f"looked{by_names}"
             ),
             idle=(
-                "has no changed folders to read. It would still read the names of new files that "
-                "have no Site yet, to file them."
+                (
+                    "has no changed folders to read. The task would still read the names of new "
+                    "files that have no Site yet, to add those files to a Site."
+                )
                 if planned.by_names
                 else "has nothing to do. No folder has changed since it last looked."
             ),

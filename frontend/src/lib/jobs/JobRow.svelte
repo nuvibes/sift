@@ -183,7 +183,7 @@
 {/snippet}
 {#snippet tries()}
 	{#if job.attempts > 1}
-		<span class="attempts">try {job.attempts}/{job.max_attempts}</span>
+		<span class="attempts">try {job.attempts} of {job.max_attempts}</span>
 	{/if}
 {/snippet}
 <!-- The job as a card on a phone: its name, then its state, when and its tries on one line, and

@@ -236,7 +236,7 @@ def _task(index: Index, pane: Any, task: Any, settings: dict[str, Any]) -> list[
     )
     lines.append(f"- **Path**: {path}")
     if when is not None:
-        lines.append(f"- **When it runs**: {_value(when, when.default)}")
+        lines.append(f"- **When to run**: {_value(when, when.default)}")
         lines.append(f"- **Choices**: {', '.join(task.when_labels().values())}")
     beside = [settings[key] for key in task.setting_keys if key in settings]
     if beside:

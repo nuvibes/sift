@@ -20,7 +20,7 @@ The pane draws these groups, in this order:
 - **Your drives and shares**: one row for each drive and network share your library is on. Each row shows its top speed and how many library folders are on it. **Details** shows each step of the reading.
 - <a id="performance.smb-signing"></a>**Signing on network shares**: whether Windows asks every NAS or computer it opens files from to sign what it sends. **Turn signing off** is at the end of its row. Signing proves that nobody on the network changed your files on their way. It's only in the Sift app on the computer running Sift, for an admin, when a library folder is on a network share. See [Turn signing off for a while](/settings/performance#turn-signing-off-for-a-while).
 - **The PC running Sift**: its CPU, memory and GPU. Its threads, driver, video encoders and what face recognition, Smart Search and converting video run on are under **More about this**. **Copy these details** copies them.
-- <a id="performance.graphics_card"></a>**GPU**: whether Sift can use an NVIDIA GPU. **Download the GPU runtime** downloads GPU support, and **Test the GPU** checks that a real model runs on it.
+- <a id="performance.graphics_card"></a>**GPU**: whether Sift can use an NVIDIA GPU. **Download GPU support** downloads GPU support, and **Test the GPU** checks that a real model runs on it.
 - <a id="performance.gpu-remove"></a>**GPU support**: last on the pane. **Delete GPU support** sends face recognition, Smart Search and watermark reading back to the CPU and frees the disk space.
 
 The rows below under **Every setting** are on the pane itself and on the Concurrency page behind **Edit**.
@@ -45,7 +45,7 @@ While signing is off, you get a reminder each time the window opens, and once a 
 
 ### Tasks at the same time
 
-Choose how many background tasks run at the same time, such as scans and thumbnails.
+Run more background tasks together to finish sooner, or fewer to keep the computer running Sift quick.
 
 Automatic chooses from your CPU, which is usually right. A change takes effect within seconds, with no restart.
 
@@ -60,7 +60,7 @@ Automatic chooses from your CPU, which is usually right. A change takes effect w
 
 Limit how many hover previews and scrubber strips are generated at the same time.
 
-They use the most CPU. Automatic is half the tasks above, so previews never take every task.
+Previews use the most CPU. Automatic is half the tasks above, so previews never take every task.
 
 - **Path**: [Settings > Performance > Previews at the same time](/settings/performance#performance.generation_limit)
 - **Default**: Automatic
@@ -73,7 +73,7 @@ They use the most CPU. Automatic is half the tasks above, so previews never take
 
 Limit scans when they keep a slow disk or a network share too busy to browse.
 
-Automatic lets scans share the tasks above, and use all of them when nothing else is running. A number is a limit, and Sift never runs more scans at the same time than that.
+Automatic lets scans share the tasks above, and use all of them when nothing else is running. A number is a limit, and Sift never runs more scans at the same time than that number.
 
 - **Path**: [Settings > Performance > Folder scans at the same time](/settings/performance#performance.scan_limit)
 - **Default**: Automatic
@@ -86,7 +86,7 @@ Automatic lets scans share the tasks above, and use all of them when nothing els
 
 Limit how many files Sift opens at the same time from each network share.
 
-A share slows down when too many files are read together. Automatic reads each share at the number the benchmark measured for it, and two from a share not measured yet. A number here is used for every share instead. A local drive is never limited by this.
+A share slows down when too many files are read together. Automatic reads each share at the number the benchmark measured for it, and two from a share not measured yet. A number here is used for every share instead. A local drive is never limited.
 
 - **Path**: [Settings > Performance > Files read per share](/settings/performance#performance.share_reads_at_once)
 - **Default**: Automatic
@@ -111,7 +111,7 @@ Sift is then in eco mode, so the computer running Sift stays quick. Sift checks 
 
 Give background tasks only a share of the computer running Sift while other programs keep it busy.
 
-Sift is then in eco mode. Sift checks every few seconds how busy the CPU and GPU are with other programs, not counting its own work. Once they have been quiet for a minute, it goes back to its usual number of tasks. This works only on Windows.
+Sift is then in eco mode. Sift checks every few seconds how busy the CPU and GPU are with other programs, not counting its own work. Once other programs have been quiet for a minute, Sift goes back to its usual number of tasks. Reading what other programs use works only on Windows.
 
 - **Path**: [Settings > Performance > Use less system resources while other programs are busy](/settings/performance#performance.step_back_while_busy)
 - **Default**: Off
@@ -123,7 +123,7 @@ Sift is then in eco mode. Sift checks every few seconds how busy the CPU and GPU
 
 Choose how much of the computer running Sift background tasks use in eco mode.
 
-Sift is in eco mode while you're working or using Sift, a video is playing or other programs are busy. The two settings above choose which. Every kind of task shares this amount. A task's own share, such as the one for recognizing faces, is a share of it.
+Sift is in eco mode while you're working or using Sift, a video is playing or other programs are busy. The two settings above choose which. Every kind of task shares this amount. A task's own share, such as the one for recognizing faces, is a share of this amount.
 
 - **Path**: [Settings > Performance > System resource usage in eco mode](/settings/performance#performance.step_back_share)
 - **Default**: 25 %
@@ -134,9 +134,9 @@ Sift is in eco mode while you're working or using Sift, a video is playing or ot
 
 ### Suggest downloading the models
 
-Suggest downloading the face, Smart Search and watermark models from Browse on a new install.
+Show a suggestion on Browse to download the models that faces, Smart Search and watermarks need.
 
-Not now turns this off. The button stays here under Models.
+Pressing Not now on the suggestion stops Sift from showing it. You can still download the models here, under Models.
 
 - **Path**: [Settings > Performance > Suggest downloading the models](/settings/performance#performance.suggest_models)
 - **Default**: On
@@ -161,9 +161,9 @@ When recognition runs is set under Tasks.
 
 ### Share of the PC running Sift to use
 
-Using all of it slows other apps.
+Choose the share recognition may use, because using all of the computer running Sift slows other programs.
 
-In eco mode, this is a share of what Sift uses then. You set that in [Settings > Performance > System resource usage in eco mode](/settings/performance#performance.step_back_share).
+In eco mode, recognition gets this share of the smaller amount Sift uses then. You set that amount in [Settings > Performance > System resource usage in eco mode](/settings/performance#performance.step_back_share).
 
 - **Path**: [Settings > Performance > Share of the PC running Sift to use](/settings/performance#faces.core_share)
 - **Default**: 50 %
@@ -176,7 +176,7 @@ In eco mode, this is a share of what Sift uses then. You set that in [Settings >
 
 Choose how many files recognition checks at the same time when it uses a Fixed number.
 
-This number holds whatever else the computer running Sift is doing. Choose a number only if you have measured it and want a different one from Sift's.
+This number holds whatever else the computer running Sift is doing. Choose a number only if you measured recognition yourself and want a different number from Sift's.
 
 - **Path**: [Settings > Performance > Files searched at the same time](/settings/performance#faces.thread_count)
 - **Default**: Automatic

@@ -52,7 +52,7 @@ log = get_logger(__name__)
 RETRY_SECONDS: Final = (120.0, 900.0, 3600.0)
 
 #: A run of one storage that measured it and had nothing to change, as on a local disk.
-STORAGE_KEPT: Final = "Sift measured the storage your new folder is on and kept what it found."
+STORAGE_KEPT: Final = "Sift measured the storage your new folder is on and changed no settings."
 
 #: A run of one storage that could not measure it; after it, why and what comes next.
 NOT_MEASURED: Final = "Sift couldn't measure the storage your new folder is on:"
@@ -62,10 +62,10 @@ READ_NOW: Final = "Your folder's files are read now with the usual settings."
 
 #: Why a storage has no number yet, after "Not measured" on Settings > Performance, and in the
 #: sentence a run of it alone ends with.
-WAITING: Final = "Sift measures it by itself once nothing else is reading it"
-READ_BY_OTHERS: Final = "something else was reading it while Sift measured"
-TRIES_AGAIN: Final = "Sift tries again by itself once nothing else is reading it"
-RUN_IT: Final = "Run the benchmark to measure it"
+WAITING: Final = "Sift measures this storage by itself once nothing else is reading from it"
+READ_BY_OTHERS: Final = "something else was reading from this storage while Sift measured"
+TRIES_AGAIN: Final = "Sift tries again by itself once nothing else is reading from this storage"
+RUN_IT: Final = "Run the benchmark to measure this storage"
 #: After a reason that stands until a folder is added there (`StorageCurve.lasting`).
 NOT_AGAIN: Final = (
     "Your files there are read with the usual settings, and Sift tries again when you add a folder "
@@ -191,7 +191,7 @@ class OneStorage:
             detail=STORAGE_RECEIPT_DETAIL,
         )
         await notify({share.key})
-        said = set_sentence(1)
+        said = set_sentence([share])
         moved = Changed(
             key=share.key, label=share.label, before=share.current, after=share.suggested
         )

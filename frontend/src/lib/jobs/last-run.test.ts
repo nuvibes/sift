@@ -46,7 +46,7 @@ it('says how the run ended in the words of the page, by its outcome', () => {
 	expect(sayRun({ ended_at: NOW - 7200 }, words, NOW)).toBe('The backup ran 2 hours ago.');
 	expect(sayRun({ ended_at: NOW - 7200, outcome: 'failed' }, words, NOW)).toContain('problem');
 	expect(sayRun({ ended_at: NOW - 7200, outcome: 'canceled' }, words, NOW)).toContain(
-		'was stopped'
+		'was canceled'
 	);
 	expect(sayRun({ ended_at: NOW + 3, outcome: 'done' }, words, NOW)).toBe(
 		'The backup ran just now.'
@@ -79,7 +79,7 @@ it('draws a run handed in by a page whose run is not a task', () => {
 	const host = draw({
 		run: { ended_at: Math.floor(Date.now() / 1000) - 60, said: 'Imported 2 of 3 files.' }
 	});
-	expect(host.textContent?.trim()).toMatch(/^It ran .+\.\s+Imported 2 of 3 files\.$/);
+	expect(host.textContent?.trim()).toMatch(/^This task ran .+\.\s+Imported 2 of 3 files\.$/);
 });
 
 it("keeps the space before the run's own sentence outside the hover box, where it is drawn", () => {

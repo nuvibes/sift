@@ -172,7 +172,7 @@ KINDS: tuple[FailureKind, ...] = (
     ),
     _kind(
         "unreadable",
-        r"could not be decoded|image data not found|invalid data found when processing input"
+        r"could(?: not|n't) be decoded|image data not found|invalid data found when processing input"
         r"|invalid nal unit|moov atom not found|error while decoding|invalid sbit",
         "A file couldn't be read. It may be damaged or only partly downloaded.",
     ),
@@ -249,15 +249,17 @@ VERDICT_WORDS: dict[str, str] = {
     "pixels_exceeded": "The picture is too large to open safely.",
     # Not on the refusal list: a stalled share is never a refusal of the file, so the scan does not
     # remember one (see `ingress.TRANSIENT_REASONS`). Said here because a pass can still record it.
-    "timed_out": "Its drive didn't answer in time.",
+    "timed_out": "The file's drive didn't answer in time.",
     "no_frame": (
-        "It has no frame that can be decoded. It may be damaged or only partly downloaded."
+        "Sift couldn't decode any frame of the file. The file may be damaged or only partly "
+        "downloaded."
     ),
     "no_frame_decoded": (
-        "No moment of it could be decoded. It may be damaged or only partly downloaded."
+        "Sift couldn't decode any moment of the file. The file may be damaged or only partly "
+        "downloaded."
     ),
     "no_copy": "No copy of this file could be read.",
-    "no_picture": "It has no picture Sift can read.",
+    "no_picture": "The file has no picture Sift can read.",
 }
 
 

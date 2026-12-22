@@ -30,12 +30,12 @@ const PEOPLE_KNOWN = {
 /* What the table's Confirmed faces column counts, folded under the table: the three facts that
    change what anybody does, said once where the numbers are rather than as a group of its own. */
 const CONFIRMED_FACES =
-	"A confirmed face is one you confirmed as that person. Sift compares every new face with them, and the colored bar on the person's page is based on them. Faces Recognized by Sift aren't counted here. Once someone has 20 confirmed faces, Sift also learns from the ones it recognizes most surely. Those are marked on that person's Recognized by Sift tab. A face too small or blurred to learn from still gets the name, but Sift doesn't learn from it.";
+	"A confirmed face is a face you confirmed as a person's. Sift compares every new face with the confirmed faces, and bases the colored bar on the person's page on them too. Faces Recognized by Sift aren't counted here. Once someone has 20 confirmed faces, Sift also learns from the faces it recognizes most surely. Those faces are marked on the person's Recognized by Sift tab. A face too small or blurred to learn from still gets the name, but Sift doesn't learn from it.";
 
 /* The official word for what Sift learns from a face. */
 const FACIAL_FINGERPRINTS = {
 	name: 'Facial fingerprints',
-	help: 'Move what Sift learned about the faces of people it can recognize to another Sift library, without your files.'
+	help: 'Let another Sift library recognize the same people by copying what Sift learned about their faces, without your files.'
 };
 
 /* The group is named for what it makes; its one row is the folder import, the address kept. */
@@ -47,14 +47,14 @@ const CREATING_FINGERPRINTS = {
 /* Held entries no face in the library matches yet: who, how many faces, and from which file. */
 const WAITING_FOR_A_FACE = {
 	name: 'Waiting for a matching face',
-	help: 'Create or remove people from a facial fingerprints file or folder who match no face in your library yet.'
+	help: 'Create or remove people you imported from a file or folder who match no face in your library yet.'
 };
 
 /** The words the pane writes itself, in one place: the status line, the two pages one level in,
  * and the rows on them that are not registered settings. */
-/** What removing a file takes out: "42 faces given to People, 3 people waiting". */
+/** What removing a file takes out: "42 faces added to People, 3 people waiting for a matching face". */
 function fileHolds(faces: number, waiting: number): string {
-	return `${faces.toLocaleString()} ${faces === 1 ? 'face' : 'faces'} given to People, ${waiting.toLocaleString()} ${waiting === 1 ? 'person' : 'people'} waiting`;
+	return `${faces.toLocaleString()} ${faces === 1 ? 'face' : 'faces'} added to People, ${waiting.toLocaleString()} ${waiting === 1 ? 'person' : 'people'} waiting for a matching face`;
 }
 
 export const COPY = {
@@ -65,9 +65,9 @@ export const COPY = {
 		notRunning: (problem: string) => `Not running. ${problem}`,
 		ready: (device: string) => `Ready. Running on the ${device}.`,
 		never: (count: number, unread = 0) =>
-			`${count.toLocaleString()} ${count === 1 ? 'file' : 'files'} not scanned for faces yet${unread > 0 ? `, and ${counted(unread)} more waiting to be scanned` : ''}.`,
+			`${count.toLocaleString()} ${count === 1 ? 'file' : 'files'} not scanned for faces yet${unread > 0 ? `, and ${counted(unread)} more waiting for the Scan task` : ''}.`,
 		/* Files not read yet, in Importing's words for its Scan stage. */
-		unread: (count: number) => `${filesSaid(count)} waiting to be scanned.`,
+		unread: (count: number) => `${filesSaid(count)} waiting for the Scan task.`,
 		older: (count: number) =>
 			`${count.toLocaleString()} ${count === 1 ? 'file was' : 'files were'} scanned with older settings.`,
 		last: (when: string) => `Last scan ended ${when}.`,
@@ -80,7 +80,7 @@ export const COPY = {
 	},
 	models: {
 		label: 'Models',
-		help: 'Download the models once from their publisher, or copy the files to the computer running Sift yourself.',
+		help: 'Download the models Sift recognizes faces with, or copy their files to the computer running Sift yourself.',
 		download: 'Download the models',
 		downloading: 'Downloading\u2026',
 		bar: 'Downloading the models',
@@ -91,8 +91,8 @@ export const COPY = {
 		/* Said when a search or a link lands on a row drawn only once the models are here: the
 		   press that brings them is rung in its place. */
 		notReady: (row: string) =>
-			`\u201c${row}\u201d is shown once the models are on the computer running Sift. \u201cDownload the models\u201d puts them there.`,
-		size: 'The download is a few hundred megabytes. You can leave this screen and follow or cancel it in Activity. A canceled download keeps what it already has, so starting again downloads only the rest.',
+			`\u201c${row}\u201d is shown once the models are on the computer running Sift. To get the models, press \u201cDownload the models\u201d.`,
+		size: 'The download is a few hundred megabytes. You can leave this screen and follow or cancel the download in Activity. A canceled download keeps what it already has, so starting again downloads only the rest.',
 		couldNotStart:
 			"Couldn't start the download. Check that the computer running Sift is connected to the internet, or copy the model files to it yourself."
 	},
@@ -126,8 +126,8 @@ export const COPY = {
 			const more = `${waiting.toLocaleString()} ${waiting === 1 ? 'person' : 'people'}`;
 			if (people === 0) {
 				return waiting === 0
-					? "Sift can recognize nobody yet and nobody is waiting for a matching face, so there's nothing to export."
-					: `Sift can recognize nobody yet. The file will carry the ${more} waiting for a matching face.`;
+					? "Sift can't recognize anyone yet, and nobody is waiting for a matching face, so there's nothing to export."
+					: `Sift can't recognize anyone yet. The file will hold the ${more} waiting for a matching face.`;
 			}
 			const known = `Sift can recognize ${people.toLocaleString()} ${people === 1 ? 'person' : 'people'}`;
 			if (waiting === 0) return `${known}.`;
@@ -164,7 +164,7 @@ export const COPY = {
 		pickSubject: (way: 'except' | 'only', everyone: number) =>
 			way === 'except'
 				? `All ${everyone.toLocaleString()} ${everyone === 1 ? 'person is' : 'people are'} in the file. Untick anyone you want to leave out.`
-				: 'Nobody is in the file yet. Tick everyone you want in it.',
+				: 'Nobody is in the file yet. Tick everyone you want to include.',
 		/** The sheet's own press, saying how many the file will carry. */
 		pickConfirm: (going: number) =>
 			going === 1 ? 'Export 1 person' : `Export ${going.toLocaleString()} people`,
@@ -175,7 +175,8 @@ export const COPY = {
 			"Facial fingerprints are numbers made by one face model, and a Sift set to a different model can't compare them. Without the pictures, no picture of a real face leaves the computer running Sift.",
 		/** The saved file's name: the library's, what it holds, and the day it was made. */
 		fileName: (library: string, day: string) => `${library} facial fingerprints ${day}.zip`,
-		notOne: "That file isn't a file of facial fingerprints.",
+		notOne:
+			"That file doesn't hold facial fingerprints. Choose a file another Sift library exported.",
 		couldNotAdd: "Couldn't add the people from that file.",
 		couldNotSave: "Couldn't save the file.",
 		nobodyLeft: "Everyone was left out, so there's nothing to export.",
@@ -185,11 +186,11 @@ export const COPY = {
 	},
 	folder: {
 		/* One row: choosing the folder is the press. */
-		import: 'Import a structured folder to create facial fingerprints',
+		import: 'Create facial fingerprints from a folder',
 		importHelp:
-			'Choose a folder holding a subfolder of photos named after each person, without adding the photos to your library.',
+			'Choose a folder with a subfolder of photos named after each person, and Sift learns to recognize them.',
 		importMore:
-			'Sift keeps the face it learns from each photo. Importing the same folder twice adds nothing the second time.',
+			"Sift keeps the face it learns from each photo and doesn't add the photo to your library. Importing the same folder twice adds nothing the second time.",
 		importAction: 'Import folder',
 		busy: 'Importing\u2026'
 	},
@@ -211,9 +212,9 @@ export const COPY = {
 		remove: 'Remove',
 		removeTitle: (name: string) => `Remove ${name}?`,
 		removeConsequence:
-			'Sift forgets their facial fingerprints and stops looking for this person. Nothing in your library changes.',
+			"Sift deletes this person's facial fingerprints and stops looking for this person. Nothing in your library changes.",
 		couldNotCreate: "Couldn't create that person.",
-		couldNotRemove: "Couldn't remove them."
+		couldNotRemove: "Couldn't remove that person."
 	},
 	/** The files taken in, each with its Remove. */
 	installed: {
@@ -228,16 +229,16 @@ export const COPY = {
 		removeConsequence: (faces: number, waiting: number) => {
 			const went = [
 				faces > 0
-					? `the ${faces.toLocaleString()} ${faces === 1 ? 'face' : 'faces'} this file gave People`
+					? `the ${faces.toLocaleString()} ${faces === 1 ? 'face' : 'faces'} this file added to People`
 					: '',
 				waiting > 0
-					? `the ${waiting.toLocaleString()} ${waiting === 1 ? 'person' : 'people'} from it still waiting for a matching face`
+					? `the ${waiting.toLocaleString()} ${waiting === 1 ? 'person' : 'people'} from this file still waiting for a matching face`
 					: ''
 			].filter(Boolean);
 			const what = went.length
-				? `This also removes ${went.join(' and ')}.`
-				: 'Nothing else goes with it.';
-			return `${what} People created from it stay, and you can undo this in History.`;
+				? `Removing the file also removes ${went.join(' and ')}.`
+				: 'Nothing else is removed with the file.';
+			return `${what} People created from the file stay, and you can undo the removal in App History.`;
 		},
 		removed: (name: string) => `Removed ${name}.`,
 		couldNotRemove: "Couldn't remove that file."
@@ -247,9 +248,9 @@ export const COPY = {
 		label: 'Facial fingerprints files you subscribe to',
 		subscribe: 'Subscribe to a facial fingerprints file',
 		subscribeHelp:
-			'Give the https address of a file another Sift library publishes, and Sift recognizes its people here without adding anything to your library.',
+			'Enter the https address of a file another Sift library publishes, so Sift recognizes its people here.',
 		subscribeMore:
-			'Once a day, Sift checks the address for a newer file and sends nothing about your library.',
+			'Subscribing adds no files to your library. Once a day, Sift checks the address for a newer file and sends nothing about your library.',
 		name: 'Name',
 		address: 'Address',
 		action: 'Subscribe',
@@ -266,12 +267,12 @@ export const COPY = {
 			outcome === null
 				? 'Not checked yet'
 				: outcome === 'updated'
-					? `Took in a newer file with ${counted(fresh)} ${fresh === 1 ? 'new person' : 'new people'} \u2014 checked ${when}`
-					: `Up to date \u2014 checked ${when}`,
+					? `Imported a newer file with ${counted(fresh)} ${fresh === 1 ? 'new person' : 'new people'}, checked ${when}`
+					: `Up to date, checked ${when}`,
 		/** After the reason a check failed: what it had stays. */
 		kept: (people: number) =>
 			people > 0
-				? `Sift kept the ${counted(people)} ${people === 1 ? 'person' : 'people'} it brought.`
+				? `Sift kept the ${counted(people)} ${people === 1 ? 'person' : 'people'} from this subscription's last file.`
 				: '',
 		paused: 'Paused',
 		pause: 'Pause',
@@ -283,11 +284,11 @@ export const COPY = {
 		/** Kept, or taken out with what the file brought, as the switch under it says. */
 		removeConsequence: (also: boolean) =>
 			also
-				? 'Sift stops checking its address, forgets it and removes what it brought.'
-				: 'Sift stops checking its address and forgets it, and the people it brought stay.',
+				? "Sift stops checking the subscription's address and removes the faces and people the subscription added."
+				: "Sift stops checking the subscription's address, and the people the subscription added stay.",
 		/** The switch that takes out what it brought too, with the counts the file's own Remove says. */
 		alsoRemove: (faces: number, waiting: number) =>
-			`Also remove what it brought \u2014 ${fileHolds(faces, waiting)}`,
+			`Also remove what this subscription added: ${fileHolds(faces, waiting)}`,
 		removeBoth: 'Remove both',
 		removed: (name: string) => `Removed the subscription to ${name}.`,
 		couldNot: "Couldn't change that subscription.",
@@ -310,12 +311,12 @@ export const COPY = {
 	},
 	starters: {
 		label: (people: number) =>
-			`Use stash-box pictures as starters for ${people.toLocaleString()} ${people === 1 ? 'person' : 'people'}`,
-		help: 'Keep up to five stash-box pictures of one clear face for People linked to a stash-box with no confirmed faces.',
+			`Add starter pictures for ${people.toLocaleString()} ${people === 1 ? 'person' : 'people'}`,
+		help: 'Help Sift recognize People with no confirmed faces yet, using up to five stash-box pictures of each person.',
 		/* Folded under More about this: how the starters behave once they are there. */
-		more: "Sift checks each picture the way it checks an imported folder. A face that looks like the person waits under Needs your input, because Sift never names a face from a starter without you. Sift stops using the starters once you confirm one of the person's faces, or answer No about one.",
+		more: "Sift uses stash-box pictures that show one clear face, only for People linked to a stash-box. Each picture is checked the way a picture in an imported folder is. A face that looks like the person waits under Needs your input, because Sift never names a face from a starter picture without you. Sift stops using the starter pictures once you confirm one of the person's faces, or answer No about one.",
 		none: 'Everyone linked to a stash-box already has confirmed faces or starter pictures.',
-		action: 'Run',
+		action: 'Add',
 		started: (people: number) =>
 			`Adding starter pictures for ${people.toLocaleString()} ${people === 1 ? 'person' : 'people'}. Activity shows the task.`,
 		failed: "Couldn't add the starter pictures"
@@ -325,7 +326,7 @@ export const COPY = {
 	rescan: {
 		label: 'Identify all files again',
 		help: 'Look for faces in every file again when the results look wrong, not just out of date.',
-		more: 'Every file is identified again, whatever settings it was identified with, and it takes as long as the first time.',
+		more: 'Every file is identified again, whatever settings it was identified with before. The scan takes as long as the first one did.',
 		action: 'Identify'
 	}
 } as const;
@@ -424,7 +425,7 @@ export const SEARCHABLE: Searchable[] = [
 		keywords: 'held waiting facial fingerprints people file folder no match create remove'
 	},
 	{
-		name: 'Use stash-box pictures as starters',
+		name: 'Add starter pictures from stash-boxes',
 		key: 'faces.starters',
 		section: 'faces',
 		help: COPY.starters.help,

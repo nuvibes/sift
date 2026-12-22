@@ -412,7 +412,7 @@ async def test_a_run_task_press_is_refused_with_the_features_own_sentence() -> N
     assert await readiness.marks_cannot_run(cast(Any, _Marks(False, "No models."))) == "No models."
     assert (
         await readiness.marks_cannot_run(cast(Any, _Marks(False, None)))
-        == "Reading watermarks is switched off."
+        == "Reading watermarks is turned off. Turn it on in Settings > Watermarks."
     )
 
 

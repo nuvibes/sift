@@ -4265,7 +4265,7 @@ export interface paths {
         };
         /**
          * Starters Offer
-         * @description How many People "Use stash-box pictures as starters" would act on, and who. The count comes
+         * @description How many People "Add starter pictures from stash-boxes" would act on, and who. The count comes
          *     FIRST.
          *
          *     Linked to a stash-box and holding no reference of any kind. Read from this library's own
@@ -23963,7 +23963,7 @@ export interface components {
         };
         /**
          * StartersOffer
-         * @description How many People "Use stash-box pictures as starters" would act on, shown first.
+         * @description How many People "Add starter pictures from stash-boxes" would act on, shown first.
          */
         StartersOffer: {
             /**

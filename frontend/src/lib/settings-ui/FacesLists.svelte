@@ -74,15 +74,15 @@
 	let imported = $state<PackImported | null>(null);
 
 	/* Said after an import that held new faces: the pass over them is queued immediately. */
-	const RECOGNIZING_STARTED = ' Sift has started recognizing who they are in your library.';
+	const RECOGNIZING_STARTED = ' Sift has started looking for these people in your library.';
 
 	/* How many faces a file brought and how many people it holds, then that recognizing has
 	   started when recognition is on (off, the line under it says what waits). */
 	function packSaid(done: PackImported): string {
-		if (done.added === 0) return 'Nothing new in this file. Its faces were already here.';
+		if (done.added === 0) return 'Sift already has every face in this file, so nothing was added.';
 		const faces = `${counted(done.added)} ${done.added === 1 ? 'face' : 'faces'}`;
 		const who = `${counted(done.people)} ${done.people === 1 ? 'person' : 'people'}`;
-		return `Took in ${faces} of ${who}.${done.recognizing ? RECOGNIZING_STARTED : ''}`;
+		return `Imported ${faces} of ${who}.${done.recognizing ? RECOGNIZING_STARTED : ''}`;
 	}
 	let packError = $state<string | null>(null);
 

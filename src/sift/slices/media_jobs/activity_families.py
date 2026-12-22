@@ -63,7 +63,7 @@ AFTER_THE_BENCHMARK = "Waits until the benchmark's done."
 _HOLD: dict[str, object] = {"time_unknown": AFTER_THE_BENCHMARK, "for_task": None, "pace": None}
 #: What the Scan row and every pass after it say in place of a time before the first count of
 #: what each has left lands, and while a folder is uncounted.
-CALCULATING_THE_COUNT = "Calculating: counting the library"
+CALCULATING_THE_COUNT = "Calculating: counting the files in your library"
 _CALCULATING: dict[str, object] = {
     "quick_seconds": None,
     "slow_seconds": None,
@@ -73,8 +73,8 @@ _CALCULATING: dict[str, object] = {
 PACED_BY_SHARE = "Reading is limited by the network share that holds {folders}."
 #: Said instead while a storage holding library folders has stopped answering (`lanes.stuck`).
 NOT_ANSWERING = (
-    "The drive or network share that holds {folders} stopped answering. Work that reads it waits"
-    " until it answers again."
+    "The drive or network share that holds {folders} stopped answering. Work that reads files"
+    " there waits until the drive or share answers again."
 )
 #: How many of a share's folders its sentence names before the rest are counted.
 NAMED_FOLDERS = 2
@@ -84,9 +84,7 @@ WAITING_FOR_PASSES = "Waiting for {tasks}."
 WAITING_FOR_FOLDER = "Waiting for the library folder."
 WAITING_FOR_FOLDERS = "Waiting for {folders:,} library folders."
 #: Work nobody pressed that waits for space on the disk Sift works on (`kernel/jobs/room.py`).
-NO_ROOM = (
-    f"Blocked \u2014 less than {ROOM_FLOOR_BYTES // 1024**3} GB free on the disk Sift works on."
-)
+NO_ROOM = f"Blocked: less than {ROOM_FLOOR_BYTES // 1024**3} GB free on the disk Sift works on."
 
 
 async def _held_for_quiet_hours(board: Switchboard, queue: JobQueue | None) -> Mapping[str, int]:
@@ -535,7 +533,11 @@ def _for_task(files: int, *, more: bool) -> str | None:
     if files <= 0:
         return None
     said = f"{files:,} more" if more else f"{files:,}"
-    return f"{said} waits for its task." if files == 1 else f"{said} wait for their task."
+    return (
+        f"{said} waits until its own task runs."
+        if files == 1
+        else f"{said} wait until their own task runs."
+    )
 
 
 async def _estimate(

@@ -41,10 +41,10 @@ export function doingOf(job: Job, steps: string | null): string | null {
 /* What a cancel calls off: a folded row's steps as the server counted them. */
 export function consequenceFor(job: Job): string {
 	if (job.type === 'performance_benchmark')
-		return "The tasks it paused start again, and the last benchmark's result stays. You can run it again afterwards.";
+		return "The tasks the benchmark paused start again, and the last benchmark's result stays. You can run the benchmark again afterwards.";
 	const kids = stepsLeft(job.steps);
 	const work = kids === 1 ? '1 task' : `${kids.toLocaleString()} tasks`;
 	return kids > 0
-		? `This cancels it and the ${work} it started that haven't finished. Work already done is kept, and you can run it again afterwards.`
-		: 'Work already done is kept, and you can run it again afterwards.';
+		? `This also cancels the ${work} this task started and hasn't finished. Work already done is kept, and you can run the task again afterwards.`
+		: 'Work already done is kept, and you can run the task again afterwards.';
 }

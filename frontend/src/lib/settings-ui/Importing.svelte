@@ -122,7 +122,8 @@
 
 	/* One product's name, agreeing with the number in front of it. */
 	function naming(label: string, files: number): string {
-		const lower = label.toLocaleLowerCase();
+		// A name keeps its capitals in a sentence.
+		const lower = label === 'Smart Search' ? label : label.toLocaleLowerCase();
 		return files === 1 && lower.endsWith('s') ? lower.slice(0, -1) : lower;
 	}
 

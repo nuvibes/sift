@@ -423,8 +423,8 @@
 <ConfirmDialog
 	bind:open={removing}
 	title="Delete the Smart Search index?"
-	consequence={'Every description Sift has made is deleted, and nothing else in your library ' +
-		'changes. Describing the library again opens every file again.'}
+	consequence={'Every description Sift created is deleted, and nothing else in your library ' +
+		'changes. To use Smart Search again, Sift has to describe every file again.'}
 	confirmLabel="Delete index"
 	onconfirm={() => void removeIndex()}
 />

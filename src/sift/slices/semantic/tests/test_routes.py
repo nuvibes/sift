@@ -550,7 +550,7 @@ def test_a_library_on_the_new_models_has_nothing_to_switch(client: TestClient) -
     refused = client.post("/api/semantic/switch")
     assert refused.status_code == 409
     assert refused.json()["detail"] == (
-        "There's nothing to switch \u2014 this library reads the new models already."
+        "This library already uses the new models, so there's nothing to switch."
     )
     assert client.post("/api/semantic/switch/now").status_code == 409
     assert client.delete("/api/semantic/switch").status_code == 409
@@ -655,7 +655,10 @@ def test_the_switch_over_is_not_begun_while_the_feature_is_off(client: TestClien
     refused = client.post("/api/semantic/switch")
 
     assert refused.status_code == 409
-    assert refused.json()["detail"] == "Search by meaning is turned off."
+    assert (
+        refused.json()["detail"]
+        == "Smart Search is turned off. Turn it on in Settings > Smart Search."
+    )
 
 
 def test_models_already_on_the_device_are_not_fetched_again_for_the_switch_over(

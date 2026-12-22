@@ -61,7 +61,7 @@ function settings(on: { faces?: boolean; semantic?: boolean; watermarks?: boolea
 		{
 			name: 'Smart Search',
 			settings: [
-				entry('semantic.enabled', { label: 'Search by meaning', value: !!on.semantic }),
+				entry('semantic.enabled', { label: 'Smart Search', value: !!on.semantic }),
 				entry('semantic.device', { value: 'cpu', ...DEVICE })
 			]
 		},

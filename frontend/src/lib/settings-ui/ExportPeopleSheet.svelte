@@ -61,7 +61,7 @@
 			choices = [...people, ...entries];
 			open = true;
 		} catch {
-			onproblem("That list couldn't be loaded. Try again.");
+			onproblem("Couldn't load the list of people. Try again.");
 		}
 	}
 
@@ -109,7 +109,7 @@
 	title={COPY.pack.pickTitle}
 	subject={COPY.pack.pickSubject(way, sendable.length)}
 	{choices}
-	placeholder="Who"
+	placeholder="Type a name"
 	already={tickedAtFirst}
 	restart={way}
 	confirmLabel={(on: number, off: number) => COPY.pack.pickConfirm(going(on, off))}

@@ -96,7 +96,7 @@ it("draws the server's folder words for a key and the help under it", async () =
 		labels: { 'music.fingerprint': 'Fingerprint music as files are imported' },
 		helps: {
 			'music.fingerprint':
-				"Reads the file's sound once as it's imported, on the computer running Sift, when Generate runs for this folder."
+				"Read each file's sound once as it's imported, so Sift can name its song, when Generate runs for this folder."
 		}
 	});
 

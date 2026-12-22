@@ -112,7 +112,7 @@ SENT_FROM_MEMORY_BYTES = 256 * 1024 * 1024
 
 def _whole(path: Path) -> bytes:
     if path.stat().st_size > SENT_FROM_MEMORY_BYTES:
-        raise places.CannotRemovePlaces("too large to send without its place")
+        raise places.CannotRemovePlaces("too large to send without its location")
     return path.read_bytes()
 
 

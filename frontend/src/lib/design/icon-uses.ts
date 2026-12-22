@@ -208,7 +208,7 @@ const FIRST_ICON_USES = {
 			"On the rail while rearranging, and on a download being pushed up the queue. Also on an entry of an ordered list in a record's form, such as a song's artists."
 	},
 	auto_awesome: {
-		what: 'Search by meaning',
+		what: 'Smart Search',
 		where:
 			"The spark on the search box and the Smart Search settings section. It isn't a magnifying glass, because a plain search reads the words and this one reads what they mean."
 	},

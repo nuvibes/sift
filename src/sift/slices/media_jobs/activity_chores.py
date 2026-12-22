@@ -20,7 +20,7 @@ from sift.slices.media_jobs.activity_wire import Chore
 
 #: A chore with work outstanding, none of it running, and some of it parked until somebody gives
 #: the password (`WaitingForPassword`): the row's own rows say which key, and the unlock bar asks.
-WAITING_FOR_UNLOCK = "Blocked \u2014 enter your password to continue."
+WAITING_FOR_UNLOCK = "Blocked: enter your password to continue."
 
 
 def _run_type(chore: HousekeepingChore) -> str:

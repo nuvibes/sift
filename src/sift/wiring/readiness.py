@@ -7,7 +7,7 @@ from sift.kernel.jobs import Readiness
 from sift.slices import faces, semantic, watermarks
 from sift.slices.faces.service_base import FACES_SWITCHED_OFF
 
-SMART_SEARCH_OFF = "Smart Search is turned off. Turn it on under Smart Search."
+SMART_SEARCH_OFF = "Smart Search is turned off. Turn it on in Settings > Smart Search."
 
 
 async def meaning_cannot_run(meaning: semantic.SemanticService) -> str | None:
@@ -24,7 +24,7 @@ async def marks_cannot_run(marks: watermarks.WatermarkService) -> str | None:
     ready, problem = await marks.ready()
     if ready:
         return None
-    return problem or "Reading watermarks is switched off."
+    return problem or "Reading watermarks is turned off. Turn it on in Settings > Watermarks."
 
 
 async def recognition_can_run(service: faces.FaceService) -> Readiness:

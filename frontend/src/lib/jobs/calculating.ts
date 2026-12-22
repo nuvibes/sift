@@ -12,7 +12,7 @@ export const CALCULATING = 'Calculating';
 
 /** The server's words while it counts what each pass has left, the first time after a start
  * (`slices/media_jobs/activity_families.py` `CALCULATING_THE_COUNT`): no count is known yet. */
-export const COUNTING_THE_LIBRARY = 'Calculating: counting the library';
+export const COUNTING_THE_LIBRARY = 'Calculating: counting the files in your library';
 
 /** While nothing has finished yet (`slices/media_jobs/pooled.py` `FIRST_FILES`). */
 export const CALCULATING_FIRST_FILES = 'Calculating: waiting for the first files to finish';

@@ -262,8 +262,8 @@ class SemanticService:
             )
             if not embedder.installed():
                 problem = (
-                    "The models aren't downloaded yet. Sift doesn't include them, so they're downloaded "
-                    "once, from their publisher, when you ask for them."
+                    "The models aren't downloaded yet. Download them once, from their "
+                    "publisher, in Settings > Smart Search."
                 )
             elif embedder.broken is not None:
                 # The card died under a running session; the runner says what to do.

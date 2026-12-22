@@ -299,7 +299,7 @@ class _Sizing:
         except OutOfMemory as error:
             if self.alone:
                 raise Unfit(f"the GPU had no memory for {rows} together") from error
-            raise Unfit(f"{rows} together did not fit beside the other sizes held") from error
+            raise Unfit(f"{rows} together didn't fit beside the other sizes held") from error
         except (DeviceUnavailable, WeightError, RuntimeError) as error:
             raise Unfit(str(error)) from error
         if rows not in self.checked:
@@ -774,7 +774,10 @@ async def tune_all(
             left = ", ".join(dict.fromkeys(rest.one.name for rest in planned[at:]))
             log.info("performance.tuned.waits", steps=len(planned) - at)
             if until is None:
-                said = f"{left}: the device was busy; measured when it is quiet."
+                said = (
+                    f"{left}: not measured yet, because the computer was busy. Sift measures again "
+                    "when the computer is quiet."
+                )
             else:
                 why = DISTURBED if room > 0 else "its time ran out"
                 said = f"{left}: not measured, {why}."

@@ -75,7 +75,9 @@ it('lists each file with what removing it takes out', async () => {
 	const host = await draw();
 
 	expect(host.textContent).toContain('Studio Faces');
-	expect(host.textContent).toContain('42 faces given to People, 3 people waiting');
+	expect(host.textContent).toContain(
+		'42 faces added to People, 3 people waiting for a matching face'
+	);
 });
 
 it('draws nothing while no file was imported', async () => {
@@ -94,7 +96,7 @@ it('confirms what goes, removes the file, and offers its Undo on the toast', asy
 	pressNamed(host, 'Remove').click();
 	await settle();
 	expect(dialog().textContent).toContain(
-		'This also removes the 42 faces this file gave People and the 3 people from it still waiting for a matching face. People created from it stay, and you can undo this in History.'
+		'Removing the file also removes the 42 faces this file added to People and the 3 people from this file still waiting for a matching face. People created from the file stay, and you can undo the removal in App History.'
 	);
 	pressNamed(dialog(), 'Remove').click();
 	await settle();

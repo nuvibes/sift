@@ -103,7 +103,7 @@ def test_a_report_with_nothing_to_do_says_so_and_why_a_part_cannot_run() -> None
         "Nothing was changed."
     )
     assert Plan(files=0).report("Generate") == (
-        "Generate has nothing to do. Every file already has what it would make. "
+        "Generate has nothing to do. Every file already has what the task creates. "
         "Nothing was changed."
     )
 

@@ -36,7 +36,7 @@
 		chored: ChoreView[];
 		compact: boolean;
 		onshowfailed: () => void;
-		onpause: (which: Which, paused: boolean) => Promise<void>;
+		onpause: (which: Which, paused: boolean, title: string) => Promise<void>;
 		oncancelpass: (which: Which, title: string) => void;
 	}
 
@@ -104,7 +104,7 @@
 	<Tooltip label={paused ? COPY.resume : COPY.pause}>
 		<Button
 			tone="ghost"
-			onclick={() => void doPause(which, !paused)}
+			onclick={() => void doPause(which, !paused, title)}
 			aria-label="{paused ? COPY.resume : COPY.pause}: {title}"
 		>
 			<Icon name={paused ? 'play_arrow' : 'pause'} size={16} />
@@ -175,7 +175,7 @@
 				{#snippet partName()}<span class="pass-title">{line.part.label}</span>{/snippet}
 				{#snippet partBar()}<ProgressBar
 						value={line.part.progress}
-						label={`${line.part.label} \u2014 ${line.part.count}`}
+						label={`${line.part.label}: ${line.part.count}`}
 					/>{/snippet}
 				{#snippet partCount()}<span class="pass-count" data-live>{line.part.count}</span>{/snippet}
 			{:else}
@@ -200,7 +200,7 @@
 					ontoggle={line.kind === 'pass' && line.pass.parts.length > 0 && !phoneWidth.yes
 						? () => togglePass(line.pass.id)
 						: undefined}
-					toggleLabel="the kinds of {one.title}"
+					toggleLabel="the parts of {one.title}"
 					expansion={line.kind === 'pass' && line.pass.pace && !phoneWidth.yes
 						? paceLine
 						: undefined}
@@ -315,10 +315,7 @@
 			     while nothing runs. A pass of several kinds draws its bars on the rows under it. -->
 				{#snippet passBar()}
 					{#if line.kind === 'pass' && (line.pass.parts.length === 0 || line.pass.moving)}
-						<ProgressBar
-							value={line.pass.progress}
-							label={`${one.title} \u2014 ${line.pass.done}`}
-						/>
+						<ProgressBar value={line.pass.progress} label={`${one.title}: ${line.pass.done}`} />
 					{/if}
 				{/snippet}
 				{#snippet passCount()}

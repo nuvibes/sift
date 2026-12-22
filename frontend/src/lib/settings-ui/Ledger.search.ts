@@ -15,17 +15,17 @@ export const COPY = {
 	   itself, each with its Undo. */
 	show: {
 		label: 'Show',
-		help: 'Everything, or only the decisions, each with its Undo.',
+		help: 'Show everything, or only the decisions, each with its Undo.',
 		everything: 'Everything',
 		decisions: 'Decisions'
 	},
-	cannotLoad: "Couldn't load App History. Refresh the page to try again.",
+	cannotLoad: "Couldn't load App History. Reload the page to try again.",
 	cannotLoadMore: "Couldn't load more of App History. Try again.",
-	notUndone: "Couldn't undo that",
+	notUndone: "Couldn't undo that change",
 	emptyTitle: 'Nothing yet',
 	empty: 'What you and Sift do appears here.',
 	noMatchTitle: 'Nothing like that yet',
-	noMatch: 'Nothing in App History matches. Widen one of the two filters above.',
+	noMatch: 'Nothing in App History matches. Change or clear one of the filters above.',
 	list: 'Library history, newest first',
 	undoing: 'Undoing\u2026',
 	undo: 'Undo',
@@ -34,30 +34,30 @@ export const COPY = {
 	/* And the question it asks first: a press nobody can see the effect of before pressing would
 	   put back thousands of filings on one click. */
 	undoAllAsk: (standing: number) =>
-		standing === 1 ? 'Undo 1 decision?' : `Undo ${standing.toLocaleString()} decisions?`,
+		standing === 1 ? 'Undo this decision?' : `Undo ${standing.toLocaleString()} decisions?`,
 	undoAllSays:
-		'Each one goes back to how it was before it was decided. One already undone stays as it is.',
+		'Everything goes back to how it was before each decision. Decisions already undone stay undone.',
 	/* The words a decision card's own Undo all answers with, so one act reads one way. */
 	undoneAll: (undone: number, of: number) =>
 		undone === of ? 'All undone' : `${(of - undone).toLocaleString()} already undone`,
 	/* A `ran` line's report, opened under it. */
-	showReport: 'Report',
+	showReport: 'Show report',
 	hideReport: 'Hide report',
 	copyReport: 'Copy report',
 	copied: 'Copied',
 	cannotReport: "Couldn't load that report. Try again.",
 	/* A swap's line opens the receipt the swap left, under it. */
-	showReceipt: 'Receipt',
+	showReceipt: 'Show receipt',
 	hideReceipt: 'Hide receipt',
 	blocked: 'Your browser blocked copying. Select the report and copy it by hand.',
 	/* The two lists that folded into this one, as the narrowings they became. */
 	saved: {
 		name: 'Saved to a device',
-		help: 'See the copies someone saved to their device, as a record of what left, not a way to stop it.'
+		help: 'See which files someone saved to their device, so you know what left your library.'
 	},
 	decisions: {
 		name: 'Decisions',
-		help: 'See what was decided on Organize and what Sift filed by itself, and undo one while you still can.'
+		help: 'See what was decided on Organize and what Sift added by itself, and undo a decision while you still can.'
 	},
 	runs: {
 		name: 'How long tasks take',

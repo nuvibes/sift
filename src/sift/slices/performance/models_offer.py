@@ -2,7 +2,7 @@
 """One press that downloads every model, and the GPU support where a card Sift can drive is here.
 
 Suggested once, on a new install, to the admin: the face, Smart Search and watermark models,
-each said with what it is for, and the GPU runtime when the startup probe found a card that needs
+each said with what it is for, and GPU support when the startup probe found a card that needs
 it. Every file is checked as each feature's own download checks it (`WeightStore.fetch`, the
 pinned digests of `accel`). It is a job, so it survives a reload and a restart, and a press after
 a failure fetches only what is still missing: a resumed file costs only its rest.
@@ -218,14 +218,14 @@ async def _the_gpu(
         else await dml.works(settings, hardware.dml_device)
     )
     if problem is not None:
-        await context.set_note(f"{problem} The features run on the CPU.")
+        await context.set_note(f"{problem} Faces, Smart Search and Watermarks run on the CPU.")
         log.warning("performance.models.gpu_unusable", detail=problem)
 
 
 #: Said where an AMD GPU is here and this version cannot fetch its support yet.
 GPU_NOT_YET = (
-    "The models are in. GPU support for this card isn't available in this version of Sift, "
-    "so the features run on the CPU."
+    "The models are downloaded. This version of Sift doesn't have GPU support for your GPU, so "
+    "Faces, Smart Search and Watermarks run on the CPU."
 )
 
 

@@ -35,7 +35,7 @@ register_schedule(
         set_in="updates",
         records_runs=False,
         shown=False,
-        # Updates and Info draws this When as one switch: the schedule, or Only when you press it.
+        # Updates and Info draws this When as one switch: the schedule, or Only when you press Run now.
         whens=(WHEN_WORK, WHEN_PRESS),
         when_label="Check for new versions automatically",
         when_help=(

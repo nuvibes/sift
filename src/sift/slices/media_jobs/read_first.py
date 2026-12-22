@@ -11,7 +11,7 @@ from sift.kernel.content.library import LibraryStore
 from sift.kernel.jobs.families import Family
 from sift.slices.media_jobs.activity_wire import FamilyOfWork
 
-READ_FIRST_ON_SHARE = "Files are read first on the network share that holds {folders}."
+READ_FIRST_ON_SHARE = "Sift is still reading files on the network share that holds {folders}, and this work comes after."
 
 #: How long after a share's last read of a file its passes still say so: Activity's pace window.
 WINDOW_SECONDS = 60.0

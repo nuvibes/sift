@@ -185,5 +185,5 @@ Deletes searches older than the limit you set in Privacy.
 
 - **Path**: [Settings > Privacy and Security > Delete old search history](/settings/privacy#search.keep_records_days)
 - **Default**: During quiet hours
-- **Choices**: On a schedule, During quiet hours, Only when you press it
+- **Choices**: On a schedule, During quiet hours, Only when you press Run now
 - **Who sets it**: an admin, for everyone on this Sift

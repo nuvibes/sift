@@ -677,7 +677,7 @@ def without_places(data: bytes) -> bytes | None:
         at = one.end
     out += data[at:]
     if _plan_bytes(bytes(out)):
-        raise CannotRemovePlaces("a place is still there after it was taken out")
+        raise CannotRemovePlaces("a location is still in the file after Sift took it out")
     return bytes(out)
 
 
@@ -750,7 +750,7 @@ def remove_places(source: Path, scratch: Path) -> Path | None:
     try:
         _write(source, copy, splices)
         if _plan(copy)[1]:
-            raise CannotRemovePlaces("a place is still there after it was taken out")
+            raise CannotRemovePlaces("a location is still in the file after Sift took it out")
     except BaseException:
         discard(copy)
         raise
@@ -774,7 +774,7 @@ def remove_places_from_own(built: Path) -> bool:
     try:
         _write(built, copy, splices)
         if _plan(copy)[1]:
-            raise CannotRemovePlaces("a place is still there after it was taken out")
+            raise CannotRemovePlaces("a location is still in the file after Sift took it out")
         copy.replace(built)
     except BaseException:
         copy.unlink(missing_ok=True)  # nosemgrep: sift-no-file-removal-outside-delete-trash

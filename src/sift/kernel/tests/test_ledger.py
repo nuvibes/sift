@@ -1389,11 +1389,13 @@ async def test_a_run_is_scored_when_it_ends_and_its_report_says_how_right_it_was
     assert (ended["right"], ended["thirds"], ended["minutes"]) == (50, [100, 0, None], 2)
     assert await _said(temp_db) == []
     said = report_text(record)
-    assert "Its time left was right in 50% of minutes." in said
-    assert "It waited for other work for 1 minute." in said
+    assert "The time left Sift showed was right in 50% of the run's minutes." in said
+    assert "The run waited for other work for 1 minute." in said
     longer = report_text(dataclasses.replace(record, time_left={"right": 91, "stalled": 3}))
-    assert "It waited for other work for 3 minutes." in longer
+    assert "The run waited for other work for 3 minutes." in longer
     unscored = report_text(dataclasses.replace(record, time_left=None))
+    eco = report_text(dataclasses.replace(record, settings={ledger_store.STEPPED_BACK: 40}))
+    assert "seconds in eco mode 40" in eco and ledger_store.STEPPED_BACK not in eco
     assert "time left" not in unscored and "other work" not in unscored
 
 

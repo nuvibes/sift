@@ -165,7 +165,7 @@ describe('reading a run while it goes', () => {
 		await vi.advanceTimersByTimeAsync(2100);
 
 		expect(describing.running).toBe(false);
-		expect(describing.outcome).toMatch(/nothing described so far has been lost/i);
+		expect(describing.outcome).toMatch(/descriptions Sift already created are kept/);
 	});
 
 	it('says nothing stopped on opening a pane whose models are missing', async () => {
@@ -184,7 +184,7 @@ describe('reading a run while it goes', () => {
 		await attach();
 		await vi.advanceTimersByTimeAsync(2100);
 
-		expect(describing.outcome).toMatch(/nothing described so far has been lost/i);
+		expect(describing.outcome).toMatch(/descriptions Sift already created are kept/);
 	});
 
 	it('says how many were left when a run stops with work outstanding', async () => {
@@ -193,7 +193,7 @@ describe('reading a run while it goes', () => {
 		await attach();
 
 		expect(describing.outcome).toContain('17');
-		expect(describing.outcome).toMatch(/picks up where it left off/i);
+		expect(describing.outcome).toMatch(/press Run now on Identify/);
 	});
 
 	it('says everything is described when there is nothing left and something was done', async () => {
@@ -201,7 +201,7 @@ describe('reading a run while it goes', () => {
 
 		await attach();
 
-		expect(describing.outcome).toMatch(/everything sift can see has been described/i);
+		expect(describing.outcome).toMatch(/every file Sift can read has been described/i);
 	});
 
 	it('says nothing at all on an install where nothing has ever been described', async () => {
@@ -314,7 +314,7 @@ describe('following a model download', () => {
 		await vi.advanceTimersByTimeAsync(2100);
 
 		expect(modelFetch.running).toBe(false);
-		expect(modelFetch.outcome).toMatch(/sift can search by meaning now/i);
+		expect(modelFetch.outcome).toMatch(/you can use Smart Search now/i);
 		expect(availability.available).toBe(true);
 	});
 

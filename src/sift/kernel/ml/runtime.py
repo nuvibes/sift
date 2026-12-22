@@ -103,9 +103,9 @@ DEFAULT_DEVICE = AUTO
 #: The release whose update made Automatic the default, for its line on History.
 DEFAULT_DEVICE_SINCE = "0.2.5"
 #: Each device setting's help line, shared so the three features say it alike.
-DEVICE_HELP = "Choose whether the GPU or the CPU does the work."
+DEVICE_HELP = "Choose whether to use the GPU, which is faster, or the CPU."
 #: The second line under Automatic in the menu; the others say what they are.
-DEVICE_NOTES: dict[str, str] = {AUTO: "Any GPU Sift can reach, and the CPU otherwise"}
+DEVICE_NOTES: dict[str, str] = {AUTO: "A GPU if Sift can use one, otherwise the CPU"}
 
 #: Checked against each other at import, so no menu item fails only when picked.
 if set(_DEVICES) - set(_OFFERED):  # pragma: no cover - a declaration error, caught at import
@@ -123,10 +123,11 @@ _ANONYMOUS = "This feature"
 _WHERE_TO_TURN_IT_ON = "in Settings > Performance"
 
 DEVICE_DISCLOSURE = (
-    "Automatic uses the GPU once its runtime is here, never one built into the CPU. If the GPU "
-    "fails or runs out of memory, Sift carries on with the CPU and says so. Sift can download "
-    f"the GPU's runtime {_WHERE_TO_TURN_IT_ON}, about 1.3 GB for NVIDIA or 25 MB for AMD. It's "
-    "kept next to your libraries so an update doesn't remove it, and needs only a current driver."
+    "Automatic uses the GPU once GPU support is downloaded, but never a GPU built into the CPU. "
+    "If the GPU fails or runs out of memory, Sift continues on the CPU and tells you. You can "
+    f"download GPU support {_WHERE_TO_TURN_IT_ON}, about 1.3 GB for NVIDIA or 25 MB for AMD. GPU "
+    "support is kept next to your libraries, so an update doesn't remove it, and needs only a "
+    "current driver."
 )
 
 
@@ -183,9 +184,8 @@ def why_unusable(device: str, available: Sequence[str], *, feature: str = _ANONY
     if provider in available:
         return None
     return (
-        f"{feature} cannot use {description} yet: the runtime that drives it is not installed. "
-        f"Sift can fetch it for you {_WHERE_TO_TURN_IT_ON}, "
-        f"and this setting will take the card once it has."
+        f"{feature} can't use {description} until you download GPU support "
+        f"{_WHERE_TO_TURN_IT_ON}. Until then, choose Automatic or CPU."
     )
 
 
@@ -470,7 +470,7 @@ class Runner:
                 ) from error
             self._broken = (
                 f"{_DEVICES.get(self._device, ('', self._device))[1]} stopped answering "
-                f"({error}). Restart Sift to use it again; until then nothing runs on it."
+                f"({error}). Nothing runs on the GPU until you restart Sift."
             )
             log.error(
                 "ml.device.lost", device=self._device, feature=self._feature, detail=str(error)

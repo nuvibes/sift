@@ -105,7 +105,7 @@ _NAMED_TOOLS = frozenset({FFMPEG, FFPROBE, *LIBWEBP})
 
 #: The words every launcher refusal carries, by which one is known again once an error has been
 #: wrapped in another (`says_launcher`).
-_A_LAUNCHER = "It's a launcher that starts another program"
+_A_LAUNCHER = "The program is a launcher that starts another program"
 
 
 def says_launcher(error: BaseException) -> bool:
@@ -117,7 +117,7 @@ def _launcher(named: str) -> ToolIsALauncher:
     name = program([named])
     said = (
         f"Sift can't run the {name} you have installed. {_A_LAUNCHER}, and Sift doesn't let a "
-        "media tool start one."
+        "media tool start other programs."
     )
     if name in _NAMED_TOOLS:
         # A path given in a setting wins over the folder of Sift's own tools.

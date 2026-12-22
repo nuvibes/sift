@@ -6,7 +6,7 @@ import { counted } from '$lib/entity/entity-counts';
 
 export const COPY = {
 	name: 'Folder-specific import settings',
-	help: 'Give one library folder its own settings, or let it follow the default.',
+	help: "Give one library folder its own import settings, such as no previews for a folder you'll soon empty.",
 	heading: 'Folder-specific import settings',
 	intro:
 		"Any folder can have its own settings. For example, a scratch folder that never needs previews, or one library where faces are recognized and another where they aren't.",

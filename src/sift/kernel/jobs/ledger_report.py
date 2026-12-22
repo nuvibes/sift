@@ -7,6 +7,7 @@ from collections.abc import Mapping
 
 from sift.kernel.jobs.failure_words import KINDS, OTHERWISE
 from sift.kernel.jobs.families import FAMILY_LABELS, Family
+from sift.kernel.jobs.ledger_store import STEPPED_BACK
 from sift.kernel.jobs.run_records import RunRecord
 from sift.kernel.sizes import size_said
 from sift.kernel.when import stamp as machine_stamp
@@ -25,6 +26,10 @@ def _took(seconds: int | None) -> str:
 _FAILED = {one.words for one in KINDS} | {OTHERWISE}
 
 
+#: A stored key SQL reads by, and what the report prints for it.
+_SETTING_SAID = {STEPPED_BACK: "seconds in eco mode"}
+
+
 def _label(family: str) -> str:
     """A family retired from the enum still reports, under the name its row has."""
     try:
@@ -37,10 +42,12 @@ def _time_left_lines(scored: Mapping[str, object]) -> list[str]:
     """How often a run's time left held its real finish, and how long it waited for other work."""
     lines = []
     if scored.get("right") is not None:
-        lines.append(f"Its time left was right in {scored['right']}% of minutes.")
+        lines.append(
+            f"The time left Sift showed was right in {scored['right']}% of the run's minutes."
+        )
     if stalled := int(str(scored.get("stalled") or 0)):
         lines.append(
-            f"It waited for other work for {stalled:,} minute{'s' if stalled > 1 else ''}."
+            f"The run waited for other work for {stalled:,} minute{'s' if stalled > 1 else ''}."
         )
     return lines
 
@@ -54,7 +61,9 @@ def report_text(run: RunRecord) -> str:
         f"Machine: {run.machine or 'unknown'}",
     ]
     if run.settings:
-        said = ", ".join(f"{key} {value}" for key, value in sorted(run.settings.items()))
+        said = ", ".join(
+            f"{_SETTING_SAID.get(key, key)} {value}" for key, value in sorted(run.settings.items())
+        )
         lines.append(f"Settings: {said}")
     # A kind nobody named with no bytes is a job about no file (a walk): nothing to say of it.
     known = {k: one for k, one in run.files.items() if k != "unknown" or one.get("bytes")}

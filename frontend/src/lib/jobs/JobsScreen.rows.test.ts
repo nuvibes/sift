@@ -3,6 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { imports } from '$lib/library/imports.svelte';
+import { wordsOf } from '$lib/components/common/toast-pieces';
 import { toasts } from '$lib/shell/toasts.svelte';
 import type { Job, JobsPage } from './family';
 import JobsScreen from './JobsScreen.svelte';
@@ -232,7 +233,7 @@ async function confirm(label: string): Promise<void> {
 	flushSync();
 }
 
-const said = () => vi.mocked(toasts.show).mock.calls.map(([message]) => message);
+const said = () => vi.mocked(toasts.show).mock.calls.map(([message]) => wordsOf(message));
 
 const rowButton = (label: string) =>
 	host.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
@@ -255,7 +256,7 @@ describe('the failed pile', () => {
 
 		await fromOptions('Clear the', 'failed');
 
-		await vi.waitFor(() => expect(said()).toContain("Those tasks couldn't be cleared"));
+		await vi.waitFor(() => expect(said()).toContain("Couldn't clear the tasks"));
 	});
 
 	it('says so when it could not be tried again', async () => {
@@ -264,7 +265,7 @@ describe('the failed pile', () => {
 
 		await fromOptions('Try again');
 
-		await vi.waitFor(() => expect(said()).toContain("Couldn't run those tasks again"));
+		await vi.waitFor(() => expect(said()).toContain("Couldn't run the failed tasks again"));
 	});
 });
 
@@ -287,7 +288,9 @@ describe("a task's own row", () => {
 
 		[...host.querySelectorAll<HTMLButtonElement>('button[aria-label^="Try again, "]')][0].click();
 
-		await vi.waitFor(() => expect(said()).toContain("Couldn't run that task again"));
+		await vi.waitFor(() =>
+			expect(said()).toContain("Couldn't run the task \u201cChecking what to identify\u201d again")
+		);
 	});
 
 	it('asks before canceling a task, then cancels it', async () => {
@@ -312,6 +315,6 @@ describe("a task's own row", () => {
 		flushSync();
 		await confirm('Cancel task');
 
-		await vi.waitFor(() => expect(said()).toContain("Couldn't cancel that task"));
+		await vi.waitFor(() => expect(said()).toContain("Couldn't cancel heron-pier.mp4"));
 	});
 });

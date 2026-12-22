@@ -13,7 +13,7 @@ log rotation (by size) and the self-test (pressed).
 
 ## Each task has one When
 
-As files arrive or On a schedule, During quiet hours, Only when you press it: registered as the
+As files arrive or On a schedule, During quiet hours, Only when you press Run now: registered as the
 setting `tasks.<id>.when`, read by the enqueue and the claim; a press always runs.
 """
 
@@ -179,7 +179,7 @@ class ScheduledTask:
         if when == WHEN_MIXED:
             return "Mixed"
         if when == WHEN_PRESS:
-            return "Only when you run it"
+            return "Only when you press Run now"
         if self.every is None:
             return WHEN_LABELS[1] if when == WHEN_QUIET else WHEN_LABELS[0]
         seconds = self.interval(values)
@@ -325,7 +325,7 @@ def retire_into_whens(
 
 def is_a_when(key: str) -> bool:
     """Whether an on/off key says only whether work starts on its own: a task's When, or a switch
-    retired into Whens. Its off is Only when you press it, never switched off."""
+    retired into Whens. Its off is Only when you press Run now, never switched off."""
     retired = get_retired(key)
     if retired is not None:
         return retired.read is _still_starts

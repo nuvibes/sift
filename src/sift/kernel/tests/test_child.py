@@ -228,9 +228,9 @@ def test_a_lost_device_is_held_against_for_a_while_and_then_tried_again(
 
     with pytest.raises(DeviceUnavailable, match="stopped answering"):
         runner.load(weight)
-    assert runner.broken is not None and "tried again in a minute" in runner.broken
+    assert runner.broken is not None and "tries the GPU again in a minute" in runner.broken
     # Held: the next ask is refused immediately, with the same sentence, and starts nothing.
-    with pytest.raises(DeviceUnavailable, match="tried again"):
+    with pytest.raises(DeviceUnavailable, match="tries the GPU again"):
         runner.load(weight)
     # And after the hold the sentence is gone, and the next ask would start a fresh child.
     clock[0] += module.LOST_DEVICE_HOLD_SECONDS
@@ -413,7 +413,7 @@ def test_a_child_that_cannot_start_or_answer_says_so(
     starts({"ok": True})  # the pipe ends where the answer should be
     with pytest.raises(
         DeviceUnavailable,
-        match=r"stopped while Probe was using it \(it stopped with code 1\)\. It starts",
+        match=r"stopped while Probe was using it \(it stopped with code 1\)\. Sift starts the process",
     ):
         runner.load(weight)
     starts(
@@ -722,10 +722,10 @@ def test_a_runtime_that_kills_its_process_costs_one_child_and_leaves_a_record(
     a_runtime(tmp_path, monkeypatch, CRASH)
 
     with pytest.raises(DeviceUnavailable) as refused:
-        DeviceQuestion().ask(settings, "Search by meaning")
+        DeviceQuestion().ask(settings, "Smart Search")
 
     said = str(refused.value)
-    assert said.startswith("Search by meaning can't run on this device: ")
+    assert said.startswith("Smart Search can't run on this device: ")
     if sys.platform == "win32":
         assert "(it stopped with code 0xC0000005)" in said
     else:

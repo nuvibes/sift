@@ -516,12 +516,10 @@ describe('the bar, which is done over what wants doing', () => {
 			)[0];
 
 		expect(lacking().now).toBe('91,000 queued');
-		expect(lacking({ identify: 'work' }).now).toBe(
-			'91,000 queued \u2014 runs as files are imported'
-		);
-		expect(lacking({ identify: 'quiet' }).now).toBe('91,000 queued \u2014 runs during quiet hours');
+		expect(lacking({ identify: 'work' }).now).toBe('91,000 queued: runs as files are imported');
+		expect(lacking({ identify: 'quiet' }).now).toBe('91,000 queued: runs during quiet hours');
 		expect(lacking({ identify: 'press' }).now).toBe(
-			'91,000 queued \u2014 runs only when you press it'
+			'91,000 queued: runs only when you press Run now'
 		);
 		expect(nowState(lacking({ identify: 'work' }).tone)).toBe('queued');
 		// Nothing queued has no time left: what starts it is the Now column's.
@@ -545,7 +543,7 @@ describe('the bar, which is done over what wants doing', () => {
 			),
 			{ whens: { generate: 'work' } }
 		);
-		expect(one.now).toBe('48 queued \u2014 runs as files are imported');
+		expect(one.now).toBe('48 queued: runs as files are imported');
 	});
 
 	it('says the files that wait, each once, never the work of its parts added together', () => {
@@ -568,7 +566,7 @@ describe('the bar, which is done over what wants doing', () => {
 			),
 			{ whens: { identify: 'work' } }
 		);
-		expect(one.now).toBe('6,565 queued \u2014 runs as files are imported');
+		expect(one.now).toBe('6,565 queued: runs as files are imported');
 	});
 
 	it('says files only a press starts as the state, the same from either count of them', () => {
@@ -596,7 +594,7 @@ describe('the bar, which is done over what wants doing', () => {
 		   way the row says it when the families read hasn't counted them as the press's yet. */
 		const resting = rest(47, 47);
 		expect([resting.now, nowState(resting.tone), resting.when]).toEqual([
-			'47 queued \u2014 runs only when you press it',
+			'47 queued: runs only when you press Run now',
 			'queued',
 			''
 		]);
@@ -822,7 +820,7 @@ describe('the estimate, as a range in words', () => {
 	});
 
 	it("says what waits for its task after the arriving files' time, never in it", () => {
-		const for_task = '2,691 more wait for their task.';
+		const for_task = '2,691 more wait until their own task runs.';
 		expect(priced({ quick_seconds: 65, slow_seconds: 89, for_task }).when).toBe(
 			`Under 5 minutes. ${for_task}`
 		);
@@ -1015,7 +1013,7 @@ describe('a stage on Tasks', () => {
 describe('the housekeeping', () => {
 	const chore = (over: Partial<NonNullable<JobsPage['housekeeping']>[number]> = {}) => ({
 		job_type: 'transcode',
-		label: 'Transcodes',
+		label: 'Video conversions',
 		running: 0,
 		outstanding: 0,
 		failed: 0,
@@ -1044,7 +1042,7 @@ describe('the housekeeping', () => {
 		);
 
 		expect(drawn).toHaveLength(1);
-		expect(drawn[0].title).toBe('Transcodes');
+		expect(drawn[0].title).toBe('Video conversions');
 		expect(drawn[0].now).toBe('3 runs failed');
 		expect(drawn[0].tone).toBe('warn');
 		expect(drawn[0].last).toBe('2 minutes ago, failed');
@@ -1166,11 +1164,11 @@ describe('the housekeeping', () => {
 				},
 				1000
 			)[0];
-		const waiting = swaps({ reason: 'Waiting for them' });
-		expect(waiting.when).toBe('Waiting for them');
+		const waiting = swaps({ reason: 'Waiting for the other person' });
+		expect(waiting.when).toBe('Waiting for the other person');
 		expect(waiting.now).toBe('In progress');
 		const moving = swaps({ quick_seconds: 120, slow_seconds: 120 });
-		expect(moving.when).not.toBe('Waiting for them');
+		expect(moving.when).not.toBe('Waiting for the other person');
 		expect(moving.when).toBe('Under 5 minutes');
 	});
 

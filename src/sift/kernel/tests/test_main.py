@@ -373,7 +373,7 @@ def test_a_recommendation_is_compared_against_the_setting_as_it_is_now(
         recommendations=[
             Recommendation(
                 key="performance.generation_limit",
-                label="How many previews are built at the same time",
+                label="How many previews are generated at the same time",
                 current=0,
                 suggested=4,
                 reason="measured",
@@ -673,9 +673,14 @@ async def test_asking_for_work_that_is_switched_off_is_a_409_with_its_sentence(
     client: TestClient,
 ) -> None:
     handler = client.app.exception_handlers[JobSwitchedOff]  # type: ignore[attr-defined]
-    answer = await handler(None, JobSwitchedOff("Reading watermarks is switched off."))
+    answer = await handler(
+        None,
+        JobSwitchedOff("Reading watermarks is turned off. Turn it on in Settings > Watermarks."),
+    )
     assert answer.status_code == 409
-    assert json.loads(answer.body) == {"detail": "Reading watermarks is switched off."}
+    assert json.loads(answer.body) == {
+        "detail": "Reading watermarks is turned off. Turn it on in Settings > Watermarks."
+    }
 
 
 class _Named(BaseModel):

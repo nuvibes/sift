@@ -146,7 +146,7 @@ async def test_with_no_network_the_check_answers_and_says_nothing_is_known(
 
 async def test_a_screen_asking_never_reaches_the_network(settings: SettingsService) -> None:
     """The check is a task with a When of its own, and the task is the one thing that fetches, so
-    a screen opening fetches nothing and "Only when you press it" means silence."""
+    a screen opening fetches nothing and "Only when you press Run now" means silence."""
     feed = Feed(Release(version=NEWER, notes=NOTES))
     service, _ = build(settings, feed)
 

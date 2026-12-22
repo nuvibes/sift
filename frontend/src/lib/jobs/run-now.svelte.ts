@@ -45,7 +45,7 @@ export async function runNow(ids: string[], run: string): Promise<boolean> {
 		return true;
 	} catch (error) {
 		const said = error instanceof ApiError && error.status === 409 ? error.detail : undefined;
-		toasts.show(said ?? "Sift couldn't start that for these files", { tone: 'error' });
+		toasts.show(said ?? "Sift couldn't start the task for these files", { tone: 'error' });
 		return false;
 	}
 }

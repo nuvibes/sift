@@ -161,12 +161,12 @@ def _register_the_switch() -> None:
             "accurate": "Finds about 98 faces in 100, licensed for research only",
             "permissive": "Finds about 90 faces in 100, and anyone may use it for anything",
         },
-        help="Choose which model recognizes faces.",
+        help="Choose a face model by how many faces it finds and what its license allows.",
         disclosure=(
-            "Its makers license Accurate for research only, so you decide whether to download "
-            "it. Changing models measures every face again from the crops Sift "
-            "kept, and new faces appear after Identify all files again. Facial fingerprints from "
-            "one model can't be read by the other, so a swap sends face crops instead."
+            "The makers of Accurate license it for research only, so you decide whether to "
+            "download it. Changing models measures every face again from the crops Sift kept, "
+            "and new faces appear after Identify all files again. Facial fingerprints from one "
+            "model can't be read by the other, so a swap sends face crops instead."
         ),
     )
 
@@ -209,12 +209,15 @@ def _register_how_to_look() -> None:
         },
         disclosure=(
             "Sift looks at a photo once, and Balanced looks once a second through a clip up to "
-            f"{int(sampling.FACE_DENSE_SECONDS)} seconds long. It looks {sampling.FACE_DENSE_MOMENTS} "
-            f"to {sampling.MAX_FRAMES} times through a video up to "
+            f"{int(sampling.FACE_DENSE_SECONDS)} seconds long. Balanced looks "
+            f"{sampling.FACE_DENSE_MOMENTS} to {sampling.MAX_FRAMES} times through a video up to "
             f"{int(sampling.FACE_SPREAD_SECONDS // 60)} minutes long, and {sampling.MAX_FRAMES} "
             "times through anything longer."
         ),
-        help="Choose how closely Sift looks through each video for faces.",
+        help=(
+            "Choose how closely Sift looks through each video, because a closer look finds more "
+            "faces but takes longer."
+        ),
     )
     register_setting(
         key=QUALITY_KEY,
@@ -234,7 +237,10 @@ def _register_how_to_look() -> None:
             "lenient": "Finds more people, and makes more mistakes",
         },
         disclosure="A blurred or turned face is easily mistaken for someone else.",
-        help="Choose how sharp and how directly facing the camera a face must be.",
+        help=(
+            "Choose how clear a face must be before Sift uses it, because unclear faces cause more "
+            "mistakes."
+        ),
     )
 
 
@@ -269,7 +275,9 @@ def _register_limits_and_names() -> None:
         unit="sec",
         label="Longest time on one file",
         automatic_label="Automatic",
-        disclosure="When the time runs out, Sift saves its place and finishes the file later.",
+        disclosure=(
+            "When the time runs out, Sift remembers where it stopped and finishes the file later."
+        ),
         help="Limit the time spent on one file, so a long video can't hold up the rest.",
     )
     remove_setting(
@@ -288,10 +296,11 @@ def _register_limits_and_names() -> None:
             "or an imported folder."
         ),
         disclosure=(
-            "Turning it on does the same now for the fingerprints you added before. Sift never "
-            "goes by the name alone, and if the faces already belong to someone here, the "
-            "fingerprints are added to that person. When off, each group that looks like someone "
-            "in the file waits for your answer, as people from a swap always do."
+            "Turned on, Sift also creates people from the fingerprints you added "
+            "before. Sift never goes by the name alone, and if the faces already belong to "
+            "someone here, the fingerprints are added to that person. When off, each group that "
+            "looks like someone in the file waits for your answer, as people from a swap always "
+            "do."
         ),
         default_since="0.1.218",
     )
@@ -325,10 +334,13 @@ def _register_device_use() -> None:
         unit="%",
         label="Share of the PC running Sift to use",
         disclosure=(
-            "In eco mode, this is a share of what Sift uses then. You set that in "
-            "Settings > Performance > System resource usage in eco mode."
+            "In eco mode, recognition gets this share of the smaller amount Sift uses then. You "
+            "set that amount in Settings > Performance > System resource usage in eco mode."
         ),
-        help="Using all of it slows other apps.",
+        help=(
+            "Choose the share recognition may use, because using all of the computer running Sift "
+            "slows other programs."
+        ),
     )
     register_setting(
         key=THREAD_COUNT_KEY,
@@ -340,8 +352,9 @@ def _register_device_use() -> None:
         label="Files searched at the same time",
         automatic_label="Automatic",
         disclosure=(
-            "This number holds whatever else the computer running Sift is doing. Choose a number "
-            "only if you have measured it and want a different one from Sift's."
+            "This number holds whatever else the computer running Sift is doing. Choose a "
+            "number only if you measured recognition yourself and want a different number from "
+            "Sift's."
         ),
         help="Choose how many files recognition checks at the same time when it uses a Fixed number.",
     )

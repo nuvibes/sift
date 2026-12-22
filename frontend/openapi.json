@@ -27910,7 +27910,7 @@
         "type": "object"
       },
       "StartersOffer": {
-        "description": "How many People \"Use stash-box pictures as starters\" would act on, shown first.",
+        "description": "How many People \"Add starter pictures from stash-boxes\" would act on, shown first.",
         "properties": {
           "people": {
             "default": 0,
@@ -44870,7 +44870,7 @@
     },
     "/api/faces/starters": {
       "get": {
-        "description": "How many People \"Use stash-box pictures as starters\" would act on, and who. The count comes\nFIRST.\n\nLinked to a stash-box and holding no reference of any kind. Read from this library's own\ntables; no box is asked anything to answer it. The door is built at every start-up, so its\nabsence is a fault and `part_of` names it. The names are the People wall's for this viewer, in\nname order, so the pane can list them under the count.",
+        "description": "How many People \"Add starter pictures from stash-boxes\" would act on, and who. The count comes\nFIRST.\n\nLinked to a stash-box and holding no reference of any kind. Read from this library's own\ntables; no box is asked anything to answer it. The door is built at every start-up, so its\nabsence is a fault and `part_of` names it. The names are the People wall's for this viewer, in\nname order, so the pane can list them under the count.",
         "operationId": "starters_offer_api_faces_starters_get",
         "responses": {
           "200": {

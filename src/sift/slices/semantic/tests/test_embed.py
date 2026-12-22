@@ -522,7 +522,7 @@ def test_switching_off_drops_the_models_and_the_vocabulary(
     assert runner._vocabularies == {}
 
 
-REFUSED = "Search by meaning can't run on this device: the model runtime couldn't start ({})."
+REFUSED = "Smart Search can't run on this device: the model runtime couldn't start ({})."
 
 
 def test_a_vocabulary_that_cannot_load_is_refused_in_words_and_never_asked_again(

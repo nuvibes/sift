@@ -15,12 +15,12 @@ export interface RunWords {
 	canceled: (when: string) => string;
 }
 
-/** The words for a run named by its subject: "It ran 3 minutes ago." */
-export function runWords(subject = 'It'): RunWords {
+/** The words for a run named by its subject: "This task ran 3 minutes ago." */
+export function runWords(subject = 'This task'): RunWords {
 	return {
 		ran: (when) => `${subject} ran ${when}.`,
 		failed: (when) => `${subject} stopped with a problem ${when}.`,
-		canceled: (when) => `${subject} was stopped ${when}.`
+		canceled: (when) => `${subject} was canceled ${when}.`
 	};
 }
 

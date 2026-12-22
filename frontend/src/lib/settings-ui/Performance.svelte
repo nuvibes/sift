@@ -283,7 +283,7 @@
 		return cards.map((card, at) => ({
 			name: at === 0 ? COPY.hardware.gpu : COPY.hardware.alsoInstalled,
 			value: `${card.name ?? COPY.hardware.unnamedGpu}${
-				card.vram_bytes ? ` \u2014 ${readableMemory(card.vram_bytes)}` : ''
+				card.vram_bytes ? `, ${readableMemory(card.vram_bytes)}` : ''
 			}${mark && card.can_compute && cards.length > 1 ? COPY.hardware.usesThisOne : ''}`
 		}));
 	}
@@ -454,7 +454,7 @@
 				{:else if selfTest.finished && selfTest.recommendations.length > 0}
 					{@const changes = changing(selfTest.recommendations)}
 					{@const set = matching(selfTest.recommendations).filter(wasSet)}
-					{@const same = matching(selfTest.recommendations).length}
+					{@const same = matching(selfTest.recommendations)}
 					{#if set.length > 0}
 						<p class="verdict" data-testid="self-test-set-by-sift">
 							{COPY.measure.setBySift(set.length)}
@@ -483,9 +483,9 @@
 							{COPY.measure.agrees}
 						</p>
 					{/if}
-					{#if changes.length > 0 && same > 0}
+					{#if changes.length > 0 && same.length > 0}
 						<p class="verdict quiet-line" data-testid="self-test-matched">
-							{COPY.measure.matched(same)}
+							{COPY.measure.matched(same.length, same[0].label)}
 						</p>
 					{/if}
 				{:else if selfTest.finished}

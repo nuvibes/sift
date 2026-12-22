@@ -132,7 +132,7 @@ function storage(at: number) {
 }
 
 const REASON =
-	'Measured: the computer running Sift encoded 12 clips at the same time without falling behind, 4 clips more than it was finishing at 8. Sift is sure of this, because each number was read 3 times in turn.';
+	'Measured: the computer running Sift encoded 12 clips at the same time without falling behind, 4 clips more than it was finishing at 8. Sift is sure of this number, because each number was read 3 times in turn.';
 
 const TEN_DRIVES = {
 	job_id: null,
@@ -198,7 +198,7 @@ const TEN_DRIVES = {
 		},
 		{
 			key: 'performance.generation_limit',
-			label: 'How many previews are built at the same time',
+			label: 'How many previews are generated at the same time',
 			current: 0,
 			suggested: 8,
 			reason: REASON,
@@ -360,7 +360,7 @@ it('says the disturbed readings and the matching settings once each, and keeps t
 		'performance.generation_limit'
 	]);
 	expect(host.querySelector('[data-testid="self-test-matched"]')?.textContent?.trim()).toBe(
-		COPY.measure.matched(3)
+		COPY.measure.matched(3, '')
 	);
 	const found = host.querySelector('[data-testid="self-test-found"]');
 	expect(found?.textContent).toContain(DISTURBED[4]);
@@ -381,7 +381,7 @@ it('applies only the suggestion that changes something, and counts only it', asy
 		...TEN_DRIVES,
 		recommendations: [
 			(TEN_DRIVES.recommendations as unknown[])[0],
-			SAME('performance.generation_limit', 'How many previews are built at the same time', 6)
+			SAME('performance.generation_limit', 'How many previews are generated at the same time', 6)
 		]
 	} as unknown as SelfTest);
 	host = document.createElement('div');

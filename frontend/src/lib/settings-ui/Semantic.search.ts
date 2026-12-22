@@ -2,7 +2,7 @@
 /* The Smart Search pane's own words, and its search entries built from the same objects, so a
  * row on the pane and the result a search finds cannot say two different things. */
 import type { Searchable } from './search';
-import { counted } from '$lib/entity/entity-counts';
+import { counted, filesSaid } from '$lib/entity/entity-counts';
 import { COUNTING_THE_LIBRARY } from '$lib/jobs/calculating';
 import type { SemanticStatus, SemanticSwitch } from '$lib/search/semantic.svelte';
 import { size } from '$lib/library/facts';
@@ -11,7 +11,7 @@ import { NOT_ENOUGH_TO_SAY, sayWindow } from '$lib/shell/when';
 /** Deleting every description, so the next run describes every file again. */
 export const DELETE_INDEX = {
 	name: 'Smart Search index',
-	help: 'Delete every description Sift has made, which stay if you only turn Smart Search off.'
+	help: 'Delete every description Sift created, which means every file has to be described again to use Smart Search.'
 };
 
 /** The words the pane writes itself: the status line, the page one level in, and what the
@@ -20,20 +20,21 @@ export const COPY = {
 	lede: "Find files by describing what's in them, and choose how Sift describes your files.",
 	status: {
 		off: 'Turned off.',
-		offKept: 'Turned off. The descriptions Sift made are kept, so turning it back on is instant.',
+		offKept:
+			'Turned off. The descriptions Sift created are kept, so you can turn Smart Search back on without waiting.',
 		notReady: "On, but the models aren't downloaded yet.",
 		ready: (device: string) => `Ready. Running on the ${device}.`,
 		counts: (described: number, waiting: number, unread = 0) =>
-			`${described.toLocaleString()} ${described === 1 ? 'file' : 'files'} described, ${waiting.toLocaleString()} not described yet${unread > 0 ? `, and ${counted(unread)} more waiting to be scanned` : ''}.`
+			`${described.toLocaleString()} ${described === 1 ? 'file' : 'files'} described, ${waiting.toLocaleString()} not described yet${unread > 0 ? `, and ${counted(unread)} more waiting for the Scan task` : ''}.`
 	},
 	more: {
 		label: 'More settings',
-		help: 'Choose which models Sift uses and what it runs them on, or download a fresh copy of the models.',
+		help: 'Choose what Smart Search runs on, or download the models again.',
 		action: 'Edit'
 	},
 	models: {
 		heading: 'Models',
-		help: 'Download the models once, from their publisher.',
+		help: 'Download the models this feature needs, once, from their publisher.',
 		download: 'Download the models',
 		downloading: 'Downloading\u2026',
 		bar: 'Downloading the models',
@@ -41,39 +42,38 @@ export const COPY = {
 		/** The press beside that row: the row already names what it downloads. */
 		againPress: 'Download',
 		againHelp: 'Download the models again only if a file is damaged.',
-		size: 'The download is a few hundred megabytes. You can leave this screen and follow or cancel it in Activity. A canceled download keeps what it already has, so starting again downloads only the rest.',
+		size: 'The download is a few hundred megabytes. You can leave this screen and follow or cancel the download in Activity. A canceled download keeps what it already has, so starting again downloads only the rest.',
 		couldNotStart:
 			"Couldn't start the download. Check that the computer running Sift is connected to the internet."
 	},
 	previous: (count: number) =>
-		`${count.toLocaleString()} of those were described by the previous model and are left out of Smart Search until Sift describes them again.`,
+		`${count.toLocaleString()} of your files were described by the previous model and are left out of Smart Search until Sift describes them again.`,
 	stopped: (left: number) =>
-		`${left.toLocaleString()} files were not described. Turning Smart Search off cancels the queued work, and turning it back on doesn't resume it.`,
-	stoppedHow: 'To continue where it stopped, press Run now on its row in',
+		`${filesSaid(left)} ${left === 1 ? "wasn't" : "weren't"} described. Turning Smart Search off cancels the queued work, and turning Smart Search back on doesn't resume the work.`,
+	stoppedHow: 'To describe the rest, press Run now beside Describe files for Smart Search in',
 	stoppedWhere: 'Tasks',
-	leave: 'This runs in the background, so you can leave this screen.',
+	leave: 'Describing runs in the background, so you can leave this screen.',
 	switchOver: {
 		label: 'New Smart Search models',
 		start: 'Describe again',
 		now: 'Switch now',
 		more: 'More for the new models',
 		onHold:
-			'Describing with the new models is on hold because its tasks were canceled \u2014 press Describe again to carry on.',
-		nowHelp:
-			"Smart Search uses the new models from now on. Files they haven't described yet wait to be described, like new files.",
+			'Describing with the new models is on hold because its tasks were canceled. Press Describe again to continue.',
 		nowSays:
 			"Smart Search uses the new models from now on. The old descriptions are deleted, so there's no going back.",
-		nowMore: "Files they haven't described yet wait to be described, like new files.",
+		nowMore:
+			"Smart Search can't find the files the new models haven't described yet, until Sift describes them.",
 		stop: 'Stop and delete',
 		stopHelp:
-			'Stops describing and deletes what the new models made. Smart Search keeps the models it uses now.',
+			'Sift stops describing and deletes the descriptions the new models created. Smart Search keeps the models it uses now.',
 		bar: 'Describing with the new models',
 		couldNotStart: "Couldn't start describing with the new models. Try again in a moment.",
 		couldNotSwitch: "Couldn't switch to the new models. Try again in a moment.",
 		couldNotStop: "Couldn't stop describing with the new models. Try again in a moment."
 	},
 	forget: {
-		help: 'Deletes every description Sift made, so describing the library again opens every file again.',
+		help: 'Delete every description Sift created, which means every file has to be described again to use Smart Search.',
 		action: 'Delete index'
 	}
 } as const;
@@ -105,8 +105,8 @@ export function semanticStatusLine(
  * where it has a pace to go by. */
 export function switchOffer(offer: SemanticSwitch): string {
 	const gain =
-		`The new models find the picture you mean first ${offer.found_first_after}% of the time \u2014 ` +
-		`${offer.found_first_now}% with the ones this library uses now.`;
+		`The new models show the picture you mean first ${offer.found_first_after}% of the time, ` +
+		`compared with ${offer.found_first_now}% for the models this library uses now.`;
 	const how =
 		'Sift describes every file again in the background while Smart Search keeps working as it does now, then switches.';
 	const costs: string[] = [];
@@ -147,12 +147,12 @@ export function switchProgress(going: SemanticSwitch): { fraction: number | null
 /** The pass has walked its last and files Smart Search finds now are still not described with
  * the new models: Sift never switches past them by itself. */
 export function switchHeldBack(files: number): string {
-	return `${counted(files)} ${files === 1 ? 'file' : 'files'} Smart Search finds now couldn't be described with the new models \u2014 they may be on a drive that isn't connected. Switch now to use the new models anyway, and those files are described once Sift can open them.`;
+	return `${counted(files)} ${files === 1 ? 'file' : 'files'} Smart Search finds now couldn't be described with the new models, and may be on a drive that isn't connected. Switch now to use the new models anyway, and those files are described once Sift can open them.`;
 }
 
 /** After the switch, while the old descriptions are cleared a little at a time. */
 export function switchClearing(files: number): string {
-	return `Switched to the new models. Deleting the old descriptions \u2014 ${counted(files)} ${files === 1 ? 'file' : 'files'} left.`;
+	return `Switched to the new models. Deleting the old descriptions: ${counted(files)} ${files === 1 ? 'file' : 'files'} left.`;
 }
 
 export const SEARCHABLE: Searchable[] = [

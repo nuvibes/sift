@@ -4,7 +4,7 @@ Use Tasks and Activity to run a task now, change when it runs, and find out what
 
 ## The tabs
 
-- **Tasks**: every task, its **Edit** and its **Run now** press and its When. A When is **As files are imported**, **On a schedule**, **During quiet hours** or **Only when you press it**, as each task offers. Under the tasks, **Activity**: what is running and what ran, with each task's status, time left and progress, and the **Task Queue**. While a scan is still counting folders, the Scan row and every task after it show **Calculating: counting the library**. A task that waits for a scan to read its files shows **Waiting for the scan to finish.** When a network share holds the reading back, the Scan row names the library folders on that share. **Run now** on a bar opens that task's row.
+- **Tasks**: every task, its **Edit** and its **Run now** press and its When. A When is **As files are imported**, **On a schedule**, **During quiet hours** or **Only when you press Run now**, as each task offers. Under the tasks, **Activity**: what is running and what ran, with each task's status, time left and progress, and the **Task Queue**. While a scan is still counting folders, the Scan row and every task after it show **Calculating: counting the files in your library**. A task that waits for a scan to read its files shows **Waiting for the scan to finish.** When a network share holds the reading back, the Scan row names the library folders on that share. **Run now** on a bar opens that task's row.
 - <a id="activity.history"></a>**App History**: everything Sift and you have done in your library, newest first. Select a name to open what it happened to.
 - <a id="activity.log"></a>**Logs**: a record of what Sift did. Read it first when something goes wrong.
 
@@ -26,7 +26,7 @@ Use Tasks and Activity to run a task now, change when it runs, and find out what
 - **Type**: shows only one type of thing.
 - **Action**: shows only one action.
 - **Undo** and **Undo all**: take back a decision, or every decision one press made, while they still can.
-- **Report**: opens a task's report, with how many files it read, how long it took and on which device. **Copy report** copies it.
+- **Show report**: opens a task's report, with how many files it read, how long it took and on which device. **Copy report** copies it.
 - <a id="activity.decisions"></a>**Decisions**: App History showing only what was decided on Organize and what Sift filed by itself.
 - <a id="activity.saved"></a>**Saved to a device**: App History showing only the copies someone saved to their own device.
 - <a id="activity.runs"></a>**How long tasks take**: every task that ran over your library, from App History.

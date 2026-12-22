@@ -64,7 +64,7 @@ PICTURES: tuple[Picture, ...] = (
     Picture(
         "thumbnails",
         "Thumbnails",
-        "The still every file is drawn with on the wall.",
+        "The picture you see for each file when you browse.",
         THUMBNAIL,
         DerivativeKind.THUMB,
         VerdictProduct.THUMBNAILS,

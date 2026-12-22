@@ -176,8 +176,8 @@ async def test_a_storage_with_no_time_left_keeps_its_last_number(
 
 def test_what_was_cut_short_is_said_in_plain_words() -> None:
     assert cut_said([PREVIEWS]) == (
-        "To finish in time, the benchmark stopped previews on the GPU early. What it measured "
-        "there comes from fewer rounds, so Sift only suggests what it found."
+        "To finish in time, the benchmark stopped previews on the GPU early. The results "
+        "there come from fewer rounds, so Sift only suggests numbers and doesn't set them."
     )
     assert "the decoder, the installed models and everything run together early" in cut_said(
         [DECODER, MODELS, TOGETHER]

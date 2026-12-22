@@ -122,7 +122,7 @@
 	<!-- An ordinary row whose control is a button, so it lines up with every other row on the pane
 	     and needs no rule of its own. The button says Edit for the same reason every one of these
 	     does: the row's name is what is being edited. -->
-	<LabelledRow label={editLabel} help="Give any one of them a different answer.">
+	<LabelledRow label={editLabel} help="Choose a different answer for any one field.">
 		<Button icon="edit" {disabled} onclick={openPage}>{EDIT}</Button>
 	</LabelledRow>
 	{@render actions?.()}

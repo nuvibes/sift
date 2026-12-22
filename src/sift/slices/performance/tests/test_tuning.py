@@ -929,7 +929,7 @@ async def test_no_step_starts_while_busy_and_the_rest_wait_for_the_next_quiet(
     assert card.runs == [], "nothing loaded or run while other programs are busy"
     assert clock.now >= tuning.QUIET_WAIT_SECONDS
     assert found[0].said == (
-        "Faces, Smart Search: the device was busy; measured when it is quiet.",
+        "Faces, Smart Search: not measured yet, because the computer was busy. Sift measures again when the computer is quiet.",
     )
 
 

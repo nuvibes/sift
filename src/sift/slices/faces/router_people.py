@@ -255,7 +255,7 @@ async def starters_offer(
     access: Annotated[Repository, Depends(wiring.access)],
     viewer: Annotated[Viewer, Depends(require_admin)],
 ) -> StartersOffer:
-    """How many People "Use stash-box pictures as starters" would act on, and who. The count comes
+    """How many People "Add starter pictures from stash-boxes" would act on, and who. The count comes
     FIRST.
 
     Linked to a stash-box and holding no reference of any kind. Read from this library's own

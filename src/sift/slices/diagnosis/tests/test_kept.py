@@ -139,5 +139,5 @@ def test_kept_recordings_are_bounded_by_count_and_age(tmp_path: Path) -> None:
     assert not oldest.exists()
     listed = kept.listed(tmp_path)
     assert listed[0]["id"] == cid(kept.KEEP_MOST + 2)
-    assert listed[0]["headline"] == "Nothing was slow by Sift's own bars."
+    assert listed[0]["headline"] == "Nothing was slower than Sift's own limits."
     assert kept.load(tmp_path, cid(5)) is not None and kept.load(tmp_path, cid(1)) is None

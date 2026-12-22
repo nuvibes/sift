@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Photos opened a second on one storage: loose ones and those inside archives, in the library's
+"""Photos opened per second on one storage: loose ones and those inside archives, in the library's
 own share, at the readers the storage's measuring chose; and whether that number serves the photos
 inside archives too, which are pulled out of their archive as the passes read them."""
 

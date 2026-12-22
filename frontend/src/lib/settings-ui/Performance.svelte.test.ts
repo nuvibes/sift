@@ -409,7 +409,7 @@ describe('is Sift keeping up', () => {
 
 		expect(verdict()).toBe(
 			'Not always. Since it started, Sift stopped responding 31 times, and the longest pause was 3.6 seconds. ' +
-				"The benchmark pushed Sift until it fell behind 21 times, which is how it measures, so those aren't counted."
+				"Sift fell behind 21 times during the benchmark, which is how the benchmark measures, so those waits aren't counted."
 		);
 	});
 
@@ -511,14 +511,14 @@ describe('is Sift keeping up', () => {
 		});
 
 		expect(unprotected()?.querySelector('.verdict')?.textContent?.trim()).toBe(
-			'Some programs ran without their protection since Sift started — 6 times.'
+			COPY.keepingUp.unprotected.lead('6 times')
 		);
 		expect(
 			[...(unprotected()?.querySelectorAll('li') ?? [])].map((one) => one.textContent?.trim())
 		).toEqual([
-			'A file on a network share, which is expected when the library lives on one — 4 times',
-			'ffmpeg.exe — 1 time',
-			'Windows refused it — 1 time'
+			'A file on a network share, which is expected when the library lives on one: 4 times',
+			'ffmpeg.exe: 1 time',
+			'Windows refused the limited permissions: 1 time'
 		]);
 		expect(unprotected()?.querySelectorAll('.verdict.bad')).toHaveLength(1);
 	});
@@ -575,7 +575,7 @@ const MEASURED: SelfTest = {
 	recommendations: [
 		{
 			key: 'performance.generation_limit',
-			label: 'How many previews are built at the same time',
+			label: 'How many previews are generated at the same time',
 			current: 0,
 			suggested: 2,
 			reason: 'Measured directly.',
@@ -674,7 +674,7 @@ describe('testing this machine', () => {
 		});
 
 		expect(panel()?.querySelector('[data-testid="self-test-unmeasured"]')?.textContent).toContain(
-			'needs the benchmark first'
+			"needs the benchmark's results"
 		);
 	});
 
@@ -940,7 +940,7 @@ describe('testing this machine', () => {
 		await withTest({ ...MEASURED, whole_seconds: 224, whole_timed: true });
 		const about = panel()?.querySelector('[id="performance.benchmark"] details');
 		expect(about?.textContent).toContain(
-			'On the computer running Sift it took 4 min last time, and never takes more than 10 min.'
+			'The last benchmark took 4 min, and a benchmark never takes more than 10 minutes.'
 		);
 		expect(panel()?.querySelector('[data-testid="self-test-quiet"]')?.textContent).toBe(
 			COPY.measure.quiet
@@ -949,7 +949,7 @@ describe('testing this machine', () => {
 		expect(panel()?.querySelector('[data-testid="self-test-quiet"]')).toBeNull();
 		await withTest({ ...MEASURED, whole_seconds: 600, whole_timed: false });
 		expect(panel()?.textContent).toContain(
-			'It takes up to 10 min and keeps the computer running Sift busy'
+			'The benchmark takes up to 10 minutes and keeps the computer running Sift busy'
 		);
 	});
 
@@ -1000,7 +1000,7 @@ describe('testing this machine', () => {
 			'[role="progressbar"][aria-label="Benchmarking the computer running Sift"]'
 		);
 		expect(bar?.getAttribute('aria-valuenow')).toBe('0');
-		expect(panel()?.textContent).toContain('How many previews are built at the same time');
+		expect(panel()?.textContent).toContain('How many previews are generated at the same time');
 		expect(panel()?.textContent).toContain(COPY.measure.again);
 	});
 
@@ -1014,16 +1014,20 @@ describe('testing this machine', () => {
 		});
 
 		expect(panel()?.textContent).toContain(COPY.measure.again);
-		expect(panel()?.textContent).not.toContain(COPY.measure.run);
+		expect(
+			[...(panel()?.querySelectorAll('button') ?? [])].map((one) => one.textContent?.trim())
+		).not.toContain(COPY.measure.run);
 	});
 
 	it('shows what it found, and changes nothing by itself', async () => {
 		await withTest(MEASURED);
 
-		expect(panel()?.textContent).toContain('How many previews are built at the same time');
-		expect(panel()?.textContent).toContain('Nothing is changed until you press that');
+		expect(panel()?.textContent).toContain('How many previews are generated at the same time');
+		expect(panel()?.textContent).toContain('Nothing changes until you press Apply');
 		// The numbers are on Concurrency's page, and the sentence says so.
-		expect(panel()?.textContent).toContain('You can change any of them later under Concurrency.');
+		expect(panel()?.textContent).toContain(
+			'You can change any of these numbers later under Concurrency.'
+		);
 		expect(saveSettings).not.toHaveBeenCalled();
 	});
 
@@ -1043,7 +1047,7 @@ describe('testing this machine', () => {
 		await withTest(MEASURED);
 		const row = panel()?.querySelector('.suggestion .row') as HTMLElement;
 		expect(row.querySelector('.name')?.textContent).toBe(
-			'How many previews are built at the same time'
+			'How many previews are generated at the same time'
 		);
 		expect(row.querySelector('.help')?.textContent).toBe(COPY.measure.measuredHere);
 		const reason = row.querySelector('details') as HTMLDetailsElement;
@@ -1104,6 +1108,15 @@ describe('testing this machine', () => {
 		expect(panel()?.querySelector('[data-testid="self-test-agrees"]')).not.toBeNull();
 	});
 
+	it('names the one setting a measurement agrees with, and counts several', () => {
+		expect(COPY.measure.matched(1, 'How many tasks run at the same time')).toBe(
+			'How many tasks run at the same time already matches what Sift measured.'
+		);
+		expect(COPY.measure.matched(3, 'How many tasks run at the same time')).toBe(
+			'3 settings already match what Sift measured.'
+		);
+	});
+
 	/* Sift's own run: only what it set stands under the sentence that says it set it. */
 	describe('after a run Sift started by itself', () => {
 		const TASKS: Recommendation = {
@@ -1142,7 +1155,7 @@ describe('testing this machine', () => {
 		it('claims the row it set, and offers the one it only suggested with Apply', async () => {
 			await after('set', TASKS_SET, [TASKS, PREVIEWS]);
 
-			expect(said()?.textContent).toContain('set one number from it');
+			expect(said()?.textContent).toContain('set one number from the results');
 			expect(labels('self-test-matching')).toEqual([TASKS.label]);
 			expect(notSet()?.textContent?.trim()).toBe("Sift didn't set this number.");
 			expect(labels('self-test-suggested')).toEqual([PREVIEWS.label]);
@@ -1153,7 +1166,7 @@ describe('testing this machine', () => {
 			const both = { ...PREVIEWS, current: 6, changes_anything: false };
 			await after('set', [...TASKS_SET, { key: PREVIEWS.key, after: 6 }], [TASKS, both]);
 
-			expect(said()?.textContent).toContain('set 2 numbers from it');
+			expect(said()?.textContent).toContain('set 2 numbers from the results');
 			expect(labels('self-test-matching')).toEqual([TASKS.label, PREVIEWS.label]);
 			expect(notSet()).toBeNull();
 			expect(applyButton()).toBeNull();
@@ -1384,8 +1397,8 @@ describe('testing this machine', () => {
 			'Up to 23 MB/s'
 		);
 		expect(read).toEqual([
-			['Photos opened a second', '4.5 (3 MB/s)'],
-			['Files and folders listed a second', '1,650'],
+			['Photos opened per second', '4.5 (3 MB/s)'],
+			['Files and folders listed per second', '1,650'],
 			["Sift's own reads, last ten minutes", '11.5 MB/s, 50% of the top speed'],
 			['Read since Sift started', '4.2 GB']
 		]);
@@ -1405,7 +1418,7 @@ describe('testing this machine', () => {
 						label: 'drive E:',
 						remote: false,
 						folder_count: 2,
-						failed: 'Sift measures it by itself once nothing else is reading it',
+						failed: 'Sift measures this storage by itself once nothing else is reading from it',
 						best_at_once: null,
 						levels: []
 					}
@@ -1417,7 +1430,7 @@ describe('testing this machine', () => {
 		expect(said(waiting.querySelector('.help'))).toBe('2 library folders');
 		expect(said(waiting.querySelector('[data-testid="storage-glance"]'))).toBe('Not measured');
 		expect(said(waiting.querySelector('[data-testid="self-test-unmeasured-storage"]'))).toBe(
-			'Not measured \u2014 Sift measures it by itself once nothing else is reading it.'
+			'Not measured: Sift measures this storage by itself once nothing else is reading from it.'
 		);
 		expect(waiting.querySelector('[data-testid="storage-ladder"]')).toBeNull();
 	});
@@ -1457,7 +1470,7 @@ describe('testing this machine', () => {
 		const line = panel()?.querySelector('[data-testid="self-test-disturbed"]');
 		expect(line?.closest('details')).toBeNull();
 		expect(line?.textContent).toBe(
-			'1 reading was taken while other programs were busy, so it may be off.'
+			'A reading was taken while other programs were busy, so that reading may be off.'
 		);
 	});
 
@@ -1541,7 +1554,7 @@ describe('testing this machine', () => {
 			found?.contains(panel()?.querySelector('[data-testid="self-test-models"]') ?? null)
 		).toBe(true);
 		expect(models).toContain(
-			'About 11.5 seconds of one task for each file. Loading it took 1,257 MB of memory and 596 MB on the GPU.'
+			'One task takes about 11.5 seconds for each file. Loading the model took 1,257 MB of memory and 596 MB on the GPU.'
 		);
 		expect(models).not.toContain('Watermarks');
 	});
@@ -1763,13 +1776,13 @@ describe('the graphics cards', () => {
 	it('still draws a row for a card that will not say what it is', async () => {
 		const rows = await cardRows([{ name: null, vram_bytes: null }]);
 
-		expect(rows[0][1]).toContain("doesn't say which");
+		expect(rows[0][1]).toContain("doesn't report its model");
 	});
 
 	it('says there is none to reach when the list is empty', async () => {
 		machine.mockResolvedValue({ ...MACHINE, gpu_cards: [], cuda: false, rocm: false });
 		await render([PERFORMANCE]);
 
-		expect(host.textContent).toContain('None Sift can reach');
+		expect(host.textContent).toContain('None Sift can use');
 	});
 });

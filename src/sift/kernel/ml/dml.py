@@ -117,9 +117,12 @@ print(json.dumps({"ok": True, "version": onnxruntime.__version__}))
 async def works(settings: Settings, device_id: int | None) -> str | None:
     """Prove the card runs a model, in a process of its own; None when it does, else a reason."""
     if not await asyncio.to_thread(installed, settings):
-        return "The GPU runtime isn't installed."
+        return "GPU support isn't downloaded."
     if device_id is None:
-        return "Sift can't see an AMD GPU of its own on the computer running Sift."
+        return (
+            "Sift can't find a separate AMD GPU, one not built into the CPU, on the computer "
+            "running Sift."
+        )
     argv = [
         sys.executable,
         "-I",

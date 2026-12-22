@@ -722,7 +722,7 @@ export async function knownPeople(
 export type StartersOffer = components['schemas']['StartersOffer'];
 export type StartersQueued = components['schemas']['StartersQueued'];
 
-/* How many People "Use stash-box pictures as starters" would act on: linked to a stash-box and
+/* How many People "Add starter pictures from stash-boxes" would act on: linked to a stash-box and
  * with no confirmed face. */
 export async function startersOffer(): Promise<StartersOffer> {
 	return api.get<StartersOffer>('/faces/starters');

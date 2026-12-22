@@ -91,7 +91,7 @@ it('reads switch, status, how thorough, when it runs, the pages, the list, and t
 it("draws the task's When row, by the task's own address, only while the feature is on", async () => {
 	await draw({ on: true, task: 'smart-search' });
 	expect(host.querySelector('[id="tasks.smart-search.when"]')).not.toBeNull();
-	expect(host.textContent).toContain('When it runs');
+	expect(host.textContent).toContain('When to run');
 
 	if (drawn) unmount(drawn);
 	host.replaceChildren();

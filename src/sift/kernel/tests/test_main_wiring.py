@@ -385,7 +385,7 @@ async def test_a_switch_reads_its_setting_rather_than_holding_the_boot_value(
 async def test_the_stash_box_lookups_set_to_a_press_are_never_queued_on_their_own(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """With the lookup task set to Only when you press it, a settling fingerprint's ask is refused;
+    """With the lookup task set to Only when you press Run now, a settling fingerprint's ask is refused;
     a press never is, and moving the When back lets the next ask through."""
     hub = _Hub(**{stash_boxes.ASK_NEW_FILES_KEY: False})
     board = _capture_import_handlers(monkeypatch, hub)["queue"].switchboard

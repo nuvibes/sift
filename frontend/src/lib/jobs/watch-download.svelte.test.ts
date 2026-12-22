@@ -90,7 +90,7 @@ describe('a download a worker has taken', () => {
 		await vi.advanceTimersByTimeAsync(2000);
 
 		expect(watch.waiting).toBe(false);
-		expect(watch.status).toBe('42% — the detector');
+		expect(watch.status).toBe('42%: the detector');
 	});
 
 	it('and falls back to the plain word when the job says nothing', async () => {
@@ -100,7 +100,7 @@ describe('a download a worker has taken', () => {
 		watch.follow('j1');
 		await vi.advanceTimersByTimeAsync(2000);
 
-		expect(watch.status).toBe('50% — downloading');
+		expect(watch.status).toBe('50%: downloading');
 	});
 
 	it('and says it is finishing up once the bytes are all in', async () => {
@@ -110,7 +110,7 @@ describe('a download a worker has taken', () => {
 		watch.follow('j1');
 		await vi.advanceTimersByTimeAsync(2000);
 
-		expect(watch.status).toBe('100% — finishing up');
+		expect(watch.status).toBe('100%: finishing up');
 	});
 });
 
@@ -143,8 +143,8 @@ describe('where it is in the line', () => {
 		/* A page of fifty rows and a tally by state are not a position, so the number comes from
 		 * the server, which counts the line in the order the queue is really claimed in. */
 		expect(sayWaiting(1)).toBe('Next to start');
-		expect(sayWaiting(2)).toBe('Waiting to start — 1 ahead');
-		expect(sayWaiting(581)).toBe('Waiting to start — 580 ahead');
+		expect(sayWaiting(2)).toBe('Waiting to start: 1 ahead in the queue');
+		expect(sayWaiting(581)).toBe('Waiting to start: 580 ahead in the queue');
 	});
 
 	it('falls back to the plain sentence where there is no place to give', () => {

@@ -135,7 +135,7 @@ def test_declaring_a_task_registers_its_when_as_a_setting(clean_registry: None) 
     assert declared.choice_labels == (
         "As files are imported",
         "During quiet hours",
-        "Only when you press it",
+        "Only when you press Run now",
     )
     assert get_schedule("nightly-tidying") is not None
 
@@ -156,7 +156,7 @@ def test_the_first_when_is_named_for_what_starts_the_task() -> None:
     assert declared.choice_labels[0] == "On a schedule"
     for task in tasks.values():
         assert list(task.when_labels({})) == list(task.whens)
-        assert task.when_labels({})[WHEN_PRESS] == "Only when you press it"
+        assert task.when_labels({})[WHEN_PRESS] == "Only when you press Run now"
 
 
 def test_a_new_library_generates_as_files_arrive() -> None:
@@ -272,7 +272,7 @@ def test_a_press_only_task_is_off_and_says_when_it_runs() -> None:
     assert backup.cadence(daily) == "Every day"
     assert backup.cadence({**daily, backup.when_key: WHEN_QUIET}) == "Every day, during quiet hours"
     assert backup.is_on({**daily, backup.when_key: WHEN_PRESS}) is False
-    assert backup.cadence({**daily, backup.when_key: WHEN_PRESS}) == "Only when you run it"
+    assert backup.cadence({**daily, backup.when_key: WHEN_PRESS}) == "Only when you press Run now"
     # Asked with the task starting on its own: a press-only task says so whatever its interval,
     # and the interval's own words are what this reads. The time of day is never in them: the
     # row's next run already says the moment.
@@ -287,7 +287,7 @@ def test_a_press_only_task_is_off_and_says_when_it_runs() -> None:
         14: "Every 2 weeks",
         10: "Every 10 days",
     }
-    assert backup.cadence({EVERY_DAYS_KEY: 3}) == "Only when you run it", "the default When"
+    assert backup.cadence({EVERY_DAYS_KEY: 3}) == "Only when you press Run now", "the default When"
 
 
 def test_an_interval_shorter_than_a_day_is_said_in_hours_and_never_as_none() -> None:

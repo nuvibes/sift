@@ -21,7 +21,7 @@ export function isFinished(state: string): boolean {
  * of FAMILIES (`?fold=true`): one row per download or scan, its steps counted and folded under
  * it. */
 
-const NOT_ALLOWED = "You aren't signed in as an admin.";
+const NOT_ALLOWED = "You aren't signed in as an admin. Sign in as an admin to see Activity.";
 
 /** How many of a family's steps one read brings: the server's own default page. */
 const STEPS_PAGE = 50;

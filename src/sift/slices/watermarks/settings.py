@@ -56,7 +56,10 @@ def register() -> None:
         choice_notes=DEVICE_NOTES,
         # Refused when picked, not inside a job; a validator would also rewrite the stored value.
         refuse=device_refusal(FEATURE),
-        help=("Choose the GPU or the CPU for scans, which gain a fifth at most on a GPU."),
+        help=(
+            "Choose whether scans run on the GPU or the CPU, though a GPU is at most a fifth "
+            "faster."
+        ),
         disclosure=DEVICE_DISCLOSURE,
     )
     register_offer(

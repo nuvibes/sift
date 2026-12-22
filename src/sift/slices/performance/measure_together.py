@@ -189,18 +189,18 @@ class Together:
         ]
         behind = next((one for one in self.windows if not one.kept_up), None)
         if behind is None:
-            said.append("Sift kept up, so nothing was stepped down.")
+            said.append("Sift kept up, so no number was lowered.")
         elif settled.tasks == behind.plan.tasks:
             said.append(f"Even at {settled.tasks} task, {behind.why()}.")
         else:
             again = "where it kept up" if self.windows[-1].kept_up else "which wasn't run again"
             said.append(f"At {behind.plan.tasks} tasks, {behind.why()}.")
             said.append(
-                f"So tasks were stepped down to {settled.tasks} and previews to "
-                f"{settled.previews}, {again}."
+                f"So Sift lowered tasks to {settled.tasks} and previews to {settled.previews}, "
+                f"{again}."
             )
         if any(one.busy for one in self.windows):
-            said.append(f"Part of it was {BUSY}.")
+            said.append(f"Part of the run was {BUSY}.")
         if self.search is not None:
             said.extend(self.search.said())
         return said

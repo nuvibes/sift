@@ -155,9 +155,12 @@ class Search:
                 f"At {behind[0].mix.tasks} tasks {FELL_BEHIND}, so it ran with {first.mix.tasks}."
             )
         if first.full:
-            said.append(f"Run together as advised, {_listed(first.full)} {_was(first.full)} full.")
+            said.append(
+                f"With the suggested numbers running together, {_listed(first.full)} "
+                f"{_was(first.full)} fully used."
+            )
         elif first.score is not None:
-            said.append("Run together as advised, nothing was full.")
+            said.append("With the suggested numbers running together, nothing was fully used.")
         moved = [one for one in self.tried if one.kept and one is not first]
         if moved:
             said.append(
@@ -169,7 +172,7 @@ class Search:
             if others:
                 said.append(
                     f"Sift tried {len(others)} other {'mix' if len(others) == 1 else 'mixes'}, one "
-                    f"number at a time, and none got more done past the spread of the readings."
+                    f"number at a time, and none made a real difference."
                 )
         return said
 

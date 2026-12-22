@@ -33,7 +33,7 @@ it('says the files not read yet after the ones not described', () => {
 		'GPU'
 	);
 	expect(line).toBe(
-		`Ready. Running on the GPU. ${(42423).toLocaleString()} files described, 4 not described yet, and ${(51793).toLocaleString()} more waiting to be scanned.`
+		`Ready. Running on the GPU. ${(42423).toLocaleString()} files described, 4 not described yet, and ${(51793).toLocaleString()} more waiting for the Scan task.`
 	);
 });
 
@@ -45,7 +45,7 @@ it('says what it said before when nothing is unread', () => {
 
 it('says it is counting, never a figure of nothing, before the first count', () => {
 	expect(semanticStatusLine(status({ counted: false }), true, 'CPU')).toBe(
-		'Ready. Running on the CPU. Calculating: counting the library.'
+		'Ready. Running on the CPU. Calculating: counting the files in your library.'
 	);
 });
 

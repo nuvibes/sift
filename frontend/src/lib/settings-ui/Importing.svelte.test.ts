@@ -110,7 +110,7 @@ function taskRow(id: string, over: Partial<TaskView> = {}): TaskView {
 		whens: [
 			{ value: 'work', label: 'As soon as there is work' },
 			{ value: 'quiet', label: 'In quiet hours' },
-			{ value: 'press', label: 'Only when you press it' }
+			{ value: 'press', label: 'Only when you press Run now' }
 		],
 		on: true,
 		cadence: 'In quiet hours',
@@ -265,12 +265,12 @@ it('agrees with the number in front of it when there is only one', async () => {
 
 it('leaves a label with nothing to take off exactly as it is', async () => {
 	mocks.fetchBuildSheet.mockResolvedValue(
-		sheet({ rows: [row('meaning', 'Meaning', { files: 1 })] })
+		sheet({ rows: [row('meaning', 'Smart Search', { files: 1 })] })
 	);
 
 	await draw();
 
-	expect(await noteOf(IDENTIFY)).toContain('1 meaning');
+	expect(await noteOf(IDENTIFY)).toContain('1 Smart Search');
 });
 
 /** Activity's page, as `/jobs` answers it, with these passes; the Tasks page for every other read. */
@@ -296,7 +296,7 @@ function activity(families: Record<string, Partial<FamilyOfWork>>): void {
    are the library's, the time is Activity's. */
 const IDENTIFY_ROWS = [
 	row('faces', 'Faces', { files: 1785 }),
-	row('meaning', 'Meaning', { files: 1785 }),
+	row('meaning', 'Smart Search', { files: 1785 }),
 	row('watermarks', 'Watermarks', { files: 1788 })
 ];
 
@@ -380,7 +380,7 @@ it("names each stage's Edit by its stage, so they are not all just Edit", async 
 
 it('says so plainly when a stage has nothing left to do', async () => {
 	mocks.fetchBuildSheet.mockResolvedValue(
-		sheet({ rows: [row('faces', 'Faces'), row('meaning', 'Meaning')] })
+		sheet({ rows: [row('faces', 'Faces'), row('meaning', 'Smart Search')] })
 	);
 
 	await draw();

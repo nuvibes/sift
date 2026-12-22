@@ -70,7 +70,7 @@ def narrowed(
             raise NotAPart("This task can't be run for some folders only.")
         chosen_folders = tuple(dict.fromkeys(locations))
         if not chosen_folders:
-            raise NotAPart("Choose at least one folder to run it for.")
+            raise NotAPart("Choose at least one folder to run the task for.")
         gone = [one for one in chosen_folders if one not in set(folders)]
         if gone:
             raise NotAPart("One of those folders is no longer in your library.")
@@ -87,7 +87,7 @@ class PlanLine:
 
 FIRST_FILES = "First files"
 
-NOTHING_TO_MAKE = "has nothing to do. Every file already has what it would make."
+NOTHING_TO_MAKE = "has nothing to do. Every file already has what the task creates."
 
 #: Names are shortened in the middle, keeping start and extension, to fit the job's note.
 NAME_CHARS = 96

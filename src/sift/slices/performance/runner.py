@@ -109,8 +109,8 @@ def cut_said(stages: Sequence[str]) -> str:
     said = [STAGES_SAID[one] for one in stages]
     listed = said[0] if len(said) == 1 else f"{', '.join(said[:-1])} and {said[-1]}"
     return (
-        f"To finish in time, the benchmark stopped {listed} early. What it measured there comes "
-        f"from fewer rounds, so Sift only suggests what it found."
+        f"To finish in time, the benchmark stopped {listed} early. The results there come from "
+        "fewer rounds, so Sift only suggests numbers and doesn't set them."
     )
 
 

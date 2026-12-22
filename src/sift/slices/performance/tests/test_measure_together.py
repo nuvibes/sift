@@ -164,7 +164,7 @@ async def test_a_plan_that_keeps_up_runs_its_minute_and_changes_nothing() -> Non
     assert first.kept_up and first.done > 0 and first.megabytes > 0
     assert {"preview 0", "encode 0", "Faces 0", "s"} <= set(work.calls)
     assert together.settled == plan
-    assert together.said()[1] == "Sift kept up, so nothing was stepped down."
+    assert together.said()[1] == "Sift kept up, so no number was lowered."
     assert together.applied(advice(3, 1)) == advice(3, 1)
 
 
@@ -176,7 +176,7 @@ async def test_a_window_that_falls_behind_steps_the_plan_down_and_says_so() -> N
     assert together.settled is not None and together.settled.tasks == 4
     assert together.said()[1:] == [
         "At 8 tasks, Sift stopped responding for 0.40 s.",
-        "So tasks were stepped down to 4 and previews to 1, which wasn't run again.",
+        "So Sift lowered tasks to 4 and previews to 1, which wasn't run again.",
     ]
     moved = {one.key: one for one in together.applied(advice(8, 4))}
     assert moved[selftest.WORKER_COUNT_KEY].suggested == 4
@@ -192,10 +192,7 @@ async def test_a_window_that_falls_behind_steps_the_plan_down_and_says_so() -> N
 async def test_a_step_that_keeps_up_is_where_it_settles() -> None:
     together = await _measure(mt.Plan(tasks=8, previews=4, on_card=False), Counted(), [0.4, 0.1])
     assert together.settled is not None and together.settled.tasks == 6
-    assert (
-        together.said()[-1]
-        == "So tasks were stepped down to 6 and previews to 3, where it kept up."
-    )
+    assert together.said()[-1] == "So Sift lowered tasks to 6 and previews to 3, where it kept up."
 
 
 async def test_a_failed_task_is_falling_behind_and_its_slot_waits_for_the_next_window() -> None:
@@ -214,7 +211,7 @@ async def test_a_window_behind_while_others_were_busy_is_given_one_more_and_mark
     plan = mt.Plan(tasks=2, previews=1, on_card=True)
     together = await _measure(plan, Counted(), [0.4, 0.4], busy=lambda: next(busy))
     assert len(together.windows) == 1 and together.windows[0].busy
-    assert together.said()[-1] == "Part of it was measured while other programs were busy."
+    assert together.said()[-1] == "Part of the run was measured while other programs were busy."
 
 
 async def test_a_storage_that_stops_answering_ends_only_its_reader() -> None:

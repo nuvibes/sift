@@ -60,9 +60,9 @@ def recommend(measurement: Measurement, *, current: dict[str, int]) -> list[Reco
         found = _found_said(measurement, best)
     elif measurement.at_ceiling:
         found = (
-            f"Measured: the computer running Sift was still finishing more work at {measured} encodes at the same time, "
-            f"the widest the test goes. Nothing wider was tried, so {measured} is the most this "
-            f"run can show, not the point where more stopped helping."
+            f"Measured: the computer running Sift was still finishing more work at {measured} "
+            f"encodes at the same time, the most the test tries. So {measured} is the most this "
+            "run can show, not the most the computer can do."
         )
     else:
         found = (
@@ -83,13 +83,14 @@ def recommend(measurement: Measurement, *, current: dict[str, int]) -> list[Reco
 
     if generation < measured:
         preview_reason = (
-            f"{found} The cap is the task count above rather than {measured}, because building a "
-            f"preview is one of those tasks. A cap above the task count would never take effect."
+            f"{found} The limit is the task count above rather than {measured}, because "
+            "generating a preview is one of those tasks. A limit above the task count would "
+            "never take effect."
         )
     else:
         preview_reason = (
-            f"{found} Building a preview is the encoding that was measured, so this is that number "
-            f"with nothing derived in between."
+            f"{found} Generating a preview is the same encoding the benchmark measured, so Sift "
+            "uses the measured number as it is."
         )
 
     recommendations = [
@@ -102,7 +103,7 @@ def recommend(measurement: Measurement, *, current: dict[str, int]) -> list[Reco
         ),
         Recommendation(
             key=GENERATION_LIMIT_KEY,
-            label="How many previews are built at the same time",
+            label="How many previews are generated at the same time",
             current=current.get(GENERATION_LIMIT_KEY, 0),
             suggested=generation,
             reason=preview_reason,
@@ -155,7 +156,7 @@ def _tasks_said(jobs: int, measured: int, threads: int) -> str:
         return f"{jobs} adds nothing for the tasks that aren't encoding, because {kept}."
     said = (
         f"Tasks aren't all encoding, so {jobs} is the {measured} clips measured plus "
-        f"{jobs - measured} for the tasks that aren't \u2014 a judgment rather than something the "
+        f"{jobs - measured} for the tasks that aren't, a judgment rather than something the "
         f"test measured"
     )
     if jobs == threads - 1:
@@ -172,11 +173,11 @@ def _share_said(curve: StorageCurve, best: StorageLevel) -> str:
     slow = curve.too_slow
     if slow is not None:
         why = (
-            f"at {slow.at_once} one reader waited {slow.seconds_per_seek:.2f} s for each seek, "
-            f"past the quarter second a person notices"
+            f"at {slow.at_once} each jump inside a file took {slow.seconds_per_seek:.2f} s, "
+            "longer than the quarter second a person notices"
         )
     elif best.at_once == curve.levels[-1].at_once:
-        why = "nothing wider was tried"
+        why = "no higher number was tried"
     elif curve.collapsed:
         why = "reading more at the same time delivered less, not more"
     else:
@@ -184,11 +185,11 @@ def _share_said(curve: StorageCurve, best: StorageLevel) -> str:
     files = "file" if best.at_once == 1 else "files"
     sure = sureness(best.low, best.high, best.megabytes_per_second, "MB/s")
     if curve.why is not None:
-        why = "nothing wider read more by past the spread of the readings"
+        why = "no higher number was measurably faster"
         if slow is not None:
             why = (
-                f"at {slow.at_once} one reader waited {slow.seconds_per_seek:.2f} s for each seek, "
-                f"past the quarter second a person notices"
+                f"at {slow.at_once} each jump inside a file took {slow.seconds_per_seek:.2f} s, "
+                "longer than the quarter second a person notices"
             )
         sure = how_sure(
             curve.why,
@@ -225,6 +226,6 @@ ONE_FOR_EVERY_SHARE = (
     "instead."
 )
 SAME_AS_MEASURED = (
-    "That's the number set here, so nothing changes. Automatic would follow each share's own "
-    "measured number."
+    "The number set here is already the measured one, so nothing changes. Automatic would use "
+    "each share's own measured number instead."
 )

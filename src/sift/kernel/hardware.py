@@ -664,15 +664,14 @@ def _acceleration_warnings(preference: str, *, cuda: bool, rocm: bool) -> tuple[
     warnings: list[str] = []
     if preference == "cuda" and not cuda:
         warnings.append(
-            "GPU acceleration was requested (cuda) but no NVIDIA GPU is visible to Sift. "
-            "Running on the CPU, which is slower. If the computer running Sift has an NVIDIA GPU, check that "
-            "the container was started with access to it."
+            "Sift is set to use an NVIDIA GPU (cuda) but can't find one, so Sift runs on the "
+            "CPU, which is slower. If the computer running Sift has an NVIDIA GPU, check its "
+            "driver."
         )
     if preference == "rocm" and not rocm:
         warnings.append(
-            "GPU acceleration was requested (rocm) but no AMD GPU is visible to Sift. "
-            "Running on the CPU, which is slower. If the computer running Sift has an AMD GPU, check that "
-            "the container was started with access to it."
+            "Sift is set to use an AMD GPU (rocm) but can't find one, so Sift runs on the CPU, "
+            "which is slower. If the computer running Sift has an AMD GPU, check its driver."
         )
     return tuple(warnings)
 

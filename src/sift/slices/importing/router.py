@@ -627,12 +627,17 @@ def _tasks_of(chosen: Reading | Product, left: list[str]) -> list[dict[str, obje
     return tasks
 
 
+def _in_a_sentence(label: str) -> str:
+    """A pass's label inside a sentence: lower case, except a name."""
+    return label if label == "Smart Search" else label.lower()
+
+
 def _stage_said(family: Family, total: int, pressed: list[_Pressed]) -> tuple[list[str], str]:
     """The every-pass press's sentence: the stage's verb over the files, the passes it queued,
     then one sentence per pass that left files out or could not run, naming the pass and why,
     as a single pass's press names it. Returns the files queued and the sentence."""
     queued = sorted({asset_id for one in pressed for asset_id in one.queued})
-    ran = [one.chosen.label.lower() for one in pressed if one.queued]
+    ran = [_in_a_sentence(one.chosen.label) for one in pressed if one.queued]
     notes: list[str] = []
     for one in pressed:
         if one.problem is not None:

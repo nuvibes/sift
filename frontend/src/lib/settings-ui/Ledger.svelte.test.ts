@@ -702,7 +702,7 @@ it("offers a run's Report only where the server says the line has one", async ()
 	await draw();
 
 	const reports = [...host.querySelectorAll('button')].filter(
-		(one) => one.textContent?.trim() === 'Report'
+		(one) => one.textContent?.trim() === 'Show report'
 	);
 	expect(reports).toHaveLength(1);
 });
@@ -744,7 +744,7 @@ it("opens a swap's receipt under its line, and only on the line that ended a swa
 	await draw();
 
 	const opens = [...host.querySelectorAll('button')].filter(
-		(one) => one.textContent?.trim() === 'Receipt'
+		(one) => one.textContent?.trim() === 'Show receipt'
 	);
 	expect(opens).toHaveLength(1);
 	opens[0].click();

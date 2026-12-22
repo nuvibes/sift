@@ -471,7 +471,7 @@ async def _verified(
                 await verify_decodable(checked, settings=settings)
     except IngressRejected as exc:
         raise Unusable(
-            f"this file could not be read as {source.asset.media_type} ({exc.reason})",
+            f"this file couldn't be read as {source.asset.media_type} ({exc.reason})",
             reason=exc.reason,
         ) from exc
     return checked, answer

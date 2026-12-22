@@ -80,9 +80,9 @@
 
 	/** Each answer explained in the menu, by the server's value for it. */
 	const WHEN_NOTES: Record<string, string> = {
-		work: "Starts by itself as soon as there's work, or when its schedule falls due",
+		work: "Starts by itself as soon as there's work, or at its scheduled time",
 		quiet: 'Waits for quiet hours to begin, and pauses when they end',
-		press: 'Nothing starts by itself, and Run now still runs it'
+		press: 'Never starts by itself'
 	};
 
 	/* The answers offered, each in the words `whenLabel` gives it, and the current one where it is
@@ -208,6 +208,7 @@
 			{#if row.dry}
 				<ContextMenuItem
 					label={anyTicked ? COPY.when.dryRunTicked : COPY.when.dryRun}
+					note={COPY.when.dryRunNote}
 					icon="checklist"
 					onselect={() => void pressTask(task, 'now', { ...only(), dry: true })}
 				/>

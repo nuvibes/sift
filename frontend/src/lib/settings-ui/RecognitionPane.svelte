@@ -17,7 +17,7 @@
 	export const DANGER_HEADING = 'Start over';
 
 	/** What the task's row is called here: what it decides, since the title names the thing. */
-	const WHEN_LABEL = 'When it runs';
+	const WHEN_LABEL = 'When to run';
 
 	/** Open one of the pages; its anchor is in the pane's markup, where the search gate reads it. */
 	export function openPage(page: SubPage): void {

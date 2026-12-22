@@ -54,7 +54,7 @@ SHARE_CEILING = 100
 _WINDOWS = sys.platform == "win32"
 
 NOT_INSTALLED = "not installed"
-NO_SOURCE = "the 1080p test clip couldn't be made"
+NO_SOURCE = "the 1080p test clip couldn't be created"
 
 
 class _Runs(Protocol):

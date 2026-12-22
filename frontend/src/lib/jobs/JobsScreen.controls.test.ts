@@ -237,7 +237,7 @@ describe("the Identify name's Hint", () => {
 
 		await vi.waitFor(() =>
 			expect(document.querySelector('[role="tooltip"]')?.textContent).toContain(
-				'Looks inside each file'
+				'Finds faces, describes files'
 			)
 		);
 	});
@@ -264,7 +264,7 @@ describe("a pass's presses on Activity", () => {
 		);
 
 		// Its sub-rows under the arrow: the faces sub-task, paused, resumes on its own.
-		press('Show more: the kinds of Identify');
+		press('Show more: the parts of Identify');
 		await vi.waitFor(() =>
 			expect(host.querySelector('[aria-label="Resume: Files looked at for faces"]')).not.toBeNull()
 		);
@@ -290,7 +290,7 @@ describe("a pass's presses on Activity", () => {
 	it('draws its own bar and count while it moves, and its sub-task off', async () => {
 		await open();
 		expect(host.textContent).toContain('9,000 of 9,270');
-		press('Show more: the kinds of Identify');
+		press('Show more: the parts of Identify');
 		await vi.waitFor(() => expect(host.textContent).toContain('Turned off'));
 	});
 });

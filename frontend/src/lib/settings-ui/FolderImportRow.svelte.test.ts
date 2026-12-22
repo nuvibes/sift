@@ -55,7 +55,7 @@ function draw(): HTMLElement {
 		target: host,
 		props: {
 			id: 'faces.folder-import',
-			label: 'Import a structured folder to create facial fingerprints',
+			label: 'Create facial fingerprints from a folder',
 			help: 'Choose a folder that holds one subfolder of photos for each person.',
 			action: 'Import folder',
 			busy: 'Importing\u2026'

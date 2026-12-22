@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A task set to Only when you press it is on: Activity never reads it as switched off.
+"""A task set to Only when you press Run now is on: Activity never reads it as switched off.
 
 Read through the switches the app itself declares, so a retired on/off key read from a When is
 the case under test, not a stand-in for it.
@@ -30,7 +30,7 @@ PRESS_ONLY = (
 
 
 class _EveryTaskOnPress:
-    """Settings where every task's When is Only when you press it."""
+    """Settings where every task's When is Only when you press Run now."""
 
     async def get_app(self, key: str) -> Any:
         retired = get_retired(key)

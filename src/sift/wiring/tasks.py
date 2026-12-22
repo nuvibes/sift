@@ -69,7 +69,10 @@ def retire_the_switches_into_whens() -> None:
         ("generate",),
         why="Generate's When",
         folder_label="Generate as files are imported",
-        folder_help=f"Generate works on each file as it's imported from this folder. {_BY_HAND}",
+        folder_help=(
+            "Generate thumbnails, previews and fingerprints for each file as it's imported from "
+            f"this folder. {_BY_HAND}"
+        ),
     )
     retire_into_whens(
         importing.IDENTIFY_KEY,
@@ -77,8 +80,8 @@ def retire_the_switches_into_whens() -> None:
         why="the Identify group's master, over the three tasks it held",
         folder_label="Identify as files are imported",
         folder_help=(
-            "Faces, Smart Search and watermarks are read for each file as it's imported from "
-            f"this folder. {_BY_HAND}"
+            "Find faces, describe files for Smart Search and read watermarks as each file is "
+            f"imported from this folder. {_BY_HAND}"
         ),
     )
     retire_into_whens(
@@ -110,9 +113,8 @@ def retire_the_switches_into_whens() -> None:
         why="the music fingerprints' When",
         folder_label="Fingerprint music as files are imported",
         folder_help=(
-            "Reads the file's sound once as it's imported, on the computer running Sift, when "
-            "Generate runs for "
-            "this folder."
+            "Read each file's sound once as it's imported, so Sift can name its song, when "
+            "Generate runs for this folder."
         ),
     )
     retire_into_whens(dedup.SCAN_KEY, ("duplicates",), why="the duplicate sweep's When")
@@ -175,7 +177,7 @@ def rows_products(task_products: Mapping[str, tuple[str, ...]]) -> dict[str, tup
 
 
 async def starts_on_its_own(hub: settings_hub.SettingsService, task_id: str) -> bool:
-    """Whether a task starts its work on its own: its When is anything but Only when you press it."""
+    """Whether a task starts its work on its own: its When is anything but Only when you press Run now."""
     return str(await hub.get_app(when_key(task_id))) != WHEN_PRESS
 
 
@@ -211,7 +213,7 @@ def _governs(queue: JobQueue, hub: settings_hub.SettingsService) -> dict[str, tu
         # that is the lookup task's When, like a stash-box's question about a new file.
         music.LOOKUP_TASK: (music.MUSIC_LOOKUP,),
     }
-    # AND REFUSED under Only when you press it, at the enqueue and again at the claim: the starter
+    # AND REFUSED under Only when you press Run now, at the enqueue and again at the claim: the starter
     # queues nothing then (`LookupStarter.consider`), and a lookup nobody pressed that was already
     # waiting is cancelled rather than sent. A press, and every lookup a press of the task queues
     # under itself, is never refused (`Switchboard.refusal`).

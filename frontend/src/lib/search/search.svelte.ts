@@ -429,6 +429,7 @@ export const FIELDS = [
 	'type',
 	'folder',
 	'file_type',
+	'media_type',
 	'favorites',
 	'sharing_status',
 	'failed',

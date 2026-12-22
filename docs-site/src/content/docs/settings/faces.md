@@ -26,13 +26,13 @@ The first rows, with no heading, hold the switch, how thorough Sift is, when it 
 ## Rows the pane draws by hand
 
 - <a id="faces.more"></a>**More settings**: **Edit** opens the device and models, the lowest face quality and the longest time on one file. It also holds **Group faces again** and **Identify all files again**. A download that can't connect shows why and what to check. It uses the proxy set in Windows, or in `HTTPS_PROXY`. A proxy set by an automatic configuration script isn't read.
-- <a id="faces.starters"></a>**Use stash-box pictures as starters**: **Run** keeps up to five stash-box pictures of a person linked to a stash-box who has no confirmed faces.
+- <a id="faces.starters"></a>**Add starter pictures from stash-boxes**: **Add** keeps up to five stash-box pictures of a person linked to a stash-box who has no confirmed faces.
 - **Remove** and **Create a person**, at the end of each row waiting for a matching face, forget their facial fingerprints or create that person now. Nothing in your library changes when you remove one.
 - <a id="faces.pack-import"></a>**Import a facial fingerprints file**: **Import file** opens the file chooser. Sift can then recognize the people in the file, and nothing is added to your library.
 - <a id="faces.subscribe"></a>**Subscribe to a facial fingerprints file**: give a name and the https address of a file another Sift library publishes, and **Subscribe**. While face recognition is on, Sift checks each address once a day. Each row shows its host, how many people it holds, when it was last checked and what happened. A check that fails says why and keeps what the file brought. **Pause**, **Check now** and **Remove** are on each row. **Remove** asks whether to keep what the file brought or remove it too, with an Undo in History.
 - <a id="faces.pack-export"></a>**Export your library's facial fingerprints**: **Export** saves what Sift learned about everyone it can recognize as one file. **Choose people** picks who goes in it, with **Include everyone, except the people you pick** or **Include only the people you pick**. Sift remembers your choice. Anyone with fewer than 20 confirmed faces shows a strength bar there, because Sift recognizes them less surely. The file carries each person's count, so the library that imports it shows the same bar.
 - <a id="faces.pack-pictures"></a>**Include their face pictures**: facial fingerprints are numbers made by one face model, and a Sift set to a different model can't compare them. With the pictures in the file, the other library measures the faces again with its own model, so the file works anywhere. Without them, the file holds no picture of a real face.
-- <a id="faces.folder-import"></a>**Import a structured folder to create facial fingerprints**: **Import folder** opens the folder chooser. Sift keeps the face it learns from each photo and never adds the photo to your library.
+- <a id="faces.folder-import"></a>**Create facial fingerprints from a folder**: **Import folder** opens the folder chooser. Sift keeps the face it learns from each photo and never adds the photo to your library.
 - <a id="faces.forget"></a>**Face data**: **Delete face data** deletes every face Sift found and everything it learned from them. Your files aren't touched.
 
 ## Every setting
@@ -53,9 +53,9 @@ Sift ships no face models. When you choose Download the models, Sift downloads t
 
 ### Recognition models
 
-Choose which model recognizes faces.
+Choose a face model by how many faces it finds and what its license allows.
 
-Its makers license Accurate for research only, so you decide whether to download it. Changing models measures every face again from the crops Sift kept, and new faces appear after Identify all files again. Facial fingerprints from one model can't be read by the other, so a swap sends face crops instead.
+The makers of Accurate license it for research only, so you decide whether to download it. Changing models measures every face again from the crops Sift kept, and new faces appear after Identify all files again. Facial fingerprints from one model can't be read by the other, so a swap sends face crops instead.
 
 - **Path**: [Settings > Faces > Recognition models](/settings/faces#faces.model)
 - **Default**: Accurate
@@ -68,23 +68,23 @@ Its makers license Accurate for research only, so you decide whether to download
 
 ### Run recognition on
 
-Choose whether the GPU or the CPU does the work.
+Choose whether to use the GPU, which is faster, or the CPU.
 
-Automatic uses the GPU once its runtime is here, never one built into the CPU. If the GPU fails or runs out of memory, Sift carries on with the CPU and says so. Sift can download the GPU's runtime in [Settings > Performance](/settings/performance), about 1.3 GB for NVIDIA or 25 MB for AMD. It's kept next to your libraries so an update doesn't remove it, and needs only a current driver.
+Automatic uses the GPU once GPU support is downloaded, but never a GPU built into the CPU. If the GPU fails or runs out of memory, Sift continues on the CPU and tells you. You can download GPU support in [Settings > Performance](/settings/performance), about 1.3 GB for NVIDIA or 25 MB for AMD. GPU support is kept next to your libraries, so an update doesn't remove it, and needs only a current driver.
 
 - **Path**: [Settings > Faces > Run recognition on](/settings/faces#faces.device)
 - **Default**: Automatic
 - **Choices**: Automatic, CPU, NVIDIA GPU, AMD GPU
-- **Automatic**: Any GPU Sift can reach, and the CPU otherwise
+- **Automatic**: a GPU if Sift can use one, otherwise the CPU
 - **Who sets it**: an admin, for everyone on this Sift
 
 <a id="faces.effort"></a>
 
 ### How thorough
 
-Choose how closely Sift looks through each video for faces.
+Choose how closely Sift looks through each video, because a closer look finds more faces but takes longer.
 
-Sift looks at a photo once, and Balanced looks once a second through a clip up to 20 seconds long. It looks 20 to 30 times through a video up to 5 minutes long, and 30 times through anything longer.
+Sift looks at a photo once, and Balanced looks once a second through a clip up to 20 seconds long. Balanced looks 20 to 30 times through a video up to 5 minutes long, and 30 times through anything longer.
 
 - **Path**: [Settings > Faces > How thorough](/settings/faces#faces.effort)
 - **Default**: Balanced
@@ -98,7 +98,7 @@ Sift looks at a photo once, and Balanced looks once a second through a clip up t
 
 ### Lowest face quality to accept
 
-Choose how sharp and how directly facing the camera a face must be.
+Choose how clear a face must be before Sift uses it, because unclear faces cause more mistakes.
 
 A blurred or turned face is easily mistaken for someone else.
 
@@ -116,7 +116,7 @@ A blurred or turned face is easily mistaken for someone else.
 
 Limit the time spent on one file, so a long video can't hold up the rest.
 
-When the time runs out, Sift saves its place and finishes the file later.
+When the time runs out, Sift remembers where it stopped and finishes the file later.
 
 - **Path**: [Settings > Faces > Longest time on one file](/settings/faces#faces.file_budget_seconds)
 - **Default**: Automatic
@@ -129,7 +129,7 @@ When the time runs out, Sift saves its place and finishes the file later.
 
 Add a person when faces in your library match someone in a facial fingerprints file or an imported folder.
 
-Turning it on does the same now for the fingerprints you added before. Sift never goes by the name alone, and if the faces already belong to someone here, the fingerprints are added to that person. When off, each group that looks like someone in the file waits for your answer, as people from a swap always do.
+Turned on, Sift also creates people from the fingerprints you added before. Sift never goes by the name alone, and if the faces already belong to someone here, the fingerprints are added to that person. When off, each group that looks like someone in the file waits for your answer, as people from a swap always do.
 
 - **Path**: [Settings > Faces > Create people as faces are recognized](/settings/faces#faces.people_from_files)
 - **Default**: On

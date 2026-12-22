@@ -82,6 +82,9 @@ function family(over: Partial<Family>): Family {
 	} as Family;
 }
 
+/* How many tasks are canceled, which the dialogs word as one or as several. */
+let canceled = 12717;
+
 function page(paused: boolean): JobsPage {
 	return {
 		jobs: [
@@ -106,7 +109,7 @@ function page(paused: boolean): JobsPage {
 			})
 		],
 		total: 2,
-		counts: { queued: 40, failed: 101, canceled: 12717 },
+		counts: { queued: 40, failed: 101, canceled },
 		tallies: { queued: 5, failed: 77, canceled: 43, all: 125 },
 		by_type: {},
 		names: {},
@@ -159,6 +162,7 @@ beforeEach(() => {
 	history.replaceState(null, '', '/settings/tasks');
 	posted = [];
 	refuse = false;
+	canceled = 12717;
 	imports.page = null;
 	imports.problem = null;
 	imports.live = false;
@@ -233,6 +237,15 @@ async function confirm(label: string): Promise<void> {
 
 const said = () => vi.mocked(toasts.show).mock.calls.map(([message]) => message);
 
+it('names the pass that could not be paused', async () => {
+	await open();
+	refuse = true;
+	const pause = host.querySelector<HTMLButtonElement>('button[aria-label="Pause: Identify"]');
+	expect(pause, 'no press on the pass').not.toBeNull();
+	pause!.click();
+	await vi.waitFor(() => expect(said()).toContain("Couldn't pause Identify"));
+});
+
 describe('the piles behind Options', () => {
 	it('cancels everything queued after asking, and says how many', async () => {
 		await open();
@@ -242,6 +255,18 @@ describe('the piles behind Options', () => {
 
 		await vi.waitFor(() => expect(said()).toContain('One task was canceled'));
 		expect(posted).toContain('/api/jobs/cancel-all');
+	});
+
+	it('asks about one canceled task as one', async () => {
+		canceled = 1;
+		await open();
+
+		await fromOptions('Resume the');
+		await vi.waitFor(() =>
+			expect(document.querySelector('[role="alertdialog"]')?.textContent).toContain(
+				'Resume the canceled task?'
+			)
+		);
 	});
 
 	it('resumes what was canceled after asking', async () => {
@@ -268,7 +293,7 @@ describe('the piles behind Options', () => {
 
 		await fromOptions('Try again');
 
-		await vi.waitFor(() => expect(said()).toContain('101 tasks are running again'));
+		await vi.waitFor(() => expect(said()).toContain('101 tasks are queued to run again'));
 	});
 
 	it('says so when a pile could not be canceled, resumed or cleared', async () => {
@@ -277,14 +302,14 @@ describe('the piles behind Options', () => {
 
 		await fromOptions('Cancel the');
 		await confirm('Cancel all tasks');
-		await vi.waitFor(() => expect(said()).toContain("Those tasks couldn't be canceled"));
+		await vi.waitFor(() => expect(said()).toContain("Couldn't cancel the tasks"));
 
 		await fromOptions('Resume the');
 		await confirm('Resume tasks');
-		await vi.waitFor(() => expect(said()).toContain("Those tasks couldn't be resumed"));
+		await vi.waitFor(() => expect(said()).toContain("Couldn't resume the canceled tasks"));
 
 		await fromOptions('Clear the');
 		await confirm('Clear tasks');
-		await vi.waitFor(() => expect(said()).toContain("Those tasks couldn't be cleared"));
+		await vi.waitFor(() => expect(said()).toContain("Couldn't clear the tasks"));
 	});
 });

@@ -664,7 +664,7 @@ async def test_cut_off_or_waiting_activity_says_so_and_then_the_rate_says_how_lo
     tmp_path: Path,
 ) -> None:
     (chore,) = [one for one in HOUSEKEEPING if one.job_type == swap.SWAP_SESSION]
-    assert not chore.priced and chore.waiting == "Waiting for them"
+    assert not chore.priced and chore.waiting == "Waiting for the other person"
     async with _host_rig(tmp_path, {"a": b"x" * 1000}) as rig:
         swap.register_handlers(rig.sessions)
         assert own_estimate(swap.SWAP_SESSION) == OwnEstimate(waiting=True)

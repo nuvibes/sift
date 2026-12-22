@@ -305,7 +305,7 @@ class StarterPerson(Wire):
 
 
 class StartersOffer(Wire):
-    """How many People "Use stash-box pictures as starters" would act on, shown first."""
+    """How many People "Add starter pictures from stash-boxes" would act on, shown first."""
 
     people: int = 0
     #: Who they are, held to the People wall's visibility.

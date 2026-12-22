@@ -305,7 +305,7 @@ it('offers no switch at all on a machine that cannot hold the index', async () =
 	await render(
 		status({
 			supported: false,
-			problem: 'Search by meaning needs an add-on this copy cannot load.'
+			problem: 'Smart Search needs an add-on this copy cannot load.'
 		})
 	);
 
@@ -359,7 +359,7 @@ it('says how many files the previous model described and that search leaves them
 
 	// The sentence wraps across template lines, so the text is read with its whitespace folded.
 	expect(host.textContent?.replace(/\s+/g, ' ')).toContain(
-		'2 of those were described by the previous model and are left out of Smart Search'
+		'2 of your files were described by the previous model and are left out of Smart Search'
 	);
 });
 
@@ -427,7 +427,7 @@ it("describing the library is the task's own When row, not a button of the pane'
 it('shows how far the download has got, where the button was', async () => {
 	runs.fetching.jobId = 'job-1';
 	runs.fetching.fraction = 0.42;
-	runs.fetching.status = '42% \u2014 downloading';
+	runs.fetching.status = '42%: downloading';
 	await render(status({ enabled: true, ready: false, problem: 'Not yet.' }), true);
 
 	expect(host.querySelector('[role="progressbar"]')).not.toBeNull();
@@ -510,7 +510,7 @@ it('names which of the set is arriving, rather than only a percentage', async ()
 	runs.fetching.jobId = 'job-1';
 	runs.fetching.fraction = 0.5;
 	runs.fetching.note = '2 of 3 - word reader';
-	runs.fetching.status = '50% \u2014 2 of 3 - word reader';
+	runs.fetching.status = '50%: 2 of 3 - word reader';
 	await render(status({ enabled: true, ready: false, problem: 'Not yet.' }), true);
 
 	expect(host.textContent).toContain('2 of 3 - word reader');
@@ -519,7 +519,7 @@ it('names which of the set is arriving, rather than only a percentage', async ()
 it('falls back to a plain word when the job has nothing to say yet', async () => {
 	runs.fetching.jobId = 'job-1';
 	runs.fetching.fraction = 0.2;
-	runs.fetching.status = '20% \u2014 downloading';
+	runs.fetching.status = '20%: downloading';
 	await render(status({ enabled: true, ready: false, problem: 'Not yet.' }), true);
 
 	expect(host.textContent).toContain('downloading');
@@ -538,10 +538,10 @@ it('says a run stopped rather than drawing a bar that will never move again', as
 	await render(status({ enabled: true, ready: true }), true);
 
 	expect(host.querySelector('[role="progressbar"]')).toBeNull();
-	expect(host.textContent).toContain('60 files were not described');
+	expect(host.textContent).toContain("60 files weren't described");
 	// And the way out is named: the task's Run now, on Tasks, where every press lives.
 	expect(host.textContent?.replace(/\s+/g, ' ')).toContain(
-		'To continue where it stopped, press Run now on its row in Tasks.'
+		'To describe the rest, press Run now beside Describe files for Smart Search in Tasks.'
 	);
 	expect(host.querySelector('a[href="/settings/tasks#tasks.smart-search.when"]')).not.toBeNull();
 	expect(whenRow()).not.toBeNull();
@@ -625,7 +625,7 @@ it('offers the new models with what they gain and cost, and starts nothing until
 
 	const words = switchRow()?.textContent ?? '';
 	expect(words).toContain(
-		'first 91.4% of the time \u2014 83.6% with the ones this library uses now'
+		'first 91.4% of the time, compared with 83.6% for the models this library uses now'
 	);
 	/* What the two sets put first was not measured as one figure: no sentence says it. */
 	expect(words).not.toContain('first ten');
@@ -685,7 +685,7 @@ it('says the old descriptions are being cleared after the switch, with no button
 	);
 
 	expect(host.textContent).toContain(
-		'Switched to the new models. Deleting the old descriptions \u2014 2 files left.'
+		'Switched to the new models. Deleting the old descriptions: 2 files left.'
 	);
 	expect(button('Stop and delete')).toBeUndefined();
 	expect(switchRow()).toBeNull();
@@ -710,7 +710,7 @@ it('says which files hold the switch back once the pass has walked its last, and
 	);
 
 	expect(switchRow()?.textContent).toContain(
-		"10 files Smart Search finds now couldn't be described with the new models \u2014 they may be on a drive that isn't connected."
+		"10 files Smart Search finds now couldn't be described with the new models, and may be on a drive that isn't connected."
 	);
 	expect(button('Switch now')).toBeDefined();
 });
@@ -736,7 +736,7 @@ it('says a canceled pass is on hold, and Describe again carries it on', async ()
 
 	const words = switchRow()?.querySelector('.foot')?.textContent ?? '';
 	expect(words).toContain(
-		'Describing with the new models is on hold because its tasks were canceled \u2014 press Describe again to carry on.'
+		'Describing with the new models is on hold because its tasks were canceled.'
 	);
 	expect(words).not.toContain("isn't connected");
 	expect(words).not.toContain('This runs in the background');

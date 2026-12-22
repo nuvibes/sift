@@ -19,6 +19,7 @@
 	import Tabs from '$lib/components/common/Tabs.svelte';
 	import ContextMenuGroup from '$lib/components/common/ContextMenuGroup.svelte';
 	import { jobChanges, WalkingPace, whenChanged } from '$lib/library/changes.svelte';
+	import { thing, type ToastPiece } from '$lib/components/common/toast-pieces';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import {
@@ -50,7 +51,7 @@
 	import Pager from '$lib/components/common/Pager.svelte';
 	import ActivitySummary from './ActivitySummary.svelte';
 	import JobRow from './JobRow.svelte';
-	import { consequenceFor, subjectOf } from './row-words';
+	import { consequenceFor, fileOf, subjectOf } from './row-words';
 	import { momentary } from '$lib/tips/greyed';
 
 	/* Settings > Tasks and Activity: when each task runs, what Sift is doing, what happened and
@@ -198,7 +199,8 @@
 	const glance = $derived(queueGlance(queue.page, queue.folded));
 
 	/* What the waiting mark on Blocked says, to a pointer and to anybody reading the page out. */
-	const BLOCKED_WAITS = 'Blocked \u2014 these run once what they need is in place';
+	const BLOCKED_WAITS =
+		"Blocked: these tasks can't run until something they need is ready, such as your password";
 
 	/* What the list under the strip is called, so each tab can say it controls it. */
 	const listId = $props.id();
@@ -229,11 +231,13 @@
 	const chored = $derived(chores(queue.page, now));
 
 	/* PAUSE, RESUME AND CANCEL, on a pass, a sub-task and (on Options) the whole queue. */
-	async function doPause(which: Which, paused: boolean): Promise<void> {
+	async function doPause(which: Which, paused: boolean, title: string): Promise<void> {
 		try {
 			await queue.pause(which, paused);
 		} catch {
-			toasts.show(paused ? "Couldn't pause that" : "Couldn't resume that", { tone: 'error' });
+			toasts.show(paused ? `Couldn't pause ${title}` : `Couldn't resume ${title}`, {
+				tone: 'error'
+			});
 		}
 	}
 
@@ -250,11 +254,12 @@
 		if (!asked) return;
 		try {
 			const count = await queue.cancelWork(asked.which);
-			toasts.show(count === 1 ? 'One task was canceled' : `${counted(count)} tasks were canceled`, {
-				tone: 'success'
-			});
+			toasts.show(
+				count === 1 ? `Canceled ${asked.title}` : `${counted(count)} tasks were canceled`,
+				{ tone: 'success' }
+			);
 		} catch {
-			toasts.show("Those tasks couldn't be canceled", { tone: 'error' });
+			toasts.show(`Couldn't cancel ${asked.title}`, { tone: 'error' });
 		}
 	}
 
@@ -266,6 +271,13 @@
 		confirmOpen = true;
 	}
 
+	/* The task a toast is about: its file, as a link where it has one, or the task's own name. */
+	function named(job: Job): ToastPiece | string {
+		const file = fileOf(job);
+		if (file) return thing('asset', file, subjectOf(job));
+		return job.subject ?? `the task \u201c${job.name}\u201d`;
+	}
+
 	async function doCancel() {
 		const job = confirming;
 		if (!job) return;
@@ -274,7 +286,7 @@
 		} catch {
 			// Never auto-dismissed, by the toaster's own rule: an action that did not happen is
 			// exactly the message worth not missing.
-			toasts.show("Couldn't cancel that task", { tone: 'error' });
+			toasts.show(["Couldn't cancel ", named(job)], { tone: 'error' });
 		}
 	}
 
@@ -282,7 +294,7 @@
 		try {
 			await queue.retry(job.id);
 		} catch {
-			toasts.show("Couldn't run that task again", { tone: 'error' });
+			toasts.show(["Couldn't run ", named(job), ' again'], { tone: 'error' });
 		}
 	}
 
@@ -294,13 +306,15 @@
 		try {
 			const count = await queue.retryFailed();
 			toasts.show(
-				count === 1 ? 'One task is running again' : `${counted(count)} tasks are running again`,
+				count === 1
+					? 'One task is running again'
+					: `${counted(count)} tasks are queued to run again`,
 				{
 					tone: 'success'
 				}
 			);
 		} catch {
-			toasts.show("Couldn't run those tasks again", { tone: 'error' });
+			toasts.show("Couldn't run the failed tasks again", { tone: 'error' });
 		} finally {
 			retryingAll = false;
 		}
@@ -358,7 +372,7 @@
 				{ tone: 'success' }
 			);
 		} catch {
-			toasts.show("Those tasks couldn't be cleared", { tone: 'error' });
+			toasts.show("Couldn't clear the tasks", { tone: 'error' });
 		} finally {
 			clearingCanceled = false;
 		}
@@ -375,7 +389,7 @@
 				{ tone: 'success' }
 			);
 		} catch {
-			toasts.show("Those tasks couldn't be resumed", { tone: 'error' });
+			toasts.show("Couldn't resume the canceled tasks", { tone: 'error' });
 		} finally {
 			startingCanceled = false;
 		}
@@ -389,7 +403,7 @@
 				tone: 'success'
 			});
 		} catch {
-			toasts.show("Those tasks couldn't be canceled", { tone: 'error' });
+			toasts.show("Couldn't cancel the tasks", { tone: 'error' });
 		} finally {
 			cancelingAll = false;
 		}
@@ -406,7 +420,7 @@
 				}
 			);
 		} catch {
-			toasts.show("Those tasks couldn't be cleared", { tone: 'error' });
+			toasts.show("Couldn't clear the tasks", { tone: 'error' });
 		} finally {
 			clearingAll = false;
 		}
@@ -513,7 +527,7 @@
 					<ContextMenuItem
 						label={queue.paused ? COPY.resumeAll : COPY.pauseAll}
 						icon={queue.paused ? 'play_arrow' : 'pause'}
-						onselect={() => void doPause({}, !queue.paused)}
+						onselect={() => void doPause({}, !queue.paused, 'all tasks')}
 					/>
 				</ContextMenuGroup>
 				{#if failedOffered || outstandingOffered || canceledOffered}
@@ -660,8 +674,10 @@
 
 	<ConfirmDialog
 		bind:open={clearCanceledOpen}
-		title="Clear {canceled.toLocaleString()} canceled tasks?"
-		consequence="The rows are deleted and can't be restored &mdash; to run the work later, resume them instead. Work already done is kept, and no file in your library is touched."
+		title={canceled === 1
+			? 'Clear the canceled task?'
+			: `Clear ${canceled.toLocaleString()} canceled tasks?`}
+		consequence="The canceled tasks are permanently deleted from this list, so first resume any you still want to run. Work already done is kept, and your files aren't touched."
 		confirmLabel="Clear tasks"
 		destructive={true}
 		onconfirm={doClearCanceled}
@@ -669,8 +685,10 @@
 
 	<ConfirmDialog
 		bind:open={startCanceledOpen}
-		title="Resume {canceled.toLocaleString()} canceled tasks?"
-		consequence="They continue from where they were canceled, so no file is scanned twice. On a large library this can take hours, and you can cancel it again."
+		title={canceled === 1
+			? 'Resume the canceled task?'
+			: `Resume ${canceled.toLocaleString()} canceled tasks?`}
+		consequence="Resumed tasks continue from where they were canceled, so no file is scanned twice. On a large library the tasks can take hours, and you can cancel them again."
 		confirmLabel="Resume tasks"
 		destructive={false}
 		onconfirm={doStartCanceled}
@@ -688,7 +706,9 @@
 
 	<ConfirmDialog
 		bind:open={cancelAllOpen}
-		title="Cancel all {outstanding.toLocaleString()} tasks?"
+		title={outstanding === 1
+			? 'Cancel the task?'
+			: `Cancel all ${outstanding.toLocaleString()} tasks?`}
 		consequence="Running tasks are canceled too, so a running scan can't add the tasks back. Nothing is deleted, and a later scan picks up any file that was imported but not yet processed."
 		confirmLabel="Cancel all tasks"
 		cancelLabel="Keep running"

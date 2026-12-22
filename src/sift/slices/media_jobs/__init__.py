@@ -65,8 +65,8 @@ register_schedule(
         id="unplayed-copies",
         title="Delete copies nobody plays",
         explain=(
-            "Delete the copies of videos Sift created for playback that nobody has played for "
-            f"{UNPLAYED_COPY_DAYS} days."
+            "Free disk space by deleting the playback copies of videos that nobody has played "
+            f"for {UNPLAYED_COPY_DAYS} days."
         ),
         job_type=UNPLAYED_COPIES,
         when_default=WHEN_QUIET,

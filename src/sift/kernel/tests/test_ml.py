@@ -129,7 +129,7 @@ def test_asking_for_a_card_this_machine_does_not_have_fails_loudly() -> None:
     assert "NVIDIA" in message
     assert "install its driver and check that it works" in message
     # The other half's answer must not appear here, or the two failures read as one.
-    assert "Sift can fetch it" not in message
+    assert "until you download GPU support" not in message
 
 
 def test_a_card_with_no_software_to_drive_it_fails_differently() -> None:
@@ -146,8 +146,7 @@ def test_a_card_with_no_software_to_drive_it_fails_differently() -> None:
         resolve_provider("nvidia", machine(cuda=True), [CPU])
 
     message = str(failure.value)
-    assert "not installed" in message
-    assert "Sift can fetch it" in message
+    assert "until you download GPU support" in message
     assert "Performance" in message
 
 
@@ -750,7 +749,7 @@ async def test_a_device_that_dies_is_dead_for_the_process_and_says_so(
         runner.run(loaded, np.zeros((1, 3, 4, 4), dtype=np.float32))
 
     reason = runner.broken
-    assert reason is not None and "Restart Sift" in reason
+    assert reason is not None and "restart Sift" in reason
     assert runner._loaded == {}, "every session went with the device"
     with pytest.raises(DeviceUnavailable, match="stopped answering"):
         runner.load(weight)
@@ -869,7 +868,7 @@ def test_a_runtime_that_cannot_start_is_said_in_each_features_words_and_kept(
 
     question = DeviceQuestion(crashed)
 
-    for feature in ("Recognition", "Search by meaning"):
+    for feature in ("Recognition", "Smart Search"):
         with pytest.raises(DeviceUnavailable) as refused:
             question.ask(settings, feature)
         assert str(refused.value).startswith(f"{feature} can't run on this device: ")

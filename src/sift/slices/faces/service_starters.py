@@ -45,7 +45,7 @@ class StartersMixin(WeightsMixin):
         return await self._store.without_references(person_ids)
 
     async def starters_count(self, door: BoxPicturesSeam) -> list[str]:
-        """Everybody "Use stash-box pictures as starters" acts on, counted before any request."""
+        """Everybody "Add starter pictures from stash-boxes" acts on, counted before any request."""
         await self._require_enabled()
         return await self.starters_wanted(await door.linked_people())
 

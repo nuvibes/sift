@@ -349,7 +349,7 @@ def test_a_library_folder_is_handed_to_windows_once_however_often_this_runs(
 async def test_the_card_is_not_claimed_to_work_when_nothing_is_installed(
     settings: Settings,
 ) -> None:
-    assert await accel.works(settings) == "The GPU runtime isn't installed."
+    assert await accel.works(settings) == "GPU support isn't downloaded."
 
 
 def test_a_machine_whose_runtime_already_drives_a_card_is_offered_nothing(
@@ -495,7 +495,7 @@ async def test_a_check_that_will_not_run_is_reported_rather_than_raised(
     said = await accel.works(settings)
 
     assert said is not None
-    assert "restarting the computer" in said
+    assert "restart the computer" in said
     assert "it never answered" in said
 
 
@@ -515,7 +515,7 @@ async def test_a_proof_that_cannot_even_start_is_stopped_by_the_same_limit(
     said = await accel.works(settings)
 
     assert said is not None
-    assert said.endswith("(it did not answer in time)")
+    assert said.endswith("(it didn't answer in time)")
 
 
 async def test_a_card_that_runs_the_model_is_proved_rather_than_assumed(
@@ -751,10 +751,10 @@ async def test_the_amd_card_is_proved_on_its_own_adapter(
         return SimpleNamespace(returncode=0, stdout=b"", stderr=b"")
 
     monkeypatch.setattr(accel, "run_once", run)
-    assert await dml.works(settings, 1) == "The GPU runtime isn't installed."
+    assert await dml.works(settings, 1) == "GPU support isn't downloaded."
     root = dml.directory(settings)
     root.mkdir(parents=True)
     (root / "ready.json").write_text("{}", encoding="utf-8")
-    assert "can't see an AMD GPU" in str(await dml.works(settings, None))
+    assert "can't find a separate AMD GPU" in str(await dml.works(settings, None))
     assert await dml.works(settings, 2) is None
     assert asked[0][-1] == "2"

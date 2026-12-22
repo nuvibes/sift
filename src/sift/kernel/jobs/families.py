@@ -87,9 +87,9 @@ HOUSEKEEPING: tuple[Chore, ...] = (
     Chore("suggestion_scan", "Folder suggestions", task="suggestions"),
     Chore("stash_box_scan", "Enrichment", task="enrichment"),
     Chore("download", "Downloads"),
-    Chore("transcode", "Transcodes"),
+    Chore("transcode", "Video conversions"),
     # A swap, watched like a download.
-    Chore("swap_session", "Swaps", priced=False, waiting="Waiting for them"),
+    Chore("swap_session", "Swaps", priced=False, waiting="Waiting for the other person"),
     # Pressed or on its schedule, one row; its time is its own run's pace.
     Chore("backup_run", "Backups", task="backup", priced=False),
 )

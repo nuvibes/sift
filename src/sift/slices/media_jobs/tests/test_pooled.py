@@ -317,7 +317,7 @@ async def test_a_pass_with_nothing_to_do_or_behind_others_is_no_stall(temp_db: D
 @pytest.mark.parametrize(
     "unpriced",
     [
-        {"time_unknown": "659 wait for their task."},
+        {"time_unknown": "659 wait until their own task runs."},
         {"reason": "Waiting for quiet hours."},
         {"waiting": 0},
     ],

@@ -27,7 +27,7 @@ function draw(wide: boolean, help = 'Finds new files.'): HTMLElement {
 	drawn = mount(LabelledRow, {
 		target: host,
 		props: {
-			label: 'When it runs',
+			label: 'When to run',
 			help,
 			wide,
 			foot: createRawSnippet(() => ({ render: () => '<p class="facts">Last ran 3 hours ago</p>' })),

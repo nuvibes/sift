@@ -115,8 +115,8 @@ _STUCK: dict[str, int] = {}
 
 #: What a job held for a storage that stopped answering says on its row.
 STOPPED_ANSWERING = (
-    "Waiting for the library folder to answer. It stopped answering during a read, so nothing was"
-    " marked missing or unreadable."
+    "Waiting for the library folder to answer. The folder stopped answering during a read, so "
+    "nothing was marked missing or unreadable."
 )
 
 
