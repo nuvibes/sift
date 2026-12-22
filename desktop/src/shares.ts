@@ -9,7 +9,8 @@ export function isHomeNetworkHost(host: string): boolean {
 	if (isHomeNetworkAddress(host)) return true;
 	const labels = host.split('.');
 	const last = labels.length > 1 ? labels.pop() : undefined;
-	if (last !== undefined && !PRIVATE_SUFFIXES.has(last) && !host.endsWith('.home.arpa')) return false;
+	if (last !== undefined && !PRIVATE_SUFFIXES.has(last) && !host.endsWith('.home.arpa'))
+		return false;
 	if (host.endsWith('.home.arpa')) labels.pop();
 	return (
 		labels.length > 0 &&

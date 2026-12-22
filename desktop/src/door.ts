@@ -159,7 +159,9 @@ function readAccounts(): Record<string, boolean> {
 		const parsed: unknown = JSON.parse(fs.readFileSync(accountsFile(), 'utf8'));
 		if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
 		return Object.fromEntries(
-			Object.entries(parsed).filter((entry): entry is [string, boolean] => typeof entry[1] === 'boolean')
+			Object.entries(parsed).filter(
+				(entry): entry is [string, boolean] => typeof entry[1] === 'boolean'
+			)
 		);
 	} catch {
 		return {};
@@ -277,14 +279,20 @@ export async function postSignIn(
 		return { ok: false, problem: DOOR_WORDS.refused };
 	}
 	/* A sign-in refused from where it was made (403), with the server's own reason. */
-	if (response.status === 403) return { ok: false, problem: (await detail()) ?? DOOR_WORDS.refused };
+	if (response.status === 403)
+		return { ok: false, problem: (await detail()) ?? DOOR_WORDS.refused };
 	return { ok: false, problem: DOOR_WORDS.unreached };
 }
 
 /** Whether the server at `origin` still needs its first admin; null when it did not say. */
-export async function needsSetup(origin: string, send: typeof fetch = fetch): Promise<boolean | null> {
+export async function needsSetup(
+	origin: string,
+	send: typeof fetch = fetch
+): Promise<boolean | null> {
 	try {
-		const response = await send(`${origin}/api/auth/status`, { signal: AbortSignal.timeout(10_000) });
+		const response = await send(`${origin}/api/auth/status`, {
+			signal: AbortSignal.timeout(10_000)
+		});
 		if (!response.ok) return null;
 		const said = (await response.json()) as { needs_setup?: unknown };
 		return typeof said.needs_setup === 'boolean' ? said.needs_setup : null;
@@ -385,22 +393,32 @@ export function openDoor(start: DoorStart, page: () => WebContents | null, jar: 
 
 /** Settles once somebody has signed in through the open door, the server at `origin` says there is
  *  nobody to sign in yet, or the door has `gone`; immediately with no door. Keeps what the server said. */
-export async function throughTheDoor(origin: string, gone: Promise<void>, dataDir: string): Promise<void> {
+export async function throughTheDoor(
+	origin: string,
+	gone: Promise<void>,
+	dataDir: string
+): Promise<void> {
 	const door = open;
 	if (door === null) return;
-	const outcome = await Promise.race([door.serverReady(origin), gone.then(() => 'door gone' as const)]);
+	const outcome = await Promise.race([
+		door.serverReady(origin),
+		gone.then(() => 'door gone' as const)
+	]);
 	if (outcome !== 'door gone') noteAccount(dataDir, outcome === 'signed in');
 	open = null;
 }
 
 /** Take presses from the door's own page and from nothing else. Called once, before any window. */
 export function registerDoor(door: () => Door | null = () => open): void {
-	ipcMain.handle(DOOR_SIGN_IN, async (event, username: unknown, password: unknown, code?: unknown) => {
-		const open = door();
-		const typed = typedFrom(username, password, code);
-		if (open === null || typed === null || event.sender !== open.page()) {
-			return { ok: false, problem: DOOR_WORDS.unreached } satisfies DoorAnswer;
+	ipcMain.handle(
+		DOOR_SIGN_IN,
+		async (event, username: unknown, password: unknown, code?: unknown) => {
+			const open = door();
+			const typed = typedFrom(username, password, code);
+			if (open === null || typed === null || event.sender !== open.page()) {
+				return { ok: false, problem: DOOR_WORDS.unreached } satisfies DoorAnswer;
+			}
+			return open.press(typed);
 		}
-		return open.press(typed);
-	});
+	);
 }

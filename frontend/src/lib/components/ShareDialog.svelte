@@ -106,14 +106,16 @@
 					opened.length === 1 ? fetchSources(opened[0]) : Promise.resolve([]),
 					opened.length === 1 ? fetchVaultSources(opened[0]) : Promise.resolve([])
 				]);
+				// Opened on something else since: these are the last thing's.
+				if (targets !== opened) return;
 				users = everybody;
 				recorded = current;
 				sources = from;
 				concealing = hiddenBy;
 			} catch {
-				failed = true;
+				if (targets === opened) failed = true;
 			} finally {
-				loading = false;
+				if (targets === opened) loading = false;
 			}
 		})();
 	});

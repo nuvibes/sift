@@ -1,4 +1,4 @@
-'use strict'
+'use strict';
 
 /* The native file drag-out addon.
  *
@@ -14,15 +14,15 @@
  */
 
 if (process.platform !== 'win32') {
-	throw new Error('native drag: Windows only')
+	throw new Error('native drag: Windows only');
 }
 
-const addon = require('./build/Release/drag.node')
+const addon = require('./build/Release/drag.node');
 
 module.exports = {
 	/** Begin an OS drag of one real file. Synchronous: it enters OLE's modal loop until the drop. */
 	startDrag(filePath) {
-		return addon.startDrag(filePath)
+		return addon.startDrag(filePath);
 	},
 
 	/**
@@ -37,6 +37,6 @@ module.exports = {
 	 * its extraction on a thread of its own goes on reading after the drop.
 	 */
 	startStreamedDrag(partial, finished, name, total) {
-		return addon.startStreamedDrag(partial, finished, name, total)
+		return addon.startStreamedDrag(partial, finished, name, total);
 	}
-}
+};

@@ -132,7 +132,7 @@ describe('the switch', () => {
 	});
 
 	/* A switch that springs back on the moment it is turned off. */
-	it('turns off every entry of the person\'s that starts Sift, and nothing else', () => {
+	it("turns off every entry of the person's that starts Sift, and nothing else", () => {
 		const quoted = `"${EXE.toUpperCase()}"`;
 		windows.run.set('electron.app.Sift', { path: quoted, args: [], enabled: true, scope: 'user' });
 		windows.run.set('Other', { path: 'C:\\Other\\o.exe', args: [], enabled: true, scope: 'user' });

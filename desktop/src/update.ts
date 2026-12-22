@@ -299,7 +299,8 @@ export async function applyUpdate(
 
 	/* Verified, and only now: the backend is stopped for an installer that is going to run. */
 	await hooks.beforeLaunch?.(manifest.version);
-	const failure = hooks.silent === true ? await startSilently(target) : await shell.openPath(target);
+	const failure =
+		hooks.silent === true ? await startSilently(target) : await shell.openPath(target);
 	if (failure !== '') return { ok: false, reason: 'failed' };
 	leaveForTheInstaller(hooks);
 	return { ok: true, version: manifest.version };

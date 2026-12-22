@@ -13,6 +13,7 @@ from sift.kernel.access import (
     visibility_by_media,
     visibility_by_viewed,
     visibility_made,
+    visibility_moving,
     visibility_panel,
     visibility_refill,
     visibility_settled,
@@ -123,7 +124,7 @@ log = get_logger(__name__)
 
 
 COMPONENT = "visibility"
-VERSION = 36
+VERSION = 37
 
 
 def register_counted(new: Counted, *, component: str) -> None:
@@ -421,6 +422,8 @@ async def _create_triggers(connection: Connection) -> None:
     await connection.execute(visibility_refill.CREATE)
     await connection.execute(visibility_settled.CREATE_UNDECIDED)
     await connection.execute(visibility_settled.CREATE_READ)
+    for table in visibility_moving.TABLES:
+        await connection.execute(table)
     await visibility_settled.create_step_views(connection, _built().triggers)
     for _name, _table, ddl in _built().triggers:
         await connection.execute(ddl)
@@ -572,7 +575,18 @@ def _steps() -> tuple[tuple[int, int, _Step], ...]:
         (1, 34, _alone(count_the_columns)),
         (34, 35, _alone(owe_large_moves)),
         (35, 36, _alone(fold_on_the_key)),
+        (36, 37, _alone(record_quiet_moves)),
     )
+
+
+async def record_quiet_moves(connection: Connection) -> None:
+    """The version 37 step, safe to run again: the tables a move of many files that changes no
+    answer records its fact and its files in, and the triggers rewritten so its write records
+    them and its counts follow in pages. The rules are the same, so nothing stored is read or
+    moved."""
+    await _drop_triggers(connection)
+    await _create_triggers(connection)
+    log.info("visibility.quiet_moves_recorded")
 
 
 async def fold_on_the_key(connection: Connection) -> None:

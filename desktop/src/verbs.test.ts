@@ -1003,9 +1003,26 @@ describe('which share paths a remote server may name', () => {
 	});
 
 	it('takes a home address, one plain name, or a suffix nobody can register', () => {
-		for (const host of ['10.0.0.4', 'nas', 'nas-2', 'nas.local', 'box.lan', 'nas.home.arpa', 'x.internal'])
+		for (const host of [
+			'10.0.0.4',
+			'nas',
+			'nas-2',
+			'nas.local',
+			'box.lan',
+			'nas.home.arpa',
+			'x.internal'
+		])
 			expect(isHomeNetworkHost(host)).toBe(true);
-		for (const host of ['nas.example', 'home.arpa', 'a.b.com', 'x@ssl', '127.0.0.1', '1234', '0x7f000001', ''])
+		for (const host of [
+			'nas.example',
+			'home.arpa',
+			'a.b.com',
+			'x@ssl',
+			'127.0.0.1',
+			'1234',
+			'0x7f000001',
+			''
+		])
 			expect(isHomeNetworkHost(host)).toBe(false);
 	});
 

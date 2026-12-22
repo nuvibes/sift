@@ -115,7 +115,11 @@
 	let open = $state(false);
 	let problem = $state<string | undefined>();
 
+	/** Which press an answer belongs to, so a slow one cannot open its sheet over a later one's. */
+	let pressed = 0;
+
 	async function choose(one: Undecided): Promise<void> {
+		const mine = ++pressed;
 		problem = undefined;
 		try {
 			// Read BEFORE the sheet opens, so the first entry somebody picks is measured against
@@ -123,10 +127,12 @@
 			const held = await api.get<components['schemas']['RecordHeld']>(
 				`/stash-boxes/record/${one.subject}/${one.id}`
 			);
+			if (mine !== pressed) return;
 			values = held.values;
 			choosing = one;
 			open = true;
 		} catch {
+			if (mine !== pressed) return;
 			problem = `The details for ${one.name} couldn't be loaded. Try again.`;
 		}
 	}

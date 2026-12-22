@@ -146,3 +146,32 @@ it('publishes a pager to the frame and takes it back down', async () => {
 	drawn = null;
 	expect(onpaging).toHaveBeenLastCalledWith(null);
 });
+
+it('opens the row pressed last, whichever record is read first', async () => {
+	const landing: Record<string, (held: unknown) => void> = {};
+	mocks.get.mockImplementation(async (path: string) => {
+		if (path === '/stash-boxes/undecided') {
+			return page({ items: [undecided(), undecided({ id: 'p-2', name: 'Wren Hale' })], total: 2 });
+		}
+		if (path.startsWith('/stash-boxes/record/')) {
+			return new Promise((land: (held: unknown) => void) => (landing[path] = land));
+		}
+		return { boxes: [] };
+	});
+	await draw();
+	const settle = async () => {
+		for (let turn = 0; turn < 8; turn += 1) {
+			await Promise.resolve();
+			flushSync();
+		}
+	};
+	for (const name of ['Neve Arbogast', 'Wren Hale']) {
+		host.querySelector<HTMLElement>(`button[aria-label="Choose ${name}'s entry"]`)!.click();
+	}
+	await settle();
+	landing['/stash-boxes/record/person/p-2']({ values: {} });
+	await settle();
+	landing['/stash-boxes/record/person/p-1']({ values: {} });
+	await settle();
+	expect(mocks.search.mock.calls.map(([, term]) => term)).toEqual(['Wren Hale']);
+});

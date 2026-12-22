@@ -131,11 +131,15 @@ export class Connections {
 		return [...saved, ...rest];
 	}
 
-	async remove(connection: CookieRow): Promise<void> {
+	/** Delete what is saved for a Site. Returns a refusal to show, or none. */
+	async remove(connection: CookieRow): Promise<string | undefined> {
 		this.busy = true;
 		try {
 			await api.del(`/site-connections/${connection.id}`);
 			await this.load();
+			return undefined;
+		} catch (error) {
+			return error instanceof ApiError ? (error.detail ?? error.message) : UNREACHABLE;
 		} finally {
 			this.busy = false;
 		}

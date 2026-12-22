@@ -24,8 +24,6 @@ _AFTER_A_FIGURE = re.compile(r"\s?(?:bytes?|[kKMGT]i?B|B)\b(?!/)")
 _UNIT = re.compile(r"B|[kKMGT]i?B")
 
 SAID_ITSELF: Mapping[str, tuple[int, str]] = {
-    "backup/libraries.py": (1, "room a copy needs on a drive, to a tenth, in 1024s"),
-    "backup/unpacking.py": (1, "room a backup needs on a drive, to a tenth, in 1024s"),
     "diagnosis/verdict.py": (1, "a machine's memory, sold in whole 1024s"),
     "download/sources/fetcher.py": (2, "a size against a limit set in 1024s, in the limit's unit"),
     "faces/folder_import.py": (1, "a fixed limit in 1024s"),

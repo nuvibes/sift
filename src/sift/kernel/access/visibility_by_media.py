@@ -631,6 +631,11 @@ async def check_columns(database: Database) -> None:
     from sift.kernel.access.visibility_kinds import _every_kind_joined, counted
     from sift.kernel.access.visibility_tables import _ENTITY_COUNT_ROWS_ONE
 
+    # Counts owed past a write, and a move's waiting, differ from a recount until their pages end.
+    while True:
+        if not await database.fetch_all(visibility_settled.ANY_OWED):
+            break
+        await asyncio.sleep(OWED_PAUSE_SECONDS)
     mine = [one for one in counted() if one.kind in BY_COLUMN_KINDS]
     rows = vt._filled(_every_kind_joined(_ENTITY_COUNT_ROWS_ONE, mine), SCOPE="")
     kinds = json.dumps(list(BY_COLUMN_KINDS))

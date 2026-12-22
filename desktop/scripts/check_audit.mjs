@@ -12,10 +12,10 @@
 // An entry here is not a dismissal: it records that the fix is a major version bump of a build
 // tool.
 
-import { spawnSync } from "node:child_process";
+import { spawnSync } from 'node:child_process';
 
 /** The threshold, the same word `job_web` passes to npm. */
-const FAILS_AT = ["high", "critical"];
+const FAILS_AT = ['high', 'critical'];
 
 /**
  * Advisories this gate knows about, by the id npm reports.
@@ -23,22 +23,20 @@ const FAILS_AT = ["high", "critical"];
  * `until` is what makes the entry go away, written so nobody has to work it out again.
  */
 const ACCOUNTED_FOR = {
-  // An entry lives here only while its advisory is in the tree.
+	// An entry lives here only while its advisory is in the tree.
 };
 
 // One string with `shell: true`, because `npm` on Windows is `npm.cmd` and Node refuses to spawn a
 // `.cmd` without a shell (CVE-2024-27980). An args array would answer EINVAL through `.error`, and
 // the empty stdout that follows reads exactly like an audit that found nothing.
-const run = spawnSync("npm audit --json", {
-  shell: true,
-  encoding: "utf8",
-  cwd: process.cwd(),
+const run = spawnSync('npm audit --json', {
+	shell: true,
+	encoding: 'utf8',
+	cwd: process.cwd()
 });
 if (!run.stdout) {
-  console.error(
-    `npm audit produced no output: ${run.error ?? run.stderr ?? "no reason given"}`,
-  );
-  process.exit(1);
+	console.error(`npm audit produced no output: ${run.error ?? run.stderr ?? 'no reason given'}`);
+	process.exit(1);
 }
 
 const report = JSON.parse(run.stdout);
@@ -51,42 +49,39 @@ const serious = found.filter((one) => FAILS_AT.includes(one.severity));
  * its id; the names are followed down to the advisories, each row read once.
  */
 function idsBehind(row, seen = new Set()) {
-  if (seen.has(row.name)) return [];
-  seen.add(row.name);
-  const ids = [];
-  for (const via of row.via ?? []) {
-    if (typeof via === "object" && via.url)
-      ids.push(String(via.url).split("/").pop());
-    else if (typeof via === "string" && report.vulnerabilities?.[via]) {
-      ids.push(...idsBehind(report.vulnerabilities[via], seen));
-    }
-  }
-  return [...new Set(ids)];
+	if (seen.has(row.name)) return [];
+	seen.add(row.name);
+	const ids = [];
+	for (const via of row.via ?? []) {
+		if (typeof via === 'object' && via.url) ids.push(String(via.url).split('/').pop());
+		else if (typeof via === 'string' && report.vulnerabilities?.[via]) {
+			ids.push(...idsBehind(report.vulnerabilities[via], seen));
+		}
+	}
+	return [...new Set(ids)];
 }
 
 const unaccounted = [];
 for (const one of serious) {
-  const ids = idsBehind(one);
-  const news = ids.filter((id) => !(id in ACCOUNTED_FOR));
-  if (ids.length === 0 || news.length > 0) {
-    unaccounted.push(
-      `${one.name} (${one.severity}): ${news.join(", ") || "no advisory id"}`,
-    );
-  }
+	const ids = idsBehind(one);
+	const news = ids.filter((id) => !(id in ACCOUNTED_FOR));
+	if (ids.length === 0 || news.length > 0) {
+		unaccounted.push(`${one.name} (${one.severity}): ${news.join(', ') || 'no advisory id'}`);
+	}
 }
 
 if (unaccounted.length > 0) {
-  console.error("desktop: advisories this gate has never been told about:");
-  for (const line of unaccounted) console.error(`  ${line}`);
-  console.error(
-    "\nFix it, or add the id to ACCOUNTED_FOR in desktop/scripts/check_audit.mjs with the\n" +
-      'reason and what would retire it. An entry with no "until" is a dismissal.',
-  );
-  process.exit(1);
+	console.error('desktop: advisories this gate has never been told about:');
+	for (const line of unaccounted) console.error(`  ${line}`);
+	console.error(
+		'\nFix it, or add the id to ACCOUNTED_FOR in desktop/scripts/check_audit.mjs with the\n' +
+			'reason and what would retire it. An entry with no "until" is a dismissal.'
+	);
+	process.exit(1);
 }
 
 const accounted = Object.keys(ACCOUNTED_FOR).length;
 console.log(
-  `desktop: ${found.length} advisories, ${serious.length} at ${FAILS_AT[0]} or above, ` +
-    `all ${serious.length ? `accounted for (${accounted} written down)` : "clear"}.`,
+	`desktop: ${found.length} advisories, ${serious.length} at ${FAILS_AT[0]} or above, ` +
+		`all ${serious.length ? `accounted for (${accounted} written down)` : 'clear'}.`
 );

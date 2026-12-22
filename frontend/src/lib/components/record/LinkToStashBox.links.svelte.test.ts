@@ -216,3 +216,62 @@ describe('taking an entry', () => {
 		expect(document.querySelector('.found')).not.toBeNull();
 	});
 });
+
+describe('opened for another record while the first is still being asked about', () => {
+	const PIER = { ...RECORD, remote_id: 'r9', name: 'Pier Marlowe' };
+
+	it("draws the open record's answers and links, whichever come last", async () => {
+		const landing: Record<string, (answer: unknown) => void> = {};
+		vi.mocked(api.get).mockImplementation(((
+			path: string,
+			options?: { query?: { term?: string } }
+		) =>
+			path === '/stash-boxes'
+				? Promise.resolve({ boxes: [] })
+				: new Promise((land: (answer: unknown) => void) => {
+						landing[`${path} ${options?.query?.term ?? ''}`.trim()] = land;
+					})) as never);
+		const props = await draw();
+		props.open = false;
+		await settle();
+		props.id = 'p2';
+		props.name = 'Pier Marlowe';
+		props.open = true;
+		await settle();
+
+		const said = (record: object) => ({
+			answers: [{ box_id: 'b1', box_name: 'StashDB', problem: null, records: [record] }]
+		});
+		landing['/stash-boxes/search/person Pier Marlowe'](said(PIER));
+		await settle();
+		landing['/stash-boxes/search/person Wren Halloway'](said(RECORD));
+		landing['/stash-boxes/links/person/p1']({ links: [LINK], items: [LINK] });
+		await settle();
+		expect(words(document.querySelector('.found button'))).toContain('Pier Marlowe');
+		expect(document.querySelector('.linked')).toBeNull();
+	});
+});
+
+describe('a take that lands once the sheet is on another record', () => {
+	it('writes to the record it was pressed on, and leaves the open sheet alone', async () => {
+		let land!: (answer: unknown) => void;
+		const props = await draw();
+		await candidate();
+		sent.length = 0;
+		vi.mocked(api.put).mockReturnValue(
+			new Promise((yes: (answer: unknown) => void) => (land = yes)) as never
+		);
+		await press('Take what is ticked');
+		props.open = false;
+		await settle();
+		props.id = 'p2';
+		props.open = true;
+		await settle();
+		land({});
+		await settle();
+		expect(sent.filter((one) => one.endsWith('/take'))).toEqual([
+			'post /stash-boxes/links/person/p1/b1/take'
+		]);
+		expect(props.open).toBe(true);
+	});
+});

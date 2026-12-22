@@ -2141,11 +2141,11 @@
     "advisories": {
       "not_asked": "Microsoft's runtime is in no ecosystem OSV indexes, and its source is not published"
     },
-    "url": null,
-    "sha256": null,
-    "archive": "vc-crt-x64-14.51.36247.0.zip",
+    "url": "https://download.visualstudio.microsoft.com/download/pr/3984a6ef-2ffc-4c07-962e-bf9e9b862819/24a1c8dba0376d9b008ac2ba430d13c06664fc6f163511fd7866485030e289af/Microsoft.VC.14.51.CRT.Redist.X64.base.vsix",
+    "sha256": "24a1c8dba0376d9b008ac2ba430d13c06664fc6f163511fd7866485030e289af",
+    "archive": "vc-crt-x64-14.51.36247.0.vsix",
     "folder": "MSVC/*/x64/Microsoft.VC*.CRT",
     "licence": "Microsoft's terms for the Visual C++ redistributable files",
-    "note": "A zip holding Microsoft's Microsoft.VC*.CRT folder for x64 at this version; `folder` names that folder inside it, matched from the right. scripts/fetch_vendor.py fetches it into vendor/_cache once url and sha256 are recorded, and the release carries the runtime from that verified archive only."
+    "note": "Visual Studio's own package Microsoft.VC.14.51.CRT.Redist.X64.base, its address and SHA-256 as Visual Studio's package index (https://aka.ms/vs/18/stable/channel) lists them. A .vsix is a zip, read and never run; `folder` names the one folder carried from it, matched from the right. The package also holds debug files that may not be redistributed, so it is never published whole."
   }
 }

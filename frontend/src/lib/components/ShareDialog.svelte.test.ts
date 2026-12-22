@@ -12,6 +12,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick } from 'svelte';
+import { reactiveProps } from '$lib/design/testing.svelte';
 import ShareDialog from './ShareDialog.svelte';
 import type { Grant, ShareableUser, ShareTarget } from '$lib/library/sharing';
 import { ONE_GUEST_EACH } from '$lib/library/sharing-marks';
@@ -790,5 +791,46 @@ describe('a site that holds Sites within it', () => {
 		await open([ADMIN, GUEST], [[]], [{ type: 'site', id: 's2', label: 'Solo Site' }]);
 
 		expect(panel()?.querySelector('.reaches')).toBeNull();
+	});
+});
+
+describe('opened on something else while the first thing is still being read', () => {
+	const settle = async () => {
+		for (let turn = 0; turn < 6; turn += 1) {
+			await tick();
+			flushSync();
+		}
+	};
+
+	it("keeps the open thing's rules, whichever answer comes last", async () => {
+		const landing: Record<string, (grants: Grant[]) => void> = {};
+		mocks.fetchUsers.mockResolvedValue([ADMIN, GUEST]);
+		mocks.fetchGrants.mockImplementation(
+			(target: ShareTarget) =>
+				new Promise((land: (grants: Grant[]) => void) => (landing[String(target.id)] = land))
+		);
+		host = document.createElement('div');
+		document.body.append(host);
+		const props = reactiveProps({ open: true, targets: [TARGET] });
+		mount(ShareDialog, { target: host, props });
+		await settle();
+		props.targets = [OTHER];
+		await settle();
+
+		landing[String(OTHER.id)]([]);
+		await settle();
+		expect(standingShown()).toEqual(['Not shared']);
+		landing[String(TARGET.id)]([
+			{
+				subject_user_id: 'u2',
+				username: 'sam',
+				effect: 'share',
+				created_at: 0,
+				direct: true,
+				through: []
+			}
+		]);
+		await settle();
+		expect(standingShown()).toEqual(['Not shared']);
 	});
 });

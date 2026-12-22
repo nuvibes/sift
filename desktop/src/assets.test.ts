@@ -169,13 +169,15 @@ describe('fetchToTemp', () => {
 	 * at all when the session cannot be read, which the server answers as any anonymous caller. */
 	it('sends the sign-in this window holds for the server it fetches from', async () => {
 		const asked: unknown[] = [];
-		vi.spyOn(session.defaultSession.cookies, 'get').mockImplementationOnce(async (...args: unknown[]) => {
-			asked.push(args[0]);
-			return [
-				{ name: 'sift_session', value: 'abc' },
-				{ name: 'sift_csrf', value: 'def' }
-			] as never;
-		});
+		vi.spyOn(session.defaultSession.cookies, 'get').mockImplementationOnce(
+			async (...args: unknown[]) => {
+				asked.push(args[0]);
+				return [
+					{ name: 'sift_session', value: 'abc' },
+					{ name: 'sift_csrf', value: 'def' }
+				] as never;
+			}
+		);
 
 		await fetchToTemp(ORIGIN, AN_ASSET, remote, () => {});
 

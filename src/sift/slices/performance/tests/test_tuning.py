@@ -123,6 +123,9 @@ class Made:
             found = -found[::-1]
         return [found]
 
+    def peak_memory(self) -> int | None:
+        return None
+
     def unload(self) -> None:
         return None
 
@@ -517,7 +520,7 @@ async def test_one_pass_that_cannot_be_measured_says_so_and_the_next_goes_on(
     )
     fine = replace(the_pass("nvidia"), runner_on=lambda _device: good)
 
-    def unknown(_device: str) -> tuning_answers.Runs:
+    def unknown(_device: str) -> Made:
         raise KeyError("no such device")
 
     lost = replace(the_pass("nvidia"), name="Lost", runner_on=unknown)

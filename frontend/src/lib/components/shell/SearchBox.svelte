@@ -144,6 +144,8 @@
 		if (!query) return;
 
 		const parsed = await parseQuery(query);
+		// Typed on since: this answer knows nothing of the newer words, which it would take out.
+		if (pending !== null || whole.trim() !== query) return;
 		const split = chipsFromParsed(parsed);
 		// Nothing recognized, or nothing that would change: leave the box and the caret as they are.
 		if (split.chips.length === 0) return;

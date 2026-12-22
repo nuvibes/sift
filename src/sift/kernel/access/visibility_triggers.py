@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING
 from sift.kernel.access import (
     visibility_by_viewed,
     visibility_deferred,
+    visibility_moving,
     visibility_panel,
     visibility_refill,
     visibility_settled,
@@ -217,6 +218,7 @@ def _folder_goes(halves: _Recompute) -> tuple[str, str]:
             "DELETE",
             "folders",
             [
+                *_finished(halves),
                 _CLEAR_PENDING,
                 _filled(_STAGE_PAIRS, PAIRS=_EVERY_USER_UNDER_FOLDER.format(folder="OLD.id")),
                 *halves.take(),
@@ -237,9 +239,11 @@ def _folder_moves(halves: _Recompute) -> tuple[str, str]:
             # A rename writes the parent it already has: nothing moved, so nothing is restaged.
             when=_changed(["parent_id", "root_id"]),
             body=[
-                _CLEAR_PENDING,
-                _filled(_STAGE_PAIRS, PAIRS=_EVERY_USER_UNDER_FOLDER.format(folder="NEW.id")),
-                *halves.take(),
+                *_moving(
+                    halves,
+                    halves.split(_EVERY_USER_UNDER_FOLDER.format(folder="NEW.id"))[0],
+                    visibility_moving.FOLDER,
+                ),
                 # Moved where the walk cannot arrive: the whole subtree goes out of reach.
                 # Moving it back needs recursion, so the boot pass (`keep_true`) rebuilds.
                 "DELETE FROM folder_ancestry"
@@ -345,12 +349,15 @@ def _sites(halves: _Recompute) -> _Named:
     Pairs, because a stored Site count reads the column being changed: the take has to run while
     the old value is there. A delete takes BEFORE the row goes, since a trigger fired by a foreign
     key action reads the parent row as already gone."""
+    username = halves.split(_EVERY_USER_FILES_OF_USERNAME.format(username="NEW.id"))
+    site = halves.split(_EVERY_USER_UNDER_SITE.format(site="NEW.id"))
     return [
         *_pair(
             "vis_usernames_site",
             "UPDATE OF site_id",
             "usernames",
-            *halves.split(_EVERY_USER_FILES_OF_USERNAME.format(username="NEW.id")),
+            _moving(halves, username[0], visibility_moving.USERNAME),
+            username[1],
             when=_changed(["site_id"])
             + " AND "
             + _not_already_held("usernames", _USERNAME_KEYS, updating=True),
@@ -378,7 +385,8 @@ def _sites(halves: _Recompute) -> _Named:
             "vis_sites_parent",
             "UPDATE OF parent_id",
             "sites",
-            *halves.split(_EVERY_USER_UNDER_SITE.format(site="NEW.id")),
+            _moving(halves, site[0], visibility_moving.SITE),
+            site[1],
             when=_changed(["parent_id"])
             + " AND "
             + _not_already_held("sites", _SITE_KEYS, updating=True),
@@ -390,6 +398,7 @@ def _sites(halves: _Recompute) -> _Named:
                 "DELETE",
                 "sites",
                 [
+                    *_finished(halves),
                     _CLEAR_PENDING,
                     _filled(_STAGE_PAIRS, PAIRS=_EVERY_USER_UNDER_SITE.format(site="OLD.id")),
                     *halves.take(),
@@ -399,6 +408,22 @@ def _sites(halves: _Recompute) -> _Named:
             ),
         ),
     ]
+
+
+def _finished(halves: _Recompute) -> list[str]:
+    """Before a Site or folder goes: a move still waiting read to its end, while the Site or
+    folder it reads through is there. A Username going stages every file that reads it."""
+    return [] if halves.version_13 else list(visibility_moving.FINISH)
+
+
+def _moving(halves: _Recompute, before: list[str], kind: str) -> list[str]:
+    """The half that stages a move: its step called first, which records it where it is one
+    that waits, and then nothing of it is staged, so its steps find nothing to do."""
+    if halves.version_13:
+        return before
+    clear, stage, *take = before
+    unless = " WHERE NOT " + visibility_moving.recorded(kind)
+    return [visibility_moving.call(kind), clear, stage + unless, *take]
 
 
 _EVERY_USER_FILES_OF_PERSON = (
@@ -725,6 +750,8 @@ def user_step(halves: _Recompute) -> list[str]:
     """A user rebuilt from nothing: what this write touched is folded first, so no file is left
     recorded against members it no longer has, and the user then owes nothing."""
     return [
+        # A move still waiting read first: the rebuild counts every file as it now is.
+        *visibility_moving.FINISH,
         visibility_settled.RUN_FOLD,
         # First: a count dropped at a refill's start moves no wall total (`visibility_walls`).
         "DELETE FROM visibility_refill WHERE user_id = NEW.user_id",

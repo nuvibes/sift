@@ -501,7 +501,7 @@ class _CardRun:
                 )
             )
         finally:
-            _, card = memory.stop()
+            card = memory.stop()
         took = self.clock() - started
         return CardLevel(
             at_once=at_once,

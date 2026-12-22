@@ -46,3 +46,32 @@ async def test_the_model_process_and_the_interpreter_doing_its_work_are_in_one_j
     (stopped,) = [line for line in logs if line["event"] == "ml.child.stopped"]
     assert isinstance(stopped["peak_memory_mb"], int) and stopped["peak_memory_mb"] > 0
     assert sp._job_of(child) is None, "its job was left open"
+
+
+async def test_the_running_model_process_says_the_most_it_has_committed(settings: Settings) -> None:
+    store = WeightStore(settings, "probe")
+    weight = await _example_model(store)
+    runner = ChildRunner(store, machine(), device="cpu", feature="Probe")
+    assert runner.peak_memory() is None, "no process has started"
+    try:
+        runner.load(weight)
+        peak = runner.peak_memory()
+        assert peak is not None and peak > 10 << 20, "an interpreter and the runtime take more"
+    finally:
+        runner.unload()
+    assert runner.peak_memory() is None, "its job closed with it"
+
+
+async def test_a_model_process_with_no_job_says_no_memory(
+    settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """What a system with no jobs answers: nothing, never nought."""
+    monkeypatch.setattr(sp, "_job_api", lambda: None)
+    store = WeightStore(settings, "probe")
+    weight = await _example_model(store)
+    runner = ChildRunner(store, machine(), device="cpu", feature="Probe")
+    try:
+        runner.load(weight)
+        assert runner.peak_memory() is None
+    finally:
+        runner.unload()

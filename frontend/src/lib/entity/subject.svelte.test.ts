@@ -180,3 +180,25 @@ it('hands a primed answer to the first read of its subject only, and asks afresh
 	expect(await primedOr('kind-a', 'p1', ask)).toBe('fresh');
 	expect(ask).toHaveBeenCalledTimes(2);
 });
+
+describe('the answer to a write', () => {
+	it('is drawn while its subject is still the one shown', async () => {
+		const subject = new EntitySubject<Row>(async (id: string) => ({ id, name: 'Ada' }));
+		await subject.load('one');
+		subject.value = { id: 'one', name: 'Ada Lovelace' };
+		expect(subject.value).toEqual({ id: 'one', name: 'Ada Lovelace' });
+	});
+
+	it('is dropped once another is shown, or on its way', async () => {
+		const { fetch, waiting } = pending();
+		const subject = new EntitySubject<Row>(fetch);
+		void subject.load('two');
+		subject.value = { id: 'one', name: 'Ada Lovelace' };
+		expect(subject.value).toBe(null);
+		waiting[0].settle({ id: 'two', name: 'Grace' });
+		await Promise.resolve();
+		await Promise.resolve();
+		subject.value = { id: 'one', name: 'Ada Lovelace' };
+		expect(subject.value).toEqual({ id: 'two', name: 'Grace' });
+	});
+});

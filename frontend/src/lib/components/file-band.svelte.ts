@@ -14,6 +14,7 @@ import { songs } from '$lib/entity/songs.svelte';
 import { tags as tagStore } from '$lib/entity/tags.svelte';
 import { collections } from '$lib/library/collections.svelte';
 import { filingsOf, removeFiling, type Filing } from '$lib/library/filings';
+import { announceSkipped, type BulkWriteDone } from '$lib/library/bulk';
 import { OwnChanges } from '$lib/library/changes.svelte';
 import { photoSets } from '$lib/library/photo-sets.svelte';
 import { people as peopleStore } from '$lib/people/people.svelte';
@@ -71,6 +72,14 @@ async function membershipsOf(assetId: string): Promise<Membership[]> {
 /** The longest the panel waits for a picture before it reads anyway: a clip held paused never plays. */
 export const PANEL_WAIT_MS = 1000;
 
+/* The stores' writes answer a refusal, never throw it. Whether the file came off, said if not. */
+async function wentOff(write: Promise<BulkWriteDone>): Promise<boolean> {
+	const done = await write;
+	if (!(done.skipped > 0)) return true;
+	announceSkipped(done);
+	return false;
+}
+
 function moved(held: unknown, read: unknown): boolean {
 	return JSON.stringify(held) !== JSON.stringify(read);
 }
@@ -105,10 +114,13 @@ export class FileBand {
 		return names.size === 1 ? ([...names][0] ?? null) : null;
 	});
 
-	/** A new file: the last one's people, Sites and tags must not sit under the new picture. */
+	/** A new file: nothing the last one belonged to may sit under the new picture. */
 	clear(): void {
+		// A removal still being written is the last file's, and must not drop this one's lists.
+		this.#changes = new OwnChanges();
 		this.people = [];
 		this.filings = [];
+		this.partOf = [];
 		this.tags = [];
 		this.bandFor = null;
 	}
@@ -152,8 +164,10 @@ export class FileBand {
 	/** Read the lists for this file all together, each drawn as it lands. */
 	async load(wanted: string): Promise<void> {
 		/* A re-read that found nothing new writes nothing, so no chip is drawn twice. */
-		const mark = this.#changes.mark();
-		const here = () => wanted === this.current() && this.#changes.since(mark);
+		const changes = this.#changes;
+		const mark = changes.mark();
+		const here = () =>
+			wanted === this.current() && changes === this.#changes && changes.since(mark);
 		await Promise.all([
 			api
 				.get<PersonRef[]>(`/assets/${wanted}/people`)
@@ -185,61 +199,73 @@ export class FileBand {
 		if (here()) this.bandFor = wanted;
 	}
 
-	/** Take this file out of a collection, a photo set or a song, as the entity's page does. */
-	async leave(one: Membership): Promise<void> {
+	/* One row off a list on the press, and back in its place if the server refuses while the same
+	   file is still shown. */
+	async #takeOff<T>(
+		rows: () => T[],
+		draw: (next: T[]) => void,
+		isIt: (one: T) => boolean,
+		write: (id: string) => Promise<boolean>
+	): Promise<void> {
+		const id = this.current();
+		const at = rows().findIndex(isIt);
+		const row = rows()[at];
 		await this.#changes.change(async () => {
-			const previous = this.partOf;
-			const id = this.current();
-			this.partOf = this.partOf.filter((each) => !(each.kind === one.kind && each.id === one.id));
-			try {
-				if (one.kind === 'collection') await collections.removeItems(one.id, [id]);
-				else if (one.kind === 'song') await songs.remove(one.id, [id]);
-				else await photoSets.remove(one.id, [id]);
-			} catch {
-				this.partOf = previous;
-				toasts.show("Couldn't remove that", { tone: 'error' });
-			}
+			draw(rows().filter((one) => !isIt(one)));
+			if ((await write(id)) || id !== this.current()) return;
+			if (row === undefined || rows().some(isIt)) return;
+			draw([...rows().slice(0, at), row, ...rows().slice(at)]);
 		});
 	}
 
-	async untag(tagId: string): Promise<void> {
-		await this.#changes.change(async () => {
-			const previous = this.tags;
-			this.tags = this.tags.filter((one) => one.id !== tagId);
-			try {
-				await tagStore.assign([this.current()], [tagId], false);
-			} catch {
-				this.tags = previous;
-				toasts.show("That tag couldn't be removed", { tone: 'error' });
+	/** Take this file out of a collection, a photo set or a song, as the entity's page does. */
+	async leave(one: Membership): Promise<void> {
+		await this.#takeOff(
+			() => this.partOf,
+			(next) => (this.partOf = next),
+			(each) => each.kind === one.kind && each.id === one.id,
+			(id) => {
+				if (one.kind === 'collection') return wentOff(collections.removeItems(one.id, [id]));
+				if (one.kind === 'song') return wentOff(songs.remove(one.id, [id]));
+				return wentOff(photoSets.remove(one.id, [id]));
 			}
-		});
+		);
+	}
+
+	async untag(tagId: string): Promise<void> {
+		await this.#takeOff(
+			() => this.tags,
+			(next) => (this.tags = next),
+			(one) => one.id === tagId,
+			(id) => wentOff(tagStore.assign([id], [tagId], false))
+		);
 	}
 
 	/* No confirm: nothing is deleted or moved, and the way back is one drop onto the Site's card. */
 	async unfile(usernameId: string): Promise<void> {
-		await this.#changes.change(async () => {
-			const previous = this.filings;
-			this.filings = this.filings.filter((filing) => filing.username_id !== usernameId);
-			try {
-				await removeFiling(this.current(), usernameId);
-			} catch {
-				this.filings = previous;
-				toasts.show("That couldn't be taken off", { tone: 'error' });
+		await this.#takeOff(
+			() => this.filings,
+			(next) => (this.filings = next),
+			(filing) => filing.username_id === usernameId,
+			async (id) => {
+				try {
+					await removeFiling(id, usernameId);
+					return true;
+				} catch {
+					toasts.show("That couldn't be taken off", { tone: 'error' });
+					return false;
+				}
 			}
-		});
+		);
 	}
 
 	/* Take somebody off this file; admin only, as assigning is. */
 	async detach(personId: string): Promise<void> {
-		await this.#changes.change(async () => {
-			const previous = this.people;
-			this.people = this.people.filter((person) => person.id !== personId);
-			try {
-				await peopleStore.assign([this.current()], [personId], false);
-			} catch {
-				this.people = previous;
-				toasts.show("That person couldn't be taken off", { tone: 'error' });
-			}
-		});
+		await this.#takeOff(
+			() => this.people,
+			(next) => (this.people = next),
+			(person) => person.id === personId,
+			(id) => wentOff(peopleStore.assign([id], [personId], false))
+		);
 	}
 }

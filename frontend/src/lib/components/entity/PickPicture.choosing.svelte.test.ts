@@ -16,6 +16,7 @@ vi.mock('$lib/api/client', () => ({
 }));
 
 import { ApiError } from '$lib/api/client';
+import { reactiveProps } from '$lib/design/testing.svelte';
 import PickPicture from './PickPicture.svelte';
 
 const PHOTO = { id: 'a1', media_type: 'image', duration_ms: null };
@@ -247,5 +248,54 @@ describe('a picture from the disk', () => {
 		await choose(onupload);
 
 		expect(sheet()).toContain("That picture couldn't be used.");
+	});
+});
+
+describe('an answer that lands on the next opening', () => {
+	const late = () => {
+		const landing: ((answer: unknown) => void)[] = [];
+		const wait = () => new Promise((land: (answer: unknown) => void) => landing.push(land));
+		return { landing, wait };
+	};
+	async function sheetOf(person: string) {
+		const props = reactiveProps({
+			open: true,
+			name: 'Ada Byron',
+			query: { person },
+			onpick: vi.fn(async () => {})
+		});
+		drawn = mount(PickPicture, { target: host, props }) as Record<string, unknown>;
+		await settle();
+		return props;
+	}
+	const files = () => document.body.querySelectorAll('ul.grid button').length;
+
+	it('lists the files of whoever it is open on', async () => {
+		const { landing, wait } = late();
+		mocks.get.mockImplementation(wait);
+		const props = await sheetOf('p1');
+		props.query = { person: 'p2' };
+		await settle();
+		landing[1]({ items: [PHOTO] });
+		await settle();
+		landing[0]({ items: [PHOTO, CLIP] });
+		await settle();
+		expect(files()).toBe(1);
+	});
+
+	it('does not open on a clip pressed before it was shut', async () => {
+		const { landing, wait } = late();
+		const props = await sheetOf('p1');
+		mocks.get.mockImplementation(async (path: string) =>
+			path === '/assets' ? { items: [PHOTO, CLIP] } : wait()
+		);
+		await pressOn(1);
+		props.open = false;
+		await settle();
+		landing[0]({ sprite: null, art: 'x' });
+		await settle();
+		props.open = true;
+		await settle();
+		expect(files()).toBe(2);
 	});
 });

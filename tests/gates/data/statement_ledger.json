@@ -367,18 +367,19 @@
    "stage": "db.write",
    "steps": {
     "20000": 27456,
-    "80000": 27232
+    "80000": 30432
    },
    "count": 1,
-   "why": "a file's last copy leaving keeps the counts by thing and the copies stored twice in step through its triggers, and lets go of each automatic cover that file was, sought through the file's own links; the counts by thing include each video's codec, resolution and size; flat with the library"
+   "why": "preparing this statement now also compiles the read of files waiting on a recorded move of a Username, a Site or a folder; a prepared run adds 31 steps, and the rise is the same at 20,000 and at 80,000 files"
   },
   "delete:asset_people#bfac4959": {
    "stage": "db.write",
    "steps": {
-    "20000": 1088,
-    "80000": 1088
+    "20000": 2512,
+    "80000": 2512
    },
-   "count": 1
+   "count": 1,
+   "why": "preparing this statement now also compiles the read of files waiting on a recorded move of a Username, a Site or a folder; a prepared run adds 31 steps, and the rise is the same at 20,000 and at 80,000 files"
   },
   "delete:asset_person_refusals#222dd36d": {
    "stage": "db.write",
@@ -529,11 +530,11 @@
   "delete:people#e8951392": {
    "stage": "db.write",
    "steps": {
-    "20000": 5280,
-    "80000": 5280
+    "20000": 6720,
+    "80000": 6704
    },
    "count": 1,
-   "why": "a person removed, as a merge's losing side is: a trigger takes their nationality's kept count off each of their files before the delete's cascade drops the links; as many as that person's files"
+   "why": "preparing this statement now also compiles the read of files waiting on a recorded move of a Username, a Site or a folder; a prepared run adds 31 steps, and the rise is the same at 20,000 and at 80,000 files"
   },
   "delete:people_aliases#cde3ec18": {
    "stage": "db.write",
@@ -608,6 +609,22 @@
    },
    "count": 1,
    "why": "rounds O2 and O3: the rediscovered read counts its gap in local days; a recap keeps the usual figures its voice compares against; the sharing press sets and clears its may-defer flag around its writes and reads whether a widening is still being filed, one row each; a write marks what it left owed and sums it once before it commits (the hook reads the owed rows, sums each press thing and subject again, and clears them: flat per row at any size, its table check and pragma once per write), so a new act adds its share by key and a merge marks its moved subjects per row; a default cover is a picture only, so the hide trigger and the merge read the kind of the file"
+  },
+  "delete:visibility_move#b4038961": {
+   "stage": "db.write",
+   "steps": {
+    "80000": 16
+   },
+   "count": 3,
+   "why": "the record of a move of a Username, a Site or a folder: one write records it and its files are settled in pages, where one statement used to stage every file under it"
+  },
+  "delete:visibility_move_ancestry#7a7ca545": {
+   "stage": "db.write",
+   "steps": {
+    "80000": 16
+   },
+   "count": 3,
+   "why": "the record of a move of a Username, a Site or a folder: one write records it and its files are settled in pages, where one statement used to stage every file under it"
   },
   "delete:work_prices#071e2cf8": {
    "stage": "db.write",
@@ -694,46 +711,47 @@
   "insert:asset_user_state#05509c68": {
    "stage": "db.write",
    "steps": {
-    "20000": 43728,
-    "80000": 40768
+    "20000": 49392,
+    "80000": 47168
    },
    "count": 1,
-   "why": "a first state row keeps the counts by thing and the hidden-only counts in step; the write also asks once a connection whether the table of undecided files exists, and its counts by thing include each video's codec, resolution and size; flat with the library"
+   "why": "preparing this statement now also compiles the read of files waiting on a recorded move of a Username, a Site or a folder; a prepared run adds 31 steps, and the rise is the same at 20,000 and at 80,000 files"
   },
   "insert:asset_user_state#7f09d6b1": {
    "stage": "db.write",
    "steps": {
-    "20000": 2176,
-    "80000": 2176
+    "20000": 3632,
+    "80000": 3632
    },
    "count": 1,
-   "why": "one file's rating written; its triggers keep the counts by thing in step, which include each video's codec, resolution and size; flat with the library"
+   "why": "preparing this statement now also compiles the read of files waiting on a recorded move of a Username, a Site or a folder; a prepared run adds 31 steps, and the rise is the same at 20,000 and at 80,000 files"
   },
   "insert:asset_user_state#9ce0d1a0": {
    "stage": "db.write",
    "steps": {
-    "20000": 3600,
-    "80000": 3600
+    "20000": 5056,
+    "80000": 5056
    },
    "count": 1,
-   "why": "the rating of the files asked written in one statement; its triggers keep the counts by thing in step, which include each video's codec, resolution and size; flat with the library"
+   "why": "preparing this statement now also compiles the read of files waiting on a recorded move of a Username, a Site or a folder; a prepared run adds 31 steps, and the rise is the same at 20,000 and at 80,000 files"
   },
   "insert:asset_user_state#e84558e3": {
    "stage": "db.write",
    "steps": {
-    "20000": 4160,
-    "80000": 4160
+    "20000": 6080,
+    "80000": 6080
    },
-   "count": 2
+   "count": 2,
+   "why": "preparing this statement now also compiles the read of files waiting on a recorded move of a Username, a Site or a folder; a prepared run adds 31 steps, and the rise is the same at 20,000 and at 80,000 files"
   },
   "insert:asset_user_state#f367f4b3": {
    "stage": "db.write",
    "steps": {
-    "20000": 8352,
-    "80000": 8112
+    "20000": 11296,
+    "80000": 10960
    },
    "count": 2,
-   "why": "the files asked hidden or shown in one statement; its triggers keep the counts by thing and the hidden-only counts in step, which include each video's codec, resolution and size; flat with the library"
+   "why": "preparing this statement now also compiles the read of files waiting on a recorded move of a Username, a Site or a folder; a prepared run adds 31 steps, and the rise is the same at 20,000 and at 80,000 files"
   },
   "insert:assets_fts#56a334a3": {
    "stage": "db.write",
@@ -758,7 +776,7 @@
     "20000": 96,
     "80000": 96
    },
-   "count": 614
+   "count": 596
   },
   "insert:backlog_files#d9fa6ccb": {
    "stage": "db.write",
@@ -766,7 +784,7 @@
     "20000": 15504,
     "80000": 15504
    },
-   "count": 614
+   "count": 596
   },
   "insert:backlog_terms#d29c6586": {
    "stage": "db.write",
@@ -881,6 +899,14 @@
    },
    "count": 8,
    "why": "the fold that moves a write's counts once costs by the files that write touched; a large share's owed counts are folded after its press a page of 500 files at a time, the largest page, which the walk holds fixed so the figure does not depend on timing; four more kept kinds a file (folder names above it, per kind too, orientation, nationality); flat with the library"
+  },
+  "insert:visibility_was_list#452d337d": {
+   "stage": "db.write",
+   "steps": {
+    "80000": 16
+   },
+   "count": 3,
+   "why": "the record of a move of a Username, a Site or a folder: one write records it and its files are settled in pages, where one statement used to stage every file under it"
   },
   "insert:work_prices#efee5a69": {
    "stage": "db.write",
@@ -1068,7 +1094,7 @@
     "20000": 7024,
     "80000": 7024
    },
-   "count": 151
+   "count": 146
   },
   "select:asset_locations#13eb00b0": {
    "stage": "db.write",
@@ -1076,7 +1102,7 @@
     "20000": 7024,
     "80000": 7024
    },
-   "count": 121
+   "count": 117
   },
   "select:asset_locations#18b701b0": {
    "stage": "db.read",
@@ -1152,7 +1178,7 @@
     "20000": 29328,
     "80000": 29280
    },
-   "count": 103,
+   "count": 100,
    "why": "one page of a kept count's build, run in the background: priced by the page"
   },
   "select:asset_locations#95c698dc": {
@@ -1178,7 +1204,7 @@
     "20000": 8512,
     "80000": 8512
    },
-   "count": 94
+   "count": 91
   },
   "select:asset_locations#a1d387f1": {
    "stage": "db.write",
@@ -1194,7 +1220,7 @@
     "20000": 23616,
     "80000": 23536
    },
-   "count": 96,
+   "count": 93,
    "why": "one page of a kept count's build, run in the background: priced by the page"
   },
   "select:asset_locations#c4bbfcbb": {
@@ -1203,7 +1229,7 @@
     "20000": 7024,
     "80000": 7024
    },
-   "count": 137
+   "count": 134
   },
   "select:asset_locations#d68a36fe": {
    "stage": "db.write",
@@ -1211,7 +1237,7 @@
     "20000": 26080,
     "80000": 26016
    },
-   "count": 107,
+   "count": 103,
    "why": "one page of a kept count's build, run in the background: priced by the page"
   },
   "select:asset_locations#db4c60df": {
@@ -1229,7 +1255,7 @@
     "20000": 33520,
     "80000": 33520
    },
-   "count": 214,
+   "count": 209,
    "why": "one page of a kept count's build: the same plan costs about 14% more steps on this SQLite; flat with the library"
   },
   "select:asset_people#2030b6cc": {
@@ -1606,7 +1632,7 @@
     "20000": 6528,
     "80000": 6528
    },
-   "count": 1345
+   "count": 1315
   },
   "select:backlog_terms#8395b906": {
    "stage": "db.write",
@@ -1665,7 +1691,7 @@
     "20000": 16,
     "80000": 16
    },
-   "count": 1358,
+   "count": 1328,
    "why": "whether any cover is owed: one row"
   },
   "select:derivatives#00bcf9d6": {
@@ -2168,7 +2194,7 @@
     "20000": 352,
     "80000": 368
    },
-   "count": 6
+   "count": 8
   },
   "select:jobs#65eb48bf": {
    "stage": "db.read",
@@ -3225,11 +3251,11 @@
   "select:sqlite_master#c08cb70a": {
    "stage": "db.write",
    "steps": {
-    "20000": 5056,
-    "80000": 5056
+    "20000": 5840,
+    "80000": 5840
    },
    "count": 1,
-   "why": "reads the schema, which holds more tables and triggers; flat with the library"
+   "why": "the schema read at the start names five more tables, five more triggers and five more views: the record of a move and the steps that settle it"
   },
   "select:sqlite_master#de1fa570": {
    "stage": "db.write",
@@ -3726,7 +3752,7 @@
     "20000": 16,
     "80000": 16
    },
-   "count": 1358,
+   "count": 1328,
    "why": "before a write commits: whether it left the counts by folder name stale (a folder renamed), one row by its key, so their refill starts behind it; flat with the library"
   },
   "select:visibility_by_column#08820355": {
@@ -3825,6 +3851,14 @@
    "count": 11,
    "why": "rounds O2 and O3: the rediscovered read counts its gap in local days; a recap keeps the usual figures its voice compares against; the sharing press sets and clears its may-defer flag around its writes and reads whether a widening is still being filed, one row each; a write marks what it left owed and sums it once before it commits (the hook reads the owed rows, sums each press thing and subject again, and clears them: flat per row at any size, its table check and pragma once per write), so a new act adds its share by key and a merge marks its moved subjects per row; a default cover is a picture only, so the hide trigger and the merge read the kind of the file"
   },
+  "select:visibility_owed#84436425": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 0,
+    "80000": 0
+   },
+   "count": 2
+  },
   "select:visibility_owed#8f89a5dc": {
    "stage": "db.write",
    "steps": {
@@ -3849,16 +3883,8 @@
     "20000": 16,
     "80000": 16
    },
-   "count": 1358,
+   "count": 1328,
    "why": "an act marks itself and its two neighbours of the same press, three index seeks a row, flat with the library, so the History feed reads a page and not the record; a file's counts move once per write: a change records what the file held and one fold moves the counts before the write commits, so a file costs a read of its members where a thousand cost one fold; the hook asks once per connection whether the tables exist and once per write whether anything was touched"
-  },
-  "select:visibility_owed#c9f07d5a": {
-   "stage": "db.write",
-   "steps": {
-    "20000": 0,
-    "80000": 0
-   },
-   "count": 1
   },
   "select:visibility_owed#ded483bc": {
    "stage": "db.write",
@@ -3877,14 +3903,14 @@
    "count": 11,
    "why": "the next User whose counts refill: one row"
   },
-  "select:visibility_refill#f35c8071": {
+  "select:visibility_refill#f93715ef": {
    "stage": "db.write",
    "steps": {
-    "20000": 32,
+    "20000": 48,
     "80000": 48
    },
-   "count": 1358,
-   "why": "whether any refill, filing or fold is owed: three probes of one row each"
+   "count": 1328,
+   "why": "the record of a move of a Username, a Site or a folder: one write records it and its files are settled in pages, where one statement used to stage every file under it"
   },
   "select:visibility_undecided#4dc2c78d": {
    "stage": "db.write",
@@ -3892,8 +3918,16 @@
     "20000": 16,
     "80000": 16
    },
-   "count": 2716,
+   "count": 2656,
    "why": "whether any file waits to be decided, asked at each write's commit: one row at most, read by its key"
+  },
+  "select:visibility_was_list#b43a310c": {
+   "stage": "db.write",
+   "steps": {
+    "80000": 16
+   },
+   "count": 3,
+   "why": "the record of a move of a Username, a Site or a folder: one write records it and its files are settled in pages, where one statement used to stage every file under it"
   },
   "select:work_runs#55ccd370": {
    "stage": "db.read",
@@ -4011,7 +4045,7 @@
     "20000": 16,
     "80000": 16
    },
-   "count": 1358,
+   "count": 1328,
    "why": "rounds O2 and O3: the rediscovered read counts its gap in local days; a recap keeps the usual figures its voice compares against; the sharing press sets and clears its may-defer flag around its writes and reads whether a widening is still being filed, one row each; a write marks what it left owed and sums it once before it commits (the hook reads the owed rows, sums each press thing and subject again, and clears them: flat per row at any size, its table check and pragma once per write), so a new act adds its share by key and a merge marks its moved subjects per row; a default cover is a picture only, so the hide trigger and the merge read the kind of the file"
   },
   "settings.app_value": {
@@ -4057,18 +4091,20 @@
   "update:asset_people#22cff55b": {
    "stage": "db.write",
    "steps": {
-    "20000": 544,
-    "80000": 544
+    "20000": 1968,
+    "80000": 1968
    },
-   "count": 1
+   "count": 1,
+   "why": "preparing this statement now also compiles the read of files waiting on a recorded move of a Username, a Site or a folder; a prepared run adds 31 steps, and the rise is the same at 20,000 and at 80,000 files"
   },
   "update:asset_people#924adca5": {
    "stage": "db.write",
    "steps": {
-    "20000": 5776,
-    "80000": 6720
+    "20000": 7392,
+    "80000": 8368
    },
-   "count": 1
+   "count": 1,
+   "why": "preparing this statement now also compiles the read of files waiting on a recorded move of a Username, a Site or a folder; a prepared run adds 31 steps, and the rise is the same at 20,000 and at 80,000 files"
   },
   "update:asset_person_refusals#955c7858": {
    "stage": "db.write",
@@ -4299,11 +4335,11 @@
   "update:people#09cbb6db": {
    "stage": "db.write",
    "steps": {
-    "20000": 2400,
-    "80000": 2400
+    "20000": 3808,
+    "80000": 3808
    },
    "count": 1,
-   "why": "a merge fills the kept person's blank facts from the other; where that changes their country, a trigger restages the kept counts of the files they are on, each file once; as many as that person's files"
+   "why": "preparing this statement now also compiles the read of files waiting on a recorded move of a Username, a Site or a folder; a prepared run adds 31 steps, and the rise is the same at 20,000 and at 80,000 files"
   },
   "update:people#3134f825": {
    "stage": "db.write",

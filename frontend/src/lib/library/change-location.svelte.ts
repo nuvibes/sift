@@ -31,6 +31,8 @@ export class ChangeLocation {
 	refusal = $state<string | null>(null);
 	last = $state<LastChange | null>(null);
 	private timer: ReturnType<typeof setTimeout> | null = null;
+	/* Raised by `stop`, so an answer asked for before it is dropped. */
+	private generation = 0;
 
 	/** Whether the chosen folders may change now: checked, none refused, missing files agreed. */
 	ready = $derived.by(() => {
@@ -61,10 +63,11 @@ export class ChangeLocation {
 		this.stop();
 		this.check = null;
 		this.goOn = false;
-		await this.ask(async () => {
+		await this.ask(async (current) => {
 			const answer = await api.post<LocationPlan>(`${BASE}/plan`, {
 				body: { old_start: this.oldStart, new_start: this.newStart }
 			});
+			if (!current()) return;
 			this.planned = answer.folders;
 			const ids = answer.folders.map((one) => one.root_id);
 			this.chosen = preselect ? ids.filter((id) => preselect.includes(id)) : ids;
@@ -78,10 +81,12 @@ export class ChangeLocation {
 	}
 
 	async startCheck(): Promise<void> {
-		await this.ask(async () => {
-			this.check = await api.post<LocationCheck>(`${BASE}/check`, {
+		await this.ask(async (current) => {
+			const started = await api.post<LocationCheck>(`${BASE}/check`, {
 				body: { old_start: this.oldStart, new_start: this.newStart, root_ids: this.chosen }
 			});
+			if (!current()) return;
+			this.check = started;
 			this.follow();
 		});
 	}
@@ -92,10 +97,14 @@ export class ChangeLocation {
 			return;
 		}
 		const id = this.check.id;
+		const current = this.sitting();
 		this.timer = setTimeout(async () => {
 			try {
-				this.check = await api.get<LocationCheck>(`${BASE}/check/${id}`);
+				const answer = await api.get<LocationCheck>(`${BASE}/check/${id}`);
+				if (!current()) return;
+				this.check = answer;
 			} catch (error) {
+				if (!current()) return;
 				this.refusal = refusalOf(error);
 				return;
 			}
@@ -115,12 +124,15 @@ export class ChangeLocation {
 		const id = this.check?.id;
 		this.stop();
 		if (!id) return;
+		const current = this.sitting();
+		let left: LocationCheck | null = null;
 		try {
 			await api.del(`${BASE}/check/${id}`);
-			this.check = await api.get<LocationCheck>(`${BASE}/check/${id}`);
+			left = await api.get<LocationCheck>(`${BASE}/check/${id}`);
 		} catch {
-			this.check = null;
+			// Nothing to show of a check that cannot be read again.
 		}
+		if (current()) this.check = left;
 	}
 
 	/** Change the location of the chosen folders; the server's notes, or null when refused. */
@@ -145,20 +157,30 @@ export class ChangeLocation {
 		await this.plan(last.root_ids);
 	}
 
+	/** Ask no more, and keep no answer still on its way. */
 	stop(): void {
 		if (this.timer !== null) clearTimeout(this.timer);
 		this.timer = null;
+		this.generation += 1;
+		this.busy = false;
 	}
 
-	private async ask(send: () => Promise<void>): Promise<void> {
+	/** Whether nothing has stopped the store since this was called. */
+	private sitting(): () => boolean {
+		const mine = this.generation;
+		return () => mine === this.generation;
+	}
+
+	private async ask(send: (current: () => boolean) => Promise<void>): Promise<void> {
+		const current = this.sitting();
 		this.busy = true;
 		this.refusal = null;
 		try {
-			await send();
+			await send(current);
 		} catch (error) {
-			this.refusal = refusalOf(error);
+			if (current()) this.refusal = refusalOf(error);
 		} finally {
-			this.busy = false;
+			if (current()) this.busy = false;
 		}
 	}
 }

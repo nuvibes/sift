@@ -1,47 +1,50 @@
 {
-  "name": "sift-desktop",
-  "private": true,
-  "license": "AGPL-3.0-or-later",
-  "repository": "github:nuvibes/sift",
-  "description": "The Sift desktop app.",
-  "main": "dist/main.js",
-  "type": "commonjs",
-  "scripts": {
-    "build": "tsc -p tsconfig.json",
-    "start": "npm run build && electron .",
-    "dev": "npm run build && electron . --dev",
-    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json",
-    "build:native": "node-gyp rebuild --directory=native/drag",
-    "rebuild:native": "electron-rebuild -m native/drag --force",
-    "test": "vitest run",
-    "test:coverage": "vitest run --coverage",
-    "gate:coverage": "npm run test:coverage && node scripts/check_desktop_coverage.mjs",
-    "gate:audit": "node scripts/check_audit.mjs",
-    "pack": "electron-builder --win --x64 --config electron-builder.yml --publish never"
-  },
-  "devDependencies": {
-    "@electron/rebuild": "4.2.1",
-    "@types/node": "22.20.7",
-    "@vitest/coverage-v8": "^4.1.12",
-    "cross-env": "10.1.0",
-    "electron": "43.9.2",
-    "electron-builder": "26.18.1",
-    "node-gyp": "13.2.0",
-    "typescript": "5.9.3",
-    "vitest": "^4.1.12"
-  },
-  "dependencies": {
-    "node-addon-api": "8.9.2"
-  },
-  "overrides": {
-    "node-gyp": "$node-gyp",
-    "tar": "8.1.6",
-    "semver@7": "7.8.6",
-    "minimatch@10": "11.0.12",
-    "minimatch@9": "11.0.12",
-    "@electron/asar": "4.3.4",
-    "temp": {
-      "rimraf": "6.1.5"
-    }
-  }
+	"name": "sift-desktop",
+	"private": true,
+	"license": "AGPL-3.0-or-later",
+	"repository": "github:nuvibes/sift",
+	"description": "The Sift desktop app.",
+	"main": "dist/main.js",
+	"type": "commonjs",
+	"scripts": {
+		"build": "tsc -p tsconfig.json",
+		"start": "npm run build && electron .",
+		"dev": "npm run build && electron . --dev",
+		"typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json",
+		"format": "prettier --write .",
+		"format:check": "prettier --check .",
+		"build:native": "node-gyp rebuild --directory=native/drag",
+		"rebuild:native": "electron-rebuild -m native/drag --force",
+		"test": "vitest run",
+		"test:coverage": "vitest run --coverage",
+		"gate:coverage": "npm run test:coverage && node scripts/check_desktop_coverage.mjs",
+		"gate:audit": "node scripts/check_audit.mjs",
+		"pack": "electron-builder --win --x64 --config electron-builder.yml --publish never"
+	},
+	"devDependencies": {
+		"@electron/rebuild": "4.2.1",
+		"@types/node": "22.20.7",
+		"@vitest/coverage-v8": "^4.1.12",
+		"cross-env": "10.1.0",
+		"electron": "43.9.2",
+		"electron-builder": "26.18.1",
+		"node-gyp": "13.2.0",
+		"prettier": "3.10.2",
+		"typescript": "5.9.3",
+		"vitest": "^4.1.12"
+	},
+	"dependencies": {
+		"node-addon-api": "8.9.2"
+	},
+	"overrides": {
+		"node-gyp": "$node-gyp",
+		"tar": "8.1.6",
+		"semver@7": "7.8.6",
+		"minimatch@10": "11.0.12",
+		"minimatch@9": "11.0.12",
+		"@electron/asar": "4.3.4",
+		"temp": {
+			"rimraf": "6.1.5"
+		}
+	}
 }

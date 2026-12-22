@@ -267,7 +267,8 @@ export function reply(
 		/* All THREE shapes, because the code under test reads a small document one way and a large
 		 * one another: `arrayBuffer` for a feed or a hash file, the stream for an installer. A stub
 		 * that answered only one of them would pass a test of the half it covered. */
-		arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
+		arrayBuffer: async () =>
+			bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
 		body:
 			typeof body === 'string'
 				? new ReadableStream<Uint8Array>({

@@ -8,10 +8,10 @@ Windows x64 only.
 
 ## Two lifecycles, one backend
 
-| | What it does |
-|---|---|
+|                | What it does                                                                     |
+| -------------- | -------------------------------------------------------------------------------- |
 | **Standalone** | Starts the bundled Python backend on `127.0.0.1:5171` and loads it. The default. |
-| **Client** | Loads a Sift somebody else is running, and starts nothing at all. |
+| **Client**     | Loads a Sift somebody else is running, and starts nothing at all.                |
 
 Both end up loading one origin and handing over to the ordinary application. That is what makes
 client mode nearly free: the client is static files served by the backend and every request it makes

@@ -253,3 +253,76 @@ describe('the page', () => {
 		}
 	});
 });
+
+describe('a group longer than a page', () => {
+	const refuseNext = async () => {
+		named("No, this face isn't Wren Halloway")!.click();
+		await settle();
+		await settle();
+	};
+	const crops = () => host.querySelectorAll('.faces li').length;
+
+	beforeEach(() => {
+		mocks.rejectFace.mockResolvedValue(undefined);
+		/* A face answered No stays in its group, so every read still holds it. */
+		mocks.faceGroup.mockImplementation(async (_id: string, page: { offset: number }) =>
+			page.offset === 0 ? group(60, 62) : group(2, 62, 60)
+		);
+	});
+
+	it('turns to the next page once every face on this one is answered', async () => {
+		await render();
+		for (let n = 0; n < 60; n += 1) await refuseNext();
+		expect(crops()).toBe(2);
+		expect(words(host)).not.toContain('Nothing left to review');
+		expect(words(host.querySelector('.page-header h1'))).toBe('2 faces that may be Wren Halloway');
+
+		await refuseNext();
+		await refuseNext();
+		expect(words(host)).toContain('Nothing left to review');
+		expect(mocks.faceGroup).toHaveBeenCalledTimes(2);
+	});
+
+	it('goes back to the first page from the last, where faces there are unanswered', async () => {
+		await render();
+		named('Go to the last page')!.click();
+		await settle();
+		await refuseNext();
+		await refuseNext();
+		expect(crops()).toBe(60);
+		expect(words(lead())).toBe('Yes, all 60');
+	});
+
+	it('keeps a face answered No off the page when the group is read again', async () => {
+		vi.useFakeTimers();
+		try {
+			await render();
+			await refuseNext();
+			expect(crops()).toBe(59);
+			libraryChanges.changed();
+			await vi.advanceTimersByTimeAsync(2000);
+			flushSync();
+			expect(crops()).toBe(59);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it('draws the page asked for last, whichever answers last', async () => {
+		await render();
+		const landing: Record<number, (answer: unknown) => void> = {};
+		mocks.faceGroup.mockImplementation(
+			(_id: string, page: { offset: number }) =>
+				new Promise((land: (answer: unknown) => void) => (landing[page.offset] = land))
+		);
+		named('Go to the last page')!.click();
+		await settle();
+		named('Go to the first page')!.click();
+		await settle();
+		landing[0](group(60, 62));
+		await settle();
+		landing[60](group(2, 62, 60));
+		await settle();
+		expect(crops()).toBe(60);
+	});
+});

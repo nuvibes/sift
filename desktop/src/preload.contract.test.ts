@@ -27,7 +27,10 @@ function electronImports(text: string): string[] {
 	const line = /import\s+\{([^}]+)\}\s+from\s+'electron'/.exec(text);
 	return line === null
 		? []
-		: (line[1] as string).split(',').map((one) => one.trim()).filter(Boolean);
+		: (line[1] as string)
+				.split(',')
+				.map((one) => one.trim())
+				.filter(Boolean);
 }
 
 describe('the preload', () => {

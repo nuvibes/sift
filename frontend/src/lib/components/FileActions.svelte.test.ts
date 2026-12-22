@@ -316,3 +316,26 @@ describe('a file stored in more than one place', () => {
 		});
 	});
 });
+
+describe('an answer that lands on the next file', () => {
+	it("does not give it the last file's new name", async () => {
+		allowed({ filename: 'clip.mp4' });
+		const onrenamed = vi.fn();
+		const props = await render({ onrenamed });
+		let land!: (answer: unknown) => void;
+		post.mockReturnValue(new Promise((yes: (answer: unknown) => void) => (land = yes)));
+		button('Rename')!.click();
+		flushSync();
+		document.querySelector('form')?.requestSubmit();
+		flushSync();
+		expect(post).toHaveBeenCalledTimes(1);
+
+		props.id = 'asset-2';
+		flushSync();
+		land({ filename: 'beach.mp4', move_id: 'move-1' });
+		await new Promise((done) => setTimeout(done, 0));
+		flushSync();
+		expect(onrenamed).not.toHaveBeenCalled();
+		expect(button('Undo rename')).toBeUndefined();
+	});
+});

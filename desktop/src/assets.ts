@@ -142,5 +142,12 @@ export async function fetchToTemp(
 	const url = outgoingUrl(origin, assetId, file);
 	const headers = await signedInHeaders(origin);
 	/* A file from another computer keeps Windows' mark of where it came from. */
-	return transfers().start(url, headers, at, file.size_bytes, onProgress, zoneFor(url, LOCAL_ORIGIN));
+	return transfers().start(
+		url,
+		headers,
+		at,
+		file.size_bytes,
+		onProgress,
+		zoneFor(url, LOCAL_ORIGIN)
+	);
 }

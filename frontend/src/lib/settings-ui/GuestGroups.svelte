@@ -90,9 +90,13 @@
 
 	async function read(id: string) {
 		try {
-			detail = await fetchGroup(id);
-			renameTo = detail.name;
+			const answer = await fetchGroup(id);
+			// Another group may have been opened since.
+			if (open !== id) return;
+			detail = answer;
+			renameTo = answer.name;
 		} catch {
+			if (open !== id) return;
 			detail = null;
 			open = null;
 		}
@@ -133,7 +137,7 @@
 		busy = true;
 		try {
 			const answered = await write();
-			if (answered) detail = answered;
+			if (answered && answered.id === open) detail = answered;
 			await load();
 			libraryChanges.changed();
 			rang = libraryChanges.generation;
@@ -175,11 +179,16 @@
 		}
 		renameError = undefined;
 		busy = true;
+		const { id } = detail;
 		try {
-			detail = await renameGroup(detail.id, name);
+			const answered = await renameGroup(id, name);
+			if (open === id) detail = answered;
 			await load();
 		} catch (error) {
-			renameError = taken(error) ?? GROUPS.notRenamed;
+			const why = taken(error) ?? GROUPS.notRenamed;
+			// Said under the name it is about, or in a toast once that group is shut.
+			if (open === id) renameError = why;
+			else toasts.show(why, { tone: 'error' });
 		} finally {
 			busy = false;
 		}
@@ -190,8 +199,10 @@
 		const gone = detail;
 		await act(async () => {
 			await removeGroup(gone.id);
-			open = null;
-			detail = null;
+			if (open === gone.id) {
+				open = null;
+				detail = null;
+			}
 			toasts.show(GROUPS.removed, { tone: 'success' });
 		}, "That group couldn't be deleted");
 	}

@@ -392,3 +392,20 @@ describe('chips', () => {
 		expect(field().value).toBe('');
 	});
 });
+
+it('keeps what was typed while the server was still reading the words before it', async () => {
+	await ready();
+	type('tags:beach');
+	let land!: () => void;
+	const read = vi.mocked(api.get).getMockImplementation()!;
+	vi.mocked(api.get).mockImplementation(async (path: string, options?: unknown) => {
+		if (path === '/search/parse') await new Promise<void>((yes) => (land = yes));
+		return read(path as never, options as never);
+	});
+	key(' ');
+	type('tags:beach pier');
+	land();
+	for (let turn = 0; turn < 8; turn += 1) await Promise.resolve();
+	flushSync();
+	expect(field().value).toBe('tags:beach pier');
+});

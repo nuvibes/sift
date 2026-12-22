@@ -170,3 +170,12 @@ describe('the rest', () => {
 		expect(show).toHaveBeenCalledWith("Your Saved Layouts couldn't be loaded", { tone: 'error' });
 	});
 });
+
+it('puts a Saved Layout back when neither its delete nor the next read lands', async () => {
+	await draw();
+	vi.mocked(api.del).mockRejectedValue(new Error('no'));
+	vi.mocked(api.get).mockRejectedValue(new Error('no'));
+	await fromMenu('Delete');
+	expect(show).toHaveBeenCalledWith("That Saved Layout couldn't be deleted", { tone: 'error' });
+	expect(button('runway wall')).toBeDefined();
+});

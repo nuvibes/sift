@@ -154,9 +154,11 @@ async def test_a_share_taken_back_before_its_fold_moves_nothing(tmp_path: Path) 
             " AND subject_user_id = ?",
             (root, guest),
         )
-        # The boot folds what a stop left owed.
+        # The start holds no fold: pages behind it fold what a stop left owed.
         async with database.write() as connection:
             await visibility.keep_true(connection)
+            while await visibility_settled.fold_owed(connection, 500):
+                pass
         assert await _owed(database) == 0
         after = await database.fetch_all(
             "SELECT * FROM viewer_entity_counts WHERE user_id = ? ORDER BY kind, object_id",

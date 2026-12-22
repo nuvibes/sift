@@ -1249,12 +1249,29 @@ _STATE_TRIGGERS = (
 )
 
 
+def _without_state_triggers(path: Any) -> Any:
+    """A copy of the library as it stands, the component's triggers on the state rows dropped."""
+    copy = path.with_name("bare.sqlite3")
+    source, target = sqlite3.connect(path), sqlite3.connect(copy)
+    try:
+        source.backup(target)
+        for (name,) in target.execute(_STATE_TRIGGERS).fetchall():
+            target.execute(f'DROP TRIGGER "{name}"')  # nosemgrep: sift-no-string-built-sql
+        target.commit()
+    finally:
+        source.close()
+        target.close()
+    return copy
+
+
 def _write_steps(
     path: Any, statement: str, params: tuple[object, ...], *, bare: bool = False
 ) -> int:
-    """The steps of SQLite's machine one write takes with its triggers, rolled back; `bare`
-    without the visibility component's triggers on the state rows."""
-    connection = sqlite3.connect(path, isolation_level=None)
+    """The steps of SQLite's machine one write takes with its triggers once it is prepared,
+    rolled back; `bare` on a copy without the visibility component's triggers on the state rows.
+    Preparing compiles every trigger program the statement can reach, entered or not."""
+    where = _without_state_triggers(path) if bare else path
+    connection = sqlite3.connect(where, isolation_level=None)
     steps = 0
 
     def step() -> int:
@@ -1267,8 +1284,9 @@ def _write_steps(
         # The schema is read before counting: reading it is the first statement's steps.
         connection.execute("SELECT count(*) FROM sqlite_master").fetchall()
         connection.execute("BEGIN")
-        for (name,) in connection.execute(_STATE_TRIGGERS).fetchall() if bare else []:
-            connection.execute(f'DROP TRIGGER "{name}"')  # nosemgrep: sift-no-string-built-sql
+        connection.execute("SAVEPOINT prepared")
+        connection.execute(statement, params)
+        connection.execute("ROLLBACK TO prepared")
         connection.set_progress_handler(step, 1)
         connection.execute(statement, params)
         connection.set_progress_handler(None, 1)

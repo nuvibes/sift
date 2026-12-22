@@ -284,7 +284,10 @@ describe('the archive for the page', () => {
 		settings = { ...settings, mode: 'client' };
 		const back = way();
 
-		expect(await back.archive('Sift log.zip')).toEqual({ ok: true, file: 'C:\\Saved\\Sift log.zip' });
+		expect(await back.archive('Sift log.zip')).toEqual({
+			ok: true,
+			file: 'C:\\Saved\\Sift log.zip'
+		});
 		bundle.answer = { ok: false, reason: 'no room' };
 		expect(await back.archive('Sift log.zip')).toMatchObject({ ok: false });
 

@@ -5,8 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import Page from './+page.svelte';
 import { jobChanges } from '$lib/library/changes.svelte';
-import { SESSION } from '$lib/components/swap/samples';
-import { GUEST_RECEIPT } from '../design/swap-receipt';
+import { GUEST_RECEIPT, SESSION } from '$lib/components/swap/samples';
 import type { SwapSession } from '$lib/components/swap/swap';
 
 const api = vi.hoisted(() => ({ readSession: vi.fn(), readReceipt: vi.fn() }));

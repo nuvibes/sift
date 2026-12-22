@@ -157,6 +157,10 @@ SCRATCH: dict[str, str] = {
         "The files a fold reads the members of again, listed for its reads and emptied by the "
         "same fold (`CLEAR_READ` in kernel/access/visibility_settled.py)."
     ),
+    "visibility_was_list": (
+        "The files waiting on a move that one read takes, listed for it and emptied by the same "
+        "read (`_READ_OUT` in kernel/access/visibility_moving.py)."
+    ),
 }
 
 _CREATES = "CREATE TABLE IF NOT EXISTS {table}"

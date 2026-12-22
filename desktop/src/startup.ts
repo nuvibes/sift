@@ -12,7 +12,10 @@ export const AT_SIGN_IN = '--hidden';
 export const ENTRY_NAME = 'Sift';
 
 /** The part of Electron's `app` this module asks. Passed in, so a test can stand in for Windows. */
-export type LoginItemApi = Pick<App, 'isPackaged' | 'getLoginItemSettings' | 'setLoginItemSettings'>;
+export type LoginItemApi = Pick<
+	App,
+	'isPackaged' | 'getLoginItemSettings' | 'setLoginItemSettings'
+>;
 
 /** The switch, as the verbs see it. Null in both directions where this copy cannot answer. */
 export interface StartWithWindows {

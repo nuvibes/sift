@@ -31,7 +31,10 @@ export const KEEP_IT_HERE =
 
 /** Whether the folder is on a network drive: a UNC path, or a drive letter Windows calls
  * `Network`. */
-export async function isRemoteDrive(target: string, ask: DriveKindAsker = askWindows): Promise<boolean> {
+export async function isRemoteDrive(
+	target: string,
+	ask: DriveKindAsker = askWindows
+): Promise<boolean> {
 	if (target.startsWith('\\\\') || target.startsWith('//')) return true;
 	const letter = /^([A-Za-z]):/.exec(target)?.[1];
 	if (letter === undefined) return false;

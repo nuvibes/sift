@@ -314,9 +314,14 @@ async function main(): Promise<void> {
 	const window = mainWindow;
 	if (!signInStart) {
 		const { dataDir } = openingAtStart(locations(settings).dataDir) ?? locations(settings);
-		const answerable = !isDevShell && settings.mode === 'standalone' && firstRunRoute(settings) === null;
+		const answerable =
+			!isDevShell && settings.mode === 'standalone' && firstRunRoute(settings) === null;
 		const known = findLibrary(settings.libraries, dataDir) !== null;
-		const kind = openDoor({ answerable, dataDir, known }, () => frame.page, session.defaultSession.cookies);
+		const kind = openDoor(
+			{ answerable, dataDir, known },
+			() => frame.page,
+			session.defaultSession.cookies
+		);
 		frame.open(window, SHELL_ORIGIN, kind, () => {
 			if (shownOnce) return false;
 			reveal(window, true);
@@ -536,7 +541,8 @@ async function advanceFirstRun(): Promise<void> {
 
 	try {
 		const target = await prepareTarget();
-		if (target === LOCAL_ORIGIN) await throughTheDoor(LOCAL_ORIGIN, frame.gone, locations(settings).dataDir);
+		if (target === LOCAL_ORIGIN)
+			await throughTheDoor(LOCAL_ORIGIN, frame.gone, locations(settings).dataDir);
 		await loadPage(window, target);
 		reveal(window, false);
 	} catch (err) {

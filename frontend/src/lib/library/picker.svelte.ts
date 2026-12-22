@@ -79,7 +79,11 @@ export class Picker {
 		return this.breadcrumb.length === 0;
 	}
 
+	/* Raised by every listing asked for, so a slow one cannot land over a later one. */
+	#opening = 0;
+
 	async open(path?: string): Promise<void> {
+		const mine = ++this.#opening;
 		this.loading = true;
 		// A folder pointed at belongs to the listing being left, so nothing is taken from it meanwhile.
 		this.highlighted = null;
@@ -89,6 +93,7 @@ export class Picker {
 			const listing = await api.get<Listing>('/library/browse', {
 				query: this.names.length > 0 ? { ...query, files: this.names } : query
 			});
+			if (mine !== this.#opening) return;
 			this.entries = listing.entries;
 			// None from a server older than the chooser of a file.
 			this.files = listing.files ?? [];
@@ -102,10 +107,11 @@ export class Picker {
 			this.readOnlyMount = listing.read_only_mount;
 			this.failed = null;
 		} catch (error) {
+			if (mine !== this.#opening) return;
 			// Left where it was rather than emptied.
 			this.failed = error instanceof ApiError ? (error.detail ?? error.message) : UNREACHABLE;
 		} finally {
-			this.loading = false;
+			if (mine === this.#opening) this.loading = false;
 		}
 	}
 

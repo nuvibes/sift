@@ -198,9 +198,14 @@
 
 	$effect(() => {
 		const asked = describing.read().get('q') ?? '';
+		let current = true;
 		void (async () => {
-			parsed = await parseQuery(asked);
+			const answer = await parseQuery(asked);
+			if (current) parsed = answer;
 		})();
+		return () => {
+			current = false;
+		};
 	});
 
 	/** Why a clause's value could not be read, when the server said so. Found by field and value,

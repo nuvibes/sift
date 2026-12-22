@@ -60,6 +60,7 @@ from sift.kernel.subprocess import (
     PriorityHandle,
     creation_flags,
     launch_prefix,
+    read_peak,
     step_aside,
 )
 from sift.kernel.subprocess_policy import tool_environment
@@ -476,6 +477,12 @@ class ChildRunner:
         with self._lock:
             answer = self._ask({"op": "encode", "weight": weight, "text": text})
         return [int(one) for one in answer["ids"]], int(answer["eos"])
+
+    def peak_memory(self) -> int | None:
+        """The most memory the child there is now has committed, in bytes, from its job; None
+        with no child or no job. Waits for the ask it is on."""
+        with self._lock:
+            return read_peak(self._child)
 
     def unload(self) -> None:
         """Drop every session and end the child, so the memory goes back to the machine."""

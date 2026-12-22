@@ -68,7 +68,10 @@ function server(...answers: (Response | Error)[]) {
 function signedIn(): Response {
 	const headers = new Headers({ 'content-type': 'application/json' });
 	headers.append('set-cookie', 'sift_session=tok; HttpOnly; Max-Age=2592000; Path=/; SameSite=lax');
-	headers.append('set-cookie', 'sift_device=dev123; HttpOnly; Max-Age=34560000; Path=/; SameSite=lax');
+	headers.append(
+		'set-cookie',
+		'sift_device=dev123; HttpOnly; Max-Age=34560000; Path=/; SameSite=lax'
+	);
 	return new Response('{"id":"u1"}', { status: 200, headers });
 }
 
@@ -99,11 +102,16 @@ describe('the page', () => {
 		/* The budget lives with the client's ratchets: a rise fails here, and a fall is written
 		 * into the file by hand in the same change, so it cannot be given back. */
 		const recorded = JSON.parse(
-			fs.readFileSync(path.join(__dirname, '..', '..', 'frontend', 'scripts', 'gate-baselines.json'), 'utf8')
+			fs.readFileSync(
+				path.join(__dirname, '..', '..', 'frontend', 'scripts', 'gate-baselines.json'),
+				'utf8'
+			)
 		)['sign-in-door'] as { bytes: number; scripts: number; fonts: number };
 		const { html } = doorPage('sign-in', '0a0b10');
 		expect(Buffer.byteLength(html, 'utf8')).toBeLessThanOrEqual(recorded.bytes);
-		expect((html.match(/<script|<link|@import|url\(/gi) ?? []).length).toBeLessThanOrEqual(recorded.scripts);
+		expect((html.match(/<script|<link|@import|url\(/gi) ?? []).length).toBeLessThanOrEqual(
+			recorded.scripts
+		);
 		expect((html.match(/@font-face|\.woff/gi) ?? []).length).toBeLessThanOrEqual(recorded.fonts);
 	});
 
@@ -120,7 +128,9 @@ describe('the page', () => {
 
 	it('answers its own route only, with its policy and never from a cache', async () => {
 		expect(doorResponse(new URL('sift-shell://app/opening'))).toBeNull();
-		const answer = doorResponse(new URL(`sift-shell://app${DOOR_ROUTE}?kind=sign-in&canvas=10141c`));
+		const answer = doorResponse(
+			new URL(`sift-shell://app${DOOR_ROUTE}?kind=sign-in&canvas=10141c`)
+		);
 		expect(answer?.headers.get('content-security-policy')).toContain("script-src 'none'");
 		expect(answer?.headers.get('cache-control')).toBe('no-store');
 		expect(await answer?.text()).toContain('id="door-username"');
@@ -180,7 +190,11 @@ describe('the sign-in sent for the door', () => {
 				headers: { 'Sift-Code': 'asked' }
 			});
 		const first = server(asked());
-		expect(await postSignIn(ORIGIN, TYPED, jar(), first.send)).toEqual({ ok: false, problem: '', code: true });
+		expect(await postSignIn(ORIGIN, TYPED, jar(), first.send)).toEqual({
+			ok: false,
+			problem: '',
+			code: true
+		});
 
 		const wrong = server(asked());
 		expect(await postSignIn(ORIGIN, { ...TYPED, code: '000000' }, jar(), wrong.send)).toEqual({
@@ -191,11 +205,22 @@ describe('the sign-in sent for the door', () => {
 		expect(JSON.parse(String(wrong.asked[0]?.init?.body))).toEqual({ ...TYPED, code: '000000' });
 
 		const right = server(signedIn());
-		expect(await postSignIn(ORIGIN, { ...TYPED, code: '123456' }, jar(), right.send)).toEqual({ ok: true });
+		expect(await postSignIn(ORIGIN, { ...TYPED, code: '123456' }, jar(), right.send)).toEqual({
+			ok: true
+		});
 
-		const outside = server(new Response(JSON.stringify({ detail: 'Not from outside.' }), { status: 403 }));
-		expect(await postSignIn(ORIGIN, TYPED, jar(), outside.send)).toEqual({ ok: false, problem: 'Not from outside.' });
-		expect(typedFrom('alex', 'pw', '123456')).toEqual({ username: 'alex', password: 'pw', code: '123456' });
+		const outside = server(
+			new Response(JSON.stringify({ detail: 'Not from outside.' }), { status: 403 })
+		);
+		expect(await postSignIn(ORIGIN, TYPED, jar(), outside.send)).toEqual({
+			ok: false,
+			problem: 'Not from outside.'
+		});
+		expect(typedFrom('alex', 'pw', '123456')).toEqual({
+			username: 'alex',
+			password: 'pw',
+			code: '123456'
+		});
 		for (const bad of ['', 42, 'x'.repeat(33)]) expect(typedFrom('alex', 'pw', bad)).toBeNull();
 	});
 
@@ -205,7 +230,9 @@ describe('the sign-in sent for the door', () => {
 			ok: false,
 			problem: DOOR_WORDS.refused
 		});
-		const busy = server(new Response(JSON.stringify({ detail: 'Wait a moment.' }), { status: 429 }));
+		const busy = server(
+			new Response(JSON.stringify({ detail: 'Wait a moment.' }), { status: 429 })
+		);
 		expect(await postSignIn(ORIGIN, TYPED, jar(), busy.send)).toEqual({
 			ok: false,
 			problem: 'Wait a moment.'
@@ -226,7 +253,11 @@ describe('a press', () => {
 	/** The door's page as the main process sees it: what it was sent, and whether it has gone. */
 	function page() {
 		const sent: unknown[] = [];
-		return { sent, isDestroyed: () => false, send: (_channel: string, state: unknown) => sent.push(state) };
+		return {
+			sent,
+			isDestroyed: () => false,
+			send: (_channel: string, state: unknown) => sent.push(state)
+		};
 	}
 
 	it('made before the server answers is held, told so, then sent once when it does', async () => {
@@ -245,7 +276,10 @@ describe('a press', () => {
 		expect(await again).toEqual({ ok: true });
 		expect(await outcome).toBe('signed in');
 		expect(view.sent).toEqual(['starting', 'checking']);
-		expect(asked.map((one) => one.url)).toEqual([`${ORIGIN}/api/auth/status`, `${ORIGIN}/api/auth/login`]);
+		expect(asked.map((one) => one.url)).toEqual([
+			`${ORIGIN}/api/auth/status`,
+			`${ORIGIN}/api/auth/login`
+		]);
 	});
 
 	it('made after the server answers goes immediately, and a refusal leaves the door open', async () => {

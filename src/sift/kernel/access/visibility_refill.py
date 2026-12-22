@@ -181,7 +181,7 @@ PACED: Callable[[], Paced] = Paced
 ANY_PAGE = (
     "SELECT 1 WHERE EXISTS (SELECT 1 FROM visibility_refill)"
     " OR EXISTS (SELECT 1 FROM visibility_filing) OR EXISTS (SELECT 1 FROM visibility_owed"
-    " WHERE owed = 1)"
+    " WHERE owed = 1) OR EXISTS (SELECT 1 FROM visibility_move)"
 )
 _HOLDS = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'visibility_refill'"
 

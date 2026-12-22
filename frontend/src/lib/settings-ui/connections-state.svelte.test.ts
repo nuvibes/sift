@@ -268,3 +268,15 @@ it('never uses the vocabulary of accounts, anywhere in the module it is testing'
 
 	expect(source).not.toMatch(/\blogins?\b/i);
 });
+
+it('answers why a Site could not be forgotten, and keeps it on the list', async () => {
+	const store = new Connections();
+	mocks.get.mockResolvedValue([A_ROW]);
+	await store.load();
+	mocks.del.mockRejectedValueOnce(new ApiError(423, 'Busy.', 'The library is busy.'));
+	expect(await store.remove(A_ROW)).toBe('The library is busy.');
+	mocks.del.mockRejectedValueOnce(new Error('the network went'));
+	expect(await store.remove(A_ROW)).toBe(UNREACHABLE);
+	expect(store.items).toEqual([A_ROW]);
+	expect(store.busy).toBe(false);
+});

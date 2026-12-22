@@ -44,6 +44,7 @@
 		type BoxAnswer,
 		type FoundRecord
 	} from '$lib/settings-ui/stash-boxes.svelte';
+	import { toasts } from '$lib/shell/toasts.svelte';
 	import { GREYED, momentary } from '$lib/tips/greyed';
 
 	interface Props {
@@ -63,6 +64,8 @@
 	let term = $state(untrack(() => name));
 	let answers = $state<BoxAnswer[]>([]);
 	let looking = $state(false);
+	/** Which opening an answer belongs to: the sheet is one, for whichever record it is opened on. */
+	let opening = 0;
 
 	/* Per box, a first few at a time: each answers separately. Reset with every search. */
 	let answerSteps = $state.raw(new FirstFewEach());
@@ -86,36 +89,32 @@
 	let busy = $state('');
 
 	async function reload() {
-		linked = await linksOf(subject, id);
+		const mine = opening;
+		const answer = await linksOf(subject, id);
+		if (mine === opening) linked = answer;
 	}
 
 	async function askAgain(boxId: string) {
-		if (busy) return;
-		busy = boxId;
-		problem = undefined;
-		try {
-			await refresh(subject, id, boxId);
-			await reload();
-			onlinked?.();
-		} catch (error) {
-			problem = problemFrom(error);
-		} finally {
-			busy = '';
-		}
+		await overLink(boxId, () => refresh(subject, id, boxId));
 	}
 
 	async function forget(boxId: string) {
+		await overLink(boxId, () => forgetLink(subject, id, boxId));
+	}
+
+	async function overLink(boxId: string, write: () => Promise<unknown>) {
 		if (busy) return;
+		const mine = opening;
 		busy = boxId;
 		problem = undefined;
 		try {
-			await forgetLink(subject, id, boxId);
-			await reload();
+			await write();
 			onlinked?.();
+			if (mine === opening) await reload();
 		} catch (error) {
-			problem = problemFrom(error);
+			if (mine === opening) problem = problemFrom(error);
 		} finally {
-			busy = '';
+			if (mine === opening) busy = '';
 		}
 	}
 
@@ -128,6 +127,10 @@
 	});
 
 	function begin() {
+		opening += 1;
+		looking = false;
+		busy = '';
+		saving = false;
 		term = name;
 		answers = [];
 		asked = false;
@@ -145,17 +148,20 @@
 	async function look() {
 		const wanted = term.trim();
 		if (!wanted || looking) return;
+		const mine = opening;
 		looking = true;
 		problem = undefined;
 		answerSteps = new FirstFewEach();
 		try {
 			// A record kept local is refused before its name goes anywhere (`search`).
-			answers = await search(subject, wanted, id);
+			const answer = await search(subject, wanted, id);
+			if (mine !== opening) return;
+			answers = answer;
 			asked = true;
 		} catch (error) {
-			problem = problemFrom(error);
+			if (mine === opening) problem = problemFrom(error);
 		} finally {
-			looking = false;
+			if (mine === opening) looking = false;
 		}
 	}
 
@@ -235,11 +241,14 @@
 
 	async function apply() {
 		if (!chosen || saving) return;
+		const mine = opening;
+		const from = chosen;
+		// The record and the picture as they stand on the press: another may be open by the end.
+		const to = { subject, id };
+		const picture = takePicture && Boolean(from.image_url);
 		saving = true;
 		problem = undefined;
 		try {
-			// The link first, so a record never carries values with no record of their source.
-			await link(subject, id, chosen.source_id, chosen.remote_id);
 			/*
 			 * The KEYS, never the values; sent with nothing ticked too, as a link that filled
 			 * nothing.
@@ -248,22 +257,32 @@
 				keys: rows.filter((one) => ticks[one.key]).map((one) => one.key)
 			};
 			if (addresses.length > 0) body.accounts = addresses.filter((_, at) => addressTicks[at]);
-			await api.post(`/stash-boxes/links/${subject}/${id}/${chosen.source_id}/take`, { body });
+			// The link first, so a record never carries values with no record of their source.
+			await link(to.subject, to.id, from.source_id, from.remote_id);
+			await api.post(`/stash-boxes/links/${to.subject}/${to.id}/${from.source_id}/take`, { body });
 			/* The picture last, never allowed to undo the rest. */
-			if (takePicture && chosen.image_url) {
+			let left: string | undefined;
+			if (picture) {
 				try {
-					await keepPicture(subject, id, chosen.source_id);
+					await keepPicture(to.subject, to.id, from.source_id);
 				} catch {
-					problem = "The fields were saved. Their picture couldn't be downloaded.";
+					left = "The fields were saved. Their picture couldn't be downloaded.";
 				}
 			}
 			onlinked?.();
-			if (!problem) open = false;
+			if (left) sayOf(mine, left);
+			else if (mine === opening) open = false;
 		} catch (error) {
-			problem = problemFrom(error);
+			sayOf(mine, problemFrom(error));
 		} finally {
-			saving = false;
+			if (mine === opening) saving = false;
 		}
+	}
+
+	/** In the sheet while it is still the one it is about, else in a toast. */
+	function sayOf(mine: number, words: string) {
+		if (open && mine === opening) problem = words;
+		else toasts.show(words, { tone: 'error' });
 	}
 
 	/* Every tick but the picture's: each row's, then each address's. */

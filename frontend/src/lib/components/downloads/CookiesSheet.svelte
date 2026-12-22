@@ -38,10 +38,12 @@
 	import ContextMenuItem from '$lib/components/common/ContextMenuItem.svelte';
 	import { dragBeganInside } from '$lib/components/common/drag-origin.svelte';
 	import Icon from '$lib/components/Icon.svelte';
-	import { api } from '$lib/api/client';
+	import { api, ApiError } from '$lib/api/client';
 	import { Connections, nameOf } from '$lib/settings-ui/connections-state.svelte';
 	import SettingsSearch from '$lib/settings-ui/SettingsSearch.svelte';
 	import { linkMarks } from '$lib/entity/entity-picture';
+	import { toasts } from '$lib/shell/toasts.svelte';
+	import { UNREACHABLE } from '$lib/shell/unreachable';
 	import {
 		NEED_BADGE,
 		readBack,
@@ -95,6 +97,8 @@
 	   somebody types, and a request per character would be exactly that. */
 	const SETTLE_MS = 400;
 	let settling: ReturnType<typeof setTimeout> | null = null;
+	/** Which text a read-back belongs to, so a slow one cannot vouch for the next. */
+	let reading = 0;
 
 	$effect(() => {
 		if (!open) return;
@@ -105,7 +109,7 @@
 			void cookies.load();
 			adding = asked;
 			pasted = '';
-			read = null;
+			unread();
 			said = null;
 			searched = '';
 		});
@@ -175,29 +179,35 @@
 	function back() {
 		adding = null;
 		pasted = '';
-		read = null;
+		unread();
 		cookies.saveError = undefined;
 	}
 
 	function openForm(key: string) {
 		adding = key;
 		pasted = '';
-		read = null;
+		unread();
 		said = null;
+	}
+
+	/** Nothing is known of what is in the box, whatever answer is still on its way. */
+	function unread() {
+		reading += 1;
+		read = null;
 	}
 
 	/** Ask what the server makes of what is in the box, without saving any of it. */
 	async function reread() {
 		const value = pasted.trim();
-		if (!value || !adding) {
-			read = null;
-			return;
-		}
-		read = await cookies.preview(adding, value);
+		unread();
+		if (!value || !adding) return;
+		const mine = reading;
+		const answer = await cookies.preview(adding, value);
+		if (mine === reading) read = answer;
 	}
 
 	function typed() {
-		read = null;
+		unread();
 		if (settling) clearTimeout(settling);
 		settling = setTimeout(() => void reread(), SETTLE_MS);
 	}
@@ -206,7 +216,11 @@
 	 *  it. The contents go the same way a pasted one does; nothing keeps the file. */
 	async function take(file: File | null | undefined) {
 		if (!file) return;
-		pasted = await file.text();
+		const wanted = adding;
+		const held = await file.text();
+		// Dropped for one Site: never kept in another's box.
+		if (adding !== wanted) return;
+		pasted = held;
 		await reread();
 	}
 
@@ -228,18 +242,46 @@
 	async function save() {
 		if (!adding || !read || !readIsGood(read)) return;
 		saving = true;
+		const kept = adding;
+		const waiting = retry;
+		const stillHere = () => open && adding === kept;
 		try {
-			const refusal = await cookies.save(adding, pasted.trim());
-			if (refusal) return; // shown under the box
-			const kept = adding;
+			const refusal = await cookies.save(kept, pasted.trim());
+			if (refusal) {
+				if (stillHere()) return; // shown under the box
+				cookies.saveError = undefined;
+				toasts.show(refusal, { tone: 'error' });
+				return;
+			}
 			// The download that was waiting, before anything else: somebody who came here from a
 			// stopped row came for that row. Told AFTER the save, so it cannot start again against
 			// cookies that are only half written.
-			if (retry) await api.post(`/downloads/${retry}/retry`);
+			const stopped = waiting ? await startAgain(waiting) : null;
 			onsaved?.(kept);
-			open = false;
+			if (stopped === null) {
+				if (stillHere()) open = false;
+				return;
+			}
+			if (!open) {
+				toasts.show(stopped, { tone: 'error' });
+				return;
+			}
+			// The cookies are saved, so the form is done with and the list says what is not.
+			if (adding === kept) back();
+			said = stopped;
 		} finally {
 			saving = false;
+		}
+	}
+
+	/** Start the waiting download again: what to say when it could not be, or nothing. */
+	async function startAgain(id: string): Promise<string | null> {
+		try {
+			await api.post(`/downloads/${id}/retry`);
+			return null;
+		} catch (error) {
+			const why = error instanceof ApiError ? (error.detail ?? error.message) : UNREACHABLE;
+			return `Your cookies are saved, but the download couldn't start again. ${why}`;
 		}
 	}
 
@@ -255,7 +297,10 @@
 	}
 
 	async function forget() {
-		if (forgetting) await cookies.remove(forgetting);
+		if (!forgetting) return;
+		said = null;
+		const refusal = await cookies.remove(forgetting);
+		if (refusal) said = `Those cookies couldn't be deleted. ${refusal}`;
 	}
 </script>
 

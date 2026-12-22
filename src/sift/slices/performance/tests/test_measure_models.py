@@ -46,6 +46,7 @@ class Stand:
         self.runs: list[tuple[str, tuple[int, ...]]] = []
         self.outputs: list[tuple[str, ...] | None] = []
         self.unloaded = False
+        self.committed: int | None = 1_000_000
 
     def load(self, weight: Weight) -> Loaded:
         return Loaded(weight=weight, session=None, inputs=("in",), outputs=("out",), device="cpu")
@@ -56,6 +57,9 @@ class Stand:
         self.runs.append((loaded.weight.id, blob.shape))
         self.outputs.append(None if outputs is None else tuple(outputs))
         return [blob]
+
+    def peak_memory(self) -> int | None:
+        return self.committed
 
     def unload(self) -> None:
         self.unloaded = True
@@ -82,8 +86,8 @@ class Quiet:
     def start(self) -> None:
         pass
 
-    def stop(self) -> tuple[int | None, int | None]:
-        return 1_000_000, 2_000_000
+    def stop(self) -> int | None:
+        return 2_000_000
 
 
 def a_settings(tmp_path: Path) -> Settings:
@@ -134,8 +138,38 @@ async def test_each_width_is_timed_through_one_process_and_the_process_is_ended(
     assert [level.at_once for level in curve.levels] == list(mm.MODEL_LEVELS)
     assert all(level.finished == level.at_once and not level.failed for level in curve.levels)
     assert curve.memory_bytes == 1_000_000 and curve.card_memory_bytes == 2_000_000
-    assert curve.levels[0].memory_bytes == 1_000_000
     assert stand.unloaded
+
+
+async def test_a_widths_memory_is_the_peak_its_own_runs_set_and_none_where_they_set_none(
+    tmp_path: Path,
+) -> None:
+    """The process's peak only ever rises, so a width is given it only where its own run raised
+    it; a later reading that raised nothing keeps what an earlier one found."""
+    stand = Stand()
+    running = widest = 0
+
+    async def file(*_args: Any, **_kwargs: Any) -> bool:
+        nonlocal running, widest
+        running += 1
+        widest = max(widest, running)
+        await asyncio.sleep(0)
+        if widest >= 2:
+            stand.committed = 5_000_000
+        running -= 1
+        return True
+
+    curve = await _measure(tmp_path, a_pass(stand), file=file, levels=(1, 2), repeats=2)
+    assert curve.memory_bytes == 1_000_000
+    assert {one.at_once: one.memory_bytes for one in curve.levels} == {1: None, 2: 5_000_000}
+
+
+async def test_a_process_whose_memory_cannot_be_read_says_none_never_nought(tmp_path: Path) -> None:
+    stand = Stand()
+    stand.committed = None
+    curve = await _measure(tmp_path, a_pass(stand))
+    assert curve.memory_bytes is None
+    assert all(one.memory_bytes is None for one in curve.levels)
 
 
 async def test_a_width_whose_files_fail_is_not_counted_and_said(tmp_path: Path) -> None:
@@ -225,57 +259,38 @@ async def test_a_file_with_a_missing_frame_or_a_refusal_did_not_finish(
         assert not await mm.one_file(ready, one, source=tmp_path, seconds=30, settings=settings)
 
 
-def test_memory_is_how_far_free_fell_and_the_card_rose() -> None:
-    free = iter([900, 700, 800, 850])
+def test_the_cards_memory_is_how_far_its_use_rose() -> None:
     card = iter([100, 400, 300, 200])
-    watch = mm.MemoryWatch(free=lambda: next(free), card=lambda: next(card))
+    watch = mm.MemoryWatch(card=lambda: next(card))
     watch.EVERY_SECONDS = 60.0
     watch.start()
     watch._read()
     watch._read()
-    assert watch.stop() == (200, 300)
-    blind = mm.MemoryWatch(free=lambda: None, card=lambda: None)
+    assert watch.stop() == 300
+    blind = mm.MemoryWatch(card=lambda: None)
     blind.start()
-    assert blind.stop() == (None, None)
+    assert blind.stop() is None
 
 
-def test_a_dip_between_the_ends_is_caught_by_the_sampler() -> None:
+def test_a_rise_between_the_ends_is_caught_by_the_sampler() -> None:
     sampled = threading.Event()
-    free = iter([900, 500])
+    card = iter([100, 500])
 
     def reading() -> int:
-        found = next(free, 880)
+        found = next(card, 120)
         if found == 500:
             sampled.set()
         return found
 
-    watch = mm.MemoryWatch(free=reading, card=lambda: None)
+    watch = mm.MemoryWatch(card=reading)
     watch.EVERY_SECONDS = 0.001
     watch.start()
     assert sampled.wait(5)
-    assert watch.stop() == (400, None)
+    assert watch.stop() == 400
 
 
 def test_a_watch_stopped_before_it_started_measured_nothing() -> None:
-    assert mm.MemoryWatch(free=lambda: 900, card=lambda: 100).stop() == (None, None)
-
-
-class Kernel32:
-    def __init__(self, answers: bool) -> None:
-        self.answers = answers
-
-    def GlobalMemoryStatusEx(self, status: Any) -> int:
-        status._obj.ullAvailPhys = 3 << 30
-        return int(self.answers)
-
-
-@pytest.mark.parametrize(("answers", "free"), [(True, 3 << 30), (False, None)])
-def test_free_memory_is_what_windows_answers_and_none_on_a_refusal(
-    monkeypatch: pytest.MonkeyPatch, answers: bool, free: int | None
-) -> None:
-    windll = type("WinDLL", (), {"kernel32": Kernel32(answers)})()
-    monkeypatch.setattr(ctypes, "windll", windll, raising=False)
-    assert mm._windows_free() == free
+    assert mm.MemoryWatch(card=lambda: 100).stop() is None
 
 
 def test_the_cards_memory_is_none_without_an_nvidia_driver(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -289,9 +304,7 @@ def test_the_cards_memory_is_none_without_an_nvidia_driver(monkeypatch: pytest.M
     assert mm.card_used() == 5 << 20
 
 
-def test_free_memory_is_read_on_this_system() -> None:
-    found = mm.free_memory()
-    assert found is None or found > 0
+def test_the_cards_memory_is_read_on_this_system() -> None:
     used = mm.card_used()
     assert used is None or used >= 0
 
@@ -430,7 +443,7 @@ async def test_a_cancel_while_the_models_load_stops_the_loading_watch(tmp_path: 
     loading, release = threading.Event(), threading.Event()
 
     class Counting(Quiet):
-        def stop(self) -> tuple[int | None, int | None]:
+        def stop(self) -> int | None:
             watches.append("stopped")
             return super().stop()
 
@@ -457,7 +470,7 @@ async def test_a_width_canceled_mid_run_stops_its_memory_watch(tmp_path: Path) -
         def start(self) -> None:
             watches.append("started")
 
-        def stop(self) -> tuple[int | None, int | None]:
+        def stop(self) -> int | None:
             watches.append("stopped")
             return super().stop()
 

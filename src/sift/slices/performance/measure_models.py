@@ -8,7 +8,6 @@ import asyncio
 import contextlib
 import ctypes
 import math
-import os
 import sys
 import threading
 import time
@@ -63,6 +62,7 @@ class _Runs(Protocol):
     def run(
         self, loaded: Loaded, blob: np.ndarray, *, outputs: Sequence[str] | None = None
     ) -> list[np.ndarray]: ...
+    def peak_memory(self) -> int | None: ...
     def unload(self) -> None: ...
 
 
@@ -128,7 +128,8 @@ class ModelLevel:
     high: float | None = None
     busy: bool = False
     memory_bytes: int | None = None
-    """How far the device's free memory fell while it ran; None where it cannot be read."""
+    """The most the model process committed, where a run at this width raised it that far; None
+    where none did, or it cannot be read."""
     card_memory_bytes: int | None = None
 
     @property
@@ -147,7 +148,8 @@ class ModelCurve:
     failed: str | None = None
     share_key: str | None = None
     memory_bytes: int | None = None
-    """What loading the models and a first file took of the device's memory, and the card's."""
+    """The most the model process committed by the end of a first file; None where it cannot be
+    read. The card's is the rise in its use over the same time."""
     card_memory_bytes: int | None = None
     frames: int = 0
     """The frames one file's runs stand for, each decoded at a seek's price (`prices`)."""
@@ -204,39 +206,6 @@ def _per_second(level: ModelLevel) -> float:
 # --- memory ---------------------------------------------------------------------------------------
 
 
-def free_memory() -> int | None:
-    """The device's free memory in bytes, or None where it cannot be read."""
-    return _windows_free() if _WINDOWS else _posix_free()
-
-
-def _posix_free() -> int | None:  # pragma: no cover (the other system's branch)
-    sysconf: Any = getattr(os, "sysconf", None)
-    if sysconf is None or "SC_AVPHYS_PAGES" not in getattr(os, "sysconf_names", {}):
-        return None
-    return int(sysconf("SC_AVPHYS_PAGES")) * int(sysconf("SC_PAGE_SIZE"))
-
-
-def _windows_free() -> int | None:
-    class Status(ctypes.Structure):
-        _fields_ = (
-            ("dwLength", ctypes.c_ulong),
-            ("dwMemoryLoad", ctypes.c_ulong),
-            ("ullTotalPhys", ctypes.c_ulonglong),
-            ("ullAvailPhys", ctypes.c_ulonglong),
-            ("ullTotalPageFile", ctypes.c_ulonglong),
-            ("ullAvailPageFile", ctypes.c_ulonglong),
-            ("ullTotalVirtual", ctypes.c_ulonglong),
-            ("ullAvailVirtual", ctypes.c_ulonglong),
-            ("ullAvailExtendedVirtual", ctypes.c_ulonglong),
-        )
-
-    status = Status()
-    status.dwLength = ctypes.sizeof(Status)
-    if not ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status)):
-        return None
-    return int(status.ullAvailPhys)
-
-
 def card_used() -> int | None:
     """The GPU's memory in use, from NVML as the hardware probe loads it; Windows only."""
     if not _WINDOWS:  # pragma: no cover (the other system's branch)
@@ -274,30 +243,22 @@ def _nvml_used(nvml: Any) -> int | None:
 
 class Watch(Protocol):
     def start(self) -> None: ...
-    def stop(self) -> tuple[int | None, int | None]: ...
+    def stop(self) -> int | None: ...
 
 
 class MemoryWatch:
-    """How far free memory fell, and the card's use rose, between `start` and `stop`."""
+    """How far the card's memory in use rose between `start` and `stop`."""
 
     EVERY_SECONDS = 0.1
 
-    def __init__(
-        self,
-        free: Callable[[], int | None] = free_memory,
-        card: Callable[[], int | None] = card_used,
-    ) -> None:
-        self._free = free
+    def __init__(self, card: Callable[[], int | None] = card_used) -> None:
         self._card = card
         self._done = threading.Event()
         self._thread: threading.Thread | None = None
-        self._free_before: int | None = None
         self._card_before: int | None = None
-        self._lowest: int | None = None
         self._highest: int | None = None
 
     def start(self) -> None:
-        self._free_before = self._lowest = self._free()
         self._card_before = self._highest = self._card()
         self._thread = threading.Thread(target=self._sample, name="benchmark-memory", daemon=True)
         self._thread.start()
@@ -307,24 +268,19 @@ class MemoryWatch:
             self._read()
 
     def _read(self) -> None:
-        free, card = self._free(), self._card()
-        if free is not None and self._lowest is not None:
-            self._lowest = min(self._lowest, free)
+        card = self._card()
         if card is not None and self._highest is not None:
             self._highest = max(self._highest, card)
 
-    def stop(self) -> tuple[int | None, int | None]:
-        """The fall in free memory and the rise in the card's, each None where unread."""
+    def stop(self) -> int | None:
+        """The rise, None where unread."""
         self._done.set()
         if self._thread is not None:
             self._thread.join()
         self._read()
-        memory = card = None
-        if self._free_before is not None and self._lowest is not None:
-            memory = max(0, self._free_before - self._lowest)
-        if self._card_before is not None and self._highest is not None:
-            card = max(0, self._highest - self._card_before)
-        return memory, card
+        if self._card_before is None or self._highest is None:
+            return None
+        return max(0, self._highest - self._card_before)
 
 
 # --- one file -------------------------------------------------------------------------------------
@@ -483,6 +439,11 @@ def _level(
     )
 
 
+async def _committed(ready: _Ready) -> int | None:
+    """The most the model process has committed so far. On a thread: it may wait for a run."""
+    return await asyncio.to_thread(ready.runner.peak_memory)
+
+
 @dataclass
 class _PassRun:
     """One width's files run on a pass's models together, each width's level kept."""
@@ -497,6 +458,7 @@ class _PassRun:
     totals: dict[int, ModelLevel] = field(default_factory=dict)
 
     async def run(self, at_once: int) -> ModelLevel:
+        before = await _committed(self.ready)
         memory = self.watch()
         memory.start()
         started = time.monotonic()
@@ -514,11 +476,17 @@ class _PassRun:
                 )
             )
         finally:
-            held, card = memory.stop()
-        return _level(at_once, time.monotonic() - started, done, held, card)
+            card = memory.stop()
+        took = time.monotonic() - started
+        peak = await _committed(self.ready)
+        rose = before is not None and peak is not None and peak > before
+        return _level(at_once, took, done, peak if rose else None, card)
 
     async def work(self, at_once: int) -> tuple[float, float]:
         level = await self.run(at_once)
+        earlier = self.totals.get(at_once)
+        if level.memory_bytes is None and earlier is not None:
+            level = replace(level, memory_bytes=earlier.memory_bytes)
         self.totals[at_once] = level
         if level.failed:
             raise Unfit(f"{level.failed} of {at_once} files failed")
@@ -564,8 +532,8 @@ async def measure_pass(
     try:
         # Untimed: the first run opens the device.
         await file(ready, one, source=source, seconds=seconds, settings=settings)
-        held, card = loading.stop()
-        curve = replace(curve, memory_bytes=held, card_memory_bytes=card)
+        card = loading.stop()
+        curve = replace(curve, memory_bytes=await _committed(ready), card_memory_bytes=card)
 
         pass_run = _PassRun(file, ready, one, source, seconds, settings, watch)
         totals = pass_run.totals

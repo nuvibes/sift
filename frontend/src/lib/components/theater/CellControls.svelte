@@ -22,7 +22,6 @@
 	import { aims as marks, aimsAtChosen } from '$lib/theater/aim';
 	import { loopModeIcon, loopModeLabel, loopRepeats, nextLoopMode } from '$lib/player/loop-modes';
 	import { clipTheStretch } from '$lib/edit/edit.svelte';
-	import { SKIP_SECONDS } from '$lib/player/skip';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import type { Quality } from '$lib/player/playback';
 	import { untrack, type Snippet } from 'svelte';
@@ -108,18 +107,6 @@
 	function setTimer(seconds: number) {
 		const held = seconds > 0 ? seconds : null;
 		acting.forEach((one) => (one.timerSeconds = held));
-	}
-
-	/* A RELATIVE move, so it reaches every addressed cell, each from its own position. */
-	function stepBack() {
-		acting.forEach((one) => one.seek?.(Math.max(0, one.position - SKIP_SECONDS)));
-	}
-
-	/* Clamped against each cell's OWN length. */
-	function stepForward() {
-		acting.forEach((one) =>
-			one.seek?.(Math.min(one.duration || Number.POSITIVE_INFINITY, one.position + SKIP_SECONDS))
-		);
 	}
 
 	function repeatNext() {

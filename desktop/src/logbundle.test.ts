@@ -184,7 +184,14 @@ describe('downloading the log with no backend', () => {
 		expect(archiveFile(folder, asked, NOW)).toBe(asked);
 		fs.writeFileSync(path.join(folder, asked), 'kept');
 		expect(archiveFile(folder, asked, NOW)).toBe('sift-log 2026-10-05 04-03-52 (1).zip');
-		for (const odd of ['notes.txt:hidden.zip', 'a.zip:stream', 'notes.txt', '.zip', 'con.zip', ' x.zip']) {
+		for (const odd of [
+			'notes.txt:hidden.zip',
+			'a.zip:stream',
+			'notes.txt',
+			'.zip',
+			'con.zip',
+			' x.zip'
+		]) {
 			expect(archiveFile(folder, odd, NOW)).toBe(archiveName(NOW));
 		}
 		expect(archiveFile(folder, undefined, NOW)).toBe(archiveName(NOW));

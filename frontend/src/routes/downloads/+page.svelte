@@ -198,7 +198,10 @@
 		if (!link) return;
 		if (A_SET_OF_THINGS.test(link) && found === null) {
 			// Asking fetches no media and queues nothing.
-			found = (await queue.preview(link, choices)) ?? null;
+			const behind = (await queue.preview(link, choices)) ?? null;
+			// Another link in the box since: this count is not about it, and nothing is queued.
+			if (url.trim() !== link) return;
+			found = behind;
 			if (found) return;
 		}
 		await justOne();
@@ -210,6 +213,12 @@
 		if (!link) return;
 		if (await queue.submit(link, choices)) return; // the refusal is shown by the queue
 		landedIn();
+		empty(link);
+	}
+
+	/** The box, once its link is queued: a link pasted meanwhile stays. */
+	function empty(link: string) {
+		if (url.trim() !== link) return;
 		url = '';
 		found = null;
 	}
@@ -227,8 +236,7 @@
 		// The refusal is shown by the queue, not put there from here.
 		if (await queue.queueAll(link, choices)) return;
 		landedIn();
-		url = '';
-		found = null;
+		empty(link);
 	}
 
 	/* How many Sites are asking for something. Two halves, and both are about the same act. */

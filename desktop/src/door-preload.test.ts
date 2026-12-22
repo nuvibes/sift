@@ -47,7 +47,10 @@ function scene({ button: drawn = true, plain = false } = {}) {
 	/* The plain starting door's one line, with the words the page carries for it. */
 	const line = {
 		textContent: DOOR_WORDS.starting as string,
-		dataset: { starting: DOOR_WORDS.starting, libraryCheck: DOOR_WORDS.libraryCheck } as Record<string, string>
+		dataset: { starting: DOOR_WORDS.starting, libraryCheck: DOOR_WORDS.libraryCheck } as Record<
+			string,
+			string
+		>
 	};
 	const code = new Field();
 	const codeRow = { hidden: true };
@@ -116,7 +119,9 @@ function scene({ button: drawn = true, plain = false } = {}) {
 describe('the door preload', () => {
 	it('imports nothing but electron, which is all a sandboxed preload can require', () => {
 		const source = fs.readFileSync(path.join(__dirname, 'door-preload.ts'), 'utf8');
-		const imported = [...source.matchAll(/^\s*import\s[^;]*?from\s+'([^']+)'/gm)].map((one) => one[1]);
+		const imported = [...source.matchAll(/^\s*import\s[^;]*?from\s+'([^']+)'/gm)].map(
+			(one) => one[1]
+		);
 		expect(imported).toEqual(['electron']);
 		expect(source).not.toMatch(/\brequire\(/);
 	});
@@ -157,7 +162,9 @@ describe('the library check after an update', () => {
 		expect(doorPage('starting', '0a0b10').html).toContain(`id="door-starting"`);
 		expect(doorPage('starting', '0a0b10').html).toContain(words);
 		expect(doorPage('sign-in', '0a0b10').html).toContain(words);
-		expect(DOOR_WORDS.libraryCheck).toBe(`Checking your library after an update${String.fromCodePoint(0x2026)}`);
+		expect(DOOR_WORDS.libraryCheck).toBe(
+			`Checking your library after an update${String.fromCodePoint(0x2026)}`
+		);
 	});
 });
 

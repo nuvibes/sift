@@ -111,7 +111,8 @@
 	whenChanged(libraryChanges, new WalkingPace(() => ask(id)));
 
 	async function ask(assetId: string) {
-		options = await askOrganize(assetId).read;
+		const answer = await askOrganize(assetId).read;
+		if (assetId === id) options = answer;
 	}
 
 	function openRename() {
@@ -127,18 +128,23 @@
 	}
 
 	async function rename() {
+		const wanted = id;
 		busy = true;
 		error = undefined;
 		try {
-			const done = await api.post<Organized>(`/assets/${id}/rename`, {
+			const done = await api.post<Organized>(`/assets/${wanted}/rename`, {
 				body: copy === null ? { name: typed } : { name: typed, location_id: copy }
 			});
+			if (wanted !== id) return;
 			shownName = done.filename;
 			options = options && { ...options, undo_move_id: done.move_id, undo_kind: 'rename' };
 			renaming = false;
 			onrenamed?.(done.filename);
 		} catch (failure) {
-			error = refusal(failure, "That name couldn't be used.");
+			const why = refusal(failure, "That name couldn't be used.");
+			// The box shuts with the file it was opened on.
+			if (wanted === id) error = why;
+			else toasts.show(why, { tone: 'error' });
 		} finally {
 			busy = false;
 		}
@@ -147,12 +153,14 @@
 	async function undo() {
 		const moveId = options?.undo_move_id;
 		if (!moveId) return;
+		const wanted = id;
 		busy = true;
 		try {
 			const done = await api.post<Organized>(`/moves/${moveId}/undo`, {});
+			if (wanted !== id) return;
 			shownName = done.filename;
 			onrenamed?.(done.filename);
-			await ask(id);
+			await ask(wanted);
 		} catch (failure) {
 			toasts.show(refusal(failure, "That couldn't be undone"), { tone: 'error' });
 		} finally {

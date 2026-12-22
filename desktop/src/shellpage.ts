@@ -46,8 +46,7 @@ export function resolveWithin(root: string, pathname: string): string | null {
 	if (decoded === null) return null;
 	const resolvedRoot = path.resolve(root);
 	const target = path.resolve(resolvedRoot, `.${decoded}`);
-	const inside =
-		target === resolvedRoot || target.startsWith(resolvedRoot + path.sep);
+	const inside = target === resolvedRoot || target.startsWith(resolvedRoot + path.sep);
 	if (!inside) return null;
 	return path.extname(target) === '' ? path.join(resolvedRoot, 'index.html') : target;
 }

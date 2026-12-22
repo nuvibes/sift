@@ -89,7 +89,9 @@ describe('trustedOrigins', () => {
 	});
 
 	it('holds a saved server as its normalised origin', () => {
-		expect(trustedOrigins(settings('http://10.0.0.5:5171/browse'))).toContain('http://10.0.0.5:5171');
+		expect(trustedOrigins(settings('http://10.0.0.5:5171/browse'))).toContain(
+			'http://10.0.0.5:5171'
+		);
 	});
 
 	/* A hand-edited settings file can hold anything. */
@@ -102,7 +104,9 @@ describe('trustedOrigins', () => {
 
 describe('isTrusted', () => {
 	it('trusts any page on a saved origin, because a page is not an origin', () => {
-		expect(isTrusted(settings('http://10.0.0.5:5171'), 'http://10.0.0.5:5171/people/42')).toBe(true);
+		expect(isTrusted(settings('http://10.0.0.5:5171'), 'http://10.0.0.5:5171/people/42')).toBe(
+			true
+		);
 	});
 
 	it('trusts the local backend', () => {
@@ -205,10 +209,16 @@ describe('isHomeNetworkAddress', () => {
 		expect(isHomeNetworkAddress(address)).toBe(true);
 	});
 
-	it.each(['172.15.0.1', '172.32.0.1', '192.169.0.1', '100.64.0.1', '8.8.8.8', '10.1.2', 'nas', '10.a.2.3'])(
-		'refuses %s',
-		(address) => {
-			expect(isHomeNetworkAddress(address)).toBe(false);
-		}
-	);
+	it.each([
+		'172.15.0.1',
+		'172.32.0.1',
+		'192.169.0.1',
+		'100.64.0.1',
+		'8.8.8.8',
+		'10.1.2',
+		'nas',
+		'10.a.2.3'
+	])('refuses %s', (address) => {
+		expect(isHomeNetworkAddress(address)).toBe(false);
+	});
 });

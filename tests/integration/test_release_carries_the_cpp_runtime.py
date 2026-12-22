@@ -10,6 +10,7 @@ import re
 import struct
 import sys
 import zipfile
+from collections.abc import Callable
 from importlib import metadata
 from pathlib import Path
 from types import ModuleType
@@ -228,8 +229,12 @@ def test_an_archive_that_is_not_the_pinned_one_is_refused_and_nothing_is_carried
     ]
 
 
-@pytest.mark.parametrize(("url", "digest"), [(None, "a" * 64), ("https://example.invalid/x", None)])
-def test_a_pin_that_is_half_set_is_refused_in_so_many_words(
+@pytest.mark.parametrize(
+    ("url", "digest"),
+    [(None, "a" * 64), ("https://example.invalid/x", None), (None, None)],
+    ids=["no address", "no digest", "neither"],
+)
+def test_a_pin_that_is_not_whole_is_refused_in_so_many_words(
     tmp_path: Path, url: str | None, digest: str | None
 ) -> None:
     manifest, cache = _pinned(tmp_path, url=url)
@@ -241,48 +246,13 @@ def test_a_pin_that_is_half_set_is_refused_in_so_many_words(
         release.carry_the_cpp_runtime(tmp_path / "runtime", manifest, cache)
 
 
-def _unrecorded(tmp_path: Path) -> tuple[Path, Path, str]:
-    """A pin with neither address nor digest, and the version it names."""
-    manifest, cache = _pinned(tmp_path, url=None)
-    entry = json.loads(manifest.read_text(encoding="utf-8"))
-    entry["cpp_runtime"]["sha256"] = None
-    manifest.write_text(json.dumps(entry), encoding="utf-8")
-    return manifest, cache, str(entry["cpp_runtime"]["version"])
-
-
-def test_an_unrecorded_pin_carries_this_machines_runtime_at_the_pinned_version(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    manifest, cache, pinned = _unrecorded(tmp_path)
-    here = _runtime(tmp_path / "System32", NEW)
-    into = tmp_path / "runtime"
-    into.mkdir()
-
-    carried = release.carry_the_cpp_runtime(into, manifest, cache, lambda: (here, pinned))
-
-    assert carried == pinned
-    assert release.whole_cpp_runtime(into) == pinned
-    assert "THIS MACHINE" in capsys.readouterr().out
-
-
-def test_an_unrecorded_pin_refuses_a_machine_at_another_version(tmp_path: Path) -> None:
-    manifest, cache, _pinned_version = _unrecorded(tmp_path)
-    here = _runtime(tmp_path / "System32", OLD)
-    into = tmp_path / "runtime"
-    into.mkdir()
-
-    with pytest.raises(release.ReleaseFailed, match="Nothing was carried"):
-        release.carry_the_cpp_runtime(into, manifest, cache, lambda: (here, "14.0.0.0"))
-
-    assert list(into.iterdir()) == []
-
-
-def test_the_shipped_pin_names_its_version_and_a_whole_digest_once_recorded() -> None:
+def test_the_shipped_pin_names_microsofts_own_package_and_its_digest() -> None:
     entry = json.loads(release.MANIFEST.read_text(encoding="utf-8"))["cpp_runtime"]
     assert entry["version"] == "14.51.36247.0"
-    assert (entry["url"] is None) == (entry["sha256"] is None)
-    if entry["sha256"] is not None:
-        assert re.fullmatch(r"[0-9a-f]{64}", entry["sha256"])
+    assert re.fullmatch(r"[0-9a-f]{64}", entry["sha256"])
+    assert entry["url"].startswith("https://download.visualstudio.microsoft.com/")
+    assert f"/{entry['sha256']}/" in entry["url"]
+    assert entry["version"] in entry["archive"]
 
 
 def test_a_missing_archive_or_pin_is_refused(tmp_path: Path) -> None:
@@ -304,6 +274,48 @@ def test_an_archive_of_another_version_than_its_pin_is_refused(tmp_path: Path) -
     with pytest.raises(
         release.ReleaseFailed, match=re.escape("holds C++ runtime 14.44.35211.0, not")
     ):
+        release.carry_the_cpp_runtime(runtime, manifest, cache)
+    assert list(runtime.iterdir()) == []
+
+
+def _repacked(manifest: Path, cache: Path, keep: Callable[[str], bool], *extra: str) -> None:
+    """The package again with only the members `keep` wants, and `extra` ones, pinned as it now is."""
+    archive = cache / "vc-crt.zip"
+    with zipfile.ZipFile(archive) as bundle:
+        held = {name: bundle.read(name) for name in bundle.namelist() if keep(name)}
+    with zipfile.ZipFile(archive, "w") as bundle:
+        for name, body in held.items():
+            bundle.writestr(name, body)
+        for name in extra:
+            bundle.writestr(name, b"elsewhere")
+    entry = json.loads(manifest.read_text(encoding="utf-8"))
+    entry["cpp_runtime"]["sha256"] = hashlib.sha256(archive.read_bytes()).hexdigest()
+    manifest.write_text(json.dumps(entry), encoding="utf-8")
+
+
+def test_an_archive_missing_a_runtime_file_is_refused_by_name(tmp_path: Path) -> None:
+    manifest, cache = _pinned(tmp_path)
+    _repacked(manifest, cache, lambda name: name != f"{CRT}/msvcp140_1.dll")
+    runtime = tmp_path / "runtime"
+    runtime.mkdir()
+
+    with pytest.raises(release.ReleaseFailed, match=rf"has no msvcp140_1\.dll in {CRT}"):
+        release.carry_the_cpp_runtime(runtime, manifest, cache)
+    assert list(runtime.iterdir()) == []
+
+
+@pytest.mark.parametrize(
+    "member",
+    [f"../../{CRT}/evil.dll", f"/{CRT}/evil.dll", "C:/evil.dll"],
+    ids=["climbs out", "absolute", "a drive"],
+)
+def test_an_archive_with_a_path_that_leaves_it_is_refused(tmp_path: Path, member: str) -> None:
+    manifest, cache = _pinned(tmp_path)
+    _repacked(manifest, cache, lambda _name: True, member)
+    runtime = tmp_path / "runtime"
+    runtime.mkdir()
+
+    with pytest.raises(release.ReleaseFailed, match="is not a plain path"):
         release.carry_the_cpp_runtime(runtime, manifest, cache)
     assert list(runtime.iterdir()) == []
 

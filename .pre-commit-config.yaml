@@ -106,6 +106,15 @@ repos:
         types_or: [javascript, ts, svelte, css, json, yaml, markdown]
         require_serial: true
 
+      # The desktop shell's formatter, the same way and for the same reason.
+      - id: prettier-desktop
+        name: prettier (desktop shell)
+        entry: node desktop/scripts/format-hook.mjs
+        language: system
+        files: ^desktop/
+        types_or: [javascript, ts, json, yaml, markdown]
+        require_serial: true
+
       # Every structural gate over the client, before the commit exists.
       #
       # `gates.js` runs every `check_*.js` that reads only the source tree, in parallel, a few

@@ -16,7 +16,7 @@ import weakref
 from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
-from sift.kernel.access import shown_to, visibility_verdict
+from sift.kernel.access import shown_to, visibility_moving, visibility_verdict
 from sift.kernel.access import visibility_tables as vt
 from sift.kernel.access.visibility_deferred import (
     _DEFERRED,
@@ -364,8 +364,10 @@ _OWE = (
 RUN_FOLD = "INSERT INTO visibility_step_fold (user_id) VALUES (NULL)"
 RUN_FOLD_PAGE = "INSERT INTO visibility_step_fold_page (user_id) VALUES (NULL)"
 
-#: Whether any file is owed past its write.
-ANY_OWED = "SELECT 1 FROM visibility_owed WHERE owed = 1 LIMIT 1"
+#: Whether any file is owed past its write, or a move waits.
+ANY_OWED = (
+    "SELECT 1 FROM visibility_owed WHERE owed = 1 UNION ALL SELECT 1 FROM visibility_move LIMIT 1"
+)
 
 _PAID = "DELETE FROM visibility_owed WHERE asset_id IN (<<ASSETS>>)"
 # Driven from the members, which a fold of answers alone has none of (the + keeps it off the key).
@@ -690,6 +692,7 @@ def moving_steps(
     # is not: the kinds under one thing are read first, then the rest with the file.
     touch = [
         _STALE_MEMBERS,
+        *_WAS_STAGED,
         RUN.replace("<<STEP>>", TOUCH_THINGS),
         _read_members(head, 0, _STAGED_THERE, own),
         _DUE_NOW,
@@ -716,6 +719,7 @@ def moving_steps(
             TOUCH + "_" + table,
             [
                 _STALE_MEMBERS,
+                *(_WAS_STAGED if visibility_moving.moved_by(over) else ()),
                 _read_members(over, 0, _STAGED_THERE, own, file=False),
                 _DUE_NOW,
                 _RECORD,
@@ -733,6 +737,20 @@ def moving_steps(
         (ROWS, rows),
         (OWE, [_OWE]),
         (TOUCH_THINGS, [_read_members(things, 0, _STAGED_THERE, own, file=False)]),
+        *_fold_steps(kinds, pairs),
+        (GOING, going),
+        *_was_steps(kinds, pairs),
+        *visibility_moving.steps(),
+    ]
+
+
+def _fold_steps(
+    kinds: Sequence[Counted], pairs: Sequence[tuple[Counted, Counted]]
+) -> list[tuple[str, list[str]]]:
+    """The fold of a write and of a page, and the parts both share, each a step of its own."""
+    own = _own(kinds, pairs)
+    head, things = split_kinds(kinds)
+    return [
         (
             FOLD_READ,
             [
@@ -754,9 +772,34 @@ def moving_steps(
             ],
         ),
         (FOLD_ANSWERS_THINGS, _answers_moved(things, (), file=False)),
-        (FOLD, fold(kinds, pairs, _TOUCHED)),
-        (FOLD_PAGE, fold(kinds, pairs, _TOUCHED, paged=True)),
-        (GOING, going),
+        (FOLD, [*_WAS_TOUCHED, *fold(kinds, pairs, _TOUCHED)]),
+        (FOLD_PAGE, [*_WAS_TOUCHED, *fold(kinds, pairs, _TOUCHED, paged=True)]),
+    ]
+
+
+# A file waiting on a move is read as the counts hold it before anything reads it as it is: a
+# touch reads members, so it reads the waiting file first; an answer alone, and a touch of kinds
+# no move changes, is read by the fold.
+_WAS_STAGED = (visibility_moving.LIST_STAGED, visibility_moving.RUN_WAS)
+_WAS_TOUCHED = (visibility_moving.LIST_TOUCHED, visibility_moving.RUN_WAS)
+
+
+def _was_steps(
+    kinds: Sequence[Counted], pairs: Sequence[tuple[Counted, Counted]]
+) -> list[tuple[str, list[str]]]:
+    """The `was` step: the listed files' members read through the moved fact as it was, the
+    kinds under one thing in a step of their own, as a touch reads them."""
+    own = _own(kinds, pairs)
+    head, things = split_kinds(kinds)
+    listed = visibility_moving.LISTED
+    read = [
+        RUN.replace("<<STEP>>", visibility_moving.WAS_THINGS),
+        _read_members(visibility_moving.as_it_was(head), 0, listed, own),
+    ]
+    then = _read_members(visibility_moving.as_it_was(things), 0, listed, own, file=False)
+    return [
+        (visibility_moving.WAS, visibility_moving.was_body(read)),
+        (visibility_moving.WAS_THINGS, [then]),
     ]
 
 
@@ -851,9 +894,13 @@ async def owe_large_shares(connection: Connection) -> None:
 
 
 async def fold_owed(connection: Connection, limit: int) -> Audience:
-    """Fold up to `limit` owed files' counts in this write, and the users whose counts moved."""
+    """Fold up to `limit` owed files' counts in this write, or else of files waiting on a move,
+    and the users whose counts moved."""
     await connection.execute(DUE_PAGE, (limit,))
     moved = Audience.of(await connection.execute_fetchall(DUE_USERS))
+    # A page of files every User's refill counts records nobody: the next page is read.
+    while not moved and await visibility_moving.page(connection, limit):
+        moved = Audience.of(await connection.execute_fetchall(DUE_USERS))
     if moved:
         await connection.execute(RUN_FOLD_PAGE)
     return moved
@@ -871,21 +918,28 @@ async def later_steps(connection: Connection, on_disk: int) -> None:
 
 
 async def fold_what_is_owed(connection: Connection) -> None:
-    """At boot: a widening a stop left part filed, then a share's counts left owed, folded
-    before anything reads them."""
+    """At boot: a widening a stop left part filed, filed to the end. Counts a stop left owed, and
+    files waiting on a move, are folded by the pages the start wakes (`visibility_refill`), each
+    its own write: the start holds no fold."""
     await file_what_is_deferred(connection)
-    if not await connection.execute_fetchall(ANY_OWED):
-        return
-    while await fold_owed(connection, OWED_FOLD_PAGE):
-        log.info("visibility.owed_folded")
+    if await connection.execute_fetchall(ANY_OWED):
+        log.info("visibility.owed_paged")
 
 
 async def start_empty(connection: Connection) -> None:
     """For a rebuild from the facts: the scratch tables there, and nothing owed, since every count
     is made from the rows."""
-    for table in (CREATE, *TABLES, CREATE_UNDECIDED, CREATE_READ):
+    for table in (CREATE, *TABLES, CREATE_UNDECIDED, CREATE_READ, *visibility_moving.TABLES):
         await connection.execute(table)
-    cleared = (CLEAR_OWED, CLEAR_MEMBERS, CLEAR_MOVED, CLEAR_FILING, CLEAR_UNDECIDED, CLEAR_READ)
+    cleared = (
+        CLEAR_OWED,
+        CLEAR_MEMBERS,
+        CLEAR_MOVED,
+        CLEAR_FILING,
+        CLEAR_UNDECIDED,
+        CLEAR_READ,
+        *visibility_moving.CLEARED,
+    )
     for statement in cleared:
         await connection.execute(statement)
 
@@ -895,9 +949,12 @@ async def create_step_views(
 ) -> None:
     """The view each step trigger sits on."""
 
+    moved = frozenset(visibility_moving.MOVED.values())
     for _name, table, _ddl in triggers:
         if table.startswith(RECOMPUTE):
-            await connection.execute(vt._filled(_CREATE_STEP, STEP=table.removeprefix(RECOMPUTE)))
+            step = table.removeprefix(RECOMPUTE)
+            create = visibility_moving.CREATE_STEP if step in moved else _CREATE_STEP
+            await connection.execute(vt._filled(create, STEP=step))
 
 
 @functools.cache

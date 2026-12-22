@@ -32,7 +32,7 @@ afterEach(() => {
 });
 
 describe('suggestedDataLocation', () => {
-	it('puts the library under this machine\'s own local application data', () => {
+	it("puts the library under this machine's own local application data", () => {
 		expect(suggestedDataLocation().dataDir.endsWith(path.join('Local', 'Sift', 'data'))).toBe(true);
 	});
 
@@ -119,7 +119,10 @@ describe('assertWritable', () => {
 describe('offeredDataLocation', () => {
 	it('offers the library an earlier installation kept, as one to carry on with', async () => {
 		const kept = { dataDir: 'D:\\Sift\\data', cacheDir: 'D:\\Sift\\cache' };
-		expect(await offeredDataLocation(async () => kept)).toEqual({ locations: kept, existing: true });
+		expect(await offeredDataLocation(async () => kept)).toEqual({
+			locations: kept,
+			existing: true
+		});
 	});
 
 	it('offers the default when nothing was kept', async () => {

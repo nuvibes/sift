@@ -131,11 +131,21 @@ describe('the start beats', () => {
 	const checking = `${CHECKING_LINE}\n`;
 
 	it('says the library is being checked while each beat says so, and stops one beat after the last', () => {
-		expect(read([beat + checking, beat + checking, beat, beat])).toEqual([false, true, true, false]);
+		expect(read([beat + checking, beat + checking, beat, beat])).toEqual([
+			false,
+			true,
+			true,
+			false
+		]);
 	});
 
 	it('reads a checking line that comes in a later piece than its beat, and one cut in two', () => {
-		expect(read([beat, checking, beat, 'sift.chec', 'king\r\n', beat, beat])).toEqual([false, true, true, false]);
+		expect(read([beat, checking, beat, 'sift.chec', 'king\r\n', beat, beat])).toEqual([
+			false,
+			true,
+			true,
+			false
+		]);
 	});
 
 	it('takes only whole lines for either word', () => {

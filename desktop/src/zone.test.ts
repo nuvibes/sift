@@ -41,15 +41,18 @@ describe('which files are marked', () => {
 });
 
 describe('the mark', () => {
-	it.runIf(process.platform === 'win32')('is written beside the file and kept through a rename', () => {
-		const file = path.join(folder, 'clip.mp4.partial');
-		fs.writeFileSync(file, 'data');
-		expect(markFromElsewhere(file, MARK)).toBe(true);
-		const finished = path.join(folder, 'clip.mp4');
-		fs.renameSync(file, finished);
-		expect(fs.readFileSync(`${finished}:Zone.Identifier`, 'utf8')).toBe(MARK);
-		expect(fs.readFileSync(finished, 'utf8')).toBe('data');
-	});
+	it.runIf(process.platform === 'win32')(
+		'is written beside the file and kept through a rename',
+		() => {
+			const file = path.join(folder, 'clip.mp4.partial');
+			fs.writeFileSync(file, 'data');
+			expect(markFromElsewhere(file, MARK)).toBe(true);
+			const finished = path.join(folder, 'clip.mp4');
+			fs.renameSync(file, finished);
+			expect(fs.readFileSync(`${finished}:Zone.Identifier`, 'utf8')).toBe(MARK);
+			expect(fs.readFileSync(finished, 'utf8')).toBe('data');
+		}
+	);
 
 	it.runIf(process.platform === 'win32')('keeps a mark that is already there', () => {
 		const file = path.join(folder, 'saved.zip');

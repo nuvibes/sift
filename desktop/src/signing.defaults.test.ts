@@ -22,7 +22,11 @@ const pc = vi.hoisted(() => ({
 	fails: false,
 	/* The turn-off command as the approval line carries it, set once the module is loaded. */
 	offLine: '',
-	starts: [] as { file: string; args: string[]; options: { timeout: number; windowsHide: boolean } }[]
+	starts: [] as {
+		file: string;
+		args: string[];
+		options: { timeout: number; windowsHide: boolean };
+	}[]
 }));
 
 vi.mock('node:child_process', () => ({

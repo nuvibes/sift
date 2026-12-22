@@ -14,12 +14,17 @@ describe('a permission', () => {
 		expect(mayHave('clipboard-sanitized-write', `${SIFT}/browse`, trusted)).toBe(true);
 	});
 
-	it.each(['media', 'geolocation', 'notifications', 'clipboard-read', 'pointerLock', 'openExternal', 'hid'])(
-		'is never %s',
-		(permission) => {
-			expect(mayHave(permission, `${SIFT}/browse`, trusted)).toBe(false);
-		}
-	);
+	it.each([
+		'media',
+		'geolocation',
+		'notifications',
+		'clipboard-read',
+		'pointerLock',
+		'openExternal',
+		'hid'
+	])('is never %s', (permission) => {
+		expect(mayHave(permission, `${SIFT}/browse`, trusted)).toBe(false);
+	});
 
 	it('is nothing at all for a page this shell does not trust', () => {
 		expect(mayHave('fullscreen', 'https://example.com/', trusted)).toBe(false);
@@ -28,7 +33,8 @@ describe('a permission', () => {
 	it('is answered the same way for a request and a check, and no device is ever granted', () => {
 		const set: Record<string, (...args: never[]) => unknown> = {};
 		const session = {
-			setPermissionRequestHandler: (handler: (...args: never[]) => unknown) => (set.request = handler),
+			setPermissionRequestHandler: (handler: (...args: never[]) => unknown) =>
+				(set.request = handler),
 			setPermissionCheckHandler: (handler: (...args: never[]) => unknown) => (set.check = handler),
 			setDevicePermissionHandler: (handler: (...args: never[]) => unknown) => (set.device = handler)
 		};

@@ -91,9 +91,18 @@ class Presets {
 	}
 
 	async remove(id: string): Promise<void> {
-		// Gone immediately; a failed delete is put right by the next load.
+		// Gone immediately, and back in its place if the delete fails.
+		const at = this.items.findIndex((item) => item.id === id);
+		const gone = this.items[at];
 		this.items = this.items.filter((item) => item.id !== id);
-		await api.del(`${ROOT}/${id}`);
+		try {
+			await api.del(`${ROOT}/${id}`);
+		} catch (failure) {
+			if (gone && !this.items.some((item) => item.id === id)) {
+				this.items = [...this.items.slice(0, at), gone, ...this.items.slice(at)];
+			}
+			throw failure;
+		}
 	}
 }
 

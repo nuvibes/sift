@@ -3,11 +3,24 @@ import { reloadOnLibraryChange } from '$lib/library/changes.svelte';
 
 /* The one row an entity detail page is about: fetching it, re-fetching it, and what the screen
  * says while there is no answer yet. */
-export class EntitySubject<T> {
+export class EntitySubject<T extends { id: string }> {
 	#fetch: (id: string) => Promise<T>;
 
+	#value = $state<T | null>(null);
+
 	/** The row itself, or `null` when there is none to show. */
-	value = $state<T | null>(null);
+	get value(): T | null {
+		return this.#value;
+	}
+
+	/** A write's answer (a save, a cover), dropped where it is about a subject since left. */
+	set value(next: T | null) {
+		if (next !== null && this.#asked !== null && next.id !== this.#asked) return;
+		this.#value = next;
+	}
+
+	/** Which id the screen is on, whether or not its answer has come. */
+	#asked: string | null = null;
 
 	/** Whether the first answer for the CURRENT subject is still out. */
 	settling = $state(true);
@@ -39,29 +52,30 @@ export class EntitySubject<T> {
 
 	/** Fetch it, once, and settle the three flags together. */
 	async load(id: string): Promise<void> {
+		this.#asked = id || null;
 		if (!id) {
-			this.value = null;
+			this.#value = null;
 			this.#shown = null;
 			this.settling = false;
 			return;
 		}
 		const mine = ++this.#wanted;
 		if (id !== this.#shown) {
-			this.value = null;
+			this.#value = null;
 			this.#shown = null;
 			this.settling = true;
 		}
 		try {
 			const found = await this.#fetch(id);
 			if (mine !== this.#wanted) return;
-			this.value = found;
+			this.#value = found;
 			this.#shown = id;
 			/* Put back on success. A page that failed once and then read perfectly well must not
 			   go on saying it could not be loaded. */
 			this.unreadable = false;
 		} catch (error) {
 			if (mine !== this.#wanted) return;
-			this.value = null;
+			this.#value = null;
 			this.#shown = null;
 			this.unreadable = !isMissing(error);
 		} finally {

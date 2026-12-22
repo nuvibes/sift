@@ -82,20 +82,6 @@ async function madeFrom(assetId: string): Promise<MadeCopy[]> {
 	return answer.copies ?? [];
 }
 
-/** The verb for what was done TO this file, said from the original's end of the line. */
-function madeInto(operation: string): string {
-	const verbs: Record<string, string> = {
-		crop: 'Cropped into',
-		resize: 'Resized into',
-		rotate: 'Rotated into',
-		trim: 'Trimmed into',
-		clip: 'Trimmed into',
-		compress: 'Compressed into',
-		edit: 'Edited into'
-	};
-	return verbs[operation] ?? 'Made into';
-}
-
 /** The verb for what was done, in the past tense somebody would say it in. */
 export function madeBy(operation: string): string {
 	const verbs: Record<string, string> = {

@@ -127,7 +127,12 @@
 		if (open) void begin();
 	});
 
+	/** Which asking an answer belongs to: the file behind the sheet changes while one is out. */
+	let sitting = 0;
+
 	async function begin() {
+		const mine = ++sitting;
+		const file = assetId;
 		items = [];
 		settled = [];
 		left = new Set();
@@ -141,15 +146,18 @@
 			// The boxes first. What comes back decides whether an empty answer is about this file or
 			// about the install, and the sheet must not guess.
 			await boxes.load();
+			if (mine !== sitting) return;
 			// Anything already waiting for this file shows immediately: a sweep may have found it
 			// days ago, and asking again to learn what is already known is a request nobody needed.
-			const held = await waitingFor(assetId);
+			const held = await waitingFor(file);
+			if (mine !== sitting) return;
 			if (held.matches.length > 0) {
 				items = held.matches;
 				return;
 			}
 			// Answered already: said as it is, and asked again only when somebody presses Ask again.
-			const done = await answeredFor(assetId);
+			const done = await answeredFor(file);
+			if (mine !== sitting) return;
 			if (done.matches.length > 0) {
 				settled = done.matches;
 				return;
@@ -157,40 +165,48 @@
 			// Quiet, because this sheet has somewhere better to put a refusal than a toast that
 			// slides away over the top of it, and "switched off in Settings" is the one answer
 			// somebody opening this needs, not "nothing was recognised".
-			const refused = await enrichFiles([assetId], { quiet: true });
+			const refused = await enrichFiles([file], { quiet: true });
+			if (mine !== sitting) return;
 			if (refused) {
 				problem = refused;
 				return;
 			}
-			await look();
+			await look(file, mine);
 		} catch {
-			problem = "Sift couldn't ask about this file.";
+			if (mine === sitting) problem = "Sift couldn't ask about this file.";
 		} finally {
-			asking = false;
-			looked = true;
+			if (mine === sitting) {
+				asking = false;
+				looked = true;
+			}
 		}
 	}
 
 	/** Ask the boxes again about a file they have already answered, and watch for what comes back. */
 	async function askAgain() {
+		const mine = ++sitting;
+		const file = assetId;
 		asking = true;
 		problem = undefined;
 		unchanged = false;
 		try {
 			// `again`: a settled answer is otherwise left alone by a later ask, so without it this
 			// press would ask the boxes and then show exactly what it showed before.
-			const refused = await enrichFiles([assetId], { quiet: true, again: true });
+			const refused = await enrichFiles([file], { quiet: true, again: true });
+			if (mine !== sitting) return;
 			if (refused) {
 				problem = refused;
 				return;
 			}
-			await look();
-			unchanged = items.length === 0;
+			await look(file, mine);
+			if (mine === sitting) unchanged = items.length === 0;
 		} catch {
-			problem = "Sift couldn't ask about this file.";
+			if (mine === sitting) problem = "Sift couldn't ask about this file.";
 		} finally {
-			asking = false;
-			looked = true;
+			if (mine === sitting) {
+				asking = false;
+				looked = true;
+			}
 		}
 	}
 
@@ -209,10 +225,12 @@
 	 * take a few, and a box that is slow or down produces nothing to wait for, so this stops
 	 * rather than spinning, and says plainly that nothing came back.
 	 */
-	async function look() {
+	async function look(file: string, mine: number) {
 		for (let attempt = 0; attempt < 6; attempt += 1) {
 			await new Promise((wake) => setTimeout(wake, 1000));
-			const page = await waitingFor(assetId);
+			if (mine !== sitting) return;
+			const page = await waitingFor(file);
+			if (mine !== sitting) return;
 			if (page.matches.length > 0) {
 				items = page.matches;
 				return;

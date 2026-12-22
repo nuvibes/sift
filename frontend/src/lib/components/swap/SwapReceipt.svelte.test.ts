@@ -8,7 +8,7 @@ import SwapReceipt from './SwapReceipt.svelte';
 import SwapReceiptCard from './SwapReceiptCard.svelte';
 import { ApiError } from '$lib/api/client';
 import type { SwapReceipt as Receipt } from './receipt';
-import { UNDO } from './samples';
+import { GUEST_RECEIPT, UNDO } from './samples';
 import { jobChanges } from '$lib/library/changes.svelte';
 import { toasts } from '$lib/shell/toasts.svelte';
 
@@ -23,74 +23,7 @@ vi.mock('./receipt', async (real) => ({
 vi.mock('$app/navigation', () => ({ goto: (to: string) => api.goto(to) }));
 
 function guestReceipt(over: Partial<Receipt> = {}): Receipt {
-	return {
-		session_id: 'session-1',
-		role: 'guest',
-		two_way: false,
-		added: null,
-		device: 'DESK-2F9A',
-		device_name: null,
-		started_at: 1_790_000_000,
-		ended_at: 1_790_001_260,
-		seconds: 1260,
-		reason: 'done',
-		files: 1065,
-		bytes: 29_500_000_000,
-		back_files: 0,
-		back_bytes: 0,
-		rate: 23_600_000,
-		back_rate: null,
-		moving: null,
-		back_moving: null,
-		waited: null,
-		tunnel: 'NY-711',
-		cut_offs: 1,
-		cut_seconds: 0,
-		not_kept: 0,
-		folder: { id: 'folder-9', path: 'Swaps/Swap-825HYGXC', own: true },
-		groups: [
-			{
-				kind: 'site',
-				id: 'site-1',
-				name: 'Northlight Media',
-				way: 'landed',
-				files: 348,
-				bytes: 9_000_000_000,
-				filed: 'added',
-				faces: 0,
-				usernames: 6
-			},
-			{
-				kind: 'person',
-				id: 'person-1',
-				name: 'Ava Example',
-				way: 'landed',
-				files: 409,
-				bytes: 11_000_000_000,
-				filed: 'added',
-				faces: 0,
-				usernames: 0
-			},
-			{
-				kind: 'person',
-				id: 'person-2',
-				name: 'Bryn Calloway',
-				way: 'landed',
-				files: 308,
-				bytes: 9_500_000_000,
-				filed: 'created',
-				faces: 9,
-				usernames: 0
-			}
-		],
-		skipped: [{ kind: 'collection', id: null, name: 'Summer edits', files: 51 }],
-		refused: 1,
-		held: 203,
-		undo: null,
-		undoing: false,
-		can_undo: true,
-		...over
-	};
+	return { ...GUEST_RECEIPT, ...over };
 }
 
 let host: HTMLElement;
@@ -143,9 +76,9 @@ describe('the guest card', () => {
 		const card = draw(SwapReceiptCard, { receipt: guestReceipt() });
 		const rows = [...card.querySelectorAll('.group .said')].map(said);
 		expect(rows).toEqual([
-			'Ava Example added to your Ava Example',
-			'Bryn Calloway created, 9 faces learned',
-			'Northlight Media added to your Northlight Media, 6 usernames filed'
+			'Ava added to your Ava',
+			'Bryn created, 9 faces learned',
+			'Northlight added to your Northlight, 6 usernames filed'
 		]);
 		const link = card.querySelector<HTMLAnchorElement>('a.named');
 		expect(link?.getAttribute('href')).toBe('/people/person-1');
@@ -347,7 +280,7 @@ describe('the host card', () => {
 		const card = draw(SwapReceiptCard, { receipt, onundo: vi.fn(), onopen: vi.fn() });
 		expect(said(card.querySelector('.context')!)).toBe('files sent, 30 GB, in 21 min');
 		expect(said(card)).toContain('To Hollis Danforth (LAPTOP-7C1E) through NY-711');
-		expect([...card.querySelectorAll('.group .said')].map(said)[0]).toBe('Ava Example sent');
+		expect([...card.querySelectorAll('.group .said')].map(said)[0]).toBe('Ava sent');
 		expect(said(card)).not.toContain('Not taken');
 		expect(card.querySelectorAll('button')).toHaveLength(0);
 	});

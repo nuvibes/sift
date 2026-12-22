@@ -58,12 +58,14 @@ describe('the pool', () => {
 	it('is one, and forks the worker beside this module on the first transfer', async () => {
 		const child = new FakeChild();
 		const forked: [string, unknown][] = [];
-		const fork = vi
-			.spyOn(utilityProcess, 'fork')
-			.mockImplementation(((file: string, _args: string[], options: unknown) => {
-				forked.push([file, options]);
-				return child;
-			}) as never);
+		const fork = vi.spyOn(utilityProcess, 'fork').mockImplementation(((
+			file: string,
+			_args: string[],
+			options: unknown
+		) => {
+			forked.push([file, options]);
+			return child;
+		}) as never);
 		try {
 			expect(transfers()).toBe(transfers());
 			const running = transfers().start('http://host/a', {}, at, 1, () => {});

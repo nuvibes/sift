@@ -17,7 +17,11 @@ export function saveWithoutAsking(folder: () => string): void {
 		const saved = path.join(directory, uniqueIn(directory, item.getFilename()));
 		item.setSavePath(saved);
 		/* A file saved from anywhere but this machine's own Sift keeps Windows' mark of it. */
-		const zone = zoneFor(item.getURL(), LOCAL_ORIGIN, contents.isDestroyed() ? null : contents.getURL());
+		const zone = zoneFor(
+			item.getURL(),
+			LOCAL_ORIGIN,
+			contents.isDestroyed() ? null : contents.getURL()
+		);
 		item.once('done', (_done, state) => {
 			if (state === 'completed') markFromElsewhere(saved, zone);
 		});

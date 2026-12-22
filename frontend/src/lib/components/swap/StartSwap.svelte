@@ -223,15 +223,20 @@
 	let picking = $state<Picker | null>(null);
 	let sheetOpen = $state(false);
 	let choices = $state<PickChoice[]>([]);
+	/** Which opening an answer belongs to, so a slow one cannot fill the next sheet. */
+	let opening = 0;
 
 	async function open(picker: Picker): Promise<void> {
+		const mine = ++opening;
 		picking = picker;
 		choices = [];
+		problem = null;
 		sheetOpen = true;
 		try {
-			choices = await picker.ask('');
+			const answer = await picker.ask('');
+			if (mine === opening) choices = answer;
 		} catch {
-			problem = "That list couldn't be loaded. Try again.";
+			if (mine === opening) problem = "That list couldn't be loaded. Try again.";
 		}
 	}
 

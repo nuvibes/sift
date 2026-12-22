@@ -97,9 +97,15 @@
 		sheetSize = { width: image.naturalWidth, height: image.naturalHeight };
 	}
 
+	/** Raised as the sheet closes, so a clip pressed before it is not framed on the next opening. */
+	let closings = 0;
+	/** Which reading of the files an answer belongs to. */
+	let readings = 0;
+
 	/* Closing returns to the wall of files. */
 	$effect(() => {
 		if (!open) {
+			closings += 1;
 			framing = null;
 			fitting = null;
 		}
@@ -111,6 +117,7 @@
 	});
 
 	async function load() {
+		const mine = ++readings;
 		loading = true;
 		problem = undefined;
 		try {
@@ -118,12 +125,14 @@
 			const answer = await api.get<components['schemas']['AssetPageResponse']>('/assets', {
 				query: { ...query, limit: HOW_MANY, sort: 'newest', counted: 'false' }
 			});
+			if (mine !== readings) return;
 			items = (answer.items ?? []).filter((one) => one?.id);
 		} catch {
+			if (mine !== readings) return;
 			problem = "Those couldn't be read.";
 			items = [];
 		} finally {
-			loading = false;
+			if (mine === readings) loading = false;
 		}
 	}
 
@@ -135,12 +144,14 @@
 			fit({ id: one.id, atMs: null, src: `/api/assets/${encodeURIComponent(one.id)}/thumb` });
 			return;
 		}
+		const mine = closings;
 		saving = one.id;
 		problem = undefined;
 		try {
 			const detail = await api.get<components['schemas']['AssetDetail']>(
 				`/assets/${encodeURIComponent(one.id)}`
 			);
+			if (mine !== closings) return;
 			framing = {
 				id: one.id,
 				durationMs: one.duration_ms,
@@ -151,7 +162,7 @@
 			atMs = 0;
 			moved = false;
 		} catch {
-			problem = "That clip couldn't be read.";
+			if (mine === closings) problem = "That clip couldn't be read.";
 		} finally {
 			saving = '';
 		}

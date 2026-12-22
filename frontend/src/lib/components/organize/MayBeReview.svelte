@@ -23,6 +23,7 @@
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { untrack } from 'svelte';
+	import { SvelteSet } from 'svelte/reactivity';
 
 	import { isMissing } from '$lib/api/client';
 	import { openAsset } from '$lib/player/asset-view';
@@ -56,8 +57,13 @@
 	const pileId = $derived(page.params.pile ?? '');
 
 	let name = $state<string | null>(null);
-	let faces = $state<Sighting[]>([]);
+	let held = $state<Sighting[]>([]);
+	/** The faces of the group answered No here: still in the group, so every read holds them. */
+	const refused = new SvelteSet<string>();
+	const faces = $derived(held.filter((one) => !refused.has(one.track_id)));
+	/** The whole group, which the pages are counted over. */
 	let total = $state(0);
+	const left = $derived(Math.max(0, total - refused.size));
 	let offset = $state(0);
 	let loading = $state(true);
 	let missing = $state(false);
@@ -69,7 +75,7 @@
 	const heading = $derived(
 		name === null
 			? 'Faces that may be one person'
-			: `${total === 1 ? 'One face' : `${counted(total)} faces`} that may be ${name}`
+			: `${left === 1 ? 'One face' : `${counted(left)} faces`} that may be ${name}`
 	);
 
 	/* Who each face's answer names: the person, or "them" until the name has been read. One value,
@@ -81,27 +87,60 @@
 		`/organize/known-people/${encodeURIComponent(personId)}?show=suggested&via=${FROM}`
 	);
 
+	/** Whether the page is still about what it was about when this was called. */
+	function sitting(): () => boolean {
+		const asked = { personId, pileId, offset };
+		return () => asked.personId === personId && asked.pileId === pileId && asked.offset === offset;
+	}
+
 	async function load() {
 		failed = false;
+		const current = sitting();
 		try {
 			const [person, group] = await Promise.all([
 				name === null ? people.one(personId).catch(() => null) : Promise.resolve(null),
 				faceGroup(pileId, { limit: FACES_PER_PAGE, offset })
 			]);
+			if (!current()) return;
 			if (person) name = person.name;
-			faces = group.group.faces;
+			held = group.group.faces;
 			total = group.total;
 			missing = false;
+			turnWhenAnswered();
 		} catch (error) {
+			if (!current()) return;
 			missing = isMissing(error);
 			failed = !missing;
-			faces = [];
+			held = [];
 			total = 0;
 		} finally {
-			loading = false;
+			if (current()) loading = false;
 		}
 	}
 
+	/* Every face on this page answered and some of the group's not: on to the next page, the first
+	   after the last, and once round the group at most for each answer. */
+	let turns = 0;
+	function turnWhenAnswered() {
+		if (faces.length > 0 || left === 0 || turns * FACES_PER_PAGE > total) return;
+		turns += 1;
+		const next = offset + FACES_PER_PAGE;
+		const to = next < total ? next : 0;
+		if (to === offset) return;
+		loading = true;
+		offset = to;
+	}
+
+	/* Another group, or another person: nothing answered about the last one holds. */
+	$effect(() => {
+		void personId;
+		void pileId;
+		untrack(() => {
+			refused.clear();
+			name = null;
+			offset = 0;
+		});
+	});
 	$effect(() => {
 		void personId;
 		void pileId;
@@ -114,20 +153,21 @@
 	reloadOnLibraryChange(() => void reread());
 	async function reread() {
 		if (loading || busy !== null) return;
-		const asked = { personId, pileId, offset };
+		const current = sitting();
 		try {
 			const [person, group] = await Promise.all([
 				people.one(personId).catch(() => null),
 				faceGroup(pileId, { limit: FACES_PER_PAGE, offset })
 			]);
-			if (asked.personId !== personId || asked.pileId !== pileId || asked.offset !== offset) return;
+			if (!current()) return;
 			if (person && person.name !== name) name = person.name;
-			if (JSON.stringify(group.group.faces) !== JSON.stringify(faces)) faces = group.group.faces;
+			if (JSON.stringify(group.group.faces) !== JSON.stringify(held)) held = group.group.faces;
 			total = group.total;
+			turnWhenAnswered();
 		} catch (error) {
-			if (!isMissing(error)) return;
+			if (!current() || !isMissing(error)) return;
 			missing = true;
-			faces = [];
+			held = [];
 			total = 0;
 		}
 	}
@@ -166,8 +206,9 @@
 				],
 				{ tone: 'success' }
 			);
-			faces = faces.filter((one) => one.track_id !== face.track_id);
-			total = Math.max(0, total - 1);
+			refused.add(face.track_id);
+			turns = 0;
+			turnWhenAnswered();
 		} catch {
 			toasts.show("That face couldn't be refused", { tone: 'error' });
 		} finally {
@@ -278,7 +319,7 @@
 			label:
 				onPage.length === 1
 					? 'Yes, this face'
-					: onPage.length < total
+					: onPage.length < left
 						? `Yes, these ${counted(onPage.length)}`
 						: `Yes, all ${counted(onPage.length)}`,
 			icon: 'check',
@@ -294,7 +335,7 @@
 {#snippet pagerFooter()}
 	<Pager
 		{offset}
-		shown={faces.length}
+		shown={held.length}
 		{total}
 		noun="faces"
 		onfirst={() => (offset = 0)}

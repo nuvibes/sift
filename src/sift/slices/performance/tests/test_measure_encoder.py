@@ -61,8 +61,8 @@ class Quiet:
     def start(self) -> None:
         pass
 
-    def stop(self) -> tuple[int | None, int | None]:
-        return None, 7_000_000
+    def stop(self) -> int | None:
+        return 7_000_000
 
 
 async def _measure(tmp_path: Path, *, cap: int = 4, **given: Any) -> me.CardCurve:

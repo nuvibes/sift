@@ -36,7 +36,11 @@ describe('resolveWithin', () => {
 	});
 
 	it('refuses a path that climbs out of the folder', () => {
-		for (const escape of ['/../secret.txt', '/../../Windows/System32/config/SAM', '/a/../../x.js']) {
+		for (const escape of [
+			'/../secret.txt',
+			'/../../Windows/System32/config/SAM',
+			'/a/../../x.js'
+		]) {
 			expect(resolveWithin(ROOT, escape)).toBeNull();
 		}
 	});

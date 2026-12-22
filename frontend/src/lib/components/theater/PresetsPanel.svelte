@@ -80,7 +80,8 @@
 			await presets.remove(kept.id);
 		} catch {
 			toasts.show("That Saved Layout couldn't be deleted", { tone: 'error' });
-			await presets.reload();
+			// In case it had gone already; the list as drawn stands where this cannot be read.
+			await presets.reload().catch(() => undefined);
 		} finally {
 			working = null;
 		}

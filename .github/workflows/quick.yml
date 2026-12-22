@@ -231,6 +231,10 @@ jobs:
       - name: Types
         run: npm run typecheck
 
+      - name: Shell format
+        if: ${{ !cancelled() }}
+        run: npm run format:check
+
       - name: What the shell's tests reach
         if: ${{ !cancelled() }}
         run: npm run gate:coverage

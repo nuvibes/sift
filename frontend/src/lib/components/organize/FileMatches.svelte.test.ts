@@ -15,7 +15,7 @@
  */
 
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { words as wordsOn } from '$lib/design/testing.svelte';
+import { reactiveProps, words as wordsOn } from '$lib/design/testing.svelte';
 import { flushSync, mount, tick, unmount } from 'svelte';
 
 import type { Match, Missing } from '$lib/entity/tagger.svelte';
@@ -624,4 +624,31 @@ it('offers no Discard beside an answer already discarded', async () => {
 	await draw();
 
 	expect(all().some((one) => wordsOn(one).startsWith('Discard'))).toBe(false);
+});
+
+it("never lists one file's matches on the sheet of the next", async () => {
+	const landing: Record<string, (held: { matches: Match[] }) => void> = {};
+	mocks.waitingFor.mockImplementation(
+		(file: string) =>
+			new Promise((land: (held: { matches: Match[] }) => void) => (landing[file] = land))
+	);
+	const props = reactiveProps({ open: true, assetId: 'a-1' });
+	drawn = mount(FileMatches, { target: host, props }) as Record<string, unknown>;
+	const settle = async () => {
+		for (let turn = 0; turn < 10; turn += 1) {
+			await Promise.resolve();
+			flushSync();
+		}
+	};
+	await settle();
+	props.assetId = 'a-2';
+	await settle();
+	landing['a-2']({
+		matches: [match({ asset_id: 'a-2', record: { ...match().record, name: 'Pier' } })]
+	});
+	await settle();
+	landing['a-1']({ matches: [match({ record: { ...match().record, name: 'Dusk' } })] });
+	await settle();
+	expect(wordsOn(document.body)).toContain('Pier');
+	expect(wordsOn(document.body)).not.toContain('Dusk');
 });

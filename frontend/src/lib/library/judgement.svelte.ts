@@ -68,13 +68,13 @@ export function judge(subject: () => Subject): Judged {
 		pending = optimistic;
 		try {
 			const state = await api.put<AssetOpinion>(address(id), { body });
-			// The server's answer rather than what was asked for, and kept rather than dropped:
-			// what was passed in is a snapshot from whenever the screen last loaded.
-			pending = state;
+			// The server's answer rather than what was asked for: what was passed in is a snapshot
+			// from whenever the screen last loaded. Only while the file it is about is still shown.
+			if (id === subject().id) pending = state;
 			// And every other screen on this tab follows immediately.
 			assetState.changed(state);
 		} catch (caught) {
-			pending = null;
+			if (id === subject().id) pending = null;
 			announceRefusal(caught);
 		}
 	}
@@ -155,10 +155,10 @@ export function tally(subject: () => Counted): Tallied {
 			const state = await api.put<AssetOpinion>(`/assets/${id}/o-count`, { body: { change } });
 			// The server's number, not the guess: the arithmetic happens in SQL, so what comes back
 			// is the only thing that has counted every press made anywhere.
-			pending = state.o_count;
+			if (id === subject().id) pending = state.o_count;
 			assetState.changed(state);
 		} catch (caught) {
-			pending = null;
+			if (id === subject().id) pending = null;
 			announceRefusal(caught);
 		}
 	}

@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """A move of many files (a Username given another Site, a Site given or losing its parent, a
-folder given another parent) decides its rows in its write and owes its counts past it, folded a
-page at a time: between pages no row differs from a fresh answer and a guest who lost the files
-is shown none of them; after the last page, or a stop and a start, the stored answers are whole."""
+folder given another parent) decides in its write the rows it can change and leaves its counts to
+pages, owed or waiting on the move: between pages no row differs from a fresh answer and a guest
+who lost the files is shown none of them; after the last page, or a stop and the pages after the
+start, the stored answers are whole."""
 
 from __future__ import annotations
 
@@ -55,7 +56,11 @@ async def _differences(database: Database) -> list[tuple[str, str, str | None, i
 
 
 async def _owed(database: Database) -> int:
-    row = await database.fetch_one("SELECT COUNT(*) AS n FROM visibility_owed WHERE owed = 1")
+    """The pairs owed past a write and the files waiting on a move: what the pages have left."""
+    row = await database.fetch_one(
+        "SELECT (SELECT COUNT(*) FROM visibility_owed WHERE owed = 1)"
+        " + (SELECT COUNT(*) FROM visibility_move_files) AS n"
+    )
     assert row is not None
     return int(row["n"])
 
@@ -311,8 +316,10 @@ async def test_a_stop_between_pages_leaves_the_counts_whole_after_the_start(
     again = Database(lib.path, readers=1)
     await again.connect()
     try:
-        # The start folds what the stop left owed before anything reads it.
+        # The start holds no fold: what the stop left is folded by the pages behind it.
         await again.initialize_schema()
+        assert await _owed(again) > 0
+        await _fold_to_the_end(again)
         assert await _owed(again) == 0
         assert await _differences(again) == []
     finally:

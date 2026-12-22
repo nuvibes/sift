@@ -14,8 +14,8 @@
 	},
 	"client-coverage": {
 		"untouched": 0,
-		"lines": 93.03,
-		"uncovered_lines": 3477
+		"lines": 93.08,
+		"uncovered_lines": 3463
 	},
 	"state-matrix": {
 		"undrawn": 0
@@ -104,7 +104,7 @@
 		},
 		"test_file_lines": {},
 		"comment_share": {
-			"desktop/scripts/check_audit.mjs": 33.7,
+			"desktop/scripts/check_audit.mjs": 35.9,
 			"desktop/scripts/check_desktop_coverage.mjs": 27.1,
 			"frontend/e2e/serve.mjs": 55.3,
 			"frontend/scripts/build_if_stale.js": 36.7,

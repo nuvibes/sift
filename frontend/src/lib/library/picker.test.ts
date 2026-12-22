@@ -491,3 +491,32 @@ describe('pointing at a folder', () => {
 		expect(picker.target).toBeNull();
 	});
 });
+
+describe('a listing that comes late', () => {
+	it('does not land over the folder opened after it', async () => {
+		const landing: Record<string, (answer: Response) => void> = {};
+		globalThis.fetch = vi.fn(
+			(url: URL | RequestInfo) =>
+				new Promise<Response>((land) => {
+					landing[new URL(String(url), 'http://sift.test').searchParams.get('path') ?? ''] = land;
+				})
+		) as unknown as typeof fetch;
+		const answer = (path: string) =>
+			new Response(JSON.stringify(listing({ path })), {
+				status: 200,
+				headers: { 'content-type': 'application/json' }
+			});
+		const picker = new Picker();
+		const slow = picker.open('/media/tv');
+		const quick = picker.open('/media/library');
+		await vi.waitFor(() => expect(Object.keys(landing)).toHaveLength(2));
+
+		landing['/media/tv'](answer('/media/tv'));
+		await slow;
+		expect(picker.path).not.toBe('/media/tv');
+		expect(picker.loading).toBe(true);
+		landing['/media/library'](answer('/media/library'));
+		await quick;
+		expect([picker.path, picker.loading]).toEqual(['/media/library', false]);
+	});
+});
