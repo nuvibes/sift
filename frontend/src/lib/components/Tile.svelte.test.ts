@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
 import Tile from './Tile.svelte';
+import { GREYED } from '$lib/tips/greyed';
 import tileSource from './Tile.svelte?raw';
 import { applyStyles, removeStyles } from '$lib/design/testing-styles';
 import { heldStates } from '$lib/design/testing-states';
@@ -280,6 +281,29 @@ describe('a concealed tile', () => {
 
 		expect(host.textContent).not.toContain('hidden-1');
 		expect(host.querySelector('.duration')).toBeNull();
+	});
+
+	it('says why it does not open, when hovered', async () => {
+		const tile = render({ item: CONCEALED, width: 200, height: 200 });
+
+		expect(tile.disabled).toBe(true);
+		host.querySelector('.wrap')?.dispatchEvent(new PointerEvent('pointermove', { bubbles: true }));
+		const bubble = await vi.waitFor(() => {
+			flushSync();
+			const found = document.querySelector<HTMLElement>('[role="tooltip"]');
+			if (!found) throw new Error('no hint yet');
+			return found;
+		});
+		expect(bubble.querySelector('.heading')?.textContent).toBe('Hidden');
+		expect(bubble.textContent).toContain(GREYED.fileHidden);
+		expect(bubble.textContent).not.toContain('hidden-1');
+	});
+
+	it('wears no hint while it can be opened', () => {
+		render({ item: ITEM, width: 200, height: 200 });
+
+		expect(host.querySelector('.tile-frame > .tile')).not.toBeNull();
+		expect(host.querySelector('.tile-frame > .wrap')).toBeNull();
 	});
 });
 

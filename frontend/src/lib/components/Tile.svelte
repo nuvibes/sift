@@ -15,6 +15,7 @@
 	import Hint from '$lib/components/common/Hint.svelte';
 	import Withheld from '$lib/components/common/Withheld.svelte';
 	import { length } from '$lib/library/facts';
+	import { GREYED } from '$lib/tips/greyed';
 	import { letGo } from '$lib/player/let-go';
 	import type { components } from '$lib/api/schema';
 	import { HIDDEN_HINT, HIDDEN_VERB, HIDDEN_WORDS, markFor } from '$lib/library/sharing-marks';
@@ -156,80 +157,98 @@
 
 <!-- The controls sit BESIDE the button, never inside it. -->
 <div class="tile-frame" style:width="{width}px" style:height="{height}px">
-	<button
-		type="button"
-		class="tile"
-		class:concealed={item.concealed}
-		class:picked
-		aria-pressed={picked || undefined}
-		style:width="{width}px"
-		style:height="{height}px"
-		onclick={open}
-		onkeydown={onKeydown}
-		onpointerenter={() => onhover?.(item.id, true)}
-		onpointerleave={() => onhover?.(item.id, false)}
-		onfocus={() => onhover?.(item.id, true)}
-		onblur={() => onhover?.(item.id, false)}
-		aria-label={item.concealed ? 'Hidden item' : undefined}
-		disabled={item.concealed}
-	>
-		{#if item.concealed}
-			<!-- Says nothing: the `Withheld` face, no bytes sent. -->
-			<Withheld label="Hidden" />
-		{:else if broken}
-			<span class="flat missing">
-				<Icon name="hide_image" size={16} label="No preview" />
-			</span>
-		{:else if placeholder && !thumbSrc}
-			{#if reason}
-				<Tooltip label={reason} placement="bottom">
+	{#if item.concealed}
+		<!-- The `Withheld` face, no bytes sent; hovered, it says why it does not open. -->
+		<Hint heading="Hidden" sentence={GREYED.fileHidden}>
+			<button
+				type="button"
+				class="tile concealed"
+				class:picked
+				aria-pressed={picked || undefined}
+				style:width="{width}px"
+				style:height="{height}px"
+				aria-label="Hidden item"
+				disabled
+			>
+				<Withheld label="Hidden" />
+			</button>
+		</Hint>
+	{:else}
+		<button
+			type="button"
+			class="tile"
+			class:picked
+			aria-pressed={picked || undefined}
+			style:width="{width}px"
+			style:height="{height}px"
+			onclick={open}
+			onkeydown={onKeydown}
+			onpointerenter={() => onhover?.(item.id, true)}
+			onpointerleave={() => onhover?.(item.id, false)}
+			onfocus={() => onhover?.(item.id, true)}
+			onblur={() => onhover?.(item.id, false)}
+		>
+			{#if broken}
+				<span class="flat missing">
+					<Icon name="hide_image" size={16} label="No preview" />
+				</span>
+			{:else if placeholder && !thumbSrc}
+				{#if reason}
+					<Tooltip label={reason} placement="bottom">
+						<span class="flat still" aria-label={placeholder}>
+							<span class="shimmer-label">{placeholder}</span>
+						</span>
+					</Tooltip>
+				{:else}
 					<span class="flat still" aria-label={placeholder}>
 						<span class="shimmer-label">{placeholder}</span>
 					</span>
-				</Tooltip>
+				{/if}
+			{:else if importing || !thumbSrc}
+				<span class="shimmer" aria-label="Importing">
+					<span class="shimmer-label">Importing&hellip;</span>
+				</span>
 			{:else}
-				<span class="flat still" aria-label={placeholder}>
-					<span class="shimmer-label">{placeholder}</span>
-				</span>
-			{/if}
-		{:else if importing || !thumbSrc}
-			<span class="shimmer" aria-label="Importing">
-				<span class="shimmer-label">Importing&hellip;</span>
-			</span>
-		{:else}
-			<img src={thumbSrc} alt="" loading="lazy" decoding="async" onerror={() => (broken = true)} />
+				<img
+					src={thumbSrc}
+					alt=""
+					loading="lazy"
+					decoding="async"
+					onerror={() => (broken = true)}
+				/>
 
-			{#if playing && previewSrc}
-				<!-- Muted and inline, or the browser refuses to play it. -->
-				<video
-					src={previewSrc}
-					autoplay
-					muted
-					loop
-					playsinline
-					disablepictureinpicture
-					{@attach letGo}
-				></video>
-			{/if}
+				{#if playing && previewSrc}
+					<!-- Muted and inline, or the browser refuses to play it. -->
+					<video
+						src={previewSrc}
+						autoplay
+						muted
+						loop
+						playsinline
+						disablepictureinpicture
+						{@attach letGo}
+					></video>
+				{/if}
 
-			<span class="scrim"></span>
+				<span class="scrim"></span>
 
-			{#if resumeAt !== null}
-				<span class="progress" aria-hidden="true">
-					<span class="progress-fill" style:inline-size="{resumeAt}%"></span>
-				</span>
-			{/if}
+				{#if resumeAt !== null}
+					<span class="progress" aria-hidden="true">
+						<span class="progress-fill" style:inline-size="{resumeAt}%"></span>
+					</span>
+				{/if}
 
-			{#if badge && tileMarks.shows(badgeMark)}
-				<span
-					class="duration tile-badge {tileMarks.revealed(badgeMark)}"
-					data-format={item.media_type === 'gif' ? 'gif' : undefined}
-				>
-					{badge}
-				</span>
+				{#if badge && tileMarks.shows(badgeMark)}
+					<span
+						class="duration tile-badge {tileMarks.revealed(badgeMark)}"
+						data-format={item.media_type === 'gif' ? 'gif' : undefined}
+					>
+						{badge}
+					</span>
+				{/if}
 			{/if}
-		{/if}
-	</button>
+		</button>
+	{/if}
 
 	<!-- Marks are SIBLINGS of the button, so each can be a button. -->
 	{#if showMarks && anyMark}
@@ -392,8 +411,9 @@
 	 * HOVER lifts the frame's contents and grows the picture inside its clip;
 	 * `:has(:focus-visible)`, not `:focus-within`.
 	 */
-	.tile-frame:hover:not(:has(> .concealed)) > :is(.tile, .marks, .controls, .ring, .selected-check),
-	.tile-frame:has(:focus-visible):not(:has(> .concealed))
+	.tile-frame:hover:not(:has(.tile.concealed))
+		> :is(.tile, .marks, .controls, .ring, .selected-check),
+	.tile-frame:has(:focus-visible):not(:has(.tile.concealed))
 		> :is(.tile, .marks, .controls, .ring, .selected-check) {
 		translate: 0 var(--lift-y);
 	}
