@@ -10,6 +10,7 @@ import type { components } from '$lib/api/schema';
 import { FIRST_FEW } from '$lib/components/common/first-few';
 import { messageChanges, mine } from '$lib/library/changes.svelte';
 import { toasts } from '$lib/shell/toasts.svelte';
+import { requestNow, saidDeclined } from '$lib/swap/bell-answers';
 import { MESSAGES } from './messages-words';
 
 export type Message = components['schemas']['MessageOut'];
@@ -33,6 +34,11 @@ export interface InboxLike {
 	remove(message: Message): Promise<void>;
 	answer(message: Message, action: string): Promise<void>;
 	readAll(): Promise<void>;
+}
+
+/** The swap request a message is about, by the piece that leads to it. */
+function requestOf(message: Message): string | null {
+	return message.pieces.find((one) => one.kind === 'swap_request')?.id ?? null;
 }
 
 export class Inbox implements InboxLike {
@@ -139,8 +145,11 @@ export class Inbox implements InboxLike {
 
 	async answer(message: Message, action: string): Promise<void> {
 		this.#mark(message.id);
+		/* A declined request is named as it stood when it was pressed. */
+		const declined = action === 'decline' ? await requestNow(requestOf(message)) : null;
 		try {
 			await api.post(`/messages/${message.id}/answers/${action}`);
+			if (declined) saidDeclined(declined);
 		} catch (error) {
 			/* A refusal the person can act on is said; the row comes back as it stands. */
 			const words = error instanceof ApiError ? error.detail : undefined;

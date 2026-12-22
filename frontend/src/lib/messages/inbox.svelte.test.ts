@@ -8,7 +8,10 @@ import { FIRST_FEW } from '$lib/components/common/first-few';
 import { messageChanges } from '$lib/library/changes.svelte';
 import { toasts } from '$lib/shell/toasts.svelte';
 import { Inbox, type Message } from './inbox.svelte';
+import { requestNow, saidDeclined } from '$lib/swap/bell-answers';
 import { MESSAGES } from './messages-words';
+
+vi.mock('$lib/swap/bell-answers', () => ({ requestNow: vi.fn(), saidDeclined: vi.fn() }));
 
 const message = (n: number, read = false): Message => ({ id: `m${n}`, read }) as Message;
 
@@ -176,6 +179,39 @@ describe('answering a message', () => {
 
 		expect(api.post).toHaveBeenCalledWith('/messages/m0/answers/accept');
 		expect(inbox.messages[0].id).toBe('m1');
+	});
+
+	it('says what a Decline from the bell did, naming the request as it stood', async () => {
+		const inbox = await opened();
+		const asked = {
+			...inbox.messages[0],
+			pieces: [{ text: 'wren', kind: 'swap_request', id: 'r1', href: '/swap/requests' }]
+		} as Message;
+		const row = { id: 'r1' };
+		vi.mocked(requestNow).mockResolvedValue(row as never);
+
+		await inbox.answer(asked, 'decline');
+
+		expect(requestNow).toHaveBeenCalledWith('r1');
+		expect(saidDeclined).toHaveBeenCalledWith(row);
+	});
+
+	it('says nothing was declined when the server refused, or when the answer is another', async () => {
+		const inbox = await opened();
+		const asked = {
+			...inbox.messages[0],
+			pieces: [{ text: 'wren', kind: 'swap_request', id: 'r1', href: '/swap/requests' }]
+		} as Message;
+		vi.mocked(requestNow).mockResolvedValue({ id: 'r1' } as never);
+		vi.mocked(saidDeclined).mockClear();
+		vi.mocked(api.post).mockRejectedValueOnce(new ApiError(409, 'no', 'That was already answered'));
+		await inbox.answer(asked, 'decline');
+		expect(saidDeclined).not.toHaveBeenCalled();
+
+		vi.mocked(requestNow).mockClear();
+		await inbox.answer(asked, 'approve');
+		expect(requestNow).not.toHaveBeenCalled();
+		expect(saidDeclined).not.toHaveBeenCalled();
 	});
 
 	it("says a refusal in the server's words, or its own where there are none", async () => {
