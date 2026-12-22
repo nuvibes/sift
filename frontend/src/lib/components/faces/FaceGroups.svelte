@@ -245,9 +245,9 @@
 		try {
 			const id = await makePersonFromFingerprints(offer.entry_id);
 			madeHere = new Map(madeHere).set(group.id, { id, name: offer.name });
-			toasts.show([thing('person', id, offer.name), ' is a person now'], { tone: 'success' });
+			toasts.show([thing('person', id, offer.name), ' is now in People'], { tone: 'success' });
 		} catch {
-			toasts.show("That person couldn't be made", { tone: 'error' });
+			toasts.show("That person couldn't be created", { tone: 'error' });
 		} finally {
 			busy = false;
 		}
@@ -304,13 +304,17 @@
 			if (verb.id === 'set-aside') {
 				return {
 					...verb,
-					label: 'Discard them',
+					label: 'Discard',
 					disabled: busy || status !== 'open',
-					why: 'These are already discarded'
+					why: 'These groups are already discarded'
 				};
 			}
 			if (verb.id === 'restore') {
-				return { ...verb, disabled: busy || status !== 'ignored', why: "These aren't discarded" };
+				return {
+					...verb,
+					disabled: busy || status !== 'ignored',
+					why: "These groups aren't discarded"
+				};
 			}
 			return { ...verb, disabled: verb.disabled || busy };
 		})
@@ -478,8 +482,8 @@
 {:else if groups.length === 0}
 	<Empty scope="block">
 		{status === 'open'
-			? "Nothing is waiting. Faces that Sift can't place appear here, grouped, so naming a person is one question rather than hundreds."
-			: 'Nothing has been discarded. A group you put here stays listed, and you can restore it.'}
+			? "No faces are waiting for a name. Sift groups faces it doesn't recognize here, so you name a person one time instead of in every file."
+			: 'Nothing has been discarded. Groups you discard stay listed here, and you can restore them.'}
 	</Empty>
 {:else}
 	<CardWall cards={handed ? measure : paging.cards}>
@@ -490,7 +494,7 @@
 				<!-- `DecisionCard`'s shape: the crops, "Who is this?", the answers. -->
 				{#snippet asked()}
 					{#if made}
-						<a href={pageOf('person', made.id)}>{made.name}</a> is a person now
+						<a href={pageOf('person', made.id)}>{made.name}</a> is now in People
 					{:else if offer}
 						{fingerprintQuestion(offer)}
 					{:else}
@@ -603,8 +607,8 @@
 <ConfirmDialog
 	bind:open={confirmOpen}
 	title="Discard this group?"
-	consequence={'It moves to Discarded, where it stays listed and you can restore it with its ' +
-		'faces. Nothing is deleted and no file is touched.'}
+	consequence={'The group moves to Discarded, so Sift stops asking who it is. You can restore the ' +
+		'group there, and no file is changed.'}
 	confirmLabel="Discard"
 	onconfirm={() => {
 		const group = confirmingAway;
@@ -616,8 +620,8 @@
 <ConfirmDialog
 	bind:open={removeManyOpen}
 	title="Delete the faces in these groups?"
-	consequence={'The files are untouched. Sift remembers the decision, so a later scan of the same ' +
-		"file won't raise them again, whatever your settings are then."}
+	consequence={"These faces are deleted permanently, and Sift won't find them again in the same " +
+		"file. This can't be undone, and no file is deleted."}
 	confirmLabel="Delete"
 	onconfirm={() => void removePicked()}
 />
@@ -625,8 +629,8 @@
 <ConfirmDialog
 	bind:open={removeOpen}
 	title="Delete these faces?"
-	consequence={'The files are untouched. Sift remembers the decision, so a later scan of the same ' +
-		"file won't raise these again, whatever your settings are then."}
+	consequence={"These faces are deleted permanently, and Sift won't find them again in the same " +
+		"file. This can't be undone, and no file is deleted."}
 	confirmLabel="Delete"
 	onconfirm={() => {
 		const group = confirmingRemoval;

@@ -50,13 +50,13 @@ def _settled_line(
             f"Took {found.box_name}'s {field} for ",
             who,
             f": {_cut(theirs)}, where you had {_cut(mine)}",
-            f", and set aside {named}" if aside else None,
+            f", and discarded {named}" if aside else None,
         )
         detail = (
             f"{field[:1].upper()}{field[1:]} was {mine} and is now {theirs}, from {found.box_name}."
         )
         detail += "".join(
-            f" {one.box_name} said {_value_said(one.theirs)}, and that is set aside."
+            f" {one.box_name} said {_value_said(one.theirs)}, and Sift discarded that answer."
             for one in aside
         )
         return line, detail
@@ -121,7 +121,7 @@ def _confirmed(count: int, boxes: Sequence[str], written: Mapping[str, int]) -> 
     whose = _and([f"{name}'s" for name in boxes]) or "the stash-boxes'"
     head = f"Applied {whose} {'answer' if count == 1 else 'answers'} to {count} {files}"
     if not written:
-        return f"{head}; nothing on {'it' if count == 1 else 'them'} changed"
+        return f"{head}, and nothing on {'it' if count == 1 else 'them'} changed"
     lists = {one.key for one in fields_of(Subject.ASSET) if one.kind in _LISTS}
     counted = {key: many for key, many in written.items() if key in lists}
     return f"{head}: {_and(list(said_plainly(Subject.ASSET, written, counted)))}"
@@ -137,7 +137,7 @@ def _did(*, files: int, fields: int, created: int) -> str:
         f"{fields} {'field' if fields == 1 else 'fields'} on {files} {'file' if files == 1 else 'files'}"
     ]
     if created:
-        parts.append(f"{created} new {'entry' if created == 1 else 'entries'} made")
+        parts.append(f"{created} new {'entry' if created == 1 else 'entries'} created")
     return ", ".join(parts)
 
 

@@ -83,9 +83,8 @@ class TaggerQueue:
             verb="files to review",
             verb_one="file to review",
             decision=(
-                "Review what a stash-box found for each file where the match wasn't certain. "
-                "Auto-enrich adds exact matches automatically. Its details appear beside yours, and "
-                "nothing is saved until you confirm. You can confirm a whole page in one go."
+                "Check what a stash-box found for files where the match wasn't certain. Nothing is "
+                "saved until you confirm, one file or a whole page at a time."
             ),
             # Must be a glyph the client ships: an unknown one breaks the whole board.
             icon="shoppingmode",
@@ -270,8 +269,8 @@ class LinkedQueue:
             verb="records linked to a stash-box",
             verb_one="record linked to a stash-box",
             decision=(
-                "Every person, Site and tag Auto-enrich or Enrich linked to a stash-box. There's "
-                "nothing to decide here. To remove a link, open the record."
+                "Every person, Site and tag Auto-enrich or Enrich linked to a stash-box. To remove "
+                "a link, open the record."
             ),
             icon="inventory_2",
             count=sum(1 for one in keys if (one.subject, one.local_id) in seen),
@@ -390,9 +389,9 @@ class StudioQueue:
         return Worded(
             said=(
                 DOER,
-                " filed ",
+                " changed ",
                 Named(kind="site", id=site_id, recorded=name, kind_said=True),
-                " as a username on ",
+                " to a username on ",
                 Named(kind="site", id=host),
             )
         )

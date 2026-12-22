@@ -175,8 +175,7 @@ async def scan_library(
     if await queue.outstanding(FACE_SWEEP):
         raise HTTPException(
             status.HTTP_409_CONFLICT,
-            "The library is already being looked through for faces. Stop that run first, or let"
-            " it finish.",
+            "Sift is already scanning your library for faces. Stop that scan first, or let it finish.",
         )
     job_id = await queue.enqueue(
         FACE_SWEEP,
@@ -325,7 +324,7 @@ async def remove_pack(
     """Take out one file and only what it brought, with its line in History and an Undo there."""
     removed = await service.remove_pack(pack_id, by=viewer.id)
     if removed is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "that file is no longer here")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "That file is no longer here.")
     return PackRemovedView(
         faces=removed.faces, waiting=removed.waiting, decision_id=removed.decision_id
     )
@@ -393,7 +392,7 @@ async def remove_waiting_fingerprints(
 ) -> None:
     """Forget one waiting entry and the faces it brought, with its line in History."""
     if not await service.remove_waiting(entry_id, by=viewer.id):
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "that person is no longer waiting")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "That person is no longer waiting.")
 
 
 @router.post("/faces/fingerprints/{entry_id}/person", dependencies=[Depends(csrf_protect)])
@@ -409,7 +408,7 @@ async def make_person_from_fingerprints(
         raise _off()
     person_id = await service.make_person_from_entry(entry_id, by=viewer.id)
     if person_id is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "that person is no longer waiting")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "That person is no longer waiting.")
     await ask_for_rematching(queue, delay=0)
     return MadeFromFingerprints(person_id=person_id)
 
@@ -472,7 +471,7 @@ async def export_pack(
     )
     if not people and not entries:
         raise HTTPException(
-            status.HTTP_409_CONFLICT, "There's nobody here whose facial fingerprints to share."
+            status.HTTP_409_CONFLICT, "No person in your library has facial fingerprints to share."
         )
     raw = await service.export_pack(
         name=body.name,

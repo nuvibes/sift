@@ -143,9 +143,9 @@ it('says the three numbers in the words every faces screen says them in', async 
 
 	const said = [...root.querySelectorAll('.one')].map((one) => one.textContent?.trim());
 	expect(said).toEqual([
-		'You confirmed 13 as Wren',
-		'Sift recognized 344 as Wren',
-		'13 awaiting your input'
+		'You confirmed 13 faces as Wren',
+		'Sift recognized 344 faces as Wren',
+		'13 faces awaiting your input'
 	]);
 });
 
@@ -154,8 +154,8 @@ it('says the one that is waiting in the singular when there is one of it', async
 	const root = await render(card({ waiting: 1 }));
 
 	const said = [...root.querySelectorAll('.one')].map((one) => one.textContent?.trim());
-	expect(said).toContain('1 awaiting your input');
-	expect(said).not.toContain('1 awaiting your inputs');
+	expect(said).toContain('1 face awaiting your input');
+	expect(said).not.toContain('1 face awaiting your inputs');
 });
 
 it('says nothing needs an answer rather than that the card looks good', async () => {
@@ -242,7 +242,7 @@ it('draws the same three rows behind the chevron whatever the card is about', as
 	const asking = await render(card({ matched: 344, waiting: 2444 }));
 
 	openMenu(asking);
-	expect(menuRows()).toEqual(['No (2,444)', 'No, one at a time', 'Show me']);
+	expect(menuRows()).toEqual(['No (2,444)', 'No, one at a time', 'Show these faces']);
 
 	unmount(mounted as Record<string, unknown>);
 	mounted = null;
@@ -251,7 +251,7 @@ it('draws the same three rows behind the chevron whatever the card is about', as
 
 	const settled = await render(card({ matched: 344, waiting: 0 }));
 	openMenu(settled);
-	expect(menuRows()).toEqual(['No (344)', 'No, one at a time', 'Show me']);
+	expect(menuRows()).toEqual(['No (344)', 'No, one at a time', 'Show these faces']);
 });
 
 it('leads with the nod where nothing is being asked at all', async () => {
@@ -304,7 +304,7 @@ it('marks her card while the re-match a Yes asked for runs', async () => {
 		"Sift is matching the rest of the library against Wren's face"
 	);
 	// The agreeing is a task: the press says what it handed over.
-	expect(said).toContain('Agreeing with 13 faces');
+	expect(said).toContain('Confirming 13 faces');
 });
 
 it('marks everybody a Yes over a selection was about', async () => {
@@ -371,7 +371,7 @@ it('sends Show me to the faces the thumbnails open, on the tab the card is about
 	const root = await render(card());
 
 	openMenu(root);
-	menuRow('Show me').click();
+	menuRow('Show these faces').click();
 	flushSync();
 	await tick();
 

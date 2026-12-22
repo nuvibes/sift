@@ -365,7 +365,7 @@ test('a photograph stored in two places asks which copy, and sends the one chose
 				? aVerdict()
 				: aVerdict({
 						allowed: false,
-						reason: 'This file is in more than one folder. Say which copy to rename or move.',
+						reason: 'This file is in more than one folder. Choose which copy to rename or move.',
 						output_filename: null
 					})
 	});
@@ -375,7 +375,7 @@ test('a photograph stored in two places asks which copy, and sends the one chose
 			contentType: 'application/json',
 			body: JSON.stringify({
 				can_organize: false,
-				reason: 'This file is in more than one folder. Say which copy to rename or move.',
+				reason: 'This file is in more than one folder. Choose which copy to rename or move.',
 				undo_move_id: null,
 				copies: [
 					{ location_id: 'l1', path: '/media/Photos/holiday.jpg' },

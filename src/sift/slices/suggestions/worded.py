@@ -96,13 +96,13 @@ def _confirmed_more(written: dict[str, Any]) -> tuple[Piece, ...]:
     if _rows(written, "created_people"):
         parts.append("a new person added")
     if written.get("alias"):
-        parts.append("the spelling remembered")
+        parts.append("the folder's spelling saved as an alias")
     if written.get("username_linked"):
         parts.append("the username linked")
     namesakes = len(_rows(written, "namesakes"))
     if namesakes:
         others = "1 other folder" if namesakes == 1 else f"{namesakes:,} other folders"
-        parts.append(f"{others} with that name answered")
+        parts.append(f"{others} with the same name answered too")
     if not parts:
         return ()
     said = ", ".join(parts)

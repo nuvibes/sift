@@ -190,7 +190,7 @@ class RunsMixin(DecisionsMixin, IdentifiedMixin):
             person_id,
             title=_said_no(1, name),
             detail=(
-                f"Sift won't offer it as {name} again. Taking this back lets Sift ask again. "
+                f"Sift won't offer it as {name} again. Undo lets Sift ask again. "
                 "No file is touched and nothing is deleted."
             ),
             assets=[face.asset_id],
@@ -260,9 +260,9 @@ class RunsMixin(DecisionsMixin, IdentifiedMixin):
             person_id,
             title=_said_no(len(refusing), name),
             detail=(
-                f"{'It was' if one else 'They were'} {_STOOD[attribution]}. Taking this back puts "
-                f"the name on {'it' if one else 'them'} again, as it was, and lets Sift offer it "
-                "there in future. No file is touched and nothing is deleted."
+                f"{'It was' if one else 'They were'} {_STOOD[attribution]}. Undo puts "
+                f"the name on {'it' if one else 'them'} again, as it was, and lets Sift suggest it "
+                f"for {'that face' if one else 'those faces'} again. No file is touched and nothing is deleted."
             ),
             assets=[face.asset_id for face in refusing],
             payload={
@@ -361,10 +361,10 @@ class RunsMixin(DecisionsMixin, IdentifiedMixin):
                 connection,
                 queue=IDENTIFIED_QUEUE,
                 user_id=viewer.id,
-                title=f"You agreed with {many} for {name}",
+                title=f"You confirmed {many} as {name}",
                 detail=(
-                    f"Sift learned from {pictured} of theirs. Taking this back leaves "
-                    f"{'that appearance' if one else 'those appearances'} {back}, and "
+                    f"Sift learned from {pictured} of theirs. Undo leaves "
+                    f"{'that face' if one else 'those faces'} {back}, and "
                     "removes the pictures. No file is touched and nothing is deleted."
                 ),
                 payload=json.dumps(

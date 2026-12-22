@@ -71,7 +71,7 @@ def _event(
 
 def test_a_user_since_deleted_is_said_to_be_gone_rather_than_printed_as_an_id() -> None:
     gone = LedgerActorView(kind="user", id="01HX00000000000000000GONE1", name=None)
-    assert _by(gone, ME) == "A user who is gone"
+    assert _by(gone, ME) == "A deleted user"
     assert _by(LedgerActorView(kind="user", id=ME.id, name="me"), ME) == say.YOU
 
 

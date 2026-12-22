@@ -36,7 +36,7 @@ async def agree(
         await ask(context.queue)
     await context.set_progress(1.0)
     faces = "face" if done.changed == 1 else "faces"
-    await context.set_note(f"Agreed with {done.changed:,} {faces}.")
+    await context.set_note(f"Confirmed {done.changed:,} {faces}.")
 
 
 def register_agreeing(service: FaceService) -> None:

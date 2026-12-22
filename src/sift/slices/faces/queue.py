@@ -291,7 +291,7 @@ class SetAsideQueue(_FaceQueue):
             title=self.title,
             verb="groups you discarded",
             verb_one="group you discarded",
-            decision="Groups you discarded. Sift doesn't ask about them again. Restore one at any time.",
+            decision="Sift doesn't ask about groups you discarded. You can restore one at any time.",
             # The Discard glyph, as on the verbs (`DISCARD_ICON` in the client).
             icon="remove",
             count=total,

@@ -60,7 +60,7 @@ from sift.slices.organize.service import NotFound, Organizer, OrganizeRefused
 
 log = get_logger(__name__)
 
-NO_FOLDER = "There's no such folder."
+NO_FOLDER = "Sift can't find that folder."
 WHOLE_LIBRARY_FOLDER = (
     "Sift can't move a whole library folder. Copy its files yourself, then use Change location on "
     "its row in Settings > Folders."

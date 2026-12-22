@@ -445,7 +445,7 @@ def test_taking_one_boxs_answer_sets_every_other_boxs_different_answer_aside(
     said = _decision(client, str(answer["decision_id"]))
     title = (
         "Took FansDB's birthdate for Jane: 1992-03-03, where you had 1990-01-01,"
-        " and set aside StashDB's 1991-02-02"
+        " and discarded StashDB's 1991-02-02"
     )
     assert said["title"] == title
     # The toast says what the receipt says, from the one place it is written, Jane a link.
@@ -453,7 +453,7 @@ def test_taking_one_boxs_answer_sets_every_other_boxs_different_answer_aside(
     pieces = answer["pieces"]
     assert isinstance(pieces, list)
     assert {"text": "Jane", "kind": "person", "id": person}.items() <= pieces[1].items()
-    assert said["detail"].endswith("StashDB said 1991-02-02, and that is set aside.")
+    assert said["detail"].endswith("StashDB said 1991-02-02, and Sift discarded that answer.")
 
     undo = client.post(f"/api/workbench/decisions/{answer['decision_id']}/undo")
 
@@ -479,7 +479,7 @@ def test_a_box_that_agreed_with_the_old_value_is_set_aside_too(client: TestClien
     answer = _settle(client, person, second, take=True)
 
     assert _waiting(client, person) == []
-    assert str(answer["said"]).endswith(", and set aside StashDB's 1990-01-01")
+    assert str(answer["said"]).endswith(", and discarded StashDB's 1990-01-01")
     client.post(f"/api/workbench/decisions/{answer['decision_id']}/undo")
     assert [one[0] for one in _waiting(client, person)] == [second]
 

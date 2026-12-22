@@ -797,8 +797,9 @@ async def test_an_undo_that_leaves_her_no_picture_returns_her_questions_to_nobod
         Attribution.SUGGESTED,
     )
     receipts, _total = await written.recent(limit=10, offset=0)
-    (line,) = [one for one in receipts if "went back to nobody" in one.title]
-    assert line.title.endswith("1 question about them went back to nobody")
+    (line,) = [one for one in receipts if "Sift stopped asking" in one.title]
+    assert line.title.startswith("Sift stopped asking 1 question about ")
+    assert line.title.endswith(", because Undo removed their last picture")
     assert line.reversed_at is None
     payload = json.loads(line.payload)
     assert (payload["act"], payload["track_ids"]) == (STOPPED_ASKING, [asked])
@@ -832,7 +833,7 @@ async def test_an_undo_that_leaves_her_a_picture_leaves_her_questions_asked(
         Attribution.SUGGESTED,
     )
     receipts, _total = await written.recent(limit=10, offset=0)
-    assert not [one for one in receipts if "went back to nobody" in one.title]
+    assert not [one for one in receipts if "Sift stopped asking" in one.title]
 
 
 async def test_with_nothing_recording_the_questions_still_go_back(

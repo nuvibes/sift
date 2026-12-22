@@ -487,7 +487,7 @@ class DedupService(CarryingMixin):
     async def get(self, candidate_id: str) -> Candidate:
         row = await self._db.fetch_one(_CANDIDATE, (candidate_id,))
         if row is None:
-            raise NotFound("There's no such pair.")
+            raise NotFound("That pair of files is no longer here.")
         return _candidate_from_row(row)
 
     async def _say(self, sql: str, params: Sequence[object]) -> None:
@@ -520,7 +520,9 @@ class DedupService(CarryingMixin):
             raise NotFound("That file isn't part of this group.")
         if group.too_big:
             # A group past the cap is a chain whose ends look nothing alike: refused, not judged.
-            raise NotAllowed("That group is too long a chain to decide in one press.")
+            raise NotAllowed(
+                "That chain is too long to decide in one go. Open the chain and choose which files to delete."
+            )
 
         names = await self._names_of(group.ids)
         removed: list[str] = []
@@ -627,11 +629,17 @@ class DedupService(CarryingMixin):
         files = f"{len(ids)} files"
         called = names or {}
         if not removed:
-            title = f"{_named(ids, called)} are different"
-            detail = f"All {files} were kept, and these won't be raised again."
+            title = f"Kept {_named(ids, called)} as separate files"
+            detail = f"All {files} were kept, and Sift won't suggest them as duplicates again."
         else:
             gone = len(removed)
-            left = f" {len(refused)} couldn't be deleted and are still here." if refused else ""
+            left = ""
+            if refused:
+                left = (
+                    " 1 copy couldn't be deleted and is still here."
+                    if len(refused) == 1
+                    else f" {len(refused)} copies couldn't be deleted and are still here."
+                )
             title = (
                 f"Kept {_named((kept,) if kept else (), called) or 'one file'},"
                 f" deleted {_named(removed, called)}"
@@ -639,7 +647,7 @@ class DedupService(CarryingMixin):
             detail = (
                 f"Of {files} that look alike, one was kept and {gone} "
                 f"{'was' if gone == 1 else 'were'} deleted from your disk. "
-                f"That can't be undone.{left}"
+                f"Deleting can't be undone.{left}"
             )
         await self._recorder.record_on(
             connection,
@@ -692,10 +700,10 @@ class DedupService(CarryingMixin):
         """
         entry = await self._reads.redundancy_for(asset_id)
         if entry is None:
-            raise NotFound("There's no such copy.")
+            raise NotFound("That copy is no longer here.")
         copy = next((one for one in entry.copies if one.location_id == location_id), None)
         if copy is None:
-            raise NotFound("There's no such copy.")
+            raise NotFound("That copy is no longer here.")
 
         await self._remover.remove(asset_id, mode="disk", actor=actor, location_id=location_id)
         log.info("dedup.released", asset_id=asset_id, location_id=location_id, actor=actor.id)
@@ -705,18 +713,18 @@ class DedupService(CarryingMixin):
         """Write down which copy was let go of, by its path, and what it freed."""
         if self._recorder is None:
             return
-        freed = f" That freed {size_said(copy.size_bytes)}." if copy.size_bytes else ""
+        freed = f" The deletion freed {size_said(copy.size_bytes)}." if copy.size_bytes else ""
         remaining = len(entry.copies) - 1
         async with telling(self._db, EVERY_ADMIN, About.LIBRARY) as connection:
             await self._recorder.record_on(
                 connection,
                 queue=RECLAIM_QUEUE,
                 user_id=actor.id,
-                title="Removed an extra copy",
+                title="Deleted an extra copy",
                 detail=(
                     f"{copy.rel_path} was deleted from your disk.{freed} "
                     f"The file is still kept in {remaining} other "
-                    f"{'place' if remaining == 1 else 'places'}, and everything recorded about it "
+                    f"{'location' if remaining == 1 else 'locations'}, and everything recorded about it "
                     "was kept. Deleting can't be undone."
                 ),
                 payload=json.dumps({"asset_id": entry.asset_id, "location_id": copy.location_id}),

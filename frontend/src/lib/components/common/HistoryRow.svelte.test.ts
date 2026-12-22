@@ -239,7 +239,7 @@ describe('what it says', () => {
 });
 
 describe('the line under', () => {
-	const more = 'A new person added, 1 other folder with that name answered.';
+	const more = 'A new person added, 1 other folder with the same name answered too.';
 
 	it('says what else a decision wrote under its line', () => {
 		render({ event: event({ more } as Partial<HistoryEvent>) });

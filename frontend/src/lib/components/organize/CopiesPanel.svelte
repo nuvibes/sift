@@ -90,7 +90,7 @@
 	 * A closer look through `openAsset`; a file's name is a short id, its paths tell copies apart.
 	 */
 	function nameOf(assetId: string): string {
-		return `the file ending ${assetId.slice(-6)}`;
+		return `the file with the ID ending ${assetId.slice(-6)}`;
 	}
 
 	function askToRelease(asset: Redundancy, copy: Copy) {
@@ -127,6 +127,10 @@
 		`Across ${counted(view.redundancies.length)} ${view.redundancies.length === 1 ? 'file' : 'files'}, Sift keeps the marked copy of each and permanently deletes the other ${pageGoing.length} from your disk, freeing ${pageFrees}. This can't be undone, and every file keeps its tags and rating.`
 	);
 
+	function copiesSaid(count: number): string {
+		return `${counted(count)} ${count === 1 ? 'copy' : 'copies'}`;
+	}
+
 	async function releasePage() {
 		const done = await view.releaseMany(
 			pageGoing.map(({ asset_id, location_id }) => ({ asset_id, location_id }))
@@ -140,8 +144,8 @@
 		problem = undefined;
 		toasts.show(
 			done.refused === 0
-				? `${counted(done.released)} ${done.released === 1 ? 'copy' : 'copies'} deleted`
-				: `${counted(done.released)} deleted. ${counted(done.refused)} couldn't be deleted.`,
+				? `${copiesSaid(done.released)} deleted`
+				: `${copiesSaid(done.released)} deleted. ${copiesSaid(done.refused)} couldn't be deleted.`,
 			{ tone: done.refused === 0 ? 'success' : undefined }
 		);
 	}
@@ -158,7 +162,7 @@
 		const files = view.totalRedundant === 1 ? 'file' : 'files';
 		/* The pager says the position; no second readout. */
 		const shown = '';
-		const hidden = view.concealed > 0 ? ' Some are hidden in the vault.' : '';
+		const hidden = view.concealed > 0 ? ' Some of these files are hidden in the vault.' : '';
 		return `${formatBytes(view.totalReclaimable)} could be freed across ${counted(view.totalRedundant)} ${files}.${shown}${hidden}`;
 	});
 </script>
@@ -250,7 +254,7 @@
 											aria-label="Keep {copy.filename} instead"
 											onclick={() => view.chooseCopy(asset, copy.location_id)}
 										>
-											Keep this instead
+											Keep this one instead
 										</Button>
 										<Hint
 											onlyWhy
@@ -290,7 +294,7 @@
 	bind:open={releaseOpen}
 	title="Delete this copy?"
 	consequence={releasing
-		? `${releasing.copy.path ?? releasing.copy.filename} is deleted from your disk, freeing ${releaseFrees}, and this can't be undone. The file stays in its other ${releasing.asset.copies.length - 1 === 1 ? 'place' : 'places'} and keeps its tags and rating.`
+		? `${releasing.copy.path ?? releasing.copy.filename} is deleted from your disk, freeing ${releaseFrees}, and this can't be undone. The file stays in its other ${releasing.asset.copies.length - 1 === 1 ? 'location' : 'locations'} and keeps its tags and rating.`
 		: ''}
 	confirmLabel="Delete copy"
 	destructive

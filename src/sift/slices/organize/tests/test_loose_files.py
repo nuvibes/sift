@@ -87,7 +87,7 @@ FAILURES: dict[str, tuple[str, Any, str]] = {
     "a file that cannot be read": (
         "copy_checked",
         _unreadable,
-        "Sift couldn't copy notes.txt there (Access is denied).",
+        "Sift couldn't copy notes.txt to that folder (Access is denied).",
     ),
 }
 

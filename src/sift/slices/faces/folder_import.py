@@ -93,13 +93,13 @@ def over_the_caps(listing: FolderListing) -> str | None:
     if listing.pictures > MAX_FOLDER_FILES:
         return (
             f"That folder holds more than {MAX_FOLDER_FILES:,} pictures, more than Sift imports in "
-            "one go. Import it in parts."
+            "one go. Import the folder in parts."
         )
     if listing.size > MAX_FOLDER_BYTES:
         gigabytes = MAX_FOLDER_BYTES // (1024 * 1024 * 1024)
         return (
             f"That folder holds more than {gigabytes} GB of pictures, more than Sift imports in "
-            "one go. Import it in parts."
+            "one go. Import the folder in parts."
         )
     return None
 
@@ -160,7 +160,9 @@ class Tally:
             parts.append(f"{photos} left out: {', '.join(reasons)}.")
         if self.turned:
             photos = "1 photo" if self.turned == 1 else f"{self.turned:,} photos"
-            parts.append(f"{photos} facing away kept for their person, never matched.")
+            parts.append(
+                f"{photos} turned away from the camera, kept but not used to recognize anyone."
+            )
         if self.thin:
             folders, whom = (
                 ("1 folder", "that person")
@@ -168,12 +170,12 @@ class Tally:
                 else (f"{self.thin:,} folders", "those people")
             )
             parts.append(
-                f"{folders} with fewer than {tuning.MIN_REFERENCES} usable photos: Sift needs a few"
-                f" more faces of {whom}."
+                f"{folders} with fewer than {tuning.MIN_REFERENCES} usable photos. Add a few more "
+                f"photos of {whom} so Sift can recognize them."
             )
         if self.already:
             folders = "1 folder" if self.already == 1 else f"{self.already:,} folders"
-            parts.append(f"{folders} imported before, not read again.")
+            parts.append(f"{folders} skipped, already imported before.")
         if self.to_check:
             named = self.to_check[:NAMED_FOLDERS]
             more = len(self.to_check) - len(named)
@@ -271,7 +273,9 @@ async def _folder_of(context: JobContext, service: FaceService) -> Path:
     staged = context.payload.get("staged")
     if isinstance(staged, str):
         if not staged.startswith(STAGED_PREFIX) or Path(staged).name != staged:
-            raise JobFailedPermanently("That import names no folder Sift was sent.")
+            raise JobFailedPermanently(
+                "Sift doesn't have the folder for this import. Choose the folder again."
+            )
         return service.scratch_root() / staged
     grant_id = context.require_str("grant", "a folder import names no folder")
     within = str(context.payload.get("within") or "")
@@ -279,11 +283,11 @@ async def _folder_of(context: JobContext, service: FaceService) -> Path:
     granted = grants.get(grant_id)
     if granted is None:
         raise JobFailedPermanently(
-            "Sift no longer has the folder this import was reading. Choose it again."
+            "Sift no longer has the folder this import was reading. Choose the folder again."
         )
     folder = await asyncio.to_thread(lambda: (granted / within).resolve())
     if not inside(folder, granted):
-        raise JobFailedPermanently("That folder isn't inside one Sift has been given.")
+        raise JobFailedPermanently("That folder isn't inside one you gave Sift.")
     return folder
 
 

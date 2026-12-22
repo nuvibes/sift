@@ -199,10 +199,12 @@ async def one_group(
         facts = await _facts_of(request, admin, [group])
         if not all(id_ in facts for id_ in group.ids):
             raise HTTPException(
-                status.HTTP_404_NOT_FOUND, "A file in that group isn't yours to see."
+                status.HTTP_404_NOT_FOUND, "You don't have access to a file in that group."
             )
         return _group_view(group, facts)
-    raise HTTPException(status.HTTP_404_NOT_FOUND, "There's no such group at the current settings.")
+    raise HTTPException(
+        status.HTTP_404_NOT_FOUND, "No group matches that address at the current settings."
+    )
 
 
 def _declared_levels() -> list[ChoiceView]:

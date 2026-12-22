@@ -93,7 +93,7 @@
 	});
 
 	function nameOf(file: GroupFile): string {
-		return file.original_filename || `the file ending ${file.id.slice(-6)}`;
+		return file.original_filename || `the file with the ID ending ${file.id.slice(-6)}`;
 	}
 
 	function look(chain: Group, file: GroupFile) {
@@ -104,7 +104,7 @@
 	}
 
 	const title = $derived(
-		group ? `${counted(group.files.length)} files chained together` : 'A chain'
+		group ? `${counted(group.files.length)} files chained together` : 'A chain of similar files'
 	);
 
 	/*
@@ -130,7 +130,7 @@
 	}
 </script>
 
-<svelte:head><title>A chain</title></svelte:head>
+<svelte:head><title>A chain of similar files</title></svelte:head>
 
 <PageFrame crumbs={organizeCrumbs(heldBoard.found?.queues ?? [], 'duplicates', title)}>
 	{#snippet header()}
@@ -141,8 +141,8 @@
 		<Skeleton lines={3} />
 	{:else if missing}
 		<Empty scope="page" icon="content_copy" title="That chain is no longer here">
-			The closeness setting changed, or it was decided in another window. What is left is back in
-			Duplicates.
+			You decided about this chain in another window, or the Alike setting changed. Any files left
+			to decide are in Duplicates.
 		</Empty>
 	{:else if failed}
 		<Problem message="That chain couldn't be loaded. Try again in a moment." />

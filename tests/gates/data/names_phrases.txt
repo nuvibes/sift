@@ -105,6 +105,7 @@ Fatal Python
 File Explorer
 Filed From Filenames
 Filed Without Asking
+Files Smart Search
 Files Sift
 First Sift
 Five Ten

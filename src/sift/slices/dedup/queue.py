@@ -67,7 +67,7 @@ class DedupQueue:
     purpose = "Choose which copy to keep where files look alike or are stored twice."
     #: Mixed: `reverse` refuses a decision that deleted a file.
     reversible = True
-    taken_back = "Undone, so these can come up as duplicates again."
+    taken_back = "Undone. Sift can show these files as duplicates again."
 
     def __init__(self, service: DedupService, access: Repository, settings: SettingsSeam) -> None:
         self._service = service
@@ -265,7 +265,7 @@ class ReclaimQueue:
     band = Band.CLEANUP
     group = DUPLICATES_GROUP
     group_title = None
-    purpose = "Choose which copy to keep of a file stored in more than one place."
+    purpose = "Choose which copy to keep of a file stored in more than one location."
     #: A released copy was deleted from disk.
     reversible = False
 
@@ -286,9 +286,8 @@ class ReclaimQueue:
             verb="files stored more than once",
             verb_one="file stored more than once",
             decision=(
-                "The same file, byte for byte, in more than one place. Choose which copy to keep. "
-                "Deleting the others frees their disk space permanently, and the file keeps "
-                "everything recorded about it."
+                "Each of these is one file stored in more than one location. Keep one copy and "
+                "delete the others to free disk space, and the file keeps its tags and rating."
             ),
             icon="file_copy",
             count=totals.assets,
@@ -313,7 +312,7 @@ class ReclaimQueue:
         if not isinstance(asset_id, str) or not asset_id:
             return None
         return Worded(
-            said=(DOER, " removed an extra copy of ", Named(kind="asset", id=asset_id)),
+            said=(DOER, " deleted an extra copy of ", Named(kind="asset", id=asset_id)),
             more=(recorded.detail,) if recorded.detail else (),
         )
 

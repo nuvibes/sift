@@ -22,13 +22,13 @@ export type Save = components['schemas']['SaveRecord'];
 /* Why a file was refused, in words rather than the name of a rule. */
 const WHY: Record<string, string> = {
 	empty: 'an empty file',
-	unreadable: "Sift couldn't read it",
-	signature_not_allowed: "its bytes aren't a picture or a video",
+	unreadable: "Sift couldn't read the file",
+	signature_not_allowed: "the file isn't a picture or a video",
 	extension_contradicts_signature: 'the name and the contents disagree',
-	does_not_end_where_it_should: 'it stops early, so it may be a part-finished download',
-	not_decodable: "it wouldn't open",
-	animated_webp_unreadable: "the GIF wouldn't read",
-	no_video_stream: "there's no video in it",
+	does_not_end_where_it_should: 'the file ends early, so it may be only partly downloaded',
+	not_decodable: "the file wouldn't open",
+	animated_webp_unreadable: "Sift couldn't read the GIF",
+	no_video_stream: 'the file has no video in it',
 	pixels_exceeded: 'the picture is too large to open safely',
 	removed_from_sift: 'removed from Sift',
 	unknown: "Sift didn't record why"
@@ -61,7 +61,7 @@ export function explain(
 		return sentence(`a web page saved as ${as}`);
 	}
 	if (!looks) return sentence(said);
-	return sentence(`${said}; it looks like ${LOOKS_LIKE[looks] ?? looks}`);
+	return sentence(`${said}, and the file looks like ${LOOKS_LIKE[looks] ?? looks}`);
 }
 
 /** The first letter up: each line under a file's name starts a sentence. */
@@ -71,8 +71,8 @@ function sentence(words: string): string {
 
 /** The whole line under a quarantined file's name. */
 export function aboutQuarantined(one: Quarantined, when: string): string {
-	if (!one.explained) return `Sift didn't record why this was quarantined — ${when}`;
-	return `${explain(one.reason, one.detected, one.original_name)}, from ${cameFrom(one.origin)} — ${when}`;
+	if (!one.explained) return `Sift didn't record why this file was quarantined. ${when}`;
+	return `${explain(one.reason, one.detected, one.original_name)}, from ${cameFrom(one.origin)}. ${when}`;
 }
 
 /* Where a file came from, said the way somebody would say it. */

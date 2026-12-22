@@ -164,7 +164,7 @@
 			decided(`${named}${more}`, answer.decision_id ?? null);
 			await goto(answer.offered > 0 ? herReview : `/organize/${FROM}`);
 		} catch {
-			toasts.show("Those couldn't be confirmed", { tone: 'error' });
+			toasts.show("Those faces couldn't be confirmed", { tone: 'error' });
 		} finally {
 			busy = null;
 		}
@@ -182,7 +182,7 @@
 			decided(
 				[
 					"That face won't be suggested for ",
-					about.name ? thing('person', about.personId, about.name) : 'them',
+					about.name ? thing('person', about.personId, about.name) : 'this person',
 					' again'
 				],
 				answer.decision_id ?? null,
@@ -194,7 +194,7 @@
 			if (faces.length === 0 && left > 0) loading = true;
 			if (left > 0) void load();
 		} catch {
-			toasts.show("That face couldn't be refused", { tone: 'error' });
+			toasts.show("Sift couldn't save that answer", { tone: 'error' });
 		} finally {
 			busy = null;
 		}
@@ -208,8 +208,8 @@
 			const answer = await rejectGroups(personId, [pileId]);
 			decided(
 				answer.changed === 1
-					? "That face won't be suggested for them again"
-					: `${counted(answer.changed)} faces won't be suggested for them again`,
+					? "That face won't be suggested for this person again"
+					: `${counted(answer.changed)} faces won't be suggested for this person again`,
 				answer.decision_id ?? null
 			);
 			await goto(`/organize/${FROM}`);
@@ -241,11 +241,11 @@
 		<Skeleton lines={3} />
 	{:else if missing}
 		<Empty scope="page" icon="face" title="This group has been answered">
-			It was named, discarded or regrouped since the card was drawn.
+			This group was named, discarded or regrouped after you opened Organize.
 			<a href={`/organize/${FROM}`}>Back to Faces</a>
 		</Empty>
 	{:else if failed}
-		<Problem message="That couldn't be loaded. Try again in a moment." />
+		<Problem message="Sift couldn't load this page. Try again in a moment." />
 	{:else if faces.length === 0}
 		<Empty scope="page" icon="face" title="Nothing left to review">
 			Every face in this group has been answered.

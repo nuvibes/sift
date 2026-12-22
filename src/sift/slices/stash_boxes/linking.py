@@ -121,7 +121,7 @@ class LinkingBoxes(AskingBoxes):
             row = await self._db.fetch_one(_ONE, (box_id,))
             named = str(row["name"]) if row is not None else "That stash-box"
             raise StashBoxUnreachable(
-                f"{named} could not be asked. {await self._sealed_sentence(box_id)}"
+                f"{named} couldn't be asked. {await self._sealed_sentence(box_id)}"
             )
         try:
             found = await self._fetched(box, subject, remote_id, about=(subject, local_id))

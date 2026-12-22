@@ -269,7 +269,7 @@ describe('a wall whose rows carry a name', () => {
 		const typed = new Grid(ASSET_SOURCE);
 		expect(typed.caption).toBe(0);
 		// eslint-disable-next-line @typescript-eslint/no-explicit-any
-		typed.items = [{ id: 'a1', left_out: "It wouldn't open." } as any];
+		typed.items = [{ id: 'a1', left_out: "The file wouldn't open." } as any];
 		expect(typed.caption).toBe(CAPTION_HEIGHT);
 
 		// Not a wall of left-out files: excluding them, or any other filter, carries no line.

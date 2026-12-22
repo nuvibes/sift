@@ -15,7 +15,7 @@ describe('a thin person on a chooser', () => {
 	it('is marked with the band the server gave, under twenty confirmed faces', () => {
 		expect(thinChoice(row, { faces: 3, verdict: 'weak' }).strength).toEqual({
 			band: 'weak',
-			said: 'Only 3 confirmed faces: Sift recognizes them less surely'
+			said: 'Only 3 confirmed faces, so Sift is less sure of this person'
 		});
 		expect(thinChoice(row, { faces: 7, verdict: 'fair' }).strength?.band).toBe('fair');
 		expect(thinChoice(row, { faces: 19, verdict: 'good' }).strength?.band).toBe('good');
@@ -27,7 +27,7 @@ describe('a thin person on a chooser', () => {
 	});
 
 	it('says one face in the singular', () => {
-		expect(thinSaid(1)).toBe('Only 1 confirmed face: Sift recognizes them less surely');
+		expect(thinSaid(1)).toBe('Only 1 confirmed face, so Sift is less sure of this person');
 	});
 });
 

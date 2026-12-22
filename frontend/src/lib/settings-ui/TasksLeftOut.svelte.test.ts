@@ -25,7 +25,7 @@ afterEach(() => {
 it("says each file's product before why, where the page lists several", async () => {
 	mocks.get.mockImplementation((_path: string, options: { query: { left_out: string } }) =>
 		Promise.resolve({
-			items: [{ id: 'A1', original_filename: 'clip.mp4', left_out: "It wouldn't open." }],
+			items: [{ id: 'A1', original_filename: 'clip.mp4', left_out: "The file wouldn't open." }],
 			total: options.query.left_out.length > 0 ? 1 : 0
 		})
 	);
@@ -51,8 +51,8 @@ it("says each file's product before why, where the page lists several", async ()
 	flushSync();
 	await vi.waitFor(() =>
 		expect([...host.querySelectorAll('.why')].map((one) => one.textContent)).toEqual([
-			"Faces: It wouldn't open.",
-			"Watermarks: It wouldn't open."
+			"Faces: The file wouldn't open.",
+			"Watermarks: The file wouldn't open."
 		])
 	);
 	expect(host.querySelector('.more')).toBeNull();

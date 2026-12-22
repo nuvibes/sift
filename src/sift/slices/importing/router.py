@@ -157,7 +157,7 @@ async def set_folder_answers(
     """
     root = await library.get_root(root_id)
     if root is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "There's no such folder.")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Sift can't find that folder.")
 
     known = set(policy.overridable())
     unknown = sorted(key for key in body.answers if key not in known)

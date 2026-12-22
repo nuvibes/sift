@@ -30,7 +30,7 @@ log = get_logger(__name__)
 PACK_REMOVED_QUEUE = "pack-removed"
 
 #: Said by an Undo that finds the file taken in again since.
-TAKEN_IN_AGAIN = "That file was imported again since, so there's nothing to put back."
+TAKEN_IN_AGAIN = "That file has been imported again since, so there's nothing to undo."
 
 
 @dataclass(frozen=True, slots=True)
@@ -130,7 +130,11 @@ class RemovedPackRecords:
         which = f"the facial fingerprints file {name}" if isinstance(name, str) and name else None
         said = (DOER, f" removed {which or 'a facial fingerprints file'}")
         went = [
-            *([_many(faces, "face it gave People", "faces it gave People")] if faces else []),
+            *(
+                [_many(faces, "face the file gave People", "faces the file gave People")]
+                if faces
+                else []
+            ),
             *(
                 [
                     _many(
@@ -145,4 +149,4 @@ class RemovedPackRecords:
         ]
         if not went:
             return Worded(said=said)
-        return Worded(said=said, more=(f"It took out {' and '.join(went)}.",))
+        return Worded(said=said, more=(f"Sift also removed {' and '.join(went)}.",))

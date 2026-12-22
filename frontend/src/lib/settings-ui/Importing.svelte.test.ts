@@ -593,7 +593,9 @@ it('makes the count of files a product left out open them, each with why, beside
 	mocks.get.mockImplementation((path: string, options?: { query?: unknown }) => {
 		if (path !== '/assets') return tasks ? tasks(path, options) : Promise.resolve({});
 		asked.push(options?.query);
-		const items = [{ id: 'A1', original_filename: 'clip.mp4', left_out: "It wouldn't open." }];
+		const items = [
+			{ id: 'A1', original_filename: 'clip.mp4', left_out: "The file wouldn't open." }
+		];
 		return Promise.resolve({
 			items: [...items, { id: 'A2', original_filename: null }],
 			total: 124
@@ -611,7 +613,7 @@ it('makes the count of files a product left out open them, each with why, beside
 	expect(asked).toEqual([{ left_out: 'thumbnails', limit: 100 }]);
 	expect(page[0].getAttribute('href')).toBe('/asset/A1');
 	expect([...host.querySelectorAll('.why')].map((why) => why.textContent)).toEqual([
-		"It wouldn't open.",
+		"The file wouldn't open.",
 		'Failed with no reason recorded.'
 	]);
 	expect(page[1].textContent).toBe('A file');

@@ -60,8 +60,8 @@
 <ConfirmDialog
 	bind:open
 	title={`Where should ${noun} go?`}
-	consequence="They keep their pictures. A group you arrange by hand stays as you left it: grouping them again won't take it apart, and neither will scanning those files again."
-	confirmLabel="Move them"
+	consequence="Move faces that Sift grouped with the wrong person. Groups you arrange yourself stay as you leave them, even after Sift scans those files again."
+	confirmLabel={`Move ${noun}`}
 	destructive={false}
 	onconfirm={() => chosen !== undefined && onmove(chosen)}
 >
@@ -74,15 +74,15 @@
 				picked={chosen === null}
 				onclick={() => (chosen = null)}
 			>
-				<span class="label">A group of their own</span>
-				<span class="quiet small">Splits them out of this one.</span>
+				<span class="label">A new group</span>
+				<span class="quiet small">Takes these faces out of the group they're in now.</span>
 			</Pressable>
 
 			{#if loading}
 				<Skeleton lines={3} />
 			{:else if groups.length === 0}
 				<Empty scope="block">
-					There's no other group to move them into. A group of their own is the only choice.
+					There's no other group to move these faces to. You can only put them in a new group.
 				</Empty>
 			{:else}
 				<Scroller>
@@ -115,8 +115,7 @@
 					</ul>
 				</Scroller>
 				<p class="quiet small">
-					The largest groups first. Only the first {PILES_PER_PAGE} are listed — a library that has been
-					swept has a group for every face that joined nothing.
+					The largest groups come first, and only the first {PILES_PER_PAGE} are listed.
 				</p>
 			{/if}
 		</div>

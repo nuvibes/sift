@@ -180,7 +180,7 @@
 				);
 			}
 		} catch {
-			toasts.show("Those files couldn't be undone", { tone: 'error' });
+			toasts.show("Sift couldn't remove those files from the username", { tone: 'error' });
 		} finally {
 			declining = null;
 		}
@@ -195,7 +195,7 @@
 			answered.changed();
 			toasts.show(['Removed from ', usernameOf(group)]);
 		} catch {
-			toasts.show("That couldn't be undone", { tone: 'error' });
+			toasts.show("Sift couldn't undo that change", { tone: 'error' });
 		} finally {
 			undoing = null;
 		}
@@ -321,7 +321,7 @@
 							yes={{ label: 'Open these files', run: () => void goto(usernameHref(group)) }}
 							rest={[
 								{
-									label: 'No, take these files back',
+									label: 'No, remove from this username',
 									icon: 'undo',
 									run: () => void decline(group)
 								}

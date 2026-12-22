@@ -53,7 +53,7 @@ def _service(request: Request) -> StashBoxService:
 
 
 def _missing() -> HTTPException:
-    return HTTPException(status.HTTP_404_NOT_FOUND, "no such stash-box")
+    return HTTPException(status.HTTP_404_NOT_FOUND, "That stash-box is no longer set up.")
 
 
 def _no_such_file() -> HTTPException:
@@ -72,9 +72,11 @@ def _kept_local_kind(subject: str) -> Subject:
     try:
         found = Subject(subject)
     except ValueError:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "no such subject") from None
+        raise HTTPException(
+            status.HTTP_404_NOT_FOUND, "That item is no longer in your library."
+        ) from None
     if found.value not in KEPT_LOCAL_KINDS:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "no such subject")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "That item is no longer in your library.")
     return found
 
 
@@ -173,7 +175,9 @@ _SUBJECTS = {
 def _subject(subject: str) -> Subject:
     known = _SUBJECTS.get(subject)
     if known is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "nothing of that kind can be linked")
+        raise HTTPException(
+            status.HTTP_404_NOT_FOUND, "That kind of item can't be linked to a stash-box."
+        )
     return known
 
 
@@ -203,7 +207,7 @@ async def _may_see(access: Repository, viewer: Viewer, subject: Subject, local_i
 FOLDER: Literal["folder"] = "folder"
 
 #: Why a folder is kept local when its own switch is not the reason.
-KEPT_LOCAL_BY_A_FOLDER_ABOVE = "Kept local by a folder it's inside"
+KEPT_LOCAL_BY_A_FOLDER_ABOVE = "Kept local by a folder above this one"
 
 
 async def folder_name(access: Repository, viewer: Viewer, folder_id: str) -> str | None:

@@ -236,9 +236,9 @@ async def floor_pass(context: JobContext, *, service: FaceService) -> None:
     await context.set_progress(1.0)
     files = "file" if queued == 1 else "files"
     await context.set_note(
-        f"{queued:,} {files} queued to look at again under the size floor set now."
+        f"{queued:,} {files} queued to scan again for smaller faces."
         if queued
-        else "No file had a face the size floor set now would accept."
+        else "No file has a face the new smallest size would add."
     )
     log.info("faces.floor_pass.queued", files=queued)
 
@@ -254,9 +254,9 @@ async def box_questions(context: JobContext, *, service: FaceService) -> None:
     faces = "face" if asked == 1 else "faces"
     by = say.and_then(sorted(named)) or "a stash-box"
     await context.set_note(
-        f"Asked about {asked:,} {faces} in files {by} filed people under."
+        f"Asked about {asked:,} {faces} in files {by} matched to a person."
         if asked
-        else "No face in a file a stash-box filed was waiting to be asked about."
+        else "No face in a file a stash-box matched to a person needed asking about."
     )
 
 
@@ -277,7 +277,7 @@ async def tile_pass(context: JobContext, *, service: FaceService) -> None:
     await context.set_progress(1.0)
     files = "photo" if queued == 1 else "photos"
     await context.set_note(
-        f"{queued:,} {files} queued to look at again from the whole picture."
+        f"{queued:,} {files} queued to scan again using the whole picture."
         if queued
         else "Every photo's faces were already read from the whole picture."
     )
@@ -504,7 +504,7 @@ def _started(filed: dict[str, list[str]]) -> str:
     pictures = sum(len(ids) for ids in filed.values())
     people = sum(1 for ids in filed.values() if ids)
     if pictures == 0:
-        return "No stash-box picture passed the checks for a starter"
+        return "No stash-box picture was good enough to use as a starter"
     return (
         f"Added {pictures:,} starter {'picture' if pictures == 1 else 'pictures'} "
         f"for {people:,} {'person' if people == 1 else 'people'}"
@@ -602,14 +602,14 @@ class AskedOnlyRecords:
         count, people = held.get("files"), held.get("people")
         if not isinstance(count, int) or count < 1 or not isinstance(people, dict) or not people:
             return None
-        where = f" off {files_counted(count)} where it had only asked you about them"
+        where = f" from {files_counted(count)} where Sift had only asked about them"
         who: tuple[Piece, ...] = (
             (Named(kind="person", id=str(next(iter(people)))),)
             if len(people) == 1
             else (f"{len(people):,} people",)
         )
         more: tuple[Piece, ...] = (recorded.detail,) if recorded.detail else ()
-        return Worded(said=(DOER, " took ", *who, where), more=more)
+        return Worded(said=(DOER, " removed ", *who, where), more=more)
 
 
 def register_handlers(

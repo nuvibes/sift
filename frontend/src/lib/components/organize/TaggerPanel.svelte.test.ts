@@ -156,7 +156,9 @@ it('keeps the switch-it-on sentence when nothing was ever recognised', async () 
 	mocks.waiting.mockResolvedValue({ matches: [], total: 0, answered: 0 });
 	await draw();
 	// Whitespace folded: the sentence wraps wherever the formatter puts its line breaks.
-	expect(host.textContent?.replace(/\s+/g, ' ')).toContain('Turn on matching first');
+	expect(host.textContent?.replace(/\s+/g, ' ')).toContain(
+		'Turn on lookups in Settings > Stash-boxes first.'
+	);
 });
 
 it('carries no heading of its own under the page title that already names the pile', async () => {
@@ -201,7 +203,7 @@ it('counts the fields it would write, and leaves the conflicts out of that numbe
 	await draw();
 
 	expect(host.textContent).toContain('1');
-	expect(host.textContent).toContain('field would be written');
+	expect(host.textContent).toContain('field would be saved');
 });
 
 it('takes a row out of the press without reading it off the server again', async () => {
@@ -226,7 +228,7 @@ it('lists the names it would invent, once each, rather than once per file', asyn
 
 	await draw();
 
-	expect(host.textContent).toContain("2 entries this library doesn't have");
+	expect(host.textContent).toContain("2 entries your library doesn't have yet");
 	expect(named('Create Jane')).toBeTruthy();
 	expect(named('Create Neve')).toBeTruthy();
 });
@@ -313,7 +315,7 @@ it('offers no scan press, and says what fills the pile without one', async () =>
 
 	expect(host.textContent).not.toContain('Scan the library');
 	expect(host.textContent?.replace(/\s+/g, ' ')).toContain(
-		'Sift looks up new files on the stash-boxes once their fingerprints are ready'
+		"Matches a stash-box isn't certain about appear here for you to check"
 	);
 });
 
@@ -349,7 +351,7 @@ it('says how many are waiting in all when the page is not the whole pile', async
 
 	await draw();
 
-	expect(host.textContent).toContain('400 waiting in all.');
+	expect(host.textContent).toContain('400 matches waiting in all.');
 });
 
 it('says so when the pile could not be read', async () => {
@@ -388,7 +390,7 @@ it('leaves a disagreement alone until somebody answers it', async () => {
 	});
 	await draw();
 
-	expect(host.textContent).toContain('keeping what is here');
+	expect(host.textContent).toContain('keeping yours');
 	expect(named('Keep Pmvhaven').getAttribute('aria-pressed')).toBe('true');
 	expect(named('Use hollowgrain').getAttribute('aria-pressed')).toBe('false');
 
@@ -420,7 +422,7 @@ it('sends the answer somebody gave, and nothing for the ones they left', async (
 
 	named('Use hollowgrain').click();
 	flushSync();
-	expect(host.textContent).toContain('taking theirs');
+	expect(host.textContent).toContain("using the stash-box's");
 
 	button('Apply to').click();
 	flushSync();
@@ -489,7 +491,7 @@ it('never lets a disagreement end with neither answer kept', async () => {
 	flushSync();
 
 	expect(named('Keep Pmvhaven').getAttribute('aria-pressed')).toBe('true');
-	expect(host.textContent).toContain('keeping what is here');
+	expect(host.textContent).toContain('keeping yours');
 });
 
 it('sends nothing for a disagreement answered back to keeping your own', async () => {
@@ -519,7 +521,7 @@ it('sends nothing for a disagreement answered back to keeping your own', async (
 	flushSync();
 	named('Keep Pmvhaven').click();
 	flushSync();
-	expect(host.textContent).toContain('keeping what is here');
+	expect(host.textContent).toContain('keeping yours');
 
 	button('Apply to').click();
 	flushSync();

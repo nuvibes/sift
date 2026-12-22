@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """A folder's "Don't enrich": the door refuses every file under it, and its route sets the mark,
-writes one History line each way, and answers a folder this viewer cannot see as no such subject."""
+writes one History line each way, and answers a folder this viewer cannot see as That item is no longer in your library.."""
 
 from __future__ import annotations
 
@@ -152,7 +152,7 @@ async def test_the_route_keeps_a_folder_local_and_writes_one_line_each_way(
 async def test_a_files_menu_reason_names_the_folder_that_keeps_it_local(
     temp_db: Database, access: Repository, client: httpx.AsyncClient
 ) -> None:
-    """Not "Kept local by something it's filed under": the folder, by name, since the switch on the
+    """Not "Kept local by something this file belongs to": the folder, by name, since the switch on the
     file's own row will not turn it off and the reader needs to know where to look."""
     await _beach_days(temp_db)
     service = StashBoxService(temp_db, SecretStore(temp_db), _Adapter())  # type: ignore[arg-type]
@@ -170,7 +170,7 @@ async def test_a_files_menu_reason_names_the_folder_that_keeps_it_local(
     assert kept_local_by([("folder", "Beach days"), ("tag", "dusk")]) == (
         "Kept local by the folder Beach days and 1 more"
     )
-    assert kept_local_by([]) == "Kept local by something it's filed under"
+    assert kept_local_by([]) == "Kept local by something this file belongs to"
 
 
 async def test_the_reason_names_only_a_dont_enrich_and_only_what_the_viewer_may_see(
@@ -191,7 +191,7 @@ async def test_the_reason_names_only_a_dont_enrich_and_only_what_the_viewer_may_
     guest = await create_user(temp_db, Role.GUEST)
     await access.grant(ObjectType.ITEM, "a-shore", guest.id, Effect.SHARE)
     app.dependency_overrides[current_viewer] = lambda: guest
-    assert (await client.get(url)).json()["why"] == "Kept local by something it's filed under"
+    assert (await client.get(url)).json()["why"] == "Kept local by something this file belongs to"
 
 
 async def test_a_folder_gone_before_the_write_is_no_such_folder_and_no_line(

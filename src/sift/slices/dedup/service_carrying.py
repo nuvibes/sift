@@ -193,12 +193,12 @@ class CarryingMixin:
         named = carried_name(first, offer.source_name or "a copy of it")
         more = len(wrote) - 1
         detail = (
-            f"Carried from {offer.source_name or 'a copy of this file'}, which is identical to it "
-            "on the fingerprint. Undo puts this file back as it was and leaves the other copies "
-            "alone."
+            f"Copied from {offer.source_name or 'a copy of this file'}, which has the same "
+            "fingerprint as this file. Undo removes the copied details from this file and leaves "
+            "the other copies alone."
         )
         if more:
-            detail = f"{detail} {more} more {'was' if more == 1 else 'were'} carried with it."
+            detail = f"{detail} {more} more {'was' if more == 1 else 'were'} copied too."
         await self._recorder.record_on(
             connection,
             queue=CARRY_QUEUE,

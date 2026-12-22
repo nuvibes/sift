@@ -12,7 +12,7 @@ it('asks for face recognition to be turned on when the server says it is off', (
 
 it('asks for the folder in parts when it is more than one import takes', () => {
 	expect(refusalOfImport(new ApiError(413, 'too large'))).toBe(
-		'That folder is more than Sift imports in one go. Import it in parts.'
+		'That folder is larger than Sift can import in one go. Import the folder in parts.'
 	);
 });
 

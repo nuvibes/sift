@@ -387,9 +387,9 @@ class DecisionsMixin(PicturesMixin):
             counted = counted_faces(len(run))
             if act == NAMED_GROUPS:
                 title = f"You named {counted} as {found.name}"
-                back = "takes the name off " + ("it" if one else "them")
+                back = "clears the name from " + ("it" if one else "them")
             else:
-                title = f"You agreed with {counted} for {found.name}"
+                title = f"You confirmed {counted} as {found.name}"
                 back = (
                     "leaves "
                     + ("it" if one else "them")
@@ -413,7 +413,7 @@ class DecisionsMixin(PicturesMixin):
                     user_id=viewer.id,
                     title=title,
                     detail=(
-                        f"Sift learns from {'it' if one else 'them'}. Taking this back {back}, "
+                        f"Sift learns from {'it' if one else 'them'}. Undo {back}, "
                         "and removes the pictures. No file is touched and nothing is deleted."
                     ),
                     payload=json.dumps(

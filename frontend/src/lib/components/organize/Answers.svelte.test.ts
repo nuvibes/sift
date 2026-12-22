@@ -71,12 +71,12 @@ describe('the answers behind the chevron', () => {
 	it('puts the answers that go somewhere in a part of their own, after the ones decided here', async () => {
 		await open([
 			{ label: 'No', icon: 'close', run },
-			{ label: 'Show me', icon: 'arrow_forward', run },
+			{ label: 'Show these faces', icon: 'arrow_forward', run },
 			{ label: 'Delete', icon: 'delete', destructive: true, run },
 			{ label: 'Not now', run }
 		]);
 
-		expect(parts()).toEqual([['No', 'Not now'], ['Show me'], ['Delete']]);
+		expect(parts()).toEqual([['No', 'Not now'], ['Show these faces'], ['Delete']]);
 		expect(lines()).toHaveLength(2);
 	});
 

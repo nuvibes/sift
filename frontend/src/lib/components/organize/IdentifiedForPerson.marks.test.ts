@@ -141,6 +141,6 @@ it('says a reference only in the words of its one glyph', async () => {
 		'Recognized by Sift | Sift named this face from the faces you have already named.'
 	);
 	expect(await saysOn(1)).toBe(
-		'Recognized by Sift | Sift recognized Wren in this one and uses it to identify them'
+		'Recognized by Sift | Sift recognized Wren here and learns from this face'
 	);
 });

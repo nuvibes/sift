@@ -57,7 +57,7 @@ if TYPE_CHECKING:  # pragma: no cover (a name for the type checker only)
 log = get_logger(__name__)
 
 #: What a job says when what it was queued for is kept local. See `service.KEPT_LOCAL`.
-KEPT_LOCAL_NOTE = "Kept local \u2014 nothing was sent outside the computer running Sift."
+KEPT_LOCAL_NOTE = "Kept local, so nothing was sent outside the computer running Sift."
 
 STASH_SCAN = "stash_box_scan"
 STASH_SWEEP = "stash_box_sweep"
@@ -678,15 +678,15 @@ def _enriched(tally: Counter[Outcome]) -> str:
         said.append(f"{tally[Outcome.LINKED]} already agreed")
     if tally[Outcome.AMBIGUOUS]:
         many = tally[Outcome.AMBIGUOUS]
-        said.append(f"{many} had more than one match \u2014 use Enrich to choose")
+        said.append(f"{many} had more than one match, so use Enrich to choose")
     if tally[Outcome.UNKNOWN]:
-        said.append(f"{tally[Outcome.UNKNOWN]} not found on any switched-on box")
+        said.append(f"{tally[Outcome.UNKNOWN]} not found on any stash-box that's turned on")
     if tally[Outcome.KEPT_LOCAL]:
-        said.append(f"{tally[Outcome.KEPT_LOCAL]} kept local \u2014 nothing was sent")
+        said.append(f"{tally[Outcome.KEPT_LOCAL]} kept local, so nothing was sent")
     if tally[Outcome.FAILED]:
         # Last, and it says where to look: a traceback in a note helps nobody.
-        said.append(f"{tally[Outcome.FAILED]} went wrong \u2014 the log says which")
-    return ", ".join(said) if said else "Nothing to ask about."
+        said.append(f"{tally[Outcome.FAILED]} failed, and the log says which")
+    return ". ".join(said) + "." if said else "Nothing to ask about."
 
 
 async def link_what_boxes_invented(
@@ -746,8 +746,8 @@ async def link_what_boxes_invented(
     note = _enriched(tally)
     if not_asked:
         note = (
-            f"{note} {not_asked} not asked yet \u2014 their stash-box is turned off. They are"
-            " asked the next time Sift looks up files with it turned on."
+            f"{note} {not_asked} not asked yet, because their stash-box is turned off."
+            " The next lookup with that stash-box turned on includes them."
         )
     await context.set_note(note)
     log.info(

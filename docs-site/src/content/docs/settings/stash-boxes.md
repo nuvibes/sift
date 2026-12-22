@@ -39,7 +39,7 @@ A stash-box is a shared database of details about adult videos and the people in
 
 Add the details right away when an automatic lookup finds an exact match.
 
-Running Auto-enrich yourself always confirms exact matches, because you asked for it. This decides only for lookups Sift starts by itself, such as for new files. Other matches wait in Organize either way.
+Applies only to lookups Sift starts by itself, such as for new files. Running Auto-enrich yourself always confirms exact matches, and other matches wait in Organize.
 
 - **Path**: [Settings > Stash-boxes > Confirm exact matches automatically](/settings/stash-boxes#stash_boxes.apply_certain)
 - **Default**: On
@@ -78,7 +78,7 @@ Two copies of the same video run for about the same time, so a different cut of 
 
 Add people a stash-box names that aren't in your library yet.
 
-Applies only to automatic lookups and to Auto-enrich. When off, they are skipped. What you confirm yourself always creates what you select.
+Applies only to automatic lookups and to Auto-enrich. When off, Sift skips names your library doesn't have. What you confirm yourself always creates what you select.
 
 - **Path**: [Settings > Stash-boxes > Create new people](/settings/stash-boxes#stash_boxes.invent.person)
 - **Default**: On
@@ -90,7 +90,7 @@ Applies only to automatic lookups and to Auto-enrich. When off, they are skipped
 
 Add Sites a stash-box names that aren't in your library yet.
 
-Applies only to automatic lookups and to Auto-enrich. When off, they are skipped. What you confirm yourself always creates what you select.
+Applies only to automatic lookups and to Auto-enrich. When off, Sift skips names your library doesn't have. What you confirm yourself always creates what you select.
 
 - **Path**: [Settings > Stash-boxes > Create new Sites](/settings/stash-boxes#stash_boxes.invent.site)
 - **Default**: On
@@ -102,7 +102,7 @@ Applies only to automatic lookups and to Auto-enrich. When off, they are skipped
 
 Add tags a stash-box names that aren't in your library yet.
 
-Applies only to automatic lookups and to Auto-enrich. When off, they are skipped. What you confirm yourself always creates what you select.
+Applies only to automatic lookups and to Auto-enrich. When off, Sift skips names your library doesn't have. What you confirm yourself always creates what you select.
 
 - **Path**: [Settings > Stash-boxes > Create new tags](/settings/stash-boxes#stash_boxes.invent.tag)
 - **Default**: On
@@ -112,12 +112,12 @@ Applies only to automatic lookups and to Auto-enrich. When off, they are skipped
 
 ### Name
 
-Choose what happens when a stash-box has this for a person.
+Choose what happens when a stash-box has a value for this field of a person.
 
 - **Path**: [Settings > Stash-boxes > Name](/settings/stash-boxes#enrich.person.name)
 - **Default**: Fill in what is missing
 - **Choices**: Leave alone, Fill in what is missing, Replace what is there
-- **Leave alone**: nothing from a stash-box is written
+- **Leave alone**: nothing from a stash-box is saved
 - **Fill in what is missing**: Fills blanks and adds to lists, and asks before changing your value
 - **Replace what is there**: the stash-box's value replaces yours
 - **Who sets it**: an admin, for everyone on this Sift
@@ -126,12 +126,12 @@ Choose what happens when a stash-box has this for a person.
 
 ### Aliases
 
-Choose what happens when a stash-box has this for a person.
+Choose what happens when a stash-box has a value for this field of a person.
 
 - **Path**: [Settings > Stash-boxes > Aliases](/settings/stash-boxes#enrich.person.aliases)
 - **Default**: Fill in what is missing
 - **Choices**: Leave alone, Fill in what is missing, Replace what is there
-- **Leave alone**: nothing from a stash-box is written
+- **Leave alone**: nothing from a stash-box is saved
 - **Fill in what is missing**: Fills blanks and adds to lists, and asks before changing your value
 - **Replace what is there**: the stash-box's value replaces yours
 - **Who sets it**: an admin, for everyone on this Sift
@@ -140,12 +140,12 @@ Choose what happens when a stash-box has this for a person.
 
 ### Details
 
-Choose what happens when a stash-box has this for a person.
+Choose what happens when a stash-box has a value for this field of a person.
 
 - **Path**: [Settings > Stash-boxes > Details](/settings/stash-boxes#enrich.person.details)
 - **Default**: Fill in what is missing
 - **Choices**: Leave alone, Fill in what is missing, Replace what is there
-- **Leave alone**: nothing from a stash-box is written
+- **Leave alone**: nothing from a stash-box is saved
 - **Fill in what is missing**: Fills blanks and adds to lists, and asks before changing your value
 - **Replace what is there**: the stash-box's value replaces yours
 - **Who sets it**: an admin, for everyone on this Sift
@@ -154,12 +154,12 @@ Choose what happens when a stash-box has this for a person.
 
 ### Links
 
-Choose what happens when a stash-box has this for a person.
+Choose what happens when a stash-box has a value for this field of a person.
 
 - **Path**: [Settings > Stash-boxes > Links](/settings/stash-boxes#enrich.person.links)
 - **Default**: Fill in what is missing
 - **Choices**: Leave alone, Fill in what is missing, Replace what is there
-- **Leave alone**: nothing from a stash-box is written
+- **Leave alone**: nothing from a stash-box is saved
 - **Fill in what is missing**: Fills blanks and adds to lists, and asks before changing your value
 - **Replace what is there**: the stash-box's value replaces yours
 - **Who sets it**: an admin, for everyone on this Sift
@@ -168,12 +168,12 @@ Choose what happens when a stash-box has this for a person.
 
 ### Usernames
 
-Choose what happens when a stash-box has this for a person.
+Choose what happens when a stash-box has a value for this field of a person.
 
 - **Path**: [Settings > Stash-boxes > Usernames](/settings/stash-boxes#enrich.person.accounts)
 - **Default**: Fill in what is missing
 - **Choices**: Leave alone, Fill in what is missing, Replace what is there
-- **Leave alone**: nothing from a stash-box is written
+- **Leave alone**: nothing from a stash-box is saved
 - **Fill in what is missing**: Fills blanks and adds to lists, and asks before changing your value
 - **Replace what is there**: the stash-box's value replaces yours
 - **Who sets it**: an admin, for everyone on this Sift
@@ -182,12 +182,12 @@ Choose what happens when a stash-box has this for a person.
 
 ### Tags
 
-Choose what happens when a stash-box has this for a person.
+Choose what happens when a stash-box has a value for this field of a person.
 
 - **Path**: [Settings > Stash-boxes > Tags](/settings/stash-boxes#enrich.person.tags)
 - **Default**: Fill in what is missing
 - **Choices**: Leave alone, Fill in what is missing, Replace what is there
-- **Leave alone**: nothing from a stash-box is written
+- **Leave alone**: nothing from a stash-box is saved
 - **Fill in what is missing**: Fills blanks and adds to lists, and asks before changing your value
 - **Replace what is there**: the stash-box's value replaces yours
 - **Who sets it**: an admin, for everyone on this Sift
@@ -196,12 +196,12 @@ Choose what happens when a stash-box has this for a person.
 
 ### Birthdate
 
-Choose what happens when a stash-box has this for a person.
+Choose what happens when a stash-box has a value for this field of a person.
 
 - **Path**: [Settings > Stash-boxes > Birthdate](/settings/stash-boxes#enrich.person.birth_date)
 - **Default**: Fill in what is missing
 - **Choices**: Leave alone, Fill in what is missing, Replace what is there
-- **Leave alone**: nothing from a stash-box is written
+- **Leave alone**: nothing from a stash-box is saved
 - **Fill in what is missing**: Fills blanks and adds to lists, and asks before changing your value
 - **Replace what is there**: the stash-box's value replaces yours
 - **Who sets it**: an admin, for everyone on this Sift
@@ -210,12 +210,12 @@ Choose what happens when a stash-box has this for a person.
 
 ### Nationality
 
-Choose what happens when a stash-box has this for a person.
+Choose what happens when a stash-box has a value for this field of a person.
 
 - **Path**: [Settings > Stash-boxes > Nationality](/settings/stash-boxes#enrich.person.country)
 - **Default**: Fill in what is missing
 - **Choices**: Leave alone, Fill in what is missing, Replace what is there
-- **Leave alone**: nothing from a stash-box is written
+- **Leave alone**: nothing from a stash-box is saved
 - **Fill in what is missing**: Fills blanks and adds to lists, and asks before changing your value
 - **Replace what is there**: the stash-box's value replaces yours
 - **Who sets it**: an admin, for everyone on this Sift
@@ -224,12 +224,12 @@ Choose what happens when a stash-box has this for a person.
 
 ### Hair color
 
-Choose what happens when a stash-box has this for a person.
+Choose what happens when a stash-box has a value for this field of a person.
 
 - **Path**: [Settings > Stash-boxes > Hair color](/settings/stash-boxes#enrich.person.hair_color)
 - **Default**: Fill in what is missing
 - **Choices**: Leave alone, Fill in what is missing, Replace what is there
-- **Leave alone**: nothing from a stash-box is written
+- **Leave alone**: nothing from a stash-box is saved
 - **Fill in what is missing**: Fills blanks and adds to lists, and asks before changing your value
 - **Replace what is there**: the stash-box's value replaces yours
 - **Who sets it**: an admin, for everyone on this Sift
@@ -238,12 +238,12 @@ Choose what happens when a stash-box has this for a person.
 
 ### Measurements
 
-Choose what happens when a stash-box has this for a person.
+Choose what happens when a stash-box has a value for this field of a person.
 
 - **Path**: [Settings > Stash-boxes > Measurements](/settings/stash-boxes#enrich.person.measurements)
 - **Default**: Fill in what is missing
 - **Choices**: Leave alone, Fill in what is missing, Replace what is there
-- **Leave alone**: nothing from a stash-box is written
+- **Leave alone**: nothing from a stash-box is saved
 - **Fill in what is missing**: Fills blanks and adds to lists, and asks before changing your value
 - **Replace what is there**: the stash-box's value replaces yours
 - **Who sets it**: an admin, for everyone on this Sift
@@ -252,12 +252,12 @@ Choose what happens when a stash-box has this for a person.
 
 ### Disambiguation
 
-Choose what happens when a stash-box has this for a person.
+Choose what happens when a stash-box has a value for this field of a person.
 
 - **Path**: [Settings > Stash-boxes > Disambiguation](/settings/stash-boxes#enrich.person.disambiguation)
 - **Default**: Fill in what is missing
 - **Choices**: Leave alone, Fill in what is missing, Replace what is there
-- **Leave alone**: nothing from a stash-box is written
+- **Leave alone**: nothing from a stash-box is saved
 - **Fill in what is missing**: Fills blanks and adds to lists, and asks before changing your value
 - **Replace what is there**: the stash-box's value replaces yours
 - **Who sets it**: an admin, for everyone on this Sift
@@ -266,12 +266,12 @@ Choose what happens when a stash-box has this for a person.
 
 ### Gender
 
-Choose what happens when a stash-box has this for a person.
+Choose what happens when a stash-box has a value for this field of a person.
 
 - **Path**: [Settings > Stash-boxes > Gender](/settings/stash-boxes#enrich.person.gender)
 - **Default**: Fill in what is missing
 - **Choices**: Leave alone, Fill in what is missing, Replace what is there
-- **Leave alone**: nothing from a stash-box is written
+- **Leave alone**: nothing from a stash-box is saved
 - **Fill in what is missing**: Fills blanks and adds to lists, and asks before changing your value
 - **Replace what is there**: the stash-box's value replaces yours
 - **Who sets it**: an admin, for everyone on this Sift
@@ -280,12 +280,12 @@ Choose what happens when a stash-box has this for a person.
 
 ### Ethnicity
 
-Choose what happens when a stash-box has this for a person.
+Choose what happens when a stash-box has a value for this field of a person.
 
 - **Path**: [Settings > Stash-boxes > Ethnicity](/settings/stash-boxes#enrich.person.ethnicity)
 - **Default**: Fill in what is missing
 - **Choices**: Leave alone, Fill in what is missing, Replace what is there
-- **Leave alone**: nothing from a stash-box is written
+- **Leave alone**: nothing from a stash-box is saved
 - **Fill in what is missing**: Fills blanks and adds to lists, and asks before changing your value
 - **Replace what is there**: the stash-box's value replaces yours
 - **Who sets it**: an admin, for everyone on this Sift
@@ -294,12 +294,12 @@ Choose what happens when a stash-box has this for a person.
 
 ### Eye color
 
-Choose what happens when a stash-box has this for a person.
+Choose what happens when a stash-box has a value for this field of a person.
 
 - **Path**: [Settings > Stash-boxes > Eye color](/settings/stash-boxes#enrich.person.eye_color)
 - **Default**: Fill in what is missing
 - **Choices**: Leave alone, Fill in what is missing, Replace what is there
-- **Leave alone**: nothing from a stash-box is written
+- **Leave alone**: nothing from a stash-box is saved
 - **Fill in what is missing**: Fills blanks and adds to lists, and asks before changing your value
 - **Replace what is there**: the stash-box's value replaces yours
 - **Who sets it**: an admin, for everyone on this Sift
@@ -308,12 +308,12 @@ Choose what happens when a stash-box has this for a person.
 
 ### Height
 
-Choose what happens when a stash-box has this for a person.
+Choose what happens when a stash-box has a value for this field of a person.
 
 - **Path**: [Settings > Stash-boxes > Height](/settings/stash-boxes#enrich.person.height_cm)
 - **Default**: Fill in what is missing
 - **Choices**: Leave alone, Fill in what is missing, Replace what is there
-- **Leave alone**: nothing from a stash-box is written
+- **Leave alone**: nothing from a stash-box is saved
 - **Fill in what is missing**: Fills blanks and adds to lists, and asks before changing your value
 - **Replace what is there**: the stash-box's value replaces yours
 - **Who sets it**: an admin, for everyone on this Sift
@@ -322,12 +322,12 @@ Choose what happens when a stash-box has this for a person.
 
 ### Breast type
 
-Choose what happens when a stash-box has this for a person.
+Choose what happens when a stash-box has a value for this field of a person.
 
 - **Path**: [Settings > Stash-boxes > Breast type](/settings/stash-boxes#enrich.person.breast_type)
 - **Default**: Fill in what is missing
 - **Choices**: Leave alone, Fill in what is missing, Replace what is there
-- **Leave alone**: nothing from a stash-box is written
+- **Leave alone**: nothing from a stash-box is saved
 - **Fill in what is missing**: Fills blanks and adds to lists, and asks before changing your value
 - **Replace what is there**: the stash-box's value replaces yours
 - **Who sets it**: an admin, for everyone on this Sift
@@ -336,12 +336,12 @@ Choose what happens when a stash-box has this for a person.
 
 ### Career start
 
-Choose what happens when a stash-box has this for a person.
+Choose what happens when a stash-box has a value for this field of a person.
 
 - **Path**: [Settings > Stash-boxes > Career start](/settings/stash-boxes#enrich.person.career_start_year)
 - **Default**: Fill in what is missing
 - **Choices**: Leave alone, Fill in what is missing, Replace what is there
-- **Leave alone**: nothing from a stash-box is written
+- **Leave alone**: nothing from a stash-box is saved
 - **Fill in what is missing**: Fills blanks and adds to lists, and asks before changing your value
 - **Replace what is there**: the stash-box's value replaces yours
 - **Who sets it**: an admin, for everyone on this Sift
@@ -350,12 +350,12 @@ Choose what happens when a stash-box has this for a person.
 
 ### Career end
 
-Choose what happens when a stash-box has this for a person.
+Choose what happens when a stash-box has a value for this field of a person.
 
 - **Path**: [Settings > Stash-boxes > Career end](/settings/stash-boxes#enrich.person.career_end_year)
 - **Default**: Fill in what is missing
 - **Choices**: Leave alone, Fill in what is missing, Replace what is there
-- **Leave alone**: nothing from a stash-box is written
+- **Leave alone**: nothing from a stash-box is saved
 - **Fill in what is missing**: Fills blanks and adds to lists, and asks before changing your value
 - **Replace what is there**: the stash-box's value replaces yours
 - **Who sets it**: an admin, for everyone on this Sift
@@ -364,12 +364,12 @@ Choose what happens when a stash-box has this for a person.
 
 ### Tattoos
 
-Choose what happens when a stash-box has this for a person.
+Choose what happens when a stash-box has a value for this field of a person.
 
 - **Path**: [Settings > Stash-boxes > Tattoos](/settings/stash-boxes#enrich.person.tattoos)
 - **Default**: Fill in what is missing
 - **Choices**: Leave alone, Fill in what is missing, Replace what is there
-- **Leave alone**: nothing from a stash-box is written
+- **Leave alone**: nothing from a stash-box is saved
 - **Fill in what is missing**: Fills blanks and adds to lists, and asks before changing your value
 - **Replace what is there**: the stash-box's value replaces yours
 - **Who sets it**: an admin, for everyone on this Sift
@@ -378,12 +378,12 @@ Choose what happens when a stash-box has this for a person.
 
 ### Piercings
 
-Choose what happens when a stash-box has this for a person.
+Choose what happens when a stash-box has a value for this field of a person.
 
 - **Path**: [Settings > Stash-boxes > Piercings](/settings/stash-boxes#enrich.person.piercings)
 - **Default**: Fill in what is missing
 - **Choices**: Leave alone, Fill in what is missing, Replace what is there
-- **Leave alone**: nothing from a stash-box is written
+- **Leave alone**: nothing from a stash-box is saved
 - **Fill in what is missing**: Fills blanks and adds to lists, and asks before changing your value
 - **Replace what is there**: the stash-box's value replaces yours
 - **Who sets it**: an admin, for everyone on this Sift
@@ -392,12 +392,12 @@ Choose what happens when a stash-box has this for a person.
 
 ### Name
 
-Choose what happens when a stash-box has this for a Site.
+Choose what happens when a stash-box has a value for this field of a Site.
 
 - **Path**: [Settings > Stash-boxes > Name](/settings/stash-boxes#enrich.site.name)
 - **Default**: Fill in what is missing
 - **Choices**: Leave alone, Fill in what is missing, Replace what is there
-- **Leave alone**: nothing from a stash-box is written
+- **Leave alone**: nothing from a stash-box is saved
 - **Fill in what is missing**: Fills blanks and adds to lists, and asks before changing your value
 - **Replace what is there**: the stash-box's value replaces yours
 - **Who sets it**: an admin, for everyone on this Sift
@@ -406,12 +406,12 @@ Choose what happens when a stash-box has this for a Site.
 
 ### Links
 
-Choose what happens when a stash-box has this for a Site.
+Choose what happens when a stash-box has a value for this field of a Site.
 
 - **Path**: [Settings > Stash-boxes > Links](/settings/stash-boxes#enrich.site.links)
 - **Default**: Fill in what is missing
 - **Choices**: Leave alone, Fill in what is missing, Replace what is there
-- **Leave alone**: nothing from a stash-box is written
+- **Leave alone**: nothing from a stash-box is saved
 - **Fill in what is missing**: Fills blanks and adds to lists, and asks before changing your value
 - **Replace what is there**: the stash-box's value replaces yours
 - **Who sets it**: an admin, for everyone on this Sift
@@ -420,12 +420,12 @@ Choose what happens when a stash-box has this for a Site.
 
 ### Details
 
-Choose what happens when a stash-box has this for a Site.
+Choose what happens when a stash-box has a value for this field of a Site.
 
 - **Path**: [Settings > Stash-boxes > Details](/settings/stash-boxes#enrich.site.details)
 - **Default**: Fill in what is missing
 - **Choices**: Leave alone, Fill in what is missing, Replace what is there
-- **Leave alone**: nothing from a stash-box is written
+- **Leave alone**: nothing from a stash-box is saved
 - **Fill in what is missing**: Fills blanks and adds to lists, and asks before changing your value
 - **Replace what is there**: the stash-box's value replaces yours
 - **Who sets it**: an admin, for everyone on this Sift
@@ -434,12 +434,12 @@ Choose what happens when a stash-box has this for a Site.
 
 ### Tags
 
-Choose what happens when a stash-box has this for a Site.
+Choose what happens when a stash-box has a value for this field of a Site.
 
 - **Path**: [Settings > Stash-boxes > Tags](/settings/stash-boxes#enrich.site.tags)
 - **Default**: Fill in what is missing
 - **Choices**: Leave alone, Fill in what is missing, Replace what is there
-- **Leave alone**: nothing from a stash-box is written
+- **Leave alone**: nothing from a stash-box is saved
 - **Fill in what is missing**: Fills blanks and adds to lists, and asks before changing your value
 - **Replace what is there**: the stash-box's value replaces yours
 - **Who sets it**: an admin, for everyone on this Sift
@@ -448,12 +448,12 @@ Choose what happens when a stash-box has this for a Site.
 
 ### Aliases
 
-Choose what happens when a stash-box has this for a Site.
+Choose what happens when a stash-box has a value for this field of a Site.
 
 - **Path**: [Settings > Stash-boxes > Aliases](/settings/stash-boxes#enrich.site.aliases)
 - **Default**: Fill in what is missing
 - **Choices**: Leave alone, Fill in what is missing, Replace what is there
-- **Leave alone**: nothing from a stash-box is written
+- **Leave alone**: nothing from a stash-box is saved
 - **Fill in what is missing**: Fills blanks and adds to lists, and asks before changing your value
 - **Replace what is there**: the stash-box's value replaces yours
 - **Who sets it**: an admin, for everyone on this Sift
@@ -462,12 +462,12 @@ Choose what happens when a stash-box has this for a Site.
 
 ### Part of
 
-Choose what happens when a stash-box has this for a Site.
+Choose what happens when a stash-box has a value for this field of a Site.
 
 - **Path**: [Settings > Stash-boxes > Part of](/settings/stash-boxes#enrich.site.parent)
 - **Default**: Fill in what is missing
 - **Choices**: Leave alone, Fill in what is missing, Replace what is there
-- **Leave alone**: nothing from a stash-box is written
+- **Leave alone**: nothing from a stash-box is saved
 - **Fill in what is missing**: Fills blanks and adds to lists, and asks before changing your value
 - **Replace what is there**: the stash-box's value replaces yours
 - **Who sets it**: an admin, for everyone on this Sift
@@ -476,12 +476,12 @@ Choose what happens when a stash-box has this for a Site.
 
 ### Aliases
 
-Choose what happens when a stash-box has this for a tag.
+Choose what happens when a stash-box has a value for this field of a tag.
 
 - **Path**: [Settings > Stash-boxes > Aliases](/settings/stash-boxes#enrich.tag.aliases)
 - **Default**: Fill in what is missing
 - **Choices**: Leave alone, Fill in what is missing, Replace what is there
-- **Leave alone**: nothing from a stash-box is written
+- **Leave alone**: nothing from a stash-box is saved
 - **Fill in what is missing**: Fills blanks and adds to lists, and asks before changing your value
 - **Replace what is there**: the stash-box's value replaces yours
 - **Who sets it**: an admin, for everyone on this Sift
@@ -490,12 +490,12 @@ Choose what happens when a stash-box has this for a tag.
 
 ### Category
 
-Choose what happens when a stash-box has this for a tag.
+Choose what happens when a stash-box has a value for this field of a tag.
 
 - **Path**: [Settings > Stash-boxes > Category](/settings/stash-boxes#enrich.tag.category)
 - **Default**: Fill in what is missing
 - **Choices**: Leave alone, Fill in what is missing, Replace what is there
-- **Leave alone**: nothing from a stash-box is written
+- **Leave alone**: nothing from a stash-box is saved
 - **Fill in what is missing**: Fills blanks and adds to lists, and asks before changing your value
 - **Replace what is there**: the stash-box's value replaces yours
 - **Who sets it**: an admin, for everyone on this Sift
@@ -504,12 +504,12 @@ Choose what happens when a stash-box has this for a tag.
 
 ### Description
 
-Choose what happens when a stash-box has this for a tag.
+Choose what happens when a stash-box has a value for this field of a tag.
 
 - **Path**: [Settings > Stash-boxes > Description](/settings/stash-boxes#enrich.tag.description)
 - **Default**: Fill in what is missing
 - **Choices**: Leave alone, Fill in what is missing, Replace what is there
-- **Leave alone**: nothing from a stash-box is written
+- **Leave alone**: nothing from a stash-box is saved
 - **Fill in what is missing**: Fills blanks and adds to lists, and asks before changing your value
 - **Replace what is there**: the stash-box's value replaces yours
 - **Who sets it**: an admin, for everyone on this Sift
@@ -518,12 +518,12 @@ Choose what happens when a stash-box has this for a tag.
 
 ### Title
 
-Choose what happens when a stash-box has this for a file.
+Choose what happens when a stash-box has a value for this field of a file.
 
 - **Path**: [Settings > Stash-boxes > Title](/settings/stash-boxes#enrich.asset.title)
 - **Default**: Fill in what is missing
 - **Choices**: Leave alone, Fill in what is missing, Replace what is there
-- **Leave alone**: nothing from a stash-box is written
+- **Leave alone**: nothing from a stash-box is saved
 - **Fill in what is missing**: Fills blanks and adds to lists, and asks before changing your value
 - **Replace what is there**: the stash-box's value replaces yours
 - **Who sets it**: an admin, for everyone on this Sift
@@ -532,12 +532,12 @@ Choose what happens when a stash-box has this for a file.
 
 ### Released
 
-Choose what happens when a stash-box has this for a file.
+Choose what happens when a stash-box has a value for this field of a file.
 
 - **Path**: [Settings > Stash-boxes > Released](/settings/stash-boxes#enrich.asset.release_date)
 - **Default**: Fill in what is missing
 - **Choices**: Leave alone, Fill in what is missing, Replace what is there
-- **Leave alone**: nothing from a stash-box is written
+- **Leave alone**: nothing from a stash-box is saved
 - **Fill in what is missing**: Fills blanks and adds to lists, and asks before changing your value
 - **Replace what is there**: the stash-box's value replaces yours
 - **Who sets it**: an admin, for everyone on this Sift
@@ -546,12 +546,12 @@ Choose what happens when a stash-box has this for a file.
 
 ### Details
 
-Choose what happens when a stash-box has this for a file.
+Choose what happens when a stash-box has a value for this field of a file.
 
 - **Path**: [Settings > Stash-boxes > Details](/settings/stash-boxes#enrich.asset.details)
 - **Default**: Fill in what is missing
 - **Choices**: Leave alone, Fill in what is missing, Replace what is there
-- **Leave alone**: nothing from a stash-box is written
+- **Leave alone**: nothing from a stash-box is saved
 - **Fill in what is missing**: Fills blanks and adds to lists, and asks before changing your value
 - **Replace what is there**: the stash-box's value replaces yours
 - **Who sets it**: an admin, for everyone on this Sift
@@ -560,12 +560,12 @@ Choose what happens when a stash-box has this for a file.
 
 ### Links
 
-Choose what happens when a stash-box has this for a file.
+Choose what happens when a stash-box has a value for this field of a file.
 
 - **Path**: [Settings > Stash-boxes > Links](/settings/stash-boxes#enrich.asset.links)
 - **Default**: Fill in what is missing
 - **Choices**: Leave alone, Fill in what is missing, Replace what is there
-- **Leave alone**: nothing from a stash-box is written
+- **Leave alone**: nothing from a stash-box is saved
 - **Fill in what is missing**: Fills blanks and adds to lists, and asks before changing your value
 - **Replace what is there**: the stash-box's value replaces yours
 - **Who sets it**: an admin, for everyone on this Sift
@@ -574,12 +574,12 @@ Choose what happens when a stash-box has this for a file.
 
 ### Shot on
 
-Choose what happens when a stash-box has this for a file.
+Choose what happens when a stash-box has a value for this field of a file.
 
 - **Path**: [Settings > Stash-boxes > Shot on](/settings/stash-boxes#enrich.asset.production_date)
 - **Default**: Fill in what is missing
 - **Choices**: Leave alone, Fill in what is missing, Replace what is there
-- **Leave alone**: nothing from a stash-box is written
+- **Leave alone**: nothing from a stash-box is saved
 - **Fill in what is missing**: Fills blanks and adds to lists, and asks before changing your value
 - **Replace what is there**: the stash-box's value replaces yours
 - **Who sets it**: an admin, for everyone on this Sift
@@ -588,12 +588,12 @@ Choose what happens when a stash-box has this for a file.
 
 ### Site code
 
-Choose what happens when a stash-box has this for a file.
+Choose what happens when a stash-box has a value for this field of a file.
 
 - **Path**: [Settings > Stash-boxes > Site code](/settings/stash-boxes#enrich.asset.site_code)
 - **Default**: Fill in what is missing
 - **Choices**: Leave alone, Fill in what is missing, Replace what is there
-- **Leave alone**: nothing from a stash-box is written
+- **Leave alone**: nothing from a stash-box is saved
 - **Fill in what is missing**: Fills blanks and adds to lists, and asks before changing your value
 - **Replace what is there**: the stash-box's value replaces yours
 - **Who sets it**: an admin, for everyone on this Sift
@@ -602,26 +602,26 @@ Choose what happens when a stash-box has this for a file.
 
 ### Music
 
-Choose what happens when a stash-box has this for a file.
+Choose what happens when a stash-box has a value for this field of a file.
 
 - **Path**: [Settings > Stash-boxes > Music](/settings/stash-boxes#enrich.asset.music)
 - **Default**: Fill in what is missing
 - **Choices**: Leave alone, Fill in what is missing, Replace what is there
-- **Leave alone**: nothing from a stash-box is written
+- **Leave alone**: nothing from a stash-box is saved
 - **Fill in what is missing**: Fills blanks and adds to lists, and asks before changing your value
 - **Replace what is there**: the stash-box's value replaces yours
 - **Who sets it**: an admin, for everyone on this Sift
 
 <a id="enrich.asset.people"></a>
 
-### Who is in this
+### Who is in this file
 
-Choose what happens when a stash-box has this for a file.
+Choose what happens when a stash-box has a value for this field of a file.
 
-- **Path**: [Settings > Stash-boxes > Who is in this](/settings/stash-boxes#enrich.asset.people)
+- **Path**: [Settings > Stash-boxes > Who is in this file](/settings/stash-boxes#enrich.asset.people)
 - **Default**: Fill in what is missing
 - **Choices**: Leave alone, Fill in what is missing, Replace what is there
-- **Leave alone**: nothing from a stash-box is written
+- **Leave alone**: nothing from a stash-box is saved
 - **Fill in what is missing**: Fills blanks and adds to lists, and asks before changing your value
 - **Replace what is there**: the stash-box's value replaces yours
 - **Who sets it**: an admin, for everyone on this Sift
@@ -630,12 +630,12 @@ Choose what happens when a stash-box has this for a file.
 
 ### Tags
 
-Choose what happens when a stash-box has this for a file.
+Choose what happens when a stash-box has a value for this field of a file.
 
 - **Path**: [Settings > Stash-boxes > Tags](/settings/stash-boxes#enrich.asset.tags)
 - **Default**: Fill in what is missing
 - **Choices**: Leave alone, Fill in what is missing, Replace what is there
-- **Leave alone**: nothing from a stash-box is written
+- **Leave alone**: nothing from a stash-box is saved
 - **Fill in what is missing**: Fills blanks and adds to lists, and asks before changing your value
 - **Replace what is there**: the stash-box's value replaces yours
 - **Who sets it**: an admin, for everyone on this Sift
@@ -644,12 +644,12 @@ Choose what happens when a stash-box has this for a file.
 
 ### Site
 
-Choose what happens when a stash-box has this for a file.
+Choose what happens when a stash-box has a value for this field of a file.
 
 - **Path**: [Settings > Stash-boxes > Site](/settings/stash-boxes#enrich.asset.site)
 - **Default**: Fill in what is missing
 - **Choices**: Leave alone, Fill in what is missing, Replace what is there
-- **Leave alone**: nothing from a stash-box is written
+- **Leave alone**: nothing from a stash-box is saved
 - **Fill in what is missing**: Fills blanks and adds to lists, and asks before changing your value
 - **Replace what is there**: the stash-box's value replaces yours
 - **Who sets it**: an admin, for everyone on this Sift
@@ -658,12 +658,12 @@ Choose what happens when a stash-box has this for a file.
 
 ### Usernames
 
-Choose what happens when a stash-box has this for a file.
+Choose what happens when a stash-box has a value for this field of a file.
 
 - **Path**: [Settings > Stash-boxes > Usernames](/settings/stash-boxes#enrich.asset.accounts)
 - **Default**: Fill in what is missing
 - **Choices**: Leave alone, Fill in what is missing, Replace what is there
-- **Leave alone**: nothing from a stash-box is written
+- **Leave alone**: nothing from a stash-box is saved
 - **Fill in what is missing**: Fills blanks and adds to lists, and asks before changing your value
 - **Replace what is there**: the stash-box's value replaces yours
 - **Who sets it**: an admin, for everyone on this Sift
@@ -672,12 +672,12 @@ Choose what happens when a stash-box has this for a file.
 
 ### Who made it
 
-Choose what happens when a stash-box has this for a file.
+Choose what happens when a stash-box has a value for this field of a file.
 
 - **Path**: [Settings > Stash-boxes > Who made it](/settings/stash-boxes#enrich.asset.creator)
 - **Default**: Fill in what is missing
 - **Choices**: Leave alone, Fill in what is missing, Replace what is there
-- **Leave alone**: nothing from a stash-box is written
+- **Leave alone**: nothing from a stash-box is saved
 - **Fill in what is missing**: Fills blanks and adds to lists, and asks before changing your value
 - **Replace what is there**: the stash-box's value replaces yours
 - **Who sets it**: an admin, for everyone on this Sift

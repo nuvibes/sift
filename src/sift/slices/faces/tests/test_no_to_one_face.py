@@ -162,7 +162,7 @@ async def test_the_line_says_one_face(
     assert worded is not None
     assert " said 1 face is not " in worded.said
     assert worded.more == (
-        f"Sift won't offer it as {SOMEBODY} again. Taking this back lets Sift ask again. "
+        f"Sift won't offer it as {SOMEBODY} again. Undo lets Sift ask again. "
         "No file is touched and nothing is deleted.",
     )
 

@@ -86,12 +86,14 @@ it('says it in the singular for one, which is the ordinary case from a record pa
 it('repeats the refusal the server gave rather than a sentence nobody can act on', async () => {
 	// The one refusal that really happens: enriching is turned off under Stash-boxes.
 	mocks.post.mockRejectedValue(
-		refused('Enriching with stash-boxes is turned off. Turn it on under Stash-boxes.')
+		refused('Enriching with stash-boxes is turned off. Turn it on in Settings > Stash-boxes.')
 	);
 
 	await enrichMany('person', ['p-1']);
 
-	expect(said()[0]).toBe('Enriching with stash-boxes is turned off. Turn it on under Stash-boxes.');
+	expect(said()[0]).toBe(
+		'Enriching with stash-boxes is turned off. Turn it on in Settings > Stash-boxes.'
+	);
 	expect(said()[1]).toEqual({ tone: 'error' });
 });
 
@@ -136,24 +138,30 @@ it('asks about files by their fingerprints, and answers with nothing when it wor
 
 it('answers with the refusal as well as showing it, so a caller can put it somewhere better', async () => {
 	mocks.post.mockRejectedValue(
-		refused('Enriching with stash-boxes is turned off. Turn it on under Stash-boxes.')
+		refused('Enriching with stash-boxes is turned off. Turn it on in Settings > Stash-boxes.')
 	);
 
 	const problem = await enrichFiles(['a-1']);
 
-	expect(problem).toBe('Enriching with stash-boxes is turned off. Turn it on under Stash-boxes.');
-	expect(said()[0]).toBe('Enriching with stash-boxes is turned off. Turn it on under Stash-boxes.');
+	expect(problem).toBe(
+		'Enriching with stash-boxes is turned off. Turn it on in Settings > Stash-boxes.'
+	);
+	expect(said()[0]).toBe(
+		'Enriching with stash-boxes is turned off. Turn it on in Settings > Stash-boxes.'
+	);
 });
 
 it('stays quiet when asked to, and still answers with what went wrong', async () => {
 	// The sheet on one file has a whole panel to say this in.
 	mocks.post.mockRejectedValue(
-		refused('Enriching with stash-boxes is turned off. Turn it on under Stash-boxes.')
+		refused('Enriching with stash-boxes is turned off. Turn it on in Settings > Stash-boxes.')
 	);
 
 	const problem = await enrichFiles(['a-1'], { quiet: true });
 
-	expect(problem).toBe('Enriching with stash-boxes is turned off. Turn it on under Stash-boxes.');
+	expect(problem).toBe(
+		'Enriching with stash-boxes is turned off. Turn it on in Settings > Stash-boxes.'
+	);
 	expect(mocks.shown).not.toHaveBeenCalled();
 });
 

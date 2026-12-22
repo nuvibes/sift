@@ -1352,7 +1352,7 @@ async def test_a_link_asks_after_everybody_linked_and_skips_who_no_longer_wants_
     assert door.asked == ["linked-two"]
     assert service.recorded == [{"linked-two": []}]
     assert 0.5 in context.reported and context.reported[-1] == 1.0
-    assert context.note == "No stash-box picture passed the checks for a starter"
+    assert context.note == "No stash-box picture was good enough to use as a starter"
 
 
 async def test_a_download_with_nothing_left_to_fetch_releases_nothing(
@@ -1383,4 +1383,7 @@ def test_a_starter_run_says_how_many_pictures_it_added_and_for_how_many_people()
     assert face_jobs._started({"01P": ["a", "b"], "01Q": ["c"], "01R": []}) == (
         "Added 3 starter pictures for 2 people"
     )
-    assert face_jobs._started({"01P": []}) == "No stash-box picture passed the checks for a starter"
+    assert (
+        face_jobs._started({"01P": []})
+        == "No stash-box picture was good enough to use as a starter"
+    )

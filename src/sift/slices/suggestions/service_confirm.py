@@ -52,19 +52,21 @@ log = get_logger(__name__)
 def _confirmation_receipt(applied: Applied) -> tuple[str, str, str]:
     """A confirmation as `(title, detail, payload)` for the record."""
     files = plural(applied.files, "file", "files")
-    title = f"{applied.proposed} \u2014 {files}"
-    parts = [f"{files} filed under {applied.proposed}"]
+    title = f"{applied.proposed}: {files}"
+    parts = [f"{files} added to {applied.proposed}"]
     if applied.faces:
         parts.append(plural(applied.faces, "face", "faces") + " named")
     if applied.created:
         parts.append("a new person added")
     if applied.alias:
-        parts.append("the spelling remembered")
+        parts.append("the folder's spelling saved as an alias")
     if applied.username_linked:
         parts.append("the username linked")
     if applied.written.namesakes:
         more = len(applied.written.namesakes)
-        parts.append(plural(more, "other folder", "other folders") + " with that name answered")
+        parts.append(
+            plural(more, "other folder", "other folders") + " with the same name answered too"
+        )
     payload = {
         "kind": "confirmed",
         "claim_id": applied.claim_id,
@@ -81,8 +83,8 @@ def _ignore_receipt(ignored: Ignored) -> tuple[str, str, str]:
         "name_key": ignored.name_key,
     }
     return (
-        f"{ignored.proposed} \u2014 set aside",
-        f"No folder called {ignored.proposed} will be offered again.",
+        f"{ignored.proposed} discarded",
+        f"Sift won't suggest a folder called {ignored.proposed} again.",
         json.dumps(payload),
     )
 
@@ -101,11 +103,11 @@ class ConfirmMixin(FolderRuleMixin):
         """
         folder = await self._access.get_folder(viewer, folder_id)
         if folder is None:
-            raise NotFound("no such folder")
+            raise NotFound("Sift can't find that folder.")
         proposed = clean_stored_text(name).strip()
         key = fold(proposed)
         if not key:
-            raise NotFound("that isn't a name")
+            raise NotFound("Enter a name.")
         # A SITE is a different answer, not a variation on a person, and the difference is the
         # whole reason this branch exists: a folder of one site's downloads holds many people, one
         # per file, so treating the site's name as a person's would make a person called "RedGIFs"
@@ -150,7 +152,7 @@ class ConfirmMixin(FolderRuleMixin):
                 None,
             )
             if existing is None:  # pragma: no cover (add_claim only refuses an existing row)
-                raise NotFound("that folder couldn't be named")
+                raise NotFound("That folder couldn't be named.")
             async with self._store.write() as connection:
                 await self._store.forget_rejection_on(connection, key)
                 await self._store.reopen_on(connection, existing.id)
@@ -161,7 +163,7 @@ class ConfirmMixin(FolderRuleMixin):
             (one for one in await self._store.claims_for(folder_id) if one.name_key == key), None
         )
         if fresh is None:  # pragma: no cover (it was just written)
-            raise NotFound("that folder couldn't be named")
+            raise NotFound("That folder couldn't be named.")
         return await self.confirm(viewer, fresh.id)
 
     async def confirm(self, viewer: Viewer, claim_id: str, *, skip: Sequence[str] = ()) -> Applied:
@@ -171,9 +173,9 @@ class ConfirmMixin(FolderRuleMixin):
         """
         claim = await self._store.claim(claim_id)
         if claim is None or claim.state != "pending":
-            raise NotFound("that suggestion isn't waiting for an answer")
+            raise NotFound("That suggestion has already been answered.")
         if await self._access.get_folder(viewer, claim.folder_id) is None:
-            raise NotFound("that suggestion isn't waiting for an answer")
+            raise NotFound("That suggestion has already been answered.")
 
         # A Site folder is a different answer, not a variation on this one. It proposes a
         # SITE, and its people come one per file out of the filenames, so confirming it must
@@ -476,10 +478,12 @@ class ConfirmMixin(FolderRuleMixin):
             if len(found) == 1:
                 return found[0], False
             if len(found) > 1:
-                raise SuggestionError("more than one person answers to that name \u2014 say which")
+                raise SuggestionError("More than one person has that name. Choose which one.")
             person_id = await create_person_on(connection, claim.proposed, made=by_sift(VIA_FOLDER))
             if person_id is None:  # pragma: no cover (a claim is never filed under an empty name)
-                raise SuggestionError("that name is empty once it's cleaned up")
+                raise SuggestionError(
+                    "That name has no letters or numbers in it. Enter another name."
+                )
             # A new person is on People on every admin's other tabs.
             announce(EVERY_ADMIN, About.LIBRARY)
             return person_id, True
@@ -502,9 +506,9 @@ class ConfirmMixin(FolderRuleMixin):
         """Not a person. Remembered permanently and by name, so it never comes back."""
         claim = await self._store.claim(claim_id)
         if claim is None or claim.state != "pending":
-            raise NotFound("that suggestion isn't waiting for an answer")
+            raise NotFound("That suggestion has already been answered.")
         if await self._access.get_folder(viewer, claim.folder_id) is None:
-            raise NotFound("that suggestion isn't waiting for an answer")
+            raise NotFound("That suggestion has already been answered.")
         async with self._store.write() as connection:
             await self._store.reject_name_on(connection, claim.name_key)
             settled = await self._store.settle_on(connection, claim.id, "rejected")

@@ -270,7 +270,7 @@ describe('the menu on one face', () => {
 		await open();
 
 		await inMenuOf('t2', 'Discard');
-		expect(dialogTitle()).toBe('Discard these?');
+		expect(dialogTitle()).toBe('Discard these faces?');
 		dialogButton('Discard').click();
 		await settle();
 
@@ -294,17 +294,17 @@ describe('the menu on one face', () => {
 	it('moves the face aimed at into a group of its own', async () => {
 		await open();
 
-		await inMenuOf('t1', 'Move them');
+		await inMenuOf('t1', 'Move to another group');
 		expect(dialogTitle()).toBe('Where should 1 face go?');
-		dialogButton('A group of their own').click();
+		dialogButton('A new group').click();
 		await settle();
-		dialogButton('Move them').click();
+		dialogButton('Move 1 face').click();
 		await settle();
 
 		expect(server.posted).toEqual([
 			{ path: '/faces/move', body: expect.objectContaining({ track_ids: ['t1'] }) }
 		]);
-		expect(said).toContain('That face is a group of their own now');
+		expect(said).toContain('That face is in a new group now');
 	});
 
 	it('says so when the face could not be moved', async () => {
@@ -313,10 +313,10 @@ describe('the menu on one face', () => {
 		};
 		await open();
 
-		await inMenuOf('t1', 'Move them');
-		dialogButton('A group of their own').click();
+		await inMenuOf('t1', 'Move to another group');
+		dialogButton('A new group').click();
 		await settle();
-		dialogButton('Move them').click();
+		dialogButton('Move 1 face').click();
 		await settle();
 
 		expect(said).toContain("Those faces couldn't be moved");
@@ -333,7 +333,7 @@ describe('a discarded group', () => {
 		await settle();
 
 		expect(paths()).toEqual(['/faces/groups/pile-1/restore']);
-		expect(said).toContain('That group is back');
+		expect(said).toContain('That group is restored');
 		expect(left).toEqual(['/organize/faces-to-name']);
 	});
 
@@ -377,7 +377,7 @@ describe('a group that looks like somebody in a facial fingerprints file', () =>
 		const link = [...document.querySelectorAll('a')].find(
 			(one) => one.textContent === 'Fenn Marchetti'
 		);
-		expect(link?.closest('p')?.textContent).toContain('is a person now');
+		expect(link?.closest('p')?.textContent).toContain('is now in People');
 		expect(buttons().some((one) => words(one) === 'Create a person')).toBe(false);
 	});
 
@@ -391,7 +391,7 @@ describe('a group that looks like somebody in a facial fingerprints file', () =>
 		button('Create a person').click();
 		await settle();
 
-		expect(said).toContain("That person couldn't be made");
+		expect(said).toContain("That person couldn't be created");
 		expect(buttons().some((one) => words(one) === 'Create a person')).toBe(true);
 	});
 });
@@ -403,7 +403,9 @@ describe('when the group cannot be shown', () => {
 		};
 		await open();
 
-		expect(document.body.textContent).toContain("That group isn't there any more.");
+		expect(document.body.textContent).toContain(
+			'This group has been named, discarded or regrouped since this page was opened.'
+		);
 	});
 
 	it('says it could not be loaded on any other failure', async () => {
@@ -412,6 +414,6 @@ describe('when the group cannot be shown', () => {
 		};
 		await open();
 
-		expect(document.body.textContent).toContain("That group couldn't be loaded.");
+		expect(document.body.textContent).toContain("Sift couldn't load this group.");
 	});
 });

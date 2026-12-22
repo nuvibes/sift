@@ -64,12 +64,12 @@ describe('the declared face verbs', () => {
 	it('says what a face verb is called, so two surfaces cannot word it differently', () => {
 		const labels = new Map(faceVerbs(EVERYTHING).map((verb) => [verb.id, verb.label]));
 		expect(labels.get('agree')).toBe('Confirm name');
-		expect(labels.get('undo')).toBe('Remove the name from this');
+		expect(labels.get('undo')).toBe('Clear the name');
 		expect(
 			new Map(
 				faceVerbs({ ...EVERYTHING, who: 'Cassia Lynn' }).map((verb) => [verb.id, verb.label])
 			).get('undo')
-		).toBe('Remove Cassia Lynn from this');
+		).toBe('Clear the name Cassia Lynn');
 		// The id stays `show-group`: code addresses the row by it.
 		expect(labels.get('show-group')).toBe('Show the face group');
 		// A face deleted ceases to exist; the id stays `remove`.

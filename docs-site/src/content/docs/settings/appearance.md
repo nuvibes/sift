@@ -241,7 +241,7 @@ There are no half stars. Sift stores every rating out of 10, so switching loses 
 
 Show the extra fields only a stash-box fills in, like eye color and height.
 
-When off, a record shows only its main fields. Nothing is saved or deleted either way.
+When off, a record shows only its main fields. Nothing is saved or deleted.
 
 - **Path**: [Settings > Appearance > Show every field on a record](/settings/appearance#records.show_every_field)
 - **Default**: On

@@ -163,7 +163,7 @@ def test_an_error_no_kind_knows_says_the_tool_failed_and_where_its_words_are() -
     "sentence",
     [
         "The connection to them was lost.",
-        "That folder isn't inside one Sift has been given.",
+        "That folder isn't inside one you gave Sift.",
         "  The Stash copy has gone. Read the database again.\n",
     ],
 )
@@ -239,7 +239,7 @@ def test_a_left_out_file_is_said_by_its_code_and_never_by_the_tools_text() -> No
     stored = (
         "this file could not be decoded (ffmpeg.exe failed: [h264 @ 01ab] Invalid NAL unit size)"
     )
-    assert why_left_out("not_decodable", stored) == "It wouldn't open."
+    assert why_left_out("not_decodable", stored) == "The file wouldn't open."
     # A code nobody has worded yet is said by the stored reason's kind, never by the reason.
     assert why_left_out("a_new_code", stored) == in_plain_words(stored)
     assert "ffmpeg" not in why_left_out("a_new_code", stored)

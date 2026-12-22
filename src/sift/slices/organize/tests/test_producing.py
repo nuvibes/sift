@@ -291,7 +291,7 @@ async def test_producing_beside_an_unstorable_path_is_refused(
         ("../escape.mp4", added.location.id),
     )
 
-    with pytest.raises(OrganizeRefused, match="isn't a name Sift can store"):
+    with pytest.raises(OrganizeRefused, match="can't use that name for a file"):
         await organizer.stage_beside(added.asset.id, filename="escape-10MB.mp4", actor=admin)
 
     assert not (managed.path.parent / "escape-10MB.mp4").exists()

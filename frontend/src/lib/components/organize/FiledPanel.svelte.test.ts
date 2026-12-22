@@ -105,6 +105,15 @@ it('sums the folders and the files a person was filed for', async () => {
 	expect(host.querySelector('.tally')?.textContent?.replace(/\s+/g, ' ')).toContain('18 files');
 });
 
+it('counts no folder where there is one, since the row under it names it', async () => {
+	mocks.filed.mockResolvedValue([folder(1, { files: 3 })]);
+	await draw();
+
+	const tally = host.querySelector('.tally')?.textContent?.replace(/\s+/g, ' ');
+	expect(tally).toContain('3 files');
+	expect(tally).not.toContain('folder');
+});
+
 /*
  * The count on each row opens those files: the person's own page, filtered by two ordinary query
  * fields its Files grid reads out of the address, the folder and what a folder-name reading wrote.

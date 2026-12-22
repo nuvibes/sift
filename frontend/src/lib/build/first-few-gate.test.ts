@@ -40,7 +40,7 @@ describe('the first-few gate', () => {
 		for (const [where, why] of Object.entries(SHOW_ALL_NAMED)) {
 			expect(why.length).toBeGreaterThan(10);
 			expect(
-				faults("{needsYou ? 'Show all groups' : 'Show the ones that need you'}", where)
+				faults("{needsYou ? 'Show all groups' : 'Show groups that need your input'}", where)
 			).toEqual([]);
 		}
 	});

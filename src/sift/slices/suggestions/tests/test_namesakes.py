@@ -111,7 +111,7 @@ async def test_the_undo_of_a_yes_takes_back_every_folder_that_yes_filed(
     assert applied.files == len(files)
     found, total = await decisions.recent(limit=10, offset=0)
     assert total == 1
-    assert "2 other folders with that name answered" in found[0].detail
+    assert "2 other folders with the same name answered too" in found[0].detail
 
     assert (await undoing.undo(admin, found[0].id)).put_back == 1
 
@@ -155,7 +155,7 @@ async def test_a_yes_reads_on_history_as_a_sentence_with_the_person_and_the_fold
         ("person", applied.person_id),
         ("folder", asked[0].folder_id),
     ]
-    assert line.more.endswith(", 1 other folder with that name answered.")
+    assert line.more.endswith(", 1 other folder with the same name answered too.")
     # The person's own History says the same line, and what else the Yes wrote under it.
     thread = await history_of_person(decisions.database, admin, applied.person_id, bench=workbench)
     (said,) = [one for one in thread if one.what.startswith("You filed")]

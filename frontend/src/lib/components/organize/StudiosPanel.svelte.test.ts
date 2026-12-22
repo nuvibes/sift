@@ -70,8 +70,8 @@ it('asks about each studio with the numbers behind the question and where Yes pu
 	expect(mocks.get).toHaveBeenCalledWith('/stash-boxes/creator-sites');
 	const said = words(host);
 	expect(said).toContain('Is Esme Wrenfield a username on ManyVids rather than a Site?');
-	expect(said).toContain('4 files. Esme Wrenfield is named on 2 of 4.');
-	expect(said).toContain('Its store page is Esme-Wrenfield on ManyVids.');
+	expect(said).toContain('4 files. Esme Wrenfield is named as a person in 2 of 4 files.');
+	expect(said).toContain("This Site's store page is Esme-Wrenfield on ManyVids.");
 	expect(said).toContain('1 Site to check');
 });
 

@@ -167,8 +167,8 @@
 			{#if aside}
 				A group you discard stays listed here, and you can restore it.
 			{:else if small}
-				A group of fewer than five faces is kept here, so the list of unnamed groups stays the
-				questions worth answering.
+				Groups of fewer than five faces are kept here, so the main list shows the people who appear
+				most.
 			{:else if scanning > 0}
 				{scanLine} Groups appear here as the scan goes on.
 			{:else}

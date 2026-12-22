@@ -412,7 +412,7 @@ async def remove_rule(
 ) -> None:
     """Take a folder's rule away; files already moved stay where they are."""
     if not await mover.rules.remove(rule_id):
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "There's no such rule.")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "That rule no longer exists.")
     log.info("organize.rule_removed", rule_id=rule_id, by=viewer.id)
 
 
@@ -425,7 +425,7 @@ async def move_now(
     """Move finished files now: one rule's, or every rule's without `rule_id`."""
     queued = await mover.press(rule_id, by=viewer.id)
     if rule_id is not None and not queued:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "There's no such rule.")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "That rule no longer exists.")
     return MoveNowDone(queued=len(queued))
 
 
@@ -439,7 +439,7 @@ async def change_folder_location(
     """Make a folder inside a library folder a library folder of its own at another place, its
     files moved there by a task; refused in one sentence where it can't go."""
     if mover.changer is None:  # pragma: no cover - built with the mover at boot
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "There's no such folder.")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Sift can't find that folder.")
     try:
         job_id = await mover.changer.start(folder_id, body.target, by=viewer.id)
     except OrganizeRefused as refused:

@@ -110,8 +110,8 @@ export function summary(preview: RenamePreview, onClash: OnClash): string {
 	if (preview.numbered > 0)
 		said.push(
 			preview.numbered === 1
-				? 'One name was taken, so it gets the next number.'
-				: `${counted(preview.numbered)} names were taken, so they get the next number.`
+				? 'One name was taken, so that file gets the next number added.'
+				: `${counted(preview.numbered)} names were taken, so those files get the next number added.`
 		);
 	const leftAlone = preview.clashes - preview.numbered;
 	if (onClash === 'skip' && leftAlone > 0)
@@ -137,7 +137,7 @@ export function rowNote(row: RenameRow): string | null {
 		case 'taken':
 			return 'Name taken';
 		case 'twice':
-			return 'Another file takes it';
+			return 'Another file takes this name';
 		case 'same':
 			return 'Keeps its name';
 		case 'refused':

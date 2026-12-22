@@ -121,7 +121,7 @@ def test_the_report_says_the_folders_passed_over() -> None:
 
     assert tally.people == 0
     assert tally.to_check == []
-    assert "2 folders imported before, not read again." in tally.said()
+    assert "2 folders skipped, already imported before." in tally.said()
 
 
 async def test_a_library_before_43_gains_the_read_pictures_and_twice_is_once(

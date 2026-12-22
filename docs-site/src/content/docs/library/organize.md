@@ -15,7 +15,7 @@ Every answer you give here is a line in your history, with its Undo. Click **Dec
 
 ## Folders
 
-Folders holds the folders whose names look like a person, a Site or a username. Each question gives its reason, such as **The same face runs through this folder**.
+Folders holds the folders whose names look like a person, a Site or a username. Each question gives its reason, such as **The same face appears throughout this folder**.
 
 - **Yes, a person** adds every file in the folder to that person, creating them if they're new.
 - **Yes, a Site** makes the word a Site and adds the folder to it. Each file's person comes from the file's own name.
@@ -47,9 +47,9 @@ A group can look like someone from a facial fingerprints file you added in [Sett
 
 **Near duplicates** shows groups of files that look alike, with the copy Sift would keep marked. Three choices at the top decide the groups. **Which copy to keep** is the rule for the copy. **How similar duplicates must be** is how alike two files must look, and a looser setting shows more pairs immediately, without comparing again. **Largest difference in length** is how far apart two videos' lengths may be.
 
-Click **Keep this instead** to keep a file in place of Sift's choice, or **Keep all** to keep every file in a group. **Confirm this page** answers every group on the page, and **Show the ones that need you** shows only the groups no rule could decide. **Copy details** gives each duplicate the details of its identical copy and deletes nothing.
+Click **Keep this one instead** to keep a file in place of Sift's choice, or **Keep all** to keep every file in a group. **Delete other copies on this page** answers every group on the page. **Show groups that need your input** shows only the groups no rule could decide. **Copy details** gives each duplicate the details of its identical copy and deletes nothing.
 
-**Exact duplicates** shows the same file, byte for byte, in more than one place. Choose the copy to keep with **Keep this instead**, then **Delete this copy**, or **Delete the extra copies on this page**. Deleting frees the disk space permanently, and the copy you keep keeps everything recorded about it.
+**Exact duplicates** shows the same file, byte for byte, in more than one place. Choose the copy to keep with **Keep this one instead**, then **Delete this copy**, or **Delete the extra copies on this page**. Deleting frees the disk space permanently, and the copy you keep keeps everything recorded about it.
 
 The same three choices are in [Settings > Maintenance > Which copy to keep](/settings/maintenance#dedup.keep), [Settings > Maintenance > How similar duplicates must be](/settings/maintenance#dedup.level) and [Settings > Maintenance > Largest difference in length](/settings/maintenance#dedup.max_duration_gap_seconds).
 
@@ -65,7 +65,7 @@ The Music card counts the files whose music Sift hasn't fingerprinted yet. Its *
 
 This card appears after you set up a stash-box in [Settings > Stash-boxes](/settings/stash-boxes).
 
-**Matches to review** holds what a stash-box found for each file where the match wasn't certain. Each match shows how sure it is, such as **Exact fingerprint** or **Looks the same, length agrees**, with the stash-box's details beside yours. For each field, choose **Keep** for yours or **Use** for the stash-box's. **Apply to** saves the chosen matches, and **Discard** sets them aside. Nothing is saved until you confirm, and Auto-enrich adds exact matches without asking.
+**Matches to review** holds what a stash-box found for each file where the match wasn't certain. Each match shows how sure it is, such as **Exact fingerprint** or **Looks the same and is about as long**. The stash-box's details are beside yours. For each field, choose **Keep** for yours or **Use** for the stash-box's. **Apply to** saves the chosen matches, and **Discard** sets them aside. Nothing is saved until you confirm, and Auto-enrich adds exact matches without asking.
 
 **Enriched by a stash-box** lists every person, Site and tag linked to a stash-box, with **See them in Browse** for the files. To remove a link, open the record.
 
@@ -73,7 +73,7 @@ This card appears after you set up a stash-box in [Settings > Stash-boxes](/sett
 
 ## Enriched from filenames
 
-Enriched from filenames lists the files Sift added to a username because their names hold a Site's username, post or ID, grouped by username. A username shows where a file came from, not who is in it, so no person is named. Click **Open these files** to check a group, and choose **No, take these files back** from the arrow to undo one.
+Enriched from filenames lists the files Sift added to a username because their names hold a Site's username, post or ID, grouped by username. A username shows where a file came from, not who is in it, so no person is named. Click **Open these files** to check a group, and choose **No, remove from this username** from the arrow to undo one.
 
 ## Quarantined and skipped files
 

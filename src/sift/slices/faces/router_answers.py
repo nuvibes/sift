@@ -108,17 +108,17 @@ async def name_faces(
         raise _off()
     if (body.person_id is None) == (body.name is None):
         raise HTTPException(
-            status.HTTP_400_BAD_REQUEST, "name faces as a person who exists, or under a new name"
+            status.HTTP_400_BAD_REQUEST, "Choose a person, or enter a new name for these faces."
         )
     if not body.track_ids:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "no faces were named")
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Select at least one face first.")
     actionable = await service.touchable_faces(viewer, body.track_ids)
 
     person_id = body.person_id
     if person_id is None:
         person_id = await service.find_or_create_person(str(body.name), by=viewer.id)
         if person_id is None:
-            raise HTTPException(status.HTTP_400_BAD_REQUEST, "a new person needs a name")
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "Enter a name for the new person.")
     elif not await service.may_see_person(viewer, person_id):
         raise _missing()
 
@@ -160,7 +160,7 @@ async def accept_faces(
     if not await service.enabled():
         raise _off()
     if not body.track_ids:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "no faces were agreed to")
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Select at least one face to confirm.")
     actionable = await service.touchable_faces(viewer, body.track_ids)
 
     changed = (
@@ -250,7 +250,7 @@ async def confirm_groups(
     if not await service.enabled():
         raise _off()
     if not body.track_ids:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "a yes names the faces it was shown")
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Select at least one face to confirm.")
     done = await service.confirm_groups(viewer, person_id, body.pile_ids, body.track_ids)
     if done.changed:
         await ask_for_rematching(queue)
@@ -367,7 +367,7 @@ async def set_aside_faces(
     if not await service.enabled():
         raise _off()
     if not body.track_ids:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "no faces were named")
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Select at least one face first.")
     actionable = await service.touchable_faces(viewer, body.track_ids)
     if not actionable.allowed:
         # Nothing to do is not an error: a selection wholly inside a locked vault keeps the
@@ -394,7 +394,7 @@ async def move_faces(
     if not await service.enabled():
         raise _off()
     if not body.track_ids:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "no faces were named")
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Select at least one face first.")
     actionable = await service.touchable_faces(viewer, body.track_ids)
     if not actionable.allowed:
         # Answered rather than refused, as `set_aside` above; `pile_id` stays empty.
@@ -428,7 +428,7 @@ async def remove_faces(
     if not await service.enabled():
         raise _off()
     if not body.track_ids:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "no faces were named")
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Select at least one face first.")
     actionable = await service.touchable_faces(viewer, body.track_ids)
     if not actionable.allowed:
         return FacesDecided(**BulkWriteDone.after(actionable, 0).model_dump())

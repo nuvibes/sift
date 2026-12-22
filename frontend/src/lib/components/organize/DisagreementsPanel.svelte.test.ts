@@ -178,7 +178,7 @@ it('shows the person the address names, and a press on another row moves the add
 it("answers one face by its own file, and says what moved with the receipt's Undo", async () => {
 	await render();
 
-	press('No, take Wren Halloway off this file');
+	press("No, this face isn't Wren Halloway");
 	await settle();
 
 	expect(mocks.answer).toHaveBeenCalledWith('p1', false, 'picked', ['p1-a0']);
@@ -261,7 +261,7 @@ it('names the box where the server says which, in her row and under her heading'
 	const rows = [...host.querySelectorAll('.people li')].map((row) => row.textContent ?? '');
 	expect(rows[2]).toContain('Added by Northlight');
 	expect(host.querySelector('.detail')?.textContent).toContain(
-		'1 file \u00b7 Added by Northlight. Sift recognized someone else in these.'
+		'1 file: Added by Northlight. Sift recognized someone else in these files.'
 	);
 });
 
@@ -269,6 +269,6 @@ it('says nothing disagrees when nobody is on the list', async () => {
 	mocks.people.mockResolvedValue({ people: [], total: 0 });
 	await render();
 
-	expect(host.textContent).toContain('Nothing disagrees');
+	expect(host.textContent).toContain('No disagreements');
 	expect(mocks.of).not.toHaveBeenCalled();
 });

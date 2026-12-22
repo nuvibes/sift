@@ -257,7 +257,7 @@ describe('a read after the file landed that its tunnel refused', () => {
 
 describe('a download held for room on a full disk', () => {
 	const said =
-		'The disk is nearly full, so Sift is moving finished files off it. This carries on after.';
+		'The disk is nearly full, so Sift is moving finished files to another folder. This download continues after that.';
 
 	it('says why in one quiet line under a row still to run', () => {
 		render(item('queued', { waiting: said }));

@@ -283,8 +283,8 @@ it('names the locked key first, because a key that will not open is not a box sw
 
 	await draw();
 
-	expect(said()).toContain("a key that's locked because Sift restarted");
-	expect(said()).toContain('Nothing was lost');
+	expect(said()).toContain('a key that locked when Sift restarted');
+	expect(said()).toContain('Enter your password in Settings > Stash-boxes');
 });
 
 it('counts the locked boxes rather than saying "the one" when there are several', async () => {
@@ -348,7 +348,7 @@ it('counts the fields it would write and leaves the disagreements out of that nu
 	await draw();
 
 	expect(said()).toContain('1');
-	expect(said()).toContain('field would be written');
+	expect(said()).toContain('field would be saved');
 });
 
 it('counts a field that names only new rows once one of them is ticked', async () => {
@@ -376,12 +376,12 @@ it('counts a field that names only new rows once one of them is ticked', async (
 	});
 	await draw();
 
-	expect(said()).toContain('1 field would be written');
+	expect(said()).toContain('1 field would be saved');
 
 	named('Create Beach').click();
 	flushSync();
 
-	expect(said()).toContain('2 fields would be written');
+	expect(said()).toContain('2 fields would be saved');
 });
 
 it('takes a row out of the press without reading the server again', async () => {
@@ -509,7 +509,7 @@ it('tells the screen behind it that something was written', async () => {
 	await tick();
 
 	expect(applied).toBe(1);
-	expect(mocks.shown).toHaveBeenCalledWith('One field written', { tone: 'success' });
+	expect(mocks.shown).toHaveBeenCalledWith('One field saved to the file', { tone: 'success' });
 });
 
 it('says what went wrong on the sheet when the write is refused', async () => {
@@ -522,7 +522,7 @@ it('says what went wrong on the sheet when the write is refused', async () => {
 	await tick();
 	await tick();
 
-	expect(said()).toContain("That couldn't be applied.");
+	expect(said()).toContain("Those details couldn't be applied. Try again.");
 });
 
 it('refuses every row it was shown, not only the ones still ticked', async () => {
@@ -556,7 +556,7 @@ it('says what went wrong on the sheet when the refusal is refused', async () => 
 	await tick();
 	await tick();
 
-	expect(said()).toContain("That couldn't be discarded.");
+	expect(said()).toContain("That match couldn't be discarded.");
 });
 
 it('offers no answers at all while there is nothing to answer about', async () => {
@@ -588,7 +588,7 @@ it('says what a box already matched and applied, never that nothing recognized t
 	expect(mocks.enrichFiles).toHaveBeenCalledWith(['a-1'], { quiet: true, again: true });
 	// Nothing new waiting afterwards: said, rather than the same sheet drawn again as if nothing
 	// had been pressed.
-	expect(said()).toContain('Asked again. Nothing new came back, so this answer still stands.');
+	expect(said()).toContain('Sift asked again and found nothing new, so this answer stands.');
 });
 
 it("discards an answer already applied with the waiting answer's own press, and offers its Undo", async () => {
@@ -609,7 +609,7 @@ it("discards an answer already applied with the waiting answer's own press, and 
 		string,
 		{ action?: { run: () => void } }
 	];
-	expect(message).toBe('Discarded. Sift took off what FansDB said about this file.');
+	expect(message).toBe('Discarded. Sift removed the details FansDB gave this file.');
 	options.action?.run();
 	await vi.advanceTimersByTimeAsync(0);
 	expect(mocks.undoDecision).toHaveBeenCalledWith('d-2');

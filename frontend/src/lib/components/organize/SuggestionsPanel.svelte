@@ -134,7 +134,7 @@
 	function surest(person: ToCheckItem): string | null {
 		return person.best === null || person.best === undefined
 			? null
-			: `Surest at ${Math.round(person.best * 100)}%`;
+			: `Up to ${Math.round(person.best * 100)}% sure`;
 	}
 
 	/** Where one person's proposals are looked at; `from` names this tab for the way back. */
@@ -151,8 +151,8 @@
 			/* Through `decided`, so the toast offers Undo on the receipt. */
 			decided(
 				answer.changed === 1
-					? "That face won't be suggested for them again"
-					: `${counted(answer.changed)} faces won't be suggested for them again`,
+					? "That face won't be suggested for this person again"
+					: `${counted(answer.changed)} faces won't be suggested for this person again`,
 				answer.decision_id ?? null
 			);
 		} catch {
@@ -183,7 +183,7 @@
 			const answer = await confirmGroups(card.id, pileIds, trackIds);
 			decided(namedFaces(answer, card), answer.decision_id ?? null);
 		} catch {
-			toasts.show("Those couldn't be confirmed", { tone: 'error' });
+			toasts.show("Those faces couldn't be confirmed", { tone: 'error' });
 		} finally {
 			busy = null;
 		}
@@ -197,8 +197,8 @@
 			const answer = await rejectGroups(card.id, pileIds);
 			decided(
 				answer.changed === 1
-					? "That face won't be suggested for them again"
-					: `${counted(answer.changed)} faces won't be suggested for them again`,
+					? "That face won't be suggested for this person again"
+					: `${counted(answer.changed)} faces won't be suggested for this person again`,
 				answer.decision_id ?? null
 			);
 		} catch {
@@ -215,7 +215,7 @@
 			const answer = await confirmLookAlikes(person.id);
 			decided(namedFaces(answer, person), answer.decision_id ?? null);
 		} catch {
-			toasts.show("Those couldn't be confirmed", { tone: 'error' });
+			toasts.show("Those faces couldn't be confirmed", { tone: 'error' });
 		} finally {
 			busy = null;
 		}
@@ -271,7 +271,7 @@
 							<!-- How close the best came, on the line a group card ticks on. -->
 							<p class="facts">{surest(person) ?? ''}</p>
 							{#snippet question()}{asked(person)}{/snippet}
-							{#snippet detail()}Compared with the faces already named.{/snippet}
+							{#snippet detail()}Sift compared these faces with ones already named.{/snippet}
 							<!--
 							Yes leads; the whole refusal and a door to look first sit behind the
 							chevron.
@@ -287,7 +287,7 @@
 											run: () => void goto(reviewHref(person))
 										},
 										{
-											label: 'Show me',
+											label: 'Show these faces',
 											icon: 'arrow_forward',
 											run: () => void goto(reviewHref(person))
 										}

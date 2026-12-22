@@ -82,9 +82,9 @@ describe('what Sift knows of one person', () => {
 
 		const said = [...host.querySelectorAll('.number')].map((one) => one.textContent?.trim());
 		expect(said).toEqual([
-			'You confirmed 12 as them',
-			'Sift recognized 300 as them',
-			'2,400 awaiting your input'
+			'You confirmed 12 faces as them',
+			'Sift recognized 300 faces as them',
+			'2,400 faces awaiting your input'
 		]);
 	});
 
@@ -96,9 +96,9 @@ describe('what Sift knows of one person', () => {
 		await draw();
 
 		const line = [...host.querySelectorAll<HTMLAnchorElement>('a.number')].find((one) =>
-			one.textContent?.includes('unnamed')
+			one.textContent?.includes('no name yet')
 		);
-		expect(line?.textContent?.trim()).toBe('800 files from the folder with a face still unnamed');
+		expect(line?.textContent?.trim()).toBe('800 files from a folder have a face with no name yet');
 		expect(line?.getAttribute('href')).toBe('/browse?unnamed_face=p1');
 	});
 
@@ -110,7 +110,7 @@ describe('what Sift knows of one person', () => {
 		await draw();
 
 		const said = [...host.querySelectorAll('.number')].map((one) => one.textContent?.trim());
-		expect(said).toEqual(['1 awaiting your input']);
+		expect(said).toEqual(['1 face awaiting your input']);
 	});
 
 	it('keeps the sentence that says what each number is, one hover away', async () => {
@@ -136,8 +136,8 @@ describe('what Sift knows of one person', () => {
 		}
 
 		expect(said).toEqual([
-			'Faces you confirmed to be them. These teach Sift what they look like.',
-			'Faces Sift named without asking. Agree to each one from its card.',
+			'Faces you confirmed. They teach Sift what this person looks like.',
+			'Faces Sift named without asking you. Open them to confirm the right ones.',
 			'Faces Sift thinks may be them, awaiting your input.'
 		]);
 	});
@@ -237,7 +237,7 @@ describe('what Sift knows of one person', () => {
 		});
 
 		expect(host.querySelector('.asks .row .number')?.textContent?.trim()).toBe(
-			'9 awaiting your input'
+			'9 faces awaiting your input'
 		);
 		expect(host.querySelector('.asks .help')?.textContent).toBe(
 			'Found with the starter pictures from StashDB.'
@@ -279,7 +279,7 @@ describe('what Sift knows of one person', () => {
 
 		await draw();
 
-		expect(host.textContent).toContain('You confirmed 12 as them');
+		expect(host.textContent).toContain('You confirmed 12 faces as them');
 		expect(host.textContent).not.toContain('Sift recognized');
 		expect(host.textContent).not.toContain('your input');
 		expect(host.querySelectorAll('a').length).toBe(0);

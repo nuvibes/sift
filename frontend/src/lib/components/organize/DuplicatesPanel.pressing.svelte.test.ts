@@ -130,7 +130,7 @@ describe('confirming the page', () => {
 	it('sends every group with the file marked in it, the override included', async () => {
 		await draw();
 		await press('Keep a-copy.mp4 instead');
-		await press('Confirm this page');
+		await press('Delete other copies on this page');
 		await press('Delete other copies', dialog());
 		expect(sent()).toEqual([
 			[
@@ -151,7 +151,7 @@ describe('confirming the page', () => {
 	it('says which files the disk kept and which groups had moved', async () => {
 		answer = { settled: 1, removed: 0, refused: 2, unknown: 1 };
 		await draw();
-		await press('Confirm this page');
+		await press('Delete other copies on this page');
 		await press('Delete other copies', dialog());
 		expect(words(host)).toContain("2 files couldn't be deleted. The folder may be read-only.");
 		expect(words(host)).toContain('1 group had already changed and were left alone.');
@@ -160,7 +160,7 @@ describe('confirming the page', () => {
 	it('says why it was refused', async () => {
 		await draw();
 		vi.mocked(api.post).mockRejectedValue(new ApiError(409, 'no', 'Another delete is running'));
-		await press('Confirm this page');
+		await press('Delete other copies on this page');
 		await press('Delete other copies', dialog());
 		expect(words(host)).toContain('Another delete is running');
 	});
@@ -199,7 +199,7 @@ describe('Copy details', () => {
 describe('the filter to the ones that need you', () => {
 	it('is a new address, and back again', async () => {
 		await draw();
-		await press('Show the ones that need you');
+		await press('Show groups that need your input');
 		expect(mocks.goto).toHaveBeenLastCalledWith('/organize/duplicates?show=needs-you', {
 			reset: false
 		});
@@ -250,7 +250,7 @@ describe('an empty list', () => {
 		Object.assign(queue, { groups: [], total: 0, needs_you: 0, pending_total: 0 });
 		vi.mocked(taskList.run).mockRejectedValue(new ApiError(409, 'busy', 'It is already running'));
 		await draw();
-		await press('Run the comparison now');
+		await press('Scan for duplicates now');
 		expect(taskList.run).toHaveBeenCalledWith('duplicates', 'now');
 		expect(words(host)).toContain('It is already running');
 	});

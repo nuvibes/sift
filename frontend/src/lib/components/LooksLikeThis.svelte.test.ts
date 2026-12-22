@@ -90,14 +90,14 @@ it('says why the strip is empty when this file can never be compared', async () 
 		'this file could not be decoded (Invalid NAL unit size)'
 	);
 
-	expect(host.textContent).toContain("can't be compared");
+	expect(host.textContent).toContain("Sift couldn't read this file's frames");
 });
 
 it('and still draws the matches it has, rather than hiding them behind the sentence', async () => {
 	/* The sentence does not replace the strip. */
 	await shown({ tier: 'matches', items: [like('abc')] }, 'asset-1', 'the frames would not decode');
 
-	expect(host.textContent).toContain("can't be compared");
+	expect(host.textContent).toContain("Sift couldn't read this file's frames");
 	expect(host.querySelectorAll('img')).toHaveLength(1);
 });
 
@@ -177,14 +177,14 @@ it('is called Similar to this and says a model answered when a model answered', 
 	await shown({ tier: 'looks', items: [like('abc')] });
 
 	expect(host.querySelector('h3')?.textContent?.trim()).toBe('Similar to this');
-	expect(await answeredBy()).toBe('By Smart Search: other files that look alike.');
+	expect(await answeredBy()).toBe('Files Smart Search found that look like this one.');
 });
 
 it('keeps the one name when the perceptual hash answered, and says so in the tooltip', async () => {
 	await shown({ tier: 'matches', items: [like('abc')] });
 
 	expect(host.querySelector('h3')?.textContent?.trim()).toBe('Similar to this');
-	expect(await answeredBy()).toBe('By perceptual hash: files whose frames nearly match.');
+	expect(await answeredBy()).toBe("Files whose frames nearly match this one's.");
 });
 
 it('opens the Files wall filtered to what is similar to this file', async () => {
@@ -224,7 +224,7 @@ it('tells an admin Smart Search is off, with the switch linked', async () => {
 
 	await vi.waitFor(() => expect(host.textContent).toContain('Smart Search is off'));
 	const link = host.querySelector('a.setting-link');
-	expect(link?.textContent?.trim()).toBe('Turn it on');
+	expect(link?.textContent?.trim()).toBe('Turn on Smart Search');
 	expect(link?.getAttribute('href')).toBe('/settings/semantic#semantic.enabled');
 });
 

@@ -26,17 +26,17 @@ def test_one_person_is_named_and_many_are_counted() -> None:
     assert one is not None
     assert one.said == (
         DOER,
-        " took ",
+        " removed ",
         Named(kind="person", id="01P"),
-        " off 3 files where it had only asked you about them",
+        " from 3 files where Sift had only asked about them",
     )
     many = _worded({"files": 2000, "people": {"01P": 10, "01Q": 1990}})
     assert many is not None
     assert many.said == (
         DOER,
-        " took ",
+        " removed ",
         "2 people",
-        " off 2,000 files where it had only asked you about them",
+        " from 2,000 files where Sift had only asked about them",
     )
     assert _worded({"files": 0, "people": {}}) is None
 

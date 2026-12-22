@@ -96,7 +96,7 @@
 			{ "verb": "Add", "use": "something joins a list, a file or the library" },
 			{ "verb": "Remove", "use": "a membership changes and the thing stays" },
 			{ "verb": "Delete", "use": "the thing stops existing" },
-			{ "verb": "Clear", "use": "emptying a selection or a history-only list" },
+			{ "verb": "Clear", "use": "emptying a selection or a history-only list, or taking a name off a face" },
 			{ "verb": "Rename", "use": "as named" },
 			{ "verb": "Move", "use": "as named" },
 			{ "verb": "Open", "use": "as named" },
@@ -423,14 +423,12 @@
 	],
 
 	"allowed_sentences": {
-		"_why": "Sentences where a wrong word is right. A phrase rather than a file, so an exemption covers the sentence somebody argued for. Both are the stash-box connections pane saying how a box files its entries: the one place whose SUBJECT is somebody else's vocabulary. The two Remove sentences say taking a name off a face (the name leaves the face, which is membership, so Remove is the verb; Delete stays the word where a face ceases to exist); the second is the reader's spelling of the sentence with the name filled in.",
+		"_why": "Sentences where a wrong word is right. A phrase rather than a file, so an exemption covers the sentence somebody argued for. Both are the stash-box connections pane saying how a box files its entries: the one place whose SUBJECT is somebody else's vocabulary.",
 		"phrases": [
       "lists creators as studios",
       "calls a person a performer and a Site a studio",
       "Tunnel server",
       "Discord server",
-      "Remove the name from this",
-      "Remove   from this",
       "Your tunnel and theirs leave from the same server. Choose a tunnel on another server."
     ]
 	},

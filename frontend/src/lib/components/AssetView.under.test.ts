@@ -53,7 +53,7 @@ describe('what stands under the picture', () => {
 		expect(folds.map(named)).toEqual([
 			'Enrichment',
 			'File info',
-			'Who is in this',
+			'Who is in this file',
 			'Similar to this'
 		]);
 		const keys = folds.map(kept);

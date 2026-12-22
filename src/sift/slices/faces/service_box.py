@@ -29,8 +29,8 @@ BOX_QUESTIONS_PAGE = 500
 
 #: What every record of these questions says under its line.
 BOX_QUESTIONS_DETAIL = (
-    "Each waits under Needs your input. Sift never names a face without you. "
-    "A Yes teaches Sift what they look like, and a No is kept."
+    "Each face waits under Needs your input, because Sift never names a face from a stash-box "
+    "without you. Yes teaches Sift what the person looks like, and Sift remembers a No too."
 )
 
 #: The `via` an enrichment reports for a stash-box, which is what names the box behind a filing.
@@ -41,8 +41,8 @@ def _asked(faces: int, boxes: Sequence[str]) -> str:
     """The stored title, for a reader that cannot word the record (`BoxQuestionRecords.worded`)."""
     by = " and ".join(boxes) or "a stash-box"
     if faces == 1:
-        return f"Sift asked about the face in a file {by} filed people under"
-    return f"Sift asked about the faces in {faces:,} files {by} filed people under"
+        return f"Sift asked about the face in a file {by} matched to a person"
+    return f"Sift asked about the faces in {faces:,} files {by} matched to a person"
 
 
 class BoxQuestionsMixin(FaceServiceBase):

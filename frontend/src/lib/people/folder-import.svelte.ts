@@ -42,7 +42,7 @@ export function refusalOfImport(error: unknown): string {
 		return 'Turn on face recognition before importing a folder.';
 	}
 	if (error instanceof ApiError && error.status === 413) {
-		return 'That folder is more than Sift imports in one go. Import it in parts.';
+		return 'That folder is larger than Sift can import in one go. Import the folder in parts.';
 	}
 	if (error instanceof ApiError && error.status === 400 && error.detail) return error.detail;
 	return "Couldn't import that folder. Try again.";
@@ -58,7 +58,7 @@ async function rowOf(jobId: string): Promise<JobRow | null> {
 
 /** How a task that has ended is said on the row: its report, its refusal, or that it stopped. */
 export function endedWith(row: Pick<JobRow, 'state' | 'note' | 'error'> | null): string {
-	if (row === null) return 'The import has finished. Open Activity to see what it kept.';
+	if (row === null) return 'The import has finished. Open Activity to see which faces Sift kept.';
 	if (row.state === 'canceled') {
 		return 'Import canceled. The faces imported before it stopped are kept.';
 	}
@@ -100,7 +100,7 @@ class FolderImportWatch extends DownloadWatch {
 				this.folds = row?.state === 'done' ? await foldsOfJob(row.id) : [];
 				return endedWith(row);
 			},
-			"Couldn't follow the import. Open Activity to see it."
+			"Sift couldn't follow the import. Open Activity to see how the import is going."
 		);
 	}
 

@@ -43,13 +43,13 @@ _CHUNK = 256 * 1024
 NOT_HTTPS = "Use an address that starts with https://. Sift doesn't ask plain http addresses."
 PRIVATE = "That address is on a private or local network, so Sift didn't ask it."
 NO_HOST = "That doesn't look like a web address."
-TOO_LARGE = f"The file is larger than {MOST_BYTES // (1024 * 1024)} MB, so Sift didn't take it in."
+TOO_LARGE = f"The file is larger than {MOST_BYTES // (1024 * 1024)} MB, so Sift didn't import it."
 TOO_SLOW = "The address took too long to answer, so Sift stopped asking."
 TOO_MANY_HOPS = "That address redirects too many times, so Sift stopped asking."
 UNREACHED = "Sift couldn't reach that address."
 NO_ROUTE = (
     "Downloads are set to use a tunnel that isn't running, so Sift didn't ask the address. Turn "
-    "the tunnel on in Settings > Sites."
+    "the tunnel on in Settings > Sites and Tunnels."
 )
 
 

@@ -541,7 +541,7 @@ async def test_an_archive_sift_cannot_find_is_left_where_it_is(
 @pytest.mark.parametrize(
     ("rel_path", "said"),
     [
-        ("../out.zip", "That isn't a name Sift can store."),
+        ("../out.zip", "Sift can't use that name for a file. Choose a different name."),
         ("set/shoot.zip", "already in that folder"),
     ],
 )

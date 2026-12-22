@@ -73,16 +73,14 @@ TURN = 600
 AWAY = "The folder to move to isn't answering. Sift will try again by itself."
 FULL = "The folder to move to is full. Sift will try again by itself once there's room."
 NOTHING_READY = "Nothing in that folder is finished yet."
-GAVE_WAY = "The rest moves after the other moves waiting."
-RULE_GONE = "That rule is gone, so nothing was moved."
-FOLDER_GONE = "The folder or the folder to move to is no longer in your library."
-NOBODY = "Whoever asked for this no longer exists."
-MAKING_ROOM = (
-    "The disk is nearly full, so Sift is moving finished files off it. This carries on after."
-)
+GAVE_WAY = "The rest of the files move after the other moves that are waiting."
+RULE_GONE = "That rule was deleted, so nothing was moved."
+FOLDER_GONE = "The folder, or the folder its files move to, is no longer in your library."
+NOBODY = "The person who started this task is no longer a user, so nothing was changed."
+MAKING_ROOM = "The disk is nearly full, so Sift is moving finished files to another folder. This download continues after that."
 ONLY_WHEN_ASKED = (
     "The disk is nearly full, and its finished files move only when you ask. Press Move "
-    "now under Move finished files in Settings, then try again."
+    "now under Move finished files in Settings > Folders, then try again."
 )
 
 

@@ -625,13 +625,13 @@ class Deleter:
         """
         # Seen before allowed, as in `remove`.
         if await self._access.get_folder(actor, folder_id) is None:
-            raise NotFound("There's no such folder.")
+            raise NotFound("Sift can't find that folder.")
         if not actor.is_admin:
             raise NotAllowed("Only an admin can delete a folder.")
 
         folder = await self._library.get_folder(folder_id)
         if folder is None:
-            raise NotFound("There's no such folder.")
+            raise NotFound("Sift can't find that folder.")
         if folder.parent_id is None:
             raise DeleteRefused(
                 "That's one of your library folders, so Sift won't delete it. To take the folder "

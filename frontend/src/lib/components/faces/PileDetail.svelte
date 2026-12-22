@@ -173,7 +173,7 @@
 								? 'Nothing is selected'
 								: count === 1
 									? 'The one selected'
-									: `The ${count} picked`,
+									: `The ${counted(count)} selected`,
 						icon: 'check_box' as const,
 						disabled: verb.disabled || count === 0,
 						run: () => verb.run?.(picked)
@@ -298,9 +298,9 @@
 		try {
 			const id = await makePersonFromFingerprints(asked.entry_id);
 			if (of === pileId) made = { id, name: asked.name };
-			toasts.show([thing('person', id, asked.name), ' is a person now'], { tone: 'success' });
+			toasts.show([thing('person', id, asked.name), ' is now in People'], { tone: 'success' });
 		} catch {
-			toasts.show("That person couldn't be made", { tone: 'error' });
+			toasts.show("That person couldn't be created", { tone: 'error' });
 		} finally {
 			if (of === pileId) busy = false;
 		}
@@ -437,7 +437,7 @@
 			await afterDeciding(
 				of,
 				target === null
-					? `${done.changed === 1 ? 'That face is' : `${counted(done.changed)} faces are`} a group of their own now`
+					? `${done.changed === 1 ? 'That face is' : `${counted(done.changed)} faces are`} in a new group now`
 					: `${done.changed === 1 ? 'That face has' : `${counted(done.changed)} faces have`} joined the other group`,
 				done
 			);
@@ -454,7 +454,7 @@
 		busy = true;
 		try {
 			await restoreGroup(of);
-			toasts.show('That group is back', { tone: 'success' });
+			toasts.show('That group is restored', { tone: 'success' });
 			if (of === pileId) await leaveFor(home);
 		} catch {
 			toasts.show("That group couldn't be restored", { tone: 'error' });
@@ -543,16 +543,17 @@
 		<Skeleton lines={3} />
 	{:else if missing}
 		<Empty scope="block">
-			That group isn't there any more. It may have been named or discarded since this page was
-			opened.
+			This group has been named, discarded or regrouped since this page was opened.
 		</Empty>
 	{:else if failed}
-		<Problem message="That group couldn't be loaded. It's still there — try again in a moment." />
+		<Problem
+			message="Sift couldn't load this group. The group is still there, so try again in a moment."
+		/>
 	{:else}
 		{#if status === 'open' && (made || offer)}
 			<div class="bar offer">
 				{#if made}
-					<p class="asks"><a href={pageOf('person', made.id)}>{made.name}</a> is a person now</p>
+					<p class="asks"><a href={pageOf('person', made.id)}>{made.name}</a> is now in People</p>
 				{:else if offer}
 					{@const asked = offer}
 					<p class="asks">{fingerprintQuestion(asked)}</p>
@@ -573,7 +574,7 @@
 				<SplitButton
 					tone={offer && !made ? 'secondary' : 'primary'}
 					icon="person_add"
-					trailingLabel="More for the faces here"
+					trailingLabel="More choices for these faces"
 					disabled={busy || faces.length === 0}
 					why={{ heading: 'Add as person', sentence: total === 0 ? GREYED.noFaces : '' }}
 					onclick={nameThese}
@@ -683,7 +684,7 @@
 	title="Delete these faces?"
 	consequence={"These faces are deleted permanently, and Sift won't find them again in the same " +
 		"file. This can't be undone, and no file is deleted."}
-	more="Use it for something that was never a face, or a crop too poor to be of any use."
+	more="Delete anything that was never a face, or a face too blurred or small to recognize."
 	confirmLabel="Delete permanently"
 	destructive
 	onconfirm={() => void remove()}
@@ -691,9 +692,9 @@
 
 <ConfirmDialog
 	bind:open={confirmAside}
-	title="Discard these?"
-	consequence={'They move to Discarded as a group of their own, where you can restore them. The ' +
-		'rest of this group stays, nothing is deleted and no file is touched.'}
+	title="Discard these faces?"
+	consequence={'These faces move to Discarded as a new group, where you can restore them. The rest of ' +
+		'this group stays, and no file is changed.'}
 	confirmLabel="Discard"
 	onconfirm={() => void setAside()}
 />

@@ -118,7 +118,7 @@ it('asks again before moving from Remove from Sift to Delete from disk', async (
 
 	const said = dialog()?.textContent ?? '';
 	expect(said).toContain('3 copies of 2 files are deleted from your disk now');
-	expect(said).toContain("There's no Trash and nothing to restore from.");
+	expect(said).toContain("Deleted copies don't go to the Trash, and you can't restore them.");
 	expect(shared.post).not.toHaveBeenCalled();
 });
 

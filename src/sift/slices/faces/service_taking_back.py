@@ -257,11 +257,11 @@ class TakingBackMixin(LearningMixin):
                 user_id=None,
                 via=VIA_FACES,
                 title=(
-                    f"The Undo left no picture of {name}, and {many} about them went back to nobody"
+                    f"Sift stopped asking {many} about {name}, because Undo removed their last picture"
                 ),
                 detail=(
                     f"{'It is' if len(went) == 1 else 'They are'} asked about again once {name} "
-                    f"has a picture. Undo puts {'it' if len(went) == 1 else 'them'} back under "
+                    f"has a picture. Undo moves {'it' if len(went) == 1 else 'them'} back to "
                     "Needs your input now. No file is touched and nothing is deleted."
                 ),
                 payload=json.dumps(

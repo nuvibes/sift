@@ -102,12 +102,12 @@
 				{#each steps.of(copies.left) as one (one.location_id)}
 					<li>
 						<!-- No path where its library is gone: the reason still says why it stayed. -->
-						<PathText path={one.path ?? 'A library no longer here'} />
+						<PathText path={one.path ?? 'A library folder you removed'} />
 						<span class="why">{stayedFor(one.reason)}</span>
 					</li>
 				{/each}
 			</ul>
-			<ShowMore of={steps} noun="copies left" />
+			<ShowMore of={steps} noun="copies that stayed" />
 		{/if}
 	</div>
 {/if}

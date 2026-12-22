@@ -162,12 +162,12 @@ export function decided(
 							try {
 								const put = await undoAll(ids);
 								toasts.show(
-									undoneLine(put, "That's put back", 'There was nothing left to put back')
+									undoneLine(put, 'That decision is undone', 'There was nothing left to undo')
 								);
 								answered.changed();
 								await options.after?.();
 							} catch {
-								toasts.show("That couldn't be put back", { tone: 'error' });
+								toasts.show("Sift couldn't undo that change", { tone: 'error' });
 							}
 						})();
 					}

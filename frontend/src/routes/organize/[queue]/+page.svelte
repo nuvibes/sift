@@ -108,21 +108,21 @@
 		{#if !ready}
 			<Skeleton lines={3} />
 		{:else if failed}
-			<Problem message="That couldn't be loaded. Try again in a moment." />
+			<Problem message="Sift couldn't load this page. Try again in a moment." />
 		{:else if here === undefined}
 			<!-- A queue this install does not have. Not an error page: the feature behind it is
 			     switched off, or it belongs to a version this one is not. -->
-			<Empty scope="page" title="No queue has that name">
-				Nothing in Organize has that name. <a href="/organize">Go back to Organize.</a>
+			<Empty scope="page" title="Nothing in Organize has that name">
+				The address may be mistyped. <a href="/organize">Go back to Organize.</a>
 			</Empty>
 		{:else}
-			<Empty scope="page" title="This version can't open that">
+			<Empty scope="page" title="This version of Sift can't open this page">
 				<a href="/organize">Go back to Organize.</a>
 			</Empty>
 		{/if}
 	{:else if absent}
-		<Empty scope="page" title="No queue has that name">
-			Nothing in Organize has that name. <a href="/organize">Go back to Organize.</a>
+		<Empty scope="page" title="Nothing in Organize has that name">
+			The address may be mistyped. <a href="/organize">Go back to Organize.</a>
 		</Empty>
 	{:else if phoneWidth.yes && needsWiderWindow(name)}
 		<!-- A contact sheet on a phone: said, and the tabs above still lead to the queues that are

@@ -19,8 +19,11 @@ _MATCHED_RANGE = re.compile(
 )
 #: "Sift matched 344 more faces to <name>": a re-match's run, before it said how sure.
 _MATCHED_MORE = re.compile(r"Sift matched [\d,]+ more faces? to .+")
-#: "You agreed with 207 matches for <name>": a person confirming a run of Sift's matches.
-_AGREED = re.compile(r"You agreed with [\d,]+ match(?:es)? for .+")
+#: "You confirmed 207 matches as <name>", or "You agreed with 207 matches for <name>" in an older
+#: version's words: a person confirming a run of Sift's matches.
+_AGREED = re.compile(
+    r"You (?:confirmed [\d,]+ match(?:es)? as|agreed with [\d,]+ match(?:es)? for) .+"
+)
 #: A No about one face in an older version's words ("1 face are not ..."); only that shape.
 _REFUSED_ONE = re.compile(r"You said 1 face are not .+")
 #: Every No about faces, worded from the payload so the person is the reader's to say.
@@ -103,8 +106,8 @@ def identified_said(recorded: Recorded) -> Worded | None:
         return Worded(
             said=(DOER, " said 1 face is not ", person),
             more=(
-                f"It was {was}. Taking this back puts the name on it again, as it was, and lets "
-                "Sift offer it there in future. No file is touched and nothing is deleted.",
+                f"It was {was}. Undo puts the name on it again, as it was, and lets Sift "
+                "suggest it for that face again. No file is touched and nothing is deleted.",
             ),
         )
     if _REFUSED.fullmatch(title) is not None:

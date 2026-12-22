@@ -45,7 +45,8 @@ CACHE_DAYS = 30
 #: What somebody is told when they ask for a thing kept local to be enriched. It names the switch
 #: on the thing itself, not a pane, and says what to do; the row that does it is on the same menu.
 KEPT_LOCAL = (
-    "Kept local \u2014 not sent outside the computer running Sift. Allow enrichment on it first."
+    "Kept local, so Sift sends nothing outside the computer running Sift. "
+    "Choose Allow enrichment first."
 )
 
 #: The same refusal in the words a MENU ROW has room for, under a row drawn refused.
@@ -55,7 +56,7 @@ KEPT_LOCAL_WHY = "Kept local"
 #:
 #: It has to say which, because the switch on the row underneath will not turn this off and a row
 #: that said only "Kept local" would make that look broken. See `catalog.kept_local_over`.
-KEPT_LOCAL_INHERITED_WHY = "Kept local by something it's filed under"
+KEPT_LOCAL_INHERITED_WHY = "Kept local by something this file belongs to"
 
 #: Each kind a file can be kept local by, as the reason names it.
 _KEPT_BY: Mapping[str, str] = {

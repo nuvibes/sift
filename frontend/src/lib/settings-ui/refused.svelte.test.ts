@@ -216,16 +216,16 @@ describe('acting on one', () => {
 describe('saying why in words rather than in the name of a rule', () => {
 	it('says what the bytes looked like, in words rather than a media type', () => {
 		expect(explain('signature_not_allowed', 'application/pdf')).toBe(
-			"Its bytes aren't a picture or a video; it looks like a PDF"
+			"The file isn't a picture or a video, and the file looks like a PDF"
 		);
 		expect(explain('signature_not_allowed', 'pdf')).toBe(
-			"Its bytes aren't a picture or a video; it looks like pdf"
+			"The file isn't a picture or a video, and the file looks like pdf"
 		);
 	});
 
 	it('says why each kind of skipped file was refused in plain words', () => {
 		expect(explain('signature_not_allowed', 'unrecognized', 'clips/noise.mp4')).toBe(
-			"Its bytes aren't a picture or a video"
+			"The file isn't a picture or a video"
 		);
 		expect(explain('empty', null, 'clips/nothing.mp4')).toBe('An empty file');
 		expect(explain('removed_from_sift', null, 'beach.zip/01.png')).toBe('Removed from Sift');
@@ -239,7 +239,7 @@ describe('saying why in words rather than in the name of a rule', () => {
 	});
 
 	it('leaves the sentence alone when nothing was worked out about the bytes', () => {
-		expect(explain('not_decodable', null)).toBe("It wouldn't open");
+		expect(explain('not_decodable', null)).toBe("The file wouldn't open");
 	});
 
 	it('makes a reason it has never seen readable rather than printing the rule name', () => {
@@ -253,13 +253,13 @@ describe('saying why in words rather than in the name of a rule', () => {
 		   not record", which says the same thing twice and reads like a fault. */
 		const line = aboutQuarantined({ ...MOVED, explained: false }, 'last Tuesday');
 
-		expect(line).toBe("Sift didn't record why this was quarantined — last Tuesday");
+		expect(line).toBe("Sift didn't record why this file was quarantined. last Tuesday");
 		expect(line).not.toContain('from somewhere');
 	});
 
 	it('says the reason, where it came from and when, for a file that has a note', () => {
 		expect(aboutQuarantined(MOVED, 'last Tuesday')).toBe(
-			"Its bytes aren't a picture or a video; it looks like pdf, from a download — last Tuesday"
+			"The file isn't a picture or a video, and the file looks like pdf, from a download. last Tuesday"
 		);
 	});
 

@@ -239,13 +239,13 @@ def in_one_line(error: str) -> str:
 #: `no_picture`. `test_failure_words.py` holds every code a pass writes to a line here.
 VERDICT_WORDS: dict[str, str] = {
     "empty": "An empty file.",
-    "unreadable": "Sift couldn't read it.",
-    "signature_not_allowed": "Its bytes aren't a picture or a video.",
+    "unreadable": "Sift couldn't read the file.",
+    "signature_not_allowed": "The file isn't a picture or a video.",
     "extension_contradicts_signature": "The name and the contents disagree.",
-    "does_not_end_where_it_should": "It stops early, so it may be a part-finished download.",
-    "not_decodable": "It wouldn't open.",
-    "animated_webp_unreadable": "The GIF wouldn't read.",
-    "no_video_stream": "There's no video in it.",
+    "does_not_end_where_it_should": "The file ends early, so it may be only partly downloaded.",
+    "not_decodable": "The file wouldn't open.",
+    "animated_webp_unreadable": "Sift couldn't read the GIF.",
+    "no_video_stream": "The file has no video in it.",
     "pixels_exceeded": "The picture is too large to open safely.",
     # Not on the refusal list: a stalled share is never a refusal of the file, so the scan does not
     # remember one (see `ingress.TRANSIENT_REASONS`). Said here because a pass can still record it.

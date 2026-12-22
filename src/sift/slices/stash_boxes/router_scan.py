@@ -245,7 +245,7 @@ async def enrich_entities(
         raise (
             _kept_local()
             if kept
-            else HTTPException(status.HTTP_404_NOT_FOUND, "none of those can be enriched")
+            else HTTPException(status.HTTP_404_NOT_FOUND, "Nothing you selected can be enriched.")
         )
 
     queue = wiring.part_of(request, wiring.QUEUE)

@@ -718,7 +718,7 @@ def test_opening_a_group_with_a_vaulted_file_in_it_is_a_404_not_a_short_group(
     answer = client.get(f"/api/dedup/groups/{one['method']}/{one['files'][0]['id']}")
 
     assert answer.status_code == 404
-    assert "isn't yours to see" in answer.json()["detail"]
+    assert "don't have access to a file" in answer.json()["detail"]
 
 
 def test_paging_the_groups_neither_skips_one_nor_shows_one_twice(client: TestClient) -> None:

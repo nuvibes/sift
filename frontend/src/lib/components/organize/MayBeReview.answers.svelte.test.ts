@@ -150,7 +150,7 @@ describe('No, none of this group', () => {
 		await refuseTheGroup();
 		expect(mocks.rejectGroups).toHaveBeenCalledWith('person-1', ['pile-1']);
 		expect(mocks.decided).toHaveBeenCalledWith(
-			"3 faces won't be suggested for them again",
+			"3 faces won't be suggested for this person again",
 			'receipt-2'
 		);
 		expect(mocks.goto).toHaveBeenCalledWith('/organize/faces');
@@ -231,7 +231,7 @@ describe('an answer that did not land', () => {
 		await render();
 		named("No, this face isn't Wren Halloway")?.click();
 		await settle();
-		expect(mocks.show).toHaveBeenCalledWith("That face couldn't be refused", { tone: 'error' });
+		expect(mocks.show).toHaveBeenCalledWith("Sift couldn't save that answer", { tone: 'error' });
 		expect(host.querySelectorAll('.faces li')).toHaveLength(3);
 	});
 
@@ -240,7 +240,7 @@ describe('an answer that did not land', () => {
 		await render();
 		lead()?.click();
 		await settle();
-		expect(mocks.show).toHaveBeenCalledWith("Those couldn't be confirmed", { tone: 'error' });
+		expect(mocks.show).toHaveBeenCalledWith("Those faces couldn't be confirmed", { tone: 'error' });
 		expect(mocks.goto).not.toHaveBeenCalled();
 		expect(lead()?.disabled).toBe(false);
 	});
@@ -282,7 +282,7 @@ describe('the page', () => {
 		void unmount(drawn!);
 		mocks.faceGroup.mockRejectedValue(new Error('no'));
 		await render();
-		expect(words(host)).toContain("That couldn't be loaded. Try again in a moment.");
+		expect(words(host)).toContain("Sift couldn't load this page. Try again in a moment.");
 	});
 
 	it('opens the file at the moment the face was found', async () => {

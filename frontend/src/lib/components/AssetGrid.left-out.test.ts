@@ -54,7 +54,7 @@ vi.mock('$lib/api/client', () => ({
 			if (path !== '/assets') return { items: [], total: 0, limit: 50, offset: 0, complete: true };
 			const asked = options?.query ?? {};
 			const items = asked.left_out
-				? [file(1, "It wouldn't open."), file(2, "There's no video in it.")]
+				? [file(1, "The file wouldn't open."), file(2, 'The file has no video in it.')]
 				: [file(1, null), file(2, null)];
 			return { items, total: items.length, limit: 50, offset: 0, complete: true };
 		}),
@@ -122,8 +122,8 @@ it('draws why each file was left out on the line under its tile', async () => {
 	const lines = [...screen.querySelectorAll<HTMLElement>('.placed .caption')];
 	expect(lines.length, 'the wall drew no tiles, so nothing was tested').toBe(2);
 	expect(lines.map((one) => one.textContent?.trim())).toEqual([
-		"It wouldn't open.",
-		"There's no video in it."
+		"The file wouldn't open.",
+		'The file has no video in it.'
 	]);
 	expect(lines[0].style.height).toBe(`${CAPTION_HEIGHT}px`);
 });
@@ -138,7 +138,7 @@ it('offers the whole reason on hover, since the line is cut at one line', async 
 		flushSync();
 		if (!document.querySelector('[role="tooltip"]')) throw new Error('no label yet');
 	});
-	expect(document.querySelector('[role="tooltip"]')?.textContent).toBe("It wouldn't open.");
+	expect(document.querySelector('[role="tooltip"]')?.textContent).toBe("The file wouldn't open.");
 });
 
 it('draws no line under the tiles of any other wall of files', async () => {

@@ -106,9 +106,9 @@
 		const locked = on.filter((one) => one.has_key && !one.key_ready);
 		if (locked.length === on.length) {
 			return (
-				`Sift couldn't look this file up: ${locked.length === 1 ? "the one stash-box that's turned on has" : `all ${locked.length} stash-boxes that are turned on have`} a key ` +
-				"that's locked because Sift restarted. Nothing was lost: enter your password in Unlock at " +
-				'the top of Stash-boxes.'
+				`Sift couldn't look up this file, because ${locked.length === 1 ? "the one stash-box that's turned on has" : `all ${locked.length} stash-boxes that are turned on have`} a key ` +
+				'that locked when Sift restarted. Enter your password in Settings > Stash-boxes to unlock ' +
+				'your keys.'
 			);
 		}
 		if (on.every((one) => !one.has_key)) {
@@ -173,7 +173,7 @@
 			}
 			await look(file, mine);
 		} catch {
-			if (mine === sitting) problem = "Sift couldn't ask about this file.";
+			if (mine === sitting) problem = "Sift couldn't ask the stash-boxes about this file.";
 		} finally {
 			if (mine === sitting) {
 				asking = false;
@@ -201,7 +201,7 @@
 			await look(file, mine);
 			if (mine === sitting) unchanged = items.length === 0;
 		} catch {
-			if (mine === sitting) problem = "Sift couldn't ask about this file.";
+			if (mine === sitting) problem = "Sift couldn't ask the stash-boxes about this file.";
 		} finally {
 			if (mine === sitting) {
 				asking = false;
@@ -263,13 +263,18 @@
 				making.filter((row) => creates.some((one) => rowKey(one) === rowKey(row))),
 				toSettle(chosen, answers)
 			);
-			toasts.show(done.fields === 1 ? 'One field written' : `${done.fields} fields written`, {
-				tone: 'success'
-			});
+			toasts.show(
+				done.fields === 1
+					? 'One field saved to the file'
+					: `${done.fields} fields saved to the file`,
+				{
+					tone: 'success'
+				}
+			);
 			onapplied?.();
 			open = false;
 		} catch {
-			problem = "That couldn't be applied.";
+			problem = "Those details couldn't be applied. Try again.";
 		} finally {
 			busy = false;
 		}
@@ -287,7 +292,7 @@
 		try {
 			const done = await refuse([one]);
 			const receipt = done.decision_id;
-			toasts.show(`Discarded. Sift took off what ${one.box_name} said about this file.`, {
+			toasts.show(`Discarded. Sift removed the details ${one.box_name} gave this file.`, {
 				tone: 'info',
 				action: receipt
 					? {
@@ -299,7 +304,7 @@
 			onapplied?.();
 			await begin();
 		} catch {
-			problem = "That couldn't be discarded.";
+			problem = "That match couldn't be discarded.";
 		} finally {
 			busy = false;
 		}
@@ -312,7 +317,7 @@
 			onapplied?.();
 			if (open) await begin();
 		} catch {
-			toasts.show("That couldn't be undone", { tone: 'error' });
+			toasts.show("Sift couldn't undo that change", { tone: 'error' });
 		}
 	}
 
@@ -324,7 +329,7 @@
 			toasts.show("Discarded. Sift won't suggest this match again.", { tone: 'info' });
 			open = false;
 		} catch {
-			problem = "That couldn't be discarded.";
+			problem = "That match couldn't be discarded.";
 		} finally {
 			busy = false;
 		}
@@ -334,7 +339,7 @@
 <Modal
 	bind:open
 	title="Stash-box matches for this file"
-	description="Matched by the file's fingerprints. Apply writes what a match says onto the file, and Discard takes it back."
+	description="Fill in this file's details from a stash-box that recognized its fingerprints."
 	sheetClass="file-matches"
 >
 	{#snippet children()}
@@ -370,7 +375,7 @@
 				{/each}
 			</ul>
 			{#if unchanged}
-				<p class="again">Asked again. Nothing new came back, so this answer still stands.</p>
+				<p class="again">Sift asked again and found nothing new, so this answer stands.</p>
 			{/if}
 		{:else if items.length === 0 && (blocked || problem)}
 			<!-- Said above, in the Problem, so not twice in two tones. A refusal the server sent
@@ -382,7 +387,7 @@
 			<Empty scope="block">
 				{looked
 					? 'No stash-box recognized this file. This usually means no one has submitted it yet, not that anything is wrong.'
-					: 'Nothing yet.'}
+					: "Sift hasn't looked this file up yet."}
 			</Empty>
 		{:else}
 			<ul class="rows">
@@ -419,7 +424,7 @@
 			<div class="settle">
 				<p class="tally">
 					<strong>{writes}</strong>
-					{writes === 1 ? 'field' : 'fields'} would be written{creates.length > 0
+					{writes === 1 ? 'field' : 'fields'} would be saved{creates.length > 0
 						? `, ${making.length} of ${creates.length} new entries created`
 						: ''}.
 				</p>

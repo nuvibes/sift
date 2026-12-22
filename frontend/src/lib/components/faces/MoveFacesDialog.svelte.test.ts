@@ -36,8 +36,8 @@ async function open(count = 2) {
 
 const choices = () => [...document.querySelectorAll<HTMLButtonElement>('.choices button.choice')];
 const move = () =>
-	[...document.querySelectorAll<HTMLButtonElement>('button')].find(
-		(one) => words(one) === 'Move them'
+	[...document.querySelectorAll<HTMLButtonElement>('button')].find((one) =>
+		/^Move (this face|these \d+ faces|\d+ faces|1 face)$/.test(words(one))
 	)!;
 
 beforeEach(() => {
@@ -86,7 +86,7 @@ it('says a group of their own is the only choice where there is no other', async
 	vi.mocked(api.get).mockResolvedValue({ groups: [GROUPS[0]], total: 1, offset: 0 } as never);
 	await open();
 	expect(choices()).toHaveLength(1);
-	expect(words(document.body)).toContain("There's no other group to move them into.");
+	expect(words(document.body)).toContain("There's no other group to move these faces to.");
 });
 
 it('forgets what was picked once it is shut', async () => {

@@ -232,7 +232,7 @@ describe('the held card', () => {
 
 describe('a download held for room', () => {
 	const said =
-		'The disk is nearly full, so Sift is moving finished files off it. This carries on after.';
+		'The disk is nearly full, so Sift is moving finished files to another folder. This download continues after that.';
 
 	it('says why first, on a row still to run', () => {
 		render(item('queued', { waiting: said }));

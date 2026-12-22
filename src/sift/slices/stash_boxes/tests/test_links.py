@@ -285,7 +285,7 @@ async def test_a_keyed_box_is_never_asked_without_its_key(
     box = await _a_box(service)
     person = await _a_person(temp_db)
 
-    with pytest.raises(StashBoxUnreachable, match="could not be asked"):
+    with pytest.raises(StashBoxUnreachable, match="couldn't be asked"):
         await service.link(Subject.PERSON, person, box, "remote-1", None)
     assert adapter.asked == 0
 

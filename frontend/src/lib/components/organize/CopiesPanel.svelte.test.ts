@@ -148,7 +148,7 @@ it('moves the mark when a different copy is chosen, and writes nothing', () => {
 		one.loaded = true;
 	});
 
-	pressed('Keep this instead');
+	pressed('Keep this one instead');
 
 	expect(lit()).toEqual(['there.mp4']);
 	expect(shared.release).not.toHaveBeenCalled();
@@ -165,7 +165,7 @@ it('and the page press then keeps what is lit rather than what the rule chose', 
 		one.loaded = true;
 	});
 
-	pressed('Keep this instead');
+	pressed('Keep this one instead');
 	[...host.querySelectorAll<HTMLButtonElement>('button')]
 		.find((one) => one.textContent?.includes('Delete the 1 extra'))
 		?.click();

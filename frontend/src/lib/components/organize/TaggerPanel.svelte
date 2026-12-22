@@ -240,7 +240,7 @@
 
 	function sureness(grade: Match['grade']): string {
 		if (grade === 'certain') return 'Exact fingerprint';
-		if (grade === 'likely') return 'Looks the same, length agrees';
+		if (grade === 'likely') return 'Looks the same and is about as long';
 		return 'Looks the same, length unchecked';
 	}
 </script>
@@ -278,9 +278,10 @@
 				{answeredFiles === 1 ? 'has' : 'have'} been answered.
 				<a href="/browse?enriched=stash">See them in Browse</a>.
 			{:else}
-				Sift looks up new files on the stash-boxes once their fingerprints are ready, and matches
-				that aren't certain appear here. Turn on matching first, in
-				<SettingLink section="stash-boxes" setting="stash_boxes.scan">Settings</SettingLink>.
+				Matches a stash-box isn't certain about appear here for you to check. Turn on lookups in
+				<SettingLink section="stash-boxes" setting="stash_boxes.scan">
+					Settings > Stash-boxes
+				</SettingLink> first.
 			{/if}
 		</Empty>
 	{:else}
@@ -316,13 +317,12 @@
 		-->
 			<footer class="settle">
 				<p class="tally">
-					{counted(chosen.length)} of {counted(items.length)} selected —
-					<strong>{writes}</strong>
-					{writes === 1 ? 'field' : 'fields'} would be written{creates.length > 0
-						? `, ${making.length} of ${creates.length} new entries created`
+					{counted(chosen.length)} of {counted(items.length)} selected. <strong>{writes}</strong>
+					{writes === 1 ? 'field' : 'fields'} would be saved{creates.length > 0
+						? `, and ${making.length} of ${creates.length} new entries created`
 						: ''}.
 					{#if total > items.length}
-						<span class="quiet">{total} waiting in all.</span>
+						<span class="quiet">{counted(total)} matches waiting in all.</span>
 					{/if}
 				</p>
 

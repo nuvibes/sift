@@ -643,7 +643,7 @@ def _asset_drawn_above() -> None:
     register_field(
         key="people",
         subject=Subject.ASSET,
-        label="Who is in this",
+        label="Who is in this file",
         kind=Kind.NAMES,
         shown=Shown.ELSEWHERE,
         imported=True,

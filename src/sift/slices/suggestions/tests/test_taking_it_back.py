@@ -476,7 +476,7 @@ class TestSettingAFolderAside:
 
         found, total = await decisions.recent(limit=10, offset=0)
         assert total == 1
-        assert "set aside" in found[0].title
+        assert "discarded" in found[0].title
 
     async def test_and_can_be_taken_back_after_a_slip(
         self,

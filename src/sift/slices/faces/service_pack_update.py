@@ -167,7 +167,7 @@ class PackUpdateMixin(ReferencesMixin, PacksMixin):
                 queue=PACK_UPDATED_QUEUE,
                 user_id=None,
                 via=VIA_FACIAL_FINGERPRINTS,
-                title=f"Took in the facial fingerprints file from {source}",
+                title=f"Imported the facial fingerprints file from {source}",
                 detail="",
                 payload=json.dumps(
                     {"from": source, "people": people, "fresh": fresh, "dropped": dropped}
@@ -194,16 +194,16 @@ class UpdatedPackRecords:
         return False
 
     def worded(self, recorded: Recorded) -> Worded | None:
-        """ "Sift took in the facial fingerprints file from Night Shift", and under it what came."""
+        """ "Sift imported the facial fingerprints file from Night Shift", and under it what came."""
         held = recorded.held()
         source, people, fresh = held.get("from"), held.get("people"), held.get("fresh")
         dropped = held.get("dropped")
         if not isinstance(source, str) or not isinstance(people, int) or not isinstance(fresh, int):
             return None
-        said = (DOER, f" took in the facial fingerprints file from {source}")
-        more = [f"It brought {_people(people)}, {fresh:,} of them new."]
+        said = (DOER, f" imported the facial fingerprints file from {source}")
+        more = [f"The file has {_people(people)}, {fresh:,} of them new."]
         if isinstance(dropped, int) and dropped:
             more.append(
-                f"It no longer holds {_people(dropped)}, so Sift removed the faces it gave them."
+                f"The file no longer has {_people(dropped)}, so Sift removed the faces it gave them."
             )
         return Worded(said=said, more=tuple(more))

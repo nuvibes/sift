@@ -384,7 +384,7 @@ it("says what is true once a decision has been taken back, in its area's words",
 });
 
 it('says under a decision what else it wrote, and not once it has been taken back', async () => {
-	const more = 'A new person added, 1 other folder with that name answered.';
+	const more = 'A new person added, 1 other folder with the same name answered too.';
 	mocks.readLedger.mockResolvedValue(
 		page(
 			[

@@ -245,7 +245,7 @@ def test_a_file_the_read_gave_up_on_says_why_and_is_not_read_again(
     plan = _plan(client, asset_id, NO_MATROSKA)
 
     assert plan["route"] == "unread"
-    assert plan["reason"] == "It wouldn't open. Details: this file could not be read as video"
+    assert plan["reason"] == "The file wouldn't open. Details: this file could not be read as video"
     assert _reads_queued_for(client, asset_id) == 0
 
 

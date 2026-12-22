@@ -98,15 +98,15 @@ RENAME_BATCH = "organize_rename_batch"
 #: sentences are a download's, and `{date}` there is the day of the download; here it is the day
 #: the file was added.
 WORDS: dict[str, str] = {
-    "name": "The name it has now, without its extension.",
-    "n": "Its place in this batch, as 1, 2, 3.",
-    "creator": "The username it's filed under. Empty where there's none.",
+    "name": "The file's name now, without its extension.",
+    "n": "The file's number in this batch, as 1, 2, 3.",
+    "creator": "The username the file belongs to. Empty where there's none.",
     "site": "The Site that username is on. Empty where there's none.",
-    "title": "The title it was given. Empty where it has none.",
-    "date": "The day it was added to the library, as 2026-08-13.",
-    "time": "The time it was added, as 14-05.",
-    "posted": "The day it was released, as 2026-08-13. Empty where nobody has said.",
-    "id": "The code its Site files it under. Empty where nobody has said.",
+    "title": "The file's title. Empty where it has none.",
+    "date": "The day the file was added to your library, as 2026-08-13.",
+    "time": "The time the file was added, as 14-05.",
+    "posted": "The day the file was released, as 2026-08-13. Empty where nobody has said.",
+    "id": "The code the Site gives the file. Empty where Sift doesn't know it.",
 }
 
 
@@ -489,7 +489,7 @@ class BatchRenamer:
                 queue=QUEUE,
                 user_id=actor.id,
                 title=title,
-                detail="Undo puts every one of them back to the name it had.",
+                detail="Undo gives every file its old name back.",
                 payload=payload,
                 subjects=[subject],
                 verb="renamed",
@@ -516,9 +516,10 @@ def undone_in_part(put_back: int, of: int) -> str | None:
     if put_back == of:
         return None
     if put_back == 0:
-        return f"None of the {of:,} names went back, {KEPT_SINCE}."
+        return f"None of the {of:,} files got their old names back, {KEPT_SINCE}."
     return (
-        f"Put back {put_back:,} of {of:,} names. The others keep the names they have now, "
+        f"{put_back:,} of {of:,} files got their old names back. The others keep the names they "
+        f"have now, "
         f"{KEPT_SINCE}."
     )
 
@@ -622,7 +623,9 @@ async def rename_batch(context: JobContext, *, renamer: BatchRenamer, access: Re
     # The vault open, as the files were chosen with it: see `media_edit.jobs._actor`.
     actor = await access.load_viewer(actor_id, show_hidden=True)
     if actor is None:
-        await context.set_note("Whoever asked for this no longer exists.")
+        await context.set_note(
+            "The person who started this task is no longer a user, so nothing was changed."
+        )
         return
     first = _counted(context.payload.get("first"), 1)
     planned = await renamer.plan(asset_ids, template, on_clash=on_clash, actor=actor, first=first)
@@ -688,7 +691,11 @@ def _note(applied: Applied) -> str:
     files = "file" if applied.renamed == 1 else "files"
     said = f"Renamed {applied.renamed:,} {files}."
     if applied.skipped:
-        said += f" {applied.skipped:,} kept their names."
+        said += (
+            " 1 file kept its name."
+            if applied.skipped == 1
+            else f" {applied.skipped:,} files kept their names."
+        )
     return said
 
 

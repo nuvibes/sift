@@ -96,7 +96,7 @@ async def _read_folder_form(request: Request) -> AsyncIterator[FolderUpload]:
     try:
         files = [one for one in form.getlist("files") if isinstance(one, StarletteUpload)]
         if not files:
-            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "choose a folder to import")
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Choose a folder to import.")
         yield FolderUpload(files=files)
     finally:
         await form.close()
@@ -147,7 +147,7 @@ def _drop_the_chosen_folder(paths: Sequence[PurePosixPath]) -> list[PurePosixPat
 
 
 def _too_many_files() -> str:
-    return f"that's more than {folder_import.MAX_FOLDER_FILES:,} files. Import it in parts"
+    return f"That's more than {folder_import.MAX_FOLDER_FILES:,} files. Import the folder in parts."
 
 
 def _unstage(folder: Path) -> None:
@@ -195,7 +195,7 @@ async def import_reference_folder_by_path(
     if not covering:
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST,
-            "Sift hasn't been given that folder. Choose it again to give it to Sift.",
+            "Sift doesn't have access to that folder. Choose the folder again to give Sift access.",
         )
     grant = covering[0]
     within = folder.relative_to(Path(grant.abs_path)).as_posix()
@@ -235,7 +235,7 @@ async def import_reference_folder(
     if any(path is None for path, _ in claimed):
         # Refused whole: a run that dropped files would report a person as thin for Sift's reason.
         raise HTTPException(
-            status.HTTP_400_BAD_REQUEST, "one of those files isn't inside the folder you chose"
+            status.HTTP_400_BAD_REQUEST, "One of those files isn't inside the folder you chose."
         )
     if len(claimed) > folder_import.MAX_FOLDER_FILES:
         raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, _too_many_files())
@@ -261,7 +261,7 @@ async def import_reference_folder(
             if written > folder_import.MAX_FOLDER_BYTES:
                 raise HTTPException(
                     status.HTTP_413_CONTENT_TOO_LARGE,
-                    "that folder is larger than Sift will take in one go. Import it in parts",
+                    "That folder is larger than Sift can import in one go. Import the folder in parts.",
                 )
             # Off the loop: a request that writes a gallery from the loop stops every other
             # request and every stream for the lot.

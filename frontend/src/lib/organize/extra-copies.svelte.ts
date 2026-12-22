@@ -45,8 +45,8 @@ export function askTitle(mode: Mode): string {
 export function askConsequence(mode: Mode, count: ExtraCopiesCount): string {
 	const later =
 		mode === 'disk'
-			? "There's no Trash and nothing to restore from."
-			: 'They stay on your disk, and Undo in History brings them back.';
+			? "Deleted copies don't go to the Trash, and you can't restore them."
+			: 'The copies stay on your disk, and Undo in History brings them back to Sift.';
 	if (count.copies === 0) {
 		return mode === 'disk'
 			? `No extra copy is deleted now, but each one found later is deleted from your disk. ${later}`
@@ -76,12 +76,12 @@ export function lastPassSaid(view: ExtraCopiesView): string {
 	if (!last) return '';
 	const done =
 		last.removed === 0
-			? 'The last task removed no copy'
+			? 'The last task removed no copies'
 			: `The last task ${last.mode === 'disk' ? `deleted ${copies(last.removed)} of ${files(last.files)} from your disk, freeing ${formatBytes(last.freed_bytes)}` : `removed ${copies(last.removed)} of ${files(last.files)} from Sift`}`;
 	const stayed = last.left.reduce((sum, one) => sum + one.count, 0);
 	if (stayed === 0) return `${done}.`;
 	const why = last.left.map((one) => `${counted(one.count)} ${stayedFor(one.reason)}`).join(', ');
-	return `${done}, and ${copies(stayed)} stayed \u2014 ${why}.`;
+	return `${done}, and ${copies(stayed)} stayed: ${why}.`;
 }
 
 function refusalOf(error: unknown, otherwise: string): string {
@@ -115,7 +115,7 @@ export class ExtraCopies {
 			});
 			this.left = [...this.left, ...next.left];
 		} catch (error) {
-			this.problem = refusalOf(error, "The copies left couldn't be loaded.");
+			this.problem = refusalOf(error, "The list of copies that stayed couldn't be loaded.");
 		}
 	}
 
@@ -150,7 +150,7 @@ export class ExtraCopies {
 			await this.load();
 			return true;
 		} catch (error) {
-			this.problem = refusalOf(error, "That couldn't be changed.");
+			this.problem = refusalOf(error, "That setting couldn't be changed. Try again.");
 			return false;
 		} finally {
 			this.busy = false;

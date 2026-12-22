@@ -128,7 +128,7 @@ async def run(
     for line in said(planned):
         say(line)
     if not apply:
-        say("Nothing changed. Run again with --apply to take these names back.")
+        say("Nothing changed. Run again with --apply to remove these names.")
         return 0
     if not have_a_backup and not await backed_up(database, now=clock()):
         raise Refused(
@@ -185,7 +185,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     )
     parser.add_argument("--data-dir", help="the library's data folder (default: Sift's own)")
     parser.add_argument("--username", help="the admin to write History as, if there are several")
-    parser.add_argument("--apply", action="store_true", help="take the names back")
+    parser.add_argument("--apply", action="store_true", help="remove the names")
     parser.add_argument(
         "--i-have-a-backup",
         action="store_true",

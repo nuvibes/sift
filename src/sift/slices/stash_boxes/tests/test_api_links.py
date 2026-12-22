@@ -161,7 +161,7 @@ def test_a_link_to_an_entry_the_box_does_not_know_is_refused_rather_than_written
     )
 
     assert refused.status_code == 404
-    assert "StashDB was asked and has no entry by that id" in refused.json()["detail"]
+    assert "StashDB no longer has that entry" in refused.json()["detail"]
     assert "could not be asked" not in refused.json()["detail"]
     assert client.get(f"/api/stash-boxes/links/person/{person}").json()["links"] == []
 
@@ -820,7 +820,7 @@ def test_a_kind_this_build_has_no_writer_for_holds_nothing_to_show(
     answer = client.get(f"/api/stash-boxes/record/person/{person}")
 
     assert answer.status_code == 404
-    assert answer.json()["detail"] == "nothing of that kind can be linked"
+    assert answer.json()["detail"] == "That kind of item can't be linked to a stash-box."
 
 
 def test_a_kept_link_carries_the_boxs_own_page_for_the_entry(

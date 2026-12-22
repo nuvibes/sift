@@ -71,7 +71,7 @@
 	A link where the queue gave one, named neutrally: the same still is on the board, undecided.
 	-->
 
-	<a {href} {onclick} aria-label="Open what this is about">
+	<a {href} {onclick} aria-label="Open the page for this picture">
 		{#if lost && fit === 'strip'}
 			<span class="stand-in" aria-hidden="true"><Icon name="hide_image" size={20} /></span>
 		{:else}

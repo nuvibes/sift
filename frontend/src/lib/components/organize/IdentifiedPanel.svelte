@@ -10,6 +10,8 @@
 	import FaceCovers from '$lib/components/faces/FaceCovers.svelte';
 	import {
 		agreeingWith,
+		facesSaid,
+		markedAsNot,
 		matchingSaid,
 		rematching
 	} from '$lib/components/faces/WaitingForYou.svelte';
@@ -184,7 +186,7 @@
 			answered.changed();
 			await load();
 		} catch {
-			toasts.show("Those couldn't be confirmed", { tone: 'error' });
+			toasts.show("Those faces couldn't be confirmed", { tone: 'error' });
 		} finally {
 			busy = null;
 		}
@@ -200,15 +202,15 @@
 			if (answer.confirmed > 0) rematching.after(person.person_id);
 			decided(
 				answer.confirmed === 1
-					? 'One match is confirmed'
-					: `${answer.confirmed.toLocaleString()} matches are confirmed`,
+					? 'One face is confirmed'
+					: `${answer.confirmed.toLocaleString()} faces are confirmed`,
 				answer.decision_id ?? null,
 				{ after: load }
 			);
 			answered.changed();
 			await load();
 		} catch {
-			toasts.show("Those couldn't be confirmed", { tone: 'error' });
+			toasts.show("Those faces couldn't be confirmed", { tone: 'error' });
 		} finally {
 			busy = null;
 		}
@@ -224,12 +226,9 @@
 			const answer = matches
 				? await rejectMatches(person.person_id)
 				: await rejectLookAlikes(person.person_id);
-			toasts.show(
-				answer.changed === 1
-					? 'One face is no longer theirs'
-					: `${answer.changed.toLocaleString()} faces are no longer theirs`,
-				{ tone: 'success' }
-			);
+			toasts.show(markedAsNot(answer.changed, person.person_id, person.person_name), {
+				tone: 'success'
+			});
 			answered.changed();
 			await load();
 		} catch {
@@ -305,7 +304,7 @@
 			answered.changed();
 			await load();
 		} catch {
-			toasts.show("Those couldn't be confirmed", { tone: 'error' });
+			toasts.show("Those faces couldn't be confirmed", { tone: 'error' });
 		} finally {
 			busy = null;
 		}
@@ -407,20 +406,20 @@
 						<p class="counts">
 							{#if person.confirmed > 0}
 								<span class="one">
-									You confirmed {person.confirmed.toLocaleString()} as {firstOf(person)}
+									You confirmed {facesSaid(person.confirmed)} as {firstOf(person)}
 								</span>
 							{/if}
 							{#if person.matched > 0}
 								<span class="one">
-									Sift recognized {person.matched.toLocaleString()} as {firstOf(person)}
+									Sift recognized {facesSaid(person.matched)} as {firstOf(person)}
 								</span>
 							{/if}
 							{#if person.waiting > 0}
 								<!-- The singular in full, never "1 need your input". -->
 								<span class="one pending">
 									{person.waiting === 1
-										? '1 awaiting your input'
-										: `${person.waiting.toLocaleString()} awaiting your input`}
+										? '1 face awaiting your input'
+										: `${person.waiting.toLocaleString()} faces awaiting your input`}
 								</span>
 							{:else}
 								<span class="one settled">Nothing needs your input</span>
@@ -478,7 +477,7 @@
 											/>
 											<!-- The thumbnails' address, as a menu row. -->
 											<ContextMenuItem
-												label="Show me"
+												label="Show these faces"
 												icon="arrow_forward"
 												onselect={() => void goto(facesHref(person))}
 											/>

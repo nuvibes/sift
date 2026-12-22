@@ -33,7 +33,7 @@ const FIRST_ICON_USES = {
 	person_remove: {
 		what: 'Remove a name from a face',
 		where:
-			'Under Who is in this, and on the faces of a person under Organize > Faces. The face stays, and only the name comes off it.'
+			'Under Who is in this file, and on the faces of a person under Organize > Faces. The face stays, and only the name comes off it.'
 	},
 	face_left: {
 		what: 'Turned away from the camera',

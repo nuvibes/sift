@@ -717,7 +717,7 @@ def test_a_yes_on_a_folder_says_what_else_it_wrote_under_its_line(
     assert "".join(piece["text"] for piece in one["pieces"]) == (
         "You filed 2 files under Reya Solberg from the folder Reya Solberg"
     )
-    assert one["more"] == "A new person added, 1 other folder with that name answered."
+    assert one["more"] == "A new person added, 1 other folder with the same name answered too."
 
 
 def test_a_thing_gone_since_is_said_so_except_by_the_act_that_ended_it(client: TestClient) -> None:

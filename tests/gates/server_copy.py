@@ -197,7 +197,7 @@ COPY_MODULES = (
 #: THE MODULES THAT SAY A HISTORY LINE, read whole like a copy module.
 #:
 #: One builder per act lives in `sentences.py`, but the readers beside it still write words of
-#: their own into a line (a fold's "in ", the feed's "A user who is gone", a decision worded when
+#: their own into a line (a fold's "in ", the feed's "A deleted user", a decision worded when
 #: shown), and a rule that read only the sentence module passed a retired word through any of
 #: them. Every area's own `worded.py` (a decision's line, worded from what it recorded) is one of
 #: these by its name: see `is_history_module`.

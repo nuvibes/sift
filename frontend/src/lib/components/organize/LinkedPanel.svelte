@@ -179,8 +179,9 @@
 		<PanelBar>
 			<p class="files">
 				{#if files > 0}
-					{files === 1 ? '1 file has' : `${files.toLocaleString()} files have`} details from a stash-box.
-					<a href="/browse?enriched=stash">See them in Browse</a>. The rows below are the People,
+					{files === 1 ? '1 file has' : `${files.toLocaleString()} files have`} details from a stash-box,
+					and you can
+					<a href="/browse?enriched=stash">see them in Browse</a>. The rows below are the People,
 					Sites and tags linked to a stash-box.
 				{:else}
 					The People, Sites and tags linked to a stash-box.

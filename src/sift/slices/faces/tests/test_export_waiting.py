@@ -277,7 +277,7 @@ def test_nobody_to_carry_is_refused_in_words_and_recognition_off_counts_nobody(
     turn_on(client)
     nobody = client.post("/api/faces/packs/export", json={"name": "x", "entry_ids": ["gone"]})
     assert nobody.status_code == 409
-    assert "nobody here" in nobody.json()["detail"]
+    assert "No person in your library" in nobody.json()["detail"]
 
 
 def test_two_libraries_files_both_stay_where_two_files_of_one_name_replace(

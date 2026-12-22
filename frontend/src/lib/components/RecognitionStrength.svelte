@@ -115,7 +115,7 @@
 			parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : parts[0];
 		const turned =
 			basis.turned > 0
-				? ` ${many(basis.turned, 'face', 'faces')} facing away kept for them, never matched.`
+				? ` ${many(basis.turned, 'face', 'faces')} turned away from the camera, kept but not used to recognize this person.`
 				: '';
 		return `From ${said ?? many(now.references, 'picture', 'pictures')}.${turned}`;
 	}
@@ -125,9 +125,9 @@
 
 	/** The Hint's one sentence: the share where there is one, then when the meter is drawn. */
 	function rateSaid(now: Reading): string {
-		const floor = `drawn once Sift has ${many(now.floor, 'picture', 'pictures')} of them.`;
-		if (now.rate === null || now.rate === undefined) return `D${floor.slice(1)}`;
-		return `${Math.round(now.rate * 100)}% of the faces Sift named as them were right by your answers \u2014 ${floor}`;
+		const floor = `Sift measures this once it has ${many(now.floor, 'picture', 'pictures')} of the person.`;
+		if (now.rate === null || now.rate === undefined) return floor;
+		return `${Math.round(now.rate * 100)}% of the faces Sift named as this person were right, by your answers. ${floor}`;
 	}
 </script>
 

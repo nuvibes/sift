@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """An extra copy removed, worded when shown: who removed it, and a copy of which file.
 
-A stored title of "Removed an extra copy" names nobody and no file, though the payload records the
+A stored title of "Deleted an extra copy" names nobody and no file, though the payload records the
 file; the line is worded from the payload when shown. The stored detail, which says the copy's own
 path, stays under the line.
 """
@@ -24,7 +24,7 @@ def _worded(payload: object, detail: str = ""):  # type: ignore[no-untyped-def]
 def test_the_file_is_named_and_the_path_stays_under_the_line() -> None:
     said = _worded({"asset_id": "01A", "location_id": "01L"}, "clips/a.mp4 was deleted.")
     assert said is not None
-    assert said.said == (DOER, " removed an extra copy of ", Named(kind="asset", id="01A"))
+    assert said.said == (DOER, " deleted an extra copy of ", Named(kind="asset", id="01A"))
     assert said.more == ("clips/a.mp4 was deleted.",)
     assert _worded({"location_id": "01L"}) is None
 

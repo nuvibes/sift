@@ -202,7 +202,9 @@ def test_the_report_says_the_turned_faces_kept() -> None:
     turned = Candidate(path=Path("t.jpg"), findings=(), vector=person_vector(1), turned=True)
     tally.add(PersonReport(name="Bryn Calloway", candidates=[turned], added=1))
 
-    assert "1 photo facing away kept for their person, never matched." in (tally.said())
+    assert "1 photo turned away from the camera, kept but not used to recognize anyone." in (
+        tally.said()
+    )
 
 
 async def test_a_library_before_44_gains_the_turned_mark_and_twice_is_once(

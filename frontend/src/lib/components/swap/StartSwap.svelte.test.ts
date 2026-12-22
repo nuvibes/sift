@@ -52,11 +52,11 @@ describe('the facial fingerprints sheet', () => {
 		expect(rows.map((row) => [row.name, row.strength ?? null])).toEqual([
 			[
 				'Wren Hale',
-				{ band: 'weak', said: 'Only 3 confirmed faces: Sift recognizes them less surely' }
+				{ band: 'weak', said: 'Only 3 confirmed faces, so Sift is less sure of this person' }
 			],
 			[
 				'Odo Venne',
-				{ band: 'good', said: 'Only 12 confirmed faces: Sift recognizes them less surely' }
+				{ band: 'good', said: 'Only 12 confirmed faces, so Sift is less sure of this person' }
 			],
 			['Ilsa Moor', null]
 		]);

@@ -130,7 +130,7 @@ describe('the words follow the count', () => {
 		await render(['a1']);
 		const sheet = document.querySelector('.sheet') as HTMLElement;
 		expect(sheet.textContent).toContain('Rename this file');
-		expect(sheet.textContent).toContain('This file gets a name made from the words below.');
+		expect(sheet.textContent).toContain('This file gets a new name built from the words below.');
 		expect(sheet.textContent).not.toContain('Each file');
 		expect(sheet.querySelector('label')?.textContent?.trim()).toBe('New name');
 	});
@@ -177,7 +177,7 @@ describe('the press', () => {
 		options.action.run();
 		await vi.advanceTimersByTimeAsync(0);
 		expect(calls.undo).toHaveBeenCalledWith('r1');
-		expect(calls.toast.mock.calls.at(-1)?.[0]).toBe('Put every name back');
+		expect(calls.toast.mock.calls.at(-1)?.[0]).toBe('Restored every name');
 	});
 
 	it('says how many names went back when some files had been renamed again since', async () => {

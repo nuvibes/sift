@@ -329,7 +329,7 @@ def _by(actor: LedgerActorView, viewer: Viewer) -> str:
     if actor.kind == "user":
         if actor.id is not None and actor.id == viewer.id:
             return say.YOU
-        return actor.name or "A user who is gone"
+        return actor.name or "A deleted user"
     if actor.kind == "box":
         return actor.name or say.A_STASH_BOX
     return say.SIFT
@@ -865,7 +865,7 @@ async def undo_all(
         if queue != LEDGER_QUEUE
     ]
     if not receipts:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "nothing on that line can be undone")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Nothing on that line can be undone.")
     undone = await service.undo_each(viewer, receipts)
     return UndoneFoldView(undone=undone, of=len(receipts))
 
@@ -890,7 +890,7 @@ async def press_files_page(
         else await press_files(database, viewer, event_id, offset=offset, limit=limit)
     )
     if not total:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "no such press")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Sift can't find that action.")
     present = await subjects_present(database, _named(things))
     pieces = [_piece(_thing(one, present, {}, {})) for one in things]
     return PressFilesPage(

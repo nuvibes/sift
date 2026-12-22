@@ -12,8 +12,10 @@ export const DISCARD_ICON: IconName = 'remove';
 
 /** One sentence each, for the card's tooltip and the question each press asks; keyed by id. */
 export const ONE_FACE_SAYS: Readonly<Record<'set-aside' | 'remove', string>> = {
-	'set-aside': 'Move this face to Discarded. It stays listed there, and you can restore it.',
-	remove: 'Delete this face from the file permanently. The file itself is untouched.'
+	'set-aside':
+		'Discard this face so Sift stops asking who it is. The face moves to Discarded, where you can restore it.',
+	remove:
+		"Permanently delete something that isn't a face, or one too blurred to recognize. The file itself isn't changed."
 };
 
 export function oneFaceSays(id: string): string | undefined {
@@ -77,7 +79,7 @@ export function faceVerbs(handlers: FaceVerbHandlers): Verb[] {
 	if (handlers.undo) {
 		verbs.push({
 			id: 'undo',
-			label: handlers.who ? `Remove ${handlers.who} from this` : 'Remove the name from this',
+			label: handlers.who ? `Clear the name ${handlers.who}` : 'Clear the name',
 			icon: 'person_remove',
 			group: 'file',
 			run: handlers.undo
@@ -86,7 +88,7 @@ export function faceVerbs(handlers: FaceVerbHandlers): Verb[] {
 	if (handlers.move) {
 		verbs.push({
 			id: 'move',
-			label: 'Move them',
+			label: 'Move to another group',
 			icon: 'call_split',
 			group: 'change',
 			run: handlers.move

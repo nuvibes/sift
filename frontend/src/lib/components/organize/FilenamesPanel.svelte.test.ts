@@ -230,7 +230,7 @@ it('answers a row Yes by opening it, and No by taking the whole username back as
 
 	await draw();
 	expect(host.querySelector('.split .lead button')?.textContent).toContain('Open these files');
-	await answer('No, take these files back');
+	await answer('No, remove from this username');
 
 	expect(mocks.takeBack).toHaveBeenCalledWith('a-1');
 	expect(mocks.decided).toHaveBeenCalledWith(
@@ -252,7 +252,7 @@ it('says so when a No finds nothing left to undo', async () => {
 	mocks.takeBack.mockResolvedValue({ files: 0, decision_id: '' });
 
 	await draw();
-	await answer('No, take these files back');
+	await answer('No, remove from this username');
 
 	expect(mocks.decided).not.toHaveBeenCalled();
 	expect(mocks.shown).toHaveBeenCalledWith('There was nothing left to undo');

@@ -103,7 +103,7 @@ export function needsWiderWindow(queue: string): boolean {
 /** What a contact sheet says on a phone instead, in the words Theater's own refusal uses. */
 export const WIDER_WINDOW = {
 	title: WIDER_WINDOW_TITLE,
-	body: "Deciding about a whole group side by side doesn't fit on a screen this size. Open it on a computer or a tablet."
+	body: 'Comparing a whole group side by side needs a larger screen. Open this page on a computer or a tablet.'
 };
 
 /* And how to draw ONE ITEM of a queue, for the queues that have something worth opening. */

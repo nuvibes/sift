@@ -75,6 +75,15 @@ def test_a_run_counts_the_faces_it_recorded_rather_than_the_title() -> None:
     assert agreed is not None and agreed.said[1] == " confirmed 1 face as "
 
 
+def test_a_confirmed_run_of_matches_is_worded_from_its_count() -> None:
+    """The title as it is stored now, one match and many; faces keep their stored title."""
+    for title in ("You confirmed 1 match as X", "You confirmed 1,204 matches as X"):
+        said = identified_said(_receipt({"person_id": "01P", "track_ids": ["a", "b"]}, title))
+        assert said is not None and said.said[1] == " confirmed 2 faces as "
+    faces = _receipt({"person_id": "01P", "track_ids": ["a"]}, "You confirmed 1 face as X")
+    assert identified_said(faces) is None
+
+
 def test_a_no_about_one_face_written_with_the_plural_verb_reads_singular() -> None:
     """A No about one face stored as "You said 1 face are not ...", with "They were" under it, is
     worded from the count, and the state from the payload."""
@@ -88,7 +97,7 @@ def test_a_no_about_one_face_written_with_the_plural_verb_reads_singular() -> No
     assert said.said == (DOER, " said 1 face is not ", Named(kind="person", id="01P"))
     first = said.more[0]
     assert isinstance(first, str)
-    assert first.startswith("It was Recognized by Sift. Taking this back puts the name on it")
+    assert first.startswith("It was Recognized by Sift. Undo puts the name on it")
     # A No about several faces is worded from its payload too, its stored line kept under it.
     several = replace(
         _receipt(

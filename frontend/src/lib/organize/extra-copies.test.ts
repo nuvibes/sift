@@ -10,10 +10,10 @@ const count = (copies: number, files: number) => ({
 
 it('says a confirm with nothing to remove now in two sentences', () => {
 	expect(askConsequence('disk', count(0, 0))).toBe(
-		"No extra copy is deleted now, but each one found later is deleted from your disk. There's no Trash and nothing to restore from."
+		"No extra copy is deleted now, but each one found later is deleted from your disk. Deleted copies don't go to the Trash, and you can't restore them."
 	);
 	expect(askConsequence('sift', count(0, 0))).toBe(
-		'No extra copy leaves Sift now, but each one found later does. They stay on your disk, and Undo in History brings them back.'
+		'No extra copy leaves Sift now, but each one found later does. The copies stay on your disk, and Undo in History brings them back to Sift.'
 	);
 });
 

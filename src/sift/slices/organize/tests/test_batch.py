@@ -248,7 +248,9 @@ async def test_a_batch_renames_every_file_and_writes_one_receipt_that_undoes_it_
     assert await receipts.reverse(admin, "receipt-1", receipt["payload"]) == Reversal(
         put_back=2,
         of=3,
-        said="Put back 2 of 3 names. The others keep the names they have now, " + KEPT_SINCE + ".",
+        said="2 of 3 files got their old names back. The others keep the names they have now, "
+        + KEPT_SINCE
+        + ".",
     )
 
     assert sorted(path.name for path in managed.path.iterdir()) == [
@@ -319,9 +321,11 @@ async def test_undo_walks_a_renumbered_run_backwards_so_each_name_is_free_when_i
 def test_an_undo_says_nothing_extra_when_every_name_went_back() -> None:
     """The line is for an undo that went back in part or not at all; a whole one says nothing."""
     assert undone_in_part(3, 3) is None
-    assert undone_in_part(0, 3) == "None of the 3 names went back, " + KEPT_SINCE + "."
+    assert (
+        undone_in_part(0, 3) == "None of the 3 files got their old names back, " + KEPT_SINCE + "."
+    )
     assert undone_in_part(1_200, 1_500) is not None
-    assert "1,200 of 1,500 names" in (undone_in_part(1_200, 1_500) or "")
+    assert "1,200 of 1,500 files" in (undone_in_part(1_200, 1_500) or "")
 
 
 def test_the_line_says_at_once_only_for_more_than_one_file() -> None:
@@ -380,6 +384,14 @@ def test_a_name_with_every_number_taken_is_left_as_a_clash() -> None:
         [("a", _place("a", "clip.mp4"))], {"a": "Beach"}, {HERE: held}, on_clash="number"
     )
     assert _states(planned.rows) == [("clip.mp4", "taken")]
+
+
+def test_the_note_counts_the_files_that_kept_their_names() -> None:
+    from sift.slices.organize.batch import Applied, _note
+
+    assert _note(Applied(renamed=2)) == "Renamed 2 files."
+    assert _note(Applied(renamed=2, skipped=1)) == "Renamed 2 files. 1 file kept its name."
+    assert _note(Applied(renamed=1, skipped=2)) == "Renamed 1 file. 2 files kept their names."
 
 
 def test_a_folder_that_cannot_be_listed_holds_no_names(tmp_path: Path) -> None:
@@ -820,7 +832,7 @@ async def test_the_task_keeps_what_it_did_when_stopped_and_says_so(
     await rename_batch(task, renamer=renamer, access=access)  # type: ignore[arg-type]
 
     assert task.units == [3]
-    assert task.notes == ["Renamed 1 file. 2 kept their names."]
+    assert task.notes == ["Renamed 1 file. 2 files kept their names."]
     assert sorted(path.name for path in managed.path.iterdir()) == [
         "Trip 1.mp4",
         "three.webm",
@@ -840,7 +852,9 @@ async def test_a_task_for_somebody_no_longer_here_renames_nothing(
 
     await rename_batch(task, renamer=renamer, access=access)  # type: ignore[arg-type]
 
-    assert task.notes == ["Whoever asked for this no longer exists."]
+    assert task.notes == [
+        "The person who started this task is no longer a user, so nothing was changed."
+    ]
     assert (managed.path / "one.mp4").exists()
 
 

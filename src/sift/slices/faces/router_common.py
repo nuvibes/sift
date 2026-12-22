@@ -29,7 +29,7 @@ from sift.slices.faces.service import (
 log = get_logger("sift.slices.faces.router")
 
 
-_NOT_FOUND = "not found"
+_NOT_FOUND = "That face or group is no longer here."
 
 
 def _service(request: Request) -> FaceService:

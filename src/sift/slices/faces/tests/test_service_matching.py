@@ -198,11 +198,11 @@ async def test_agreeing_writes_one_receipt_that_says_what_it_learned(
     await service.confirm_matches(admin, person)
 
     receipts, total = await written.recent(limit=5, offset=0)
-    agreed = [one for one in receipts if one.title.startswith("You agreed")]
+    agreed = [one for one in receipts if one.title.startswith("You confirmed")]
     assert total == 3, "two matches were recorded by the scans; this is the third"
     assert len(agreed) == 1
     assert agreed[0].queue == "identified"
-    assert agreed[0].title == "You agreed with 2 matches for Ada Lovelace"
+    assert agreed[0].title == "You confirmed 2 matches as Ada Lovelace"
     assert agreed[0].detail.startswith("Sift learned from 2 faces of theirs.")
     named = await temp_db.fetch_all(
         "SELECT kind, subject_id FROM workbench_decision_subjects WHERE decision_id = ?",
@@ -247,7 +247,7 @@ async def test_naming_one_face_sift_already_put_on_her_is_an_agreement_and_one_s
         (AGREED_WITH_MATCHES, "leaves it Recognized by Sift, as before"),
         (AGREED_WITH_PROPOSALS, "leaves it waiting under Needs your input, as before"),
     ):
-        assert acts[act].title == "You agreed with 1 face for Ada Lovelace"
+        assert acts[act].title == "You confirmed 1 face as Ada Lovelace"
         assert back in acts[act].detail
 
 
@@ -278,7 +278,7 @@ async def test_taking_an_agreement_back_leaves_the_matches_as_matches(
     before = len(await store.references(person))
     await service.confirm_matches(admin, person)
     receipts, _total = await written.recent(limit=5, offset=0)
-    agreed = next(one for one in receipts if one.title.startswith("You agreed"))
+    agreed = next(one for one in receipts if one.title.startswith("You confirmed"))
 
     assert await IdentifiedRecords(service).reverse(admin, agreed.id, agreed.payload) is True
 
@@ -311,7 +311,7 @@ async def test_an_agreement_a_later_decision_moved_is_not_the_undos_to_write_ove
     await _matched_on_both(service, store, detector, recognizer, clip, other_clip, person)
     await service.confirm_matches(admin, person)
     receipts, _total = await written.recent(limit=5, offset=0)
-    agreed = next(one for one in receipts if one.title.startswith("You agreed"))
+    agreed = next(one for one in receipts if one.title.startswith("You confirmed"))
     moved = (await store.tracks_of(clip.asset.id))[0]
     await store.attribute(moved.id, None, confidence=None, attribution=None)
 
@@ -596,8 +596,8 @@ async def test_agreeing_with_every_proposal_writes_a_record_that_puts_them_back(
     assert run.changed == 2
 
     receipts, _total = await written.recent(limit=5, offset=0)
-    agreed = next(one for one in receipts if one.title.startswith("You agreed"))
-    assert agreed.title == "You agreed with 2 faces for Ada Lovelace"
+    agreed = next(one for one in receipts if one.title.startswith("You confirmed"))
+    assert agreed.title == "You confirmed 2 faces as Ada Lovelace"
     assert "waiting under Needs your input" in agreed.detail
     # The receipt comes back on the press itself, so the card that pressed can offer Undo.
     assert run.decision_id == agreed.id
@@ -646,7 +646,7 @@ async def test_taking_an_agreement_back_takes_back_the_questions_it_asked_of_the
     assert asked is not None and asked.person_id == person_id
 
     receipts, _total = await written.recent(limit=5, offset=0)
-    agreed = next(one for one in receipts if one.title.startswith("You agreed"))
+    agreed = next(one for one in receipts if one.title.startswith("You confirmed"))
     assert json.loads(agreed.payload)["offered"] == [tracks[1].id]
     assert await IdentifiedRecords(service).reverse(admin, agreed.id, agreed.payload) is True
 
@@ -767,7 +767,7 @@ async def test_a_scoped_yes_confirms_only_the_named_faces_and_writes_one_receipt
     assert (await store.tracks_of(clip.asset.id))[0].attribution is Attribution.CONFIRMED
     assert (await store.tracks_of(other_clip.asset.id))[0].attribution is Attribution.MATCHED
     receipts, _total = await written.recent(limit=5, offset=0)
-    agreed = [one for one in receipts if one.title.startswith("You agreed")]
+    agreed = [one for one in receipts if one.title.startswith("You confirmed")]
     assert len(agreed) == 1
     assert json.loads(agreed[0].payload)["track_ids"] == [picked]
 
@@ -823,7 +823,7 @@ async def test_a_scope_naming_nothing_standing_writes_nothing(
     for one in (clip, other_clip):
         assert (await store.tracks_of(one.asset.id))[0].attribution is Attribution.MATCHED
     receipts, _total = await written.recent(limit=5, offset=0)
-    assert not [one for one in receipts if one.title.startswith(("You agreed", "You said"))]
+    assert not [one for one in receipts if one.title.startswith(("You confirmed", "You said"))]
 
 
 # --- the sentences a receipt carries --------------------------------------------------------------
@@ -842,7 +842,7 @@ def test_an_undo_says_how_many_of_its_faces_had_been_waiting_as_questions() -> N
     many = service_module._undo_asks(1200, 3000)
     assert one.startswith("Until now 1 of them waited under Needs your input.")
     assert many.startswith("Until now 1,200 of them waited under Needs your input.")
-    assert many.endswith("Undo takes the name off every one and asks you about them there.")
+    assert many.endswith("Undo clears the name from every one and asks you about them again.")
 
 
 async def test_with_the_feature_off_a_press_is_refused_by_the_switch_not_the_models(
@@ -857,7 +857,7 @@ async def test_with_the_feature_off_a_press_is_refused_by_the_switch_not_the_mod
     refused = await service.cannot_scan()
 
     assert refused is not None
-    assert refused.startswith("Recognizing faces is turned off.")
+    assert refused.startswith("Face recognition is turned off.")
     assert "downloaded" not in refused
 
 

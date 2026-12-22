@@ -23,8 +23,8 @@
 	<Detail />
 {:else}
 	<PageFrame crumbs={organizeCrumbs([], undefined, 'Not found')}>
-		<Empty scope="page" title="No queue has that name">
-			Nothing in Organize has that name. <a href="/organize">Go back to Organize.</a>
+		<Empty scope="page" title="Nothing in Organize has that name">
+			The address may be mistyped. <a href="/organize">Go back to Organize.</a>
 		</Empty>
 	</PageFrame>
 {/if}

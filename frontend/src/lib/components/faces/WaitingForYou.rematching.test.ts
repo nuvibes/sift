@@ -90,8 +90,8 @@ it('keeps the mark while the agreeing task has still to run', async () => {
 });
 
 it('says how many faces a Yes handed over', () => {
-	expect(agreeingWith(1)).toBe('Agreeing with 1 face');
-	expect(agreeingWith(1204)).toBe('Agreeing with 1,204 faces');
+	expect(agreeingWith(1)).toBe('Confirming 1 face');
+	expect(agreeingWith(1204)).toBe('Confirming 1,204 faces');
 });
 
 it('drops the mark when the re-match waits behind a pause', async () => {

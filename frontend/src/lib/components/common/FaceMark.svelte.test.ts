@@ -40,7 +40,7 @@ it("wears History's mark for a face Sift named, read from the one table", () => 
 });
 
 it("says the caller's sentence on the same glyph for a face Sift also identifies others by", () => {
-	const said = 'Sift recognized Wren in this one and uses it to identify them';
+	const said = 'Sift recognized Wren here and learns from this face';
 	const icon = draw({ kind: 'recognized', label: said }).querySelector('.icon');
 	expect(icon?.getAttribute('aria-label')).toBe(said);
 	expect(icon?.textContent).toBe(

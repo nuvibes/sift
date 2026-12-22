@@ -98,7 +98,7 @@ describe('Quarantine', () => {
 		answers['/library/quarantine'] = { moved: [], left_alone: [], keep_days: 30 };
 		const where = await draw(QuarantinePanel);
 		expect(said(where)).toContain('Nothing quarantined');
-		expect(said(where)).toContain('Choose how long to keep them');
+		expect(said(where)).toContain('Choose how long to keep files');
 	});
 
 	it('says so when the list cannot be read', async () => {
@@ -120,7 +120,7 @@ describe('Quarantine', () => {
 		await settle();
 		expect(removed).not.toHaveBeenCalled();
 		expect(said(document.body)).toContain(
-			"beach clip.mp4 is deleted from the computer running Sift, and this can't be undone"
+			'beach clip.mp4 is permanently deleted from the computer running Sift, which has no other copy'
 		);
 
 		button(document.body, 'Delete permanently').click();

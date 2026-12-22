@@ -374,7 +374,7 @@ it('says so when they could not be read, instead of reading as an empty queue', 
 
 	await draw();
 
-	expect(host.textContent).toContain("Those couldn't be read.");
+	expect(host.textContent).toContain("The usernames couldn't be loaded. Try again.");
 });
 
 it('draws a username an undo put back, without the page being reloaded', async () => {

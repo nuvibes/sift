@@ -460,7 +460,7 @@ class StashBoxAdapter:
                 raise StashBoxUnreachable(
                     f"{box.name} is set to use a tunnel that isn't running or no"
                     " longer exists, so Sift didn't search it. Turn the tunnel on in Settings >"
-                    " Sites, or choose another tunnel for it in Settings > Stash-boxes."
+                    " Sites and Tunnels, or choose another tunnel for it in Settings > Stash-boxes."
                 ) from exc
             yield proxy
 
@@ -497,7 +497,7 @@ class StashBoxAdapter:
                         " again. Searching sooner wouldn't help, because the limit is on your key."
                     )
                 if answer.status >= 400:
-                    raise StashBoxUnreachable(f"{box.name} answered {answer.status}.")
+                    raise StashBoxUnreachable(f"{box.name} answered with error {answer.status}.")
                 raw = await read_capped(answer.content, MAX_ANSWER_BYTES + 1)
                 if len(raw) > MAX_ANSWER_BYTES:
                     raise StashBoxUnreachable(f"{box.name} sent more than Sift will read.")

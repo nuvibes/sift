@@ -75,7 +75,9 @@ NOT_THE_SAME = (
     "was. Try again."
 )
 CHANGED = "The file changed while Sift was copying it, so it stays where it was. Try again later."
-NO_ROOM = "There isn't enough free space there for this file, so it stays where it was."
+NO_ROOM = (
+    "There isn't enough free space in that folder for this file, so the file stays where it was."
+)
 
 
 def name_taken(name: str) -> str:
@@ -300,7 +302,7 @@ class Transferer:
         except OSError as failure:
             await self._take_back(transfer, staging)
             raise TransferRefused(
-                f"Sift couldn't copy the file there ({failure.strerror}), so it stays where it was."
+                f"Sift couldn't copy the file to that folder ({failure.strerror}), so the file stays where it was."
             ) from failure
 
     async def _take_back(self, transfer: Transfer, staging: Path) -> None:
@@ -515,7 +517,7 @@ def _carry_one(source: Path, destination: Path, token: str) -> str | None:
     except FileExistsError:
         return name_taken(destination.name)
     except OSError as failure:
-        return f"Sift couldn't copy {source.name} there ({failure.strerror})."
+        return f"Sift couldn't copy {source.name} to that folder ({failure.strerror})."
     return None
 
 

@@ -71,7 +71,7 @@ Deletes quarantined files once they are older than the number of days you set.
 
 Choose how close two files must be before Sift shows them as duplicates.
 
-Each level is a count of how much of the fingerprint differs, which means something different for each kind of file. For a video, exact is 0, high is 2, medium is 4 and low is 6, where unrelated videos start to look alike. For a photograph the loosest level reaches 11, because two different pictures measure at least 26 apart. For a GIF it counts frames, and the loosest level lets 6 of its 30 frames differ.
+Choose Exact to see only files that look identical, and Low to see files that are merely similar. Lower levels find more duplicates and show more pairs that aren't. For a GIF, Low allows 6 of its 30 frames to differ.
 
 - **Path**: [Settings > Maintenance > How similar duplicates must be](/settings/maintenance#dedup.level)
 - **Default**: Medium: very similar
@@ -84,7 +84,7 @@ Each level is a count of how much of the fingerprint differs, which means someth
 
 Choose the copy Sift suggests keeping in each group of duplicates.
 
-Nothing is deleted until you confirm it. Each rule is tried first, not alone, because two re-encodes of one clip often tie on size and resolution. A tie goes to the next rule, and a group no rule can separate is left for you. Higher resolution is the default, since a re-compressed copy is smaller and newer but no better to look at.
+Sift deletes nothing until you confirm. When two copies tie on your rule, such as two files of the same size, Sift tries the other rules in order. A group no rule can decide waits for you. Higher resolution is the default, because a compressed copy is newer but never looks better.
 
 - **Path**: [Settings > Maintenance > Which copy to keep](/settings/maintenance#dedup.keep)
 - **Default**: Higher resolution
@@ -110,7 +110,7 @@ Two copies of one video run about the same length, so a bigger gap is usually a 
 
 Choose whether Sift removes newer copies of a file stored twice on the same disk.
 
-The copy Sift found first is always kept, and so is a copy that's the only one on its disk or share. Turning it on checks once every file stored twice, then only copies found after that.
+The copy Sift found first is always kept, and so is a copy that's the only one on its disk or share. When you turn this on, Sift checks every file stored twice, then only new copies it finds.
 
 - **Path**: [Settings > Maintenance > Remove extra copies automatically](/settings/maintenance#dedup.extra_copies)
 - **Default**: Off

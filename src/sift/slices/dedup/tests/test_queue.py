@@ -242,10 +242,10 @@ async def test_judging_a_pair_writes_a_receipt_that_says_what_happened(
     assert written[0].queue == WORKBENCH_QUEUE
     # The files by NAME, never "These are different": every line says what happened.
     assert written[0].title in {
-        "one.jpg and two.png are different",
-        "two.png and one.jpg are different",
+        "Kept one.jpg and two.png as separate files",
+        "Kept two.png and one.jpg as separate files",
     }
-    assert "won't be raised again" in written[0].detail
+    assert "won't suggest them as duplicates again" in written[0].detail
 
 
 async def test_undoing_a_dismissal_puts_the_whole_group_back_in_the_queue(
@@ -638,8 +638,8 @@ async def test_letting_a_copy_go_is_written_into_the_record(
     assert written.queue == RECLAIM_QUEUE
     assert doomed.rel_path in written.detail
     assert "can't be undone" in written.detail
-    assert "1 other place" in written.detail
-    assert f"That freed {size_said(doomed.size_bytes or 0)}." in written.detail
+    assert "1 other location" in written.detail
+    assert f"The deletion freed {size_said(doomed.size_bytes or 0)}." in written.detail
 
 
 async def test_the_record_points_at_a_file_that_is_still_here(

@@ -57,8 +57,8 @@ def _invent_switches() -> None:
             # Six words at most, as a settings label gets.
             label=f"Create new {_INVENT_LABEL[subject]}",
             disclosure=(
-                "Applies only to automatic lookups and to Auto-enrich. When off, they are skipped. "
-                "What you confirm yourself always creates what you select."
+                "Applies only to automatic lookups and to Auto-enrich. When off, Sift skips "
+                "names your library doesn't have. What you confirm yourself always creates what you select."
             ),
             help=f"Add {_INVENT_LABEL[subject]} a stash-box names that aren't in your library yet.",
         )
@@ -83,12 +83,10 @@ EVERY_BOX = "all"
 
 
 #: What a press says when every stash-box is off, and when the one it would ask is.
-EVERY_BOX_OFF = "Every stash-box is turned off. Turn one on under Stash-boxes."
+EVERY_BOX_OFF = "Every stash-box is turned off. Turn one on in Settings > Stash-boxes."
 #: What a press says when enriching itself (`SCAN_KEY`) is off.
-ENRICHING_OFF = "Enriching with stash-boxes is turned off. Turn it on under Stash-boxes."
-CHOSEN_BOX_OFF = (
-    "The stash-box this would ask is turned off. Turn it on, or choose another, under Stash-boxes."
-)
+ENRICHING_OFF = "Enriching with stash-boxes is turned off. Turn it on in Settings > Stash-boxes."
+CHOSEN_BOX_OFF = "The stash-box Sift would ask is turned off. Turn it on, or choose another, in Settings > Stash-boxes."
 
 
 async def box_for(settings: SettingsSeam, named: str | None) -> str:
@@ -113,7 +111,7 @@ STRATEGY_LABELS = (
 )
 #: What each does, as `kernel.enrichment.decide` does it: merge asks rather than overwrite.
 STRATEGY_NOTES = {
-    Strategy.IGNORE.value: "Nothing from a stash-box is written",
+    Strategy.IGNORE.value: "Nothing from a stash-box is saved",
     Strategy.MERGE.value: "Fills blanks and adds to lists, and asks before changing your value",
     Strategy.OVERWRITE.value: "The stash-box's value replaces yours",
 }
@@ -155,9 +153,9 @@ def _switches() -> None:
         section=SECTION,
         label="Confirm exact matches automatically",
         disclosure=(
-            "Running Auto-enrich yourself always confirms exact matches, because you asked for it. "
-            "This decides only for lookups Sift starts by itself, such as for new files. Other "
-            "matches wait in Organize either way."
+            "Applies only to lookups Sift starts by itself, such as for new files. "
+            "Running Auto-enrich yourself always confirms exact matches, and other matches wait in "
+            "Organize."
         ),
         help="Add the details right away when an automatic lookup finds an exact match.",
     )
@@ -175,9 +173,7 @@ def _record_switches() -> None:
         label="Show every field on a record",
         # Read by the browser only.
         read_by=ReadBy.CLIENT,
-        disclosure=(
-            "When off, a record shows only its main fields. Nothing is saved or deleted either way."
-        ),
+        disclosure=("When off, a record shows only its main fields. Nothing is saved or deleted."),
         help="Show the extra fields only a stash-box fills in, like eye color and height.",
         default_since="0.1.218",
     )
@@ -231,7 +227,7 @@ def _rules() -> None:
                 choice_labels=STRATEGY_LABELS,
                 choice_notes=STRATEGY_NOTES,
                 # One short line the screen does not draw; the menu's notes explain the choices.
-                help=f"Choose what happens when a stash-box has this for {_CALLED[subject]}.",
+                help=f"Choose what happens when a stash-box has a value for this field of {_CALLED[subject]}.",
             )
 
 

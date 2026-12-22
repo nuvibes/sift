@@ -1,7 +1,7 @@
 /* One stash-box's claim about one file, and everything applying it would change.
  *
  * This row is the safety story of the whole feature: it is what lets somebody agree to a page of
- * matches without it being a leap of faith, because every field that would be written is named with
+ * matches without it being a leap of faith, because every field that would be saved is named with
  * what is already there beside it. Two surfaces draw it (the pile under Organize and the chooser
  * on one file's menu) so a claim it states wrongly is stated wrongly twice.
  *
@@ -144,7 +144,7 @@ it('says the row would change nothing when it carries no changes', () => {
 	// An empty list of changes and a row that failed to load look identical without this.
 	draw({ match: match({ changes: [] }) });
 
-	expect(host.textContent).toContain("This would change nothing you don't already have");
+	expect(host.textContent).toContain("This match has nothing your file doesn't already have");
 });
 
 it('offers to leave a row out while it is in, and to include it while it is out', () => {
@@ -176,7 +176,7 @@ it('says how sure Sift is, in words that separate an exact hash from a lookalike
 	document.body.append(host);
 
 	draw({ match: match({ grade: 'likely' }) });
-	expect(host.textContent).toContain('Looks the same, length agrees');
+	expect(host.textContent).toContain('Looks the same and is about as long');
 });
 
 it('separates a lookalike whose length was never checked from one that agrees', () => {
@@ -263,7 +263,7 @@ it('starts on what is already here, because keeping your own is the default', ()
 
 	expect(named('Keep 1990').getAttribute('aria-pressed')).toBe('true');
 	expect(named('Use 1991').getAttribute('aria-pressed')).toBe('false');
-	expect(host.textContent).toContain('keeping what is here');
+	expect(host.textContent).toContain('keeping yours');
 });
 
 it('swaps outright, because a conflict is always a field that holds ONE value', () => {
@@ -297,7 +297,7 @@ it('says in words what the presses would do, because two struck-through values a
 		match: match({ changes: [conflict()] }),
 		answers: { released_on: 'theirs' as Answer }
 	});
-	expect(host.textContent).toContain('taking theirs');
+	expect(host.textContent).toContain("using the stash-box's");
 });
 
 it('answers each field on its own, so one disagreement does not settle another', () => {

@@ -54,14 +54,14 @@
 	/** The line under the question: how many files, and how many of them credit the name. */
 	function studioDetail(one: StudioQuestion): string {
 		const files = one.files === 1 ? '1 file' : `${counted(one.files)} files`;
-		return `${files}. ${one.name} is named on ${counted(one.credited)} of ${counted(one.scenes)}.`;
+		return `${files}. ${one.name} is named as a person in ${counted(one.credited)} of ${counted(one.scenes)} files.`;
 	}
 
 	/** What Yes does, said before it is pressed. */
 	function where(one: StudioQuestion): string {
 		return one.store
-			? `Its store page is ${one.handle} on ${one.site}.`
-			: `It links to ${one.handle} on ${one.site}.`;
+			? `This Site's store page is ${one.handle} on ${one.site}.`
+			: `This Site links to ${one.handle} on ${one.site}.`;
 	}
 
 	async function answer(one: StudioQuestion, path: 'username' | 'site'): Promise<void> {
@@ -77,7 +77,7 @@
 					label: 'Undo',
 					run: () =>
 						void undo(done.receipt_id).then((back) => {
-							toasts.show(undoneLine(back, 'Undone', "That couldn't be undone"));
+							toasts.show(undoneLine(back, 'Undone', "Sift couldn't undo that change"));
 							void load();
 						})
 				}

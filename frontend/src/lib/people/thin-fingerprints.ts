@@ -10,7 +10,7 @@ const THIN = new Set(['weak', 'fair', 'good']);
 /** What the row says: how many confirmed faces, and what that means for whoever takes them. */
 export function thinSaid(confirmed: number): string {
 	const faces = confirmed === 1 ? '1 confirmed face' : `${confirmed} confirmed faces`;
-	return `Only ${faces}: Sift recognizes them less surely`;
+	return `Only ${faces}, so Sift is less sure of this person`;
 }
 
 /** A chooser's row for a known person, marked with the page's band where it is under twenty. */

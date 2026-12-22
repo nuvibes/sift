@@ -158,7 +158,7 @@ async function nameAs(person: string) {
 		.find((one) => words(one).includes(person))
 		?.click();
 	flushSync();
-	sheetButton('Name them').click();
+	sheetButton('Name this face').click();
 	await settle();
 }
 
@@ -178,7 +178,9 @@ describe('naming a face', () => {
 
 		await nameAs('Fenn Marchetti');
 
-		expect(said.map(text)[0]).toContain('4 more were grouped with it.');
+		expect(said.map(text)[0]).toContain(
+			'4 more faces from the same group need your input on their page.'
+		);
 	});
 
 	it('says when the face already had a name', async () => {
@@ -208,11 +210,11 @@ describe('taking a name off', () => {
 	it('takes the name off the face, in the name it wears', async () => {
 		await strip();
 
-		verb('Remove Fenn Marchetti from this').click();
+		verb('Clear the name Fenn Marchetti').click();
 		await settle();
 
 		expect(rejectFace).toHaveBeenCalledWith('t1', 'p1');
-		expect(said.map(text)).toContain('That name has been taken off');
+		expect(said.map(text)).toContain("That face's name is cleared");
 
 		vi.mocked(api.post).mockResolvedValueOnce({ undone: true, put_back: 1, of: 1 });
 		const reads = vi.mocked(facesOf).mock.calls.length;
@@ -227,10 +229,10 @@ describe('taking a name off', () => {
 		faces.refuse = true;
 		await strip();
 
-		verb('Remove Fenn Marchetti from this').click();
+		verb('Clear the name Fenn Marchetti').click();
 		await settle();
 
-		expect(said.map(text)).toContain("That name couldn't be taken off");
+		expect(said.map(text)).toContain("That face's name couldn't be cleared");
 	});
 });
 

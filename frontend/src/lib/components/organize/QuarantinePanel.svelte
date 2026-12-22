@@ -68,7 +68,7 @@
 	     rule it quotes. -->
 	<p class="rule">
 		<Button tone="link" onclick={() => openSettings('maintenance', 'quarantine.keep_days')}>
-			Choose how long to keep them
+			Choose how long to keep files
 		</Button>
 	</p>
 
@@ -78,7 +78,8 @@
 		<Problem message="Quarantined files couldn't be loaded. Refresh the page to try again." />
 	{:else if refused.moved.length === 0}
 		<Empty scope="page" icon="shield" title="Nothing quarantined">
-			Downloads whose bytes weren't the file the page promised appear here.
+			Downloads that turned out not to be the photo or video the Site promised appear here, so they
+			never reach your library.
 		</Empty>
 	{:else}
 		<DataRows items={refused.moved} key={(one: Quarantined) => one.id} label="Quarantined files">
@@ -110,7 +111,7 @@
 	bind:open={discardOpen}
 	title="Delete this file?"
 	consequence={discarding
-		? `${discarding.original_name} is deleted from the computer running Sift, and this can't be undone because it's the only copy Sift has. It was never imported, so your library doesn't change.`
+		? `${discarding.original_name} is permanently deleted from the computer running Sift, which has no other copy. The file was never imported, so your library doesn't change.`
 		: ''}
 	confirmLabel="Delete permanently"
 	destructive

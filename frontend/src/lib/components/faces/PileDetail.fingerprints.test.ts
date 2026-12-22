@@ -97,7 +97,7 @@ it('asks to make them a person, then links to the person made', async () => {
 		one.textContent?.includes('Create a person')
 	);
 	press?.click();
-	await vi.waitFor(() => expect(said()).toBe('Liora Fenwick is a person now'), { interval: 1 });
+	await vi.waitFor(() => expect(said()).toBe('Liora Fenwick is now in People'), { interval: 1 });
 
 	expect(posted).toEqual(['/faces/fingerprints/entry-7/person']);
 	expect(host.querySelector('.offer .asks a')?.getAttribute('href')).toBe('/people/person-made');

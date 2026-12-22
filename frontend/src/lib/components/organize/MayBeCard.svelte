@@ -76,8 +76,8 @@
 	/** What to do with the ticks, in words that fit how many groups there are. */
 	const guide = $derived(
 		shown.length === 1
-			? `Deselect it if it isn't ${name}.`
-			: `Closest first. Deselect any that aren't ${name}.`
+			? `Deselect the group if it isn't ${name}.`
+			: `The closest groups are first. Deselect any that aren't ${name}.`
 	);
 
 	function faces(count: number): string {
@@ -120,7 +120,7 @@
 			const last = named.pop() ?? 'a stash-box';
 			const before = named.length ? `${named.map((box) => `${box}'s`).join(', ')} and ` : '';
 			said.push(
-				`Compared with ${before}${last}'s pictures of ${name}, not with faces you confirmed.`
+				`Sift compared these groups with ${before}${last}'s pictures of ${name}, because you haven't confirmed any of their faces yet.`
 			);
 		}
 		return said;

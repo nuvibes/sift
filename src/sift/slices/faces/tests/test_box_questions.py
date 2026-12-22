@@ -244,7 +244,7 @@ async def test_the_line_names_the_box_the_filing_names(
 
     (receipt,), _total = await written.recent(limit=5, offset=0)
     assert json.loads(receipt.payload)["boxes"] == ["Northlight"]
-    assert receipt.title == "Sift asked about the face in a file Northlight filed people under"
+    assert receipt.title == "Sift asked about the face in a file Northlight matched to a person"
 
 
 async def test_one_line_holds_every_face_asked_about_one_person_and_counts_the_files(
@@ -259,7 +259,7 @@ async def test_one_line_holds_every_face_asked_about_one_person_and_counts_the_f
     await service.ask_for_the_boxes()
 
     (receipt,), _total = await written.recent(limit=5, offset=0)
-    assert receipt.title == "Sift asked about the faces in 2 files a stash-box filed people under"
+    assert receipt.title == "Sift asked about the faces in 2 files a stash-box matched to a person"
 
 
 async def test_every_page_of_faces_owed_is_asked_about_not_only_the_first(
@@ -350,10 +350,10 @@ async def test_the_pass_says_how_many_it_asked(folder: Database, service: FaceSe
     context = Context()
 
     await face_jobs.box_questions(context, service=service)  # type: ignore[arg-type]
-    assert context.note == "Asked about 1 face in files a stash-box filed people under."
+    assert context.note == "Asked about 1 face in files a stash-box matched to a person."
 
     await face_jobs.box_questions(context, service=service)  # type: ignore[arg-type]
-    assert context.note == "No face in a file a stash-box filed was waiting to be asked about."
+    assert context.note == "No face in a file a stash-box matched to a person needed asking about."
 
 
 async def test_a_scan_asks_the_box_question_about_a_file_a_box_already_filed(

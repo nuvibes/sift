@@ -198,7 +198,7 @@ describe('answering a folder', () => {
 
 		// The odd ones out are behind one line on the card, so every card is the same height as
 		// its neighbours until somebody asks. Opened here, as somebody would.
-		button(root, 'do not match')?.click();
+		button(root, "don't match")?.click();
 		flushSync();
 		/* The whole ROW is the control and the box inside it is a picture of the state, so what is
 		   pressed and what is read are the row's: `aria-pressed`, on the `Pressable`. */
@@ -222,7 +222,9 @@ describe('answering a folder', () => {
 		await answer(root, 'No, not a person');
 
 		expect(rejectSuggestion).toHaveBeenCalledWith('claim-1');
-		expect(shown.mock.calls.at(-1)?.[0]).toContain("not a person. Sift won't ask about it again.");
+		expect(shown.mock.calls.at(-1)?.[0]).toContain(
+			"not a person. Sift won't ask about this name again."
+		);
 	});
 });
 
@@ -301,7 +303,7 @@ describe('what the card asks', () => {
 			card?.querySelector('.where')?.compareDocumentPosition(card.querySelector('.foot') as Node)
 		).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
 		expect(card?.querySelector('.foot .detail')?.textContent).toBe(
-			'The same face runs through this folder'
+			'The same face appears throughout this folder'
 		);
 		expect(card?.querySelector('.foot .split .lead button')?.textContent).toContain(
 			'Yes, a person'
@@ -331,7 +333,7 @@ describe('what the card asks', () => {
 		const root = await render();
 
 		expect(question(root)).toBe('Is this the Coomer username \u2018nadiav\u2019?');
-		expect(root.textContent).toContain('Yes adds no person');
+		expect(root.textContent).toContain('not to a person');
 		expect(root.textContent).not.toContain('a person?');
 		expect(button(root, 'Yes, add to that username')).toBeTruthy();
 		// The third answer names the folder as a PERSON, so on a username row it says so.
@@ -367,7 +369,7 @@ describe('what the row says', () => {
 		});
 		const root = await render();
 
-		expect(root.textContent).toContain('no faces found here');
+		expect(root.textContent).toContain('but Sift found no faces in it');
 	});
 
 	it('marks a Site folder as a Site rather than a person', async () => {
@@ -564,7 +566,7 @@ describe('the rows that leave something out', () => {
 			total: 1
 		});
 		const root = await render();
-		button(root, 'do not match')?.click();
+		button(root, "don't match")?.click();
 		flushSync();
 		const row = root.querySelector('.ticked') as HTMLElement;
 		applyStyles(pressable, row);

@@ -312,7 +312,7 @@ describe('picking several piles', () => {
 		pick(cards(root)[1]);
 		expect(root.textContent).toContain('2 groups');
 
-		(await behindTheDoor(root, 'Discard them'))?.click();
+		(await behindTheDoor(root, 'Discard'))?.click();
 		for (let turn = 0; turn < 6; turn += 1) await tick();
 
 		expect(ignoreGroup.mock.calls.map(([id]) => id)).toEqual(['pile-1', 'pile-2']);
@@ -327,8 +327,8 @@ describe('picking several piles', () => {
 		 * missing control reads as a feature that does not exist, a greyed one as one that does not
 		 * apply. Both are behind the bar's three dots, and both are still offered there.
 		 */
-		expect(await behindTheDoor(root, 'Discard them')).toBeDefined();
-		expect((await behindTheDoor(root, 'Discard them'))?.getAttribute('aria-disabled')).toBe('true');
+		expect(await behindTheDoor(root, 'Discard')).toBeDefined();
+		expect((await behindTheDoor(root, 'Discard'))?.getAttribute('aria-disabled')).toBe('true');
 		expect((await behindTheDoor(root, 'Restore'))?.getAttribute('aria-disabled')).not.toBe('true');
 
 		(await behindTheDoor(root, 'Restore'))?.click();
@@ -341,9 +341,7 @@ describe('picking several piles', () => {
 		const root = await render('open');
 		pick(cards(root)[0]);
 
-		expect((await behindTheDoor(root, 'Discard them'))?.getAttribute('aria-disabled')).not.toBe(
-			'true'
-		);
+		expect((await behindTheDoor(root, 'Discard'))?.getAttribute('aria-disabled')).not.toBe('true');
 		expect((await behindTheDoor(root, 'Restore'))?.getAttribute('aria-disabled')).toBe('true');
 		// Delete destroys something, so it is one of the ones the bar keeps NAMED.
 		expect(button(root, 'Delete')).toBeDefined();
@@ -445,7 +443,7 @@ describe('the fingerprints question on a card', () => {
 		expect(link?.getAttribute('href')).toBe('/people/person-made');
 		expect(
 			second.querySelector('.foot .section-heading')?.textContent?.replace(/\s+/g, ' ').trim()
-		).toBe('Liora Fenwick is a person now');
+		).toBe('Liora Fenwick is now in People');
 		expect(second.querySelector('.foot button')).toBeNull();
 		expect(nameFaces).not.toHaveBeenCalled();
 	});

@@ -650,14 +650,14 @@ describe('a file nothing may be asked about', () => {
 	it('greys Enrich and says why, and leaves the switch reading what it would do', () => {
 		const verbs = verbsFor({
 			enrichRefused: true,
-			enrichWhy: "Kept local by something it's filed under",
+			enrichWhy: 'Kept local by something this file belongs to',
 			keptLocal: false,
 			handlers: { ...HANDLERS, keepLocal: NOTHING }
 		});
 		for (const id of ['auto-enrich', 'enrich']) {
 			const enrich = verbs.find((verb) => verb.id === id);
 			expect(enrich?.disabled, id).toBe(true);
-			expect(enrich?.why, id).toBe("Kept local by something it's filed under");
+			expect(enrich?.why, id).toBe('Kept local by something this file belongs to');
 		}
 		// Its OWN switch is off, so the row offers to turn it on: pressing it would change this
 		// file's row and change nothing about what leaves, which is why the two are separate facts.

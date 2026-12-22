@@ -118,9 +118,9 @@ it('asks each question in the one card shape, naming the person once', async () 
 		'Does this one face look like Ada Lovelace?'
 	);
 	expect(card?.querySelector('.detail')?.textContent).toBe(
-		'Compared with the faces already named.'
+		'Sift compared these faces with ones already named.'
 	);
-	expect(card?.querySelector('.facts')?.textContent).toBe('Surest at 70%');
+	expect(card?.querySelector('.facts')?.textContent).toBe('Up to 70% sure');
 	expect(card?.querySelectorAll('.faces > *')).toHaveLength(12);
 	expect(words(card?.querySelector('.foot .lead button'))).toBe('Yes');
 });

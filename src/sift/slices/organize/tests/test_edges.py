@@ -137,7 +137,7 @@ async def test_a_rename_derived_from_a_bad_stored_path_is_refused_before_the_dis
         ("../escape.mp4", added.location.id),
     )
 
-    with pytest.raises(OrganizeRefused, match="a name Sift can store"):
+    with pytest.raises(OrganizeRefused, match="can't use that name for a file"):
         await organizer.rename(added.asset.id, new_name="holiday.mp4", actor=admin)
 
     assert not (managed.path.parent / "holiday.mp4").exists()
@@ -180,7 +180,7 @@ def test_claiming_a_name_that_cannot_be_created_is_refused(tmp_path: Path) -> No
     source.write_bytes(b"bytes")
     (tmp_path / "notadir").write_bytes(b"a file, not a folder")
 
-    with pytest.raises(OrganizeRefused, match="couldn't put the file there"):
+    with pytest.raises(OrganizeRefused, match="couldn't move the file to that folder"):
         claim_and_move(source, tmp_path / "notadir" / "clip.mp4")
 
     assert source.exists()

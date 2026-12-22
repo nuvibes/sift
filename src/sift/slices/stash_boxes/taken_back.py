@@ -265,7 +265,7 @@ def _words(boxes: Sequence[str], taken: TakenBack) -> tuple[str, str]:
     ):
         if counts[key]:
             parts.append(f"{counts[key]:,} {one if counts[key] == 1 else many}")
-    detail = f"Took off {_and(parts)}. " if parts else ""
+    detail = f"Removed {_and(parts)}. " if parts else ""
     gone: list[str] = []
     for key, one, many in (
         ("accounts_removed", "username", "usernames"),
@@ -276,8 +276,8 @@ def _words(boxes: Sequence[str], taken: TakenBack) -> tuple[str, str]:
         if counts[key]:
             gone.append(f"{counts[key]:,} {one if counts[key] == 1 else many}")
     if gone:
-        detail += f"Removed {_and(gone)} that nothing else held. "
-    return title, detail + "Undo puts them all back."
+        detail += f"Also deleted {_and(gone)} that nothing else used. "
+    return title, detail + "Undo restores all of these."
 
 
 async def record_on(

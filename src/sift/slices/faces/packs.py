@@ -153,8 +153,8 @@ def build(
         for face in person.faces:
             if len(face.vector) != dimension:
                 raise PackError(
-                    "a face in this set has a different number of values from the rest. More "
-                    "than one model made the set, so it can't be shared"
+                    "These faces were measured with more than one model, so they can't be shared in "
+                    "one file."
                 )
             entry["faces"].append({"digest": face.digest, "quality": round(face.quality, 4)})
             block.extend(recognize.pack(face.vector))
@@ -189,9 +189,9 @@ def read(raw: bytes, *, expect_recognizer: str, other_model: bool = False) -> Pa
         recognizer_name = str(manifest.get("recognizer") or "")
         if recognizer_name != expect_recognizer and not other_model:
             raise PackError(
-                f"This file's facial fingerprints were made with the "
-                f"{recognizer_name or 'unknown'} face model and Sift is using {expect_recognizer}, "
-                "so nothing was added. Switch models, or ask for a file made with the one in use."
+                f"This file was created with the {recognizer_name or 'unknown'} face model and Sift "
+                f"uses {expect_recognizer}, so nothing was added. Switch models, or ask for a file "
+                "created with yours."
             )
 
         dimension = int(manifest.get("dimension") or 0)
@@ -272,7 +272,7 @@ def _manifest(unpacked: _Unpacked) -> dict[str, Any]:
     if not isinstance(payload, dict):
         raise PackError(NOT_ONE)
     if int(payload.get("format") or 0) not in READABLE:
-        raise PackError("This file was made by a different version of Sift and can't be read.")
+        raise PackError("This file was created by a different version of Sift and can't be read.")
     return payload
 
 

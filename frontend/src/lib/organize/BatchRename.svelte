@@ -115,7 +115,7 @@
 	async function ask(batch: string[], words: string, rule: OnClash) {
 		const mine = ++asked;
 		if (!words.trim()) {
-			problem = 'Put at least one word or some text in the box.';
+			problem = 'Enter at least one word in the box.';
 			return;
 		}
 		try {
@@ -156,7 +156,7 @@
 	const heading = $derived(one ? 'Rename this file' : `Rename ${filesSaid(files.length)}`);
 	const lede = $derived(
 		one
-			? 'This file gets a name made from the words below. Only the name changes, and the file stays in its folder.'
+			? 'This file gets a new name built from the words below. Only the name changes, and the file stays in its folder.'
 			: 'Each file gets a name made from the words below. Only the names change, and every file stays in its folder.'
 	);
 
@@ -195,10 +195,10 @@
 			/* Through the record's own Undo, and said from its counts: a batch where some files
 			   were renamed again since goes back only in part, and says how many. */
 			const put = await undoDecision(receiptId);
-			toasts.show(undoneLine(put, 'Put every name back', 'There was nothing left to undo'));
+			toasts.show(undoneLine(put, 'Restored every name', 'There was nothing left to undo'));
 			if (put.undone) ondone?.();
 		} catch (failure) {
-			toasts.show(said(failure, "That couldn't be undone"), { tone: 'error' });
+			toasts.show(said(failure, "Sift couldn't undo that change"), { tone: 'error' });
 		}
 	}
 </script>
@@ -213,7 +213,7 @@
 	>
 		<Field
 			label={one ? 'New name' : 'New names'}
-			help="Press a word to put it where the cursor is. Anything else you type stays as it is."
+			help="Press a word to insert it at the cursor, or type your own text."
 			error={problem}
 		>
 			{#snippet control({ id, describedBy, invalid })}
@@ -281,8 +281,7 @@
 		{/if}
 		{#if plan.as_task}
 			<p class="more">
-				This many files, or a folder on another computer, are renamed as a task you can follow in
-				Activity.
+				Sift renames these files as a task, so you can keep working. Follow the task in Activity.
 			</p>
 		{/if}
 	{/if}

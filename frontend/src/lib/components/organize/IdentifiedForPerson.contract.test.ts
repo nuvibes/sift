@@ -42,17 +42,15 @@ describe('an address that names no tab lands on one with something on it', () =>
 describe('the marks on a face card', () => {
 	/* The glyphs themselves are drawn in `IdentifiedForPerson.marks.test.ts`. */
 	it('says whose face a reference helps Sift find, in words only', () => {
-		expect(source).toContain("Sift uses this one to identify ${first || 'them'}");
-		expect(source).toContain('Sift recognized ${whom} and uses it to identify them');
-		expect(source).toContain('`${first} in this one`');
+		expect(source).toContain("Sift uses this face to recognize ${first || 'them'}");
+		expect(source).toContain('Sift recognized ${whom} and learns from this face');
+		expect(source).toContain('`${first} here`');
 		expect(source).toContain('label={face.is_reference ? learnsFrom(face) : undefined}');
 	});
 
 	it('names the settled state Confirmed, with who in the words under the tab', () => {
 		expect(source).not.toContain('Confirmed by you');
-		expect(source).toContain(
-			"{ key: 'confirmed', title: 'Confirmed', blurb: 'You confirmed these names.' }"
-		);
+		expect(source).toContain("blurb: 'Faces you confirm for this person appear here.'");
 		expect(source).toContain("if (face.attribution === 'confirmed') return 'Confirmed';");
 	});
 

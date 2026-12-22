@@ -302,8 +302,8 @@ async def test_the_repair_takes_back_what_a_refused_answer_filed_and_the_shells_
     assert (line["verb"], line["actor_kind"], line["actor_id"]) == ("removed", "sift", "update")
     assert line["title"] == "Took back what FansDB said about 1 file"
     assert line["detail"] == (
-        "Took off 2 people, 2 tags and 4 usernames. Removed 1 username, 1 person, 1 Site and 1 tag"
-        " that nothing else held. Undo puts them all back."
+        "Removed 2 people, 2 tags and 4 usernames. Also deleted 1 username, 1 person, 1 Site and 1 tag"
+        " that nothing else used. Undo restores all of these."
     )
     payload = json.loads(str(line["payload"]))
     assert (payload[TOOK_BACK], payload["boxes"]) == (PICTURE_ALONE, ["FansDB"])

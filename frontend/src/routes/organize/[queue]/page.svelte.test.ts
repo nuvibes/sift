@@ -162,8 +162,8 @@ it('says plainly that there is no queue of that name, rather than drawing an err
 
 	await render();
 
-	expect(host.textContent).toContain('No queue has that name');
-	expect(host.textContent).toContain('Nothing in Organize has that name.');
+	expect(host.textContent).toContain('Nothing in Organize has that name');
+	expect(host.textContent).toContain('The address may be mistyped.');
 	expect(host.querySelector('.separator')).toBeNull();
 });
 

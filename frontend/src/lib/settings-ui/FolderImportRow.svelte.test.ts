@@ -242,7 +242,7 @@ it("shows a refused folder in the server's words and follows nothing", async () 
 	};
 	calls.post.mockImplementation(async (path: string) => {
 		if (path === '/faces/references/folder/path') {
-			throw new ApiError(400, 'refused', "Sift hasn't been given that folder.");
+			throw new ApiError(400, 'refused', "Sift doesn't have access to that folder.");
 		}
 		return {};
 	});
@@ -251,7 +251,7 @@ it("shows a refused folder in the server's words and follows nothing", async () 
 	await chooseInTheApp(host);
 
 	expect(folderImport.jobId).toBeNull();
-	expect(host.textContent).toContain("Sift hasn't been given that folder.");
+	expect(host.textContent).toContain("Sift doesn't have access to that folder.");
 });
 
 it('opens the folders Sift has in a browser, with a way to send a folder from this device', async () => {
@@ -286,8 +286,8 @@ it('sends a folder from this device as its files alone, each with its path under
 });
 
 it('says a failed task in its own words and a cap in the words the server chose', () => {
-	expect(endedWith({ state: 'failed', note: null, error: 'Import it in parts.' })).toBe(
-		'Import it in parts.'
+	expect(endedWith({ state: 'failed', note: null, error: 'Import the folder in parts.' })).toBe(
+		'Import the folder in parts.'
 	);
 	expect(endedWith({ state: 'done', note: 'Kept 1 face from 1 person.', error: null })).toBe(
 		'Kept 1 face from 1 person.'

@@ -411,7 +411,7 @@ async def test_a_match_made_during_a_scan_is_written_down_too(
     # The verb agrees with the count: one face "was" attached, never "were".
     # And what the match was based on: her reference pictures, counted as they were at the time.
     assert receipts[0].detail.startswith(
-        "1 face was attached by comparing it with 1 reference picture of Ada"
+        "1 face was named by comparing it with 1 reference picture of Ada"
     )
     stored = await temp_db.fetch_one(
         "SELECT payload FROM workbench_decisions WHERE id = ?", (receipts[0].id,)

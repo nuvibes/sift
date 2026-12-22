@@ -103,11 +103,11 @@ class TestWhatABatchCameTo:
         assert "not found" in said
         assert "more than one" not in said
 
-    def test_every_outcome_together_reads_as_one_sentence(self) -> None:
+    def test_every_outcome_together_is_a_sentence_each(self) -> None:
         said = _enriched(
             Counter({Outcome.WROTE: 1, Outcome.LINKED: 2, Outcome.AMBIGUOUS: 3, Outcome.UNKNOWN: 4})
         )
-        assert said.count(",") == 3
+        assert said.count(". ") == 3 and said.endswith(".")
         assert said.startswith("1 filled in")
 
     def test_an_empty_batch_still_says_something(self) -> None:
@@ -236,7 +236,7 @@ async def test_one_subject_going_wrong_does_not_stop_the_ones_after_it(
     # The partial result is reported in full: what landed, and that one of them did not.
     assert "1 filled in" in note
     assert "1 already agreed" in note
-    assert "1 went wrong" in note
+    assert "1 failed, and the log says which" in note
 
 
 async def test_sealed_keys_still_park_the_whole_batch(

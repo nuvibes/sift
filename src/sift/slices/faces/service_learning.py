@@ -53,8 +53,8 @@ def _learned_words(
         f"{'It was' if one else 'Each was'} recognized at "
         f"{round(tuning.LEARNING_CONFIDENCE * 100)}% or more, and "
         f"{f'{confirmed:,} faces' if confirmed != 1 else '1 face'} of {name} "
-        f"{'was' if confirmed == 1 else 'were'} confirmed by people. Undo takes the name off "
-        f"{'it' if one else 'every one'}, takes {them} out of the reference pictures and asks "
+        f"{'was' if confirmed == 1 else 'were'} confirmed by people. Undo clears the name "
+        f"from {'it' if one else 'every one'}, removes {them} from the reference pictures and asks "
         f"you about {them} under Needs your input. No file is touched and nothing is deleted."
     )
     return title, link, detail
@@ -218,10 +218,10 @@ class LearningMixin(GroupingMixin):
                         queue=PICKS_RETIRED_QUEUE,
                         user_id=None,
                         via=VIA_FACES,
-                        title=f"Sift took {many} it recognized as {name} out of their reference "
+                        title=f"Sift removed {many} it recognized as {name} from their reference "
                         "pictures",
-                        detail="Sift keeps no more of its own picks of a person than the faces "
-                        "you confirmed of them. The faces keep the name, and no file is touched.",
+                        detail="Sift never learns from more of the faces it recognized than of the "
+                        "faces you confirmed. The faces keep the name, and no file is touched.",
                         payload=json.dumps({"person_id": person_id, "references": list(taken)}),
                         subjects=[Subject(kind="person", id=person_id)],
                     )
@@ -257,9 +257,9 @@ class RetiredPickRecords:
         return Worded(
             said=(
                 DOER,
-                f" took {many} it recognized as ",
+                f" removed {many} it recognized as ",
                 Named(kind="person", id=person),
-                " out of their reference pictures",
+                " from their reference pictures",
             ),
             more=more,
         )

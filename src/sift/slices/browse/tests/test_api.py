@@ -518,11 +518,11 @@ def test_a_wall_of_the_files_a_product_left_out_says_under_each_why(
         assert page["total"] == len(page["items"])
         return [(item["id"], item["left_out"]) for item in page["items"]]
 
-    assert wall("left_out=thumbnails") == [(library.shared, "It wouldn't open.")]
-    assert wall("q=left_out:thumbnails") == [(library.shared, "It wouldn't open.")]
+    assert wall("left_out=thumbnails") == [(library.shared, "The file wouldn't open.")]
+    assert wall("q=left_out:thumbnails") == [(library.shared, "The file wouldn't open.")]
     # Two products, two reasons, in the Build's order.
     assert wall("left_out=any") == [
-        (library.shared, f"It wouldn't open. {VERDICT_WORDS['no_frame_decoded']}")
+        (library.shared, f"The file wouldn't open. {VERDICT_WORDS['no_frame_decoded']}")
     ]
     assert wall("left_out=meaning") == []
     # Every other wall reads no verdicts and carries no line.

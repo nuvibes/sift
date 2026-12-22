@@ -260,8 +260,8 @@ async def test_a_retired_queue_can_still_take_its_own_decisions_back(admin: View
     """A reverser is registered without a card, and `reverser` finds it.
 
     A pile can move onto the records it is about while its receipts stay on disk. Looked up among
-    the CARDS they would answer "nothing in this version knows how
-    to take that decision back", about a version that knows perfectly well.
+    the CARDS they would answer "This version of Sift can't undo that
+    decision", about a version that knows perfectly well.
     """
     _ = admin
     bench = Workbench()

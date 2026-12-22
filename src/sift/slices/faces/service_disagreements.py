@@ -150,7 +150,7 @@ class _TakenOff:
             user_id=self._user_id,
             title=title,
             detail=(
-                f"The face in {self._them} is named as another person. Taking this back puts "
+                f"The face in {self._them} is named as another person. Undo puts "
                 f"{self._name} on {self._them} again. No file is touched and nothing is deleted."
             ),
             payload=payload,

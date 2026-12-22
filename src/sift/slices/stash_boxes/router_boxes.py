@@ -216,7 +216,7 @@ async def recognise(
     """
     view = await access.get_asset(viewer, asset_id)
     if view is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "no such file")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "That file is no longer in your library.")
     hashes = {
         name: value
         for name, value in (
@@ -285,16 +285,16 @@ async def keep_picture(
     # is an address on the wrong host, which the adapter refuses.
     linked = [one for one in await service.links_of(kind, body.local_id) if one.source_id == box_id]
     if not linked:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "this box isn't linked to that")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "This item isn't linked to that stash-box.")
     where = linked[0].record.image_url
     if not where:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "that entry has no picture")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "That entry has no picture.")
 
     # A COVER fetch: the bytes go to the cover door, which draws a vector logo safely, so an SVG
     # may come here and never through the picture route below.
     got = await service.picture(box_id, where, key, vector=True)
     if got is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "no such picture")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Sift can't find that picture.")
     blob, _content_type = got
     # The user who pressed Keep picture, and the box the picture came from: the line reads
     # "Cover set to FansDB's picture" by whoever pressed it.
@@ -305,5 +305,5 @@ async def keep_picture(
         actor=Actor.user(viewer.id),
         box=Object(kind="box", id=box_id, name=linked[0].source_name),
     ):
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "that isn't a picture Sift can keep")
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "That isn't a picture Sift can keep.")
     return Response(status_code=status.HTTP_204_NO_CONTENT)

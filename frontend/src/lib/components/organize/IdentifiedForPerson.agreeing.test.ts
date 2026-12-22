@@ -120,7 +120,7 @@ it('says what a Yes to her proposals handed over, and marks her', async () => {
 	await pressYes('suggested');
 
 	expect(posted).toEqual(['/faces/look-alikes/person-1/confirm']);
-	expect(said).toContain('Agreeing with 3 faces');
+	expect(said).toContain('Confirming 3 faces');
 	expect(rematching.people.has('person-1')).toBe(true);
 });
 

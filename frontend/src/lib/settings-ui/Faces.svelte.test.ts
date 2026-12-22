@@ -918,7 +918,7 @@ it("marks who has under twenty confirmed faces on the export's sheet, with their
 	const sheet = document.body.querySelector('[role="dialog"]')!;
 	const thin = [...sheet.querySelectorAll('.thin')];
 	expect(thin.map((one) => [one.getAttribute('data-band'), one.textContent?.trim()])).toEqual([
-		['weak', 'Only 3 confirmed faces: Sift recognizes them less surely']
+		['weak', 'Only 3 confirmed faces, so Sift is less sure of this person']
 	]);
 });
 

@@ -293,7 +293,7 @@ describe('what an empty list means', () => {
 
 		expect(shown.textContent).toContain('5');
 		expect(shown.textContent).toContain("files can't");
-		expect(shown.textContent).toContain('no fingerprint to match against');
+		expect(shown.textContent).toContain('no fingerprint.');
 	});
 
 	it('reads one such file as singular rather than as "1 files cannot"', () => {
@@ -319,7 +319,7 @@ describe('what an empty list means', () => {
 		});
 
 		expect(shown.textContent).toContain('7');
-		expect(shown.textContent).toContain("closeness setting doesn't show");
+		expect(shown.textContent).toContain('the Alike setting hides');
 	});
 
 	it('says nothing about hidden pairs when the setting hides none', () => {
@@ -330,7 +330,7 @@ describe('what an empty list means', () => {
 			one.summary.matching = 5;
 		});
 
-		expect(shown.textContent).not.toContain("closeness setting doesn't show");
+		expect(shown.textContent).not.toContain('the Alike setting hides');
 	});
 
 	it('says how many groups are behind a vault this session has not opened', () => {
@@ -338,7 +338,7 @@ describe('what an empty list means', () => {
 			one.summary.concealed = 3;
 		});
 
-		expect(shown.textContent).toContain("vault this session hasn't opened");
+		expect(shown.textContent).toContain('groups are hidden in the vault');
 	});
 
 	it('tells a clean library apart from a filtered one', () => {
@@ -352,7 +352,7 @@ describe('what an empty list means', () => {
 		const filtered = draw((one) => {
 			one.summary.pendingTotal = 6;
 		});
-		expect(filtered.textContent).toContain('Nothing matches your current settings');
+		expect(filtered.textContent).toContain('No duplicates match your current settings');
 	});
 
 	it('does not say the library is clean when the read failed', () => {
@@ -391,7 +391,7 @@ describe('the mark, which is the whole inversion', () => {
 
 		expect(shown.textContent).toContain('Keeping this one');
 		// And the other file offers to take its place rather than offering to be deleted.
-		expect(shown.textContent).toContain('Keep this instead');
+		expect(shown.textContent).toContain('Keep this one instead');
 	});
 
 	it('moves the mark when somebody overrides it, and writes nothing', () => {
@@ -399,7 +399,7 @@ describe('the mark, which is the whole inversion', () => {
 			one.groups = [group()];
 		});
 
-		press(shown, 'Keep this instead');
+		press(shown, 'Keep this one instead');
 
 		expect(store.keeperOf(store.groups[0])).toBe('asset-b');
 		expect(confirmMarked).not.toHaveBeenCalled();
@@ -455,14 +455,14 @@ describe('the mark, which is the whole inversion', () => {
 			];
 		});
 
-		expect(shown.textContent).toContain('joined in a chain');
+		expect(shown.textContent).toContain('Each file in this chain looks like the next');
 		// The dial is named as it is drawn above, on this panel. Settings does not draw it, so a
 		// link there would land on a pane without it.
 		expect(shown.textContent).toContain('tighten Alike above');
 		expect(shown.querySelector('a[href*="dedup.level"]')).toBeNull();
 		// And a way to look at all of it on a screen of its own, which is what a chain is FOR.
 		expect(shown.querySelector('a[href^="/organize/duplicates/"]')).not.toBeNull();
-		expect(shown.textContent).not.toContain('Keep this instead');
+		expect(shown.textContent).not.toContain('Keep this one instead');
 		/* Nor "they are different", which the SERVER refuses on a chain, so offering it would be a
 		   button that did nothing: the confirm opens, is answered, and the group stays exactly
 		   where it was. */
@@ -558,7 +558,7 @@ describe('the sentence in front of the page confirm', () => {
 			];
 		});
 
-		press(shown, 'Confirm this page');
+		press(shown, 'Delete other copies on this page');
 
 		const said = document.body.textContent ?? '';
 		expect(said).toContain('Across 2 groups');
@@ -573,8 +573,8 @@ describe('the sentence in front of the page confirm', () => {
 			one.groups = [group(), group({ files: [file('c'), file('d')], keeper: null })];
 		});
 
-		expect(shown.textContent).not.toContain('Confirm this page (');
-		press(shown, 'Confirm this page');
+		expect(shown.textContent).not.toContain('Delete other copies on this page (');
+		press(shown, 'Delete other copies on this page');
 		expect(document.body.textContent).toContain('Across 1 group');
 	});
 
@@ -585,7 +585,7 @@ describe('the sentence in front of the page confirm', () => {
 			one.groups = [group()];
 		});
 
-		press(shown, 'Confirm this page');
+		press(shown, 'Delete other copies on this page');
 
 		expect(confirmMarked).not.toHaveBeenCalled();
 	});
@@ -596,7 +596,7 @@ describe('the sentence in front of the page confirm', () => {
 		});
 
 		const button = [...shown.querySelectorAll('button')].find((one) =>
-			one.textContent?.includes('Confirm this page')
+			one.textContent?.includes('Delete other copies on this page')
 		);
 
 		expect(button?.disabled).toBe(true);
@@ -610,7 +610,7 @@ describe('the ones that need a person', () => {
 			one.summary.needsYou = 7;
 		});
 
-		expect(shown.textContent).toContain('Show the ones that need you');
+		expect(shown.textContent).toContain('Show groups that need your input');
 		expect(shown.querySelector('.standing')?.textContent).toContain('7 need your input.');
 	});
 
@@ -729,7 +729,7 @@ describe('a library that was already there when Sift was installed', () => {
 			one.groups = [];
 		});
 
-		press(shown, 'Run the comparison now');
+		press(shown, 'Scan for duplicates now');
 
 		expect(scanNow).toHaveBeenCalled();
 	});
@@ -768,7 +768,7 @@ describe('the tiles of one group', () => {
 			one.groups = [group()];
 		});
 		const press = shown.querySelector('.file > .choose') as HTMLElement;
-		expect(press.textContent).toContain('Keep this instead');
+		expect(press.textContent).toContain('Keep this one instead');
 		const kept = shown.querySelector('.kept') as HTMLElement;
 		applyStyles(duplicatesPanelSource, press.closest('.file'));
 		expect(getComputedStyle(press).marginBlockStart).toBe('auto');

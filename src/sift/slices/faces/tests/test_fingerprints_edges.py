@@ -259,7 +259,10 @@ async def test_a_record_that_no_longer_says_what_it_added_puts_nothing_back(
     if isinstance(undone, bool):
         assert undone is False
     else:
-        assert (undone.put_back, undone.said) == (0, "That record no longer says what it added.")
+        assert (undone.put_back, undone.said) == (
+            0,
+            "That record no longer says which facial fingerprints it added, so it can't be undone.",
+        )
 
 
 def _worded(service: FaceService, payload: dict[str, object]) -> tuple[object, ...] | None:

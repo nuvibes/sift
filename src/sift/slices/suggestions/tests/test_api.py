@@ -453,7 +453,7 @@ class TestAnswering:
         )
         answer = client.post(f"/api/suggestions/{claim_id}/confirm", json={"skip": []})
         assert answer.status_code == 400
-        assert "more than one person" in answer.json()["detail"]
+        assert "More than one person" in answer.json()["detail"]
 
 
 class TestNamingAFolderByHand:

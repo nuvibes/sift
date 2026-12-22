@@ -87,7 +87,7 @@ async function choose(item: RegExp) {
 	mounted = mount(PileDetail, { target: host, props: {} }) as Record<string, unknown>;
 	await vi.waitFor(() => expect(host.textContent).toContain('Add as person'), { interval: 1 });
 	host
-		.querySelector('button[aria-label="More for the faces here"]')
+		.querySelector('button[aria-label="More choices for these faces"]')
 		?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }));
 	await settle();
 	const naming = row(/Add as person/);

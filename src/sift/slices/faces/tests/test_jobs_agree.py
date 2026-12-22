@@ -46,14 +46,14 @@ async def test_the_task_agrees_with_the_faces_the_press_reached_and_asks_for_the
 
     assert service.asked == [("u1", "p1", ["t1", "t2"])]
     assert context.queue.types == [face_jobs.FACE_REMATCH]
-    assert (context.progress, context.note) == (1.0, "Agreed with 2 faces.")
+    assert (context.progress, context.note) == (1.0, "Confirmed 2 faces.")
 
 
 async def test_a_task_that_changed_nothing_asks_for_no_rematch() -> None:
     service = _Service(changed=1)
     context = _pressed({"person_id": "p1", "track_ids": ["t1"]})
     await agree(context, service=service, ask=face_jobs.ask_for_rematching)  # type: ignore[arg-type]
-    assert context.note == "Agreed with 1 face."
+    assert context.note == "Confirmed 1 face."
 
     idle = _Service(changed=0)
     context = _pressed({"person_id": "p1", "track_ids": ["t1"]})

@@ -153,7 +153,7 @@ def status_of(tracks: int, identified: int) -> ScanStatus:
 
 
 #: The one sentence every refusal under the switch says, wherever it is said.
-FACES_SWITCHED_OFF = "Recognizing faces is turned off. Turn it on under Import tasks to use this."
+FACES_SWITCHED_OFF = "Face recognition is turned off. Turn it on in Settings > Faces."
 
 
 @dataclass(frozen=True, slots=True)

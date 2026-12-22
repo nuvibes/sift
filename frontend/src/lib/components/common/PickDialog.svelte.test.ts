@@ -194,7 +194,7 @@ describe('a row whose person Sift recognizes less surely', () => {
 	it('says so under the name with the band, and is still chosen by a press', () => {
 		// The export's and a swap's facial fingerprints sheets: under twenty confirmed faces the row
 		// wears the band the person's page draws, and the words, and ticks as any other.
-		const said = 'Only 3 confirmed faces: Sift recognizes them less surely';
+		const said = 'Only 3 confirmed faces, so Sift is less sure of this person';
 		const props = open({
 			choices: [...CHOICES, { id: 'j', name: 'Julia', strength: { band: 'weak', said } }]
 		});

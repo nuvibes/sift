@@ -245,7 +245,7 @@ async def picture(
         raise _missing()
     got = await service.picture(box_id, url, key)
     if got is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "no such picture")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Sift can't find that picture.")
     body, kind = got
     # A week. The address carries the picture's own identifier, so a different picture is a
     # different address and nothing here can go stale into the wrong answer.

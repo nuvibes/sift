@@ -153,9 +153,9 @@ class StartersMixin(WeightsMixin):
                 via=VIA_FACES,
                 title=title,
                 detail=(
-                    "A face that looks like a person whose only pictures are starters waits "
-                    "under Needs your input. Sift never names it without you. The starters step "
-                    "aside once you confirm one of the person's faces, or answer No about one."
+                    "A face that looks like a person Sift only has starter pictures of waits under "
+                    "Needs your input. Sift stops using the starters after you confirm or say No "
+                    "to one of that person's faces."
                 ),
                 # The boxes too, so the line is worded from the record (`StarterRecords.worded`).
                 payload=json.dumps(

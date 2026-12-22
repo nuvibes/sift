@@ -209,7 +209,9 @@ async def _waiting_row(
         None,
     )
     if found is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "that disagreement isn't waiting")
+        raise HTTPException(
+            status.HTTP_404_NOT_FOUND, "That disagreement has already been answered."
+        )
     return found
 
 

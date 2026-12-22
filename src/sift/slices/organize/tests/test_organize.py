@@ -193,7 +193,7 @@ async def test_a_move_naming_no_folder_at_all_is_told_so(
 ) -> None:
     added = await add_file(managed, "clip.mp4")
 
-    with pytest.raises(OrganizeRefused, match="Say which folder"):
+    with pytest.raises(OrganizeRefused, match="Choose a folder to move the file to"):
         await organizer.move(added.asset.id, folder_id="", actor=admin)
 
 

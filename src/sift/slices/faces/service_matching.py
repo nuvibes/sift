@@ -69,13 +69,15 @@ def _undo_asks(asked: int, total: int) -> str:
     them = "it" if total == 1 else "them"
     if asked >= total:
         waited = "it waited" if total == 1 else "they waited"
-        return f"Until now {waited} under Needs your input, and Undo puts {them} back there."
+        return (
+            f"Until now {waited} for your answer, and Undo moves {them} back to Needs your input."
+        )
     if asked == 0:
-        return f"Undo takes the name off and asks you about {them} under Needs your input."
+        return f"Undo clears the name and asks you about {them} under Needs your input."
     were = "1 of them waited" if asked == 1 else f"{asked:,} of them waited"
     return (
-        f"Until now {were} under Needs your input. Undo takes the name off every one and asks "
-        "you about them there."
+        f"Until now {were} under Needs your input. Undo clears the name from every one and "
+        "asks you about them again."
     )
 
 
@@ -302,9 +304,9 @@ def _matched_detail(many: str, name: str, faces: int, known_by: int, asked: int)
     """A match receipt's second line, the verb agreeing with the count."""
     one = faces == 1
     return (
-        f"{many} {'was' if one else 'were'} attached by comparing "
+        f"{many} {'was' if one else 'were'} named by comparing "
         f"{'it' if one else 'them'} with {_pictures(known_by)} of {name}, "
-        "without being asked. "
+        "without asking you. "
         f"{_undo_asks(asked, faces)} No file is touched and "
         "nothing is deleted."
     )
@@ -650,8 +652,8 @@ class MatchingMixin(TakingBackMixin):
                     title=f"Sift stopped asking whether {many} {'is' if one else 'are'} {name}",
                     detail=(
                         f"{'It' if one else 'They'} no longer look{'s' if one else ''} enough like "
-                        f"{name} to ask about: under {round(line * 100)}%. Undo puts "
-                        f"{'it' if one else 'them'} back under Needs your input. No file is "
+                        f"{name} to ask about: under {round(line * 100)}%. Undo moves "
+                        f"{'it' if one else 'them'} back to Needs your input. No file is "
                         "touched and nothing is deleted."
                     ),
                     payload=json.dumps(

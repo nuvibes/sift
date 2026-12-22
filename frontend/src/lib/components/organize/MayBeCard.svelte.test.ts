@@ -168,9 +168,9 @@ it('says each reason once, however many groups it is true of', () => {
 	drawn.groups = drawn.groups.map((group) => ({ ...group, reasons: [starter] }));
 	render(vi.fn(), vi.fn(), drawn);
 
-	expect(told().split('Compared with')).toHaveLength(2);
+	expect(told().split('Sift compared these groups with')).toHaveLength(2);
 	expect(told()).toContain(
-		"Compared with a stash-box's pictures of Wren Halloway, not with faces you confirmed."
+		"Sift compared these groups with a stash-box's pictures of Wren Halloway, because you haven't confirmed any of their faces yet."
 	);
 });
 
@@ -257,7 +257,7 @@ it("says a group was compared with a stash-box's pictures, with the percentage i
 
 	expect(rows().map((row) => readable(row))).toEqual(['47 faces \u00b7 58%']);
 	expect(told()).toContain(
-		"Compared with Northlight's pictures of Wren Halloway, not with faces you confirmed."
+		"Sift compared these groups with Northlight's pictures of Wren Halloway, because you haven't confirmed any of their faces yet."
 	);
 });
 
@@ -277,9 +277,9 @@ it('names every stash-box the pictures came from, once each', () => {
 	}));
 	render(vi.fn(), vi.fn(), drawn);
 
-	expect(told().split('Compared with')).toHaveLength(2);
+	expect(told().split('Sift compared these groups with')).toHaveLength(2);
 	expect(told()).toContain(
-		"Compared with Northlight's and Southwind's pictures of Wren Halloway, not with faces you confirmed."
+		"Sift compared these groups with Northlight's and Southwind's pictures of Wren Halloway, because you haven't confirmed any of their faces yet."
 	);
 });
 
@@ -290,7 +290,7 @@ it('says what to do with one group in words that fit one', () => {
 
 	expect(readable(host.querySelector('h3') as HTMLElement)).toBe('This group may be Wren Halloway');
 	expect(readable(host.querySelector('.detail') as HTMLElement)).toBe(
-		"Deselect it if it isn't Wren Halloway."
+		"Deselect the group if it isn't Wren Halloway."
 	);
 });
 

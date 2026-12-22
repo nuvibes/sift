@@ -450,7 +450,7 @@ def test_a_move_is_worded_from_what_it_recorded_and_names_the_site_by_its_kind()
     assert worded is not None
     doer, filed, site, on, host = worded.said
     assert doer is DOER
-    assert (filed, on) == (" filed ", " as a username on ")
+    assert (filed, on) == (" changed ", " to a username on ")
     assert site == Named(kind="site", id="s-1", recorded="Cedar Vale", kind_said=True)
     assert host == Named(kind="site", id="host-1")
 

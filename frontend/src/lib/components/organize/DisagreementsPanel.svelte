@@ -228,7 +228,7 @@
 			selection.clear();
 			decided(said, done.decision_id ?? null, { after: loadPeople });
 		} catch {
-			toasts.show(yes ? "Those couldn't be confirmed" : "Those couldn't be changed", {
+			toasts.show(yes ? "Those faces couldn't be confirmed" : "Those files couldn't be changed", {
 				tone: 'error'
 			});
 		} finally {
@@ -243,7 +243,7 @@
 	}
 
 	/* The answers' words fit the count: "these 60" while more wait on later pages, "these 12"
-	   once twelve are picked. Each says whose the faces are and what a No does to the files. */
+	   once twelve are picked. Each says whose the faces are. */
 	const yesWords = $derived(
 		answering.length === 1
 			? `Yes, this face is ${name}`
@@ -251,8 +251,8 @@
 	);
 	const noWords = $derived(
 		answering.length === 1
-			? `No, take ${name} off this file`
-			: `No, take ${name} off these ${counted(answering.length)} files`
+			? `No, this face isn't ${name}`
+			: `No, these ${counted(answering.length)} aren't ${name}`
 	);
 </script>
 
@@ -273,9 +273,9 @@
 	{#if loading && people.length === 0}
 		<Skeleton lines={3} />
 	{:else if failed}
-		<Problem message="That couldn't be loaded. Try again in a moment." />
+		<Problem message="Sift couldn't load this page. Try again in a moment." />
 	{:else if people.length === 0 || !current}
-		<Empty scope="page" icon="person_alert" title="Nothing disagrees">
+		<Empty scope="page" icon="person_alert" title="No disagreements">
 			A file appears here when its only face doesn't match the person named on it. You can then
 			correct a name that came from a folder or a filename.
 		</Empty>
@@ -289,11 +289,11 @@
 			<!-- Where the name came from is the server's sentence, the folders in it linked. A server
 			     that sends none is read by the word it does send. -->
 			<p class="detail">
-				{files(current.count)} &middot; {#if current.filed}<HistorySentence
+				{files(current.count)}: {#if current.filed}<HistorySentence
 						pieces={current.filed_pieces ?? []}
 						what={current.filed}
-					/>{:else}{filedFrom(current.source)}{/if}. Sift recognized someone else in these. The ones
-				that look most like {name} are first.
+					/>{:else}{filedFrom(current.source)}{/if}. Sift recognized someone else in these files.
+				The faces that look most like {name} are first.
 			</p>
 
 			<ul class="faces" aria-label={`Faces added to ${name}`}>
@@ -317,11 +317,11 @@
 							{#if face}<NearCrop {face} />{/if}
 						</Pressable>
 						<span class="pair">
-							<Tooltip label={`Take ${name} off this file`}>
+							<Tooltip label={`Not ${name}`}>
 								<Button
 									tone="ghost"
 									icon="close"
-									aria-label={`No, take ${name} off this file`}
+									aria-label={`No, this face isn't ${name}`}
 									busy={busy === item.id}
 									disabled={momentary(busy !== null)}
 									onclick={() => void answer(false, 'picked', [item.id], item.id)}
@@ -370,7 +370,7 @@
 				why: GREYED.noFaces
 			},
 			{
-				label: `No, take ${name} off all ${counted(total)} files`,
+				label: `No, none of the ${counted(total)} are ${name}`,
 				icon: 'close',
 				run: () => askAll(false),
 				disabled: total === 0,
@@ -387,12 +387,12 @@
 	bind:open={confirmAll}
 	title={pendingAll
 		? `Confirm all ${counted(total)} faces as ${name}?`
-		: `Take ${name} off all ${counted(total)} files?`}
+		: `Clear ${name} from all ${counted(total)} files?`}
 	consequence={pendingAll
 		? `Each face is confirmed as ${name}, and Sift learns from each one. You can undo this from History.`
-		: `${name} is no longer on these files, and Sift won't add ${name} to them again from the same place. ` +
-			'Nothing is deleted, no file is touched, and you can undo this from History.'}
-	confirmLabel={pendingAll ? 'Confirm all' : `No, take ${name} off`}
+		: `${name} is no longer on these files, and Sift won't add ${name} to them again for the same reason. ` +
+			'No file is changed, and you can undo this from History.'}
+	confirmLabel={pendingAll ? 'Confirm all' : `Clear ${name}`}
 	destructive={false}
 	onconfirm={() => {
 		if (pendingAll !== null) void answer(pendingAll, 'all', [], 'all');

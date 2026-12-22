@@ -29,7 +29,7 @@ describe('what the plan will do, in words', () => {
 	it('counts what changes, what is numbered and what is left alone', () => {
 		expect(summary(plan(), 'number')).toBe('All 10 files get new names.');
 		expect(summary(plan({ renaming: 7, numbered: 2, clashes: 2 }), 'number')).toBe(
-			'7 of 10 files get new names. 2 names were taken, so they get the next number.'
+			'7 of 10 files get new names. 2 names were taken, so those files get the next number added.'
 		);
 		expect(summary(plan({ renaming: 7, clashes: 3, refused: 1 }), 'skip')).toBe(
 			"7 of 10 files get new names. 3 names are taken, so those files keep theirs. One file can't be renamed."

@@ -119,15 +119,18 @@ describe('a person', () => {
 		await render(PERSON);
 		await pick('No');
 		expect(mocks.rejectLookAlikes).toHaveBeenCalledWith('p1');
-		expect(told()).toEqual([["That face won't be suggested for them again", null]]);
+		expect(told()).toEqual([["That face won't be suggested for this person again", null]]);
 	});
 
-	it.each(['No, one at a time', 'Show me'])('%s opens the faces themselves', async (row) => {
-		await render(PERSON);
-		await pick(row);
-		expect(mocks.goto).toHaveBeenCalledWith('/organize/known-people/p1?show=suggested&via=faces');
-		expect(mocks.decided).not.toHaveBeenCalled();
-	});
+	it.each(['No, one at a time', 'Show these faces'])(
+		'%s opens the faces themselves',
+		async (row) => {
+			await render(PERSON);
+			await pick(row);
+			expect(mocks.goto).toHaveBeenCalledWith('/organize/known-people/p1?show=suggested&via=faces');
+			expect(mocks.decided).not.toHaveBeenCalled();
+		}
+	);
 });
 
 describe('a card of groups', () => {
@@ -145,7 +148,7 @@ describe('a card of groups', () => {
 		await render(GROUPS);
 		await pick('No');
 		expect(mocks.rejectGroups).toHaveBeenCalledWith('p1', ['g1']);
-		expect(told()).toEqual([["12 faces won't be suggested for them again", 'r3']]);
+		expect(told()).toEqual([["12 faces won't be suggested for this person again", 'r3']]);
 	});
 });
 
@@ -169,9 +172,9 @@ describe('an answer that did not land', () => {
 		await pick('No');
 
 		expect(mocks.show.mock.calls.map(([said]) => said)).toEqual([
-			"Those couldn't be confirmed",
+			"Those faces couldn't be confirmed",
 			"Those suggestions couldn't be discarded",
-			"Those couldn't be confirmed",
+			"Those faces couldn't be confirmed",
 			"Those suggestions couldn't be discarded"
 		]);
 		expect(yes().disabled).toBe(false);

@@ -29,8 +29,8 @@
 
 {#if held > 0}
 	<span class="count" class:weak={verdict === 'weak'}>
-		{held}
-		{held === 1 ? 'photo' : 'photos'}{verdict === 'weak' ? ' - weak' : ''}
+		{verdict === 'weak' ? 'Only ' : ''}{held}
+		{held === 1 ? 'photo' : 'photos'}
 	</span>
 {/if}
 

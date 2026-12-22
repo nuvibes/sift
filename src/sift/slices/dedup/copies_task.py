@@ -60,7 +60,8 @@ def note_of(tally: Tally, mode: Mode, *, finished: bool) -> str:
     else:
         said = f"Deleted {copies} from disk."
     if tally.left:
-        said += f" {len(tally.left):,} stayed."
+        stayed = "copy" if len(tally.left) == 1 else "copies"
+        said += f" {len(tally.left):,} {stayed} stayed."
     if not finished:
         said += " Stopped before every file was checked."
     return said
@@ -79,7 +80,7 @@ async def extra_copies(
     actor = await viewers.load_viewer(armed.by_user, show_hidden=True)
     if actor is None or not actor.is_admin:
         await context.set_note(
-            "Whoever turned this on is no longer an admin, so nothing was removed."
+            "The person who turned on removing extra copies is no longer an admin, so nothing was removed."
         )
         return
     started = copies.now()

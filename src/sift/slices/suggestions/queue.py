@@ -74,7 +74,7 @@ class FolderQueue:
             verb_one="folder to name",
             decision=(
                 "Is this folder the person it's named after? Yes adds every file in it to that "
-                "person. No discards the suggestion."
+                "person, and No discards the suggestion."
             ),
             icon="folder",
             count=outline.total,
@@ -151,9 +151,9 @@ class FiledQueue:
             verb="folders added",
             verb_one="folder added",
             decision=(
-                "Folders whose faces or name already match a person in your library. Sift added "
-                "their files to that person without asking. Press Undo on a folder to remove that "
-                "person from the files Sift added. Sift won't add that folder to them again."
+                "Sift added these folders to a person because their faces or name already match. "
+                "Press Undo on a folder to remove that person from its files, and Sift won't add "
+                "that folder again."
             ),
             icon="folder_supervised",
             # The rows, not their file counts (see `filed_total`).
@@ -218,9 +218,9 @@ class FiledFromFilenamesQueue:
             verb="files enriched from names",
             verb_one="file enriched from its name",
             decision=(
-                "These files have a Site's username, post or ID in their names. Sift added each "
-                "file to that username, not to a person. A username tells you where a file came "
-                "from, not who is in it."
+                "These files have a Site's username, post or ID in their names, so Sift added each "
+                "file to that username. A username tells you where a file came from, not who is in "
+                "it."
             ),
             icon=GLYPH,
             count=filed,

@@ -293,7 +293,7 @@ describe('Undo on a press that wrote several decisions', () => {
 			.mockResolvedValueOnce({ undone: false, put_back: 0, of: 1 })
 			.mockResolvedValueOnce({ undone: true, put_back: 1, of: 1 });
 		decided('2 names cleared', ['a', 'b']);
-		expect(await press()).toBe("That's put back");
+		expect(await press()).toBe('That decision is undone');
 	});
 
 	it('tries every one, and says so when one was refused', async () => {
@@ -301,7 +301,7 @@ describe('Undo on a press that wrote several decisions', () => {
 			.mockRejectedValueOnce(new Error('gone'))
 			.mockResolvedValueOnce({ undone: true, put_back: 1, of: 1 });
 		decided('2 names cleared', ['a', 'b']);
-		expect(await press()).toBe("That couldn't be put back");
+		expect(await press()).toBe("Sift couldn't undo that change");
 		expect(mocked.post).toHaveBeenCalledTimes(2);
 	});
 });

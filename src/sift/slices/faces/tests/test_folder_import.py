@@ -190,7 +190,7 @@ def test_a_folder_past_the_cap_is_refused_in_words_before_any_face_is_read(
     root = gallery(tmp_path / "Gallery", "Ada Lumen", "Wren Halloway")
     faces = Faces()
 
-    with pytest.raises(JobFailedPermanently, match="Import it in parts"):
+    with pytest.raises(JobFailedPermanently, match="Import the folder in parts"):
         run(Context(granted(root), given=root), faces)
 
     assert faces.read == []
@@ -283,14 +283,14 @@ def test_a_folder_that_leads_out_of_its_grant_is_not_read(tmp_path: Path) -> Non
     gallery(tmp_path / "Gallery", "Ada Lumen")
     faces = Faces()
 
-    with pytest.raises(JobFailedPermanently, match="isn't inside one Sift has been given"):
+    with pytest.raises(JobFailedPermanently, match="isn't inside one you gave Sift"):
         run(Context({"grant": "g0", "within": "../Gallery"}, given=given), faces)
 
     assert faces.read == []
 
 
 def test_a_staged_name_that_is_not_a_staged_folder_is_refused(tmp_path: Path) -> None:
-    with pytest.raises(JobFailedPermanently, match="no folder Sift was sent"):
+    with pytest.raises(JobFailedPermanently, match="doesn't have the folder for this import"):
         run(Context({"staged": "elsewhere"}), Faces(scratch=tmp_path))
 
 
@@ -332,12 +332,12 @@ def test_the_report_says_the_photos_left_out_and_why_and_the_folders_to_check() 
     [
         (
             1,
-            "1 folder with fewer than 5 usable photos: Sift needs a few more faces of that person.",
+            "1 folder with fewer than 5 usable photos. Add a few more photos of that person so Sift can recognize them.",
             "Ada Lumen and Folder 0",
         ),
         (
             2,
-            "2 folders with fewer than 5 usable photos: Sift needs a few more faces of those people.",
+            "2 folders with fewer than 5 usable photos. Add a few more photos of those people so Sift can recognize them.",
             "Ada Lumen, Wren Halloway and Folder 0",
         ),
     ],

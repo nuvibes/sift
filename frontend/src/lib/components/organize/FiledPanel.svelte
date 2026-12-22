@@ -113,7 +113,7 @@
 			}
 			await load();
 		} catch {
-			toasts.show("That folder couldn't be undone", { tone: 'error' });
+			toasts.show("Sift couldn't undo adding that folder", { tone: 'error' });
 		} finally {
 			taking = null;
 		}
@@ -182,10 +182,9 @@
 							<div class="named">
 								<a class="name" href="/people/{person.id}">{person.person}</a>
 								<p class="tally data">
-									{person.folders.length === 1
-										? '1 folder'
-										: `${counted(person.folders.length)} folders`}
-									&middot;
+									{#if person.folders.length > 1}
+										{counted(person.folders.length)} folders &middot;
+									{/if}
 									{files(person.files)}
 								</p>
 							</div>

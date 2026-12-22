@@ -125,11 +125,11 @@ def claim_and_move(source: Path, destination: Path) -> None:
     except FileExistsError as exists:
         raise OrganizeRefused(
             f"There's already something called '{destination.name}' in that folder. "
-            "Pick a different name."
+            "Choose a different name."
         ) from exists
     except OSError as failure:
         raise OrganizeRefused(
-            f"Sift couldn't put the file there ({failure.strerror}). Check that Sift is allowed "
+            f"Sift couldn't move the file to that folder ({failure.strerror}). Check that Sift is allowed "
             "to write to this folder."
         ) from failure
     os.close(handle)
@@ -265,10 +265,10 @@ class Organizer:
         location, root = await self._target(asset_id, location_id, actor)
         # No folder named is an incomplete request, not a missing folder.
         if not folder_id:
-            raise OrganizeRefused("Say which folder to move the file to.")
+            raise OrganizeRefused("Choose a folder to move the file to.")
         folder = await self._library.get_folder(folder_id)
         if folder is None:
-            raise NotFound("There's no such folder.")
+            raise NotFound("Sift can't find that folder.")
 
         # Into another library folder, on this disk or another (`_relocate`).
         if folder.root_id != location.root_id:
@@ -292,7 +292,9 @@ class Organizer:
         try:
             rel_path = check_rel_path(rel_path)
         except ValueError as refusal:
-            raise OrganizeRefused("That isn't a name Sift can store.") from refusal
+            raise OrganizeRefused(
+                "Sift can't use that name for a file. Choose a different name."
+            ) from refusal
         if (root.id, rel_path) == (location.root_id, location.rel_path):
             raise OrganizeRefused(ALREADY_THERE)
         destination, folder = await self._made_way(root, rel_path)
@@ -331,7 +333,9 @@ class Organizer:
         try:
             rel_path = check_rel_path(rel_path)
         except ValueError as refusal:
-            raise OrganizeRefused("That isn't a name Sift can store.") from refusal
+            raise OrganizeRefused(
+                "Sift can't use that name for a file. Choose a different name."
+            ) from refusal
         if (root.id, rel_path) == (from_root_id, archive_rel_path):
             raise OrganizeRefused(ALREADY_THERE)
         source = await self._path_of_archive(members[0])
@@ -411,7 +415,7 @@ class Organizer:
         location = await self._content.location(str(row["location_id"]))
         if location is None:
             raise OrganizeRefused(
-                "That file is no longer in your library, so there's nothing to put back."
+                "That file is no longer in your library, so there's nothing to undo."
             )
 
         # The file must still be where this move left it: only the last move of a file is undone.
@@ -423,7 +427,7 @@ class Organizer:
 
         if row["asset_id"] is not None and str(row["asset_id"]) != location.asset_id:
             raise OrganizeRefused(
-                "That file has changed since it was moved, so Sift won't put it back."
+                "That file has changed since it was moved, so Sift won't move it back."
             )
 
         # Back into the library folder it came from, which a move between two of them changed.
@@ -464,22 +468,24 @@ class Organizer:
         root_path = Path(root.abs_path)
         if not await asyncio.to_thread(root_path.is_dir):
             raise OrganizeRefused(
-                f"Sift can't reach the library folder '{root.name}' right now, so it can't put "
+                f"Sift can't reach the library folder '{root.name}' right now, so it can't move "
                 "the file back. Check that the drive is connected."
             )
         try:
             back = check_rel_path(rel_path)
         except ValueError as refusal:  # pragma: no cover - the column only holds checked paths
-            raise OrganizeRefused("That isn't a name Sift can store.") from refusal
+            raise OrganizeRefused(
+                "Sift can't use that name for a file. Choose a different name."
+            ) from refusal
         destination = await self._confined(root_path, root_path / back)
         if not await asyncio.to_thread(destination.parent.is_dir):
             raise OrganizeRefused(
-                "The folder the file came from is no longer there, so Sift can't put it back."
+                "The folder the file came from is no longer there, so Sift can't move it back."
             )
         if await asyncio.to_thread(os.path.lexists, destination):
             raise OrganizeRefused(
                 f"There's already something called '{destination.name}' where the file was, so "
-                "Sift can't put it back. Move or rename that one first."
+                "Sift can't move it back. Move or rename the file there now first."
             )
 
     async def _folder_back(self, root: Root, rel_path: str, recorded: object) -> str | None:
@@ -597,7 +603,11 @@ class Organizer:
     ) -> str | None:
         """Whether a produced file could be written beside this one; the reason it could not, or None."""
         answer = await self.organizability(asset_id, actor=actor, location_id=location_id)
-        return None if answer.can_organize else (answer.reason or "Sift can't write here.")
+        return (
+            None
+            if answer.can_organize
+            else (answer.reason or "Sift can't write to this file's folder.")
+        )
 
     async def name_taken_beside(
         self, asset_id: str, *, filename: str, actor: Viewer, location_id: str | None = None
@@ -617,7 +627,9 @@ class Organizer:
         try:
             rel_path = check_rel_path(folder + name)
         except ValueError as refusal:
-            raise OrganizeRefused("That isn't a name Sift can store.") from refusal
+            raise OrganizeRefused(
+                "Sift can't use that name for a file. Choose a different name."
+            ) from refusal
         return await self._confined(root_path, root_path / rel_path)
 
     async def stage_beside(
@@ -698,7 +710,9 @@ class Organizer:
         try:
             to_rel_path = check_rel_path(to_rel_path)
         except ValueError as refusal:
-            raise OrganizeRefused("That isn't a name Sift can store.") from refusal
+            raise OrganizeRefused(
+                "Sift can't use that name for a file. Choose a different name."
+            ) from refusal
 
         root_path = Path(root.abs_path)
         source = await self._path_of(location)
@@ -753,7 +767,7 @@ class Organizer:
         if taken:
             raise OrganizeRefused(
                 f"There's already something called '{destination.name}' in that folder. "
-                "Pick a different name."
+                "Choose a different name."
             )
         try:
             return await self._transfers.move(
@@ -830,7 +844,7 @@ class Organizer:
         if len(locations) > 1:
             # The same bytes in two folders: which one is meant is not to be guessed.
             raise OrganizeRefused(
-                "This file is in more than one folder. Say which copy to rename or move."
+                "This file is in more than one folder. Choose which copy to rename or move."
             )
 
         location = locations[0]
@@ -858,7 +872,7 @@ class Organizer:
         try:
             return await asyncio.to_thread(confine, root, candidate)
         except PathEscape as escape:
-            raise OrganizeRefused("That isn't somewhere Sift can put this file.") from escape
+            raise OrganizeRefused("Sift can't move this file to that location.") from escape
 
     async def _path_of(self, location: Location) -> Path:
         try:

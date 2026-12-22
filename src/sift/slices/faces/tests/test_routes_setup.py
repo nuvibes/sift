@@ -263,7 +263,7 @@ def test_a_second_press_while_the_library_is_being_looked_through_is_refused(
 
     assert first.status_code == 200
     assert second.status_code == 409
-    assert "already being looked through" in second.json()["detail"]
+    assert "already scanning your library for faces" in second.json()["detail"]
     sweeps = _sweeps(db_path(client))
     assert len(sweeps) == 1, "and no second walk was queued"
     assert sweeps[0][1]["force"] is True, "the press from scratch still carries force"
@@ -851,7 +851,7 @@ def test_a_folder_import_with_no_folder_asks_an_admin_to_choose_one(client: Test
     answer = client.post("/api/faces/references/folder")
 
     assert answer.status_code == 422
-    assert answer.json()["detail"] == "choose a folder to import"
+    assert answer.json()["detail"] == "Choose a folder to import."
 
 
 def test_a_loose_file_at_the_top_belongs_to_nobody_and_is_not_copied(
@@ -929,7 +929,7 @@ def test_far_more_files_than_one_import_will_take_is_answered_in_the_same_words(
     )
 
     assert answer.status_code == 413
-    assert "Import it in parts" in answer.json()["detail"]
+    assert "Import the folder in parts" in answer.json()["detail"]
 
 
 def test_any_other_refusal_of_the_form_reaches_the_page_as_the_parser_said_it(
@@ -1014,7 +1014,7 @@ def test_a_folder_outside_every_granted_folder_is_refused(
     answer = client.post("/api/faces/references/folder/path", json={"path": str(asked)})
 
     assert answer.status_code == 400
-    assert "hasn't been given that folder" in answer.json()["detail"]
+    assert "doesn't have access to that folder" in answer.json()["detail"]
     assert queued_import(client) is None
 
 

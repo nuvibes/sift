@@ -102,7 +102,7 @@
 		const parts: string[] = [];
 		if (names > 0)
 			parts.push(`${counted(names)} ${names === 1 ? 'name' : 'names'} found in filenames`);
-		if (odd > 0) parts.push(`${counted(odd)} ${odd === 1 ? 'file does' : 'files do'} not match`);
+		if (odd > 0) parts.push(`${counted(odd)} ${odd === 1 ? "file doesn't" : "files don't"} match`);
 		return parts.join(', ');
 	}
 
@@ -186,7 +186,7 @@
 			decided(filedUnder(applied, named(row)), applied.decision_id, { after: load });
 			await load();
 		} catch (error) {
-			toasts.show(error instanceof Error ? error.message : "That couldn't be applied", {
+			toasts.show(error instanceof Error ? error.message : "That answer couldn't be saved", {
 				tone: 'error'
 			});
 		} finally {
@@ -214,7 +214,7 @@
 			corrected = '';
 			await load();
 		} catch (error) {
-			toasts.show(error instanceof Error ? error.message : "That couldn't be applied", {
+			toasts.show(error instanceof Error ? error.message : "That answer couldn't be saved", {
 				tone: 'error'
 			});
 		} finally {
@@ -227,7 +227,7 @@
 		try {
 			const aside = await rejectSuggestion(row.id);
 			decided(
-				`${named(row)} is ${asking(row).refused}. Sift won't ask about it again.`,
+				`${named(row)} is ${asking(row).refused}. Sift won't ask about this name again.`,
 				aside.decision_id,
 				{
 					after: load
@@ -235,7 +235,7 @@
 			);
 			await load();
 		} catch (error) {
-			toasts.show(error instanceof Error ? error.message : "That couldn't be applied", {
+			toasts.show(error instanceof Error ? error.message : "That answer couldn't be saved", {
 				tone: 'error'
 			});
 		} finally {
@@ -244,18 +244,18 @@
 	}
 
 	function why(row: Proposal): string {
-		if (row.evidence === 'face_group') return 'The same face runs through this folder';
+		if (row.evidence === 'face_group') return 'The same face appears throughout this folder';
 		if (row.evidence === 'filenames') return 'Every filename here starts with this word';
 		/* A username folder files under that username and names nobody (`_confirm_account`). */
 		if (row.evidence === 'username_folder')
-			return 'The folder name gives the username in brackets. Yes adds no person';
-		return 'Named like a person \u2014 no faces found here';
+			return "Yes adds the files to the username in the folder's name, not to a person";
+		return 'The folder is named like a person, but Sift found no faces in it';
 	}
 
 	function filedUnder(applied: { files: number; person_id: string }, name: string): ToastWords {
 		const files = applied.files === 1 ? 'one file' : `${counted(applied.files)} files`;
 		return [
-			`Filed ${files} under `,
+			`Added ${files} to `,
 			applied.person_id ? thing('person', applied.person_id, name) : name
 		];
 	}
@@ -318,10 +318,9 @@
 		<div class="absence">
 			<Empty scope="block">Nothing to review.</Empty>
 			<p class="quiet">
-				When a folder's name or faces match a person you already have, Sift adds its files to that
-				person. It lists the folder under Added without asking. Folders not named like a person,
-				such as Videos, Downloads or 4K, are skipped. Folders named after someone Sift doesn't
-				recognize yet appear here.
+				Folders that look like they're named after someone appear here, so you can say who is in
+				them. Sift adds a folder it already recognizes automatically and lists it under Added
+				without asking.
 			</p>
 			<p class="quiet">Sift checks new folders as they are imported, and again after every scan.</p>
 		</div>
@@ -401,7 +400,9 @@
 							{/if}
 							{#if row.dissenting.length > 0}
 								<fieldset class="odd" class:sheet={expanded.has(row.id)}>
-									<legend>These don't match the rest. Deselect any you want to leave out.</legend>
+									<legend>
+										These files don't match the rest. Deselect any you want to leave out.
+									</legend>
 									<!-- The thumbnails scroll; the legend stays. -->
 									<Scroller>
 										<div class="thumbs">
@@ -411,7 +412,7 @@
 													feedback="wash"
 													radius="sm"
 													aria-pressed={!unticked(row).has(assetId)}
-													aria-label="Include this one"
+													aria-label="Include this file"
 													onclick={() => toggle(row, assetId)}
 												>
 													<Checkbox state={unticked(row).has(assetId) ? 'off' : 'on'} mark />

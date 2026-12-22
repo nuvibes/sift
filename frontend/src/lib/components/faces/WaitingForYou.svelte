@@ -2,6 +2,7 @@
 	import { api } from '$lib/api/client';
 	import { isFinished } from '$lib/jobs/queue.svelte';
 	import type { JobsPage } from '$lib/jobs/family';
+	import { thing, type ToastWords } from '$lib/components/common/toast-pieces';
 	import { SvelteSet } from 'svelte/reactivity';
 
 	const WATCH_EVERY = 2000;
@@ -48,8 +49,24 @@
 
 	export const rematching = new Rematching();
 
+	export function facesSaid(count: number): string {
+		return count === 1 ? '1 face' : `${count.toLocaleString()} faces`;
+	}
+
 	export function agreeingWith(faces: number): string {
-		return faces === 1 ? 'Agreeing with 1 face' : `Agreeing with ${faces.toLocaleString()} faces`;
+		return `Confirming ${facesSaid(faces)}`;
+	}
+
+	/** What a No over somebody's faces did, matched or only asked about, the person linked. */
+	export function markedAsNot(
+		count: number,
+		personId: string,
+		name: string | null | undefined
+	): ToastWords {
+		return [
+			`${facesSaid(count)} marked as not `,
+			name ? thing('person', personId, name) : 'this person'
+		];
 	}
 
 	export function matchingSaid(name: string | null | undefined): string {
@@ -85,7 +102,7 @@
 	const learnsTip = $derived(
 		name?.trim()
 			? `Faces you confirmed to be ${whom}. These teach Sift what ${first} looks like.`
-			: 'Faces you confirmed to be them. These teach Sift what they look like.'
+			: 'Faces you confirmed. They teach Sift what this person looks like.'
 	);
 	const waitingTip = $derived(`Faces Sift thinks may be ${whom}, awaiting your input.`);
 
@@ -122,7 +139,7 @@
 	/* None of the three reaches these faces, so the Files wall filtered to them. */
 	const unnamed = $derived(`/browse?${new URLSearchParams({ unnamed_face: personId })}`);
 	const unnamedTip = $derived(
-		`Files filed under ${whom} from a folder, with a face nobody has named yet.`
+		`Files Sift added to ${whom} because of their folder, with a face nobody has named yet.`
 	);
 
 	const anything = $derived(
@@ -143,7 +160,7 @@
 			<!-- Confirmed has nowhere to go, so it is words with a tooltip, not a control. -->
 			<p class="one">
 				<Tooltip label={learnsTip} placement="bottom">
-					<span class="number">You confirmed {found.confirmed.toLocaleString()} as {asWhom}</span>
+					<span class="number">You confirmed {facesSaid(found.confirmed)} as {asWhom}</span>
 				</Tooltip>
 			</p>
 		{/if}
@@ -151,11 +168,11 @@
 			<p class="one">
 				<!-- A link: it goes somewhere. The sentence names where, not a control's words. -->
 				<Tooltip
-					label="Faces Sift named without asking. Agree to each one from its card."
+					label="Faces Sift named without asking you. Open them to confirm the right ones."
 					placement="bottom"
 				>
 					<a class="number" href={matches}>
-						Sift recognized {found.matched.toLocaleString()} as {asWhom}
+						Sift recognized {facesSaid(found.matched)} as {asWhom}
 					</a>
 				</Tooltip>
 			</p>
@@ -169,8 +186,8 @@
 							<!-- The singular is its own sentence; the words are the way in. -->
 							<a class="number" href={toCheck}>
 								{found.waiting === 1
-									? '1 awaiting your input'
-									: `${found.waiting.toLocaleString()} awaiting your input`}
+									? '1 face awaiting your input'
+									: `${found.waiting.toLocaleString()} faces awaiting your input`}
 							</a>
 						</Tooltip>
 					</span>
@@ -185,8 +202,8 @@
 				<Tooltip label={unnamedTip} placement="bottom">
 					<a class="number" href={unnamed}>
 						{found.unnamed_from_folder === 1
-							? '1 file from the folder with a face still unnamed'
-							: `${found.unnamed_from_folder.toLocaleString()} files from the folder with a face still unnamed`}
+							? '1 file from a folder has a face with no name yet'
+							: `${found.unnamed_from_folder.toLocaleString()} files from a folder have a face with no name yet`}
 					</a>
 				</Tooltip>
 			</p>

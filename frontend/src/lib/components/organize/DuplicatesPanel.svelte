@@ -175,7 +175,7 @@
 
 	/** A file's name in a sentence: its original name, or a short id, never nothing. */
 	function nameOf(file: GroupFile): string {
-		return file.original_filename || `the file ending ${file.id.slice(-6)}`;
+		return file.original_filename || `the file with the ID ending ${file.id.slice(-6)}`;
 	}
 
 	/** What one group would free; unknown sizes count as nothing. */
@@ -340,7 +340,7 @@
 			{#if view.summary.needsYou > 0}
 				<!-- A filter, not a second screen; the words say which of the two it shows. -->
 				<Button disabled={momentary(view.busy)} onclick={() => narrowTo(!needsYou)}>
-					{needsYou ? 'Show all groups' : 'Show the ones that need you'}
+					{needsYou ? 'Show all groups' : 'Show groups that need your input'}
 				</Button>
 			{/if}
 			{#if view.carry.files > 0}
@@ -359,14 +359,15 @@
 			<!-- How many groups the press is about is said in the question it asks first. -->
 			<Hint
 				onlyWhy
-				heading="Confirm this page"
+				heading="Delete other copies on this page"
 				sentence={view.marked.length > 0 ? '' : GREYED.noGroups}
 			>
 				<Button
+					icon="delete"
 					disabled={view.busy || view.marked.length === 0}
 					onclick={() => (confirmOpen = true)}
 				>
-					Confirm this page
+					Delete other copies on this page
 				</Button>
 			</Hint>
 		</div>
@@ -381,8 +382,8 @@
 				<strong class="data">{counted(view.summary.awaitingFingerprint)}</strong>
 				{view.summary.awaitingFingerprint === 1 ? 'video has' : 'videos have'} not been fingerprinted
 				yet, so
-				{view.summary.awaitingFingerprint === 1 ? 'it is' : 'they are'} not in this list. That happens
-				in the background, and you can follow it in Activity.
+				{view.summary.awaitingFingerprint === 1 ? 'it is' : 'they are'} not in this list. Sift fingerprints
+				files in the background, and you can follow the task in Activity.
 			</Note>
 		{/if}
 		<!--
@@ -392,25 +393,27 @@
 		{#if view.summary.cannotFingerprint > 0}
 			<Note tone="caution">
 				<strong class="data">{counted(view.summary.cannotFingerprint)}</strong>
-				{view.summary.cannotFingerprint === 1 ? "file can't" : "files can't"} be compared at all &mdash;
-				Sift couldn't read
+				{view.summary.cannotFingerprint === 1 ? "file can't" : "files can't"} be compared. Sift couldn't
+				read
 				{view.summary.cannotFingerprint === 1 ? 'its frames' : 'their frames'}, so
-				{view.summary.cannotFingerprint === 1 ? 'it has' : 'they have'} no fingerprint to match against.
+				{view.summary.cannotFingerprint === 1 ? 'it has' : 'they have'} no fingerprint.
 			</Note>
 		{/if}
 		{#if hidden > 0}
 			<Note>
 				<strong class="data">{counted(hidden)}</strong>
-				more {hidden === 1 ? 'pair is' : 'pairs are'} waiting that your closeness setting doesn't show.
+				more {hidden === 1 ? 'pair is' : 'pairs are'} waiting that the Alike setting hides.
 				<!-- The dial is on this panel, not in Settings. -->
-				Loosen Alike above to see them immediately, without comparing again.
+				Choose a looser level for Alike above to see them immediately.
 			</Note>
 		{/if}
 		{#if view.summary.concealed > 0}
 			<Note>
 				<strong class="data">{counted(view.summary.concealed)}</strong>
-				{view.summary.concealed === 1 ? 'group is' : 'groups are'} in a vault this session hasn't opened,
-				and {view.summary.concealed === 1 ? 'is' : 'are'} not shown on this page.
+				{view.summary.concealed === 1 ? 'group is' : 'groups are'} hidden in the vault and {view
+					.summary.concealed === 1
+					? 'is'
+					: 'are'} not shown on this page. Unlock the vault to decide.
 			</Note>
 		{/if}
 	</div>
@@ -427,7 +430,8 @@
 			{:else if view.summary.pendingTotal === 0}
 				Nothing to review. Sift hasn't found any duplicates it's unsure about.
 			{:else}
-				Nothing matches your current settings.
+				No duplicates match your current settings. Choose a looser level for Alike above to see
+				more.
 			{/if}
 			<!-- For a library that existed before Sift, where the scan never ran by itself. -->
 			{#snippet action()}
@@ -437,7 +441,7 @@
 					disabled={momentary(view.busy)}
 					onclick={async () => (problem = await view.scanNow())}
 				>
-					Run the comparison now
+					Scan for duplicates now
 				</Button>
 			{/snippet}
 		</Empty>
@@ -461,10 +465,10 @@
 							own screen.
 							-->
 							<p class="chain-note">
-								These are joined in a chain &mdash; each one looks like the next, and the two ends
-								may look nothing alike.
+								Each file in this chain looks like the next, but the two ends may look nothing
+								alike.
 								<a href={chainHref(keyOf(group))}>Open all {group.files.length} and decide</a>, or
-								tighten Alike above and the chain breaks into groups small enough to decide about.
+								tighten Alike above to split the chain into smaller groups.
 							</p>
 						{/if}
 
@@ -528,7 +532,7 @@
 										<div class="choose">
 											<Hint
 												onlyWhy
-												heading="Keep this instead"
+												heading="Keep this one instead"
 												sentence={file.concealed ? GREYED.fileHidden : ''}
 											>
 												<Button
@@ -537,7 +541,7 @@
 													aria-label="Keep {nameOf(file)} instead"
 													onclick={() => view.choose(group, file.id)}
 												>
-													Keep this instead
+													Keep this one instead
 												</Button>
 											</Hint>
 										</div>

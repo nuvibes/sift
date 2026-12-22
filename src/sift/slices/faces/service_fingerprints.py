@@ -557,7 +557,11 @@ class FingerprintsMixin(ReferencesMixin, MatchingMixin):
         raw_aliases = payload.get("aliases")
         aliases = [str(one) for one in raw_aliases] if isinstance(raw_aliases, list) else []
         if not person_id or not entry_id:
-            return Reversal(put_back=0, of=1, said="That record no longer says what it added.")
+            return Reversal(
+                put_back=0,
+                of=1,
+                said="That record no longer says which facial fingerprints it added, so it can't be undone.",
+            )
         await self._unname(person_id, payload.get("named"))
         taken: list[str] = []
         if await self.enabled():

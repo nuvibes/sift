@@ -45,7 +45,7 @@
 
 	/** What the press would do, said in words, because two struck-through values are not a sentence. */
 	function outcome(change: FieldChange): string {
-		return answerFor(change) === 'theirs' ? 'taking theirs' : 'keeping what is here';
+		return answerFor(change) === 'theirs' ? "using the stash-box's" : 'keeping yours';
 	}
 
 	function labelOf(field: string): string {
@@ -75,7 +75,7 @@
 
 	function sureness(grade: Match['grade']): string {
 		if (grade === 'certain') return 'Exact fingerprint';
-		if (grade === 'likely') return 'Looks the same, length agrees';
+		if (grade === 'likely') return 'Looks the same and is about as long';
 		return 'Looks the same, length unchecked';
 	}
 </script>
@@ -148,7 +148,7 @@
 							<span class="dropped">{short(change.mine)}</span>
 							<Icon name="warning" size={16} />
 							<span class="dropped">{short(change.theirs)}</span>
-							<span class="note">left alone — the two disagree</span>
+							<span class="note">left alone, because the two values disagree</span>
 						{:else}
 							<span>{short(change.theirs)}</span>
 						{/if}
@@ -156,7 +156,7 @@
 				{/each}
 			</dl>
 		{:else}
-			<Empty scope="block">This would change nothing you don't already have.</Empty>
+			<Empty scope="block">This match has nothing your file doesn't already have.</Empty>
 		{/if}
 	</div>
 </li>

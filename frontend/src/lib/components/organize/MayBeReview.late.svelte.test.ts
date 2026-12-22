@@ -121,6 +121,6 @@ it('counts a No that lands late against nothing in the group now open', async ()
 	mocks.show.mock.calls[0][1].action.run();
 	await settle();
 	expect(mocks.post).toHaveBeenCalledWith('/workbench/decisions/receipt-1/undo', {});
-	expect(mocks.show).toHaveBeenLastCalledWith("That's put back");
+	expect(mocks.show).toHaveBeenLastCalledWith('That decision is undone');
 	expect(mocks.faceGroup.mock.calls).toHaveLength(reads);
 });

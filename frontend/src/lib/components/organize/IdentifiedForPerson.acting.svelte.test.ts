@@ -154,7 +154,7 @@ function dialogButton(name: string): HTMLButtonElement {
 
 const ownGroup = () =>
 	[...document.querySelectorAll<HTMLButtonElement>('[role="alertdialog"] button')].find((one) =>
-		words(one).startsWith('A group of their own')
+		words(one).startsWith('A new group')
 	)!;
 
 const dialogTitle = () =>
@@ -253,7 +253,7 @@ describe('the bar over the faces picked', () => {
 		button('Confirm name').click();
 		await settle();
 
-		expect(said).toContain("Those couldn't be confirmed");
+		expect(said).toContain("Those faces couldn't be confirmed");
 	});
 
 	it('asks before deleting, and deletes the faces picked once told to', async () => {
@@ -295,7 +295,7 @@ describe('the menu on one face', () => {
 		await open();
 
 		await inMenuOf('f1', 'Discard');
-		expect(dialogTitle()).toBe('Discard these?');
+		expect(dialogTitle()).toBe('Discard these faces?');
 		dialogButton('Discard').click();
 		await settle();
 
@@ -319,8 +319,8 @@ describe('the menu on one face', () => {
 	it('clears her name from the face aimed at, in her name', async () => {
 		await open();
 
-		await inMenuOf('f2', 'Remove the name from this');
-		dialogButton('Remove Wren Halloway from this').click();
+		await inMenuOf('f2', 'Clear the name');
+		dialogButton('Clear the name Wren Halloway').click();
 		await settle();
 
 		expect(server.posted).toEqual([
@@ -337,8 +337,8 @@ describe('the menu on one face', () => {
 		await open();
 		await pick('f1');
 		await pick('f2');
-		await inMenuOf('f2', 'Remove the name from this');
-		dialogButton('Remove Wren Halloway from this').click();
+		await inMenuOf('f2', 'Clear the name');
+		dialogButton('Clear the name Wren Halloway').click();
 		await settle();
 		expect(said).toContain('2 names cleared');
 		server.posted.length = 0;
@@ -357,7 +357,7 @@ describe('the menu on one face', () => {
 	it('titles the question for the one face the menu was opened on', async () => {
 		await open();
 
-		await inMenuOf('f2', 'Remove the name from this');
+		await inMenuOf('f2', 'Clear the name');
 
 		expect(dialogTitle()).toBe('Clear this name?');
 	});
@@ -368,8 +368,8 @@ describe('the menu on one face', () => {
 		};
 		await open();
 
-		await inMenuOf('f2', 'Remove the name from this');
-		dialogButton('Remove Wren Halloway from this').click();
+		await inMenuOf('f2', 'Clear the name');
+		dialogButton('Clear the name Wren Halloway').click();
 		await settle();
 
 		expect(said).toContain("Those names couldn't be cleared");
@@ -379,17 +379,17 @@ describe('the menu on one face', () => {
 		server.post = () => ({ changed: 1, skipped: 0 });
 		await open();
 
-		await inMenuOf('f1', 'Move them');
+		await inMenuOf('f1', 'Move to another group');
 		expect(dialogTitle()).toBe('Where should 1 face go?');
 		ownGroup().click();
 		await settle();
-		dialogButton('Move them').click();
+		dialogButton('Move 1 face').click();
 		await settle();
 
 		expect(server.posted).toEqual([
 			{ path: '/faces/move', body: expect.objectContaining({ track_ids: ['f1'] }) }
 		]);
-		expect(said).toContain('That face is a group of their own now');
+		expect(said).toContain('That face is in a new group now');
 	});
 
 	it('says so when the face could not be moved', async () => {
@@ -398,10 +398,10 @@ describe('the menu on one face', () => {
 		};
 		await open();
 
-		await inMenuOf('f1', 'Move them');
+		await inMenuOf('f1', 'Move to another group');
 		ownGroup().click();
 		await settle();
-		dialogButton('Move them').click();
+		dialogButton('Move 1 face').click();
 		await settle();
 
 		expect(said).toContain("Those faces couldn't be moved");
@@ -440,7 +440,7 @@ describe('the tab line', () => {
 		button('Yes (2)').click();
 		await settle();
 
-		expect(said).toContain("Those couldn't be confirmed");
+		expect(said).toContain("Those faces couldn't be confirmed");
 	});
 
 	it('asks before a No to the page, then takes her name off those faces with a way back', async () => {
@@ -448,7 +448,7 @@ describe('the tab line', () => {
 		await open();
 
 		const door = buttons().find(
-			(one) => one.getAttribute('aria-label') === 'More for the faces here'
+			(one) => one.getAttribute('aria-label') === 'More choices for these faces'
 		)!;
 		door.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }));
 		await vi.waitFor(() => expect(menuRows().map(words)).toContain('No'), { timeout: 5000 });
@@ -466,7 +466,7 @@ describe('the tab line', () => {
 
 		expect(dialogTitle()).toBe('Clear the name from 2 faces?');
 		expect(server.posted).toEqual([]);
-		dialogButton('Remove Wren Halloway from this').click();
+		dialogButton('Clear the name Wren Halloway').click();
 		await settle();
 
 		expect(server.posted).toEqual([
@@ -475,7 +475,10 @@ describe('the tab line', () => {
 				body: { scope: 'page', track_ids: ['f1', 'f2'] }
 			}
 		]);
-		expect(said).toContainEqual('2 faces are no longer theirs');
+		expect(said).toContainEqual([
+			'2 faces marked as not ',
+			{ kind: 'person', id: 'person-1', text: 'Wren Halloway' }
+		]);
 	});
 
 	it('offers no answers on the tab of faces already confirmed', async () => {
@@ -515,7 +518,7 @@ describe('when the faces cannot be shown', () => {
 		server.read = (kind) => tab(kind, []);
 		await open('matched');
 
-		expect(document.body.textContent).toContain('None yet');
-		expect(document.body.textContent).toContain('Nothing to do unless you disagree.');
+		expect(document.body.textContent).toContain('Faces Sift names without asking you appear here.');
+		expect(document.body.textContent).toContain('Correct any that are wrong.');
 	});
 });

@@ -64,7 +64,7 @@
 			paging.land(page.offset);
 			rememberAnchor(address.url, path, items[0]?.id, page.offset);
 		} catch {
-			failed = "Those couldn't be read.";
+			failed = "The usernames couldn't be loaded. Try again.";
 		} finally {
 			loading = false;
 		}
@@ -97,8 +97,8 @@
 	 */
 	function asking(one: Username): string {
 		return one.name_candidates > 1
-			? `${counted(one.name_candidates)} people go by this`
-			: 'Nobody goes by this yet';
+			? `${counted(one.name_candidates)} people go by this username`
+			: 'Nobody goes by this username yet';
 	}
 
 	/** The Site's shipped mark over the picture's foot, where the pack has one. */

@@ -542,7 +542,7 @@ describe('what was lately decided', () => {
 
 		await render();
 
-		expect(host.textContent).toContain('administrator');
+		expect(host.textContent).toContain('Only an admin of this library');
 		expect(host.textContent).not.toContain('Try again in a moment');
 		expect(host.textContent).not.toContain('could not decide on its own');
 		// Nor a way into a record the guest may not open.

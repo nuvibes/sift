@@ -358,7 +358,9 @@ describe('a file never looked at for faces', () => {
 	it('says so, with the press that looks', async () => {
 		vi.mocked(facesOf).mockResolvedValueOnce({ faces: [], looked: false } as never);
 		await strip();
-		expect(host.querySelector('.unlooked')?.textContent).toContain('Not looked at for faces yet');
+		expect(host.querySelector('.unlooked')?.textContent).toContain(
+			"Sift hasn't looked for faces in this file yet"
+		);
 		const button = [...host.querySelectorAll('.unlooked button')].find(
 			(one) => one.textContent?.trim() === 'Identify now'
 		) as HTMLElement;
@@ -370,7 +372,9 @@ describe('a file never looked at for faces', () => {
 		who.isAdmin = false;
 		vi.mocked(facesOf).mockResolvedValueOnce({ faces: [], looked: false } as never);
 		await strip();
-		expect(host.querySelector('.unlooked')?.textContent).toContain('Not looked at for faces yet');
+		expect(host.querySelector('.unlooked')?.textContent).toContain(
+			"Sift hasn't looked for faces in this file yet"
+		);
 		expect(host.querySelector('.unlooked button')).toBeNull();
 	});
 
@@ -382,13 +386,7 @@ describe('a file never looked at for faces', () => {
 });
 
 describe('the cards on the strip', () => {
-	const PRESSES = [
-		'Show the face group',
-		'Add as person',
-		'Remove the name from this',
-		'Discard',
-		'Delete'
-	];
+	const PRESSES = ['Show the face group', 'Add as person', 'Clear the name', 'Discard', 'Delete'];
 
 	it('carry the same presses whatever each face can take, the ones it cannot disabled', async () => {
 		vi.mocked(facesOf).mockResolvedValueOnce({
@@ -404,7 +402,7 @@ describe('the cards on the strip', () => {
 		const cards = [...host.querySelectorAll('.card')] as HTMLElement[];
 		const shapes = cards.map((card) =>
 			[...card.querySelectorAll('.doings button')].map((one) =>
-				one.getAttribute('aria-label')?.replace('Wren Halloway', 'the name')
+				one.getAttribute('aria-label')?.replace(' Wren Halloway', '')
 			)
 		);
 		// A named face is in no group by design: that place goes to the person instead.
@@ -416,8 +414,8 @@ describe('the cards on the strip', () => {
 			[...card.querySelectorAll('.doings button:disabled')].map((one) =>
 				one.getAttribute('aria-label')
 			);
-		expect(off(cards[0])).toEqual(['Remove the name from this']);
-		expect(off(cards[1])).toEqual(['Show the face group', 'Remove the name from this']);
+		expect(off(cards[0])).toEqual(['Clear the name']);
+		expect(off(cards[1])).toEqual(['Show the face group', 'Clear the name']);
 		expect(off(cards[2])).toEqual([]);
 	});
 
@@ -468,7 +466,7 @@ describe('the cards on the strip', () => {
 		await vi.waitFor(() => {
 			flushSync();
 			expect(document.querySelector('[role="tooltip"]')?.textContent).toContain(
-				'Not grouped yet \u2014 the next Identify run puts it in a group.'
+				'Not in a group yet. The next Identify run groups this face.'
 			);
 		});
 	});
@@ -565,8 +563,14 @@ describe('discarding or deleting a face', () => {
 	 * off the bubble actually drawn.
 	 */
 	it.each([
-		['Discard', 'Move this face to Discarded. It stays listed there, and you can restore it.'],
-		['Delete', 'Delete this face from the file permanently. The file itself is untouched.']
+		[
+			'Discard',
+			'Discard this face so Sift stops asking who it is. The face moves to Discarded, where you can restore it.'
+		],
+		[
+			'Delete',
+			"Permanently delete something that isn't a face, or one too blurred to recognize. The file itself isn't changed."
+		]
 	])('says on %s what it will do, and asks in the same words', async (label, sentence) => {
 		await strip();
 

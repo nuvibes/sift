@@ -199,7 +199,7 @@ def test_a_yes_on_a_folder_is_a_sentence_naming_the_person_and_the_folder() -> N
         " from the folder ",
         Named(kind="folder", id="01F"),
     )
-    assert said.more == ("A new person added, 1 other folder with that name answered.",)
+    assert said.more == ("A new person added, 1 other folder with the same name answered too.",)
 
 
 def test_a_yes_naming_a_site_or_a_no_keeps_its_stored_words() -> None:
@@ -238,12 +238,14 @@ def test_what_else_a_yes_wrote_is_said_under_it_and_nothing_when_it_wrote_nothin
     said = folders_said(_yes(one_face))
     assert said is not None
     assert said.said[1] == " filed 1 file under "
-    assert said.more == ("1 face named, the spelling remembered, the username linked.",)
+    assert said.more == (
+        "1 face named, the folder's spelling saved as an alias, the username linked.",
+    )
     many = {**one_face, "faces": ["01X", "01Y", "01Z"], "alias": None, "username_linked": None}
     many["namesakes"] = [["01Q", "01G"], ["01R", "01H"]]
     said = folders_said(_yes(many))
     assert said is not None
-    assert said.more == ("3 faces named, 2 other folders with that name answered.",)
+    assert said.more == ("3 faces named, 2 other folders with the same name answered too.",)
     bare = folders_said(_yes({"attributed": [], "remembered": [["01F", "01P"]]}))
     assert bare is not None and bare.more == ()
 

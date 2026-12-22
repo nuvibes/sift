@@ -45,7 +45,11 @@
 	import MoveFacesDialog from '$lib/components/faces/MoveFacesDialog.svelte';
 	import { announceSkipped, type BulkWriteDone } from '$lib/library/bulk';
 	import { toasts } from '$lib/shell/toasts.svelte';
-	import { agreeingWith, rematching } from '$lib/components/faces/WaitingForYou.svelte';
+	import {
+		agreeingWith,
+		markedAsNot,
+		rematching
+	} from '$lib/components/faces/WaitingForYou.svelte';
 	import {
 		IDENTIFIED_PER_PAGE,
 		acceptFaces,
@@ -76,13 +80,17 @@
 		{
 			key: 'suggested',
 			title: 'Needs your input',
-			blurb: "Sift isn't sure about these. Confirm the ones that are right."
+			blurb: "Sift isn't sure about these faces. Confirm the ones that are right."
 		},
-		{ key: 'confirmed', title: 'Confirmed', blurb: 'You confirmed these names.' },
+		{
+			key: 'confirmed',
+			title: 'Confirmed',
+			blurb: 'Faces you confirm for this person appear here.'
+		},
 		{
 			key: 'matched',
 			title: 'Recognized by Sift',
-			blurb: 'Sift named these without asking. Nothing to do unless you disagree.'
+			blurb: 'Faces Sift names without asking you appear here. Correct any that are wrong.'
 		}
 	] as const;
 
@@ -297,7 +305,7 @@
 			announceSkipped(answer, 'face');
 			await load();
 		} catch {
-			toasts.show("Those couldn't be confirmed", { tone: 'error' });
+			toasts.show("Those faces couldn't be confirmed", { tone: 'error' });
 		} finally {
 			busy = false;
 		}
@@ -360,7 +368,7 @@
 			const done = await moveFaces(acting, target);
 			await afterDeciding(
 				target === null
-					? `${done.changed === 1 ? 'That face is' : `${counted(done.changed)} faces are`} a group of their own now`
+					? `${done.changed === 1 ? 'That face is' : `${counted(done.changed)} faces are`} in a new group now`
 					: `${done.changed === 1 ? 'That face has' : `${counted(done.changed)} faces have`} joined the other group`,
 				done
 			);
@@ -457,17 +465,11 @@
 					{ after: load }
 				);
 			} else {
-				decided(
-					changed === 1
-						? 'One face is no longer theirs'
-						: `${changed.toLocaleString()} faces are no longer theirs`,
-					decisionId,
-					{ after: load }
-				);
+				decided(markedAsNot(changed, personId, personName), decisionId, { after: load });
 			}
 			await load();
 		} catch {
-			toasts.show(yes ? "Those couldn't be confirmed" : "Those names couldn't be cleared", {
+			toasts.show(yes ? "Those faces couldn't be confirmed" : "Those names couldn't be cleared", {
 				tone: 'error'
 			});
 		} finally {
@@ -518,7 +520,7 @@
 							? 'Nothing is selected'
 							: picked.length === 1
 								? 'The one selected'
-								: `The ${picked.length.toLocaleString()} picked`,
+								: `The ${picked.length.toLocaleString()} selected`,
 					icon: 'check_box' as const,
 					disabled: bulking || picked.length === 0,
 					run: () => press(answerRow.yes, 'picked')
@@ -555,9 +557,10 @@
 
 	function learnsFrom(face: Sighting): string {
 		const first = (personName ?? '').trim().split(' ')[0];
-		if (face.attribution !== 'matched') return `Sift uses this one to identify ${first || 'them'}`;
-		const whom = first ? `${first} in this one` : 'this face';
-		return `Sift recognized ${whom} and uses it to identify them`;
+		if (face.attribution !== 'matched')
+			return `Sift uses this face to recognize ${first || 'them'}`;
+		const whom = first ? `${first} here` : 'this person';
+		return `Sift recognized ${whom} and learns from this face`;
 	}
 
 	/* The sweep reads the id off whatever is under the pointer, so it has to be in the DOM. */
@@ -614,7 +617,7 @@
 		<Skeleton lines={3} />
 	{:else if missing}
 		<Empty scope="page" icon="person" title="These faces have moved">
-			They may have been renamed or undone since this page was opened.
+			These faces may have been renamed or undone since this page was opened.
 		</Empty>
 	{:else if failed}
 		<Problem
@@ -622,9 +625,9 @@
 		/>
 	{:else if total === 0}
 		<!-- An empty TAB, which is not an empty person. -->
-		<Empty scope="page" icon="person" title={show === 'suggested' ? 'Up to date' : 'None yet'}>
+		<Empty scope="page" icon="person" title={show === 'suggested' ? 'Up to date' : 'No faces yet'}>
 			{show === 'suggested'
-				? 'Sift has nothing to suggest for them. Faces Sift is unsure about appear here.'
+				? 'Sift has no faces to ask about for this person. Faces Sift is unsure about appear here.'
 				: showing.blurb}
 		</Empty>
 	{:else}
@@ -712,15 +715,15 @@
 	title={clearing.length === 1 ? 'Clear this name?' : `Clear ${clearing.length} names?`}
 	consequence={"Sift won't suggest that person for these faces again. Nothing is deleted and " +
 		'no file is touched.'}
-	confirmLabel={personName ? `Remove ${personName} from this` : 'Remove the name from this'}
+	confirmLabel={personName ? `Clear the name ${personName}` : 'Clear the name'}
 	destructive={false}
 	onconfirm={() => void undo()}
 />
 
 <ConfirmDialog
 	bind:open={confirmAside}
-	title="Discard these?"
-	consequence={'They lose their name and move to Discarded, where you can restore them. Nothing is ' +
+	title="Discard these faces?"
+	consequence={'These faces lose their name and move to Discarded, where you can restore them. Nothing is ' +
 		'deleted and no file is touched.'}
 	more="A face can't be both named and discarded, so it loses its name first."
 	confirmLabel="Discard"
@@ -733,7 +736,7 @@
 	title={acting.length === 1 ? 'Delete this face?' : `Delete ${counted(acting.length)} faces?`}
 	consequence={"These faces are deleted permanently, and Sift won't find them again in the same " +
 		"file. This can't be undone, and no file is deleted."}
-	more="Use this for a crop too poor to be useful."
+	more="Delete anything that was never a face, or a face too blurred or small to recognize."
 	confirmLabel="Delete permanently"
 	destructive
 	onconfirm={() => void remove()}
@@ -746,7 +749,7 @@
 		icon="check"
 		disabled={bulking || leadCount === 0}
 		why={{ heading: 'Yes', sentence: onThisTab === 0 ? GREYED.noFaces : '' }}
-		trailingLabel="More for the faces here"
+		trailingLabel="More choices for these faces"
 		onclick={() => press(true, leadScope)}
 	>
 		{bulking ? 'Answering\u2026' : `Yes (${leadCount.toLocaleString()})`}
@@ -765,7 +768,7 @@
 		? "The face loses the name, and Sift won't suggest it for this face again. "
 		: "Every one of them loses the name, and Sift won't suggest it for them again. ") +
 		'Nothing is deleted, no file is touched, and you can undo this from History.'}
-	confirmLabel={personName ? `Remove ${personName} from this` : 'Remove the name from this'}
+	confirmLabel={personName ? `Clear the name ${personName}` : 'Clear the name'}
 	destructive={false}
 	onconfirm={() => {
 		/* Left in place rather than cleared: the dialog is still closing, and a title reading

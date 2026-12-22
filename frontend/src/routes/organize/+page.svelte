@@ -41,8 +41,8 @@
 	$effect(() => {
 		screenBar.publish(mine, {
 			filterable: 'This screen lists things to review, not files',
-			resizable: 'A face is cut to one size here',
-			playable: "A face is a still, and a still doesn't play"
+			resizable: 'Faces are one size on this screen',
+			playable: "Faces are still pictures, so there's nothing to play"
 		});
 	});
 
@@ -94,9 +94,9 @@
 	{#if !ready}
 		<Skeleton lines={3} />
 	{:else if refused}
-		<p class="quiet">This screen is for the administrator of this library.</p>
+		<p class="quiet">Only an admin of this library can use Organize.</p>
 	{:else if failed}
-		<Problem message="That couldn't be loaded. Try again in a moment." />
+		<Problem message="Sift couldn't load this page. Try again in a moment." />
 	{:else}
 		{#if nothingWaiting}
 			<!--

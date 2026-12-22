@@ -161,10 +161,10 @@
 
 	const TURNED = 'Turned away from the camera';
 	/* An unnamed face waits for the grouping an Identify run ends with, never in no group for good. */
-	const NOT_IN_A_GROUP = 'Not grouped yet \u2014 the next Identify run puts it in a group';
+	const NOT_IN_A_GROUP = 'Not in a group yet. The next Identify run groups this face.';
 	const NOT_NAMED = 'Not named yet';
 	const SHOW_PERSON = 'Show this person';
-	const NOT_LOOKED = 'Not looked at for faces yet';
+	const NOT_LOOKED = "Sift hasn't looked for faces in this file yet";
 
 	/* The file's own Run task press for Faces, where this account may press it. */
 	$effect(() => {
@@ -222,7 +222,9 @@
 					[
 						'That face is ',
 						thing('person', who.id, who.name),
-						`. ${counted(done.offered)} more were grouped with it. Check them on their page.`
+						done.offered === 1
+							? '. 1 more face from the same group needs your input on their page.'
+							: `. ${counted(done.offered)} more faces from the same group need your input on their page.`
 					],
 					{
 						tone: 'success',
@@ -258,10 +260,10 @@
 		busy = true;
 		try {
 			const answer = await rejectFace(face.track_id, face.person_id);
-			decided('That name has been taken off', answer.decision_id ?? null, { after: reload });
+			decided("That face's name is cleared", answer.decision_id ?? null, { after: reload });
 			await reload();
 		} catch {
-			toasts.show("That name couldn't be taken off", { tone: 'error' });
+			toasts.show("That face's name couldn't be cleared", { tone: 'error' });
 		} finally {
 			busy = false;
 		}
@@ -495,7 +497,7 @@ Turned away: matched, but never grouped or a reference; a mark, so the card keep
 
 {#if faces.length === 0 && !looked}
 	<!-- Never looked at is not the same as nobody found; the press is the file's own Run task. -->
-	<section class="faces unlooked" aria-label="Faces in this">
+	<section class="faces unlooked" aria-label="Faces in this file">
 		<Note>{NOT_LOOKED}</Note>
 		{#if identify && session.isAdmin}
 			{@const pass = identify}
@@ -509,8 +511,8 @@ Turned away: matched, but never grouped or a reference; a mark, so the card keep
 {/if}
 
 {#if faces.length > 0}
-	<section class="faces" aria-label="Faces in this">
-		<Fold section summary="Who is in this" remember="sift.file.fold.faces" weight={450}>
+	<section class="faces" aria-label="Faces in this file">
+		<Fold section summary="Who is in this file" remember="sift.file.fold.faces" weight={450}>
 			<div class="strip">
 				{#if strip.canBack}{@render arrow(-1, 'chevron_left', 'Earlier faces')}{/if}
 				<Scroller horizontal onviewport={strip.take}>
@@ -531,13 +533,13 @@ Turned away: matched, but never grouped or a reference; a mark, so the card keep
 	<PickDialog
 		bind:open={naming}
 		title="Who is this?"
-		subject="Naming a face files this file under them and takes the face out of the group waiting to be identified."
+		subject="Name the face so Sift can recognize this person in other files. Sift adds this file to the person you choose."
 		choices={personChoices}
 		onsearch={searchPeople}
 		placeholder="Who"
 		createLabel="Create"
 		kind="person"
-		confirmLabel={() => 'Name them'}
+		confirmLabel={() => 'Name this face'}
 		onpick={(chosen: Choice[]) => void nameIt(chosen)}
 		oncreate={makePerson}
 	/>

@@ -774,7 +774,7 @@ async def test_sifts_own_move_is_refused_as_a_move_is(
     added = await add_file(managed, "a.mp4")
     with pytest.raises(OrganizeRefused):
         await organizer.move_to("no-such-copy", root_id=second_managed.root.id, rel_path="a.mp4")
-    with pytest.raises(OrganizeRefused, match="isn't a name"):
+    with pytest.raises(OrganizeRefused, match="can't use that name"):
         await organizer.move_to(added.location.id, root_id=second_managed.root.id, rel_path="../a")
     with pytest.raises(OrganizeRefused, match="already in that folder"):
         await organizer.move_to(added.location.id, root_id=managed.root.id, rel_path="a.mp4")

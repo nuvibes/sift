@@ -208,7 +208,7 @@ it('is at 450 on every popout section under the picture and on no other fold', (
 		}
 	}
 	expect(lighter.sort()).toEqual([
-		'FacesInThis.svelte: Who is in this',
+		'FacesInThis.svelte: Who is in this file',
 		'FileBandRows.svelte: Enrichment',
 		'FileRecordPanel.svelte: File info',
 		'LooksLikeThis.svelte: Similar to this',

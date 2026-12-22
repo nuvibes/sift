@@ -181,7 +181,7 @@ it('does not say the open group is the person made from the last one', async () 
 	out[0].land({ person_id: 'p1' });
 	await settle();
 	expect(mocks.show).toHaveBeenCalled();
-	expect(said()).not.toContain('is a person now');
+	expect(said()).not.toContain('is now in People');
 });
 
 it('keeps what is picked in the open group, and stays, when the last one is decided', async () => {
@@ -218,7 +218,7 @@ it("does not raise the last group's faces on the open one, once they are all rea
 	await open();
 	holding = /tracks$/;
 	document
-		.querySelector('button[aria-label="More for the faces here"]')!
+		.querySelector('button[aria-label="More choices for these faces"]')!
 		.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }));
 	await settle();
 	const row = (named: string) =>
