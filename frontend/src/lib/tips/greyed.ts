@@ -71,7 +71,7 @@ export const GREYED = {
 	sidebarAsStarted: 'The sidebar is already in the order Sift started with.',
 	settingsStays: 'Settings always stays in the sidebar.',
 	largestWall: 'This wall already has as many cells as it can.',
-	onlyFeed: 'This is the only feed on the wall.',
+	onlyCell: 'This is the only cell on the wall.',
 	noWall: 'Open a wall in Theater first.',
 	groupLeftOut: 'Tick its group first.',
 	mixedAnswers: 'These tasks have different answers now.',

@@ -178,12 +178,12 @@ test('a feed is removed from its own menu, and the last one stays', async ({ pag
 	await expect(cells(page)).toHaveCount(2);
 
 	await cells(page).nth(1).click({ button: 'right' });
-	await page.getByRole('menuitem', { name: 'Remove this feed' }).click();
+	await page.getByRole('menuitem', { name: 'Remove this cell' }).click();
 	await expect(cells(page)).toHaveCount(1);
 
 	// The last one cannot go: there would be nothing left to pick a shape for.
 	await cells(page).first().click({ button: 'right' });
-	await expect(page.getByRole('menuitem', { name: 'Remove this feed' })).toBeDisabled();
+	await expect(page.getByRole('menuitem', { name: 'Remove this cell' })).toBeDisabled();
 });
 
 test('the controls survive filling the screen, and stay above it', async ({ page }) => {

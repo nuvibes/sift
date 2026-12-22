@@ -1,5 +1,5 @@
 <script lang="ts" module>
-	/** His words, exactly: what an empty cell says. */
+	/** What an empty cell says. */
 	export const CHOOSE_WORDS = 'Choose what plays here';
 </script>
 

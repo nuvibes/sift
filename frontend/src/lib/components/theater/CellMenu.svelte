@@ -315,10 +315,10 @@
 	/>
 
 	<ContextMenuItem
-		label="Remove this feed"
+		label="Remove this cell"
 		icon="close"
 		disabled={!wall.canShrink}
-		why={wall.canShrink ? '' : GREYED.onlyFeed}
+		why={wall.canShrink ? '' : GREYED.onlyCell}
 		onselect={() => wall.remove(index)}
 	/>
 </ContextMenuGroup>

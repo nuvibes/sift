@@ -494,7 +494,7 @@ def test_the_membership_removes_keep_their_word() -> None:
         ("routes/collections/[id]/+page.svelte", "label: 'Remove from this collection',"),
         ("routes/downloads/+page.svelte", "label: 'Remove from the list',"),
         ("lib/components/record/FieldEditor.svelte", 'aria-label="Remove {entry}"'),
-        ("lib/components/theater/CellMenu.svelte", 'label="Remove this feed"'),
+        ("lib/components/theater/CellMenu.svelte", 'label="Remove this cell"'),
         ("lib/components/entity/EntityHeader.svelte", 'aria-label="Remove the cover"'),
     )
     for where, source in kept:
