@@ -482,7 +482,7 @@ it('answers a link to the unmarked backups where there are none by ringing Save 
 	try {
 		await expect(revealSetting('backup.unmarked')).resolves.toBe(true);
 		expect(said).toHaveBeenCalledWith(
-			"Every backup in the folder is one a rule keeps, so there's none to list."
+			"Your settings above decide how long every backup in the folder is kept, so there's none to list here."
 		);
 		await vi.waitFor(() =>
 			expect(host.querySelector<HTMLElement>('[id="backup.now"]')?.dataset.siftFound).toBe('')
@@ -535,7 +535,7 @@ it('lists the backups no rule deletes, each with its size and a Delete behind a 
 		'Backups Sift leaves alone'
 	);
 	expect(host.textContent).toContain(
-		"Delete backups you saved, or whose names don't say which library made them, since Sift never deletes these itself."
+		'Delete backups you no longer need, because Sift never deletes a backup you saved or one from an unknown library.'
 	);
 	expect(host.textContent).toContain('sift-backup-20260918-030012-0.1.198.zip');
 	expect(host.textContent).toContain('412 MB');
@@ -699,7 +699,7 @@ it('says how many would go and how large before anything is deleted, a first few
 	await draw();
 
 	const region = host.querySelector('[role="region"]')!;
-	expect(region.textContent).toContain('10 older backups would be deleted \u{2014} 10 GB');
+	expect(region.textContent).toContain('10 older backups would be deleted (10 GB)');
 	expect(region.textContent).toContain('Nothing is deleted until you press Delete');
 	// The shown figure is the lowered one, not yet saved.
 	expect(host.querySelector<HTMLInputElement>('[id="backup.keep_daily"] input')!.value).toBe('2');
@@ -732,7 +732,9 @@ it('offers no Delete while the backup folder cannot be read', async () => {
 	await draw();
 
 	const region = host.querySelector('[role="region"]')!;
-	expect(region.textContent).toContain("Sift can't read the backup folder right now");
+	expect(region.textContent).toContain(
+		"Sift can't read the backup folder, so your new numbers weren't saved."
+	);
 	expect([...region.querySelectorAll('button')].map((one) => one.textContent?.trim())).toEqual([
 		'Cancel'
 	]);

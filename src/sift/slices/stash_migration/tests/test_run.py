@@ -631,10 +631,10 @@ def test_nothing_lands_without_its_file_and_what_waits_is_listed(
     ) == (1, 1, 1, 1, 1, 1)
     said = str(read["ran"]["said"])
     assert "Of those, 1 Person, 1 Site and 1 Tag have no files in Stash either." in said
-    assert said.endswith("The list is below.")
+    assert said.endswith("under Migrate from Stash.")
     assert (
         " 1 file and 1 picture this library doesn't have yet wait, with 1 marker, 1 Person,"
-        " 1 Site and 1 Tag on them. Sift brings each across once its file is imported."
+        " 1 Site and 1 Tag on them. Sift imports what Stash kept for each one once its file is imported."
     ) in said
     # The screen's list: every waiting scene by name and by Stash's path, with what waits on it.
     assert read["waiting"] == 2 and page["total"] == 2 and len(page["rows"]) == 1
@@ -766,7 +766,10 @@ def test_a_read_taken_before_its_folder_was_added_lands_every_picture_held_at_th
     assert report["photo_sets"] == 1
     assert report["folders_matched_since_read"] == 1
     said = str(after["ran"]["said"])
-    assert "Since Stash was read, 1 of its folders matches a folder in this library." in said
+    assert (
+        "Since you read the Stash database, 1 of Stash's folders matches a folder in this library."
+        in said
+    )
     assert "doesn't have yet" not in said
 
 

@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """A skipped file let through, worded when shown: who asked, and which file.
 
-A stored title of "Asked Sift to look at a skipped file again" names nobody doing it and no file,
-though the payload records its path; the line is worded from the payload when shown.
+A stored title of "Asked Sift to look at a skipped file again" names nobody and no file, though the payload
+records its path; the line is worded from the payload when shown.
 """
 
 from __future__ import annotations

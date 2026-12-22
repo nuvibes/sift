@@ -39,7 +39,7 @@ Sends a fingerprint of the file's sound and its length to AcoustID, never the fi
 
 ### Connect to AcoustID through
 
-Choose a tunnel you added under Sites, or Direct to connect without one.
+Choose a tunnel to hide your network's address from AcoustID, or Direct to connect without one.
 
 - **Path**: [Settings > Music > Connect to AcoustID through](/settings/music#music.lookup_route)
 - **Default**: empty

@@ -64,7 +64,7 @@ export function browseFolderVerbs({
 		},
 		{
 			id: 'relocate',
-			label: 'Change location\u2026',
+			label: 'Move folder\u2026',
 			icon: 'drive_file_move',
 			group: 'change',
 			run: handlers.relocate

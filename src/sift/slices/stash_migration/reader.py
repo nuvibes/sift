@@ -137,9 +137,9 @@ def version_of(connection: sqlite3.Connection) -> int:
         )
     if version not in SUPPORTED_VERSIONS:
         raise NotAStashDatabase(
-            f"That Stash database is schema version {version}. Sift reads versions "
-            f"{SUPPORTED_VERSIONS[0]} and {SUPPORTED_VERSIONS[-1]}; open it once in a Stash that "
-            "matches, then try again."
+            f"That Stash database is schema version {version}, and this Sift can import versions "
+            f"{SUPPORTED_VERSIONS[0]} and {SUPPORTED_VERSIONS[-1]}. Open the database once in a "
+            "Stash that matches, then try again."
         )
     return version
 

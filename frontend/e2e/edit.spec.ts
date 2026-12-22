@@ -449,13 +449,13 @@ test('a refusal is shown and the button cannot be pressed', async ({ page }) => 
 		verdict: () =>
 			aVerdict({
 				allowed: false,
-				reason: 'That runs past the end of the video.',
+				reason: 'The end you chose is past the end of the video.',
 				output_filename: null
 			})
 	});
 	await openTheEditor(page, 'Trim');
 
-	await expect(page.getByText('That runs past the end of the video.')).toBeVisible();
+	await expect(page.getByText('The end you chose is past the end of the video.')).toBeVisible();
 	await expect(page.getByRole('button', { name: 'Save a copy' })).toBeDisabled();
 });
 

@@ -362,7 +362,7 @@ export class Maintenance {
 			await this.loadCarry();
 			return { files: done.files };
 		} catch (error) {
-			return refusal(error) ?? "Those copies couldn't be told.";
+			return refusal(error) ?? "Couldn't copy details to those copies. Try again.";
 		} finally {
 			this.busy = false;
 		}

@@ -79,7 +79,7 @@ def test_a_removed_file_brought_back_is_recorded_as_brought_back(
     client.post(f"/api/library/roots/{root}/rejections/allow", json={"rel_path": "clips/gone.mp4"})
 
     (written,) = _decided(client)
-    assert written["title"] == "Brought a file back into Sift"
+    assert written["title"] == "Brought gone.mp4 back into Sift"
     assert "was removed from Sift and has been brought back" in written["detail"]
     assert "refused by the check" not in written["detail"]
     assert _listed(client) == []

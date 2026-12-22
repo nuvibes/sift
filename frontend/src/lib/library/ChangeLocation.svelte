@@ -1,6 +1,6 @@
 <script lang="ts">
 	/* Change location: library folders pointed at a copy of their files elsewhere, after a check
-	   of the new place. The folders under the old place change together or not at all. */
+	   of the new location. The folders under the old one change together or not at all. */
 
 	import {
 		Button,
@@ -13,6 +13,7 @@
 		Hint
 	} from '$lib/components/common';
 	import Modal from '$lib/components/common/Modal.svelte';
+	import MoreAbout from '$lib/components/common/MoreAbout.svelte';
 	import PathText from '$lib/components/PathText.svelte';
 	import FolderSheet from './FolderSheet.svelte';
 	import { toasts } from '$lib/shell/toasts.svelte';
@@ -49,7 +50,7 @@
 		void moving.loadLast();
 	});
 
-	/* The old place is one of the places the folders can be named by; the new one is pointed at. */
+	/* The old location is one the folders can be named by; the new one is pointed at. */
 	const starts = $derived(startsOf(from).map((place) => ({ value: place, label: place })));
 	let sheet = $state<FolderSheet>();
 	let choosing = $state(false);
@@ -134,6 +135,7 @@
 					</div>
 				{/snippet}
 			</Field>
+			<MoreAbout text={COPY.more} />
 			<div class="buttons">
 				<Cancel type="button" class="cancel">{COPY.close}</Cancel>
 				<Hint

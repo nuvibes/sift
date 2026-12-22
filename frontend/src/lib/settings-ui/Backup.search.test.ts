@@ -5,7 +5,7 @@ import { COPY } from './Backup.search';
 
 it('groups the pictures inside zip files like every other count', () => {
 	expect(COPY.switcher.stash.images(200000, 150000)).toBe(
-		'200,000 pictures, 150,000 of them inside zip files, which are found where they are'
+		'200,000 pictures, 150,000 of them inside zip files, which can stay zipped'
 	);
 });
 
@@ -16,7 +16,7 @@ it('names only the kinds that have favorites, and says so when none do', () => {
 	expect(COPY.switcher.stash.favorites(120, 30, 2)).toBe(
 		'Favorites on 120 People, 30 Sites and 2 Tags, which stay favorites'
 	);
-	expect(COPY.switcher.stash.favorites(0, 0, 0)).toBe('No favorites to bring across');
+	expect(COPY.switcher.stash.favorites(0, 0, 0)).toBe('No favorites to import');
 });
 
 it('says one gallery, one marker and one matching folder in the singular', () => {
@@ -25,8 +25,10 @@ it('says one gallery, one marker and one matching folder in the singular', () =>
 	expect(stash.galleries(2)).toBe('2 galleries, which become Photo Sets');
 	expect(stash.markers(1)).toBe('1 marker, which becomes a Loop on its video');
 	expect(stash.markers(1200)).toBe('1,200 markers, which become Loops on their videos');
-	expect(stash.matched(1)).toMatch(/^1 of its folders matches a folder in this library by name\./);
-	expect(stash.matched(3)).toMatch(/^3 of its folders match folders in this library by name\./);
+	expect(stash.matched(1)).toMatch(
+		/^1 of Stash's folders matches a folder in this library by name\./
+	);
+	expect(stash.matched(3)).toMatch(/^3 of Stash's folders match folders in this library by name\./);
 });
 
 /* The paragraph over the pane says what a person needs before pressing, and leaves to each row

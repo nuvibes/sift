@@ -608,7 +608,7 @@ async def test_a_folder_the_filesystem_will_not_take_a_write_into_is_refused(
     await preferences.apply(actors.admin, {FOLDER_KEY: str(elsewhere)})
     monkeypatch.setattr(backup_service, "is_writable", lambda _folder: False)
 
-    with pytest.raises(DestinationRefused, match="read-only, or it belongs to another user"):
+    with pytest.raises(DestinationRefused, match="read-only or belongs to another user"):
         await backup.destination()
 
 

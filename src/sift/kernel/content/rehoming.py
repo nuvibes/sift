@@ -100,8 +100,8 @@ def overlap_refusal(target: Path, roots: Sequence[tuple[str, str]]) -> str | Non
     for name, abs_path in roots:
         if overlaps(target, Path(abs_path)):
             return (
-                f"That place overlaps the library folder '{name}'. Choose a place outside every "
-                "library folder."
+                f"That location overlaps the library folder '{name}'. Choose a location outside "
+                "every library folder."
             )
     return None
 

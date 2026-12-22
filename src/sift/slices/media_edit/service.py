@@ -161,7 +161,8 @@ class CompressService:
                 asset_id=asset_id,
                 reachable=False,
                 skip_reason=(
-                    "A photograph is resized rather than compressed \u2014 open it and use the editor."
+                    "Sift resizes a photo instead of compressing it. Open the photo and use "
+                    "the editor."
                     if asset.media_type == _IMAGE
                     else "Sift can't compress this kind of file."
                 ),
@@ -175,7 +176,7 @@ class CompressService:
             return FileVerdict(
                 asset_id=asset_id,
                 reachable=False,
-                skip_reason="Sift can't find that file where it expects it to be.",
+                skip_reason="Sift can't find that file in its folder. Scan the folder, then try again.",
             )
         filename = locations[0].filename
         root_id = locations[0].root_id

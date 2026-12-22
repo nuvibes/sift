@@ -137,8 +137,8 @@ def _look(roots: Sequence[Path], requested: Path | None, names: Sequence[str] = 
 
     if here is None:
         raise BrowseRefused(
-            "That folder isn't one of the places Sift has been given. Sift can only look inside "
-            "the folders that were handed to it."
+            "Sift can only look inside folders you've given it, and that folder isn't one of "
+            "them. Choose the folder through Browse the computer running Sift."
         )
 
     if not here.is_dir():

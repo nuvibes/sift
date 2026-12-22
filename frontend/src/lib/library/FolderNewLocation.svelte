@@ -1,27 +1,28 @@
 <script lang="ts" module>
 	export const NEW_LOCATION_COPY = {
-		title: 'Change location',
+		title: 'Move folder',
 		lede: (name: string) =>
-			`${name} becomes a library folder of its own at the new place, and its files move there.`,
-		place: 'New place',
-		help: 'An empty folder outside every library folder.',
+			`Move ${name} to another drive or NAS, such as when this drive is full, and keep its People, tags and History. Sift moves the files for you, and the folder becomes a library folder of its own.`,
+		place: 'New location',
+		help: "Choose an empty folder that isn't inside any of your library folders.",
 		choose: 'Choose\u2026',
 		notChosen: 'Not chosen yet',
-		pick: 'Click an empty folder, or open one to choose a folder inside.',
+		pick: 'Click an empty folder, or open a folder to choose one inside it.',
 		use: 'Use this folder',
-		go: 'Change location',
+		go: 'Move folder',
 		cancel: 'Cancel',
 		more:
-			"Who it's shared with, its import answers and its rule go with it, and each file keeps its " +
-			'People, tags and History. To undo, change its location back.',
-		started: 'Moving files \u2014 progress is on Tasks.',
-		failed: "Sift couldn't start that. Try again."
+			"The folder keeps who it's shared with, its import settings and its rule, and each file keeps " +
+			'its People, tags and History. Sift has no Undo for this move.',
+		started:
+			'Moving the folder to the new location. You can follow the move in Settings > Tasks and Activity.',
+		failed: "Sift couldn't start moving the folder. Try again."
 	};
 </script>
 
 <script lang="ts">
-	/* Change location for a folder inside a library folder: it becomes a library folder of its
-	   own at the new place, its files moved there by a task. Nothing else about it changes. */
+	/* Move folder, for a folder inside a library folder: it becomes a library folder of its
+	   own at the new location, its files moved there by a task. Nothing else about it changes. */
 	import { Button, Field, Problem, Hint } from '$lib/components/common';
 	import Modal from '$lib/components/common/Modal.svelte';
 	import MoreAbout from '$lib/components/common/MoreAbout.svelte';
@@ -33,7 +34,7 @@
 
 	interface Props {
 		open?: boolean;
-		/** The folder whose location changes. */
+		/** The folder that moves. */
 		folder: { id: string; name: string } | null;
 		/** Told once the task is queued. */
 		onstarted?: () => void;

@@ -366,7 +366,7 @@ export class Backup {
 			const result = await api.post<RestoreResult>('/backup/restore', { body: form });
 			this.done =
 				`Restored from a backup taken ${onRecord(result.created_at, { inline: true })}. ` +
-				'Re-scan your folders to bring back thumbnails and previews.';
+				'Scan your folders again to bring back thumbnails and previews.';
 			await this.load();
 		} catch (error) {
 			this.problem = refusal(error);

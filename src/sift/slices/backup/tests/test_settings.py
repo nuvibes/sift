@@ -113,7 +113,7 @@ async def test_the_retired_how_often_is_said_and_written_through_the_days_and_th
     await preferences.apply(actors.admin, {when: WHEN_PRESS})
     assert await preferences.get_app(RETIRED_SCHEDULE_KEY) == "off"
 
-    with pytest.raises(SettingError, match="off, daily or weekly"):
+    with pytest.raises(SettingError, match="Off, Daily or Weekly"):
         await preferences.apply(actors.admin, {RETIRED_SCHEDULE_KEY: "hourly"})
     assert await preferences.get_app(EVERY_DAYS_KEY) == 3
 
@@ -152,7 +152,7 @@ def test_the_folder_help_asks_for_nothing_the_folder_does_not_need() -> None:
     person to add it somewhere first."""
     declared = get_registered(FOLDER_KEY)
     assert declared is not None
-    assert "outside your libraries" in declared.help
+    assert "on another drive" in declared.help
     assert "Folders" not in declared.help
 
 
@@ -173,7 +173,7 @@ def test_a_folder_named_with_a_climb_is_refused() -> None:
 
 
 def test_a_folder_that_is_not_text_is_refused() -> None:
-    with pytest.raises(SettingError, match="expected a folder"):
+    with pytest.raises(SettingError, match="Choose a folder"):
         folder_validator()(7)
 
 

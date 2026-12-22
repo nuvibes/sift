@@ -99,7 +99,7 @@ from sift.slices.songs.service import SERVICE, Merged, SongService
 
 router = APIRouter(tags=["songs"])
 
-_NOT_FOUND = "not found"
+_NOT_FOUND = "That song isn't in your library any more."
 
 
 def _service(request: Request) -> SongService:
@@ -443,7 +443,10 @@ def _songs_going(body: MergeSongs) -> list[str]:
     """The set, with the survivor dropped rather than refused. See `_sites_going`."""
     going = [one for one in dict.fromkeys(body.songs) if one != body.into]
     if not going:
-        raise HTTPException(status.HTTP_409_CONFLICT, "that's the same song")
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "Those are the same song. Choose two different songs to merge.",
+        )
     return going
 
 

@@ -123,8 +123,8 @@ class SongNames:
                     queue=QUEUE,
                     title=f"Sift named the song {cleaned}, from the same music as {source_name}",
                     detail=(
-                        f"{source_name} carries the same song. Undo takes the name off this file "
-                        "and keeps it off."
+                        f"{source_name} has the same song. Undo removes the song's name from this "
+                        "file, and Sift won't add it again."
                     ),
                 ),
             )

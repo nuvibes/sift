@@ -32,7 +32,7 @@
 	<SettingGroup
 		id="general.links_open_in"
 		heading="Links"
-		help="A link to another website opens in your browser, with your extensions."
+		help="Open links to other websites in your own browser, with your extensions."
 	>
 		<LabelledRow
 			label={LINKS_OPEN_IN.name}

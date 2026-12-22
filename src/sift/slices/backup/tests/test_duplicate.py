@@ -168,7 +168,7 @@ async def test_a_duplicate_carries_the_records_starts_signed_out_and_does_no_wor
     assert supervisor.asked == []
     assert not (settings.data_dir / HANDOFF_FILENAME).exists()
     assert ran.progress[-1] == 1.0
-    assert ran.notes == ["Copy is ready. Open it from the list whenever you want."]
+    assert ran.notes == ["Copy is ready to open from the list whenever you want."]
     listed = await service.listed()
     assert [one["name"] for one in listed] == [listed[0]["name"], "Copy"]
 
@@ -247,7 +247,9 @@ async def test_a_duplicate_measures_afresh_never_from_the_forms_figures(
     assert (await queue.list(job_type=LIBRARY_DUPLICATE, limit=5)).total == 1
     with pytest.raises(JobFailedPermanently) as refused:
         await _duplicate(service, "Copy", pictures=False)
-    assert str(refused.value).startswith("There isn't enough free space for the copy.")
+    assert str(refused.value).startswith(
+        "There isn't enough free space for the copy, which needs about "
+    )
     assert size_said(told["records_bytes"] + ROOM_TO_SPARE) in str(refused.value)
     assert not (service.folder / "Copy").exists()
 

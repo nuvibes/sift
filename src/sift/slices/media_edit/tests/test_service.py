@@ -147,7 +147,7 @@ async def test_a_photograph_is_not_offered_compression(
     )
     verdict = answer.files[0]
     assert verdict.skip_reason is not None
-    assert "resized" in verdict.skip_reason
+    assert "resizes a photo" in verdict.skip_reason
     assert answer.eligible_count == 0
 
 

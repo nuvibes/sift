@@ -325,7 +325,7 @@ async def test_two_library_folders_may_trade_places_and_an_overlap_changes_nothi
             {first.id: (two, RootKind.LOCAL), second.id: (two / "inside", RootKind.LOCAL)}
         )
     assert (await library_store.get_root(second.id)).abs_path == str(one.resolve())  # type: ignore[union-attr]
-    with pytest.raises(LibraryError, match="isn't there any more"):
+    with pytest.raises(LibraryError, match="no longer part of your library"):
         await library_store.relocate_roots({new_id(): (two, RootKind.LOCAL)})
 
 
@@ -407,7 +407,7 @@ async def test_a_folder_of_the_folder_changing_location_holds_the_change(
         " 'copying', 0, 0)",
         (root.id, str(tmp_path / "elsewhere")),
     )
-    with pytest.raises(RelocationRefused, match="still changing location"):
+    with pytest.raises(RelocationRefused, match="is still moving"):
         await relocations.apply(check_id, [root.id], go_on=False, moved_by=None)
     assert (await library_store.get_root(root.id)).abs_path == root.abs_path  # type: ignore[union-attr]
 
@@ -447,18 +447,28 @@ def _folder(**facts: object) -> FolderCheck:
     [
         ({"state": "listing"}, None, "Checking"),
         ({"state": "canceled"}, None, "Not checked."),
-        ({"unreadable": True}, "refused", "can't read the new place"),
+        ({"unreadable": True}, "refused", "can't read the new location"),
         ({"known": 4, "same": 4, "sample_differs": 1}, "refused", "1 file Sift opened"),
         ({"known": 4, "same": 4, "sample_differs": 2}, "refused", "hold something"),
         ({"known": 4, "same": 1, "missing": 3}, "refused", "only 1 of this folder's 4 files"),
-        ({"known": 4, "same": 4}, "go", "All 4 files are there."),
-        ({"known": 1, "same": 1, "unknown": 1}, "go", "1 file there is new."),
-        ({"known": 4, "same": 4, "unknown": 2}, "go", "2 files there are new."),
-        ({"known": 4, "same": 3, "missing": 1}, "some_missing", "1 file isn't: Sift marks it"),
-        ({"known": 5, "same": 3, "missing": 2}, "some_missing", "2 files aren't: Sift marks them"),
+        ({"known": 4, "same": 4}, "go", "All 4 files are at the new location."),
+        ({"known": 1, "same": 1, "unknown": 1}, "go", "1 file at the new location is new to Sift."),
+        ({"known": 4, "same": 4, "unknown": 2}, "go", "2 files at the new location are new"),
+        (
+            {"known": 4, "same": 3, "missing": 1},
+            "some_missing",
+            "1 file isn't there. Sift marks it",
+        ),
+        (
+            {"known": 5, "same": 3, "missing": 2},
+            "some_missing",
+            "2 files aren't there. Sift marks them",
+        ),
         ({"known": 4, "same": 3, "other_size": 1}, "some_missing", "1 file has a different size"),
         ({"known": 5, "same": 3, "other_size": 2}, "some_missing", "2 files have a different"),
-        ({}, "go", "All 0 files are there."),
+        ({"known": 1, "same": 1}, "go", "This folder's one file is at the new location."),
+        ({"known": 4, "same": 3, "missing": 1}, "some_missing", "the missing file turns up."),
+        ({}, "go", "Sift has no files on record for this folder."),
     ],
 )
 def test_each_result_is_said_in_plain_words(
@@ -479,7 +489,7 @@ async def test_a_check_is_refused_nothing_and_canceled_folders_are_not_checked(
     root, old = await _library(library_store, temp_db, tmp_path, scan)
     new = tmp_path / "new" / "Stash"
     shutil.copytree(old, new)
-    with pytest.raises(RelocationRefused, match="No library folder"):
+    with pytest.raises(RelocationRefused, match="no library folder"):
         await relocations.start([], old_start=str(old), new_start=str(new))
     with pytest.raises(RelocationRefused, match="the same"):
         relocating.plan([root], str(old), str(old), hidden=set())
@@ -495,7 +505,7 @@ async def test_a_check_is_refused_nothing_and_canceled_folders_are_not_checked(
     assert check.folders[0].said == "Not checked."
     with pytest.raises(RelocationRefused, match="Wait for the check"):
         await relocations.apply(check.id, [root.id], go_on=True, moved_by=None)
-    with pytest.raises(RelocationRefused, match="no longer in hand"):
+    with pytest.raises(RelocationRefused, match="That check has expired"):
         await relocations.apply("nothing", [root.id], go_on=True, moved_by=None)
 
     # Only a few are kept; an older one is stopped and let go.

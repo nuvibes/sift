@@ -288,7 +288,7 @@ describe('restoring', () => {
 		await view.restore(new File(['a database'], 'backup.sqlite3'));
 
 		expect(fetchMock.mock.calls[0][1].body).toBeInstanceOf(FormData);
-		expect(view.done).toContain('Re-scan your folders');
+		expect(view.done).toContain('Scan your folders again');
 		// The settings shown afterwards are the restored install's, not the ones from before.
 		expect(view.folder).toBe('/media/nas/backups');
 	});

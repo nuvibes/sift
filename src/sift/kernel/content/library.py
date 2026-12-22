@@ -168,8 +168,8 @@ def resolve_directory(candidate: Path) -> Path:
     """The real directory a path names, symlinks resolved once, or a refusal; blocking."""
     if not candidate.is_absolute():
         raise NotAFolder(
-            f"'{candidate}' is not a full path. Sift needs the whole path to the folder, "
-            "starting from the top."
+            f"'{candidate}' isn't a full path. Enter the whole path to the folder, starting with "
+            "its drive or share."
         )
     try:
         resolved = candidate.resolve(strict=True)
@@ -178,12 +178,12 @@ def resolve_directory(candidate: Path) -> Path:
 
     if not resolved.is_dir():
         raise NotAFolder(
-            f"'{candidate}' is a file, not a folder. Point Sift at the folder it sits in."
+            f"'{candidate}' is a file, not a folder. Choose the folder that holds the file."
         )
     if not os.access(resolved, os.R_OK | os.X_OK):
         raise NotAFolder(
-            f"Sift isn't allowed to read the folder '{candidate}'. Check who owns it and who may "
-            "read it, and in a container, that it's mounted into it."
+            f"Sift isn't allowed to read the folder '{candidate}'. Check who owns the folder and "
+            "that Sift may read it."
         )
     return resolved
 
@@ -204,7 +204,7 @@ def check_not_reserved(candidate: Path, settings: Settings) -> None:
 
 
 #: What a refusal to write costs a library folder, said after "so"; a download folder says its own.
-LIBRARY_COST = "it can't delete or organize anything in it"
+LIBRARY_COST = "Sift can't delete or organize anything in the folder"
 
 
 def check_folder_writable(candidate: Path, *, so: str = LIBRARY_COST) -> None:
@@ -215,9 +215,8 @@ def check_folder_writable(candidate: Path, *, so: str = LIBRARY_COST) -> None:
     if mount_is_readonly(candidate):
         _refuse_absent(writability(candidate))
         raise NotWritable(
-            "This folder is read-only, so nothing can change anything in it \u2014 not Sift, and "
-            "not any other program. The disk it's on, or the way it was shared, decides that, "
-            "and you can't change it from inside Sift."
+            "This folder is read-only, so neither Sift nor any other program can change anything "
+            "in it. You can change that on the disk or where the folder is shared, not in Sift."
         )
     if not is_writable(candidate):
         _refuse_absent(writability(candidate))
@@ -231,8 +230,8 @@ def _refuse_absent(found: Writability) -> None:
     """Refuse a folder that is not there, or behind a drive that did not answer, as such."""
     if found == "missing":
         raise FolderMissing(
-            "This folder is no longer where Sift last saw it. It has moved or is gone, and the "
-            "next scan will find where it went."
+            "This folder is no longer where Sift last saw it. If the folder was moved, the next "
+            "scan finds its new location."
         )
     if found == "silent":
         raise FolderSilent(
@@ -405,12 +404,12 @@ class LibraryStore:
         for existing in await self.grants():
             here = Path(existing.abs_path)
             if here == resolved:
-                raise LibraryError("Sift has already been given that folder.")
+                raise LibraryError("Sift can already open that folder.")
             if overlaps(here, resolved):
                 raise RootOverlap(
-                    f"'{existing.abs_path}' has already been given to Sift, and these two folders "
-                    "are inside one another. Remove that one first if you meant to change what "
-                    "Sift can see."
+                    f"Sift can already open '{existing.abs_path}', and one of these two folders "
+                    "is inside the other. Remove that folder from Sift first to choose this one "
+                    "instead."
                 )
 
         rows = await self._write_shared(_INSERT_GRANT, (new_id(), str(resolved), self._now()))
@@ -463,8 +462,8 @@ class LibraryStore:
         """Every folder something uses, each with the sentence a refused give-back says."""
         uses = [
             (
-                f"'{root.name}' is a library inside that folder. Remove the library first, "
-                "then Sift can give the folder back.",
+                f"'{root.name}' is a library folder inside that folder, so Sift still needs it. "
+                "Remove the library folder first, then try again.",
                 Path(root.abs_path),
             )
             for root in await self.roots()
@@ -491,7 +490,7 @@ class LibraryStore:
                     raise RootOverlap(
                         f"Sift is already watching that folder as part of '{row['name']}'. "
                         "Library folders can't sit inside one another, so add a folder that's "
-                        f"outside '{row['name']}', or remove it first."
+                        f"outside '{row['name']}', or remove '{row['name']}' first."
                     )
 
             rows = list(

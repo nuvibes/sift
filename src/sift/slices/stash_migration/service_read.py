@@ -65,8 +65,8 @@ class ReadMixin(StashBase):
         found = await asyncio.to_thread(inside)
         if found is None:
             raise StashRefused(
-                f"Sift can only read a file in a folder it has. Choose {what} again, through "
-                "Browse the computer running Sift if it isn't in one of them."
+                f"Sift can only read a file in a folder you've given it. To choose {what} from "
+                "anywhere else, use Browse the computer running Sift."
             )
         return found
 
@@ -87,7 +87,8 @@ class ReadMixin(StashBase):
         named = await asyncio.to_thread(_database_in, found.parent)
         if named is None:
             raise StashRefused(
-                f"That {STASH_CONFIG} names no Stash database beside it. Choose the database file."
+                f"That {STASH_CONFIG} doesn't lead to a Stash database in the same folder. "
+                "Choose the database file."
             )
         return named
 

@@ -187,7 +187,7 @@ async def test_a_video_is_not_cropped(
 ) -> None:
     original = await add_file(managed, "clip.mp4")
     await _shape(temp_db, original.asset.id, duration_ms=60_000)
-    with pytest.raises(Refused, match="not cropped"):
+    with pytest.raises(Refused, match="but not crop it"):
         await editor.verdict(
             original.asset.id,
             asking(operation=Operation.CROP, left=0, top=0, width=10, height=10),
@@ -205,7 +205,7 @@ async def test_a_gif_is_not_edited_at_all(
     """And the sentence says why, because "cannot" without a reason reads as a bug."""
     original = await add_file(managed, "loop.gif", source="accepted.gif")
     await _shape(temp_db, original.asset.id, duration_ms=2_000)
-    with pytest.raises(Refused, match="rebuilding every frame"):
+    with pytest.raises(Refused, match="encoding every frame again"):
         await editor.verdict(
             original.asset.id,
             asking(operation=Operation.TRIM, start_ms=0, duration_ms=1_000),
@@ -259,7 +259,7 @@ async def test_a_video_in_a_container_sift_cannot_cut_is_refused(
     await temp_db.execute(
         "UPDATE assets SET mime = 'video/mpeg' WHERE id = ?", (original.asset.id,)
     )
-    with pytest.raises(Refused, match="without re-encoding"):
+    with pytest.raises(Refused, match="without encoding it again"):
         await editor.verdict(
             original.asset.id,
             asking(operation=Operation.CLIP, start_ms=0, duration_ms=1_000),

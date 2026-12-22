@@ -9,22 +9,24 @@ export const COPY = {
 	help: "Give one library folder its own import settings, such as no previews for a folder you'll soon empty.",
 	heading: 'Folder-specific import settings',
 	intro:
-		"Any folder can have its own settings. For example, a scratch folder that never needs previews, or one library where faces are recognized and another where they aren't.",
-	pageHelp: 'A setting left on Default uses the one under Import tasks, on Tasks and Activity.',
+		'Give a library folder its own import settings when it needs something different from the rest. For example, skip previews in a scratch folder, or recognize faces in one folder and not in another.',
+	pageHelp:
+		'A setting left on Default uses your choice under Import tasks, in Settings > Tasks and Activity.',
 	follow: 'Default',
 	on: 'On',
 	off: 'Off',
-	follows: 'Follows the default',
-	none: "No library folders yet. Add one, and it's listed here with its own settings.",
+	follows: 'Default',
+	none: 'No library folders yet. Each folder you add is listed here, so you can give it its own settings.',
 	own: (n: number) => `${counted(n)} ${n === 1 ? 'setting' : 'settings'} of its own`,
 	/** The folder menu's entry on Folders, which opens that folder's page. */
 	menu: 'Edit import settings',
 	/** Where the group used to be, on Tasks: how many folders answer for themselves, and a link. */
 	pointer: {
 		help: (n: number | null) => {
-			if (n === null) return 'Give one library folder its own import settings, on Folders.';
-			if (n === 0) return 'Every library folder follows the settings above.';
-			return `${counted(n)} ${n === 1 ? 'library folder has' : 'library folders have'} settings of their own, set on Folders.`;
+			if (n === null)
+				return 'Give one library folder its own import settings, in Settings > Folders.';
+			if (n === 0) return 'Every library folder uses the settings above.';
+			return `${counted(n)} ${n === 1 ? 'library folder has' : 'library folders have'} settings of their own, set in Settings > Folders.`;
 		},
 		link: 'Open'
 	},

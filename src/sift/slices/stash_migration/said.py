@@ -89,7 +89,10 @@ def note_of_run(tally: Tally) -> str:
         if carried:
             said += f", with {listed(carried)} on {'it' if single else 'them'}"
         said += "."
-        said += " Sift brings each across once its file is imported. The list is below."
+        said += (
+            " Sift imports what Stash kept for each one once its file is imported. The list is in "
+            "Settings > Backup and restore, under Migrate from Stash."
+        )
     return said
 
 
@@ -105,10 +108,10 @@ def folders_moved(tally: Tally) -> str:
     ):
         if count:
             verb = "matches" if count == 1 else "match"
-            parts.append(f"{count:,} of its folders {verb} {what}")
+            parts.append(f"{count:,} of Stash's folders {verb} {what}")
     if not parts:
         return ""
-    return f"Since Stash was read, {listed(parts)}."
+    return f"Since you read the Stash database, {listed(parts)}."
 
 
 def note_of_landing(files: int, tally: Tally) -> str:

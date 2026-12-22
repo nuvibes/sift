@@ -103,7 +103,7 @@ def _folder_validator(value: Any) -> str:
     Empty means "Sift's own folder", which is the default and always works.
     """
     if not isinstance(value, str):
-        raise SettingError("expected a folder")
+        raise SettingError("Choose a folder.")
     folder = value.strip()
     if not folder:
         return ""
@@ -116,7 +116,10 @@ def _folder_validator(value: Any) -> str:
     #
     # `is_absolute` also accepts a UNC path, which is what a folder on another machine looks like.
     if not Path(folder).is_absolute():
-        raise SettingError("That isn't a full path to a folder.")
+        raise SettingError(
+            "That isn't a full path to a folder. Enter the whole path, starting with its drive "
+            "or share."
+        )
     if ".." in folder.replace("\\", "/").split("/"):
         raise SettingError("A folder name can't contain ...")
     return folder
@@ -180,7 +183,7 @@ def _schedule_write(value: Any, current: tuple[Any, ...]) -> tuple[Any, ...]:
         return (1, when)
     if value == "weekly":
         return (7, when)
-    raise SettingError("expected off, daily or weekly")
+    raise SettingError("Choose Off, Daily or Weekly.")
 
 
 # An older screen or script still reads and writes the three words; each is said through the
@@ -205,7 +208,8 @@ register_schedule(
         id=TASK_ID,
         title="Automatic backup",
         pressed_title="Backup",
-        explain="Saves your library's records into a folder, and keeps some from each day, week and month.",
+        explain="Saves a copy of your library you can restore, and keeps some from each day, week "
+        "and month.",
         setting_keys=(EVERY_DAYS_KEY, AT_KEY),
         drawn_under={EVERY_DAYS_KEY: (WHEN_WORK, WHEN_QUIET), AT_KEY: (WHEN_WORK,)},
         job_type=BACKUP_RUN,
@@ -290,7 +294,7 @@ def _age_write(value: Any, current: tuple[Any, ...]) -> tuple[Any, ...]:
     try:
         days = int(value)
     except (TypeError, ValueError) as refused:
-        raise SettingError("expected a number of days") from refused
+        raise SettingError("Enter a number of days.") from refused
     return (current[0],) if days <= 0 else (min(days, MAX_KEEP_DAYS),)
 
 
@@ -309,8 +313,10 @@ register_setting(
     validator=_folder_validator,
     section="Backup",
     label="Backup folder",
-    help="Choose a folder on another drive, outside your libraries.",
-    disclosure="With none chosen, backups are kept in the same folder as Sift's own data.",
+    help="Choose a folder on another drive, so your backups survive if the drive with your "
+    "library fails.",
+    disclosure="With no folder chosen, backups are kept in the same folder as Sift's own data. The "
+    "folder you choose must be outside your library folders.",
 )
 
 register_setting(

@@ -97,9 +97,9 @@ class SkippedQueue:
             verb="skipped files",
             verb_one="skipped file",
             decision=(
-                "Files in your folders that Sift can't import. They stay where they are. Choose "
-                "Try again to include a file in the next scan. A file you removed from Sift comes "
-                "back as a new file, without its tags."
+                "Sift can't import these files, and leaves them where they are. Choose Try again "
+                "to include a file in the next scan. A file you removed from Sift comes back as "
+                "a new file, without its tags."
             ),
             icon="rule_folder",
             count=await self._service.rejection_count(),
@@ -138,7 +138,7 @@ def _kept_for(keep_days: int) -> str:
 
 
 #: What a quarantined file usually is: a download whose site answered with something else.
-_WHAT_IS_HELD = "Downloads whose bytes weren't the file the page promised"
+_WHAT_IS_HELD = "Downloads that weren't the photo or video the page promised"
 _ALSO_HELD = "A file you upload, drop or paste that isn't a picture or a video appears here too."
 
 

@@ -102,6 +102,6 @@ def to_recycle_bin(
         )
     if target.exists():
         raise NoRecycleBin(
-            "Windows moved only part of the library to the Recycle Bin. Put it back from there, "
-            "then try again."
+            "Windows moved only part of the library to the Recycle Bin. Restore that part from "
+            "the Recycle Bin, then try again."
         )

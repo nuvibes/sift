@@ -47,7 +47,7 @@ The duplicate settings listed under **Every setting** are drawn on Organize, on 
 
 Delete quarantined files after this many days, or leave it empty to keep them.
 
-Files Sift couldn't import are kept in a separate folder, so you can review them. Sift quarantines a file it can't read, which is as often a half-finished download as a damaged file. It's off to begin with.
+Sift quarantines a file it can't read, such as a half-finished download, in a separate folder, so you can review the file. Quarantined files are kept until you set a number of days.
 
 - **Path**: [Settings > Maintenance > Delete quarantined files after](/settings/maintenance#quarantine.keep_days)
 - **Default**: Never

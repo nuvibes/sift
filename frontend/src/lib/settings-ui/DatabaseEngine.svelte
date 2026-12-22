@@ -10,9 +10,10 @@
 	const SAID = {
 		label: 'Database engine',
 		fact: (version: string) => `SQLite ${version}`,
-		fixed: 'Carries the fix for the SQLite fault that could, rarely, damage a library.',
+		fixed:
+			'This version of SQLite, the database Sift uses, has the fix for a rare fault that could damage a library.',
 		affected:
-			'This SQLite has a known fault that can, rarely, damage a library. A Sift update with a newer SQLite fixes it.'
+			'This version of SQLite, the database Sift uses, has a known fault that can, rarely, damage a library. A Sift update with a newer SQLite fixes the fault.'
 	};
 
 	let engine = $state<SqliteEngine | null>(null);

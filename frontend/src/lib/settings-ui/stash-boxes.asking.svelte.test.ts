@@ -84,7 +84,7 @@ describe('asking a box', () => {
 		vi.mocked(api.post).mockResolvedValueOnce({ ok: false, problem: 'The key is wrong' } as never);
 		expect(await boxes.check('b1')).toBe('The key is wrong');
 		vi.mocked(api.post).mockResolvedValueOnce({ ok: false, problem: null } as never);
-		expect(await boxes.check('b1')).toBe("It didn't answer.");
+		expect(await boxes.check('b1')).toBe("The stash-box didn't answer.");
 	});
 
 	it('recognises one file by its id', async () => {

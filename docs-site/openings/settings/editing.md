@@ -1,4 +1,4 @@
-Use Editing to choose the format of a GIF you make and the sizes **Compress** aims for. To open it, go to [Settings > Editing](/settings/editing).
+Use Editing to choose the format of a GIF you create and the sizes **Compress** aims for. To open it, go to [Settings > Editing](/settings/editing).
 
 ![The Editing pane in Settings](../../../assets/screens/settings-editing.jpg)
 

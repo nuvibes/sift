@@ -72,7 +72,7 @@ def test_a_file_that_could_not_go_ends_the_run_failed_with_its_count(
     [row] = _rows(client)
     assert row["state"] == "failed"
     assert row["error"] == (
-        "1 file failed. 1 has moved or is gone, and the next scan will find it."
+        "1 file failed. 1 has moved or is gone. If a file was moved, the next scan finds it."
     )
     assert row["note"].startswith("Nothing was deleted.")
     [listed] = client.get("/api/jobs", params={"type": "delete_files"}).json()["jobs"]

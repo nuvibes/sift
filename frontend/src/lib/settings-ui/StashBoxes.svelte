@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { counted } from '$lib/entity/entity-counts';
+	import { filesSaid } from '$lib/entity/entity-counts';
 	import { onMount } from 'svelte';
 	import {
 		Badge,
@@ -35,7 +35,7 @@
 	   two screens cannot come to offer different lists of the same tunnels. */
 	const tunnels = new Tunnels();
 	const ways = $derived([
-		{ value: DIRECT, label: 'Direct — your own connection' },
+		{ value: DIRECT, label: 'Direct (your own connection)' },
 		...tunnels.items.map((one) => ({ value: one.id, label: one.name }))
 	]);
 
@@ -162,7 +162,7 @@
 	<!-- The reassurance stays, because it is the question anybody connecting a public service asks
 	     first, and it is folded because it is read once. -->
 	<MoreAbout>
-		<p>Sift only ever reads from a stash-box. It never edits, votes or submits anything.</p>
+		<p>Sift only reads from a stash-box, and never edits, votes or submits anything there.</p>
 	</MoreAbout>
 
 	<Problem message={boxes.problem} />
@@ -215,8 +215,8 @@
 					<!-- How this box files its creators, said rather than asked. -->
 					<p class="filing">
 						{box.sites_are === 'person'
-							? `On ${box.name} the creators are filed as studios, so Sift searches for a person among them.`
-							: `On ${box.name} a performer is a person and a studio is a Site.`}
+							? `${box.name} lists creators as studios, so Sift looks for a person there.`
+							: `${box.name} calls a person a performer and a Site a studio.`}
 					</p>
 
 					<!--
@@ -270,7 +270,7 @@
 			{/each}
 		</ul>
 	{:else}
-		<p class="lede">None yet. Add one below.</p>
+		<p class="lede">No stash-boxes yet. Add one below.</p>
 	{/if}
 
 	<!-- Open while there is none; once there is one, a stash-box is added rarely, so the form is
@@ -301,7 +301,7 @@
 			</span>
 		</div>
 
-		<FieldRow label="Name" help="Choose the name Sift shows for it.">
+		<FieldRow label="Name" help="Choose the name Sift shows for this stash-box.">
 			{#snippet control({ id, describedBy })}
 				<TextInput {id} {describedBy} autocomplete="off" bind:value={name} />
 			{/snippet}
@@ -358,7 +358,7 @@
 	</p>
 
 	<FormCard title="Search by name" onsubmit={look}>
-		<FieldRow label="Name" help="A person's name, as a stash-box would have it.">
+		<FieldRow label="Name" help="Enter a person's name the way a stash-box would list it.">
 			{#snippet control({ id, describedBy })}
 				<TextInput {id} {describedBy} autocomplete="off" bind:value={term} />
 			{/snippet}
@@ -399,7 +399,7 @@
 									</span>
 									<span class="detail">{summarise(one.fields)}</span>
 									{#if one.file_count !== null}
-										<span class="detail">{counted(one.file_count)} files</span>
+										<span class="detail">{filesSaid(one.file_count)}</span>
 									{/if}
 								</div>
 							</li>
@@ -414,7 +414,7 @@
 <ConfirmDialog
 	bind:open={removeOpen}
 	title="Delete {removing?.name ?? 'this stash-box'}?"
-	consequence="Its key and its saved answers are deleted. Nothing in your library changes."
+	consequence="The stash-box's key and its saved answers are deleted. Nothing in your library changes."
 	confirmLabel="Delete stash-box"
 	destructive={true}
 	onconfirm={async () => {

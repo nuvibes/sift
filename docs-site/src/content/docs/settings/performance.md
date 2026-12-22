@@ -37,7 +37,7 @@ Turning it back on asks only for Windows' approval. Sift then shows what Windows
 
 A connection that's already open keeps its signing until Windows connects again, so restart the computer if a share stays slow. A NAS that demands signing keeps it whatever you choose.
 
-While signing is off, you get a reminder each time the window opens, and once a day. **Keep it off** ends the reminders on the computer running Sift.
+While signing is off, you get a reminder each time the window opens, and once a day. **Keep signing off** ends the reminders on the computer running Sift.
 
 ## Every setting
 

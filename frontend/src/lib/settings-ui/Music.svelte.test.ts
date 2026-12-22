@@ -155,7 +155,7 @@ it("draws the lookup task's own row while the lookup is on, with what waits and 
 	expect(words).toContain('12 files have a music fingerprint and no song yet.');
 	// Asked and not known: said apart, and never in the count of what is still owed.
 	expect(words).toContain("AcoustID didn't know the song in 3 files.");
-	expect(words).toContain('Run it in Tasks and Activity.');
+	expect(words).toContain('Run the lookup in Tasks and Activity.');
 	const link = [...host.querySelectorAll('a')].find(
 		(one) => one.textContent?.trim() === 'Tasks and Activity'
 	);
@@ -171,7 +171,7 @@ it('counts the files Ask again would ask about, and asks only when pressed', asy
 	const row = host.querySelector('[id="music.acoustid-again"]');
 	expect(row, 'the Ask again row').not.toBeNull();
 	expect(host.querySelector('[id="music.acoustid-when"]')?.contains(row)).toBe(true);
-	expect(words).toContain('Ask AcoustID again about the 2 files it didn');
+	expect(words).toContain('Ask AcoustID again about the 2 files AcoustID didn');
 	expect(mocks.post).not.toHaveBeenCalled();
 	mocks.post.mockResolvedValue({
 		job_id: 'j1',
@@ -188,7 +188,7 @@ it('counts the files Ask again would ask about, and asks only when pressed', asy
 
 it('draws Ask again refused while no file is waiting to be asked', async () => {
 	const words = await shown(true, 0, 5, 0);
-	expect(words).toContain('No file is waiting to be asked again, since');
+	expect(words).toContain("There's no file to ask about again yet");
 	const press = [...host.querySelectorAll('[id="music.acoustid-again"] button')].find(
 		(one) => one.textContent?.trim() === 'Ask again'
 	);

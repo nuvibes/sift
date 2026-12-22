@@ -386,10 +386,10 @@ async def test_an_answer_that_never_arrives_is_said_in_sifts_words() -> None:
 @pytest.mark.parametrize(
     ("body", "said"),
     [
-        (b" " * (acoustid.MAX_ANSWER_BYTES + 1), "sent more than an answer"),
-        (b"<html>busy</html>", "answered 200 with something that wasn't an answer"),
-        (b"\xff\xfe", "answered 200 with something that wasn't an answer"),
-        (b'["not", "an", "object"]', "sent something that wasn't an answer"),
+        (b" " * (acoustid.MAX_ANSWER_BYTES + 1), "answer was too large for Sift to read"),
+        (b"<html>busy</html>", "sent an answer Sift couldn't read \\(status 200\\)"),
+        (b"\xff\xfe", "sent an answer Sift couldn't read \\(status 200\\)"),
+        (b'["not", "an", "object"]', "sent an answer Sift couldn't read"),
     ],
     ids=["too-long", "not-json", "not-text", "not-an-object"],
 )
@@ -417,7 +417,7 @@ async def test_the_check_says_why_a_key_could_not_be_proved() -> None:
     unreachable = _Session([_Answer(200, b"not json")])
     ok, said = await _client(unreachable, _Clock()).check("k", route=None)
     assert ok is False
-    assert said == "AcoustID answered 200 with something that wasn't an answer."
+    assert said == "AcoustID sent an answer Sift couldn't read (status 200)."
 
     empty = _Session([_Answer(200, b'{"status": "ok", "results": []}')])
     assert await _client(empty, _Clock()).check("k", route=None) == (

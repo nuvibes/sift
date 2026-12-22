@@ -232,13 +232,13 @@ def test_a_run_nobody_asked_for_or_over_a_copy_that_has_gone_stops_for_good(
     tmp_path: Path,
 ) -> None:
     """A run writes ratings and hearts as somebody's, so one with no requester cannot run, and
-    one whose copy has gone has nothing to read: both stop rather than retry for ever."""
+    one whose no longer has its copy has nothing to read: both stop rather than retry for ever."""
     migration = _migration(tmp_path)
     unasked = SimpleNamespace(job=SimpleNamespace(requested_by=None))
-    with pytest.raises(JobFailedPermanently, match="doesn't know who asked"):
+    with pytest.raises(JobFailedPermanently, match="doesn't know who started this import"):
         _run(migration.run(unasked))  # type: ignore[arg-type]
     asked = SimpleNamespace(job=SimpleNamespace(requested_by="01USER"))
-    with pytest.raises(JobFailedPermanently, match="copy has gone"):
+    with pytest.raises(JobFailedPermanently, match="no longer has its copy"):
         _run(migration.run(asked))  # type: ignore[arg-type]
 
 

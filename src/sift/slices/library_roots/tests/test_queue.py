@@ -106,7 +106,7 @@ async def test_the_card_says_what_a_quarantined_download_is(settings: Settings) 
     survey = await QuarantineQueue(settings, Preferences(30)).survey(ADMIN)
 
     assert survey.decision.startswith(
-        "Downloads whose bytes weren't the file the page promised, held here for 30 days"
+        "Downloads that weren't the photo or video the page promised, held here for 30 days"
     )
 
 
@@ -167,7 +167,7 @@ async def test_the_skipped_card_says_nothing_was_moved() -> None:
     """The skipped card says nothing was moved."""
     survey = await SkippedQueue(Rejections()).survey(ADMIN)  # type: ignore[arg-type]
 
-    assert "They stay where they are" in survey.decision
+    assert "leaves them where they are" in survey.decision
 
 
 async def test_a_library_with_nothing_skipped_is_a_card_at_zero() -> None:

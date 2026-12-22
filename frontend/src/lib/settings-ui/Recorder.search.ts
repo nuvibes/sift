@@ -15,9 +15,9 @@ export const COPY = {
 	recording: 'Recording',
 	/* The mark in the top bar while a recording runs, read as "Recording — Stop". */
 	markLabel: 'Stop the recording',
-	endsByItself: 'It ends by itself after 5 minutes.',
+	endsByItself: 'The recording ends by itself after 5 minutes.',
 	elsewhere:
-		'Another browser started this recording, so stopping it here keeps only what Sift recorded.',
+		'Another browser started this recording, so stopping here saves what Sift recorded but nothing from that browser.',
 	cannotLoad: "Couldn't load the recorder.",
 	cannotStart: "Couldn't start or stop the recording. Try again.",
 	verdict: 'What was slow',
@@ -42,7 +42,7 @@ export const COPY = {
 		database: 'Database'
 	},
 	runs: (runs: number, over: number) =>
-		over > 0 ? `${ran(runs)}, ${counted(over)} over its bar` : ran(runs),
+		over > 0 ? `${ran(runs)}, ${counted(over)} slower than Sift allows` : ran(runs),
 	load: 'CPU while recording',
 	loadHelp: 'Each bar is a few seconds of the recording.',
 	sift: 'Sift',

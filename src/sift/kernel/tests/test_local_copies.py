@@ -210,7 +210,7 @@ def test_a_place_outside_the_cache_is_refused_at_once(
         raise PathEscape("not inside")
 
     monkeypatch.setattr("sift.kernel.archives.confine", outside)
-    with pytest.raises(ArchiveRefused, match="isn't a place inside the cache"):
+    with pytest.raises(ArchiveRefused, match="isn't a location inside the cache"):
         extract_member(archive, "a.jpg", tmp_path / "c" / "a.jpg", cache_dir=tmp_path / "c")
     assert len(calls) == 1
 
@@ -224,7 +224,7 @@ def test_a_folder_that_keeps_going_is_refused_in_the_end(
         raise PathEscape("does not resolve") from PermissionError("delete pending")
 
     monkeypatch.setattr("sift.kernel.archives.confine", going)
-    with pytest.raises(ArchiveRefused, match="isn't a place inside the cache"):
+    with pytest.raises(ArchiveRefused, match="isn't a location inside the cache"):
         extract_member(archive, "a.jpg", tmp_path / "c" / "a.jpg", cache_dir=tmp_path / "c")
 
 

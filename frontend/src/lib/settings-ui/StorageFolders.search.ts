@@ -5,7 +5,7 @@ import type { Searchable } from './search';
 
 export const COPY = {
 	name: 'Sift data',
-	help: "Move the two folders of Sift's data, kept apart from your media, with Sift unavailable while they move.",
+	help: "Move Sift's own data, not your media, to a larger or faster drive, with Sift unavailable during the move.",
 	library: {
 		label: 'Your library',
 		help: (folder: string) =>
@@ -16,7 +16,7 @@ export const COPY = {
 		help: (folder: string) =>
 			`Thumbnails, hover previews and converted copies, which Sift generates again if they're deleted, losing no file. ${folder}`
 	},
-	move: 'Move both',
+	move: 'Move both folders',
 	/* In place of a size not measured yet. */
 	measuring: 'Measuring',
 	moving: 'Moving Sift data',
@@ -26,21 +26,20 @@ export const COPY = {
 	/* The two folders of the computer running Sift, from another computer. */
 	server: {
 		help: (machine: string | null) =>
-			`Move the two folders of Sift's data on ${machine ?? 'the computer running Sift'}, kept apart from your media, with Sift unavailable while they move.`,
+			`Move Sift's own data, not your media, to another drive on ${machine ?? 'the computer running Sift'}, with Sift unavailable during the move.`,
 		title: 'Move Sift data',
-		pickerHelp:
-			'Click through to an empty folder on the computer running Sift, then move both folders there.',
-		here: 'Move them here',
+		pickerHelp: 'Open an empty folder on the computer running Sift, then move both folders there.',
+		here: 'Move both folders here',
 		moving: (machine: string | null) =>
-			`Sift is moving its data on ${machine ?? 'the computer running it'}. It opens again once the folders are there, which takes as long as copying them.`,
+			`Sift is moving its data on ${machine ?? 'the computer running it'}. Sift opens again once both folders are copied.`,
 		lastFailed: (reason: string | null) =>
 			reason === null ? "The last move didn't finish." : `The last move didn't finish. ${reason}`,
-		cannot: "Sift couldn't be asked to move its data.",
+		cannot: "Sift didn't get the request to move its data. Check your connection, then try again.",
 		slow: "Sift hasn't come back yet. A large library takes a while to copy. Reload this page in a few minutes."
 	},
 	saveFolder: {
 		name: 'Saved files',
-		lede: 'Ctrl+S on whatever you are watching, and every Save to device, saves the file here without asking where.',
+		lede: "Choose where a file goes when you press Ctrl+S or Save to device, so Sift doesn't ask each time.",
 		label: 'Save files to',
 		help: 'Save to your Downloads folder unless you choose another, remembered on this device only.',
 		disclosure: 'If the folder no longer exists, files go to Downloads instead.',

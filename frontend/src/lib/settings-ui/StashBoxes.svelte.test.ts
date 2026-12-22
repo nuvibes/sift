@@ -118,18 +118,18 @@ it('says nothing is configured rather than drawing an empty list', async () => {
 	// A blank space where a list belongs reads as a screen that failed to load.
 	const screen = await shown([]);
 
-	expect(screen.textContent).toContain('None yet');
+	expect(screen.textContent).toContain('No stash-boxes yet');
 });
 
 it('promises, in its own words, that nothing here is written to a stash-box', async () => {
 	// The copy is the feature. Somebody handing a third-party key to a program has to be able to
-	// read what it will do with it, and "only ever reads" is the whole of the answer.
+	// read what it will do with it, and "only reads" is the whole of the answer.
 	const screen = await shown();
 
 	// Whitespace flattened first: the copy is wrapped across lines in the markup, so the words are
 	// separated by a newline and two tabs on screen and by one space to a reader.
 	const said = (screen.textContent ?? '').replace(/\s+/g, ' ');
-	expect(said).toContain('only ever reads');
+	expect(said).toContain('only reads from a stash-box');
 	expect(said).toContain('Nothing here is saved to your library');
 });
 

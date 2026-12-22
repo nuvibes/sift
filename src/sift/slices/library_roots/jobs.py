@@ -178,8 +178,8 @@ ArchiveSettled = Callable[[str, str, str, list[str]], Awaitable[None]]
 
 
 STOPPED_ANSWERING = (
-    "The folder stopped answering partway through the scan, so nothing in it was marked missing"
-    " or unreadable. The scan carries on once it answers."
+    "The folder stopped answering partway through the scan, so Sift marked nothing in the folder "
+    "missing or unreadable. The scan continues once the folder answers."
 )
 
 
@@ -343,7 +343,7 @@ async def scan_everything(context: JobContext) -> None:
     The roots are read here, now, so a folder added since the screen loaded is not missed. The parts
     are separate jobs so a dozen folders walk side by side and one cancel stops them all. A folder
     already being walked (`is_live`, not `dedupe`, which would claim another pass's row) is skipped,
-    and the note says so: `7 of 12 folders`.
+    and the note says so: `Started scanning 7 of 12 folders.`.
     """
     roots = await context.library.roots()
     # Left out rather than false, so ordinary scans keep their dedupe identity.
@@ -361,7 +361,9 @@ async def scan_everything(context: JobContext) -> None:
     await context.set_progress(1.0)
     # A pass that handed out nothing says so; see `JobContext.set_note`.
     await context.set_note(
-        f"{handed} of {len(roots)} folders" if roots else "no library folders to scan"
+        f"Started scanning {handed} of {len(roots)} folders."
+        if roots
+        else "There are no library folders to scan."
     )
     log.info("library.scan_everything", folders=len(roots), handed=handed)
 

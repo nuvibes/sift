@@ -101,7 +101,7 @@ register_setting(
     },
     section="Logs",
     label="Log detail",
-    help="Choose how much the log records.",
+    help="Choose Detailed when you're tracking down a problem, and Normal the rest of the time.",
 )
 
 # On the Logs page, as it changes what this log records; secrets stay hidden regardless.
@@ -111,8 +111,9 @@ register_setting(
     default=False,
     section="Logs",
     label="Hide personal details in the log",
-    help="Hide the names in file paths, usernames and email addresses as lines are written.",
-    disclosure="Passwords, cookies and keys are always hidden.",
+    help="Hide the names in file paths, usernames and email addresses, so the log is safer to "
+    "share.",
+    disclosure="Passwords, cookies and keys are always hidden. Lines already in the log don't change.",
     default_since="0.1.218",
 )
 
@@ -127,9 +128,9 @@ register_setting(
     section="Logs",
     label="Maximum log size",
     disclosure=(
-        "Sift deletes the oldest entries as it fills, counting the current file and the older ones "
-        "kept in the same folder. How many days that covers depends on how busy your library is, "
-        "and Detailed fills it faster."
+        "Sift deletes the oldest entries as the log fills, counting the current file and the "
+        "older ones kept in the same folder. How many days the log covers depends on how busy "
+        "your library is, and Detailed fills the log faster."
     ),
     help="Set the most disk space the log may use.",
 )

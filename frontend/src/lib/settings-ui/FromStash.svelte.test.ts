@@ -180,7 +180,7 @@ it('says a library already came across, and offers to bring it in again', async 
 	for (let turn = 0; turn < 4; turn++) await tick();
 	flushSync();
 
-	expect(host.textContent).toContain('It came across');
+	expect(host.textContent).toContain('Imported from Stash');
 	expect(host.textContent).toContain('Imported 2 of 3 files.');
 	expect(host.textContent).toContain('Import again');
 	expect(host.textContent).not.toContain('Import into this library');
@@ -200,7 +200,7 @@ it('names the database the kept read came from when it opens again, and reads it
 
 	expect(host.querySelector('#stash-path')?.textContent).toContain('stash-go.sqlite');
 	const again = [...host.querySelectorAll('button')].find((one) =>
-		one.textContent?.includes('Read it')
+		one.textContent?.includes('Read the database')
 	) as HTMLButtonElement;
 	expect(again.disabled).toBe(false);
 	again.click();
@@ -236,7 +236,7 @@ it('says what a run did from the record once the run it was following ends', asy
 		for (let turn = 0; turn < 6; turn++) await tick();
 		flushSync();
 
-		expect(host.textContent).toContain('It came across');
+		expect(host.textContent).toContain('Imported from Stash');
 		expect(host.textContent).toContain('Imported 2 of 3 files.');
 		expect(host.textContent).not.toContain('Finished.');
 	} finally {
@@ -304,7 +304,7 @@ it('says what else the read found: favorites, stash-box ids and saved filters', 
 
 	expect(host.textContent).toContain('Favorites on 120 People');
 	expect(host.textContent).toContain('1,300 People');
-	expect(host.textContent).toContain('30 saved filters, 11 of them over files');
+	expect(host.textContent).toContain('30 saved filters, 11 of them for files');
 });
 
 it('lists what waits for its file: by name, by Stash path, with what waits on it', async () => {
@@ -454,7 +454,9 @@ it('offers the pictures with the press, and asks for the blobs folder only when 
 	for (let turn = 0; turn < 4; turn++) await tick();
 	flushSync();
 
-	expect(host.textContent).toContain('The pictures Stash kept on 1,200 People and 150 Sites.');
+	expect(host.textContent).toContain(
+		'Use the pictures Stash kept on 1,200 People and 150 Sites as covers'
+	);
 	// Offered as the folder beside the database, shown chosen rather than in a box to type in.
 	const folder = host.querySelector('#stash-blobs') as HTMLElement;
 	expect(folder.textContent).toContain('blobs');
@@ -484,7 +486,7 @@ it('links each kind Stash attached to nothing to its own wall, filtered to exact
 	for (let turn = 0; turn < 4; turn++) await tick();
 	flushSync();
 
-	expect(host.textContent).toContain('12 People and 40 Tags had nothing attached in Stash.');
+	expect(host.textContent).toContain('12 People and 40 Tags had no files in Stash.');
 	const links = [...host.querySelectorAll('a[data-unattached]')].map((one) => [
 		one.textContent,
 		one.getAttribute('href')

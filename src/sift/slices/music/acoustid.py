@@ -318,15 +318,15 @@ async def lookup(
     except TimeoutError as failure:
         raise AcoustIDUnreachable("AcoustID didn't answer in time.") from failure
     if len(raw) > MAX_ANSWER_BYTES:
-        raise AcoustIDUnreachable("AcoustID sent more than an answer.")
+        raise AcoustIDUnreachable("AcoustID's answer was too large for Sift to read.")
     try:
         parsed = json.loads(raw.decode("utf-8"))
     except (UnicodeDecodeError, ValueError) as failure:
         raise AcoustIDUnreachable(
-            f"AcoustID answered {status} with something that wasn't an answer."
+            f"AcoustID sent an answer Sift couldn't read (status {status})."
         ) from failure
     if not isinstance(parsed, Mapping):
-        raise AcoustIDUnreachable("AcoustID sent something that wasn't an answer.")
+        raise AcoustIDUnreachable("AcoustID sent an answer Sift couldn't read.")
     return answer_of(parsed)
 
 
@@ -405,8 +405,8 @@ class AcoustIDClient:
             except Exception as exc:
                 log.info("music.acoustid_route_unavailable", reason=type(exc).__name__)
                 raise AcoustIDRefused(
-                    "Music lookup is set to use a tunnel that isn't running or no"
-                    " longer exists, so Sift didn't ask AcoustID. Turn the tunnel on in Settings >"
-                    " Sites, or choose another tunnel for it in Settings > Music."
+                    "Music lookup is set to use a tunnel that isn't running or no longer exists, "
+                    "so Sift didn't ask AcoustID. Turn the tunnel on in Settings > Sites and "
+                    "Tunnels, or choose another tunnel in Settings > Music."
                 ) from exc
             yield proxy

@@ -380,7 +380,7 @@ async def test_a_file_not_where_sift_saw_it_is_said_to_have_moved_and_keeps_its_
     moved_to = managed.path / "elsewhere.mp4"
     (managed.path / "clip.mp4").rename(moved_to)
 
-    with pytest.raises(Moved, match="moved or is gone"):
+    with pytest.raises(Moved, match="no longer where Sift last saw it"):
         await deleter.remove(added.asset.id, mode="disk", actor=admin)
 
     assert await content_store.get(added.asset.id) is not None

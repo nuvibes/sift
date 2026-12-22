@@ -104,10 +104,15 @@ class StashMigration(NewLibraryMixin, DoorsMixin):
         """The task. See the module's own description for the order and the rules."""
         user_id = context.job.requested_by
         if not user_id:
-            raise JobFailedPermanently("Sift doesn't know who asked for this, so it has stopped.")
+            raise JobFailedPermanently(
+                "Sift doesn't know who started this import, so the import has stopped. Start the "
+                "import again."
+            )
         read = await self.last_read()
         if read is None:
-            raise JobFailedPermanently("The Stash copy has gone. Read the database again.")
+            raise JobFailedPermanently(
+                "Sift no longer has its copy of the Stash database. Read the database again."
+            )
         await self._wait_for_first_scan(context, user_id)
         plan = json.loads(
             await asyncio.to_thread((self.folder / PLAN_NAME).read_text, encoding="utf-8")

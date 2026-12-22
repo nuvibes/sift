@@ -114,6 +114,15 @@ async function ticked(
 	return boxes().map((one) => one.getAttribute('aria-checked') === 'true');
 }
 
+it('says why somebody would change a location, and keeps the copying advice folded', () => {
+	mounted = mount(ChangeLocation, { target: document.body, props: { open: true, from: PLACE } });
+	flushSync();
+	expect(document.body.textContent).toContain(COPY.lede);
+	const folded = document.querySelector('.change-location details');
+	expect(folded?.hasAttribute('open')).toBe(false);
+	expect(folded?.textContent).toContain(COPY.more);
+});
+
 it('ticks only the folders picked', async () => {
 	expect(await ticked(['clips'])).toEqual([false, true]);
 });

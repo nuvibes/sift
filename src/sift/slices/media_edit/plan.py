@@ -180,11 +180,10 @@ def _unreachable_reason(source: SourceFacts, *, target_bytes: int, smallest: int
     described = _describe(source)
     wanted = _megabytes(target_bytes)
     if smallest is None:  # pragma: no cover - measurable sources always predict
-        return f"This is {described} \u2014 {wanted} isn't reachable."
+        return f"This is {described}, which Sift can't compress to {wanted}."
     return (
-        f"This is {described}. At the smallest, Sift can make it about {_megabytes(smallest)}, "
-        f"because it won't reduce the picture below {tuning.MINIMUM_HEIGHT}p. Going under "
-        f"{wanted} would mean going under that."
+        f"This is {described}. The smallest copy Sift can create is about {_megabytes(smallest)}, "
+        f"because {wanted} would need a picture smaller than {tuning.MINIMUM_HEIGHT}p."
     )
 
 

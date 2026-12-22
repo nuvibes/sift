@@ -129,7 +129,7 @@ def note_of(removal: Removal, mode: Mode, *, left: int = 0) -> str:
         said = [f"Removed {_files(removal.removed)} from Sift. {stays} on disk."]
     said += _why_kept(removal, counted=True)
     if left:
-        said.append(f"Stopped with {_files(left)} not reached.")
+        said.append(f"Stopped with {_files(left)} still to do.")
     return " ".join(said)
 
 
@@ -147,8 +147,8 @@ def _why_kept(removal: Removal, *, counted: bool) -> list[str]:
     if removal.moved:
         said.append(
             f"{removal.moved:,} {'has' if removal.moved == 1 else 'have'} moved or "
-            f"{'is' if removal.moved == 1 else 'are'} gone, and the next scan will find "
-            f"{'it' if removal.moved == 1 else 'them'}."
+            f"{'is' if removal.moved == 1 else 'are'} gone. If a file was moved, the next scan "
+            f"finds {'it' if removal.moved == 1 else 'them'}."
         )
     if removal.in_use:
         said.append(
@@ -158,7 +158,8 @@ def _why_kept(removal: Removal, *, counted: bool) -> list[str]:
     if other > 0:
         why = removal.reason if other == 1 else removal.reason_many or removal.reason
         why = why if why and not removal.moved and not removal.in_use else None
-        kept = f"{_files(other)} couldn't be included."
+        another = " for another reason" if removal.moved or removal.in_use else ""
+        kept = f"{_files(other)} failed{another}."
         said += [one for one in (kept if counted else None, why) if one]
     return said
 
@@ -174,7 +175,9 @@ async def delete_files(context: JobContext, *, deleter: Deleter, access: Reposit
     # The vault open, as the files were chosen with it.
     actor = await access.load_viewer(actor_id, show_hidden=True)
     if actor is None or not actor.is_admin:
-        await context.set_note("Whoever asked for this no longer exists.")
+        await context.set_note(
+            "The person who asked for this delete is no longer an admin, so Sift stopped the delete."
+        )
         return
     await context.set_units(total)
     journal_at = context.workspace / _JOURNAL

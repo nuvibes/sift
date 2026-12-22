@@ -1,4 +1,4 @@
-/* Change location for a folder inside a library folder: the place is sent, a refusal shown in
+/* Move folder, for a folder inside a library folder: the place is sent, a refusal shown in
  * the server's own sentence, and the sheet closes once the task is queued. */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
@@ -94,6 +94,12 @@ it('sends the new place for the folder and closes once the task is queued', asyn
 	expect(document.querySelector('.folder-new-location')).toBeNull();
 });
 
+it('is named for the move it makes, never for Change location, which moves nothing', () => {
+	expect(document.querySelector('[role="dialog"]')?.textContent).toContain('Move folder');
+	expect(pressOf('Move folder')?.getAttribute('type')).toBe('submit');
+	expect(document.body.textContent).not.toContain('Change location');
+});
+
 it('closes on Cancel without sending anything', async () => {
 	const cancel = [...document.querySelectorAll('.folder-new-location button')].find(
 		(one) => one.textContent?.trim() === NEW_LOCATION_COPY.cancel
@@ -108,7 +114,7 @@ it('closes on Cancel without sending anything', async () => {
 
 it("shows the server's sentence when the place is refused, and stays open", async () => {
 	const said =
-		"That place overlaps the library folder 'Kept'. Choose a place outside every library folder.";
+		"That location overlaps the library folder 'Kept'. Choose a location outside every library folder.";
 	post.mockRejectedValue(new ApiError(409, said, said));
 
 	await submit('E:\\Kept\\inside');

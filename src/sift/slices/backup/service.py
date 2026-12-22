@@ -100,7 +100,10 @@ INCLUDE_DETECTED_KEY = "backup.include_detected_faces"
 RETIRED_SCHEDULE_KEY = "backup.schedule"
 
 #: Said wherever a chosen folder is one Sift cannot write in.
-NOT_WRITABLE = "Sift can't write to that folder. It's read-only, or it belongs to another user."
+NOT_WRITABLE = (
+    "Sift can't write to that folder, because the folder is read-only or belongs to another "
+    "user. Choose another folder."
+)
 
 #: The task's address on the Tasks screen, and the one its When is stored under.
 TASK_ID = "backup"
@@ -168,12 +171,12 @@ PRUNING = "prune"
 
 #: One sentence each, naming the work running and what to do.
 BUSY = {
-    BACKING_UP: "A backup is being saved right now. Try again when it has finished.",
-    RESTORING: "A backup is being restored right now. Try again when it has finished.",
-    DUPLICATING: "This library is being duplicated right now. Try again when it has finished.",
-    SWITCHING: "Sift is switching libraries right now.",
-    DELETING: "A library is being deleted right now. Try again when it has finished.",
-    PRUNING: "Older backups are being deleted right now. Try again when it has finished.",
+    BACKING_UP: "A backup is being saved right now. Try again when the backup has finished.",
+    RESTORING: "A backup is being restored right now. Try again when the restore has finished.",
+    DUPLICATING: "This library is being duplicated right now. Try again when the copy has finished.",
+    SWITCHING: "Sift is switching libraries right now. Try again when the other library is open.",
+    DELETING: "A library is being deleted right now. Try again when the delete has finished.",
+    PRUNING: "Older backups are being deleted right now. Try again when the delete has finished.",
 }
 
 
@@ -742,7 +745,8 @@ class BackupService:
                 versions = await self._schema_versions(connection)
         except sqlite3.DatabaseError as broken:
             raise NotABackup(
-                "That file isn't a Sift backup. Choose the .sqlite3 file an export produced."
+                "That file isn't a Sift backup. Choose a file that Save a backup saved, "
+                "which ends in .zip or .sqlite3."
             ) from broken
 
         if len(rows) != 1:
@@ -774,8 +778,8 @@ class BackupService:
             known = components.get(name)
             if known is None or on_file > known.version:
                 raise BackupTooNew(
-                    "This backup was made by a newer version of Sift than the one running. "
-                    "Update Sift, then restore it again. Nothing has been changed."
+                    "This backup is from a newer version of Sift than the one running. Update "
+                    "Sift, then restore the backup again."
                 )
 
     async def unpack_into(self, source: Path, data_dir: Path, cache_dir: Path) -> dict[str, Any]:

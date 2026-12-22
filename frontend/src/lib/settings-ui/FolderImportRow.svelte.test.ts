@@ -263,7 +263,7 @@ it('opens the folders Sift has in a browser, with a way to send a folder from th
 	expect(calls.post).not.toHaveBeenCalled();
 	expect(document.body.textContent).toContain('Folders Sift already has');
 	expect(document.body.querySelector('input[webkitdirectory]')).not.toBeNull();
-	expect(document.body.textContent).toContain('Every photo is sent to Sift first');
+	expect(document.body.textContent).toContain('every photo is sent first');
 });
 
 it('sends a folder from this device as its files alone, each with its path under the folder', async () => {

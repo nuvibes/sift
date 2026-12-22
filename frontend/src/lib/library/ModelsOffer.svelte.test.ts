@@ -103,7 +103,7 @@ afterEach(() => {
 it('names every piece with its size and purpose, the total, and the licence', async () => {
 	await draw({ placed: 'browse' });
 	const said = words(host);
-	expect(said).toContain('Download them in one press, 453 MB still to download:');
+	expect(said).toContain('Download every model together, 453 MB still to download:');
 	expect(said).toContain('Faces, 416 MB still to download: Finds the faces in your library.');
 	expect(said).toContain(
 		'GPU support for AMD Radeon RX 7800 XT, 25 MB still to download: runs the models on the GPU'
@@ -128,7 +128,7 @@ it('says a total that the lines add up to', async () => {
 	);
 	await draw({ placed: 'settings' });
 	const said = words(host);
-	expect(said).toContain('in one press, 4 MB still to download:');
+	expect(said).toContain('together, 4 MB still to download:');
 	expect(said).toContain('Faces, 2 MB still to download');
 	expect(said).toContain('Watermarks, 2 MB still to download');
 });

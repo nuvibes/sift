@@ -29,7 +29,7 @@ def _route(value: Any) -> str | None:
     if value is None:
         return None
     if not isinstance(value, str):
-        raise SettingError("expected a tunnel, or nothing for a direct connection")
+        raise SettingError("Choose a tunnel, or Direct to connect without one.")
     route = value.strip()
     if not route or route == "direct":
         return None
@@ -63,6 +63,7 @@ register_setting(
     validator=_route,
     section=_SECTION,
     label="Connect to AcoustID through",
-    help="Choose a tunnel you added under Sites, or Direct to connect without one.",
+    help="Choose a tunnel to hide your network's address from AcoustID, or Direct to connect "
+    "without one.",
     names_a_tunnel=True,
 )

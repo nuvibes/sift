@@ -786,7 +786,7 @@ async def test_a_payload_naming_an_edit_sift_does_not_know_is_refused(
         steps=[step(operation="colourize")],
         filename="x.jpg",
     )
-    with pytest.raises(ProductionFailed, match="not in a shape Sift understands"):
+    with pytest.raises(ProductionFailed, match="aren't in a form Sift understands"):
         job_module._read_edit(a_context(job, content=content_store, queue=job_queue))
 
 
@@ -825,7 +825,7 @@ async def test_a_payload_with_no_edits_in_it_at_all_is_refused(
         steps=[],
         filename="x.jpg",
     )
-    with pytest.raises(ProductionFailed, match="which edits to make"):
+    with pytest.raises(ProductionFailed, match="which edits to apply"):
         job_module._read_edit(a_context(job, content=content_store, queue=job_queue))
 
 

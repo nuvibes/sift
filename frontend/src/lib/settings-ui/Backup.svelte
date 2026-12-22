@@ -55,7 +55,8 @@
 	);
 
 	/* The backups no rule keeps are listed only while there are any. */
-	const NONE_UNMARKED = "Every backup in the folder is one a rule keeps, so there's none to list.";
+	const NONE_UNMARKED =
+		"Your settings above decide how long every backup in the folder is kept, so there's none to list here.";
 	$effect(() =>
 		explainAbsentRows((key) =>
 			key === 'backup.unmarked' && view.loaded && view.unmarked.length === 0
@@ -209,7 +210,9 @@
 			disabled={held}
 			why={whyHeld}
 			onclick={() => void view.exportNow()}
-		/>
+		>
+			<MoreAbout text={COPY.fileMore} />
+		</ActionRow>
 		{#if view.saving.running}
 			<p class="saving" role="status">
 				{view.saving.waiting
@@ -264,7 +267,7 @@
 		<!-- Deliberately not "automatic backups are off". -->
 		<Problem message={COPY.notLoaded} />
 	{:else}
-		<!-- When it runs first, then what is about the file: how many to keep and where. The When
+		<!-- When to run first, then what is about the file: how many to keep and where. The When
 		     and its two rows are the task's own, changed here and nowhere else: its row on Tasks
 		     runs it and links here. The When's row says when the last one finished, once. -->
 		<SettingGroup>

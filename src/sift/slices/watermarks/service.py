@@ -125,8 +125,8 @@ class WatermarkService:
         models = await self.models()
         if not models.installed():
             return False, (
-                "The models aren't downloaded yet. Sift doesn't include them, so they're downloaded "
-                "once, from their publisher, when you ask for them."
+                "The watermark models aren't downloaded yet, because Sift doesn't come with "
+                "them. Download the models once, from their publisher, to read watermarks."
             )
         broken = models.broken
         if broken is not None:
@@ -422,8 +422,8 @@ class WatermarkService:
             queue=QUEUE,
             user_id=None,
             via=VIA_WATERMARK,
-            title=f"Sift filed one file under {where} from a watermark",
-            detail=f"One file filed under {where}, read from a watermark on the picture.",
+            title=f"Added to {where} from a watermark",
+            detail=f"Sift read {where} from a watermark on the picture, and added the file there.",
             # The site travels too, to find its "poster unknown" row on Undo.
             payload=json.dumps(
                 {

@@ -251,7 +251,7 @@
 						heading="Stash-box fields"
 						help="Choose what Sift does when a stash-box has a value for a field."
 						label="For every field"
-						masterHelp="Applies to every field."
+						masterHelp="Set every field below to the same choice."
 						options={strategies}
 						{shared}
 						onchoose={(next) => void saveAll(next)}

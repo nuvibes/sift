@@ -63,7 +63,7 @@ class MusicQueue:
             verb_one="file to fingerprint for music",
             decision=(
                 "Fingerprints the music in each file, so Sift can match files that share a song. "
-                "It runs once per file, in the background, and changes nothing else."
+                "Sift fingerprints each file once, in the background, and changes nothing else."
             ),
             icon="music_note_2",
             count=files,

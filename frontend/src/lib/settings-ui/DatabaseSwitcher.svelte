@@ -15,7 +15,8 @@
 		SectionHeading,
 		Switch,
 		TextInput,
-		Hint
+		Hint,
+		MoreAbout
 	} from '$lib/components/common';
 	import LabelledRow from '$lib/components/common/LabelledRow.svelte';
 	import PathText from '$lib/components/PathText.svelte';
@@ -451,6 +452,7 @@
 {#if part === 'libraries'}
 	<SectionHeading id="general.libraries">{COPY.name}</SectionHeading>
 	<p class="lede">{COPY.lede}</p>
+	<MoreAbout text={COPY.ledeMore} />
 
 	{#if server !== null && !canSwitch}
 		<p class="note">{COPY.byHand}</p>
@@ -645,6 +647,7 @@
 		<div class="make">
 			{#if duplicating && !copying.running}
 				<p class="note">{DUPLICATE.lede}</p>
+				<MoreAbout text={DUPLICATE.ledeMore} />
 				<label class="label" for="switcher-duplicate-name">{DUPLICATE.nameLabel}</label>
 				<TextInput
 					id="switcher-duplicate-name"
@@ -714,9 +717,16 @@
 			action={COPY.chooseFile}
 			disabled={momentary(busy !== null)}
 			onclick={() => void choose()}
-		/>
+		>
+			<MoreAbout text={COPY.chooseMore} />
+		</ActionRow>
 	{:else if server !== null}
-		<LabelledRow id="backup.import" label={COPY.importFile} help={COPY.importSays}>
+		<LabelledRow
+			id="backup.import"
+			label={COPY.importFile}
+			help={COPY.importSays}
+			disclosure={COPY.importMore}
+		>
 			<Hint onlyWhy heading={COPY.importFile} sentence={whyNoSwitch}>
 				<ChooseFile
 					accept=".zip,.sqlite3"

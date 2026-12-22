@@ -16,15 +16,15 @@ A backup holds your Sift library, not your media files, so backing those up is u
 The pane draws these groups, in this order:
 
 - <a id="backup.now"></a>**Save a backup now**: **Save a backup** saves your whole library as one file in the backup folder. Sift never deletes it by itself.
-- <a id="backup.automatic"></a>**Automatic backups**: <a id="tasks.backup.when"></a>**When it runs** sets how often and at what time of day. Under it, **Daily backups kept**, **Weekly backups kept** and **Monthly backups kept** set how many days, weeks and months keep their newest automatic backup. Each kept backup is a whole backup. A day or week with no backup doesn't count toward the figure. **Newest backups always kept** keeps that many of the newest whatever their day. Raising a figure saves immediately. Lowering one first lists the backups it would delete and their size, and nothing is deleted until you press **Delete**. The same When is on the backup's row in [Settings > Tasks and Activity](/settings/tasks).
-- <a id="backup.restore"></a>**Restore from a backup**: **Choose a backup file** replaces your whole Sift library with what is in the file. Your media files aren't touched.
+- <a id="backup.automatic"></a>**Automatic backups**: <a id="tasks.backup.when"></a>**When to run** sets how often and at what time of day. Under it, **Daily backups kept**, **Weekly backups kept** and **Monthly backups kept** set how many days, weeks and months keep their newest automatic backup. Each kept backup is a whole backup. A day or week with no backup doesn't count toward the figure. **Newest backups always kept** keeps that many of the newest whatever their day. Raising a figure saves immediately. Lowering one first lists the backups it would delete and their size, and nothing is deleted until you press **Delete**. The same When is on the backup's row in [Settings > Tasks and Activity](/settings/tasks).
+- <a id="backup.restore"></a>**Restore from a backup**: **Choose a backup file** goes back to an earlier copy of your library, which replaces what's in Sift now. Your media files aren't touched.
 - <a id="backup.import_library"></a>**Import a library**: a library from Stash or from a file, as a second library of its own. Opening and creating libraries is in [Settings > General](/settings/general#general.libraries).
 
 ## Rows the pane draws by hand
 
 - <a id="backup.kept"></a>**Backups kept now**: the automatic backups the figures keep, each with why: Daily, Weekly, Monthly or Newest.
-- <a id="backup.unmarked"></a>**Backups Sift leaves alone**: backups you saved, or whose names don't say which library made them. **Delete** deletes one.
-- <a id="backup.stash"></a>**Migrate from Stash**: **Choose** picks Stash's database, and **Read it** reads a copy. Nothing changes until you say so.
+- <a id="backup.unmarked"></a>**Backups Sift leaves alone**: backups you saved, and backups from an unknown library. **Delete** deletes one.
+- <a id="backup.stash"></a>**Migrate from Stash**: **Choose** picks Stash's database, and **Read the database** reads a copy. Nothing changes until you press **Import**.
 - <a id="backup.import"></a>**Import a database file**: **Choose a file** makes a backup or a Sift database into a new library of its own.
 
 ## Every setting
@@ -56,7 +56,7 @@ Choose what time backups start, in the time zone of the computer running Sift.
 
 ### Automatic backup
 
-Saves your library's records into a folder, and keeps some from each day, week and month.
+Saves a copy of your library you can restore, and keeps some from each day, week and month.
 
 - **Path**: [Settings > Backup and restore > Automatic backup](/settings/backup#tasks.backup.when)
 - **Default**: Only when you press Run now
@@ -119,9 +119,9 @@ Backups you save yourself and other libraries' backups are never deleted. Older 
 
 ### Backup folder
 
-Choose a folder on another drive, outside your libraries.
+Choose a folder on another drive, so your backups survive if the drive with your library fails.
 
-With none chosen, backups are kept in the same folder as Sift's own data.
+With no folder chosen, backups are kept in the same folder as Sift's own data. The folder you choose must be outside your library folders.
 
 - **Path**: [Settings > Backup and restore > Backup folder](/settings/backup#backup.folder)
 - **Default**: empty

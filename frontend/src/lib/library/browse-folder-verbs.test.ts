@@ -40,6 +40,7 @@ describe("a folder's own rows on Browse", () => {
 			'rename-files',
 			'delete'
 		]);
+		expect(verbs.find((verb) => verb.id === 'relocate')?.label).toBe('Move folder\u2026');
 		expect(verbs.filter((verb) => verb.destructive).map((verb) => verb.id)).toEqual(['delete']);
 	});
 

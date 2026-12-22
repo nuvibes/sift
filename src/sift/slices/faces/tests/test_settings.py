@@ -188,7 +188,7 @@ def test_idle_is_no_longer_offered_and_a_stored_idle_reads_as_the_default() -> N
     assert "idle" not in face_settings.BUDGETS
     declared = get_registered(face_settings.BUDGET_KEY)
     assert declared is not None
-    with pytest.raises(SettingError, match="must be one of"):
+    with pytest.raises(SettingError, match="Choose one of these"):
         declared.validate("idle")
     assert face_settings.scans_at_once(
         budget="idle", core_share=50, threads=0, workers=8

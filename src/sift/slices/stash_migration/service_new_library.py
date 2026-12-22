@@ -94,10 +94,10 @@ class NewLibraryMixin(ReadMixin):
         if not mapping:
             raise StashRefused(
                 "None of Stash's folders is a folder of this library, so a new library would "
-                "have no files. Add the folders first, or bring it into this library."
+                "have no files. Add the folders first, or choose Import into this library."
             )
         if self.doors is None:
-            raise StashRefused("Sift can't make a library from here.")
+            raise StashRefused("Sift can't create a library from here.")
         await self.choose(pictures=pictures, blobs=blobs)
         roots = {Path(root.abs_path): root.name for root in await self._library.roots()}
         grants = [Path(grant.abs_path) for grant in await self._library.grants()]

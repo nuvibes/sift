@@ -17,7 +17,7 @@ export const COPY = {
 		allOff: 'On, but every stash-box is turned off.',
 		noKey: 'On, but no stash-box has a key Sift can use.',
 		ready: (count: number) =>
-			`Ready. ${count.toLocaleString()} ${count === 1 ? 'stash-box is' : 'stash-boxes are'} turned on.`
+			`On. ${count.toLocaleString()} ${count === 1 ? 'stash-box is' : 'stash-boxes are'} turned on.`
 	},
 	more: {
 		label: 'More settings',

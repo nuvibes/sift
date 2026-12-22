@@ -117,7 +117,7 @@ async def build(
     files = int(context.payload.get("files") or 0)
     if not keys:
         await context.set_progress(1.0)
-        await context.set_note("Nothing was ticked, so there's nothing to build.")
+        await context.set_note("Nothing was ticked, so nothing was queued.")
         log.info("importing.build.nothing_ticked")
         return
 
@@ -440,12 +440,12 @@ def _roots(value: object) -> list[str] | None:
 def _handed_out(*, queued: int, files: int, done: bool) -> str:
     """What this page did, in a sentence, for whoever pressed the button."""
     if not done and not files:
-        return f"Handed out {queued:,} files so far."
+        return f"Queued {queued:,} files so far."
     if not done:
-        return f"Handed out {queued:,} of {files:,} files."
+        return f"Queued {queued:,} of {files:,} files."
     if queued == 0:
         return "Nothing was missing."
-    return f"Handed out {queued:,} files to build."
+    return f"Queued {queued:,} files."
 
 
 def _page_handler(

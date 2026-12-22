@@ -176,7 +176,8 @@ async def look_up_files(
         said = (
             f"Asking AcoustID again about {_files(queued)}."
             if queued
-            else "AcoustID knew this file or was never asked about it."
+            else "There's nothing to ask again, because AcoustID already knew this file or was "
+            "never asked about it."
         )
     elif queued:
         said = f"Looking up {_files(queued)} on AcoustID."

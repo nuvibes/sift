@@ -6,7 +6,7 @@ import type { Searchable } from './search';
 /** The switch, by the words on the pane and in a search result alike. */
 export const KEEP_RUNNING = {
 	name: 'Keep Sift running when the window is closed',
-	help: 'Closing the window leaves Sift in the notification area instead of quitting it.'
+	help: 'Keep scans, downloads and sharing running after you close the window, with Sift in the notification area.'
 };
 
 export const SEARCHABLE: Searchable[] = [

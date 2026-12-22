@@ -70,9 +70,13 @@ async def _put_back(source: Path, destination: Path) -> str:
     try:
         await move_directory(destination, source)
     except LibraryWriteRefused:
-        return "Sift moved the folder but couldn't record where it went. Rescan this library."
+        return (
+            "Sift moved the folder but couldn't record its new location. Scan this library "
+            "folder again."
+        )
     return (
-        "Sift couldn't record that move, so the folder is back where it was. Rescan this library."
+        "Sift couldn't record the move, so the folder is back in its old location. Scan this "
+        "library folder again."
     )
 
 
@@ -96,7 +100,8 @@ SELECT size_bytes, mtime_ns FROM scan_rejections WHERE root_id = ? AND rel_path 
 """
 
 FOLDER_STILL_MOVING = (
-    "A folder here is still changing location. Remove this library folder once it has finished."
+    "Sift is still moving a folder in this library folder. Remove the library folder once that "
+    "move has finished."
 )
 
 # The refusal is about the bytes at the path, so it goes when they do. A file removed from Sift is
@@ -373,7 +378,8 @@ class LibraryService:
             raise LibraryWriteRefused("That folder isn't there any more.")
         if folder.rel_path == ROOT_REL_PATH:
             raise LibraryWriteRefused(
-                "This is the library folder itself. To move it, tell Sift where it is now."
+                "This is a whole library folder, so Sift can't move it. Copy its "
+                "files yourself, then use Change location on its row in Settings > Folders."
             )
         root = await require_root(self._library, folder.root_id)
 
@@ -382,7 +388,7 @@ class LibraryService:
             wanted = await self._library.get_folder(parent_id)
             if wanted is None or wanted.root_id != folder.root_id:
                 raise LibraryWriteRefused(
-                    "A folder can only be moved somewhere inside the same library folder."
+                    "You can only move a folder to another folder in the same library folder."
                 )
             holder = wanted.rel_path
 

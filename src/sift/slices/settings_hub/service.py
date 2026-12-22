@@ -373,9 +373,9 @@ class SettingsService:
             if viewer is None and setting.scope is not Scope.APP:
                 raise ScopeForbidden(f"{key!r} is a personal setting, and only its user sets it")
             if viewer is not None and setting.scope is Scope.APP and not viewer.is_admin:
-                raise ScopeForbidden(f"{key!r} is a global setting; only an admin may change it")
+                raise ScopeForbidden(f"Only an admin can change {key!r}.")
             if viewer is not None and setting.admins_only and not viewer.is_admin:
-                raise ScopeForbidden(f"{key!r} acts only for an admin; only an admin may change it")
+                raise ScopeForbidden(f"Only an admin can change {key!r}.")
             normalized = setting.validate(value)
             # Only on the way in, and on a thread: in `_decode` it would rewrite a stored choice.
             refused = (
@@ -408,7 +408,7 @@ class SettingsService:
                 planned.append((key, None))
                 continue
             if not holds(value):
-                raise SettingError(f"{key!r} wasn't given something it can hold.")
+                raise SettingError(f"{key!r} can't hold that value.")
             planned.append((key, value))
 
         async with telling(self._db, Audience.of_user(viewer.id), About.SETTINGS) as connection:

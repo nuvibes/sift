@@ -117,7 +117,7 @@ def test_a_config_chosen_stands_for_the_database_it_names(app: FastAPI, tmp_path
             "/api/stash-migration/read", json={"path": str(tmp_path / "empty" / "config.yml")}
         )
         assert none.status_code == 422
-        assert "names no Stash database" in none.text
+        assert "doesn't lead to a Stash database" in none.text
 
 
 def test_a_database_in_a_library_folder_is_read_without_a_grant(

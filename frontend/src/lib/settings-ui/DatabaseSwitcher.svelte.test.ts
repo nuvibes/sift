@@ -334,7 +334,7 @@ it('asks about an older library before anything is sent, and sends the agreement
 	button('Open', 2).click();
 	await settle();
 	expect(post).not.toHaveBeenCalled();
-	expect(said()).toContain('upgrades it in one direction');
+	expect(said()).toContain('so opening it here upgrades the library');
 
 	button('Open and upgrade').click();
 	await settle();
@@ -506,7 +506,9 @@ it('duplicates by NAME, with the pictures as asked, and stays on this library', 
 
 	button('Duplicate\u2026').click();
 	await settle();
-	expect(said()).toContain('12 GB. Without them, Sift generates the pictures again');
+	expect(said()).toContain(
+		'12 GB. Leave the pictures out to save space, and Sift generates them again'
+	);
 	expect(said()).toContain('The copy uses the same folders of files.');
 
 	type(host.querySelector<HTMLInputElement>('#switcher-duplicate-name')!, ' Trial ');
@@ -535,7 +537,7 @@ it('says the pictures are measuring until the server has their size, reading aga
 	await draw();
 	button('Duplicate\u{2026}').click();
 	await settle();
-	expect(said()).toContain(`(${PANE.measuring}). Without them, Sift generates the pictures again`);
+	expect(said()).toContain(`(${PANE.measuring}). Leave the pictures out to save space`);
 	expect(said(), 'the room is read immediately').toContain(
 		'free on the drive your libraries are on'
 	);
@@ -549,7 +551,7 @@ it('says the pictures are measuring until the server has their size, reading aga
 	plan = PLAN;
 	await vi.advanceTimersByTimeAsync(1_000);
 	await settle();
-	expect(said()).toContain('12 GB. Without them');
+	expect(said()).toContain('12 GB. Leave the pictures out');
 	expect(said()).not.toContain(PANE.measuring);
 	await vi.advanceTimersByTimeAsync(3_000);
 	expect(asked(), 'measured: no more reads').toBe(3);
@@ -660,7 +662,7 @@ it('offers no delete for the open library, only which opens at start', async () 
 	await draw();
 
 	const rows = await doorOf('Sift');
-	expect(rows.map((one) => words(one))).toEqual(['Open this one when Sift starts']);
+	expect(rows.map((one) => words(one))).toEqual(['Open this library when Sift starts']);
 	rows[0].click();
 	await settle();
 	expect(put).toHaveBeenCalledWith('/libraries/opens-at-start', { body: { library: 'id-open' } });

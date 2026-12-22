@@ -156,10 +156,7 @@ async def test_a_name_the_site_already_answers_to_attributes_that_account(tmp_pa
         # One letter out, and long enough for one letter to mean something.
         await service._file(connection, asset_id=AN_ASSET, site="OnlyFans", username="riverbcnd")
     assert await _filed_under(database) == [(AN_ASSET, "OnlyFans", "riverbend")]
-    assert (
-        receipts.written[0]["title"]
-        == "Sift filed one file under riverbend on OnlyFans from a watermark"
-    )
+    assert receipts.written[0]["title"] == "Added to riverbend on OnlyFans from a watermark"
     await database.close()
 
 
@@ -410,7 +407,7 @@ async def test_a_distributors_band_files_the_file_under_onlyfans_and_tags_nothin
     )
     assert await _tags_on(database, AN_ASSET) == []
     assert await _filed_under(database) == [(AN_ASSET, "OnlyFans", "")]
-    assert receipts.written[0]["title"] == "Sift filed one file under OnlyFans from a watermark"
+    assert receipts.written[0]["title"] == "Added to OnlyFans from a watermark"
     assert receipts.written[0]["queue"] == QUEUE
     # And it is recorded as read, under the site it was filed under rather than an empty column.
     kept = await _kept(database, AN_ASSET)
@@ -553,10 +550,7 @@ async def test_a_bare_handle_is_attributed_when_exactly_one_site_answers_to_it(
             connection, asset_id=AN_ASSET, username="quietharbour"
         )
     assert await _filed_under(database) == [(AN_ASSET, "Fansly", "quietharbour")]
-    assert (
-        receipts.written[0]["title"]
-        == "Sift filed one file under quietharbour on Fansly from a watermark"
-    )
+    assert receipts.written[0]["title"] == "Added to quietharbour on Fansly from a watermark"
     await database.close()
 
 
@@ -655,7 +649,7 @@ async def test_a_file_with_no_mark_on_it_is_settled_as_looked_at(tmp_path: Path)
 async def test_a_filing_with_no_poster_named_says_what_it_was_filed_under(tmp_path: Path) -> None:
     """The receipt's object is the site's "poster unknown" row, the one the filing's own line is
     keyed by, so a file's pane folds the two into one line. Without an object the file would say
-    "Sift filed one file under OnlyFans from a watermark" twice."""
+    "Added to OnlyFans from a watermark" twice."""
     database = await _library(tmp_path)
     try:
         receipts = Receipts()

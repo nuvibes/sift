@@ -115,8 +115,7 @@ class EditService:
             )
         if asset.media_type == _GIF:
             raise Refused(
-                "Sift can't edit a GIF. Trimming one would mean rebuilding every frame, "
-                "and this only ever copies them."
+                "Sift can't edit a GIF, because trimming one would mean encoding every frame again."
             )
         # A CHECK constraint names exactly the three kinds; kept for when a fourth arrives.
         raise Refused("Sift can't edit this kind of file.")  # pragma: no cover
@@ -167,7 +166,7 @@ class EditService:
         self, asset: Asset, request: EditRequest, *, filename: str | None, viewer: Viewer
     ) -> EditVerdict:
         if any(step.operation not in ON_STILLS for step in request.steps):
-            raise Refused("A photograph is cropped, resized or rotated, not cut.")
+            raise Refused("You can crop, resize or rotate a photo, but not cut it.")
         fmt = operations.still_format_for(asset.mime)
         if fmt is None:
             raise Refused("Sift can't save a picture in that format.")
@@ -212,19 +211,19 @@ class EditService:
         # The request shape guarantees a cut travels alone.
         step = request.steps[0]
         if step.operation not in ON_MOVING:
-            raise Refused("A video is trimmed or clipped, not cropped.")
+            raise Refused("You can trim or clip a video, but not crop it.")
         fmt = operations.moving_format_for(asset.mime)
         if fmt is None:
-            raise Refused("Sift can't cut a file in that container without re-encoding it.")
+            raise Refused("Sift can't cut a file in that format without encoding it again.")
 
         start = step.start_ms or 0
         length = step.duration_ms or 0
         if asset.duration_ms is None:
             return _refused(asset.id, "Sift hasn't measured this video yet. Try again shortly.")
         if start >= asset.duration_ms:
-            return _refused(asset.id, "That starts after the end of the video.")
+            return _refused(asset.id, "The start you chose is after the end of the video.")
         if start + length > asset.duration_ms:
-            return _refused(asset.id, "That runs past the end of the video.")
+            return _refused(asset.id, "The end you chose is past the end of the video.")
 
         # Asked once, so the copy's name and its limits follow the same format.
         gif_format = await self._gif_format() if step.operation is Operation.GIF else None
@@ -273,7 +272,7 @@ class EditService:
         return _refused(
             verdict.asset_id,
             f"There's already a file called \u2018{verdict.output_filename}\u2019 in the same "
-            "folder. Rename it, or move the old copy, and Sift will save this.",
+            "folder. Rename or move that file, then save again.",
         ).model_copy(update={"output_filename": verdict.output_filename})
 
     async def _writability(
@@ -398,11 +397,11 @@ def _step_refusal(step: EditStep, shape: Shape) -> str | None:
         box_width, box_height = step.width or 0, step.height or 0
         if box_width < 2 or box_height < 2:
             # A rectangle that snapped to nothing; usually a tap.
-            return "That rectangle is too small to keep anything."
+            return "The area you selected is too small to crop to. Drag a larger area."
         if left + box_width > shape.width or top + box_height > shape.height:
             return (
-                f"That rectangle falls outside the picture, which is "
-                f"{shape.width} by {shape.height}."
+                f"The area you selected falls outside the picture, which is {shape.width} by "
+                f"{shape.height}."
             )
         return None
     if step.operation is Operation.RESIZE:
@@ -423,7 +422,7 @@ def _too_long(operation: Operation, length_ms: int, gif_format: str | None) -> s
             reason = (
                 "A GIF stores every frame whole, so a longer one is enormous."
                 if gif_format == "gif"
-                else "Longer than that isn't a GIF any more."
+                else "Save a clip instead for a longer piece."
             )
             named = GIF_FORMAT_NAMES[gif_format]
             return (

@@ -66,12 +66,12 @@ export function reminderOwed(report: SigningReport | null): boolean {
 
 export const COPY = {
 	heading: 'Signing on network shares',
-	help: 'Signing proves nobody on the network changed your files on their way.',
+	help: 'Turn signing off if large files on a network share open slowly, and only on a network you trust.',
 	what: 'Windows asks every NAS or PC it opens files from to sign what it sends. Signing proves that nobody on the network changed your files on their way.',
 	whole:
-		'Turning it off applies to this whole PC and every NAS or PC it opens files from, not only Sift. Do it only on a network you trust.',
+		'Turning signing off applies to this whole PC and every NAS or PC it opens files from, not only Sift. Turn signing off only on a network you trust.',
 	speed:
-		'It may speed up large files, and copying to a slower NAS. It does little for opening photos.',
+		'Turning signing off may speed up large files, and copying to a slower NAS, but does little for opening photos.',
 	reconnect:
 		'A connection already open keeps its signing until Windows connects again, so restart the computer running Sift to be sure.',
 	nas: 'A NAS that demands signing keeps it, whatever is set here.',
@@ -87,7 +87,7 @@ export const COPY = {
 		'Signing on network shares is off for this whole PC. Turn it back on when you are done.',
 	reminder: 'Signing on network shares is still off for this whole PC.',
 	dismiss: 'Dismiss',
-	keepOff: 'Keep it off',
+	keepOff: 'Keep signing off',
 	passwordWhy: 'Turning signing off needs your password, every time.',
 	passwordSaid: 'Turning signing off needs your password just before it. Nothing was changed.',
 	nothingChanged: 'Nothing was changed.'

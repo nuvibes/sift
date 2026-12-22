@@ -46,9 +46,9 @@ It stays on the computer running Sift, and only you can see it. Turn it off to p
 
 ### Public address
 
-Enter the web address for reaching Sift from outside your network, or leave it empty to stay closed.
+Enter the web address for reaching Sift from outside your network, or leave it empty to allow only your network.
 
-For example sift.example.com. It must be served over HTTPS, by a tunnel or a proxy you set up. From outside, an admin needs a sign-in code, and nobody can change what reaches the computer running Sift.
+For example sift.example.com. The address must use HTTPS, through a tunnel or a proxy you set up. From outside, an admin needs a sign-in code, and nobody can change settings that affect the computer running Sift.
 
 - **Path**: [Settings > Privacy and Security > Public address](/settings/privacy#network.public_address)
 - **Default**: empty
@@ -60,7 +60,7 @@ For example sift.example.com. It must be served over HTTPS, by a tunnel or a pro
 
 Blur the name of your Windows profile folder wherever a file's full location is shown.
 
-Your Windows sign-in name is often that folder's name. Sift removes it before a path reaches your browser. Only paths inside your profile folder on the computer running Sift change, since that's the only place the name appears. A file on another drive or on a network share, such as a NAS, is shown with its path as it is.
+Your Windows sign-in name is often that folder's name. Sift removes the name before a path reaches your browser. Only paths inside your profile folder on the computer running Sift change, since no other path holds the name. A file on another drive or on a network share, such as a NAS, is shown with its path as it is.
 
 - **Path**: [Settings > Privacy and Security > Hide your profile folder in paths](/settings/privacy#paths.hide_account_name)
 - **Default**: Off

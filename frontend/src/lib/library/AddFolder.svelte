@@ -26,7 +26,8 @@
 	} = $props();
 
 	const NAME = 'Add a folder';
-	const SAID = 'Its files are imported, and new ones as they appear in it.';
+	const SAID =
+		"Import a folder of photos and videos, and every new file that's added to the folder later.";
 
 	let addOpen = $state(false);
 	let addError = $state<string | undefined>(undefined);
@@ -103,8 +104,8 @@
 						describedBy={addError ? 'picker-help picker-error' : 'picker-help'}
 					/>
 					<p class="help" id="picker-help">
-						Click the folder you want, or open one to choose a folder inside. Its files are
-						imported.
+						Click the folder whose photos and videos you want in Sift, or open a folder to choose
+						one inside it. Sift imports the files and leaves them where they are.
 					</p>
 					{#if addError}
 						<Problem id="picker-error" message={addError} />
@@ -118,8 +119,8 @@
 				{#if picker.selected && !picker.highlighted && !picker.writable}
 					<p class="quiet">
 						{picker.readOnlyMount
-							? "This folder was handed to Sift as read-only. Sift can read everything in it and won't be able to delete or move anything there."
-							: "Sift isn't allowed to write in this folder, so it can read everything in it but can't delete or move anything there."}
+							? "This folder is read-only for Sift. Sift can show everything in the folder, but can't delete, rename or move anything there."
+							: "Sift isn't allowed to write in this folder, so Sift can show everything in the folder but can't delete, rename or move anything there."}
 					</p>
 				{/if}
 			</div>

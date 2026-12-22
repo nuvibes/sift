@@ -89,7 +89,8 @@ def inspect(archive: Path, *, wanted: frozenset[str]) -> list[Member]:
 
     if len(entries) > MAX_MEMBERS:
         raise ArchiveRefused(
-            f"this archive says it holds {len(entries)} files, which is more than Sift will index"
+            f"this archive lists {len(entries)} files, which is more than Sift can import "
+            "from one archive"
         )
 
     packed = 0
@@ -100,12 +101,12 @@ def inspect(archive: Path, *, wanted: frozenset[str]) -> list[Member]:
             raise ArchiveRefused("this archive is password-protected, so Sift can't read it")
         if entry.file_size > MAX_MEMBER_BYTES:
             raise ArchiveRefused(
-                f"something inside this archive is too big to index: {entry.filename}"
+                f"{entry.filename}, inside this archive, is too big for Sift to import"
             )
         packed += entry.compress_size
         unpacked += entry.file_size
         if unpacked > MAX_TOTAL_BYTES:
-            raise ArchiveRefused("this archive says it unpacks to more than Sift will index")
+            raise ArchiveRefused("this archive unpacks to more than Sift can import")
         if entry.is_dir():
             continue
         name = _safe_name(entry.filename, archive)
@@ -131,7 +132,7 @@ def _cache_place(destination: Path, cache_dir: Path) -> Path:
         except (PathEscape, OSError) as failed:
             going = not isinstance(failed, PathEscape) or isinstance(failed.__cause__, OSError)
             if not going or attempt == _PLACE_TRIES:
-                raise ArchiveRefused("that isn't a place inside the cache") from failed
+                raise ArchiveRefused("that isn't a location inside the cache") from failed
     raise AssertionError("unreachable")  # pragma: no cover
 
 

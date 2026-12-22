@@ -417,7 +417,7 @@
 	let typed = $state('');
 	let refusal = $state<string | null>(null);
 	let movingOpen = $state(false);
-	/* Change location: the folder becomes a library folder of its own elsewhere. */
+	/* Move folder: the folder becomes a library folder of its own elsewhere. */
 	let relocating = $state<Folder | null>(null);
 	let relocatingOpen = $state(false);
 

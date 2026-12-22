@@ -945,7 +945,7 @@ async def test_a_folder_already_being_walked_is_not_walked_twice(
     assert (await job_queue.list(limit=100, parent_id=context.job.id)).total == 0
     settled = await job_queue.get(context.job.id)
     assert settled is not None
-    assert settled.note == "0 of 1 folders"
+    assert settled.note == "Started scanning 0 of 1 folders."
 
 
 async def test_a_library_with_no_folders_says_so_rather_than_finishing_silently(
@@ -958,4 +958,4 @@ async def test_a_library_with_no_folders_says_so_rather_than_finishing_silently(
 
     settled = await job_queue.get(context.job.id)
     assert settled is not None
-    assert settled.note == "no library folders to scan"
+    assert settled.note == "There are no library folders to scan."

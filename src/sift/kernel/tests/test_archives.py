@@ -99,7 +99,7 @@ def test_too_many_members_is_refused_before_anything_is_read(
     """Read off the index."""
     monkeypatch.setattr(archives, "MAX_MEMBERS", 2)
     archive = _zip(tmp_path / "many.zip", {"a.jpg": b"a", "b.jpg": b"b", "c.jpg": b"c"})
-    with pytest.raises(ArchiveRefused, match="more than Sift will index"):
+    with pytest.raises(ArchiveRefused, match="more than Sift can import"):
         archives.inspect(archive, wanted=PICTURES)
 
 
@@ -108,7 +108,7 @@ def test_a_member_claiming_to_be_enormous_is_refused(
 ) -> None:
     monkeypatch.setattr(archives, "MAX_MEMBER_BYTES", 4)
     archive = _zip(tmp_path / "big.zip", {"a.jpg": b"0123456789"})
-    with pytest.raises(ArchiveRefused, match="too big to index"):
+    with pytest.raises(ArchiveRefused, match="too big for Sift to import"):
         archives.inspect(archive, wanted=PICTURES)
 
 
@@ -117,7 +117,7 @@ def test_an_archive_claiming_to_unpack_to_too_much_is_refused(
 ) -> None:
     monkeypatch.setattr(archives, "MAX_TOTAL_BYTES", 12)
     archive = _zip(tmp_path / "total.zip", {"a.jpg": b"0123456789", "b.jpg": b"0123456789"})
-    with pytest.raises(ArchiveRefused, match="more than Sift will index"):
+    with pytest.raises(ArchiveRefused, match="more than Sift can import"):
         archives.inspect(archive, wanted=PICTURES)
 
 

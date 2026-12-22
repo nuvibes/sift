@@ -39,7 +39,10 @@ def test_the_sizes_start_at_discords_limits() -> None:
 
 
 def test_very_large_says_one_gigabyte() -> None:
-    assert _help(Preset.VERY_LARGE) == "Starts at 1 GB, Discord's limit with Nitro."
+    assert (
+        _help(Preset.VERY_LARGE)
+        == "Set the target size, which starts at 1 GB, Discord's limit with Nitro."
+    )
 
 
 @pytest.mark.parametrize(
@@ -53,7 +56,9 @@ def test_very_large_says_one_gigabyte() -> None:
 )
 def test_each_size_says_whose_limit_it_starts_at(preset: Preset, whose: str) -> None:
     said = _help(preset)
-    assert said.startswith(f"Starts at {said_size(DEFAULTS[preset])}, Discord's ")
+    assert said.startswith(
+        f"Set the target size, which starts at {said_size(DEFAULTS[preset])}, Discord's "
+    )
     assert whose in said
 
 

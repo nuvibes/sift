@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Change location for a folder inside a library folder: it becomes a library folder of its own at
+"""Move folder, for a folder inside a library folder: it becomes a library folder of its own at
 the new place, and nothing changes but where its files are.
 
 The change is a task of the move queue, one at a time with every other move. Its intent is written
@@ -10,7 +10,7 @@ uses, small ones several at once (`flight`), each keeping its id. A stop before 
 takes the change back; a stop after it finishes the change at the next start. Scans of both library
 folders wait until it has finished, so neither sees a missing or a doubled file.
 
-The way back is the same change: move the folder back, or Change location again."""
+The way back is the same change: move the folder back, or Move folder again."""
 
 from __future__ import annotations
 
@@ -61,12 +61,19 @@ from sift.slices.organize.service import NotFound, Organizer, OrganizeRefused
 log = get_logger(__name__)
 
 NO_FOLDER = "There's no such folder."
-WHOLE_LIBRARY_FOLDER = "That's a whole library folder. Use Change location on its row instead."
-NOT_A_FULL_PATH = "Give the whole path, starting from the top."
-INSIDE_ITSELF = "That's inside the folder itself. Choose a place outside it."
+WHOLE_LIBRARY_FOLDER = (
+    "Sift can't move a whole library folder. Copy its files yourself, then use Change location on "
+    "its row in Settings > Folders."
+)
+NOT_A_FULL_PATH = "Enter the whole path, starting with its drive or share."
+INSIDE_ITSELF = "That's inside the folder itself. Choose a location outside the folder."
 NOT_EMPTY = "There's already something there. Choose an empty folder, or a new one."
-ALREADY_CHANGING = "A folder of this library folder is already changing location. Wait for it."
-SCAN_RUNNING = "A scan of this library folder is running. The change starts once it has finished."
+ALREADY_CHANGING = (
+    "Sift is already moving a folder out of this library folder. Wait for that move to finish."
+)
+SCAN_RUNNING = (
+    "A scan of this library folder is running. The move starts once the scan has finished."
+)
 STILL_THERE = "Sift will try again by itself."
 
 #: Whether a scan of a library folder is running now, asked of the feature that runs scans.

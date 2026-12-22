@@ -311,7 +311,7 @@ def test_the_library_that_opens_at_start_is_chosen_and_answered_with_the_list(
 
     gone = app.put(f"{LIBS}/opens-at-start", json={"library": "0123456789abcdef0123"})
     assert gone.status_code == 404
-    assert "Read the list again" in gone.json()["detail"]
+    assert "no longer on the list" in gone.json()["detail"]
 
 
 def test_a_library_in_the_folder_is_deleted_and_the_list_comes_back_without_it(
@@ -362,7 +362,7 @@ def test_a_library_kept_elsewhere_is_forgotten_and_the_list_comes_back_without_i
 
     refused = app.post(f"{LIBS}/forget", json={"library": running})
     assert refused.status_code == 409
-    assert "folder of its own" in refused.json()["detail"]
+    assert "outside Sift's libraries folder" in refused.json()["detail"]
     assert app.post(f"{LIBS}/forget", json={"library": "0123456789abcdef0123"}).status_code == 404
 
     answer = app.post(f"{LIBS}/forget", json={"library": library_id(away)})

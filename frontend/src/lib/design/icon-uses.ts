@@ -23,7 +23,7 @@ const FIRST_ICON_USES = {
 	find_in_page: {
 		what: 'Read what is in it',
 		where:
-			'The Read it button under Migrate from Stash. Sift copies the database and lists what it holds. Nothing is imported until you press Import.'
+			'The Read the database button under Migrate from Stash. Sift copies the database and lists what it holds. Nothing is imported until you press Import.'
 	},
 	screenshot_region: {
 		what: 'Screenshot',

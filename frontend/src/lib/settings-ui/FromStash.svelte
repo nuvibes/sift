@@ -38,13 +38,14 @@
 	/* The words for the pictures choice, the two counts it adds to the read, and the line that
 	 * links to what Stash attached to nothing. */
 	const MORE = {
-		pictures: 'Bring their pictures',
+		pictures: 'Import pictures from Stash',
 		picturesHelp: (list: string) =>
-			`The pictures Stash kept on ${list}. Each becomes a cover where there isn't one, and a cover you chose stays.`,
+			`Use the pictures Stash kept on ${list} as covers, wherever there's no cover yet.`,
 		blobs: "Stash's blobs folder",
-		blobsHelp: "Stash keeps some of these pictures as files. Choose the folder they're in.",
+		blobsHelp:
+			'Choose the folder where Stash keeps some of its pictures as files, so Sift can import those pictures too.',
 		blobsPickerTitle: "Choose Stash's blobs folder",
-		blobsPickerHelp: 'Click through to the folder Stash keeps its pictures in, then choose it.',
+		blobsPickerHelp: 'Open the folder where Stash keeps its pictures, then choose it.',
 		groups: (count: number) =>
 			count === 1
 				? '1 group, which becomes a Collection of its files'
@@ -54,7 +55,7 @@
 				? '1 file that remembers where you left off'
 				: `${counted(count)} files that remember where you left off`,
 		unattached: (list: string, one: boolean) =>
-			`${list} had nothing attached in Stash. ${one ? 'It' : 'They'} came across with favorites, ratings and stash-box links, so you can look them over and delete what you don't want:`,
+			`${list} had no files in Stash. ${one ? 'It' : 'They'} came with favorites, ratings and stash-box links, so you can review the list and delete what you don't want:`,
 		review: { people: 'People', sites: 'Sites', tags: 'Tags' },
 		/* One of each kind, for a count of one. */
 		reviewOne: { people: 'person', sites: 'Site', tags: 'Tag' }
@@ -398,7 +399,14 @@
 
 <!-- The row: the database chosen, the press that chooses it, and the press that reads it again. -->
 <div class="from-stash">
-	<LabelledRow id="backup.stash" label={COPY.name} help={COPY.help} wide besideField>
+	<LabelledRow
+		id="backup.stash"
+		label={COPY.name}
+		help={COPY.help}
+		disclosure={COPY.helpMore}
+		wide
+		besideField
+	>
 		<span class="chosen" id="stash-path">
 			{#if path}<PathText {path} />{:else}{COPY.nothingChosen}{/if}
 		</span>

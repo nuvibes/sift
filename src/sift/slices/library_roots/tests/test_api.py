@@ -221,7 +221,7 @@ def test_a_hidden_library_cannot_be_brought_back_until_the_vault_is_open(
 
     refused = client.patch(f"{ROOTS}/{root['id']}", json={"vault": False})
     assert refused.status_code == 409
-    assert "unlock" in refused.json()["detail"]
+    assert "Unlock Hidden" in refused.json()["detail"]
 
     assert client.post("/api/vault/unlock", json={"pin": TEST_PIN}).status_code == 200
     assert client.patch(f"{ROOTS}/{root['id']}", json={"vault": False}).json()["vault"] is False
@@ -577,7 +577,7 @@ def test_a_folder_a_guest_may_not_see_is_missing_rather_than_forbidden(
     response = client.get(f"{FOLDERS}/{hidden}")
 
     assert response.status_code == 404
-    assert response.json()["detail"] == "not found"
+    assert response.json()["detail"] == "That folder isn't in your library any more."
 
 
 def test_a_folder_that_never_existed_answers_exactly_the_same(
@@ -1870,8 +1870,8 @@ def test_a_change_of_location_names_what_did_not_follow(
     )
     assert changed.status_code == 200, changed.text
     notes = " ".join(changed.json()["notes"])
-    assert "measures the new storage first" in notes
-    assert "can't write at the new place of Films" in notes
+    assert "first measures how fast the new location is" in notes
+    assert "can't write at the new location of Films" in notes
     assert "backup folder is still" in notes
 
 

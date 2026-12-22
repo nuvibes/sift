@@ -98,7 +98,7 @@
 			problem =
 				error instanceof ApiError
 					? (error.detail ?? error.message)
-					: "Sift couldn't start the download.";
+					: "Sift couldn't start downloading the models. Try again.";
 		} finally {
 			busy = false;
 		}
@@ -112,7 +112,8 @@
 			await saveSettings({ [SUGGEST_KEY]: false });
 			if (offer) offer = { ...offer, suggested: false };
 		} catch (error) {
-			problem = error instanceof Error ? error.message : "Sift couldn't save that.";
+			problem =
+				error instanceof Error ? error.message : "Sift couldn't save your answer. Try again.";
 		} finally {
 			busy = false;
 		}
@@ -123,10 +124,10 @@
 	<Panel label="Models">
 		<p class="said">
 			{#if placed === 'browse'}
-				Faces, Smart Search and Watermarks each run a model that Sift doesn't ship. Download them in
-				one press, {total} still to download:
+				Faces, Smart Search and Watermarks each need a model, a file that recognizes what's in your
+				pictures, which Sift doesn't come with. Download every model together, {total} still to download:
 			{:else}
-				The models Sift's features run, in one press, {total} still to download:
+				Download every model Sift's features need together, {total} still to download:
 			{/if}
 		</p>
 		<ul class="pieces">
@@ -155,8 +156,8 @@
 		{#if running}
 			<ProgressBar value={modelsWatch.fraction * 100} label="Downloading the models" />
 			<p class="note">
-				{modelsWatch.note ?? modelsWatch.status}. You can leave this screen. The download keeps
-				going, and each feature turns on once its model is in.
+				{modelsWatch.note ?? modelsWatch.status}. You can leave this screen. The download continues,
+				and each feature turns on once its model is downloaded.
 			</p>
 		{/if}
 

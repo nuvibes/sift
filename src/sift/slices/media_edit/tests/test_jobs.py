@@ -962,7 +962,7 @@ async def test_an_overridden_impossible_target_keeps_the_smallest_and_says_so(
         "SELECT note FROM jobs WHERE type = 'compress' ORDER BY id DESC LIMIT 1", ()
     )
     assert row is not None
-    assert "Couldn't reach the target" in str(row["note"])
+    assert "couldn't reach the size you chose" in str(row["note"])
 
 
 async def test_a_copy_identical_to_something_already_indexed_records_nothing(

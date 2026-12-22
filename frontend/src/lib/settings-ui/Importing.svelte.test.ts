@@ -552,11 +552,11 @@ it('keeps Try again on the line with the last word of its sentence', async () =>
 	const joined = sentence.querySelector<HTMLElement>('.with-press')!;
 	applyStyles(importingSource, joined);
 	expect(joined.querySelector('button')?.textContent?.trim()).toBe('Try again');
-	expect(joined.textContent?.trim().startsWith('generated.')).toBe(true);
+	expect(joined.textContent?.trim().startsWith('thumbnails.')).toBe(true);
 	expect(getComputedStyle(joined).whiteSpace).toBe('nowrap');
 	/* The rest of the sentence is still free to wrap. */
 	expect(sentence.textContent?.replace(/\s+/g, ' ')).toContain(
-		"couldn't have thumbnails generated. Try again"
+		"Sift couldn't generate thumbnails. Try again"
 	);
 	removeStyles();
 });
@@ -578,14 +578,14 @@ it('makes the count of files a product left out open them, each with why, beside
 		expect(found).not.toBeNull();
 		return found!;
 	});
-	expect(count.textContent?.trim()).toBe('24 files failed');
+	expect(count.textContent?.trim()).toBe('24 files failed.');
 	const sentence = count.closest('.sentence')!;
 	expect(sentence.textContent?.replace(/\s+/g, ' ').trim()).toBe(
-		"24 files failed \u2014 couldn't have thumbnails generated. Try again"
+		"24 files failed. Sift couldn't generate thumbnails. Try again"
 	);
 	const one = stageRow('identify').querySelector('[data-left-out="faces"] button')!;
 	expect(one.closest('.sentence')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
-		"1 file failed \u2014 couldn't be checked for faces. Try again"
+		"1 file failed. Sift couldn't check for faces. Try again"
 	);
 
 	const tasks = mocks.get.getMockImplementation();
@@ -656,6 +656,6 @@ it('links the benchmark sentence to the row it runs from, by its breadcrumb', as
 	);
 	expect(link.getAttribute('href')).toContain('performance.measure');
 	expect(link.parentElement?.textContent?.replace(/\s+/g, ' ')).toContain(
-		"The computer running Sift hasn't been benchmarked yet, which takes up to 5 minutes."
+		"Sift hasn't benchmarked the computer running it yet, which takes up to 5 minutes"
 	);
 });

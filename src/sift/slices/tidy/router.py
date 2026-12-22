@@ -115,7 +115,7 @@ async def run(
     resources = _resources(request)
     chosen = next((tidying for tidying in build_all(resources) if tidying.name == name), None)
     if chosen is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "There's nothing of that name to tidy.")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "There's nothing by that name to clean up.")
     if is_stale(await current(resources, chosen)):
         raise HTTPException(
             status.HTTP_409_CONFLICT,

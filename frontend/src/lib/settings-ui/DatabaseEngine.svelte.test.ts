@@ -31,12 +31,12 @@ describe('the database engine on Updates', () => {
 		const said = await draw();
 		expect(said).toContain('Database engine');
 		expect(said).toContain('SQLite 3.50.4');
-		expect(said).toContain('A Sift update with a newer SQLite fixes it.');
+		expect(said).toContain('A Sift update with a newer SQLite fixes the fault.');
 	});
 
 	it('says the fix is there when it is', async () => {
 		engine.answer = { version: '3.51.3', fixed: true };
-		expect(await draw()).toContain('Carries the fix');
+		expect(await draw()).toContain('has the fix for a rare fault');
 	});
 
 	it('draws nothing for anyone the reading is not given to', async () => {

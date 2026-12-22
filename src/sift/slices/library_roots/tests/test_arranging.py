@@ -266,7 +266,7 @@ async def test_the_library_folder_itself_is_not_moved_this_way(
     top = await library_store.root_folder(managed_root.id)
     assert top is not None
 
-    with pytest.raises(LibraryWriteRefused, match="library folder itself"):
+    with pytest.raises(LibraryWriteRefused, match="whole library folder"):
         await service.move_folder(
             folder_id=top.id, parent_id=None, name="Something", actor=Actor.sift("folder")
         )
@@ -571,7 +571,7 @@ async def test_a_move_the_rows_refuse_is_put_back_on_the_disk(
 
     monkeypatch.setattr(library_store, "move_folder", records_nothing)
 
-    with pytest.raises(LibraryWriteRefused, match="back where it was"):
+    with pytest.raises(LibraryWriteRefused, match="back in its old location"):
         await service.move_folder(
             folder_id=made.id, parent_id=None, name="Trips", actor=Actor.sift("folder")
         )
@@ -596,7 +596,7 @@ async def test_a_file_already_recorded_at_the_new_path_puts_the_move_back(
 
     monkeypatch.setattr(library_store, "move_folder", collides)
 
-    with pytest.raises(LibraryWriteRefused, match="back where it was"):
+    with pytest.raises(LibraryWriteRefused, match="back in its old location"):
         await service.move_folder(
             folder_id=made.id, parent_id=None, name="Trips", actor=Actor.sift("folder")
         )

@@ -116,7 +116,7 @@ async def _actor(access: Repository, actor_id: str) -> Viewer:
     their own flag."""
     viewer = await access.load_viewer(actor_id, show_hidden=True)
     if viewer is None:
-        raise ProductionFailed("the user who asked for this no longer exists")
+        raise ProductionFailed("the user who asked for this no longer exists, so nothing was saved")
     return viewer
 
 
@@ -189,7 +189,7 @@ async def _climb(
     assert target is not None  # noqa: S101 (the caller branches on this above)
     rungs = plan.allowed_rungs(facts)
     if not rungs:  # pragma: no cover - a source always has at least the floor rung available
-        raise ProductionFailed("there is no quality setting Sift can use for this file")
+        raise ProductionFailed("there's no quality setting Sift can use for this file")
 
     attempts: tuple[plan.Attempt, ...] = ()
     last_encoded: int | None = None
@@ -225,8 +225,8 @@ async def _climb(
         # Nothing fitted and the caller said go ahead: keep the smallest, with a note.
         smallest = min(attempts, key=lambda each: each.size_bytes)
         await context.set_note(
-            f"Couldn't reach the target \u2014 kept the smallest Sift could make, "
-            f"{smallest.size_bytes // (1024 * 1024)} MB."
+            "Sift couldn't reach the size you chose, so Sift kept the smallest copy it could "
+            f"create, {smallest.size_bytes // (1024 * 1024)} MB."
         )
         best = smallest
 
@@ -267,8 +267,8 @@ async def _encode_rung(
     if not await asyncio.to_thread(staged.working.exists):
         # ffmpeg can exit 0 and write nothing.
         raise ProductionFailed(
-            "ffmpeg read the file and produced nothing from it, which usually means it is "
-            "truncated or is not the kind of media it claims to be"
+            "ffmpeg, the tool Sift edits with, produced nothing from this file, which usually "
+            "means the file is cut short or damaged"
         )
 
 
@@ -278,7 +278,7 @@ async def _require_room(directory: Path, *, facts: plan.SourceFacts, target: int
     free = (await asyncio.to_thread(shutil.disk_usage, directory)).free
     if free < expected + tuning.FREE_SPACE_HEADROOM_BYTES:
         raise ProductionFailed(
-            "there is not enough free space on that disk to write the compressed copy"
+            "there isn't enough free space on that disk to write the compressed copy"
         )
 
 
@@ -325,7 +325,7 @@ async def _index(
         )
     except IngressRejected as rejection:
         raise ProductionFailed(
-            f"the file Sift produced did not pass its own check ({rejection.reason})"
+            f"the file Sift created didn't pass Sift's own check ({rejection.reason})"
         ) from rejection
 
     ingested = await context.content.ingest(
@@ -431,8 +431,8 @@ async def edit(
         if not await asyncio.to_thread(staged.working.exists):
             # ffmpeg can exit 0 having written nothing.
             raise ProductionFailed(
-                "ffmpeg read the file and produced nothing from it, which usually means it is "
-                "truncated or is not the kind of media it claims to be"
+                "ffmpeg, the tool Sift edits with, produced nothing from this file, which "
+                "usually means the file is cut short or damaged"
             )
         placed = await writer.keep(staged)
     finally:
@@ -478,12 +478,12 @@ def _read_edit(context: JobContext) -> _Edit:
     payload = context.payload
     raw = payload.get("steps")
     if not isinstance(raw, list) or not raw:
-        raise ProductionFailed("this job needs to know which edits to make")
+        raise ProductionFailed("this task needs to know which edits to apply")
     try:
         steps = tuple(EditStep.model_validate(each) for each in raw)
     except ValidationError as broken:
         # A payload from a version that meant something else by it.
-        raise ProductionFailed("this job's edits are not in a shape Sift understands") from broken
+        raise ProductionFailed("this task's edits aren't in a form Sift understands") from broken
 
     return _Edit(
         asset_id=context.require_str("asset_id", "this job needs an asset_id"),
@@ -507,7 +507,7 @@ def _edit_args(source: Source, staged: Staged, *, request: _Edit, settings: Sett
     if any(step.operation in ON_MOVING for step in request.steps):
         moving = operations.moving_format_for(source.asset.mime)
         if moving is None:  # pragma: no cover - the service refuses this before anything is queued
-            raise ProductionFailed("Sift can't cut a file in that container")
+            raise ProductionFailed("Sift can't cut a file in that format")
         cut = next(step for step in request.steps if step.operation in ON_MOVING)
         # A GIF rebuilds the picture and drops the sound, so it is not a cut.
         if cut.operation is Operation.GIF:
@@ -558,7 +558,7 @@ def _filter_for(step: EditStep) -> str:
     if step.operation is Operation.RESIZE:
         return operations.resize_filter(width=step.width or 0)
     if step.turn is None:  # pragma: no cover - a rotation without a direction is refused
-        raise ProductionFailed("this job needs to know which way to turn the picture")
+        raise ProductionFailed("this task needs to know which way to turn the picture")
     return operations.turn_filter(step.turn)
 
 

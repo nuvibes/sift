@@ -25,7 +25,7 @@ void EVERY_LEVEL;
 
 export const COPY = {
 	heading: 'Logs',
-	help: 'Read the record of what Sift did, first of all when something goes wrong.',
+	help: 'Read the record of what Sift did, so you can find out why something went wrong.',
 	library: 'Library',
 	app: 'This app',
 	/* The app's own log on the computer running Sift, read from another computer through the server. */
@@ -35,7 +35,7 @@ export const COPY = {
 	bothThereCovers: (machine: string | null) =>
 		`Each line names the log it's from. Library lines record what the library did, such as scans, downloads, tasks and requests. Sift app lines record what the Sift app on ${machine ?? 'the computer running Sift'} did, such as starting Sift, updating it or moving its data.`,
 	level: 'Show',
-	levelHelp: 'Each choice also shows everything more serious than it.',
+	levelHelp: 'Choose how much of the log to show. Each level also shows everything more serious.',
 	/* Python's own level names, one for each of `LOG_LEVELS`. */
 	levels: {
 		critical: 'Critical',
@@ -59,7 +59,7 @@ export const COPY = {
 	blocked: 'Your browser blocked copying. Select the lines and copy them by hand.',
 	cannotLoad: "Couldn't load the log.",
 	emptyTitle: 'Nothing written yet',
-	empty: 'The log is empty. Sift writes to it as it works.',
+	empty: 'The log is empty. Lines appear here as Sift works.',
 	noMatchTitle: 'Nothing matches',
 	noMatch: 'No line in the log matches. Choose Debug or change the words in the box.',
 	/* A narrowed read stops looking after the newest part of the log (see `SEARCH_BUDGET` on the
@@ -67,8 +67,8 @@ export const COPY = {
 	partly: (searched: string) =>
 		`Only the newest ${searched} of the log was searched. Older lines were not.`,
 	olderLeftOut: (log: string) =>
-		`Older ${log} lines are left out, so both logs cover the same stretch of time. Filter the log to see them.`,
-	appNarrowed: (app: string) => `${app} lines are filtered from the newest 500 of its log.`,
+		`Older ${log} lines are left out, so both logs cover the same period. Filter the log to see the older lines.`,
+	appNarrowed: (app: string) => `The filter searched only the newest 500 lines of the ${app} log.`,
 	where: (log: string, size: string, path: string) => `${log}: ${size} at ${path}`
 } as const;
 

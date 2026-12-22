@@ -170,7 +170,7 @@ def test_a_new_library_is_refused_before_anything_is_made(app: FastAPI, tmp_path
         finally:
             migration.doors = doors
         assert nowhere.status_code == 409
-        assert nowhere.json()["detail"] == "Sift can't make a library from here."
+        assert nowhere.json()["detail"] == "Sift can't create a library from here."
 
 
 def test_a_new_library_is_made_with_the_matched_folders_and_switched_to(

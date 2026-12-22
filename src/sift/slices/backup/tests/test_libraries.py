@@ -615,7 +615,7 @@ async def test_a_library_whose_database_has_gone_is_refused_as_not_there(
     """A drive or a share that is not connected: the folder is listed, its database is not there."""
     (service.folder / "Unplugged" / "data").mkdir(parents=True)
 
-    with pytest.raises(NotALibrary, match="isn't there any more"):
+    with pytest.raises(NotALibrary, match="can't find that library any more"):
         await service.open(library_id(service.folder / "Unplugged" / "data"))
     assert supervisor.asked == []
 
@@ -629,7 +629,7 @@ async def test_a_folder_holding_a_file_that_is_no_database_is_refused(
     data_dir.mkdir(parents=True)
     (data_dir / DATABASE_FILENAME).write_bytes(b"this is not a database, it is a letter" * 100)
 
-    with pytest.raises(NotALibrary, match="no Sift library there"):
+    with pytest.raises(NotALibrary, match="no library in that folder"):
         await service.open(library_id(data_dir))
     assert supervisor.asked == []
 
@@ -682,7 +682,7 @@ async def test_an_older_library_whose_backup_copy_cannot_be_made_is_not_opened(
 
     monkeypatch.setattr(libraries, "copy_database_aside", no_room)
 
-    with pytest.raises(NotALibrary, match="couldn't make a backup copy"):
+    with pytest.raises(NotALibrary, match="couldn't save a backup copy"):
         await service.open(library_id(database.parent), upgrade=True)
     assert not (settings.data_dir / HANDOFF_FILENAME).exists()
     assert supervisor.asked == []
@@ -992,7 +992,7 @@ async def test_the_open_library_and_one_kept_elsewhere_are_never_deleted(
 
     with pytest.raises(NotDeletable, match="has open"):
         await service.delete(listed[0]["id"], listed[0]["name"], recycle=recycle)
-    with pytest.raises(NotDeletable, match="Remove it from this list"):
+    with pytest.raises(NotDeletable, match="Remove the library from the list"):
         await service.delete(library_id(away), "away", recycle=recycle)
     assert recycle.took == []
 
@@ -1107,7 +1107,7 @@ async def test_only_a_library_kept_elsewhere_can_be_taken_off_the_list(
     other = _member(service, prepared_db, "Holiday")
 
     for library in (running, other):
-        with pytest.raises(NotDeletable, match="folder of its own"):
+        with pytest.raises(NotDeletable, match="outside Sift's libraries folder"):
             await service.forget(library)
 
     assert {one["id"] for one in await service.listed()} == {running, other}
@@ -1121,11 +1121,11 @@ async def test_an_id_on_no_list_is_refused_by_each_door_and_changes_nothing(
     gone = "0123456789abcdef0123"
     recycle = Bin()
 
-    with pytest.raises(UnknownLibrary, match="Read the list again"):
+    with pytest.raises(UnknownLibrary, match="no longer on the list"):
         await service.choose_opening(gone)
-    with pytest.raises(UnknownLibrary, match="Read the list again"):
+    with pytest.raises(UnknownLibrary, match="no longer on the list"):
         await service.delete(gone, "Holiday", recycle=recycle)
-    with pytest.raises(UnknownLibrary, match="Read the list again"):
+    with pytest.raises(UnknownLibrary, match="no longer on the list"):
         await service.forget(gone)
 
     assert recycle.took == []

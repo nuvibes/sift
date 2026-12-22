@@ -178,7 +178,7 @@ async def delete_progress(
     """Follow a delete this admin handed to a task. Writes nothing. Admin-only."""
     job = await queue.get(body.job_id)
     if job is not None and (job.type != DELETE_FILES or job.requested_by != viewer.id):
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "That delete isn't known here.")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "That isn't a delete you started.")
     gone = await deleter.gone_of(body.asset_ids)
     if job is None:
         return DeleteProgress(state="done", progress=1.0, gone=gone)

@@ -192,7 +192,7 @@ describe('the verdict', () => {
 		expect(words(rows(COPY.requests)[0])).toContain('/assets/0');
 		expect(words(rows(COPY.requests)[0])).toContain('2.5 seconds');
 		expect(words(rows(COPY.statements)[0])).toContain('1 run');
-		expect(words(rows(COPY.statements)[1])).toContain('1,200 runs, 3 over its bar');
+		expect(words(rows(COPY.statements)[1])).toContain('1,200 runs, 3 slower than Sift allows');
 		expect(words(rows(COPY.statements)[1])).toContain('40 ms');
 
 		const more = [...host.querySelectorAll('button')].filter((one) => words(one).includes('more'));

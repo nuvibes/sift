@@ -175,7 +175,7 @@ it('says where lookups stand from the stash-boxes the section holds', async () =
 	});
 
 	await draw({ boxes: { items: [box({}), box({ enabled: false })] } });
-	expect(host.textContent).toContain('Ready. 1 stash-box is turned on.');
+	expect(host.textContent).toContain('On. 1 stash-box is turned on.');
 
 	unmount(drawn!);
 	drawn = null;

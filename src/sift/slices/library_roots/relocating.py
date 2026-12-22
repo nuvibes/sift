@@ -78,7 +78,8 @@ def start_of(typed: str) -> Path:
     path = Path(cleaned)
     if not cleaned or not path.is_absolute():
         raise RelocationRefused(
-            f"'{cleaned}' is not a full path. Give the whole path, starting from the top."
+            f"'{cleaned}' isn't a full path. Enter the whole path, starting with its drive or "
+            "share."
         )
     return path
 
@@ -107,7 +108,9 @@ def plan(
     `Z:\\Stash` finds folders added as `\\\\NAS\\Stash`, and the other way round."""
     old, new = start_of(old_start), start_of(new_start)
     if under(old, new) == Path() and under(new, old) == Path():
-        raise RelocationRefused("The old and the new place are the same.")
+        raise RelocationRefused(
+            "The old and the new location are the same. Choose a different new location."
+        )
     seen: dict[str, Path] = {}
     olds = (old, drive_named(old, real, seen))
     planned: list[Planned] = []
@@ -143,7 +146,7 @@ class Relocations:
     async def start(self, planned: Sequence[Planned], *, old_start: str, new_start: str) -> Check:
         """Check the new places in the background; any check still running is stopped."""
         if not planned:
-            raise RelocationRefused("No library folder is in that place.")
+            raise RelocationRefused("There's no library folder in the old location.")
         for running in self._checks.values():
             running.stop.set()
         folders = [
@@ -191,14 +194,14 @@ class Relocations:
         """Refused while a scan reads one of the folders, or a folder of one changes location."""
         if await self.scans_running({folder.root_id for folder in chosen}):
             raise RelocationRefused(
-                "A scan of one of these folders is running. Change the location once it has "
-                "finished, or cancel it in Tasks and Activity."
+                "A scan of one of these folders is running. Change the location once the scan "
+                "has finished, or cancel the scan in Settings > Tasks and Activity."
             )
         for folder in chosen:
             if await self._library.folder_moving(folder.root_id):
                 raise RelocationRefused(
-                    f"A folder of {folder.name} is still changing location. Change this one once "
-                    "it has finished."
+                    f"A folder inside {folder.name} is still moving. Change the "
+                    f"location of {folder.name} once that move has finished."
                 )
 
     async def apply(
@@ -207,9 +210,11 @@ class Relocations:
         """Change the location of the chosen folders of a finished check, together or not at all."""
         check = self._checks.get(check_id)
         if check is None:
-            raise RelocationRefused("That check is no longer in hand. Check the new place again.")
+            raise RelocationRefused("That check has expired. Check the new location again.")
         if check.state != "done":
-            raise RelocationRefused("Wait for the check to finish, or check the new place again.")
+            raise RelocationRefused(
+                "Wait for the check to finish, or check the new location again."
+            )
         by_root = {folder.root_id: folder for folder in check.folders}
         chosen = [by_root[root_id] for root_id in dict.fromkeys(root_ids) if root_id in by_root]
         if not chosen:
@@ -217,10 +222,14 @@ class Relocations:
         refused = [folder.name for folder in chosen if folder.verdict == "refused"]
         if refused:
             raise RelocationRefused(
-                f"The check didn't find {refused[0]}'s files at the new place. Leave it out."
+                f"The new location doesn't hold the files of {refused[0]}. Leave {refused[0]} "
+                "out, or finish the copy and check again."
             )
         if not go_on and any(folder.verdict == "some_missing" for folder in chosen):
-            raise RelocationRefused("Some files aren't at the new place. Say you want to go on.")
+            raise RelocationRefused(
+                "Some files aren't at the new location. Tick Go on without the missing files to "
+                "continue."
+            )
         await self._refuse_while_busy(chosen)
         moves = {
             folder.root_id: (

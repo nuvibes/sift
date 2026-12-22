@@ -103,12 +103,14 @@ async def create_directory(directory: Path, name: str) -> Path:
     made = directory / wanted
     # `mkdir` alone is race-safe; this check only gives a better sentence than the system's.
     if await asyncio.to_thread(made.exists):
-        raise LibraryWriteRefused(f'There\'s already something called "{wanted}" in that folder.')
+        raise LibraryWriteRefused(
+            f'There\'s already something called "{wanted}" in that folder. Choose another name.'
+        )
     try:
         await asyncio.to_thread(made.mkdir)
     except OSError as failure:
         raise LibraryWriteRefused(
-            f'Sift couldn\'t make a folder called "{wanted}" there ({failure.strerror}).'
+            f'Sift couldn\'t create a folder called "{wanted}" there ({failure.strerror}).'
         ) from failure
     return made
 
@@ -124,7 +126,8 @@ async def move_directory(source: Path, destination: Path) -> None:
         raise LibraryWriteRefused("You can't move a folder inside itself.")
     if await asyncio.to_thread(destination.exists):
         raise LibraryWriteRefused(
-            f'There\'s already something called "{destination.name}" in that folder.'
+            f'There\'s already something called "{destination.name}" in that folder. Rename '
+            "one of the two, or choose another folder."
         )
     try:
         # Not `os.replace`: on Windows it replaces a file with a directory without complaint.

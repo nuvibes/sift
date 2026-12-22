@@ -36,7 +36,7 @@ const SAID_HERE = {
 		why: 'the server names that computer to an admin only'
 	},
 	'general: This window': { admin: false, why: 'a heading that holds the name of the computer' },
-	'general: Where to keep it': { admin: true, why: 'a row of Libraries, named in an object' },
+	'general: New library location': { admin: true, why: 'a row of Libraries, named in an object' },
 	'get-to-know: Learning paths': { admin: false, why: 'the pane itself' },
 	'playback: Converted videos': {
 		admin: true,

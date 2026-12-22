@@ -278,7 +278,7 @@ def test_a_path_that_climbs_out_with_dot_dot_is_refused(client: TestClient, medi
     response = client.get(BROWSE, params={"path": str(media / ".." / "..")})
 
     assert response.status_code == 400
-    assert "handed to it" in response.json()["detail"]
+    assert "folders you've given it" in response.json()["detail"]
 
 
 def test_a_path_somewhere_else_entirely_is_refused(client: TestClient, tmp_path: Path) -> None:

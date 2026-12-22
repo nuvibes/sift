@@ -225,7 +225,7 @@ describe('where it stands', () => {
 		);
 		expect(parts).toEqual([
 			'Add a folder',
-			'Its files are imported, and new ones as they appear in it.',
+			"Import a folder of photos and videos, and every new file that's added to the folder later.",
 			'button'
 		]);
 	});

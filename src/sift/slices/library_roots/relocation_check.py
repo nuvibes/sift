@@ -120,14 +120,15 @@ class FolderCheck:
             return "Checking\u2026"
         if self.unreadable:
             return (
-                "Sift can't read the new place, so it won't change this folder's location. Check "
-                "the path and that Sift is allowed to read it."
+                "Sift can't read the new location, so this folder's location won't change. Check "
+                "the path, and that Sift is allowed to read the folder."
             )
         if self.sample_differs:
             return (
-                f"{_files(self.sample_differs)} Sift opened at the new place "
+                f"{_files(self.sample_differs)} Sift opened at the new location "
                 f"{'hold' if self.sample_differs > 1 else 'holds'} something different from what "
-                "Sift has on record, so this looks like another folder. Sift won't change its location."
+                "Sift has on record, so the new location looks like another folder. This "
+                "folder's location won't change."
             )
         if self.known and self.same < self.known * FOUND_AT_LEAST:
             if self.same == 0:
@@ -135,29 +136,41 @@ class FolderCheck:
             else:
                 found = f"only {self.same:,} of this folder's {self.known:,} files"
             return (
-                f"Sift found {found} at the new place, so it won't change its location. Check the "
-                "path, and that the copy has finished."
+                f"Sift found {found} at the new location, so this folder's location won't change. "
+                "Check the path, and that the copy has finished."
             )
         parts = [
-            f"All {_files(self.known)} are there."
+            _all_there(self.known)
             if not (self.missing or self.other_size)
-            else f"{self.same:,} of {_files(self.known)} are there."
+            else f"{self.same:,} of {_files(self.known)} are at the new location."
         ]
         if self.missing:
             parts.append(
-                f"{_files(self.missing)} {'aren' if self.missing > 1 else 'isn'}'t: Sift marks "
-                f"{'them' if self.missing > 1 else 'it'} missing and keeps everything it knows, "
-                "in case they turn up."
+                f"{_files(self.missing)} {'aren' if self.missing > 1 else 'isn'}'t there. Sift "
+                f"marks {'them' if self.missing > 1 else 'it'} missing and keeps everything you "
+                f"added, in case the missing {'files turn' if self.missing > 1 else 'file turns'} up."
             )
         if self.other_size:
             parts.append(
                 f"{_files(self.other_size)} {'have' if self.other_size > 1 else 'has'} a "
-                "different size there, and Sift reads "
+                "different size at the new location, so Sift reads "
                 f"{'them' if self.other_size > 1 else 'it'} again."
             )
         if self.unknown:
-            parts.append(f"{_files(self.unknown)} there {'are' if self.unknown > 1 else 'is'} new.")
+            parts.append(
+                f"{_files(self.unknown)} at the new location "
+                f"{'are' if self.unknown > 1 else 'is'} new to Sift."
+            )
         return " ".join(parts)
+
+
+def _all_there(known: int) -> str:
+    """Every file Sift knows of a folder found, in words that hold for none and for one."""
+    if known == 0:
+        return "Sift has no files on record for this folder."
+    if known == 1:
+        return "This folder's one file is at the new location."
+    return f"All {_files(known)} are at the new location."
 
 
 def _files(count: int) -> str:

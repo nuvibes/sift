@@ -146,7 +146,7 @@ def _boolean_validator() -> Validator:
     def validate(value: Any) -> bool:
         if isinstance(value, bool):
             return value
-        raise SettingError("expected true or false")
+        raise SettingError("Choose on or off.")
 
     return validate
 
@@ -158,7 +158,7 @@ def _choice_validator(choices: Sequence[Any]) -> Validator:
         # Type-strict, as `True == 1` would let a boolean satisfy a numeric choice.
         if any(type(value) is type(choice) and value == choice for choice in allowed):
             return value
-        raise SettingError(f"must be one of: {', '.join(str(choice) for choice in allowed)}")
+        raise SettingError(f"Choose one of these: {', '.join(str(choice) for choice in allowed)}.")
 
     return validate
 
@@ -166,11 +166,11 @@ def _choice_validator(choices: Sequence[Any]) -> Validator:
 def _integer_validator(minimum: int | None, maximum: int | None) -> Validator:
     def validate(value: Any) -> int:
         if isinstance(value, bool) or not isinstance(value, int):
-            raise SettingError("expected a whole number")
+            raise SettingError("Enter a whole number.")
         if minimum is not None and value < minimum:
-            raise SettingError(f"must be at least {minimum}")
+            raise SettingError(f"Enter {minimum} or more.")
         if maximum is not None and value > maximum:
-            raise SettingError(f"must be at most {maximum}")
+            raise SettingError(f"Enter {maximum} or less.")
         return int(value)
 
     return validate
@@ -180,7 +180,7 @@ def _text_validator() -> Validator:
     def validate(value: Any) -> str:
         if isinstance(value, str):
             return value
-        raise SettingError("expected text")
+        raise SettingError("Enter some text.")
 
     return validate
 

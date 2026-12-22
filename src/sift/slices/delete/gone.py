@@ -137,7 +137,9 @@ async def clear_gone(
         else await access.load_viewer(context.job.requested_by, show_hidden=True)
     )
     if actor is None:
-        await context.set_note("Whoever asked for this no longer exists.")
+        await context.set_note(
+            "The person who asked for this delete no longer exists, so Sift stopped the delete."
+        )
         return
     total = await content.gone_count()
     await context.set_units(total)

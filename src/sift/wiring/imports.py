@@ -229,7 +229,10 @@ def _declare_switches(queue: JobQueue, hub: settings_hub.SettingsService) -> Non
     queue.switchboard.declare(
         Switch(
             key=importing.SCAN_KEY,
-            refusal=("Scanning is turned off, so nothing was read. Turn it on under Import tasks."),
+            refusal=(
+                "Scanning is turned off, so nothing was read. Turn on scanning in Settings > "
+                "Tasks and Activity > Import tasks."
+            ),
             on=partial(hub.get_app, importing.SCAN_KEY),
         ),
         library_roots.SCAN,
@@ -241,8 +244,8 @@ def _declare_switches(queue: JobQueue, hub: settings_hub.SettingsService) -> Non
         Switch(
             key=dedup.SCAN_KEY,
             refusal=(
-                "Looking for duplicates is turned off, so nothing was compared. Turn it on under "
-                "Import tasks."
+                "Looking for duplicates is turned off, so nothing was compared. Turn on the "
+                "search for duplicates in Settings > Tasks and Activity > Import tasks."
             ),
             on=partial(hub.get_app, dedup.SCAN_KEY),
         ),
@@ -264,8 +267,8 @@ def _declare_switches(queue: JobQueue, hub: settings_hub.SettingsService) -> Non
         Switch(
             key=suggestions.SCAN_KEY,
             refusal=(
-                "Suggesting People is turned off, so no folder was read. Turn it on under "
-                "Importing."
+                "Suggesting People is turned off, so no folder was read. Turn on Suggest People "
+                "from your folders in Settings > Tasks and Activity."
             ),
             on=partial(hub.get_app, suggestions.SCAN_KEY),
         ),

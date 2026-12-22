@@ -68,7 +68,8 @@ async def _offered(viewer: Viewer, library: LibraryStore, asked: LocationChange)
     except TimeoutError as silent:
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST,
-            "A drive letter didn't say which share it is. Give the share's own path instead.",
+            "Windows didn't say which network share a drive letter points to. Choose the "
+            "share itself instead of its drive letter.",
         ) from silent
 
 
@@ -133,7 +134,7 @@ async def check_location_change(
     offered = {one.root.id: one for one in await _offered(viewer, library, body)}
     if any(root_id not in offered for root_id in body.root_ids):
         raise HTTPException(
-            status.HTTP_400_BAD_REQUEST, "That library folder isn't in the old place."
+            status.HTTP_400_BAD_REQUEST, "That library folder isn't in the old location."
         )
     # Never empty: at least one id is asked for, and every one is offered.
     check = await service.relocations.start(
@@ -155,7 +156,9 @@ async def location_check(
     before a restart is gone (410), which an admin is told apart from a page that isn't there."""
     check = service.relocations.get(check_id)
     if check is None:
-        raise HTTPException(status.HTTP_410_GONE, "That check is no longer in hand.")
+        raise HTTPException(
+            status.HTTP_410_GONE, "That check has expired. Check the new location again."
+        )
     return _check_view(check, await profile_to_blur(viewer, preferences))
 
 
@@ -220,10 +223,12 @@ async def change_location(
     await _grants_follow(library, moved)
     notes = [
         "Sift didn't copy, move or delete any file. Keep the old copy until Sift has scanned the "
-        "new place."
+        "new location."
     ]
     if await _scan_new_places(request, queue, moved, viewer):
-        notes.append("Sift measures the new storage first, then scans it.")
+        notes.append(
+            "Sift first measures how fast the new location is, then scans the files there."
+        )
     profile = await profile_to_blur(viewer, preferences)
     notes += await _still_to_do(moved, old_start, preferences, profile)
     hidden = await library.hidden_roots(viewer.id)
@@ -267,15 +272,15 @@ async def _still_to_do(
     from sift.slices.library_roots import relocating
 
     notes = [
-        f"Sift can't write at the new place of {root.name}, so downloads, Organize and deleting "
-        "can't change files there."
+        f"Sift can't write at the new location of {root.name}, so downloads, Organize and "
+        "deleting can't change files there."
         for root in moved
         if not await asyncio.to_thread(is_writable, Path(root.abs_path))
     ]
     backups = str(await preferences.get_app(BACKUP_FOLDER_KEY) or "").strip()
     if backups and old_start and relocating.under(Path(old_start), Path(backups)) is not None:
         notes.append(
-            f"Your backup folder is still {blurred(backups, profile)}. If it moved too, "
-            "choose it again in Backup."
+            f"Your backup folder is still {blurred(backups, profile)}. If you moved the backups "
+            "too, choose the backup folder again in Settings > Backup and restore."
         )
     return notes

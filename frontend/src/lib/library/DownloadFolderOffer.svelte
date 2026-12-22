@@ -66,7 +66,8 @@
 		if (!root || busy) return;
 		const top = library.folders.find((one) => one.root_id === root.id && one.parent_id === null);
 		if (!top) {
-			problem = "Sift couldn't find that library folder. Choose a folder in Settings instead.";
+			problem =
+				"Sift couldn't find that library folder. Choose a download folder in Settings > Downloads instead.";
 			return;
 		}
 		busy = true;
@@ -95,7 +96,7 @@
 			problem =
 				error instanceof ApiError
 					? (error.detail ?? error.message)
-					: "Sift couldn't create that folder.";
+					: "Sift couldn't create the Sift Downloads folder. Try again, or choose another folder.";
 		} finally {
 			busy = false;
 		}
@@ -117,9 +118,10 @@
 		     hidden, the server sends a marker for it, and PathText draws that as a blur rather than
 		     as the marker's word. -->
 		<p class="said">
-			Would you like to create a default folder at <span class="path">
+			Create a folder at <span class="path">
 				<PathText path={proposedPath} />
-			</span> to store things you download using Sift?
+			</span> for what you download? Sift saves your downloads there unless you choose another folder
+			for a Site.
 		</p>
 		<Problem message={problem} />
 		<div class="answers">

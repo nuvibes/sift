@@ -181,23 +181,23 @@ test('a folder inside a library folder refuses a new place inside a library fold
 	const inner = page.getByRole('button', { name: INNER, exact: true });
 	await expect(inner).toBeVisible();
 	await inner.click({ button: 'right' });
-	await page.getByRole('menuitem', { name: 'Change location\u2026' }).click();
+	await page.getByRole('menuitem', { name: 'Move folder\u2026' }).click();
 
-	const sheet = page.getByRole('dialog', { name: 'Change location' });
+	const sheet = page.getByRole('dialog', { name: 'Move folder' });
 	await expect(sheet).toBeVisible();
 	await expect(sheet).toContainText(`${INNER} becomes a library folder of its own`);
 
-	// A place inside a library folder is refused in words, and the sheet stays to choose again.
-	await sheet.getByRole('button', { name: 'New place' }).click();
-	const chooser = page.getByRole('dialog', { name: 'New place' });
+	// A location inside a library folder is refused in words, and the sheet stays to choose again.
+	await sheet.getByRole('button', { name: 'New location' }).click();
+	const chooser = page.getByRole('dialog', { name: 'New location' });
 	await chooser.getByRole('button', { name: 'Back to the folders Sift has' }).click();
 	await chooser.getByRole('button', { name: MEDIA_NAME, exact: true }).dblclick();
 	await point(chooser, SOURCE);
 	await chooser.getByRole('button', { name: 'Use this folder' }).click();
 	await expect(chooser).toBeHidden();
-	await sheet.getByRole('button', { name: 'Change location' }).click();
+	await sheet.getByRole('button', { name: 'Move folder' }).click();
 	await expect(sheet).toContainText(
-		`That place overlaps the library folder '${SOURCE}'. Choose a place outside every library folder.`
+		`That location overlaps the library folder '${SOURCE}'. Choose a location outside every library folder.`
 	);
 	await expect(sheet).toBeVisible();
 });

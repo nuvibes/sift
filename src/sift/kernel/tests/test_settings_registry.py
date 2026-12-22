@@ -106,7 +106,7 @@ def test_a_choice_validator_accepts_a_listed_value_and_rejects_others() -> None:
     setting = get_registered("test.choice")
     assert setting is not None
     assert setting.validate("b") == "b"
-    with pytest.raises(SettingError, match="must be one of"):
+    with pytest.raises(SettingError, match="Choose one of these"):
         setting.validate("c")
 
 
@@ -115,7 +115,7 @@ def test_a_boolean_setting_accepts_only_booleans() -> None:
     setting = get_registered("test.flag")
     assert setting is not None
     assert setting.validate(True) is True
-    with pytest.raises(SettingError, match="true or false"):
+    with pytest.raises(SettingError, match="on or off"):
         setting.validate("true")
 
 
@@ -125,7 +125,7 @@ def test_a_boolean_is_not_read_as_an_integer() -> None:
     _register(key="test.flag2", default=True, choices=None, choice_labels=None)
     setting = get_registered("test.flag2")
     assert setting is not None
-    with pytest.raises(SettingError, match="true or false"):
+    with pytest.raises(SettingError, match="on or off"):
         setting.validate(1)
 
 
@@ -135,9 +135,9 @@ def test_an_integer_range_is_enforced() -> None:
     assert setting is not None
     assert setting.validate(1) == 1
     assert setting.validate(10) == 10
-    with pytest.raises(SettingError, match="at least 1"):
+    with pytest.raises(SettingError, match="Enter 1 or more"):
         setting.validate(0)
-    with pytest.raises(SettingError, match="at most 10"):
+    with pytest.raises(SettingError, match="Enter 10 or less"):
         setting.validate(11)
 
 
@@ -154,7 +154,7 @@ def test_a_string_setting_rejects_a_non_string() -> None:
     setting = get_registered("test.text")
     assert setting is not None
     assert setting.validate("hello") == "hello"
-    with pytest.raises(SettingError, match="expected text"):
+    with pytest.raises(SettingError, match="Enter some text"):
         setting.validate(3)
 
 

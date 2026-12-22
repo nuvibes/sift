@@ -279,7 +279,7 @@
 		<span class="sentence">
 			<span data-left-out={row.key}>
 				<TasksLeftOut products={[row]} title={row.label}>
-					{COPY.leftOut(row.cannot)}
+					{COPY.leftOut(row.cannot)}.
 				</TasksLeftOut>
 			</span>
 			{words.slice(0, lastBreak + 1)}<span class="with-press">

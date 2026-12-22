@@ -69,7 +69,9 @@ def said_size(megabytes: int) -> str:
 
 def size_help(preset: Preset) -> str:
     """One size's help line: the number it starts at and whose limit that is."""
-    return f"Starts at {said_size(DEFAULTS[preset])}, {STARTS_AT[preset]}"
+    return (
+        f"Set the target size, which starts at {said_size(DEFAULTS[preset])}, {STARTS_AT[preset]}"
+    )
 
 
 #: Which format a GIF is written in; they differ 35x in size and nothing else that matters here.

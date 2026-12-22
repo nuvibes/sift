@@ -44,7 +44,7 @@
 		use: 'Import this folder',
 		device: 'Import from this device',
 		deviceHelp:
-			'For a folder on this device rather than on the computer running Sift. Every photo is sent to Sift first, which takes longer.',
+			'Import a folder on this device, not the computer running Sift, which takes longer because every photo is sent first.',
 		sending: 'Sending the folder to Sift\u2026',
 		cancel: 'Cancel import',
 		canceling: 'Canceling\u2026',

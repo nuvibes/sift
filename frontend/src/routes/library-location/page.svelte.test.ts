@@ -64,7 +64,7 @@ describe('in the desktop app', () => {
 		const where = render();
 
 		await vi.waitFor(() =>
-			expect(where.textContent).toContain("doesn't affect your existing photos or videos")
+			expect(where.textContent).toContain("doesn't move or change your photos or videos")
 		);
 	});
 
@@ -175,7 +175,7 @@ describe('while a press is being answered', () => {
 		};
 		const where = render();
 
-		expect(where.textContent).toContain('Checking for a library from before');
+		expect(where.textContent).toContain('Checking for a library you already have');
 	});
 
 	it('turns the pressed button and says what is being checked', async () => {

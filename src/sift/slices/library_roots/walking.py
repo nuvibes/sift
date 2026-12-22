@@ -329,7 +329,10 @@ class RootUnreachable(JobHeld):
         super().__init__(message, retry_in=retry_in)
 
 
-FOLDER_MOVING = "A folder here is changing location. The scan carries on once it has finished."
+FOLDER_MOVING = (
+    "Sift is moving a folder in this library folder. The scan continues once that move has "
+    "finished."
+)
 
 
 class FolderMoving(JobHeld):

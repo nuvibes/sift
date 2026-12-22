@@ -164,7 +164,7 @@ async def set_folder_answers(
     if unknown:
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST,
-            f"A folder can't answer {unknown[0]}.",
+            f"{unknown[0]} isn't a setting a folder can have.",
         )
 
     await prefs.set(root_id, dict(body.answers))
@@ -675,7 +675,7 @@ async def run_now(
     wanted = list(dict.fromkeys(body.asset_ids))
     visible = await access.visible_of(viewer, wanted)
     if any(asset_id not in visible for asset_id in wanted):
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "no such file")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "That file isn't in your library any more.")
 
     pressed: list[_Pressed] = []
     if isinstance(target, tuple):

@@ -36,8 +36,8 @@ async def build_backup(
     provide(app, backup.SERVICE, service)
     # The backup folder is a use of a granted folder, so the grant stays while the folder is chosen.
     store.library.use_grants_for(
-        "Backups are saved in that folder. Choose another backup folder first, then Sift can give"
-        " it back.",
+        "Backups are saved in that folder. Choose another backup folder first, then remove that "
+        "one.",
         service.folders_in_use,
     )
     hub.check_with(backup.FOLDER_KEY, service.folder_refusal)

@@ -32,7 +32,7 @@ export const COPY = {
 		off: 'Off. Nothing is sent to AcoustID.',
 		noKey: 'On, but nothing is sent until you add your AcoustID key below.',
 		locked: 'On, but the key is locked until you unlock it at the top of this page.',
-		on: 'On. Files are looked up on AcoustID when the task below runs, and the song on each is named.'
+		on: 'On. When the task below runs, Sift looks up your files on AcoustID and names the song in each.'
 	},
 	key: {
 		label: 'AcoustID key',
@@ -40,7 +40,7 @@ export const COPY = {
 		help: 'Enter your AcoustID application key, which Sift encrypts and never shows again.',
 		save: 'Save',
 		/* Said once there is one. The key itself is never on this screen. */
-		kept: 'Sift keeps it encrypted and never shows it.',
+		kept: 'Sift keeps your key encrypted and never shows it again.',
 		saved: 'Key saved',
 		locked: 'Key locked',
 		/* The same sentence a stash-box's locked key says, because it is the same state for the

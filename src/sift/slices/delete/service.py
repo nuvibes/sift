@@ -132,10 +132,12 @@ class WasOn:
 #: A picture inside an archive is not deleted from disk: Sift does not rewrite an archive, and
 #: the next scan would bring the picture back.
 INSIDE_AN_ARCHIVE: Final = (
-    "That picture is inside a ZIP file, which Sift never changes: remove it from Sift instead."
+    "That picture is inside a ZIP file, which Sift never changes. Remove the picture from "
+    "Sift instead."
 )
 INSIDE_AN_ARCHIVE_MANY: Final = (
-    "Those pictures are inside a ZIP file, which Sift never changes: remove them from Sift instead."
+    "Those pictures are inside a ZIP file, which Sift never changes. Remove the pictures "
+    "from Sift instead."
 )
 
 
@@ -181,12 +183,12 @@ class VaultLocked(NotFound, ConcealedByVault):
 #: A file that is not where Sift last saw it. It is never looked for and deleted somewhere else:
 #: its entry stays, and the next scan finds where it went or that it is gone.
 MOVED: Final = (
-    "That file is no longer where Sift last saw it. It has moved or is gone, and the next scan "
-    "will find it."
+    "That file is no longer where Sift last saw it. If the file was moved, the next scan finds "
+    "its new location."
 )
 MOVED_MANY: Final = (
-    "Those files are no longer where Sift last saw them. They have moved or are gone, and the "
-    "next scan will find them."
+    "Those files are no longer where Sift last saw them. If the files were moved, the next scan "
+    "finds their new locations."
 )
 
 
@@ -208,8 +210,14 @@ def _unlink(target: Path) -> None:
 
 
 #: A file another program has open stays, and the selection says so.
-IN_USE: Final = "Another program has that file open, so it stays. Try again in a moment."
-IN_USE_MANY: Final = "Another program has those files open, so they stay. Try again in a moment."
+IN_USE: Final = (
+    "Another program has that file open, so Sift couldn't delete it. Close the file in that "
+    "program, then try again."
+)
+IN_USE_MANY: Final = (
+    "Another program has those files open, so Sift couldn't delete them. Close the files in that "
+    "program, then try again."
+)
 
 #: Any other refusal from the disk itself.
 NOT_DELETED: Final = "Sift couldn't delete that file from the disk."
@@ -626,8 +634,9 @@ class Deleter:
             raise NotFound("There's no such folder.")
         if folder.parent_id is None:
             raise DeleteRefused(
-                "That's one of your library folders. Sift can stop reading it, on the Folders "
-                "screen, which leaves every file exactly where it is."
+                "That's one of your library folders, so Sift won't delete it. To take the folder "
+                "out of your library and keep every file, remove the folder in Settings > "
+                "Folders."
             )
 
         directories = await self._directories_of(folder)

@@ -34,11 +34,11 @@ class StrandedSamples:
     noun = "sample"
     nouns = "samples"
     detail = (
-        "A short sample created while you chose how much to compress a file. Each one is shown "
-        "only while its task is on the Activity screen, but these belong to tasks that have since "
+        "Delete the short samples Sift created while you chose how much to compress a file. Sift "
+        "shows a sample only while its task is in Activity, and the tasks of these samples have "
         "been cleared."
     )
-    lost = "Removing them changes nothing about your files."
+    lost = "Deleting these samples changes nothing about your files."
 
     def __init__(self, resources: Resources) -> None:
         self._resources = resources

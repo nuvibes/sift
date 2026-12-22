@@ -16,11 +16,11 @@ export const COPY = {
 	upkeep: { name: 'Database, thumbnails and previews' },
 	cleanup: {
 		name: 'Cleanup',
-		help: 'Permanently delete the records and files left behind by things you already did, once you see what each row holds.'
+		help: 'Free disk space by permanently deleting records and files Sift no longer needs, after you see what each row holds.'
 	},
 	survey: {
 		name: 'Count thumbnails and previews on disk',
-		help: 'Fill in two counts below that read every thumbnail and preview on disk, so they run only when you ask.',
+		help: 'Find out how much space two of the rows below hold, by reading every thumbnail and preview on disk.',
 		action: 'Count now',
 		counting: 'Counting',
 		never: 'Not counted yet',
@@ -28,7 +28,7 @@ export const COPY = {
 		/** Beside a greyed Delete: the figure, and why it cannot be deleted from yet. */
 		old: (said: string, when: string) => `${said}, as counted ${when}. Count again to delete.`
 	},
-	cannotCheck: "Couldn't check for leftover files. Refresh the page to try again.",
+	cannotCheck: "Couldn't check for leftover files. Reload the page to try again.",
 	nothing: 'Nothing to delete.',
 	/* Each in the noun its tidying declares for what it counts (`howMany`), never a word that
 	   stands for any of them: a run that deleted thumbnails says thumbnails. */
@@ -38,13 +38,13 @@ export const COPY = {
 	none: 'None',
 	/** "134 jobs": the count with the noun its tidying declares for what it counts. */
 	howMany: (n: number, noun: string, nouns: string) => `${counted(n)} ${n === 1 ? noun : nouns}`,
-	toFree: (said: string, bytes: string) => `${said} \u2014 ${bytes} to free`,
+	toFree: (said: string, bytes: string) => `${said}, ${bytes} to free`,
 	delete: 'Delete',
 	/** A Delete's accessible name, so a list of them is not a list of the same word. */
 	deleteWhat: (what: string) => `Delete ${what.toLocaleLowerCase()}`,
 	optimize: {
 		name: 'Optimize the database',
-		help: 'Free disk space and speed up search and slow screens where it can, without changing anything in your library.',
+		help: 'Free disk space and speed up search and slow screens where possible, without changing anything in your library.',
 		more: 'Rebuilding the search index can leave the database a little larger, and Sift reuses that room as it writes.',
 		freed: (bytes: string, now: string) => `Freed ${bytes}. The database is now ${now}.`,
 		nothingFreed: (now: string) => `Nothing freed. The database is now ${now}.`,
@@ -60,12 +60,12 @@ export const COPY = {
 		consequence: (n: number) =>
 			`Sift generates the thumbnails for ${filesSaid(n)} again in the background. Nothing is deleted and nothing in your library changes.`,
 		consequenceMore:
-			'On a large library this takes a long time, and you can follow or cancel it in Activity.'
+			'Generating every thumbnail takes a long time on a large library. You can follow or cancel the task in Activity.'
 	},
 	restyle: {
 		name: 'Generate all hover previews again',
 		help: 'Bring every hover preview up to date after a length change, keeping each playing until its replacement is ready.',
-		more: 'A change to hover preview length reaches only files imported afterwards.',
+		more: 'A change to hover preview length applies only to files imported afterwards, until you generate the previews again.',
 		action: 'Generate',
 		generating: 'Generating',
 		upToDate: 'All up to date',
@@ -73,14 +73,14 @@ export const COPY = {
 		consequence: (n: number) =>
 			`Sift generates the hover preview for ${filesSaid(n)} again in the background. Nothing is deleted, and each preview keeps playing until its replacement is ready.`,
 		consequenceMore:
-			'Nothing else in your library changes, and you can follow or cancel it in Activity.'
+			'Nothing else in your library changes, and you can follow or cancel the task in Activity.'
 	},
 	cannotCount: "Couldn't count",
 	files: (n: number) => filesSaid(n),
 	quarantine: {
 		name: 'Quarantined files',
-		help: 'Review quarantined files in Organize, where each decision is recorded and you can undo it.',
-		more: 'Once you choose how many days to keep them, Sift deletes the older ones by itself, once a day during quiet hours.',
+		help: "Review the files Sift couldn't import in Organize, and choose how long Sift keeps them.",
+		more: 'Once you choose how many days to keep quarantined files, Sift deletes older ones once a day, during quiet hours.',
 		searchHelp: "Choose how long files Sift couldn't import are kept before Sift deletes them."
 	},
 	tidy: {
@@ -101,7 +101,7 @@ export const COPY = {
 			}
 			return said.join(', ');
 		},
-		working: 'Deleting in the background. You can follow or cancel it in Activity.'
+		working: 'Deleting in the background. You can follow or cancel the delete in Activity.'
 	}
 } as const;
 
@@ -132,7 +132,7 @@ export const SEARCHABLE: Searchable[] = [
 		name: 'Files gone from disk',
 		key: 'maintenance.tidy',
 		section: 'maintenance',
-		help: 'Entries for files a scan found gone from your library folders.',
+		help: 'Delete entries for files a scan found gone from your library folders.',
 		keywords: "missing deleted files clean gone can't reach this file dead entries remove stale"
 	},
 	{

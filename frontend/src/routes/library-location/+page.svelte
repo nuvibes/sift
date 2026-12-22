@@ -82,7 +82,7 @@
 		<p class="offered">{suggested?.existing ? '(Your existing library)' : '(Default)'}</p>
 
 		<!-- The path itself, in the machine face the rest of the app uses for a path. -->
-		<p class="where data">{suggested?.path ?? 'Checking for a library from before\u2026'}</p>
+		<p class="where data">{suggested?.path ?? 'Checking for a library you already have\u2026'}</p>
 
 		{#if suggested?.existing}
 			<p class="explain">
@@ -91,13 +91,13 @@
 			</p>
 		{:else}
 			<p class="explain">
-				This folder holds Sift's database, its settings, and the files Sift generates, such as
-				thumbnails. If your library is somewhere else, choose that folder. A folder with no library
-				in it starts a new, empty library, and your library stays where it is.
+				Choose where Sift keeps its database, its settings and the files it generates, such as
+				thumbnails. If you already have a library, choose its folder instead, because any other
+				folder starts a new, empty library.
 			</p>
 		{/if}
 
-		<Note>This doesn't affect your existing photos or videos.</Note>
+		<Note>Your choice doesn't move or change your photos or videos.</Note>
 
 		<!-- The pressed button keeps its words and turns (`busy`); the others only stop answering. -->
 		<Button
@@ -128,7 +128,7 @@
 {:else}
 	<DoorCard
 		heading="This screen belongs to the Sift app"
-		explain="It's where the desktop app asks which folder Sift keeps its database and cache in."
+		explain="The Sift app uses this screen to ask which folder holds Sift's database and cache."
 	>
 		<Note>
 			You're looking at a Sift that's already running, so this question has been answered. To see

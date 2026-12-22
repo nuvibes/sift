@@ -19,8 +19,8 @@ export const COPY = {
 	/* The one switch over the update check, and its press. */
 	checking: {
 		label: 'Check for new versions automatically',
-		on: 'You hear about a new version within a few hours. The check reads a public list and sends nothing about you or your library.',
-		off: 'Sift checks only when you press Check now, and makes no other request to the internet.',
+		on: 'Hear about a new version within a few hours, because Sift checks a public list without sending anything about you.',
+		off: "Press Check now to look for a new version, because Sift isn't checking by itself.",
 		now: 'Check now'
 	},
 	notes: "What's new",
@@ -28,25 +28,25 @@ export const COPY = {
 		name: 'How to update',
 		help: 'Download and install a new version of Sift.'
 	},
-	app: 'Sift can download this for you. It checks that the download came from Sift before anything opens, and then the installer asks you to confirm. Your library is untouched, with nothing moved, renamed or deleted, and your tags, ratings and collections as they are.',
+	app: 'Sift can download the new version, check that it came from Sift and open the installer, which asks you to confirm. Your files, tags, ratings and collections stay as they are.',
 	downloading: 'Downloading\u2026',
 	downloadInstall: (version: string) => `Download and install Sift ${version}`,
 	windowsWarns: {
 		before:
-			"Windows may warn you that it doesn't recognize the file. That's expected, because the installer isn't signed with a paid certificate, and a new one has no reputation yet. Choose",
+			"Windows may warn you that it doesn't recognize the installer, because the installer isn't signed with a paid certificate. Choose",
 		moreInfo: 'More info',
 		and: 'and then',
 		runAnyway: 'Run anyway',
 		after:
-			'. Sift checks the download against its own signature first, which is what proves where it came from.'
+			'. Sift checks the download against its own signature before the installer opens, which proves the file came from Sift.'
 	},
 	elsewhereInstall:
-		'Install it from the Sift app on the computer running Sift. Your library is untouched, with nothing moved, renamed or deleted.',
+		'Install the new version from the Sift app on the computer running Sift. Your files, tags, ratings and collections stay as they are.',
 	/* Installing on the computer running Sift, from another computer, where the Sift app there
 	   answers through the server. */
 	there: {
 		says: (machine: string | null) =>
-			`Sift can update itself on ${machine ?? 'the computer running Sift'} for you. It checks that the download came from Sift, installs it there and starts again. Your library is untouched, with nothing moved, renamed or deleted.`,
+			`Sift can download the new version on ${machine ?? 'the computer running Sift'}, check that it came from Sift, install it and start again. Your files, tags, ratings and collections stay as they are.`,
 		action: (version: string, machine: string | null) =>
 			`Install Sift ${version} on ${machine ?? 'the computer running Sift'}`,
 		checking: 'Downloading and checking\u2026',
@@ -59,13 +59,13 @@ export const COPY = {
 			confirm: 'Install'
 		},
 		updating: (machine: string | null) =>
-			`Sift is updating on ${machine ?? 'the computer running Sift'}. This page comes back when it has started again.`,
+			`Sift is updating on ${machine ?? 'the computer running Sift'}. This page comes back once Sift has started again.`,
 		slow: "Sift hasn't come back yet. Open Sift on the computer running Sift and reload this page."
 	},
 	releasePage: 'Read about this release',
 	hide: 'Hide this notice for this version',
 	hidden: 'You hid this notice. Unhide it below.',
-	unavailable: "This section isn't available.",
+	unavailable: "Sift couldn't load the update information. Reload the page to try again.",
 	/** The block holding the notice somebody hid, while there is one to bring back. */
 	notice: 'Update notice',
 	/* Said when a search or a link names the hidden notice's row while nothing is hidden. */
@@ -85,7 +85,7 @@ export const COPY = {
 		failed: "The installer downloaded but wouldn't open. Try again.",
 		busy: 'An update is already under way, so wait for it to finish.'
 	},
-	opening: 'The installer is opening. Follow it and Sift restarts on the new version.',
+	opening: 'The installer is opening. Follow its steps, and Sift restarts on the new version.',
 	/* The version, for whoever the check's answer is not drawn for, while it is being read. */
 	readingVersion: 'Checking\u2026',
 	license: {
@@ -106,7 +106,7 @@ export const SEARCHABLE: Searchable[] = [
 		name: 'Version',
 		key: 'updates.version',
 		section: 'updates',
-		help: 'Which version of Sift is running.',
+		help: 'See which version of Sift is running.',
 		keywords: 'about sift version build number release running installed'
 	},
 	{

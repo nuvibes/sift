@@ -89,6 +89,7 @@ Three buttons beside the folders show them as a list, in columns or as tiles. An
 Right-click a folder for its menu. Most rows match a file's menu (see [A file's menu](/library/browse/#a-files-menu)) and act on every file under the folder. These are the folder's own:
 
 - **Move to&hellip;** and **Rename**: move or rename the folder on the disk.
+- **Move folder&hellip;**: move the folder to another drive or NAS, where it becomes a library folder of its own. Sift moves the files, and they keep their People, tags and History.
 - **Rename files in this folder**: renames every file in it to a pattern you choose.
 - **Add to**: a **Person** or **Site** names the folder as that person or Site. The other rows add every file under it to a Collection, Photo Set, tag or song.
 - **Auto-enrich this folder** and **Scan this folder**: ask the stash-boxes about the files under it, or read it from the disk again.

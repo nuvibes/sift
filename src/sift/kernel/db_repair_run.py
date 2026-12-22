@@ -93,7 +93,7 @@ class RepairRun:
         if self._free_bytes() < needed:
             raise RepairRefused(
                 f"The repair needs {needed / 1e9:.1f} GB free on the disk the library is on, and "
-                "there's less than that. Free some space and press Repair again."
+                "the disk has less than that. Free some space and press Repair again."
             )
         self._size = needed // 2
         security_event("library.repair_started", by=by)

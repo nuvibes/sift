@@ -59,7 +59,7 @@ Use Tasks and Activity to run a task now, change when it runs, and find out what
 
 ### Automatic backup
 
-Saves your library's records into a folder, and keeps some from each day, week and month.
+Saves a copy of your library you can restore, and keeps some from each day, week and month.
 
 - **Path**: [Settings > Tasks and Activity > Automatic backup](/settings/tasks#tasks.backup.when)
 - **When to run**: Only when you press Run now
@@ -209,7 +209,7 @@ Record every step of each download in the log.
 
 ### Log detail
 
-Choose how much the log records.
+Choose Detailed when you're tracking down a problem, and Normal the rest of the time.
 
 - **Path**: [Settings > Tasks and Activity > Log detail](/settings/tasks#logs.detail)
 - **Default**: Normal
@@ -222,9 +222,9 @@ Choose how much the log records.
 
 ### Hide personal details in the log
 
-Hide the names in file paths, usernames and email addresses as lines are written.
+Hide the names in file paths, usernames and email addresses, so the log is safer to share.
 
-Passwords, cookies and keys are always hidden.
+Passwords, cookies and keys are always hidden. Lines already in the log don't change.
 
 - **Path**: [Settings > Tasks and Activity > Hide personal details in the log](/settings/tasks#logs.hide_personal)
 - **Default**: Off
@@ -236,7 +236,7 @@ Passwords, cookies and keys are always hidden.
 
 Set the most disk space the log may use.
 
-Sift deletes the oldest entries as it fills, counting the current file and the older ones kept in the same folder. How many days that covers depends on how busy your library is, and Detailed fills it faster.
+Sift deletes the oldest entries as the log fills, counting the current file and the older ones kept in the same folder. How many days the log covers depends on how busy your library is, and Detailed fills the log faster.
 
 - **Path**: [Settings > Tasks and Activity > Maximum log size](/settings/tasks#logs.keep_mb)
 - **Default**: 1024 MB

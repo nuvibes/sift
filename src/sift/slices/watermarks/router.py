@@ -31,7 +31,7 @@ def _service(request: Request) -> WatermarkService:
 def _off() -> HTTPException:
     return HTTPException(
         status_code=status.HTTP_409_CONFLICT,
-        detail="Reading watermarks is switched off.",
+        detail="Reading watermarks is turned off. Turn it on in Settings > Watermarks.",
     )
 
 

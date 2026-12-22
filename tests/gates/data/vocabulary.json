@@ -179,7 +179,7 @@
 			{ "verb": "Deselect", "why": "swap mode's way out, which empties the picks and leaves the mode: Deselect all and leave swap mode" },
 			{ "verb": "Restrict", "why": "the Sharing panel's second answer beside Share: a guest restricted never sees the thing, whatever is shared later" },
 			{ "verb": "Properties", "why": "the row that opens a folder's Properties; it names the dialog it opens" },
-			{ "verb": "Change location\u2026", "why": "Sift's own act on a library folder: the same folder found in a new place, its files kept, as its dialog and the docs say" },
+			{ "verb": "Change location\u2026", "why": "Sift's own act on a library folder: tells Sift where a folder's files already are, while Move folder moves them, as its dialog and the docs say" },
 			{ "verb": "Yes", "why": "an answer to the question a card asks; the result is the question's" },
 			{ "verb": "No", "why": "an answer to the question a card asks; the result is the question's" },
 			{ "verb": "Expand", "why": "opening a folded part in place: a tree row, the sidebar, a file's panel" },
@@ -425,8 +425,8 @@
 	"allowed_sentences": {
 		"_why": "Sentences where a wrong word is right. A phrase rather than a file, so an exemption covers the sentence somebody argued for. Both are the stash-box connections pane saying how a box files its entries: the one place whose SUBJECT is somebody else's vocabulary. The two Remove sentences say taking a name off a face (the name leaves the face, which is membership, so Remove is the verb; Delete stays the word where a face ceases to exist); the second is the reader's spelling of the sentence with the name filled in.",
 		"phrases": [
-      "the creators are filed as studios",
-      "a performer is a person and a studio is a Site",
+      "lists creators as studios",
+      "calls a person a performer and a Site a studio",
       "Tunnel server",
       "Discord server",
       "Remove the name from this",

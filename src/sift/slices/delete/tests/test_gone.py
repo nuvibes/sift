@@ -317,7 +317,9 @@ async def test_a_guest_or_nobody_clears_nothing(
     one = await add_file(managed, "a.mp4")
     await _deleted(content_store, managed, "a.mp4", one.asset.id)
 
-    assert await clear(requested_by="nobody") == "Whoever asked for this no longer exists."
+    assert await clear(requested_by="nobody") == (
+        "The person who asked for this delete no longer exists, so Sift stopped the delete."
+    )
     assert await content_store.get(one.asset.id) is not None
 
 

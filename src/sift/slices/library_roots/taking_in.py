@@ -430,8 +430,8 @@ def _unless_the_cache_is_full(error: Exception, what: str = "a file on a network
     # A full cache is a wait for room, never a file skipped for this pass without a word.
     if is_disk_full(error):
         raise WaitingForSpace(
-            f"Waiting for space. The disk Sift keeps its cache on is full, so {what} "
-            "couldn't be copied in to be read. Free some space and it continues."
+            f"Waiting for space, because the disk Sift keeps its cache on is full and {what} "
+            "couldn't be copied there to be read. Free some space and the task continues."
         ) from error
 
 

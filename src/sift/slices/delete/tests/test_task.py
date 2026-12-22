@@ -194,7 +194,7 @@ async def test_a_copy_unlinked_before_a_stop_is_forgotten_and_one_moved_is_kept(
     job = await job_queue.get(context.job.id)
     assert job is not None
     assert job.note == (
-        "Deleted 1 file from disk. 1 has moved or is gone, and the next scan will find it."
+        "Deleted 1 file from disk. 1 has moved or is gone. If a file was moved, the next scan finds it."
     )
     assert json.loads(journal.read_text(encoding="utf-8")) == []
     assert (managed.path / "elsewhere.bin").exists()
@@ -290,13 +290,13 @@ async def test_the_journal_lists_the_copies_before_any_goes(
         (
             Removal(2, 3, "x", "Those can't.", False, in_use=1, moved=1),
             "disk",
-            "Deleted 2 files from disk. 1 has moved or is gone, and the next scan will find it. "
-            "1 is open in another program and stayed. 1 file couldn't be included.",
+            "Deleted 2 files from disk. 1 has moved or is gone. If a file was moved, the next scan finds it. "
+            "1 is open in another program and stayed. 1 file failed for another reason.",
         ),
         (
             Removal(2, 2, "One can't.", "Those can't.", False),
             "disk",
-            "Deleted 2 files from disk. 2 files couldn't be included. Those can't.",
+            "Deleted 2 files from disk. 2 files failed. Those can't.",
         ),
     ],
 )
@@ -351,13 +351,13 @@ async def test_the_task_is_titled_and_fails_when_a_file_stayed(
         await _run(context, deleter, access)
 
     assert str(failed.value) == (
-        "1 file failed. 1 has moved or is gone, and the next scan will find it."
+        "1 file failed. 1 has moved or is gone. If a file was moved, the next scan finds it."
     )
 
 
 def test_a_stopped_task_says_what_it_did_not_reach() -> None:
     said = task.note_of(Removal(1, 0, None, None, False), "disk", left=4)
-    assert said == "Deleted 1 file from disk. Stopped with 4 files not reached."
+    assert said == "Deleted 1 file from disk. Stopped with 4 files still to do."
 
 
 async def test_a_task_whose_asker_is_no_longer_an_admin_deletes_nothing_and_says_so(
@@ -379,6 +379,9 @@ async def test_a_task_whose_asker_is_no_longer_an_admin_deletes_nothing_and_says
 
     job = await job_queue.get(context.job.id)
     assert job is not None
-    assert job.note == "Whoever asked for this no longer exists."
+    assert (
+        job.note
+        == "The person who asked for this delete is no longer an admin, so Sift stopped the delete."
+    )
     assert (managed.path / "clip0.mp4").exists()
     assert await deleter.gone_of(ids) == []

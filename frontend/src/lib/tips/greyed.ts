@@ -33,7 +33,7 @@ export const GREYED = {
 	noFile: 'Choose a file first.',
 	noCookies: 'Choose or paste a cookie file first.',
 	badCookies: 'Choose a cookie file Sift can read first.',
-	noPlaces: 'Choose the old place and the new place first.',
+	noPlaces: 'Choose the old location and the new location first.',
 	noKeeper: 'Choose which one to keep first.',
 
 	/* Nothing here for the press to do. */
@@ -90,10 +90,10 @@ export const GREYED = {
 	librariesBusy: 'Sift is already working on your libraries.',
 
 	/* Something else comes first. */
-	checkFirst: 'Check the new place first.',
+	checkFirst: 'Check the new location first.',
 	agreeToMissing: 'Tick Go on without the missing files first.',
-	folderRefused: "This folder can't change to the new place.",
-	oneRefused: "One of these folders can't change to the new place.",
+	folderRefused: "This folder can't change to the new location.",
+	oneRefused: "One of these folders can't change to the new location.",
 	countFirst: 'Count thumbnails and previews on disk first.',
 	noRoom: "There isn't enough free space for these files.",
 	fileHidden: 'Unlock the vault to see this file.',

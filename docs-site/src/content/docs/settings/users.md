@@ -31,7 +31,7 @@ It draws these groups, in this order:
 
 Let guests save a copy of what you share with them.
 
-Guests can always watch what you share with them. This isn't a lock. A file a guest plays is sent to them whole, so share only what you're comfortable with a guest keeping.
+Guests can always watch what you share with them. Turning this off isn't a lock, because a file a guest plays is sent to them whole. Share only what you're comfortable with a guest keeping.
 
 - **Path**: [Settings > User Management > Guests can save files](/settings/users#guests.can_save_to_device)
 - **Default**: Off
@@ -43,7 +43,7 @@ Guests can always watch what you share with them. This isn't a lock. A file a gu
 
 Let a guest change their username, password and PIN, and turn on sign-in codes.
 
-Leave it off if several people share one guest, so none can lock out the rest.
+Leave this off if several people share one guest, so none can lock out the rest.
 
 - **Path**: [Settings > User Management > Guests can change their own sign-in](/settings/users#guests.can_change_sign_in)
 - **Default**: Off

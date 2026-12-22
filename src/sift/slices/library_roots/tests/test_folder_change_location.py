@@ -527,7 +527,7 @@ async def test_while_a_folder_changes_location_its_library_folder_is_not_removed
         await service.remove_root(root.id, actor=Actor.user("someone"))
     italy = await library_store.upsert_folder(root.id, "trips")
     assert isinstance(mover.changer, FolderChanger)
-    with pytest.raises(OrganizeRefused, match="already changing"):
+    with pytest.raises(OrganizeRefused, match="already moving"):
         await mover.changer.start(italy.id, str(tmp_path / "again"), by="someone")
 
 

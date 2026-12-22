@@ -282,7 +282,7 @@ it('asks AcoustID about nothing itself: the lookup is a task, pressed on Tasks',
 	await shown(OWED);
 
 	expect(words()).toContain(COPY.status.on);
-	expect(words()).toContain('when the task below runs');
+	expect(words()).toContain('When the task below runs');
 	expect(words()).not.toContain('Look up the files already fingerprinted');
 	expect([...host.querySelectorAll('button')].map((one) => wordsOn(one))).not.toContain('Run now');
 	expect(post).not.toHaveBeenCalled();

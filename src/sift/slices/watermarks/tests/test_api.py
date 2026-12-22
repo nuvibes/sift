@@ -102,7 +102,7 @@ def test_an_admin_is_answered_by_every_endpoint_in_the_order_a_fresh_install_mee
 
     refused = client.post("/api/watermarks/models/fetch")
     assert refused.status_code == 409
-    assert "switched off" in refused.text
+    assert "turned off" in refused.text
     assert not any(kind == WATERMARK_FETCH_MODELS for kind, _ in _queued(client))
 
     forgot = client.delete("/api/watermarks/reads")

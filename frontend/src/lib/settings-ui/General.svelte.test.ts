@@ -221,6 +221,6 @@ it('answers a link to the group about the computer running Sift by saying where 
 
 	await expect(revealSetting('general.server')).resolves.toBe(false);
 	expect(show).toHaveBeenCalledWith(
-		'The computer running Sift is changed from here only while the Sift app is open on it and you are on another computer.'
+		"You can change these settings from here only while the Sift app is open on the computer running Sift and you're on another device."
 	);
 });

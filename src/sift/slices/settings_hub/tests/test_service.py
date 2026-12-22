@@ -116,7 +116,7 @@ async def test_a_value_the_validator_rejects_is_refused(
 ) -> None:
     from sift.kernel.settings_registry import SettingError
 
-    with pytest.raises(SettingError, match="must be one of"):
+    with pytest.raises(SettingError, match="Choose one of these"):
         await service.apply(users.guest_a, {LOOP_KEY: "sideways"})
 
 

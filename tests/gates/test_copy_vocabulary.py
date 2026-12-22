@@ -296,14 +296,14 @@ def _swept(*, done):
 
 async def sweep(context):
     await context.set_note(_swept(done=False))
-    await context.set_note("Nothing was ticked, so there's nothing to build.")
+    await context.set_note("Nothing was ticked, so nothing was queued.")
     said = "A newer version is out."
     await context.set_note(said)
 """
     found = {(one.via, one.text) for one in server_copy.copy_in(source, "src/sift/x.py")}
     assert ("note:_swept", "  queued so far, still going through the library...") in found
     assert ("note:_swept", "Everything has already been scanned.") in found
-    assert ("note", "Nothing was ticked, so there's nothing to build.") in found
+    assert ("note", "Nothing was ticked, so nothing was queued.") in found
     assert ("note:said", "A newer version is out.") in found
     assert not any("docstring" in text for _via, text in found)
     # And the planted three full stops reach the check that holds them at zero.
@@ -403,7 +403,7 @@ def test_each_check_counts_a_known_positive() -> None:
     for check in (*vocabulary.CHECKS, *vocabulary.HELD_AT_ZERO):
         assert vocabulary.offences(check, "Share of this device to use. Accent color.") == [], check
     # A sentence argued for is never an offence.
-    assert vocabulary.offences("wrong_words", "the creators are filed as studios") == []
+    assert vocabulary.offences("wrong_words", "lists creators as studios") == []
 
 
 def test_the_contractions_check_reads_words_a_person_says_and_nothing_else() -> None:

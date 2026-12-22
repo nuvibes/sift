@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import asyncio
 import json
-from pathlib import Path, PurePath
+from pathlib import Path, PurePath, PurePosixPath
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request, status
@@ -353,11 +353,13 @@ async def change_root(
     if body.vault is False and not viewer.show_hidden:
         raise HTTPException(
             status.HTTP_409_CONFLICT,
-            "unlock Hidden before bringing a library back",
+            "Unlock Hidden before you unhide a library folder.",
         )
     root = await library.get_root(root_id)
     if root is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "there's no library folder with that id")
+        raise HTTPException(
+            status.HTTP_404_NOT_FOUND, "That library folder is no longer part of your library."
+        )
     if body.vault is not None:
         await library.set_root_hidden(viewer.id, root_id, hidden=body.vault)
     return _root_view(root, hidden=root_id in await library.hidden_roots(viewer.id))
@@ -380,7 +382,9 @@ async def remove_root(
     except LibraryError as refusal:
         raise HTTPException(status.HTTP_409_CONFLICT, str(refusal)) from refusal
     if not removed:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "there's no library folder with that id")
+        raise HTTPException(
+            status.HTTP_404_NOT_FOUND, "That library folder is no longer part of your library."
+        )
     await _rewatch(request)
 
 
@@ -400,12 +404,16 @@ async def rescan_root(
     """Walk a root again now, or one folder of it; an unknown root or folder is a 404, not a failed
     job."""
     if await library.get_root(root_id) is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "there's no library folder with that id")
+        raise HTTPException(
+            status.HTTP_404_NOT_FOUND, "That library folder is no longer part of your library."
+        )
     folder = None
     if folder_id is not None:
         folder = await library.get_folder(folder_id)
         if folder is None or folder.root_id != root_id:
-            raise HTTPException(status.HTTP_404_NOT_FOUND, "there's no such folder in that root")
+            raise HTTPException(
+                status.HTTP_404_NOT_FOUND, "That folder isn't in that library folder any more."
+            )
     # `scan_shape` gives a press and the watcher the same spelling, so the dedupe sees them.
     payload: dict[str, object] = scan_shape(root_id, folder)
     # Only when asked; left out when false so an ordinary rescan keeps its dedupe identity.
@@ -493,7 +501,7 @@ async def delete_quarantined(
     """Remove one quarantined file for good, and its note; the receipt follows the unlink and has no
     subjects."""
     if not await asyncio.to_thread(quarantine.remove, settings, name):
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "there's no quarantined file of that name")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "There's no quarantined file by that name.")
     async with database.write() as connection:
         await recorder.record_on(
             connection,
@@ -501,8 +509,8 @@ async def delete_quarantined(
             user_id=viewer.id,
             title=f"Deleted {name}, which Sift had quarantined",
             detail=(
-                f"{name} was removed from quarantine and from your disk. It was never imported, "
-                "so nothing else was recorded about it. This can't be undone."
+                f"{name} was deleted from quarantine and from your disk, which can't be undone. "
+                "The file was never imported, so nothing else was recorded about it."
             ),
             payload=json.dumps({"name": name}),
         )
@@ -526,20 +534,23 @@ async def allow_rejection(
     """Forget that this file was refused, so the next scan puts it back in front of the gate."""
     root = await library.get_root(root_id)
     if root is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "there's no library folder with that id")
+        raise HTTPException(
+            status.HTTP_404_NOT_FOUND, "That library folder is no longer part of your library."
+        )
     reason = await service.bring_back(root_id=root_id, rel_path=rel_path)
+    name = PurePosixPath(rel_path.replace("\\", "/")).name or rel_path
     title, detail = (
         (
-            "Brought a file back into Sift",
-            f"{rel_path} in {root.name} was removed from Sift and has been brought back. The "
-            "next scan takes it in again, with any copies of it. Nothing was moved or deleted.",
+            f"Brought {name} back into Sift",
+            f"{rel_path} in {root.name} was removed from Sift and has been brought back. The next "
+            "scan imports the file again, with any copies. Nothing was moved or deleted.",
         )
         if reason == REMOVED_FROM_SIFT
         else (
-            "Asked Sift to look at a skipped file again",
-            f"{rel_path} in {root.name} was refused by the check on the way in, and that "
-            "refusal has been forgotten. The next scan reads the file again \u2014 if it really is "
-            "what Sift thought, it is refused again. Nothing was moved or deleted.",
+            f"Asked Sift to look at {name} again",
+            f"Sift skipped {rel_path} in {root.name} because the file couldn't be imported. The "
+            "next scan reads the file again, and skips it again if nothing has changed. Nothing "
+            "was moved or deleted.",
         )
     )
     async with database.write() as connection:
@@ -658,7 +669,9 @@ async def get_folder(
     """One folder, and (for an admin) how many files a move would carry. Also serves the deep link."""
     folder = await access.get_folder(viewer, folder_id)
     if folder is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "not found")
+        raise HTTPException(
+            status.HTTP_404_NOT_FOUND, "That folder isn't in your library any more."
+        )
     return FolderDetail(
         id=folder.id,
         root_id=folder.root_id,
@@ -679,17 +692,23 @@ async def folder_properties(
     """What a folder is: where it sits, how big it is, what is in it, when it was made. Admin-only."""
     folder = await access.get_folder(viewer, folder_id)
     if folder is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "not found")
+        raise HTTPException(
+            status.HTTP_404_NOT_FOUND, "That folder isn't in your library any more."
+        )
 
     root = await library.get_root(folder.root_id)
     if root is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "not found")
+        raise HTTPException(
+            status.HTTP_404_NOT_FOUND, "That folder isn't in your library any more."
+        )
 
     try:
         directory = await asyncio.to_thread(_folder_directory, Path(root.abs_path), folder.rel_path)
     except (LibraryError, OSError, ValueError, PathEscape):
         # A 500 would confirm the id belongs to something.
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "not found") from None
+        raise HTTPException(
+            status.HTTP_404_NOT_FOUND, "That folder isn't in your library any more."
+        ) from None
 
     contents = await access.folder_contents(viewer, folder)
     counted = contents or FolderContents(files=0, bytes=0, folders=0)
@@ -799,7 +818,9 @@ async def root_moved(
     except LibraryError as refusal:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(refusal)) from refusal
     if root is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "there's no library folder with that id")
+        raise HTTPException(
+            status.HTTP_404_NOT_FOUND, "That library folder is no longer part of your library."
+        )
     await _rewatch(request)
     # A library that has been away has almost certainly changed.
     await queue_scan(queue, {"root_id": root.id}, requested_by=viewer.id)

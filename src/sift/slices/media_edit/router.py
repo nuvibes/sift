@@ -68,7 +68,7 @@ async def preflight(
 ) -> Preflight:
     """What compressing this selection would do. A POST for the long id list; it writes nothing."""
     if body is None:
-        raise HTTPException(status.HTTP_409_CONFLICT, "Say which files to look at.")
+        raise HTTPException(status.HTTP_409_CONFLICT, "Choose at least one file first.")
     try:
         return await service.preflight(body, viewer=viewer)
     except (Refused, LibraryWriteRefused) as refused:
@@ -83,7 +83,7 @@ async def start(
 ) -> CompressStarted:
     """Queue the work. One job per file, so one failure does not take the rest with it."""
     if body is None:
-        raise HTTPException(status.HTTP_409_CONFLICT, "Say which files to compress.")
+        raise HTTPException(status.HTTP_409_CONFLICT, "Choose at least one file to compress.")
     try:
         return await service.start(body, viewer=viewer)
     except (Refused, LibraryWriteRefused) as refused:
@@ -131,7 +131,7 @@ async def edit_preflight(
         # Who is asking, before what they asked.
         await editor.settle(asset_id, viewer=viewer)
         if body is None:
-            raise HTTPException(status.HTTP_409_CONFLICT, "Say what to do to the file.")
+            raise HTTPException(status.HTTP_409_CONFLICT, "Choose at least one edit first.")
         return await editor.verdict(asset_id, body, viewer=viewer)
     except (Refused, LibraryWriteRefused) as refused:
         raise _refusal(refused) from refused
@@ -148,7 +148,7 @@ async def start_edit(
     try:
         await editor.settle(asset_id, viewer=viewer)
         if body is None:
-            raise HTTPException(status.HTTP_409_CONFLICT, "Say what to do to the file.")
+            raise HTTPException(status.HTTP_409_CONFLICT, "Choose at least one edit first.")
         return await editor.start(asset_id, body, viewer=viewer)
     except (Refused, LibraryWriteRefused) as refused:
         raise _refusal(refused) from refused
@@ -172,7 +172,7 @@ async def read_sample(
     path = samples_directory(settings) / f"{job_id}.{COMPATIBLE_CONTAINER}"
     if not await asyncio.to_thread(path.is_file):
         raise HTTPException(
-            status.HTTP_404_NOT_FOUND, "That sample isn't ready, or has been cleared away."
+            status.HTTP_404_NOT_FOUND, "That sample isn't ready, or has already been deleted."
         )
     # A sample is thrown away; nothing worth caching.
     return FileResponse(path, media_type="video/mp4", headers={"Cache-Control": "no-store"})

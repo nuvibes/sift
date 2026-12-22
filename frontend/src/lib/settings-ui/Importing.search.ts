@@ -8,7 +8,7 @@ export const COPY = {
 	/* The benchmark not run yet, and the row it runs from, drawn as a settings link after the
 	   sentence. */
 	notMeasured: {
-		said: "The computer running Sift hasn't been benchmarked yet, which takes up to 5 minutes. Adding your first folder benchmarks it, or run it from",
+		said: "Sift hasn't benchmarked the computer running it yet, which takes up to 5 minutes and finds the fastest way to process your files. Adding your first folder runs the benchmark, or run it from",
 		link: `Settings > Performance > ${PERFORMANCE.measure.row}`,
 		section: 'performance',
 		setting: MEASURE_ANCHOR
@@ -28,12 +28,12 @@ export const COPY = {
 	generate: {
 		heading: 'Generate',
 		pageTitle: 'Generate settings',
-		cannot: (what: string) => `\u2014 couldn't have ${what} generated.`
+		cannot: (what: string) => `Sift couldn't generate ${what}.`
 	},
 	identify: {
 		heading: 'Identify',
 		pageTitle: 'Identify settings',
-		cannot: (what: string) => `\u2014 couldn't be checked for ${what}.`
+		cannot: (what: string) => `Sift couldn't check for ${what}.`
 	},
 	/* The page a failed count opens: each file, and why. */
 	leftOutPage: (what: string) => `Failed: ${what}`,

@@ -226,7 +226,9 @@ describe('when an update is available', () => {
 	it('says where to install it when this window cannot', () => {
 		show(AVAILABLE);
 
-		expect(text()).toContain('Install it from the Sift app on the computer running Sift');
+		expect(text()).toContain(
+			'Install the new version from the Sift app on the computer running Sift'
+		);
 		const labels = [...host.querySelectorAll('button')].map((b) => b.textContent?.toLowerCase());
 		for (const forbidden of ['update now', 'install', 'apply', 'restart', 'upgrade', 'copy']) {
 			expect(labels.some((label) => label?.includes(forbidden))).toBe(false);
@@ -239,7 +241,7 @@ describe('when an update is available', () => {
 
 		const labels = [...host.querySelectorAll('button')].map((b) => b.textContent ?? '');
 		expect(labels.some((label) => label.includes('Download and install Sift 1.5.0'))).toBe(true);
-		expect(text()).not.toContain('Install it from the Sift app');
+		expect(text()).not.toContain('Install the new version from the Sift app');
 	});
 
 	/* From ANOTHER computer, where the Sift app on the computer running Sift answers through the

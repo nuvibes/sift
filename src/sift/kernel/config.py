@@ -523,7 +523,7 @@ def _explain(error: ValidationError) -> str:
             variable = f"SIFT_{variable}".upper()
 
         if err["type"] == "extra_forbidden":
-            message = f"{variable} is not a setting Sift recognizes. Check it for a typo."
+            message = f"{variable} isn't a setting Sift recognizes. Check it for a typo."
         elif not message.startswith("SIFT_"):
             message = f"{variable}: {message}"
 

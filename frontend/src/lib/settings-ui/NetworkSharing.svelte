@@ -171,7 +171,7 @@
 
 		{#if sharingBusy}
 			<!-- The sheet above is what somebody is actually looking at. -->
-			<p class="note">Restarting Sift so this takes effect.</p>
+			<p class="note">Restarting Sift to change network sharing.</p>
 		{:else if shared.enabled !== shared.live}
 			<!--
 				THE GAP BETWEEN THE SETTING AND WHAT IS ACTUALLY LISTENING, said in BOTH directions.
@@ -190,16 +190,18 @@
 			{#if blockedByCategory}
 				<!-- The rule is there and reads as open; the network is not one it reaches. -->
 				<p class="note">
-					Windows treats the network of the computer running Sift as <strong>public</strong>, and
-					Sift's firewall rule opens port {shared.port} on private networks only, so nothing gets through
-					yet. If this is your own network, mark it as private in Windows (Settings, Network &amp; internet,
-					then the network's properties). Otherwise, Sift can open the port on public networks too, which
-					lets any device on the same network try to reach it.
+					Windows treats the network of the computer running Sift as <strong>public</strong>, so
+					Windows keeps port {shared.port} closed. If this is your own network, mark it as private in
+					Windows (Settings, Network &amp; internet, then the network's properties).
 				</p>
 				<div class="firewall">
 					<Button onclick={() => void openFirewall('any')} disabled={momentary(openingFirewall)}>
 						{openingFirewall ? 'Waiting\u2026' : 'Open port on public networks'}
 					</Button>
+					<p class="note small">
+						Opening the port on public networks lets any device on the same network try to reach
+						Sift.
+					</p>
 				</div>
 			{:else if firewall.state === 'open'}
 				<p class="note">
@@ -213,7 +215,7 @@
 						device waits and gives up, which looks like a wrong address.
 					{:else}
 						If the other device can't reach this one, Windows Firewall is almost always the reason.
-						It blocks without a message, so the other device waits and gives up.
+						Windows Firewall blocks without a message, so the other device waits and gives up.
 					{/if}
 				</p>
 				{#if firewall.state === 'closed'}
@@ -229,8 +231,8 @@
 				{/if}
 				{#if firewall.state === 'unknown' || firewallRefused}
 					<p class="note">
-						To do it yourself, open <strong>Windows PowerShell as administrator</strong> on the computer
-						running Sift and run this once:
+						To open the port yourself, open <strong>Windows PowerShell as administrator</strong> on the
+						computer running Sift and run this command once:
 					</p>
 					<div class="to-copy">
 						<Panel inset="md" corner="md" floating>
@@ -238,9 +240,8 @@
 						</Panel>
 					</div>
 					<p class="note">
-						This lets other devices on your own network reach Sift, and nothing else. Remove it with <code>
-							Remove-NetFirewallRule -DisplayName "Sift"
-						</code>.
+						The command lets other devices on your own network reach Sift, and nothing else. To
+						remove the rule later, run <code> Remove-NetFirewallRule -DisplayName "Sift" </code>.
 					</p>
 				{/if}
 			{/if}

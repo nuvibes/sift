@@ -134,7 +134,7 @@ export class StashBoxes {
 			const answer = await api.post<components['schemas']['CheckResult']>(
 				`/stash-boxes/${id}/check`
 			);
-			return answer.ok ? undefined : (answer.problem ?? "It didn't answer.");
+			return answer.ok ? undefined : (answer.problem ?? "The stash-box didn't answer.");
 		} catch (error) {
 			return said(error);
 		}

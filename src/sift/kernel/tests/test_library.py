@@ -884,14 +884,14 @@ def test_a_folder_on_a_read_only_DISK_is_refused_before_the_permission_is_even_a
     monkeypatch.setattr(library_module, "mount_is_readonly", lambda _path: True)
     monkeypatch.setattr(library_module, "is_writable", lambda _path: True)
 
-    with pytest.raises(NotWritable, match="disk it's on, or the way it was shared, decides"):
+    with pytest.raises(NotWritable, match="neither Sift nor any other program"):
         library_module.check_folder_writable(folder)
 
 
 def test_a_folder_that_is_gone_is_refused_as_gone_and_not_as_read_only(tmp_path: Path) -> None:
     """Still a refusal, and of the same kind every caller already catches; only the sentence
     changes, so nobody is sent to look for a read-only disk that is not there."""
-    with pytest.raises(library_module.FolderMissing, match="moved or is gone"):
+    with pytest.raises(library_module.FolderMissing, match="no longer where Sift last saw it"):
         library_module.check_folder_writable(tmp_path / "never-made")
     with pytest.raises(NotWritable):
         library_module.check_folder_writable(tmp_path / "never-made")

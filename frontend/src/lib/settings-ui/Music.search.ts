@@ -13,7 +13,7 @@ export const COPY = {
 		notKnown: (files: number) =>
 			`AcoustID didn't know the song in ${files.toLocaleString()} ${files === 1 ? 'file' : 'files'}.`,
 		/* Its presses are on Tasks, like every task's: this says where. */
-		runIn: 'Run it in'
+		runIn: 'Run the lookup in'
 	},
 	/* Asking AcoustID again about the files it did not know. */
 	again: {
@@ -22,17 +22,17 @@ export const COPY = {
 		action: 'Ask again',
 		help: (files: number, days: number) =>
 			files > 0
-				? `Ask AcoustID again about the ${files.toLocaleString()} ${files === 1 ? 'file' : 'files'} it didn't know, each waiting ${days} days after it was last asked.`
-				: `No file is waiting to be asked again, since each waits ${days} days after it was last asked.`,
-		more: "AcoustID learns new songs over weeks. A file's own menu asks about it at any time."
+				? `Ask AcoustID again about the ${files.toLocaleString()} ${files === 1 ? 'file' : 'files'} AcoustID didn't know, once ${days} days have passed since Sift last asked.`
+				: `There's no file to ask about again yet, because each one waits ${days} days after Sift last asked.`,
+		more: "AcoustID learns new songs over weeks. To ask about one file sooner, use the file's own menu."
 	},
 	lede: "Find the files that share a song, and let Sift look up the song's name for you.",
 	fingerprints: {
 		heading: 'Music fingerprints',
-		help: "Match files that share a song by a short summary of each file's sound, made without sending anything anywhere.",
+		help: "Match files that share a song by a short summary of each file's sound, created without sending anything anywhere.",
 		when: {
-			name: 'When music fingerprints are made',
-			label: 'When it runs',
+			name: 'When music fingerprints are generated',
+			label: 'When to run',
 			help: 'Choose when new files get their music fingerprints, or run it now.'
 		}
 	}
