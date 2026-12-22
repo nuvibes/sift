@@ -10,6 +10,7 @@ from sift.kernel.ledger import Actor
 from sift.kernel.log import get_logger
 from sift.kernel.photo_sets import MIN_PICTURES
 from sift.kernel.vocabulary import VIA_STASH_LIBRARY
+from sift.slices.photo_sets.kept_out import is_kept_out
 from sift.slices.photo_sets.service import PhotoSet, PhotoSetService
 
 log = get_logger(__name__)
@@ -87,8 +88,11 @@ async def set_from_archive(
     content: ContentStore,
     service: PhotoSetService,
 ) -> str | None:
-    """One archive's pictures as a set, keyed on library and path: the id, or None."""
+    """One archive's pictures as a set, keyed on library and path: the id, or None, as for one
+    whose set somebody took away."""
     if len(asset_ids) < MIN_PICTURES:
+        return None
+    if await is_kept_out(service.database, content, root_id, rel_path):
         return None
     stills = await content.stills_among(asset_ids)
     if len(stills) != len(asset_ids):

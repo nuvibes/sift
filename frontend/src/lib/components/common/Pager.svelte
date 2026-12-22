@@ -71,8 +71,10 @@
 	 */
 	import Button from '$lib/components/common/Button.svelte';
 	import NumberInput from '$lib/components/common/NumberInput.svelte';
+	import Hint from '$lib/components/common/Hint.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
+	import { GREYED } from '$lib/tips/greyed';
 
 	type Props = PagerProps;
 
@@ -144,7 +146,7 @@
 <!-- A nav: it moves between views of one thing. -->
 <nav class="pager" aria-label="Pages">
 	<div class="steps">
-		<Tooltip label="First">
+		<Hint heading="First" sentence={atStart ? GREYED.firstPage : ''}>
 			<Button
 				icon="first_page"
 				tone="ghost"
@@ -152,8 +154,8 @@
 				disabled={atStart}
 				onclick={turning(onfirst)}
 			/>
-		</Tooltip>
-		<Tooltip label="Previous">
+		</Hint>
+		<Hint heading="Previous" sentence={atStart ? GREYED.firstPage : ''}>
 			<Button
 				icon="chevron_left"
 				tone="ghost"
@@ -161,7 +163,7 @@
 				disabled={atStart}
 				onclick={turning(onprevious)}
 			/>
-		</Tooltip>
+		</Hint>
 	</div>
 
 	{#if perPage && pages > 1 && !phoneWidth.yes}
@@ -229,7 +231,7 @@
 	{/if}
 
 	<div class="steps">
-		<Tooltip label="Next">
+		<Hint heading="Next" sentence={atEnd ? GREYED.lastPage : ''}>
 			<Button
 				icon="chevron_right"
 				tone="ghost"
@@ -237,8 +239,8 @@
 				disabled={atEnd}
 				onclick={turning(onnext)}
 			/>
-		</Tooltip>
-		<Tooltip label="Last">
+		</Hint>
+		<Hint heading="Last" sentence={atEnd ? GREYED.lastPage : ''}>
 			<Button
 				icon="last_page"
 				tone="ghost"
@@ -246,7 +248,7 @@
 				disabled={atEnd}
 				onclick={turning(onlast)}
 			/>
-		</Tooltip>
+		</Hint>
 	</div>
 </nav>
 

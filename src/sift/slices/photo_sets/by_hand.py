@@ -6,7 +6,8 @@ The press writes its receipt and every set in one write and answers; a folder to
 write is filled behind it by a task (`filling`). The acts that put the photos in are written under
 the receipt, so History says the press once. The receipt is what Undo reads: it names the sets
 the press created, and with their filling rows the acts written on them, so taking it back deletes
-exactly those sets and never one somebody has changed since."""
+exactly those sets and never one somebody has changed since. An Undo of many pictures is finished
+by a task (`deleting`), its sets off the walls from the press on."""
 
 from __future__ import annotations
 
@@ -19,16 +20,24 @@ from typing import Literal
 
 from sift.kernel.access import ObjectType, Repository, Viewer
 from sift.kernel.audience import EVERY_ADMIN
-from sift.kernel.changes import About, telling
+from sift.kernel.changes import About, telling, whoever_sees
 from sift.kernel.content import ContentStore
 from sift.kernel.db import Connection, Database
+from sift.kernel.db_writer import (
+    PRESS_FIRST_PAGE,
+    PRESS_HOLD_TARGET_MS,
+    PRESS_MOST_PAGE,
+    PagePacer,
+)
 from sift.kernel.jobs import JobQueue
 from sift.kernel.ledger import Actor, extend_receipt
 from sift.kernel.log import get_logger
 from sift.kernel.vocabulary import LEDGER_QUEUE
 from sift.kernel.wiring import Part
 from sift.kernel.workbench import DOER, Named, Preview, Recorded, Recorder, Reversal, Worded
+from sift.slices.photo_sets import deleting
 from sift.slices.photo_sets.filling import Filling
+from sift.slices.photo_sets.kept_out import ZipFile, let_in_on, zip_of_set
 from sift.slices.photo_sets.service import PhotoSetService
 
 log = get_logger(__name__)
@@ -43,6 +52,10 @@ Why = Literal["already", "no_photos", "not_found"]
 #: a folder past what is left of it is filled by the task. A photo put in holds the writer about
 #: 3 ms, so 30 keep the write near the hold a press aims for.
 IN_THE_PRESS = 30
+
+#: The most an Undo deletes before it answers: a photo let go costs 1 to 2 ms, a set a few writes.
+UNDO_PHOTOS_IN_THE_PRESS = 200
+UNDO_SETS_IN_THE_PRESS = 10
 
 #: The set already over this folder, whoever made it: read inside the press's write, so no other
 #: press can create one between the read and the insert.
@@ -275,6 +288,8 @@ class SetsByHand:
                 archive_rel_path=None if one.archive is None else one.archive[1],
                 by_user=viewer.id,
             )
+            if one.zip is not None:
+                await let_in_on(connection, ZipFile(one.folder_id, one.zip))
             here = len(one.stills) <= room
             if here:
                 room -= len(one.stills)
@@ -337,7 +352,8 @@ class SetsByHand:
         acts = [str(one) for one in held.get("acts", [])]
         at_row = await self._db.fetch_one(_DECIDED_AT, (receipt_id,))
         at = 0 if at_row is None else int(at_row["decided_at"])
-        gone = kept = 0
+        going: list[str] = []
+        kept = 0
         for one in sets:
             set_id = str(one.get("id") or "")
             if not set_id or await self._db.fetch_one(_STILL_THERE, (set_id,)) is None:
@@ -348,10 +364,69 @@ class SetsByHand:
             if await self._changed_since(set_id, at, own):
                 kept += 1
                 continue
-            # The receipt, drawn as undone, is the line: no "deleted" beside it.
-            await self._service.delete(set_id, actor=Actor.user(viewer.id), recorded=False)
-            gone += 1
-        return Reversal(put_back=gone, of=len(sets), said=_kept_said(kept))
+            going.append(set_id)
+        if going:
+            await self._delete_all(viewer, going)
+        return Reversal(put_back=len(going), of=len(sets), said=_kept_said(kept))
+
+    async def _begin_page(
+        self, viewer: Viewer, page: Sequence[str], zips: dict[str, ZipFile | None]
+    ) -> float:
+        """One write of an Undo's first half; answers how long it held the writer."""
+        actor = Actor.user(viewer.id)
+        async with telling(self._db, whoever_sees("photo_set", *page), About.LIBRARY) as connection:
+            began = time.monotonic()
+            for one in page:
+                # The receipt, drawn as undone, is the line: no "deleted" beside it.
+                await self._service.begin_delete_on(
+                    connection, one, actor=actor, recorded=False, kept_out=zips[one]
+                )
+        return (time.monotonic() - began) * 1000
+
+    async def _delete_all(self, viewer: Viewer, going: Sequence[str]) -> None:
+        """Every set taken off the walls in paced pages, then deleted here where they are few, by
+        the task where they are not."""
+        zips = {one: await zip_of_set(self._db, self._content, one) for one in going}
+        pacer = PagePacer(PRESS_FIRST_PAGE, most=PRESS_MOST_PAGE, target_ms=PRESS_HOLD_TARGET_MS)
+        start = 0
+        while start < len(going):
+            page = going[start : start + pacer.size]
+            start += len(page)
+            pacer.held(await self._begin_page(viewer, page, zips))
+        few = len(going) <= UNDO_SETS_IN_THE_PRESS
+        if few and await self._service.pictures_in(going) <= UNDO_PHOTOS_IN_THE_PRESS:
+            for one in going:
+                await self._delete_now(viewer, one, recorded=False)
+        else:
+            await deleting.start(self._queue, by=viewer.id)
+
+    async def delete(self, viewer: Viewer, photo_set_id: str) -> None:
+        """Delete one set as its own act; a ZIP file's is not created again by the next scan."""
+        kept_out = await zip_of_set(self._db, self._content, photo_set_id)
+        await self._delete_now(viewer, photo_set_id, kept_out=kept_out)
+
+    async def _delete_now(
+        self,
+        viewer: Viewer,
+        photo_set_id: str,
+        *,
+        recorded: bool = True,
+        kept_out: ZipFile | None = None,
+    ) -> None:
+        """The delete inside the request. Once begun it is off the walls, so one that fails part
+        way goes to the task rather than waiting there for the next start."""
+        try:
+            await self._service.delete(
+                photo_set_id,
+                actor=Actor.user(viewer.id),
+                recorded=recorded,
+                kept_out=kept_out,
+            )
+        except Exception as failed:
+            if not await self._service.being_deleted(photo_set_id):
+                raise
+            log.warning("photo_sets.delete_handed_on", error_kind=type(failed).__name__)
+            await deleting.start(self._queue, by=viewer.id)
 
     async def _changed_since(self, set_id: str, at: int, own: str) -> bool:
         """Whether the set was shared, tagged or acted on by anything but its own press."""

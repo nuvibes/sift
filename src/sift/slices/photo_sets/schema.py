@@ -12,7 +12,7 @@ from sift.kernel.ledger import place_under
 from sift.kernel.migrations import column_exists
 
 UNDO_COMPONENT = "photo_set_undo"
-UNDO_VERSION = 4
+UNDO_VERSION = 5
 
 #: Where each file taken out of a set stood, so Undo puts it back in its place.
 _CREATE_PLACES = """
@@ -90,6 +90,19 @@ CREATE TABLE IF NOT EXISTS photo_set_deleting (
 )
 """
 
+#: A ZIP file no scan creates a set from again (`kept_out`). It goes with its folder.
+_CREATE_KEPT_OUT = """
+CREATE TABLE IF NOT EXISTS photo_set_kept_out (
+  zip_name  TEXT NOT NULL,
+  folder_id TEXT NOT NULL REFERENCES folders(id) ON DELETE CASCADE,
+  kept_at   INTEGER NOT NULL,
+  PRIMARY KEY (zip_name, folder_id)
+)
+"""
+_KEPT_OUT_INDEX = (
+    "CREATE INDEX IF NOT EXISTS ix_photo_set_kept_out_folder ON photo_set_kept_out(folder_id)"
+)
+
 #: The sets still filling, which a start hands back to the task.
 _FILLING_INDEX = (
     "CREATE INDEX IF NOT EXISTS ix_photo_set_filling_left"
@@ -110,6 +123,9 @@ async def initialize_photo_set_undo(connection: Connection, on_disk: int) -> Non
     if on_disk < 4 and not await column_exists(connection, "photo_set_filling", "receipt_id"):
         await connection.execute(_ADD_RECEIPT)
         await _presses_before_on(connection)
+    if on_disk < 5:
+        await connection.execute(_CREATE_KEPT_OUT)
+        await connection.execute(_KEPT_OUT_INDEX)
 
 
 async def _presses_before_on(connection: Connection) -> None:

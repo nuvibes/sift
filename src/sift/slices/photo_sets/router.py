@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import Annotated, Literal
 
 from fastapi import (
@@ -93,13 +94,27 @@ from sift.slices.photo_sets.service import (
     TakenBack,
 )
 
-router = APIRouter(tags=["photo sets"])
-
 _NOT_FOUND = "not found"
 
 
 def _service(request: Request) -> PhotoSetService:
     return part_of(request, SERVICE)
+
+
+async def _not_being_deleted(
+    request: Request,
+    service: Annotated[PhotoSetService, Depends(_service)],
+    viewer: Annotated[Viewer, Depends(current_viewer)],
+) -> None:
+    """A set being deleted is gone to every route that names one, though its pictures are still
+    being let go."""
+    del viewer  # signed in first, so nobody else learns that a set was here
+    photo_set_id = request.path_params.get("photo_set_id")
+    if photo_set_id is not None and await service.being_deleted(photo_set_id):
+        raise _missing()
+
+
+router = APIRouter(tags=["photo sets"], dependencies=[Depends(_not_being_deleted)])
 
 
 def _filling(request: Request) -> SetsFilling:
@@ -153,6 +168,25 @@ async def _require_set(access: Repository, viewer: Viewer, photo_set_id: str) ->
     return photo_set
 
 
+@dataclass(frozen=True)
+class _NoneBeingDeleted(EntityNarrowing):
+    """The wall as filtered, less the sets being deleted."""
+
+    def predicate(self) -> tuple[str, dict[str, object]]:
+        said, bound = super().predicate()
+        return f"({said}) AND {_NOT_GOING}", bound
+
+
+_NOT_GOING = "ps.id NOT IN (SELECT photo_set_id FROM photo_set_deleting)"
+
+
+async def _standing(service: PhotoSetService, rows: EntityNarrowing) -> EntityNarrowing:
+    """The narrowing itself where nothing is being deleted, so a plain wall stays a plain read."""
+    if not await service.any_being_deleted():
+        return rows
+    return _NoneBeingDeleted(rows.subject, rows.picks, rows.refused, rows.impossible)
+
+
 class PhotoSetsNarrowing:
     """What the photo sets on the wall are: their tags, cover, maker, and what has been shared."""
 
@@ -186,6 +220,7 @@ class PhotoSetsNarrowing:
 async def list_photo_sets(
     access: Annotated[Repository, Depends(wiring.access)],
     filling: Annotated[SetsFilling, Depends(_filling)],
+    service: Annotated[PhotoSetService, Depends(_service)],
     viewer: Annotated[Viewer, Depends(current_viewer)],
     narrowed: Annotated[PhotoSetsNarrowing, Depends()],
     prefix: Annotated[str, Query(max_length=MAX_PHOTO_SET_NAME)] = "",
@@ -206,7 +241,7 @@ async def list_photo_sets(
     if sort not in ENTITY_SORT_KEYS:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"unknown sort {sort!r}")
     narrowing = related_filter(person=person, tag=tag, site=site, asset=asset)
-    rows = narrowed.of(viewer)
+    rows = await _standing(service, narrowed.of(viewer))
     if start is not None:
         at = await access.position_of_photo_set(
             viewer,
@@ -259,6 +294,7 @@ async def list_photo_sets(
 @router.get("/photo-sets/facets")
 async def photo_set_facets(
     access: Annotated[Repository, Depends(wiring.access)],
+    service: Annotated[PhotoSetService, Depends(_service)],
     viewer: Annotated[Viewer, Depends(current_viewer)],
     narrowed: Annotated[PhotoSetsNarrowing, Depends()],
     facet: Annotated[str, Query()],
@@ -282,7 +318,7 @@ async def photo_set_facets(
         prefix=prefix,
         anywhere=anywhere,
         asset_filter=related_filter(person=person, tag=tag, site=site, asset=asset),
-        narrowing=narrowed.of(viewer),
+        narrowing=await _standing(service, narrowed.of(viewer)),
     )
     return FacetCounts(
         facet=facet,
@@ -490,14 +526,15 @@ def _short_of(undone: TakenBack) -> str | None:
 @router.delete("/photo-sets/{photo_set_id}", dependencies=[Depends(csrf_protect)])
 async def delete_photo_set(
     photo_set_id: str,
-    service: Annotated[PhotoSetService, Depends(_service)],
+    request: Request,
     access: Annotated[Repository, Depends(wiring.access)],
     forgets: Annotated[ForgetGoneSeam, Depends(wiring.forget_gone)],
     viewer: Annotated[Viewer, Depends(require_admin)],
 ) -> Response:
     """Delete the set. The pictures stay exactly where they are: a set is a grouping."""
     photo_set = await _require_set(access, viewer, photo_set_id)
-    await service.delete(photo_set_id, actor=Actor.user(viewer.id))
+    makers: SetsByHand = part_of(request, BY_HAND)
+    await makers.delete(viewer, photo_set_id)
     await forgets.forget_gone("photo_set", photo_set_id, name=photo_set.name, by=viewer)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 

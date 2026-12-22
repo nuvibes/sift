@@ -11,7 +11,7 @@ A Photo Set is a grouping only. Deleting one leaves every picture in it in its p
 
 ## Where Photo Sets come from
 
-A ZIP file with 10 or more photos inside becomes a Photo Set named after the file (see [Settings > Tasks and Activity > Import tasks > Create Photo Sets from ZIP files](/settings/tasks#photo_sets.from_archives)). Sift doesn't change a ZIP file, so you can't delete a picture inside one from disk. Choose [Remove](/library/browse/#a-files-menu) and then **Remove from Sift**, and later scans leave it out.
+A ZIP file with 10 or more photos inside becomes a Photo Set named after the file (see [Settings > Tasks and Activity > Import tasks > Create Photo Sets from ZIP files](/settings/tasks#photo_sets.from_archives)). Sift doesn't change a ZIP file, so you can't delete a picture inside one from disk. Choose [Remove](/library/browse/#a-files-menu) and then **Remove from Sift**, and later scans leave it out. If you delete a ZIP file's Photo Set, later scans don't create it again. To bring it back, choose **Create a Photo Set** on the ZIP file.
 
 To create a Photo Set from a folder, right-click the folder on [Browse](/library/browse/#browse-by-folder) and choose **Create a Photo Set**. Select several folders to create one Photo Set from each. A Photo Set holds the photos directly in its folder and is named after it, with the first photo as its cover. A folder that's already a Photo Set, or has no photos of its own, is left as it is, with the reason shown. **Undo** removes the Photo Sets that press created.
 

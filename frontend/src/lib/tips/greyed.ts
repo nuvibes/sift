@@ -58,6 +58,8 @@ export const GREYED = {
 	alwaysInTheApp: "This is always on in Sift's app.",
 	isFirst: 'This is already first.',
 	isLast: 'This is already last.',
+	firstPage: 'This is the first page.',
+	lastPage: 'This is the last page.',
 	firstCard: "You're on the first card.",
 	lastCard: "You're on the last card.",
 	firstFilters: "You're at the first filters.",

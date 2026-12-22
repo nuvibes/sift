@@ -26,7 +26,7 @@
     "ml_tuned": 1,
     "move_rules": 2,
     "performance": 3,
-    "photo_set_undo": 4,
+    "photo_set_undo": 5,
     "placeless": 1,
     "produced_files": 1,
     "save_log": 1,
@@ -3615,6 +3615,17 @@
       },
       "constraints": [],
       "options": ""
+    },
+    "photo_set_kept_out": {
+      "columns": {
+        "zip_name": "text not null",
+        "folder_id": "text not null references folders ( id ) on delete cascade",
+        "kept_at": "integer not null"
+      },
+      "constraints": [
+        "primary key ( zip_name , folder_id )"
+      ],
+      "options": ""
     }
   },
   "virtual": {
@@ -3923,7 +3934,8 @@
     "ux_songs_recording": "create unique index ux_songs_recording on songs ( recording_id ) where recording_id is not null",
     "ux_tunnels_name": "create unique index ux_tunnels_name on tunnels ( name collate nocase )",
     "ux_usernames_number": "create unique index ux_usernames_number on usernames ( site_id , number ) where number is not null",
-    "ix_stash_waiting_page": "create index ix_stash_waiting_page on stash_waiting ( run , kind , label_key , id )"
+    "ix_stash_waiting_page": "create index ix_stash_waiting_page on stash_waiting ( run , kind , label_key , id )",
+    "ix_photo_set_kept_out_folder": "create index ix_photo_set_kept_out_folder on photo_set_kept_out ( folder_id )"
   },
   "triggers": {
     "asset_titles_added": "assets",

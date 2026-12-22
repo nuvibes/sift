@@ -265,7 +265,13 @@ DECISIONS: dict[str, Decision] = {
     "slices.photo_sets.by_hand:SetsByHand": Decision(
         accept=("slices.photo_sets.by_hand:SetsByHand.from_folders",),
         reverse=("slices.photo_sets.by_hand:SetsByHand.reverse",),
-        within=("slices.photo_sets.service", "slices.photo_sets.filling", *_CATALOG),
+        within=(
+            "slices.photo_sets.service",
+            "slices.photo_sets.service_deleting",
+            "slices.photo_sets.kept_out",
+            "slices.photo_sets.filling",
+            *_CATALOG,
+        ),
     ),
     # A Site a stash-box made, filed as a username or kept as a Site: by a person on the stash-box
     # page, or by the catalog's own repair; every move is put back from its receipt.

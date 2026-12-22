@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 from sift.kernel.access import visibility
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
-from sift.slices.photo_sets import service
+from sift.slices.photo_sets import service_deleting
 from sift.slices.photo_sets.tests.conftest import (
     PASSWORD,
     Shoot,
@@ -99,7 +99,7 @@ def test_a_deleted_sets_pictures_go_in_pages_and_the_counts_end_true(
         db_path(client),
         [("CREATE TABLE pictures_left (n INTEGER)", ()), (_LEFT_WHEN_GONE, ())],
     )
-    monkeypatch.setattr(service, "DELETE_FIRST_PAGE", 20)
+    monkeypatch.setattr(service_deleting, "DELETE_FIRST_PAGE", 20)
 
     assert client.delete(f"/api/photo-sets/{set_id}").status_code == 204
 

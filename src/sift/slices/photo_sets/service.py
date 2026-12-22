@@ -15,7 +15,7 @@ from sift.kernel.audience import EVERY_ADMIN, NOBODY, Audience
 from sift.kernel.changes import About, announce, telling, whoever_sees, whoever_sees_once_named
 from sift.kernel.cover_frame import CoverFrame
 from sift.kernel.covers import ChosenCover, chosen_from_row, cover_change
-from sift.kernel.db import Connection, IntegrityError, Row
+from sift.kernel.db import Connection, IntegrityError
 from sift.kernel.db_writer import (
     PRESS_FIRST_PAGE,
     PRESS_HOLD_TARGET_MS,
@@ -41,6 +41,7 @@ from sift.kernel.vocabulary import (
     Subject,
 )
 from sift.kernel.wiring import Part
+from sift.slices.photo_sets.service_deleting import DeletingMixin
 from sift.slices.photo_sets.service_opinions import OpinionsMixin
 
 
@@ -106,9 +107,6 @@ ADD_MOST_PAGE = 2000
 #: A removal is a press: pages sized for a press's hold, not a background add's.
 REMOVE_FIRST_PAGE = PRESS_FIRST_PAGE
 REMOVE_MOST_PAGE = PRESS_MOST_PAGE
-#: A set's pictures let go before the set, a press's page per write: each one held about 1.4 ms
-#: of visibility work, so a set of a few hundred in one write held the writer past its budget.
-DELETE_FIRST_PAGE = 50
 
 #: Who made it and which pass are both read off `origin`, so no second answer can disagree.
 _INSERT = """
@@ -133,24 +131,6 @@ _CHOSEN_COVER = (
 _SET_COVER = (
     "UPDATE photo_sets SET cover_asset_id = ?, cover_at_ms = ?, cover_upload_id = ?, cover_frame = ?,"
     " cover_cleared_at = ?, cover_by_default = NULL WHERE id = ? RETURNING *"
-)
-_DELETE = "DELETE FROM photo_sets WHERE id = ?"
-_STOP_FILLING = "DELETE FROM photo_set_filling WHERE photo_set_id = ?"
-#: Kept until the set goes, by cascade (`schema._CREATE_DELETING`); a delete taken up again keeps
-#: what was first asked.
-_KEEP_DELETING = (
-    "INSERT INTO photo_set_deleting"
-    " (photo_set_id, actor_kind, actor_id, recorded, under_floor, started_at)"
-    " SELECT id, ?, ?, ?, ?, ? FROM photo_sets WHERE id = ?"
-    " ON CONFLICT(photo_set_id) DO NOTHING"
-)
-_DELETING_LEFT = (
-    "SELECT photo_set_id, actor_kind, actor_id, recorded, under_floor FROM photo_set_deleting"
-    " ORDER BY started_at, photo_set_id"
-)
-_EMPTY_PAGE = (
-    "DELETE FROM photo_set_items WHERE photo_set_id = ? AND asset_id IN"
-    " (SELECT asset_id FROM photo_set_items WHERE photo_set_id = ? LIMIT ?)"
 )
 
 # What Undo reads and writes (`schema`): the details or cover an edit replaced, the places of the
@@ -219,7 +199,6 @@ _UNDER_FLOOR = (
     " ORDER BY ps.id"
 )
 
-_NAME = "SELECT name FROM photo_sets WHERE id = ?"
 _ONE = "SELECT * FROM photo_sets WHERE id = ?"
 
 #: `MAX + 1`, not a count: a removal leaves a gap a count would hand out twice.
@@ -253,6 +232,7 @@ SELECT ps.*,
  WHERE ps.origin = ?
    AND ps.folder_id IS NULL
    AND ps.archive_root_id IS NULL
+   AND NOT EXISTS (SELECT 1 FROM photo_set_deleting d WHERE d.photo_set_id = ps.id)
    AND psi.asset_id IN (SELECT value FROM json_each(?))
  GROUP BY ps.id
  ORDER BY shared DESC, ps.id
@@ -267,6 +247,7 @@ SELECT ps.id AS id,
   FROM photo_sets ps
   JOIN photo_set_items psi ON psi.photo_set_id = ps.id
  WHERE psi.asset_id IN (SELECT value FROM json_each(?))
+   AND NOT EXISTS (SELECT 1 FROM photo_set_deleting d WHERE d.photo_set_id = ps.id)
  GROUP BY ps.id
 HAVING shared = ? AND shared * 2 > held
  ORDER BY shared DESC, ps.id
@@ -280,7 +261,7 @@ _TIE_TO_ARCHIVE = (
 )
 
 
-class PhotoSetService(OpinionsMixin):
+class PhotoSetService(OpinionsMixin, DeletingMixin):
     """Photo-set writes, given the access layer for grants on delete and the stamp on hide."""
 
     async def create(
@@ -391,6 +372,8 @@ class PhotoSetService(OpinionsMixin):
         if act is None or act["photo_set_id"] is None:
             return None
         photo_set_id = str(act["photo_set_id"])
+        if await self.being_deleted(photo_set_id):
+            return None
         sort = taken_back_sort(
             "photo_set", act["verb"], str(act["payload"] or ""), act["object_kind"]
         )
@@ -550,11 +533,6 @@ class PhotoSetService(OpinionsMixin):
                 )
         return photo_set_from_row(rows[0]) if rows else None
 
-    async def _name_of(self, photo_set_id: str) -> str | None:
-        """What this grouping is called, or None when there is no such row."""
-        row = await self._db.fetch_one(_NAME, (photo_set_id,))
-        return None if row is None else str(row["name"])
-
     async def chosen_cover(self, photo_set_id: str) -> ChosenCover:
         """What this set is drawn as: an uploaded picture, or a file and a moment of it."""
         row = await self._db.fetch_one(_CHOSEN_COVER, (photo_set_id,))
@@ -615,61 +593,6 @@ class PhotoSetService(OpinionsMixin):
         """The sets Sift made under the floor, oldest first; never one a person assembled."""
         rows = await self._db.fetch_all(_UNDER_FLOOR, (floor,))
         return [str(row["id"]) for row in rows]
-
-    async def delete(
-        self,
-        photo_set_id: str,
-        *,
-        actor: Actor,
-        under_floor: int | None = None,
-        recorded: bool = True,
-    ) -> None:
-        """Delete the set and the grants naming it; pictures untouched. `under_floor` says why;
-        `recorded=False` where the caller's own receipt is the line, as an Undo's is."""
-        # Read before the row goes: afterwards there is no name left anywhere to write down.
-        was_called = await self._name_of(photo_set_id)
-        # First, so no page lands while the set empties, and a stop part way is finished later.
-        async with self._db.write() as connection:
-            await connection.execute(_STOP_FILLING, (photo_set_id,))
-            await connection.execute(
-                _KEEP_DELETING,
-                (actor.kind, actor.id, int(recorded), under_floor, self._now(), photo_set_id),
-            )
-        await self._empty(photo_set_id)
-        async with telling(
-            self._db, whoever_sees("photo_set", photo_set_id), About.LIBRARY
-        ) as connection:
-            cursor = await connection.execute(_DELETE, (photo_set_id,))
-            if cursor.rowcount and recorded:
-                await record_event(
-                    connection,
-                    actor=actor,
-                    verb="deleted",
-                    subject=Subject(kind="photo_set", id=photo_set_id, name=was_called),
-                    payload=(
-                        None if under_floor is None else json.dumps({"under_floor": under_floor})
-                    ),
-                )
-        await self._access.forget_object(ObjectType.PHOTO_SET, photo_set_id)
-
-    async def deleting_left(self) -> list[Row]:
-        """The deletes a stop cut short, oldest first, as each was asked (`deleting`)."""
-        return list(await self._db.fetch_all(_DELETING_LEFT, ()))
-
-    async def _empty(self, photo_set_id: str) -> None:
-        """The set's pictures let go a paced page per write, as its deletion would let them go."""
-        pacer = PagePacer(DELETE_FIRST_PAGE, most=REMOVE_MOST_PAGE, target_ms=PRESS_HOLD_TARGET_MS)
-        while True:
-            size = pacer.size
-            async with telling(
-                self._db, whoever_sees("photo_set", photo_set_id), About.LIBRARY
-            ) as connection:
-                began = time.monotonic()
-                cursor = await connection.execute(_EMPTY_PAGE, (photo_set_id, photo_set_id, size))
-            pacer.held((time.monotonic() - began) * 1000)
-            if cursor.rowcount < size:
-                return
-            await asyncio.sleep(pacer.pause)
 
     async def add(self, photo_set_id: str, asset_ids: Sequence[str], *, actor: Actor) -> int:
         """Put pictures in, at the end, in order; returns how many rows were new. A paced page per
