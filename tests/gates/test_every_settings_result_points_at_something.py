@@ -18,6 +18,7 @@ import pytest
 
 import sift.main  # noqa: F401 (settings register when their slice is imported)
 from sift.kernel.settings_registry import registered_settings
+from tests.gates import client_source
 
 pytestmark = [pytest.mark.gate, pytest.mark.unit]
 
@@ -45,7 +46,7 @@ def _declared() -> dict[str, str]:
 def _written() -> set[str]:
     """Every id written anywhere in the client's markup."""
     ids: set[str] = set()
-    for path in CLIENT.rglob("*.svelte"):
+    for path in client_source(CLIENT, ".svelte"):
         source = path.read_text(encoding="utf-8")
         ids.update(WRITTEN_ID.findall(source))
         ids.update(ENTRY_ID.findall(source))

@@ -14,6 +14,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.gates import PLANTED_PREFIX
+
 pytestmark = [pytest.mark.gate, pytest.mark.unit]
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -99,7 +101,10 @@ def _client_files() -> list[Path]:
     return sorted(
         path
         for path in found
-        if not path.name.endswith(".d.ts") and ".test." not in path.name and path != CLIENT
+        if not path.name.endswith(".d.ts")
+        and ".test." not in path.name
+        and not path.name.startswith(PLANTED_PREFIX)
+        and path != CLIENT
     )
 
 

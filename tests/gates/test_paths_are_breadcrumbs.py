@@ -22,7 +22,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.gates import vocabulary
+from tests.gates import client_source, vocabulary
 
 pytestmark = [pytest.mark.gate, pytest.mark.unit]
 
@@ -108,12 +108,13 @@ def markup_offences(source: str) -> list[tuple[str, str]]:
 def test_the_client_names_every_place_by_its_breadcrumb_across_its_tags() -> None:
     """The half of the screen's copy a link tag split: every component's markup, read joined."""
     client = REPO / "frontend" / "src"
-    read = [path for path in client.rglob("*.svelte") if "routes/design/" not in path.as_posix()]
+    read = [
+        path for path in client_source(client, ".svelte") if "routes/design/" not in path.as_posix()
+    ]
     assert len(read) > 300, f"read only {len(read)} components, which cannot be right"
     wrong = [
         f"    {path.relative_to(REPO).as_posix()}: {found!r} -> {instead}"
-        for path in sorted(client.rglob("*.svelte"))
-        if "routes/design/" not in path.as_posix()
+        for path in read
         for found, instead in markup_offences(path.read_text(encoding="utf-8"))
     ]
     assert not wrong, (
