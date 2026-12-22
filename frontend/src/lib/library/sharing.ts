@@ -52,7 +52,7 @@ export function subjectOf(targets: ShareTarget[]): string {
 }
 
 /** Who a change was made for, as a toast names them: the lists that hold them in Settings. */
-export interface SharedWith {
+interface SharedWith {
 	guests: readonly { id: string; username: string }[];
 	groups: readonly { id: string; name: string }[];
 }
