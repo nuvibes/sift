@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -24,6 +25,15 @@ class Disagreeing:
     source: str
     #: Whether the viewer's vault conceals the file (`viewer_assets.concealed`).
     concealed: bool
+
+
+@dataclass(frozen=True, slots=True)
+class Refusals:
+    """How many of a group's unnamed faces were refused as one person."""
+
+    all: int = 0
+    #: Those on files the asking viewer may be shown: the only count a screen may draw from.
+    seen: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -91,14 +101,29 @@ SELECT t.* FROM json_each(?) AS p
         ORDER BY x.quality DESC, x.id LIMIT ?)
 """
 
-#: How many of some groups' unnamed faces were refused as each person, from the refusals' side:
-#: there are far fewer refusals than faces in groups. CROSS JOIN keeps the refusals driving,
-#: however many the planner's statistics guess there are; only the asked groups' rows come back.
+#: `_PILE_HEADS` for groups asked about as somebody, each `:pairs` item a `[group, person]`: the
+#: faces refused as that person are passed over. A negative `:each` is every face.
+_PILE_ASKED = """
+SELECT t.*, p.key AS pair FROM json_each(:pairs) AS p
+  JOIN face_tracks AS t ON t.id IN (
+       SELECT x.id FROM face_tracks AS x
+        WHERE x.pile_id = json_extract(p.value, '$[0]') AND x.person_id IS NULL
+          AND NOT EXISTS (SELECT 1 FROM face_rejections AS r
+               WHERE r.track_id = x.id AND r.person_id = json_extract(p.value, '$[1]'))
+        ORDER BY x.quality DESC, x.id LIMIT :each)
+"""
+
+#: How many of some groups' unnamed faces were refused as each person, and how many of those are
+#: on files this viewer may be shown (`:reveal` as above), from the refusals' side: there are far
+#: fewer refusals than faces in groups. CROSS JOIN keeps the refusals driving, however many the
+#: planner's statistics guess there are; only the asked groups' rows come back.
 _REFUSALS_BY_PILE = """
-SELECT t.pile_id AS pile_id, r.person_id AS person_id, COUNT(*) AS refused
+SELECT t.pile_id AS pile_id, r.person_id AS person_id, COUNT(*) AS refused,
+       COUNT(CASE WHEN :reveal = 1 OR va.concealed = 0 THEN va.asset_id END) AS seen
   FROM face_rejections AS r
   CROSS JOIN face_tracks AS t ON t.id = r.track_id
- WHERE t.pile_id IN (SELECT value FROM json_each(?)) AND t.person_id IS NULL
+  LEFT JOIN viewer_assets AS va ON va.user_id = :viewer AND va.asset_id = t.asset_id
+ WHERE t.pile_id IN (SELECT value FROM json_each(:piles)) AND t.person_id IS NULL
  GROUP BY t.pile_id, r.person_id
 """
 
@@ -144,6 +169,12 @@ def _disagreeing(row: Row) -> Disagreeing:
         source=str(row["source"]),
         concealed=bool(row["concealed"]),
     )
+
+
+def _by_pair(rows: Sequence[Row]) -> list[tuple[int, StoredTrack]]:
+    """Each face with its pair's place in the asked list, clearest first."""
+    tracks = [(int(row["pair"]), _track(row)) for row in rows]
+    return sorted(tracks, key=lambda one: (-one[1].quality, one[1].id))
 
 
 class KeptStore(TracksStore):
@@ -208,15 +239,43 @@ class KeptStore(TracksStore):
             faces.sort(key=lambda track: (-track.quality, track.id))
         return found
 
-    async def refusals_by_pile(self, pile_ids: Sequence[str]) -> dict[tuple[str, str], int]:
+    async def faces_asked(
+        self, pairs: Sequence[tuple[str, str]], *, each: int | None = None
+    ) -> dict[tuple[str, str], list[StoredTrack]]:
+        """The first `each` faces, or every one, of each `(group, person)` that a question about
+        that person still asks: unnamed, and not refused as them. In `pile_heads`' order, every
+        asked-for pair present."""
+        found: dict[tuple[str, str], list[StoredTrack]] = {one: [] for one in pairs}
+        if not found:
+            return found
+        asked = list(found)
+        rows = await self._db.fetch_all(
+            _PILE_ASKED, {"pairs": json.dumps(asked), "each": -1 if each is None else each}
+        )
+        # On a worker thread, as `tracks_in_piles`: a group can hold thousands of faces.
+        for pair, track in await asyncio.to_thread(_by_pair, rows):
+            found[asked[pair]].append(track)
+        return found
+
+    async def refusals_by_pile(
+        self, pile_ids: Sequence[str], viewer_id: str, *, reveal: bool
+    ) -> dict[tuple[str, str], Refusals]:
         """How many of each group's unnamed faces have been refused as each person, keyed
         `(pile, person)`; a pair with none is absent. A refusal is kept per face, so it still
         says so after the group is rebuilt under a new id."""
         wanted = list(dict.fromkeys(pile_ids))
         if not wanted:
             return {}
-        rows = await self._db.fetch_all(_REFUSALS_BY_PILE, (json.dumps(wanted),))
-        return {(str(row["pile_id"]), str(row["person_id"])): int(row["refused"]) for row in rows}
+        rows = await self._db.fetch_all(
+            _REFUSALS_BY_PILE,
+            {"viewer": viewer_id, "reveal": 1 if reveal else 0, "piles": json.dumps(wanted)},
+        )
+        return {
+            (str(row["pile_id"]), str(row["person_id"])): Refusals(
+                all=int(row["refused"]), seen=int(row["seen"])
+            )
+            for row in rows
+        }
 
     async def unnamed_files_of_piles(self, pile_ids: Sequence[str]) -> dict[str, list[str]]:
         """The files each group's unnamed faces are in, in one read; a group with none is absent."""

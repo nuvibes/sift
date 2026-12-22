@@ -100,13 +100,15 @@ export const FACES_PER_PAGE = 60;
 
 type FaceGroupDetail = components['schemas']['GroupDetail'];
 
-/* One pile with its faces, rather than the handful a card previews. */
+/* One pile with its faces, rather than the handful a card previews. `person` is who a review asks
+ * about: the faces already refused as them are left out and not counted. */
 export async function faceGroup(
 	pileId: string,
-	page: PageAsk = { limit: FACES_PER_PAGE, offset: 0 }
+	page: PageAsk = { limit: FACES_PER_PAGE, offset: 0 },
+	person?: string
 ): Promise<FaceGroupDetail> {
 	return api.get<FaceGroupDetail>(`/faces/groups/${encodeURIComponent(pileId)}`, {
-		query: asked(page)
+		query: person === undefined ? asked(page) : { ...asked(page), person }
 	});
 }
 

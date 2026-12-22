@@ -70,6 +70,25 @@ const group = (count: number, total = count, first = 0) => ({
 	total
 });
 
+/* The server's own pages of a group of `count`, without the faces answered No as this person. */
+function serve(count: number): void {
+	const no = new Set<string>();
+	mocks.rejectFace.mockImplementation(async (id: string) => void no.add(id));
+	mocks.faceGroup.mockImplementation(async (_id: string, page: { offset: number }) => {
+		const left = faces(count).filter((one) => !no.has(one.track_id));
+		return {
+			group: {
+				id: 'pile-1',
+				size: left.length,
+				status: 'unidentified',
+				faces: left.slice(page.offset, page.offset + 60)
+			},
+			offset: page.offset,
+			total: left.length
+		};
+	});
+}
+
 let host: HTMLElement;
 let drawn: Record<string, unknown> | null = null;
 
@@ -138,7 +157,7 @@ describe('No, none of this group', () => {
 });
 
 it('takes a face off the page when it is not them, leaving the rest to answer', async () => {
-	mocks.rejectFace.mockResolvedValue(undefined);
+	serve(3);
 	await render();
 	named("No, this face isn't Wren Halloway")?.click();
 	await settle();
@@ -222,7 +241,11 @@ describe('the page', () => {
 		named('Go to the last page')?.click();
 		flushSync();
 		await settle();
-		expect(mocks.faceGroup).toHaveBeenLastCalledWith('pile-1', { limit: 60, offset: 120 });
+		expect(mocks.faceGroup).toHaveBeenLastCalledWith(
+			'pile-1',
+			{ limit: 60, offset: 120 },
+			'person-1'
+		);
 		expect(words(lead())).toBe('Yes, these 10');
 	});
 
@@ -262,47 +285,92 @@ describe('a group longer than a page', () => {
 	};
 	const crops = () => host.querySelectorAll('.faces li').length;
 
-	beforeEach(() => {
-		mocks.rejectFace.mockResolvedValue(undefined);
-		/* A face answered No stays in its group, so every read still holds it. */
-		mocks.faceGroup.mockImplementation(async (_id: string, page: { offset: number }) =>
-			page.offset === 0 ? group(60, 62) : group(2, 62, 60)
-		);
-	});
+	const heading = () => words(host.querySelector('.page-header h1'));
+	const drawnIds = () => {
+		host
+			.querySelectorAll<HTMLButtonElement>(
+				'button[aria-label="Open the file where this face was found"]'
+			)
+			.forEach((one) => one.click());
+		return mocks.opened.mock.calls.splice(0).map(([asset]: unknown[]) => String(asset));
+	};
 
-	it('turns to the next page once every face on this one is answered', async () => {
+	beforeEach(() => serve(62));
+
+	it('closes up after a No, so the next page starts at the face after this one ends', async () => {
 		await render();
-		for (let n = 0; n < 60; n += 1) await refuseNext();
-		expect(crops()).toBe(2);
-		expect(words(host)).not.toContain('Nothing left to review');
-		expect(words(host.querySelector('.page-header h1'))).toBe('2 faces that may be Wren Halloway');
+		await refuseNext();
+		expect(crops()).toBe(60);
+		expect(drawnIds().at(-1)).toBe('asset-f60');
+		expect(heading()).toBe('61 faces that may be Wren Halloway');
 
-		await refuseNext();
-		await refuseNext();
-		expect(words(host)).toContain('Nothing left to review');
-		expect(mocks.faceGroup).toHaveBeenCalledTimes(2);
+		named('Go to the last page')!.click();
+		await settle();
+		expect(drawnIds()).toEqual(['asset-f61']);
 	});
 
-	it('goes back to the first page from the last, where faces there are unanswered', async () => {
+	it('goes back to the first page once the last one is answered', async () => {
 		await render();
 		named('Go to the last page')!.click();
 		await settle();
 		await refuseNext();
 		await refuseNext();
+		expect(words(host)).not.toContain('Nothing left to review');
 		expect(crops()).toBe(60);
 		expect(words(lead())).toBe('Yes, all 60');
 	});
 
-	it('keeps a face answered No off the page when the group is read again', async () => {
+	it('says nothing is left after the last No, and again when it is opened again', async () => {
+		serve(2);
+		await render();
+		await refuseNext();
+		await refuseNext();
+		expect(words(host)).toContain('Nothing left to review');
+		void unmount(drawn!);
+		host.remove();
+		await render();
+		expect(words(host)).toContain('Nothing left to review');
+	});
+
+	it('keeps a face answered No off the page until a read that knows of it lands', async () => {
+		serve(3);
+		await render();
+		mocks.faceGroup.mockRejectedValue(new Error('dropped'));
+		await refuseNext();
+		expect(crops()).toBe(2);
+		expect(heading()).toBe('2 faces that may be Wren Halloway');
+
+		/* A read asked for before the last No, and answered after it, holds that face. */
+		const landing: ((answer: unknown) => void)[] = [];
+		mocks.faceGroup.mockImplementation(
+			() => new Promise((land: (answer: unknown) => void) => landing.push(land))
+		);
+		await refuseNext();
+		await refuseNext();
+		expect(landing).toHaveLength(1);
+		landing[0](group(1, 1, 2));
+		await settle();
+		expect(words(host)).toContain('Nothing left to review');
+	});
+
+	it('draws nothing from a read a No has overtaken', async () => {
 		vi.useFakeTimers();
 		try {
+			serve(3);
 			await render();
-			await refuseNext();
-			expect(crops()).toBe(59);
+			const fresh = mocks.faceGroup.getMockImplementation()!;
+			const old = await fresh('pile-1', { offset: 0 });
+			let late: (answer: unknown) => void = () => {};
+			mocks.faceGroup.mockImplementationOnce(
+				() => new Promise((land: (answer: unknown) => void) => (late = land))
+			);
 			libraryChanges.changed();
 			await vi.advanceTimersByTimeAsync(2000);
-			flushSync();
-			expect(crops()).toBe(59);
+			await refuseNext();
+			late(old);
+			await settle();
+			expect(crops()).toBe(2);
+			expect(heading()).toBe('2 faces that may be Wren Halloway');
 		} finally {
 			vi.useRealTimers();
 		}

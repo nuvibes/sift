@@ -193,8 +193,13 @@ class ReviewMixin(MayBeMixin):
         *,
         limit: int = 100,
         offset: int = 0,
+        asked_as: str | None = None,
     ) -> tuple[GroupView, int] | None:
-        """One pile with its faces a page at a time, or None if absent or wholly hidden."""
+        """One pile with its faces a page at a time, or None if absent or wholly hidden.
+
+        `asked_as` is the person a review asks about: the faces refused as them are left out of
+        the page and of its count, which is then 0 when every one has been.
+        """
         await self._require_enabled()
         row = await self._store.pile_of(pile_id)
         if row is None:
@@ -204,6 +209,7 @@ class ReviewMixin(MayBeMixin):
         faces = [track for track in tracks if track.asset_id in shown]
         if not faces:
             return None
+        faces = await self._not_refused_as(pile_id, faces, asked_as)
         window = faces[max(0, offset) : max(0, offset) + limit]
         moments = await self._store.picture_moments([track.id for track in window])
         view = GroupView(
@@ -217,6 +223,15 @@ class ReviewMixin(MayBeMixin):
         )
         return view, len(faces)
 
+    async def _not_refused_as(
+        self, pile_id: str, faces: list[StoredTrack], person_id: str | None
+    ) -> list[StoredTrack]:
+        """These faces of one pile less those refused as this person; with no person, all."""
+        if person_id is None:
+            return faces
+        refused = await self._store.refused_tracks([pile_id], person_id)
+        return [track for track in faces if track.id not in refused]
+
     async def pile_track_ids(self, viewer: Viewer, pile_id: str) -> list[str] | None:
         """Every face in one pile this viewer may see, by id, or None as `pile` answers."""
         await self._require_enabled()
@@ -227,15 +242,18 @@ class ReviewMixin(MayBeMixin):
         ids = [track.id for track in tracks if track.asset_id in shown]
         return ids or None
 
-    async def position_of_face(self, viewer: Viewer, pile_id: str, track_id: str) -> int | None:
-        """Where one face sits in a pile's own page, or None as `pile` answers."""
+    async def position_of_face(
+        self, viewer: Viewer, pile_id: str, track_id: str, *, asked_as: str | None = None
+    ) -> int | None:
+        """Where one face sits in the pages `pile` serves for `asked_as`, or None if it is in
+        none of them."""
         await self._require_enabled()
         if await self._store.pile_of(pile_id) is None:
             return None
         tracks = await self._store.pile_tracks(pile_id)
         shown = await self._shown_of(viewer, [track.asset_id for track in tracks])
         faces = [track for track in tracks if track.asset_id in shown]
-        for index, track in enumerate(faces):
+        for index, track in enumerate(await self._not_refused_as(pile_id, faces, asked_as)):
             if track.id == track_id:
                 return index
         return None

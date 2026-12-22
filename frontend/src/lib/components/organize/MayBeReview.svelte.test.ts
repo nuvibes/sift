@@ -110,7 +110,7 @@ async function settle(): Promise<void> {
 it('names the group by its size and who it may be, with a Yes and a No on every face', async () => {
 	await render();
 
-	expect(mocks.faceGroup).toHaveBeenCalledWith('pile-1', { limit: 60, offset: 0 });
+	expect(mocks.faceGroup).toHaveBeenCalledWith('pile-1', { limit: 60, offset: 0 }, 'person-1');
 	expect(words(host.querySelector('.page-header h1'))).toBe('3 faces that may be Wren Halloway');
 	expect(host.querySelectorAll('.faces li')).toHaveLength(3);
 	expect(
@@ -123,6 +123,11 @@ it('names the group by its size and who it may be, with a Yes and a No on every 
 
 it('says No about one face through the one-face door, and that face leaves the page', async () => {
 	await render();
+	mocks.faceGroup.mockResolvedValue({
+		group: { id: 'pile-1', size: 2, status: 'unidentified', faces: [face('f2'), face('f3')] },
+		offset: 0,
+		total: 2
+	});
 
 	button("No, this face isn't Wren Halloway").click();
 	await settle();

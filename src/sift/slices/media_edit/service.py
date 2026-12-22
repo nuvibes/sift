@@ -21,9 +21,7 @@ from sift.slices.media_edit.models import (
     CompressRequest,
     CompressStarted,
     FileVerdict,
-    MadeCopy,
     Preflight,
-    Produced,
     SampleStarted,
 )
 from sift.slices.media_edit.refusals import NotAllowed, NotFound, Refused
@@ -291,14 +289,6 @@ class CompressService:
             actor_id=actor_id,
             now=self.now(),
         )
-
-    async def produced_for(self, asset_id: str, *, viewer: Viewer) -> Produced | None:
-        """Where this file came from, for its own page. None when it was not produced by Sift."""
-        return await provenance.produced_for(self._db, self._access, asset_id, viewer=viewer)
-
-    async def made_from(self, asset_id: str, *, viewer: Viewer) -> list[MadeCopy]:
-        """The copies Sift made from this file, for its own page. Empty for most files."""
-        return await provenance.made_from(self._db, self._access, asset_id, viewer=viewer)
 
 
 def source_facts(asset: Asset) -> plan.SourceFacts:

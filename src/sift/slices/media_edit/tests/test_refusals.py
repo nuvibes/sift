@@ -141,32 +141,6 @@ async def test_the_table_is_not_rebuilt_on_a_database_that_already_has_it(
     assert rows == []
 
 
-async def test_a_copy_whose_source_was_never_recorded_still_says_it_is_a_copy(
-    compressor: CompressService,
-    managed: Library,
-    add_file: Callable[..., Any],
-    admin: Viewer,
-    temp_db: Database,
-) -> None:
-    """The original has gone entirely, taking the link with it. The record survives it."""
-    copy = await add_file(managed, "clip-10MB.mp4")
-    await compressor.record(
-        asset_id=copy.asset.id,
-        source_asset_id=copy.asset.id,
-        preset="small",
-        target_bytes=1,
-        actor_id=admin.id,
-    )
-    await temp_db.execute(
-        "UPDATE produced_files SET source_asset_id = NULL WHERE asset_id = ?", (copy.asset.id,)
-    )
-
-    produced = await compressor.produced_for(copy.asset.id, viewer=admin)
-    assert produced is not None
-    assert produced.source_asset_id is None
-    assert produced.operation == "compress"
-
-
 def test_a_file_concealed_by_the_vault_answers_locked_rather_than_gone() -> None:
     """The same relaxation the organize router makes, for the same reason and reached by nothing.
 

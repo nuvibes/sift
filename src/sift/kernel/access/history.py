@@ -309,8 +309,7 @@ _FEATURE_TABLES = (
 async def _file_named(access: Repository, viewer: Viewer, asset_id: object) -> Link | None:
     """Another FILE a sentence names, or None where there is nothing this user may be told.
 
-    The one place this read resolves something through the access layer rather than reading a table,
-    and it is here for the reason `made_from` and `produced_for` in the editing feature do the same:
+    The one place this read resolves something through the access layer rather than reading a table:
     a file is the one kind of thing in a history that is itself hidden from people. Everything else
     a sentence names (a person, a tag, a site) is library vocabulary that every user may see.
 
@@ -319,9 +318,9 @@ async def _file_named(access: Repository, viewer: Viewer, asset_id: object) -> L
     shown. The caller's wording has to be true of both, because saying "deleted" would be a lie
     exactly when the answer is the one that matters.
 
-    The FIRST location's filename, which is the same one the editing feature's own read names. A
-    file in two folders has two, and any of them is the file; picking one is what makes the name in
-    the sentence and the name in the link the same run of characters.
+    The FIRST location's filename. A file in two folders has two, and any of them is the file;
+    picking one is what makes the name in the sentence and the name in the link the same run of
+    characters.
     """
     if asset_id is None:
         return None

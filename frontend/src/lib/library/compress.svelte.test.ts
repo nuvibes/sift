@@ -1,11 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* Compressing: what is asked of the server, waiting for a sample, and the words for what was
- * done. */
+/* Compressing: what is asked of the server, waiting for a sample, and a size in words. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import * as client from '$lib/api/client';
 import {
-	madeBy,
 	megabytes,
 	preflight,
 	sample,
@@ -79,12 +77,5 @@ describe('the words', () => {
 	it('gives a size with one decimal below ten and none above', () => {
 		expect(megabytes(1.26 * 1024 * 1024)).toBe('1.3 MB');
 		expect(megabytes(10.4 * 1024 * 1024)).toBe('10 MB');
-	});
-
-	it('names what was done, and falls back for something it has no verb for', () => {
-		expect(madeBy('crop')).toBe('Cropped from');
-		expect(madeBy('clip')).toBe('Trimmed from');
-		expect(madeBy('trim')).toBe('Trimmed from');
-		expect(madeBy('something-new')).toBe('Created from');
 	});
 });

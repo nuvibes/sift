@@ -178,30 +178,3 @@ class EditStarted(Wire):
 
     job_id: str
     output_filename: str
-
-
-class MadeCopy(Wire):
-    """One copy made from a file, for the original's page; copies the user may not see are left out."""
-
-    asset_id: str
-    filename: str
-    operation: str
-    produced_at: int
-
-
-class MadeCopies(Wire):
-    """Everything made from one file, newest first."""
-
-    copies: list[MadeCopy]
-
-
-class Produced(Wire):
-    """Where a file came from, for the copy's own page; the source is null once deleted."""
-
-    asset_id: str
-    source_asset_id: str | None = None
-    source_filename: str | None = None
-    operation: str
-    preset: str | None = None
-    target_bytes: int | None = None
-    produced_at: int

@@ -15269,52 +15269,6 @@
         "title": "MadeBy",
         "type": "object"
       },
-      "MadeCopies": {
-        "description": "Everything made from one file, newest first.",
-        "properties": {
-          "copies": {
-            "items": {
-              "$ref": "#/components/schemas/MadeCopy"
-            },
-            "title": "Copies",
-            "type": "array"
-          }
-        },
-        "required": [
-          "copies"
-        ],
-        "title": "MadeCopies",
-        "type": "object"
-      },
-      "MadeCopy": {
-        "description": "One copy made from a file, for the original's page; copies the user may not see are left out.",
-        "properties": {
-          "asset_id": {
-            "title": "Asset Id",
-            "type": "string"
-          },
-          "filename": {
-            "title": "Filename",
-            "type": "string"
-          },
-          "operation": {
-            "title": "Operation",
-            "type": "string"
-          },
-          "produced_at": {
-            "title": "Produced At",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "asset_id",
-          "filename",
-          "operation",
-          "produced_at"
-        ],
-        "title": "MadeCopy",
-        "type": "object"
-      },
       "MadeFromFingerprints": {
         "description": "The person a Yes made, so the screen can link to her.",
         "properties": {
@@ -20210,78 +20164,6 @@
           "rate_bps"
         ],
         "title": "ProbeSent",
-        "type": "object"
-      },
-      "Produced": {
-        "description": "Where a file came from, for the copy's own page; the source is null once deleted.",
-        "properties": {
-          "asset_id": {
-            "title": "Asset Id",
-            "type": "string"
-          },
-          "operation": {
-            "title": "Operation",
-            "type": "string"
-          },
-          "preset": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Preset"
-          },
-          "produced_at": {
-            "title": "Produced At",
-            "type": "integer"
-          },
-          "source_asset_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Source Asset Id"
-          },
-          "source_filename": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Source Filename"
-          },
-          "target_bytes": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Target Bytes"
-          }
-        },
-        "required": [
-          "asset_id",
-          "source_asset_id",
-          "source_filename",
-          "operation",
-          "preset",
-          "target_bytes",
-          "produced_at"
-        ],
-        "title": "Produced",
         "type": "object"
       },
       "ProposalList": {
@@ -36462,49 +36344,6 @@
         ]
       }
     },
-    "/api/assets/{asset_id}/made-from": {
-      "get": {
-        "description": "What Sift has made FROM this file; copies the user may not see are left out.",
-        "operationId": "made_from_api_assets__asset_id__made_from_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "asset_id",
-            "required": true,
-            "schema": {
-              "title": "Asset Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MadeCopies"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Made From",
-        "tags": [
-          "compress"
-        ]
-      }
-    },
     "/api/assets/{asset_id}/o-count": {
       "put": {
         "description": "The O counter, for this user: one more, one fewer, or back to nothing.",
@@ -36842,57 +36681,6 @@
         "summary": "Get Preview",
         "tags": [
           "browse"
-        ]
-      }
-    },
-    "/api/assets/{asset_id}/produced": {
-      "get": {
-        "description": "What this file was made from, if Sift made it. Null when it is an ordinary file.",
-        "operationId": "produced_api_assets__asset_id__produced_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "asset_id",
-            "required": true,
-            "schema": {
-              "title": "Asset Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "anyOf": [
-                    {
-                      "$ref": "#/components/schemas/Produced"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ],
-                  "title": "Response Produced Api Assets  Asset Id  Produced Get"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Produced",
-        "tags": [
-          "compress"
         ]
       }
     },
@@ -43618,7 +43406,7 @@
     },
     "/api/faces/groups/{pile_id}": {
       "get": {
-        "description": "One pile, with every face in it rather than the handful a card previews, so part of a\npile can be answered. A pile this user may see nothing of is a 404, not an empty page.\n\n`from` names a row to start the page at (a durable address, unlike a page number), resolved\nagainst this same list. One that resolves to nothing serves its page (`near`) or the TOP,\nwhatever the reason, so a link cannot ask whether something is there.",
+        "description": "One pile, with every face in it rather than the handful a card previews, so part of a\npile can be answered. A pile this user may see nothing of is a 404, not an empty page.\n\n`from` names a row to start the page at (a durable address, unlike a page number), resolved\nagainst this same list. One that resolves to nothing serves its page (`near`) or the TOP,\nwhatever the reason, so a link cannot ask whether something is there.\n\n`person` asks whether the pile is one person: the faces refused as them are left out of the\npage and its count. A person this user may not see is the same 404 as one who is not there.",
         "operationId": "face_group_api_faces_groups__pile_id__get",
         "parameters": [
           {
@@ -43684,6 +43472,22 @@
                 }
               ],
               "title": "Near"
+            }
+          },
+          {
+            "in": "query",
+            "name": "person",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Person"
             }
           }
         ],

@@ -17,8 +17,9 @@
 	 *                                   in its group for somebody to name.
 	 *   No, none of this group:         `refuseGroups`, the card's own No for this one group.
 	 *
-	 * The faces are the group's own page (`faceGroup`), read as the group screen reads them, and the
-	 * person is read by id, so the page needs nothing the card has not already got.
+	 * The faces are the group's own page (`faceGroup`) asked about this person, which leaves out and
+	 * does not count the faces already refused as them. The person is read by id, so the page needs
+	 * nothing the card has not already got.
 	 */
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
@@ -58,10 +59,10 @@
 
 	let name = $state<string | null>(null);
 	let held = $state<Sighting[]>([]);
-	/** The faces of the group answered No here: still in the group, so every read holds them. */
+	/** The faces answered No here since the read on screen was asked for, so still in its count. */
 	const refused = new SvelteSet<string>();
 	const faces = $derived(held.filter((one) => !refused.has(one.track_id)));
-	/** The whole group, which the pages are counted over. */
+	/** The faces left to answer, which the pages are counted over. */
 	let total = $state(0);
 	const left = $derived(Math.max(0, total - refused.size));
 	let offset = $state(0);
@@ -87,48 +88,38 @@
 		`/organize/known-people/${encodeURIComponent(personId)}?show=suggested&via=${FROM}`
 	);
 
-	/** Whether the page is still about what it was about when this was called. */
-	function sitting(): () => boolean {
-		const asked = { personId, pileId, offset };
-		return () => asked.personId === personId && asked.pileId === pileId && asked.offset === offset;
-	}
+	/* The newest read is the only one drawn. One asked for before a No would bring that face back. */
+	let asks = 0;
 
+	/* Read the page. A read in place (`loading` false) keeps the faces drawn when it fails; one that
+	   overtakes a first read answers for it. */
 	async function load() {
-		failed = false;
-		const current = sitting();
+		const ask = ++asks;
+		const answered = [...refused];
 		try {
 			const [person, group] = await Promise.all([
-				name === null ? people.one(personId).catch(() => null) : Promise.resolve(null),
-				faceGroup(pileId, { limit: FACES_PER_PAGE, offset })
+				people.one(personId).catch(() => null),
+				faceGroup(pileId, { limit: FACES_PER_PAGE, offset }, personId)
 			]);
-			if (!current()) return;
-			if (person) name = person.name;
-			held = group.group.faces;
+			if (ask !== asks) return;
+			if (person && person.name !== name) name = person.name;
+			if (JSON.stringify(group.group.faces) !== JSON.stringify(held)) held = group.group.faces;
 			total = group.total;
-			missing = false;
-			turnWhenAnswered();
+			for (const id of answered) refused.delete(id);
+			missing = failed = false;
+			loading = held.length === 0 && total > 0 && offset > 0;
+			/* The last page's faces are all answered: back to the first, where some are left. */
+			if (loading) offset = 0;
 		} catch (error) {
-			if (!current()) return;
-			missing = isMissing(error);
-			failed = !missing;
-			held = [];
-			total = 0;
-		} finally {
-			if (current()) loading = false;
+			if (ask !== asks) return;
+			if (loading || isMissing(error)) {
+				missing = isMissing(error);
+				failed = !missing;
+				held = [];
+				total = 0;
+			}
+			loading = false;
 		}
-	}
-
-	/* Every face on this page answered and some of the group's not: on to the next page, the first
-	   after the last, and once round the group at most for each answer. */
-	let turns = 0;
-	function turnWhenAnswered() {
-		if (faces.length > 0 || left === 0 || turns * FACES_PER_PAGE > total) return;
-		turns += 1;
-		const next = offset + FACES_PER_PAGE;
-		const to = next < total ? next : 0;
-		if (to === offset) return;
-		loading = true;
-		offset = to;
 	}
 
 	/* Another group, or another person: nothing answered about the last one holds. */
@@ -138,6 +129,8 @@
 		untrack(() => {
 			refused.clear();
 			name = null;
+			held = [];
+			total = 0;
 			offset = 0;
 		});
 	});
@@ -145,32 +138,17 @@
 		void personId;
 		void pileId;
 		void offset;
-		untrack(() => void load());
+		untrack(() => {
+			loading = true;
+			void load();
+		});
 	});
 
 	/* A change elsewhere (a rename, a face decided on another screen) re-reads in place; a pile gone
 	   since says so, and a failed re-read leaves the faces drawn. Not while an answer is on its way. */
-	reloadOnLibraryChange(() => void reread());
-	async function reread() {
-		if (loading || busy !== null) return;
-		const current = sitting();
-		try {
-			const [person, group] = await Promise.all([
-				people.one(personId).catch(() => null),
-				faceGroup(pileId, { limit: FACES_PER_PAGE, offset })
-			]);
-			if (!current()) return;
-			if (person && person.name !== name) name = person.name;
-			if (JSON.stringify(group.group.faces) !== JSON.stringify(held)) held = group.group.faces;
-			total = group.total;
-			turnWhenAnswered();
-		} catch (error) {
-			if (!current() || !isMissing(error)) return;
-			missing = true;
-			held = [];
-			total = 0;
-		}
-	}
+	reloadOnLibraryChange(() => {
+		if (!loading && busy === null) void load();
+	});
 
 	/* A Yes on some of the faces: those are confirmed, and the rest of the group becomes questions
 	   about her, so the review carries on in her own list when anything was offered. */
@@ -192,23 +170,26 @@
 		}
 	}
 
-	/* No on one face: that face is not her. It leaves this page and stays in its group. */
+	/* No on one face: that face is not her. It leaves this page and stays in its group, and the page
+	   is read again so the faces after it close up and the next page starts where this one ends. */
 	async function refuse(face: Sighting) {
 		if (busy) return;
 		busy = face.track_id;
+		const about = { personId, pileId, name };
 		try {
-			await rejectFace(face.track_id, personId);
+			await rejectFace(face.track_id, about.personId);
 			toasts.show(
 				[
 					"That face won't be suggested for ",
-					name ? thing('person', personId, name) : 'them',
+					about.name ? thing('person', about.personId, about.name) : 'them',
 					' again'
 				],
 				{ tone: 'success' }
 			);
+			if (about.personId !== personId || about.pileId !== pileId) return;
 			refused.add(face.track_id);
-			turns = 0;
-			turnWhenAnswered();
+			if (faces.length === 0 && left > 0) loading = true;
+			if (left > 0) void load();
 		} catch {
 			toasts.show("That face couldn't be refused", { tone: 'error' });
 		} finally {

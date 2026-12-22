@@ -109,8 +109,6 @@ This reference lists every route Sift answers, grouped by what it's about. The f
 - `POST /api/assets/{asset_id}/edit`: Start Edit
 - `GET /api/assets/{asset_id}/edit/frame`: Edit Frame
 - `POST /api/assets/{asset_id}/edit/preflight`: Edit Preflight
-- `GET /api/assets/{asset_id}/made-from`: Made From
-- `GET /api/assets/{asset_id}/produced`: Produced
 - `POST /api/compress`: Start
 - `POST /api/compress/preflight`: Preflight
 - `GET /api/compress/samples/{job_id}`: Read Sample

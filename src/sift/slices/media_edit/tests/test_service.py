@@ -13,13 +13,12 @@ from typing import Any
 
 import pytest
 
-from sift.kernel.access import Effect, ObjectType, Repository, Viewer
+from sift.kernel.access import Viewer
 from sift.kernel.db import Database
 from sift.kernel.jobs import JobQueue
 from sift.kernel.reach import VAULT_LOCKED
 from sift.slices.media_edit import service as service_module
 from sift.slices.media_edit.models import CompressRequest
-from sift.slices.media_edit.provenance import MOST_COPIES
 from sift.slices.media_edit.refusals import NotAllowed, NotFound, Refused
 from sift.slices.media_edit.service import CompressService, Target
 from sift.slices.media_edit.settings import (
@@ -31,7 +30,6 @@ from sift.slices.media_edit.settings import (
     resolve_target_mb,
 )
 from sift.slices.media_edit.tests.conftest import Library
-from sift.testing.fixtures import FakeClock, png_bytes
 from sift.testing.library import hidden_row
 
 pytestmark = [pytest.mark.anyio, pytest.mark.usefixtures("stub_handlers")]
@@ -404,18 +402,9 @@ def test_a_copy_is_named_for_one_file_at_a_time() -> None:
 # --- provenance ---------------------------------------------------------------------------------
 
 
-async def test_an_ordinary_file_has_no_provenance(
+async def test_a_copy_is_written_down_with_what_it_was_made_from(
     compressor: CompressService,
-    managed: Library,
-    add_file: Callable[..., Any],
-    admin: Viewer,
-) -> None:
-    ingested = await add_file(managed, "clip.mp4")
-    assert await compressor.produced_for(ingested.asset.id, viewer=admin) is None
-
-
-async def test_a_copy_says_what_it_was_made_from(
-    compressor: CompressService,
+    temp_db: Database,
     managed: Library,
     add_file: Callable[..., Any],
     admin: Viewer,
@@ -429,213 +418,19 @@ async def test_a_copy_says_what_it_was_made_from(
         target_bytes=10 * BYTES_PER_MEGABYTE,
         actor_id=admin.id,
     )
-    produced = await compressor.produced_for(copy.asset.id, viewer=admin)
-    assert produced is not None
-    assert produced.source_asset_id == original.asset.id
-    assert produced.source_filename == "clip.mp4"
-
-
-async def test_a_copy_whose_original_is_out_of_reach_says_it_is_a_copy_and_no_more(
-    compressor: CompressService,
-    managed: Library,
-    add_file: Callable[..., Any],
-    admin: Viewer,
-) -> None:
-    """The original is resolved through the access layer, never read straight out of the table.
-
-    So a copy whose original the caller cannot reach (because it is gone, or because it was never
-    theirs to see) says it is a copy and does not say what of. A feature nobody thought of as a
-    way to read a filename is exactly how one leaks.
-    """
-    original = await add_file(managed, "private.mp4")
-    copy = await add_file(managed, "private-10MB.mkv", source="accepted.mkv")
-    await compressor.record(
-        asset_id=copy.asset.id,
-        source_asset_id=original.asset.id,
-        preset="small",
-        target_bytes=1,
-        actor_id=admin.id,
+    row = await temp_db.fetch_one(
+        "SELECT source_asset_id, operation, preset, target_bytes, produced_by"
+        " FROM produced_files WHERE asset_id = ?",
+        (copy.asset.id,),
     )
-    # The original leaves the library. The record survives it, deliberately (the copy is still a
-    # copy), and the link has nowhere to go.
-    await compressor._db.execute(
-        "DELETE FROM asset_locations WHERE asset_id = ?", (original.asset.id,)
-    )
-
-    produced = await compressor.produced_for(copy.asset.id, viewer=admin)
-    assert produced is not None
-    assert produced.source_asset_id is None
-    assert produced.source_filename is None
-
-
-async def test_asking_about_a_file_you_cannot_see_says_there_is_none(
-    compressor: CompressService,
-    managed: Library,
-    add_file: Callable[..., Any],
-    guest: Viewer,
-) -> None:
-    ingested = await add_file(managed, "clip.mp4")
-    with pytest.raises(NotFound):
-        await compressor.produced_for(ingested.asset.id, viewer=guest)
-
-
-# --- provenance, read from the original's end ---------------------------------------------------
-
-
-async def test_a_file_nothing_was_made_from_lists_nothing(
-    compressor: CompressService,
-    managed: Library,
-    add_file: Callable[..., Any],
-    admin: Viewer,
-) -> None:
-    """The ordinary answer. Most files are nobody's original."""
-    ingested = await add_file(managed, "clip.mp4")
-    assert await compressor.made_from(ingested.asset.id, viewer=admin) == []
-
-
-async def test_the_original_names_what_was_made_from_it_newest_first(
-    compressor: CompressService,
-    managed: Library,
-    add_file: Callable[..., Any],
-    admin: Viewer,
-    clock: FakeClock,
-) -> None:
-    """Newest first, and the order is asserted from copies made at DIFFERENT times.
-
-    Two rows written in the same second cannot tell an ordered query from an unordered one: they
-    come back in whatever order the table happens to hold them, and both orders satisfy the test.
-    The clock is moved between them so the two really do disagree.
-    """
-    original = await add_file(managed, "clip.mp4")
-    older = await add_file(managed, "clip-older.mkv", source="accepted.mkv")
-    await compressor.record(
-        asset_id=older.asset.id,
-        source_asset_id=original.asset.id,
-        preset="small",
-        target_bytes=BYTES_PER_MEGABYTE,
-        actor_id=admin.id,
-    )
-    clock.advance(60)
-    newer = await add_file(managed, "clip-newer.mov", source="accepted.mov")
-    await compressor.record(
-        asset_id=newer.asset.id,
-        source_asset_id=original.asset.id,
-        preset="small",
-        target_bytes=BYTES_PER_MEGABYTE,
-        actor_id=admin.id,
-    )
-
-    copies = await compressor.made_from(original.asset.id, viewer=admin)
-
-    assert [copy.asset_id for copy in copies] == [newer.asset.id, older.asset.id]
-    assert [copy.filename for copy in copies] == ["clip-newer.mov", "clip-older.mkv"]
-    assert {copy.operation for copy in copies} == {"compress"}
-    assert copies[0].produced_at > copies[1].produced_at
-
-
-async def test_a_copy_the_account_may_not_see_is_left_out_rather_than_named(
-    compressor: CompressService,
-    managed: Library,
-    add_file: Callable[..., Any],
-    access: Repository,
-    admin: Viewer,
-    guest: Viewer,
-) -> None:
-    """The list is scoped, and the two viewers are made to disagree so the scoping is load-bearing.
-
-    The guest is shared the ORIGINAL and not the copy. If the filter were removed the guest would
-    be handed a filename for a file nobody ever shared with them, through a feature whose whole
-    purpose is to say what happened to a file they are allowed to look at.
-    """
-    original = await add_file(managed, "holiday.mp4")
-    copy = await add_file(managed, "holiday-small.mkv", source="accepted.mkv")
-    await compressor.record(
-        asset_id=copy.asset.id,
-        source_asset_id=original.asset.id,
-        preset="small",
-        target_bytes=BYTES_PER_MEGABYTE,
-        actor_id=admin.id,
-    )
-    await access.grant(ObjectType.ITEM, original.asset.id, guest.id, Effect.SHARE)
-
-    # An admin sees it, so the row is really there and the guest's empty answer is the filter.
-    assert [
-        one.asset_id for one in await compressor.made_from(original.asset.id, viewer=admin)
-    ] == [copy.asset.id]
-    assert await compressor.made_from(original.asset.id, viewer=guest) == []
-
-
-async def test_a_copy_that_has_left_the_library_is_left_out(
-    compressor: CompressService,
-    managed: Library,
-    add_file: Callable[..., Any],
-    admin: Viewer,
-) -> None:
-    """The record survives the file. A row with nowhere to point is not a line on a page."""
-    original = await add_file(managed, "clip.mp4")
-    copy = await add_file(managed, "clip-small.mkv", source="accepted.mkv")
-    await compressor.record(
-        asset_id=copy.asset.id,
-        source_asset_id=original.asset.id,
-        preset="small",
-        target_bytes=BYTES_PER_MEGABYTE,
-        actor_id=admin.id,
-    )
-    await compressor._db.execute("DELETE FROM asset_locations WHERE asset_id = ?", (copy.asset.id,))
-
-    assert await compressor.made_from(original.asset.id, viewer=admin) == []
-
-
-async def test_asking_what_was_made_from_a_file_you_cannot_see_says_there_is_none(
-    compressor: CompressService,
-    managed: Library,
-    add_file: Callable[..., Any],
-    guest: Viewer,
-) -> None:
-    """Refused before the table is read, exactly as the other direction is."""
-    ingested = await add_file(managed, "clip.mp4")
-    with pytest.raises(NotFound):
-        await compressor.made_from(ingested.asset.id, viewer=guest)
-
-
-async def test_the_list_stops_at_the_cap(
-    compressor: CompressService,
-    managed: Library,
-    add_file: Callable[..., Any],
-    admin: Viewer,
-    clock: FakeClock,
-) -> None:
-    """A file somebody has trimmed thirty times is a list rather than a fact.
-
-    One more copy than the cap, so the answer is the cap and not "however many there are".
-
-    The second assertion is the one that matters, and it is deliberately not written in terms of
-    the constant: an expectation that says `== MOST_COPIES` while the fixture makes `MOST_COPIES +
-    1` moves with the code, so raising the cap raises the expectation too and the check can never
-    fail. Fewer came back than were made is a claim the code cannot satisfy by agreeing with itself.
-    """
-    original = await add_file(managed, "clip.mp4")
-    made = MOST_COPIES + 1
-    for number in range(made):
-        clock.advance(60)
-        # Distinct BYTES, not just distinct names: the store is content-addressed, so the same
-        # fixture copied under thirteen names is one asset with thirteen locations and the cap
-        # would never be reached.
-        copy = await add_file(
-            managed, f"clip-{number}.png", data=png_bytes(bytes([0, number, 0, 0]))
-        )
-        await compressor.record(
-            asset_id=copy.asset.id,
-            source_asset_id=original.asset.id,
-            preset="small",
-            target_bytes=BYTES_PER_MEGABYTE,
-            actor_id=admin.id,
-        )
-
-    copies = await compressor.made_from(original.asset.id, viewer=admin)
-
-    assert len(copies) == MOST_COPIES
-    assert len(copies) < made, "every copy came back, so nothing is capping the list"
+    assert row is not None
+    assert dict(row) == {
+        "source_asset_id": original.asset.id,
+        "operation": "compress",
+        "preset": "small",
+        "target_bytes": 10 * BYTES_PER_MEGABYTE,
+        "produced_by": admin.id,
+    }
 
 
 # --- the sample ---------------------------------------------------------------------------------

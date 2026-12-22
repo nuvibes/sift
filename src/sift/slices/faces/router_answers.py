@@ -63,6 +63,7 @@ async def face_group(
     offset: Annotated[int, Query(ge=0)] = 0,
     start: Annotated[str | None, Query(alias="from")] = None,
     near: Annotated[int | None, Query(ge=0)] = None,
+    person: Annotated[str | None, Query()] = None,
 ) -> GroupDetail:
     """One pile, with every face in it rather than the handful a card previews, so part of a
     pile can be answered. A pile this user may see nothing of is a 404, not an empty page.
@@ -70,13 +71,18 @@ async def face_group(
     `from` names a row to start the page at (a durable address, unlike a page number), resolved
     against this same list. One that resolves to nothing serves its page (`near`) or the TOP,
     whatever the reason, so a link cannot ask whether something is there.
+
+    `person` asks whether the pile is one person: the faces refused as them are left out of the
+    page and its count. A person this user may not see is the same 404 as one who is not there.
     """
     if not await service.enabled():
         raise _off()
+    if person is not None and not await service.may_see_person(viewer, person):
+        raise _missing()
     if start is not None:
-        at = await service.position_of_face(viewer, pile_id, start)
+        at = await service.position_of_face(viewer, pile_id, start, asked_as=person)
         offset = resume_at(at, near)
-    found = await service.pile(viewer, pile_id, limit=limit, offset=offset)
+    found = await service.pile(viewer, pile_id, limit=limit, offset=offset, asked_as=person)
     if found is None:
         raise _missing()
     view, total = found

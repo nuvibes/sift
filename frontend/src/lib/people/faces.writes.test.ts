@@ -9,6 +9,7 @@ import {
 	confirmGroups,
 	confirmLookAlikes,
 	confirmMatches,
+	faceGroup,
 	faceSettings,
 	forgetFaces,
 	identifiedForPerson,
@@ -115,6 +116,15 @@ it.each(ANSWERS)('sends %s in one request', async (_name, answer, path, body) =>
 	expect(calls).toHaveLength(1);
 	expect(calls[0][0]).toBe(path);
 	expect(calls[0][1]?.body).toEqual(body);
+});
+
+it("asks for a group's faces as one person only where a review is about them", async () => {
+	await faceGroup('g/1');
+	await faceGroup('g1', { limit: 60, offset: 60 }, 'p1');
+	expect(vi.mocked(api.get).mock.calls).toEqual([
+		['/faces/groups/g%2F1', { query: { limit: '60', offset: '0' } }],
+		['/faces/groups/g1', { query: { limit: '60', offset: '60', person: 'p1' } }]
+	]);
 });
 
 describe('the tasks', () => {

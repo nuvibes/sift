@@ -1,19 +1,14 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Writing down that one file was made from another, and reading it back, in one place for both
-halves."""
+"""Writing down that one file was made from another. History reads it back."""
 
 from __future__ import annotations
 
 import json
 
-from sift.kernel.access import Repository, Viewer
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
 from sift.kernel.ledger import Actor, Object, record_event
-from sift.kernel.reach import OUT_OF_REACH
 from sift.kernel.vocabulary import VIA_PRODUCED, Subject
-from sift.slices.media_edit.models import MadeCopy, Produced
-from sift.slices.media_edit.refusals import NotFound
 
 _USER_STILL_THERE = "SELECT 1 FROM users WHERE id = ?"
 
@@ -29,47 +24,6 @@ ON CONFLICT(asset_id) DO UPDATE SET
   produced_by = excluded.produced_by,
   produced_at = excluded.produced_at
 """
-
-_PRODUCED_FOR = """
-SELECT asset_id, source_asset_id, operation, preset, target_bytes, produced_at
-  FROM produced_files WHERE asset_id = ?
-"""
-
-#: Capped: a file trimmed thirty times is a list, not a fact.
-_MADE_FROM = """
-SELECT asset_id, operation, produced_at
-  FROM produced_files WHERE source_asset_id = ?
-  ORDER BY produced_at DESC
-  LIMIT ?
-"""
-
-
-MOST_COPIES = 12
-
-
-async def made_from(
-    database: Database, access: Repository, asset_id: str, *, viewer: Viewer
-) -> list[MadeCopy]:
-    """The copies made from this file, for the original's page; ones the user may not see are left
-    out."""
-    if await access.open_asset(viewer, asset_id) is None:
-        raise NotFound(OUT_OF_REACH)
-
-    copies: list[MadeCopy] = []
-    for row in await database.fetch_all(_MADE_FROM, (asset_id, MOST_COPIES)):
-        made = str(row["asset_id"])
-        locations = await access.locations(viewer, made)
-        if not locations:
-            continue
-        copies.append(
-            MadeCopy(
-                asset_id=made,
-                filename=locations[0].filename,
-                operation=str(row["operation"]),
-                produced_at=int(row["produced_at"]),
-            )
-        )
-    return copies
 
 
 async def record(
@@ -105,32 +59,3 @@ async def record(
             object=Object(kind="asset", id=source_asset_id),
             payload=json.dumps({"operation": operation}),
         )
-
-
-async def produced_for(
-    database: Database, access: Repository, asset_id: str, *, viewer: Viewer
-) -> Produced | None:
-    """Where this file came from, for its own page; the original's name only if the user may see it."""
-    if await access.open_asset(viewer, asset_id) is None:
-        raise NotFound(OUT_OF_REACH)
-    row = await database.fetch_one(_PRODUCED_FOR, (asset_id,))
-    if row is None:
-        return None
-
-    source_id = row["source_asset_id"]
-    source_filename: str | None = None
-    visible_source: str | None = None
-    if source_id is not None:
-        locations = await access.locations(viewer, str(source_id))
-        if locations:
-            visible_source = str(source_id)
-            source_filename = locations[0].filename
-    return Produced(
-        asset_id=str(row["asset_id"]),
-        source_asset_id=visible_source,
-        source_filename=source_filename,
-        operation=str(row["operation"]),
-        preset=None if row["preset"] is None else str(row["preset"]),
-        target_bytes=row["target_bytes"],
-        produced_at=int(row["produced_at"]),
-    )

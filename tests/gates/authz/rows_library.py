@@ -190,13 +190,6 @@ ROWS: dict[tuple[str, str], Case] = {
         Policy.ADMIN, params={"asset_id": AN_ASSET}
     ),
     ("POST", "/api/assets/{asset_id}/edit"): Case(Policy.ADMIN, params={"asset_id": AN_ASSET}),
-    # A fact about a file the user can already see; an original they may not see is not named.
-    ("GET", "/api/assets/{asset_id}/produced"): Case(
-        Policy.AUTHENTICATED, params={"asset_id": AN_ASSET}
-    ),
-    ("GET", "/api/assets/{asset_id}/made-from"): Case(
-        Policy.AUTHENTICATED, params={"asset_id": AN_ASSET}
-    ),
     # A few seconds of somebody's file.
     ("GET", "/api/compress/samples/{job_id}"): Case(Policy.ADMIN, params={"job_id": A_SAMPLE_JOB}),
 }

@@ -29,9 +29,7 @@ from sift.slices.media_edit.models import (
     EditRequest,
     EditStarted,
     EditVerdict,
-    MadeCopies,
     Preflight,
-    Produced,
     SampleStarted,
 )
 from sift.slices.media_edit.refusals import NotAllowed, NotFound, Refused
@@ -105,32 +103,6 @@ async def sample(
         wanted = body or CompressRequest(asset_ids=[asset_id], compatibility=True)
         return await service.sample(asset_id, wanted, viewer=viewer)
     except (Refused, LibraryWriteRefused) as refused:
-        raise _refusal(refused) from refused
-
-
-@router.get("/assets/{asset_id}/produced")
-async def produced(
-    asset_id: str,
-    service: Annotated[CompressService, Depends(_service)],
-    viewer: Annotated[Viewer, Depends(current_viewer)],
-) -> Produced | None:
-    """What this file was made from, if Sift made it. Null when it is an ordinary file."""
-    try:
-        return await service.produced_for(asset_id, viewer=viewer)
-    except Refused as refused:
-        raise _refusal(refused) from refused
-
-
-@router.get("/assets/{asset_id}/made-from")
-async def made_from(
-    asset_id: str,
-    service: Annotated[CompressService, Depends(_service)],
-    viewer: Annotated[Viewer, Depends(current_viewer)],
-) -> MadeCopies:
-    """What Sift has made FROM this file; copies the user may not see are left out."""
-    try:
-        return MadeCopies(copies=await service.made_from(asset_id, viewer=viewer))
-    except Refused as refused:
         raise _refusal(refused) from refused
 
 

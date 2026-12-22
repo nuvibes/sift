@@ -292,52 +292,6 @@ def test_reading_a_sample_is_refused_for_a_guest(
     assert client.get(f"/api/compress/samples/{SAMPLE_JOB}").status_code == 403
 
 
-# --- what a file was made from ------------------------------------------------------------------
-
-
-def test_an_ordinary_file_reports_no_provenance(
-    client: TestClient, library: Path, tmp_path: Path
-) -> None:
-    seed(client, library, tmp_path)
-    sign_in(client, "admin")
-
-    response = client.get(f"/api/assets/{ASSET_ID}/produced")
-
-    assert response.status_code == 200
-    assert response.json() is None
-
-
-def test_asking_about_a_file_that_is_not_there_is_a_404(
-    client: TestClient, library: Path, tmp_path: Path
-) -> None:
-    seed(client, library, tmp_path)
-    sign_in(client, "admin")
-
-    assert client.get(f"/api/assets/{MISSING_ASSET}/produced").status_code == 404
-
-
-def test_a_file_nothing_was_made_from_answers_an_empty_list(
-    client: TestClient, library: Path, tmp_path: Path
-) -> None:
-    """The route is driven, not merely declared. A matrix entry is a promise, not evidence."""
-    seed(client, library, tmp_path)
-    sign_in(client, "admin")
-
-    response = client.get(f"/api/assets/{ASSET_ID}/made-from")
-
-    assert response.status_code == 200
-    assert response.json() == {"copies": []}
-
-
-def test_asking_what_was_made_from_a_file_that_is_not_there_is_a_404(
-    client: TestClient, library: Path, tmp_path: Path
-) -> None:
-    seed(client, library, tmp_path)
-    sign_in(client, "admin")
-
-    assert client.get(f"/api/assets/{MISSING_ASSET}/made-from").status_code == 404
-
-
 def _make_it_a_long_video(db_path: Path) -> None:
     """Give the seeded clip the shape of something worth compressing."""
     set_media_shape(

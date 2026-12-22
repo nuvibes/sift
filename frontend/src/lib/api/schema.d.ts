@@ -712,26 +712,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/assets/{asset_id}/made-from": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Made From
-         * @description What Sift has made FROM this file; copies the user may not see are left out.
-         */
-        get: operations["made_from_api_assets__asset_id__made_from_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/assets/{asset_id}/o-count": {
         parameters: {
             query?: never;
@@ -870,26 +850,6 @@ export interface paths {
          * @description The short hover clip, generated at import so the grid never transcodes while scrolling.
          */
         get: operations["get_preview_api_assets__asset_id__preview_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/assets/{asset_id}/produced": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Produced
-         * @description What this file was made from, if Sift made it. Null when it is an ordinary file.
-         */
-        get: operations["produced_api_assets__asset_id__produced_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3635,6 +3595,9 @@ export interface paths {
          *     `from` names a row to start the page at (a durable address, unlike a page number), resolved
          *     against this same list. One that resolves to nothing serves its page (`near`) or the TOP,
          *     whatever the reason, so a link cannot ask whether something is there.
+         *
+         *     `person` asks whether the pile is one person: the faces refused as them are left out of the
+         *     page and its count. A person this user may not see is the same 404 as one who is not there.
          */
         get: operations["face_group_api_faces_groups__pile_id__get"];
         put?: never;
@@ -18621,28 +18584,6 @@ export interface components {
             via: string | null;
         };
         /**
-         * MadeCopies
-         * @description Everything made from one file, newest first.
-         */
-        MadeCopies: {
-            /** Copies */
-            copies: components["schemas"]["MadeCopy"][];
-        };
-        /**
-         * MadeCopy
-         * @description One copy made from a file, for the original's page; copies the user may not see are left out.
-         */
-        MadeCopy: {
-            /** Asset Id */
-            asset_id: string;
-            /** Filename */
-            filename: string;
-            /** Operation */
-            operation: string;
-            /** Produced At */
-            produced_at: number;
-        };
-        /**
          * MadeFromFingerprints
          * @description The person a Yes made, so the screen can link to her.
          */
@@ -20822,26 +20763,6 @@ export interface components {
             sent: number;
             /** Streams */
             streams: number;
-        };
-        /**
-         * Produced
-         * @description Where a file came from, for the copy's own page; the source is null once deleted.
-         */
-        Produced: {
-            /** Asset Id */
-            asset_id: string;
-            /** Operation */
-            operation: string;
-            /** Preset */
-            preset: string | null;
-            /** Produced At */
-            produced_at: number;
-            /** Source Asset Id */
-            source_asset_id: string | null;
-            /** Source Filename */
-            source_filename: string | null;
-            /** Target Bytes */
-            target_bytes: number | null;
         };
         /** ProposalList */
         ProposalList: {
@@ -27908,37 +27829,6 @@ export interface operations {
             };
         };
     };
-    made_from_api_assets__asset_id__made_from_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                asset_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MadeCopies"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     set_o_count_api_assets__asset_id__o_count_put: {
         parameters: {
             query?: never;
@@ -28157,37 +28047,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    produced_api_assets__asset_id__produced_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                asset_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Produced"] | null;
                 };
             };
             /** @description Validation Error */
@@ -32480,6 +32339,7 @@ export interface operations {
                 offset?: number;
                 from?: string | null;
                 near?: number | null;
+                person?: string | null;
             };
             header?: never;
             path: {

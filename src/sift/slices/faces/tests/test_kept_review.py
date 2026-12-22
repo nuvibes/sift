@@ -286,7 +286,14 @@ async def test_the_kept_reads_take_the_plans_a_large_library_needs(temp_db: Data
             store_kept._DISAGREEING_COUNTS,
             {"viewer": "u", "recognizer": "r1", "reveal": 0},
         )
-        refusals = await _plan(connection, store_kept._REFUSALS_BY_PILE, ('["g1"]',))
+        refusals = await _plan(
+            connection,
+            store_kept._REFUSALS_BY_PILE,
+            {"viewer": "u", "reveal": 0, "piles": '["g1"]'},
+        )
+        asked = await _plan(
+            connection, store_kept._PILE_ASKED, {"pairs": '[["g1", "her"]]', "each": 3}
+        )
         heads = await _plan(connection, store_kept._PILE_HEADS, ('["g1"]', 3))
         from sift.kernel.access.repository import read_waiting
 
@@ -300,6 +307,8 @@ async def test_the_kept_reads_take_the_plans_a_large_library_needs(temp_db: Data
     assert refusals[0].startswith("SCAN r"), refusals
     assert any("ix_face_tracks_pile_heads" in step for step in heads), heads
     assert not any("TEMP B-TREE" in step for step in heads), heads
+    assert any("ix_face_tracks_pile_heads" in step for step in asked), asked
+    assert not any("TEMP B-TREE" in step for step in asked), asked
     # The kept sizes, sought by viewer, status and vault: one row a group size, never a group.
     assert sizes == [
         "SEARCH face_pile_sizes USING PRIMARY KEY (user_id=? AND status=? AND revealed=?)"

@@ -507,9 +507,10 @@ async def test_the_copy_is_tagged_and_says_what_it_came_from(
 
     located = await content_store.location_at(managed.root.id, "clip-10MB.mp4")
     assert located is not None
-    produced = await compressor.produced_for(located.asset_id, viewer=admin)
-    assert produced is not None
-    assert produced.source_asset_id == original.asset.id
+    made = await temp_db.fetch_one(
+        "SELECT source_asset_id FROM produced_files WHERE asset_id = ?", (located.asset_id,)
+    )
+    assert made is not None and made["source_asset_id"] == original.asset.id
 
     rows = await temp_db.fetch_all(
         "SELECT t.name, t.created_by_act FROM asset_tags at JOIN tags t ON t.id = at.tag_id"
@@ -1009,7 +1010,7 @@ async def test_a_copy_identical_to_something_already_indexed_records_nothing(
 
     assert duplicates.pairs == []
     assert reindexer.touched_ids == []
-    assert await compressor.produced_for(original.asset.id, viewer=admin) is None
+    assert await temp_db.fetch_one("SELECT 1 FROM produced_files", ()) is None
 
 
 async def test_a_produced_file_that_fails_the_gate_is_reported(

@@ -27,7 +27,7 @@ from sift.slices.faces.service_decisions import DecisionsMixin, RunAnswered, Tau
 from sift.slices.faces.service_grouping import GroupingMixin
 from sift.slices.faces.service_visibility import Sighting, VisibilityMixin
 from sift.slices.faces.store import Ruling, StoredTrack
-from sift.slices.faces.store_kept import Near
+from sift.slices.faces.store_kept import Near, Refusals
 
 if TYPE_CHECKING:  # numpy is only needed for a signature
     pass
@@ -102,7 +102,8 @@ class _MayBe:
     likeness: float | None
     reasons: list[GroupReason]
     faces: list[StoredTrack]
-    #: The group's unnamed faces this viewer may see, from the kept per-user counts.
+    #: The group's unnamed faces this viewer may see, from the kept per-user counts, less those
+    #: of them already refused as the person.
     size: int = 0
 
 
@@ -187,10 +188,14 @@ class MayBeMixin(DecisionsMixin, GroupingMixin, VisibilityMixin):
             return [], 0
         cards = await self._may_be_cards(viewer)
         window, total = searched_page(cards, who, _person_of, offset=offset, limit=max(0, limit))
-        drawing = [one for _id, _name, groups in window for one in groups[: tuning.GROUPS_PER_CARD]]
+        drawing = {
+            (one.pile_id, person_id): one
+            for person_id, _name, groups in window
+            for one in groups[: tuning.GROUPS_PER_CARD]
+        }
         shown = await self._faces_drawn(viewer, drawing, each=max(0, faces_per_group))
         moments = await self._store.picture_moments(
-            [track.id for one in drawing for track in one.faces]
+            [track.id for one in drawing.values() for track in one.faces]
         )
         views: list[ToCheckView] = []
         for person_id, name, groups in window:
@@ -228,38 +233,40 @@ class MayBeMixin(DecisionsMixin, GroupingMixin, VisibilityMixin):
         return views, total
 
     async def _faces_drawn(
-        self, viewer: Viewer, groups: Sequence[_MayBe], *, each: int
+        self, viewer: Viewer, groups: Mapping[tuple[str, str], _MayBe], *, each: int
     ) -> dict[str, bool]:
-        """Fill each group's `faces` with its first `each` this viewer may see, and answer
-        `_shown_of` for them. A group whose first faces the vault holds back is read whole."""
+        """Fill each group's `faces` with its first `each` still asked about that this viewer may
+        see, and answer `_shown_of` for them. `groups` is keyed by group and person; a group whose
+        first faces the vault holds back is read whole."""
         if each <= 0:
             return {}
-        heads = await self._store.pile_heads([one.pile_id for one in groups], each=each)
+        heads = await self._store.faces_asked(list(groups), each=each)
         shown = await self._shown_of(
             viewer, [track.asset_id for tracks in heads.values() for track in tracks]
         )
         short = [
-            one.pile_id
-            for one in groups
-            if sum(track.asset_id in shown for track in heads[one.pile_id]) < min(each, one.size)
+            pair
+            for pair, one in groups.items()
+            if sum(track.asset_id in shown for track in heads[pair]) < min(each, one.size)
         ]
         if short:
-            whole = await self._store.tracks_in_piles(short)
+            whole = await self._store.faces_asked(short)
             heads.update(whole)
             shown.update(
                 await self._shown_of(
                     viewer, [track.asset_id for tracks in whole.values() for track in tracks]
                 )
             )
-        for one in groups:
-            one.faces = [track for track in heads[one.pile_id] if track.asset_id in shown][:each]
+        for pair, one in groups.items():
+            one.faces = [track for track in heads[pair] if track.asset_id in shown][:each]
         return shown
 
     async def _may_be_cards(
-        self, viewer: Viewer, *, only: str | None = None
+        self, viewer: Viewer, *, only: str | None = None, answering: bool = False
     ) -> list[tuple[str, str, list[_MayBe]]]:
         """Every may-be card this viewer may be shown, in order, without its faces. `only`
-        narrows to one person, as a press re-reads it.
+        narrows to one person, as a press re-reads it. `answering` keeps a group mostly answered
+        No: its card is no longer offered, and its review page is still open on the faces left.
 
         Read from the kept likenesses (`kept_near`), the kept unnamed faces per group, the
         refusals, and the per-user counts of each group's faces: no group's faces are read.
@@ -280,12 +287,17 @@ class MayBeMixin(DecisionsMixin, GroupingMixin, VisibilityMixin):
         proposed = await self.proposals_for(viewer, await self._store.proposed_piles())
         asked = sorted(set(near) | set(proposed))
         unnamed = await self._store.unnamed_of(asked)
-        refused = await self._store.refusals_by_pile(asked)
+        refused = await self._store.refusals_by_pile(
+            asked, viewer.id, reveal=self._reveals_existence(viewer)
+        )
+        nothing = Refusals()
 
         def answered_no(pile_id: str, person_id: str) -> bool:
             faces = unnamed.get(pile_id, 0)
-            refusals = refused.get((pile_id, person_id), 0)
-            return faces == 0 or refusals > faces * tuning.GROUP_REFUSED_SHARE
+            refusals = refused.get((pile_id, person_id), nothing).all
+            if faces == 0:
+                return True
+            return not answering and refusals > faces * tuning.GROUP_REFUSED_SHARE
 
         starters_only = frozenset(one.person_id for one in kept if one.starters)
         reason_of = await self._likeness_reasons(near, starters_only)
@@ -296,7 +308,11 @@ class MayBeMixin(DecisionsMixin, GroupingMixin, VisibilityMixin):
         seen = await self._repository.waiting_faces_of(
             viewer, [pile_id for groups in found.values() for pile_id in groups]
         )
-        return _cards_of(found, names, seen)
+
+        def still_asked(pile_id: str, person_id: str) -> int:
+            return seen.get(pile_id, 0) - refused.get((pile_id, person_id), nothing).seen
+
+        return _cards_of(found, names, still_asked)
 
     async def kept_near(self) -> list[Near]:
         """The kept likenesses, worked out again behind this read when their writers moved them.
@@ -394,16 +410,19 @@ class MayBeMixin(DecisionsMixin, GroupingMixin, VisibilityMixin):
         }
 
     async def _groups_standing(self, viewer: Viewer, person_id: str) -> dict[str, _MayBe]:
-        """The groups one person's card offers now, by id: what an answer may act on."""
-        cards = await self._may_be_cards(viewer, only=person_id)
+        """The groups that may be one person, by id: what an answer may act on."""
+        cards = await self._may_be_cards(viewer, only=person_id, answering=True)
         groups = [one for _id, _name, held in cards for one in held]
-        # Every face a press may act on, not a card's first few.
-        whole = await self._store.tracks_in_piles([one.pile_id for one in groups])
+        # Every face a press may act on, not a card's first few; one already refused is not, or a
+        # No's Undo would take back the earlier answer too.
+        whole = await self._store.faces_asked([(one.pile_id, person_id) for one in groups])
         shown = await self._shown_of(
             viewer, [track.asset_id for tracks in whole.values() for track in tracks]
         )
         for one in groups:
-            one.faces = [track for track in whole[one.pile_id] if track.asset_id in shown]
+            one.faces = [
+                track for track in whole[(one.pile_id, person_id)] if track.asset_id in shown
+            ]
         return {one.pile_id: one for one in groups}
 
     async def confirm_groups(
@@ -828,9 +847,10 @@ def _gathered(
 def _cards_of(
     found: Mapping[str, dict[str, _MayBe]],
     names: Mapping[str, str | None],
-    seen: Mapping[str, int],
+    still_asked: Callable[[str, str], int],
 ) -> list[tuple[str, str, list[_MayBe]]]:
-    """The cards with a name and a face this viewer may see, groups and cards closest first."""
+    """The cards with a name and a face left to ask this viewer about, groups and cards closest
+    first."""
     cards: list[tuple[str, str, list[_MayBe]]] = []
     for person_id, groups in found.items():
         name = names.get(person_id)
@@ -838,8 +858,8 @@ def _cards_of(
             continue
         kept: list[_MayBe] = []
         for entry in groups.values():
-            entry.size = seen.get(entry.pile_id, 0)
-            if entry.size:
+            entry.size = still_asked(entry.pile_id, person_id)
+            if entry.size > 0:
                 kept.append(entry)
         if kept:
             kept.sort(key=_closest_first)
