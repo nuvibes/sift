@@ -294,6 +294,16 @@ def words_of(asset_filter: AssetFilter) -> tuple[str, tuple[str, ...]] | None:
     )
 
 
+def _stands_for(viewer: Viewer, asset_filter: AssetFilter, words: WordMatches) -> bool:
+    """Whether a list is this viewer's own matches of the words this filter asks."""
+    return (
+        not viewer.is_admin
+        and words.viewer == viewer.id
+        and words.words == words_of(asset_filter)
+        and set(words.things) <= set(_conjuncts(asset_filter))
+    )
+
+
 def _narrowed(
     viewer: Viewer,
     asset_filter: AssetFilter,
@@ -307,15 +317,7 @@ def _narrowed(
     for these words; and what a page's second read re-applies (None: all of it). `whole` for a
     read of every file it keeps, `walked` for a page walked in its order (`AssetFilter.predicate`)."""
     parts = _conjuncts(asset_filter)
-    listed = (
-        words.ids
-        if words is not None
-        and not viewer.is_admin
-        and words.viewer == viewer.id
-        and words.words == words_of(asset_filter)
-        and set(words.things) <= set(parts)
-        else None
-    )
+    listed = words.ids if words is not None and _stands_for(viewer, asset_filter, words) else None
     used = asset_filter
     side = None if listed is None or any(map(_is_word, parts)) else _word_side(used.where)
     if side is not None and listed is not None:

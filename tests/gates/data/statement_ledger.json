@@ -776,7 +776,7 @@
     "20000": 96,
     "80000": 96
    },
-   "count": 568
+   "count": 588
   },
   "insert:backlog_files#d9fa6ccb": {
    "stage": "db.write",
@@ -784,7 +784,7 @@
     "20000": 15504,
     "80000": 15504
    },
-   "count": 568
+   "count": 588
   },
   "insert:backlog_terms#d29c6586": {
    "stage": "db.write",
@@ -1097,21 +1097,13 @@
    },
    "count": 3
   },
-  "select:asset_locations#0dfe7fa6": {
-   "stage": "db.write",
-   "steps": {
-    "20000": 7024,
-    "80000": 7024
-   },
-   "count": 138
-  },
   "select:asset_locations#13eb00b0": {
    "stage": "db.write",
    "steps": {
     "20000": 7024,
     "80000": 7024
    },
-   "count": 112
+   "count": 116
   },
   "select:asset_locations#18b701b0": {
    "stage": "db.read",
@@ -1120,6 +1112,24 @@
     "80000": 4608
    },
    "count": 6
+  },
+  "select:asset_locations#1a868038": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 7024,
+    "80000": 7024
+   },
+   "count": 146,
+   "why": "The same read as select:asset_locations#0dfe7fa6 on the record, renamed because the video-shape fix added one term to what counts as owed: a video whose probe says it is shown at another shape than it is stored (`shown_apart`, kernel/content/identity_probes.py SHOWN_APART, spliced in by identity_counts.py `_LACKS_DERIVATIVE_OF` as `(LACKS OR OWED_AGAIN)`) is owed its picture again. Proven by taking that term out of this statement's text and naming what is left: it gives select:asset_locations#0dfe7fa6 exactly. It is kernel/content/backlog.py's paged read (the statement ending `WHERE a.id > ? ORDER BY a.id LIMIT ?`) for scrub strips (a video or sound with a length): `_EVALUATE_AFTER`, run by `_build`: the first time a count's term is asked for, it is counted over every file in the background, a page of files per write (stage db.write, up to 141 pages seen while the page was asked for), so the asker never waits for the library and the writer is never held long. The term's text changed with the fix, so it is built once more. A page costs the same on any library. Measured 7,024 steps on 20,000 files and 7,024 on 80,000 (the old one on the record: 7,024 and 7,024)."
+  },
+  "select:asset_locations#254628e3": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 7024,
+    "80000": 7024
+   },
+   "count": 161,
+   "why": "The same read as select:asset_locations#89742260 on the record, renamed because the video-shape fix added one term to what counts as owed: a video whose probe says it is shown at another shape than it is stored (`shown_apart`, kernel/content/identity_probes.py SHOWN_APART, spliced in by identity_counts.py `_LACKS_DERIVATIVE_OF` as `(LACKS OR OWED_AGAIN)`) is owed its picture again. Proven by taking that term out of this statement's text and naming what is left: it gives select:asset_locations#89742260 exactly. It is kernel/content/backlog.py's paged read (the statement ending `WHERE a.id > ? ORDER BY a.id LIMIT ?`) for previews (everything but a still picture): `_EVALUATE_AFTER`, run by `_build`: the first time a count's term is asked for, it is counted over every file in the background, a page of files per write (stage db.write, up to 156 pages seen while the page was asked for), so the asker never waits for the library and the writer is never held long. The term's text changed with the fix, so it is built once more. A page costs the same on any library. Measured 7,024 steps on 20,000 files and 7,024 on 80,000 (the old one on the record: 7,024 and 7,024)."
   },
   "select:asset_locations#4bb546f6": {
    "stage": "db.write",
@@ -1152,22 +1162,6 @@
    "why": "Maintenance counts the files gone from disk by library folder through an index holding only the missing copies, in the whole-library lane",
    "per": "library"
   },
-  "select:asset_locations#7c68f7e0": {
-   "stage": "db.write",
-   "steps": {
-    "20000": 7024,
-    "80000": 7024
-   },
-   "count": 161
-  },
-  "select:asset_locations#89742260": {
-   "stage": "db.write",
-   "steps": {
-    "20000": 7024,
-    "80000": 7024
-   },
-   "count": 159
-  },
   "select:asset_locations#8ad5cea6": {
    "stage": "db.write",
    "steps": {
@@ -1187,7 +1181,7 @@
     "20000": 29328,
     "80000": 29280
    },
-   "count": 95,
+   "count": 100,
    "why": "one page of a kept count's build, run in the background: priced by the page"
   },
   "select:asset_locations#95c698dc": {
@@ -1213,7 +1207,7 @@
     "20000": 8512,
     "80000": 8512
    },
-   "count": 88
+   "count": 89
   },
   "select:asset_locations#a1d387f1": {
    "stage": "db.write",
@@ -1229,8 +1223,17 @@
     "20000": 23616,
     "80000": 23536
    },
-   "count": 89,
+   "count": 91,
    "why": "one page of a kept count's build, run in the background: priced by the page"
+  },
+  "select:asset_locations#bdb2e859": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 7024,
+    "80000": 7024
+   },
+   "count": 161,
+   "why": "The same read as select:asset_locations#7c68f7e0 on the record, renamed because the video-shape fix added one term to what counts as owed: a video whose probe says it is shown at another shape than it is stored (`shown_apart`, kernel/content/identity_probes.py SHOWN_APART, spliced in by identity_counts.py `_LACKS_DERIVATIVE_OF` as `(LACKS OR OWED_AGAIN)`) is owed its picture again. Proven by taking that term out of this statement's text and naming what is left: it gives select:asset_locations#7c68f7e0 exactly. It is kernel/content/backlog.py's paged read (the statement ending `WHERE a.id > ? ORDER BY a.id LIMIT ?`) for thumbnails (every file): `_EVALUATE_AFTER`, run by `_build`: the first time a count's term is asked for, it is counted over every file in the background, a page of files per write (stage db.write, up to 161 pages seen while the page was asked for), so the asker never waits for the library and the writer is never held long. The term's text changed with the fix, so it is built once more. A page costs the same on any library. Measured 7,024 steps on 20,000 files and 7,024 on 80,000 (the old one on the record: 7,024 and 7,024)."
   },
   "select:asset_locations#c4bbfcbb": {
    "stage": "db.write",
@@ -1238,7 +1241,7 @@
     "20000": 7024,
     "80000": 7024
    },
-   "count": 127
+   "count": 132
   },
   "select:asset_locations#d68a36fe": {
    "stage": "db.write",
@@ -1246,7 +1249,7 @@
     "20000": 26080,
     "80000": 26016
    },
-   "count": 98,
+   "count": 103,
    "why": "one page of a kept count's build, run in the background: priced by the page"
   },
   "select:asset_locations#db4c60df": {
@@ -1264,7 +1267,7 @@
     "20000": 33520,
     "80000": 33520
    },
-   "count": 198,
+   "count": 205,
    "why": "one page of a kept count's build: the same plan costs about 14% more steps on this SQLite; flat with the library"
   },
   "select:asset_people#2030b6cc": {
@@ -1643,7 +1646,7 @@
     "20000": 6528,
     "80000": 6528
    },
-   "count": 1265
+   "count": 1304
   },
   "select:backlog_terms#8395b906": {
    "stage": "db.write",
@@ -1702,7 +1705,7 @@
     "20000": 16,
     "80000": 16
    },
-   "count": 1277,
+   "count": 1317,
    "why": "whether any cover is owed: one row"
   },
   "select:derivatives#00bcf9d6": {
@@ -1713,47 +1716,33 @@
    },
    "count": 1
   },
-  "select:derivatives#195afc4a": {
+  "select:derivatives#0c1498a3": {
    "stage": "db.read",
    "steps": {
     "20000": 80,
     "80000": 80
    },
-   "count": 1
+   "count": 1,
+   "why": "The same read as select:derivatives#4370316a on the record, renamed because the video-shape fix added one term to what counts as owed: a video whose probe says it is shown at another shape than it is stored (`shown_apart`, kernel/content/identity_probes.py SHOWN_APART, spliced in by identity_counts.py `_LACKS_DERIVATIVE_OF` as `(LACKS OR OWED_AGAIN)`) is owed its picture again. Proven by taking that term out of this statement's text and naming what is left: it gives select:derivatives#4370316a exactly. It is kernel/content/identity_counts.py `_COUNT_LACKING_BY_KIND` narrowed to given files (`_AMONG`, ids bound through json_each) for previews (everything but a still picture): wiring/work_ahead.py counts, among the files of the tasks under way now, the ones still owed, so the page can tell waiting from under way. Priced by those ids, never by the library. Measured 80 steps on 20,000 files and 80 on 80,000 (the old one on the record: 80 and 80)."
   },
-  "select:derivatives#31c5f539": {
+  "select:derivatives#0c88694d": {
    "stage": "db.read",
    "steps": {
-    "20000": 60048,
-    "80000": 240048
+    "20000": 60016,
+    "80000": 240016
    },
    "count": 1,
-   "scans": [
-    "assets"
-   ],
-   "per": "library",
-   "why": "costs this before the ledger: a debt on the record, not a decision"
+   "why": "The same read as select:derivatives#f132ac3a on the record, renamed because the video-shape fix added one term to what counts as owed: a video whose probe says it is shown at another shape than it is stored (`shown_apart`, kernel/content/identity_probes.py SHOWN_APART, spliced in by identity_counts.py `_LACKS_DERIVATIVE_OF` as `(LACKS OR OWED_AGAIN)`) is owed its picture again. Proven by taking that term out of this statement's text and naming what is left: it gives select:derivatives#f132ac3a exactly. It is kernel/content/identity_counts.py `_COUNT_LACKING` over the whole library for previews (everything but a still picture): run by `count_lacking` ONLY while the kept count for this term is not built yet (`self._kept.totals(terms)` answers None; then the kept rows answer and this statement is not run), and held between reads while the library is at rest (`_held`). The Tasks page does not wait for it (media_jobs/router.py `_work_of`: `work_ahead.counted(wait=False)`). So it is not a read every refresh pays: it is the walk a new term costs once, three steps a file, which grows with the library exactly as select:derivatives#f132ac3a did. The same debt on the record under its new name, not a new read and not a decision. Measured 60,016 steps on 20,000 files and 240,016 on 80,000 (the old one on the record: 60,048 and 240,048).",
+   "per": "library"
   },
-  "select:derivatives#33684e46": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 60048,
-    "80000": 240048
-   },
-   "count": 1,
-   "scans": [
-    "assets"
-   ],
-   "per": "library",
-   "why": "costs this before the ledger: a debt on the record, not a decision"
-  },
-  "select:derivatives#4370316a": {
+  "select:derivatives#10233e68": {
    "stage": "db.read",
    "steps": {
     "20000": 80,
     "80000": 80
    },
-   "count": 1
+   "count": 1,
+   "why": "The same read as select:derivatives#195afc4a on the record, renamed because the video-shape fix added one term to what counts as owed: a video whose probe says it is shown at another shape than it is stored (`shown_apart`, kernel/content/identity_probes.py SHOWN_APART, spliced in by identity_counts.py `_LACKS_DERIVATIVE_OF` as `(LACKS OR OWED_AGAIN)`) is owed its picture again. Proven by taking that term out of this statement's text and naming what is left: it gives select:derivatives#195afc4a exactly. It is kernel/content/identity_counts.py `_COUNT_LACKING_BY_KIND` narrowed to given files (`_AMONG`, ids bound through json_each) for thumbnails (every file): wiring/work_ahead.py counts, among the files of the tasks under way now, the ones still owed, so the page can tell waiting from under way. Priced by those ids, never by the library. Measured 80 steps on 20,000 files and 80 on 80,000 (the old one on the record: 80 and 80)."
   },
   "select:derivatives#61788a2c": {
    "stage": "db.read",
@@ -1763,26 +1752,34 @@
    },
    "count": 1
   },
-  "select:derivatives#6bf08163": {
+  "select:derivatives#74f964be": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 60016,
+    "80000": 240016
+   },
+   "count": 1,
+   "why": "The same read as select:derivatives#33684e46 on the record, renamed because the video-shape fix added one term to what counts as owed: a video whose probe says it is shown at another shape than it is stored (`shown_apart`, kernel/content/identity_probes.py SHOWN_APART, spliced in by identity_counts.py `_LACKS_DERIVATIVE_OF` as `(LACKS OR OWED_AGAIN)`) is owed its picture again. Proven by taking that term out of this statement's text and naming what is left: it gives select:derivatives#33684e46 exactly. It is kernel/content/identity_counts.py `_COUNT_LACKING` over the whole library for thumbnails (every file): run by `count_lacking` ONLY while the kept count for this term is not built yet (`self._kept.totals(terms)` answers None; then the kept rows answer and this statement is not run), and held between reads while the library is at rest (`_held`). The Tasks page does not wait for it (media_jobs/router.py `_work_of`: `work_ahead.counted(wait=False)`). So it is not a read every refresh pays: it is the walk a new term costs once, three steps a file, which grows with the library exactly as select:derivatives#33684e46 did. The same debt on the record under its new name, not a new read and not a decision. Measured 60,016 steps on 20,000 files and 240,016 on 80,000 (the old one on the record: 60,048 and 240,048).",
+   "per": "library"
+  },
+  "select:derivatives#c87026ac": {
    "stage": "db.read",
    "steps": {
     "20000": 80,
     "80000": 80
    },
-   "count": 1
+   "count": 1,
+   "why": "The same read as select:derivatives#6bf08163 on the record, renamed because the video-shape fix added one term to what counts as owed: a video whose probe says it is shown at another shape than it is stored (`shown_apart`, kernel/content/identity_probes.py SHOWN_APART, spliced in by identity_counts.py `_LACKS_DERIVATIVE_OF` as `(LACKS OR OWED_AGAIN)`) is owed its picture again. Proven by taking that term out of this statement's text and naming what is left: it gives select:derivatives#6bf08163 exactly. It is kernel/content/identity_counts.py `_COUNT_LACKING_BY_KIND` narrowed to given files (`_AMONG`, ids bound through json_each) for scrub strips (a video or sound with a length): wiring/work_ahead.py counts, among the files of the tasks under way now, the ones still owed, so the page can tell waiting from under way. Priced by those ids, never by the library. Measured 80 steps on 20,000 files and 80 on 80,000 (the old one on the record: 80 and 80)."
   },
-  "select:derivatives#f132ac3a": {
+  "select:derivatives#d9f0da03": {
    "stage": "db.read",
    "steps": {
-    "20000": 60048,
-    "80000": 240048
+    "20000": 60016,
+    "80000": 240016
    },
    "count": 1,
-   "scans": [
-    "assets"
-   ],
-   "per": "library",
-   "why": "costs this before the ledger: a debt on the record, not a decision"
+   "why": "The same read as select:derivatives#31c5f539 on the record, renamed because the video-shape fix added one term to what counts as owed: a video whose probe says it is shown at another shape than it is stored (`shown_apart`, kernel/content/identity_probes.py SHOWN_APART, spliced in by identity_counts.py `_LACKS_DERIVATIVE_OF` as `(LACKS OR OWED_AGAIN)`) is owed its picture again. Proven by taking that term out of this statement's text and naming what is left: it gives select:derivatives#31c5f539 exactly. It is kernel/content/identity_counts.py `_COUNT_LACKING` over the whole library for scrub strips (a video or sound with a length): run by `count_lacking` ONLY while the kept count for this term is not built yet (`self._kept.totals(terms)` answers None; then the kept rows answer and this statement is not run), and held between reads while the library is at rest (`_held`). The Tasks page does not wait for it (media_jobs/router.py `_work_of`: `work_ahead.counted(wait=False)`). So it is not a read every refresh pays: it is the walk a new term costs once, three steps a file, which grows with the library exactly as select:derivatives#31c5f539 did. The same debt on the record under its new name, not a new read and not a decision. Measured 60,016 steps on 20,000 files and 240,016 on 80,000 (the old one on the record: 60,048 and 240,048).",
+   "per": "library"
   },
   "select:downloads#727e5698": {
    "stage": "db.read",
@@ -2111,16 +2108,6 @@
    },
    "count": 1
   },
-  "select:jobs#0950af6d": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 32,
-    "80000": 32
-   },
-   "count": 1,
-   "why": "the Activity rows read the queue's put-off rows through their own index, at most 500 of them",
-   "per": "library"
-  },
   "select:jobs#1262a977": {
    "stage": "db.write",
    "steps": {
@@ -2270,6 +2257,16 @@
     "80000": 80
    },
    "count": 1
+  },
+  "select:jobs#a3def995": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 64,
+    "80000": 64
+   },
+   "count": 1,
+   "why": "The same read as select:jobs#0950af6d on the record (kernel/jobs/queue_reads.py `_PUT_OFF`, run by `put_off`, called once by the Tasks page at media_jobs/router.py `_families_and_holds`), renamed because it now also reads the folder a put-off scan waits for (`json_extract(payload, '$.root_id')`), so the row can name that folder. Proven by taking that column out and naming what is left: select:jobs#0950af6d exactly. The Activity rows read the queue's put-off rows through their own index (ix_jobs_queued_later), at most 500 of them (LIMIT, PUT_OFF_READ). Measured 64 steps on 20,000 files and 64 on 80,000 (the old one: 32 and 32; the added column is read off each row already fetched).",
+   "per": "library"
   },
   "select:jobs#a91e01d6": {
    "stage": "db.read",
@@ -3764,7 +3761,7 @@
     "20000": 16,
     "80000": 16
    },
-   "count": 1277,
+   "count": 1317,
    "why": "before a write commits: whether it left the counts by folder name stale (a folder renamed), one row by its key, so their refill starts behind it; flat with the library"
   },
   "select:visibility_by_column#08820355": {
@@ -3896,7 +3893,7 @@
     "20000": 16,
     "80000": 16
    },
-   "count": 1277,
+   "count": 1317,
    "why": "an act marks itself and its two neighbours of the same press, three index seeks a row, flat with the library, so the History feed reads a page and not the record; a file's counts move once per write: a change records what the file held and one fold moves the counts before the write commits, so a file costs a read of its members where a thousand cost one fold; the hook asks once per connection whether the tables exist and once per write whether anything was touched"
   },
   "select:visibility_owed#ded483bc": {
@@ -3923,7 +3920,7 @@
     "20000": 48,
     "80000": 48
    },
-   "count": 1277,
+   "count": 1317,
    "why": "the record of a move of a Username, a Site or a folder: one write records it and its files are settled in pages, where one statement used to stage every file under it"
   },
   "select:visibility_undecided#4dc2c78d": {
@@ -3932,7 +3929,7 @@
     "20000": 16,
     "80000": 16
    },
-   "count": 2554,
+   "count": 2634,
    "why": "whether any file waits to be decided, asked at each write's commit: one row at most, read by its key"
   },
   "select:visibility_was_list#b43a310c": {
@@ -4056,7 +4053,7 @@
     "20000": 16,
     "80000": 16
    },
-   "count": 1277,
+   "count": 1317,
    "why": "rounds O2 and O3: the rediscovered read counts its gap in local days; a recap keeps the usual figures its voice compares against; the sharing press sets and clears its may-defer flag around its writes and reads whether a widening is still being filed, one row each; a write marks what it left owed and sums it once before it commits (the hook reads the owed rows, sums each press thing and subject again, and clears them: flat per row at any size, its table check and pragma once per write), so a new act adds its share by key and a merge marks its moved subjects per row; a default cover is a picture only, so the hide trigger and the merge read the kind of the file"
   },
   "settings.app_value": {

@@ -44,6 +44,7 @@ from sift.kernel.access.repository.assets import (
     seek_anchor,
     shuffle_bits,
 )
+from sift.kernel.access.repository.read_closest_pages import ClosestPages
 from sift.kernel.access.repository.read_file_counts import (
     _ENTITY_COUNT,
     _VIEWER_STATS,
@@ -258,7 +259,7 @@ def _widened(page: _Page, width: int | None) -> _Asked:
     return replace(page.asked, library=_walk_library(page.asked.sort, width, _library_of(stats)))
 
 
-class FileReads(FileFacets, FilePositions):
+class FileReads(FileFacets, FilePositions, ClosestPages):
     """The scoped reads of many files in one go."""
 
     async def visible_counts(self, viewer: Viewer) -> tuple[int, int]:
@@ -398,7 +399,11 @@ class FileReads(FileFacets, FilePositions):
         counted = await self._totalled(page) if shuffled else None
         # A page begun among the pins takes the rest, then fills from the walk.
         pins_here = page.pinned[offset : offset + limit]
-        rows = await self._past_pins(page, counted, limit - len(pins_here))
+        closest = await self._closest(page, limit - len(pins_here), count_total=count_total)
+        if closest is None:
+            rows = await self._past_pins(page, counted, limit - len(pins_here))
+        else:
+            rows, counted = closest
         shown = (*pins_here, *rows)
         items = [_asset_view(row, viewer) for row in shown]
         carried = None if counted is not None else _carried(rows, page)

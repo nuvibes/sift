@@ -783,8 +783,9 @@ def _ranked_page(sort: str, kept: str, columns: str, again: str) -> str:
     rows sorted together by id, each file's scores read off its own group, so no ranking is
     searched once per file; the page's rows then read their scores off the page alone, and each
     carries the count of the kept files (`KEPT_TOTAL`), so no second walk counts them."""
-    merged, outer = _MERGED_ORDERS[sort]
-    return (
+    merged = _MERGED_ORDERS[sort][0]
+    return _page_off_scores(
+        sort,
         _CTES
         + _KEPT_FILES
         + kept
@@ -795,10 +796,33 @@ def _ranked_page(sort: str, kept: str, columns: str, again: str) -> str:
         + "\n) merged\n GROUP BY merged.id HAVING MAX(merged.kept) = 1\n ORDER BY\n"
         + merged
         + _PAGE_TAIL
-        + ")"
+        + ")",
+        columns + _KEPT_TOTALS,
+        again,
+    )
+
+
+#: A page's place in Closest match order, read off the files kept beside their scores.
+_BY_THEIR_SCORES = _rescored(RELEVANCE, ("score", "NULL"), "added_at", "id")
+
+
+def scored_page(kept: str, *, totals: bool) -> str:
+    """A page in Closest match order sorted from `kept`, the CTEs down to a `kept_files` whose
+    rows carry their scores and passed the filter; `totals` where they are the whole wall's."""
+    paged = (
+        ",\npaged(paged_id, rl_score, sm_score) AS (\nSELECT id, score, NULL FROM kept_files"
+        "\n ORDER BY\n" + _BY_THEIR_SCORES + _PAGE_TAIL + ")"
+    )
+    columns = _COLUMNS.replace(_TOTAL_COLUMN, "") + (_KEPT_TOTALS if totals else "")
+    return _page_off_scores(RELEVANCE, kept + paged, columns, "1")
+
+
+def _page_off_scores(sort: str, paged: str, columns: str, again: str) -> str:
+    """The rows of a page whose ids and scores `paged` names, under every rule again."""
+    return (
+        paged
         + _COLUMNS_AT
         + columns
-        + _KEPT_TOTALS
         + _FROM_AT
         + _JOINS.replace(_RANKED_JOINS, _PAGE_SCORES)
         + _WHERE_AT
@@ -809,7 +833,7 @@ def _ranked_page(sort: str, kept: str, columns: str, again: str) -> str:
         + _SEEK_CLOSE
         + _CONDITIONS
         + "\n ORDER BY\n"
-        + outer
+        + _MERGED_ORDERS[sort][1]
     )
 
 
