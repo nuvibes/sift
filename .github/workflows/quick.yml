@@ -7,9 +7,11 @@ name: quick
 # One Linux job holds everything that reads the same on any operating system, and one Windows job
 # holds only what does not. The mypy pass is the one Windows-specific check that stays on Linux,
 # because `--platform win32` makes mypy read the Windows branches exactly as a Windows run would.
+# A second Windows job builds the tunnel client from its pinned source.
 #
 # Each check after the setup runs even when an earlier one failed (`!cancelled()`), so one run
-# lists everything there is to fix. scripts/ci-local.sh runs the same checks with no argument.
+# lists everything there is to fix. scripts/ci-local.sh runs the same checks with no argument, but
+# for the tunnel client's, which need the pinned Go.
 #
 # Actions are pinned to commit SHAs, not tags: a tag can be moved by whoever controls the action's
 # repository, and the action runs with this workflow's token. The comment names the tag.
@@ -244,3 +246,44 @@ jobs:
       - name: Known vulnerabilities in the shell
         if: ${{ !cancelled() }}
         run: npm run gate:audit
+
+  # The tunnel client, built with no cache and refused unless its digest is the pinned one, then
+  # asked about a new advisory against it. A newer release of its source is no fault of a commit:
+  # the weekly advisories run asks that.
+  tunnel-client:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/python
+      # The manifest's `go`: tests/gates/test_the_build_is_proven_on_a_push.py holds the two equal.
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version: "1.27.0"
+          cache: false
+
+      - name: The tunnel client builds to its pinned digest
+        run: uv run python scripts/vendor_build/wireproxy/build.py
+
+      # Fetched by the go command, which checks it against the Go checksum database.
+      - name: The advisory scanner
+        env:
+          GOTOOLCHAIN: local
+        run: GOBIN="$RUNNER_TEMP/scanner" go install golang.org/x/vuln/cmd/govulncheck@v1.1.4
+
+      # Exit 2 is a question nobody answered, so it is asked again; exit 1 is an answer.
+      - name: The tunnel client has nothing to move to
+        run: |
+          for wait in 20 60 0; do
+            code=0
+            uv run python scripts/check_tunnel_client.py \
+              --skip-upstream --govulncheck "$RUNNER_TEMP/scanner/govulncheck.exe" || code=$?
+            if [ "$code" != 2 ]; then exit "$code"; fi
+            sleep "$wait"
+          done
+          echo "::error::Three tries, and the advisories still did not answer."
+          exit 2

@@ -297,9 +297,6 @@ RUN_OUT_OF_BAND = {
     # It cannot fail on Windows (no fork handlers), so a runner here would be a green light over
     # nothing; it runs out of band on a system that forks instead.
     "check_launch_survives_load.py": "a fork-family launch under a loaded pool; only fork can fail it",
-    # It asks the vulnerability database and the source's release list about the tunnel client
-    # built here, so its answer changes with the day and not with a commit; a scheduled run asks.
-    "check_tunnel_client.py": "needs the network and the built tunnel client; a scheduled run asks",
     # OSV's answer about the pinned tools changes with the day, not with a commit.
     "check_shipped_advisories.py": "needs the network; the weekly advisories run asks",
 }

@@ -1,0 +1,74 @@
+name: packages
+
+# When a lock file the installer is built from changes, the two release steps that read it run:
+# the bundled runtime and the drag addon. A package can pass every test and still not install into
+# the one or compile the other. Nothing is packed, signed or published, and no secret is named.
+#
+# The lock files are compared in a job and not by a `paths:` filter: GitHub matches a filter against
+# the first part of a long list of changed files, so a large push could change one and be passed over.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# Each job states the permissions it needs, and the workflow grants none by default.
+permissions: {}
+
+# Bash on every runner, Windows included, so one script reads the same everywhere.
+defaults:
+  run:
+    shell: bash
+
+# A pull request's newer push replaces the older. Each push to main keeps its own run, because the
+# next push is compared with this one and would not see the lock file it changed.
+concurrency:
+  group: packages-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  locks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      changed: ${{ steps.compare.outputs.changed }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0 # the commit before a push of any length
+          persist-credentials: false
+      # Unchanged only when git says so: with no commit to compare with, the steps run.
+      - name: Whether a lock file of the installer changed
+        id: compare
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          changed=true
+          if [ -n "$BASE" ] && git diff --quiet "$BASE" HEAD -- \
+            uv.lock frontend/package-lock.json desktop/package-lock.json; then
+            changed=false
+          fi
+          echo "changed=$changed" | tee -a "$GITHUB_OUTPUT"
+
+  release-steps:
+    needs: locks
+    if: ${{ needs.locks.outputs.changed == 'true' }}
+    runs-on: windows-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      # The built client, the pinned C++ runtime and the HEIF wheel, which the runtime carries.
+      - uses: ./.github/actions/prepare-suite
+      - uses: ./.github/actions/node
+        with:
+          workspace: desktop
+
+      - name: The runtime and the drag addon build from the locked packages
+        run: uv run python scripts/release.py --packages-only

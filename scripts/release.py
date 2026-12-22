@@ -5,6 +5,7 @@
     python scripts/release.py                    # build it
     python scripts/release.py --skip-vendor      # reuse the verified vendor/bin already here
     python scripts/release.py --no-sign          # build without minisign, to install on this device
+    python scripts/release.py --packages-only    # prove the locked packages; no installer
     python scripts/release.py --publish          # build, sign, and publish it on GitHub
     python scripts/release.py --publish --dry-run   # say what publishing would do; send nothing
     python scripts/release.py --tools-dir D:/tools  # where a release tool not on PATH is found
@@ -15,7 +16,6 @@ bound to one Electron version, so its recompile is a step here.
 
 from __future__ import annotations
 
-import argparse
 import gzip
 import json
 import os
@@ -33,6 +33,7 @@ import release_bytecode
 import release_gates
 import release_origin
 import release_signing
+from release_arguments import TOOLS_DIR_VARIABLE, arguments
 from release_artefacts import ARTEFACT, INTERMEDIATE, KEEP_RELEASES, OURS, put_on_the_desktop
 from release_changelog import UNRELEASED, changelog_covers, notes_for, read_changelog, release_notes
 from release_common import (
@@ -159,10 +160,6 @@ def run(command: list[str], *, where: Path, quiet: bool = False) -> str:
     return done.stdout or ""
 
 
-#: Not a `SIFT_` name: the application refuses to start beside a `SIFT_` variable it does not know.
-TOOLS_DIR_VARIABLE = "RELEASE_TOOLS_DIR"
-
-
 def toolchain() -> Path | None:
     """The tools folder this run was given, or None where nobody named one."""
     named = os.getenv(TOOLS_DIR_VARIABLE)
@@ -220,7 +217,7 @@ def fetch_vendor() -> None:
 _EXPORT_THE_LOCK = ("export", "--frozen", "--no-emit-project", "--format", "requirements-txt")
 
 
-def build_runtime() -> None:
+def build_runtime(*, wheels_by_contents: bool = False) -> None:
     """A real interpreter copied whole with the backend installed into it, non-editable."""
     uv = tool("uv")
     staging = ROOT / "build" / "runtime-staging"
@@ -234,7 +231,7 @@ def build_runtime() -> None:
     run([uv, "venv", "--python", PYTHON_VERSION, str(staging)], where=ROOT)
     base = _interpreter_behind(staging)
     prove_the_interpreter_is_the_pinned_build(base)
-    _install_the_locked_packages(uv, staging)
+    _install_the_locked_packages(uv, staging, wheels_by_contents=wheels_by_contents)
     packages = _copy_into_the_runtime(base, staging)
     _refuse_an_editable_install(packages)
 
@@ -249,8 +246,12 @@ def build_runtime() -> None:
     prove_the_runtime_ships_the_tested_sqlite()
 
 
-def _install_the_locked_packages(uv: str, staging: Path) -> None:
-    """The lockfile's packages, hash-checked, then Sift and the wheels built here."""
+def _install_the_locked_packages(uv: str, staging: Path, *, wheels_by_contents: bool) -> None:
+    """The lockfile's packages, hash-checked, then Sift and the wheels built here.
+
+    `wheels_by_contents` takes a wheel another compiler made, whose digest cannot be the pinned
+    one; the proofs that follow still hold it to the libraries it carries.
+    """
     python = str(staging / "Scripts" / "python.exe")
     locked = staging.parent / "runtime-requirements.txt"
     run([uv, *_EXPORT_THE_LOCK, "-o", str(locked)], where=ROOT)
@@ -263,7 +264,8 @@ def _install_the_locked_packages(uv: str, staging: Path) -> None:
     # Checked against its pin here: `--skip-vendor` skips the fetch that would have.
     for wheel in _pinned_wheels():
         built = ROOT / "vendor" / str(wheel["file"])
-        if not built.is_file() or _sha256(built) != wheel["sha256"]:
+        taken = built.is_file() and (wheels_by_contents or _sha256(built) == wheel["sha256"])
+        if not taken:
             raise ReleaseFailed(
                 f"{built} is missing or is not the file scripts/vendor_manifest.json pins. Build it "
                 f"with {wheel['recipe']}, or run scripts/fetch_vendor.py to see what differs."
@@ -781,48 +783,17 @@ def build(*, skip_vendor: bool, no_sign: bool) -> None:
         print("  NOT SIGNED. No installed copy of Sift will offer this release as an update.\n")
 
 
+def prove_the_packages() -> None:
+    """`--packages-only`: the two steps a lock file can break, with nothing packed or signed."""
+    build_runtime(wheels_by_contents=True)
+    rebuild_addon()
+    print("\n  The runtime and the drag addon build from the locked packages. No installer made.\n")
+
+
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Build one Sift installer.")
-    parser.add_argument(
-        "--skip-vendor",
-        action="store_true",
-        help="reuse the vendor/bin already here instead of re-verifying it",
-    )
-    parser.add_argument(
-        "--no-sign", action="store_true", help="stop after the hash, without signing"
-    )
-    parser.add_argument(
-        "--publish",
-        action="store_true",
-        help="after the build and the signature, publish the release on GitHub",
-    )
-    parser.add_argument(
-        "--dry-run",
-        action="store_true",
-        help="with --publish: build nothing, send nothing, and say what publishing would do",
-    )
-    parser.add_argument(
-        "--no-build",
-        action="store_true",
-        help="with --publish: sign if need be and publish the release built for this version",
-    )
-    parser.add_argument(
-        "--pre-release",
-        action="store_true",
-        help="with --publish: mark it a pre-release, which the update check never offers",
-    )
-    parser.add_argument(
-        "--tools-dir",
-        type=Path,
-        help=f"the folder a release tool not on PATH is found in (else {TOOLS_DIR_VARIABLE})",
-    )
-    args = parser.parse_args(argv)
+    args = arguments(argv)
     if args.tools_dir is not None:
         os.environ[TOOLS_DIR_VARIABLE] = str(args.tools_dir)
-    if not args.publish and (args.dry_run or args.no_build or args.pre_release):
-        parser.error("--dry-run, --no-build and --pre-release go with --publish")
-    if args.publish and args.no_sign:
-        parser.error("a release is published signed or not at all; drop --no-sign")
     building = not (args.dry_run or args.no_build)
 
     if building and sys.platform != "win32":
@@ -835,6 +806,9 @@ def main(argv: list[str] | None = None) -> int:
 
     stage = "published" if args.publish else "built"
     try:
+        if args.packages_only:
+            prove_the_packages()
+            return 0
         # First, so a release that cannot ship stops in a second, not after a build.
         check_the_changelog(signed=not args.no_sign)
         check_the_tree(signed=args.publish or not args.no_sign)
