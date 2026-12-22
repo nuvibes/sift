@@ -7,13 +7,13 @@ describe('somebody using Sift', () => {
 	it('is said on the leaf, the bolt, a phone and Activity, here and in client mode', () => {
 		expect(ecoWhy('using')).toBe("someone's using Sift");
 		expect(usingShare(25, 'using')).toBe(
-			"In eco mode while someone's using Sift: using a quarter of this device"
+			"Sift's tasks are using a quarter of this device while someone's using Sift"
 		);
 		expect(usingShare(50, 'using', [], true)).toBe(
-			"In eco mode while someone's using Sift: using half of the device running Sift"
+			"Sift's tasks are using half of the device running Sift while someone's using Sift"
 		);
 		expect(turboModeSays('full', 25, 'using', [], false)).toBe(
-			"Turbo mode on this device although someone's using Sift"
+			"Sift's tasks are using all of this device, even though someone's using Sift"
 		);
 	});
 

@@ -178,6 +178,9 @@ def test_a_busy_browser_with_quick_answers_is_this_device() -> None:
     said = judge(scene.document())["findings"]
     assert [one["name"] for one in said] == ["browser_busy"]
     assert "8 CPU threads" in said[0]["context"]
+    # The browser's top classes are not measurements: said as a floor, and not at all.
+    assert "8 GB of memory or more" in said[0]["context"]
+    assert "4g" not in said[0]["context"]
 
 
 def test_a_busy_browser_is_not_blamed_while_the_answers_themselves_were_slow() -> None:
@@ -323,3 +326,14 @@ def test_findings_are_ranked_by_the_share_of_the_wait_each_explains() -> None:
     shares = [one["share"] for one in verdict["findings"]]
     assert [one["name"] for one in verdict["findings"]] == ["network", "slow_statement"]
     assert shares == sorted(shares, reverse=True)
+
+
+def test_a_browser_s_figures_are_said_only_as_far_as_they_are_true() -> None:
+    from sift.slices.diagnosis.verdict import _connection_said, _memory_said
+
+    assert _memory_said(4) == "about 4 GB of memory"
+    assert _memory_said(32) == "32 GB of memory or more"
+    assert _memory_said(None) is None
+    assert _connection_said("3g") == "a slow connection (3g)"
+    assert _connection_said("4g") is None
+    assert _connection_said(None) is None

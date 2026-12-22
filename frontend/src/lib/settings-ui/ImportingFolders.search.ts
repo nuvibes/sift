@@ -10,9 +10,8 @@ export const COPY = {
 	heading: 'Folder-specific import settings',
 	intro:
 		"Any folder can have its own settings. For example, a scratch folder that never needs previews, or one library where faces are recognized and another where they aren't.",
-	pageHelp:
-		'A setting left on Follow the default uses the one under Import tasks, on Tasks and Activity.',
-	follow: 'Follow the default',
+	pageHelp: 'A setting left on Default uses the one under Import tasks, on Tasks and Activity.',
+	follow: 'Default',
 	on: 'On',
 	off: 'Off',
 	follows: 'Follows the default',

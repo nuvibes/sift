@@ -32,7 +32,7 @@ const ADDED_FACET: Facet = { key: 'added', label: 'Added', icon: 'calendar_clock
 
 // The file dimensions; the server refuses a token not on its own copy of the list.
 export const FACETS = [
-	{ key: 'media', label: 'Media', icon: 'camera_roll' },
+	{ key: 'media', label: 'Media type', icon: 'camera_roll' },
 	{ key: 'tags', label: 'Tags', icon: 'shoppingmode' },
 	{ key: 'people', label: 'People', icon: 'person' },
 	{ key: 'in', label: 'Folder', icon: 'folder' },

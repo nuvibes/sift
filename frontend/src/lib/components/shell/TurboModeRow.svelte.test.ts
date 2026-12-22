@@ -44,7 +44,7 @@ describe('the row at the top of More', () => {
 	it('says eco mode for somebody working, green and undimmed, with the press for turbo mode', () => {
 		const row = draw(working).querySelector('.turbo-mode-row');
 		expect(row?.textContent).toContain(
-			"In eco mode while you're working: using a quarter of this device"
+			"Sift's tasks are using a quarter of this device while you're working"
 		);
 		expect(row?.textContent).toContain('Use turbo mode');
 		expect(row?.classList.contains('dimmed')).toBe(false);

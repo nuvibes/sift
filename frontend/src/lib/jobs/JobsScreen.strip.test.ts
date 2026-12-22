@@ -263,7 +263,7 @@ describe("a running or done row's note", () => {
 });
 
 describe('eco mode, under the strip', () => {
-	const WORDS = "In eco mode while you're working: using a quarter of this device.";
+	const WORDS = "Sift's tasks are using a quarter of this device while you're working.";
 
 	it("is said from the rail's read while something is running, and so is turbo mode", async () => {
 		await open();
@@ -272,7 +272,9 @@ describe('eco mode, under the strip', () => {
 		expect(host.textContent).toContain(WORDS);
 		imports.page = { ...EVERYTHING, turbo_mode: true, step_back_for: 'input' };
 		flushSync();
-		expect(host.textContent).toContain("Turbo mode on this device although you're working.");
+		expect(host.textContent).toContain(
+			"Sift's tasks are using all of this device, even though you're working."
+		);
 	});
 
 	it('is not said outside eco mode', async () => {

@@ -76,6 +76,27 @@ def storage_stopped(facts: Facts) -> Finding | None:
     )
 
 
+#: A browser says its memory as a class, never more than its top one, and its connection as a
+#: class whose best is "4g": neither top class is a measurement.
+_TOP_MEMORY_CLASS_GB = 8
+_TOP_CONNECTION_CLASS = "4g"
+
+
+def _memory_said(reported: object) -> str | None:
+    if not isinstance(reported, int | float) or not reported:
+        return None
+    if reported >= _TOP_MEMORY_CLASS_GB:
+        return f"{reported:g} GB of memory or more"
+    return f"about {reported:g} GB of memory"
+
+
+def _connection_said(kind: object) -> str | None:
+    """A slow class is worth saying; the top one says only that the connection is not slow."""
+    if not kind or kind == _TOP_CONNECTION_CLASS:
+        return None
+    return f"a slow connection ({kind})"
+
+
 def browser_busy(facts: Facts) -> Finding | None:
     browser = facts.browser
     tasks = browser.get("long_tasks", [])
@@ -89,8 +110,8 @@ def browser_busy(facts: Facts) -> Finding | None:
     device = browser.get("device") or {}
     described = [
         f"{device['cores']} CPU threads" if device.get("cores") else None,
-        f"about {device['memory_gb']:g} GB of memory" if device.get("memory_gb") else None,
-        f"a {device['connection']} connection" if device.get("connection") else None,
+        _memory_said(device.get("memory_gb")),
+        _connection_said(device.get("connection")),
     ]
     said = [part for part in described if part]
     held = sum(one["duration_ms"] for one in tasks)

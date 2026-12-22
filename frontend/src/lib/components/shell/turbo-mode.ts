@@ -85,7 +85,7 @@ export function usingShare(
 	over: readonly BusyWith[] | null | undefined = [],
 	elsewhere = false
 ): string {
-	return `In eco mode while ${ecoWhy(cause, over, elsewhere)}: using ${shareWords(percent ?? DEFAULT_SHARE)} of ${device(elsewhere)}`;
+	return `Sift's tasks are using ${shareWords(percent ?? DEFAULT_SHARE)} of ${device(elsewhere)} while ${ecoWhy(cause, over, elsewhere)}`;
 }
 
 /** Which of the two is drawn, or neither. */
@@ -97,9 +97,10 @@ export const TURBO_MODE_COPY = {
 	name: 'Turbo mode',
 	/* The leaf's Hint heading; the bolt's is `name`. */
 	ecoName: 'Eco mode',
-	lessPress: 'press for turbo mode',
-	full: (why: string, of = device(false)) => `Turbo mode on ${of} although ${why}`,
-	fullPress: 'press to go back to eco mode',
+	lessPress: 'Press to switch to turbo mode, which lets Sift use the whole device',
+	full: (why: string, of = device(false)) =>
+		`Sift's tasks are using all of ${of}, even though ${why}`,
+	fullPress: 'Press to go back to eco mode, which leaves room for other programs',
 	/* The press on a phone's row, where there is room for a verb. */
 	useTurbo: 'Use turbo mode',
 	stepBack: 'Use eco mode',
@@ -173,7 +174,7 @@ export function turboModeTip(
 	elsewhere: boolean = siftElsewhere.yes
 ): string {
 	const press = state === 'less' ? TURBO_MODE_COPY.lessPress : TURBO_MODE_COPY.fullPress;
-	return `${turboModeSays(state, share, cause, over, elsewhere)} \u2014 ${press}.`;
+	return `${turboModeSays(state, share, cause, over, elsewhere)}. ${press}.`;
 }
 
 /** The Hint's heading: the name of the mode Sift is in. */

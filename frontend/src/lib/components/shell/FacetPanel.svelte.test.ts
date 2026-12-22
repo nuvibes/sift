@@ -815,7 +815,7 @@ describe('the columns an EDIT opens on', () => {
 		draw({ lead: ['rating'] });
 		flushSync();
 
-		expect(headings()).toEqual(['Rating', 'Media', 'Tags', 'People', 'Folder']);
+		expect(headings()).toEqual(['Rating', 'Media type', 'Tags', 'People', 'Folder']);
 	});
 
 	it('still pages', async () => {

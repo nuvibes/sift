@@ -190,7 +190,8 @@
 		>
 			{#if broken}
 				<span class="flat missing">
-					<Icon name="hide_image" size={16} label="No preview" />
+					<!-- A file Sift can't reach says so in this same middle: one mark, not two. -->
+					{#if !showsGone}<Icon name="hide_image" size={16} label="No preview" />{/if}
 				</span>
 			{:else if placeholder && !thumbSrc}
 				{#if reason}
@@ -251,16 +252,19 @@
 	{/if}
 
 	<!-- Marks are SIBLINGS of the button, so each can be a button. -->
-	{#if showMarks && anyMark}
+	<!-- Not where Sift last saw it: in the middle of the picture, where it cannot be missed, and
+	     not a button. -->
+	{#if showMarks && showsGone}
+		<span class="centre-mark">
+			<Tooltip label="Sift can't reach this file. It's still in the library." placement="bottom">
+				<span class="mark tile-badge tile-badge-square gone">
+					<Icon name="unknown_document" size={16} />
+				</span>
+			</Tooltip>
+		</span>
+	{/if}
+	{#if showMarks && anyMark && (!showsGone || showsPinned || showsSeen || showsOCount || showsHidden || Boolean(mark))}
 		<span class="marks">
-			<!-- Not where Sift last saw it: first, and not a button. -->
-			{#if showsGone}
-				<Tooltip label="Sift can't reach this file. It's still in the library." placement="bottom">
-					<span class="mark tile-badge tile-badge-square gone">
-						<Icon name="unknown_document" size={16} />
-					</span>
-				</Tooltip>
-			{/if}
 			<!--
 			Resting marks first, in the markup (`tileMarks.restingFirst`), so the keyboard walks the
 			same order.
@@ -412,13 +416,13 @@
 	 * `:has(:focus-visible)`, not `:focus-within`.
 	 */
 	.tile-frame:hover:not(:has(.tile.concealed))
-		> :is(.tile, .marks, .controls, .ring, .selected-check),
+		> :is(.tile, .marks, .centre-mark, .controls, .ring, .selected-check),
 	.tile-frame:has(:focus-visible):not(:has(.tile.concealed))
-		> :is(.tile, .marks, .controls, .ring, .selected-check) {
+		> :is(.tile, .marks, .centre-mark, .controls, .ring, .selected-check) {
 		translate: 0 var(--lift-y);
 	}
 
-	.tile-frame > :is(.marks, .controls, .ring, .selected-check) {
+	.tile-frame > :is(.marks, .centre-mark, .controls, .ring, .selected-check) {
 		transition: translate var(--dur-fast) var(--ease);
 	}
 
@@ -429,7 +433,7 @@
 	}
 
 	.tile-frame:has(> .tile:active:not(.concealed))
-		> :is(.tile, .marks, .controls, .ring, .selected-check) {
+		> :is(.tile, .marks, .centre-mark, .controls, .ring, .selected-check) {
 		translate: none;
 	}
 
@@ -593,6 +597,21 @@
 		gap: var(--space-1);
 	}
 
+	/* The whole picture, so its one mark sits in the middle at every tile size; presses pass
+	   through to the tile everywhere but on the mark. */
+	.centre-mark {
+		position: absolute;
+		z-index: 3;
+		inset: 0;
+		display: grid;
+		place-items: center;
+		pointer-events: none;
+	}
+
+	.centre-mark > :global(*) {
+		pointer-events: auto;
+	}
+
 	.mark {
 		border: 0;
 		cursor: pointer;
@@ -636,9 +655,9 @@
 		gap: var(--space-2);
 	}
 
-	/* The smallest setting drops every mark but `gone`. */
+	/* The smallest setting drops every corner mark; `gone` is in the middle and stays. */
 	@container (max-height: 140px) {
-		.marks > *:not(:is(.gone, :has(.gone))) {
+		.marks > * {
 			display: none;
 		}
 	}
@@ -649,7 +668,7 @@
 
 	:global(:root[data-motion='reduce'])
 		.tile-frame
-		> :is(.tile, .marks, .controls, .ring, .selected-check) {
+		> :is(.tile, .marks, .centre-mark, .controls, .ring, .selected-check) {
 		translate: none;
 		transition: none;
 	}

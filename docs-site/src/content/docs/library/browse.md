@@ -35,7 +35,7 @@ Smart Search needs its models, and Sift describes each file first. Download them
 
 To keep a filter type at the top of a heading's list, point at it, then press its pin or **Ctrl + P**. Each kind of page keeps its own pins, and they follow you to every computer.
 
-Most columns are what their names say, such as Media, Tags, People, Folder, Rating, Loops and Duration. So are Resolution, File size, File type, Orientation, Added, Released, Video codec and Audio codec. The people in a file have columns too: Gender, Hair color, Eye color, Ethnicity, Nationality, Breast type, Height and Age. A few need a word:
+Most columns are what their names say, such as Media type, Tags, People, Folder, Rating, Loops and Duration. So are Resolution, File size, File type, Orientation, Added, Released, Video codec and Audio codec. The people in a file have columns too: Gender, Hair color, Eye color, Ethnicity, Nationality, Breast type, Height and Age. A few need a word:
 
 - **O count**: how many times you pressed the O counter on a file.
 - **View status**: whether you have watched or opened the file.

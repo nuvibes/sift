@@ -568,8 +568,11 @@ describe('the smallest tile keeps the one mark nobody chose', () => {
 		const rule = css.match(/@container \(max-height: 140px\) \{([\s\S]*?)\n\t\}/);
 
 		expect(rule, 'the smallest-size rule is gone; this test is about what it hides').not.toBeNull();
-		expect(rule?.[1]).toContain('.gone');
+		expect(rule?.[1]).toMatch(/\.marks > \*/);
 		expect(rule?.[1]).not.toMatch(/\.marks\s*\{/);
+		// The gone mark is not one of the corner's: it sits in the middle, outside what is hidden.
+		expect(rule?.[1]).not.toContain('centre-mark');
+		expect(css).toMatch(/<span class="centre-mark">[\s\S]{0,260}tile-badge-square gone/);
 	});
 });
 

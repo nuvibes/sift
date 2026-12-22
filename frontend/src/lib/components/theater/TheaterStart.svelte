@@ -1,6 +1,6 @@
 <script lang="ts" module>
 	/** The one sentence the wall says while nothing is chosen. */
-	export const START_WORDS = 'Choose what the wall starts with.';
+	export const START_WORDS = 'Choose what Theater plays.';
 
 	/** The selected files' start, counted. */
 	export function selectedWords(count: number): string {

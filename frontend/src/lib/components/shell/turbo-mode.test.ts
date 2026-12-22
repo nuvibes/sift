@@ -112,22 +112,22 @@ describe('which of the two is drawn', () => {
 describe('what the tooltip says', () => {
 	it('names eco mode, why, the share, and what a press does', () => {
 		expect(turboModeTip('less', 25, 'input', [])).toBe(
-			"In eco mode while you're working: using a quarter of this device \u2014 press for turbo mode."
+			"Sift's tasks are using a quarter of this device while you're working. Press to switch to turbo mode, which lets Sift use the whole device."
 		);
 		expect(turboModeTip('full', 25, 'input', [])).toBe(
-			"Turbo mode on this device although you're working \u2014 press to go back to eco mode."
+			"Sift's tasks are using all of this device, even though you're working. Press to go back to eco mode, which leaves room for other programs."
 		);
 	});
 
 	it('says a chosen share in words where it has one and as a percent otherwise', () => {
-		expect(usingShare(50)).toBe("In eco mode while you're working: using half of this device");
+		expect(usingShare(50)).toBe("Sift's tasks are using half of this device while you're working");
 		expect(shareWords(75)).toBe('three quarters');
 		expect(shareWords(40)).toBe('40%');
 	});
 
 	it('says the default quarter for a server that does not name the share', () => {
 		expect(usingShare(undefined)).toBe(
-			"In eco mode while you're working: using a quarter of this device"
+			"Sift's tasks are using a quarter of this device while you're working"
 		);
 	});
 
@@ -143,30 +143,30 @@ describe('what the tooltip says', () => {
 		expect(ecoWhy('others', null)).toBe('other programs are busy');
 		expect(ecoWhy('input', ['graphics'])).toBe("you're working");
 		expect(turboModeSays('full', 25, 'others', ['processor'])).toBe(
-			'Turbo mode on this device although other programs are using the CPU'
+			"Sift's tasks are using all of this device, even though other programs are using the CPU"
 		);
 	});
 
 	it('reads why from the queue page the shell keeps: somebody here, or other programs', () => {
 		held.page = { counts: { running: 2 }, stepping_back: true, step_back_for: 'input' };
 		expect(turboModeTip('less')).toBe(
-			"In eco mode while you're working: using a quarter of this device \u2014 press for turbo mode."
+			"Sift's tasks are using a quarter of this device while you're working. Press to switch to turbo mode, which lets Sift use the whole device."
 		);
 		expect(leafDimmed('less')).toBe(false);
 		held.page = { step_back_share: 50, step_back_for: 'others', step_back_over: ['graphics'] };
 		expect(turboModeTip('less')).toBe(
-			'In eco mode while other programs are using the GPU: using half of this device \u2014 press for turbo mode.'
+			"Sift's tasks are using half of this device while other programs are using the GPU. Press to switch to turbo mode, which lets Sift use the whole device."
 		);
 		expect(leafDimmed('less')).toBe(true);
 		expect(leafDimmed('full')).toBe(false);
 		held.page = { step_back_for: 'others' };
 		expect(turboModeTip('less')).toBe(
-			'In eco mode while other programs are busy: using a quarter of this device \u2014 press for turbo mode.'
+			"Sift's tasks are using a quarter of this device while other programs are busy. Press to switch to turbo mode, which lets Sift use the whole device."
 		);
 		held.page = null;
 		expect(leafDimmed('less')).toBe(false);
 		expect(turboModeTip('less')).toBe(
-			"In eco mode while you're working: using a quarter of this device \u2014 press for turbo mode."
+			"Sift's tasks are using a quarter of this device while you're working. Press to switch to turbo mode, which lets Sift use the whole device."
 		);
 	});
 });
@@ -176,9 +176,11 @@ describe('a video playing', () => {
 		expect(ecoWhy('playing', ['graphics'])).toBe('a video is playing');
 		held.page = { counts: { running: 2 }, stepping_back: true, step_back_for: 'playing' };
 		expect(turboModeTip('less')).toBe(
-			'In eco mode while a video is playing: using a quarter of this device \u2014 press for turbo mode.'
+			"Sift's tasks are using a quarter of this device while a video is playing. Press to switch to turbo mode, which lets Sift use the whole device."
 		);
-		expect(turboModeSays('full', 25)).toBe('Turbo mode on this device although a video is playing');
+		expect(turboModeSays('full', 25)).toBe(
+			"Sift's tasks are using all of this device, even though a video is playing"
+		);
 		expect(leafDimmed('less')).toBe(false);
 	});
 });
@@ -188,13 +190,13 @@ describe("in the app's client mode", () => {
 		where.yes = true;
 		held.page = { counts: { running: 2 }, stepping_back: true, step_back_for: 'input' };
 		expect(turboModeTip('less')).toBe(
-			"In eco mode while someone's working there: using a quarter of the device running Sift \u2014 press for turbo mode."
+			"Sift's tasks are using a quarter of the device running Sift while someone's working there. Press to switch to turbo mode, which lets Sift use the whole device."
 		);
 		expect(turboModeTip('full', 50, 'playing', [])).toBe(
-			'Turbo mode on the device running Sift although a video is playing \u2014 press to go back to eco mode.'
+			"Sift's tasks are using all of the device running Sift, even though a video is playing. Press to go back to eco mode, which leaves room for other programs."
 		);
 		expect(usingShare(25, 'others', ['processor'], true)).toBe(
-			'In eco mode while other programs are using the CPU: using a quarter of the device running Sift'
+			"Sift's tasks are using a quarter of the device running Sift while other programs are using the CPU"
 		);
 	});
 });

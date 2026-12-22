@@ -104,7 +104,7 @@ it("draws the server's folder words for a key and the help under it", async () =
 	expect(text).toContain('Fingerprint music as files are imported');
 	expect(text).toContain('when Generate runs for this folder.');
 	// And a folder that has said nothing follows the library, which is off out of the box.
-	expect(text).toContain('Follow the default');
+	expect(text).toContain('Default');
 });
 
 it('draws the first five folders, and five more a press, so the pane reads as its own rows first', async () => {
