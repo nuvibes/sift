@@ -7,7 +7,6 @@ same answers the files' own count gives, at a cost that follows the carrying fil
 from __future__ import annotations
 
 import asyncio
-import sqlite3  # nosemgrep: sift-no-database-driver-outside-kernel
 from dataclasses import replace
 from pathlib import Path
 from typing import Any, cast
@@ -22,6 +21,7 @@ from sift.kernel.access.viewer import Concealment
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
 from sift.testing.fixtures import Actors, hide
+from sift.testing.steps import Counted
 
 pytestmark = pytest.mark.integration
 
@@ -153,29 +153,8 @@ async def test_locked_tiles_with_names_hidden_read_the_stored_column_less_the_ca
     assert used["calls"] >= len(hiding)
 
 
-class _Stepped:
-    """A plain connection counting the statement steps of every read."""
-
-    def __init__(self, path: Path) -> None:
-        self.connection = sqlite3.connect(path)
-        self.connection.row_factory = sqlite3.Row
-        self.steps = 0
-        self.connection.set_progress_handler(self._step, 1)
-
-    def _step(self) -> int:
-        self.steps += 1
-        return 0
-
-    async def fetch_all(self, statement: Any, params: Any = ()) -> list[Any]:
-        return self.connection.execute(getattr(statement, "sql", statement), params).fetchall()
-
-    async def fetch_one(self, statement: Any, params: Any = ()) -> Any:
-        rows = await self.fetch_all(statement, params)
-        return rows[0] if rows else None
-
-
 def _panel_steps(path: Path, viewer: Viewer, dimension: str) -> int:
-    stepped = _Stepped(path)
+    stepped = Counted(path)
     try:
         asyncio.run(
             FileReads(cast(Any, stepped), cast(Any, None)).facet_columns(
@@ -194,7 +173,7 @@ def _panel_steps(path: Path, viewer: Viewer, dimension: str) -> int:
 async def test_the_locked_panel_with_a_name_hidden_costs_the_carrying_files(
     access: Repository, actors: Actors, temp_db: Database, tmp_path: Path, dimension: str
 ) -> None:
-    """Four times the files lacking the dimension cost the panel almost nothing more."""
+    """Each file added that lacks the dimension costs the panel a few steps, not a read of it."""
     ids = await _library(temp_db, plain=100)
     await hide(temp_db, "tag", ids["tag_a"], actors.admin.id)
     await hide(temp_db, "site", ids["site_b"], actors.admin.id)
@@ -202,4 +181,5 @@ async def test_the_locked_panel_with_a_name_hidden_costs_the_carrying_files(
     small = await asyncio.to_thread(_panel_steps, path, _locked(actors), dimension)
     await _library(temp_db, plain=400, tag="more")
     large = await asyncio.to_thread(_panel_steps, path, _locked(actors), dimension)
-    assert large < 1.5 * small, f"{small} steps with 112 files, {large} with 524"
+    # Counted without the schema read, which once padded both sides of a ratio here.
+    assert (large - small) / 412 < 13, f"{small} steps with 112 files, {large} with 524"

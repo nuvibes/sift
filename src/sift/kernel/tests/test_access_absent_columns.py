@@ -6,7 +6,6 @@ and it costs those files, not the library."""
 from __future__ import annotations
 
 import asyncio
-import sqlite3  # nosemgrep: sift-no-database-driver-outside-kernel
 from dataclasses import replace
 from pathlib import Path
 from typing import Any, cast
@@ -21,6 +20,7 @@ from sift.kernel.access.viewer import Concealment
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
 from sift.testing.fixtures import Actors, hide
+from sift.testing.steps import Counted
 
 pytestmark = pytest.mark.integration
 
@@ -150,29 +150,8 @@ async def test_a_column_under_an_absence_is_the_column_its_files_give(
     assert asked["calls"] > 0
 
 
-class _Stepped:
-    """A plain connection counting the statement steps of every read."""
-
-    def __init__(self, path: Path) -> None:
-        self.connection = sqlite3.connect(path)
-        self.connection.row_factory = sqlite3.Row
-        self.steps = 0
-        self.connection.set_progress_handler(self._step, 1)
-
-    def _step(self) -> int:
-        self.steps += 1
-        return 0
-
-    async def fetch_all(self, statement: Any, params: Any = ()) -> list[Any]:
-        return self.connection.execute(getattr(statement, "sql", statement), params).fetchall()
-
-    async def fetch_one(self, statement: Any, params: Any = ()) -> Any:
-        rows = await self.fetch_all(statement, params)
-        return rows[0] if rows else None
-
-
 def _panel_steps(path: Path, viewer: Viewer) -> int:
-    stepped = _Stepped(path)
+    stepped = Counted(path)
     try:
         asyncio.run(
             FileReads(cast(Any, stepped), cast(Any, None)).facet_columns(
@@ -190,10 +169,11 @@ def _panel_steps(path: Path, viewer: Viewer) -> int:
 async def test_the_panel_under_no_tags_costs_the_tagged_files_not_the_library(
     access: Repository, actors: Actors, temp_db: Database, tmp_path: Path
 ) -> None:
-    """Four times the untagged files cost the panel under No tags almost nothing more."""
+    """Each untagged file added costs the panel under No tags a few steps, not a read of it."""
     await _library(temp_db, actors, plain=100)
     path = tmp_path / "test.sqlite3"
     small = await asyncio.to_thread(_panel_steps, path, actors.admin)
     await _library(temp_db, actors, plain=300)
     large = await asyncio.to_thread(_panel_steps, path, actors.admin)
-    assert large < 1.5 * small, f"{small} steps with 106 files, {large} with 412"
+    # Counted without the schema read, which once padded both sides of a ratio here.
+    assert (large - small) / 306 < 18, f"{small} steps with 106 files, {large} with 412"
