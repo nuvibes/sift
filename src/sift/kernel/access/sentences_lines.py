@@ -582,6 +582,12 @@ def _feed_built_lines(
     return None
 
 
+def _named_slot(kept: list[tuple[str, Piece]], act: Act | None) -> dict[str, Line]:
+    """The subjects by name, each with its kind where the act always says it."""
+    always = act is not None and act.kinded
+    return slot("subjects", lambda kind: things_named(kept, kind_said=kind, always=always))
+
+
 def _feed_template_line(
     *,
     verb: str,
@@ -644,7 +650,7 @@ def _feed_template_line(
         {
             "by": by_line,
             **(
-                slot("subjects", lambda with_kind: things_named(kept, kind_said=with_kind))
+                _named_slot(kept, act)
                 if count is None and pieces
                 else same_slot("subjects", subject_line)
             ),

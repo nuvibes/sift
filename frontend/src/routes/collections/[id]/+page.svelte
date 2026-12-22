@@ -67,6 +67,7 @@
 	import { openAsset, type Continues } from '$lib/player/asset-view';
 	import { wallRun } from '$lib/components/wall-run';
 	import { session } from '$lib/shell/session.svelte';
+	import { askForThing } from '$lib/swap/ask.svelte';
 	import { announceSkipped } from '$lib/library/bulk';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import { api, isMissing } from '$lib/api/client';
@@ -191,7 +192,7 @@
 	/* What this page can do to this Collection, behind the one door every entity page wears. */
 	const options = $derived<Verb[]>(
 		!session.isAdmin || !collection
-			? []
+			? askForThing(session.isAdmin, 'collection', collection)
 			: [
 					collection.vault
 						? {

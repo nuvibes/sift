@@ -669,6 +669,14 @@ class _Live(AddedFacts, _Figures):
             )
         except Exception as error:
             log.warning("swap.receipt_not_kept", swap=self.short_id, error=type(error).__name__)
+        sending = self.sending_half()
+        if sending is None or sending.offer is None or not sending.done_files:
+            return
+        sent = [sending.offer.files[index].key for index in sorted(sending.done_files)]
+        try:
+            await self.owner.sent_whole(self.id, sent)
+        except Exception as error:
+            log.warning("swap.sent_not_kept", swap=self.short_id, error=type(error).__name__)
 
     async def teardown(self) -> None:
         for conn in list(self.conns):

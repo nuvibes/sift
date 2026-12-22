@@ -18,7 +18,7 @@ import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 import type { RunNowGroup } from '$lib/jobs/run-now.svelte';
 import { THEATER_ON_A_PHONE } from '$lib/components/shell/nav';
 import { counted } from '$lib/entity/entity-counts';
-import { REQUEST_WORDS } from '$lib/swap/requests';
+import { askVerb } from '$lib/swap/requests';
 
 export { barVerbs, flatVerbs, menuVerbs } from '$lib/components/common/verbs';
 export type { Verb } from '$lib/components/common/verbs';
@@ -563,7 +563,7 @@ function askVerbs(context: FileVerbsContext): Verb[] {
 	const { isAdmin, allLocked = false, handlers } = context;
 	const asking = handlers.ask;
 	if (isAdmin || allLocked || !asking) return [];
-	return [{ id: 'ask', label: REQUEST_WORDS.act, icon: 'swap_horiz', group: 'share', run: asking }];
+	return [askVerb(asking)];
 }
 
 function hideVerbs(context: FileVerbsContext): Verb[] {

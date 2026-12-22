@@ -30,6 +30,7 @@
 	} from '$lib/swap/requests';
 	import { swapHref, SWAPS_SECTION } from '$lib/swap/swaps-page';
 	import RequestCard from './RequestCard.svelte';
+	import SentToGuests from './SentToGuests.svelte';
 	import SwapTunnelChooser from './SwapTunnelChooser.svelte';
 
 	const admin = $derived(session.isAdmin);
@@ -78,10 +79,10 @@
 		}
 	}
 
-	async function approve(id: string): Promise<void> {
+	async function approve(id: string, sendAgain: boolean): Promise<void> {
 		let opened: SwapRequestRow | null = null;
 		await press(id, async () => {
-			opened = await approveRequest(id, tunnelId);
+			opened = await approveRequest(id, tunnelId, sendAgain);
 		});
 		const sessionId = (opened as SwapRequestRow | null)?.session_id;
 		if (sessionId) void goto(swapHref(sessionId));
@@ -140,7 +141,7 @@
 							{now}
 							busy={busy === row.id}
 							ondecline={() => void decline(row)}
-							onapprove={() => void approve(row.id)}
+							onapprove={(sendAgain) => void approve(row.id, sendAgain)}
 							onopenswap={(sessionId) => void goto(swapHref(sessionId))}
 						/>
 					</li>
@@ -148,6 +149,7 @@
 			</ul>
 			<ShowMore of={listed} noun={REQUEST_WORDS.noun} />
 		{/if}
+		<SentToGuests />
 	{:else if mine === null}
 		{#if !problem}<Empty busy scope="block">Loading the requests</Empty>{/if}
 	{:else if mine.total === 0}

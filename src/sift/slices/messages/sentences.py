@@ -2,14 +2,16 @@
 """Each kind of message in words, built as it is read, from its thing as the reader sees it now.
 
 Nothing here reads who may see what: the list statement already left out every message whose thing
-the reader may not be shown. A thing with no name is said in History's stranger's words.
+the reader may not be shown. A thing with no name is said in History's stranger's words. What a
+thing holds (a request's files and things) is said by the feature that owns it, for the reader.
 """
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
 
+from sift.kernel.access import Viewer
 from sift.kernel.access.history_events import names_now
 from sift.kernel.access.sentences import A_THING, Line, Piece, said
 from sift.kernel.access.sentences_ledger import NOT_NAMED
@@ -32,8 +34,12 @@ class Action:
     label: str
 
 
-#: A message and the name of its thing now, or None where it has none.
-Builder = Callable[[Stored, str | None], Line]
+#: A message, the name of its thing now, or None where it has none, and what its thing holds.
+Builder = Callable[[Stored, str | None, Line], Line]
+
+#: What things of one kind hold, in words for one reader, by id: bound where it is wired.
+Holds = Callable[[Viewer, Sequence[str]], Awaitable[Mapping[str, Line]]]
+HOLDS: dict[str, Holds] = {}
 
 
 def _thing(message: Stored, name: str | None) -> Piece:
@@ -47,15 +53,15 @@ def _thing(message: Stored, name: str | None) -> Piece:
     return Piece(name or A_THING.get(about.kind, NOT_NAMED), kind=about.kind, id=about.id)
 
 
-def _shared(message: Stored, name: str | None) -> Line:
+def _shared(message: Stored, name: str | None, _held: Line) -> Line:
     return said("You were given access to ", _thing(message, name))
 
 
-def _invite_used(message: Stored, name: str | None) -> Line:
+def _invite_used(message: Stored, name: str | None, _held: Line) -> Line:
     return said(Piece(name or "A guest", href=USERS), " used their invite link and signed in")
 
 
-def _outside_sign_in(message: Stored, name: str | None) -> Line:
+def _outside_sign_in(message: Stored, name: str | None, _held: Line) -> Line:
     return said(Piece("You signed in", href=PROFILE), " from outside your network")
 
 
@@ -65,15 +71,18 @@ def _request(message: Stored, words: str) -> Piece:
     return Piece(words, kind="swap_request", id=None if about is None else about.id, href=REQUESTS)
 
 
-def _swap_asked(message: Stored, name: str | None) -> Line:
-    return said(_request(message, name or "A guest"), " asked for a swap")
+def _swap_asked(message: Stored, name: str | None, held: Line) -> Line:
+    """Who asked, and for what: the one thing by its kind and name, or how many of each."""
+    return said(
+        _request(message, name or "A guest"), " asked for a swap", " of " if held else None, held
+    )
 
 
-def _swap_approved(message: Stored, name: str | None) -> Line:
+def _swap_approved(message: Stored, name: str | None, _held: Line) -> Line:
     return said(_request(message, "Your request for a swap"), " was approved")
 
 
-def _swap_declined(message: Stored, name: str | None) -> Line:
+def _swap_declined(message: Stored, name: str | None, _held: Line) -> Line:
     return said(_request(message, "Your request for a swap"), " was declined")
 
 
@@ -107,11 +116,28 @@ async def names_of(database: Database, messages: tuple[Stored, ...]) -> Mapping[
     }
 
 
-def sentence_of(message: Stored, name: str | None) -> Line:
+async def held_by(viewer: Viewer, messages: tuple[Stored, ...]) -> Mapping[str, Line]:
+    """What each message's thing holds, in words for this reader, by message id."""
+    wanted: dict[str, list[str]] = {}
+    for one in messages:
+        if one.about is not None and one.about.kind in HOLDS:
+            wanted.setdefault(one.about.kind, []).append(one.about.id)
+    held: dict[tuple[str, str], Line] = {}
+    for kind, ids in wanted.items():
+        found = await HOLDS[kind](viewer, ids)
+        held.update({(kind, key): line for key, line in found.items()})
+    return {
+        one.id: held[(one.about.kind, one.about.id)]
+        for one in messages
+        if one.about is not None and (one.about.kind, one.about.id) in held
+    }
+
+
+def sentence_of(message: Stored, name: str | None, held: Line = ()) -> Line:
     """The message in words; a kind this build has no words for says so plainly."""
     build = SENTENCES.get(message.kind)
     return (
         said("This version of Sift can't show what happened here")
         if build is None
-        else build(message, name)
+        else build(message, name, held)
     )

@@ -55,7 +55,7 @@ import contextlib
 import hmac
 import os
 import time
-from collections.abc import Awaitable, Callable, Iterable, Sequence
+from collections.abc import Awaitable, Callable, Collection, Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -279,11 +279,22 @@ def _said_started(live: HostSession) -> None:
     log.info("swap.started", swap=live.short_id, swap_row=live.id)
 
 
-StillAsked = Callable[[str, Sequence[Chosen]], Awaitable[Sequence[Chosen]]]
+#: A session's picks as its offer is made, and the only files that may go; None holds it to none.
+StillAsked = Callable[
+    [str, Sequence[Chosen]], Awaitable[tuple[Sequence[Chosen], Collection[str] | None]]
+]
+#: Told the files a session sent whole as it ends, by their ids here.
+SentWhole = Callable[[str, Sequence[str]], Awaitable[None]]
 
 
-async def _all_of_it(session_id: str, chosen: Sequence[Chosen]) -> Sequence[Chosen]:
-    return chosen
+async def _all_of_it(
+    session_id: str, chosen: Sequence[Chosen]
+) -> tuple[Sequence[Chosen], Collection[str] | None]:
+    return chosen, None
+
+
+async def _nobody_told(session_id: str, asset_ids: Sequence[str]) -> None:
+    return None
 
 
 class SwapSessions(GuestTunnelMixin):
@@ -336,6 +347,8 @@ class SwapSessions(GuestTunnelMixin):
         self.make_offer: MakeOffer = make_offer or _not_wired("the offer")
         #: What of a session's picks may still go when its offer is made (`still_asked`).
         self.still_asked: StillAsked = _all_of_it
+        #: Who keeps what a session sent (`SwapRequests.sent_whole`).
+        self.sent_whole: SentWhole = _nobody_told
         self.assess: Assess = assess or _not_wired("the diff")
         self.land: Land = land or _not_wired("the landing")
         self.land_fingerprints: LandFingerprints = land_fingerprints or _no_fingerprints

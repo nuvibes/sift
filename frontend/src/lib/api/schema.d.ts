@@ -10798,7 +10798,8 @@ export interface paths {
         put?: never;
         /**
          * Ask For Swap
-         * @description A guest asks for these files to be swapped into their own Sift; an admin must approve.
+         * @description A guest asks for these files and things to be swapped into their own Sift; an admin must
+         *     approve, and each thing is sent as it is then.
          */
         post: operations["ask_for_swap_api_swap_requests_post"];
         delete?: never;
@@ -10838,7 +10839,8 @@ export interface paths {
         put?: never;
         /**
          * Approve Swap Request
-         * @description Open a swap holding the files the guest may still see, through the chosen tunnel.
+         * @description Open a swap holding the files the guest may still see, through the chosen tunnel. The
+         *     files the guest was already sent are left out unless `send_again`.
          */
         post: operations["approve_swap_request_api_swap_requests__request_id__approve_post"];
         delete?: never;
@@ -10907,6 +10909,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/swap/requests/{request_id}/sent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sent Before Of A Swap Request
+         * @description The files of a request its guest was sent in an earlier swap, a page at a time.
+         */
+        get: operations["sent_before_of_a_swap_request_api_swap_requests__request_id__sent_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/swap/requests/{request_id}/withdraw": {
         parameters: {
             query?: never;
@@ -10940,6 +10962,46 @@ export interface paths {
          *     page at a time. Each opens its own screen.
          */
         get: operations["running_swaps_api_swap_running_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/swap/sent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Guests Sent Files
+         * @description The guests who were sent files in swaps their requests opened, the newest sending first.
+         */
+        get: operations["guests_sent_files_api_swap_sent_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/swap/sent/{guest_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Files Sent To A Guest
+         * @description Every file one guest was sent, newest first, a page at a time.
+         */
+        get: operations["files_sent_to_a_guest_api_swap_sent__guest_id__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -12357,9 +12419,15 @@ export interface components {
         };
         /**
          * ApproveRequest
-         * @description The tunnel the swap is opened through, chosen beside Approve as it is beside Start.
+         * @description The tunnel the swap is opened through, chosen beside Approve as it is beside Start, and
+         *     whether the files the guest was already sent go again.
          */
         ApproveRequest: {
+            /**
+             * Send Again
+             * @default false
+             */
+            send_again: boolean;
             /** Tunnel Id */
             tunnel_id: string;
         };
@@ -12439,11 +12507,33 @@ export interface components {
         };
         /**
          * AskForSwap
-         * @description The files a guest asks for; any they may not see is left out, as a missing one is.
+         * @description The files and things a guest asks for; any they may not see is left out, as a missing one
+         *     is.
          */
         AskForSwap: {
-            /** Asset Ids */
+            /**
+             * Asset Ids
+             * @default []
+             */
             asset_ids: string[];
+            /**
+             * Things
+             * @default []
+             */
+            things: components["schemas"]["AskedThing"][];
+        };
+        /**
+         * AskedThing
+         * @description One thing a guest asks for: every file of it they may see when an admin approves.
+         */
+        AskedThing: {
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "person" | "site" | "tag" | "folder" | "collection" | "photo_set" | "song";
         };
         /**
          * AssetDetail
@@ -16939,6 +17029,33 @@ export interface components {
             /** Username */
             username: string;
         };
+        /**
+         * GuestSent
+         * @description A guest who was sent files in swaps their requests opened: how many of those files the
+         *     reader may see, when the last of them was sent, and how many requests of theirs are kept.
+         */
+        GuestSent: {
+            /** Files */
+            files: number;
+            /** Guest Id */
+            guest_id: string;
+            /** Guest Name */
+            guest_name: string;
+            /** Newest */
+            newest: number;
+            /** Requests */
+            requests: number;
+        };
+        /**
+         * GuestsSent
+         * @description A page of the guests who were sent files, and how many guests that is.
+         */
+        GuestsSent: {
+            /** Items */
+            items: components["schemas"]["GuestSent"][];
+            /** Total */
+            total: number;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -19571,6 +19688,11 @@ export interface components {
          *     joined, the code.
          */
         MySwapRequest: {
+            /**
+             * Already Waiting
+             * @default 0
+             */
+            already_waiting: number;
             /** Asked At */
             asked_at: number;
             /** Code */
@@ -19584,7 +19706,7 @@ export interface components {
              * State
              * @enum {string}
              */
-            state: "waiting" | "expired" | "withdrawn" | "declined" | "open" | "moving" | "done" | "ended";
+            state: "waiting" | "expired" | "withdrawn" | "declined" | "emptied" | "open" | "moving" | "done" | "ended";
             /** Token */
             token: string | null;
             /** Token Expires */
@@ -22485,16 +22607,24 @@ export interface components {
         };
         /**
          * RequestedFile
-         * @description One file of a request: its name now, null where it has none, the token of its picture, and
-         *     whether the guest who asked may still see it.
+         * @description One file or thing of a request: its kind (`asset` for a file), its name now, null where it
+         *     has none, a file's kind of media and the token of its picture, whether the guest who asked
+         *     may still see it, and for a thing how many files of it that guest may see now.
          */
         RequestedFile: {
             /** Art */
             art: string | null;
+            /** Files */
+            files: number | null;
             /** Id */
             id: string;
+            /**
+             * Kind
+             * @default asset
+             */
+            kind: string;
             /** Media Type */
-            media_type: string;
+            media_type: string | null;
             /** Name */
             name: string | null;
             /**
@@ -22505,7 +22635,7 @@ export interface components {
         };
         /**
          * RequestedFiles
-         * @description A page of a request's files its reader may see, and how many there are in all.
+         * @description A page of what a request asks for that its reader may see, and how much there is in all.
          */
         RequestedFiles: {
             /** Items */
@@ -23608,6 +23738,44 @@ export interface components {
             under_way: boolean;
             /** Waiting */
             waiting: number | null;
+        };
+        /**
+         * SentBefore
+         * @description A file a guest was sent in an earlier swap, and when.
+         */
+        SentBefore: {
+            /** Art */
+            art: string | null;
+            /** Files */
+            files: number | null;
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @default asset
+             */
+            kind: string;
+            /** Media Type */
+            media_type: string | null;
+            /** Name */
+            name: string | null;
+            /** Sent At */
+            sent_at: number;
+            /**
+             * Shared
+             * @default true
+             */
+            shared: boolean;
+        };
+        /**
+         * SentFiles
+         * @description A page of files a guest was sent, newest first, and how many there are.
+         */
+        SentFiles: {
+            /** Items */
+            items: components["schemas"]["SentBefore"][];
+            /** Total */
+            total: number;
         };
         /** SessionPath */
         SessionPath: {
@@ -25207,11 +25375,17 @@ export interface components {
         };
         /**
          * SwapRequestRow
-         * @description A request as an admin reads it: who asked, the first page of the files they asked for, and
-         *     how many of those are no longer shared with them, which come last. A declined one says by
-         *     whom, where History does, and whether that was the reader.
+         * @description A request as an admin reads it: who asked, the first page of what they asked for, how much
+         *     of that is no longer shared with them, which comes last, how many of the files it stands for
+         *     they were sent before, and how many things they asked for have been deleted since. A declined
+         *     one says by whom, where History does, and whether that was the reader.
          */
         SwapRequestRow: {
+            /**
+             * Already Sent
+             * @default 0
+             */
+            already_sent: number;
             /** Asked At */
             asked_at: number;
             /** Declined By */
@@ -25221,6 +25395,11 @@ export interface components {
              * @default false
              */
             declined_by_you: boolean;
+            /**
+             * Deleted Things
+             * @default 0
+             */
+            deleted_things: number;
             /** Expires At */
             expires_at: number;
             files: components["schemas"]["RequestedFiles"];
@@ -44834,6 +45013,39 @@ export interface operations {
             };
         };
     };
+    sent_before_of_a_swap_request_api_swap_requests__request_id__sent_get: {
+        parameters: {
+            query?: {
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SentFiles"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     withdraw_swap_request_api_swap_requests__request_id__withdraw_post: {
         parameters: {
             query?: never;
@@ -44882,6 +45094,71 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RunningSwaps"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    guests_sent_files_api_swap_sent_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuestsSent"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    files_sent_to_a_guest_api_swap_sent__guest_id__get: {
+        parameters: {
+            query?: {
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                guest_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SentFiles"];
                 };
             };
             /** @description Validation Error */

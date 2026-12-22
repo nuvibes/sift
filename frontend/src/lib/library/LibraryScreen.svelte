@@ -26,6 +26,7 @@
 	import ContextMenuGroup from '$lib/components/common/ContextMenuGroup.svelte';
 	import FolderSheets from '$lib/library/FolderSheets.svelte';
 	import {
+		askForFolders,
 		enrichVerb,
 		folderMarks,
 		folderMenuParts,
@@ -237,6 +238,7 @@
 				scan: (on) => void scanFolders(on, pickedAt),
 				hide: (on, hidden) => void hideFolders(on, hidden),
 				share: session.isAdmin ? shareFolders : undefined,
+				ask: (on) => askForFolders(on.flatMap((id) => library.folder(id) ?? [])),
 				keepLocal: (on, kept) => reread(keepFoldersLocal(on, kept, pickedAt)),
 				keepFromSwaps: (on, kept) => reread(keepFoldersFromSwaps(on, kept, pickedAt))
 			}
@@ -331,7 +333,8 @@
 		if (on.length > 1) return menuGroups(pickedVerbs(on));
 		const handlers = {
 			hide: (hidden: boolean) => void hideFolder(id, hidden),
-			share: () => askToShare(id, name)
+			share: () => askToShare(id, name),
+			ask: () => askForFolders([{ id, name }])
 		};
 		const marks = folderMarks(library.folder(id) ?? { id }, () => void library.load());
 		const context = { isAdmin: session.isAdmin, hidden: hiddenFolders.has(id), handlers };

@@ -138,6 +138,10 @@ SHARING_VERBS: frozenset[str] = frozenset(
     {"shared", "unshared", "restricted", "unrestricted", "swap_declined", "swap_put_back"}
 )
 
+#: A save, a wall sent, and a request for a swap asked or withdrawn: the user's own and an
+#: admin's to read.
+OWN_VERBS: frozenset[str] = frozenset({"saved", "wall_sent", "swap_asked", "swap_withdrawn"})
+
 _EVENT_KINDS: Mapping[str, str] = {
     "added": "added",
     "removed": "removed",
@@ -182,6 +186,8 @@ _EVENT_KINDS: Mapping[str, str] = {
     "swap_started": "swap_started",
     "swap_ended": "swap_ended",
     "swap_undone": "swap_undone",
+    "swap_asked": "swap_asked",
+    "swap_withdrawn": "swap_withdrawn",
     "swap_declined": "swap_declined",
     "swap_put_back": "swap_put_back",
     "restored": "restored",
@@ -285,8 +291,8 @@ def _drawn_elsewhere(
         return True
     if event.verb in ("hidden", "revealed") and event.user_id != viewer.id:
         return True
-    # A save and a wall sent are the user's own and an admin's to read, as the save log is.
-    if event.verb in ("saved", "wall_sent") and event.user_id != viewer.id and not viewer.is_admin:
+    # The user's own and an admin's to read, as the save log is.
+    if event.verb in OWN_VERBS and event.user_id != viewer.id and not viewer.is_admin:
         return True
     return event.verb in SHARING_VERBS and not viewer.is_admin
 

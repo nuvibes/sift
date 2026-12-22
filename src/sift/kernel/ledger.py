@@ -70,7 +70,9 @@ VERBS: Final = frozenset(
         "swap_started",
         "swap_ended",
         "swap_undone",
-        # A guest's request for a swap, and a decline taken back.
+        # A guest's request for a swap: asked, taken back, declined, and a decline taken back.
+        "swap_asked",
+        "swap_withdrawn",
         "swap_declined",
         "swap_put_back",
         # Retired sends; kept so the older lines still read.

@@ -44,6 +44,8 @@ export const ASSEMBLED = {
 		"each wall's delete facts, a class getter over the wall's own table",
 	'lib/components/entity/RenameDialog.svelte  ConfirmDialog {consequence}':
 		'the rename consequence, handed in by its caller',
+	'lib/components/swap/AskForSwap.svelte  ConfirmDialog consequence={swapAsk.consequence}':
+		"the request's question by what was asked for, a class getter over the request's own words",
 	"lib/components/HiddenDialog.svelte  Modal description={target?.label ?? ''}":
 		'the name of the thing being hidden',
 	'lib/components/organize/IdentifiedForPerson.svelte  Empty children':

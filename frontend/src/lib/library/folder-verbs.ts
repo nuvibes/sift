@@ -8,6 +8,8 @@ import { menuGroups, type Verb } from '$lib/components/common/verbs';
 import type { IconName } from '$lib/design/icons';
 import { setKeptLocal } from '$lib/entity/enrichment.svelte';
 import { setKeptFromSwaps } from '$lib/components/swap/swap';
+import { swapAsk } from '$lib/swap/ask.svelte';
+import { askVerb } from '$lib/swap/requests';
 import { toasts } from '$lib/shell/toasts.svelte';
 
 interface FolderVerbHandlers {
@@ -15,6 +17,8 @@ interface FolderVerbHandlers {
 	hide?: (hidden: boolean) => void;
 	/** Open the sharing panel on the folder. */
 	share?: () => void;
+	/** A guest's request for the folder in a swap (`askForFolders`). */
+	ask?: () => void;
 	/** Put "Don't enrich" on the folder or take it off. Takes what it should become. */
 	keepLocal?: (kept: boolean) => void;
 	/** Put "Don't swap" on the folder or take it off. Takes what it should become. */
@@ -44,7 +48,8 @@ export function folderVerbs(context: FolderVerbsContext): Verb[] {
 		handlers
 	} = context;
 	const verbs: Verb[] = [];
-	const { hide, share, keepLocal, keepFromSwaps } = handlers;
+	const { hide, share, ask, keepLocal, keepFromSwaps } = handlers;
+	if (!isAdmin && ask) verbs.push(askVerb(() => ask()));
 	if (hide && !hidden) {
 		verbs.push({
 			id: 'hide',
@@ -97,6 +102,11 @@ export function folderVerbs(context: FolderVerbsContext): Verb[] {
 	return verbs;
 }
 
+/** A guest asks for these folders in a swap: every file under each that is shared with them. */
+export function askForFolders(folders: readonly { id: string; name: string }[]): void {
+	swapAsk.things(folders.map(({ id, name }) => ({ kind: 'folder' as const, id, name })));
+}
+
 /** Ask the stash-boxes about everything in the folder, putting exact matches straight on. An
  *  admin's, as every enrich is. */
 export function enrichVerb(label: string, run: (ids: string[]) => void): Verb {
@@ -118,6 +128,7 @@ export interface PickedFolderHandlers {
 	scan?: (ids: string[]) => void;
 	hide?: (ids: string[], hidden: boolean) => void;
 	share?: (ids: string[]) => void;
+	ask?: (ids: string[]) => void;
 	keepLocal?: (ids: string[], kept: boolean) => void;
 	keepFromSwaps?: (ids: string[], kept: boolean) => void;
 }
@@ -137,7 +148,7 @@ interface PickedFoldersContext {
  *  row. */
 export function pickedFolderVerbs(context: PickedFoldersContext): Verb[] {
 	const { isAdmin, ids, handlers } = context;
-	const { enrich, scan, hide, share, keepLocal, keepFromSwaps } = handlers;
+	const { enrich, scan, hide, share, ask, keepLocal, keepFromSwaps } = handlers;
 	const verbs: Verb[] = [];
 	if (isAdmin && enrich) verbs.push(enrichVerb('Auto-enrich', enrich));
 	if (scan) verbs.push(scanVerb('Scan now', scan));
@@ -149,6 +160,7 @@ export function pickedFolderVerbs(context: PickedFoldersContext): Verb[] {
 		handlers: {
 			hide: hide && ((hidden) => hide(ids, hidden)),
 			share: share && (() => share(ids)),
+			ask: ask && (() => ask(ids)),
 			keepLocal: keepLocal && ((kept) => keepLocal(ids, kept)),
 			keepFromSwaps: keepFromSwaps && ((kept) => keepFromSwaps(ids, kept))
 		}

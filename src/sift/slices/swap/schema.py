@@ -11,13 +11,19 @@ from __future__ import annotations
 from sift.kernel.db import Connection, register_schema_initializer
 from sift.kernel.log import get_logger
 from sift.kernel.migrations import column_exists
-from sift.slices.swap.requests import CREATE_REQUEST_FILES, CREATE_REQUESTS, REQUEST_INDEXES
+from sift.slices.swap.requests import (
+    CREATE_REQUEST_FILES,
+    CREATE_REQUEST_THINGS,
+    CREATE_REQUESTS,
+    REQUEST_INDEXES,
+)
+from sift.slices.swap.sent_to_guests import CREATE_SENT, SENT_INDEXES
 from sift.slices.swap.undo_plan import CREATE_UNDO_MADE, CREATE_UNDOING
 
 log = get_logger(__name__)
 
 COMPONENT = "swap"
-VERSION = 13
+VERSION = 14
 
 # `CHECK (id = 1)`: one install, one device id.
 _CREATE_DEVICE = """
@@ -203,6 +209,8 @@ async def initialize(connection: Connection, on_disk: int) -> None:
     await _receipts_and_landings(connection, on_disk)
     if on_disk < 13:
         await _requests(connection)
+    if on_disk < 14:
+        await _asked_and_sent(connection)
 
 
 async def _receipts_and_landings(connection: Connection, on_disk: int) -> None:
@@ -233,6 +241,15 @@ async def _requests(connection: Connection) -> None:
     await connection.execute(CREATE_REQUESTS)
     await connection.execute(CREATE_REQUEST_FILES)
     for statement in REQUEST_INDEXES:
+        await connection.execute(statement)
+
+
+async def _asked_and_sent(connection: Connection) -> None:
+    """Version 14: the things a request names besides files, and the files each guest was sent
+    in the swaps their requests opened."""
+    await connection.execute(CREATE_REQUEST_THINGS)
+    await connection.execute(CREATE_SENT)
+    for statement in SENT_INDEXES:
         await connection.execute(statement)
 
 

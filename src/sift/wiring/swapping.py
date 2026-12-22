@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Awaitable, Callable, Collection, Sequence
 from functools import partial
 from pathlib import Path
 from typing import Any
@@ -22,6 +22,7 @@ from sift.kernel.wiring import part_of_app, provide
 from sift.slices import auth, capture, search, settings_hub, swap
 from sift.slices import messages as messages_feature
 from sift.slices.dedup import service as dedup_service
+from sift.slices.messages import sentences as messages_sentences
 from sift.slices.swap import diff as swap_diff
 from sift.slices.swap import ingest as swap_ingest
 from sift.slices.swap import models as swap_models
@@ -43,6 +44,7 @@ def _offer_maker(
         chosen: Sequence[swap_models.Chosen],
         share_boxes: bool,
         peer_model: str | None,
+        only: Collection[str] | None = None,
     ):
         return await swap_offer.offer_for(
             store.access,
@@ -53,6 +55,7 @@ def _offer_maker(
             share_boxes=share_boxes,
             faces=face_descriptions,
             peer_model=peer_model,
+            only=only,
         )
 
     return make_offer
@@ -169,8 +172,9 @@ async def build_swap(
         await swap_undo.resume(queue, sessions)
     queue.listen_for_settled(swap.SWAP_SESSION, sessions.on_settled)
     provide(app, swap.SESSIONS, sessions)
-    requests = swap_requests.SwapRequests(store.database, sessions)
+    requests = swap_requests.SwapRequests(store.database, sessions, store.access)
     sessions.still_asked = requests.still_asked
+    sessions.sent_whole = requests.sent_whole
     _answer_requests(app, requests)
 
 
@@ -184,6 +188,8 @@ def _answer_requests(app: FastAPI, requests: swap_requests.SwapRequests) -> None
     )
     for action, act in (("approve", approve), ("decline", decline)):
         messages_feature.ANSWERS[(Kind.SWAP_ASKED, action)] = partial(_about_request, act)
+    # The message names what was asked for, as the admin reading it may see it.
+    messages_sentences.HOLDS[swap_requests.ABOUT] = requests.asked_said
 
 
 async def _about_request(

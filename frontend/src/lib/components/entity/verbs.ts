@@ -12,6 +12,7 @@ import {
 	type VerbPick
 } from '$lib/components/common/verbs';
 import { autoEnrichRows } from '$lib/entity/enrichment.svelte';
+import { askVerb } from '$lib/swap/requests';
 
 export interface EntityVerbHandlers {
 	/** One at a time, always. */
@@ -23,6 +24,8 @@ export interface EntityVerbHandlers {
 	pin?: (ids: string[], pinned: boolean) => void;
 	rate?: (ids: string[], rating: number | null) => void;
 	share?: (ids: string[]) => void;
+	/** A guest's request for these in a swap; an admin starts one. */
+	ask?: (ids: string[]) => void;
 	/**
 	 * Auto-enrich. Safe over a selection: only a single exact match is written, anything else waits
 	 * under Organize. Absent where no stash-box knows the kind, as for a collection.
@@ -100,6 +103,7 @@ export function entityVerbs(context: EntityVerbsContext): Verb[] {
 		ownVerbs,
 		enrichVerbs,
 		shareVerbs,
+		askVerbs,
 		hideVerbs,
 		mergeVerbs,
 		deleteVerbs
@@ -299,6 +303,11 @@ function shareVerbs({ isAdmin, handlers }: EntityVerbsContext): Verb[] {
 		});
 	}
 	return verbs;
+}
+
+/** Ask for a swap, a guest's, where the file menu has it: beside who sees the thing. */
+function askVerbs({ isAdmin, handlers }: EntityVerbsContext): Verb[] {
+	return isAdmin || !handlers.ask ? [] : [askVerb(handlers.ask)];
 }
 
 /** Hide, every account's: it changes only the view of whoever asked. */

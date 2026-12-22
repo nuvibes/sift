@@ -454,8 +454,13 @@
         "type": "object"
       },
       "ApproveRequest": {
-        "description": "The tunnel the swap is opened through, chosen beside Approve as it is beside Start.",
+        "description": "The tunnel the swap is opened through, chosen beside Approve as it is beside Start, and\nwhether the files the guest was already sent go again.",
         "properties": {
+          "send_again": {
+            "default": false,
+            "title": "Send Again",
+            "type": "boolean"
+          },
           "tunnel_id": {
             "maxLength": 64,
             "minLength": 1,
@@ -642,24 +647,60 @@
         "type": "object"
       },
       "AskForSwap": {
-        "description": "The files a guest asks for; any they may not see is left out, as a missing one is.",
+        "description": "The files and things a guest asks for; any they may not see is left out, as a missing one\nis.",
         "properties": {
           "asset_ids": {
+            "default": [],
             "items": {
               "maxLength": 64,
               "minLength": 1,
               "type": "string"
             },
             "maxItems": 1000,
-            "minItems": 1,
             "title": "Asset Ids",
+            "type": "array"
+          },
+          "things": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/AskedThing"
+            },
+            "maxItems": 1000,
+            "title": "Things",
             "type": "array"
           }
         },
-        "required": [
-          "asset_ids"
-        ],
         "title": "AskForSwap",
+        "type": "object"
+      },
+      "AskedThing": {
+        "description": "One thing a guest asks for: every file of it they may see when an admin approves.",
+        "properties": {
+          "id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "person",
+              "site",
+              "tag",
+              "folder",
+              "collection",
+              "photo_set",
+              "song"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "id"
+        ],
+        "title": "AskedThing",
         "type": "object"
       },
       "AssetDetail": {
@@ -11363,6 +11404,62 @@
         "title": "GuestCreateRequest",
         "type": "object"
       },
+      "GuestSent": {
+        "description": "A guest who was sent files in swaps their requests opened: how many of those files the\nreader may see, when the last of them was sent, and how many requests of theirs are kept.",
+        "properties": {
+          "files": {
+            "title": "Files",
+            "type": "integer"
+          },
+          "guest_id": {
+            "title": "Guest Id",
+            "type": "string"
+          },
+          "guest_name": {
+            "title": "Guest Name",
+            "type": "string"
+          },
+          "newest": {
+            "title": "Newest",
+            "type": "integer"
+          },
+          "requests": {
+            "title": "Requests",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "guest_id",
+          "guest_name",
+          "files",
+          "newest",
+          "requests"
+        ],
+        "title": "GuestSent",
+        "type": "object"
+      },
+      "GuestsSent": {
+        "description": "A page of the guests who were sent files, and how many guests that is.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/GuestSent"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "GuestsSent",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -17330,6 +17427,11 @@
       "MySwapRequest": {
         "description": "One of the asker's own requests: its state, the first page of its files they may see now and\nhow many there are, and while the swap waits for their Sift, its token; once their Sift has\njoined, the code.",
         "properties": {
+          "already_waiting": {
+            "default": 0,
+            "title": "Already Waiting",
+            "type": "integer"
+          },
           "asked_at": {
             "title": "Asked At",
             "type": "integer"
@@ -17362,6 +17464,7 @@
               "expired",
               "withdrawn",
               "declined",
+              "emptied",
               "open",
               "moving",
               "done",
@@ -17401,7 +17504,8 @@
           "files",
           "token",
           "token_expires",
-          "code"
+          "code",
+          "already_waiting"
         ],
         "title": "MySwapRequest",
         "type": "object"
@@ -24218,7 +24322,7 @@
         "type": "object"
       },
       "RequestedFile": {
-        "description": "One file of a request: its name now, null where it has none, the token of its picture, and\nwhether the guest who asked may still see it.",
+        "description": "One file or thing of a request: its kind (`asset` for a file), its name now, null where it\nhas none, a file's kind of media and the token of its picture, whether the guest who asked\nmay still see it, and for a thing how many files of it that guest may see now.",
         "properties": {
           "art": {
             "anyOf": [
@@ -24231,13 +24335,36 @@
             ],
             "title": "Art"
           },
+          "files": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Files"
+          },
           "id": {
             "title": "Id",
             "type": "string"
           },
-          "media_type": {
-            "title": "Media Type",
+          "kind": {
+            "default": "asset",
+            "title": "Kind",
             "type": "string"
+          },
+          "media_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Media Type"
           },
           "name": {
             "anyOf": [
@@ -24258,16 +24385,18 @@
         },
         "required": [
           "id",
+          "kind",
           "media_type",
           "name",
           "art",
-          "shared"
+          "shared",
+          "files"
         ],
         "title": "RequestedFile",
         "type": "object"
       },
       "RequestedFiles": {
-        "description": "A page of a request's files its reader may see, and how many there are in all.",
+        "description": "A page of what a request asks for that its reader may see, and how much there is in all.",
         "properties": {
           "items": {
             "items": {
@@ -26860,6 +26989,107 @@
           "on_hold"
         ],
         "title": "SemanticSwitch",
+        "type": "object"
+      },
+      "SentBefore": {
+        "description": "A file a guest was sent in an earlier swap, and when.",
+        "properties": {
+          "art": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Art"
+          },
+          "files": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Files"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "default": "asset",
+            "title": "Kind",
+            "type": "string"
+          },
+          "media_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Media Type"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "sent_at": {
+            "title": "Sent At",
+            "type": "integer"
+          },
+          "shared": {
+            "default": true,
+            "title": "Shared",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "media_type",
+          "name",
+          "art",
+          "shared",
+          "files",
+          "sent_at"
+        ],
+        "title": "SentBefore",
+        "type": "object"
+      },
+      "SentFiles": {
+        "description": "A page of files a guest was sent, newest first, and how many there are.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SentBefore"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "SentFiles",
         "type": "object"
       },
       "SessionPath": {
@@ -30698,8 +30928,13 @@
         "type": "object"
       },
       "SwapRequestRow": {
-        "description": "A request as an admin reads it: who asked, the first page of the files they asked for, and\nhow many of those are no longer shared with them, which come last. A declined one says by\nwhom, where History does, and whether that was the reader.",
+        "description": "A request as an admin reads it: who asked, the first page of what they asked for, how much\nof that is no longer shared with them, which comes last, how many of the files it stands for\nthey were sent before, and how many things they asked for have been deleted since. A declined\none says by whom, where History does, and whether that was the reader.",
         "properties": {
+          "already_sent": {
+            "default": 0,
+            "title": "Already Sent",
+            "type": "integer"
+          },
           "asked_at": {
             "title": "Asked At",
             "type": "integer"
@@ -30719,6 +30954,11 @@
             "default": false,
             "title": "Declined By You",
             "type": "boolean"
+          },
+          "deleted_things": {
+            "default": 0,
+            "title": "Deleted Things",
+            "type": "integer"
           },
           "expires_at": {
             "title": "Expires At",
@@ -30779,6 +31019,8 @@
           "state",
           "files",
           "no_longer_shared",
+          "already_sent",
+          "deleted_things",
           "session_id",
           "declined_by",
           "declined_by_you"
@@ -64771,7 +65013,7 @@
         ]
       },
       "post": {
-        "description": "A guest asks for these files to be swapped into their own Sift; an admin must approve.",
+        "description": "A guest asks for these files and things to be swapped into their own Sift; an admin must\napprove, and each thing is sent as it is then.",
         "operationId": "ask_for_swap_api_swap_requests_post",
         "requestBody": {
           "content": {
@@ -64872,7 +65114,7 @@
     },
     "/api/swap/requests/{request_id}/approve": {
       "post": {
-        "description": "Open a swap holding the files the guest may still see, through the chosen tunnel.",
+        "description": "Open a swap holding the files the guest may still see, through the chosen tunnel. The\nfiles the guest was already sent are left out unless `send_again`.",
         "operationId": "approve_swap_request_api_swap_requests__request_id__approve_post",
         "parameters": [
           {
@@ -65065,6 +65307,64 @@
         ]
       }
     },
+    "/api/swap/requests/{request_id}/sent": {
+      "get": {
+        "description": "The files of a request its guest was sent in an earlier swap, a page at a time.",
+        "operationId": "sent_before_of_a_swap_request_api_swap_requests__request_id__sent_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[0-9A-Za-z]+$",
+              "title": "Request Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SentFiles"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Sent Before Of A Swap Request",
+        "tags": [
+          "swap",
+          "swap"
+        ]
+      }
+    },
     "/api/swap/requests/{request_id}/withdraw": {
       "post": {
         "description": "Withdraw one of the asker's own requests while it waits.",
@@ -65158,6 +65458,122 @@
         },
         "summary": "Running Swaps",
         "tags": [
+          "swap"
+        ]
+      }
+    },
+    "/api/swap/sent": {
+      "get": {
+        "description": "The guests who were sent files in swaps their requests opened, the newest sending first.",
+        "operationId": "guests_sent_files_api_swap_sent_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GuestsSent"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Guests Sent Files",
+        "tags": [
+          "swap",
+          "swap"
+        ]
+      }
+    },
+    "/api/swap/sent/{guest_id}": {
+      "get": {
+        "description": "Every file one guest was sent, newest first, a page at a time.",
+        "operationId": "files_sent_to_a_guest_api_swap_sent__guest_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "guest_id",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[0-9A-Za-z]+$",
+              "title": "Guest Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SentFiles"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Files Sent To A Guest",
+        "tags": [
+          "swap",
           "swap"
         ]
       }

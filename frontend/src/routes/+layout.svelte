@@ -28,6 +28,7 @@
 	import UnlockBanner from '$lib/components/shell/UnlockBanner.svelte';
 	import LockTriggers from '$lib/components/vault/LockTriggers.svelte';
 	import PinPrompt from '$lib/components/vault/PinPrompt.svelte';
+	import AskForSwap from '$lib/components/swap/AskForSwap.svelte';
 	import AskAgain from '$lib/components/shell/AskAgain.svelte';
 	import SearchOverlay from '$lib/components/shell/SearchOverlay.svelte';
 	import SwapDrawer from '$lib/swap/SwapDrawer.svelte';
@@ -612,6 +613,9 @@
 		<!-- Asking for the PIN, once, for the whole app: a toast's action is a function and cannot
 		     mount a dialog, so it is out here, driven by `vaultPrompt`. -->
 		<PinPrompt bind:open={vaultPrompt.asking} reason={vaultPrompt.reason} />
+
+		<!-- A guest's Ask for a swap, asked once here whichever menu it was pressed in. -->
+		<AskForSwap />
 
 		<!-- The password asked again from outside the home network, once for the whole app. -->
 		<AskAgain />

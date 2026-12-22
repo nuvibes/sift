@@ -44,6 +44,7 @@
 	import TabHold, { wallOfTab } from '$lib/components/entity/TabHold.svelte';
 	import MergeEntities from '$lib/components/entity/MergeEntities.svelte';
 	import type { Verb } from '$lib/components/common/verbs';
+	import { askForThing } from '$lib/swap/ask.svelte';
 	import {
 		showing as chosenTab,
 		iconOf,
@@ -254,7 +255,7 @@
 
 	const options = $derived<Verb[]>(
 		!session.isAdmin || !site
-			? []
+			? askForThing(session.isAdmin, 'site', site)
 			: [
 					/* Auto-enrich, Enrich, Do not enrich: the order every wall and file menu uses. */
 					{

@@ -707,8 +707,11 @@ This reference lists every route Sift answers, grouped by what it's about. The f
 - `POST /api/swap/requests/{request_id}/decline`: Decline Swap Request
 - `POST /api/swap/requests/{request_id}/decline/undo`: Undo Declining Swap Request
 - `GET /api/swap/requests/{request_id}/files`: Files Of A Swap Request
+- `GET /api/swap/requests/{request_id}/sent`: Sent Before Of A Swap Request
 - `POST /api/swap/requests/{request_id}/withdraw`: Withdraw Swap Request
 - `GET /api/swap/running`: Running Swaps
+- `GET /api/swap/sent`: Guests Sent Files
+- `GET /api/swap/sent/{guest_id}`: Files Sent To A Guest
 - `GET /api/swap/sessions/{session_id}`: Swap Session
 - `POST /api/swap/sessions/{session_id}/code`: Answer Code
 - `POST /api/swap/sessions/{session_id}/end`: End Swap

@@ -29,6 +29,8 @@ class Act:
     #: names the file that went and everything it was on. A PREFERENCE, not a filter: an event
     #: naming nothing of this kind says what it does name rather than "something".
     about_kind: str | None = None
+    #: The kind is said before every name, a file's and a person's too ("the person Ava").
+    kinded: bool = False
 
 
 #: EVERY ACT THE LEDGER CAN HOLD, one template each. `test_sentences` holds its keys to
@@ -120,15 +122,23 @@ FEED: Mapping[str, Act] = {
     "swap_started": Act("{by} started a swap"),
     "swap_ended": Act("The swap ended"),
     "swap_undone": Act("{by} undid a swap"),
-    # A guest's request for a swap: the guest is the object, or the subject once none of the files
-    # asked for is left to name.
+    # A guest's request for a swap: the guest is the object, or the subject once nothing asked
+    # for is left to name. The guest is the actor of the first two, so neither names them again.
+    "swap_asked": Act("{by} asked for a swap of {the subjects}", kinded=True),
+    "swap_withdrawn": Act(
+        "{by} withdrew a request for a swap of {the subjects}",
+        "{by} withdrew a request for a swap",
+        kinded=True,
+    ),
     "swap_declined": Act(
         "{by} declined a swap of {the subjects} that {the object} asked for",
         "{by} declined a swap that {the subjects} asked for",
+        kinded=True,
     ),
     "swap_put_back": Act(
         "{by} undid the decline of a swap of {the subjects} that {the object} asked for",
         "{by} undid the decline of a swap that {the subjects} asked for",
+        kinded=True,
     ),
     # A BACKUP RESTORED as this library: the subject is the backup file, named by its day.
     "restored": Act("{by} restored this library from {subjects}"),

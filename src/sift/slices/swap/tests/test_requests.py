@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """A guest's request for a swap, over HTTP: asked for only what they may see, re-read through what
-they may see when an admin reads it and when the swap is opened, answered to them in words that
-never tell a declined request from one with nothing left, and readable by nobody else.
+they may see when an admin reads it and when the swap is opened, never opened with nothing left
+to send, written on History with what was asked for, and readable by nobody else.
 
 The swap it opens is a real one on loopback (`test_session`'s stand-ins): nothing is dialled.
 """
@@ -31,7 +31,7 @@ from sift.kernel.ids import new_id
 from sift.kernel.tunnels import TunnelError
 from sift.kernel.wiring import provide
 from sift.slices.auth import csrf_protect, current_viewer, master_key
-from sift.slices.messages.sentences import names_of, sentence_of
+from sift.slices.messages.sentences import HOLDS, held_by, names_of, sentence_of
 from sift.slices.sharing.service import SharingService
 from sift.slices.swap import lock, requests, router_requests
 from sift.slices.swap.models import Chosen
@@ -39,7 +39,7 @@ from sift.slices.swap.router import router
 from sift.slices.swap.router_requests import REQUESTS, answers
 from sift.slices.swap.session import SESSIONS, SwapSessions
 from sift.slices.swap.tests.test_session import _MASTER, _Hoster, _sessions
-from sift.testing.fixtures import Actors, World, create_user, hide
+from sift.testing.fixtures import Actors, World, create_user, hide, plain_files
 from sift.testing.steps import Counted
 
 pytestmark = [
@@ -111,8 +111,10 @@ async def rig(
         await sharing.share(actors.admin, ObjectType.ITEM, asset, actors.guest.id, Effect.SHARE)
     await _settled(sharing)
     sessions = _sessions(temp_db, tmp_path, hoster=_Hoster())
-    service = requests.SwapRequests(temp_db, sessions)
+    service = requests.SwapRequests(temp_db, sessions, access)
     sessions.still_asked = service.still_asked
+    sessions.sent_whole = service.sent_whole
+    HOLDS[requests.ABOUT] = service.asked_said
     app = FastAPI()
     provide(app, REQUESTS, service)
     provide(app, SESSIONS, sessions)
@@ -127,6 +129,21 @@ async def rig(
         yield Rig(client, service, sessions, sharing, access, who, actors, world, temp_db)
     for session_id in list(sessions._live):
         await sessions.end(session_id)
+    del HOLDS[requests.ABOUT]
+
+
+async def _more_files(rig: Rig, count: int) -> list[str]:
+    """`count` more files the guest is shared, in a folder of their own."""
+    folder = rig.world.mid
+    await plain_files(rig.database, folder, count)
+    await rig.sharing.share(
+        rig.actors.admin, ObjectType.FOLDER, folder, rig.actors.guest.id, Effect.SHARE
+    )
+    await _settled(rig.sharing)
+    rows = await rig.database.fetch_all(
+        "SELECT asset_id FROM asset_locations WHERE folder_id = ? ORDER BY asset_id", (folder,)
+    )
+    return [str(row["asset_id"]) for row in rows]
 
 
 async def _said(database: Database, viewer: Viewer) -> list[tuple[str, str, list[str]]]:
@@ -134,12 +151,13 @@ async def _said(database: Database, viewer: Viewer) -> list[tuple[str, str, list
     reader = messages.Reader(user_id=viewer.id, is_admin=viewer.is_admin, hidden_open=False)
     found = await messages.shown(database, reader, limit=50)
     names = await names_of(database, found.messages)
+    held = await held_by(viewer, found.messages)
     from sift.slices.messages.sentences import ACTIONS
 
     return [
         (
             one.kind,
-            "".join(piece.text for piece in sentence_of(one, names.get(one.id))),
+            say.text_of(sentence_of(one, names.get(one.id), held.get(one.id, ()))),
             [act.label for act in ACTIONS.get(one.kind, ())],
         )
         for one in found.messages
@@ -175,7 +193,11 @@ async def test_a_guest_asks_only_for_what_they_may_see(rig: Rig) -> None:
     )
     assert await _stored_files(rig.database, mine["id"]) == [world.solo]
     assert await _said(rig.database, admin) == [
-        (messages.Kind.SWAP_ASKED, f"{guest_name(guest)} asked for a swap", ["Approve", "Decline"])
+        (
+            messages.Kind.SWAP_ASKED,
+            f"{guest_name(guest)} asked for a swap of the file solo.mp4",
+            ["Approve", "Decline"],
+        )
     ]
     assert await _said(rig.database, guest) == [], "nothing is told to the asker yet"
 
@@ -258,51 +280,59 @@ async def test_approve_opens_a_swap_of_exactly_what_the_guest_may_still_see(rig:
 
     # Unshared after Approve and before the guest's Sift joined: it does not go.
     picks = [Chosen(kind="asset", id=world.solo)]
-    assert list(await rig.sessions.still_asked(session_id, picks)) == picks
-    assert list(await rig.sessions.still_asked("another-swap", picks)) == picks
+    assert await rig.sessions.still_asked(session_id, picks) == (picks, {world.solo})
+    assert await rig.sessions.still_asked("another-swap", picks) == (picks, None)
     await rig.unshare(world.solo)
-    assert list(await rig.sessions.still_asked(session_id, picks)) == []
+    assert await rig.sessions.still_asked(session_id, picks) == (picks, set())
 
     await rig.sessions.end(session_id)
     (mine,) = await rig.listed("/mine")
     assert (mine["state"], mine["token"]) == ("ended", None), "the token goes with the swap"
 
 
-async def test_nothing_left_reads_to_the_guest_exactly_as_declined(rig: Rig) -> None:
+async def test_approve_with_nothing_left_is_refused_and_the_request_waits(rig: Rig) -> None:
+    """Nobody declined it, so nothing says so: it waits, and both cards say nothing is shared."""
     world, guest, admin = rig.world, rig.actors.guest, rig.actors.admin
-    declined = (await rig.ask(world.twin)).json()
-    emptied = (await rig.ask(world.twin)).json()
+    asked = (await rig.ask(world.twin)).json()
     await rig.unshare(world.twin)
 
     rig.as_(admin)
-    said_no = await rig.client.post(f"/api/swap/requests/{declined['id']}/decline")
-    approved = await rig.client.post(
-        f"/api/swap/requests/{emptied['id']}/approve", json={"tunnel_id": "tunnel-host"}
+    refused = await rig.client.post(
+        f"/api/swap/requests/{asked['id']}/approve", json={"tunnel_id": "tunnel-host"}
     )
-    assert said_no.status_code == 204
-    assert (approved.status_code, approved.json()["state"]) == (200, "emptied")
-    assert approved.json()["session_id"] is None, "no swap is opened"
-    assert rig.sessions._live == {}
+    name = guest_name(guest)
+    assert (refused.status_code, refused.json()["detail"]) == (
+        409,
+        f"Nothing {name} asked for is shared with {name} now, so there's nothing to send."
+        f" Decline the request, or share what {name} asked for with {name} again first.",
+    )
+    assert rig.sessions._live == {}, "no swap is opened"
+    (row,) = await rig.listed()
+    assert (row["state"], row["session_id"], row["no_longer_shared"]) == ("waiting", None, 1)
 
     rig.as_(guest)
-    first, second = await rig.listed("/mine")
+    (mine,) = await rig.listed("/mine")
+    assert (mine["state"], mine["files"]) == ("waiting", {"items": [], "total": 0})
+    assert await _said(rig.database, guest) == [], "the guest is told of no decline"
 
-    def without_which_and_when(one: dict[str, Any]) -> dict[str, Any]:
-        return {k: v for k, v in one.items() if k not in ("id", "asked_at", "expires_at")}
-
-    assert (
-        without_which_and_when(first)
-        == without_which_and_when(second)
-        == {
-            "state": "declined",
-            "files": {"items": [], "total": 0},
-            "token": None,
-            "token_expires": None,
-            "code": None,
-        }
+    # Shared again, the same request approves.
+    await rig.sharing.share(admin, ObjectType.ITEM, world.twin, guest.id, Effect.SHARE)
+    await _settled(rig.sharing)
+    rig.as_(admin)
+    approved = await rig.client.post(
+        f"/api/swap/requests/{asked['id']}/approve", json={"tunnel_id": "tunnel-host"}
     )
-    told = await _said(rig.database, guest)
-    assert told == [(messages.Kind.SWAP_DECLINED, "Your request for a swap was declined", [])] * 2
+    assert (approved.status_code, approved.json()["state"]) == (200, "open")
+
+
+async def test_a_request_an_older_sift_emptied_says_so_to_its_guest(rig: Rig) -> None:
+    asked = (await rig.ask(rig.world.solo)).json()
+    await rig.database.execute(
+        "UPDATE swap_requests SET state = 'emptied', answered_at = asked_at WHERE id = ?",
+        (asked["id"],),
+    )
+    (mine,) = await rig.listed("/mine")
+    assert mine["state"] == "emptied", "never read as declined: nobody declined it"
 
 
 async def test_another_guest_reaches_nothing_of_a_request(rig: Rig) -> None:
@@ -367,7 +397,7 @@ async def test_the_token_is_said_to_the_asker_alone(rig: Rig) -> None:
 async def test_a_guest_asks_as_often_as_they_like_and_withdraws(rig: Rig) -> None:
     world, admin = rig.world, rig.actors.admin
     sent = requests.LISTED + 1
-    ids = [(await rig.ask(world.solo)).json()["id"] for _ in range(sent)]
+    ids = [(await rig.ask(one)).json()["id"] for one in await _more_files(rig, sent)]
     assert len(set(ids)) == sent
     first = (await rig.client.get("/api/swap/requests/mine")).json()
     rest = (await rig.client.get(f"/api/swap/requests/mine?offset={requests.LISTED}")).json()
@@ -387,8 +417,14 @@ async def test_a_guest_asks_as_often_as_they_like_and_withdraws(rig: Rig) -> Non
 
 
 async def test_a_burst_of_requests_waits(rig: Rig) -> None:
-    for _ in range(router_requests.REQUESTS_BURST):
-        assert (await rig.ask(rig.world.solo)).status_code == 200
+    assert (await rig.ask(rig.world.solo)).status_code == 200
+    for _ in range(router_requests.REQUESTS_BURST - 1):
+        # The same file again is refused in words, and counts toward the pace all the same.
+        again = await rig.ask(rig.world.solo)
+        assert (again.status_code, again.json()["detail"]) == (
+            409,
+            requests.already_waiting([("asset", rig.world.solo)]),
+        )
     refused = await rig.ask(rig.world.solo)
     assert (refused.status_code, refused.json()["detail"]) == (429, TOO_FAST)
     assert int(refused.headers["retry-after"]) >= 1
@@ -464,10 +500,11 @@ async def test_an_open_swap_keeps_its_request_however_many_follow(
     assert {one["id"] for one in await rig.listed("/mine")} == {asked, last}
     await rig.unshare(world.solo)
     picks = [Chosen(kind="asset", id=world.solo)]
-    assert list(await rig.sessions.still_asked(opened.json()["session_id"], picks)) == []
+    assert await rig.sessions.still_asked(opened.json()["session_id"], picks) == (picks, set())
 
     await rig.sessions.end(opened.json()["session_id"])
-    await rig.ask(world.twin)
+    await rig.client.post(f"/api/swap/requests/{last}/withdraw")
+    assert (await rig.ask(world.twin)).status_code == 200
     assert asked not in {one["id"] for one in await rig.listed("/mine")}
 
 
@@ -509,7 +546,9 @@ async def test_approve_from_the_message_and_its_refusals(rig: Rig, tmp_path: Pat
 
     tunnels.views = [_View("untried", None), _View("hosts", True)]
     refusing = requests.SwapRequests(
-        rig.database, _sessions(rig.database, tmp_path / "refusing", hoster=_Refusing())
+        rig.database,
+        _sessions(rig.database, tmp_path / "refusing", hoster=_Refusing()),
+        rig.access,
     )
     _approve, _ = answers(lambda: refusing, lambda: cast(Any, tunnels), lambda _user: _MASTER)
     with pytest.raises(Exception, match="did not give it a port"):
@@ -610,16 +649,16 @@ async def test_a_file_says_who_declined_it_to_an_admin_alone(rig: Rig) -> None:
 async def test_undo_of_a_decline_is_refused_when_the_request_cannot_wait_again(rig: Rig) -> None:
     world, guest, admin = rig.world, rig.actors.guest, rig.actors.admin
     now = 1_000_000
-    service = requests.SwapRequests(rig.database, rig.sessions, clock=lambda: now)
-    older = await service.ask(guest, [world.solo, world.twin])
-    apart = await service.ask(guest, [world.twin])
+    service = requests.SwapRequests(rig.database, rig.sessions, rig.access, clock=lambda: now)
+    older, _ = await service.ask(guest, [world.solo])
+    apart, _ = await service.ask(guest, [world.twin])
     now += 5
     await service.decline(admin, older)
     await service.decline(admin, apart)
     now += 5
     await service.ask(guest, [world.solo])
 
-    with pytest.raises(requests.RequestRefused, match="asked for the same files again"):
+    with pytest.raises(requests.RequestRefused, match="has asked again since for something"):
         await service.put_back(admin, older)
     ((left,), _) = await service.every(rig.access, admin, only=older)
     assert left.request.state == "declined"
@@ -710,3 +749,77 @@ async def test_every_swap_under_way_is_listed_to_an_admin_alone(rig: Rig) -> Non
     await rig.sessions.end(from_request)
     rig.as_(admin)
     assert (await rig.client.get("/api/swap/running")).json()["total"] == 1
+
+
+async def _feed_said(rig: Rig, verb: str, by: str | None = None) -> list[str]:
+    """The lines App History says for one act, newest first, as the admin reads them: one act as
+    it is, several folded into their press."""
+    by = by or guest_name(rig.actors.guest)
+    lines, _total = await presses_recent(rig.database, rig.actors.admin, verb=verb)
+
+    def piece(thing: Any) -> say.Piece:
+        return say.thing(thing.kind, thing.id, thing.name or "")
+
+    said = []
+    for one in lines:
+        event = one.event
+        guest = event.object
+        if one.folded == 1:
+            line = say.feed_line(
+                verb,
+                by=by,
+                subjects=[(thing.kind, piece(thing)) for thing in event.subjects],
+                object_kind=None if guest is None else guest.kind,
+                object_piece=None if guest is None else piece(guest),
+                count=event.count,
+            )
+        else:
+            line = say.feed_folded(
+                verb,
+                by=by,
+                acts=one.folded,
+                object_kind=None if guest is None else guest.kind,
+                objects=[piece(thing) for thing in one.objects],
+                objects_total=one.objects_total,
+                subjects=[
+                    (thing.kind, piece(thing)) for thing in (*one.subjects, *one.first_files)
+                ],
+                subject_counts=one.subject_counts,
+            )
+        said.append(say.text_of(line.pieces))
+    return said
+
+
+async def test_asking_and_withdrawing_are_on_history_for_the_guest_and_an_admin(rig: Rig) -> None:
+    world, guest, admin = rig.world, rig.actors.guest, rig.actors.admin
+    asked = (await rig.ask(world.solo)).json()["id"]
+    name = guest_name(guest)
+    assert await _feed_said(rig, "swap_asked") == [f"{name} asked for a swap of the file solo.mp4"]
+    assert await _feed_said(rig, "swap_withdrawn") == []
+
+    assert (await _press(rig, asked, "withdraw")).status_code == 204
+    assert await _feed_said(rig, "swap_withdrawn") == [
+        f"{name} withdrew a request for a swap of the file solo.mp4"
+    ]
+
+    async def said_to(viewer: Viewer) -> list[str]:
+        history = await history_of_asset(rig.database, rig.access, viewer, world.solo)
+        return [
+            say.text_of(one.pieces)
+            for one in history
+            if one.kind in ("swap_asked", "swap_withdrawn")
+        ]
+
+    assert await said_to(guest) == [
+        "You asked for a swap of this file",
+        "You withdrew a request for a swap of this file",
+    ]
+    assert await said_to(admin) == [
+        f"{name} asked for a swap of this file",
+        f"{name} withdrew a request for a swap of this file",
+    ]
+    # Another guest who may see the file is told of neither.
+    other = await create_user(rig.database, Role.GUEST)
+    await rig.sharing.share(admin, ObjectType.ITEM, world.solo, other.id, Effect.SHARE)
+    await _settled(rig.sharing)
+    assert await said_to(other) == []

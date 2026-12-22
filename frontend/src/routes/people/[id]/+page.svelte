@@ -28,6 +28,7 @@
 	import { waitingText } from '$lib/entity/reconcile.svelte';
 	import MergeEntities from '$lib/components/entity/MergeEntities.svelte';
 	import type { Verb } from '$lib/components/common/verbs';
+	import { askForThing } from '$lib/swap/ask.svelte';
 	import PickPicture from '$lib/components/entity/PickPicture.svelte';
 	import PageFrame from '$lib/components/shell/PageFrame.svelte';
 	import PageAbove from '$lib/components/shell/PageAbove.svelte';
@@ -418,6 +419,8 @@
 								}
 							]
 						: []),
+					/* A guest's: every file of this person shared with them, in a swap. */
+					...askForThing(session.isAdmin, 'person', person),
 					/* Only reachable with the vault open: with it shut, this page answers 404
 					   for them. */
 					person.vault

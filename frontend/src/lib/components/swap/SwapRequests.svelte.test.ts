@@ -9,7 +9,11 @@ const held = vi.hoisted(() => ({
 	mine: vi.fn(),
 	files: vi.fn(),
 	decline: vi.fn(),
-	undo: vi.fn()
+	undo: vi.fn(),
+	approve: vi.fn(),
+	guests: vi.fn(async (): Promise<{ items: object[]; total: number }> => ({ items: [], total: 0 })),
+	sent: vi.fn(),
+	sentTo: vi.fn()
 }));
 
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
@@ -26,7 +30,11 @@ vi.mock('$lib/swap/requests', async (real) => ({
 	myRequests: held.mine,
 	filesOfRequest: held.files,
 	declineRequest: held.decline,
-	undoDecline: held.undo
+	undoDecline: held.undo,
+	approveRequest: held.approve,
+	guestsSent: held.guests,
+	sentBefore: held.sent,
+	sentToGuest: held.sentTo
 }));
 vi.mock('$lib/components/swap/SwapTunnelChooser.svelte', async () => ({
 	default: (await import('./Blank.test.svelte')).default
@@ -138,7 +146,7 @@ it('says a request with nothing left to name in words, never as a count of none'
 
 	const drawn = await draw();
 
-	expect(drawn.textContent).toContain('None of the files you asked for are shared with you now.');
+	expect(drawn.textContent).toContain('Nothing you asked for is shared with you now.');
 	expect(drawn.textContent).not.toMatch(/\b0\b/);
 });
 
@@ -235,4 +243,174 @@ it('says why a decline was refused, and claims nothing', async () => {
 	await pressDecline(drawn);
 	expect(toasts.items.map((one) => one.tone)).toEqual(['error']);
 	expect(toasts.items[0].action).toBeUndefined();
+});
+
+const thing = (kind: string, id: string, name: string, more: object = {}) => ({
+	id,
+	kind,
+	media_type: null,
+	name,
+	art: null,
+	shared: true,
+	files: 3,
+	...more
+});
+
+it('names a thing by its kind, links it to its page and says how many files it holds now', async () => {
+	held.admin = true;
+	held.every.mockResolvedValue(
+		page({
+			id: 'r1',
+			guest_name: 'sam',
+			state: 'waiting',
+			asked_at: AT,
+			files: files(
+				thing('person', 'p1', 'Ava Example'),
+				thing('tag', 't1', 'poolside', { shared: false, files: null }),
+				file('a1')
+			),
+			no_longer_shared: 1,
+			deleted_things: 1,
+			already_sent: 0,
+			session_id: null
+		})
+	);
+
+	const drawn = await draw();
+
+	expect(words(drawn, '.what')).toBe('sam asked for the person Ava Example and 2 more things');
+	expect(links(drawn, '.what')).toEqual([
+		['sam', '/settings/users'],
+		['Ava Example', '/people/p1']
+	]);
+	const rows = [...drawn.querySelectorAll('.files li')].map((one) =>
+		one.textContent?.replace(/\s+/g, ' ').trim()
+	);
+	expect(rows).toEqual([
+		'the person Ava Example 3 files shared with sam now',
+		'the tag poolside no longer shared with sam',
+		'the video a1.mp4'
+	]);
+	expect(drawn.textContent).toContain('A thing sam asked for has been deleted since');
+});
+
+it('says to the guest how many files of the one thing they asked for are shared with them', async () => {
+	held.admin = false;
+	held.mine.mockResolvedValue(
+		page({
+			id: 'r1',
+			state: 'waiting',
+			asked_at: AT,
+			files: files(thing('collection', 'c1', 'keepers', { files: 1 })),
+			token: null
+		})
+	);
+
+	const drawn = await draw();
+
+	expect(words(drawn, '.what')).toBe('You asked for the Collection keepers');
+	expect(links(drawn, '.what')).toEqual([['keepers', '/collections/c1']]);
+	expect(words(drawn, '.words .note')).toBe('1 file shared with you now');
+	expect(drawn.textContent).not.toContain('already sent');
+});
+
+it('tells an admin which files the guest was sent before: one by name, several counted', async () => {
+	held.admin = true;
+	const row = (id: string, sent: number) => ({
+		id,
+		guest_name: 'sam',
+		state: 'waiting',
+		asked_at: AT,
+		files: files(file('a1'), file('a2')),
+		no_longer_shared: 0,
+		already_sent: sent,
+		session_id: null
+	});
+	held.every.mockResolvedValue(page(row('r1', 1), row('r2', 2)));
+	const before = (id: string) => ({ ...file(id), sent_at: AT - 86_400 * 40 });
+	held.sent.mockImplementation(async (id: string) =>
+		id === 'r1'
+			? { items: [before('a1')], total: 1 }
+			: { items: [before('a1'), before('a2')], total: 2 }
+	);
+
+	const drawn = await draw();
+
+	const [one, several] = [...drawn.querySelectorAll('.list > li')];
+	expect(one.textContent?.replace(/\s+/g, ' ')).toMatch(
+		/sam was already sent the file a1\.mp4 on /
+	);
+	expect(one.textContent).not.toContain('Show which');
+	expect(several.textContent).toContain('sam was already sent 2 of the files asked for');
+	expect(several.textContent).toContain('Show which');
+	expect(held.sent).toHaveBeenCalledWith('r2', 0);
+	expect([...several.querySelectorAll('details:last-of-type .files li')]).toHaveLength(2);
+});
+
+it('lists for an admin each guest who was sent files, and never for a guest', async () => {
+	held.admin = true;
+	held.every.mockResolvedValue(page());
+	held.guests.mockResolvedValue({
+		items: [{ guest_id: 'g1', guest_name: 'sam', files: 2, newest: AT - 60, requests: 3 }],
+		total: 1
+	});
+	held.sentTo.mockResolvedValue({
+		items: [
+			{ ...file('a1'), sent_at: AT - 60 },
+			{ ...file('a2'), sent_at: AT - 90 }
+		],
+		total: 2
+	});
+
+	const drawn = await draw();
+
+	expect(words(drawn, '.sent .what')).toBe('sam was sent 2 files and has 3 requests');
+	expect(held.sentTo).toHaveBeenCalledWith('g1', 0);
+	expect(drawn.querySelectorAll('.sent .files li')).toHaveLength(2);
+
+	if (shown) unmount(shown);
+	shown = undefined;
+	host.remove();
+	held.guests.mockClear();
+	held.admin = false;
+	held.mine.mockResolvedValue(page());
+	const mine = await draw();
+	expect(held.guests).not.toHaveBeenCalled();
+	expect(mine.querySelector('.sent')).toBeNull();
+});
+
+it('leaves out what the guest was already sent unless Send again is ticked', async () => {
+	held.admin = true;
+	held.every.mockResolvedValue(
+		page({
+			id: 'r1',
+			guest_name: 'sam',
+			state: 'waiting',
+			asked_at: AT,
+			files: files(file('a1'), file('a2')),
+			no_longer_shared: 0,
+			already_sent: 2,
+			session_id: null
+		})
+	);
+	held.sent.mockResolvedValue({ items: [], total: 2 });
+	held.approve.mockResolvedValue({ session_id: null });
+	const drawn = await draw();
+	const press = (words: string) =>
+		[...drawn.querySelectorAll<HTMLElement>('.head .finish button')]
+			.find((one) => one.textContent?.trim() === words)
+			?.click();
+
+	expect(drawn.textContent).toContain(
+		'Approve leaves out the 2 files sam was already sent. To send those files again, tick Send again.'
+	);
+	press('Approve');
+	await settle();
+	expect(held.approve).toHaveBeenLastCalledWith('r1', '', false);
+
+	drawn.querySelector<HTMLElement>('.head .finish [role="checkbox"]')?.click();
+	await settle();
+	press('Approve');
+	await settle();
+	expect(held.approve).toHaveBeenLastCalledWith('r1', '', true);
 });

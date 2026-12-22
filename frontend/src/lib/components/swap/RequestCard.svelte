@@ -1,13 +1,17 @@
 <script lang="ts">
 	/*
 	 * One request for a swap, the same card for the admin who answers it and the guest who sent it:
-	 * the file's picture, who asked for what by name, where it stands and since when, and what its
-	 * reader can press. Several files name the first and list the rest under Show each. The server
-	 * names only what this reader may see; every file opens in place.
+	 * the picture, who asked for what by name, where it stands and since when, and what its
+	 * reader can press. A request names files and things (a person, a Site, a tag, a folder, a
+	 * Collection, a Photo Set, a song); several name the first and list the rest under Show each,
+	 * each thing with how many files of it are shared with the guest now. An admin is told which
+	 * of the files asked for the guest was sent before. The server names only what this reader
+	 * may see; every file opens in place and every thing is a link to its page.
 	 */
 	import AssetLink from '$lib/components/common/AssetLink.svelte';
-	import { Button, Panel, ShowMore, Tooltip } from '$lib/components/common';
+	import { Button, Checkbox, Panel, ShowMore, Tooltip } from '$lib/components/common';
 	import Fold from '$lib/components/common/Fold.svelte';
+	import { hrefOf, markOfLinkKind, whenText } from '$lib/components/common/history';
 	import { FirstFew } from '$lib/components/common/show-more.svelte';
 	import Thumb from '$lib/components/organize/Thumb.svelte';
 	import { openAssetInstead } from '$lib/player/asset-view';
@@ -19,11 +23,14 @@
 		filesOfRequest,
 		mineWords,
 		REQUEST_WORDS,
+		sentBefore,
 		USERS_HREF,
 		type MySwapRequest,
 		type RequestedFile,
+		type SentBefore,
 		type SwapRequestRow
 	} from '$lib/swap/requests';
+	import SentFiles from './SentFiles.svelte';
 
 	interface Props {
 		/** The guest's own request, or an admin's row, which says who asked. */
@@ -33,7 +40,8 @@
 		busy?: boolean;
 		onwithdraw?: () => void;
 		ondecline?: () => void;
-		onapprove?: () => void;
+		/** Approve, and whether the files the guest was already sent go again. */
+		onapprove?: (sendAgain: boolean) => void;
 		onopenswap?: (sessionId: string) => void;
 		oncopy?: (token: string) => void;
 	}
@@ -68,6 +76,29 @@
 	const second = $derived(total === 2 ? files[1] : undefined);
 	const unshared = $derived(row?.no_longer_shared ?? 0);
 	const lone = $derived(unshared === 1 ? files.find((file) => !file.shared) : undefined);
+	const isThing = (file: RequestedFile) => (file.kind ?? 'asset') !== 'asset';
+	/* "3 more things" where the request names any thing; files where it names files alone. */
+	const things = $derived(files.some(isThing));
+	/* Where a thing's page is, by History's own table of kinds. */
+	const pageOfThing = (file: RequestedFile) =>
+		hrefOf({ kind: file.kind ?? 'asset', id: file.id } as Parameters<typeof hrefOf>[0]);
+	const deleted = $derived(row?.deleted_things ?? 0);
+	const sent = $derived(row?.already_sent ?? 0);
+	/* Unticked: a file the guest was already sent stays behind unless this is ticked. */
+	let sendAgain = $state(false);
+	/* One file sent before is named, so it is read with the card; several wait for Show which. */
+	let sentOne = $state<SentBefore | null>(null);
+	$effect(() => {
+		const id = request.id;
+		sentOne = null;
+		if (sent !== 1) return;
+		void sentBefore(id, 0).then(
+			(page) => {
+				if (request.id === id) sentOne = page.items[0] ?? null;
+			},
+			() => {}
+		);
+	});
 
 	async function readMore(): Promise<void> {
 		try {
@@ -86,7 +117,11 @@
 {#snippet linked(file: RequestedFile)}<span class="name">
 		<Tooltip label={file.name ?? ''} stretch shrinks>
 			<span class="cut">
-				<AssetLink id={file.id}>{file.name ?? REQUEST_WORDS.unnamed(file)}</AssetLink>
+				{#if isThing(file)}<a class="who" href={pageOfThing(file)}>
+						{file.name ?? REQUEST_WORDS.unnamed(file)}
+					</a>{:else}<AssetLink id={file.id}>
+						{file.name ?? REQUEST_WORDS.unnamed(file)}
+					</AssetLink>{/if}
 			</span>
 		</Tooltip>
 	</span>{/snippet}
@@ -97,15 +132,30 @@
 
 {#snippet picture(file: RequestedFile)}
 	<span class="picture">
-		<Thumb
-			kind="asset"
-			id={file.id}
-			art={file.art}
-			href="/asset/{file.id}"
-			onclick={(event) => openAssetInstead(event, file.id)}
-		/>
+		{#if isThing(file)}
+			<Thumb
+				kind={file.kind ?? ''}
+				id={file.id}
+				standIn={markOfLinkKind(file.kind ?? '') ?? 'article'}
+			/>
+		{:else}
+			<Thumb
+				kind="asset"
+				id={file.id}
+				art={file.art}
+				href="/asset/{file.id}"
+				onclick={(event) => openAssetInstead(event, file.id)}
+			/>
+		{/if}
 	</span>
 {/snippet}
+
+<!-- Beside a thing: how many files of it are shared with the guest now. -->
+{#snippet holds(
+	file: RequestedFile
+)}{#if file.shared && file.files !== null && file.files !== undefined}<span class="note">
+			{REQUEST_WORDS.holds(file.files, guest)}
+		</span>{/if}{/snippet}
 
 <div class="card">
 	<Panel label={guest ? REQUEST_WORDS.from(guest) : REQUEST_WORDS.yours} gap="sm">
@@ -123,7 +173,8 @@
 					{REQUEST_WORDS.askedFor}
 					{#if first}{@render named(first)}{#if second}{' '}{REQUEST_WORDS.and}
 							{@render named(second)}{:else if total > 1}{' '}{REQUEST_WORDS.andMore(
-								total - 1
+								total - 1,
+								things
 							)}{/if}{:else}{REQUEST_WORDS.aSwap}{/if}
 				</p>
 				<p class="state">
@@ -138,7 +189,26 @@
 				{:else if guest && lone && total > 1}
 					<p class="note">{@render linked(lone)} {REQUEST_WORDS.isNoLongerShared(guest)}</p>
 				{:else if guest && unshared > 0}
-					<p class="note">{REQUEST_WORDS.noLongerShared(unshared, total, guest)}</p>
+					<p class="note">{REQUEST_WORDS.noLongerShared(unshared, total, guest, things)}</p>
+				{/if}
+				{#if total === 1 && first && isThing(first)}
+					<p class="note">{@render holds(first)}</p>
+				{/if}
+				{#if guest && deleted > 0}
+					<p class="note">{REQUEST_WORDS.deleted(deleted, guest)}</p>
+				{/if}
+				{#if guest && sent === 1 && sentOne}
+					<p class="note">
+						{REQUEST_WORDS.sentOne(guest)}
+						{REQUEST_WORDS.sentOneFile}
+						{@render linked(sentOne)}
+						{REQUEST_WORDS.sentOn(whenText(sentOne.sent_at, now))}
+					</p>
+				{:else if guest && sent > 1}
+					<p class="note">{REQUEST_WORDS.sentSome(sent, guest)}</p>
+				{/if}
+				{#if guest && sent > 0 && row?.state === 'waiting'}
+					<p class="note">{REQUEST_WORDS.leavesOut(sent, guest)}</p>
 				{/if}
 			</div>
 			{#if mine?.state === 'waiting'}
@@ -147,8 +217,17 @@
 				</div>
 			{:else if row?.state === 'waiting'}
 				<div class="finish">
+					{#if sent > 0}
+						<Checkbox
+							state={sendAgain ? 'on' : 'off'}
+							label={REQUEST_WORDS.sendAgain}
+							onchange={(next) => (sendAgain = next === 'on')}
+						/>
+					{/if}
 					<Button tone="quiet" {busy} onclick={ondecline}>{REQUEST_WORDS.decline}</Button>
-					<Button tone="primary" {busy} onclick={onapprove}>{REQUEST_WORDS.approve}</Button>
+					<Button tone="primary" {busy} onclick={() => onapprove?.(sendAgain)}>
+						{REQUEST_WORDS.approve}
+					</Button>
 				</div>
 			{:else if row?.session_id && (row.state === 'open' || row.state === 'moving')}
 				{@const sessionId = row.session_id}
@@ -167,11 +246,18 @@
 								{@render named(file)}{#if guest && !file.shared}{' '}<span class="note">
 										{REQUEST_WORDS.unshared(guest)}
 									</span>{/if}
+								{@render holds(file)}
 							</span>
 						</li>
 					{/each}
 				</ul>
 				<ShowMore of={steps} noun="files" />
+			</Fold>
+		{/if}
+
+		{#if guest && sent > 1}
+			<Fold summary={REQUEST_WORDS.sentWhich}>
+				<SentFiles total={sent} read={(offset) => sentBefore(request.id, offset)} {now} />
 			</Fold>
 		{/if}
 
@@ -291,6 +377,7 @@
 		display: flex;
 		flex: none;
 		flex-wrap: wrap;
+		align-items: center;
 		justify-content: flex-end;
 		gap: var(--space-2);
 	}

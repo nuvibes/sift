@@ -19,6 +19,7 @@
 	import { makerOf, type Maker } from '$lib/entity/enrich.svelte';
 	import EntityHeader from '$lib/components/entity/EntityHeader.svelte';
 	import type { Verb } from '$lib/components/common/verbs';
+	import { askForThing } from '$lib/swap/ask.svelte';
 	import PageFrame from '$lib/components/shell/PageFrame.svelte';
 	import PageAbove from '$lib/components/shell/PageAbove.svelte';
 	import PageHeader from '$lib/components/shell/PageHeader.svelte';
@@ -136,7 +137,7 @@
 						run: () => (confirmDelete = true)
 					}
 				]
-			: []
+			: askForThing(false, 'photo_set', set)
 	);
 	/** Whether the picture chooser is open. Opened by the pencil on the cover. */
 	let pickingPicture = $state(false);

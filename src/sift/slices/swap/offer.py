@@ -84,7 +84,7 @@ from __future__ import annotations
 import base64
 import json
 import struct
-from collections.abc import AsyncIterator, Mapping, Sequence
+from collections.abc import AsyncIterator, Collection, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -236,14 +236,20 @@ async def files_of(
     search: SavedFilterSeam,
     viewer: Viewer,
     chosen: Sequence[Chosen],
+    *,
+    only: Collection[str] | None = None,
 ) -> Selection:
     """The files `chosen` stands for, as this viewer reads them for a swap (`swap_reader`),
-    kept-local files left out, oldest first. See the module docstring for every rule applied."""
+    kept-local files left out, oldest first. See the module docstring for every rule applied.
+    `only`, where given, is every file that may go: a swap opened for a guest's request is held
+    to what was approved."""
     reader = await swap_reader(access, viewer)
     if reader is None:
         # Nobody to read as (the user is gone or disabled), and so nothing to offer.
         return Selection()
     seen = await _offered_assets(access, search, reader, chosen)
+    if only is not None:
+        seen = {key: asset for key, asset in seen.items() if key in only}
     assets = sorted(seen.values(), key=lambda asset: (asset.added_at, asset.id))
 
     chosen_people = list(dict.fromkeys(one.id for one in chosen if one.kind == "person"))
@@ -300,7 +306,7 @@ async def _offered_assets(
     seen: dict[str, Asset] = {}
     for narrowing in await chosen_filters(search, reader, chosen):
         refusing = narrowing.also(NOT_KEPT_LOCAL).also(NOT_KEPT_FROM_SWAPS)
-        async for asset in _every(access, reader, refusing):
+        async for asset in files_within(access, reader, refusing):
             if asset.mime in NEVER_SENT_MIMES:
                 continue
             seen.setdefault(asset.id, asset)
@@ -367,7 +373,9 @@ async def _fingerprints_of(
     return tuple(named)
 
 
-async def _every(access: Repository, viewer: Viewer, narrowed: AssetFilter) -> AsyncIterator[Asset]:
+async def files_within(
+    access: Repository, viewer: Viewer, narrowed: AssetFilter
+) -> AsyncIterator[Asset]:
     """Every file one filter reaches, a wall's page at a time, by seeking past the last one."""
     after: str | None = None
     while True:
@@ -641,10 +649,12 @@ async def offer_for(
     share_boxes: bool = True,
     faces: FaceDescriptions | None = None,
     peer_model: str | None = None,
+    only: Collection[str] | None = None,
 ) -> Offer:
     """The host's offer for what it chose: `files_of`, then `people_of`, then `build`.
 
-    `peer_model` is the face model the guest's hello named (see `FaceDescriptions`)."""
-    selection = await files_of(access, database, search, viewer, chosen)
+    `peer_model` is the face model the guest's hello named (see `FaceDescriptions`); `only` is
+    `files_of`'s."""
+    selection = await files_of(access, database, search, viewer, chosen, only=only)
     people = await people_of(database, selection, faces=faces, peer_model=peer_model)
     return build(selection, people, share_boxes=share_boxes)

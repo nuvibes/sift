@@ -20,7 +20,7 @@ from sift.kernel.paging import MAX_PAGE_SIZE
 from sift.kernel.wire import HistoryPiece, Wire, pieces_of
 from sift.kernel.wiring import DATABASE, part_of
 from sift.slices.auth import csrf_protect, current_viewer
-from sift.slices.messages.sentences import ACTIONS, names_of, sentence_of
+from sift.slices.messages.sentences import ACTIONS, held_by, names_of, sentence_of
 
 router = APIRouter(prefix="/messages", tags=["messages"])
 
@@ -93,9 +93,10 @@ async def list_messages(
     """A page of the asker's own messages, newest first."""
     found = await messages.shown(database, _reader(viewer), limit=limit, offset=offset)
     names = await names_of(database, found.messages)
+    held = await held_by(viewer, found.messages)
     out = []
     for one in found.messages:
-        line = sentence_of(one, names.get(one.id))
+        line = sentence_of(one, names.get(one.id), held.get(one.id, ()))
         out.append(
             MessageOut(
                 id=one.id,

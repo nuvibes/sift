@@ -70,6 +70,8 @@ MEANS: Mapping[str, str] = {
     "swap_started": "A swap with another Sift started",
     "swap_ended": "A swap with another Sift ended",
     "swap_undone": "A swap was undone, and the files it added were removed",
+    "swap_asked": "A guest asked for a swap",
+    "swap_withdrawn": "A guest withdrew a request for a swap",
     "swap_declined": "A guest's request for a swap was declined",
     "swap_put_back": "A declined request for a swap is waiting for an answer again",
     "restored": "This library was restored from a backup",

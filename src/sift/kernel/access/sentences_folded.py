@@ -366,7 +366,13 @@ def _folded_from_template(
         )
         line = _fill(
             template,
-            {"by": said(by), **slot("subjects", subjects_said), **slot("object", objects_said)},
+            {
+                "by": said(by),
+                **slot(
+                    "subjects", lambda kind: subjects_said(kind, act is not None and act.kinded)
+                ),
+                **slot("object", objects_said),
+            },
         )
     if _tailed(by, task, verb, object_kind, recognized=recognized):
         # Several acts on one file read one file's name: "from the file's name".

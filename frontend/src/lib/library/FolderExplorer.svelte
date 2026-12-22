@@ -19,7 +19,12 @@
 	import FolderSheets from '$lib/library/FolderSheets.svelte';
 	import FolderNewLocation from '$lib/library/FolderNewLocation.svelte';
 	import FolderProperties, { countOf } from '$lib/library/FolderProperties.svelte';
-	import { folderMarks, folderMenuParts, refusedOf } from '$lib/library/folder-verbs';
+	import {
+		askForFolders,
+		folderMarks,
+		folderMenuParts,
+		refusedOf
+	} from '$lib/library/folder-verbs';
 	import { browseFolderVerbs } from '$lib/library/browse-folder-verbs';
 	import {
 		createSetVerb,
@@ -329,7 +334,8 @@
 		});
 		const handlers = {
 			hide: (hidden: boolean) => void hideFolder(folder, hidden),
-			share: () => sheets?.share([folder])
+			share: () => sheets?.share([folder]),
+			ask: () => askForFolders([folder])
 		};
 		const marks = folderMarks(folder, () => void load());
 		const parts = folderMenuParts(

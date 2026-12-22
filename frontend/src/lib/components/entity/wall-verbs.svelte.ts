@@ -26,6 +26,7 @@ import { addedToFilter, type FilterField } from '$lib/search/add-to-filter';
 import { filesWallSearch } from '$lib/shell/navigation.svelte';
 import { setKeptFromSwaps, type RefusalSubject } from '$lib/components/swap/swap';
 import { SwapStanding } from '$lib/components/swap/kept-out.svelte';
+import { swapAsk } from '$lib/swap/ask.svelte';
 import type { EntityVerbHandlers } from './verbs';
 
 /**
@@ -365,6 +366,12 @@ export class WallVerbs {
 			handlers.share = (ids) => this.askToShare(ids);
 			handlers.hide = (ids, wanted) => void this.hideAll(ids, wanted);
 		}
+		/* Every kind here has files a swap can carry, so a guest can ask for any of them. */
+		handlers.ask = (ids) => {
+			const kind = this.#around.kind();
+			const things = this.rowsFor(ids).map(({ id, name }) => ({ kind, id, name }));
+			swapAsk.things(things, () => this.#around.clear());
+		};
 		const tagPick = this.tagPick;
 		if (tagPick) handlers.tag = tagPick;
 		if (facts.opinions) {

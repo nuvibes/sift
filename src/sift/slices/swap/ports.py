@@ -87,8 +87,8 @@ class Taken:
 #: The diff for the guest's answer (`diff.answer`), over the assessment made as the offer came.
 Answer = Callable[[Taken], Diff]
 
-#: The host's offer for what was chosen, read with the vault shut, for the guest's face model.
-MakeOffer = Callable[[Viewer, Sequence[Chosen], bool, str | None], Awaitable[Offer]]
+#: The host's offer for what was chosen (`offer.offer_for`), held to `only=` where given.
+MakeOffer = Callable[..., Awaitable[Offer]]
 #: The guest's reading of an offer as it arrives: what the offer screen draws, and its answer.
 Assess = Callable[[Offer, str], Awaitable[tuple[OfferScreen, Answer]]]
 #: The guest's landing of one received file (`ingest.land`, bound at boot).

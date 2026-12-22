@@ -9,7 +9,7 @@ import type { Verb } from '$lib/components/common/verbs';
 import { session } from '$lib/shell/session.svelte';
 import { vault } from '$lib/shell/vault.svelte';
 import { setHidden } from './hiding';
-import { pickedFolderVerbs } from './folder-verbs';
+import { askForFolders, pickedFolderVerbs } from './folder-verbs';
 import { swapVerb } from './browse-folder-verbs';
 import { createSetVerb, createSetsFrom, type Zip } from './folder-photo-sets';
 import { swapMode } from '$lib/swap/mode.svelte';
@@ -87,6 +87,7 @@ export class BrowseFolderPicks {
 				scan: (on) => settled(scanFolders(on, this.at)),
 				hide: (on, hidden) => settled(this.#hide(on, hidden)),
 				share: session.isAdmin ? (on) => this.#share(on) : undefined,
+				ask: (on) => askForFolders(on.flatMap((id) => this.#around.folder(id) ?? [])),
 				keepLocal: (on, kept) => settled(keepFoldersLocal(on, kept, this.at)),
 				keepFromSwaps: (on, kept) => settled(keepFoldersFromSwaps(on, kept, this.at))
 			}

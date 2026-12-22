@@ -31,7 +31,7 @@ export const SWAPS_WORDS = {
 	/* A guest's one thing to do first, and what happens next. */
 	ask: {
 		heading: 'Ask for a swap',
-		how: 'Select files on any page, then choose Ask for a swap from the menu.',
+		how: 'Select files, or open a person, Site, tag, folder, Collection, Photo Set or song, then choose Ask for a swap from the menu.',
 		next: 'After the admin approves your request, the token to join the swap with is shown on your request below.'
 	},
 	settings: 'Swap settings',

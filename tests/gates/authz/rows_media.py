@@ -188,6 +188,12 @@ ROWS: dict[tuple[str, str], Case] = {
         Policy.AUTHENTICATED, params={"request_id": "nosuchrequest"}, answers_anyway=404
     ),
     ("GET", "/api/swap/requests"): Case(Policy.ADMIN),
+    # What a guest was sent before is an admin's to read, on a request and for each guest.
+    ("GET", "/api/swap/requests/{request_id}/sent"): Case(
+        Policy.ADMIN, params={"request_id": "nosuchrequest"}, answers_anyway=404
+    ),
+    ("GET", "/api/swap/sent"): Case(Policy.ADMIN),
+    ("GET", "/api/swap/sent/{guest_id}"): Case(Policy.ADMIN, params={"guest_id": "nosuchguest"}),
     ("POST", "/api/swap/requests/{request_id}/approve"): Case(
         Policy.ADMIN,
         params={"request_id": "nosuchrequest"},
