@@ -22,6 +22,7 @@
 	import { likeWall } from '$lib/search/like';
 	import { openAsset } from '$lib/player/asset-view';
 	import { showing } from '$lib/theater/wall.svelte';
+	import { handedFiles } from '$lib/theater/plays';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import { vaultPrompt } from '$lib/shell/vault.svelte';
 	import { enrichFiles, lookUpSongs } from '$lib/entity/enrich-many.svelte';
@@ -153,7 +154,7 @@
 	function openInTheater(ids: string[]): void {
 		const among = ids.filter((id) => !lookup(id)?.concealed && !isPicture(id));
 		if (among.length === 0) return;
-		showing.hand(among);
+		showing.hand(handedFiles(among));
 		around.selection.clear();
 		// Said after the press too: the selection bar draws no note under its buttons.
 		const left = picturesLeftOut(ids.filter(isPicture).length);

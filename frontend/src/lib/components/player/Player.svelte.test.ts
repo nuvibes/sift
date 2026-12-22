@@ -653,6 +653,22 @@ describe('the controls that are about the file', () => {
 		).toHaveLength(0);
 	});
 
+	it("goes back to the loop's start once the clip reaches its end, and not before", async () => {
+		await render();
+		announceLength(60);
+		const video = host.querySelector('video') as HTMLVideoElement;
+		abLoop.arm('asset-1', 10, 20);
+		flushSync();
+
+		video.currentTime = 15;
+		video.dispatchEvent(new Event('timeupdate'));
+		expect(video.currentTime).toBe(15);
+
+		video.currentTime = 20.3;
+		video.dispatchEvent(new Event('timeupdate'));
+		expect(video.currentTime).toBe(10);
+	});
+
 	it('keeps the loop when the same clip is handed to a second player', async () => {
 		/*
 		 * The handover, which is the case the shared state exists for: the panel in the corner and

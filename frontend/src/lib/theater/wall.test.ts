@@ -12,6 +12,7 @@ import { api } from '$lib/api/client';
 import { LAYOUTS, MOST_CELLS, writeShape, type Shape } from './layouts';
 import { Cell, type Playable } from './cell.svelte';
 import { showing, Wall } from './wall.svelte';
+import { asFile, handedFiles } from './plays';
 import { vault } from '$lib/shell/vault.svelte';
 import { session, type Viewer } from '$lib/shell/session.svelte';
 import { loudness } from '$lib/player/loudness.svelte';
@@ -432,7 +433,7 @@ describe('what a wall waits for', () => {
 		const wall = new Wall();
 		await wall.open();
 
-		wall.playList(['a', 'b', 'c', 'd', 'e']);
+		wall.playList(handedFiles(['a', 'b', 'c', 'd', 'e']));
 		await vi.waitFor(() =>
 			expect(wall.cells.map((cell) => cell.playing?.id)).toEqual(['a', 'b', 'c'])
 		);
@@ -448,7 +449,7 @@ describe('what a wall waits for', () => {
 		const wall = new Wall();
 		wall.reshape(LAYOUTS.find((one) => one.shape.slots.length === 1)!.shape);
 		await wall.open();
-		wall.playList(['a', 'b']);
+		wall.playList(handedFiles(['a', 'b']));
 		const cell = wall.cells[0];
 		await vi.waitFor(() => expect(cell.playing?.id).toBe('a'));
 		await cell.advance();
@@ -467,7 +468,7 @@ describe('what a wall waits for', () => {
 		wall.reshape(LAYOUTS.find((one) => one.shape.slots.length === 1)!.shape);
 		await wall.open();
 
-		wall.playList(['a', 'gone', 'p', 'c']);
+		wall.playList(handedFiles(['a', 'gone', 'p', 'c']));
 		const cell = wall.cells[0];
 		await vi.waitFor(() => expect(cell.playing?.id).toBe('a'));
 		await cell.advance();
@@ -480,7 +481,7 @@ describe('what a wall waits for', () => {
 		const wall = new Wall();
 		wall.reshape(LAYOUTS.find((one) => one.shape.slots.length === 1)!.shape);
 		await wall.open();
-		wall.playList(['a', 'b', 'c', 'd']);
+		wall.playList(handedFiles(['a', 'b', 'c', 'd']));
 		await vi.waitFor(() => expect(wall.cells[0].playing?.id).toBe('a'));
 		await wall.cells[0].advance();
 
@@ -499,7 +500,7 @@ describe('what a wall waits for', () => {
 		const wall = new Wall();
 		wall.reshape(LAYOUTS.find((one) => one.shape.slots.length === 1)!.shape);
 		await wall.open();
-		wall.playList(['a']);
+		wall.playList(handedFiles(['a']));
 		await vi.waitFor(() => expect(wall.cells[0].playing?.id).toBe('a'));
 
 		wall.duplicate(0);
@@ -512,7 +513,7 @@ describe('what a wall waits for', () => {
 		const wall = new Wall();
 		await wall.open();
 
-		wall.playList(['a']);
+		wall.playList(handedFiles(['a']));
 		await vi.waitFor(() => expect(wall.cells[0].playing?.id).toBe('a'));
 
 		expect(wall.cells[1].state).toBe('empty');
@@ -1081,7 +1082,10 @@ describe('building the wall', () => {
 
 		wall.duplicate(0);
 
-		expect(taking).toHaveBeenCalledWith(expect.objectContaining({ source: 'in:holiday' }), showing);
+		expect(taking).toHaveBeenCalledWith(
+			expect.objectContaining({ source: 'in:holiday' }),
+			asFile(showing)
+		);
 		expect(adopting, 'adopt would have picked a different file').not.toHaveBeenCalled();
 		/* Put back by hand: these two are on the CLASS, and this file has no `restoreMocks`, so
 		   a `takeOver` left mocked would make every later test in the file duplicate into a cell
@@ -1282,7 +1286,7 @@ describe('leaving Theater and coming back', () => {
 		expect(back).not.toBe(left);
 		expect(back.cells).toHaveLength(2);
 		expect(back.focused).toBe(1);
-		expect(takeOver.mock.calls[0][1]).toEqual(FILE);
+		expect(takeOver.mock.calls[0][1]).toEqual(asFile(FILE));
 		expect(takeOver.mock.calls[0][2]).toBe(40);
 		expect(takeOver.mock.calls[1][1]).toBeNull();
 		showing.drop(false);
@@ -1355,7 +1359,7 @@ describe('leaving Theater and coming back', () => {
 
 			expect(back.cells).toHaveLength(2);
 			expect(back.focused).toBe(1);
-			expect(resumeOn.mock.calls[0].slice(1)).toEqual(['clip-1', 40]);
+			expect(resumeOn.mock.calls[0].slice(1)).toEqual([{ kind: 'file', id: 'clip-1' }, 40]);
 			expect(sessionStorage.getItem(STORED), 'the stored wall was taken up twice').toBeNull();
 			showing.drop(false);
 		});

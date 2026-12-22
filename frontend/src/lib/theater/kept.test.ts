@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { storeWall, takeStoredWall, type KeptWall } from './kept';
 import type { Playable, SavedCell } from './cell.svelte';
+import { asFile } from './plays';
 
 const CELL = { source: 'tag:cars', media_kind: 'video_gif' } as SavedCell;
 
@@ -9,7 +10,12 @@ function wall(): KeptWall {
 	return {
 		preset: { layout: 'single', shape: { rows: 1, cols: 1, slots: [] }, cells: [CELL] },
 		playing: [
-			{ id: 'k', at: 9, seed: 3, file: { id: 'k', original_filename: 'beach.mp4' } as Playable }
+			{
+				id: 'k',
+				at: 9,
+				seed: 3,
+				plays: asFile({ id: 'k', original_filename: 'beach.mp4' } as Playable)
+			}
 		],
 		focused: 0,
 		vaultOpen: true
@@ -31,6 +37,41 @@ describe('the wall kept in the tab', () => {
 		expect(back?.preset.cells).toEqual([CELL]);
 		expect(back?.vaultOpen, 'the server judges each file again').toBe(false);
 		expect(takeStoredWall('a'), 'it was read twice').toBeNull();
+	});
+
+	it('keeps the Loop a cell carried by id, and reads a wall without one as files', () => {
+		const kept = wall();
+		kept.playing = [
+			{
+				id: 'k',
+				at: 6,
+				seed: null,
+				loop: 'l1',
+				plays: {
+					kind: 'loop',
+					file: { id: 'k', original_filename: 'beach.mp4' } as Playable,
+					loop: { id: 'l1', name: 'the wave', from: 5, to: 9 }
+				}
+			}
+		];
+		storeWall('a', kept);
+		expect(sessionStorage.getItem('sift.theater.kept.a'), "a Loop's name was stored").not.toContain(
+			'wave'
+		);
+
+		expect(takeStoredWall('a')?.playing).toEqual([{ id: 'k', at: 6, seed: null, loop: 'l1' }]);
+
+		const old = '{"preset":{"layout":"x","cells":[]},"playing":[{"id":"k","at":9,"seed":3}]}';
+		sessionStorage.setItem('sift.theater.kept.a', old);
+		expect(takeStoredWall('a')?.playing[0]).toEqual({ id: 'k', at: 9, seed: 3 });
+
+		const odd = '{"preset":{"layout":"x","cells":[]},"playing":[{"id":"k","loop":7}]}';
+		sessionStorage.setItem('sift.theater.kept.a', odd);
+		expect(takeStoredWall('a')?.playing[0], 'a Loop id that is not one was believed').toEqual({
+			id: 'k',
+			at: 0,
+			seed: null
+		});
 	});
 
 	it('is read only by the account that wrote it', () => {

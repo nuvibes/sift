@@ -462,9 +462,10 @@
 		position = video.currentTime;
 		onprogress?.(position);
 		// Back to the start of the loop, on the tick that already runs.
-		if (looping && pointA !== null && pointB !== null && position >= pointB) {
-			video.currentTime = pointA;
-			position = pointA;
+		const back = abLoop.wrapAt(watching, position);
+		if (back !== null) {
+			video.currentTime = back;
+			position = back;
 		}
 		if (playing) watch.tick();
 	}

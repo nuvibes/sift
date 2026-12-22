@@ -70,6 +70,7 @@
 	} from '$lib/grid/grid.svelte';
 	import { barShape } from '$lib/components/common/verbs';
 	import { withoutVerbs, type Verb, type VerbId } from '$lib/grid/verbs';
+	import { handingLoops } from '$lib/theater/hand-loops';
 	import { RANDOM } from '$lib/grid/sort-state.svelte';
 	import { WallWindow } from '$lib/grid/wall-window.svelte';
 	import { pickedSize } from '$lib/grid/picked-size.svelte';
@@ -209,9 +210,17 @@
 		return grid.items.find((each) => fileOf(each) === fileId);
 	}
 
-	/* The verbs this screen offers, applied to the bar and the menu from one place. */
-	function offered(all: Verb[]): Verb[] {
-		return withoutVerbs(all, hideVerbs);
+	/* The verbs this screen offers, applied to the bar and the menu from one place. A wall of Loops
+	   hands the Theater the picked Loops, not the files they are cut from; a locked one stays out. */
+	function offered(all: Verb[], rows: string[]): Verb[] {
+		if (source.path !== LOOP_SOURCE.path) return withoutVerbs(all, hideVerbs);
+		const open = (row: string) => !(grid.byId.get(row) ?? filesBeyond.get(row))?.concealed;
+		const handing = handingLoops(
+			all,
+			() => rows.filter(open),
+			() => selection.clear()
+		);
+		return withoutVerbs(handing, hideVerbs);
 	}
 
 	/* Whether to say why this wall may not be keeping up. See the header's `status` snippet. */
@@ -740,7 +749,7 @@
 											ids={on}
 											subjectId={fileOf(item)}
 											verbs={[
-												...offered(verbs.menu(on, on.length > 1 ? undefined : fileOf(item))),
+												...offered(verbs.menu(on, on.length > 1 ? undefined : fileOf(item)), rows),
 												...wallVerbs(rows)
 											]}
 											extra={menuExtra && !item.concealed ? own : undefined}
@@ -853,7 +862,7 @@
 				<!-- Worked out once here: `barShape` splits the named presses from the door. -->
 				{@const rows = selection.ordered(grid.items.map((each) => each.id))}
 				{@const on = picked(rows)}
-				{@const shape = barShape([...offered(verbs.bar(on)), ...wallVerbs(rows)])}
+				{@const shape = barShape([...offered(verbs.bar(on), rows), ...wallVerbs(rows)])}
 
 				<ActionBar
 					count={selection.count}

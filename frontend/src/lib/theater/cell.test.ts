@@ -17,6 +17,7 @@ import { resolve } from 'node:path';
 import { api, ApiError } from '$lib/api/client';
 import { RANDOM } from '$lib/grid/sort-state.svelte';
 import { Cell, PLAN_UNASKED } from './cell.svelte';
+import { asFile } from './plays';
 import { loudness } from '$lib/player/loudness.svelte';
 
 /** One tile, as `/assets` sends it. The size is on the row, which is where a cell reads it from. */
@@ -74,7 +75,7 @@ describe('a file somebody pressed', () => {
 		vi.spyOn(api, 'post').mockRejectedValue(new Error('the ask timed out'));
 		const cell = new Cell();
 
-		await cell.takeOver({ ...new Cell().saved, source: '' }, file('z'));
+		await cell.takeOver({ ...new Cell().saved, source: '' }, asFile(file('z')));
 
 		expect(cell.state).toBe('failed');
 		expect(cell.problem).toBe(PLAN_UNASKED);
@@ -88,7 +89,7 @@ describe('a file somebody pressed', () => {
 		served.page = page([]);
 		const cell = new Cell();
 
-		await cell.takeOver({ ...new Cell().saved, source: '' }, file('z'));
+		await cell.takeOver({ ...new Cell().saved, source: '' }, asFile(file('z')));
 
 		expect(cell.problem).toBeNull();
 		expect(cell.state).not.toBe('failed');
@@ -673,13 +674,15 @@ describe('what shape a cell is', () => {
 });
 
 describe('taking a cell up by its file id', () => {
+	const K = { kind: 'file', id: 'k' } as const;
+
 	it('asks the server for the file and starts on it where it had reached', async () => {
 		vi.spyOn(api, 'get').mockImplementation(async (path: string) =>
 			path === '/assets/k' ? { ...file('k'), original_filename: 'today.mp4' } : page([])
 		);
 		const cell = new Cell();
 
-		const going = cell.resumeOn({ ...new Cell().saved, source: 'tag:cars' }, 'k', 12);
+		const going = cell.resumeOn({ ...new Cell().saved, source: 'tag:cars' }, K, 12);
 		// Before any answer, so the wall's opening draw passes this cell by.
 		expect(cell.state).toBe('loading');
 		await going;
@@ -700,7 +703,7 @@ describe('taking a cell up by its file id', () => {
 		);
 		const cell = new Cell();
 
-		await cell.resumeOn(new Cell().saved, 'k', 12);
+		await cell.resumeOn(new Cell().saved, K, 12);
 
 		expect(cell.playing?.id, 'a hidden file was put back on screen').toBe('a');
 	});
@@ -712,7 +715,7 @@ describe('taking a cell up by its file id', () => {
 		});
 		const cell = new Cell();
 
-		await cell.resumeOn(new Cell().saved, 'k');
+		await cell.resumeOn(new Cell().saved, K);
 
 		expect(cell.playing?.id).toBe('a');
 	});

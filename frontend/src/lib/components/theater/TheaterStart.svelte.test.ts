@@ -9,6 +9,7 @@ vi.mock('$lib/api/client', () => ({
 
 import TheaterStart, { START_WORDS, selectedWords } from './TheaterStart.svelte';
 import { showing, Wall } from '$lib/theater/wall.svelte';
+import { handedFiles, handedLoops } from '$lib/theater/plays';
 import { presets } from '$lib/theater/presets.svelte';
 import { screenBar } from '$lib/components/shell/screen-bar.svelte';
 import { words } from '$lib/design/testing.svelte';
@@ -56,10 +57,16 @@ describe('the wall waiting for its start', () => {
 	});
 
 	it('offers the files handed to it, counted, only when there are some', () => {
-		showing.handed = Array.from({ length: 12 }, (_, at) => `f${at}`);
+		showing.handed = handedFiles(Array.from({ length: 12 }, (_, at) => `f${at}`));
 		draw();
 		expect(starts()).toEqual(['Play some at random', 'Play the 12 you selected']);
 		expect(selectedWords(1)).toBe('Play the file you selected');
+	});
+
+	it('names one handed Loop as a Loop', () => {
+		showing.handed = handedLoops(['l1']);
+		draw();
+		expect(starts()).toEqual(['Play some at random', 'Play the Loop you selected']);
 	});
 
 	it('offers a Saved Layout only when there is one', () => {
@@ -77,12 +84,12 @@ describe('the wall waiting for its start', () => {
 	});
 
 	it('plays the handed files in their order', () => {
-		showing.handed = ['a', 'b', 'c'];
+		showing.handed = handedFiles(['a', 'b', 'c']);
 		const wall = new Wall();
 		const played = vi.spyOn(wall, 'playList').mockImplementation(() => {});
 		draw(wall);
 		press('Play the 3 you selected');
-		expect(played).toHaveBeenCalledWith(['a', 'b', 'c']);
+		expect(played).toHaveBeenCalledWith(handedFiles(['a', 'b', 'c']));
 	});
 
 	it('opens the Saved Layouts panel for a layout', () => {

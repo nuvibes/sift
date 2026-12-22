@@ -5,13 +5,17 @@ import { api } from '$lib/api/client';
 import type { components } from '$lib/api/schema';
 import type { Playable, SavedCell } from './cell.svelte';
 import type { StoredShape } from './layouts';
+import type { Plays } from './plays';
 
-/** One cell's file: the record itself only while it is kept in memory. */
+/** What one cell played: its file by id, and the Loop of it the cell carried, if one. */
 interface KeptFile {
 	id: string;
 	at: number;
 	seed: number | null;
-	file?: Playable;
+	/** Absent in a wall written before a cell could carry a Loop, which reads as a file. */
+	loop?: string;
+	/** The record itself, only while it is kept in memory. */
+	plays?: Plays;
 }
 
 /** A wall put away: the saved-wall shape, plus each cell's file, place and shuffle. */
@@ -33,7 +37,7 @@ export function storeWall(account: string, kept: KeptWall | null): void {
 			return;
 		}
 		const playing = kept.playing.map((one) =>
-			one === null ? null : { id: one.id, at: one.at, seed: one.seed }
+			one === null ? null : { id: one.id, at: one.at, seed: one.seed, loop: one.loop }
 		);
 		sessionStorage.setItem(
 			PREFIX + account,
@@ -88,12 +92,13 @@ function isCell(value: unknown): value is SavedCell {
 
 function readFile(value: unknown): KeptFile | null {
 	if (typeof value !== 'object' || value === null) return null;
-	const { id, at, seed } = value as Record<string, unknown>;
+	const { id, at, seed, loop } = value as Record<string, unknown>;
 	if (typeof id !== 'string' || !id) return null;
 	return {
 		id,
 		at: typeof at === 'number' && Number.isFinite(at) && at > 0 ? at : 0,
-		seed: typeof seed === 'number' ? seed : null
+		seed: typeof seed === 'number' ? seed : null,
+		...(typeof loop === 'string' && loop ? { loop } : {})
 	};
 }
 

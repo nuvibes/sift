@@ -60,6 +60,22 @@ export class Loop {
 		this.b = to;
 	}
 
+	/** Where a player on `id` at `at` goes back to: the start, once the end is reached; else null. */
+	wrapAt(id: string, at: number): number | null {
+		if (!this.owns(id) || !this.running || this.b === null || at < this.b) return null;
+		return this.a;
+	}
+
+	/** Where `id` starts again: the loop's start while one runs on it, else the top. */
+	startFor(id: string): number {
+		return this.owns(id) && this.running && this.a !== null ? this.a : 0;
+	}
+
+	/** Whether exactly this stretch of `id` is running: a mark moved or cleared says no. */
+	holds(id: string, from: number, to: number): boolean {
+		return this.owns(id) && this.running && this.a === from && this.b === to;
+	}
+
 	/** Without letting it cross the other: such a loop never repeats. */
 	moveTo(which: 'a' | 'b', at: number): void {
 		if (which === 'a') this.a = this.b === null ? at : Math.min(at, this.b);

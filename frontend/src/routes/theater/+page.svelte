@@ -202,12 +202,13 @@
 	 * at the cell somebody is hearing and repointed when that moves. */
 	$effect(() => {
 		const heard = wall.heard;
-		const showing = heard === null ? null : wall.all[heard].playing;
+		const cell = heard === null ? null : wall.all[heard];
+		const showing = cell?.playing ?? null;
 		if (!('mediaSession' in navigator)) return;
 		navigator.mediaSession.metadata =
 			showing === null
 				? null
-				: new MediaMetadata({ title: showing.original_filename ?? 'Theater', artist: 'Theater' });
+				: new MediaMetadata({ title: cell?.title ?? 'Theater', artist: 'Theater' });
 		return () => (navigator.mediaSession.metadata = null);
 	});
 

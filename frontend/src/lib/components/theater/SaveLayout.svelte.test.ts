@@ -18,9 +18,10 @@ vi.mock('$lib/api/client', async (importOriginal) => ({
 	api: { get: mocks.get, post: mocks.post, patch: mocks.patch, del: vi.fn() }
 }));
 
-import SaveLayout, { HANDED_NOT_KEPT } from './SaveLayout.svelte';
+import SaveLayout, { HANDED_NOT_KEPT, LOOPS_NOT_KEPT } from './SaveLayout.svelte';
 import { presets, type Preset } from '$lib/theater/presets.svelte';
 import { showing } from '$lib/theater/wall.svelte';
+import { handedFiles } from '$lib/theater/plays';
 
 let running: Record<string, unknown> | undefined;
 
@@ -85,11 +86,27 @@ it('says the files handed to a cell are not kept, only while a cell plays some',
 	presets.asking = null;
 	flushSync();
 
-	void wall.all[0].playList(['handed-one']);
+	void wall.all[0].playList(handedFiles(['handed-one']));
 	presets.ask();
 	flushSync();
 
 	expect(document.querySelector('.sheet')?.textContent).toContain(HANDED_NOT_KEPT);
+});
+
+it('says the Loops are not kept while a cell carries one', async () => {
+	const wall = draw();
+	const file = { id: 'v1', media_type: 'video' } as NonNullable<(typeof wall.all)[0]['playing']>;
+	await wall.all[0].takeOver(wall.all[0].saved, {
+		kind: 'loop',
+		file,
+		loop: { id: 'l1', name: null, from: 5, to: 9 }
+	});
+	presets.ask();
+	flushSync();
+
+	const said = document.querySelector('.sheet')?.textContent ?? '';
+	expect(said).toContain(LOOPS_NOT_KEPT);
+	expect(said, 'two sentences about one thing').not.toContain(HANDED_NOT_KEPT);
 });
 
 it('says Everything once for a cell drawing everything of every kind', () => {

@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { api } from '$lib/api/client';
 import { dealt, listedPage, MOST_HANDED, playsAs } from './listed';
+import { handedFiles } from './plays';
 
 afterEach(() => {
 	vi.restoreAllMocks();
@@ -44,10 +45,10 @@ describe('what a cell plays of it', () => {
 			return { id: path.replace('/assets/', ''), media_type: 'video' };
 		});
 
-		const page = await listedPage(['a', 'hidden', 'b'], 0, 'video_gif');
+		const page = await listedPage(handedFiles(['a', 'hidden', 'b']), 0, 'video_gif');
 
 		expect(asked).toEqual(['/assets/a', '/assets/hidden', '/assets/b']);
-		expect(page.items.map((one) => one.id)).toEqual(['a', 'b']);
+		expect(page.items.map((one) => one.file.id)).toEqual(['a', 'b']);
 		expect(page.read, 'the files read, not the files kept, move the list on').toBe(3);
 	});
 });

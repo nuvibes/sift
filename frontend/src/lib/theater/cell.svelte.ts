@@ -19,8 +19,9 @@ import { continuable } from '$lib/grid/grid.svelte';
 import { DEFAULT_ASPECT, isAspect, ratioOf, type AspectId } from './aspects';
 import { anotherRound, showingOrder } from './orders';
 import type { SpriteSheet } from '$lib/player/trickplay';
-import { keptFile } from './kept';
 import { listedPage } from './listed';
+import { asFile, carried, isHanded, keptPlays, keyOf, titleOf } from './plays';
+import type { CarriedLoop, Handed, Plays } from './plays';
 import type { components } from '$lib/api/schema';
 
 /* LIVE: followed by routes/theater/+page.svelte (the wall opened again on the settings bell) */
@@ -83,7 +84,7 @@ const GIVE_UP_AFTER = 3;
 
 type CellState = 'empty' | 'loading' | 'ready' | 'waiting' | 'stopped' | 'nothing_here' | 'failed';
 
-type Choice = { file: Playable; plan: PlaybackPlan };
+type Choice = { plays: Plays; plan: PlaybackPlan };
 
 let counter = 0;
 
@@ -105,11 +106,11 @@ export class Cell {
 		return this.sort === RANDOM ? 'shuffle' : 'in_order';
 	}
 
-	/** Files on screen or next in the wall's other cells, stepped over while others can play. */
+	/** What is on screen or next in the wall's other cells (`holds`), stepped over while others can play. */
 	elsewhere: () => ReadonlySet<string> = () => NOTHING_ELSEWHERE;
 
 	get nextUp(): string | null {
-		return this.#ahead?.file.id ?? null;
+		return this.#ahead === null ? null : keyOf(this.#ahead.plays);
 	}
 	/** The shape this cell is held to; on the cell, so it survives a rearranged wall. */
 	aspect = $state<AspectId>(DEFAULT_ASPECT);
@@ -154,7 +155,41 @@ export class Cell {
 	paused = $state(false);
 
 	state = $state<CellState>('empty');
-	playing = $state<Playable | null>(null);
+
+	/** What this cell was started on: a file, or a Loop of one. */
+	#started = $state<Plays | null>(null);
+
+	/** The file on screen, whatever carries it: the one reading of it. */
+	get playing(): Playable | null {
+		return this.#started?.file ?? null;
+	}
+
+	set playing(file: Playable | null) {
+		this.#put(file === null ? null : asFile(file));
+	}
+
+	/* A Loop's ends go with it: only marks a person set outlive what was on screen. */
+	#put(next: Plays | null): void {
+		if (this.plays?.kind === 'loop' && next?.kind !== 'loop') this.loop.clear();
+		this.#started = next;
+	}
+
+	/** What plays here now: a Loop only while its stretch is the one running (`carried`). */
+	get plays(): Plays | null {
+		return carried(this.#started, this.loop);
+	}
+
+	/** What this cell holds, as the wall tells cells apart (`keyOf`). */
+	get holds(): string | null {
+		return this.#started === null ? null : keyOf(this.#started);
+	}
+
+	/** What the cell says it plays: a Loop's name, else the file's. */
+	get title(): string | null {
+		const now = this.plays;
+		return now === null ? null : titleOf(now);
+	}
+
 	plan = $state<PlaybackPlan | null>(null);
 
 	/** Whether this file's sound is being repaired: `pending`, `repaired`, `off`, or null. */
@@ -165,11 +200,11 @@ export class Cell {
 	/** One A-B loop per cell: two cells may hold the same file. */
 	readonly loop = new Loop();
 
-	#queue: Playable[] = [];
-	#history: Playable[] = [];
+	#queue: Plays[] = [];
+	#history: Plays[] = [];
 	#historyLength = $state(0);
 	/** The next file and its plan, found while this one plays; keyed by era. */
-	#ahead: { era: number; file: Playable; plan: PlaybackPlan } | null = null;
+	#ahead: { era: number; plays: Plays; plan: PlaybackPlan } | null = null;
 	#looking: { era: number; done: Promise<void> } | null = null;
 	/** An era, since a stale flag would stop the next source's fill. */
 	#filling: number | null = null;
@@ -196,34 +231,35 @@ export class Cell {
 	/** The file the element last started, which proves its codec once the facts say which. */
 	#startedOn: string | null = null;
 
-	/* Files handed over in order (`Wall.playList`), played instead of the filter until one is set. */
-	#list = $state.raw<string[] | null>(null);
+	/* Files or Loops handed over in order (`Wall.playList`), played instead of the filter until one is set. */
+	#list = $state.raw<Handed[] | null>(null);
 
-	/** Whether this cell plays files handed to it rather than its filter. */
+	/** Whether this cell plays what was handed to it rather than its filter. */
 	get listed(): boolean {
 		return this.#list !== null;
 	}
 
-	/** Play these files in their order; the cell's end rule says what happens after the last. */
-	async playList(ids: readonly string[]): Promise<void> {
+	/** Play these in their order; the cell's end rule says what happens after the last. */
+	async playList(handed: readonly Handed[]): Promise<void> {
 		this.#pending = null;
-		this.#list = [...ids];
+		this.#list = [...handed];
 		this.orderBy(null);
 		await this.restart();
 	}
 
-	/** The handed files from the one after the file on screen, so a copy shows the next one. */
-	get listAfter(): string[] | null {
+	/** The handed list from the one after what is on screen, so a copy shows the next one. */
+	get listAfter(): Handed[] | null {
 		const list = this.#list;
 		if (list === null) return null;
-		const at = this.playing === null ? -1 : list.indexOf(this.playing.id);
+		const now = this.#started;
+		const at = now === null ? -1 : list.findIndex((one) => isHanded(one, now));
 		return [...list.slice(at + 1), ...list.slice(0, at + 1)];
 	}
 
-	/** Another cell's settings and handed files, from the first of `ids`. */
-	async takeOverList(saved: SavedCell, ids: readonly string[]): Promise<void> {
+	/** Another cell's settings and handed list, from the first of `handed`. */
+	async takeOverList(saved: SavedCell, handed: readonly Handed[]): Promise<void> {
 		this.#take(saved);
-		this.#list = [...ids];
+		this.#list = [...handed];
 		await this.restart();
 	}
 
@@ -335,9 +371,10 @@ export class Cell {
 		return out;
 	}
 
-	/** Filter this cell to what the bar wrote: at the end of the file, or now if nothing plays. */
+	/** Filter this cell to what the bar wrote: at the end of the file, or now if nothing plays or
+	 * a Loop does, which has no end to wait for. */
 	narrowTo(params: URLSearchParams, { playing = true }: { playing?: boolean } = {}): void {
-		if (playing && !this.paused && this.playing !== null) {
+		if (playing && !this.paused && this.playing !== null && this.plays?.kind !== 'loop') {
 			this.#pending = params.toString();
 			return;
 		}
@@ -380,14 +417,14 @@ export class Cell {
 		void this.restart();
 	}
 
-	/** Take over another cell's source and file, from `at`: a copy, or a wall taken up again. */
-	async takeOver(saved: SavedCell, file: Playable | null, at = 0): Promise<void> {
+	/** Take over another cell's source and what it plays, from `at`: a copy, or a wall taken up again. */
+	async takeOver(saved: SavedCell, plays: Plays | null, at = 0): Promise<void> {
 		this.#take(saved);
-		if (file === null) {
+		if (plays === null) {
 			await this.restart();
 			return;
 		}
-		await this.startOn(file, at);
+		await this.#begin(plays, at);
 	}
 
 	/** Whether the source changed or the cell emptied since `era` was read: its answer is dropped. */
@@ -395,8 +432,14 @@ export class Cell {
 		return era !== this.#era;
 	}
 
-	/** Open on one file and find the rest from the top; the era bump keeps old answers out. */
+	/** Open on one file and find the rest from the top. */
 	async startOn(file: Playable, at = 0): Promise<void> {
+		await this.#begin(asFile(file), at);
+	}
+
+	/* The era bump keeps old answers out. */
+	async #begin(plays: Plays, at: number): Promise<void> {
+		const { file } = plays;
 		const era = ++this.#era;
 		this.#queue = [];
 		this.#ahead = null;
@@ -428,21 +471,24 @@ export class Cell {
 			await this.restart();
 			return;
 		}
-		this.#history.push(file);
+		this.#history.push(plays);
 		this.#historyLength = this.#history.length;
 		this.resumeAt = at > 0 ? at : null;
-		this.#show(file, plan);
+		this.#show(plays, plan);
 	}
 
-	/** Take up a saved cell on a file known by id, asked of the server so Hidden is obeyed. */
-	async resumeOn(saved: SavedCell, id: string, at = 0): Promise<void> {
+	/**
+	 * Take up a saved cell on a file or a Loop known by id, asked of the server so Hidden is obeyed;
+	 * one that is gone leaves the cell to its filter.
+	 */
+	async resumeOn(saved: SavedCell, kept: Handed, at = 0): Promise<void> {
 		this.#take(saved);
 		const era = ++this.#era;
 		// Out of `empty` now, or the wall's opening draw fills this cell too (`Wall.open`).
 		this.state = 'loading';
-		const file = await keptFile(id);
+		const plays = await keptPlays(kept);
 		if (this.#outdated(era)) return;
-		await (file === null ? this.restart() : this.startOn(file, at));
+		await (plays === null ? this.restart() : this.#begin(plays, at));
 	}
 
 	#take(saved: SavedCell): void {
@@ -486,15 +532,15 @@ export class Cell {
 		await this.advance();
 	}
 
-	/** Somewhere else out of this cell's source, never the file on screen: the casino control. */
+	/** Somewhere else out of this cell's source, never what is on screen: the casino control. */
 	async somethingElse(): Promise<void> {
 		if (this.#list !== null) this.#list = shuffled(this.#list);
-		await this.restart(this.playing?.id ?? null);
+		await this.restart(this.holds);
 	}
 
-	#leaveOut(id: string | null): void {
-		if (id === null) return;
-		const rest = this.#queue.filter((file) => file.id !== id);
+	#leaveOut(key: string | null): void {
+		if (key === null) return;
+		const rest = this.#queue.filter((one) => keyOf(one) !== key);
 		if (rest.length > 0 || this.#more) this.#queue = rest;
 	}
 
@@ -544,8 +590,8 @@ export class Cell {
 		const ready = this.#ahead;
 		this.#ahead = null;
 		if (ready !== null && ready.era === era) {
-			this.#remember(ready.file);
-			this.#show(ready.file, ready.plan);
+			this.#remember(ready.plays);
+			this.#show(ready.plays, ready.plan);
 			return;
 		}
 
@@ -570,8 +616,8 @@ export class Cell {
 			return;
 		}
 
-		this.#remember(next.file);
-		this.#show(next.file, next.plan);
+		this.#remember(next.plays);
+		this.#show(next.plays, next.plan);
 	}
 
 	async #startOver(era: number): Promise<Choice | null> {
@@ -586,11 +632,14 @@ export class Cell {
 		if (this.#outdated(era)) return null;
 		// A fresh seed over a source of a few files can deal the round just played again.
 		if (this.sort === RANDOM && before !== null && !this.#more) {
-			const ended = this.#history.at(-1)?.id ?? null;
-			this.#queue = anotherRound(shown, this.#queue, ended, this.#passed, (ids) =>
-				showingOrder(ids, (id) => this.#direct.get(id) !== false, DIRECT_TRIES, ended)
+			const ended = this.#history.at(-1) ?? null;
+			const last = ended === null ? null : keyOf(ended);
+			const fresh = this.#queue.map((one) => ({ id: keyOf(one), one }));
+			const round = anotherRound(shown, fresh, last, this.#passed, (ids) =>
+				showingOrder(ids, (id) => this.#direct.get(id) !== false, DIRECT_TRIES, last)
 			);
-			this.#round = this.#queue.map((one) => one.id);
+			this.#queue = round.map((each) => each.one);
+			this.#round = round.map((each) => each.id);
 		}
 		return await this.#nextPlayable();
 	}
@@ -603,9 +652,9 @@ export class Cell {
 		if (this.#missed !== 'other') this.#missed = unreached ? 'unreached' : 'other';
 	}
 
-	#remember(file: Playable): void {
-		if (this.#round !== null) this.#shownRound.push(file.id);
-		this.#history.push(file);
+	#remember(plays: Plays): void {
+		if (this.#round !== null) this.#shownRound.push(keyOf(plays));
+		this.#history.push(plays);
 		if (this.#history.length > HISTORY) this.#history.shift();
 		this.#historyLength = this.#history.length;
 	}
@@ -627,7 +676,7 @@ export class Cell {
 			if (this.#outdated(era)) return;
 			const next = await this.#nextPlayable();
 			if (this.#outdated(era) || next === null) return;
-			this.#ahead = { era, file: next.file, plan: next.plan };
+			this.#ahead = { era, plays: next.plays, plan: next.plan };
 		} catch {
 			// A failed early lookup must not stop the cell.
 		}
@@ -642,7 +691,7 @@ export class Cell {
 		this.state = 'loading';
 		let plan: PlaybackPlan | null;
 		try {
-			plan = await this.#planOr(previous.id);
+			plan = await this.#planOr(previous.file.id);
 		} catch {
 			if (this.#outdated(era)) return;
 			this.problem = PLAN_UNASKED;
@@ -671,7 +720,8 @@ export class Cell {
 			await this.#applyPending();
 			return;
 		}
-		if (this.endBehaviour === 'loop_one') {
+		// A Loop goes round whatever the end rule says: the rule is about a file's end.
+		if (this.endBehaviour === 'loop_one' || this.plays?.kind === 'loop') {
 			// A still has no replay and needs none: a GIF loops on its own.
 			this.replay?.();
 			return;
@@ -680,7 +730,29 @@ export class Cell {
 			this.state = 'stopped';
 			return;
 		}
-		await this.advance();
+		this.#ending = true;
+		try {
+			await this.advance();
+		} finally {
+			this.#ending = false;
+		}
+	}
+
+	/** Moving on from a file that ended, whose element is paused. */
+	#ending = false;
+
+	/** Arm a Loop's ends and start inside them; by a seek where the element already has the file. */
+	#hold(loop: CarriedLoop, file: Playable, onScreen: boolean): void {
+		this.loop.arm(file.id, loop.from, loop.to);
+		if (onScreen && this.seek !== null) {
+			if (this.#ending) this.replay?.();
+			else this.seek(loop.from);
+			return;
+		}
+		// Only a video's element takes a start: left on a still, it would land on the next file.
+		if (file.media_type !== 'video') return;
+		const at = this.resumeAt;
+		if (at === null || at < loop.from || at >= loop.to) this.resumeAt = loop.from;
 	}
 
 	/**
@@ -730,11 +802,14 @@ export class Cell {
 		if (route === 'direct' || route === 'remux') played(this.facts?.vcodec, this.facts?.bit_depth);
 	}
 
-	#show(file: Playable, plan: PlaybackPlan): void {
+	#show(plays: Plays, plan: PlaybackPlan): void {
+		const { file } = plays;
 		this.problem = null;
 		this.#fellBack = null;
+		const onScreen = this.playing?.id === file.id && this.plan?.url === plan.url;
+		if (plays.kind === 'loop') this.#hold(plays.loop, file, onScreen);
+		this.#put(plays);
 		if (!this.loop.owns(file.id)) this.loop.clear();
-		this.playing = file;
 		this.plan = plan;
 		this.quality = null;
 		this.sheet = null;
@@ -778,7 +853,7 @@ export class Cell {
 	async #nextPlayable(): Promise<Choice | null> {
 		const era = this.#era;
 		const taken = new Set(this.elsewhere());
-		if (this.playing !== null) taken.add(this.playing.id);
+		if (this.holds !== null) taken.add(this.holds);
 		const found = await this.#gather(era, taken);
 		if (found === null) return null;
 		const { fallback, held, looked } = found;
@@ -786,13 +861,13 @@ export class Cell {
 
 		chosen ??= fallback;
 		if (chosen === null && held !== null) {
-			const plan = await this.#planOr(held.id).catch(() => null);
+			const plan = await this.#planOr(held.file.id).catch(() => null);
 			if (this.#outdated(era)) return null;
-			if (plan !== null && plan.route !== 'unread') chosen = { file: held, plan };
+			if (plan !== null && plan.route !== 'unread') chosen = { plays: held, plan };
 		}
 		if (chosen === null) return null;
-		const picked = chosen.file;
-		this.#queue.unshift(...looked.filter((file) => file !== picked));
+		const picked = chosen.plays;
+		this.#queue.unshift(...looked.filter((one) => one !== picked));
 		return chosen;
 	}
 
@@ -802,27 +877,28 @@ export class Cell {
 	): Promise<{
 		chosen: Choice | null;
 		fallback: Choice | null;
-		held: Playable | null;
-		looked: Playable[];
+		held: Plays | null;
+		looked: Plays[];
 	} | null> {
 		let chosen: Choice | null = null;
 		let fallback: Choice | null = null;
-		let held: Playable | null = null;
-		const looked: Playable[] = [];
+		let held: Plays | null = null;
+		const looked: Plays[] = [];
 		let converted = 0;
 
 		while (this.#queue.length) {
-			const file = this.#queue.shift() as Playable;
-			if (taken.has(file.id)) {
-				held ??= file;
-				looked.push(file);
+			const one = this.#queue.shift() as Plays;
+			const key = keyOf(one);
+			if (taken.has(key)) {
+				held ??= one;
+				looked.push(one);
 				if (this.#queue.length <= REFILL_AT && this.#more) await this.#fill();
 				if (this.#outdated(era)) return null;
 				continue;
 			}
 			let plan: PlaybackPlan | null;
 			try {
-				plan = await this.#planOr(file.id);
+				plan = await this.#planOr(one.file.id);
 			} catch {
 				// An unattended run steps over a file the server would not answer about.
 				if (this.#outdated(era)) return null;
@@ -833,17 +909,17 @@ export class Cell {
 			// A file Sift has not read is stepped over; the ask itself queues the read.
 			if (plan === null || plan.route === 'unread') {
 				this.#note(plan === null);
-				this.#stepOver(file.id);
+				this.#stepOver(key);
 				continue;
 			}
-			this.#passed.delete(file.id);
-			if (this.#round !== null) this.#direct.set(file.id, plan.route === 'direct');
-			looked.push(file);
+			this.#passed.delete(key);
+			if (this.#round !== null) this.#direct.set(key, plan.route === 'direct');
+			looked.push(one);
 			if (plan.route === 'direct') {
-				chosen = { file, plan };
+				chosen = { plays: one, plan };
 				break;
 			}
-			fallback ??= { file, plan };
+			fallback ??= { plays: one, plan };
 			converted += 1;
 			if (converted >= DIRECT_TRIES) break;
 			if (this.#queue.length <= REFILL_AT && this.#more) await this.#fill();
@@ -866,8 +942,8 @@ export class Cell {
 		}
 	}
 
-	/** The next page of what this cell plays: its handed files, or its filter's. */
-	async #page(): Promise<{ items: Playable[]; read: number; total: number }> {
+	/** The next page of what this cell plays: its handed list, or its filter's. */
+	async #page(): Promise<{ items: Plays[]; read: number; total: number }> {
 		if (this.#list !== null) {
 			if (this.#offset === 0 && this.sort === RANDOM) this.#list = shuffled(this.#list);
 			const page = await listedPage(this.#list, this.#offset, this.mediaKind);
@@ -882,7 +958,7 @@ export class Cell {
 			query: { ...asked, limit: String(PAGE), ...from },
 			signal: AbortSignal.timeout(PAGE_TIMEOUT_MS)
 		});
-		return { items: page.items, read: page.items.length, total: page.total };
+		return { items: page.items.map(asFile), read: page.items.length, total: page.total };
 	}
 
 	/** Add the source's next page to the run; a shuffle's pages are already shuffled. */
@@ -899,11 +975,11 @@ export class Cell {
 			const page = await this.#page();
 			if (this.#outdated(era)) return;
 			this.#offset += page.read;
-			this.#last = page.items.at(-1)?.id ?? this.#last;
+			this.#last = page.items.at(-1)?.file.id ?? this.#last;
 			this.#more = page.read > 0 && this.#offset < page.total;
 			this.#queue.push(...page.items);
 			if (opening) {
-				this.#round = this.#more ? null : page.items.map((one) => one.id);
+				this.#round = this.#more ? null : page.items.map(keyOf);
 				const round = new Set(this.#round);
 				for (const id of this.#passed) if (!round.has(id)) this.#passed.delete(id);
 				for (const id of this.#direct.keys()) if (!round.has(id)) this.#direct.delete(id);
@@ -918,8 +994,8 @@ export class Cell {
 }
 
 /* A handed list in another order, for Randomize and Shuffle on a cell that plays one. */
-function shuffled(ids: readonly string[]): string[] {
-	const out = [...ids];
+function shuffled<T>(handed: readonly T[]): T[] {
+	const out = [...handed];
 	for (let at = out.length - 1; at > 0; at -= 1) {
 		const other = Math.floor(Math.random() * (at + 1));
 		[out[at], out[other]] = [out[other], out[at]];

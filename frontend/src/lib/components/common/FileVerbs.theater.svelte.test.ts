@@ -11,11 +11,12 @@ import { toasts } from '$lib/shell/toasts.svelte';
 import Probe from './FileVerbsDoorsProbe.test.svelte';
 import { Selection } from './selection.svelte';
 import type { Verb } from './verbs';
+import { handedFiles } from '$lib/theater/plays';
 
 const handed = vi.fn();
 const went = vi.fn();
 const said = vi.spyOn(toasts, 'show');
-vi.mock('$lib/theater/wall.svelte', () => ({ showing: { hand: (ids: string[]) => handed(ids) } }));
+vi.mock('$lib/theater/wall.svelte', () => ({ showing: { hand: (what: unknown) => handed(what) } }));
 vi.mock('$app/navigation', () => ({ goto: (to: string) => went(to) }));
 vi.mock('$lib/api/client', () => ({
 	api: {
@@ -82,7 +83,7 @@ describe('Open in Theater on the selection bar', () => {
 
 		theater?.run?.(ids);
 
-		expect(handed).toHaveBeenCalledWith(['f-gif', 'f-clip']);
+		expect(handed).toHaveBeenCalledWith(handedFiles(['f-gif', 'f-clip']));
 		expect(said).toHaveBeenCalledWith(
 			'1 picture stays out \u2014 the Theater plays videos and GIFs'
 		);

@@ -389,13 +389,11 @@
 		if (video.currentTime !== reached) watch.moving();
 		reached = video.currentTime;
 		cell.position = video.currentTime;
-		const loop = cell.loop;
 		const id = cell.playing?.id;
 		// The stretch between the two marks, played over and over. Enforced here because seeking is
 		// the element's (only it can move the playhead) while which stretch is the cell's.
-		if (id && loop.owns(id) && loop.running && loop.b !== null && video.currentTime >= loop.b) {
-			video.currentTime = loop.a ?? 0;
-		}
+		const back = id ? cell.loop.wrapAt(id, video.currentTime) : null;
+		if (back !== null) video.currentTime = back;
 	}
 
 	/** Whether this cell is waiting for a seek to land before it may be seen. See `known`. */
@@ -588,12 +586,15 @@
 		return { video, still, stage: frame };
 	}
 
-	/* Play this file again from the top (Repeat one): an ENDED element is paused, so seek to zero
-	   and then play, not awaited, or one engine loses the user activation. */
+	/* Play this file again (Repeat one, or a Loop's end at the file's): from the top, or from a
+	   running loop's start. An ENDED element is paused, so seek and then play, not awaited, or one
+	   engine loses the user activation. */
 	function replay() {
 		if (!video) return;
-		video.currentTime = 0;
-		cell.position = 0;
+		const id = cell.playing?.id;
+		const from = id ? cell.loop.startFor(id) : 0;
+		video.currentTime = from;
+		cell.position = from;
 		start(video);
 	}
 

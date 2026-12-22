@@ -10,6 +10,7 @@ import { vault } from '$lib/shell/vault.svelte';
 import { session as signedIn } from '$lib/shell/session.svelte';
 import { storeWall, takeStoredWall, type KeptWall } from './kept';
 import { dealt, MOST_HANDED } from './listed';
+import type { Handed } from './plays';
 import { loudness } from '$lib/player/loudness.svelte';
 import type { InsidePiece } from '$lib/player/inside';
 import {
@@ -58,12 +59,12 @@ export class Wall {
 		for (const cell of this.all) cell.elsewhere = () => this.#heldElsewhere(cell);
 	}
 
-	/** What the other drawn cells show or have next, so a file is not on screen twice. */
+	/** What the other drawn cells show or have next, so nothing is on screen twice. */
 	#heldElsewhere(asking: Cell): Set<string> {
 		const held = new Set<string>();
 		for (const cell of this.cells) {
 			if (cell === asking) continue;
-			if (cell.playing !== null) held.add(cell.playing.id);
+			if (cell.holds !== null) held.add(cell.holds);
 			if (cell.nextUp !== null) held.add(cell.nextUp);
 		}
 		return held;
@@ -118,15 +119,15 @@ export class Wall {
 		}
 	}
 
-	/** Files handed over in order: cell k plays the k-th, then every C-th after it, C the cells. */
-	playList(ids: readonly string[]): void {
+	/** Files or Loops handed over in order: cell k plays the k-th, then every C-th after it, C the cells. */
+	playList(handed: readonly Handed[]): void {
 		this.#chosen = true;
 		this.#draws = false;
 		if (!this.#opened) this.#handedFirst = true;
 		this.#play();
 		const cells = this.cells;
 		cells.forEach((cell, at) => {
-			const mine = dealt(ids, at, cells.length);
+			const mine = dealt(handed, at, cells.length);
 			if (mine.length > 0) void cell.playList(mine);
 			else cell.release();
 		});
@@ -314,10 +315,10 @@ export class Wall {
 		const spare = this.all[next.slots.length - 1];
 		this.all.splice(next.slots.length - 1, 1);
 		this.all.splice(index + 1, 0, spare);
-		// A handed cell's copy goes on through the same files, one ahead, rather than its filter.
+		// A handed cell's copy goes on through the same list, one ahead, rather than its filter.
 		const list = source.listAfter;
 		if (list !== null) void spare.takeOverList(source.saved, list);
-		else void spare.takeOver(source.saved, source.playing);
+		else void spare.takeOver(source.saved, source.plays);
 		this.reshape(next);
 	}
 
@@ -354,11 +355,12 @@ export class Wall {
 	get kept(): KeptWall {
 		return {
 			preset: this.preset,
-			playing: this.cells.map((cell) =>
-				cell.playing === null
-					? null
-					: { id: cell.playing.id, file: cell.playing, at: cell.position, seed: cell.seed }
-			),
+			playing: this.cells.map((cell) => {
+				const plays = cell.plays;
+				if (plays === null) return null;
+				const loop = plays.kind === 'loop' ? { loop: plays.loop.id } : {};
+				return { id: plays.file.id, ...loop, plays, at: cell.position, seed: cell.seed };
+			}),
 			focused: this.focused,
 			vaultOpen: vault.unlocked
 		};
@@ -374,9 +376,13 @@ export class Wall {
 		kept.preset.cells.slice(0, wanted.length).forEach((saved, at) => {
 			const was = kept.playing[at] ?? null;
 			const cell = wanted[at];
-			// A wall read back from the tab's storage has only ids, so each cell asks for its file.
-			if (was !== null && was.file === undefined) void cell.resumeOn(saved, was.id, was.at);
-			else void cell.takeOver(saved, was?.file ?? null, was?.at ?? 0);
+			// A wall read back from the tab's storage has only ids, so each cell asks for what it played.
+			if (was !== null && was.plays === undefined) {
+				const kept: Handed = was.loop
+					? { kind: 'loop', id: was.loop }
+					: { kind: 'file', id: was.id };
+				void cell.resumeOn(saved, kept, was.at);
+			} else void cell.takeOver(saved, was?.plays ?? null, was?.at ?? 0);
 			if (was !== null && was.seed !== null && cell.sort === RANDOM) cell.seed = was.seed;
 		});
 	}
@@ -585,12 +591,12 @@ class Showing {
 
 	#kept: KeptWall | null = null;
 
-	/** The files last handed over (Open in Theater), in memory only: never in the address. */
-	handed = $state<string[] | null>(null);
+	/** What was last handed over (Open in Theater), in memory only: never in the address. */
+	handed = $state<Handed[] | null>(null);
 
-	/** Put these files on the wall now, or on the one the Theater opens next. */
-	hand(ids: readonly string[]): void {
-		this.handed = ids.slice(0, MOST_HANDED);
+	/** Put these files or Loops on the wall now, or on the one the Theater opens next. */
+	hand(handed: readonly Handed[]): void {
+		this.handed = handed.slice(0, MOST_HANDED);
 		const wall = this.ensure();
 		wall.playList(this.handed);
 	}

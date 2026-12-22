@@ -260,3 +260,42 @@ describe('a loop of its own', () => {
 		);
 	});
 });
+
+describe('the one rule every player reads', () => {
+	it('sends a player back to the start once it reaches the end, and only on its own clip', () => {
+		const loop = new Loop();
+		loop.arm('a-clip', 5, 9);
+
+		expect(loop.wrapAt('a-clip', 8.9), 'it went back before the end').toBeNull();
+		expect(loop.wrapAt('a-clip', 9)).toBe(5);
+		expect(loop.wrapAt('a-clip', 12)).toBe(5);
+		expect(loop.wrapAt('b-clip', 12), 'another clip was sent back').toBeNull();
+	});
+
+	it('sends nobody back while only the start is marked', () => {
+		const loop = new Loop();
+		loop.mark('a-clip', 5);
+
+		expect(loop.wrapAt('a-clip', 30)).toBeNull();
+	});
+
+	it("starts a clip again at the loop's start while one runs on it, else at the top", () => {
+		const loop = new Loop();
+		expect(loop.startFor('a-clip')).toBe(0);
+
+		loop.arm('a-clip', 5, 9);
+		expect(loop.startFor('a-clip')).toBe(5);
+		expect(loop.startFor('b-clip')).toBe(0);
+	});
+
+	it('holds a stretch only while exactly that stretch runs on that clip', () => {
+		const loop = new Loop();
+		loop.arm('a-clip', 5, 9);
+
+		expect(loop.holds('a-clip', 5, 9)).toBe(true);
+		expect(loop.holds('b-clip', 5, 9)).toBe(false);
+		expect(loop.holds('a-clip', 5, 8)).toBe(false);
+		loop.moveTo('a', 6);
+		expect(loop.holds('a-clip', 5, 9), 'a moved mark still read as the saved stretch').toBe(false);
+	});
+});
