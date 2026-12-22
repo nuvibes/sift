@@ -1,13 +1,9 @@
-/*
- * What a toast says, as runs: the shape a History line is drawn from (`HistorySentence`), so a
- * toast the server words arrives as its pieces and one written here is built of them. Apart from
- * the toast store so a test that stands in for the store still builds real pieces.
- */
+/* What a toast says, as runs: the shape a History line is drawn from (`HistorySentence`). Apart
+ * from the toast store so a test that stands in for the store still builds real pieces. */
 import { counted } from '$lib/entity/entity-counts';
 import type { HistoryPiece } from './history';
 
-/** One run: plain words, or a thing named by its kind and id, drawn as the way to it. One with a
- * `rest` is a press that opens it in place, after its `lead`. */
+/** One run: plain words, or a thing by its kind and id. One with a `rest` opens it in place. */
 export type ToastPiece = Pick<HistoryPiece, 'text'> &
 	Partial<Pick<HistoryPiece, 'kind' | 'id' | 'href' | 'lead'>> & { rest?: readonly ToastPiece[] };
 
@@ -27,22 +23,27 @@ export function place(text: string, href: string): ToastPiece {
 /** The most names the press after the first one opens onto: a toast is small. */
 const MOST_OPENED = 20;
 
-/** Files by name: "a.mp4", "a.mp4 and b.mp4", or "a.mp4 and 4 more", the rest one press away. */
-export function filesNamed(files: readonly { id: string; name: string }[]): ToastPiece[] {
+/** Files by name: "a.mp4", "a.mp4 and b.mp4", or "a.mp4 and 4 more" of `total`, the rest a press away. */
+export function filesNamed(
+	files: readonly { id: string; name: string }[],
+	total = files.length
+): ToastPiece[] {
 	/* A file with no name to show is one this user cannot open. */
 	const named = files.map((one, at) =>
 		one.name ? thing('asset', one.id, one.name) : { text: at === 0 ? 'A file' : 'a file' }
 	);
-	if (named.length < 3) return named.flatMap((one, at) => (at ? [{ text: ' and ' }, one] : [one]));
+	const count = Math.max(total, named.length);
+	if (count < 3 && count === named.length)
+		return named.flatMap((one, at) => (at ? [{ text: ' and ' }, one] : [one]));
 	const [first, ...others] = named;
 	const opened = others.slice(0, MOST_OPENED);
-	const unsaid = others.length - opened.length;
+	const unsaid = count - 1 - opened.length;
 	if (unsaid > 0) opened.push({ text: `${counted(unsaid)} more` });
 	const rest = opened.flatMap((one, at) => [
 		{ text: at === opened.length - 1 ? ' and ' : ', ' },
 		one
 	]);
-	return [first, { text: `${counted(others.length)} more`, lead: ' and ', rest }];
+	return [first, { text: `${counted(count - 1)} more`, lead: ' and ', rest }];
 }
 
 /** The words a toast says, its runs joined: what a screen reader is handed, and a test reads. */

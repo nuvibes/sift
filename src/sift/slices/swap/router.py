@@ -53,11 +53,14 @@ from sift.slices.swap.models import (
     GroupFiles,
     JoinSwap,
     LeftOut,
+    LiveState,
     PartnerName,
     PastSwap,
     PastSwaps,
     ReadToken,
     ReceiptFolder,
+    RunningSwap,
+    RunningSwaps,
     SessionState,
     StartSwap,
     SwapAgain,
@@ -75,6 +78,7 @@ from sift.slices.swap.models import (
     WeighSwap,
     chosen_list,
 )
+from sift.slices.swap.requests import SwapRequests
 from sift.slices.swap.session import (
     FOLDER_FIELD,
     NO_FOLDER,
@@ -741,6 +745,47 @@ async def swap_receipt(
     """A swap that has ended, signed: what landed or was sent per group and how it was filed, where,
     how long, how fast, and whether it was undone. What History opens for a swap."""
     return await _receipt_view(request, sessions, library, session_id)
+
+
+@router.get("/swap/running")
+async def running_swaps(
+    sessions: Annotated[SwapSessions, Depends(_sessions)],
+    requests: Annotated[SwapRequests, Depends(router_requests.the_requests)],
+    viewer: Annotated[Viewer, Depends(require_admin)],
+    offset: Annotated[int, Query(ge=0)] = 0,
+    limit: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = 25,
+) -> RunningSwaps:
+    """The swaps started and not ended, whichever admin or browser opened them, newest first, a
+    page at a time. Each opens its own screen."""
+    rows, total = await sessions.store.running(limit=limit, offset=offset)
+    ids = [str(row["id"]) for row in rows]
+    # Before it joins, the one device a Swap again is for is known to the running session alone.
+    devices = {
+        str(row["id"]): row["peer_device"]
+        or getattr(sessions.live(str(row["id"])), "for_device", None)
+        for row in rows
+    }
+    names = await sessions.store.partner_names([one for one in devices.values() if one])
+    guests = await requests.guests_of(ids)
+    swaps = []
+    for row, session_id in zip(rows, ids, strict=True):
+        guest, cut_off = guests.get(session_id), row["cut_off_at"] is not None
+        swaps.append(
+            RunningSwap(
+                session_id=session_id,
+                started_at=int(row["started_at"]),
+                role="host" if row["role"] == "host" else "guest",
+                two_way=bool(row["two_way"]),
+                only=row["only"] if row["only"] in ("send", "receive") else None,
+                state="cut_off" if cut_off else cast(LiveState, row["state"]),
+                device=devices[session_id],
+                device_name=names.get(str(devices[session_id])),
+                guest_name=None if guest is None else guest.name,
+                rejoin_until=row["token_expires"] if cut_off else None,
+                retry_at=getattr(sessions.live(session_id), "retry_at", None) if cut_off else None,
+            )
+        )
+    return RunningSwaps(items=swaps, total=total)
 
 
 @router.get("/swap/past")

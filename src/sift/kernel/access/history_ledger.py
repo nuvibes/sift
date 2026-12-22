@@ -133,8 +133,10 @@ _STILL_GRANTED = point_read(
     "SELECT subject_user_id AS id FROM acl_grants WHERE object_type = :type AND object_id = :subject",
 )
 
-#: What was shared with whom, and what was kept from whom: an admin's to read.
-SHARING_VERBS: frozenset[str] = frozenset({"shared", "unshared", "restricted", "unrestricted"})
+#: What was shared with whom, kept from whom, or asked for by whom: an admin's to read.
+SHARING_VERBS: frozenset[str] = frozenset(
+    {"shared", "unshared", "restricted", "unrestricted", "swap_declined", "swap_put_back"}
+)
 
 _EVENT_KINDS: Mapping[str, str] = {
     "added": "added",
@@ -180,6 +182,8 @@ _EVENT_KINDS: Mapping[str, str] = {
     "swap_started": "swap_started",
     "swap_ended": "swap_ended",
     "swap_undone": "swap_undone",
+    "swap_declined": "swap_declined",
+    "swap_put_back": "swap_put_back",
     "restored": "restored",
     "adopted": "adopted",
     "sharing_turned_on": "sharing_turned_on",

@@ -22,6 +22,9 @@ from structlog.testing import capture_logs
 import sift.main  # noqa: F401 (every component registers its tables on import)
 from sift.kernel import messages, wiring
 from sift.kernel.access import Concealment, Effect, ObjectType, Repository, Role, Viewer
+from sift.kernel.access import sentences as say
+from sift.kernel.access.history import history_of_asset
+from sift.kernel.access.history_feed import presses_recent
 from sift.kernel.db import Database
 from sift.kernel.front_door import TOO_FAST
 from sift.kernel.ids import new_id
@@ -32,8 +35,9 @@ from sift.slices.messages.sentences import names_of, sentence_of
 from sift.slices.sharing.service import SharingService
 from sift.slices.swap import lock, requests, router_requests
 from sift.slices.swap.models import Chosen
+from sift.slices.swap.router import router
 from sift.slices.swap.router_requests import REQUESTS, answers
-from sift.slices.swap.session import SwapSessions
+from sift.slices.swap.session import SESSIONS, SwapSessions
 from sift.slices.swap.tests.test_session import _MASTER, _Hoster, _sessions
 from sift.testing.fixtures import Actors, World, create_user, hide
 from sift.testing.steps import Counted
@@ -111,7 +115,8 @@ async def rig(
     sessions.still_asked = service.still_asked
     app = FastAPI()
     provide(app, REQUESTS, service)
-    app.include_router(router_requests.router, prefix="/api")
+    provide(app, SESSIONS, sessions)
+    app.include_router(router, prefix="/api")
     who = {"now": actors.guest}
     app.dependency_overrides[current_viewer] = lambda: who["now"]
     app.dependency_overrides[wiring.access] = lambda: access
@@ -523,3 +528,185 @@ async def test_approve_from_the_message_and_its_refusals(rig: Rig, tmp_path: Pat
         await decline(admin, other)
     assert await requests.seen_by_guest(rig.database, rig.actors.guest.id, []) == set()
     assert await rig.requests.mine(rig.access, admin) == ([], 0)
+
+
+async def _press(rig: Rig, request_id: str, act: str) -> httpx.Response:
+    return await rig.client.post(f"/api/swap/requests/{request_id}/{act}")
+
+
+async def _acts(rig: Rig) -> list[tuple[str, str | None, set[str]]]:
+    """The requests' acts on the History feed, newest first: the verb, the guest, the files."""
+    found: list[tuple[str, str | None, set[str]]] = []
+    for verb in ("swap_put_back", "swap_declined"):
+        lines, _total = await presses_recent(rig.database, rig.actors.admin, verb=verb)
+        for one in lines:
+            guest = one.event.object
+            named = {thing.id for thing in one.event.subjects}
+            found.append((verb, None if guest is None else guest.name, named))
+    return found
+
+
+async def test_a_decline_is_recorded_and_undo_puts_the_request_back_as_it_was(rig: Rig) -> None:
+    world, guest, admin = rig.world, rig.actors.guest, rig.actors.admin
+    asked = (await rig.ask(world.solo, world.twin)).json()
+    rig.as_(admin)
+    assert (await _press(rig, asked["id"], "decline")).status_code == 204
+    (row,) = await rig.listed()
+    assert (row["state"], row["declined_by"], row["declined_by_you"]) == (
+        "declined",
+        f"admin-{admin.id}",
+        True,
+    )
+    both = {world.solo, world.twin}
+    assert await _acts(rig) == [("swap_declined", guest_name(guest), both)]
+    rig.as_(await create_user(rig.database, Role.ADMIN))
+    (row,) = await rig.listed()
+    assert row["declined_by_you"] is False and row["declined_by"] == f"admin-{admin.id}"
+
+    # The guest is told of the decline by no name, and cannot take it back.
+    rig.as_(guest)
+    assert (await _press(rig, asked["id"], "decline/undo")).status_code == 403
+    mine = await rig.client.get("/api/swap/requests/mine")
+    assert mine.json()["items"][0]["state"] == "declined" and "admin-" not in mine.text
+
+    rig.as_(admin)
+    assert (await _press(rig, asked["id"], "decline/undo")).status_code == 204
+    (row,) = await rig.listed()
+    assert (row["state"], row["expires_at"], row["declined_by"]) == (
+        "waiting",
+        asked["expires_at"],
+        None,
+    )
+    assert {one["id"] for one in row["files"]["items"]} == both
+    assert await _acts(rig) == [
+        ("swap_put_back", guest_name(guest), both),
+        ("swap_declined", guest_name(guest), both),
+    ]
+    assert await _said(rig.database, guest) == [], "nothing says it was declined any more"
+    assert [kind for kind, _words, _acts in await _said(rig.database, admin)] == [
+        messages.Kind.SWAP_ASKED
+    ]
+    again = await _press(rig, asked["id"], "decline/undo")
+    assert (again.status_code, again.json()["detail"]) == (409, requests.NOT_DECLINED)
+    assert (await _press(rig, new_id(), "decline/undo")).status_code == 404
+
+
+async def test_a_file_says_who_declined_it_to_an_admin_alone(rig: Rig) -> None:
+    world, guest, admin = rig.world, rig.actors.guest, rig.actors.admin
+    asked = (await rig.ask(world.solo)).json()["id"]
+    rig.as_(admin)
+    await _press(rig, asked, "decline")
+
+    async def said_to(viewer: Viewer) -> list[str]:
+        history = await history_of_asset(rig.database, rig.access, viewer, world.solo)
+        return [say.text_of(one.pieces) for one in history if one.kind == "swap_declined"]
+
+    assert await said_to(admin) == [
+        f"You declined a swap of this file that guest {guest_name(guest)} asked for"
+    ]
+    assert await said_to(guest) == []
+
+
+async def test_undo_of_a_decline_is_refused_when_the_request_cannot_wait_again(rig: Rig) -> None:
+    world, guest, admin = rig.world, rig.actors.guest, rig.actors.admin
+    now = 1_000_000
+    service = requests.SwapRequests(rig.database, rig.sessions, clock=lambda: now)
+    older = await service.ask(guest, [world.solo, world.twin])
+    apart = await service.ask(guest, [world.twin])
+    now += 5
+    await service.decline(admin, older)
+    await service.decline(admin, apart)
+    now += 5
+    await service.ask(guest, [world.solo])
+
+    with pytest.raises(requests.RequestRefused, match="asked for the same files again"):
+        await service.put_back(admin, older)
+    ((left,), _) = await service.every(rig.access, admin, only=older)
+    assert left.request.state == "declined"
+    assert not [one for one in await _acts(rig) if one[0] == "swap_put_back"]
+
+    # A newer request for other files is no answer to this one.
+    await rig.database.execute("UPDATE users SET disabled = 1 WHERE id = ?", (guest.id,))
+    with pytest.raises(requests.RequestRefused, match="Sign-in is turned off"):
+        await service.put_back(admin, apart)
+    await rig.database.execute("UPDATE users SET disabled = 0 WHERE id = ?", (guest.id,))
+    now += requests.WAITS_SECONDS
+    with pytest.raises(requests.RequestRefused, match="14 days for an answer are over"):
+        await service.put_back(admin, apart)
+    now -= requests.WAITS_SECONDS
+    await service.put_back(admin, apart)
+    ((back,), _) = await service.every(rig.access, admin, only=apart)
+    assert (back.request.state, back.request.answered_at) == ("waiting", None)
+
+
+async def test_a_decline_with_no_file_left_names_its_guest(rig: Rig) -> None:
+    world, guest, admin = rig.world, rig.actors.guest, rig.actors.admin
+    asked = (await rig.ask(world.solo)).json()["id"]
+    await rig.database.execute("DELETE FROM assets WHERE id = ?", (world.solo,))
+    rig.as_(admin)
+    assert (await _press(rig, asked, "decline")).status_code == 204
+    assert (await rig.listed())[0]["declined_by"] is None, "said of no admin rather than guessed"
+    assert await _acts(rig) == [("swap_declined", None, {guest.id})]
+
+
+async def test_every_swap_under_way_is_listed_to_an_admin_alone(rig: Rig) -> None:
+    """Live is a session's own states: a swap that ended is not listed, whatever its reason."""
+    world, guest, admin = rig.world, rig.actors.guest, rig.actors.admin
+    store = rig.sessions.store
+    asked = (await rig.ask(world.solo)).json()["id"]
+    rig.as_(admin)
+    opened = await rig.client.post(
+        f"/api/swap/requests/{asked}/approve", json={"tunnel_id": "tunnel-host"}
+    )
+    from_request = opened.json()["session_id"]
+    device = "ABCD-EFGH"
+    await store.create(
+        "01HRUNNINGJOINED0000000000",
+        role="guest",
+        started_at=20,
+        started_by=admin.id,
+        peer_device=device,
+        token_expires=99,
+    )
+    await store.remember_partner(device, "01HRUNNINGJOINED0000000000", 21)
+    await store.name_partner(device, "Attic")
+    await store.move("01HRUNNINGJOINED0000000000", "transferring")
+    await store.cut_off("01HRUNNINGJOINED0000000000", 22)
+    for at, state in enumerate(("done", "ended", "failed")):
+        over = f"01HRUNNINGOVER00000000000{at}"
+        await store.create(over, role="host", started_at=30 + at, started_by=admin.id)
+        await store.end(over, state=state, reason="lost", now=40)
+
+    answer = await rig.client.get("/api/swap/running")
+    assert answer.status_code == 200, answer.text
+    listed = answer.json()
+    assert listed["total"] == 2
+    newest, joined = listed["items"]
+    assert (newest["session_id"], newest["state"], newest["role"], newest["guest_name"]) == (
+        from_request,
+        "waiting",
+        "host",
+        guest_name(guest),
+    )
+    assert (joined["state"], joined["device"], joined["device_name"], joined["rejoin_until"]) == (
+        "cut_off",
+        device,
+        "Attic",
+        99,
+    )
+    assert joined["guest_name"] is None
+    facts = rig.sessions.facts(from_request)
+    assert facts is not None and facts.token and facts.token not in answer.text
+
+    page = (await rig.client.get("/api/swap/running?limit=1&offset=1")).json()
+    assert (page["total"], [one["session_id"] for one in page["items"]]) == (
+        2,
+        [joined["session_id"]],
+    )
+    assert (await rig.client.get("/api/swap/running?limit=1000")).status_code == 422
+    rig.as_(guest)
+    assert (await rig.client.get("/api/swap/running")).status_code == 403
+
+    await rig.sessions.end(from_request)
+    rig.as_(admin)
+    assert (await rig.client.get("/api/swap/running")).json()["total"] == 1

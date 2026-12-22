@@ -15,11 +15,14 @@
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import {
 		approveRequest,
+		declinedToast,
 		declineRequest,
 		everyRequest,
 		myRequests,
+		putBackToast,
 		REQUEST_WORDS,
 		REQUESTS_A_PAGE,
+		undoDecline,
 		withdrawRequest,
 		type MySwapRequest,
 		type RequestPage,
@@ -59,13 +62,16 @@
 	/* The swap a request opened moves on with the jobs. */
 	whenChanged(jobChanges, () => void read());
 
-	async function press(id: string, act: () => Promise<unknown>): Promise<void> {
+	/** Whether the act was done; one refused says why. */
+	async function press(id: string, act: () => Promise<unknown>): Promise<boolean> {
 		busy = id;
 		try {
 			await act();
+			return true;
 		} catch (error) {
 			const words = error instanceof ApiError ? (error.detail ?? null) : null;
 			toasts.show(words ?? REQUEST_WORDS.notDone, { tone: 'error' });
+			return false;
 		} finally {
 			busy = null;
 			await read();
@@ -79,6 +85,18 @@
 		});
 		const sessionId = (opened as SwapRequestRow | null)?.session_id;
 		if (sessionId) void goto(swapHref(sessionId));
+	}
+
+	/* Named from the row as it was pressed: the list is read again before the toast shows. */
+	async function decline(row: SwapRequestRow): Promise<void> {
+		if (!(await press(row.id, () => declineRequest(row.id)))) return;
+		toasts.show(declinedToast(row), {
+			action: { label: REQUEST_WORDS.undo, run: () => void putBack(row) }
+		});
+	}
+
+	async function putBack(row: SwapRequestRow): Promise<void> {
+		if (await press(row.id, () => undoDecline(row.id))) toasts.show(putBackToast(row));
 	}
 
 	async function copy(token: string): Promise<void> {
@@ -121,7 +139,7 @@
 							request={row}
 							{now}
 							busy={busy === row.id}
-							ondecline={() => void press(row.id, () => declineRequest(row.id))}
+							ondecline={() => void decline(row)}
 							onapprove={() => void approve(row.id)}
 							onopenswap={(sessionId) => void goto(swapHref(sessionId))}
 						/>

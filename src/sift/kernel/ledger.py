@@ -70,6 +70,9 @@ VERBS: Final = frozenset(
         "swap_started",
         "swap_ended",
         "swap_undone",
+        # A guest's request for a swap, and a decline taken back.
+        "swap_declined",
+        "swap_put_back",
         # Retired sends; kept so the older lines still read.
         "wall_sent",
         "restored",
@@ -310,6 +313,7 @@ async def record_press(
     object: Object,
     into: str | None = None,
     under: str | None = None,
+    payload: str | None = None,
 ) -> str:
     """One act for a whole press on many files, every file a subject and `touched` their count.
     `under` as `record_event` takes it; an act added to (`into`) keeps the one it was written with.
@@ -344,7 +348,7 @@ async def record_press(
             actor.id if actor.kind == ACTOR_USER else None,
             "",
             "",
-            "",
+            payload or "",
             int(time.time()),
             verb,
             actor.kind,

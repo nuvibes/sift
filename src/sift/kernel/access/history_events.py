@@ -501,7 +501,7 @@ _PRESS_FILES_COUNTED = splice("SELECT COUNT(*) AS n {{SEEN}}", SEEN=_PRESS_SEEN)
 PRESS_FILES_PAGE: Final = 100
 
 #: The verbs a press on many files is recorded under (`ledger.record_press`).
-PRESS_VERBS: Final = frozenset({"linked", "unlinked", "filed"})
+PRESS_VERBS: Final = frozenset({"linked", "unlinked", "filed", "swap_declined", "swap_put_back"})
 
 
 def is_press(event: LedgerEvent) -> bool:

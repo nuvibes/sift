@@ -26,9 +26,11 @@ from sift.kernel.access import Concealment, Repository, Viewer
 from sift.kernel.access.history_names import names_now
 from sift.kernel.audience import EVERY_ADMIN, Audience
 from sift.kernel.changes import About, announce
-from sift.kernel.db import Database, Row, in_clause
+from sift.kernel.db import Connection, Database, Row, in_clause
 from sift.kernel.ids import new_id
+from sift.kernel.ledger import Actor, Object, record_event, record_press
 from sift.kernel.log import get_logger
+from sift.kernel.vocabulary import Subject
 from sift.slices.swap.models import MAX_CHOSEN, Chosen
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -77,6 +79,8 @@ REQUEST_INDEXES = (
 # The words each refusal says, as they are shown.
 NO_REQUEST = "Sift couldn't find that request."
 NOT_WAITING = "This request isn't waiting for an answer any more."
+NOT_DECLINED = "This request isn't declined any more."
+NO_LONGER_WAITS = "The 14 days for an answer are over, so this request stays declined."
 NOTHING_TO_ASK = "Choose files to ask for."
 ADMINS_START = "You can start a swap yourself, under Swap with another Sift."
 
@@ -152,6 +156,40 @@ _WITHDRAW = (
     "UPDATE swap_requests SET state = 'withdrawn', answered_at = ?"
     " WHERE id = ? AND user_id = ? AND state = 'waiting'"
 )
+# Its files and the day it runs out are untouched by a decline. Never one whose guest has since
+# asked for any of the same files, or one wish would wait twice.
+_PUT_BACK = (
+    "UPDATE swap_requests SET state = 'waiting', answered_at = NULL"
+    " WHERE id = :id AND state = 'declined' AND expires_at > :now AND NOT EXISTS ("
+    " SELECT 1 FROM swap_requests later"
+    " JOIN swap_request_files theirs ON theirs.request_id = later.id"
+    " JOIN swap_request_files own ON own.request_id = :id AND own.asset_id = theirs.asset_id"
+    " WHERE later.user_id = swap_requests.user_id AND later.id <> :id"
+    " AND later.asked_at >= swap_requests.answered_at)"
+)
+# Who declined is what History recorded, newest last. One declined before History kept it, or whose
+# admin has gone, answers nobody.
+_DECLINED_BY = (
+    "SELECT r.id AS request_id, u.id AS id, u.username AS name"
+    " FROM swap_requests r"
+    " JOIN workbench_decisions d ON d.object_kind = 'login' AND d.object_id = r.user_id"
+    " AND d.verb = 'swap_declined'"
+    " AND CASE WHEN json_valid(d.payload) THEN json_extract(d.payload, '$.request') END = r.id"
+    " JOIN users u ON u.id = d.actor_id"
+    " WHERE r.id IN (?*) ORDER BY d.decided_at, d.id"
+)
+_GUESTS_OF = (
+    "SELECT r.session_id AS session_id, u.id AS id, u.username AS name"
+    " FROM swap_requests r JOIN users u ON u.id = r.user_id WHERE r.session_id IN (?*)"
+)
+
+
+@dataclass(frozen=True, slots=True)
+class Named:
+    """A User a request names: their id and their Username now."""
+
+    id: str
+    name: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -190,6 +228,8 @@ class ShownRequest:
     files: tuple[AskedFile, ...]
     total: int
     unshared: int
+    #: To an admin, who declined it, where History says.
+    declined_by: Named | None = None
 
 
 def phase_of(request: SwapRequest, now: int) -> str:
@@ -235,6 +275,32 @@ async def seen_by_guest(database: Database, guest_id: str, asset_ids: Sequence[s
         return set()
     rows = await database.fetch_all(_SEEN, {"ids": json.dumps(wanted), "guest": guest_id})
     return {str(row["asset_id"]) for row in rows}
+
+
+def asked_again(guest: str) -> str:
+    """Why a decline cannot be undone once its guest has asked for its files in a newer request."""
+    return f"{guest} has asked for the same files again since, so this request stays declined."
+
+
+def turned_off(guest: str) -> str:
+    """Why a decline cannot be undone while its guest cannot sign in."""
+    return f"Sign-in is turned off for {guest}, so this request stays declined."
+
+
+async def _recorded(
+    connection: Connection, admin: Viewer, verb: str, request: SwapRequest, files: Sequence[str]
+) -> None:
+    """The act on History: the guest who asked and the files asked for, or the guest alone once
+    none of the files is left."""
+    actor, payload = Actor.user(admin.id), json.dumps({"request": request.id})
+    if files:
+        guest = Object(kind="login", id=request.user_id, name=request.username)
+        await record_press(
+            connection, actor=actor, verb=verb, files=files, object=guest, payload=payload
+        )
+        return
+    asked = Subject(kind="login", id=request.user_id, name=request.username)
+    await record_event(connection, actor=actor, verb=verb, subject=asked, payload=payload)
 
 
 class SwapRequests:
@@ -293,11 +359,49 @@ class SwapRequests:
                 # Every admin's message about it is shown only while it waits.
                 announce(EVERY_ADMIN, About.MESSAGES)
 
-    async def decline(self, request_id: str) -> None:
+    async def decline(self, admin: Viewer, request_id: str) -> None:
         """An admin declines a waiting request; the guest is told, with no reason."""
         async with self._answering:
             found = await self._waiting(request_id)
-            await self._answered(found, "declined", None)
+            files = (await self._files_of([found.id])).get(found.id, ())
+            await self._answered(found, "declined", None, by=admin, files=files)
+
+    async def put_back(self, admin: Viewer, request_id: str) -> None:
+        """Undo of a decline: the request waits again with the files and the last day it had, and
+        the guest's message that it was declined goes."""
+        async with self._answering:
+            found = await self._one(request_id)
+            if found is None:
+                raise RequestMissing(request_id)
+            if found.state != "declined":
+                raise RequestRefused(NOT_DECLINED)
+            if found.disabled:
+                raise RequestRefused(turned_off(found.username))
+            if found.expires_at <= self._now():
+                raise RequestRefused(NO_LONGER_WAITS)
+            files = (await self._files_of([found.id])).get(found.id, ())
+            async with self._db.write() as connection:
+                cursor = await connection.execute(_PUT_BACK, {"id": found.id, "now": self._now()})
+                if not cursor.rowcount:
+                    raise RequestRefused(asked_again(found.username))
+                await _recorded(connection, admin, "swap_put_back", found, files)
+                await messages.take_back_on(
+                    connection, found.user_id, messages.Thing(ABOUT, found.id)
+                )
+                # Every admin's message about it is shown again while it waits.
+                announce(EVERY_ADMIN, About.MESSAGES)
+                announce(Audience.of_user(found.user_id), About.MESSAGES)
+            log.info("swap.request_put_back", request=found.id[-8:])
+
+    async def guests_of(self, session_ids: Sequence[str]) -> dict[str, Named]:
+        """The guest whose request opened each of these swaps, by the swap's id."""
+        if not session_ids:
+            return {}
+        statement, values = in_clause(_GUESTS_OF, list(session_ids))
+        return {
+            str(row["session_id"]): Named(str(row["id"]), str(row["name"]))
+            for row in await self._db.fetch_all(statement, values)
+        }
 
     async def approve(
         self, admin: Viewer, request_id: str, *, tunnel_id: str, master_key: bytes | None
@@ -339,10 +443,21 @@ class SwapRequests:
             raise RequestRefused(NOT_WAITING)
         return found
 
-    async def _answered(self, request: SwapRequest, state: str, session_id: str | None) -> None:
+    async def _answered(
+        self,
+        request: SwapRequest,
+        state: str,
+        session_id: str | None,
+        *,
+        by: Viewer | None = None,
+        files: Sequence[str] = (),
+    ) -> None:
+        """Marks a request answered and tells its guest; a decline `by` an admin is recorded."""
         kind = messages.Kind.SWAP_APPROVED if state == "approved" else messages.Kind.SWAP_DECLINED
         async with self._db.write() as connection:
             await connection.execute(_ANSWER, (state, self._now(), session_id, request.id))
+            if by is not None:
+                await _recorded(connection, by, "swap_declined", request, files)
             await messages.post_message(
                 connection, request.user_id, kind, messages.Thing(ABOUT, request.id)
             )
@@ -441,6 +556,7 @@ class SwapRequests:
         named = await self._named(
             access, reader, [file for _, page, _, _ in pages for file in page]
         )
+        declined = {} if own else await self._declined_by(requests)
         return [
             ShownRequest(
                 request=one,
@@ -451,9 +567,21 @@ class SwapRequests:
                 ),
                 total=total,
                 unshared=gone,
+                declined_by=declined.get(one.id),
             )
             for one, page, total, gone in pages
         ]
+
+    async def _declined_by(self, requests: Sequence[SwapRequest]) -> dict[str, Named]:
+        """Who declined each of these that is declined, where History says."""
+        ids = [one.id for one in requests if one.state == "declined"]
+        if not ids:
+            return {}
+        statement, values = in_clause(_DECLINED_BY, ids)
+        return {
+            str(row["request_id"]): Named(str(row["id"]), str(row["name"]))
+            for row in await self._db.fetch_all(statement, values)
+        }
 
     async def _named(
         self, access: Repository, viewer: Viewer, asset_ids: Sequence[str]

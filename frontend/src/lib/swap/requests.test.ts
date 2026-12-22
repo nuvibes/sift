@@ -7,7 +7,16 @@
 import { describe, expect, it, vi } from 'vitest';
 import { api } from '$lib/api/client';
 import { fileVerbs, type FileVerbHandlers } from '$lib/grid/verbs';
-import { everyWords, mineWords, myRequests, REQUEST_WORDS } from './requests';
+import { wordsOf } from '$lib/components/common/toast-pieces';
+import {
+	declinedToast,
+	everyWords,
+	mineWords,
+	myRequests,
+	putBackToast,
+	REQUEST_WORDS,
+	type SwapRequestRow
+} from './requests';
 
 const NOTHING = () => {};
 const PICK = {
@@ -83,12 +92,50 @@ describe('Ask for a swap', () => {
 			'ended'
 		] as const) {
 			expect(mineWords(state)).toBeTruthy();
-			expect(everyWords(state)).toBeTruthy();
+			expect(everyWords({ state })).toBeTruthy();
 			/* Beside the file's name, "it" and "their" name nothing. */
-			expect(`${mineWords(state)} ${everyWords(state)}`).not.toMatch(/\b(it|their|them)\b/i);
+			expect(`${mineWords(state)} ${everyWords({ state })}`).not.toMatch(/\b(it|their|them)\b/i);
 		}
-		expect(everyWords('emptied')).toContain('Nothing left to send');
+		expect(everyWords({ state: 'emptied' })).toContain('Nothing left to send');
 		expect(Object.keys(REQUEST_WORDS).join(' ')).not.toMatch(/\bmy\b/i);
+	});
+});
+
+describe('a declined request', () => {
+	const row = (names: (string | null)[], total = names.length) =>
+		({
+			guest_name: 'sam',
+			files: {
+				items: names.map((name, at) => ({ id: `a${at}`, media_type: 'video', name, shared: true })),
+				total
+			}
+		}) as SwapRequestRow;
+
+	it('says who declined it to the guest and to an admin', () => {
+		expect(mineWords('declined')).toBe('The admin declined this request');
+		const declined = { state: 'declined' as const };
+		expect(everyWords({ ...declined, declined_by: 'kim', declined_by_you: true })).toBe(
+			'You declined this request'
+		);
+		expect(everyWords({ ...declined, declined_by: 'kim' })).toBe('kim declined this request');
+		expect(everyWords(declined)).toBe('An admin declined this request');
+	});
+
+	it('is named in the toast by its guest and its files, each a way to them', () => {
+		const said = declinedToast(row(['a.mp4']));
+		expect(wordsOf(said)).toBe("Declined sam's request for a.mp4");
+		expect(said.filter((one) => typeof one !== 'string')).toEqual([
+			{ text: 'sam', kind: 'place', id: null, href: '/settings/users' },
+			{ text: 'a.mp4', kind: 'asset', id: 'a0' }
+		]);
+		expect(wordsOf(declinedToast(row(['a.mp4', 'b.mp4'], 40)))).toBe(
+			"Declined sam's request for a.mp4 and 39 more"
+		);
+		expect(wordsOf(declinedToast(row([null])))).toBe("Declined sam's request for a video");
+		expect(wordsOf(declinedToast(row([])))).toBe("Declined sam's request for a swap");
+		expect(wordsOf(putBackToast(row(['a.mp4'])))).toBe(
+			"sam's request for a.mp4 is waiting for an answer again"
+		);
 	});
 });
 

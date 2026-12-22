@@ -90,6 +90,8 @@ const MARKS: Record<string, IconName> = {
 	swap_started: 'swap_horiz',
 	swap_ended: 'swap_horiz',
 	swap_undone: 'undo',
+	swap_declined: 'cancel',
+	swap_put_back: 'undo',
 	/* The library put back to a backup: the Backup and restore section's own glyph. */
 	restored: 'settings_backup_restore',
 	/* A library created from a database file: the glyph its Import button wears. */

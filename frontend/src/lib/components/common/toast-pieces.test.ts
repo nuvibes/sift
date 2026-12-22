@@ -18,6 +18,13 @@ describe('files named in a toast', () => {
 		expect(wordsOf(rest)).toMatch(/, f20\.mp4 and 9 more$/);
 	});
 
+	it('counts the files past the ones it was handed', () => {
+		const named = filesNamed(files(20), 50);
+		expect(wordsOf(named)).toBe('f0.mp4 and 49 more');
+		expect(wordsOf(named.at(-1)?.rest ?? [])).toMatch(/, f19\.mp4 and 30 more$/);
+		expect(wordsOf(filesNamed(files(1), 2))).toBe('f0.mp4 and 1 more');
+	});
+
 	it('links no file it has no name for', () => {
 		expect(filesNamed([{ id: 'x', name: '' }])).toEqual([{ text: 'A file' }]);
 		expect(wordsOf(filesNamed([...files(1), { id: 'x', name: '' }]))).toBe('f0.mp4 and a file');

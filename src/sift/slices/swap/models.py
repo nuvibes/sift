@@ -466,6 +466,8 @@ class CodeAnswer(Wire):
 SessionState = Literal[
     "waiting", "connected", "offered", "transferring", "cut_off", "done", "ended", "failed"
 ]
+#: The same, of a swap that has not ended.
+LiveState = Literal["waiting", "connected", "offered", "transferring", "cut_off"]
 
 
 class SwapDirection(Wire):
@@ -903,6 +905,33 @@ class SwapReceipt(Wire):
     #: Of the files this side sent, how many the other side said it had added by the end; None
     #: where it said no count. More may be added there after: its own end adds what it received.
     added: int | None = None
+
+
+class RunningSwap(Wire):
+    """One swap that has started and not ended, as the Swaps page lists it: with whom, which way,
+    since when and what it is doing. Never its token or its code: its own screen shows those."""
+
+    session_id: str
+    started_at: int
+    role: Literal["host", "guest"]
+    two_way: bool = False
+    only: Literal["send", "receive"] | None = None
+    state: LiveState
+    #: The other device, or before it joins, the one a Swap again is for.
+    device: str | None = None
+    device_name: str | None = None
+    #: The guest whose request opened it.
+    guest_name: str | None = None
+    #: Cut off: until when it can be joined again, and when this side next tries.
+    rejoin_until: int | None = None
+    retry_at: int | None = None
+
+
+class RunningSwaps(Wire):
+    """A page of the swaps under way, newest first, and how many there are."""
+
+    items: list[RunningSwap]
+    total: int
 
 
 class PastSwap(Wire):

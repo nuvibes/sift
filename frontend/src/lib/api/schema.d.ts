@@ -10847,6 +10847,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/swap/requests/{request_id}/decline/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo Declining Swap Request
+         * @description Put a declined request back to waiting, with the files and the last day it had.
+         */
+        post: operations["undo_declining_swap_request_api_swap_requests__request_id__decline_undo_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/swap/requests/{request_id}/files": {
         parameters: {
             query?: never;
@@ -10881,6 +10901,27 @@ export interface paths {
          * @description Withdraw one of the asker's own requests while it waits.
          */
         post: operations["withdraw_swap_request_api_swap_requests__request_id__withdraw_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/swap/running": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Running Swaps
+         * @description The swaps started and not ended, whichever admin or browser opened them, newest first, a
+         *     page at a time. Each opens its own screen.
+         */
+        get: operations["running_swaps_api_swap_running_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -22638,6 +22679,54 @@ export interface components {
             track_ids?: string[];
         };
         /**
+         * RunningSwap
+         * @description One swap that has started and not ended, as the Swaps page lists it: with whom, which way,
+         *     since when and what it is doing. Never its token or its code: its own screen shows those.
+         */
+        RunningSwap: {
+            /** Device */
+            device: string | null;
+            /** Device Name */
+            device_name: string | null;
+            /** Guest Name */
+            guest_name: string | null;
+            /** Only */
+            only: ("send" | "receive") | null;
+            /** Rejoin Until */
+            rejoin_until: number | null;
+            /** Retry At */
+            retry_at: number | null;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "host" | "guest";
+            /** Session Id */
+            session_id: string;
+            /** Started At */
+            started_at: number;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "waiting" | "connected" | "offered" | "transferring" | "cut_off";
+            /**
+             * Two Way
+             * @default false
+             */
+            two_way: boolean;
+        };
+        /**
+         * RunningSwaps
+         * @description A page of the swaps under way, newest first, and how many there are.
+         */
+        RunningSwaps: {
+            /** Items */
+            items: components["schemas"]["RunningSwap"][];
+            /** Total */
+            total: number;
+        };
+        /**
          * SameMusic
          * @description The files sharing a song with this one that the viewer may see, closest first.
          *
@@ -24932,11 +25021,19 @@ export interface components {
         /**
          * SwapRequestRow
          * @description A request as an admin reads it: who asked, the first page of the files they asked for, and
-         *     how many of those are no longer shared with them, which come last.
+         *     how many of those are no longer shared with them, which come last. A declined one says by
+         *     whom, where History does, and whether that was the reader.
          */
         SwapRequestRow: {
             /** Asked At */
             asked_at: number;
+            /** Declined By */
+            declined_by: string | null;
+            /**
+             * Declined By You
+             * @default false
+             */
+            declined_by_you: boolean;
             /** Expires At */
             expires_at: number;
             files: components["schemas"]["RequestedFiles"];
@@ -44456,6 +44553,35 @@ export interface operations {
             };
         };
     };
+    undo_declining_swap_request_api_swap_requests__request_id__decline_undo_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     files_of_a_swap_request_api_swap_requests__request_id__files_get: {
         parameters: {
             query?: {
@@ -44506,6 +44632,38 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    running_swaps_api_swap_running_get: {
+        parameters: {
+            query?: {
+                offset?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunningSwaps"];
+                };
             };
             /** @description Validation Error */
             422: {

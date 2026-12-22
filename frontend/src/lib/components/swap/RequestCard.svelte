@@ -126,9 +126,9 @@
 							)}{/if}{:else}{REQUEST_WORDS.aSwap}{/if}
 				</p>
 				<p class="state">
-					{row ? everyWords(row.state) : mine ? mineWords(mine.state) : ''}
+					{row ? everyWords(row) : mine ? mineWords(mine.state) : ''}
 					{'\u00b7'}
-					{sayAgo(request.asked_at, now)}
+					{REQUEST_WORDS.asked(sayAgo(request.asked_at, now))}
 				</p>
 				{#if total === 0}
 					<p class="note">

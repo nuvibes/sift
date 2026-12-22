@@ -196,8 +196,12 @@ ROWS: dict[tuple[str, str], Case] = {
     ("POST", "/api/swap/requests/{request_id}/decline"): Case(
         Policy.ADMIN, params={"request_id": "nosuchrequest"}, answers_anyway=404
     ),
+    ("POST", "/api/swap/requests/{request_id}/decline/undo"): Case(
+        Policy.ADMIN, params={"request_id": "nosuchrequest"}, answers_anyway=404
+    ),
     ("GET", "/api/swap/partners"): Case(Policy.ADMIN),
     ("GET", "/api/swap/past"): Case(Policy.ADMIN),
+    ("GET", "/api/swap/running"): Case(Policy.ADMIN),
     ("GET", "/api/swap/partners/{device}/again"): Case(
         Policy.ADMIN, params={"device": "no-such-device"}, answers_anyway=404
     ),

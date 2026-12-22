@@ -181,6 +181,14 @@ export function takeOffer(
 }
 
 /** One swap that has ended, as the list of past swaps draws it. */
+export type RunningSwap = components['schemas']['RunningSwap'];
+export type RunningSwaps = components['schemas']['RunningSwaps'];
+
+/** A page of the swaps started and not ended, whichever admin or browser opened them, newest first. */
+export function runningSwaps(offset: number, limit: number): Promise<RunningSwaps> {
+	return api.get<RunningSwaps>('/swap/running', { query: { offset, limit } });
+}
+
 export type PastSwap = components['schemas']['PastSwap'];
 export type PastSwaps = components['schemas']['PastSwaps'];
 

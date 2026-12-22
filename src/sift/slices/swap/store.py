@@ -178,6 +178,16 @@ _PAST = (
     " ORDER BY s.started_at DESC, s.id DESC LIMIT ? OFFSET ?"
 )
 _PAST_COUNT = "SELECT COUNT(*) AS n FROM swap_sessions WHERE state IN ('done', 'ended', 'failed')"
+# The swaps under way, newest first: live by the same states `_END` ends one from.
+_RUNNING = (
+    "SELECT id, role, state, peer_device, token_expires, started_at, cut_off_at, two_way, only"
+    " FROM swap_sessions WHERE state IN ('waiting', 'connected', 'offered', 'transferring')"
+    " ORDER BY started_at DESC, id DESC LIMIT ? OFFSET ?"
+)
+_RUNNING_COUNT = (
+    "SELECT COUNT(*) AS n FROM swap_sessions"
+    " WHERE state IN ('waiting', 'connected', 'offered', 'transferring')"
+)
 # The jobs waiting or under way on one of these files: what an Undo asks off them first.
 _LIVE_JOBS_ON = (
     "SELECT id, type, payload, priority, max_attempts, json_extract(payload, '$.asset_id') AS asset_id"
@@ -657,6 +667,12 @@ class SessionStore:
                 if kept.staged_path and _is_whole(kept):
                     whole.add(kept.file_key)
         return whole
+
+    async def running(self, *, limit: int, offset: int) -> tuple[list[Row], int]:
+        """A page of the swaps started and not ended, newest first, and how many there are."""
+        rows = await self._db.fetch_all(_RUNNING, (limit, offset))
+        total = await self._db.fetch_one(_RUNNING_COUNT)
+        return list(rows), 0 if total is None else int(total["n"])
 
     async def past(self, *, limit: int, offset: int) -> tuple[list[Row], int]:
         """A page of the swaps that have ended, newest first, and how many there are."""

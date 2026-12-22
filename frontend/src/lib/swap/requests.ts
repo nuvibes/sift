@@ -7,6 +7,7 @@
 
 import { api } from '$lib/api/client';
 import type { components } from '$lib/api/schema';
+import { filesNamed, place, type ToastPiece } from '$lib/components/common/toast-pieces';
 import { counted } from '$lib/entity/entity-counts';
 import { sectionHref, SWAPS_SECTION } from './swaps-page';
 
@@ -82,6 +83,11 @@ export function declineRequest(id: string): Promise<void> {
 	return api.post<void>(`/swap/requests/${encodeURIComponent(id)}/decline`);
 }
 
+/** Undo of a decline: the request waits for an answer again. */
+export function undoDecline(id: string): Promise<void> {
+	return api.post<void>(`/swap/requests/${encodeURIComponent(id)}/decline/undo`);
+}
+
 const files = (n: number) => `${counted(n)} files`;
 
 /** What a file is called by its kind, as Sift says one of them. */
@@ -107,6 +113,7 @@ export const REQUEST_WORDS = {
 	withdraw: 'Withdraw',
 	approve: 'Approve',
 	decline: 'Decline',
+	undo: 'Undo',
 	openSwap: 'Open the swap',
 	copy: 'Copy',
 	copied: 'Token copied',
@@ -117,6 +124,8 @@ export const REQUEST_WORDS = {
 	yours: 'Your request',
 	you: 'You',
 	askedFor: 'asked for',
+	/* When it was asked, beside a state that says what has happened to it since. */
+	asked: (ago: string) => `Asked ${ago}`,
 	the: (file: Pick<RequestedFile, 'media_type'>) => `the ${kindOf(file)}`,
 	unnamed: (file: Pick<RequestedFile, 'media_type'>) => `a ${kindOf(file)}`,
 	and: 'and',
@@ -143,7 +152,7 @@ const MINE: Record<MySwapRequest['state'], string> = {
 	waiting: 'Waiting for an admin',
 	expired: 'No answer came within 14 days',
 	withdrawn: 'You withdrew this request',
-	declined: 'Declined',
+	declined: 'The admin declined this request',
 	open: 'Approved. Join the swap from your own Sift',
 	moving: 'In progress',
 	done: 'Done',
@@ -151,11 +160,10 @@ const MINE: Record<MySwapRequest['state'], string> = {
 };
 
 /** Each state in words, as an admin reads it on the Swaps page. */
-const EVERY: Record<SwapRequestRow['state'], string> = {
+const EVERY: Record<Exclude<SwapRequestRow['state'], 'declined'>, string> = {
 	waiting: 'Waiting for an answer',
 	expired: 'No answer came within 14 days',
 	withdrawn: 'Withdrawn',
-	declined: 'Declined',
 	emptied: 'Nothing left to send, because none of the files are shared with this guest now',
 	open: "Approved. Waiting for the guest's Sift to join",
 	moving: 'In progress',
@@ -167,6 +175,31 @@ export function mineWords(state: MySwapRequest['state']): string {
 	return MINE[state];
 }
 
-export function everyWords(state: SwapRequestRow['state']): string {
-	return EVERY[state];
+export function everyWords(row: Pick<SwapRequestRow, 'state'> & Partial<SwapRequestRow>): string {
+	if (row.state !== 'declined') return EVERY[row.state];
+	const who = row.declined_by_you ? 'You' : (row.declined_by ?? 'An admin');
+	return `${who} declined this request`;
+}
+
+/** A guest's request as a toast names it: the guest and the files, each a way to them. */
+function requestNamed(row: SwapRequestRow): (string | ToastPiece)[] {
+	const named = row.files.items.map((file) => ({
+		id: file.id,
+		name: file.name ?? REQUEST_WORDS.unnamed(file)
+	}));
+	return [
+		place(row.guest_name, USERS_HREF),
+		"'s request for ",
+		...(named.length ? filesNamed(named, row.files.total) : [REQUEST_WORDS.aSwap])
+	];
+}
+
+/** What a Decline did, and to whom. */
+export function declinedToast(row: SwapRequestRow): (string | ToastPiece)[] {
+	return ['Declined ', ...requestNamed(row)];
+}
+
+/** What its Undo did. */
+export function putBackToast(row: SwapRequestRow): (string | ToastPiece)[] {
+	return [...requestNamed(row), ' is waiting for an answer again'];
 }

@@ -3,85 +3,152 @@
 
 	export const RUNNING_WORDS = {
 		heading: LABELS.running,
-		help: "Go back to a swap you opened in this browser that hasn't ended.",
+		help: "Go back to any swap that hasn't ended, whichever admin or browser opened it.",
 		none: 'No swap is in progress.',
-		started: 'A swap you started',
-		joined: 'A swap you joined',
-		forToken: 'Waiting for the other person to join with your token.',
+		cannotLoad: "Sift couldn't read the swaps in progress.",
+		again: 'Try again',
+		/* A host's swap before anyone has joined: there is no device to name yet. */
+		started: 'A swap nobody has joined yet',
+		joined: 'A swap joined from this Sift',
+		send: 'You send files.',
+		receive: 'You receive files.',
+		both: 'You each send files.',
+		startedAt: (ago: string) => `The swap began ${ago}.`,
+		joinedAt: (ago: string) => `This Sift joined ${ago}.`,
+		forToken: (who: string | null | undefined) =>
+			`Waiting for ${who ?? 'the other person'} to join with the token.`,
+		connecting: "Connecting to the other person's Sift.",
+		compare: 'Open the swap to compare the codes.',
 		goOn: 'Open the swap to continue.',
-		open: 'Open the swap'
+		moving: 'The files are being sent.',
+		open: 'Open the swap',
+		noun: 'swaps'
 	} as const;
 </script>
 
 <script lang="ts">
 	/* NOT ON THE GALLERY: it reads this install's real swaps. */
 	/*
-	 * The swaps opened here that have not ended, each a way back to its screen. The ids are this
-	 * browser's (`$lib/swap/opened`); one that has ended or gone is dropped from them.
+	 * Every swap started and not ended, as the server lists them. A swap is held by the server, so
+	 * any admin's browser can go back to any of them.
 	 */
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
-	import { isMissing } from '$lib/api/client';
-	import { Button, Empty, LabelledRow, SectionHeading } from '$lib/components/common';
+	import {
+		Button,
+		Empty,
+		LabelledRow,
+		Problem,
+		SectionHeading,
+		ShowMore
+	} from '$lib/components/common';
+	import { FirstFew } from '$lib/components/common/show-more.svelte';
 	import { WalkingPace, jobChanges, whenChanged } from '$lib/library/changes.svelte';
-	import { forgetOpened, openedSwaps } from '$lib/swap/opened';
+	import { exactly, sayAgo } from '$lib/shell/when';
 	import { swapHref, SWAPS_SECTION } from '$lib/swap/swaps-page';
 	import { deviceWords } from './manifest';
-	import { cutOffWords, isLive, readSession, type SwapSession } from './swap';
+	import { gaveUp, runningSwaps, type RunningSwap } from './swap';
 
-	let running = $state<SwapSession[] | null>(null);
+	/** How many one read holds, and the most the server hands over in one. */
+	const PAGE = 25;
+	const READ_MOST = 200;
 
-	async function one(id: string): Promise<SwapSession | null> {
+	let running = $state<RunningSwap[] | null>(null);
+	let total = $state(0);
+	let problem = $state<string | null>(null);
+	/* Read with the list: when each started, said against it. */
+	let now = $state(Date.now() / 1000);
+	const listed = new FirstFew(() => total, {
+		held: () => running?.length ?? 0,
+		fetch: () => read((running?.length ?? 0) + PAGE)
+	});
+
+	async function read(wanted = running?.length ?? 0): Promise<void> {
 		try {
-			const read = await readSession(id);
-			if (isLive(read)) return read;
-			forgetOpened(id);
-		} catch (error) {
-			if (isMissing(error)) forgetOpened(id);
-			// Otherwise out of reach for now: asked again at the next bell.
+			const page = await runningSwaps(0, Math.min(READ_MOST, Math.max(PAGE, wanted)));
+			now = Date.now() / 1000;
+			running = page.items;
+			total = page.total;
+			problem = null;
+		} catch {
+			problem = RUNNING_WORDS.cannotLoad;
 		}
-		return null;
-	}
-
-	async function read(): Promise<void> {
-		const found = await Promise.all(openedSwaps().map(one));
-		running = found.filter((session): session is SwapSession => session !== null);
 	}
 
 	onMount(() => void read());
 	/* A swap moving on or ending is a task changing. */
-	whenChanged(jobChanges, new WalkingPace(read));
+	whenChanged(jobChanges, new WalkingPace(() => read()));
 
-	function nameOf(session: SwapSession): string {
+	function nameOf(one: RunningSwap): string {
 		return (
-			deviceWords(session.peer_name, session.peer_device) ??
-			(session.role === 'host' ? RUNNING_WORDS.started : RUNNING_WORDS.joined)
+			one.guest_name ??
+			deviceWords(one.device_name, one.device) ??
+			(one.role === 'host' ? RUNNING_WORDS.started : RUNNING_WORDS.joined)
 		);
 	}
 
-	function doing(session: SwapSession): string {
-		if (session.state === 'cut_off') return cutOffWords(session);
-		if (session.state === 'transferring') return LABELS.running;
-		if (session.state === 'waiting' && session.role === 'host') return RUNNING_WORDS.forToken;
-		return RUNNING_WORDS.goOn;
+	/* Which way the files go. The side that joined learns it only once it is connected. */
+	function wayOf(one: RunningSwap): string | null {
+		if (one.role === 'guest' && one.state === 'waiting') return null;
+		if (one.two_way && !one.only) return RUNNING_WORDS.both;
+		const sends = one.only ? one.only === 'send' : one.role === 'host';
+		return sends ? RUNNING_WORDS.send : RUNNING_WORDS.receive;
+	}
+
+	function lostWords(one: RunningSwap): string {
+		const lost = 'The connection to the other person was lost.';
+		if (gaveUp(one)) return `${lost} Open the swap to try again.`;
+		const until = one.rejoin_until ? ` until ${exactly(one.rejoin_until)}` : '';
+		return one.role === 'host'
+			? `${lost} The other person's Sift can rejoin${until}.`
+			: `${lost} Sift keeps trying to rejoin${until}.`;
+	}
+
+	function doing(one: RunningSwap): string {
+		switch (one.state) {
+			case 'cut_off':
+				return lostWords(one);
+			case 'transferring':
+				return RUNNING_WORDS.moving;
+			case 'connected':
+				return RUNNING_WORDS.compare;
+			case 'waiting':
+				return one.role === 'host'
+					? RUNNING_WORDS.forToken(one.guest_name)
+					: RUNNING_WORDS.connecting;
+			default:
+				return RUNNING_WORDS.goOn;
+		}
+	}
+
+	function helpOf(one: RunningSwap): string {
+		const ago = sayAgo(one.started_at, now);
+		const since = one.role === 'host' ? RUNNING_WORDS.startedAt(ago) : RUNNING_WORDS.joinedAt(ago);
+		return [wayOf(one), since, doing(one)].filter(Boolean).join(' ');
 	}
 </script>
 
 <section>
 	<SectionHeading id={SWAPS_SECTION.running}>{RUNNING_WORDS.heading}</SectionHeading>
 	<p class="lede">{RUNNING_WORDS.help}</p>
+	<Problem message={problem}>
+		{#snippet action()}
+			<Button onclick={() => void read()}>{RUNNING_WORDS.again}</Button>
+		{/snippet}
+	</Problem>
 	{#if running === null}
-		<Empty busy scope="block">{RUNNING_WORDS.heading}</Empty>
+		{#if !problem}<Empty busy scope="block">{RUNNING_WORDS.heading}</Empty>{/if}
 	{:else if running.length === 0}
 		<Empty icon="swap_horiz" scope="block">{RUNNING_WORDS.none}</Empty>
 	{:else}
-		{#each running as session (session.id)}
-			<LabelledRow label={nameOf(session)} help={doing(session)}>
-				<Button tone="primary" onclick={() => void goto(swapHref(session.id))}>
+		{#each listed.of(running) as one (one.session_id)}
+			<LabelledRow label={nameOf(one)} help={helpOf(one)}>
+				<Button tone="primary" onclick={() => void goto(swapHref(one.session_id))}>
 					{RUNNING_WORDS.open}
 				</Button>
 			</LabelledRow>
 		{/each}
+		<ShowMore of={listed} noun={RUNNING_WORDS.noun} />
 	{/if}
 </section>
 

@@ -113,7 +113,8 @@ class MySwapRequest(Wire):
 
 class SwapRequestRow(Wire):
     """A request as an admin reads it: who asked, the first page of the files they asked for, and
-    how many of those are no longer shared with them, which come last."""
+    how many of those are no longer shared with them, which come last. A declined one says by
+    whom, where History does, and whether that was the reader."""
 
     id: str
     guest_id: str
@@ -124,6 +125,8 @@ class SwapRequestRow(Wire):
     files: RequestedFiles
     no_longer_shared: int
     session_id: str | None
+    declined_by: str | None = None
+    declined_by_you: bool = False
 
 
 class MySwapRequests(Wire):
@@ -140,7 +143,8 @@ class SwapRequestRows(Wire):
     total: int
 
 
-def _requests(request: Request) -> SwapRequests:
+def the_requests(request: Request) -> SwapRequests:
+    """The requests' service, as a route is handed it."""
     return part_of(request, REQUESTS)
 
 
@@ -180,8 +184,8 @@ def _mine(requests: SwapRequests, shown: ShownRequest) -> MySwapRequest:
     )
 
 
-def _row(requests: SwapRequests, shown: ShownRequest) -> SwapRequestRow:
-    one = shown.request
+def _row(requests: SwapRequests, admin: Viewer, shown: ShownRequest) -> SwapRequestRow:
+    one, by = shown.request, shown.declined_by
     return SwapRequestRow(
         id=one.id,
         guest_id=one.user_id,
@@ -192,6 +196,8 @@ def _row(requests: SwapRequests, shown: ShownRequest) -> SwapRequestRow:
         files=_files(shown),
         no_longer_shared=shown.unshared,
         session_id=one.session_id,
+        declined_by=None if by is None else by.name,
+        declined_by_you=by is not None and by.id == admin.id,
     )
 
 
@@ -199,7 +205,7 @@ def _row(requests: SwapRequests, shown: ShownRequest) -> SwapRequestRow:
 async def ask_for_swap(
     body: AskForSwap,
     request: Request,
-    requests: Annotated[SwapRequests, Depends(_requests)],
+    requests: Annotated[SwapRequests, Depends(the_requests)],
     access: Annotated[Repository, Depends(wiring.access)],
     viewer: Annotated[Viewer, Depends(current_viewer)],
 ) -> MySwapRequest:
@@ -218,7 +224,7 @@ async def ask_for_swap(
 
 @router.get("/swap/requests/mine")
 async def my_swap_requests(
-    requests: Annotated[SwapRequests, Depends(_requests)],
+    requests: Annotated[SwapRequests, Depends(the_requests)],
     access: Annotated[Repository, Depends(wiring.access)],
     viewer: Annotated[Viewer, Depends(current_viewer)],
     limit: Limit = LISTED,
@@ -232,7 +238,7 @@ async def my_swap_requests(
 @router.get("/swap/requests/{request_id}/files")
 async def files_of_a_swap_request(
     request_id: RequestId,
-    requests: Annotated[SwapRequests, Depends(_requests)],
+    requests: Annotated[SwapRequests, Depends(the_requests)],
     access: Annotated[Repository, Depends(wiring.access)],
     viewer: Annotated[Viewer, Depends(current_viewer)],
     offset: Offset = 0,
@@ -251,7 +257,7 @@ async def files_of_a_swap_request(
 )
 async def withdraw_swap_request(
     request_id: RequestId,
-    requests: Annotated[SwapRequests, Depends(_requests)],
+    requests: Annotated[SwapRequests, Depends(the_requests)],
     viewer: Annotated[Viewer, Depends(current_viewer)],
 ) -> Response:
     """Withdraw one of the asker's own requests while it waits."""
@@ -264,7 +270,7 @@ async def withdraw_swap_request(
 
 @router.get("/swap/requests")
 async def swap_requests(
-    requests: Annotated[SwapRequests, Depends(_requests)],
+    requests: Annotated[SwapRequests, Depends(the_requests)],
     access: Annotated[Repository, Depends(wiring.access)],
     viewer: Annotated[Viewer, Depends(require_admin)],
     limit: Limit = LISTED,
@@ -272,14 +278,14 @@ async def swap_requests(
 ) -> SwapRequestRows:
     """Every guest's requests, waiting first, a page at a time."""
     found, total = await requests.every(access, viewer, limit=limit, offset=offset)
-    return SwapRequestRows(items=[_row(requests, one) for one in found], total=total)
+    return SwapRequestRows(items=[_row(requests, viewer, one) for one in found], total=total)
 
 
 @router.post("/swap/requests/{request_id}/approve", dependencies=[Depends(csrf_protect)])
 async def approve_swap_request(
     request_id: RequestId,
     body: ApproveRequest,
-    requests: Annotated[SwapRequests, Depends(_requests)],
+    requests: Annotated[SwapRequests, Depends(the_requests)],
     access: Annotated[Repository, Depends(wiring.access)],
     viewer: Annotated[Viewer, Depends(require_admin)],
     key: Annotated[bytes | None, Depends(master_key)],
@@ -287,7 +293,7 @@ async def approve_swap_request(
     """Open a swap holding the files the guest may still see, through the chosen tunnel."""
     await _approve(requests, viewer, request_id, body.tunnel_id, key)
     ((shown,), _total) = await requests.every(access, viewer, only=request_id)
-    return _row(requests, shown)
+    return _row(requests, viewer, shown)
 
 
 @router.post(
@@ -297,12 +303,30 @@ async def approve_swap_request(
 )
 async def decline_swap_request(
     request_id: RequestId,
-    requests: Annotated[SwapRequests, Depends(_requests)],
+    requests: Annotated[SwapRequests, Depends(the_requests)],
     viewer: Annotated[Viewer, Depends(require_admin)],
 ) -> Response:
     """Decline a waiting request; the guest is told it was declined and nothing more."""
     try:
-        await requests.decline(request_id)
+        await requests.decline(viewer, request_id)
+    except (RequestMissing, RequestRefused) as error:
+        raise refusal(error) from None
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post(
+    "/swap/requests/{request_id}/decline/undo",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(csrf_protect)],
+)
+async def undo_declining_swap_request(
+    request_id: RequestId,
+    requests: Annotated[SwapRequests, Depends(the_requests)],
+    viewer: Annotated[Viewer, Depends(require_admin)],
+) -> Response:
+    """Put a declined request back to waiting, with the files and the last day it had."""
+    try:
+        await requests.put_back(viewer, request_id)
     except (RequestMissing, RequestRefused) as error:
         raise refusal(error) from None
     return Response(status_code=status.HTTP_204_NO_CONTENT)
@@ -343,7 +367,7 @@ def answers(
 
     async def decline(viewer: Viewer, request_id: str) -> None:
         try:
-            await requests().decline(request_id)
+            await requests().decline(viewer, request_id)
         except (RequestMissing, RequestRefused) as error:
             raise refusal(error) from None
 

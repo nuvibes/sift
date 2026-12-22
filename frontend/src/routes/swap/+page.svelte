@@ -61,7 +61,6 @@
 	import SwapPartners from '$lib/components/swap/SwapPartners.svelte';
 	import SwapRequests from '$lib/components/swap/SwapRequests.svelte';
 	import SwapsRunning from '$lib/components/swap/SwapsRunning.svelte';
-	import { noteOpened } from '$lib/swap/opened';
 	import { SWAPS_HREF, SWAPS_WORDS } from '$lib/swap/swaps-page';
 	import { session as viewer } from '$lib/shell/session.svelte';
 	import { toasts } from '$lib/shell/toasts.svelte';
@@ -105,8 +104,6 @@
 		if (!id) return;
 		try {
 			const read = await readSession(id);
-			/* A way back to it from the Swaps page while it has not ended. */
-			if (isLive(read)) noteOpened(id);
 			if (id === sessionId) session = read;
 		} catch (error) {
 			if (id === sessionId && isMissing(error)) {

@@ -1,71 +1,120 @@
-/* In progress on the Swaps page: a way back to each swap opened here that has not ended. */
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+/* In progress on the Swaps page: every swap that has not ended, as the server lists them. */
+import { afterEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
-import { ApiError } from '$lib/api/client';
-import { noteOpened, openedSwaps } from '$lib/swap/opened';
-import { SESSION } from './samples';
 import SwapsRunning, { RUNNING_WORDS } from './SwapsRunning.svelte';
+import type { RunningSwap } from './swap';
 
 const held = vi.hoisted(() => ({ goto: vi.fn(), read: vi.fn() }));
 
 vi.mock('$app/navigation', () => ({ goto: held.goto }));
 vi.mock('./swap', async (real) => ({
 	...(await real<typeof import('./swap')>()),
-	readSession: held.read
+	runningSwaps: held.read
 }));
 
 let host: HTMLElement;
 let shown: ReturnType<typeof mount> | undefined;
 
-beforeEach(() => localStorage.clear());
-
 afterEach(() => {
 	if (shown) unmount(shown);
 	shown = undefined;
 	host?.remove();
-	vi.clearAllMocks();
+	vi.resetAllMocks();
 });
 
-async function draw(): Promise<HTMLElement> {
-	host = document.createElement('div');
-	document.body.append(host);
-	shown = mount(SwapsRunning, { target: host });
+const SWAP: RunningSwap = {
+	session_id: 'S1',
+	started_at: Math.floor(Date.now() / 1000),
+	role: 'host',
+	two_way: false,
+	only: null,
+	state: 'waiting',
+	device: null,
+	device_name: null,
+	guest_name: null,
+	rejoin_until: null,
+	retry_at: null
+};
+
+async function settle(): Promise<void> {
 	for (let turn = 0; turn < 8; turn += 1) {
 		await Promise.resolve();
 		flushSync();
 	}
-	return host;
 }
 
-it('says so when nothing is in progress, and asks the server for nothing', async () => {
-	const drawn = await draw();
-	expect(drawn.textContent).toContain(RUNNING_WORDS.none);
-	expect(held.read).not.toHaveBeenCalled();
-});
-
-it('names a running swap by its device, says what it waits for, and opens it', async () => {
-	noteOpened('S1');
-	held.read.mockResolvedValue({ ...SESSION, state: 'waiting', role: 'host', peer_device: null });
-	const drawn = await draw();
-	expect(drawn.textContent).toContain(RUNNING_WORDS.started);
-	expect(drawn.textContent).toContain(RUNNING_WORDS.forToken);
-	[...drawn.querySelectorAll('button')]
-		.find((one) => one.textContent?.trim() === RUNNING_WORDS.open)
-		?.click();
-	expect(held.goto).toHaveBeenCalledWith('/swap?session=S1');
-});
-
-it('drops a swap that has ended or gone, and keeps one the server could not be asked about', async () => {
-	noteOpened('GONE');
-	noteOpened('ENDED');
-	noteOpened('AWAY');
-	held.read.mockImplementation(async (id: string) => {
-		if (id === 'ENDED') return { ...SESSION, id, state: 'ended' };
-		if (id === 'GONE') throw new ApiError(404, 'gone');
-		throw new Error('offline');
+async function draw(...items: Partial<RunningSwap>[]): Promise<string[]> {
+	held.read.mockResolvedValue({
+		items: items.map((one, at) => ({ ...SWAP, session_id: `S${at + 1}`, ...one })),
+		total: items.length
 	});
-	const drawn = await draw();
-	expect(drawn.textContent).toContain(RUNNING_WORDS.none);
-	expect(openedSwaps()).toEqual(['AWAY']);
+	host = document.createElement('div');
+	document.body.append(host);
+	shown = mount(SwapsRunning, { target: host });
+	await settle();
+	return [...host.querySelectorAll('.named')].map(
+		(one) => one.textContent?.replace(/\s+/g, ' ').trim() ?? ''
+	);
+}
+
+const button = (words: string) =>
+	[...host.querySelectorAll('button')].find((one) => one.textContent?.trim() === words);
+
+it('says so when nothing is in progress', async () => {
+	await draw();
+	expect(host.textContent).toContain(RUNNING_WORDS.none);
+});
+
+it('names a swap by its guest or its device, and says which way, since when and what it waits for', async () => {
+	const rows = await draw(
+		{},
+		{ guest_name: 'sam' },
+		{ role: 'guest', device: 'ABCDEFGH', device_name: 'Attic', state: 'transferring' },
+		{ role: 'guest', device: 'ABCDEFGH' },
+		{ two_way: true, state: 'connected', device: 'ABCDEFGH' }
+	);
+	expect(rows[0]).toBe(
+		'A swap nobody has joined yet You send files. The swap began just now. Waiting for the other person to join with the token.'
+	);
+	expect(rows[1]).toBe(
+		'sam You send files. The swap began just now. Waiting for sam to join with the token.'
+	);
+	expect(rows[2]).toMatch(
+		/^Attic \(.*\) You receive files\. This Sift joined just now\. The files are/
+	);
+	/* The side that joined is told which way the files go only once it is connected. */
+	expect(rows[3]).not.toMatch(/You (send|receive)/);
+	expect(rows[4]).toContain('You each send files.');
+});
+
+it('says a lost connection, and never that a guest which gave up is still trying', async () => {
+	const rows = await draw(
+		{ role: 'guest', state: 'cut_off', device: 'A', retry_at: 5, rejoin_until: 9 },
+		{ role: 'guest', state: 'cut_off', device: 'A' }
+	);
+	expect(rows[0]).toContain('Sift keeps trying to rejoin until');
+	expect(rows[1]).toContain('Open the swap to try again.');
+	expect(rows[1]).not.toContain('keeps trying');
+});
+
+it('opens any of them, whichever browser it was opened in', async () => {
+	localStorage.clear();
+	await draw({ session_id: 'ELSEWHERE' });
+	button(RUNNING_WORDS.open)?.click();
+	expect(held.goto).toHaveBeenCalledWith('/swap?session=ELSEWHERE');
+});
+
+it('says the list could not be read, and reads it again on a press', async () => {
+	held.read.mockRejectedValueOnce(new Error('offline'));
+	host = document.createElement('div');
+	document.body.append(host);
+	shown = mount(SwapsRunning, { target: host });
+	await settle();
+	expect(host.textContent).toContain(RUNNING_WORDS.cannotLoad);
+	expect(host.textContent).not.toContain(RUNNING_WORDS.none);
+	held.read.mockResolvedValue({ items: [], total: 0 });
+	button(RUNNING_WORDS.again)?.click();
+	await settle();
+	expect(host.textContent).toContain(RUNNING_WORDS.none);
 });

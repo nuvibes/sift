@@ -1193,6 +1193,31 @@ SAID: tuple[tuple[str, str | None, say.Line], ...] = (
         _feed("swap_started", payload={"role": "guest", "device": DEVICE}),
     ),
     (
+        "feed: a guest's request for a swap declined",
+        "You",
+        _feed(
+            "swap_declined",
+            subjects=[("asset", FILE)],
+            object_kind="login",
+            object_piece=say.thing("login", "u", "wren"),
+        ),
+    ),
+    (
+        "feed: a declined request put back to waiting",
+        "You",
+        _feed(
+            "swap_put_back",
+            subjects=[("asset", FILE)],
+            object_kind="login",
+            object_piece=say.thing("login", "u", "wren"),
+        ),
+    ),
+    (
+        "feed: a request with no file left declined",
+        "You",
+        _feed("swap_declined", subjects=[("login", say.thing("login", "u", "wren"))]),
+    ),
+    (
         "feed: a swap received its files",
         None,
         _feed(

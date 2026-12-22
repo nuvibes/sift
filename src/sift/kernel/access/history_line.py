@@ -214,6 +214,8 @@ KINDS = (
     "swap_started",
     "swap_ended",
     "swap_undone",
+    "swap_declined",
+    "swap_put_back",
     "restored",
     "adopted",
     "sharing_turned_on",
@@ -274,9 +276,10 @@ CAUSE_ORDER: tuple[tuple[str, ...], ...] = (
         "allowed_in_swaps",
         "swap_ended",
         "swap_undone",
+        "swap_declined",
     ),
     ("hidden", "revealed", "deleted"),
-    ("undone",),
+    ("undone", "swap_put_back"),
 )
 CAUSE_RANK: Mapping[str, int] = {
     kind: rank for rank, kinds in enumerate(CAUSE_ORDER) for kind in kinds

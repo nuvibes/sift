@@ -24621,6 +24621,150 @@
         "title": "RunWrite",
         "type": "object"
       },
+      "RunningSwap": {
+        "description": "One swap that has started and not ended, as the Swaps page lists it: with whom, which way,\nsince when and what it is doing. Never its token or its code: its own screen shows those.",
+        "properties": {
+          "device": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Device"
+          },
+          "device_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Device Name"
+          },
+          "guest_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Guest Name"
+          },
+          "only": {
+            "anyOf": [
+              {
+                "enum": [
+                  "send",
+                  "receive"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Only"
+          },
+          "rejoin_until": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rejoin Until"
+          },
+          "retry_at": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retry At"
+          },
+          "role": {
+            "enum": [
+              "host",
+              "guest"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "session_id": {
+            "title": "Session Id",
+            "type": "string"
+          },
+          "started_at": {
+            "title": "Started At",
+            "type": "integer"
+          },
+          "state": {
+            "enum": [
+              "waiting",
+              "connected",
+              "offered",
+              "transferring",
+              "cut_off"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "two_way": {
+            "default": false,
+            "title": "Two Way",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "session_id",
+          "started_at",
+          "role",
+          "two_way",
+          "only",
+          "state",
+          "device",
+          "device_name",
+          "guest_name",
+          "rejoin_until",
+          "retry_at"
+        ],
+        "title": "RunningSwap",
+        "type": "object"
+      },
+      "RunningSwaps": {
+        "description": "A page of the swaps under way, newest first, and how many there are.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RunningSwap"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "RunningSwaps",
+        "type": "object"
+      },
       "SameMusic": {
         "description": "The files sharing a song with this one that the viewer may see, closest first.\n\n`count` is how many are in `files`, the strip's heading says it (\"11 files\"), and never how\nmany there are in the library: a file this viewer may not see is not counted either, because a\nnumber that included it would be a way of learning it exists.",
         "properties": {
@@ -30186,11 +30330,27 @@
         "type": "object"
       },
       "SwapRequestRow": {
-        "description": "A request as an admin reads it: who asked, the first page of the files they asked for, and\nhow many of those are no longer shared with them, which come last.",
+        "description": "A request as an admin reads it: who asked, the first page of the files they asked for, and\nhow many of those are no longer shared with them, which come last. A declined one says by\nwhom, where History does, and whether that was the reader.",
         "properties": {
           "asked_at": {
             "title": "Asked At",
             "type": "integer"
+          },
+          "declined_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Declined By"
+          },
+          "declined_by_you": {
+            "default": false,
+            "title": "Declined By You",
+            "type": "boolean"
           },
           "expires_at": {
             "title": "Expires At",
@@ -30251,7 +30411,9 @@
           "state",
           "files",
           "no_longer_shared",
-          "session_id"
+          "session_id",
+          "declined_by",
+          "declined_by_you"
         ],
         "title": "SwapRequestRow",
         "type": "object"
@@ -64380,6 +64542,46 @@
         ]
       }
     },
+    "/api/swap/requests/{request_id}/decline/undo": {
+      "post": {
+        "description": "Put a declined request back to waiting, with the files and the last day it had.",
+        "operationId": "undo_declining_swap_request_api_swap_requests__request_id__decline_undo_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[0-9A-Za-z]+$",
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Undo Declining Swap Request",
+        "tags": [
+          "swap",
+          "swap"
+        ]
+      }
+    },
     "/api/swap/requests/{request_id}/files": {
       "get": {
         "description": "The next page of a request's files: any request's for an admin, the asker's own otherwise.",
@@ -64474,6 +64676,63 @@
         "summary": "Withdraw Swap Request",
         "tags": [
           "swap",
+          "swap"
+        ]
+      }
+    },
+    "/api/swap/running": {
+      "get": {
+        "description": "The swaps started and not ended, whichever admin or browser opened them, newest first, a\npage at a time. Each opens its own screen.",
+        "operationId": "running_swaps_api_swap_running_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunningSwaps"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Running Swaps",
+        "tags": [
           "swap"
         ]
       }

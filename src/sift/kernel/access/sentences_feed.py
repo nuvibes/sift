@@ -120,6 +120,16 @@ FEED: Mapping[str, Act] = {
     "swap_started": Act("{by} started a swap"),
     "swap_ended": Act("The swap ended"),
     "swap_undone": Act("{by} undid a swap"),
+    # A guest's request for a swap: the guest is the object, or the subject once none of the files
+    # asked for is left to name.
+    "swap_declined": Act(
+        "{by} declined a swap of {the subjects} that {the object} asked for",
+        "{by} declined a swap that {the subjects} asked for",
+    ),
+    "swap_put_back": Act(
+        "{by} put back to waiting a swap of {the subjects} that {the object} asked for",
+        "{by} put back to waiting a swap that {the subjects} asked for",
+    ),
     # A BACKUP RESTORED as this library: the subject is the backup file, named by its day.
     "restored": Act("{by} restored this library from {subjects}"),
     # A LIBRARY MADE FROM A SIFT DATABASE FILE: the subject is the file, named by its name.

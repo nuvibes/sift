@@ -162,9 +162,14 @@ async def tell(database: Database, to: str, kind: Kind, about: Thing | None = No
 async def take_back(database: Database, user_id: str, about: Thing) -> None:
     """Remove every message this User has about this thing: it was taken back from them."""
     async with database.write() as connection:
-        cursor = await connection.execute(_TAKE_BACK, (user_id, about.kind, about.id))
-        if cursor.rowcount and cursor.rowcount > 0:
+        if await take_back_on(connection, user_id, about):
             announce(Audience.of_user(user_id), About.MESSAGES)
+
+
+async def take_back_on(connection: Connection, user_id: str, about: Thing) -> bool:
+    """`take_back` on the caller's connection, who announces it: whether there was any."""
+    cursor = await connection.execute(_TAKE_BACK, (user_id, about.kind, about.id))
+    return (cursor.rowcount or 0) > 0
 
 
 # --- the one read --------------------------------------------------------------------------------

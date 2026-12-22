@@ -3,7 +3,14 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 
-const held = vi.hoisted(() => ({ admin: true, every: vi.fn(), mine: vi.fn(), files: vi.fn() }));
+const held = vi.hoisted(() => ({
+	admin: true,
+	every: vi.fn(),
+	mine: vi.fn(),
+	files: vi.fn(),
+	decline: vi.fn(),
+	undo: vi.fn()
+}));
 
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 vi.mock('$lib/shell/session.svelte', () => ({
@@ -17,7 +24,9 @@ vi.mock('$lib/swap/requests', async (real) => ({
 	...(await real<typeof import('$lib/swap/requests')>()),
 	everyRequest: held.every,
 	myRequests: held.mine,
-	filesOfRequest: held.files
+	filesOfRequest: held.files,
+	declineRequest: held.decline,
+	undoDecline: held.undo
 }));
 vi.mock('$lib/components/swap/SwapTunnelChooser.svelte', async () => ({
 	default: (await import('./Blank.test.svelte')).default
@@ -26,6 +35,8 @@ vi.mock('$lib/components/organize/Thumb.svelte', async () => ({
 	default: (await import('./Blank.test.svelte')).default
 }));
 
+import { ApiError } from '$lib/api/client';
+import { toasts } from '$lib/shell/toasts.svelte';
 import Page from './SwapRequests.svelte';
 
 let host: HTMLElement;
@@ -35,6 +46,7 @@ afterEach(() => {
 	if (shown) unmount(shown);
 	shown = undefined;
 	host?.remove();
+	toasts.clear();
 	vi.clearAllMocks();
 });
 
@@ -171,4 +183,56 @@ it('shows the first few requests and reads more as they are asked for', async ()
 
 	expect(held.mine).toHaveBeenLastCalledWith(25);
 	expect(drawn.querySelectorAll('.list > li')).toHaveLength(8);
+});
+
+const row = (state: string, more: object = {}) => ({
+	id: 'r1',
+	guest_name: 'sam',
+	state,
+	asked_at: AT,
+	files: files(file('a1')),
+	no_longer_shared: 0,
+	session_id: null,
+	...more
+});
+
+async function pressDecline(drawn: HTMLElement): Promise<void> {
+	const buttons = [...drawn.querySelectorAll<HTMLElement>('.head .finish button')];
+	buttons.find((one) => one.textContent?.trim() === 'Decline')?.click();
+	await settle();
+}
+
+it('declines with no question, says what was declined, and Undo puts it back', async () => {
+	held.admin = true;
+	held.every
+		.mockResolvedValueOnce(page(row('waiting')))
+		.mockResolvedValueOnce(page(row('declined', { declined_by: 'kim', declined_by_you: true })))
+		.mockResolvedValue(page(row('waiting')));
+	const drawn = await draw();
+
+	await pressDecline(drawn);
+	expect(document.querySelector('[role="alertdialog"], [role="dialog"]')).toBeNull();
+	expect(held.decline).toHaveBeenCalledWith('r1');
+	expect(words(drawn, '.state')).toBe('You declined this request \u00b7 Asked just now');
+	expect(toasts.items.map((one) => one.message)).toEqual(["Declined sam's request for a1.mp4"]);
+	expect(toasts.items[0].action?.label).toBe('Undo');
+
+	toasts.items[0].action?.run();
+	await settle();
+	expect(held.undo).toHaveBeenCalledWith('r1');
+	expect(words(drawn, '.state')).toContain('Waiting for an answer');
+	expect(toasts.items.at(-1)?.message).toBe(
+		"sam's request for a1.mp4 is waiting for an answer again"
+	);
+});
+
+it('says why a decline was refused, and claims nothing', async () => {
+	held.admin = true;
+	held.every.mockResolvedValue(page(row('waiting')));
+	held.decline.mockRejectedValueOnce(new ApiError(409, 'Not waiting', 'Not waiting'));
+	const drawn = await draw();
+
+	await pressDecline(drawn);
+	expect(toasts.items.map((one) => one.tone)).toEqual(['error']);
+	expect(toasts.items[0].action).toBeUndefined();
 });

@@ -7,7 +7,6 @@ import Page from './+page.svelte';
 import { jobChanges } from '$lib/library/changes.svelte';
 import { GUEST_RECEIPT, SESSION } from '$lib/components/swap/samples';
 import type { SwapSession } from '$lib/components/swap/swap';
-import { openedSwaps } from '$lib/swap/opened';
 
 const api = vi.hoisted(() => ({ readSession: vi.fn(), readReceipt: vi.fn() }));
 
@@ -78,15 +77,5 @@ describe('the swap page on a jobs bell', () => {
 		for (let rung = 0; rung < RINGS; rung++) await ring();
 		expect(api.readSession).toHaveBeenCalledTimes(1 + RINGS);
 		expect(api.readReceipt).not.toHaveBeenCalled();
-	});
-
-	it('keeps a way back to a running swap, and none to one that has ended', async () => {
-		localStorage.clear();
-		await drawn({ ...SESSION, state: 'ended', end_reason: 'ended by you', ended_at: 2 });
-		expect(openedSwaps()).toEqual([]);
-		unmount(shown!);
-		shown = undefined;
-		await drawn({ ...SESSION, state: 'connected' });
-		expect(openedSwaps()).toEqual([SESSION.id]);
 	});
 });
