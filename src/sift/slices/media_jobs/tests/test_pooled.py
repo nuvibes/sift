@@ -433,15 +433,11 @@ async def test_a_count_older_than_a_runs_end_holds_the_shown_range_and_is_not_sc
     assert fresh["generate"].time_unknown == MEASURING
 
 
-def _counts(**hours: tuple[dict[str, int], float] | None) -> SimpleNamespace:
-    """A ledger whose types' files finished are these, by the hour back they end at."""
-
-    def done_by_type(
-        _family: Family, _within: float, ending: float = 0.0
-    ) -> tuple[dict[str, int], float] | None:
-        return hours.get(f"h{round(ending / 3600)}")
-
-    return SimpleNamespace(done_by_type=done_by_type)
+def _hours(*explained: float) -> SimpleNamespace:
+    """A ledger whose run's newest hours are explained by its prices this far (`hours_explained`)."""
+    return SimpleNamespace(
+        hours_explained=lambda _family, _type, _prices, hours: list(explained)[:hours]
+    )
 
 
 def _timed(**seconds: float) -> SimpleNamespace:
@@ -473,13 +469,49 @@ def test_only_a_pass_of_one_type_has_its_kinds_fitted() -> None:
 
 
 def test_a_types_range_reaches_as_far_as_its_pace_moved_hour_to_hour() -> None:
-    hour = 3600.0
-    swung = _counts(h0=({"t": 300}, hour), h1=({"t": 200}, hour), h2=({"t": 200}, hour))
-    assert pooled._swing(swung, Family.IDENTIFY, "t") == pytest.approx(1.5)  # type: ignore[arg-type]
-    steady = _counts(h0=({"t": 300}, hour), h1=({"t": 290}, hour))
-    assert pooled._swing(steady, Family.IDENTIFY, "t") == RATIO  # type: ignore[arg-type]
-    wild = _counts(h0=({"t": 400}, hour), h1=({"t": 100}, hour))
-    assert pooled._swing(wild, Family.IDENTIFY, "t") == pooled.SWING_MOST  # type: ignore[arg-type]
+    one = {("t", "image"): 10.0, ("other", "video"): 10.0}
+
+    def swing(*hours: float) -> float:
+        return pooled._swing(_hours(*hours), Family.IDENTIFY, "t", one, {})  # type: ignore[arg-type]
+
+    assert swing(1.5, 1.0, 1.0) == pytest.approx(1.5)
+    assert swing(3.0, 2.9) == RATIO
+    assert swing(4.0, 1.0) == pooled.SWING_MOST
+    assert swing() == RATIO
+
+
+def test_a_range_over_kinds_told_apart_reaches_as_far_as_their_prices_missed() -> None:
+    """The hours' pace moved fourfold, all of it one odd hour: the middle hour missed by half."""
+    two = {("t", "image"): 10.0, ("t", "video"): 10.0}
+
+    def swing(*hours: float) -> float:
+        return pooled._swing(_hours(*hours), Family.IDENTIFY, "t", two, {})  # type: ignore[arg-type]
+
+    assert swing(1.0, 1 / 1.5, 4.0) == pytest.approx(1.5)
+    assert swing(1.0, 1.1, 4.0) == RATIO
+    assert swing(4.0, 4.0) == pooled.SWING_MOST
+    assert swing() == RATIO
+
+
+def test_a_pass_of_one_type_and_several_kinds_ends_when_its_minutes_say(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Its newest items were dear for a moment (100 s at its pace); its minutes say 40."""
+    monkeypatch.setattr(pooled, "_pace", lambda _ledger, _family, _worked: 2.0)
+    monkeypatch.setattr(pooled, "_swing", lambda *_rest: RATIO)
+    book: Any = SimpleNamespace(type_seconds=lambda *_rest: {"t": 40.0})
+    job = time_left.Import(read={}, passes={}, prices={}, workers=8)
+
+    def seconds(left: dict[tuple[str, str], float]) -> float | None:
+        priced = {Family.SEMANTIC: (200.0, True)}
+        return pooled._seconds(
+            Family.SEMANTIC, book, job, None, priced, False, {}, {}, left, spare=True
+        ).seconds
+
+    assert seconds({("t", "image"): 9.0, ("t", "video"): 1.0}) == 40.0
+    # Of one kind, or of two types, nothing was told apart: the slower of the two figures.
+    assert seconds({("t", "image"): 9.0}) == 100.0
+    assert seconds({("t", "image"): 9.0, ("u", "video"): 1.0}) == 100.0
 
 
 def test_the_pool_has_workers_to_spare_only_beyond_what_the_read_keeps_busy() -> None:

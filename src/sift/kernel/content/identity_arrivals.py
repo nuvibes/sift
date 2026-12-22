@@ -3,10 +3,10 @@
 
 from __future__ import annotations
 
-import asyncio
 import json
 from collections.abc import Sequence
 
+from sift.kernel import lanes
 from sift.kernel.changes import announce_arrival
 from sift.kernel.content.hashing import hash_file, identity_file
 from sift.kernel.content.identity_models import (
@@ -113,7 +113,7 @@ class Arrivals(StoreCore):
         digest = await identity_file(checked)
         # Both ways while a waiting old row could be these bytes: only its own digest finds it.
         whole = await hash_file(checked) if await self._legacy_could_be(checked.size) else None
-        stat = await asyncio.to_thread(checked.path.stat)
+        stat = await lanes.ask(checked.path, checked.path.stat)
         now = self._now()
         # A caller's `mtime` wins when the hashed file is a scratch copy (an archive member): its
         # own stamp would read "changed" on every scan. See `_unchanged_since_last_scan`.

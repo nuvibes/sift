@@ -7,6 +7,7 @@ from __future__ import annotations
 import errno
 import shutil
 import tempfile
+import zipfile
 from collections.abc import Awaitable, Callable, Iterator
 from pathlib import Path
 from typing import Any
@@ -159,3 +160,41 @@ async def test_a_copys_folder_refused_for_another_reason_is_an_error_not_a_wait(
     with pytest.raises(PermissionError):
         async with taking_in._read_once(context, item, settings=settings):
             pass
+
+
+@pytest.mark.parametrize("fills", ["the folder", "the picture"])
+async def test_an_archives_pictures_wait_for_room_and_none_is_passed_over(
+    fills: str,
+    context_for: Context,
+    root: Root,
+    root_path: Path,
+    settings: Settings,
+    service: LibraryService,
+    reindexer: RecordingReindexer,
+    temp_db: Database,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    with zipfile.ZipFile(root_path / "set.zip", "w") as writing:
+        writing.write(FIXTURES / "accepted.jpg", "one.jpg")
+    if fills == "the folder":
+        monkeypatch.setattr(tempfile, "mkdtemp", _full)
+    else:
+        monkeypatch.setattr("sift.kernel.archives.os.replace", _full)
+    context = await context_for(jobs.SCAN, {"root_id": root.id})
+
+    with pytest.raises(WaitingForSpace, match="a picture inside an archive"):
+        await jobs.scan(context, settings=settings, service=service, reindexer=reindexer)
+
+    assert await _assets(temp_db) == 0
+    assert not list((settings.cache_dir / "incoming").glob("archive-*"))
+
+
+async def test_an_archives_folder_refused_for_another_reason_is_an_error_not_a_wait(
+    settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def refused(*_args: Any, **_kwargs: Any) -> Any:
+        raise PermissionError(errno.EACCES, "Access is denied")
+
+    monkeypatch.setattr(tempfile, "mkdtemp", refused)
+    with pytest.raises(PermissionError):
+        await taking_in._scratch_of_its_own(settings)

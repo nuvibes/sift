@@ -968,6 +968,12 @@ async def answer[T](path: Path, start: Callable[[], Awaitable[T]], moved: Moved 
     return running.result()
 
 
+async def ask[T](path: Path, question: Callable[[], T]) -> T:
+    """`answer`, for one short question of `path`'s storage (a `stat`, whether it is there) that
+    waits behind nobody's read."""
+    return await answer(path, lambda: asyncio.to_thread(question))
+
+
 async def outlasting(gone: asyncio.Future[Any]) -> None:
     """After a tool reading in this task is killed: `gone` is its end. One not gone in
     `KILLED_GONE_SECONDS` is left out as a read given up on is, against what this task reads."""

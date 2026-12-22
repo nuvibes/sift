@@ -10,9 +10,10 @@ import re
 import shutil
 import tempfile
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 
-from sift.kernel import media, subprocess
+from sift.kernel import lanes, media, subprocess
 from sift.kernel.config import Settings
 from sift.kernel.content import Asset, ContentStore, DerivativeKind
 from sift.kernel.log import get_logger
@@ -67,7 +68,7 @@ class Animation:
 
 async def inspect(path: Path, *, settings: Settings) -> Animation:
     """Read the container by absolute path, as the tools have no `--`; `WebpError` if not a GIF."""
-    argv = await asyncio.to_thread(_inspect_args, path, settings)
+    argv = await lanes.ask(path, partial(_inspect_args, path, settings))
     try:
         result = await subprocess.run(
             argv,
@@ -111,7 +112,7 @@ async def dump_frames(
     `WebpError` before anything is written when `animation` (from `inspect`) is too large."""
     if animation.width * animation.height * animation.frames > MAX_DUMPED_PIXELS:
         raise WebpError("this GIF has too many frames at its size to convert")
-    argv = await asyncio.to_thread(_dump_args, path, into, settings)
+    argv = await lanes.ask(path, partial(_dump_args, path, into, settings))
     try:
         result = await subprocess.run(
             argv,
@@ -194,11 +195,13 @@ async def readable_copy(
                 return on_disk
             break
 
-    animation = await inspect(original, settings=settings)
+    async with lanes.reading(original):
+        animation = await inspect(original, settings=settings)
     # Not the cache, whose sweep would offer the frames while the encode still writes them.
     with tempfile.TemporaryDirectory(prefix="sift-webp-") as workspace:
         scratch = Path(workspace)
-        await dump_frames(original, scratch, settings=settings, animation=animation)
+        async with lanes.reading(original):
+            await dump_frames(original, scratch, settings=settings, animation=animation)
         built = scratch / "readable.mp4"
         await media.run(
             encode_args(scratch, built, fps=animation.fps, settings=settings),

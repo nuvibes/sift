@@ -472,7 +472,7 @@ class PlayerService:
         key = segment_key(asset.id, wanted, plan)
         scratch = self._cache.path_for(f".build-{key}")
         # Resolved once, here, off the loop: an argv builder does no I/O.
-        resolved = await asyncio.to_thread(source.resolve)
+        resolved = await lanes.ask(source, source.resolve)
 
         async def render_with(encoder: Encoder, decode: tuple[str, ...]) -> float:
             spec = self.spec_for(

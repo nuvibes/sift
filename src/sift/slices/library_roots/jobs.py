@@ -411,7 +411,11 @@ async def reconcile(context: JobContext, *, service: LibraryService) -> None:
     folders = await context.library.folders_in_root(root_id)
     known = {folder.rel_path for folder in folders}
 
-    moved, walk = await asyncio.to_thread(_folders_that_moved, base, folders)
+    moved, walk = await lanes.read_moving(
+        base / "walk",
+        partial(_folders_that_moved, base, folders),
+        gap=lanes.FIRST_ANSWER_SECONDS,
+    )
 
     named = await _what_moved_folders_hold(context, service, root_id, base, moved, known, walk)
     await _ask_for_catch_up_scans(context, root_id, folders, walk, named)
@@ -451,8 +455,8 @@ async def _what_moved_folders_hold(
         await context.raise_if_canceled()
         # Only for a folder that really changed.
         recorded = await _recorded_in(context, folder, refusals)
-        differences, structural = await asyncio.to_thread(
-            _differences, base, folder, recorded, known
+        differences, structural = await lanes.read(
+            base / folder.rel_path / "walk", partial(_differences, base, folder, recorded, known)
         )
         if structural:
             walk.add(folder.id)

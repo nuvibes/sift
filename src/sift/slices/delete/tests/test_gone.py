@@ -16,6 +16,7 @@ from typing import Any
 
 import pytest
 
+from sift.kernel import lanes
 from sift.kernel.access import Repository, Role, Viewer
 from sift.kernel.config import Settings
 from sift.kernel.content import ContentStore, LibraryStore, still_there
@@ -425,3 +426,29 @@ async def test_the_count_it_has_looked_at_is_said_while_it_runs(
     monkeypatch.setattr(JobContext, "set_note", noting)
     assert await clear() == "Deleted 1 entry."
     assert said[0] == "Looked at 1 of 1 entry."
+
+
+@pytest.mark.parametrize("silent", ["the folder", "the file"])
+async def test_an_entry_whose_drive_stopped_answering_keeps_its_entry(
+    managed: Library,
+    add_file: Add,
+    content_store: ContentStore,
+    clear: Run,
+    silent: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    going = await add_file(managed, "a.mp4")
+    await add_file(managed, "b.jpg", "accepted.jpg")
+    await _deleted(content_store, managed, "a.mp4", going.asset.id)
+    real = lanes.ask
+
+    async def ask(path: Path, question: Callable[[], Any]) -> Any:
+        if silent == "the folder" or path.name == "a.mp4":
+            raise lanes.StoppedAnswering(path, "share")
+        return await real(path, question)
+
+    monkeypatch.setattr(lanes, "ask", ask)
+    said = await clear()
+    assert said is not None and said.startswith("Nothing to delete.")
+    assert ("which didn't answer" in said) is (silent == "the folder")
+    assert await content_store.get(going.asset.id) is not None

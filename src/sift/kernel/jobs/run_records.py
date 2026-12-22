@@ -10,6 +10,9 @@ from dataclasses import dataclass, field
 from sift.kernel.db import Database, Row, in_clause
 from sift.kernel.jobs.families import Family
 
+#: In a run's `files`, the elapsed microseconds a file of the kind took of it (`Run.took_each`).
+TOOK = "took_us"
+
 _RECENT = "SELECT * FROM work_runs ORDER BY started_at DESC LIMIT ?"
 _ONE = "SELECT * FROM work_runs WHERE id = ?"
 #: Which of these ids are runs on record. See `Ledger.recorded_among`.

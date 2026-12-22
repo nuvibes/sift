@@ -7,7 +7,7 @@ from collections.abc import Awaitable, Callable, Iterable, Sequence
 
 from sift.kernel.db import Connection, Row, register_schema_initializer
 from sift.kernel.jobs.families import LONG_PASSES
-from sift.kernel.jobs.pacing import _pace_of_runs, _price_row, priced
+from sift.kernel.jobs.pacing import _pace_of_runs, _price_row, _timed_runs, priced
 from sift.kernel.jobs.run_records import run_record
 from sift.kernel.migrations import column_exists
 
@@ -73,8 +73,9 @@ CREATE TABLE IF NOT EXISTS said_times (
 _SAID_INDEX = "CREATE INDEX IF NOT EXISTS ix_said_times_run ON said_times(run_id, at)"
 
 #: Each long pass's price on this machine, kept when one of its runs closes, so a screen reads a
-#: few rows rather than the runs. `kind` is a media kind, `''` the family's pace over its runs
-#: (with `runs`, the recent runs' [files, worker ms, seconds] for how busy they kept the pool) and
+#: few rows rather than the runs. `kind` is a media kind (with `runs`, its `_timed_runs`), `''` the
+#: family's pace over its runs (with `runs`, the recent runs' [files, worker ms, seconds] for how
+#: busy they kept the pool) and
 #: `'*'` its pace over its timed items. A NULL pace is a sample too small to quote.
 _CREATE_PRICES = """
 CREATE TABLE IF NOT EXISTS work_prices (
@@ -154,18 +155,14 @@ async def _prices_from_runs(
     for kind_row in await fetch(_KINDS_OF_FAMILY, (family, profile, since)):
         kind = str(kind_row[0])
         sample: list[tuple[float, int]] = []
-        for run in map(
-            run_record,
-            await fetch(
-                _RUNS_FOR_KIND,
-                (family, profile, STEPPED_BACK_PRICED, since, kind, KIND_OVER_RUNS),
-            ),
-        ):
+        bound = (family, profile, STEPPED_BACK_PRICED, since, kind, KIND_OVER_RUNS)
+        did = [run_record(row) for row in await fetch(_RUNS_FOR_KIND, bound)]
+        for run in did:
             n = int(run.files[kind].get("n", 0))
             if sum(weight for _cost, weight in sample) < PACE_OVER_ITEMS:
                 sample.append((int(run.files[kind].get("ms", 0)) / 1000 / n, n))
         if (found := priced(sample)) is not None:
-            rows.append(_price_row(family, profile, kind, found))
+            rows.append(_price_row(family, profile, kind, found, _timed_runs(did, kind)))
     last = await fetch(_LAST_RUNS_OF_FAMILY, (family, profile, STEPPED_BACK_PRICED, PACE_OVER_RUNS))
     busy = [[one.files_total, one.worker_ms, one.seconds or 0] for one in recent]
     rows.append(_price_row(family, profile, "", _pace_of_runs(map(run_record, last), since), busy))

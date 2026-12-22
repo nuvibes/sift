@@ -7,7 +7,7 @@ place for a thread still out and refuse the storage meanwhile; a thread started 
 lane's `reading` block waits for ever, and frees its place while it still holds the share.
 
 What this can tell from the source: a thread started inside a `reading` block, and a folder's
-own probe (`_root_answer`, `_quiet_from`) handed to a bare thread anywhere. What it cannot: a bare
+own probe (`FOLDER_PROBES`) handed to a bare thread anywhere. What it cannot: a bare
 thread reading a library file outside every `reading` block, because nothing in the source says a
 path is under a library folder. A tool run inside a `reading` block is not a thread: its kill is
 bounded in `kernel.subprocess`.
@@ -31,8 +31,25 @@ PLACES = frozenset({"reading", "reading_if"})
 #: The ways a thread is started bare.
 BARE_THREADS = frozenset({"to_thread", "on_serving_thread", "run_in_executor"})
 
-#: What asks a library folder whether it answers.
-FOLDER_PROBES = frozenset({"_root_answer", "_quiet_from"})
+#: What asks a library folder anything outside a file's read: whether it answers, whether a file is
+#: still there, which folders moved, what a new place lists.
+FOLDER_PROBES = frozenset(
+    {
+        "_answers",
+        "_changed",
+        "_claimed_inside",
+        "_definitely_gone",
+        "_differences",
+        "_folders_that_moved",
+        "_list_place",
+        "_nearest_folder",
+        "_proved",
+        "_quiet_from",
+        "_root_answer",
+        "_there_now",
+        "gone",
+    }
+)
 
 #: Bare threads inside a place that read nothing of the library, with the reason.
 ALLOWED: dict[str, str] = {}

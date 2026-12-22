@@ -11,9 +11,10 @@ import shutil
 import sys
 import tempfile
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 
-from sift.kernel import subprocess
+from sift.kernel import lanes, subprocess
 from sift.kernel.config import Settings
 from sift.kernel.content import Asset, ContentStore, DerivativeKind
 from sift.kernel.log import get_logger
@@ -90,7 +91,7 @@ def decode_args(source: Path, destination: Path) -> list[str]:
 
 async def decode(source: Path, destination: Path) -> Decoded:
     """Decode the whole picture of `source` into a JPEG at `destination`. Raises `HeifError`."""
-    argv = await asyncio.to_thread(decode_args, source, destination)
+    argv = await lanes.ask(source, partial(decode_args, source, destination))
     try:
         result = await subprocess.run(
             argv,
@@ -123,7 +124,8 @@ async def readable_copy(
 
     # Not the cache, whose sweep would offer the file while the decode still writes it.
     with tempfile.TemporaryDirectory(prefix="sift-heif-") as workspace:
-        built = await decode(original, Path(workspace) / f"whole.{COPY_EXTENSION}")
+        async with lanes.reading(original):
+            built = await decode(original, Path(workspace) / f"whole.{COPY_EXTENSION}")
         size = await asyncio.to_thread(lambda: built.path.stat().st_size)
         derivative = await store.add_derivative(
             asset.id, DerivativeKind.RENDITION, extension=COPY_EXTENSION, size_bytes=size

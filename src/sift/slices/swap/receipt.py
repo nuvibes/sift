@@ -31,9 +31,11 @@ import json
 import time
 from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal, Protocol
 
+from sift.kernel import lanes
 from sift.kernel.access import Repository, Viewer
 from sift.kernel.access.catalog import held_among, remove_shells_on, tables_here
 from sift.kernel.audience import EVERY_ADMIN
@@ -920,7 +922,9 @@ async def _take_files(
         for location in await library.locations_in_folder(one.id):
             if location.asset_id not in ours:
                 continue
-            if root is not None and await asyncio.to_thread(_changed, root.abs_path, location):
+            if root is not None and await lanes.ask(
+                Path(root.abs_path) / location.rel_path, partial(_changed, root.abs_path, location)
+            ):
                 # Changed on the disk since it landed: somebody's work now, and it stays.
                 changed.add(location.asset_id)
                 continue

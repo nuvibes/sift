@@ -10,7 +10,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from fastapi.responses import FileResponse
 
-from sift.kernel import places, places_kept, wiring
+from sift.kernel import lanes, places, places_kept, wiring
 from sift.kernel.access import Repository, Viewer
 from sift.kernel.ingress import media_name
 from sift.kernel.reach import refuse_one
@@ -65,7 +65,11 @@ async def save_to_device(
 
     # The bytes are asked for BEFORE the save is recorded, and that ordering is load-bearing rather
     # than a nicety.
-    if not await asyncio.to_thread(path.is_file):
+    try:
+        there = await lanes.ask(path, path.is_file)
+    except lanes.StoppedAnswering:
+        there = False
+    if not there:
         raise _missing()
 
     # A HEAD is the same question WITHOUT the bytes, which is what makes it the right thing for a

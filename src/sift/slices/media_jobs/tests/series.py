@@ -61,6 +61,8 @@ class Day:
     #: At each read, each type's files left by media kind, where the recording counted them.
     media: dict[float, dict[str, dict[str, float]]] = field(default_factory=dict)
     workers: int = WORKERS
+    #: Stretches another pass had work due, whose jobs the recording does not hold: from, to, type.
+    beside: list[tuple[float, float, str]] = field(default_factory=list)
 
     def ends(self, job_type: str) -> list[float]:
         return [end for _at, end, one, _took, ok, _kind in self.jobs if one == job_type and ok]
@@ -95,6 +97,8 @@ def load(name: str) -> Day:
                 took = int(part[3]) / 10
                 kind = part[5] if len(part) > 5 and part[5] else "image"
                 day.jobs.append((end - took, end, part[1], took, part[4] == "1", kind))
+            elif part[0] == "beside":
+                day.beside.append((float(part[1]), float(part[2]), part[3]))
             elif part[0] == "pool":
                 day.workers = int(part[1])
             elif part[0] == "media":
@@ -212,6 +216,7 @@ async def play(day: Day, database: Database) -> list[Said]:
             elif what == "tick" and latest is not None:
                 rows = day.rows[latest]
                 unfinished = {TYPES[f][0]: row.outstanding for f, row in rows.items()}
+                unfinished |= {one: 1 for since, to, one in day.beside if since <= at < to}
                 await book.settle(unfinished, settings={})
             elif what == "read":
                 latest = at

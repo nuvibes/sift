@@ -20,6 +20,7 @@ from typing import Any, cast
 import pytest
 from PIL import Image
 
+from sift.kernel import lanes
 from sift.kernel.access import Repository, Role, Viewer
 from sift.kernel.config import Settings
 from sift.kernel.content import ContentStore, FolderRow, LibraryStore, Root
@@ -868,3 +869,25 @@ async def test_a_task_the_queue_refuses_again_is_left_and_the_rest_go_back() -> 
     }
     assert await leftovers.queue_again(cast(Any, jobs), kept, ["a-1"], ["a-1"]) == 1
     assert jobs.queued == ["thumbnail"] and kept == {}
+
+
+@pytest.mark.integration
+async def test_a_landing_whose_folder_does_not_answer_is_asked_about_at_the_next_start(
+    lander: tuple[Lander, Any, Any],  # noqa: F811
+    session: LandingSession,  # noqa: F811
+    temp_db: Database,
+    library: Root,  # noqa: F811
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    run, _told, _faces = lander
+    await _stopped_landing(run, session, tmp_path, monkeypatch, "r1", _picture(7))
+    await _ended(temp_db, session.id)
+
+    async def silent(path: Path, work: object) -> bool:
+        raise lanes.StoppedAnswering(path, "share")
+
+    with monkeypatch.context() as patched:
+        patched.setattr(lanes, "read", silent)
+        assert await leftovers.repair_landings(temp_db) == 0
+    assert await leftovers.repair_landings(temp_db) == 1

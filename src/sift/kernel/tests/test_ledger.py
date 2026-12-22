@@ -1251,19 +1251,6 @@ async def test_a_runs_realized_pace_is_its_priced_work_over_its_unpaused_minutes
     assert ledger.realized(Family.SCAN, {}, 600) is None
 
 
-async def test_each_types_files_are_counted_over_the_minutes_asked_for(ledger: Ledger) -> None:
-    assert ledger.done_by_type(Family.SCAN, 600) is None, "no run open"
-    ledger.started("probe")
-    assert ledger.done_by_type(Family.SCAN, 600) is None, "under a minute"
-    for _ in range(2):
-        ledger.finished("probe", duration_ms=1000, ok=True, media_type="image")
-    _gone(ledger, Family.SCAN, 3720)
-    ledger.finished("probe", duration_ms=1000, ok=True, media_type="video")
-    found = ledger.done_by_type(Family.SCAN, 3600)
-    assert found is not None and found[0] == {"probe": 1} and 3500 < found[1] <= 3600
-    assert ledger.done_by_type(Family.SCAN, 3600, ending=3600) == ({"probe": 2}, 120)
-
-
 async def test_a_finished_job_is_one_task_however_many_items_it_finished(ledger: Ledger) -> None:
     ledger.started("probe")
     ledger.finished("probe", duration_ms=1000, ok=True, media_type="image", units=3)

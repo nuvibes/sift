@@ -14,6 +14,7 @@ import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
 
+from sift.kernel import lanes
 from sift.slices.browse.saves_router import OUTGOING_DIR_NAME, SAVE_TO_DEVICE_KEY
 from sift.slices.browse.tests.conftest import (
     Library,
@@ -433,3 +434,14 @@ def test_asking_before_a_save_whose_location_cannot_be_taken_out_says_422_as_the
 
     assert client.head(f"/api/assets/{library.shared}/save-to-device").status_code == 422
     assert client.get("/api/save-log").json()["total"] == 0
+
+
+def test_a_file_whose_share_stopped_answering_is_not_handed_over(
+    client: TestClient, library: Library, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def silent(path: Path, question: object) -> bool:
+        raise lanes.StoppedAnswering(path, "share")
+
+    sign_in(client, "admin")
+    monkeypatch.setattr(lanes, "ask", silent)
+    assert client.get(f"/api/assets/{library.shared}/save-to-device").status_code == 404

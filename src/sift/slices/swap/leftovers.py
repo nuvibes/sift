@@ -12,9 +12,11 @@ import os
 import re
 import time
 from collections.abc import Callable, Sequence
+from functools import partial
 from pathlib import Path
 from typing import Any
 
+from sift.kernel import lanes
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, telling
 from sift.kernel.db import Connection, Database
@@ -214,13 +216,21 @@ async def repair_landings(database: Database) -> int:
     for left in await database.fetch_all(_LEFT, ()):
         session_id, key = str(left["session_id"]), str(left["file_key"])
         found: str | None = None
+        unanswered = False
         for one in await database.fetch_all(_IN_FOLDER, (str(left["folder_id"]),)):
             if not _named(str(one["filename"]), str(left["name"])):
                 continue
             path = Path(str(one["abs_path"])) / str(one["rel_path"])
-            if await asyncio.to_thread(_proved, path, str(left["identity"]), int(left["size"])):
-                found = str(one["asset_id"])
-                break
+            proved = partial(_proved, path, str(left["identity"]), int(left["size"]))
+            try:
+                if await lanes.read(path, proved):
+                    found = str(one["asset_id"])
+                    break
+            except lanes.StoppedAnswering:
+                unanswered = True
+        if unanswered and found is None:
+            # Not let go: the next start asks again.
+            continue
         async with telling(database, EVERY_ADMIN, About.LIBRARY) as connection:
             if found is not None:
                 await record_event(

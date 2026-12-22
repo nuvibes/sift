@@ -31,6 +31,7 @@ from sift.kernel.jobs.families import FAMILY_LABELS, LONG_PASSES, Family
 from sift.kernel.jobs.ledger_counts import FileCount, StageCount
 from sift.kernel.jobs.ledger_estimates import Estimates
 from sift.kernel.jobs.ledger_report import report_text as report_text
+from sift.kernel.jobs.ledger_run import BESIDE, DUE, STEPPED, Minute
 from sift.kernel.jobs.ledger_run import Run as Run
 from sift.kernel.jobs.ledger_store import (
     _CLOSE_INTERRUPTED,
@@ -274,6 +275,7 @@ class Ledger(RunReads, RowsSaid, Estimates):
         run.last_done = time.monotonic()
         if ok and units > 0:
             self._minute(run)[1][(job_type, kind)] += units
+            run.worked(time.monotonic(), duration_ms / 1000)
             self.throughput(run.family).done(
                 time.monotonic(), units, size_bytes or 0, duration_ms / 1000, 1.0
             )
@@ -291,11 +293,11 @@ class Ledger(RunReads, RowsSaid, Estimates):
                     timed.append(duration_ms / 1000 / units)
 
     @staticmethod
-    def _minute(run: Run) -> tuple[float, Counter[Key], list[float]]:
+    def _minute(run: Run) -> Minute:
         """The run's bucket for this minute of its life."""
         index = int((time.monotonic() - run.began) // 60)
         if not run.minutes or run.minutes[-1][0] != index:
-            run.minutes.append((index, Counter(), [0.0, 0.0]))
+            run.minutes.append((index, Counter(), [0.0, 0.0, 0.0, 0.0]))
         return run.minutes[-1]
 
     def stage(self, stage: str, milliseconds: float) -> None:
@@ -390,7 +392,8 @@ class Ledger(RunReads, RowsSaid, Estimates):
         for family in busy:
             self._idle_since.pop(family, None)
             if ticked is not None:
-                self._busy(family, mono, mono - ticked)
+                beside = any(one is not family for one in busy if one in LONG_PASSES)
+                self._busy(family, mono, mono - ticked, beside)
         for family, run in list(self._open.items()):
             run.settings = dict(settings)
             if family in busy or (not run.stopped and self._batch_goes_on(family, busy, mono, now)):
@@ -419,13 +422,17 @@ class Ledger(RunReads, RowsSaid, Estimates):
                 await self._db.refresh_statistics(reason=f"pass:{family.value}")
                 await self._keep_prices(family)
 
-    def _busy(self, family: Family, mono: float, seconds: float) -> None:
-        """The family had work due for these seconds: its rate's, and its open run's minute's. Its
-        minutes with nothing due (a pass waiting for the read) price nothing."""
+    def _busy(self, family: Family, mono: float, seconds: float, beside: bool) -> None:
+        """The family had work due for these seconds: its rate's, and its open run's minute's,
+        `beside` another pass's. Its minutes with nothing due (a pass waiting for the read) price
+        nothing."""
         self.throughput(family).busy(mono, seconds)
         run = self._open.get(family)
         if run is not None:
-            self._minute(run)[2][1] += max(0.0, min(seconds, time_left.TICK_AT_MOST))
+            minute = self._minute(run)[2]
+            counted = max(0.0, min(seconds, time_left.TICK_AT_MOST))
+            minute[DUE] += counted
+            minute[BESIDE] += counted if beside else 0.0
 
     def _batch_goes_on(self, family: Family, busy: set[Family], mono: float, now: int) -> bool:
         """Whether an idle long pass's run is still its batch: within the gap, or fed by the read."""
@@ -445,7 +452,7 @@ class Ledger(RunReads, RowsSaid, Estimates):
             for run in self._open.values():
                 gone = self._ticked - max(ticked, run.began)
                 run.stepped_seconds += gone
-                self._minute(run)[2][0] += gone
+                self._minute(run)[2][STEPPED] += gone
         if stepped and not self._stepped:
             self._spans.append([now, None])
         elif self._stepped and not stepped and self._spans:

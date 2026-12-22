@@ -10,6 +10,7 @@ import re
 import shutil
 import tempfile
 from enum import StrEnum
+from functools import partial
 from pathlib import Path
 from typing import NamedTuple
 from urllib.parse import urlsplit
@@ -249,10 +250,9 @@ def screenshot_name(of: str, taken: str) -> str:
 async def _copied_in(source: Path, destination: Destination) -> str:
     """`_copy_into_folder`, once the write door allows the folder; refused with its sentence."""
     root_path = Path(destination.root.abs_path)
+    nearest = partial(_nearest_folder, root_path, destination.rel_dir)
     try:
-        await check_folder_may_change(
-            await asyncio.to_thread(_nearest_folder, root_path, destination.rel_dir)
-        )
+        await check_folder_may_change(await lanes.ask(root_path / "any", nearest))
     except LibraryWriteRefused as refusal:
         raise NoDestination(str(refusal)) from refusal
     return await asyncio.to_thread(_copy_into_folder, source, destination.root, destination.rel_dir)

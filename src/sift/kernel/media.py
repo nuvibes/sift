@@ -274,7 +274,7 @@ async def _reading_of(
 ) -> _Reading:
     """This file's picture and moving stream, asked of ffprobe once per version of the file."""
     try:
-        found = await asyncio.to_thread(source.stat)
+        found = await lanes.ask(source, source.stat)
     except OSError:
         return _UNREAD
     key = (str(source), found.st_size, found.st_mtime_ns)
@@ -332,7 +332,7 @@ async def remember_reading(source: Path, said: dict[str, Any]) -> None:
     """Keep the reading in the whole ffprobe answer the probe kept for this file, so the frame
     readers do not ask the tool again. The answer must be of this very file."""
     try:
-        found = await asyncio.to_thread(source.stat)
+        found = await lanes.ask(source, source.stat)
     except OSError:
         return
     _keep((str(source), found.st_size, found.st_mtime_ns), _reading_from(said))

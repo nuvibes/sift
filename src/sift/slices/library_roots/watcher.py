@@ -29,6 +29,7 @@ from watchdog.observers import Observer
 from watchdog.observers.api import BaseObserver
 from watchdog.observers.polling import PollingEmitter, PollingObserver
 
+from sift.kernel import lanes
 from sift.kernel.content import LibraryStore, Root, RootKind, check_rel_path
 from sift.kernel.jobs import JobQueue, JobSwitchedOff
 from sift.kernel.log import get_logger
@@ -540,7 +541,12 @@ class LibraryWatcher:
                 continue
             root_id, rel_dir = key
             # One pass over the disk for both open questions; None for a walk.
-            look = await self._look_at(root_id, rel_dir, pending)
+            try:
+                look = await self._look_at(root_id, rel_dir, pending)
+            except lanes.StoppedAnswering:
+                # Asked again later: nothing is known of it, and the other folders are not kept.
+                pending.due = self._clock() + self._quiet
+                continue
             # Asked first: a vanished folder makes every file read as still changing.
             if look is not None and not look.folder_is_there:
                 self._folder_went(key, now)
@@ -562,7 +568,9 @@ class LibraryWatcher:
         base = self._bases.get(root_id)
         if base is None:
             return None
-        return await asyncio.to_thread(_measure, base, rel_dir, sorted(pending.paths or ()))
+        return await lanes.ask(
+            base / rel_dir / "any", partial(_measure, base, rel_dir, sorted(pending.paths or ()))
+        )
 
     def _folder_went(self, key: tuple[str, str], now: float) -> None:
         """The folder these files were in is gone, so the folder ABOVE is re-armed for a walk.

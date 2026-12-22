@@ -500,8 +500,11 @@ async def verify_decodable(result: IngressResult, *, settings: Settings) -> None
         await _verify_animated_webp(result, settings=settings)
         return
 
+    # Here, not at the top: the lanes load the content store, which imports the gate.
+    from sift.kernel import lanes
+
     # Absolute: ffprobe has no `--`, so a file named `-i` would read as a flag.
-    target = await asyncio.to_thread(result.path.resolve)
+    target = await lanes.ask(result.path, result.path.resolve)
 
     argv = [
         settings.ffprobe_path,

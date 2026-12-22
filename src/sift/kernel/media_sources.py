@@ -3,10 +3,8 @@
 
 from __future__ import annotations
 
-import asyncio
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from functools import partial
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING
 from zipfile import BadZipFile
@@ -134,7 +132,7 @@ async def _where(store: ContentStore, location: Location) -> Path | str:
 
 async def _asked(path: Path, question: Callable[[], bool]) -> bool:
     """A yes or no about `path` from its drive or share, given up on as every read of it is."""
-    return await lanes.answer(path, partial(asyncio.to_thread, question))
+    return await lanes.ask(path, question)
 
 
 async def _opened(store: ContentStore, location: Location, container: Path) -> Path | None:

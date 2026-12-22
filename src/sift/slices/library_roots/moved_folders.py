@@ -8,13 +8,14 @@ wrong that way loses what Sift remembered; wrong the other way gives one folder'
 
 from __future__ import annotations
 
-import asyncio
 import os
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from sift.kernel import lanes
 from sift.kernel.content import (
     ROOT_REL_PATH,
     subtree_prefix,
@@ -33,7 +34,7 @@ from sift.slices.library_roots.sweeping import (
     _recorded_in,
     _refusals_by_folder,
 )
-from sift.slices.library_roots.walking import FolderMoves, _renamed
+from sift.slices.library_roots.walking import FolderMoves, _given_up, _renamed
 
 if TYPE_CHECKING:
     from sift.slices.library_roots.sweeping import _Item
@@ -172,16 +173,22 @@ async def _standing_now(
     unseen = known - standing
     if not unseen:
         return standing
-    return standing | await asyncio.to_thread(_there_now, unseen, root_abs)
+    return standing | await lanes.read_moving(
+        root_abs / "walk",
+        partial(_there_now, unseen, root_abs),
+        gap=lanes.FIRST_ANSWER_SECONDS,
+    )
 
 
-def _there_now(paths: Iterable[str], root_abs: Path) -> set[str]:
+def _there_now(paths: Iterable[str], root_abs: Path, moved: lanes.Moved | None = None) -> set[str]:
     """Which of these folders the disk holds under exactly these names. Blocking. By listing, a
     level at a time: a folder renamed in its letters' case alone still opens under its old name."""
     listed: dict[Path, set[str] | None] = {}
 
     def names_in(directory: Path) -> set[str] | None:
         if directory not in listed:
+            if _given_up(moved, directory):
+                return None
             try:
                 with os.scandir(directory) as entries:
                     listed[directory] = {one.name for one in entries if one.is_dir()}

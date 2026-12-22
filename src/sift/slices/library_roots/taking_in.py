@@ -426,13 +426,17 @@ async def _read_once(
         await asyncio.to_thread(shutil.rmtree, scratch, True)
 
 
-def _unless_the_cache_is_full(error: OSError) -> None:
+def _unless_the_cache_is_full(error: Exception, what: str = "a file on a network share") -> None:
     # A full cache is a wait for room, never a file skipped for this pass without a word.
     if is_disk_full(error):
         raise WaitingForSpace(
-            "Waiting for space. The disk Sift keeps its cache on is full, so a file on a network "
-            "share couldn't be copied in to be read. Free some space and it continues."
+            f"Waiting for space. The disk Sift keeps its cache on is full, so {what} "
+            "couldn't be copied in to be read. Free some space and it continues."
         ) from error
+
+
+#: What a full cache kept from being copied in, in the words of the wait.
+IN_AN_ARCHIVE = "a picture inside an archive"
 
 
 async def _turn_apart(checked: IngressResult) -> bool | None:
@@ -443,7 +447,7 @@ async def _turn_apart(checked: IngressResult) -> bool | None:
 
     if not jpeg_turn.looked_at(checked.media.mime, str(checked.media.kind)):
         return None
-    head = await asyncio.to_thread(_head_of, checked.path, jpeg_turn.HEAD_BYTES)
+    head = await lanes.read(checked.path, partial(_head_of, checked.path, jpeg_turn.HEAD_BYTES))
     return jpeg_turn.drawn_apart_in(head)
 
 
@@ -617,8 +621,12 @@ async def _scratch_of_its_own(settings: Settings) -> Path:
     """A directory for one take-in, unique by construction and removed once its members are
     through (each member's own file goes as it is taken in)."""
     incoming = settings.cache_dir / "incoming"
-    await asyncio.to_thread(incoming.mkdir, parents=True, exist_ok=True)
-    return Path(await asyncio.to_thread(tempfile.mkdtemp, prefix="archive-", dir=incoming))
+    try:
+        await asyncio.to_thread(incoming.mkdir, parents=True, exist_ok=True)
+        return Path(await asyncio.to_thread(tempfile.mkdtemp, prefix="archive-", dir=incoming))
+    except OSError as error:
+        _unless_the_cache_is_full(error, IN_AN_ARCHIVE)
+        raise
 
 
 async def _taken_whole(
@@ -872,6 +880,7 @@ async def _extracted(
             )
         lanes.note_read(archive, written)
     except ArchiveRefused as refused:
+        _unless_the_cache_is_full(refused, IN_AN_ARCHIVE)
         log.info("library.archive_member_refused", root_id=root_id, reason=str(refused))
         return False
     return True

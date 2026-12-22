@@ -10,6 +10,7 @@ from collections import deque
 from collections.abc import Collection, Iterable, Mapping
 from functools import partial
 from itertools import pairwise
+from statistics import median
 from typing import NamedTuple
 
 from sift.kernel.jobs import registered_product_carriers, time_left
@@ -414,7 +415,7 @@ def _seconds(
         if spare and read_seconds is not None:
             slowest, job_type = _slowest(ledger, family, types_left or {}, job.prices, read_seconds)
             if job_type is not None and slowest > read_seconds:
-                swing = _swing(ledger, family, job_type)
+                swing = _swing(ledger, family, job_type, types_left or {}, job.prices)
                 return Priced(slowest, counting, job.read_pace, work, None, slowest, swing)
         return Priced(read_seconds, counting, job.read_pace, work, None, read_seconds)
     every = sum(worked for worked, _whole in priced.values())
@@ -433,9 +434,13 @@ def _seconds(
     seconds: float | None = worked / pace
     if spare:
         slowest, job_type = _slowest(ledger, family, types_left or {}, job.prices, worked / pace)
-        if job_type is None or slowest <= worked / pace:
+        # Of one type and several kinds, its minutes say when it ends: the newest items' mean, a
+        # few seconds of a busy pass, is no floor under them.
+        kinds = types_left or {}
+        fitted = len(kinds) > 1 and len({one for one, _kind in kinds}) == 1
+        if job_type is None or (slowest <= worked / pace and not fitted):
             return Priced(worked / pace, counting or not whole, pace, worked, None, read_seconds)
-        swing = _swing(ledger, family, job_type)
+        swing = _swing(ledger, family, job_type, kinds, job.prices)
         return Priced(slowest, counting or not whole, pace, worked, None, read_seconds, swing)
     freed = None
     if read_seconds is not None and job.read_pace:
@@ -524,17 +529,22 @@ def _slowest(
     return max(((took, one) for one, took in found.items()), default=(0.0, None))
 
 
-def _swing(ledger: Ledger, family: Family, job_type: str) -> float:
-    """How far either side of its figure a type's finish may land: the most its files a second
-    moved from one whole hour to the next over its last hours, at least `time_left.RATIO`."""
-    rates: list[float] = []
-    for hour in range(SWING_HOURS):
-        found = ledger.done_by_type(family, 3600.0, ending=3600.0 * hour)
-        if found is None or found[1] < time_left.PACE_AT_LEAST or not found[0].get(job_type):
-            break
-        rates.append(found[0][job_type] / found[1])
-    moved = [max(a, b) / min(a, b) for a, b in pairwise(rates)]
-    return min(SWING_MOST, max([time_left.RATIO, *moved]))
+def _swing(
+    ledger: Ledger,
+    family: Family,
+    job_type: str,
+    left: Mapping[Key, float],
+    prices: Mapping[Key, float],
+) -> float:
+    """How far either side of its figure a type's finish may land, at least `time_left.RATIO`.
+    With several kinds `left`, how far the middle one of its last hours was from the time its
+    kinds' prices give its files; with one, the most its pace moved from one hour to the next."""
+    hours = ledger.hours_explained(family, job_type, prices, SWING_HOURS)
+    if sum(1 for one, _kind in left if one == job_type) > 1:
+        missed = median([max(one, 1 / one) for one in hours] or [1.0])
+    else:
+        missed = max([max(a, b) / min(a, b) for a, b in pairwise(hours)], default=1.0)
+    return min(SWING_MOST, max(time_left.RATIO, missed))
 
 
 def _spare(rows: Mapping[Family, FamilyOfWork], workers: int) -> bool:

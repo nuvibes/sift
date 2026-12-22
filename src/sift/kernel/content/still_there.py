@@ -3,12 +3,13 @@
 
 from __future__ import annotations
 
-import asyncio
 import os
 import zipfile
+from functools import partial
 from pathlib import Path
 from typing import Protocol
 
+from sift.kernel import lanes
 from sift.kernel.content.identity_models import Location
 from sift.kernel.paths import is_absence
 
@@ -37,7 +38,7 @@ async def still_there(content: Places, location: Location, root_abs: Path) -> bo
     if location.inside_an_archive:
         return await member_still_there(content, location, root_abs)
     path = await content.path_of(location)
-    return not await asyncio.to_thread(gone, path, root_abs)
+    return not await lanes.ask(path, partial(gone, path, root_abs))
 
 
 async def member_still_there(content: Places, location: Location, root_abs: Path) -> bool:
@@ -57,4 +58,4 @@ async def member_still_there(content: Places, location: Location, root_abs: Path
             return True
         return True
 
-    return await asyncio.to_thread(look)
+    return await lanes.ask(archive, look)

@@ -208,7 +208,14 @@ async def _check_folder(
     known = await known_files(database, library, folder.root_id)
     folder.known = len(known.sizes)
     folder.state = "listing"
-    listed = await asyncio.to_thread(_list_place, folder, stop)
+    try:
+        listed = await lanes.read_moving(
+            folder.new_path / "walk",
+            partial(_list_place, folder, stop),
+            gap=lanes.FIRST_ANSWER_SECONDS,
+        )
+    except lanes.StoppedAnswering:
+        listed = None
     if stop.is_set():
         return
     if listed is None:
@@ -240,13 +247,15 @@ async def _check_folder(
     )
 
 
-def _list_place(folder: FolderCheck, stop: threading.Event) -> dict[str, tuple[int, int]] | None:
+def _list_place(
+    folder: FolderCheck, stop: threading.Event, moved: lanes.Moved | None = None
+) -> dict[str, tuple[int, int]] | None:
     """Every file worth reading under the new place with its size and modified time, as a scan
     would see them; None when the place itself would not list. Blocking."""
     place = folder.new_path
     files: dict[str, tuple[int, int]] = {}
     looked = False
-    with closing(_listings(place, lanes.reads_at_once(place))) as listings:
+    with closing(_listings(place, lanes.reads_at_once(place), moved=moved)) as listings:
         for directory, listing in listings:
             if stop.is_set():
                 return files
@@ -277,6 +286,9 @@ async def _sample(folder: FolderCheck, known: Known, stop: threading.Event) -> N
         except (OSError, FileStillChanging):
             # Gone or being written to since the listing: not evidence either way.
             continue
+        except lanes.StoppedAnswering:
+            folder.unreadable = True
+            return
         folder.sampled += 1
         if identity != known.identities[rel_path]:
             folder.sample_differs += 1

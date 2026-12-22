@@ -12,11 +12,13 @@ import threading
 import time
 from collections.abc import Iterator
 from pathlib import Path
+from types import ModuleType, SimpleNamespace
 
 import pytest
 
-from sift.kernel import lanes, storage_memory
+from sift.kernel import heif, lanes, storage_memory, webp
 from sift.kernel import subprocess as tools
+from sift.kernel.config import Settings
 from sift.kernel.content.mounts import Storage
 from sift.testing.eventually import EVENTUALLY_SECONDS
 
@@ -319,3 +321,43 @@ async def test_a_wait_for_a_killed_tool_outside_every_read_cancelled_holds_nothi
         await task
     assert not lanes.stuck()
     gone.set_result(None)
+
+
+@pytest.mark.parametrize("tool", [heif, webp], ids=["heif", "webp"])
+async def test_a_readable_copy_reads_its_original_from_a_place(
+    tool: ModuleType, monkeypatch: pytest.MonkeyPatch, settings: Settings
+) -> None:
+    held: list[bool] = []
+
+    async def reads(*_args: object, **_kwargs: object) -> object:
+        held.append(lanes.holding(HUNG))
+        if len(held) == len(readers):
+            raise tools.TookTooLong("enough")
+        return None
+
+    class Store:
+        async def derivatives(self, asset_id: str) -> list[object]:
+            return []
+
+    readers = ["decode"] if tool is heif else ["inspect", "dump_frames"]
+    for name in readers:
+        monkeypatch.setattr(tool, name, reads)
+    with pytest.raises(tools.TookTooLong):
+        await tool.readable_copy(Store(), SimpleNamespace(id="a"), HUNG, settings=settings)
+    assert held == [True] * len(readers)
+
+
+async def test_a_short_question_waits_behind_nobody_and_is_given_up(
+    _known: lanes.StorageLanes,
+) -> None:
+    released = threading.Event()
+    lane = _known.lane_for(HUNG)
+    async with lanes.reading(HUNG), lanes.reading(HUNG):
+        assert lane.active == 2
+        assert await lanes.ask(HUNG, lambda: "there") == "there", "every place is taken"
+    try:
+        with pytest.raises(lanes.StoppedAnswering):
+            await lanes.ask(HUNG, lambda: released.wait(EVENTUALLY_SECONDS))
+    finally:
+        released.set()
+    await _until(lambda: not lanes.stuck())

@@ -5,12 +5,15 @@ that keeps fewer workers busy is not priced at the pace another kind set."""
 from __future__ import annotations
 
 import statistics
+from collections import Counter
 
 import pytest
 
 from sift.kernel.db import Database
-from sift.kernel.jobs import time_left
+from sift.kernel.jobs import ledger, ledger_estimates, ledger_run, time_left
+from sift.kernel.jobs.families import Family
 from sift.slices.media_jobs.tests import series
+from sift.slices.media_jobs.tests.replay import Clock
 
 VIDEO = ("describe", "video")
 PICTURE = ("describe", "image")
@@ -55,17 +58,27 @@ def test_two_odd_minutes_over_and_over_do_not_overturn_the_live_prices() -> None
     assert found.elapsed[VIDEO] > 10 * found.elapsed[PICTURE]
 
 
+def _widths(said: list[series.Said]) -> list[float]:
+    """How wide each time's words were, the high end over the low (one under a minute as one)."""
+    windows = [
+        time_left.window_of(one.quick, one.slow)
+        for one in said
+        if one.quick is not None and one.slow is not None
+    ]
+    return [high / max(low, 60) for low, high in windows]
+
+
 def _words(said: list[series.Said], day: series.Day) -> tuple[float, float]:
     """The share of minutes whose words held the real end, in percent, and their median width."""
     end = max(end for _at, end, _type, _took, ok, _kind in day.jobs if ok)
-    held, widths = 0, []
+    held = timed = 0
     for one in said:
         if one.family != "semantic" or one.quick is None or one.slow is None or one.at >= end:
             continue
         low, high = time_left.window_of(one.quick, one.slow)
         held += low - time_left.TOLERANCE <= end - one.at <= high + time_left.TOLERANCE
-        widths.append(high / max(low, 60))
-    return 100 * held / len(widths), statistics.median(widths)
+        timed += 1
+    return 100 * held / timed, statistics.median(_widths(said))
 
 
 @pytest.mark.integration
@@ -77,8 +90,61 @@ async def test_a_pass_whose_videos_come_first_is_priced_by_what_each_kind_takes(
     day = series.load("describe-videos-first.csv.gz")
     right, wide = _words(series.recorded(day), day)
     assert (round(right), round(wide, 1)) == (29, 3.3), "the recording is not what the screen said"
-    right, wide = _words(await series.play(day, temp_db), day)
+    said = await series.play(day, temp_db)
+    right, wide = _words(said, day)
     # Priced at one pace for every kind, 30% of its minutes held the end and the median range
-    # was 3.3 times wide.
-    assert right >= 70, right
-    assert wide <= 3.1, wide
+    # was 3.3 times wide; with another pass's first two hours beside it left in the fit, 72%.
+    assert right >= 76, right
+    assert wide <= 3.0, wide
+    widest = sorted(_widths(said))[int(len(said) * 0.9)]
+    assert widest <= 4.3, "its width is its kinds' prices' own miss, not the hours' pace"
+
+
+async def _said_from_a_run_of(
+    first: list[series.Job], left: list[series.Job], day: series.Day, database: Database
+) -> tuple[int, int]:
+    """What a run of `first`, once ended, says a pass over `left` will take: the words' window."""
+    kinds = Counter(kind for *_rest, kind in left)
+    job_type = first[0][2]
+    clock = Clock()
+    clock.now = tick = first[0][1]
+    with pytest.MonkeyPatch.context() as patched:
+        for module in (ledger, ledger_estimates, ledger_run):
+            patched.setattr(module, "time", clock)
+        await database.initialize_schema()
+        families = {job_type: Family.SEMANTIC, "face_scan": Family.IDENTIFY}
+        book = ledger.Ledger(database, families_of=families)
+        book.started(job_type)
+        for _at, end, _type, took, ok, kind in first:
+            while tick + 15 <= end:
+                clock.now = tick = tick + 15
+                due = {one: 1 for since, to, one in day.beside if since <= tick < to}
+                await book.settle({job_type: 1, **due}, settings={})
+            clock.now = end
+            book.finished(job_type, duration_ms=took * 1000, ok=ok, media_type=kind)
+        for wait in (1.0, 200.0):
+            clock.now += wait
+            await book.settle({}, settings={})
+        found = await book.estimate(
+            Family.SEMANTIC, [job_type], left=len(left), at_once=day.workers, kinds=kinds
+        )
+    assert found is not None
+    return time_left.window_of(found.quick_seconds, found.slow_seconds)
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("from_the_first", [True, False])
+async def test_a_pass_is_priced_before_it_starts_by_what_each_kind_took_of_the_last(
+    temp_db: Database, from_the_first: bool
+) -> None:
+    """The recorded pass cut in two after two hours, one part said from a run of the other. At
+    their worker seconds over the workers, the first two hours were said to take under one, and
+    the rest 1 to 16."""
+    day = series.load("describe-videos-first.csv.gz")
+    cut = day.jobs[0][1] + 2 * series.HOUR
+    parts = [one for one in day.jobs if one[1] <= cut], [one for one in day.jobs if one[1] > cut]
+    first, left = parts if from_the_first else parts[::-1]
+    low, high = await _said_from_a_run_of(first, left, day, temp_db)
+    took = left[-1][1] - left[0][1]
+    assert low - time_left.TOLERANCE <= took <= high + time_left.TOLERANCE, (low, took, high)
+    assert high <= 4 * low, (low, high)

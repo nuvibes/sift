@@ -537,7 +537,9 @@ async def test_a_place_that_will_not_list_or_open_is_said_and_a_stop_is_heeded(
     # is passed over.
     real_listings = relocation_check._listings  # type: ignore[attr-defined]
 
-    def with_a_shut_folder(place: Path, width: int) -> Iterator[tuple[Path, object]]:
+    def with_a_shut_folder(
+        place: Path, width: int, *, moved: object = None
+    ) -> Iterator[tuple[Path, object]]:
         yield place / "shut", _Listing(None, error=OSError("shut"))
         yield from real_listings(place, width)
 

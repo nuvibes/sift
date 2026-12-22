@@ -5,10 +5,10 @@ from __future__ import annotations
 
 import json
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from sift.kernel.db import Row
-from sift.kernel.jobs.run_records import RunRecord
+from sift.kernel.jobs.run_records import TOOK, RunRecord
 
 #: Under this many items a sample is not a pace.
 FEWEST_ITEMS = 20
@@ -19,6 +19,11 @@ FEWEST_ITEMS = 20
 #: long videos. Quartiles of single items are the wrong spread for a sum: a pass whose items are
 #: mostly cheap and sometimes very dear costs more than its third quarter says, every time.
 STRETCH_ITEMS = 10
+
+#: How far either side of what the runs before took the next one is said to land, the high end three
+#: times the low. A recorded 11-hour pass was cut in two at each half hour and each part said from
+#: the other: 1.5 held 39 of 42 in words 3 times wide, this 40 at 4, and 2 held 41 at 5.
+RUN_TO_RUN = 3.0**0.5
 
 
 @dataclass(frozen=True, slots=True)
@@ -73,6 +78,8 @@ class KindPrices:
     """Worker seconds per wall second over the runs big enough to fill the pool: how many workers
     the work really kept going, which is fewer than the pool when one kind of work is capped or a
     file is read by one process. None where no run was that big."""
+    elapsed: dict[str, float] = field(default_factory=dict)
+    """The elapsed seconds a file of each kind took of the newest run big enough to say."""
 
 
 def priced(sample: Sequence[tuple[float, int]]) -> Pace | None:
@@ -149,12 +156,31 @@ def _stretches(sample: Sequence[tuple[float, int]], size: int) -> list[float]:
     return means or [_mean(sample)]
 
 
+def _timed_runs(runs: Iterable[RunRecord], kind: str) -> list[list[int]]:
+    """Of the runs that kept what a file of this kind took of them: all their files, those of the
+    kind, and that in microseconds."""
+    return [
+        [run.files_total, int(run.files[kind].get("n", 0)), int(run.files[kind][TOOK])]
+        for run in runs
+        if TOOK in run.files.get(kind, {})
+    ]
+
+
+def _took_each(timed: Iterable[Sequence[int]], at_once: int) -> float | None:
+    """The seconds a file took of the newest of `_timed_runs` with enough of its kind and files
+    enough to fill the pool."""
+    for files, n, micros in timed:
+        if n >= FEWEST_ITEMS and files >= 2 * max(1, at_once):
+            return micros / 1e6
+    return None
+
+
 def _price_row(
-    family: str, profile: str, kind: str, pace: Pace | None, busy: list[list[int]] | None = None
+    family: str, profile: str, kind: str, pace: Pace | None, runs: list[list[int]] | None = None
 ) -> tuple[object, ...]:
     figures = (None,) * 4 if pace is None else (pace.items, pace.quick, pace.middle, pace.slow)
     made = int(pace is not None and pace.from_items)
-    return (family, profile, kind, *figures, made, json.dumps(busy or []))
+    return (family, profile, kind, *figures, made, json.dumps(runs or []))
 
 
 def _pace_of_runs(runs: Iterable[RunRecord], since: int) -> Pace | None:
@@ -199,4 +225,9 @@ def _kept_kind_prices(kept: Mapping[str, Row], at_once: int) -> KindPrices:
     return KindPrices(
         paces={kind: found for kind, row in paces.items() if (found := _kept_pace(row))},
         busy=busy_ms / wall_ms if wall_ms > 0 else None,
+        elapsed={
+            kind: took
+            for kind, row in paces.items()
+            if (took := _took_each(json.loads(str(row["runs"])), at_once)) is not None
+        },
     )

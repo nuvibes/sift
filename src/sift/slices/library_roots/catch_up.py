@@ -8,6 +8,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from sift.kernel import lanes
 from sift.kernel.content import (
     FolderRow,
 )
@@ -16,6 +17,7 @@ from sift.kernel.paths import PathEscape, confine
 from sift.slices.library_roots.walking import (
     WORTH_OPENING as WORTH_OPENING,
 )
+from sift.slices.library_roots.walking import _given_up
 
 if TYPE_CHECKING:
     from sift.slices.library_roots.sweeping import _Item
@@ -24,7 +26,7 @@ log = get_logger(__name__)
 
 
 def _folders_that_moved(
-    base: Path, folders: Sequence[FolderRow]
+    base: Path, folders: Sequence[FolderRow], moved_on: lanes.Moved | None = None
 ) -> tuple[list[tuple[FolderRow, float]], set[str]]:
     """Which folders' directories have moved since a scan last looked. Blocking.
 
@@ -34,6 +36,8 @@ def _folders_that_moved(
     moved: list[tuple[FolderRow, float]] = []
     walk: set[str] = set()
     for folder in folders:
+        if _given_up(moved_on, base / folder.rel_path):
+            break
         try:
             directory = confine(base, base / folder.rel_path) if folder.rel_path else base
         except PathEscape:

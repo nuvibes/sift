@@ -14,8 +14,10 @@ import time
 from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass, field
+from functools import partial
 from pathlib import Path
 
+from sift.kernel import lanes
 from sift.kernel.access import Repository
 from sift.kernel.content import ContentStore, LibraryStore, Location, Root
 from sift.kernel.content.still_there import gone, still_there
@@ -71,7 +73,7 @@ class _Disk:
         found = set()
         for root_id in {one.root_id for one in locations}:
             root = self._roots.get(root_id)
-            if root is None or not await asyncio.to_thread(_answers, Path(root.abs_path)):
+            if root is None or not await _answering(Path(root.abs_path)):
                 found.add(root_id)
         return found
 
@@ -86,7 +88,7 @@ class _Disk:
                 try:
                     if not await self._gone(one):
                         return False
-                except (PathEscape, LookupError, OSError):
+                except (PathEscape, LookupError, OSError, lanes.StoppedAnswering):
                     return False
         return bool(locations)
 
@@ -97,8 +99,15 @@ class _Disk:
         key = (location.root_id, location.archive_rel_path)
         if key not in self._archives:
             archive = await self._content.container_path_of(location)
-            self._archives[key] = await asyncio.to_thread(gone, archive, root_abs)
+            self._archives[key] = await lanes.ask(archive, partial(gone, archive, root_abs))
         return self._archives[key] or not await still_there(self._content, location, root_abs)
+
+
+async def _answering(root_abs: Path) -> bool:
+    try:
+        return await lanes.ask(root_abs / "any", partial(_answers, root_abs))
+    except lanes.StoppedAnswering:
+        return False
 
 
 def _answers(root_abs: Path) -> bool:

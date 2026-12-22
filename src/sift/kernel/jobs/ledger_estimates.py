@@ -5,13 +5,13 @@ from __future__ import annotations
 
 import json
 import time
-from collections import deque
+from collections import Counter, deque
 from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
 
 from sift.kernel.db import Database, Row
 from sift.kernel.jobs import time_left
 from sift.kernel.jobs.families import LONG_PASSES, Family
-from sift.kernel.jobs.ledger_run import Run
+from sift.kernel.jobs.ledger_run import DUE, STEPPED, Run, by_itself
 from sift.kernel.jobs.ledger_store import (
     _LAST_RUNS_OF_FAMILY,
     _PER_ITEM_SECONDS,
@@ -26,6 +26,7 @@ from sift.kernel.jobs.ledger_store import (
 from sift.kernel.jobs.ledger_store import BUILD_STAGE_PREFIX as BUILD_STAGE_PREFIX
 from sift.kernel.jobs.ledger_store import PACE_OVER_ITEMS as PACE_OVER_ITEMS
 from sift.kernel.jobs.pacing import FEWEST_ITEMS as FEWEST_ITEMS
+from sift.kernel.jobs.pacing import RUN_TO_RUN as RUN_TO_RUN
 from sift.kernel.jobs.pacing import STRETCH_ITEMS as STRETCH_ITEMS
 from sift.kernel.jobs.pacing import Estimate as Estimate
 from sift.kernel.jobs.pacing import KindPrices as KindPrices
@@ -38,6 +39,8 @@ from sift.kernel.jobs.pacing import (
     _quantile,
     _shares,
     _stretches,
+    _timed_runs,
+    _took_each,
 )
 from sift.kernel.jobs.pacing import priced as priced
 from sift.kernel.jobs.run_records import LAST_RUN_FOR_PRODUCTS as LAST_RUN_FOR_PRODUCTS
@@ -125,7 +128,7 @@ class Estimates:
         gone = time.monotonic() - run.began
         first = max(0, int(-(-(gone - within) // 60)))
         minutes = [one for one in run.minutes if one[0] >= first]
-        unpaused = gone - first * 60 - sum(one[2][0] for one in minutes)
+        unpaused = gone - first * 60 - sum(one[2][STEPPED] for one in minutes)
         if unpaused < 60:
             return None
         done = sum(
@@ -145,13 +148,16 @@ class Estimates:
         """What an item of each key costs in the family's open run (of `job_type` alone where
         given), fitted to its newest whole minutes at the pace of those covering `within`
         (`time_left.fitted_elapsed`); None before any. A kind that keeps fewer workers busy takes
-        more of the pass's time than its worker seconds say."""
+        more of the pass's time than its worker seconds say. Once it has gone by itself again for
+        most of the newest minutes, those with another pass's work beside it are left out, where
+        there are enough without: all went slower in them, and none of what is left will."""
         run = self._open.get(family)
         if run is None:
             return None
         whole = int((time.monotonic() - run.began) // 60)
         held = {one[0]: one for one in run.minutes}
-        minutes = []
+        minutes: list[tuple[Mapping[Key, float], float]] = []
+        alone: list[bool] = []
         for index in range(max(0, whole - time_left.FIT_OVER), whole):
             one = held.get(index)
             if one is None:
@@ -160,7 +166,11 @@ class Estimates:
             if job_type is not None:
                 counts = {key: n for key, n in counts.items() if key[0] == job_type}
             # Its seconds with work due, as the pace counts them.
-            minutes.append((counts, one[2][1]))
+            minutes.append((counts, one[2][DUE]))
+            alone.append(by_itself(one))
+        now = alone[-time_left.FIT_HELD :]
+        if sum(alone) >= time_left.FIT_FEWEST and 2 * sum(now) > len(now):
+            minutes = [one for one, quiet in zip(minutes, alone, strict=True) if quiet]
         return time_left.fitted_elapsed(minutes, prices, max(1, int(-(-within // 60))))
 
     def type_seconds(
@@ -180,12 +190,38 @@ class Estimates:
                 out[job_type] = took
         return out
 
-    def done_by_type(
+    def hours_explained(
+        self, family: Family, job_type: str, prices: Mapping[Key, float], hours: int
+    ) -> list[float]:
+        """For each of the run's newest `hours`, newest first and back to one with under
+        `time_left.PACE_AT_LEAST` of it or none of the type: the seconds its items of `job_type`
+        take at their fitted prices, over the seconds it took. Hours of other mixes at one pace
+        are alike here, where their items a second are not. Back to where another pass's work
+        beside it began or ended, too: the pace moved there for that."""
+        found = self.fitted(family, prices, job_type=job_type)
+        out: list[float] = []
+        now_alone: bool | None = None
+        for hour in range(hours if found is not None else 0):
+            done = self._done(family, 3600.0, ending=3600.0 * hour)
+            if done is None or done[1] < time_left.PACE_AT_LEAST:
+                break
+            if now_alone is None:
+                now_alone = done[2]
+            if done[2] is not now_alone:
+                break
+            mine = {key: float(n) for key, n in done[0].items() if key[0] == job_type}
+            took, _whole = time_left.priced_part(mine, found.elapsed if found else {})
+            if took <= 0:
+                break
+            out.append(took / done[1])
+        return out
+
+    def _done(
         self, family: Family, within: float, ending: float = 0.0
-    ) -> tuple[dict[str, int], float] | None:
-        """The items each of the family's types finished over whole minutes covering at most
-        `within` back from `ending` seconds ago (now: to this moment), and the unpaused seconds
-        they cover; None under a minute of them."""
+    ) -> tuple[Counter[Key], float, bool] | None:
+        """The items the family's run finished, by type and kind, over whole minutes covering at
+        most `within` back from `ending` seconds ago (now: to this moment), the unpaused seconds
+        they cover, and whether most went with no other pass beside them; None under a minute."""
         run = self._open.get(family)
         if run is None:
             return None
@@ -196,14 +232,13 @@ class Estimates:
             one for one in run.minutes if one[0] >= first and (last is None or one[0] < last)
         ]
         covered = (upto if last is None else last * 60) - first * 60
-        unpaused = covered - sum(one[2][0] for one in minutes)
+        unpaused = covered - sum(one[2][STEPPED] for one in minutes)
         if unpaused < 60:
             return None
-        done: dict[str, int] = {}
+        done: Counter[Key] = Counter()
         for one in minutes:
-            for (job_type, _kind), n in one[1].items():
-                done[job_type] = done.get(job_type, 0) + n
-        return done, unpaused
+            done.update(one[1])
+        return done, unpaused, 2 * sum(map(by_itself, minutes)) >= len(minutes)
 
     async def said(
         self,
@@ -336,17 +371,21 @@ class Estimates:
                 busy_ms += run.worker_ms
                 wall_ms += took * 1000
         paces: dict[str, Pace] = {}
+        elapsed: dict[str, float] = {}
         for kind in sorted(
             set(kinds) if kinds is not None else {k for r in recent for k in r.files}
         ):
             sample: list[tuple[float, int]] = []
-            for run in await self._runs_for_kind(family, kind):
+            runs = await self._runs_for_kind(family, kind)
+            if (each := _took_each(_timed_runs(runs, kind), at_once)) is not None:
+                elapsed[kind] = each
+            for run in runs:
                 n = int(run.files[kind].get("n", 0))
                 if sum(weight for _cost, weight in sample) < PACE_OVER_ITEMS:
                     sample.append((int(run.files[kind].get("ms", 0)) / 1000 / n, n))
             if found := priced(sample):
                 paces[kind] = found
-        return KindPrices(paces=paces, busy=busy_ms / wall_ms if wall_ms > 0 else None)
+        return KindPrices(paces, busy_ms / wall_ms if wall_ms > 0 else None, elapsed)
 
     async def _runs_for_kind(self, family: Family, kind: str) -> list[RunRecord]:
         rows = await self._db.fetch_all(
@@ -442,7 +481,8 @@ class Estimates:
     ) -> Estimate | None:
         """What is left priced kind by kind from the history, or None when a kind has no price.
 
-        The quick end divides by every worker the family can occupy; the slow end by the workers
+        At the elapsed seconds a file of each kind took of the runs before, where they say. Else
+        the quick end divides by every worker the family can occupy; the slow end by the workers
         its big runs actually kept busy, where that is fewer.
         """
         prices = (
@@ -452,6 +492,7 @@ class Estimates:
         )
         quick = 0.0
         slow = 0.0
+        middle = 0.0
         items = 0
         for kind, share in shares.items():
             found = prices.paces.get(kind)
@@ -459,7 +500,14 @@ class Estimates:
                 return None
             quick += left * share * found.quick
             slow += left * share * found.slow
+            middle += left * share * found.middle
             items += found.items
+        if all(kind in prices.elapsed for kind in shares):
+            took = sum(left * share * prices.elapsed[kind] for kind, share in shares.items())
+            # Never sooner than its work over every worker: the runs before may have had more.
+            took = max(took, middle / workers)
+            quick, slow = took / RUN_TO_RUN, took * RUN_TO_RUN
+            return Estimate(int(quick), int(slow), items=items, at_once=workers)
         kept = min(float(workers), prices.busy) if prices.busy else float(workers)
         return Estimate(
             quick_seconds=int(quick / workers),

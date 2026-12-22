@@ -11,7 +11,24 @@ from dataclasses import dataclass, field
 from sift.kernel.jobs.families import Family
 from sift.kernel.jobs.ledger_counts import FileCount, StageCount
 from sift.kernel.jobs.ledger_store import MINUTES_KEPT, STEPPED_BACK
-from sift.kernel.jobs.time_left import Key
+from sift.kernel.jobs.run_records import TOOK
+from sift.kernel.jobs.time_left import (
+    ANY_KIND,
+    FIT_FEWEST,
+    PACE_AT_LEAST,
+    Key,
+    fitted_elapsed,
+)
+
+#: A minute's seconds: stepped back, with work due, with another long pass's work due beside it;
+#: and 1 where a job of the run was being worked in it (a paused pass has work due and none is).
+STEPPED, DUE, BESIDE, WORKED = 0, 1, 2, 3
+Minute = tuple[float, Counter[Key], list[float]]
+
+
+def by_itself(one: Minute) -> bool:
+    """Whether no other long pass had work due for most of this minute's work."""
+    return 2 * one[2][BESIDE] <= one[2][DUE]
 
 
 @dataclass
@@ -54,11 +71,9 @@ class Run:
     #: What names a run made for several tasks' products after the one that was pressed. Not kept
     #: on the row: it is read once, when the run's line is written. See `Ledger.run_name`.
     pressed_for: set[str] = field(default_factory=set)
-    #: Each minute's finished items by type and kind, and its seconds stepped back and with work
-    #: due, for the pace.
-    minutes: deque[tuple[float, Counter[Key], list[float]]] = field(
-        default_factory=lambda: deque(maxlen=MINUTES_KEPT)
-    )
+    #: Each minute's finished items by type and kind, and its seconds (`STEPPED` and the rest),
+    #: for the pace.
+    minutes: deque[Minute] = field(default_factory=lambda: deque(maxlen=MINUTES_KEPT))
     #: When its last job finished (`time.monotonic`), when it last said its time left, its words.
     last_done: float | None = None
     said_at: float | None = None
@@ -87,6 +102,45 @@ class Run:
     def bytes_total(self) -> int:
         return sum(one.bytes for one in self.files.values())
 
+    def worked(self, now: float, seconds: float) -> None:
+        """A job that ended `now` (`time.monotonic`) was being worked for these seconds."""
+        since = (now - seconds - self.began) // 60
+        for one in reversed(self.minutes):
+            if one[0] < since:
+                break
+            one[2][WORKED] = 1.0
+
+    def took_each(self) -> dict[str, float]:
+        """The elapsed seconds a file of each kind took of this run, for the next run's price:
+        fitted over its whole minutes at work, those with no other pass beside it where there are
+        enough. Empty under `PACE_AT_LEAST` of them."""
+        prices = {
+            (ANY_KIND, kind): one.ms / 1000 / one.n
+            for kind, one in self.files.items()
+            if one.n > 0 and one.ms > 0
+        }
+        # The newest minute is still going.
+        whole = [one for one in list(self.minutes)[:-1] if one[2][WORKED]]
+        alone = [one for one in whole if by_itself(one)]
+        rows = []
+        for _index, done, seconds in alone if len(alone) >= FIT_FEWEST else whole:
+            counts: Counter[Key] = Counter()
+            for (_type, kind), n in done.items():
+                counts[(ANY_KIND, kind)] += n
+            rows.append((counts, seconds[DUE]))
+        fit = fitted_elapsed(rows, prices, max(1, len(rows)))
+        if fit is None or fit.busy < PACE_AT_LEAST:
+            return {}
+        return {kind: fit.elapsed[(any_type, kind)] for any_type, kind in prices}
+
+    def _files(self) -> dict[str, dict[str, int]]:
+        took = self.took_each()
+        return {
+            kind: {"n": one.n, "bytes": one.bytes, "ms": int(one.ms)}
+            | ({TOOK: round(took[kind] * 1e6)} if kind in took else {})
+            for kind, one in self.files.items()
+        }
+
     def as_row(self, now: int) -> tuple[object, ...]:
         return (
             self.id,
@@ -98,9 +152,7 @@ class Run:
             self.jobs_done,
             self.jobs_failed,
             int(self.worker_ms),
-            json.dumps(
-                {k: {"n": v.n, "bytes": v.bytes, "ms": int(v.ms)} for k, v in self.files.items()}
-            ),
+            json.dumps(self._files()),
             json.dumps({k: {"n": v.n, "ms": int(v.ms)} for k, v in self.stages.items()}),
             self.machine,
             self.profile,

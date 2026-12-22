@@ -3,8 +3,8 @@
 
 from __future__ import annotations
 
-import asyncio
 from dataclasses import dataclass, field
+from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -129,20 +129,12 @@ async def plan_scan(
             whole=whole,
         )
         recorded_at = moves.before(item.rel_path)
-        if verdict is Verdict.ARCHIVE:
-            archives += 1
-            if refusals.get(recorded_at) != (item.size, item.mtime_ns):
-                seen |= await asyncio.to_thread(_claimed_inside, item)
-        elif verdict is Verdict.ARCHIVE_UNCHANGED:
-            # What the take-in claims from the rows, at the path the walk saw the archive at.
-            under = len(recorded_at)
-            seen |= {
-                item.rel_path + one.rel_path[under:]
-                for one in await rows.content.known_in_archive(root.id, recorded_at)
-                if one.status == LocationStatus.PRESENT.value
-            }
-        else:
-            seen.add(item.rel_path)
+        refused = refusals.get(recorded_at) == (item.size, item.mtime_ns)
+        claimed = await _claimed(rows, root.id, item, verdict, recorded_at, refused=refused)
+        if claimed is None:
+            return ScanPlan(answered=False)
+        seen |= claimed
+        archives += verdict is Verdict.ARCHIVE
         if verdict is Verdict.RETURNED:
             returned += 1
         elif verdict is Verdict.READ:
@@ -255,6 +247,28 @@ async def count_to_read(
             kinds[kind] = kinds.get(kind, 0) + 1
             size += item.size
     return ToRead(files=sum(kinds.values()), kinds=kinds, size=size)
+
+
+async def _claimed(
+    rows: _Rows, root_id: str, item: Walked, verdict: Verdict, recorded_at: str, *, refused: bool
+) -> set[str] | None:
+    """The paths a take-in of this file would claim. None when its disk stopped answering."""
+    if verdict is Verdict.ARCHIVE:
+        if refused:
+            return set()
+        try:
+            return await lanes.read(item.path, partial(_claimed_inside, item))
+        except lanes.StoppedAnswering:
+            return None
+    if verdict is Verdict.ARCHIVE_UNCHANGED:
+        # From the rows, at the path the walk saw the archive at.
+        under = len(recorded_at)
+        return {
+            item.rel_path + one.rel_path[under:]
+            for one in await rows.content.known_in_archive(root_id, recorded_at)
+            if one.status == LocationStatus.PRESENT.value
+        }
+    return {item.rel_path}
 
 
 def _claimed_inside(item: Walked) -> set[str]:

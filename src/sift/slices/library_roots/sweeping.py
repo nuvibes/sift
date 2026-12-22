@@ -3,12 +3,13 @@
 
 from __future__ import annotations
 
-import asyncio
 import os
 from collections.abc import AsyncIterator, Callable, Iterable, Mapping, Sequence
+from functools import partial
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING
 
+from sift.kernel import lanes
 from sift.kernel.archives import is_archive
 from sift.kernel.content import (
     ROOT_REL_PATH,
@@ -25,7 +26,7 @@ from sift.kernel.jobs import (
 from sift.kernel.log import get_logger
 from sift.kernel.paths import PathEscape, confine, is_absence
 from sift.slices.library_roots.service import LibraryService
-from sift.slices.library_roots.walking import NO_MOVES, RootIsGone
+from sift.slices.library_roots.walking import NO_MOVES, RootIsGone, _given_up
 
 if TYPE_CHECKING:
     from sift.slices.library_roots.walking import FolderMoves, Walk, _Rows
@@ -238,18 +239,26 @@ async def _forget_gone_refusals(
     ]
     if not unlisted:
         return
-    gone = await asyncio.to_thread(_definitely_gone, root_abs, unlisted)
+    gone = await lanes.read_moving(
+        root_abs / "walk",
+        partial(_definitely_gone, root_abs, unlisted),
+        gap=lanes.FIRST_ANSWER_SECONDS,
+    )
     for rel_path in gone:
         await service.forget_rejection(root_id=root_id, rel_path=rel_path)
     if gone:
         log.info("library.refusals_forgotten", root_id=root_id, files=len(gone))
 
 
-def _definitely_gone(root_abs: Path, rel_paths: Sequence[str]) -> list[str]:
+def _definitely_gone(
+    root_abs: Path, rel_paths: Sequence[str], moved: lanes.Moved | None = None
+) -> list[str]:
     """Which of these paths are certainly not there. Blocking: one `stat` each, over what may be
     a share. Refused, unreachable or escaping the root all answer "cannot say", never "gone"."""
     gone: list[str] = []
     for rel_path in rel_paths:
+        if _given_up(moved, (root_abs / rel_path).parent):
+            break
         try:
             os.stat(confine(root_abs, root_abs / rel_path))
         except PathEscape:
