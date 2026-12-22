@@ -24,6 +24,7 @@ from sift.kernel.jobs import (
     JobState,
     registered_handlers,
 )
+from sift.kernel.sizes import size_said
 from sift.slices.backup import copying, libraries, sizes
 from sift.slices.backup.libraries import (
     HANDOFF_FILENAME,
@@ -246,6 +247,7 @@ async def test_a_duplicate_measures_afresh_never_from_the_forms_figures(
     with pytest.raises(JobFailedPermanently) as refused:
         await _duplicate(service, "Copy", pictures=False)
     assert str(refused.value).startswith("There isn't enough free space for the copy.")
+    assert size_said(told["records_bytes"] + ROOM_TO_SPARE) in str(refused.value)
     assert not (service.folder / "Copy").exists()
 
 

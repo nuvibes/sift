@@ -50,6 +50,8 @@ Caps Lock
 Cell Groups
 Center Stage
 Choose Neve Arbogast
+Choose Photo Sets
+Choose Sites
 Choose Stash
 Client Install
 Client Mode
@@ -330,6 +332,7 @@ Telegram Desktop
 Tell Sift
 Test Card
 That Need Sorted
+That Saved Layout
 The About
 The Added
 The American
@@ -447,6 +450,7 @@ Windows Defender
 Windows Firewall
 Windows Subsystem
 With Sites
+Your Saved Layouts
 Your September
 Zzz Second
 axb

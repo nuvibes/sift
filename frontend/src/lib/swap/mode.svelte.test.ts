@@ -39,9 +39,14 @@ describe('swapMode', () => {
 	});
 
 	it('refuses a pick past the ceiling the server holds a swap to', () => {
-		for (let at = 0; at < MOST_PICKS; at++) {
-			swapMode.toggle({ kind: 'asset', id: `a${at}`, name: `file ${at}` });
-		}
+		// Filled in one step: a thousand single picks each copy the list and time out on a busy machine.
+		swapMode.enter();
+		const full = Array.from({ length: MOST_PICKS }, (_, at) => ({
+			kind: 'asset' as const,
+			id: `a${at}`,
+			name: `file ${at}`
+		}));
+		expect(swapMode.takeMany(full)).toBe(0);
 		expect(swapMode.toggle({ kind: 'asset', id: 'one-more', name: 'one more' })).toBe(false);
 		expect(swapMode.picks).toHaveLength(MOST_PICKS);
 	});

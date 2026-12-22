@@ -15,6 +15,7 @@ from fastapi.testclient import TestClient
 from sift.kernel.config import get_settings
 from sift.kernel.http import CSRF_HEADER_NAME, SESSION_COOKIE_NAME
 from sift.kernel.settings_registry import SECTIONS
+from sift.kernel.where import HIDE_ACCOUNT_NAME_KEY
 from sift.main import create_app
 from sift.testing.auth import establish_session
 
@@ -304,3 +305,17 @@ def test_arranging_the_interface_needs_a_session(client: TestClient) -> None:
 # --- what was still to be set up ---------------------------------------------------------------
 #
 # There is no first-run flow to serve; what those settings default to is each slice's own test.
+
+
+# --- a personal setting that acts only for an admin -----------------------------------------
+
+
+def test_only_an_admin_is_sent_the_setting_that_hides_the_profile_folder(
+    client: TestClient,
+) -> None:
+    _sign_in(client, "admin")
+    assert HIDE_ACCOUNT_NAME_KEY in _keys(client.get("/api/settings").json())
+    _sign_in(client, "guest")
+    assert HIDE_ACCOUNT_NAME_KEY not in _keys(client.get("/api/settings").json())
+    refused = client.put("/api/settings", json={"values": {HIDE_ACCOUNT_NAME_KEY: True}})
+    assert refused.status_code == 403

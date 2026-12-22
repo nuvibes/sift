@@ -51,6 +51,7 @@ from sift.kernel.jobs import (
 from sift.kernel.ledger import Actor, record_event
 from sift.kernel.log import get_logger
 from sift.kernel.paths import is_writable
+from sift.kernel.sizes import size_said
 from sift.kernel.vocabulary import VIA_BACKUP
 from sift.kernel.vocabulary import Subject as LedgerSubject
 from sift.kernel.whole_file import write_json_whole
@@ -993,9 +994,9 @@ class LibrariesService:
 
 def _no_room(need: int) -> str:
     """The refusal for a drive without room, with the size in the unit somebody reads."""
-    gigabytes = (need + ROOM_TO_SPARE) / 1024**3
     return (
-        f"There isn't enough free space for the copy. It needs about {gigabytes:.1f} GB on the "
+        f"There isn't enough free space for the copy. It needs about "
+        f"{size_said(need + ROOM_TO_SPARE)} on the "
         "drive your libraries are on. Free some space, or leave out the pictures Sift made."
     )
 

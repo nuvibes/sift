@@ -1,0 +1,255 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/* One group reviewed face by face: refusing the whole of it, an answer that did not land, a group
+ * answered elsewhere, and turning its pages. */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { flushSync, mount, unmount } from 'svelte';
+
+import { words } from '$lib/design/testing.svelte';
+
+const mocks = vi.hoisted(() => ({
+	faceGroup: vi.fn(),
+	confirmGroups: vi.fn(),
+	rejectFace: vi.fn(),
+	rejectGroups: vi.fn(),
+	one: vi.fn(),
+	goto: vi.fn(),
+	decided: vi.fn(),
+	show: vi.fn(),
+	opened: vi.fn()
+}));
+
+vi.mock('$app/navigation', () => ({ goto: mocks.goto, pushState: vi.fn(), replaceState: vi.fn() }));
+vi.mock('$app/state', () => ({
+	page: {
+		params: { person: 'person-1', pile: 'pile-1' },
+		url: new URL('http://sift.test/organize/may-be/person-1/pile-1'),
+		state: {}
+	},
+	navigating: { to: null, from: null, type: null, complete: null, delta: null, willUnload: false }
+}));
+vi.mock('$lib/people/faces.svelte', async (original) => ({
+	...(await original<Record<string, unknown>>()),
+	faceGroup: mocks.faceGroup,
+	confirmGroups: mocks.confirmGroups,
+	rejectFace: mocks.rejectFace,
+	rejectGroups: mocks.rejectGroups
+}));
+vi.mock('$lib/people/people.svelte', async (original) => ({
+	...(await original<Record<string, unknown>>()),
+	people: { one: mocks.one }
+}));
+vi.mock('$lib/organize/organize.svelte', async (original) => ({
+	...(await original<Record<string, unknown>>()),
+	decided: mocks.decided,
+	heldBoard: { found: null, ensure: async () => {}, refresh: async () => null }
+}));
+vi.mock('$lib/player/asset-view', async (original) => ({
+	...(await original<Record<string, unknown>>()),
+	openAsset: mocks.opened
+}));
+vi.mock('$lib/shell/toasts.svelte', () => ({ toasts: { show: mocks.show } }));
+
+import { ApiError } from '$lib/api/client';
+import { libraryChanges } from '$lib/library/changes.svelte';
+import MayBeReview from './MayBeReview.svelte';
+
+const faces = (count: number, first = 0) =>
+	Array.from({ length: count }, (_, n) => ({
+		track_id: `f${first + n}`,
+		asset_id: `asset-f${first + n}`,
+		started_ms: 0,
+		ended_ms: 0,
+		picture_ms: 700,
+		person_id: null,
+		attribution: null
+	}));
+
+const group = (count: number, total = count, first = 0) => ({
+	group: { id: 'pile-1', size: total, status: 'unidentified', faces: faces(count, first) },
+	offset: first,
+	total
+});
+
+let host: HTMLElement;
+let drawn: Record<string, unknown> | null = null;
+
+beforeEach(() => {
+	for (const one of Object.values(mocks)) one.mockReset();
+	mocks.one.mockResolvedValue({ id: 'person-1', name: 'Wren Halloway' });
+	mocks.faceGroup.mockResolvedValue(group(3));
+	mocks.rejectGroups.mockResolvedValue({ changed: 3, decision_id: 'receipt-2' });
+});
+
+afterEach(() => {
+	if (drawn) void unmount(drawn);
+	drawn = null;
+	document.body.innerHTML = '';
+});
+
+async function settle(): Promise<void> {
+	for (let turn = 0; turn < 8; turn += 1) await Promise.resolve();
+	flushSync();
+}
+
+async function render(): Promise<void> {
+	host = document.body.appendChild(document.createElement('div'));
+	drawn = mount(MayBeReview, { target: host }) as Record<string, unknown>;
+	flushSync();
+	await settle();
+}
+
+const named = (label: string) =>
+	host.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
+const lead = () => host.querySelector<HTMLButtonElement>('.answers .lead button');
+
+async function refuseTheGroup(): Promise<void> {
+	host
+		.querySelector<HTMLButtonElement>('.answers .trail button')
+		?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }));
+	flushSync();
+	[...document.querySelectorAll<HTMLElement>('.ui-menu [role="menuitem"]')]
+		.find((one) => words(one) === 'No, none of this group')
+		?.click();
+	await settle();
+}
+
+describe('No, none of this group', () => {
+	it('refuses this group alone, says how many, and goes back to Faces', async () => {
+		await render();
+		await refuseTheGroup();
+		expect(mocks.rejectGroups).toHaveBeenCalledWith('person-1', ['pile-1']);
+		expect(mocks.decided).toHaveBeenCalledWith(
+			"3 faces won't be suggested for them again",
+			'receipt-2'
+		);
+		expect(mocks.goto).toHaveBeenCalledWith('/organize/faces');
+	});
+
+	it('stays on the page, saying so, when it was refused', async () => {
+		mocks.rejectGroups.mockRejectedValue(new Error('no'));
+		await render();
+		await refuseTheGroup();
+		expect(mocks.show).toHaveBeenCalledWith("Those suggestions couldn't be discarded", {
+			tone: 'error'
+		});
+		expect(mocks.goto).not.toHaveBeenCalled();
+		expect(lead()?.disabled).toBe(false);
+	});
+});
+
+it('takes a face off the page when it is not them, leaving the rest to answer', async () => {
+	mocks.rejectFace.mockResolvedValue(undefined);
+	await render();
+	named("No, this face isn't Wren Halloway")?.click();
+	await settle();
+	expect(mocks.rejectFace).toHaveBeenCalledWith('f0', 'person-1');
+	expect(host.querySelectorAll('.faces li')).toHaveLength(2);
+});
+
+describe('an answer that did not land', () => {
+	it('leaves the face on the page to answer again', async () => {
+		mocks.rejectFace.mockRejectedValue(new Error('no'));
+		await render();
+		named("No, this face isn't Wren Halloway")?.click();
+		await settle();
+		expect(mocks.show).toHaveBeenCalledWith("That face couldn't be refused", { tone: 'error' });
+		expect(host.querySelectorAll('.faces li')).toHaveLength(3);
+	});
+
+	it('says a Yes did not work and goes nowhere', async () => {
+		mocks.confirmGroups.mockRejectedValue(new Error('no'));
+		await render();
+		lead()?.click();
+		await settle();
+		expect(mocks.show).toHaveBeenCalledWith("Those couldn't be confirmed", { tone: 'error' });
+		expect(mocks.goto).not.toHaveBeenCalled();
+		expect(lead()?.disabled).toBe(false);
+	});
+
+	it('takes one answer at a time', async () => {
+		mocks.confirmGroups.mockReturnValue(new Promise(() => {}));
+		await render();
+		named('Yes, this face is Wren Halloway')?.click();
+		flushSync();
+		named("No, this face isn't Wren Halloway")?.click();
+		await settle();
+		expect(mocks.rejectFace).not.toHaveBeenCalled();
+	});
+});
+
+describe('a Yes with nobody left to ask about', () => {
+	it('goes back to Faces and counts what was named', async () => {
+		mocks.confirmGroups.mockResolvedValue({ changed: 3, offered: 0 });
+		await render();
+		lead()?.click();
+		await settle();
+		expect(mocks.decided).toHaveBeenCalledWith('3 faces are named', null);
+		expect(mocks.goto).toHaveBeenCalledWith('/organize/faces');
+	});
+});
+
+describe('the page', () => {
+	it('asks about them, not a name, where the person could not be read', async () => {
+		mocks.one.mockRejectedValue(new Error('no'));
+		await render();
+		expect(words(host.querySelector('.page-header h1'))).toBe('Faces that may be one person');
+		expect(named('Yes, this face is them')).not.toBeNull();
+	});
+
+	it('says a group already answered is gone, and any other failure as one', async () => {
+		mocks.faceGroup.mockRejectedValue(new ApiError(404, 'not_found', 'gone'));
+		await render();
+		expect(words(host)).toContain('This group has been answered');
+		void unmount(drawn!);
+		mocks.faceGroup.mockRejectedValue(new Error('no'));
+		await render();
+		expect(words(host)).toContain("That couldn't be loaded. Try again in a moment.");
+	});
+
+	it('opens the file at the moment the face was found', async () => {
+		await render();
+		named('Open the file where this face was found')?.click();
+		expect(mocks.opened).toHaveBeenCalledWith('asset-f0', [], 700);
+	});
+
+	it('answers for the faces on it where the group is longer, and turns to the next', async () => {
+		mocks.faceGroup.mockImplementation(async (_id: string, page: { offset: number }) =>
+			page.offset === 0 ? group(60, 130) : group(10, 130, 120)
+		);
+		await render();
+		expect(words(lead())).toBe('Yes, these 60');
+
+		named('Go to the last page')?.click();
+		flushSync();
+		await settle();
+		expect(mocks.faceGroup).toHaveBeenLastCalledWith('pile-1', { limit: 60, offset: 120 });
+		expect(words(lead())).toBe('Yes, these 10');
+	});
+
+	it('follows a change made elsewhere, and says when the group went', async () => {
+		vi.useFakeTimers();
+		try {
+			await render();
+			mocks.faceGroup.mockResolvedValue(group(1));
+			mocks.one.mockResolvedValue({ id: 'person-1', name: 'Wren Hale' });
+			libraryChanges.changed();
+			await vi.advanceTimersByTimeAsync(2000);
+			flushSync();
+			expect(words(host.querySelector('.page-header h1'))).toBe('One face that may be Wren Hale');
+
+			mocks.faceGroup.mockRejectedValue(new Error('dropped'));
+			libraryChanges.changed();
+			await vi.advanceTimersByTimeAsync(2000);
+			flushSync();
+			expect(host.querySelectorAll('.faces li')).toHaveLength(1);
+
+			mocks.faceGroup.mockRejectedValue(new ApiError(404, 'not_found', 'gone'));
+			libraryChanges.changed();
+			await vi.advanceTimersByTimeAsync(2000);
+			flushSync();
+			expect(words(host)).toContain('This group has been answered');
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+});

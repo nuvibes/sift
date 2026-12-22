@@ -1,0 +1,163 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/* What the sharing and hiding panels say about a thing, and what each of their controls sends. */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { api } from '$lib/api/client';
+import {
+	beatenBy,
+	breadthOf,
+	canUnhide,
+	fetchGrants,
+	fetchSources,
+	fetchUsers,
+	fetchVaultSources,
+	hiddenLabel,
+	includesSitesWithin,
+	revoke,
+	sourceHref,
+	sourceLabel,
+	subjectOf,
+	unhide,
+	type GrantSource,
+	type ShareableType,
+	type ShareTarget,
+	type VaultSource
+} from './sharing';
+
+const target = (type: ShareableType, label: string, id: string | null = 'x1'): ShareTarget => ({
+	type,
+	id,
+	label
+});
+
+const source = (over: Partial<GrantSource>): GrantSource =>
+	({
+		here: false,
+		source_type: 'tag',
+		source_name: 'beach',
+		effect: 'share',
+		...over
+	}) as GrantSource;
+
+const hidden = (type: ShareableType, id: string | null = 'x1'): VaultSource =>
+	({ here: false, source_type: type, source_id: id, source_name: 'Ada Byron' }) as VaultSource;
+
+beforeEach(() => {
+	for (const verb of ['get', 'put', 'post', 'patch'] as const) {
+		vi.spyOn(api, verb).mockResolvedValue([] as never);
+	}
+});
+
+afterEach(() => {
+	vi.restoreAllMocks();
+});
+
+describe('the words', () => {
+	it('names one thing, and counts several', () => {
+		expect(subjectOf([target('item', 'clip.mp4')])).toBe('clip.mp4');
+		expect(subjectOf([target('person', 'a'), target('person', 'b')])).toBe('2 people');
+		expect(subjectOf([])).toBe('0 files');
+	});
+
+	it('says where a decision was made', () => {
+		expect(sourceLabel(source({ here: true }), 'photo_set')).toEqual({
+			lead: 'on this Photo Set itself',
+			name: null
+		});
+		expect(sourceLabel(source({}))).toEqual({ lead: 'by the tag', name: 'beach' });
+		expect(hiddenLabel(hidden('person'))).toEqual({ lead: 'by the person', name: 'Ada Byron' });
+		expect(hiddenLabel({ ...hidden('item'), here: true })).toEqual({
+			lead: 'on this file itself',
+			name: null
+		});
+	});
+
+	it('puts the nearest decision first', () => {
+		const near = (['global', 'collection', 'item', 'root', 'folder'] as const)
+			.map((source_type) => source({ source_type }))
+			.sort((a, b) => breadthOf(a) - breadthOf(b))
+			.map((one) => one.source_type);
+		expect(near).toEqual(['item', 'folder', 'root', 'collection', 'global']);
+	});
+
+	it('says what beat a decision that is not in force', () => {
+		expect(beatenBy(source({ effect: 'share' }))).toBe(
+			'Not in force, because a restrict beats any share'
+		);
+		expect(beatenBy(source({ effect: 'restrict' }))).toContain("files this doesn't cover");
+	});
+
+	it('counts the Sites within one, and says nothing for none', () => {
+		expect(includesSitesWithin(0)).toBeNull();
+		expect(includesSitesWithin(1)).toBe('Includes the 1 Site within it');
+		expect(includesSitesWithin(3)).toBe('Includes the 3 Sites within it');
+	});
+
+	it.each([
+		['person', '/people/x1'],
+		['collection', '/collections/x1'],
+		['site', '/sites/x1'],
+		['photo_set', '/photo-sets/x1'],
+		['song', '/songs/x1'],
+		['tag', '/browse?tag=x1'],
+		['folder', null]
+	] as const)('leads to a %s at %s', (type, href) => {
+		expect(sourceHref(type, 'x1')).toBe(href);
+		expect(sourceHref(type, null)).toBeNull();
+	});
+});
+
+describe('what the panel asks', () => {
+	it('asks about the thing it is open on, and leaves the id out for everything', async () => {
+		await fetchUsers();
+		await fetchSources(target('tag', 'beach'));
+		await fetchVaultSources(target('tag', 'beach'));
+		await fetchGrants(target('global', 'everything', null));
+
+		expect(vi.mocked(api.get).mock.calls).toEqual([
+			['/sharing/users'],
+			['/sharing/sources', { query: { object_type: 'tag', object_id: 'x1' } }],
+			['/sharing/hidden-by', { query: { object_type: 'tag', object_id: 'x1' } }],
+			['/sharing', { query: { object_type: 'global', object_id: undefined } }]
+		]);
+	});
+
+	it('takes one grant back from one user', async () => {
+		await revoke(target('tag', 'beach'), 'u1', 'restrict');
+		expect(api.post).toHaveBeenCalledWith('/sharing/revoke', {
+			body: { object_type: 'tag', object_id: 'x1', subject_user_id: 'u1', effect: 'restrict' }
+		});
+	});
+});
+
+describe('Unhide', () => {
+	it.each([
+		['item', '/assets/x1/vault'],
+		['folder', '/folders/x1/vault'],
+		['collection', '/collections/x1/vault'],
+		['tag', '/tags/x1/vault'],
+		['site', '/sites/x1/vault'],
+		['photo_set', '/photo-sets/x1/vault'],
+		['song', '/songs/x1/vault']
+	] as const)('brings a %s back through its own address', async (type, address) => {
+		await unhide(hidden(type));
+		expect(api.put).toHaveBeenCalledWith(address, { body: { vault: false } });
+	});
+
+	it('brings a library folder back, and a person with the name they have', async () => {
+		await unhide(hidden('root'));
+		expect(api.patch).toHaveBeenCalledWith('/library/roots/x1', { body: { vault: false } });
+		await unhide(hidden('person'));
+		expect(api.put).toHaveBeenCalledWith('/people/x1', {
+			body: { name: 'Ada Byron', vault: false }
+		});
+	});
+
+	it('is not offered, and refuses, where there is nothing to unhide', async () => {
+		expect(canUnhide(hidden('tag'))).toBe(true);
+		expect(canUnhide(hidden('tag', null))).toBe(false);
+		await expect(unhide(hidden('tag', null))).rejects.toThrow();
+		await expect(unhide(hidden('global'))).rejects.toThrow();
+		expect(api.put).not.toHaveBeenCalled();
+	});
+});

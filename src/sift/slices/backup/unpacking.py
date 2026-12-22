@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from sift.kernel.paths import PathEscape, confine
+from sift.kernel.sizes import size_said
 from sift.slices.backup.packing import DATABASE_MEMBER, MANIFEST_MEMBER
 from sift.slices.backup.refusals import NoRoomToUnpack, NotABackup
 
@@ -62,10 +63,10 @@ def _refuse_without_room(members: Sequence[zipfile.ZipInfo], into: Path) -> None
     """Refuse members that would not fit on `into`'s drive; a declared size is a ceiling."""
     need = sum(member.file_size for member in members)
     if free_bytes(into) < need + ROOM_TO_SPARE:
-        gigabytes = (need + ROOM_TO_SPARE) / 1024**3
         raise NoRoomToUnpack(
             f"There isn't enough free space to unpack that backup, which needs about "
-            f"{gigabytes:.1f} GB, and nothing has been changed. Free some space, then try again."
+            f"{size_said(need + ROOM_TO_SPARE)}, and nothing has been changed. Free some space, "
+            "then try again."
         )
 
 
