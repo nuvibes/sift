@@ -16,8 +16,16 @@ import pytest
 from sift.kernel.access import Viewer
 from sift.kernel.content import ContentStore
 from sift.kernel.db import Database
+from sift.kernel.ledger import Actor, Reversal, record_event
+from sift.kernel.vocabulary import RENAME_QUEUE, Subject
 from sift.slices.organize import schema as organize_schema
-from sift.slices.organize.service import NotAllowed, NotFound, Organizer, OrganizeRefused
+from sift.slices.organize.service import (
+    NotAllowed,
+    NotFound,
+    Organizer,
+    OrganizeRefused,
+    rename_receipt,
+)
 from sift.testing.fixtures import FakeClock
 
 from .conftest import Library
@@ -583,3 +591,49 @@ async def test_a_record_whose_folder_was_forgotten_is_read_where_it_landed(
         await organizer.undo(done.move_id, actor=admin)
 
     assert (second_managed.path / "clip.mp4").is_file()
+
+
+async def test_a_receipt_of_several_is_taken_back_with_the_last_of_them(
+    organizer: Organizer, temp_db: Database, managed: Library, add_file: Any, admin: Viewer
+) -> None:
+    """Each file of a batch undone on its own page: App History reads undone once none stands."""
+    one = await add_file(managed, "one.mp4")
+    two = await add_file(managed, "two.mkv", source="accepted.mkv")
+    renamed = [
+        await organizer.rename(file.asset.id, new_name=name, actor=admin, batched=True)
+        for file, name in ((one, "a.mp4"), (two, "b.mkv"))
+    ]
+    title, payload = rename_receipt([each.move_id for each in renamed], {})
+    async with temp_db.write() as connection:
+        receipt = await record_event(
+            connection,
+            actor=Actor.user(admin.id),
+            verb="renamed",
+            subject=[Subject(kind="asset", id=each.asset_id) for each in renamed],
+            payload=payload,
+            receipt=Reversal(RENAME_QUEUE, title, ""),
+        )
+
+    async def standing() -> bool:
+        row = await temp_db.fetch_one(
+            "SELECT reversed_at FROM workbench_decisions WHERE id = ?", (receipt,)
+        )
+        assert row is not None
+        return row["reversed_at"] is None
+
+    await organizer.undo(renamed[0].move_id, actor=admin)
+    assert await standing()
+    await organizer.undo(renamed[1].move_id, actor=admin)
+    assert not await standing()
+
+
+async def test_a_move_sift_makes_on_its_own_is_not_on_app_history(
+    organizer: Organizer, temp_db: Database, managed: Library, add_file: Any
+) -> None:
+    added = await add_file(managed, "clip.mp4")
+    await organizer.move_to(added.location.id, root_id=managed.root.id, rel_path="sorted/clip.mp4")
+
+    assert await temp_db.fetch_one("SELECT 1 FROM file_moves") is not None
+    assert (
+        await temp_db.fetch_one("SELECT 1 FROM workbench_decisions WHERE queue <> 'ledger'") is None
+    )

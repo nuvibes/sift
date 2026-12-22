@@ -79,14 +79,14 @@ SELECT o.subject_id AS key, COUNT(*) AS whole,
 """
 
 
-# A decision is a judgement on an Organize queue, undone ones left out; a count names nothing, so
-# none of it is hidden.
+# A decision is a judgement on an Organize queue, undone ones left out, so a file renamed or moved is
+# none; a count names nothing, so none of it is hidden.
 DECIDED = """
 SELECT '' AS key, COUNT(*) AS whole, 0 AS hidden
   FROM workbench_decisions d
  WHERE d.actor_id = :user AND d.actor_kind = 'user'
    AND d.decided_at >= :start AND d.decided_at < :end
-   AND d.queue <> 'ledger' AND d.reversed_at IS NULL
+   AND d.queue NOT IN ('ledger', 'batch-rename', 'file-move') AND d.reversed_at IS NULL
 HAVING COUNT(*) > 0
 """
 
@@ -96,7 +96,7 @@ SELECT d.queue AS key, COUNT(*) AS whole, 0 AS hidden
   FROM workbench_decisions d
  WHERE d.actor_id = :user AND d.actor_kind = 'user'
    AND d.decided_at >= :start AND d.decided_at < :end
-   AND d.queue <> 'ledger' AND d.reversed_at IS NULL
+   AND d.queue NOT IN ('ledger', 'batch-rename', 'file-move') AND d.reversed_at IS NULL
  GROUP BY d.queue
 """
 

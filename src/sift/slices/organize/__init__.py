@@ -12,7 +12,14 @@ from sift.slices.organize.batch import (
     register_handlers,
 )
 from sift.slices.organize.changing import FolderChanger
-from sift.slices.organize.moving import MOVE_FILES, MOVER, Finished, Mover, register_mover
+from sift.slices.organize.moving import (
+    MOVE_FILES,
+    MOVER,
+    Finished,
+    Mover,
+    MoveReceipts,
+    register_mover,
+)
 from sift.slices.organize.router import router
 from sift.slices.organize.rules import RuleStore
 from sift.slices.organize.service import (
@@ -41,6 +48,7 @@ __all__ = [
     "Finished",
     "FolderChanger",
     "MoveKind",
+    "MoveReceipts",
     "Mover",
     "NotAllowed",
     "NotFound",

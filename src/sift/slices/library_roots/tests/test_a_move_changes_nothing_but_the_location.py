@@ -88,6 +88,16 @@ CHANGE_ALSO = {
     "move_rules": "the rule that reached it from above is its own",
 }
 
+#: What a move a person presses also writes, and only it: its line on App History. A rule's own move
+#: writes none.
+PRESSED_ALSO = {
+    "workbench_decisions": "the move's line on App History, which Undo reads",
+    "workbench_decision_subjects": "the file that line names",
+    "workbench_press_totals": "the lines of one press, counted",
+    "workbench_press_subjects": "the lines of one press, counted",
+    "workbench_press_objects": "the lines of one press, counted",
+}
+
 #: Empty between two writes, so a row seeded there means nothing.
 SCRATCH = (
     "default_cover_owed",
@@ -259,7 +269,7 @@ def _changed(before: dict[str, Any], after: dict[str, Any]) -> dict[str, Any]:
 def _every_exclusion_is_real(path: Path) -> None:
     connection = sqlite3.connect(path)
     try:
-        for named in MOVES_THIS | CHANGE_ALSO:
+        for named in MOVES_THIS | CHANGE_ALSO | PRESSED_ALSO:
             table, _, column = named.partition(".")
             columns = [one[1] for one in connection.execute(_COLUMNS, (table,))]
             assert columns and (not column or column in columns), named
@@ -365,7 +375,8 @@ async def test_a_move_changes_nothing_but_the_location(
     ):
         assert kind in seeded, (kind, REFUSED.get(kind))
     _every_exclusion_is_real(path)
-    left_out = MOVES_THIS | (CHANGE_ALSO if how == "Change location" else {})
+    also = {"Change location": CHANGE_ALSO, "a Move between disks": PRESSED_ALSO}
+    left_out = MOVES_THIS | also.get(how, {})
     before = _snapshot(path, left_out)
 
     if how == "a file and an archive by a rule":

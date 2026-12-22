@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 
 import pytest
 from fastapi import FastAPI
@@ -694,3 +695,178 @@ def test_a_copy_is_named_for_one_file_at_a_time(
     )
 
     assert response.status_code == 422
+
+
+# --- App History ----------------------------------------------------------------------------
+
+OTHER_FILE = "01HX0000000000000000000113"
+
+
+def app_history(client: TestClient) -> list[dict[str, Any]]:
+    """App History's lines about a rename or a move, newest first."""
+    items: list[dict[str, Any]] = client.get("/api/ledger").json()["items"]
+    return [one for one in items if one["verb"] in ("renamed", "moved")]
+
+
+def words(line: dict[str, Any]) -> str:
+    return "".join(piece["text"] for piece in line["pieces"])
+
+
+def links(line: dict[str, Any]) -> list[tuple[str, str, str]]:
+    return [(one["kind"], one["id"], one["text"]) for one in line["pieces"] if one["kind"]]
+
+
+def file_history(client: TestClient, about: str) -> list[dict[str, Any]]:
+    """The lines of the file's own History that say `about`."""
+    events = client.get(f"/api/assets/{ASSET_ID}/history").json()["items"]
+    return [one for one in events if about in words(one).lower()]
+
+
+def seed_a_second_file(client: TestClient, library: Path, tmp_path: Path) -> None:
+    seed_asset(
+        client.app.state.database.path,  # type: ignore[attr-defined]
+        OTHER_FILE,
+        root_id=ROOT_ID,
+        folder_id=LEFT_FOLDER,
+        root_path=library,
+        cache_dir=tmp_path / "cache",
+        rel_path="left/b.mp4",
+        filename="b.mp4",
+    )
+
+
+def move(client: TestClient, *asset_ids: str) -> None:
+    done = client.post(
+        "/api/assets/move", json={"asset_ids": list(asset_ids), "folder_id": RIGHT_FOLDER}
+    )
+    assert done.json()["changed"] == len(asset_ids), done.text
+
+
+def test_a_rename_from_a_files_own_page_is_one_line_on_each_history(
+    client: TestClient, library: Path, tmp_path: Path
+) -> None:
+    seed(client, library, tmp_path)
+    sign_in(client, "admin")
+
+    client.post(f"/api/assets/{ASSET_ID}/rename", json={"name": "beach.mp4"})
+
+    (line,) = app_history(client)
+    assert words(line) == "You renamed clip.mp4 to beach.mp4"
+    assert links(line) == [("asset", ASSET_ID, "beach.mp4")]
+    (own,) = file_history(client, "renamed")
+    assert words(own) == "You renamed this file from clip.mp4 to beach.mp4"
+
+
+def test_files_renamed_together_are_one_line_and_not_one_more_for_each(
+    client: TestClient, library: Path, tmp_path: Path
+) -> None:
+    _with_two_folders(client, library, tmp_path)
+    seed_a_second_file(client, library, tmp_path)
+    sign_in(client, "admin")
+
+    done = client.post(
+        "/api/organize/rename", json={"asset_ids": [ASSET_ID, OTHER_FILE], "template": "Beach"}
+    )
+
+    assert done.json()["renamed"] == 2, done.text
+    (line,) = app_history(client)
+    assert words(line).startswith("You renamed 2 files")
+
+
+def test_a_move_of_one_file_names_it_and_its_folder_once_on_each_history(
+    client: TestClient, library: Path, tmp_path: Path
+) -> None:
+    _with_two_folders(client, library, tmp_path)
+    sign_in(client, "admin")
+
+    move(client, ASSET_ID)
+
+    (line,) = app_history(client)
+    name = client.get(f"/api/assets/{ASSET_ID}").json()["filename"]
+    assert words(line) == f"You moved {name} to the folder right"
+    assert links(line) == [("asset", ASSET_ID, name), ("folder", RIGHT_FOLDER, "right")]
+    assert len(file_history(client, "moved")) == 1
+
+
+def test_a_selection_moved_together_is_counted_and_its_undo_all_moves_each_back(
+    client: TestClient, library: Path, tmp_path: Path
+) -> None:
+    _with_two_folders(client, library, tmp_path)
+    seed_a_second_file(client, library, tmp_path)
+    sign_in(client, "admin")
+
+    move(client, ASSET_ID, OTHER_FILE)
+
+    (line,) = app_history(client)
+    assert words(line) == "You moved 2 files to the folder right"
+    (group,) = line["detail"]
+    assert group["words"] == "2 files"
+    assert {one["id"] for one in group["entries"]} == {ASSET_ID, OTHER_FILE}
+
+    undone = client.post(f"/api/ledger/{line['id']}/undo-all").json()
+
+    assert (undone["undone"], undone["of"]) == (2, 2)
+    assert sorted(one.name for one in (library / "left").iterdir()) == ["a.mp4", "b.mp4"]
+    assert app_history(client)[0]["standing"] == 0
+
+
+@pytest.mark.parametrize("act", ["rename", "move"])
+def test_an_undo_from_either_history_reads_as_undone_on_both(
+    client: TestClient, library: Path, tmp_path: Path, act: str
+) -> None:
+    _with_two_folders(client, library, tmp_path)
+    sign_in(client, "admin")
+
+    def acted() -> None:
+        if act == "move":
+            move(client, ASSET_ID)
+        else:
+            client.post(f"/api/assets/{ASSET_ID}/rename", json={"name": "beach.mp4"})
+
+    acted()
+    (line,) = app_history(client)
+    undone = client.post(f"/api/workbench/decisions/{line['id']}/undo").json()
+    assert (undone["undone"], undone["said"]) == (True, None)
+    assert (library / "left" / "a.mp4").exists()
+    assert len(file_history(client, "was undone")) == 1
+
+    acted()
+    move_id = client.get(f"/api/assets/{ASSET_ID}/organize").json()["undo_move_id"]
+    assert client.post(f"/api/moves/{move_id}/undo").status_code == 200
+    # A move made again within the minute joins the first one's line, so the lines are not counted.
+    assert {one["standing"] for one in app_history(client)} == {0}
+
+
+def test_an_undo_that_is_no_longer_possible_says_why_as_the_files_page_does(
+    client: TestClient, library: Path, tmp_path: Path
+) -> None:
+    _with_two_folders(client, library, tmp_path)
+    sign_in(client, "admin")
+    client.post(f"/api/assets/{ASSET_ID}/rename", json={"name": "beach.mp4"})
+    move(client, ASSET_ID)
+    client.post(f"/api/assets/{ASSET_ID}/rename", json={"name": "dune.mp4"})
+
+    _newest, moved, renamed = app_history(client)
+
+    for line in (moved, renamed):
+        said = client.post(f"/api/workbench/decisions/{line['id']}/undo").json()
+        assert said["undone"] is False
+        assert said["said"].startswith("That file has moved since, so this move can't be undone")
+    assert not any(one["receipt"]["reversed_at"] for one in app_history(client))
+
+
+def test_a_hidden_file_is_on_no_line_and_the_rest_of_its_selection_is(
+    client: TestClient, library: Path, tmp_path: Path
+) -> None:
+    _with_two_folders(client, library, tmp_path)
+    seed_a_second_file(client, library, tmp_path)
+    user_id = sign_in(client, "admin")
+    client.post(f"/api/assets/{ASSET_ID}/rename", json={"name": "sealed.mp4"})
+    move(client, ASSET_ID, OTHER_FILE)
+
+    hide_for(client.app.state.database.path, "asset", ASSET_ID, user_id)  # type: ignore[attr-defined]
+
+    (line,) = app_history(client)
+    assert links(line)[0][:2] == ("asset", OTHER_FILE)
+    said = client.get("/api/ledger").text
+    assert ASSET_ID not in said and "sealed" not in said

@@ -88,6 +88,10 @@ SIFT_ACTS_BY = MADE_VIAS + TASK_VIAS
 #: The `queue` of an event no card can take back; a word, not NULL, so it partitions cleanly.
 LEDGER_QUEUE = "ledger"
 
+#: The `queue` of a rename's and of a move's receipt: acts on files, not answers on Organize.
+RENAME_QUEUE = "batch-rename"
+MOVE_QUEUE = "file-move"
+
 #: Payload key for the answers a receipt kept over a stash-box's, so History draws them.
 RECEIPT_KEPT = "kept_answers"
 KEPT_BY_THE_PRESS = "kept"

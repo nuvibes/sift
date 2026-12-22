@@ -45,8 +45,11 @@ from sift.kernel.library_write import Room
 from sift.kernel.log import get_logger
 from sift.kernel.paths import same_filesystem
 from sift.kernel.sizes import size_said
+from sift.kernel.vocabulary import MOVE_QUEUE
 from sift.kernel.wiring import Part
+from sift.kernel.workbench import DOER, Named, Piece, Preview, Recorded, Reversal, Worded
 from sift.slices.organize import transfer
+from sift.slices.organize.batch import moves_of
 from sift.slices.organize.flight import Flight, Held, Pace, pace_for
 from sift.slices.organize.rules import Placed, Rule, RuleStore, Timing, nearest
 from sift.slices.organize.service import Organizer, OrganizeRefused
@@ -578,6 +581,52 @@ async def _between(context: JobContext) -> None:
     await context.raise_if_canceled()
     if context.stopping() == STOP_TO_PAUSE:
         raise JobPaused("paused between two files")
+
+
+class MoveReceipts:
+    """How App History says one file's move and takes it back, as the file's own Undo does."""
+
+    name = MOVE_QUEUE
+    reversible = True
+
+    def __init__(self, organizer: Organizer, *, touched: Touched) -> None:
+        self._organizer = organizer
+        self._touched = touched
+
+    async def pictures_of(self, viewer: Viewer, payload: str) -> tuple[Preview, ...]:
+        """Nothing: the line names the file."""
+        return ()
+
+    async def reverse(self, viewer: Viewer, receipt_id: str, payload: str) -> Reversal:
+        """Move the file back to where it was, or say why it stays."""
+        put_back: list[str] = []
+        moves = moves_of(payload)
+        said = None
+        for move_id in reversed(moves):
+            try:
+                put_back.append((await self._organizer.undo(move_id, actor=viewer)).asset_id)
+            except OrganizeRefused as refused:
+                said = str(refused)
+        if put_back:
+            await self._touched(put_back)
+        return Reversal(put_back=len(put_back), of=len(moves), said=said)
+
+    def worded(self, recorded: Recorded) -> Worded | None:
+        """ "You moved beach.mp4 to the folder Trips", or None for a receipt that names no file."""
+        file = next((one for one in recorded.subjects if one.kind == "asset"), None)
+        if file is None:
+            return None
+        said: tuple[Piece, ...] = (
+            DOER,
+            " moved ",
+            Named(kind="asset", id=file.id, recorded=file.name),
+        )
+        if recorded.object_id is None:
+            return Worded(said=said)
+        folder = Named(
+            kind="folder", id=recorded.object_id, recorded=recorded.object_name, kind_said=True
+        )
+        return Worded(said=(*said, " to ", folder))
 
 
 def register_mover(mover: Mover) -> None:

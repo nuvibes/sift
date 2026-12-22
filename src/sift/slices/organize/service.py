@@ -10,9 +10,10 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import json
 import os
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
@@ -21,7 +22,7 @@ from sift.kernel import filenames, places
 from sift.kernel.access import Repository, Viewer
 from sift.kernel.archives import ArchiveRefused
 from sift.kernel.audience import EVERY_ADMIN
-from sift.kernel.changes import About, announce_now
+from sift.kernel.changes import About, telling
 from sift.kernel.content import (
     ContentStore,
     LibraryStore,
@@ -32,8 +33,9 @@ from sift.kernel.content import (
     subtree_prefix,
 )
 from sift.kernel.content.mounts import is_remote
-from sift.kernel.db import Database, Row
+from sift.kernel.db import Connection, Database, Row
 from sift.kernel.ids import new_id
+from sift.kernel.ledger import Actor, Object, Reversal, record_event
 from sift.kernel.library_write import (
     LibraryWriteRefused,
     Placed,
@@ -44,6 +46,7 @@ from sift.kernel.library_write import (
 from sift.kernel.log import get_logger
 from sift.kernel.paths import PathEscape, confine, same_filesystem
 from sift.kernel.reach import OUT_OF_REACH, VAULT_LOCKED, ConcealedByVault, conceals
+from sift.kernel.vocabulary import MOVE_QUEUE, RENAME_QUEUE, Subject
 from sift.kernel.wiring import Part
 from sift.slices.organize.transfer import WORKING_SUFFIX as WORKING_SUFFIX
 from sift.slices.organize.transfer import Carried, Transferer, TransferRefused, nothing_carried
@@ -165,12 +168,69 @@ _MOVE_ROW = "SELECT * FROM file_moves WHERE id = ?"
 
 _MARK_UNDONE = "UPDATE file_moves SET undone_at = ? WHERE id = ? AND undone_at IS NULL"
 
+# A receipt with no move left standing is taken back with the last of them, so App History and the
+# file's own History never disagree about whether an act still stands.
+_TAKE_RECEIPT_BACK = """
+UPDATE workbench_decisions SET reversed_at = :now
+ WHERE id IN (SELECT decision_id FROM workbench_decision_subjects
+               WHERE kind = 'asset' AND subject_id = :asset)
+   AND queue IN (:renames, :moves) AND reversed_at IS NULL
+   AND EXISTS (SELECT 1 FROM json_each(payload, '$.moves') WHERE value = :move)
+   AND NOT EXISTS (SELECT 1 FROM json_each(payload, '$.moves') made
+                     JOIN file_moves f ON f.id = made.value
+                    WHERE f.undone_at IS NULL)
+"""
+
 _LATEST_FOR_ASSET = """
 SELECT * FROM file_moves
  WHERE asset_id = ? AND undone_at IS NULL
  ORDER BY moved_at DESC, id DESC
  LIMIT 1
 """
+
+
+def rename_receipt(
+    moves: Sequence[str], was: Mapping[str, str], template: str = ""
+) -> tuple[str, str]:
+    """A rename's stored title and payload, for one file or a batch; `was` is each old name."""
+    files = "file" if len(moves) == 1 else "files"
+    payload = {"moves": list(moves), "template": template, "was": dict(was)}
+    return f"Renamed {len(moves):,} {files}", json.dumps(payload)
+
+
+async def _record_act(
+    connection: Connection,
+    move_id: str,
+    before: Location,
+    after: Location,
+    *,
+    kind: MoveKind,
+    by: str,
+) -> None:
+    """A person's rename or move of one file, as its line on App History."""
+    if kind == "rename":
+        title, payload = rename_receipt([move_id], {after.asset_id: before.filename})
+        await record_event(
+            connection,
+            actor=Actor.user(by),
+            verb="renamed",
+            subject=[Subject(kind="asset", id=after.asset_id, name=after.filename)],
+            payload=payload,
+            receipt=Reversal(RENAME_QUEUE, title, "Undo gives the file its old name back."),
+        )
+        return
+    # One receipt a file: History folds a selection's into one line, and each keeps its own Undo.
+    await record_event(
+        connection,
+        actor=Actor.user(by),
+        verb="moved",
+        subject=[Subject(kind="asset", id=after.asset_id)],
+        object=None if after.folder_id is None else Object(kind="folder", id=after.folder_id),
+        payload=json.dumps({"moves": [move_id]}),
+        receipt=Reversal(
+            MOVE_QUEUE, f"Moved {after.filename}", "Undo moves the file back to its old folder."
+        ),
+    )
 
 
 class Organizer:
@@ -206,8 +266,10 @@ class Organizer:
         new_name: str,
         actor: Viewer,
         location_id: str | None = None,
+        batched: bool = False,
     ) -> Organized:
-        """Give a file a different name in the folder it is already in: a move within its own folder."""
+        """Give a file a different name in the folder it is already in: a move within its own folder.
+        `batched` is one of several, which their own receipt names together."""
         location, root = await self._target(asset_id, location_id, actor)
         filename = check_filename(new_name)
         # A name typed without an extension keeps the file's own, which the folder walk reads.
@@ -225,6 +287,7 @@ class Organizer:
             to_folder_id=location.folder_id,
             kind="rename",
             mover=actor.id,
+            batched=batched,
         )
 
     async def move(
@@ -402,11 +465,6 @@ class Organizer:
                 "Sift can't find that file where it expects it to be."
             ) from failure
 
-    async def _say(self, sql: str, params: tuple[object, ...]) -> None:
-        """Write, and tell every admin's screens that list what changed, after the write."""
-        await self._db.execute(sql, params)
-        announce_now(EVERY_ADMIN, About.LIBRARY)
-
     async def undo(self, move_id: str, *, actor: Viewer) -> Organized:
         """Put a file back where it was before a rename or a move, through the same path, so it cannot
         overwrite anything.
@@ -452,7 +510,18 @@ class Organizer:
             record=False,
         )
         # Marked only once the file is really back.
-        await self._say(_MARK_UNDONE, (self.now(), move_id))
+        async with telling(self._db, EVERY_ADMIN, About.LIBRARY) as connection:
+            await connection.execute(_MARK_UNDONE, (self.now(), move_id))
+            await connection.execute(
+                _TAKE_RECEIPT_BACK,
+                {
+                    "now": self.now(),
+                    "asset": undone.asset_id,
+                    "move": move_id,
+                    "renames": RENAME_QUEUE,
+                    "moves": MOVE_QUEUE,
+                },
+            )
         log.info("organize.undone", move_id=move_id, asset_id=undone.asset_id)
         return undone
 
@@ -711,6 +780,7 @@ class Organizer:
         mover: str | None,
         record: bool = True,
         reason: str | None = None,
+        batched: bool = False,
     ) -> Organized:
         """Move one file and repoint its index entry. The single path every operation takes.
 
@@ -749,7 +819,9 @@ class Organizer:
 
         move_id = ""
         if record:
-            move_id = await self._record(location, moved, kind=kind, mover=mover, reason=reason)
+            move_id = await self._record(
+                location, moved, kind=kind, mover=mover, reason=reason, batched=batched
+            )
 
         log.info(
             "organize.moved",
@@ -810,28 +882,33 @@ class Organizer:
         kind: MoveKind,
         mover: str | None,
         reason: str | None = None,
+        batched: bool = False,
     ) -> str:
-        """Write the history line for a move, which can take it back; `mover` None is Sift's own move."""
+        """Write the history line for a move, which can take it back; `mover` None is Sift's own
+        move, which App History leaves out."""
         move_id = new_id()
-        await self._say(
-            _INSERT_MOVE,
-            (
-                move_id,
-                kind,
-                after.id,
-                after.asset_id,
-                after.root_id,
-                before.root_id,
-                before.rel_path,
-                before.folder_id,
-                after.rel_path,
-                after.folder_id,
-                mover,
-                1 if mover is None else 0,
-                reason,
-                self.now(),
-            ),
-        )
+        async with telling(self._db, EVERY_ADMIN, About.LIBRARY) as connection:
+            await connection.execute(
+                _INSERT_MOVE,
+                (
+                    move_id,
+                    kind,
+                    after.id,
+                    after.asset_id,
+                    after.root_id,
+                    before.root_id,
+                    before.rel_path,
+                    before.folder_id,
+                    after.rel_path,
+                    after.folder_id,
+                    mover,
+                    1 if mover is None else 0,
+                    reason,
+                    self.now(),
+                ),
+            )
+            if mover is not None and not batched:
+                await _record_act(connection, move_id, before, after, kind=kind, by=mover)
         return move_id
 
     async def _unreachable(self, actor: Viewer, asset_id: str) -> OrganizeRefused:

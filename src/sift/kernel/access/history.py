@@ -508,8 +508,8 @@ async def _pane_of(
 
 
 def _said_by_its_move(row: Row, moves: Sequence[Row]) -> bool:
-    """Whether a receipt is a rename of this one file, which its move says with both names."""
-    if row["verb"] != "renamed":
+    """Whether a receipt is a rename or a move of this one file, which its move says already."""
+    if row["verb"] not in ("renamed", "moved"):
         return False
     made = say.payload_of(row["payload"]).get("moves")
     return isinstance(made, list) and len(made) == 1 and made[0] in {one["id"] for one in moves}

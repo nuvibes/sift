@@ -28,7 +28,6 @@ rather than holding a request open while a share answers a thousand renames.
 from __future__ import annotations
 
 import asyncio
-import json
 import os
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, field, replace
@@ -46,7 +45,7 @@ from sift.kernel.jobs.families import Family
 from sift.kernel.ledger import extend_receipt
 from sift.kernel.log import get_logger
 from sift.kernel.naming import MOST_COLLISIONS, Facts, fill, numbered, without_unsafe
-from sift.kernel.vocabulary import Subject
+from sift.kernel.vocabulary import RENAME_QUEUE, Subject
 from sift.kernel.workbench import (
     DOER,
     Named,
@@ -65,6 +64,7 @@ from sift.slices.organize.service import (
     OrganizeRefused,
     Place,
     check_filename,
+    rename_receipt,
 )
 
 log = get_logger(__name__)
@@ -94,7 +94,7 @@ MOST_WHILE_WAITING = 200
 PREVIEW_ROWS = 100
 
 #: The receipt's queue name: what the Undo asks the workbench for.
-QUEUE = "batch-rename"
+QUEUE = RENAME_QUEUE
 
 #: The task, by the name the queue knows it by.
 RENAME_BATCH = "organize_rename_batch"
@@ -470,7 +470,11 @@ class BatchRenamer:
             for reached, (at, row) in enumerate(moving, start=1):
                 try:
                     organized = await self._organizer.rename(
-                        row.asset_id, new_name=row.after, actor=actor, location_id=row.location_id
+                        row.asset_id,
+                        new_name=row.after,
+                        actor=actor,
+                        location_id=row.location_id,
+                        batched=True,
                     )
                 except OrganizeRefused as refused:
                     done.skipped += 1
@@ -550,10 +554,8 @@ def _refused(planned: Plan) -> tuple[Kept, ...]:
 def _said(done: Done, template: str) -> tuple[str, str]:
     """The open receipt's sentence and payload, over the moves written onto it so far."""
     moves = done.moves[done.receipt_from :]
-    files = "file" if len(moves) == 1 else "files"
     was = {one: done.was[one] for one, _ in done.renamed[done.receipt_from :] if one in done.was}
-    payload = {"moves": moves, "template": template, "was": was}
-    return f"Renamed {len(moves):,} {files}", json.dumps(payload)
+    return rename_receipt(moves, was, template)
 
 
 # --- taking a batch back ----------------------------------------------------------------------------
@@ -599,14 +601,16 @@ class BatchRenameReceipts:
         Each goes back through the organizer's own undo, which refuses a file that has been renamed
         or moved since: that file keeps where it is now, and the rest still go back.
         """
-        moves = _moves(payload)
+        moves = moves_of(payload)
         put_back: list[str] = []
         refused = 0
+        why = ""
         for move_id in reversed(moves):
             try:
                 undone = await self._organizer.undo(move_id, actor=viewer)
-            except OrganizeRefused:
+            except OrganizeRefused as refusal:
                 refused += 1
+                why = str(refusal)
                 continue
             put_back.append(undone.asset_id)
         if put_back:
@@ -615,13 +619,14 @@ class BatchRenameReceipts:
         return Reversal(
             put_back=len(put_back),
             of=len(moves),
-            said=undone_in_part(len(put_back), len(moves)),
+            # One file says its own reason, as its Undo on the file's page does.
+            said=why if refused == len(moves) == 1 else undone_in_part(len(put_back), len(moves)),
         )
 
     def worded(self, recorded: Recorded) -> Worded | None:
         """The batch's line: the one file by both its names, or how many. None for a receipt with
         no moves."""
-        count = len(_moves(recorded.payload))
+        count = len(moves_of(recorded.payload))
         if count == 0:
             return None
         if count == 1:
@@ -640,7 +645,8 @@ def _one_said(recorded: Recorded) -> Worded:
     return Worded(said=(DOER, " renamed ", *((f"{was} to ",) if was else ()), file))
 
 
-def _moves(payload: str) -> list[str]:
+def moves_of(payload: str) -> list[str]:
+    """The moves a receipt of a rename or a move names, in the order they were made."""
     moves = payload_held(payload).get("moves")
     if not isinstance(moves, list):
         return []

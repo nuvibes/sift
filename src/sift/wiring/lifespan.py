@@ -290,13 +290,14 @@ async def _build_features(
     build_self_test(app, settings, hardware, store, hub)
     understanding = build_understanding(app, settings, hardware, store, hub, workbench_store, queue)
     build_benchmark(app, store, queue, hub, understanding.workbench)
-    # A batch rename's receipt is taken back through the organizer built with the file actions.
-    understanding.workbench.register_reverser(
-        organize.BatchRenameReceipts(
-            wiring.part_of_app(app, organize.ORGANIZER),
-            touched=wiring.part_of_app(app, wiring.REINDEXER).touched_many,
+    # A rename's and a move's receipts are taken back through the organizer built above.
+    for receipts in (organize.BatchRenameReceipts, organize.MoveReceipts):
+        understanding.workbench.register_reverser(
+            receipts(
+                wiring.part_of_app(app, organize.ORGANIZER),
+                touched=wiring.part_of_app(app, wiring.REINDEXER).touched_many,
+            )
         )
-    )
     products = build_products(app, settings, hardware, store, hub, queue, understanding)
     # A folder's rule moves a file once nothing the library makes for it is still owed.
     wiring.part_of_app(app, organize.MOVER).finished = importing.FinishedFiles(

@@ -619,6 +619,7 @@ async def test_a_pressed_move_to_another_disk_runs_as_a_task_and_can_be_undone(
     mover: Mover,
     organizer: Organizer,
     queue: JobQueue,
+    temp_db: Database,
     content_store: ContentStore,
     library_store: LibraryStore,
     managed: Library,
@@ -637,6 +638,11 @@ async def test_a_pressed_move_to_another_disk_runs_as_a_task_and_can_be_undone(
     await _run_claimed(queue, mover)
 
     assert _files(second_managed.path) == ["a.mp4", "b.mkv"]
+    # App History names the person who pressed it, not the task that carried it out.
+    receipts = await temp_db.fetch_all(
+        "SELECT actor_id, object_id FROM workbench_decisions WHERE queue = 'file-move'"
+    )
+    assert [tuple(one) for one in receipts] == [(admin.id, target), (admin.id, target)]
     latest = await organizer.undoable(added.asset.id)
     assert latest is not None
     await organizer.undo(latest[0], actor=admin)

@@ -22,6 +22,7 @@ from typing import Any, cast
 
 import pytest
 
+from sift.kernel.vocabulary import MOVE_QUEUE, RENAME_QUEUE
 from sift.slices.insights import router as page
 from sift.slices.insights import router_blocks as blocks
 from sift.slices.insights import statements as st
@@ -231,14 +232,16 @@ async def _decision(
 
 
 async def test_the_organizing_of_a_day(world: World) -> None:
-    """Three answers on the duplicates queue, one of them undone, and one ledger record: 2 questions
-    answered. One Yes naming 3 faces: 3 faces named. Files filed twice over two decisions, P and Q
+    """Three answers on the duplicates queue, one of them undone, one ledger record, and a file
+    renamed and moved, which answer nothing: 2 questions answered. One Yes naming 3 faces: 3 faces named. Files filed twice over two decisions, P and Q
     in the first, P again in the second: 2 files filed, Q hidden."""
     p = await world.add_file("video")
     q = await world.add_file("video", hidden=True)
     await _decision(world, "duplicates", "decided")
     await _decision(world, "duplicates", "decided")
     await _decision(world, "duplicates", "decided", undone=True)
+    await _decision(world, RENAME_QUEUE, "renamed", files=(p,))
+    await _decision(world, MOVE_QUEUE, "moved", files=(p,))
     await _decision(world, "ledger", "filed", files=(p, q))
     await _decision(world, "ledger", "filed", files=(p,))
     await _decision(

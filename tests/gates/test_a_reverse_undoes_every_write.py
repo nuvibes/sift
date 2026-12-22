@@ -250,6 +250,11 @@ DECISIONS: dict[str, Decision] = {
         reverse=("slices.organize.batch:BatchRenameReceipts.reverse",),
         within=("slices.organize.service", *_IDENTITY),
     ),
+    "slices.organize.moving:MoveReceipts": Decision(
+        accept=("slices.organize.service:Organizer.move",),
+        reverse=("slices.organize.moving:MoveReceipts.reverse",),
+        within=("slices.organize.service", *_IDENTITY),
+    ),
     # The settings the benchmark of a device set, as Sift's own save; taken back as the person's own
     # save through the same door, value by value, where the value is still what Sift set.
     "slices.performance.benchmark:BenchmarkReceipts": Decision(
