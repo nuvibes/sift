@@ -98,6 +98,14 @@ class Place:
 
 
 @dataclass(frozen=True, slots=True)
+class LeftAlone:
+    """Why a batch leaves one file as it is; `filename` is empty for one this user cannot see."""
+
+    reason: str
+    filename: str = ""
+
+
+@dataclass(frozen=True, slots=True)
 class Organizability:
     """Whether this asset's files can be renamed or moved, and if not, why not, asked before the menu."""
 
@@ -512,25 +520,30 @@ class Organizer:
         """What a naming template can read about each file, by id: the kernel's own read."""
         return await self._content.naming_facts(asset_ids)
 
-    async def places(self, asset_ids: Sequence[str], *, actor: Viewer) -> dict[str, Place | str]:
-        """Where each of these files sits, or the sentence saying why it cannot be renamed.
+    async def places(
+        self, asset_ids: Sequence[str], *, actor: Viewer, location_id: str | None = None
+    ) -> dict[str, Place | LeftAlone]:
+        """Where each of these files sits, or why it cannot be renamed.
 
-        Planned for a batch in a handful of reads; each rename still asks again when it is carried
-        out.
+        `location_id` names which copy, for one file stored more than once. Planned for a batch in
+        a handful of reads; each rename still asks again when it is carried out.
         """
         wanted = list(dict.fromkeys(asset_ids))
         if not actor.is_admin:
-            return dict.fromkeys(wanted, "Only an admin can rename or move files.")
+            return dict.fromkeys(wanted, LeftAlone("Only an admin can rename or move files."))
         visible = await self._access.visible_of(actor, wanted)
         located = await self._content.locations_of([one for one in wanted if one in visible])
         roots: dict[str, Root | str] = {}
         folders: dict[tuple[str, str], tuple[Path, bool] | str] = {}
-        answers: dict[str, Place | str] = {}
+        answers: dict[str, Place | LeftAlone] = {}
         for asset_id in wanted:
             locations = located.get(asset_id, []) if asset_id in visible else []
+            if location_id is not None:
+                locations = [one for one in locations if one.id == location_id]
             refusal = _not_for_a_batch(locations)
             if refusal is not None:
-                answers[asset_id] = refusal
+                named = locations[0].filename if locations else ""
+                answers[asset_id] = LeftAlone(refusal, named)
                 continue
             location = locations[0]
             if location.root_id not in roots:
@@ -540,7 +553,7 @@ class Organizer:
                     roots[location.root_id] = str(refused)
             root = roots[location.root_id]
             if isinstance(root, str):
-                answers[asset_id] = root
+                answers[asset_id] = LeftAlone(root, location.filename)
                 continue
             parent = _parent_rel_path(location.rel_path)
             key = (root.id, parent)
@@ -548,7 +561,7 @@ class Organizer:
                 folders[key] = await self._folder_of(Path(root.abs_path), parent)
             folder = folders[key]
             if isinstance(folder, str):
-                answers[asset_id] = folder
+                answers[asset_id] = LeftAlone(folder, location.filename)
                 continue
             answers[asset_id] = Place(location=location, directory=folder[0], remote=folder[1])
         return answers
@@ -889,6 +902,16 @@ ALREADY_THERE = "The file is already in that folder."
 #: Why a file stored inside an archive is never renamed, moved or written beside.
 INSIDE_AN_ARCHIVE = "This picture is inside an archive, so it keeps its name."
 
+#: Why a batch leaves a file stored more than once alone, for one such file and for several.
+SEVERAL_COPIES = (
+    "This file is in more than one folder. Rename it by itself to choose which copy gets the new "
+    "name."
+)
+SEVERAL_COPIES_EACH = (
+    "Each one is in more than one folder. Rename one by itself to choose which copy gets the new "
+    "name."
+)
+
 
 def _unlink_quietly(path: Path) -> None:
     """Remove a scratch file if it is there. Blocking, and called from a thread."""
@@ -901,10 +924,7 @@ def _not_for_a_batch(locations: Sequence[Location]) -> str | None:
     if not locations:
         return OUT_OF_REACH
     if len(locations) > 1:
-        return (
-            "This file is in more than one folder, so a batch leaves it alone. Rename it "
-            "from its own page."
-        )
+        return SEVERAL_COPIES
     location = locations[0]
     if location.inside_an_archive:
         return INSIDE_AN_ARCHIVE

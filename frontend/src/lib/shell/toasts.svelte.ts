@@ -1,7 +1,7 @@
 /* The app saying something happened: the quiet half; never how a question is asked. */
 
 import type { HistoryPiece } from '$lib/components/common/history';
-import type { ToastWords } from '$lib/components/common/toast-pieces';
+import type { ToastPiece, ToastWords } from '$lib/components/common/toast-pieces';
 import type { IconName } from '$lib/design/icons';
 
 const DISMISS_AFTER_MS = 4000;
@@ -30,23 +30,27 @@ function tidy(message: string): string {
 	return message.endsWith('.') ? message.slice(0, -1) : message;
 }
 
-function piecesOf(words: ToastWords): { message: string; pieces: HistoryPiece[] } {
-	const runs = (typeof words === 'string' ? [words] : words).map((one) =>
-		typeof one === 'string' ? { text: one } : one
-	);
-	const said = runs.map((one) => one.text).join('');
-	const last = runs[runs.length - 1];
-	const cut = last && !last.kind ? said.length - tidy(said).length : 0;
-	if (cut > 0) runs[runs.length - 1] = { text: last.text.slice(0, -cut) };
-	const pieces = runs.map((one) => ({
+function pieceOf(one: ToastPiece): HistoryPiece {
+	return {
 		text: one.text,
 		kind: one.kind ?? null,
 		id: one.id ?? null,
 		href: one.href ?? null,
 		gone: false,
-		rest: [],
-		lead: ''
-	}));
+		rest: (one.rest ?? []).map(pieceOf),
+		lead: one.lead ?? ''
+	};
+}
+
+function piecesOf(words: ToastWords): { message: string; pieces: HistoryPiece[] } {
+	const runs: ToastPiece[] = (typeof words === 'string' ? [words] : words).map((one) =>
+		typeof one === 'string' ? { text: one } : one
+	);
+	const said = runs.map((one) => (one.lead ?? '') + one.text).join('');
+	const last = runs[runs.length - 1];
+	const cut = last && !last.kind ? said.length - tidy(said).length : 0;
+	if (cut > 0) runs[runs.length - 1] = { text: last.text.slice(0, -cut) };
+	const pieces = runs.map(pieceOf);
 	return { message: said.slice(0, said.length - cut), pieces: pieces.filter((one) => one.text) };
 }
 

@@ -32,11 +32,19 @@ from sift.slices.organize.batch import (
     WORDS,
     BatchRenamer,
     BatchRenameReceipts,
+    Kept,
     library_facts,
     plan,
     undone_in_part,
 )
-from sift.slices.organize.service import Organizer, Place
+from sift.slices.organize.service import (
+    INSIDE_AN_ARCHIVE,
+    SEVERAL_COPIES,
+    SEVERAL_COPIES_EACH,
+    LeftAlone,
+    Organizer,
+    Place,
+)
 
 from .conftest import Library
 
@@ -133,9 +141,12 @@ def test_a_name_that_differs_only_in_case_or_is_empty_keeps_the_file_as_it_is() 
 
 
 def test_a_file_that_cannot_be_renamed_is_a_row_with_its_reason() -> None:
-    places: list[tuple[str, Place | str]] = [("a", "Only an admin can rename or move files.")]
+    places: list[tuple[str, Place | LeftAlone]] = [
+        ("a", LeftAlone("Only an admin can rename or move files.", "one.mp4"))
+    ]
     planned = plan(places, {}, {}, on_clash="number")
     assert planned.rows[0].state == "refused"
+    assert (planned.rows[0].before, planned.rows[0].after) == ("one.mp4", "one.mp4")
     assert planned.rows[0].reason == "Only an admin can rename or move files."
 
 
@@ -445,15 +456,97 @@ async def test_each_file_a_batch_cannot_rename_is_planned_with_its_own_reason(
     places = await organizer.places(ids, actor=admin)
 
     assert places == {
-        twice.asset.id: (
-            "This file is in more than one folder, so a batch leaves it alone. Rename it from its"
-            " own page."
+        twice.asset.id: LeftAlone(
+            "This file is in more than one folder. Rename it by itself to choose which copy gets"
+            " the new name.",
+            "twice.mp4",
         ),
-        packed.asset.id: "This picture is inside an archive, so it keeps its name.",
-        gone.asset.id: "Sift can't find that file where it expects it to be.",
-        shut.asset.id: "Sift is not allowed to write to that folder.",
-        "not-a-file": OUT_OF_REACH,
+        packed.asset.id: LeftAlone(INSIDE_AN_ARCHIVE, "packed.mp4"),
+        gone.asset.id: LeftAlone(
+            "Sift can't find that file where it expects it to be.", "gone.mp4"
+        ),
+        shut.asset.id: LeftAlone("Sift is not allowed to write to that folder.", "clip.mp4"),
+        # Nothing about a file this user cannot see, not even a name.
+        "not-a-file": LeftAlone(OUT_OF_REACH),
     }
+
+
+# --- a file stored in more than one folder -----------------------------------------------------------
+
+
+async def test_one_file_in_two_folders_has_the_copy_named_renamed_and_no_other(
+    organizer: Organizer,
+    temp_db: Database,
+    content_store: ContentStore,
+    managed: Library,
+    add_file: Any,
+    admin: Viewer,
+) -> None:
+    file = await add_file(managed, "clip.mp4")
+    await add_file(managed, "kept/clip.mp4")
+    renamer = BatchRenamer(organizer, temp_db, _Recorder(), touched=_nothing)
+    ids = [file.asset.id]
+    chosen = next(
+        one.id
+        for one in await content_store.locations(file.asset.id)
+        if one.rel_path == "kept/clip.mp4"
+    )
+
+    unnamed = await renamer.apply(ids, "Beach", on_clash="number", actor=admin)
+    named = await renamer.apply(ids, "Beach", on_clash="number", actor=admin, location_id=chosen)
+
+    assert unnamed.renamed == 0
+    assert unnamed.kept == (Kept(file.asset.id, "clip.mp4", SEVERAL_COPIES),)
+    assert (named.renamed, named.first, named.kept) == (1, (file.asset.id, "Beach.mp4"), ())
+    assert (managed.path / "clip.mp4").exists()
+    assert (managed.path / "kept" / "Beach.mp4").exists()
+
+
+async def test_a_copy_that_is_not_one_of_the_files_is_out_of_reach(
+    organizer: Organizer, managed: Library, add_file: Any, admin: Viewer
+) -> None:
+    from sift.kernel.reach import OUT_OF_REACH
+
+    file = await add_file(managed, "clip.mp4")
+
+    places = await organizer.places([file.asset.id], actor=admin, location_id="no-such-copy")
+
+    assert places == {file.asset.id: LeftAlone(OUT_OF_REACH)}
+
+
+async def test_a_batch_names_every_file_it_could_not_rename_and_why(
+    organizer: Organizer, temp_db: Database, managed: Library, add_file: Any, admin: Viewer
+) -> None:
+    """The one planned out and the one refused on the way, in what the press answers with."""
+    one = await add_file(managed, "one.mp4")
+    twice = await add_file(managed, "twice.mkv", source="accepted.mkv")
+    await add_file(managed, "copy/twice.mkv", source="accepted.mkv")
+    lost = await add_file(managed, "lost.webm", source="accepted.webm")
+    renamer = BatchRenamer(organizer, temp_db, _Recorder(), touched=_nothing)
+    ids = [one.asset.id, twice.asset.id, lost.asset.id]
+    planned = await renamer.plan(ids, "Trip {n}", on_clash="number", actor=admin)
+    (managed.path / "lost.webm").unlink()
+
+    applied = await renamer.carry_out(planned, "Trip {n}", actor=admin)
+
+    assert applied.renamed == 1
+    assert [(kept.asset_id, kept.name) for kept in applied.kept] == [
+        (twice.asset.id, "twice.mkv"),
+        (lost.asset.id, "lost.webm"),
+    ]
+    assert applied.kept[0].reason == SEVERAL_COPIES
+    # Two reasons, so no one sentence for both.
+    assert applied.kept_because is None
+
+
+def test_several_files_in_more_than_one_folder_share_one_sentence() -> None:
+    from sift.slices.organize.batch import Applied
+
+    two = tuple(Kept(one, f"{one}.mp4", SEVERAL_COPIES) for one in ("a", "b"))
+    assert Applied(kept=two).kept_because == SEVERAL_COPIES_EACH
+    assert Applied(kept=two[:1]).kept_because is None
+    packed = tuple(Kept(one, f"{one}.mp4", INSIDE_AN_ARCHIVE) for one in ("a", "b"))
+    assert Applied(kept=packed).kept_because is None
 
 
 async def test_a_batch_in_a_library_folder_that_has_left_is_refused_once_for_every_file(
@@ -475,10 +568,10 @@ async def test_a_batch_in_a_library_folder_that_has_left_is_refused_once_for_eve
 
     places = await organizer.places([one.asset.id, two.asset.id], actor=admin)
 
-    assert {type(one) for one in places.values()} == {str}
-    assert len(set(places.values())) == 1
-    said = places[one.asset.id]
-    assert isinstance(said, str) and "no longer part of your library" in said
+    left = [place for place in places.values() if isinstance(place, LeftAlone)]
+    assert [place.filename for place in left] == ["one.mp4", "two.mkv"]
+    assert len({place.reason for place in left}) == 1
+    assert "no longer part of your library" in left[0].reason
     assert len(asked) == 1
 
 
@@ -797,6 +890,79 @@ async def test_a_batch_in_a_folder_served_from_another_machine_is_handed_to_a_ta
     }
     assert options == {"max_attempts": 1, "requested_by": admin.id}
     assert (managed.path / "one.mp4").exists()
+
+
+async def test_a_copy_named_for_one_file_reaches_the_task(
+    organizer: Organizer,
+    temp_db: Database,
+    access: Any,
+    content_store: ContentStore,
+    managed: Library,
+    add_file: Any,
+    admin: Viewer,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from sift.slices.organize import service as organize_service
+    from sift.slices.organize.batch import rename_batch
+
+    monkeypatch.setattr(organize_service, "is_remote", lambda _directory: True)
+    file = await add_file(managed, "clip.mp4")
+    await add_file(managed, "kept/clip.mp4")
+    chosen = (await content_store.locations(file.asset.id))[1]
+    queue = _Queue()
+    renamer = BatchRenamer(
+        organizer,
+        temp_db,
+        _Recorder(),
+        touched=_nothing,
+        queue=queue,  # type: ignore[arg-type]
+    )
+
+    await renamer.apply(
+        [file.asset.id], "Beach", on_clash="number", actor=admin, location_id=chosen.id
+    )
+    ((_job_type, payload, _options),) = queue.queued
+    task = _Task(payload)
+    await rename_batch(task, renamer=renamer, access=access)  # type: ignore[arg-type]
+
+    assert task.notes == ["Renamed 1 file."]
+    assert (managed.path / chosen.rel_path).with_name("Beach.mp4").exists()
+    assert len([one for one in managed.path.rglob("*.mp4") if one.name == "clip.mp4"]) == 1
+
+
+async def test_a_file_left_alone_takes_no_number_from_the_files_after_a_stop(
+    organizer: Organizer,
+    temp_db: Database,
+    access: Any,
+    managed: Library,
+    add_file: Any,
+    admin: Viewer,
+) -> None:
+    from sift.kernel.jobs import STOP_TO_HAND_BACK, JobCanceled
+    from sift.slices.organize.batch import rename_batch
+
+    twice = await add_file(managed, "twice.mp4")
+    await add_file(managed, "copy/twice.mp4")
+    two = await add_file(managed, "two.mkv", source="accepted.mkv")
+    three = await add_file(managed, "three.webm", source="accepted.webm")
+    renamer = BatchRenamer(organizer, temp_db, _Recorder(), touched=_nothing)
+    task = _Task(
+        {
+            "actor_id": admin.id,
+            "asset_ids": [twice.asset.id, two.asset.id, three.asset.id],
+            "template": "Trip {n}",
+            "on_clash": "number",
+        },
+        stop_after=1,
+    )
+    task.stop_word = STOP_TO_HAND_BACK
+
+    with pytest.raises(JobCanceled):
+        await rename_batch(task, renamer=renamer, access=access)  # type: ignore[arg-type]
+    await rename_batch(_Task(task.payload), renamer=renamer, access=access)  # type: ignore[arg-type]
+
+    assert (managed.path / "Trip 1.mkv").exists()
+    assert (managed.path / "Trip 2.webm").exists()
 
 
 async def test_the_task_keeps_what_it_did_when_stopped_and_says_so(

@@ -369,6 +369,18 @@ describe('a message that names something', () => {
 		expect(toasts.items[0].pieces[1]).toMatchObject({ text: 'Activity', href: '/settings/jobs' });
 	});
 
+	it('reads the words before a press that opens the rest, and keeps what it opens', () => {
+		const rest = [{ text: ', ' }, thing('asset', 'f2', 'two.mp4')];
+		toasts.show([
+			'Kept ',
+			thing('asset', 'f1', 'one.mp4'),
+			{ text: '1 more', lead: ' and ', rest }
+		]);
+
+		expect(toasts.items[0].message).toBe('Kept one.mp4 and 1 more');
+		expect(toasts.items[0].pieces.at(-1)?.rest[1]).toMatchObject({ kind: 'asset', id: 'f2' });
+	});
+
 	it('draws a plain message as one run of words', () => {
 		toasts.show('Link copied');
 

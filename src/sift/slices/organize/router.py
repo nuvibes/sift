@@ -32,6 +32,7 @@ from sift.slices.organize.batch import PREVIEW_ROWS, WORDS, BatchRenamer
 from sift.slices.organize.models import (
     FolderLocationRequest,
     FolderLocationStarted,
+    KeptFile,
     MoveManyDone,
     MoveManyRequest,
     MoveNowDone,
@@ -43,6 +44,7 @@ from sift.slices.organize.models import (
     OrganizeOptions,
     RenameBatchDone,
     RenameBatchRequest,
+    RenamedFile,
     RenamePreview,
     RenameRequest,
     RenameRow,
@@ -268,7 +270,11 @@ async def preview_batch(
     not touch. A POST because the batch is a list of up to a thousand ids.
     """
     planned = await renamer.plan(
-        body.asset_ids, body.template, on_clash=body.on_clash, actor=viewer
+        body.asset_ids,
+        body.template,
+        on_clash=body.on_clash,
+        actor=viewer,
+        location_id=body.location_id,
     )
     return RenamePreview(
         rows=[
@@ -304,7 +310,11 @@ async def rename_batch(
     folder served from another machine, is handed to a task and the answer names it instead.
     """
     applied = await renamer.apply(
-        body.asset_ids, body.template, on_clash=body.on_clash, actor=viewer
+        body.asset_ids,
+        body.template,
+        on_clash=body.on_clash,
+        actor=viewer,
+        location_id=body.location_id,
     )
     return RenameBatchDone(
         renamed=applied.renamed,
@@ -312,6 +322,14 @@ async def rename_batch(
         receipt_id=applied.receipt_id,
         job_id=applied.job_id,
         reason=applied.reason,
+        first=RenamedFile(asset_id=applied.first[0], name=applied.first[1])
+        if applied.first
+        else None,
+        kept=[
+            KeptFile(asset_id=one.asset_id, name=one.name, reason=one.reason)
+            for one in applied.kept
+        ],
+        kept_because=applied.kept_because,
     )
 
 

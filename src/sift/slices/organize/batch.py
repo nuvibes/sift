@@ -31,7 +31,7 @@ import asyncio
 import json
 import os
 from collections.abc import Awaitable, Callable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Literal, Protocol
@@ -56,6 +56,9 @@ from sift.kernel.workbench import (
     payload_held,
 )
 from sift.slices.organize.service import (
+    SEVERAL_COPIES,
+    SEVERAL_COPIES_EACH,
+    LeftAlone,
     Organizer,
     OrganizeRefused,
     Place,
@@ -148,6 +151,15 @@ class Plan:
 
 
 @dataclass(frozen=True, slots=True)
+class Kept:
+    """One file a batch could not rename: what it is still called, and why."""
+
+    asset_id: str
+    name: str
+    reason: str
+
+
+@dataclass(frozen=True, slots=True)
 class Applied:
     """What carrying a batch out did."""
 
@@ -157,6 +169,16 @@ class Applied:
     job_id: str | None = None
     #: The first refusal met on the way, as a sentence, where a file was left alone.
     reason: str | None = None
+    #: The first file renamed, as its id and its new name.
+    first: tuple[str, str] | None = None
+    #: Every file that could not be renamed; one left by the person's own clash rule is not here.
+    kept: tuple[Kept, ...] = ()
+
+    @property
+    def kept_because(self) -> str | None:
+        """One sentence for all of `kept`, where they are several and share a reason that has one."""
+        shared = len(self.kept) > 1 and {one.reason for one in self.kept} == {SEVERAL_COPIES}
+        return SEVERAL_COPIES_EACH if shared else None
 
 
 @dataclass(slots=True)
@@ -175,6 +197,8 @@ class Done:
     receipt_id: str | None = None
     #: Where in `moves` that receipt starts: a receipt taken back mid-batch is not added to.
     receipt_from: int = 0
+    #: The files refused on the way, by this stretch.
+    kept: list[Kept] = field(default_factory=list)
     #: The files this stretch renamed, for the search index once it ends.
     fresh: list[str] = field(default_factory=list)
 
@@ -203,7 +227,7 @@ def _listing(directory: Path) -> set[str]:
 
 
 def plan(
-    places: Sequence[tuple[str, Place | str]],
+    places: Sequence[tuple[str, Place | LeftAlone]],
     stems: dict[str, str],
     folders: dict[Path, set[str]],
     *,
@@ -222,10 +246,9 @@ def plan(
     rows: list[Planned] = []
     remote = False
     for asset_id, place in places:
-        if isinstance(place, str):
-            rows.append(
-                Planned(asset_id=asset_id, before="", after="", state="refused", reason=place)
-            )
+        if isinstance(place, LeftAlone):
+            named = place.filename
+            rows.append(Planned(asset_id, named, named, "refused", place.reason))
             continue
         location = place.location
         before = location.filename
@@ -355,11 +378,12 @@ class BatchRenamer:
         on_clash: OnClash,
         actor: Viewer,
         first: int = 1,
+        location_id: str | None = None,
     ) -> Plan:
         """Every file's new name, from the disk as it is now, `{n}` counted from `first`. Writes
-        nothing."""
+        nothing. `location_id` names which copy, for one file stored more than once."""
         wanted = list(dict.fromkeys(asset_ids))
-        places = await self._organizer.places(wanted, actor=actor)
+        places = await self._organizer.places(wanted, actor=actor, location_id=location_id)
         ordered = [(one, places[one]) for one in wanted]
         placed = [(one, place) for one, place in ordered if isinstance(place, Place)]
         facts = await library_facts(self._organizer, placed, first=first)
@@ -372,12 +396,22 @@ class BatchRenamer:
         return plan(ordered, stems, folders, on_clash=on_clash)
 
     async def apply(
-        self, asset_ids: Sequence[str], template: str, *, on_clash: OnClash, actor: Viewer
+        self,
+        asset_ids: Sequence[str],
+        template: str,
+        *,
+        on_clash: OnClash,
+        actor: Viewer,
+        location_id: str | None = None,
     ) -> Applied:
         """Plan again and carry it out, or hand it to a task where it is large or remote."""
-        planned = await self.plan(asset_ids, template, on_clash=on_clash, actor=actor)
+        planned = await self.plan(
+            asset_ids, template, on_clash=on_clash, actor=actor, location_id=location_id
+        )
         if planned.moving == 0:
-            return Applied(skipped=len(planned.rows) - planned.count("same"))
+            return Applied(
+                skipped=len(planned.rows) - planned.count("same"), kept=_refused(planned)
+            )
         if planned.as_task and self._queue is not None:
             job_id = await self._queue.enqueue(
                 RENAME_BATCH,
@@ -388,13 +422,14 @@ class BatchRenamer:
                     # mistaken for a path by the payload's own check.
                     "template": without_unsafe(template),
                     "on_clash": on_clash,
+                    **({} if location_id is None else {"location_id": location_id}),
                 },
                 # Once. A second attempt would fill the template over names the first attempt
                 # already gave, and `{name}` would then repeat itself in every one of them.
                 max_attempts=1,
                 requested_by=actor.id,
             )
-            return Applied(job_id=job_id)
+            return Applied(job_id=job_id, kept=_refused(planned))
         return await self.carry_out(planned, template, actor=actor)
 
     async def carry_out(
@@ -411,7 +446,7 @@ class BatchRenamer:
         stopped half way keeps what it did, and its receipt names exactly that.
         """
         done = await self.stretch(planned, template, actor=actor, progress=progress)
-        return self.finish(done)
+        return replace(self.finish(done), kept=(*_refused(planned), *done.kept))
 
     async def stretch(
         self,
@@ -436,6 +471,7 @@ class BatchRenamer:
                 except OrganizeRefused as refused:
                     done.skipped += 1
                     done.reason = done.reason or str(refused)
+                    done.kept.append(Kept(row.asset_id, row.before, str(refused)))
                 else:
                     await self._noted(
                         done, organized.move_id, (organized.asset_id, organized.filename),
@@ -461,6 +497,7 @@ class BatchRenamer:
             skipped=skipped,
             receipt_id=done.receipt_id,
             reason=done.reason,
+            first=done.renamed[0] if done.renamed else None,
         )
 
     async def _noted(
@@ -494,6 +531,15 @@ class BatchRenamer:
                 subjects=[subject],
                 verb="renamed",
             )
+
+
+def _refused(planned: Plan) -> tuple[Kept, ...]:
+    """The files the plan could not rename at all, in the batch's order."""
+    return tuple(
+        Kept(row.asset_id, row.before, row.reason or "")
+        for row in planned.rows
+        if row.state == "refused"
+    )
 
 
 def _said(done: Done, template: str) -> tuple[str, str]:
@@ -628,7 +674,15 @@ async def rename_batch(context: JobContext, *, renamer: BatchRenamer, access: Re
         )
         return
     first = _counted(context.payload.get("first"), 1)
-    planned = await renamer.plan(asset_ids, template, on_clash=on_clash, actor=actor, first=first)
+    copy = context.payload.get("location_id")
+    planned = await renamer.plan(
+        asset_ids,
+        template,
+        on_clash=on_clash,
+        actor=actor,
+        first=first,
+        location_id=copy if isinstance(copy, str) else None,
+    )
     await context.set_units(planned.moving)
 
     async def progress(done: int, of: int) -> bool:
@@ -673,7 +727,7 @@ def _carried(
     """The payload of the files not reached yet: `{n}` counts on past every placed file before
     them, and what was renamed rides along to the receipt."""
     at = done.stopped_at or len(planned.rows)
-    placed_before = sum(1 for row in planned.rows[:at] if row.before)
+    placed_before = sum(1 for row in planned.rows[:at] if row.location_id is not None)
     return {
         **payload,
         "asset_ids": [row.asset_id for row in planned.rows[at:]],
@@ -709,6 +763,7 @@ __all__ = [
     "Applied",
     "BatchRenameReceipts",
     "BatchRenamer",
+    "Kept",
     "OnClash",
     "Plan",
     "Planned",

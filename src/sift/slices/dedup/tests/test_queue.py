@@ -235,10 +235,11 @@ async def test_judging_a_pair_writes_a_receipt_that_says_what_happened(
     await reviewed.scan()
     (group,) = await reviewed.groups(dials())
 
-    await reviewed.dismiss_group(group, actor=await _an_admin(temp_db))
+    decision_id = await reviewed.dismiss_group(group, actor=await _an_admin(temp_db))
 
     written, total = await recorded.recent(limit=10, offset=0)
     assert total == 1, "one receipt for the group, never one per pair inside it"
+    assert decision_id == written[0].id, "the press must hand back the decision its undo names"
     assert written[0].queue == WORKBENCH_QUEUE
     # The files by NAME, never "These are different": every line says what happened.
     assert written[0].title in {

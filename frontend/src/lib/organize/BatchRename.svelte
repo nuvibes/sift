@@ -18,7 +18,9 @@
 	import Icon from '$lib/components/Icon.svelte';
 	import { ApiError } from '$lib/api/client';
 	import { toasts } from '$lib/shell/toasts.svelte';
-	import { place } from '$lib/components/common/toast-pieces';
+	import { place, type ToastPiece } from '$lib/components/common/toast-pieces';
+	import CopiesChoice from '$lib/components/CopiesChoice.svelte';
+	import { copiesOf, type FileCopy } from '$lib/organize/copies';
 	import { undo as undoDecision, undoneLine } from '$lib/organize/organize.svelte';
 	import { counted, filesSaid } from '$lib/entity/entity-counts';
 	import {
@@ -30,11 +32,14 @@
 		applyRename,
 		folderFiles,
 		insertWord,
+		keptSaid,
 		previewRename,
+		renamedSaid,
 		rowNote,
 		summary,
 		type OnClash,
-		type RenamePreview
+		type RenamePreview,
+		type RenameRow
 	} from './batch-rename';
 	import { GREYED, momentary } from '$lib/tips/greyed';
 	import { sentenceOf } from '$lib/tips/hints';
@@ -68,6 +73,11 @@
 	let files = $state<string[]>([]);
 	let box = $state<HTMLInputElement | null>(null);
 
+	/* One file stored in more than one folder is renamed one copy at a time: the copies that can
+	   be, null until asked, so no plan is asked for before the copy is known. */
+	let copies = $state<FileCopy[] | null>(null);
+	let copy = $state<string | null>(null);
+
 	/* Every open starts from the same place: a template left over from the last batch is a
 	   template nobody chose for this one. */
 	$effect(() => {
@@ -76,22 +86,44 @@
 		onClash = 'number';
 		plan = null;
 		problem = undefined;
+		copies = null;
+		copy = null;
 		void gather();
 	});
 
+	/* Which opening of the sheet is on screen: a slow answer about an earlier one is dropped. */
+	let opening = 0;
+
 	async function gather() {
+		const mine = ++opening;
 		let gathered: string[];
 		if (folderId) {
 			try {
 				gathered = await folderFiles(folderId);
 			} catch (failure) {
+				if (mine !== opening) return;
 				problem = said(failure, "The folder's files couldn't be read.");
 				return;
 			}
 		} else gathered = assetIds.slice(0, MOST_FILES);
+		if (mine !== opening) return;
 		files = gathered;
 		// One file starts from its own name: "{n}" would give it a " 1" nobody asked for.
 		template = startingTemplate(gathered.length);
+		let found: FileCopy[] = [];
+		try {
+			if (gathered.length === 1) found = await copiesOf(gathered[0]);
+		} catch (failure) {
+			if (mine === opening)
+				problem = said(failure, "Sift couldn't read which folders this file is in.");
+			return;
+		}
+		if (mine !== opening) return;
+		const several = found.length > 1;
+		const free = several ? found.filter((one) => one.reason === null) : [];
+		// With none free, the first is still named, so its row in the plan says why.
+		copy = several ? (free[0] ?? found[0]).location_id : null;
+		copies = free;
 	}
 
 	/* Which plan was asked for last. The box asks on every pause in typing and the answers are
@@ -103,23 +135,24 @@
 		const words = template;
 		const rule = onClash;
 		const batch = files;
-		if (!open || batch.length === 0) return;
+		const chosen = copy;
+		if (!open || batch.length === 0 || copies === null) return;
 		clearTimeout(waiting);
-		waiting = setTimeout(() => void ask(batch, words, rule), PAUSE_MS);
+		waiting = setTimeout(() => void ask(batch, words, rule, chosen), PAUSE_MS);
 		return () => clearTimeout(waiting);
 	});
 
 	/** How long the box waits after the last key before it asks. */
 	const PAUSE_MS = 250;
 
-	async function ask(batch: string[], words: string, rule: OnClash) {
+	async function ask(batch: string[], words: string, rule: OnClash, chosen: string | null) {
 		const mine = ++asked;
 		if (!words.trim()) {
 			problem = 'Enter at least one word in the box.';
 			return;
 		}
 		try {
-			const answer = await preview(batch, words, rule);
+			const answer = await preview(batch, words, rule, chosen);
 			if (mine !== asked) return;
 			plan = answer;
 			problem = undefined;
@@ -166,21 +199,26 @@
 		if (!ready) return;
 		busy = true;
 		try {
-			const done = await applyRename(files, template, onClash);
+			const done = await applyRename(files, template, onClash, copy);
 			open = false;
+			const kept = keptSaid(done);
 			if (done.job_id) {
+				const renaming = plan?.renaming ?? files.length;
+				const only = renaming === 1 ? plan?.rows.find(moves)?.before : undefined;
 				toasts.show([
-					`Renaming ${filesSaid(plan?.renaming ?? files.length)} as a task. Follow it in `,
-					place('Activity', '/settings/tasks?show=now')
+					`Renaming ${only || filesSaid(renaming)} as a task. Follow it in `,
+					place('Activity', '/settings/tasks?show=now'),
+					...after(kept)
 				]);
 			} else if (done.renamed > 0) {
 				const receipt = done.receipt_id;
-				toasts.show(`Renamed ${filesSaid(done.renamed)}`, {
+				const first = plan?.rows.find((row) => row.asset_id === done.first?.asset_id);
+				toasts.show([...renamedSaid(done, first?.before ?? ''), ...after(kept)], {
 					tone: 'success',
 					action: receipt ? { label: 'Undo', run: () => void undo(receipt) } : undefined
 				});
 			} else {
-				toasts.show(done.reason ?? 'No file got a new name', { tone: 'error' });
+				toasts.show(kept.length > 0 ? kept : 'No file got a new name', { tone: 'error' });
 			}
 			ondone?.();
 		} catch (failure) {
@@ -189,6 +227,11 @@
 			busy = false;
 		}
 	}
+
+	const moves = (row: RenameRow) => row.state === 'renamed' || row.state === 'numbered';
+
+	/** A second sentence, after the first one's full stop, where there is one. */
+	const after = (said: ToastPiece[]) => (said.length > 0 ? [{ text: '. ' }, ...said] : []);
 
 	async function undo(receiptId: string) {
 		try {
@@ -211,6 +254,11 @@
 			void rename();
 		}}
 	>
+		{#if copies && copies.length > 1}
+			<div class="copy">
+				<CopiesChoice {copies} bind:value={copy} label="Which copy to rename" />
+			</div>
+		{/if}
 		<Field
 			label={one ? 'New name' : 'New names'}
 			help="Press a word to insert it at the cursor, or type your own text."
@@ -263,7 +311,7 @@
 		<ol class="plan" aria-label="The new names">
 			{#each plan.rows as row (row.asset_id)}
 				{@const note = rowNote(row)}
-				<li class="row" class:kept={row.state !== 'renamed' && row.state !== 'numbered'}>
+				<li class="row" class:kept={!moves(row)}>
 					<!-- A file that cannot be renamed may be one this sheet was never told the name of. -->
 					<span class="before">{row.before || 'One file'}</span>
 					<Icon name="arrow_forward" size={16} />
@@ -314,6 +362,11 @@
 	:global(.batch-rename) {
 		/* The width only. `.sheet` clamps it to the window. */
 		--sheet-inline: 44rem;
+	}
+
+	/* The copy, when there is one to choose, above the name it takes. */
+	.copy {
+		margin-block-end: var(--space-3);
 	}
 
 	.words {

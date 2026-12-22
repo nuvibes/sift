@@ -21,13 +21,14 @@ vi.mock('$app/state', () => ({
 	navigating: { to: null, from: null, type: null, complete: null, delta: null, willUnload: false }
 }));
 vi.mock('$app/navigation', () => ({ goto: mocks.goto, pushState: vi.fn(), replaceState: vi.fn() }));
-vi.mock('$lib/organize/organize.svelte', () => ({ answered: { changed: mocks.changed } }));
 vi.mock('$lib/player/asset-view', async (original) => ({
 	...(await original<Record<string, unknown>>()),
 	openAsset: mocks.opened
 }));
 
 import { api, ApiError } from '$lib/api/client';
+import { answered } from '$lib/organize/organize.svelte';
+import { toasts } from '$lib/shell/toasts.svelte';
 import { words } from '$lib/design/testing.svelte';
 import { taskList } from '$lib/jobs/tasks.svelte';
 import { formatBytes } from '$lib/settings-ui/maintenance-state.svelte';
@@ -80,6 +81,8 @@ beforeEach(() => {
 				: { items: [] }) as never);
 	vi.spyOn(api, 'post').mockImplementation((async () => answer) as never);
 	vi.spyOn(taskList, 'run').mockResolvedValue(undefined as never);
+	vi.spyOn(answered, 'changed').mockImplementation(mocks.changed);
+	toasts.clear();
 });
 
 let host: HTMLElement;
@@ -154,7 +157,42 @@ describe('confirming the page', () => {
 		await press('Delete other copies on this page');
 		await press('Delete other copies', dialog());
 		expect(words(host)).toContain("2 files couldn't be deleted. The folder may be read-only.");
-		expect(words(host)).toContain('1 group had already changed and were left alone.');
+		expect(words(host)).toContain('1 group had already changed and was left alone.');
+		expect(toasts.items).toEqual([]);
+	});
+
+	it('says which files it kept and how many it deleted', async () => {
+		await draw();
+		await press('Confirm this page');
+		await press('Delete other copies', dialog());
+		const [toast] = toasts.items;
+		expect(toast.message).toBe(
+			'Kept a.mp4 and b.mp4, and permanently deleted 2 files from your disk'
+		);
+		expect(toast.pieces.filter((one) => one.kind === 'asset').map((one) => one.id)).toEqual([
+			'a',
+			'b'
+		]);
+		expect(toast.action).toBeUndefined();
+	});
+
+	it('names the one file it deleted', async () => {
+		queue.groups = [group('a')];
+		answer = { settled: 1, removed: 1, refused: 0, unknown: 0 };
+		await draw();
+		await press('Confirm this page');
+		await press('Delete other copies', dialog());
+		expect(toasts.items[0].message).toBe(
+			'Kept a.mp4, and permanently deleted a-copy.mp4 from your disk'
+		);
+	});
+
+	it('says how many of them went when some did not', async () => {
+		answer = { settled: 1, removed: 1, refused: 1, unknown: 0 };
+		await draw();
+		await press('Confirm this page');
+		await press('Delete other copies', dialog());
+		expect(toasts.items[0].message).toBe('Permanently deleted 1 of 2 files from your disk');
 	});
 
 	it('says why it was refused', async () => {
@@ -182,6 +220,96 @@ describe('Keep all', () => {
 	});
 });
 
+describe('what Keep all says, and its Undo', () => {
+	const settled = { settled: 1, removed: 0, refused: 0, unknown: 0, decision_ids: ['d1'] };
+	const reads = () =>
+		vi.mocked(api.get).mock.calls.filter(([path]) => path === '/dedup/groups') as unknown as [
+			string,
+			{ query: Record<string, string> }
+		][];
+
+	beforeEach(() => {
+		answer = settled;
+	});
+
+	it('names the files it kept, each a link', async () => {
+		await draw();
+		await press('Keep all', host.querySelector('#group-phash\\:b')!);
+		await press('Keep all', dialog());
+		const [toast] = toasts.items;
+		expect(toast.message).toBe(
+			"Kept b.mp4 and b-copy.mp4. Sift won't suggest them as duplicates again."
+		);
+		expect(toast.pieces.filter((one) => one.kind === 'asset').map((one) => one.id)).toEqual([
+			'b',
+			'b-copy'
+		]);
+		expect(toast.action?.label).toBe('Undo');
+	});
+
+	it('opens the rest of a larger group in place', async () => {
+		queue.groups = [group('a', { files: ['a', 'b', 'c'].map((one) => file(one)) })];
+		await draw();
+		await press('Keep all');
+		await press('Keep all', dialog());
+		const [toast] = toasts.items;
+		expect(toast.message).toContain('Kept a.mp4 and 2 more.');
+		const fold = toast.pieces.find((one) => one.rest.length > 0);
+		expect(fold?.rest.filter((one) => one.kind === 'asset').map((one) => one.id)).toEqual([
+			'b',
+			'c'
+		]);
+	});
+
+	it('undoes the decision the server wrote and reads the page again', async () => {
+		await draw();
+		await press('Keep all', host.querySelector('#group-phash\\:b')!);
+		await press('Keep all', dialog());
+		const before = reads().length;
+		answer = { undone: true, put_back: 1, of: 1, said: null };
+		toasts.items[0].action?.run();
+		await settle();
+		expect(sent().at(-1)).toEqual(['/workbench/decisions/d1/undo', {}]);
+		expect(reads().length).toBe(before + 1);
+	});
+
+	it("goes back to the last page when it held only that page's group", async () => {
+		mocks.at.url = new URL('http://sift.test/organize/duplicates?from=phash:z&near=24');
+		Object.assign(queue, { groups: [group('z')], total: 25, offset: 24 });
+		const full = { ...queue };
+		await draw();
+		await press('Keep all');
+		vi.mocked(api.get).mockImplementation((async (
+			path: string,
+			ask: { query: Record<string, string> }
+		) => {
+			if (path !== '/dedup/groups') return carry;
+			const past = Number(ask.query.offset) >= 24;
+			return { ...queue, groups: past ? [] : [group('a')], total: 24, offset: past ? 24 : 0 };
+		}) as never);
+		await press('Keep all', dialog());
+		expect(words(host)).toContain('a.mp4');
+		expect(words(host)).not.toContain('z.mp4');
+
+		vi.mocked(api.get).mockImplementation((async (path: string) =>
+			path === '/dedup/groups' ? full : carry) as never);
+		answer = { undone: true, put_back: 1, of: 1, said: null };
+		toasts.items[0].action?.run();
+		await settle();
+		expect(reads().at(-1)?.[1].query.offset).toBe('24');
+		expect(words(host)).toContain('z.mp4');
+	});
+
+	it('says so when the group had already changed, and claims nothing', async () => {
+		answer = { settled: 0, removed: 0, refused: 0, unknown: 1, decision_ids: [] };
+		await draw();
+		await press('Keep all', host.querySelector('#group-phash\\:b')!);
+		await press('Keep all', dialog());
+		expect(words(host)).toContain('1 group had already changed and was left alone.');
+		expect(toasts.items).toEqual([]);
+	});
+});
+
 describe('Copy details', () => {
 	it('is asked first, then tells every duplicate and recounts', async () => {
 		carry = { groups: 1, files: 3 };
@@ -190,7 +318,12 @@ describe('Copy details', () => {
 		await press('Copy details');
 		expect(sent()).toEqual([]);
 		carry = { groups: 0, files: 0 };
+		answer = { carried: 1, files: 3 };
 		await press('Copy details', dialog());
+		expect(toasts.items[0].message).toBe(
+			'Copied details to 3 duplicates. See and undo each one in History'
+		);
+		expect(toasts.items[0].pieces.at(-1)?.href).toBe('/settings/tasks#activity.decisions');
 		expect(sent()).toEqual([['/dedup/carry/all']]);
 		expect(words(host)).not.toContain('can take the details');
 	});

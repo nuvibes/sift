@@ -11165,6 +11165,13 @@
       "GroupSettleResult": {
         "description": "What the press did, with refusals counted rather than assumed.",
         "properties": {
+          "decision_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Decision Ids",
+            "type": "array"
+          },
           "refused": {
             "description": "Files the disk would not let go of. Still in the queue.",
             "title": "Refused",
@@ -11190,7 +11197,8 @@
           "settled",
           "removed",
           "refused",
-          "unknown"
+          "unknown",
+          "decision_ids"
         ],
         "title": "GroupSettleResult",
         "type": "object"
@@ -12758,6 +12766,30 @@
           "reason"
         ],
         "title": "KeptBackupView",
+        "type": "object"
+      },
+      "KeptFile": {
+        "description": "One file a batch could not rename; `name` is empty where this user may not see the file.",
+        "properties": {
+          "asset_id": {
+            "title": "Asset Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "asset_id",
+          "name",
+          "reason"
+        ],
+        "title": "KeptFile",
         "type": "object"
       },
       "KeptList": {
@@ -23487,6 +23519,16 @@
       "RenameBatchDone": {
         "description": "What a batch rename did, or its `job_id` when it runs as a task.",
         "properties": {
+          "first": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RenamedFile"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "job_id": {
             "anyOf": [
               {
@@ -23497,6 +23539,24 @@
               }
             ],
             "title": "Job Id"
+          },
+          "kept": {
+            "items": {
+              "$ref": "#/components/schemas/KeptFile"
+            },
+            "title": "Kept",
+            "type": "array"
+          },
+          "kept_because": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kept Because"
           },
           "reason": {
             "anyOf": [
@@ -23534,7 +23594,10 @@
           "skipped",
           "receipt_id",
           "job_id",
-          "reason"
+          "reason",
+          "first",
+          "kept",
+          "kept_because"
         ],
         "title": "RenameBatchDone",
         "type": "object"
@@ -23550,6 +23613,17 @@
             "minItems": 1,
             "title": "Asset Ids",
             "type": "array"
+          },
+          "location_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location Id"
           },
           "on_clash": {
             "default": "number",
@@ -23738,6 +23812,25 @@
           "name"
         ],
         "title": "RenameTunnelRequest",
+        "type": "object"
+      },
+      "RenamedFile": {
+        "description": "One file a batch renamed, by its new name.",
+        "properties": {
+          "asset_id": {
+            "title": "Asset Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "asset_id",
+          "name"
+        ],
+        "title": "RenamedFile",
         "type": "object"
       },
       "RepairView": {

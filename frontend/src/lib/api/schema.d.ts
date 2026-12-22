@@ -16765,6 +16765,8 @@ export interface components {
          * @description What the press did, with refusals counted rather than assumed.
          */
         GroupSettleResult: {
+            /** Decision Ids */
+            decision_ids: string[];
             /**
              * Refused
              * @description Files the disk would not let go of. Still in the queue.
@@ -17476,6 +17478,18 @@ export interface components {
             size_bytes: number;
             /** Taken At */
             taken_at: number;
+        };
+        /**
+         * KeptFile
+         * @description One file a batch could not rename; `name` is empty where this user may not see the file.
+         */
+        KeptFile: {
+            /** Asset Id */
+            asset_id: string;
+            /** Name */
+            name: string;
+            /** Reason */
+            reason: string;
         };
         /**
          * KeptList
@@ -22122,8 +22136,13 @@ export interface components {
          * @description What a batch rename did, or its `job_id` when it runs as a task.
          */
         RenameBatchDone: {
+            first: components["schemas"]["RenamedFile"] | null;
             /** Job Id */
             job_id: string | null;
+            /** Kept */
+            kept: components["schemas"]["KeptFile"][];
+            /** Kept Because */
+            kept_because: string | null;
             /** Reason */
             reason: string | null;
             /** Receipt Id */
@@ -22140,6 +22159,8 @@ export interface components {
         RenameBatchRequest: {
             /** Asset Ids */
             asset_ids: string[];
+            /** Location Id */
+            location_id?: string | null;
             /**
              * On Clash
              * @default number
@@ -22211,6 +22232,16 @@ export interface components {
         };
         /** RenameTunnelRequest */
         RenameTunnelRequest: {
+            /** Name */
+            name: string;
+        };
+        /**
+         * RenamedFile
+         * @description One file a batch renamed, by its new name.
+         */
+        RenamedFile: {
+            /** Asset Id */
+            asset_id: string;
             /** Name */
             name: string;
         };

@@ -193,14 +193,14 @@ async def test_a_dismissed_pair_is_not_asked_about_again(
     (candidate_id,) = group.pairs
 
     admin_viewer = await _an_admin(temp_db)
-    assert await service.dismiss_group(group, actor=admin_viewer) == 1
+    await service.dismiss_group(group, actor=admin_viewer)
     assert await service.groups(dials()) == []
-    # A group with no pending pairs answers nought and writes nothing.
+    # A group with no pending pairs writes nothing, so there is no decision to name.
     assert (
         await service.dismiss_group(
             Group(ids=group.ids, method=group.method, distance=0), actor=admin_viewer
         )
-        == 0
+        is None
     )
 
     # The scan runs again, finds the same pair, and must leave it settled.

@@ -304,9 +304,14 @@ async def dismiss_groups(
     service = _service(request)
     dials = await read_dials(settings)
     acting, unknown = await _acting_on(request, admin, dials, body)
-    for group, _keep in acting:
-        await service.dismiss_group(group, actor=admin)
-    return GroupSettleResult(settled=len(acting), removed=0, refused=0, unknown=unknown)
+    written = [await service.dismiss_group(group, actor=admin) for group, _keep in acting]
+    return GroupSettleResult(
+        settled=len(acting),
+        removed=0,
+        refused=0,
+        unknown=unknown,
+        decision_ids=[one for one in written if one is not None],
+    )
 
 
 @router.get("/reclaim", response_model=ReclaimView)

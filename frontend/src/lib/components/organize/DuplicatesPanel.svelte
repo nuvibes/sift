@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { counted } from '$lib/entity/entity-counts';
+	import { counted, filesSaid } from '$lib/entity/entity-counts';
 	/* Files that look alike, gathered into groups with the one Sift would keep marked: the rule
 	 * proposes, a person skims and confirms a page. The rule is a server setting; nothing is
 	 * deleted
@@ -32,7 +32,10 @@
 	import { anchorIn, rememberAnchor } from '$lib/grid/anchor';
 	import { CardPaging, scrollParent } from '$lib/grid/cards.svelte';
 	import { libraryChanges, settingChanges, whenChanged } from '$lib/library/changes.svelte';
-	import { answered } from '$lib/organize/organize.svelte';
+	import { answered, decided } from '$lib/organize/organize.svelte';
+	import { filesNamed, place, type ToastWords } from '$lib/components/common/toast-pieces';
+	import { toasts } from '$lib/shell/toasts.svelte';
+	import { settingsPath } from '$lib/settings-ui/sections';
 	import LastRun from '$lib/jobs/LastRun.svelte';
 	import type { RunWords } from '$lib/jobs/last-run';
 	import { saveSettings, refusalOf } from '$lib/settings-ui/settings';
@@ -95,7 +98,11 @@
 	$effect(() => {
 		onpaging?.(paging.asPager(view.groups.length, view.summary.total, 'groups'));
 	});
-	onDestroy(() => onpaging?.(null));
+	let left = false;
+	onDestroy(() => {
+		left = true;
+		onpaging?.(null);
+	});
 
 	$effect(() => {
 		void paging.offset;
@@ -209,9 +216,33 @@
 		}
 	}
 
+	/** These files as a toast names them, each a link. */
+	const linked = (files: GroupFile[]) =>
+		filesNamed(files.map((one) => ({ id: one.id, name: nameOf(one) })));
+
+	/* A GIF is grouped twice, once by each method. */
+	const eachOnce = (files: GroupFile[]) => [
+		...new Map(files.map((one) => [one.id, one] as const)).values()
+	];
+
+	/** What a page confirm did: the files by name only where every one of them went as asked. */
+	function deletedSaid(removed: number, kept: GroupFile[], going: GroupFile[]): ToastWords {
+		if (removed !== going.length)
+			return `Permanently deleted ${counted(removed)} of ${filesSaid(going.length)} from your disk`;
+		const gone = going.length === 1 ? nameOf(going[0]) : filesSaid(going.length);
+		return ['Kept ', ...linked(kept), `, and permanently deleted ${gone} from your disk`];
+	}
+
 	async function doConfirm() {
-		const outcome = await view.confirmMarked(view.marked);
+		const marked = view.marked;
+		const going = eachOnce(view.wouldDelete);
+		const kept = eachOnce(
+			marked.flatMap((group) => group.files.filter((one) => one.id === view.keeperOf(group)))
+		);
+		const outcome = await view.confirmMarked(marked);
 		problem = outcome.problem ?? refusedMessage(outcome.refused, outcome.unknown);
+		if (outcome.removed > 0)
+			toasts.show(deletedSaid(outcome.removed, kept, going), { tone: 'success' });
 		/* From the front: every group on the page has left it. */
 		await reread(true);
 		answered.changed();
@@ -219,18 +250,43 @@
 
 	async function doDismiss() {
 		if (!dismissing) return;
-		const outcome = await view.dismissGroups([dismissing]);
-		problem = outcome.problem;
+		const { files } = dismissing;
+		const was = paging.offset;
+		const alone = was > 0 && view.groups.length === 1;
+		const narrowed = needsYou;
+		const outcome = await view.dismissGroup(dismissing);
+		problem = outcome.problem ?? refusedMessage(outcome.refused, outcome.unknown);
+		if (outcome.settled > 0) {
+			const said = ['Kept ', ...linked(files), ". Sift won't suggest them as duplicates again."];
+			decided(said, outcome.decision, {
+				after: async () => {
+					// Somebody who left, or moved the filter since, stays where they are.
+					if (left || needsYou !== narrowed) return;
+					// A page's only group took the page with it: back to that page from the one before.
+					const before = was - paging.offset;
+					if (alone && before > 0 && before <= paging.size) paging.goTo(was, was + 1);
+					else await load();
+				}
+			});
+		} else answered.changed();
 		// The same page: one group left it and the rest are still somebody's decision.
 		await reread(false);
-		answered.changed();
 	}
 
 	/** Copy details from each duplicate's identical copy; nothing deleted, each write undoable. */
 	async function doCarry() {
 		const outcome = await view.carryEverywhere();
 		problem = typeof outcome === 'string' ? outcome : undefined;
-		if (typeof outcome !== 'string') answered.changed();
+		if (typeof outcome === 'string') return;
+		answered.changed();
+		if (outcome.files === 0) return;
+		toasts.show(
+			[
+				`Copied details to ${outcome.files === 1 ? 'one duplicate' : `${counted(outcome.files)} duplicates`}. See and undo ${outcome.files === 1 ? 'it' : 'each one'} in `,
+				place('History', settingsPath({ section: 'tasks', key: 'activity.decisions' }))
+			],
+			{ tone: 'success' }
+		);
 	}
 
 	/** What to say when the disk kept a file or a group had moved: not silence. */
@@ -243,7 +299,9 @@
 		}
 		if (unknown > 0) {
 			parts.push(
-				`${counted(unknown)} ${unknown === 1 ? 'group had' : 'groups had'} already changed and were left alone.`
+				unknown === 1
+					? '1 group had already changed and was left alone.'
+					: `${counted(unknown)} groups had already changed and were left alone.`
 			);
 		}
 		return parts.length > 0 ? parts.join(' ') : undefined;

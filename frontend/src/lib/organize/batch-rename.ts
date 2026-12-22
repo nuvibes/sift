@@ -3,6 +3,7 @@
  * says about the answer. */
 import { api } from '$lib/api/client';
 import type { components } from '$lib/api/schema';
+import { filesNamed, thing, type ToastPiece } from '$lib/components/common/toast-pieces';
 import { counted, filesSaid } from '$lib/entity/entity-counts';
 
 export type RenamePreview = components['schemas']['RenamePreview'];
@@ -36,20 +37,22 @@ export const WORD_ORDER = ['name', 'n', 'creator', 'site', 'title', 'date', 'tim
 export async function previewRename(
 	assetIds: readonly string[],
 	template: string,
-	onClash: OnClash
+	onClash: OnClash,
+	copy: string | null
 ): Promise<RenamePreview> {
 	return api.post<RenamePreview>('/organize/rename/preview', {
-		body: { asset_ids: [...assetIds], template, on_clash: onClash }
+		body: { asset_ids: [...assetIds], template, on_clash: onClash, location_id: copy }
 	});
 }
 
 export async function applyRename(
 	assetIds: readonly string[],
 	template: string,
-	onClash: OnClash
+	onClash: OnClash,
+	copy: string | null
 ): Promise<RenameDone> {
 	return api.post<RenameDone>('/organize/rename', {
-		body: { asset_ids: [...assetIds], template, on_clash: onClash }
+		body: { asset_ids: [...assetIds], template, on_clash: onClash, location_id: copy }
 	});
 }
 
@@ -127,6 +130,26 @@ export function summary(preview: RenamePreview, onClash: OnClash): string {
 				: `${counted(preview.refused)} files can't be renamed.`
 		);
 	return said.join(' ');
+}
+
+/** What a rename did, naming the one file it was about. `before` is that file's old name. */
+export function renamedSaid(done: RenameDone, before: string): ToastPiece[] {
+	if (done.renamed !== 1 || !done.first) return [{ text: `Renamed ${filesSaid(done.renamed)}` }];
+	const now = thing('asset', done.first.asset_id, done.first.name);
+	return before ? [{ text: `Renamed ${before} to ` }, now] : [{ text: 'Renamed a file to ' }, now];
+}
+
+/** Which files a rename could not touch, and why; nothing when it reached every one. */
+export function keptSaid(done: RenameDone): ToastPiece[] {
+	const kept = done.kept ?? [];
+	if (kept.length === 0) return [];
+	const files = kept.map((one) => ({ id: one.asset_id, name: one.name }));
+	const why =
+		kept.length === 1 ? kept[0].reason : (done.kept_because ?? 'Rename one by itself to see why.');
+	return [
+		...filesNamed(files),
+		{ text: kept.length === 1 ? ` kept its name. ${why}` : ` kept their names. ${why}` }
+	];
 }
 
 /** The word beside a row whose file does not simply get the name the template made. */

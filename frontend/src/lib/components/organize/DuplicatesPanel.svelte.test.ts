@@ -35,9 +35,9 @@ import type { Group, GroupFile, Outcome } from '$lib/settings-ui/maintenance-sta
  * object the markup is reading.
  */
 const shared = vi.hoisted(() => {
-	const nothing: Outcome = { settled: 0, removed: 0, refused: 0, unknown: 0 };
+	const nothing: Outcome = { settled: 0, removed: 0, refused: 0, unknown: 0, decision: null };
 	const confirmMarked = vi.fn(async (_groups: Group[]) => nothing);
-	const dismissGroups = vi.fn(async (_groups: Group[]) => nothing);
+	const dismissGroup = vi.fn(async (_group: Group) => nothing);
 	/* Reads nothing, so no page lands: false, which is what the panel reads as "nothing to write
 	   into the address". */
 	const fillGroups = vi.fn(async (_paging: unknown, _needsYou: boolean) => false);
@@ -109,14 +109,14 @@ const shared = vi.hoisted(() => {
 		loadCarry = loadCarry;
 		carryEverywhere = carryEverywhere;
 		confirmMarked = confirmMarked;
-		dismissGroups = dismissGroups;
+		dismissGroup = dismissGroup;
 		scanNow = scanNow;
 	}
 
 	return {
 		carryEverywhere,
 		confirmMarked,
-		dismissGroups,
+		dismissGroup,
 		loadCarry,
 		fillGroups,
 		openAsset,
@@ -127,7 +127,7 @@ const shared = vi.hoisted(() => {
 	};
 });
 
-const { confirmMarked, dismissGroups, openAsset, scanNow } = shared;
+const { confirmMarked, dismissGroup, openAsset, scanNow } = shared;
 type FakeMaintenance = InstanceType<typeof shared.FakeMaintenance>;
 
 vi.mock('$lib/settings-ui/maintenance-state.svelte', async (importOriginal) => {
@@ -244,7 +244,7 @@ function press(shown: HTMLElement, words: string): void {
 
 beforeEach(() => {
 	confirmMarked.mockClear();
-	dismissGroups.mockClear();
+	dismissGroup.mockClear();
 	openAsset.mockClear();
 	scanNow.mockClear();
 });
@@ -690,7 +690,7 @@ describe('saying these are different', () => {
 		expect(said).toContain('All 3 files are kept');
 		expect(said).toContain('Keep all 3 files?');
 		expect(said).toContain('even after another scan');
-		expect(dismissGroups).not.toHaveBeenCalled();
+		expect(dismissGroup).not.toHaveBeenCalled();
 	});
 
 	/* The server refuses a group holding a file this session may not look at, so the press would

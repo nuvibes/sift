@@ -30,6 +30,11 @@ class MoveRequest(Wire):
 MAX_BULK_ASSETS = 500
 
 
+def _one_files_copy(location_id: str | None, asset_ids: list[str]) -> None:
+    if location_id is not None and len(asset_ids) != 1:
+        raise ValueError("a copy is named for one file at a time")
+
+
 class MoveManyRequest(Wire):
     asset_ids: list[str] = Field(min_length=1, max_length=MAX_BULK_ASSETS)
     folder_id: str
@@ -38,8 +43,7 @@ class MoveManyRequest(Wire):
 
     @model_validator(mode="after")
     def _a_copy_is_one_files(self) -> MoveManyRequest:
-        if self.location_id is not None and len(self.asset_ids) != 1:
-            raise ValueError("a copy is named for one file at a time")
+        _one_files_copy(self.location_id, self.asset_ids)
         return self
 
 
@@ -53,6 +57,13 @@ class RenameBatchRequest(Wire):
     asset_ids: list[str] = Field(min_length=1, max_length=MOST_FILES)
     template: str = Field(min_length=1, max_length=MAX_TEMPLATE_LENGTH)
     on_clash: Literal["number", "skip"] = "number"
+    #: Which copy to rename, for one file stored in more than one folder.
+    location_id: str | None = None
+
+    @model_validator(mode="after")
+    def _a_copy_is_one_files(self) -> RenameBatchRequest:
+        _one_files_copy(self.location_id, self.asset_ids)
+        return self
 
 
 class RenameRow(Wire):
@@ -79,6 +90,21 @@ class RenamePreview(Wire):
     words: dict[str, str]
 
 
+class RenamedFile(Wire):
+    """One file a batch renamed, by its new name."""
+
+    asset_id: str
+    name: str
+
+
+class KeptFile(Wire):
+    """One file a batch could not rename; `name` is empty where this user may not see the file."""
+
+    asset_id: str
+    name: str
+    reason: str
+
+
 class RenameBatchDone(Wire):
     """What a batch rename did, or its `job_id` when it runs as a task."""
 
@@ -87,6 +113,12 @@ class RenameBatchDone(Wire):
     receipt_id: str | None = None
     job_id: str | None = None
     reason: str | None = None
+    #: The first file renamed; None when none was, or when a task will do it.
+    first: RenamedFile | None = None
+    #: Every file that could not be renamed, each with its reason.
+    kept: list[KeptFile] = Field(default_factory=list)
+    #: One sentence for all of them, where they are several and share a reason.
+    kept_because: str | None = None
 
 
 class OrganizeDone(Wire):

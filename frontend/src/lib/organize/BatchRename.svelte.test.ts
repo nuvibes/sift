@@ -7,12 +7,20 @@ import { flushSync, mount } from 'svelte';
 import { reactiveProps } from '$lib/design/testing.svelte';
 import BatchRename from './BatchRename.svelte';
 import type { RenamePreview } from './batch-rename';
+import { wordsOf } from '$lib/components/common/toast-pieces';
+import { words } from '$lib/design/testing.svelte';
 
 const calls = vi.hoisted(() => ({
 	preview: vi.fn(),
 	apply: vi.fn(),
 	undo: vi.fn(),
-	toast: vi.fn()
+	toast: vi.fn(),
+	copies: vi.fn()
+}));
+
+vi.mock('$lib/organize/copies', async (importOriginal) => ({
+	...(await importOriginal<Record<string, unknown>>()),
+	copiesOf: calls.copies
 }));
 
 vi.mock('./batch-rename', async (importOriginal) => ({
@@ -64,6 +72,7 @@ let host: HTMLElement;
 beforeEach(() => {
 	vi.useFakeTimers();
 	calls.preview.mockReset().mockResolvedValue(answer());
+	calls.copies.mockReset().mockResolvedValue([]);
 	calls.apply
 		.mockReset()
 		.mockResolvedValue({ renamed: 2, skipped: 0, receipt_id: 'r1', job_id: null, reason: null });
@@ -92,7 +101,7 @@ describe('the plan, before anything moves', () => {
 	it('asks the server for every name and draws its answer, clashes marked', async () => {
 		await render();
 
-		expect(calls.preview).toHaveBeenCalledWith(['a1', 'a2'], '{name} {n}', 'number');
+		expect(calls.preview).toHaveBeenCalledWith(['a1', 'a2'], '{name} {n}', 'number', null);
 		const rows = [...document.querySelectorAll('.plan .row')].map((row) => row.textContent);
 		expect(rows[0]).toContain('Trip 1.mp4');
 		expect(rows[1]).toContain('Name taken, numbered');
@@ -107,7 +116,7 @@ describe('the plan, before anything moves', () => {
 		flushSync();
 		await vi.advanceTimersByTimeAsync(300);
 
-		expect(calls.preview).toHaveBeenLastCalledWith(['a1', 'a2'], '{name} {n}', 'skip');
+		expect(calls.preview).toHaveBeenLastCalledWith(['a1', 'a2'], '{name} {n}', 'skip', null);
 	});
 
 	it('offers the words the server fills, as chips that put one in the box', async () => {
@@ -139,7 +148,7 @@ describe('the words follow the count', () => {
 	it('starts one file from its own name and offers no place in a batch', async () => {
 		calls.preview.mockResolvedValue(answer({ rows: answer().rows.slice(0, 1), total: 1 }));
 		await render(['a1']);
-		expect(calls.preview).toHaveBeenCalledWith(['a1'], '{name}', 'number');
+		expect(calls.preview).toHaveBeenCalledWith(['a1'], '{name}', 'number', null);
 		expect((document.querySelector('.sheet input') as HTMLInputElement).value).toBe('{name}');
 		const chips = [...document.querySelectorAll('.words button')].map((one) =>
 			one.textContent?.trim()
@@ -173,7 +182,7 @@ describe('the press', () => {
 
 		expect(calls.apply).toHaveBeenCalledTimes(1);
 		const [message, options] = calls.toast.mock.calls[0];
-		expect(message).toBe('Renamed 2 files');
+		expect(wordsOf(message)).toBe('Renamed 2 files');
 		options.action.run();
 		await vi.advanceTimersByTimeAsync(0);
 		expect(calls.undo).toHaveBeenCalledWith('r1');
@@ -191,5 +200,142 @@ describe('the press', () => {
 		await vi.advanceTimersByTimeAsync(0);
 
 		expect(calls.toast.mock.calls.at(-1)?.[0]).toBe(said);
+	});
+});
+
+/* One file stored in more than one folder: the question Move and Compress ask, before any plan. */
+describe('which copy', () => {
+	const COPIES = [
+		{ location_id: 'l1', path: 'C:\\Media\\one.mp4', reason: null },
+		{ location_id: 'l2', path: 'C:\\Media\\Kept\\one.mp4', reason: null }
+	];
+	const one = () => answer({ rows: answer().rows.slice(0, 1), total: 1, renaming: 1, numbered: 0 });
+	const group = () => document.querySelector('[role="radiogroup"]');
+
+	beforeEach(() => {
+		calls.preview.mockResolvedValue(one());
+		calls.copies.mockResolvedValue(COPIES);
+	});
+
+	it('asks which copy to rename, and plans and renames the one chosen', async () => {
+		await render(['a1']);
+		expect(calls.copies).toHaveBeenCalledWith('a1');
+		expect(group()?.getAttribute('aria-label')).toBe('Which copy to rename');
+		expect(calls.preview).toHaveBeenLastCalledWith(['a1'], '{name}', 'number', 'l1');
+
+		(group()!.querySelectorAll('[role="radio"]')[1] as HTMLElement).click();
+		flushSync();
+		await vi.advanceTimersByTimeAsync(300);
+		flushSync();
+		expect(calls.preview).toHaveBeenLastCalledWith(['a1'], '{name}', 'number', 'l2');
+
+		(document.querySelector('button[type="submit"]') as HTMLButtonElement).click();
+		await vi.advanceTimersByTimeAsync(0);
+		expect(calls.apply).toHaveBeenCalledWith(['a1'], '{name}', 'number', 'l2');
+	});
+
+	it('asks nothing for a file stored once, or for several files', async () => {
+		calls.copies.mockResolvedValue(COPIES.slice(0, 1));
+		await render(['a1']);
+		expect(group()).toBeNull();
+		expect(calls.preview).toHaveBeenLastCalledWith(['a1'], '{name}', 'number', null);
+		document.body.innerHTML = '';
+		calls.copies.mockClear();
+		await render();
+		expect(group()).toBeNull();
+		expect(calls.copies).not.toHaveBeenCalled();
+	});
+
+	it('takes the only copy that can be renamed without asking', async () => {
+		calls.copies.mockResolvedValue([{ ...COPIES[0], reason: 'Read-only.' }, COPIES[1]]);
+		await render(['a1']);
+		expect(group()).toBeNull();
+		expect(calls.preview).toHaveBeenLastCalledWith(['a1'], '{name}', 'number', 'l2');
+	});
+
+	it('names a copy even when none can be renamed, so the plan says the real reason', async () => {
+		calls.copies.mockResolvedValue(COPIES.map((copy) => ({ ...copy, reason: 'Read-only.' })));
+		await render(['a1']);
+		expect(group()).toBeNull();
+		expect(calls.preview).toHaveBeenLastCalledWith(['a1'], '{name}', 'number', 'l1');
+	});
+
+	it('says so when the copies could not be read, and plans nothing', async () => {
+		calls.copies.mockRejectedValue(new Error('gone'));
+		await render(['a1']);
+		expect(words(document.querySelector('.sheet'))).toContain(
+			"Sift couldn't read which folders this file is in."
+		);
+		expect(calls.preview).not.toHaveBeenCalled();
+	});
+});
+
+describe('what is said after', () => {
+	const WHY = 'This file is in more than one folder.';
+	const done = (over: object) => ({
+		renamed: 1,
+		skipped: 0,
+		receipt_id: 'r1',
+		job_id: null,
+		reason: null,
+		first: { asset_id: 'a1', name: 'Trip 1.mp4' },
+		kept: [],
+		kept_because: null,
+		...over
+	});
+	const kept = (...names: string[]) =>
+		names.map((name) => ({ asset_id: name, name: `${name}.mp4`, reason: WHY }));
+
+	async function said(over: object, ids?: string[]): Promise<string> {
+		calls.apply.mockResolvedValue(done(over));
+		await render(ids);
+		(document.querySelector('button[type="submit"]') as HTMLButtonElement).click();
+		await vi.advanceTimersByTimeAsync(0);
+		return wordsOf(calls.toast.mock.calls[0][0]);
+	}
+
+	it('names the one file renamed, old name and new', async () => {
+		expect(await said({})).toBe('Renamed one.mp4 to Trip 1.mp4');
+		expect(calls.toast.mock.calls[0][0].at(-1)).toMatchObject({ kind: 'asset', id: 'a1' });
+	});
+
+	it('names the file a batch left alone, and why', async () => {
+		expect(await said({ renamed: 2, kept: kept('x') })).toBe(
+			`Renamed 2 files. x.mp4 kept its name. ${WHY}`
+		);
+	});
+
+	it('names the first of several and opens the rest, with the one sentence for them all', async () => {
+		expect(
+			await said({ renamed: 2, kept: kept('x', 'y', 'z'), kept_because: 'Each one is twice.' })
+		).toBe('Renamed 2 files. x.mp4 and 2 more kept their names. Each one is twice.');
+		const fold = calls.toast.mock.calls[0][0].find((one: { rest?: unknown }) => one.rest);
+		expect(wordsOf(fold.rest)).toBe(', y.mp4 and z.mp4');
+	});
+
+	it('sends somebody to each file where the reasons differ', async () => {
+		expect(await said({ renamed: 2, kept: kept('x', 'y') })).toBe(
+			'Renamed 2 files. x.mp4 and y.mp4 kept their names. Rename one by itself to see why.'
+		);
+	});
+
+	it('says which files a task will leave alone, before it runs', async () => {
+		expect(await said({ renamed: 0, first: null, job_id: 'j1', kept: kept('x') })).toBe(
+			`Renaming 2 files as a task. Follow it in Activity. x.mp4 kept its name. ${WHY}`
+		);
+	});
+
+	it('names the one file a task renames', async () => {
+		calls.preview.mockResolvedValue(answer({ rows: answer().rows.slice(0, 1), renaming: 1 }));
+		expect(await said({ renamed: 0, first: null, job_id: 'j1' })).toBe(
+			'Renaming one.mp4 as a task. Follow it in Activity'
+		);
+	});
+
+	it('says which file kept its name when none could be renamed', async () => {
+		expect(await said({ renamed: 0, first: null, kept: kept('x') })).toBe(
+			`x.mp4 kept its name. ${WHY}`
+		);
+		expect(calls.toast.mock.calls[0][1]).toEqual({ tone: 'error' });
 	});
 });

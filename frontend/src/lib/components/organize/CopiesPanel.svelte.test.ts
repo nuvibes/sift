@@ -16,6 +16,7 @@ import { applyStyles, removeStyles } from '$lib/design/testing-styles';
 import copiesPanelSource from './CopiesPanel.svelte?raw';
 import { flushSync, mount, unmount } from 'svelte';
 import type { Copy, Redundancy } from '$lib/settings-ui/maintenance-state.svelte';
+import { toasts } from '$lib/shell/toasts.svelte';
 
 const shared = vi.hoisted(() => ({
 	fillReclaim: vi.fn(async (_paging: unknown) => false),
@@ -250,4 +251,31 @@ it("puts a copy's presses at the foot of its tile, with its name free to wrap be
 	const kept = host.querySelector('.file .kept') as HTMLElement;
 	expect(getComputedStyle(kept).getPropertyValue('min-block-size')).toBe('var(--control-height)');
 	removeStyles();
+});
+
+const gone = 'Videos/there.mp4';
+
+it.each([
+	{
+		copies: 2,
+		said: `Deleted ${gone} from your disk. The copy at Videos/here.mp4 is kept.`
+	},
+	{ copies: 3, said: `Deleted ${gone} from your disk. here.mp4 keeps its other 2 copies.` }
+])('says which copy went and what is kept, of $copies', async ({ copies, said }) => {
+	toasts.clear();
+	draw((one) => {
+		one.loaded = true;
+		one.totalRedundant = 1;
+		one.redundancies = [
+			asset({
+				copies: [copy('here', 2000), copy('there', 1000), copy('third', 1000)].slice(0, copies)
+			})
+		];
+	});
+	pressed('Delete this copy');
+	const confirm = [...document.querySelectorAll<HTMLButtonElement>('[role="alertdialog"] button')];
+	confirm.find((one) => one.textContent?.includes('Delete copy'))?.click();
+	await vi.waitFor(() => expect(toasts.items).toHaveLength(1));
+	expect(toasts.items[0].message).toBe(said);
+	expect(toasts.items[0].pieces.find((one) => one.kind === 'asset')?.id).toBe('asset-a');
 });

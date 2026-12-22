@@ -170,6 +170,8 @@ class GroupSettleResult(Wire):
     refused: int = Field(description="Files the disk would not let go of. Still in the queue.")
     #: Not one of the server's groups any more, or holding a hidden file.
     unknown: int = 0
+    #: The decision written for each group kept whole, which an undo names. Empty for a delete.
+    decision_ids: list[str] = Field(default_factory=list)
 
 
 class CopyView(Wire):

@@ -15,6 +15,7 @@
 	import { page as address } from '$app/state';
 	import { revealAnchored } from '$lib/organize/anchor';
 	import { toasts } from '$lib/shell/toasts.svelte';
+	import { thing, type ToastWords } from '$lib/components/common/toast-pieces';
 	import type { OnPaging } from '$lib/components/common/Pager.svelte';
 	import { onDestroy, untrack } from 'svelte';
 	import Icon from '$lib/components/Icon.svelte';
@@ -98,10 +99,24 @@
 		releaseOpen = true;
 	}
 
+	/** What went and what is still there, the file a link by the copy that stays. */
+	function releasedSaid(asset: Redundancy, copy: Copy): ToastWords {
+		const others = asset.copies.filter((one) => one.location_id !== copy.location_id);
+		const gone = `Deleted ${copy.path ?? copy.filename} from your disk. `;
+		const file = (text: string) => thing('asset', asset.asset_id, text);
+		return others.length === 1
+			? [gone, 'The copy at ', file(others[0].path ?? others[0].filename), ' is kept.']
+			: [gone, file(others[0].filename), ` keeps its other ${counted(others.length)} copies.`];
+	}
+
 	async function doRelease() {
 		if (!releasing) return;
-		problem = await view.release(releasing.asset.asset_id, releasing.copy.location_id);
-		if (problem === undefined) await load();
+		const { asset, copy } = releasing;
+		problem = await view.release(asset.asset_id, copy.location_id);
+		if (problem === undefined) {
+			toasts.show(releasedSaid(asset, copy), { tone: 'success' });
+			await load();
+		}
 		// The board's counts and the record behind it both changed. Nothing else announces it.
 		answered.changed();
 	}

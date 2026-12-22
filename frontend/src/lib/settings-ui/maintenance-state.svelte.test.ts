@@ -315,7 +315,7 @@ describe('marking a keeper, and pressing a page', () => {
 
 		const outcome = await view.confirmMarked(view.marked);
 
-		expect(outcome).toEqual({ settled: 1, removed: 1, refused: 0, unknown: 0 });
+		expect(outcome).toEqual({ settled: 1, removed: 1, refused: 0, unknown: 0, decision: null });
 		const [url, options] = fetchMock.mock.calls[0];
 		expect(String(url)).toContain('/dedup/groups/confirm');
 		expect(JSON.parse(options.body)).toEqual({
@@ -338,7 +338,10 @@ describe('marking a keeper, and pressing a page', () => {
 
 	it('dismissing names the group and no keeper, because nothing is deleted', async () => {
 		answers(
-			{ ok: true, body: { settled: 1, removed: 0, refused: 0, unknown: 0 } },
+			{
+				ok: true,
+				body: { settled: 1, removed: 0, refused: 0, unknown: 0, decision_ids: ['d1'] }
+			},
 			{
 				ok: true,
 				body: queue({ groups: [], total: 0 })
@@ -348,7 +351,9 @@ describe('marking a keeper, and pressing a page', () => {
 		const one = group({ keeper: null });
 		view.groups = [one];
 
-		await view.dismissGroups([one]);
+		const outcome = await view.dismissGroup(one);
+
+		expect(outcome.decision).toBe('d1');
 
 		const [url, options] = fetchMock.mock.calls[0];
 		expect(String(url)).toContain('/dedup/groups/dismiss');
@@ -362,7 +367,8 @@ describe('marking a keeper, and pressing a page', () => {
 			settled: 0,
 			removed: 0,
 			refused: 0,
-			unknown: 0
+			unknown: 0,
+			decision: null
 		});
 		expect(fetchMock).not.toHaveBeenCalled();
 	});

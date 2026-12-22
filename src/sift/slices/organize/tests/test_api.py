@@ -651,6 +651,33 @@ def test_moving_one_copy_of_a_file_in_two_places_moves_that_one(
     assert not (library / "kept" / "clip.mp4").exists()
 
 
+def test_renaming_one_file_in_two_places_from_the_sheet_renames_the_copy_named(
+    client: TestClient, library: Path, tmp_path: Path
+) -> None:
+    seed_a_second_copy(client, library, tmp_path)
+    sign_in(client, "admin")
+    body = {"asset_ids": [ASSET_ID], "template": "Beach"}
+
+    (unnamed,) = client.post("/api/organize/rename/preview", json=body).json()["rows"]
+    assert (unnamed["state"], unnamed["before"]) == ("refused", "clip.mp4")
+    kept = client.post("/api/organize/rename", json=body).json()
+    assert kept["renamed"] == 0 and kept["first"] is None
+    assert kept["kept"] == [{"asset_id": ASSET_ID, "name": "clip.mp4", "reason": unnamed["reason"]}]
+
+    body["location_id"] = SECOND_COPY
+    (named,) = client.post("/api/organize/rename/preview", json=body).json()["rows"]
+    assert (named["state"], named["after"]) == ("renamed", "Beach.mp4")
+    done = client.post("/api/organize/rename", json=body).json()
+
+    assert done["first"] == {"asset_id": ASSET_ID, "name": "Beach.mp4"}
+    assert done["kept"] == [] and done["receipt_id"]
+    assert (library / "kept" / "Beach.mp4").exists()
+    assert (library / "clip.mp4").exists()
+
+    two = client.post("/api/organize/rename", json={**body, "asset_ids": [ASSET_ID, "another"]})
+    assert two.status_code == 422, "a copy belongs to one file, so it cannot name two"
+
+
 def test_a_copy_is_named_for_one_file_at_a_time(
     client: TestClient, library: Path, tmp_path: Path
 ) -> None:

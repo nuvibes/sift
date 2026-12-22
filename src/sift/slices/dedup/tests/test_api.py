@@ -458,7 +458,13 @@ def test_a_group_holding_a_placeholder_cannot_be_settled_either(client: TestClie
         json={"groups": [{"ids": [first, second], "keep": second}]},
     )
 
-    assert response.json() == {"settled": 0, "removed": 0, "refused": 0, "unknown": 1}
+    assert response.json() == {
+        "settled": 0,
+        "removed": 0,
+        "refused": 0,
+        "unknown": 1,
+        "decision_ids": [],
+    }
     assert len(client.get("/api/dedup/groups").json()["groups"]) == 1
 
 
@@ -762,12 +768,39 @@ def test_dismissing_a_group_takes_it_out_of_the_queue_for_good(client: TestClien
     )
 
     assert settled.status_code == 200
-    assert settled.json() == {"settled": 1, "removed": 0, "refused": 0, "unknown": 0}
+    said = settled.json()
+    (decision_id,) = said["decision_ids"]
+    assert said == {
+        "settled": 1,
+        "removed": 0,
+        "refused": 0,
+        "unknown": 0,
+        "decision_ids": [decision_id],
+    }
     assert client.get("/api/dedup/groups").json()["groups"] == []
 
     # And the next scan leaves it alone.
     scan(client)
     assert client.get("/api/dedup/groups").json()["groups"] == []
+
+
+def test_the_decision_a_dismissal_answers_with_is_the_one_history_undoes(
+    client: TestClient,
+) -> None:
+    seed_near_duplicate(client)
+    sign_in(client, "admin")
+    scan(client)
+    before = client.get("/api/dedup/groups").json()["groups"]
+    (decision_id,) = client.post(
+        "/api/dedup/groups/dismiss",
+        json={"groups": [{"ids": [one["id"] for one in before[0]["files"]]}]},
+    ).json()["decision_ids"]
+
+    undone = client.post(f"/api/workbench/decisions/{decision_id}/undo", json={})
+
+    assert undone.status_code == 200, undone.text
+    assert undone.json()["undone"] is True
+    assert client.get("/api/dedup/groups").json()["groups"] == before
 
 
 def test_a_set_of_files_that_is_not_one_of_the_servers_own_groups_is_never_acted_on(
@@ -796,7 +829,13 @@ def test_a_set_of_files_that_is_not_one_of_the_servers_own_groups_is_never_acted
     )
 
     assert response.status_code == 200
-    assert response.json() == {"settled": 0, "removed": 0, "refused": 0, "unknown": 1}
+    assert response.json() == {
+        "settled": 0,
+        "removed": 0,
+        "refused": 0,
+        "unknown": 1,
+        "decision_ids": [],
+    }
     # And both real groups are untouched.
     assert len(client.get("/api/dedup/groups").json()["groups"]) == 2
 

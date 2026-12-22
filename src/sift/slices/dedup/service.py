@@ -561,18 +561,18 @@ class DedupService(CarryingMixin):
         )
         return settled
 
-    async def dismiss_group(self, group: Group, *, actor: Viewer) -> int:
+    async def dismiss_group(self, group: Group, *, actor: Viewer) -> str | None:
         """Say the files in a group are not the same thing; every pair is kept `dismissed` so it lasts.
 
-        Returns how many pairs were answered.
+        Returns the decision written down, which is what an undo names; None when none was.
         """
         if not group.pairs:
-            return 0
+            return None
         sql, params = in_clause(_DISMISS_GROUP, list(group.pairs))
         names = await self._names_of(group.ids)
         async with telling(self._db, EVERY_ADMIN, About.LIBRARY) as connection:
             await connection.execute(sql, params)
-            await self._record_group(
+            decision_id = await self._record_group(
                 connection,
                 ids=group.ids,
                 kept=None,
@@ -587,7 +587,7 @@ class DedupService(CarryingMixin):
         log.info(
             "dedup.group.dismissed", files=len(group.ids), pairs=len(group.pairs), actor=actor.id
         )
-        return len(group.pairs)
+        return decision_id
 
     async def restore_group(self, candidate_ids: Collection[str]) -> bool:
         """Put a dismissed group's pairs back in the queue, only for rows still there. What undo
@@ -617,15 +617,15 @@ class DedupService(CarryingMixin):
         pairs: tuple[str, ...],
         actor: Viewer,
         names: Mapping[str, str] | None = None,
-    ) -> None:
+    ) -> str | None:
         """Write down what was decided about a group, in words somebody can read a week later.
 
         One receipt per group, its title naming the files (read before any delete), written at the
         moment of the decision. `removed` in the payload is what undo reads. Every file is a
-        subject.
+        subject. Returns the receipt's id.
         """
         if self._recorder is None:
-            return
+            return None
         files = f"{len(ids)} files"
         called = names or {}
         if not removed:
@@ -649,7 +649,7 @@ class DedupService(CarryingMixin):
                 f"{'was' if gone == 1 else 'were'} deleted from your disk. "
                 f"Deleting can't be undone.{left}"
             )
-        await self._recorder.record_on(
+        return await self._recorder.record_on(
             connection,
             queue=WORKBENCH_QUEUE,
             user_id=actor.id,

@@ -90,8 +90,12 @@ export interface Outcome {
 	refused: number;
 	/** Groups the server would not act on: a dial moved, or another window settled them first. */
 	unknown: number;
+	/** The decision a "Keep all" wrote, which its Undo names; null for a delete. */
+	decision: string | null;
 	problem?: string;
 }
+
+const NOTHING_DONE: Outcome = { settled: 0, removed: 0, refused: 0, unknown: 0, decision: null };
 
 /* The only stable name a group has, and the METHOD is half of it. */
 export function keyOf(group: Group): string {
@@ -314,13 +318,13 @@ export class Maintenance {
 		return this.#pressing('/dedup/groups/confirm', groups);
 	}
 
-	/** Say these groups are not duplicates. Deletes nothing, and the answer lasts. */
-	async dismissGroups(groups: Group[]): Promise<Outcome> {
-		return this.#pressing('/dedup/groups/dismiss', groups);
+	/** Say this group's files are not duplicates. Deletes nothing, and the answer lasts. */
+	async dismissGroup(group: Group): Promise<Outcome> {
+		return this.#pressing('/dedup/groups/dismiss', [group]);
 	}
 
 	async #pressing(where: ApiPath, groups: Group[]): Promise<Outcome> {
-		if (groups.length === 0) return { settled: 0, removed: 0, refused: 0, unknown: 0 };
+		if (groups.length === 0) return NOTHING_DONE;
 		this.busy = true;
 		try {
 			const answer = await api.post<components['schemas']['GroupSettleResult']>(where, {
@@ -337,10 +341,11 @@ export class Maintenance {
 				settled: answer.settled ?? 0,
 				removed: answer.removed ?? 0,
 				refused: answer.refused ?? 0,
-				unknown: answer.unknown ?? 0
+				unknown: answer.unknown ?? 0,
+				decision: answer.decision_ids?.[0] ?? null
 			};
 		} catch (error) {
-			return { settled: 0, removed: 0, refused: 0, unknown: 0, problem: refusal(error) };
+			return { ...NOTHING_DONE, problem: refusal(error) };
 		} finally {
 			this.busy = false;
 		}
