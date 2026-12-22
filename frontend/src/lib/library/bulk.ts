@@ -6,6 +6,12 @@ import type { components } from '$lib/api/schema';
 import { toasts } from '$lib/shell/toasts.svelte';
 import { vaultPrompt } from '$lib/shell/vault.svelte';
 import { counted } from '$lib/entity/entity-counts';
+import {
+	filesNamed,
+	thing,
+	type ToastPiece,
+	type ToastWords
+} from '$lib/components/common/toast-pieces';
 
 /** The server's own shape. Generated from the schema it publishes, never hand-copied. */
 export type BulkWriteDone = components['schemas']['BulkWriteDone'];
@@ -21,11 +27,38 @@ export function reasonFor(
 	return said.reason_many ?? said.reason ?? null;
 }
 
-export function announceSkipped(done: BulkWriteDone, noun = 'file'): void {
+/** One file a write left as it was, named by the server for the viewer who pressed. */
+export type FileLeft = components['schemas']['FileLeft'];
+
+type Words = (string | ToastPiece)[];
+
+/** The files left, by name and linked, the rest a press away; `otherwise` where none can be named. */
+export function leftNamed(left: readonly FileLeft[], total: number, otherwise: string): Words {
+	const [first] = left;
+	if (first === undefined) return [otherwise];
+	/* Nothing more is known of the rest, so there is no list to open. */
+	if (left.length === 1 && total > 1)
+		return [thing('asset', first.asset_id, first.name), ` and ${counted(total - 1)} more`];
+	return filesNamed(
+		left.map((one) => ({ id: one.asset_id, name: one.name })),
+		total
+	);
+}
+
+/** Plain words where nothing in them is named. */
+export function sayable(words: Words): ToastWords {
+	return words.every((one) => typeof one === 'string') ? words.join('') : words;
+}
+
+export function announceSkipped(
+	done: BulkWriteDone & { left?: readonly FileLeft[] },
+	noun = 'file'
+): void {
 	if (done.skipped <= 0) return;
 	const many = done.skipped === 1 ? `One ${noun}` : `${counted(done.skipped)} ${noun}s`;
 	const why = reasonFor(done, done.skipped);
-	toasts.show(`${many} couldn't be included.${why ? ` ${why}` : ''}`, {
+	const which = leftNamed(done.left ?? [], done.skipped, many);
+	toasts.show(sayable([...which, ` couldn't be included.${why ? ` ${why}` : ''}`]), {
 		// Red only where NOTHING landed. Where the rest of the work went through, painting the
 		// whole thing as a failure says the write did not happen, and it did.
 		tone: done.changed > 0 ? 'info' : 'error',
@@ -52,29 +85,47 @@ export function announceKept(done: DeleteDone): void {
 		announceSkipped(done);
 		return;
 	}
-	const said: string[] = [];
-	if (moved > 0) {
-		said.push(
-			moved === 1
-				? "Sift couldn't find one file in its folder. The next scan looks for it again."
-				: `Sift couldn't find ${counted(moved)} files in their folders. The next scan looks for them again.`
+	const kept = done.left ?? [];
+	const which = (why: (typeof kept)[number]['why'], total: number, otherwise: string) =>
+		leftNamed(
+			kept.filter((one) => one.why === why),
+			total,
+			otherwise
 		);
-	}
-	if (inUse > 0) {
-		said.push(
+	const said: Words[] = [];
+	if (moved === 1)
+		said.push([
+			"Sift couldn't find ",
+			...which('moved', 1, 'one file'),
+			' in its folder. The next scan looks for it again.'
+		]);
+	else if (moved > 1)
+		said.push([
+			"Sift couldn't find ",
+			...which('moved', moved, `${counted(moved)} files`),
+			' in their folders. The next scan looks for them again.'
+		]);
+	if (inUse > 0)
+		said.push([
+			...which('in_use', inUse, inUse === 1 ? 'One file' : `${counted(inUse)} files`),
 			inUse === 1
-				? "One file is open in another program, so Sift didn't remove it."
-				: `${counted(inUse)} files are open in another program, so Sift didn't remove them.`
-		);
-	}
+				? " is open in another program, so Sift didn't remove it."
+				: " are open in another program, so Sift didn't remove them."
+		]);
 	if (other > 0) {
-		said.push(
-			other === 1
-				? "One file couldn't be included."
-				: `${counted(other)} files couldn't be included.`
+		const why = reasonFor(
+			{ reason: done.other_reason, reason_many: done.other_reason_many },
+			other
 		);
+		said.push([
+			...which('other', other, other === 1 ? 'One file' : `${counted(other)} files`),
+			` couldn't be included.${why ? ` ${why}` : ''}`
+		]);
 	}
-	toasts.show(said.join(' '), { tone: done.changed > 0 ? 'info' : 'error' });
+	toasts.show(sayable(said.flatMap((one, at) => (at ? [' ', ...one] : one))), {
+		tone: done.changed > 0 ? 'info' : 'error',
+		action: done.vault_locked ? { label: 'Unlock', run: () => vaultPrompt.ask() } : undefined
+	});
 }
 
 /** One answer out of several, for a screen that sends one request per destination. */

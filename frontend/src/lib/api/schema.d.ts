@@ -14358,11 +14358,17 @@ export interface components {
             in_use: number;
             /** Job Id */
             job_id: string | null;
+            /** Left */
+            left: components["schemas"]["FileKept"][];
             /**
              * Moved
              * @default 0
              */
             moved: number;
+            /** Other Reason */
+            other_reason: string | null;
+            /** Other Reason Many */
+            other_reason_many: string | null;
             /** Reason */
             reason: string | null;
             /** Reason Many */
@@ -14419,6 +14425,8 @@ export interface components {
         DeleteProgress: {
             /** Gone */
             gone: string[];
+            /** Left */
+            left: components["schemas"]["FileLeft"][];
             /** Note */
             note: string | null;
             /** Progress */
@@ -15661,6 +15669,31 @@ export interface components {
              * @default 0
              */
             total: number;
+        };
+        /**
+         * FileKept
+         * @description One file a delete kept, and which of the counts beside it the file is in.
+         */
+        FileKept: {
+            /** Asset Id */
+            asset_id: string;
+            /** Name */
+            name: string;
+            /**
+             * Why
+             * @enum {string}
+             */
+            why: "moved" | "in_use" | "other";
+        };
+        /**
+         * FileLeft
+         * @description One file a write left as it was, by a name this viewer may read.
+         */
+        FileLeft: {
+            /** Asset Id */
+            asset_id: string;
+            /** Name */
+            name: string;
         };
         /**
          * FileVerdict
@@ -19537,6 +19570,8 @@ export interface components {
             changed: number;
             /** Job Id */
             job_id: string | null;
+            /** Left */
+            left: components["schemas"]["FileLeft"][];
             /**
              * Queued
              * @default 0

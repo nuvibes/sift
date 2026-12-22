@@ -9,12 +9,20 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import Field
 
 from sift.kernel import wiring
-from sift.kernel.access import Viewer
+from sift.kernel.access import Repository, Viewer
 from sift.kernel.content import LibraryStore
+from sift.kernel.db import Database
 from sift.kernel.jobs import TERMINAL_STATES as ENDED
 from sift.kernel.jobs import JobQueue
 from sift.kernel.log import get_logger
-from sift.kernel.reach import BulkWriteDone, ConcealedByVault, vault_locked
+from sift.kernel.reach import (
+    MOST_LEFT_NAMED,
+    BulkWriteDone,
+    ConcealedByVault,
+    FileLeft,
+    files_left,
+    vault_locked,
+)
 from sift.kernel.seams import ForgetGoneSeam
 from sift.kernel.wire import Wire
 from sift.kernel.wiring import part_of
@@ -32,6 +40,7 @@ from sift.slices.delete.service import (
     NotAllowed,
     NotFound,
     Removal,
+    WhyKept,
 )
 from sift.slices.delete.task import DELETE_FILES, MOST_WHILE_WAITING, record
 from sift.slices.delete.task import start as start_task
@@ -107,6 +116,12 @@ class DeleteMany(Wire):
     mode: Mode = "sift"
 
 
+class FileKept(FileLeft):
+    """One file a delete kept, and which of the counts beside it the file is in."""
+
+    why: WhyKept
+
+
 class DeleteDone(BulkWriteDone):
     """What a delete over a selection did, or the task it was handed to."""
 
@@ -114,6 +129,11 @@ class DeleteDone(BulkWriteDone):
     moved: int = 0
     #: Of `skipped`, the files another program had open.
     in_use: int = 0
+    #: Why the rest of `skipped` stayed: the first such reason, for one file and for more than one.
+    other_reason: str | None = None
+    other_reason_many: str | None = None
+    #: The files of `skipped` this admin may be shown, by name.
+    left: list[FileKept] = Field(default_factory=list)
     #: The task carrying out a large selection, with nothing done yet; None when done here.
     job_id: str | None = None
 
@@ -123,6 +143,8 @@ async def delete_several(
     body: DeleteMany,
     deleter: Annotated[Deleter, Depends(_deleter)],
     queue: Annotated[JobQueue, Depends(wiring.queue)],
+    access: Annotated[Repository, Depends(wiring.access)],
+    database: Annotated[Database, Depends(wiring.database)],
     viewer: Annotated[Viewer, Depends(require_admin)],
 ) -> DeleteDone:
     """Delete a selection; refusals are counted, not fatal. A large one is handed to a task and
@@ -140,6 +162,8 @@ async def delete_several(
     )
     removed, skipped, reason, locked = done.removed, done.skipped, done.reason, done.vault_locked
     log.info("delete.many", removed=removed, skipped=skipped, locked=locked, mode=body.mode)
+    left = await files_left(access, database, viewer, [one for one in wanted if one in done.why])
+    other, other_many = done.other or (None, None)
     return DeleteDone(
         changed=removed,
         skipped=skipped,
@@ -148,6 +172,12 @@ async def delete_several(
         vault_locked=locked,
         moved=done.moved,
         in_use=done.in_use,
+        other_reason=other,
+        other_reason_many=other_many,
+        left=[
+            FileKept(asset_id=one.asset_id, name=one.name, why=done.why[one.asset_id])
+            for one in left
+        ],
     )
 
 
@@ -168,6 +198,8 @@ class DeleteProgress(Wire):
     note: str | None = None
     #: Of the files asked about, those no longer in Sift.
     gone: list[str]
+    #: Once it has ended: the rest of them, by name, where this admin may be shown the file.
+    left: list[FileLeft] = Field(default_factory=list)
 
 
 @router.post("/assets/delete/progress", dependencies=[Depends(csrf_protect)])
@@ -175,6 +207,8 @@ async def delete_progress(
     body: DeleteFollowed,
     deleter: Annotated[Deleter, Depends(_deleter)],
     queue: Annotated[JobQueue, Depends(wiring.queue)],
+    access: Annotated[Repository, Depends(wiring.access)],
+    database: Annotated[Database, Depends(wiring.database)],
     viewer: Annotated[Viewer, Depends(require_admin)],
 ) -> DeleteProgress:
     """Follow a delete this admin handed to a task. Writes nothing. Admin-only."""
@@ -182,13 +216,19 @@ async def delete_progress(
     if job is not None and (job.type != DELETE_FILES or job.requested_by != viewer.id):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "That isn't a delete you started.")
     gone = await deleter.gone_of(body.asset_ids)
+    left: list[FileLeft] = []
+    if job is None or job.state in ENDED:
+        went = set(gone)
+        stayed = [one for one in body.asset_ids if one not in went][:MOST_LEFT_NAMED]
+        left = await files_left(access, database, viewer, stayed)
     if job is None:
-        return DeleteProgress(state="done", progress=1.0, gone=gone)
+        return DeleteProgress(state="done", progress=1.0, gone=gone, left=left)
     return DeleteProgress(
         state=str(job.state),
         progress=job.progress,
         note=job.note if job.state in ENDED else None,
         gone=gone,
+        left=left,
     )
 
 

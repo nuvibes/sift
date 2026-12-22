@@ -19,11 +19,11 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 
 from sift.kernel import wiring
-from sift.kernel.access import Viewer
+from sift.kernel.access import Repository, Viewer
 from sift.kernel.db import Database
 from sift.kernel.jobs import JobQueue
 from sift.kernel.log import get_logger
-from sift.kernel.reach import ConcealedByVault, vault_locked
+from sift.kernel.reach import ConcealedByVault, files_left, vault_locked
 from sift.kernel.seams import ReindexSeam
 from sift.kernel.wiring import part_of
 from sift.kernel.workbench import Recorder
@@ -185,6 +185,8 @@ async def move_many(
     organizer: Annotated[Organizer, Depends(_organizer)],
     reindexer: Annotated[ReindexSeam, Depends(wiring.reindexer)],
     mover: Annotated[Mover, Depends(_mover)],
+    access: Annotated[Repository, Depends(wiring.access)],
+    database: Annotated[Database, Depends(wiring.database)],
     viewer: Annotated[Viewer, Depends(require_admin)],
 ) -> MoveManyDone:
     """Move a selection into one folder, in ONE request.
@@ -204,7 +206,7 @@ async def move_many(
     """
     moved: list[str] = []
     later: list[str] = []
-    skipped = 0
+    stayed: list[str] = []
     reason: str | None = None
     locked = False
     for asset_id in dict.fromkeys(body.asset_ids):
@@ -219,7 +221,7 @@ async def move_many(
             )
             moved.append(organized.asset_id)
         except OrganizeRefused as refused:
-            skipped += 1
+            stayed.append(asset_id)
             if isinstance(refused, ConcealedByVault) and not locked:
                 locked = True
                 reason = str(refused)
@@ -235,15 +237,20 @@ async def move_many(
             later, folder_id=body.folder_id, by=viewer.id, location_id=body.location_id
         )
     log.info(
-        "organize.moved_many", moved=len(moved), queued=len(later), skipped=skipped, locked=locked
+        "organize.moved_many",
+        moved=len(moved),
+        queued=len(later),
+        skipped=len(stayed),
+        locked=locked,
     )
     return MoveManyDone(
         changed=len(moved),
-        skipped=skipped,
+        skipped=len(stayed),
         reason=reason,
         vault_locked=locked,
         queued=len(later),
         job_id=job_id,
+        left=await files_left(access, database, viewer, stayed),
     )
 
 

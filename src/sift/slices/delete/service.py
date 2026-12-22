@@ -255,6 +255,10 @@ class FolderCleared:
     left_behind: bool
 
 
+#: Why a file stayed, as a screen groups them.
+WhyKept = Literal["moved", "in_use", "other"]
+
+
 @dataclass(frozen=True, slots=True)
 class Removal:
     """What a delete over a selection came to."""
@@ -274,6 +278,10 @@ class Removal:
     #: The files that went and those that stayed, by id, as far as a row may name them.
     went: tuple[str, ...] = ()
     stayed: tuple[str, ...] = ()
+    #: Each file reached and kept, by id, with why: for the answer to whoever pressed, no row.
+    why: Mapping[str, WhyKept] = field(default_factory=dict)
+    #: The first reason that is neither moved nor in use, for one file and for more than one.
+    other: tuple[str, str] | None = None
 
 
 @dataclass
@@ -292,6 +300,8 @@ class _Tally:
     held: list[str] = field(default_factory=list)
     went: list[str] = field(default_factory=list)
     stayed: list[str] = field(default_factory=list)
+    why: dict[str, WhyKept] = field(default_factory=dict)
+    other: tuple[str, str] | None = None
     #: The files in this admin's Hidden, which no row names.
     hidden: frozenset[str] = frozenset()
 
@@ -301,9 +311,13 @@ class _Tally:
         if len(self.went) < MOST_KEPT and asset_id not in self.hidden:
             self.went.append(asset_id)
 
-    def refused(self, reason: str, many: str, asset_id: str) -> None:
+    def refused(self, reason: str, many: str, asset_id: str, why: WhyKept = "other") -> None:
         """One more file kept, the first reason kept unless the vault's is said."""
         self.skipped += 1
+        if len(self.why) < MOST_KEPT:
+            self.why[asset_id] = why
+        if why == "other" and self.other is None:
+            self.other = reason, many
         if len(self.stayed) < MOST_KEPT and asset_id not in self.hidden:
             self.stayed.append(asset_id)
         if not self.locked and self.reason is None:
@@ -321,6 +335,8 @@ class _Tally:
             held=tuple(self.held),
             went=tuple(self.went),
             stayed=tuple(self.stayed),
+            why=dict(self.why),
+            other=self.other,
         )
 
 
@@ -431,9 +447,10 @@ class Deleter:
             tally.skipped += len(standing.refused)
             if tally.reason is None and not tally.locked:
                 tally.reason, tally.many = OUT_OF_REACH, OUT_OF_REACH_MANY
+            tally.other = tally.other or (OUT_OF_REACH, OUT_OF_REACH_MANY)
         if standing.concealed:
             tally.skipped += len(standing.concealed)
-            tally.reason, tally.many = VAULT_LOCKED, VAULT_LOCKED_MANY
+            tally.reason, tally.many = tally.other = VAULT_LOCKED, VAULT_LOCKED_MANY
             tally.locked = True
         tally.hidden = frozenset(standing.hidden)
         return list(standing.allowed)
@@ -513,7 +530,7 @@ class Deleter:
             if not found:
                 # Its last copy went from the list since it was checked: nothing here to remove.
                 tally.moved += 1
-                tally.refused(MOVED, MOVED_MANY, asset_id)
+                tally.refused(MOVED, MOVED_MANY, asset_id, "moved")
                 continue
             if mode == "sift":
                 forgetting.extend(found)
@@ -550,7 +567,7 @@ class Deleter:
             there, absent = await self._paths_of(found, before)
         except Moved:
             tally.moved += 1
-            tally.refused(MOVED, MOVED_MANY, found[0].asset_id)
+            tally.refused(MOVED, MOVED_MANY, found[0].asset_id, "moved")
         except DeleteRefused as no:
             # Such a refusal names no count, so it is true of thirty files.
             tally.refused(str(no), _said_of_many(no), found[0].asset_id)
@@ -611,7 +628,7 @@ class Deleter:
             errors = [error for _, what, error in copies if what == "kept" and error is not None]
             if not errors:
                 tally.moved += 1
-                tally.refused(MOVED, MOVED_MANY, asset_id)
+                tally.refused(MOVED, MOVED_MANY, asset_id, "moved")
                 continue
             held = held_open(errors[0])
             tally.in_use += int(held)
@@ -620,6 +637,7 @@ class Deleter:
                 IN_USE if held else NOT_DELETED,
                 IN_USE_MANY if held else NOT_DELETED_MANY,
                 asset_id,
+                "in_use" if held else "other",
             )
         return went
 

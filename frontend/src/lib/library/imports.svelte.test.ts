@@ -78,6 +78,21 @@ describe('the files arriving, which is what "Importing N files" says', () => {
 		expect(imports.arriving).toBe(3);
 	});
 
+	it('hands over the one file by name, and none for several or one that may not be named', () => {
+		const step = (id: string, file: string, subject: string | null) => ({
+			...job(id, 'probe', 'running', 'scan', file),
+			subject
+		});
+		push(step('p1', 'file-1', null), step('t1', 'file-1', 'clip.mp4'));
+		expect(imports.arrivingFile).toEqual({ id: 'file-1', name: 'clip.mp4' });
+
+		push(step('p1', 'file-1', null));
+		expect(imports.arrivingFile).toBeNull();
+
+		push(step('p1', 'file-1', 'clip.mp4'), step('p2', 'file-2', 'other.mp4'));
+		expect(imports.arrivingFile).toBeNull();
+	});
+
 	it('does not count a picture made again for a file already here', () => {
 		/* A still cut again, "Rebuild thumbnails", a new hover clip shape: rows of the same types as
 		 * a file arriving, asked for on their own rather than as a step of one. */

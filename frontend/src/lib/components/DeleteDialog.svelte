@@ -27,6 +27,8 @@
 		open?: boolean;
 		/** In every sentence: "delete these?" with no number deletes thirty meaning one. */
 		count: number;
+		/** The one file's name; absent for several, and for one this screen may not name. */
+		name?: string | null;
 		canDeleteFromDisk: boolean;
 		unavailableReason?: string;
 		ids?: string[];
@@ -38,6 +40,7 @@
 	let {
 		open = $bindable(false),
 		count,
+		name = null,
 		canDeleteFromDisk,
 		unavailableReason,
 		ids = [],
@@ -101,7 +104,7 @@
 		}
 	});
 
-	const things = $derived(count === 1 ? 'this file' : `${counted(count)} files`);
+	const things = $derived(count === 1 ? name || 'this file' : `${counted(count)} files`);
 
 	/* Says BOTH halves: gone from the disk AND from Sift. */
 	const diskConsequence = $derived(
@@ -202,7 +205,7 @@
 	bind:open={confirming}
 	title="Permanently delete {things}?"
 	consequence="Sift deletes {count === 1
-		? 'this file'
+		? name || 'this file'
 		: `these ${counted(count)} files`} from your disk immediately and keeps no copy. A deleted file can't be recovered."
 	confirmLabel="Delete permanently"
 	consequenceClass="asked-again"

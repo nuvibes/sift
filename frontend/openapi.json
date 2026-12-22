@@ -4997,10 +4997,39 @@
             ],
             "title": "Job Id"
           },
+          "left": {
+            "items": {
+              "$ref": "#/components/schemas/FileKept"
+            },
+            "title": "Left",
+            "type": "array"
+          },
           "moved": {
             "default": 0,
             "title": "Moved",
             "type": "integer"
+          },
+          "other_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Other Reason"
+          },
+          "other_reason_many": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Other Reason Many"
           },
           "reason": {
             "anyOf": [
@@ -5043,6 +5072,9 @@
           "vault_locked",
           "moved",
           "in_use",
+          "other_reason",
+          "other_reason_many",
+          "left",
           "job_id"
         ],
         "title": "DeleteDone",
@@ -5132,6 +5164,13 @@
             "title": "Gone",
             "type": "array"
           },
+          "left": {
+            "items": {
+              "$ref": "#/components/schemas/FileLeft"
+            },
+            "title": "Left",
+            "type": "array"
+          },
           "note": {
             "anyOf": [
               {
@@ -5156,7 +5195,8 @@
           "state",
           "progress",
           "note",
-          "gone"
+          "gone",
+          "left"
         ],
         "title": "DeleteProgress",
         "type": "object"
@@ -8242,6 +8282,54 @@
           "total"
         ],
         "title": "FileHistoryPage",
+        "type": "object"
+      },
+      "FileKept": {
+        "description": "One file a delete kept, and which of the counts beside it the file is in.",
+        "properties": {
+          "asset_id": {
+            "title": "Asset Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "why": {
+            "enum": [
+              "moved",
+              "in_use",
+              "other"
+            ],
+            "title": "Why",
+            "type": "string"
+          }
+        },
+        "required": [
+          "asset_id",
+          "name",
+          "why"
+        ],
+        "title": "FileKept",
+        "type": "object"
+      },
+      "FileLeft": {
+        "description": "One file a write left as it was, by a name this viewer may read.",
+        "properties": {
+          "asset_id": {
+            "title": "Asset Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "asset_id",
+          "name"
+        ],
+        "title": "FileLeft",
         "type": "object"
       },
       "FileVerdict": {
@@ -17114,6 +17202,13 @@
             ],
             "title": "Job Id"
           },
+          "left": {
+            "items": {
+              "$ref": "#/components/schemas/FileLeft"
+            },
+            "title": "Left",
+            "type": "array"
+          },
           "queued": {
             "default": 0,
             "title": "Queued",
@@ -17159,7 +17254,8 @@
           "reason_many",
           "vault_locked",
           "queued",
-          "job_id"
+          "job_id",
+          "left"
         ],
         "title": "MoveManyDone",
         "type": "object"

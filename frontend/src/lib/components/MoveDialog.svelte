@@ -18,6 +18,8 @@
 		open?: boolean;
 		/** Named in every sentence. */
 		count: number;
+		/** The one file's name; absent for several, and for one this screen may not name. */
+		name?: string | null;
 		folders: readonly MoveTarget[];
 		/** The one file being moved, whose copies are offered when it is stored in more than one place. */
 		assetId?: string;
@@ -25,7 +27,14 @@
 		onconfirm: (folderId: string, locationId: string | null) => void;
 	}
 
-	let { open = $bindable(false), count, folders, assetId, onconfirm }: Props = $props();
+	let {
+		open = $bindable(false),
+		count,
+		name = null,
+		folders,
+		assetId,
+		onconfirm
+	}: Props = $props();
 
 	/* Only the copies that can be moved are offered; the server refuses the rest anyway. */
 	let copies = $state<FileCopy[]>([]);
@@ -54,7 +63,7 @@
 		if (open) chosen = '';
 	});
 
-	const things = $derived(count === 1 ? 'this file' : `these ${counted(count)} files`);
+	const things = $derived(count === 1 ? name || 'this file' : `these ${counted(count)} files`);
 
 	/* Same-named folders are told apart by `disambiguate`. */
 	const options = $derived(
@@ -70,7 +79,7 @@
 
 <ConfirmDialog
 	bind:open
-	title={count === 1 ? 'Move this file?' : `Move ${counted(count)} files?`}
+	title={count === 1 ? `Move ${name || 'this file'}?` : `Move ${counted(count)} files?`}
 	consequence={`This moves ${things} to another folder on your disk and keeps ${count === 1 ? 'its' : 'their'} tags, People and ratings. To undo the move, open the file and press Undo move.`}
 	confirmLabel="Move"
 	destructive={false}

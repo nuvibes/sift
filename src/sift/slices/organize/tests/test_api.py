@@ -318,6 +318,7 @@ def test_moving_to_a_folder_that_is_not_there_is_skipped_and_says_so(
     done = response.json()
     assert (done["changed"], done["skipped"]) == (0, 1)
     assert done["reason"]
+    assert done["left"] == [{"asset_id": ASSET_ID, "name": "clip.mp4"}]
     assert (library / "clip.mp4").exists()
 
 
@@ -510,6 +511,7 @@ def test_the_vault_wins_over_an_ordinary_refusal_in_one_selection(
     assert response.status_code == 200, response.text
     done = response.json()
     assert (done["changed"], done["skipped"]) == (0, 2)
+    assert done["left"] == [], "neither may be named: one is not there, one is in a locked Hidden"
     assert done["vault_locked"] is True
     assert done["reason"], "a locked selection with no sentence leaves the screen nothing to say"
     assert (library / "left" / "a.mp4").exists()

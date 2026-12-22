@@ -19,6 +19,7 @@ from fastapi.testclient import TestClient
 
 from sift.kernel.config import get_settings
 from sift.kernel.http import CSRF_HEADER_NAME, SESSION_COOKIE_NAME
+from sift.kernel.reach import OUT_OF_REACH, VAULT_LOCKED
 from sift.main import create_app
 from sift.testing.auth import establish_session
 from sift.testing.eventually import until_here
@@ -232,6 +233,9 @@ def test_a_selection_is_ONE_request_and_the_answer_counts_what_went(
         "vault_locked": False,
         "moved": 0,
         "in_use": 0,
+        "other_reason": None,
+        "other_reason_many": None,
+        "left": [],
         "job_id": None,
     }
     # `sift` is still the default here as well as on the single route: a caller who forgets the
@@ -255,6 +259,9 @@ def test_the_same_id_twice_is_one_file_and_not_one_refusal(
         "vault_locked": False,
         "moved": 0,
         "in_use": 0,
+        "other_reason": None,
+        "other_reason_many": None,
+        "left": [],
         "job_id": None,
     }
 
@@ -539,7 +546,7 @@ def _read(path: Path, sql: str) -> list[tuple[object, ...]]:
     return asyncio.run(run())
 
 
-def _inside_a_zip(client: TestClient) -> None:
+def _inside_a_zip(client: TestClient, asset_id: str = AN_ASSET) -> None:
     """Make the seeded file a picture inside an archive, as a scan of a ZIP records one."""
     write_rows(
         client.app.state.database.path,  # type: ignore[attr-defined]
@@ -547,7 +554,7 @@ def _inside_a_zip(client: TestClient) -> None:
             (
                 "UPDATE asset_locations SET archive_rel_path = ?, member_path = ? "
                 "WHERE asset_id = ?",
-                ("shoot.zip", "01.png", AN_ASSET),
+                ("shoot.zip", "01.png", asset_id),
             )
         ],
     )
@@ -672,3 +679,57 @@ def test_an_empty_folder_comes_off_the_disk_with_no_file_counted(
     assert response.json() == {"files": 0, "directories": 1, "left_behind": False}
     assert not (library / "empty").exists()
     assert (library / "clip.mp4").exists()
+
+
+def test_a_selection_answers_with_each_file_that_stayed_and_why(
+    client: TestClient, library: Path
+) -> None:
+    """One that moved, one a read-only folder refuses, and one this admin was never shown, which
+    only the count tells of."""
+    sign_in(client, "admin")
+    _seed_a_subtree(client, library)
+    (library / "clip.mp4").unlink()
+    _inside_a_zip(client, AN_ASSET_INSIDE)
+
+    done = client.post(
+        "/api/assets/delete",
+        json={
+            "asset_ids": [AN_ASSET, AN_ASSET_INSIDE, "01HX0000000000000000000404"],
+            "mode": "disk",
+        },
+    ).json()
+
+    assert (done["skipped"], done["moved"], done["in_use"]) == (3, 1, 0)
+    assert done["left"] == [
+        {"asset_id": AN_ASSET, "name": "clip.mp4", "why": "moved"},
+        {"asset_id": AN_ASSET_INSIDE, "name": "inside.mp4", "why": "other"},
+    ]
+    assert done["other_reason"] == OUT_OF_REACH
+
+
+def test_a_file_in_a_locked_hidden_is_never_named_in_the_answer(
+    client: TestClient, library: Path
+) -> None:
+    user_id = sign_in(client, "admin")
+    hide_for(client.app.state.database.path, "asset", AN_ASSET, user_id)  # type: ignore[attr-defined]
+
+    asked = {"asset_ids": [AN_ASSET], "mode": "disk"}
+    done = client.post("/api/assets/delete", json=asked).json()
+    followed = client.post(
+        "/api/assets/delete/progress", json={"job_id": "gone", "asset_ids": [AN_ASSET]}
+    ).json()
+
+    assert (done["skipped"], done["left"], followed["left"]) == (1, [], [])
+    assert (done["other_reason"], done["vault_locked"]) == (VAULT_LOCKED, True)
+
+
+def test_a_followed_delete_that_ended_names_the_files_still_in_sift(client: TestClient) -> None:
+    sign_in(client, "admin")
+    absent = "01HX0000000000000000000404"
+
+    followed = client.post(
+        "/api/assets/delete/progress", json={"job_id": "gone", "asset_ids": [AN_ASSET, absent]}
+    ).json()
+
+    assert followed["gone"] == [absent]
+    assert followed["left"] == [{"asset_id": AN_ASSET, "name": "clip.mp4"}]

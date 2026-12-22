@@ -161,6 +161,12 @@
 		void goto('/theater');
 	}
 
+	/** The one file a question is about, by name; none for several, or for a locked tile. */
+	function nameOfOne(ids: readonly string[]): string | null {
+		const held = ids.length === 1 ? lookup(ids[0]) : undefined;
+		return held && !held.concealed ? held.original_filename || null : null;
+	}
+
 	const lookup = (id: string) => around.lookup?.(id) ?? items.find((one) => one.id === id);
 	/* Built once, every member read through a function so it follows the surface. */
 	const actions = new AssetActions<Actionable>({
@@ -184,6 +190,8 @@
 
 	/* Move and Compress, each answered in a sheet first. */
 	let acting = $state<string[]>([]);
+	/* Read at the press: the tile may leave while the question is still closing. */
+	let actingName = $state<string | null>(null);
 	let moveOpen = $state(false);
 	let renameOpen = $state(false);
 	let renaming = $state<string[]>([]);
@@ -194,6 +202,7 @@
 	/* The file the editor is open on, fetched, since a tile lacks what the editor needs. */
 	let editing = $state<EditableAsset | null>(null);
 	let deleting = $state<string[]>([]);
+	let deletingName = $state<string | null>(null);
 	let deleteOpen = $state(false);
 	let sharing = $state<ShareTarget[]>([]);
 	let shareOpen = $state(false);
@@ -469,6 +478,7 @@
 	async function askToMove(ids: string[]) {
 		if (ids.length === 0) return;
 		acting = ids;
+		actingName = nameOfOne(ids);
 		await movable.ensure();
 		if (movable.foldersRead === 'failed') {
 			toasts.show(FOLDERS_UNREAD, { tone: 'error' });
@@ -530,6 +540,7 @@
 	function askToDelete(ids: string[]) {
 		if (ids.length === 0) return;
 		deleting = ids;
+		deletingName = nameOfOne(ids);
 		deleteOpen = true;
 	}
 
@@ -767,9 +778,16 @@
 <MoveDialog
 	bind:open={moveOpen}
 	count={acting.length}
+	name={actingName}
 	folders={movable.folders}
 	assetId={acting.length === 1 ? acting[0] : undefined}
-	onconfirm={(folderId, locationId) => void actions.move(acting, folderId, locationId)}
+	onconfirm={(folderId, locationId) =>
+		void actions.move(
+			acting,
+			folderId,
+			locationId,
+			movable.folders.find((one) => one.id === folderId)?.name
+		)}
 />
 
 <BatchRename bind:open={renameOpen} assetIds={renaming} />
@@ -795,6 +813,7 @@
 <DeleteDialog
 	bind:open={deleteOpen}
 	count={deleting.length}
+	name={deletingName}
 	ids={deleting}
 	canDeleteFromDisk={session.isAdmin}
 	unavailableReason="Only an admin can delete files from disk."

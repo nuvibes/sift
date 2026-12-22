@@ -176,6 +176,17 @@ describe('choosing the destructive tier', () => {
 		expect(confirmButton().className).toContain('destructive');
 	});
 
+	it('the title names the one file, in either tier', () => {
+		open({ name: 'clip.mp4' });
+		expect(text()).toContain('Remove clip.mp4 from Sift?');
+		tier('Delete from disk').click();
+		flushSync();
+		expect(text()).toContain('Delete clip.mp4 from disk?');
+		confirmButton().click();
+		flushSync();
+		expect(text()).toContain('Permanently delete clip.mp4?');
+	});
+
 	it('and the title names the count rather than asking "are you sure?"', () => {
 		open({ count: 12 });
 

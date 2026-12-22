@@ -20,7 +20,7 @@ vi.mock('$lib/shell/clipboard', async (importActual) => ({
 
 import { api, ApiError } from '$lib/api/client';
 import { Selection } from '$lib/components/common';
-import { wordsOf } from '$lib/components/common/toast-pieces';
+import { thing, wordsOf, type ToastPiece } from '$lib/components/common/toast-pieces';
 import { tags } from '$lib/entity/tags.svelte';
 import { songs } from '$lib/entity/songs.svelte';
 import { collections } from '$lib/library/collections.svelte';
@@ -155,10 +155,42 @@ describe('moving to a folder', () => {
 		} as never);
 		await wall().actions.move(['a', 'b'], 'd1');
 		expect(said()).toEqual([
-			'Moved the file',
+			'Moved one file',
 			'Moving 2 files to another drive. You can follow the move under Settings > Tasks and Activity.',
 			'It is open'
 		]);
+	});
+
+	it('names the one file and the folder it went to, each a link', async () => {
+		post.mockResolvedValueOnce({ ...WROTE, changed: 1, queued: 0, left: [] } as never);
+		await wall().actions.move(['a'], 'd1', null, 'Summer');
+		expect(vi.mocked(toasts.show).mock.calls[0][0]).toEqual([
+			'Moved ',
+			thing('asset', 'a', 'a.mp4'),
+			' to ',
+			thing('folder', 'd1', 'Summer')
+		]);
+		post.mockResolvedValueOnce({ ...WROTE, changed: 0, queued: 1, left: [] } as never);
+		await wall().actions.move(['a'], 'd1');
+		expect(said().at(-1)).toBe(
+			'Moving a.mp4 to another drive. You can follow the move under Settings > Tasks and Activity.'
+		);
+	});
+
+	it('names the files that stayed, before why', async () => {
+		post.mockResolvedValueOnce({
+			...WROTE,
+			changed: 0,
+			skipped: 2,
+			queued: 0,
+			reason: 'That folder is read-only.',
+			left: [
+				{ asset_id: 'a', name: 'a.mp4' },
+				{ asset_id: 'b', name: 'b.mp4' }
+			]
+		} as never);
+		await wall().actions.move(['a', 'b'], 'd1');
+		expect(said()).toEqual(["a.mp4 and b.mp4 couldn't be moved. That folder is read-only."]);
 	});
 
 	it('names the one copy only for one file', async () => {
@@ -195,6 +227,49 @@ describe('a delete', () => {
 		expect(ended()).toEqual([7, "One file wasn't removed and is back where it was", 'error']);
 		await handed('disk', { state: 'done', gone: IDS.slice(3) });
 		expect(ended()).toEqual([7, "3 files weren't deleted and are back where they were", 'error']);
+	});
+
+	it('names the files that are back, the rest of them a press away', async () => {
+		const left = IDS.slice(0, 3).map((id) => ({ asset_id: id, name: `${id}.mp4` }));
+		await handed('sift', { state: 'done', gone: IDS.slice(1), left: left.slice(0, 1) });
+		expect(ended()?.[1]).toEqual([
+			thing('asset', 'f0', 'f0.mp4'),
+			" wasn't removed and is back where it was"
+		]);
+		const note = 'Deleted 7 files from disk. 3 files failed.';
+		await handed('disk', { state: 'failed', note, gone: IDS.slice(3), left });
+		expect(wordsOf(ended()![1])).toBe(`${note} f0.mp4 and 2 more are back where they were.`);
+		const [, , more] = ended()![1] as ToastPiece[];
+		expect(more.rest?.filter((one) => one.id).map((one) => one.id)).toEqual(['f1', 'f2']);
+	});
+
+	it('leaves a stopped delete to its note: what stayed was only not reached', async () => {
+		const note = 'Deleted 1 file from disk. Stopped with 9 files still to do.';
+		const left = [{ asset_id: 'f1', name: 'f1.mp4' }];
+		await handed('disk', { state: 'canceled', note, gone: ['f0'], left });
+		expect(ended()?.[1]).toBe(note);
+	});
+
+	it('names the one file that went, with no link once it has left Sift', async () => {
+		post.mockResolvedValue({ ...WROTE, changed: 1 } as never);
+		await wall().actions.remove(['a'], 'sift');
+		await wall([file('a', { concealed: true })]).actions.remove(['a'], 'disk');
+		post.mockResolvedValue({
+			...WROTE,
+			changed: 1,
+			skipped: 1,
+			moved: 0,
+			in_use: 0,
+			reason: 'It is read-only.',
+			left: [{ asset_id: 'a', name: 'a.mp4', why: 'other' }]
+		} as never);
+		await wall().actions.remove(['a', 'b'], 'disk');
+		expect(said()).toEqual([
+			'Removed a.mp4 from Sift. The file is still on disk.',
+			'Deleted the file from disk',
+			'Deleted b.mp4 from disk',
+			"a.mp4 couldn't be included. It is read-only."
+		]);
 	});
 
 	it('says how far it got when it was stopped', async () => {

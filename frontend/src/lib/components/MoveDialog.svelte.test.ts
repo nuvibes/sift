@@ -51,12 +51,12 @@ afterEach(() => {
 	document.body.innerHTML = '';
 });
 
-function render(count = 2, assetId?: string) {
+function render(count = 2, assetId?: string, name?: string) {
 	host = document.createElement('div');
 	document.body.append(host);
 
 	const onconfirm = vi.fn();
-	const props = reactiveProps({ open: true, count, folders: FOLDERS, onconfirm, assetId });
+	const props = reactiveProps({ open: true, count, folders: FOLDERS, onconfirm, assetId, name });
 	mount(MoveDialog, { target: host, props });
 	flushSync();
 
@@ -79,6 +79,12 @@ describe('what the sheet says', () => {
 		const { dialog } = render(30);
 
 		expect(dialog.textContent).toContain('Move 30 files?');
+	});
+
+	it('names the one file, and says so plainly where it has no name to show', () => {
+		expect(render(1, undefined, 'clip.mp4').dialog.textContent).toContain('Move clip.mp4?');
+		document.body.innerHTML = '';
+		expect(render(1).dialog.textContent).toContain('Move this file?');
 	});
 
 	it('offers no way to stop being asked', () => {

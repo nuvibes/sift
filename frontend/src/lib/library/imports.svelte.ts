@@ -39,7 +39,7 @@ type JobRow = Pick<
 	components['schemas']['JobView'],
 	'id' | 'parent_id' | 'type' | 'state' | 'run_after'
 > &
-	Partial<Pick<components['schemas']['JobView'], 'subject_id'>>;
+	Partial<Pick<components['schemas']['JobView'], 'subject' | 'subject_id'>>;
 
 /* What the counters below actually read. */
 interface Counted {
@@ -62,6 +62,9 @@ export class Imports {
 
 	/** How many FILES are on their way into the library: what "Importing N files" says. */
 	arriving = $state(0);
+
+	/** The one file on its way in, by name, once Sift has it and this user may be shown it. */
+	arrivingFile = $state<{ id: string; name: string } | null>(null);
 
 	/** How many downloads are fetching or waiting a turn they will get, counted apart from the
 	 * rest of the arriving work. */
@@ -283,6 +286,7 @@ export class Imports {
 	#quiet(): void {
 		this.busy = 0;
 		this.arriving = 0;
+		this.arrivingFile = null;
 		this.downloading = 0;
 		this.working = 0;
 		this.waitingForCookies = 0;
@@ -306,7 +310,11 @@ export class Imports {
 		this.busy = page.jobs.filter(
 			(job) => ARRIVING.has(job.type) && IN_FLIGHT.has(job.state)
 		).length;
-		this.arriving = new Set(page.jobs.filter(arrives).map((job) => job.subject_id ?? job.id)).size;
+		const arriving = page.jobs.filter(arrives);
+		this.arriving = new Set(arriving.map((job) => job.subject_id ?? job.id)).size;
+		const only = this.arriving === 1 ? arriving.find((job) => job.subject_id && job.subject) : null;
+		this.arrivingFile =
+			only?.subject_id && only.subject ? { id: only.subject_id, name: only.subject } : null;
 		/* The whole queue's, not this page's: a long queue's page can hold no running row. */
 		this.working = page.working;
 		this.pulse += 1;

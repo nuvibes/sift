@@ -6,7 +6,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { wordsOf } from '$lib/components/common/toast-pieces';
+import { thing, wordsOf, type ToastPiece } from '$lib/components/common/toast-pieces';
 
 import { api, ApiError } from '$lib/api/client';
 import { filesGone, libraryChanges } from '$lib/library/changes.svelte';
@@ -69,9 +69,9 @@ const store = {
 function lastToast(): { message: string; href?: string | null; label?: string } {
 	const words = said.mock.calls.at(-1)?.[0] ?? '';
 	if (typeof words === 'string') return { message: words, href: undefined, label: undefined };
-	const named = words.find((one) => typeof one !== 'string');
-	const lead = words.filter((one) => typeof one === 'string').join('');
-	return { message: lead.trimEnd(), href: named?.href, label: named?.text };
+	const at = words.findLastIndex((one) => typeof one !== 'string');
+	const named = words[at] as ToastPiece | undefined;
+	return { message: wordsOf(words.slice(0, at)).trimEnd(), href: named?.href, label: named?.text };
 }
 
 function file(id: string, overrides: Partial<Actionable> = {}): Actionable {
@@ -175,7 +175,7 @@ describe('what a verb says when it lands', () => {
 		const { actions } = around([file('a')]);
 		await actions.photoSet(['a'], [{ id: 'ps1', name: 'beach days' }]);
 		expect(lastToast()).toEqual({
-			message: 'The file was added to the Photo Set',
+			message: 'a.mp4 was added to the Photo Set',
 			href: '/photo-sets/ps1',
 			label: 'beach days'
 		});
@@ -205,7 +205,7 @@ describe('what a verb says when it lands', () => {
 		const { actions } = around([file('a')]);
 		await actions.tag(['a'], [{ id: 't1', name: 'Beach' }]);
 		expect(lastToast()).toEqual({
-			message: 'The file was tagged',
+			message: 'a.mp4 was tagged',
 			href: '/tags/t1',
 			label: 'Beach'
 		});
@@ -247,8 +247,20 @@ describe('what a verb says when it lands', () => {
 		await actions.photoSet(['a'], sets);
 
 		expect(wordsOf(said.mock.calls.at(-1)?.[0] ?? '')).toBe(
-			'The file was added to the Photo Sets one, two, three and 2 more'
+			'a.mp4 was added to the Photo Sets one, two, three and 2 more'
 		);
+	});
+
+	it('links the one file, and says no name for a locked tile or one of several', async () => {
+		const { actions } = around([file('a'), file('b', { concealed: true })]);
+		const beach = [{ id: 't1', name: 'Beach' }];
+		await actions.tag(['a'], beach);
+		expect(said.mock.calls[0][0][0]).toEqual(thing('asset', 'a', 'a.mp4'));
+		await actions.tag(['b'], beach);
+		expect(lastToast().message).toBe('The file was tagged');
+		store.tags.assign.mockResolvedValue({ ...done, changed: 1, skipped: 1 });
+		await actions.tag(['a', 'b'], beach);
+		expect(wordsOf(said.mock.calls[2][0])).toBe('One file was tagged Beach');
 	});
 
 	it('counts what actually landed, not what was asked for', async () => {

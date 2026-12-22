@@ -20,6 +20,7 @@
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import {
 		ActionBar,
+		AssetLink,
 		Button,
 		Empty,
 		ContextMenu,
@@ -818,7 +819,14 @@
 							<!-- Not a total: the queue's stream shows a window onto its front. -->
 							<span class="working" role="status">
 								<span class="pip"></span>
-								Importing {imports.arriving === 1 ? '1 file' : `${counted(imports.arriving)} files`}
+								<span class="what">
+									Importing
+									{#if imports.arriving === 1 && imports.arrivingFile}
+										<AssetLink id={imports.arrivingFile.id}>{imports.arrivingFile.name}</AssetLink>
+									{:else}
+										{imports.arriving === 1 ? '1 file' : `${counted(imports.arriving)} files`}
+									{/if}
+								</span>
 							</span>
 						{/if}
 						<!-- What has arrived or moved above this page, held still for somebody reading further down,
@@ -991,6 +999,12 @@
 		gap: var(--space-2);
 		color: var(--sift-ink-3);
 		font: var(--text-label);
+	}
+
+	/* A long name wraps rather than widening the header. */
+	.what {
+		min-inline-size: 0;
+		overflow-wrap: anywhere;
 	}
 
 	/* The same in-progress colour the rest of the app uses, so a glance reads it without a legend. */

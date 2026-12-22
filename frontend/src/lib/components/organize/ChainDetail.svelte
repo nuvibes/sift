@@ -109,23 +109,27 @@
 
 	/*
 	 * Deleting goes through the file list's own action, not a request written here. It needs
-	 * nothing this screen holds per file (there is no heart to move and no row to forget) so
-	 * the surroundings are the smallest they can be: re-read the chain when it is done, which
+	 * only each file's name from this screen (there is no heart to move and no row to forget):
+	 * the surroundings are the smallest they can be, and re-read the chain when it is done, which
 	 * answers "gone" once the chain has fewer than two files, and the queue is where that leads.
 	 */
 	const actions = new AssetActions<Actionable>({
-		lookup: () => undefined,
+		lookup: (id) => {
+			const held = group?.files.find((one) => one.id === id);
+			return held && { ...held, favorite: false, rating: null };
+		},
 		selection: new Selection(),
 		refresh: () => void load()
 	});
 	let deleteOpen = $state(false);
 	let deleting = $state<string[]>([]);
+	let deletingName = $state<string | null>(null);
 
 	/** Keep this one: everything else in the chain is what goes. */
 	function keepOnly(chain: Group, file: GroupFile) {
-		deleting = chain.files
-			.filter((one) => one.id !== file.id && !one.concealed)
-			.map((one) => one.id);
+		const going = chain.files.filter((one) => one.id !== file.id && !one.concealed);
+		deleting = going.map((one) => one.id);
+		deletingName = going.length === 1 ? going[0].original_filename : null;
 		deleteOpen = deleting.length > 0;
 	}
 </script>
@@ -211,6 +215,7 @@
 <DeleteDialog
 	bind:open={deleteOpen}
 	count={deleting.length}
+	name={deletingName}
 	ids={deleting}
 	canDeleteFromDisk={session.isAdmin}
 	unavailableReason="Only an admin can delete files from disk."

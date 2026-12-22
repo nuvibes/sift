@@ -9,7 +9,7 @@ import { copyText } from '$lib/shell/clipboard';
 import { saveAsset, saveEach } from '$lib/capture/copy-out';
 import { collections } from '$lib/library/collections.svelte';
 import type { Selection } from '$lib/components/common';
-import type { ToastPiece } from '$lib/components/common/toast-pieces';
+import { thing, type ToastPiece, type ToastWords } from '$lib/components/common/toast-pieces';
 import type { Choice } from '$lib/components/common/PickDialog.svelte';
 import { setHidden as applyHidden } from '$lib/library/hiding';
 import { filesGone, filesLeaving, libraryChanges } from '$lib/library/changes.svelte';
@@ -22,10 +22,13 @@ import {
 	announceKept,
 	announceRefusal,
 	announceSkipped,
+	leftNamed,
 	mergeBulk,
 	overChunks,
+	sayable,
 	type BulkWriteDone,
-	type DeleteDone
+	type DeleteDone,
+	type FileLeft
 } from '$lib/library/bulk';
 import { accountTurn } from '$lib/shell/account-scoped';
 import { toasts } from '$lib/shell/toasts.svelte';
@@ -67,6 +70,9 @@ export interface Surroundings<Item extends Actionable> {
 
 export type DeleteMode = 'sift' | 'disk';
 
+/** The most files a delete answers itself: the server's `MOST_WHILE_WAITING`. */
+const MOST_NAMED = 20;
+
 /** The most files one request carries: the server's `MOST_IN_ONE_PRESS`. */
 const MOST_IN_ONE_PRESS = 20_000;
 
@@ -78,6 +84,9 @@ const NOTHING_DONE: DeleteDone = {
 	vault_locked: false,
 	moved: 0,
 	in_use: 0,
+	other_reason: null,
+	other_reason_many: null,
+	left: [],
 	job_id: null
 };
 
@@ -90,6 +99,9 @@ function addedUp(one: DeleteDone, two: DeleteDone): DeleteDone {
 		vault_locked: one.vault_locked || two.vault_locked,
 		moved: one.moved + two.moved,
 		in_use: one.in_use + two.in_use,
+		other_reason: one.other_reason ?? two.other_reason,
+		other_reason_many: one.other_reason_many ?? two.other_reason_many,
+		left: [...(one.left ?? []), ...(two.left ?? [])],
 		// Each request's task is followed on its own, so the sum names none.
 		job_id: null
 	};
@@ -116,6 +128,8 @@ interface Followed {
 	progress: number;
 	state: string;
 	note: string | null;
+	/** Once it has ended: the files it did not take, by name. */
+	left: readonly FileLeft[];
 }
 
 /** Deletes of one kind followed together: one toast counts through every batch of them. */
@@ -131,7 +145,8 @@ function followed(tasks: readonly { jobId: string; ids: string[] }[]): Followed[
 		pending: new Set(one.ids),
 		progress: 0,
 		state: 'queued',
-		note: null
+		note: null,
+		left: []
 	}));
 }
 
@@ -145,21 +160,35 @@ function reached(run: DeleteRun): { done: number; total: number } {
 }
 
 /** What a finished run says: the server's notes, or what was stopped or put back. */
-function finalWords(run: DeleteRun, back: number): string {
+function finalWords(run: DeleteRun, back: number): ToastWords {
 	const notes = run.followed.map((one) => one.note).filter((one): one is string => !!one);
-	if (notes.length) return notes.join(' ');
+	const left = run.followed.flatMap((one) => one.left);
+	const canceled = run.followed.some((one) => one.state === 'canceled');
+	if (notes.length) {
+		const said = notes.join(' ');
+		/* A note counts what stayed; stopped part-way, what stayed was only not reached. */
+		if (canceled || left.length === 0) return said;
+		return [
+			`${said} `,
+			...leftNamed(left, back, ''),
+			back === 1 ? ' is back where it was.' : ' are back where they were.'
+		];
+	}
 	if (run.followed.some((one) => one.state === 'failed'))
 		return "The delete didn't finish. Open Activity to see why.";
 	const { done, total } = reached(run);
-	if (run.followed.some((one) => one.state === 'canceled'))
+	if (canceled)
 		return run.mode === 'disk'
 			? `Canceled after deleting ${counted(done)} of ${counted(total)} files`
 			: `Canceled after removing ${counted(done)} of ${counted(total)} files from Sift`;
 	const verb = run.mode === 'disk' ? 'deleted' : 'removed';
 	if (back > 0)
-		return back === 1
-			? `One file wasn't ${verb} and is back where it was`
-			: `${counted(back)} files weren't ${verb} and are back where they were`;
+		return sayable([
+			...leftNamed(left, back, back === 1 ? 'One file' : `${counted(back)} files`),
+			back === 1
+				? ` wasn't ${verb} and is back where it was`
+				: ` weren't ${verb} and are back where they were`
+		]);
 	return deletingWords(done, total, run.mode);
 }
 
@@ -232,7 +261,7 @@ class DeleteFollower {
 	}
 
 	/** The files not taken come back on every wall, and the toast says so, or a new one if hidden. */
-	#end(run: DeleteRun, words: string, tone: 'info' | 'error'): void {
+	#end(run: DeleteRun, words: ToastWords, tone: 'info' | 'error'): void {
 		this.#runs.delete(run.mode);
 		filesLeaving.release(run.followed.flatMap((one) => one.ids));
 		libraryChanges.changed();
@@ -253,6 +282,7 @@ class DeleteFollower {
 		one.progress = answer.progress;
 		one.state = answer.state;
 		one.note = answer.note ?? null;
+		one.left = answer.left ?? [];
 	}
 }
 
@@ -261,46 +291,46 @@ export const deletes = new DeleteFollower();
 
 type LandedKind = 'tag' | 'collection' | 'person' | 'site' | 'photo_set' | 'song';
 
-/** A table of WORDING per kind; `lead` stops before the name, which follows as a link. */
+/** A table of WORDING per kind; `lead` follows "was" and stops before the name, a link. */
 const LANDED: Record<
 	LandedKind,
 	{
 		wall: string;
-		lead: (files: string, single: boolean) => string;
-		many: (files: string, single: boolean) => string;
+		lead: string;
+		many: string;
 	}
 > = {
 	tag: {
 		wall: '/tags',
-		lead: (files, single) => `${files} ${single ? 'was' : 'were'} tagged`,
-		many: (files, single) => `${files} ${single ? 'was' : 'were'} tagged with`
+		lead: 'tagged',
+		many: 'tagged with'
 	},
 	collection: {
 		wall: '/collections',
-		lead: (files, single) => `${files} ${single ? 'was' : 'were'} added to the Collection`,
-		many: (files, single) => `${files} ${single ? 'was' : 'were'} added to the Collections`
+		lead: 'added to the Collection',
+		many: 'added to the Collections'
 	},
 	person: {
 		wall: '/people',
 		// A person is named bare.
-		lead: (files, single) => `${files} ${single ? 'was' : 'were'} added to`,
-		many: (files, single) => `${files} ${single ? 'was' : 'were'} added to`
+		lead: 'added to',
+		many: 'added to'
 	},
 	site: {
 		wall: '/sites',
-		lead: (files, single) => `${files} ${single ? 'was' : 'were'} added to the Site`,
-		many: (files, single) => `${files} ${single ? 'was' : 'were'} added to the Sites`
+		lead: 'added to the Site',
+		many: 'added to the Sites'
 	},
 	photo_set: {
 		wall: '/photo-sets',
-		lead: (files, single) => `${files} ${single ? 'was' : 'were'} added to the Photo Set`,
-		many: (files, single) => `${files} ${single ? 'was' : 'were'} added to the Photo Sets`
+		lead: 'added to the Photo Set',
+		many: 'added to the Photo Sets'
 	},
 	/* One song a file: the sentence says where it is now. */
 	song: {
 		wall: '/songs',
-		lead: (files, single) => `${files} ${single ? 'was' : 'were'} added to the song`,
-		many: (files, single) => `${files} ${single ? 'was' : 'were'} added to the song`
+		lead: 'added to the song',
+		many: 'added to the song'
 	}
 };
 
@@ -329,6 +359,12 @@ export class AssetActions<Item extends Actionable> {
 
 	constructor(around: Surroundings<Item>) {
 		this.#around = around;
+	}
+
+	/** One file's name as this screen shows it; null for a locked tile, or one it does not hold. */
+	#nameOf(id: string): string | null {
+		const held = this.#around.lookup(id);
+		return held && !held.concealed ? held.original_filename || null : null;
 	}
 
 	get #selection(): Selection {
@@ -473,6 +509,10 @@ export class AssetActions<Item extends Actionable> {
 		if (ids.length === 0) return;
 		const wanted = [...new Set(ids)];
 		const tasks: { jobId: string; ids: string[] }[] = [];
+		/* Read before the tiles go; a longer selection is a task, which counts. */
+		const names = new Map(
+			wanted.length > MOST_NAMED ? [] : wanted.map((id) => [id, this.#nameOf(id)])
+		);
 		let answer: DeleteDone = { ...NOTHING_DONE };
 		const forgotten = this.#takeOff(wanted);
 		try {
@@ -513,16 +553,28 @@ export class AssetActions<Item extends Actionable> {
 		else if (!forgotten) this.#around.refresh?.();
 		/* Said once; it settles pairs on the duplicate screens. */
 		if (answer.changed > 0 && answer.skipped === 0) libraryChanges.changed();
-		if (answer.changed > 0) {
-			const what = answer.changed === 1 ? 'the file' : `${counted(answer.changed)} files`;
-			toasts.show(
-				mode === 'sift'
-					? `Removed ${what} from Sift. The ${answer.changed === 1 ? 'file is' : 'files are'} still on disk.`
-					: `Deleted ${what} from disk`,
-				{ tone: 'success' }
-			);
-		}
+		if (answer.changed > 0) this.#sayGone(wanted, names, answer, mode);
 		announceKept(answer);
+	}
+
+	/** What a delete took, the one file by its name; a file that has left Sift has no page to link. */
+	#sayGone(
+		wanted: readonly string[],
+		names: ReadonlyMap<string, string | null>,
+		answer: DeleteDone,
+		mode: DeleteMode
+	): void {
+		const single = answer.changed === 1;
+		const kept = new Set((answer.left ?? []).map((one) => one.asset_id));
+		const went = wanted.filter((id) => !kept.has(id));
+		const only = went.length === 1 ? names.get(went[0]) : null;
+		const what = single ? (only ?? 'the file') : `${counted(answer.changed)} files`;
+		toasts.show(
+			mode === 'sift'
+				? `Removed ${what} from Sift. The ${single ? 'file is' : 'files are'} still on disk.`
+				: `Deleted ${what} from disk`,
+			{ tone: 'success' }
+		);
 	}
 
 	async save(ids: string[]): Promise<void> {
@@ -586,12 +638,20 @@ export class AssetActions<Item extends Actionable> {
 	#landed(ids: string[], chosen: readonly Choice[], kind: LandedKind, skipped = 0): void {
 		/* What actually landed, not what was asked for. */
 		const landed = ids.length - skipped;
-		const files = landed === 1 ? 'The file' : `${counted(landed)} files`;
+		const single = landed === 1;
+		/* With more than one picked, the answer does not say which of them it was. */
+		const name = single && ids.length === 1 ? this.#nameOf(ids[0]) : null;
+		const several = ids.length === 1 ? 'The file' : 'One file';
+		const files = single ? several : `${counted(landed)} files`;
 		const one = LANDED[kind];
-		const words = chosen.length === 1 ? one.lead : one.many;
-		toasts.show([`${words(files, landed === 1)} `, ...linksTo(one.wall, kind, chosen)], {
-			tone: 'success'
-		});
+		const does = ` ${single ? 'was' : 'were'} ${chosen.length === 1 ? one.lead : one.many} `;
+		toasts.show(
+			[
+				...(name ? [thing('asset', ids[0], name), does] : [files + does]),
+				...linksTo(one.wall, kind, chosen)
+			],
+			{ tone: 'success' }
+		);
 	}
 
 	/** One request; nothing is removed. */
@@ -731,36 +791,62 @@ export class AssetActions<Item extends Actionable> {
 	}
 
 	/** Through the server's file-moving route, where the checks and the undo record live. */
-	async move(ids: string[], folderId: string, locationId: string | null = null): Promise<void> {
+	async move(
+		ids: string[],
+		folderId: string,
+		locationId: string | null = null,
+		folderName: string | null = null
+	): Promise<void> {
 		if (ids.length === 0 || !folderId) return;
 		// One request per chunk; a refusal is reported once at the end. A copy is named for one file.
 		const copy = ids.length === 1 && locationId !== null ? { location_id: locationId } : {};
 		/* Files going to another drive are copied and checked by a task; the answer says how many. */
 		let queued = 0;
+		const left: FileLeft[] = [];
 		const done = await overChunks(ids, async (chunk) => {
 			const answer = await api.post<components['schemas']['MoveManyDone']>('/assets/move', {
 				body: { asset_ids: chunk, folder_id: folderId, ...copy }
 			});
 			queued += answer.queued;
+			left.push(...(answer.left ?? []));
 			return answer;
 		});
 		this.#selection.clear();
 		if (done.changed > 0) {
 			libraryChanges.changed();
-			toasts.show(`Moved ${done.changed === 1 ? 'the file' : `${counted(done.changed)} files`}`, {
+			const to = folderName ? [' to ', thing('folder', folderId, folderName)] : [];
+			toasts.show(sayable(['Moved ', this.#oneOf(ids, done.changed), ...to]), {
 				tone: 'success'
 			});
 		}
 		if (queued > 0) {
 			toasts.show(
-				`Moving ${queued === 1 ? 'the file' : `${counted(queued)} files`} to another drive. You can follow the move under Settings > Tasks and Activity.`,
+				sayable([
+					'Moving ',
+					this.#oneOf(ids, queued),
+					' to another drive. You can follow the move under Settings > Tasks and Activity.'
+				]),
 				{ tone: 'success' }
 			);
 		}
 		if (done.skipped > 0) {
 			// The server's sentence says how to fix it.
-			toasts.show(done.reason ?? "Sift couldn't move some of the files", { tone: 'error' });
+			const why = done.reason ? `. ${done.reason}` : '';
+			toasts.show(
+				left.length > 0
+					? [...leftNamed(left, done.skipped, ''), ` couldn't be moved${why}`]
+					: (done.reason ?? "Sift couldn't move some of the files"),
+				{ tone: 'error' }
+			);
 		}
+	}
+
+	/** The one file picked, by name and linked, or how many of them. */
+	#oneOf(ids: readonly string[], count: number): string | ToastPiece {
+		if (count !== 1) return `${counted(count)} files`;
+		if (ids.length !== 1) return 'one file';
+		const name = this.#nameOf(ids[0]);
+		return name ? thing('asset', ids[0], name) : 'the file';
 	}
 
 	async copyLink(id: string): Promise<void> {

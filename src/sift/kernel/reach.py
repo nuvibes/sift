@@ -3,11 +3,13 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 
 from fastapi import HTTPException, status
 
 from sift.kernel.access import Actionable, Repository, Viewer
+from sift.kernel.content.dashboard_names import names_for_assets
+from sift.kernel.db import Database
 from sift.kernel.wire import Wire
 
 VAULT_LOCKED = "This item is in your vault. Unlock the vault to include it."
@@ -99,6 +101,31 @@ class BulkWriteDone(Wire):
         )
 
 
+class FileLeft(Wire):
+    """One file a write left as it was, by a name this viewer may read."""
+
+    asset_id: str
+    name: str
+
+
+#: The most files one answer names; its count says how many more there were.
+MOST_LEFT_NAMED = 100
+
+
+async def files_left(
+    access: Repository, database: Database, viewer: Viewer, asset_ids: Sequence[str]
+) -> list[FileLeft]:
+    """The files of these this viewer may be shown, named in the order given. One out of their
+    reach, or in their Hidden while Hidden is locked, is left to the count beside the list."""
+    asked = list(dict.fromkeys(asset_ids))[:MOST_LEFT_NAMED]
+    if not asked:
+        return []
+    standing = await access.standing_of(viewer, asked)
+    shown = [one for one in asked if one in standing and (viewer.show_hidden or not standing[one])]
+    names = await names_for_assets(database, shown)
+    return [FileLeft(asset_id=one, name=names[one]) for one in shown if one in names]
+
+
 class ConcealedByVault(Exception):
     """A service's refusal that is the asker's own locked vault, so it is not told as missing."""
 
@@ -133,13 +160,16 @@ async def refuse_one(
 
 
 __all__ = [
+    "MOST_LEFT_NAMED",
     "OUT_OF_REACH",
     "OUT_OF_REACH_MANY",
     "VAULT_LOCKED",
     "VAULT_LOCKED_MANY",
     "BulkWriteDone",
     "ConcealedByVault",
+    "FileLeft",
     "conceals",
+    "files_left",
     "refuse_one",
     "require_reachable",
     "vault_locked",

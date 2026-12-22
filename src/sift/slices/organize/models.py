@@ -9,7 +9,7 @@ from pydantic import Field, model_validator
 
 # The rule's own constant, so the bound cannot drift from it.
 from sift.kernel.filenames import MAX_FILENAME_LENGTH
-from sift.kernel.reach import BulkWriteDone
+from sift.kernel.reach import BulkWriteDone, FileLeft
 from sift.kernel.wire import Wire
 from sift.slices.organize.batch import MOST_FILES
 
@@ -161,6 +161,8 @@ class MoveManyDone(BulkWriteDone):
 
     queued: int = 0
     job_id: str | None = None
+    #: The files of `skipped` this admin may be shown, by name.
+    left: list[FileLeft] = Field(default_factory=list)
 
 
 class MoveRuleRequest(Wire):

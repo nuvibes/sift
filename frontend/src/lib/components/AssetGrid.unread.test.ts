@@ -95,6 +95,8 @@ afterEach(() => {
 	host?.remove();
 	page.items = [];
 	imports.busy = 0;
+	imports.arriving = 0;
+	imports.arrivingFile = null;
 });
 
 async function settle() {
@@ -115,6 +117,22 @@ async function wall() {
 	await settle();
 	return host;
 }
+
+describe('the header while files arrive', () => {
+	it('names and links the one file, and counts several', async () => {
+		imports.arriving = 1;
+		imports.arrivingFile = { id: 'f1', name: 'clip.mp4' };
+		const where = await wall();
+		const line = () => where.querySelector('.working')!;
+		expect(line().textContent?.replace(/\s+/g, ' ').trim()).toBe('Importing clip.mp4');
+		expect(line().querySelector('a')?.getAttribute('href')).toBe('/asset/f1');
+
+		imports.arriving = 2;
+		imports.arrivingFile = null;
+		flushSync();
+		expect(line().textContent?.replace(/\s+/g, ' ').trim()).toBe('Importing 2 files');
+	});
+});
 
 describe('a tile with no picture', () => {
 	it('says it is importing while work really is arriving', async () => {

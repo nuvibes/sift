@@ -1,11 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+	announceKept,
 	announceSkipped,
+	type DeleteDone,
 	mergeBulk,
 	reasonFor,
 	type BulkWriteDone,
 	overChunks
 } from '$lib/library/bulk';
+
+import { wordsOf } from '$lib/components/common/toast-pieces';
 
 /* What a write over a selection left out, said once for the whole application. */
 
@@ -91,6 +95,70 @@ describe('saying what a bulk write left out', () => {
 		announceSkipped(done({ skipped: 1 }));
 
 		expect(lastToast().message).toBe("One file couldn't be included.");
+	});
+});
+
+describe('naming what a write left out', () => {
+	const words = () => wordsOf(shown.mock.calls.at(-1)?.[0]);
+	const kept = (id: string, why: DeleteDone['left'][number]['why']) => ({
+		asset_id: id,
+		name: `${id}.mp4`,
+		why
+	});
+	const deleted = (over: Partial<DeleteDone>): DeleteDone => ({
+		...done(),
+		moved: 0,
+		in_use: 0,
+		other_reason: null,
+		other_reason_many: null,
+		left: [],
+		job_id: null,
+		...over
+	});
+
+	it('names and links the one file, and counts it where it may not be named', () => {
+		announceSkipped({ ...done({ skipped: 1 }), left: [kept('a', 'other')] });
+		expect(shown.mock.calls.at(-1)?.[0][0]).toEqual({ text: 'a.mp4', kind: 'asset', id: 'a' });
+		expect(words()).toBe("a.mp4 couldn't be included.");
+
+		announceSkipped({ ...done({ skipped: 3 }), left: [kept('a', 'other')] });
+		expect(words()).toBe("a.mp4 and 2 more couldn't be included.");
+	});
+
+	it('says each kind of refusal of a delete about its own files, with why', () => {
+		announceKept(
+			deleted({
+				skipped: 6,
+				moved: 1,
+				in_use: 3,
+				other_reason: 'one why',
+				other_reason_many: 'Those are in a ZIP file.',
+				left: [
+					kept('a', 'moved'),
+					kept('b', 'in_use'),
+					kept('c', 'in_use'),
+					kept('d', 'in_use'),
+					kept('e', 'other'),
+					kept('f', 'other')
+				]
+			})
+		);
+		expect(words()).toBe(
+			"Sift couldn't find a.mp4 in its folder. The next scan looks for it again. " +
+				"b.mp4 and 2 more are open in another program, so Sift didn't remove them. " +
+				"e.mp4 and f.mp4 couldn't be included. Those are in a ZIP file."
+		);
+	});
+
+	it('offers Unlock where one of several reasons is the vault', () => {
+		announceKept(
+			deleted({ skipped: 2, moved: 1, vault_locked: true, other_reason: 'It is in your vault.' })
+		);
+		expect(words()).toBe(
+			"Sift couldn't find one file in its folder. The next scan looks for it again. " +
+				"One file couldn't be included. It is in your vault."
+		);
+		expect(lastToast().action?.label).toBe('Unlock');
 	});
 });
 
