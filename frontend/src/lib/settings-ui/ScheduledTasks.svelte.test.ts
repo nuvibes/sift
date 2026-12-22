@@ -45,6 +45,7 @@ function task(id: string, over: Partial<TaskView> = {}): TaskView {
 		dry_run: null,
 		dry_running: false,
 		explain: `What ${id} does.`,
+		when_help: '',
 		when: 'work',
 		when_key: `tasks.${id}.when`,
 		whens: [

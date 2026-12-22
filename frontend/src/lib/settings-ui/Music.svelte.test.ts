@@ -35,6 +35,7 @@ function task(id: string, title: string, explain: string): TaskView {
 		id,
 		title,
 		explain,
+		when_help: '',
 		unit: 'file',
 		units: 'files',
 		when: 'press',

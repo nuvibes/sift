@@ -31527,6 +31527,11 @@
             "title": "When",
             "type": "string"
           },
+          "when_help": {
+            "description": "What the pane that owns it says under its When, where that differs.",
+            "title": "When Help",
+            "type": "string"
+          },
           "when_key": {
             "description": "The setting that holds the When; written through settings.",
             "title": "When Key",
@@ -31545,6 +31550,7 @@
           "id",
           "title",
           "explain",
+          "when_help",
           "press",
           "reads",
           "when",

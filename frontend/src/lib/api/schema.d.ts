@@ -25532,6 +25532,11 @@ export interface components {
              */
             when: string;
             /**
+             * When Help
+             * @description What the pane that owns it says under its When, where that differs.
+             */
+            when_help: string;
+            /**
              * When Key
              * @description The setting that holds the When; written through settings.
              */

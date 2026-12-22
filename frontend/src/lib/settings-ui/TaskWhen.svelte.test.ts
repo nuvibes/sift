@@ -36,6 +36,7 @@ function task(over: Partial<TaskView> = {}): TaskView {
 		id: 'faces',
 		title: 'Recognize faces',
 		explain: 'Finds faces in your files.',
+		when_help: '',
 		unit: 'file',
 		units: 'files',
 		when: 'quiet',
@@ -295,6 +296,22 @@ it("takes the owning pane's label, and the task's own words where none is given"
 	await draw(list(task()), { task: 'faces', label: 'When it runs', help: '' });
 	expect(host.textContent).toContain('When it runs');
 	expect(host.textContent).not.toContain('Finds faces in your files.');
+});
+
+const TWO_HELPS = {
+	explain: 'Finds faces. Stop is in Settings > Faces.',
+	when_help: 'Finds faces.'
+};
+
+it("says the When's own help on the pane that owns the task", async () => {
+	await draw(list(task(TWO_HELPS)), { task: 'faces', label: 'When it runs', press: false });
+	expect(host.textContent).toContain('Finds faces.');
+	expect(host.textContent).not.toContain('Stop is in Settings');
+});
+
+it("says the task's own words on Tasks, where its press is", async () => {
+	await draw(list(task(TWO_HELPS)), { task: 'faces' });
+	expect(host.textContent).toContain('Finds faces. Stop is in Settings > Faces.');
 });
 
 it('changes the When through the ordinary settings write, and puts it back on a refusal', async () => {

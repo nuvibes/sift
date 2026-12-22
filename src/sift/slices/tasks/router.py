@@ -101,6 +101,9 @@ class TaskView(Wire):
     id: str = Field(description="The task's address, and what Run now names.")
     title: str
     explain: str
+    when_help: str = Field(
+        description="What the pane that owns it says under its When, where that differs."
+    )
     press: str = Field(description="What its press says: Run now, or a stage's own verb.")
     reads: list[str] = Field(
         description="For a stage that is several tasks' work, the tasks its When reads; else empty."
@@ -307,6 +310,7 @@ async def _tasks(viewer: Viewer, service: TasksService) -> Tasks:
                 id=state.task.id,
                 title=state.task.title,
                 explain=state.task.explain,
+                when_help=state.task.when_help,
                 press=state.task.press,
                 reads=list(state.task.reads),
                 when=state.when,

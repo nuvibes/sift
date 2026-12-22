@@ -363,7 +363,7 @@
 <LabelledRow
 	id={id ?? `tasks.${task}.when`}
 	label={label ?? row?.title ?? ''}
-	help={help === undefined ? row?.explain : help || undefined}
+	help={help === undefined ? (!press && row?.when_help) || row?.explain : help || undefined}
 	wide
 	besideField
 	foot={facts}

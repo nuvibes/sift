@@ -98,6 +98,12 @@ def test_every_task_a_pane_draws_is_answered_for_and_upkeep_is_not(client: TestC
     assert answered["identify"]["press"] == "Identify now"
     assert answered["identify"]["reads"] == ["faces", "smart-search", "watermarks"]
     assert answered["backup"]["press"] == "Run now" and answered["backup"]["reads"] == []
+    described = answered["smart-search"]
+    assert described["explain"].startswith(described["when_help"]) and described["when_help"]
+    assert "Settings > Smart Search" not in described["when_help"], (
+        "its own pane is not told to go to itself"
+    )
+    assert answered["scan"]["when_help"] == ""
 
 
 def test_choosing_identifys_when_writes_the_three_it_reads(client: TestClient) -> None:
