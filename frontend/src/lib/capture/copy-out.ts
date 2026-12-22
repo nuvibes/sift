@@ -5,7 +5,7 @@
 import { counted } from '$lib/entity/entity-counts';
 import { bridge, type DragOutcome, type DragProgress } from '$lib/bridge';
 import { toasts, type ToastProgress } from '$lib/shell/toasts.svelte';
-import { thing, type ToastPiece } from '$lib/components/common/toast-pieces';
+import { filesNamed, thing, type ToastPiece } from '$lib/components/common/toast-pieces';
 import { vaultPrompt } from '$lib/shell/vault.svelte';
 import { session } from '$lib/shell/session.svelte';
 import { fetchInSession } from '$lib/api/client';
@@ -32,10 +32,10 @@ export async function copyOut(asset: Copyable): Promise<void> {
 		const copied = await copyImageToClipboard(asset.src);
 		// Refused is said already, and a download would only be refused the same way.
 		if (copied !== 'failed') return;
-		await download(asset.src, asset.filename, NOT_COPIED);
+		await download(asset, NOT_COPIED);
 		return;
 	}
-	await download(asset.src, asset.filename);
+	await download(asset);
 }
 
 /* Whether an OS drag started here is still in the air: Windows keeps delivering it to this page
@@ -112,7 +112,7 @@ async function announceFailure(
 	const why = await isThere(`/api/assets/${id}/save-to-device`);
 	if (why === 'locked') {
 		if (announced !== null) toasts.dismiss(announced);
-		announceUnreachable(thing('asset', id, filename), why);
+		announceUnreachable({ id, name: filename }, why);
 		return;
 	}
 	const failed = ["Sift couldn't get ", thing('asset', id, filename)];
@@ -161,7 +161,7 @@ export async function saveToDevice(
 	const filename = asset.original_filename ?? asset.id;
 	const reachable = await isThere(src);
 	if (reachable !== 'there') {
-		announceUnreachable(thing('asset', asset.id, filename), reachable);
+		announceUnreachable({ id: asset.id, name: filename }, reachable);
 		return;
 	}
 	triggerDownload(src, filename);
@@ -173,10 +173,10 @@ export async function saveEach(
 	assets: Pick<components['schemas']['AssetSummary'], 'id' | 'original_filename'>[]
 ): Promise<void> {
 	const went: string[] = [];
-	const missed: string[] = [];
+	const missed: Named[] = [];
 	/* Counted apart from the missing: only a locked vault is something somebody can act on. */
 	let locked = 0;
-	const placed: string[] = [];
+	const placed: Named[] = [];
 	for (const asset of assets) {
 		const src = `/api/assets/${asset.id}/save-to-device`;
 		const name = asset.original_filename ?? asset.id;
@@ -187,9 +187,9 @@ export async function saveEach(
 		} else if (reachable === 'locked') {
 			locked += 1;
 		} else if (reachable === 'placed') {
-			placed.push(name);
+			placed.push({ id: asset.id, name });
 		} else {
-			missed.push(name);
+			missed.push({ id: asset.id, name });
 		}
 	}
 	const left = missed.length + locked + placed.length;
@@ -214,11 +214,14 @@ export async function saveEach(
 	);
 }
 
+/** A file left behind, as `filesNamed` names one. */
+type Named = { id: string; name: string };
+
 /** What a selection left behind, the vault first: only it can be acted on, with Unlock. */
 function announceLeftBehind(
-	missed: string[],
+	missed: readonly Named[],
 	locked: number,
-	placed: string[],
+	placed: readonly Named[],
 	went: string | null
 ): void {
 	const lead = went ? `${went} ` : '';
@@ -235,24 +238,28 @@ function announceLeftBehind(
 		return;
 	}
 	if (missed.length === 0) {
-		toasts.show(`${lead}${unplaceable(placed)}`, { tone: 'error' });
+		toasts.show([lead, ...unplaceable(placed)], { tone: 'error' });
 		return;
 	}
-	toasts.show(`${lead}${missing(missed)}`, { tone: 'error' });
+	toasts.show([lead, ...missing(missed)], { tone: 'error' });
 }
 
 /** The server's 422 in this screen's words: a HEAD has no body to read. */
-function unplaceable(names: string[]): string {
-	if (names.length === 1) {
-		return `Sift couldn't remove the GPS location from ${names[0]}, so the file wasn't saved.`;
-	}
-	return `Sift couldn't remove the GPS location from ${counted(names.length)} files, so they weren't saved.`;
+function unplaceable(files: readonly Named[]): (string | ToastPiece)[] {
+	const saved = files.length === 1 ? "the file wasn't" : "they weren't";
+	return [
+		"Sift couldn't remove the GPS location from ",
+		...filesNamed(files),
+		`, so ${saved} saved.`
+	];
 }
 
-function missing(names: string[]): string {
-	if (names.length === 1)
-		return `Sift couldn't get ${names[0]}. The file isn't in its folder any more.`;
-	return `Sift couldn't get ${counted(names.length)} files. They aren't in their folders any more.`;
+function missing(files: readonly Named[]): (string | ToastPiece)[] {
+	const gone =
+		files.length === 1
+			? ". The file isn't in its folder any more."
+			: ". They aren't in their folders any more.";
+	return ["Sift couldn't get ", ...filesNamed(files), gone];
 }
 
 /*
@@ -275,7 +282,8 @@ async function isThere(src: string): Promise<Reachable> {
 }
 
 /** Say the file could not be had, in the words for the reason, with Unlock for a locked vault. */
-function announceUnreachable(named: string | ToastPiece, why: Reachable): void {
+function announceUnreachable({ id, name }: Named, why: Reachable): void {
+	const named = thing('asset', id, name);
 	if (why === 'locked') {
 		/* This screen's words: a HEAD carries no body with the server's. */
 		toasts.show(
@@ -289,12 +297,10 @@ function announceUnreachable(named: string | ToastPiece, why: Reachable): void {
 		return;
 	}
 	if (why === 'placed') {
-		toasts.show(unplaceable([typeof named === 'string' ? named : named.text]), { tone: 'error' });
+		toasts.show(unplaceable([{ id, name }]), { tone: 'error' });
 		return;
 	}
-	toasts.show(["Sift couldn't get ", named, ". The file isn't in its folder any more."], {
-		tone: 'error'
-	});
+	toasts.show(missing([{ id, name }]), { tone: 'error' });
 }
 
 async function copyImageToClipboard(src: string): Promise<'copied' | 'refused' | 'failed'> {
@@ -353,11 +359,11 @@ const NOT_COPIED =
 	"Sift couldn't copy the image, so Sift downloaded the image instead. Find it in your downloads folder.";
 const DOWNLOADED = 'Downloaded. The file is in your downloads folder, ready to drag anywhere.';
 
-async function download(src: string, filename: string, said = DOWNLOADED): Promise<void> {
+async function download({ id, src, filename }: Copyable, said = DOWNLOADED): Promise<void> {
 	// Asked before it is claimed. See `isThere`.
 	const reachable = await isThere(src);
 	if (reachable !== 'there') {
-		announceUnreachable(filename, reachable);
+		announceUnreachable({ id, name: filename }, reachable);
 		return;
 	}
 	triggerDownload(src, filename);

@@ -55,7 +55,7 @@ from sift.kernel.db import Database
 from sift.kernel.http import IN_WORDS
 from sift.kernel.ledger import Actor
 from sift.kernel.paging import resume_at
-from sift.kernel.reach import BulkWriteDone, require_reachable
+from sift.kernel.reach import BulkWriteDone, FilesAdded, naming_the_one, require_reachable
 from sift.kernel.seams import DisagreementSeam, ForgetGoneSeam, ReindexSeam, StillSeam
 from sift.kernel.serving import face_version
 from sift.kernel.wire import FacetCounts, FacetValue
@@ -672,8 +672,9 @@ async def assign_tags(
     access: Annotated[Repository, Depends(wiring.access)],
     service: Annotated[TagService, Depends(_service)],
     reindexer: Annotated[ReindexSeam, Depends(wiring.reindexer)],
+    database: Annotated[Database, Depends(wiring.database)],
     viewer: Annotated[Viewer, Depends(require_admin)],
-) -> BulkWriteDone:
+) -> FilesAdded:
     """Attach or detach tags on files, moving none; an unresolved file is skipped and counted."""
     actionable = await access.actionable_of(viewer, body.asset_ids)
 
@@ -681,12 +682,14 @@ async def assign_tags(
         if await service.get(viewer, tag_id) is None:
             raise _missing()
 
+    landed: list[str] = []
     changed = (
         await service.assign(
             list(actionable.allowed),
             body.tag_ids,
             add=body.add,
             actor=Actor.user(viewer.id),
+            landed=landed,
         )
         if actionable.allowed
         else 0
@@ -694,7 +697,8 @@ async def assign_tags(
     # Rewritten now, in one call, and only the files that changed.
     if actionable.allowed:
         await reindexer.touched_many(actionable.allowed)
-    return BulkWriteDone.after(actionable, changed)
+    done = BulkWriteDone.after(actionable, changed)
+    return await naming_the_one(database, done, landed if body.add else ())
 
 
 @router.put("/assets/{asset_id}/rating", dependencies=[Depends(csrf_protect)])

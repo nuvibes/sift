@@ -9,7 +9,7 @@
 	import { goto } from '$app/navigation';
 	import EntityGrid from '$lib/components/entity/EntityGrid.svelte';
 	import WallControls from '$lib/components/entity/WallControls.svelte';
-	import { counted, filesSized, sizeOf } from '$lib/entity/entity-counts';
+	import { filesSized, sizeOf } from '$lib/entity/entity-counts';
 	import { cardCells } from '$lib/components/entity/entity-counts';
 	import EntitySelectionBar from '$lib/components/entity/EntitySelectionBar.svelte';
 	import Pager from '$lib/components/common/Pager.svelte';
@@ -25,6 +25,7 @@
 	import { api } from '$lib/api/client';
 	import { session } from '$lib/shell/session.svelte';
 	import { announceSkipped } from '$lib/library/bulk';
+	import { addedFiles, staysPut } from '$lib/library/files-added';
 	import { songs } from '$lib/entity/songs.svelte';
 	import { iconOf } from '$lib/entity/related.svelte';
 	import { drawnBy, glyphOf } from '$lib/entity/entity-picture';
@@ -322,11 +323,7 @@
 			toasts.show(
 				done.changed === 0
 					? ['Already on ', named]
-					: [
-							`Added ${counted(done.changed)} ${done.changed === 1 ? 'file' : 'files'} to `,
-							named,
-							'. Every file stays in its folder.'
-						],
+					: ['Added ', addedFiles(done), ' to ', named, staysPut(done)],
 				{ tone: 'success' }
 			);
 			announceSkipped(done);

@@ -3,7 +3,9 @@
 
 import { counted } from '$lib/entity/entity-counts';
 import { api } from '$lib/api/client';
-import { announceSkipped, type BulkWriteDone } from '$lib/library/bulk';
+import type { components } from '$lib/api/schema';
+import { thing, type ToastWords } from '$lib/components/common/toast-pieces';
+import { announceSkipped } from '$lib/library/bulk';
 import { toasts } from '$lib/shell/toasts.svelte';
 
 /** Names the LOOP: a bare "Delete" beside a video would read as removing the file. */
@@ -11,11 +13,16 @@ export function forgetLabel(count: number): string {
 	return count === 1 ? 'Delete this Loop' : `Delete ${counted(count)} Loops`;
 }
 
-/** A loop saved as a file is a file too, so the words say no file was touched. */
-export function forgottenWords(count: number): string {
-	return count === 1
-		? 'Deleted the Loop. No file was deleted.'
-		: `Deleted ${counted(count)} Loops. No file was deleted.`;
+type Forgotten = components['schemas']['LoopsForgotten'];
+
+/** The one Loop by its name, or by the file it was cut from, or how many. A loop saved as a file
+ * is a file too, so the words say no file was touched. */
+export function forgottenWords({ changed, only }: Pick<Forgotten, 'changed' | 'only'>): ToastWords {
+	const kept = '. No file was deleted.';
+	if (only?.name) return [`Deleted the Loop ${only.name}${kept}`];
+	if (only?.file_name)
+		return ['Deleted a Loop of ', thing('asset', only.asset_id, only.file_name), kept];
+	return changed === 1 ? `Deleted a Loop${kept}` : `Deleted ${counted(changed)} Loops${kept}`;
 }
 
 /**
@@ -23,9 +30,9 @@ export function forgottenWords(count: number): string {
  */
 export async function forgetLoops(ids: string[], gone: (id: string) => void): Promise<void> {
 	try {
-		const done = await api.post<BulkWriteDone>('/loops/forget', { body: { loop_ids: ids } });
+		const done = await api.post<Forgotten>('/loops/forget', { body: { loop_ids: ids } });
 		for (const id of ids) gone(id);
-		if (done.changed > 0) toasts.show(forgottenWords(done.changed), { tone: 'success' });
+		if (done.changed > 0) toasts.show(forgottenWords(done), { tone: 'success' });
 		announceSkipped(done, 'Loop');
 	} catch {
 		toasts.show("Sift couldn't delete the Loops", { tone: 'error' });

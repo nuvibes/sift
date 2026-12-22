@@ -3,6 +3,9 @@
 
 from __future__ import annotations
 
+import json
+from collections.abc import Sequence
+
 from sift.kernel.access.constraints import (
     NO_FILTER,
     NO_NARROWING,
@@ -26,9 +29,27 @@ from sift.kernel.access.repository.views import (
     _photo_set_from_row,
 )
 from sift.kernel.access.repository.wall_photo_sets import PHOTO_SET_BY_ID
-from sift.kernel.access.repository.walls import own_tags_of, plain_order
+from sift.kernel.access.repository.walls import (
+    hidden_by,
+    own_tags_of,
+    plain_order,
+    shown,
+)
 from sift.kernel.access.viewer import Viewer
 from sift.kernel.paging import MAX_PAGE_SIZE
+
+#: These sets' names, less any this viewer may not be shown or keeps in a shut Hidden: a set hidden
+#: itself, or one whose every picture they may see is.
+_NAMES_OF_SHOWN = (
+    "SELECT ps.id AS id, ps.name AS name FROM photo_sets ps"  # noqa: S608
+    " WHERE ps.id IN (SELECT value FROM json_each(:ids))"
+    f" AND {shown('photo_set', 'ps')}"
+    " AND (:reveal_named = 1 OR ("
+    f"ps.id NOT IN ({hidden_by('photo_set_user_state', 'photo_set_id')})"
+    " AND NOT EXISTS (SELECT 1 FROM viewer_entity_counts hc WHERE hc.user_id = :viewer"
+    " AND hc.kind = 'photo_set' AND hc.object_id = ps.id"
+    " AND hc.concealed > 0 AND hc.permitted <= hc.concealed)))"
+)
 
 
 class PhotoSetReads(RepositoryCore):
@@ -136,6 +157,24 @@ class PhotoSetReads(RepositoryCore):
             },
         )
         return _photo_set_from_row(rows[0]) if rows else None
+
+    async def photo_set_names(self, viewer: Viewer, photo_set_ids: Sequence[str]) -> dict[str, str]:
+        """What each of these sets is called, for the ones this viewer may be told the name of."""
+        wanted = [one for one in dict.fromkeys(photo_set_ids) if _is_object_id(one)]
+        named: dict[str, str] = {}
+        for start in range(0, len(wanted), MAX_PAGE_SIZE):
+            rows = await self._db.fetch_all(
+                # nosemgrep: sift-no-string-built-sql (module constants; every value is bound)
+                _NAMES_OF_SHOWN,
+                {
+                    "viewer": viewer.id,
+                    "is_admin": 1 if viewer.is_admin else 0,
+                    "reveal_named": self._reveal_named(viewer),
+                    "ids": json.dumps(wanted[start : start + MAX_PAGE_SIZE]),
+                },
+            )
+            named.update((str(row["id"]), str(row["name"])) for row in rows)
+        return named
 
     def _photo_set_params(
         self,

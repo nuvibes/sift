@@ -63,7 +63,7 @@ from sift.kernel.db import Database
 from sift.kernel.jobs import JobQueue
 from sift.kernel.ledger import Actor
 from sift.kernel.paging import resume_at
-from sift.kernel.reach import BulkWriteDone, require_reachable
+from sift.kernel.reach import BulkWriteDone, FilesAdded, naming_the_one, require_reachable
 from sift.kernel.seams import ForgetGoneSeam, ReindexSeam, StillSeam
 from sift.kernel.serving import face_version
 from sift.kernel.wire import (
@@ -703,9 +703,10 @@ async def edit_song_files(
     service: Annotated[SongService, Depends(_service)],
     access: Annotated[Repository, Depends(wiring.access)],
     reindexer: Annotated[ReindexSeam, Depends(wiring.reindexer)],
+    database: Annotated[Database, Depends(wiring.database)],
     viewer: Annotated[Viewer, Depends(require_admin)],
     remove: Annotated[bool, Query()] = False,
-) -> BulkWriteDone:
+) -> FilesAdded:
     """Put files on a song by hand, or take them off it. No file is moved on disk.
 
     A file that cannot be resolved is SKIPPED and counted, as on a Photo Set (`sift.kernel.reach`).
@@ -725,4 +726,5 @@ async def edit_song_files(
         )
     if changed:
         await reindexer.touched_many(changed)
-    return BulkWriteDone.after(actionable, len(changed))
+    done = BulkWriteDone.after(actionable, len(changed))
+    return await naming_the_one(database, done, () if remove else changed)

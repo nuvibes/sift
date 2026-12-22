@@ -85,6 +85,49 @@ async def test_a_file_deleted_since_goes_by_the_name_its_history_line_kept_to_an
     assert text_of(guest.title) == "Delete 1 file"
 
 
+async def test_a_photo_set_is_named_linked_and_counted_while_it_is_in_a_shut_hidden(
+    access: Repository, actors: Actors, temp_db: Database
+) -> None:
+    kept_set, hidden = "01HX0000000000000000000901", "01HX0000000000000000000902"
+    for key, name in ((kept_set, "harbor"), (hidden, "orchard")):
+        await temp_db.execute(
+            "INSERT INTO photo_sets (id, name, origin, created_at) VALUES (?, ?, 'manual', 1)",
+            (key, name),
+        )
+    await temp_db.execute(
+        "INSERT INTO photo_set_user_state (photo_set_id, user_id, hidden, updated_at) VALUES (?, ?, 1, 0)",
+        (hidden, actors.admin.id),
+    )
+    await temp_db.execute(
+        "INSERT INTO workbench_decisions (id, queue, title, detail, payload, decided_at, verb)"
+        " VALUES ('d2', 'ledger', 't', '', '{}', 1, 'deleted')"
+    )
+    await temp_db.execute(
+        "INSERT INTO workbench_decision_subjects (decision_id, kind, subject_id, name)"
+        " VALUES ('d2', 'photo_set', ?, 'shoot')",
+        (GONE,),
+    )
+
+    def line(key: str) -> dict[str, object]:
+        return kept(note=["Filled ", Kept("photo_set", key, "1 Photo Set"), "."])
+
+    row = await _read(temp_db, access, actors.admin, line(kept_set))
+    assert text_of(row.note) == "Filled the Photo Set harbor."
+    assert [one.id for one in row.note if one.id] == [kept_set]
+    row = await _read(temp_db, access, actors.admin, line(hidden))
+    assert text_of(row.note) == "Filled 1 Photo Set."
+    opened = replace(actors.admin, show_hidden=True)
+    assert "orchard" in text_of((await _read(temp_db, access, opened, line(hidden))).note)
+
+    # Deleted since: by its name alone, to an admin.
+    row = await _read(temp_db, access, actors.admin, line(GONE))
+    assert text_of(row.note) == "Filled the Photo Set shoot."
+    assert all(one.id is None for one in row.note)
+    for key in (kept_set, GONE):
+        row = await _read(temp_db, access, actors.guest, line(key))
+        assert text_of(row.note) == "Filled 1 Photo Set."
+
+
 async def test_a_line_that_names_nothing_keeps_nothing_and_a_long_list_is_cut(
     access: Repository, actors: Actors, temp_db: Database
 ) -> None:

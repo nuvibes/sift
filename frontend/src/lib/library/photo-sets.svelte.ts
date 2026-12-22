@@ -2,6 +2,7 @@
 
 import { recorded } from '$lib/library/changes.svelte';
 import { overChunks, type BulkWriteDone } from '$lib/library/bulk';
+import type { FilesAdded } from '$lib/library/files-added';
 import { api } from '$lib/api/client';
 import { PICK_PAGE } from '$lib/search/frequent.svelte';
 import type { components } from '$lib/api/schema';
@@ -74,9 +75,9 @@ class PhotoSets {
 
 	/** Put pictures into one set. Returns how many rows the server actually wrote, which is not
 	 *  how many were asked for: a picture already in the set is not written twice. */
-	async add(id: string, assetIds: string[]): Promise<BulkWriteDone> {
+	async add(id: string, assetIds: string[]): Promise<FilesAdded> {
 		const done = await overChunks(assetIds, (chunk) =>
-			api.post<BulkWriteDone>(`/photo-sets/${encodeURIComponent(id)}/items`, {
+			api.post<FilesAdded>(`/photo-sets/${encodeURIComponent(id)}/items`, {
 				body: { asset_ids: chunk }
 			})
 		);

@@ -224,6 +224,7 @@ async def undo(
         put_back=undone.put_back,
         of=undone.of,
         said=undone.said,
+        pieces=pieces_of(undone.pieces),
     )
 
 

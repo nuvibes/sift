@@ -112,7 +112,8 @@ async function undo(receipt: string, made: number, onundone: () => void): Promis
 	try {
 		const put = await undoDecision(receipt);
 		const whole = made === 1 ? 'Removed the Photo Set' : `Removed ${counted(made)} Photo Sets`;
-		toasts.show(put.said ?? (put.undone ? whole : 'There was nothing left to undo'));
+		const kept = put.pieces?.length ? put.pieces : put.said;
+		toasts.show(kept ?? (put.undone ? whole : 'There was nothing left to undo'));
 		onundone();
 	} catch (failure) {
 		const why = failure instanceof ApiError ? failure.detail : null;

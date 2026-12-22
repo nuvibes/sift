@@ -76,7 +76,7 @@ describe('saving a whole selection', () => {
 
 		expect(clicks).toHaveBeenCalledTimes(1);
 		expect(said()).toEqual([
-			"1 of 3 files downloaded. Sift couldn't get 2 files. They aren't in their folders any more."
+			"1 of 3 files downloaded. Sift couldn't get a2.mp4 and a3.mp4. They aren't in their folders any more."
 		]);
 	});
 
@@ -87,6 +87,18 @@ describe('saving a whole selection', () => {
 
 		expect(clicks).not.toHaveBeenCalled();
 		expect(said()).toEqual(["Sift couldn't get a1.mp4. The file isn't in its folder any more."]);
+	});
+
+	it('links the first of several gone files and opens onto the others', async () => {
+		heads({ a1: 404, a2: 404, a3: 404, a4: 404 });
+
+		await saveEach([file('a1'), file('a2'), file('a3'), file('a4')]);
+
+		const pieces = vi.mocked(toasts.show).mock.calls[0][0] as { text: string }[];
+		expect(pieces).toContainEqual({ text: 'a1.mp4', kind: 'asset', id: 'a1' });
+		const rest = pieces.find((one) => typeof one !== 'string' && 'rest' in one);
+		expect(rest).toMatchObject({ text: '3 more' });
+		expect(JSON.stringify(rest)).toContain('a4.mp4');
 	});
 
 	it('puts the vault first, with the way to unlock it', async () => {
@@ -122,7 +134,7 @@ describe('saving a whole selection', () => {
 
 		expect(said()).toEqual([
 			"Sift couldn't remove the GPS location from a1.mp4, so the file wasn't saved.",
-			"Sift couldn't remove the GPS location from 2 files, so they weren't saved."
+			"Sift couldn't remove the GPS location from a1.mp4 and a2.mp4, so they weren't saved."
 		]);
 	});
 

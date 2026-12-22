@@ -159,6 +159,21 @@ it('answers with the refusal as well as showing it, so a caller can put it somew
 	);
 });
 
+it('names the one file it asks about, and the one it could not ask about', async () => {
+	await enrichFiles(['a-1'], { name: 'a.mp4' });
+	expect(said()[0]).toContain('Asking the stash-boxes about a.mp4. ');
+	expect(mocks.shown.mock.calls[0][0]).toContainEqual({
+		text: 'a.mp4',
+		kind: 'asset',
+		id: 'a-1'
+	});
+
+	mocks.post.mockRejectedValue(new Error('offline'));
+	const problem = await enrichFiles(['a-1'], { name: 'a.mp4' });
+	expect(problem).toBe("Sift couldn't ask the stash-boxes about a.mp4");
+	expect(said()[0]).toBe(problem);
+});
+
 it('stays quiet when asked to, and still answers with what went wrong', async () => {
 	// The sheet on one file has a whole panel to say this in.
 	mocks.post.mockRejectedValue(

@@ -12,6 +12,7 @@ import {
 	type ToastPiece,
 	type ToastWords
 } from '$lib/components/common/toast-pieces';
+import type { FilesAdded } from './files-added';
 
 /** The server's own shape. Generated from the schema it publishes, never hand-copied. */
 export type BulkWriteDone = components['schemas']['BulkWriteDone'];
@@ -167,9 +168,9 @@ const MOST_PER_WRITE = 500;
 /** Run one bulk write over a selection of any size, as however many requests it takes. */
 export async function overChunks(
 	ids: readonly string[],
-	send: (chunk: string[]) => Promise<BulkWriteDone>
-): Promise<BulkWriteDone> {
-	const done: BulkWriteDone = {
+	send: (chunk: string[]) => Promise<FilesAdded>
+): Promise<FilesAdded> {
+	const done: FilesAdded = {
 		changed: 0,
 		skipped: 0,
 		reason: null,
@@ -178,7 +179,7 @@ export async function overChunks(
 	};
 	for (let at = 0; at < ids.length; at += MOST_PER_WRITE) {
 		const chunk = ids.slice(at, at + MOST_PER_WRITE);
-		let answer: BulkWriteDone;
+		let answer: FilesAdded;
 		try {
 			answer = await send(chunk);
 		} catch (failure) {
@@ -194,6 +195,8 @@ export async function overChunks(
 			done.reason_many ??= stopped;
 			return done;
 		}
+		/* Named only while it is the one file added across every chunk. */
+		if (answer.changed > 0) done.only = done.changed === 0 ? answer.only : null;
 		done.changed += answer.changed;
 		done.skipped += answer.skipped;
 		// The FIRST reason and the first flag, kept rather than replaced.

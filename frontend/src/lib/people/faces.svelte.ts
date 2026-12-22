@@ -8,7 +8,8 @@ import { asked, type PageAsk } from '$lib/grid/anchor';
 import { api, ApiError } from '$lib/api/client';
 import { hiddenMark } from '$lib/entity/art';
 import type { components } from '$lib/api/schema';
-import { counted } from '$lib/entity/entity-counts';
+import { filesNamed, type ToastWords } from '$lib/components/common/toast-pieces';
+import { filesSaid } from '$lib/entity/entity-counts';
 import { clock } from '$lib/shell/duration';
 
 /** The consent gate: whether Sift may look for faces at all. */
@@ -562,6 +563,9 @@ export async function stopScanning(startedId: string): Promise<void> {
 	sweep.stopped();
 }
 
+/* The most files a run's end reads the names of: the first, and as many as a toast opens onto. */
+const MOST_NAMED = 21;
+
 /* How often a running sweep is re-read. Two seconds. */
 const WATCH_EVERY = 2000;
 
@@ -620,10 +624,10 @@ class Sweep {
 
 	/* Which watcher is the live one. A counter rather than an "am I watching" flag. */
 	#generation = 0;
-	#say: ((message: string) => void) | null = null;
+	#say: ((message: ToastWords) => void) | null = null;
 
 	/** How to announce the end. Set once by whatever knows how to show a message. */
-	announceWith(say: (message: string) => void): void {
+	announceWith(say: (message: ToastWords) => void): void {
 		this.#say = say;
 	}
 
@@ -659,6 +663,22 @@ class Sweep {
 		this.#generation += 1;
 		this.jobId = null;
 		this.queueing = false;
+	}
+
+	/* The files the run could not read, by name, the first with the others behind a press. */
+	async #unreadSaid(): Promise<ToastWords> {
+		const read = await this.readUnread(MOST_NAMED, 0).catch(() => null);
+		const files = (read?.items ?? []).map((one) => ({ id: one.id ?? '', name: one.name ?? '' }));
+		const why = this.problem ? ` ${this.problem}` : '';
+		if (!files.some((one) => one.id && one.name))
+			return `${filesSaid(this.failed)} couldn't be read.${why}`;
+		return [
+			...filesNamed(
+				files.map((one) => (one.id ? one : { ...one, name: '' })),
+				this.failed
+			),
+			` couldn't be read.${why}`
+		];
 	}
 
 	/* What to say once a run is over. NOT the sweep's own note. */
@@ -709,12 +729,7 @@ class Sweep {
 				return;
 			}
 			// A run where nothing could be read must not end with a cheerful toast and a full bar.
-			this.#say?.(
-				this.failed > 0
-					? `${counted(this.failed)} ${this.failed === 1 ? 'file' : 'files'} couldn't be read.` +
-							(this.problem ? ` ${this.problem}` : '')
-					: this.#finished(state.note)
-			);
+			this.#say?.(this.failed > 0 ? await this.#unreadSaid() : this.#finished(state.note));
 			return;
 		}
 	}

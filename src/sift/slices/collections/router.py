@@ -66,7 +66,7 @@ from sift.kernel.db import Database, IntegrityError
 from sift.kernel.front_door import Pace, pace_of, too_fast
 from sift.kernel.ledger import Actor
 from sift.kernel.paging import resume_at
-from sift.kernel.reach import BulkWriteDone, require_reachable
+from sift.kernel.reach import BulkWriteDone, FilesAdded, naming_the_one, require_reachable
 from sift.kernel.seams import FilterEngine, ForgetGoneSeam, ReindexSeam, StillSeam
 from sift.kernel.serving import face_version
 from sift.kernel.wire import (
@@ -620,8 +620,9 @@ async def edit_items(
     service: Annotated[CollectionService, Depends(_service)],
     access: Annotated[Repository, Depends(wiring.access)],
     reindexer: Annotated[ReindexSeam, Depends(wiring.reindexer)],
+    database: Annotated[Database, Depends(wiring.database)],
     viewer: Annotated[Viewer, Depends(current_viewer)],
-) -> BulkWriteDone:
+) -> FilesAdded:
     """Add to or remove from a collection, moving no file; unresolved files are counted. Only files
     this viewer is shown: any other id is counted as one that does not exist."""
     await _require_editable(access, viewer, collection_id)
@@ -630,15 +631,16 @@ async def edit_items(
         actionable = await access.actionable_of(viewer, body.asset_ids)
         wanted = list(actionable.allowed)
         changed = 0
+        landed: list[str] = []
         if wanted:
             changed = (
-                await service.add(collection_id, wanted, actor=Actor.user(viewer.id))
+                await service.add(collection_id, wanted, actor=Actor.user(viewer.id), landed=landed)
                 if body.action == "add"
                 else await service.remove(collection_id, wanted, actor=Actor.user(viewer.id))
             )
             # Rewritten now, as one call.
             await reindexer.touched_many(wanted)
-        return BulkWriteDone.after(actionable, changed)
+        return await naming_the_one(database, BulkWriteDone.after(actionable, changed), landed)
     except IntegrityError:
         raise _missing() from None
 

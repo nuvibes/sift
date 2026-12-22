@@ -151,8 +151,41 @@ def test_undo_leaves_a_set_changed_since_and_says_so(client: TestClient, shoot: 
     undone = client.post(f"/api/workbench/decisions/{pressed['receipt']}/undo").json()
 
     assert (undone["put_back"], undone["of"]) == (1, 2)
-    assert undone["said"] == "1 Photo Set was changed since, so Sift kept it."
+    # By the name it has now, and a link to it.
+    assert undone["said"] == "The Photo Set the garden was changed since, so Sift kept it."
+    assert [one["id"] for one in undone["pieces"] if one["kind"] == "photo_set"] == [renamed]
     assert [one["id"] for one in _sets(client)] == [renamed]
+
+
+def test_undo_names_each_set_it_kept_and_counts_one_in_a_shut_hidden(
+    client: TestClient, shoot: Shoot
+) -> None:
+    admin = sign_in(client, "admin")
+    folders = [_folder(client, shoot, name, ("image",)) for name in ("garden", "harbor", "orchard")]
+    pressed = client.post(ROUTE, json={"folder_ids": folders}).json()
+    ids = {one["name"]: one["id"] for one in pressed["created"]}
+    for name, one in ids.items():
+        changed = client.put(f"/api/photo-sets/{one}", json={"name": f"{name} two"})
+        assert changed.status_code == 200, changed.text
+    write(
+        db_path(client),
+        [
+            (
+                "INSERT INTO photo_set_user_state (photo_set_id, user_id, hidden, updated_at) VALUES (?, ?, 1, 0)",
+                (ids["harbor"], admin),
+            )
+        ],
+    )
+
+    undone = client.post(f"/api/workbench/decisions/{pressed['receipt']}/undo").json()
+
+    assert undone["put_back"] == 0
+    assert undone["said"] == (
+        "The Photo Sets garden two, orchard two and 1 more were changed since, so Sift kept them."
+    )
+    linked = [one["id"] for one in undone["pieces"] if one["kind"] == "photo_set"]
+    assert linked == [ids["garden"], ids["orchard"]]
+    assert "harbor" not in str(undone)
 
 
 def test_undo_leaves_a_set_shared_since(client: TestClient, shoot: Shoot) -> None:

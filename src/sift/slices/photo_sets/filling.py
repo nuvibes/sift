@@ -17,6 +17,7 @@ from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from typing import Final
 
+from sift.kernel.access.job_lines import MOST_KEPT, Kept, Run, kept, plain
 from sift.kernel.db import Connection, Database
 from sift.kernel.db_writer import PagePacer
 from sift.kernel.jobs import STOP_TO_HAND_BACK, JobContext, JobQueue, register_handler
@@ -130,18 +131,17 @@ class Filling:
         log.info("photo_sets.filling_resumed")
         return True
 
-    async def fill_all(self, on_page: OnPage) -> tuple[int, int]:
-        """Fill every set still filling, oldest first: how many sets and pictures went in."""
-        sets = pictures = 0
+    async def fill_all(self, on_page: OnPage) -> tuple[list[str], int]:
+        """Fill every set still filling, oldest first: the sets, and how many pictures went in."""
+        sets: list[str] = []
+        pictures = 0
         while True:
             row = await self._db.fetch_one(_NEXT, ())
             if row is None:
                 return sets, pictures
-            took = await self._fill_one(
-                str(row["photo_set_id"]), json.loads(row["asset_ids"]), on_page
-            )
-            sets += 1
-            pictures += took
+            photo_set_id = str(row["photo_set_id"])
+            pictures += await self._fill_one(photo_set_id, json.loads(row["asset_ids"]), on_page)
+            sets.append(photo_set_id)
 
     async def _fill_one(self, photo_set_id: str, chosen: list[str], on_page: OnPage) -> int:
         pacer = PagePacer(ADD_FIRST_PAGE, most=ADD_MOST_PAGE)
@@ -187,13 +187,14 @@ class Filling:
         return len(page), (time.monotonic() - began) * 1000, finished
 
 
-def note_of(sets: int, pictures: int) -> str:
-    """What a run did, in a sentence."""
-    if sets == 0:
-        return "This task is up to date."
+def note_of(sets: Sequence[str], pictures: int) -> list[Run]:
+    """What a run did, in a sentence: the one Photo Set it filled, or how many."""
+    if not sets:
+        return ["This task is up to date."]
     said = "1 picture" if pictures == 1 else f"{pictures:,} pictures"
-    into = "1 Photo Set" if sets == 1 else f"{sets:,} Photo Sets"
-    return f"Added {said} to {into}."
+    one = len(sets) == 1
+    into: Run = Kept("photo_set", sets[0], "1 Photo Set") if one else f"{len(sets):,} Photo Sets"
+    return [f"Added {said} to ", into, "."]
 
 
 async def fill(context: JobContext, filling: Filling) -> None:
@@ -211,8 +212,11 @@ async def fill(context: JobContext, filling: Filling) -> None:
             await context.carry_forward(context.payload)
 
     sets, pictures = await filling.fill_all(on_page)
-    await context.set_note(note_of(sets, pictures))
-    log.info("photo_sets.filled", sets=sets, pictures=pictures)
+    note = note_of(sets, pictures)
+    which = ("photo_set", sets[:MOST_KEPT] if len(sets) > 1 else ())
+    await context.keep(kept(note=note, which=which, total=len(sets)))
+    await context.set_note(plain(note))
+    log.info("photo_sets.filled", sets=len(sets), pictures=pictures)
 
 
 def register(filling: Filling) -> None:

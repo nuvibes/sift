@@ -4,6 +4,9 @@ finishing a delete a stop cut short (`deleting`)."""
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
+from sift.kernel.access.job_lines import MOST_KEPT, Kept, Run, kept, plain
 from sift.kernel.jobs import JobContext, register_handler
 from sift.kernel.jobs.families import Family
 from sift.kernel.ledger import Actor
@@ -29,17 +32,22 @@ async def dissolve_under_floor(context: JobContext, *, service: PhotoSetService)
             await context.set_progress(done / len(wanted))
             await context.raise_if_canceled()
     await context.set_progress(1.0)
-    await context.set_note(_dissolved(len(wanted)))
+    note = _dissolved(wanted)
+    # Gone from the library, each goes by the name its History line kept.
+    which = ("photo_set", wanted[:MOST_KEPT] if len(wanted) > 1 else ())
+    await context.keep(kept(note=note, which=which, total=len(wanted)))
+    await context.set_note(plain(note))
     log.info("photo_sets.floor", dissolved=len(wanted), floor=MIN_PICTURES)
 
 
-def _dissolved(count: int) -> str:
-    if count == 0:
-        return f"No Photo Set Sift created has fewer than {MIN_PICTURES} photos."
-    sets = "Photo Set" if count == 1 else "Photo Sets"
-    return (
-        f"Deleted {count:,} {sets} with fewer than {MIN_PICTURES} photos. The photos are unchanged."
+def _dissolved(deleted: Sequence[str]) -> list[Run]:
+    if not deleted:
+        return [f"No Photo Set Sift created has fewer than {MIN_PICTURES} photos."]
+    one = len(deleted) == 1
+    sets: Run = (
+        Kept("photo_set", deleted[0], "1 Photo Set") if one else f"{len(deleted):,} Photo Sets"
     )
+    return ["Deleted ", sets, f" with fewer than {MIN_PICTURES} photos. The photos are unchanged."]
 
 
 def register_handlers(*, service: PhotoSetService) -> None:

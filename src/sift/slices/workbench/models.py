@@ -123,6 +123,8 @@ class UndoneView(Wire):
     put_back: int = 0
     of: int = 0
     said: str | None = None
+    #: `said` as pieces, each thing it names a link. Empty where it names nothing.
+    pieces: list[HistoryPiece] = Field(default_factory=list)
 
 
 class UndoneFoldView(Wire):

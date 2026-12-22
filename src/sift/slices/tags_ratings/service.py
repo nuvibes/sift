@@ -732,9 +732,11 @@ class TagService:
         source: str | None = None,
         box_id: str | None = None,
         actor: Actor,
+        landed: list[str] | None = None,
     ) -> int:
         """Attach or detach tags and touch no file on disk; `source` None means a person did it. A
-        paced page of files per write: a dropped link can bring thousands."""
+        paced page of files per write: a dropped link can bring thousands. `landed` is given each
+        file that changed, once per tag."""
         # One stamp for the whole press: it happened at one moment.
         decided_at = self._now()
         named = await self._names_of(tag_ids)
@@ -749,7 +751,7 @@ class TagService:
             start += len(page)
             async with self._db.write() as connection:
                 began = time.monotonic()
-                landed, told = await _assign_page(
+                changed, told = await _assign_page(
                     connection,
                     page,
                     tag_ids,
@@ -762,7 +764,9 @@ class TagService:
                     acts=acts,
                 )
                 announce(told, About.LIBRARY)
-            written += landed
+            written += len(changed)
+            if landed is not None:
+                landed.extend(changed)
             pacer.held((time.monotonic() - began) * 1000)
             if start < len(wanted):
                 await asyncio.sleep(pacer.pause)
@@ -781,11 +785,10 @@ async def _assign_page(
     named: Mapping[str, str],
     actor: Actor,
     acts: dict[str, str],
-) -> tuple[int, Audience]:
+) -> tuple[list[str], Audience]:
     """One page of `assign`: the rows, the files that moved added to each tag's one act for the
-    press (`acts`, by tag), the stamps; how many rows moved and who to tell."""
+    press (`acts`, by tag), the stamps; the file of each row that moved and who to tell."""
     statement = _ASSIGN if add else _UNASSIGN
-    written = 0
     moved: set[str] = set()
     #: Only the pairs that really changed: a drag onto a tag already there is not an act.
     pairs: list[tuple[str, str]] = []
@@ -794,7 +797,6 @@ async def _assign_page(
             bound = (asset_id, tag_id, source, decided_at, box_id) if add else (asset_id, tag_id)
             cursor = await connection.execute(statement, bound)
             if cursor.rowcount > 0:
-                written += cursor.rowcount
                 moved.add(tag_id)
                 pairs.append((asset_id, tag_id))
     # One act per tag naming every file that moved, so a removal is not erased with its row.
@@ -813,7 +815,7 @@ async def _assign_page(
     told = NOBODY
     for tag_id in sorted(moved):
         told |= await bump_stamps_for_object(connection, ObjectType.TAG, tag_id)
-    return written, _and_the_actor(told, actor)
+    return [asset_id for asset_id, _tag in pairs], _and_the_actor(told, actor)
 
 
 SERVICE: Part[TagService] = Part("tags")

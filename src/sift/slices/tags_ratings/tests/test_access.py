@@ -125,6 +125,7 @@ def test_one_unreachable_asset_is_skipped_and_the_batch_still_lands(
 
     assert answer.status_code == 200
     assert (answer.json()["changed"], answer.json()["skipped"]) == (1, 1)
+    assert answer.json()["only"]["id"] == library.shared
     assert [tag["name"] for tag in client.get(f"/api/assets/{library.shared}/tags").json()] == [
         "Beach"
     ]

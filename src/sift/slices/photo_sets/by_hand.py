@@ -13,12 +13,14 @@ from __future__ import annotations
 
 import json
 import time
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import PurePosixPath
 from typing import Literal
 
 from sift.kernel.access import ObjectType, Repository, Viewer
+from sift.kernel.access.sentences_pieces import Line, Piece, capitalized, said, text_of, thing
+from sift.kernel.access.sentences_things import Kinded, things_named
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, telling, whoever_sees
 from sift.kernel.content import ContentStore
@@ -86,6 +88,9 @@ SELECT 1 FROM photo_sets ps
                                        WHERE s.decision_id = d.id AND s.kind = 'photo_set'
                                          AND s.subject_id = ps.id))))
 """
+
+#: The most sets an Undo's sentence names of those it kept.
+MOST_KEPT_NAMED = 100
 
 _STILL_THERE = "SELECT 1 FROM photo_sets WHERE id = ?"
 
@@ -353,7 +358,7 @@ class SetsByHand:
         at_row = await self._db.fetch_one(_DECIDED_AT, (receipt_id,))
         at = 0 if at_row is None else int(at_row["decided_at"])
         going: list[str] = []
-        kept = 0
+        kept: list[str] = []
         for one in sets:
             set_id = str(one.get("id") or "")
             if not set_id or await self._db.fetch_one(_STILL_THERE, (set_id,)) is None:
@@ -362,12 +367,13 @@ class SetsByHand:
             filled = await self._filling.act_of(set_id)
             own = json.dumps([*acts, filled] if filled else acts)
             if await self._changed_since(set_id, at, own):
-                kept += 1
+                kept.append(set_id)
                 continue
             going.append(set_id)
         if going:
             await self._delete_all(viewer, going)
-        return Reversal(put_back=len(going), of=len(sets), said=_kept_said(kept))
+        why = _kept_said(kept, await self._access.photo_set_names(viewer, kept[:MOST_KEPT_NAMED]))
+        return Reversal(put_back=len(going), of=len(sets), said=text_of(why) or None, pieces=why)
 
     async def _begin_page(
         self, viewer: Viewer, page: Sequence[str], zips: dict[str, ZipFile | None]
@@ -484,13 +490,21 @@ def _sets(count: int) -> str:
     return "1 Photo Set" if count == 1 else f"{count:,} Photo Sets"
 
 
-def _kept_said(kept: int) -> str | None:
-    """Why Undo left some sets, or None where it took them all."""
+def _kept_said(kept: Sequence[str], names: Mapping[str, str]) -> Line:
+    """Why Undo left some sets, or nothing where it took them all: each set by its name now, linked,
+    a long list folded, and by their count where this viewer may be told no name."""
     if not kept:
-        return None
-    if kept == 1:
-        return "1 Photo Set was changed since, so Sift kept it."
-    return f"{kept:,} Photo Sets were changed since, so Sift kept them."
+        return ()
+    ending = "it" if len(kept) == 1 else "them"
+    named: list[Kinded] = [
+        ("photo_set", thing("photo_set", one, names[one])) for one in kept if one in names
+    ]
+    unnamed = len(kept) - len(named)
+    if named and unnamed:
+        named.append(("photo_set", Piece(f"{unnamed:,} more")))
+    which = capitalized(things_named(named, kind_said=True)) if named else said(_sets(len(kept)))
+    were = "was" if len(kept) == 1 else "were"
+    return said(which, f" {were} changed since, so Sift kept {ending}.")
 
 
 def _held(payload: str) -> dict[str, list[dict[str, str]]]:

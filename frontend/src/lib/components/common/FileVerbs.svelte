@@ -624,7 +624,10 @@
 				sayKeptLocal();
 				return;
 			}
-			done(enrichFiles(ids, { box: box ?? '', auto: true }).then((refused) => refused === null));
+			const name = ids.length === 1 ? (lookup(ids[0])?.original_filename ?? '') : '';
+			done(
+				enrichFiles(ids, { box: box ?? '', auto: true, name }).then((refused) => refused === null)
+			);
 		},
 		/* Enrich: one file opens the chooser, several queue to the pile under Organize. */
 		enrich: (ids: string[]) => {

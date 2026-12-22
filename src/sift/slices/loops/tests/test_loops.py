@@ -594,8 +594,27 @@ def test_a_selection_of_marks_is_forgotten_in_one_request(
         "reason": None,
         "reason_many": None,
         "vault_locked": False,
+        "only": None,
     }
     assert loop_ids(client) == []
+
+
+def test_the_one_loop_forgotten_is_named_with_its_file(client: TestClient, videos: Videos) -> None:
+    """One is said by its name, or by the file it was cut from where nobody named it."""
+    sign_in(client)
+    assert mark(client, videos.shared, 1_000, 3_000).status_code == 201
+    [loop] = loop_ids(client)
+    file_name = client.get(f"/api/assets/{videos.shared}").json()["original_filename"]
+
+    assert client.put(f"/api/loops/{loop}", json={"name": "the splash"}).status_code < 300
+    done = client.post("/api/loops/forget", json={"loop_ids": [loop, NEVER_EXISTED]}).json()
+
+    assert (done["changed"], done["skipped"]) == (1, 1)
+    assert done["only"] == {
+        "name": "the splash",
+        "asset_id": videos.shared,
+        "file_name": file_name,
+    }
 
 
 def test_forgetting_marks_moves_no_file(client: TestClient, videos: Videos) -> None:

@@ -8,7 +8,7 @@
 	import { WallVerbs } from '$lib/components/entity/wall-verbs.svelte';
 	import EntityGrid from '$lib/components/entity/EntityGrid.svelte';
 	import WallControls from '$lib/components/entity/WallControls.svelte';
-	import { filesSaid, filesSized, sizeOf } from '$lib/entity/entity-counts';
+	import { filesSized, sizeOf } from '$lib/entity/entity-counts';
 	import { cardCells } from '$lib/components/entity/entity-counts';
 	import EntitySelectionBar from '$lib/components/entity/EntitySelectionBar.svelte';
 	import { untrack } from 'svelte';
@@ -32,6 +32,7 @@
 	import { entityVerbs } from '$lib/components/entity/verbs';
 	import { fetchOnto } from '$lib/library/aimed-drop.svelte';
 	import { announceSkipped } from '$lib/library/bulk';
+	import { addedFiles, staysPut } from '$lib/library/files-added';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import { thing } from '$lib/components/common/toast-pieces';
 
@@ -213,7 +214,7 @@
 			toasts.show(
 				done.changed === 0
 					? ['Already in ', named]
-					: [`Added ${filesSaid(done.changed)} to `, named, '. Every file stays in its folder.'],
+					: ['Added ', addedFiles(done), ' to ', named, staysPut(done)],
 				{ tone: 'success' }
 			);
 			announceSkipped(done);

@@ -42,6 +42,7 @@
 		TabWords,
 		type RelatedKind
 	} from '$lib/entity/related.svelte';
+	import NamedFew from '$lib/components/entity/NamedFew.svelte';
 	import WallControls from '$lib/components/entity/WallControls.svelte';
 	import { clearWallSays, emptyWallSays } from '$lib/components/shell/wall-words';
 	import { dropTarget, startAssign } from '$lib/components/common/drag-assign.svelte';
@@ -69,6 +70,7 @@
 	import { session } from '$lib/shell/session.svelte';
 	import { askForThing } from '$lib/swap/ask.svelte';
 	import { announceSkipped } from '$lib/library/bulk';
+	import { addedFiles, staysPut } from '$lib/library/files-added';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import { api, isMissing } from '$lib/api/client';
 	import { thumbUrl } from '$lib/entity/art';
@@ -464,7 +466,7 @@
 			toasts.show(
 				done.changed === 0
 					? 'Already in this Collection'
-					: `Added ${filesSaid(done.changed)}. Every file stays in its folder.`,
+					: ['Added ', addedFiles(done), staysPut(done)],
 				{ tone: 'success' }
 			);
 			announceSkipped(done);
@@ -936,8 +938,19 @@
 		? "The files leave this Collection only. They aren't deleted or moved."
 		: "The file leaves this Collection only. It isn't deleted or moved."}
 	confirmLabel="Remove"
+	extra={confirming.length > 1 ? leaving : undefined}
 	onconfirm={removeItem}
 />
+
+{#snippet leaving()}
+	<NamedFew
+		names={confirming.map(
+			(item) =>
+				item.original_filename ?? (item.concealed ? 'A file in Hidden' : 'A file with no name')
+		)}
+		noun="files"
+	/>
+{/snippet}
 
 <!-- The pencil's sheet. The same files this Collection holds, and the same route the right-click
      menu on a tile already writes through: one way to set a cover, reached from two places. -->

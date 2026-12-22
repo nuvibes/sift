@@ -156,6 +156,7 @@ def test_create_add_and_cover(client: TestClient, library: Library) -> None:
         "reason": None,
         "reason_many": None,
         "vault_locked": False,
+        "only": None,
     }
     assert sorted(item_ids(client, collection_id)) == sorted(library.all_ids)
 
@@ -179,6 +180,7 @@ def test_adding_the_same_item_twice_changes_nothing(client: TestClient, library:
         "reason": None,
         "reason_many": None,
         "vault_locked": False,
+        "only": None,
     }
     assert sorted(item_ids(client, collection_id)) == sorted(library.all_ids)
     assert read(
@@ -186,6 +188,23 @@ def test_adding_the_same_item_twice_changes_nothing(client: TestClient, library:
         "SELECT COUNT(*) AS held FROM collection_items WHERE collection_id = ?",
         (collection_id,),
     )[0]["held"] == len(library.all_ids)
+
+
+def test_the_one_file_a_press_added_is_named(client: TestClient, library: Library) -> None:
+    """One is named so the wall can link it, two are counted, and one already in is not it."""
+    sign_in(client)
+    collection_id = make_collection(client, "Mixtape")
+
+    two = edit_items(client, collection_id, [library.first, library.second]).json()
+    assert (two["changed"], two["only"]) == (2, None)
+
+    one = edit_items(client, collection_id, library.all_ids).json()
+    assert one["changed"] == 1
+    assert one["only"]["id"] == library.third
+    assert (
+        one["only"]["name"]
+        == client.get(f"/api/assets/{library.third}").json()["original_filename"]
+    )
 
 
 def test_removing_an_item_leaves_the_rest(client: TestClient, library: Library) -> None:
@@ -199,6 +218,7 @@ def test_removing_an_item_leaves_the_rest(client: TestClient, library: Library) 
         "reason": None,
         "reason_many": None,
         "vault_locked": False,
+        "only": None,
     }
     assert item_ids(client, collection_id) == [library.third, library.first]
 
@@ -216,6 +236,7 @@ def test_removing_something_the_collection_never_held_changes_nothing(
         "reason": None,
         "reason_many": None,
         "vault_locked": False,
+        "only": None,
     }
     assert item_ids(client, collection_id) == [library.first]
 
@@ -651,6 +672,7 @@ def test_an_admin_adding_an_asset_that_never_existed_adds_nothing_and_is_told_wh
         "reason": "Sift couldn't find the file.",
         "reason_many": "Sift couldn't find the files.",
         "vault_locked": False,
+        "only": None,
     }
     assert item_ids(client, collection_id) == []
 

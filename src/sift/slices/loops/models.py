@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from pydantic import Field
 
+from sift.kernel.reach import BulkWriteDone
 from sift.kernel.wire import Wire
 
 MAX_LOOP_NAME = 120
@@ -81,6 +82,20 @@ class ForgetLoops(Wire):
     """Which marks to forget, as one request."""
 
     loop_ids: list[str] = Field(min_length=1, max_length=MAX_BULK_LOOPS)
+
+
+class LoopNamed(Wire):
+    """A Loop by its own name, where it has one, and the file it was cut from."""
+
+    name: str | None = None
+    asset_id: str
+    file_name: str | None = None
+
+
+class LoopsForgotten(BulkWriteDone):
+    """How many Loops a press deleted, and which where it was one."""
+
+    only: LoopNamed | None = None
 
 
 class LoopRename(Wire):

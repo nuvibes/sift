@@ -18,8 +18,9 @@ from sift.kernel.access import (
     SiteSuggestion,
     Viewer,
 )
+from sift.kernel.db import Database
 from sift.kernel.ledger import Actor
-from sift.kernel.reach import BulkWriteDone, require_reachable
+from sift.kernel.reach import BulkWriteDone, FilesAdded, naming_the_one, require_reachable
 from sift.kernel.seams import ReindexSeam
 from sift.kernel.serving import face_version
 from sift.kernel.site_icons import icon_token as site_icon_token
@@ -124,8 +125,9 @@ async def assign_people(
     access: Annotated[Repository, Depends(wiring.access)],
     service: Annotated[PeopleService, Depends(_service)],
     reindexer: Annotated[ReindexSeam, Depends(wiring.reindexer)],
+    database: Annotated[Database, Depends(wiring.database)],
     viewer: Annotated[Viewer, Depends(require_admin)],
-) -> BulkWriteDone:
+) -> FilesAdded:
     """Attach or detach people, for one asset or a selection of them.
 
     **No file is moved.**
@@ -142,6 +144,7 @@ async def assign_people(
         for person_id in body.person_ids
         if (person := await service.get_person(viewer, person_id)) is not None
     }
+    landed: list[str] = []
     changed = (
         await service.assign(
             list(actionable.allowed),
@@ -149,6 +152,7 @@ async def assign_people(
             add=body.add,
             actor=Actor.user(viewer.id),
             names=named,
+            landed=landed,
         )
         if actionable.allowed
         else 0
@@ -158,7 +162,8 @@ async def assign_people(
     # what changed: refreshing what the write skipped is a transaction bought for nothing.
     if actionable.allowed:
         await reindexer.touched_many(actionable.allowed)
-    return BulkWriteDone.after(actionable, changed)
+    done = BulkWriteDone.after(actionable, changed)
+    return await naming_the_one(database, done, landed if body.add else ())
 
 
 # --- sites ------------------------------------------------------------------------------
@@ -170,8 +175,9 @@ async def file_under_sites(
     access: Annotated[Repository, Depends(wiring.access)],
     service: Annotated[PeopleService, Depends(_service)],
     reindexer: Annotated[ReindexSeam, Depends(wiring.reindexer)],
+    database: Annotated[Database, Depends(wiring.database)],
     viewer: Annotated[Viewer, Depends(require_admin)],
-) -> BulkWriteDone:
+) -> FilesAdded:
     """Say that a selection of files came from these sites, or that they did not.
 
     **No file is moved.**
@@ -200,7 +206,9 @@ async def file_under_sites(
     # people assignment above gives, and over only what changed for the reason it gives too.
     if actionable.allowed:
         await reindexer.touched_many(actionable.allowed)
-    return BulkWriteDone.after(actionable, changed)
+    done = BulkWriteDone.after(actionable, changed)
+    # Every file sent is filed: there is no other answer to which one was.
+    return await naming_the_one(database, done, actionable.allowed if body.add else ())
 
 
 @router.get("/assets/{asset_id}/filings")

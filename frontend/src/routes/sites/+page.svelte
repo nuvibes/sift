@@ -22,7 +22,7 @@
 	import { siteRow } from '$lib/entity/site-row';
 	import EntityGrid from '$lib/components/entity/EntityGrid.svelte';
 	import WallControls from '$lib/components/entity/WallControls.svelte';
-	import { filesSaid, filesSized, sizeOf } from '$lib/entity/entity-counts';
+	import { filesSized, sizeOf } from '$lib/entity/entity-counts';
 	import { cardCells } from '$lib/components/entity/entity-counts';
 	import { people, SITES_PER_PAGE, sites, type Site } from '$lib/people/people.svelte';
 	import Pager from '$lib/components/common/Pager.svelte';
@@ -30,6 +30,7 @@
 	import { anchorIn, forgetAnchor, rememberAnchor } from '$lib/grid/anchor';
 	import { session } from '$lib/shell/session.svelte';
 	import { announceSkipped } from '$lib/library/bulk';
+	import { addedFiles, staysPut } from '$lib/library/files-added';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import { thing } from '$lib/components/common/toast-pieces';
 
@@ -245,7 +246,7 @@
 			toasts.show(
 				done.changed === 0
 					? ['Already filed under ', named]
-					: [`Filed ${filesSaid(done.changed)} under `, named, '. Every file stays in its folder.'],
+					: ['Filed ', addedFiles(done), ' under ', named, staysPut(done)],
 				{ tone: 'success' }
 			);
 			announceSkipped(done);

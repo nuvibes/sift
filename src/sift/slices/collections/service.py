@@ -442,9 +442,17 @@ class CollectionService:
         rows = await self._db.fetch_all(_ITEMS, (collection_id,))
         return [str(row["asset_id"]) for row in rows]
 
-    async def add(self, collection_id: str, asset_ids: Sequence[str], *, actor: Actor) -> int:
+    async def add(
+        self,
+        collection_id: str,
+        asset_ids: Sequence[str],
+        *,
+        actor: Actor,
+        landed: list[str] | None = None,
+    ) -> int:
         """Put items in, and touch no file on disk; the caller resolves every asset first. A paced
-        page per write: a dropped link or a Stash migration can bring thousands."""
+        page per write: a dropped link or a Stash migration can bring thousands. `landed` is given
+        each file that was not in already."""
         named = await self._name_of(collection_id)
         # One moment for the whole drop.
         now = int(time.time())
@@ -457,8 +465,10 @@ class CollectionService:
         while start < len(wanted):
             page = wanted[start : start + pacer.size]
             start += len(page)
-            landed, held_ms = await self._add_page(collection_id, page, now, actor, named, acts)
-            written += landed
+            new, held_ms = await self._add_page(collection_id, page, now, actor, named, acts)
+            written += len(new)
+            if landed is not None:
+                landed.extend(new)
             pacer.held(held_ms)
             if start < len(wanted):
                 await asyncio.sleep(pacer.pause)
@@ -472,9 +482,9 @@ class CollectionService:
         actor: Actor,
         named: str | None,
         acts: dict[str, str],
-    ) -> tuple[int, float]:
+    ) -> tuple[list[str], float]:
         """One write of `add`: the rows, the files that landed added to the drop's one act, the
-        stamps. Answers how many landed and how long it held the writer."""
+        stamps. Answers which landed and how long it held the writer."""
         async with self._db.write() as connection:
             began = time.monotonic()
             landed, told = await self._add_rows(
@@ -492,9 +502,9 @@ class CollectionService:
         actor: Actor,
         named: str | None,
         acts: dict[str, str],
-    ) -> tuple[int, Audience]:
+    ) -> tuple[list[str], Audience]:
         """The rows of one page, the files that landed added to the drop's one act (`acts`), the
-        stamps; how many landed and who to tell."""
+        stamps; which landed and who to tell."""
         landed: list[str] = []
         for asset_id in asset_ids:
             cursor = await connection.execute(_ADD_ITEM, (collection_id, asset_id, now))
@@ -502,13 +512,13 @@ class CollectionService:
                 # Only a row that landed is an act; this event is the only record of when.
                 landed.append(asset_id)
         if not landed:
-            return 0, NOBODY
+            return [], NOBODY
         acts[collection_id] = await _pressed(
             connection, actor, "linked", landed, collection_id, named, acts
         )
         # What it holds decides what somebody may see, so a change rings visibility.
         moved = await bump_stamps_for_object(connection, ObjectType.COLLECTION, collection_id)
-        return len(landed), _and_the_actor(moved, actor)
+        return landed, _and_the_actor(moved, actor)
 
     async def remove(self, collection_id: str, asset_ids: Sequence[str], *, actor: Actor) -> int:
         """Take items out, and drop the cover if it went with them; a paced page per write."""

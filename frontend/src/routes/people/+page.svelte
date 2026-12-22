@@ -21,7 +21,7 @@
 	import { nearNames } from './near-names';
 	import EntityGrid from '$lib/components/entity/EntityGrid.svelte';
 	import WallControls from '$lib/components/entity/WallControls.svelte';
-	import { filesSaid, filesSized, sizeOf } from '$lib/entity/entity-counts';
+	import { filesSized, sizeOf } from '$lib/entity/entity-counts';
 	import { cardCells } from '$lib/components/entity/entity-counts';
 	import EntitySelectionBar from '$lib/components/entity/EntitySelectionBar.svelte';
 	import { screenBar } from '$lib/components/shell/screen-bar.svelte';
@@ -38,6 +38,7 @@
 	import { CardPaging } from '$lib/grid/cards.svelte';
 	import { session } from '$lib/shell/session.svelte';
 	import { announceSkipped } from '$lib/library/bulk';
+	import { addedFiles, staysPut } from '$lib/library/files-added';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import { thing } from '$lib/components/common/toast-pieces';
 	import { ApiError } from '$lib/api/client';
@@ -248,7 +249,7 @@
 			toasts.show(
 				done.changed === 0
 					? ['Already on ', named]
-					: [`Added ${filesSaid(done.changed)} to `, named, '. Every file stays in its folder.'],
+					: ['Added ', addedFiles(done), ' to ', named, staysPut(done)],
 				{ tone: 'success' }
 			);
 			announceSkipped(done);

@@ -89,8 +89,10 @@ def test_adding_the_same_picture_twice_changes_nothing_the_second_time(
 ) -> None:
     sign_in(client)
     set_id = make_set(client, "Beach shoot")
-    assert edit_items(client, set_id, [shoot.first]).json()["changed"] == 1
-    assert edit_items(client, set_id, [shoot.first]).json()["changed"] == 0
+    put = edit_items(client, set_id, [shoot.first]).json()
+    assert (put["changed"], put["only"]["id"]) == (1, shoot.first)
+    again = edit_items(client, set_id, [shoot.first]).json()
+    assert (again["changed"], again["only"]) == (0, None)
     assert contents(client, set_id) == [shoot.first]
 
 

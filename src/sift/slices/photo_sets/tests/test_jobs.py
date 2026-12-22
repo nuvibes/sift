@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+from collections.abc import Mapping
 from typing import Any
 
 from fastapi.testclient import TestClient
@@ -26,12 +27,16 @@ class _Context:
     def __init__(self) -> None:
         self.progress: list[float] = []
         self.note: str | None = None
+        self.kept: dict[str, Any] = {}
 
     async def set_progress(self, fraction: float) -> None:
         self.progress.append(fraction)
 
     async def set_note(self, note: str) -> None:
         self.note = note
+
+    async def keep(self, added: Mapping[str, Any]) -> None:
+        self.kept = dict(added)
 
     async def raise_if_canceled(self) -> None:
         return None
@@ -106,6 +111,9 @@ def test_sets_sift_made_under_the_floor_are_dissolved_and_a_persons_are_not(
     assert context.note == (
         f"Deleted 1 Photo Set with fewer than {MIN_PICTURES} photos. The photos are unchanged."
     )
+    said = context.kept["said"]
+    assert said["note"][1] == ["photo_set", short, "1 Photo Set"]
+    assert "which" not in said, "one set is named in the line, not listed under it"
     assert context.progress[-1] == 1.0
     still_there: list[dict[str, Any]] = read(
         db_path(client), "SELECT id FROM assets WHERE id IN (?, ?, ?)", tuple(pictures)
@@ -143,10 +151,11 @@ def test_a_long_dissolve_says_how_far_it_has_got_as_it_goes(
     """Every twenty-five sets it tells the queue how far it is and asks whether to stop, so a
     library with thousands of short sets shows movement and can be cancelled partway."""
     picture = put(client, shoot, "000.jpg", "image")
-    for _ in range(26):
-        _a_set(client, origin="filename", pictures=[picture])
+    made = [_a_set(client, origin="filename", pictures=[picture]) for _ in range(26)]
 
     context = _run(client)
 
     assert _ids(client) == set()
     assert context.progress == [25 / 26, 1.0]
+    which = context.kept["said"]["which"]
+    assert (which["kind"], set(which["ids"]), which["total"]) == ("photo_set", set(made), 26)

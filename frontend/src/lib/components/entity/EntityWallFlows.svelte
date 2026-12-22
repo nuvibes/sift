@@ -7,6 +7,7 @@
 	 * sheets it draws has its own entry.
 	 */
 	import { ConfirmDialog } from '$lib/components/common';
+	import NamedFew from './NamedFew.svelte';
 	import RenameDialog from './RenameDialog.svelte';
 	import HiddenDialog from '$lib/components/HiddenDialog.svelte';
 	import ShareDialog from '$lib/components/ShareDialog.svelte';
@@ -45,8 +46,16 @@
 	title={verbs.deleteTitle}
 	consequence={verbs.deleteConsequence}
 	confirmLabel={verbs.deleteLabel}
+	extra={verbs.confirming.length > 1 ? going : undefined}
 	onconfirm={() => void verbs.remove()}
 />
+
+{#snippet going()}
+	<NamedFew
+		names={verbs.confirming.map((row) => row.name || 'One in Hidden')}
+		noun={verbs.facts.many}
+	/>
+{/snippet}
 
 <!-- The person page's merge sheet. No count is handed over (see `WallRow.count`); the sheet
 settles its keeper untracked, as this array is rebuilt on every redraw. -->

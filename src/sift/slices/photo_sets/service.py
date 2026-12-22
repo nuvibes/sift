@@ -596,9 +596,17 @@ class PhotoSetService(OpinionsMixin, DeletingMixin):
         rows = await self._db.fetch_all(_UNDER_FLOOR, (floor,))
         return [str(row["id"]) for row in rows]
 
-    async def add(self, photo_set_id: str, asset_ids: Sequence[str], *, actor: Actor) -> int:
-        """Put pictures in, at the end, in order; returns how many rows were new. A paced page per
-        write: an archive or a folder can bring thousands, and each picture is an act too."""
+    async def add(
+        self,
+        photo_set_id: str,
+        asset_ids: Sequence[str],
+        *,
+        actor: Actor,
+        landed: list[str] | None = None,
+    ) -> int:
+        """Put pictures in, at the end, in order; returns how many rows were new, and gives
+        `landed` each picture they are. A paced page per write: an archive or a folder can bring
+        thousands, and each picture is an act too."""
         added = 0
         named = await self._name_of(photo_set_id)
         wanted = list(asset_ids)
@@ -611,8 +619,10 @@ class PhotoSetService(OpinionsMixin, DeletingMixin):
         while start < len(wanted):
             page = wanted[start : start + pacer.size]
             start += len(page)
-            landed, held_ms = await self._add_page(photo_set_id, page, now, actor, named, acts)
-            added += landed
+            count, held_ms = await self._add_page(
+                photo_set_id, page, now, actor, named, acts, landed
+            )
+            added += count
             pacer.held(held_ms)
             await asyncio.sleep(pacer.pause)
         return added
@@ -625,13 +635,21 @@ class PhotoSetService(OpinionsMixin, DeletingMixin):
         actor: Actor,
         named: str | None,
         acts: dict[str, str],
+        which: list[str] | None,
     ) -> tuple[int, float]:
         """One write of `add`: the rows, the files that landed added to the add's one act, the
         stamps. Answers how many landed and how long it held the writer."""
         async with self._db.write() as connection:
             began = time.monotonic()
             landed = await self.add_on(
-                connection, photo_set_id, asset_ids, now=now, actor=actor, named=named, acts=acts
+                connection,
+                photo_set_id,
+                asset_ids,
+                now=now,
+                actor=actor,
+                named=named,
+                acts=acts,
+                which=which,
             )
         return landed, (time.monotonic() - began) * 1000
 
@@ -646,16 +664,20 @@ class PhotoSetService(OpinionsMixin, DeletingMixin):
         named: str | None,
         acts: dict[str, str],
         under: str | None = None,
+        which: list[str] | None = None,
     ) -> int:
         """One page of `add` inside the caller's write: the rows, their act, the stamps. `under`
-        is the receipt of the press that asked, where it wrote one."""
+        is the receipt of the press that asked, where it wrote one; `which` is given each picture
+        that landed."""
         landed = await self._add_rows(
             connection, photo_set_id, asset_ids, now, actor, named, acts, under
         )
         if landed:
             moved = await bump_stamps_for_object(connection, ObjectType.PHOTO_SET, photo_set_id)
             announce(moved, About.LIBRARY)
-        return landed
+        if which is not None:
+            which.extend(landed)
+        return len(landed)
 
     async def _add_rows(
         self,
@@ -667,7 +689,7 @@ class PhotoSetService(OpinionsMixin, DeletingMixin):
         named: str | None,
         acts: dict[str, str],
         under: str | None = None,
-    ) -> int:
+    ) -> list[str]:
         landed: list[str] = []
         row = await (await connection.execute(_NEXT_POSITION, (photo_set_id,))).fetchone()
         position = int(row["next"]) if row else 0
@@ -687,7 +709,7 @@ class PhotoSetService(OpinionsMixin, DeletingMixin):
                 into=acts.get(photo_set_id),
                 under=under,
             )
-        return len(landed)
+        return landed
 
     async def remove(self, photo_set_id: str, asset_ids: Sequence[str], *, actor: Actor) -> int:
         """Take pictures out, recording each removal, a paced page per write. Returns how many

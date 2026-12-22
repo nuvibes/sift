@@ -142,3 +142,30 @@ describe('what a press over folders says', () => {
 		);
 	});
 });
+
+describe('undoing the press', () => {
+	const press = { receipt: 'r1', created: [made('s1', 'garden')], left: [] };
+	const undoPressed = async () => {
+		tellCreated(press as never, vi.fn());
+		(mocks.shown[0].options as { action: { run: () => void } }).action.run();
+		await vi.waitFor(() => expect(mocks.shown).toHaveLength(2));
+		return mocks.shown[1].words;
+	};
+
+	it('links the set it kept, from the pieces of the answer', async () => {
+		const pieces = [
+			{ text: 'The Photo Set ' },
+			{ text: 'garden', kind: 'photo_set', id: 's1' },
+			{ text: ' was changed since, so Sift kept it.' }
+		];
+		mocks.undo.mockResolvedValue({ undone: 0, said: text(pieces), pieces });
+
+		expect(await undoPressed()).toEqual(pieces);
+	});
+
+	it('says the plain words where the answer has no pieces', async () => {
+		mocks.undo.mockResolvedValue({ undone: 1, said: null, pieces: [] });
+
+		expect(await undoPressed()).toBe('Removed the Photo Set');
+	});
+});

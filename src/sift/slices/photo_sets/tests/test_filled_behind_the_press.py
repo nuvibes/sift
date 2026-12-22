@@ -12,6 +12,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from sift.kernel.access.job_lines import plain
 from sift.kernel.access.viewer import Role, Viewer
 from sift.kernel.db import Database
 from sift.kernel.jobs import registered_job_names
@@ -191,9 +192,9 @@ def test_a_stop_part_way_is_taken_up_at_the_next_start(
 def test_the_task_is_named_in_the_screens_words(client: TestClient) -> None:
     del client  # registered as the app is built
     assert registered_job_names()[filling.FILL] == "Creating Photo Sets"
-    assert filling.note_of(0, 0) == "This task is up to date."
-    assert filling.note_of(1, 1500) == "Added 1,500 pictures to 1 Photo Set."
-    assert filling.note_of(3, 1) == "Added 1 picture to 3 Photo Sets."
+    assert plain(filling.note_of([], 0)) == "This task is up to date."
+    assert plain(filling.note_of(["a"], 1500)) == "Added 1,500 pictures to 1 Photo Set."
+    assert plain(filling.note_of(["a", "b", "c"], 1)) == "Added 1 picture to 3 Photo Sets."
 
 
 async def test_the_filling_step_comes_to_a_library_from_before_it(temp_db: Database) -> None:

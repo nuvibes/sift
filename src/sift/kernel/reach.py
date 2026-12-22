@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Collection, Sequence
 
 from fastapi import HTTPException, status
 
@@ -70,6 +70,13 @@ KEPT_LOCAL_LEFT_OUT_MANY = (
 """The same reason, about more than one file."""
 
 
+class FileNamed(Wire):
+    """One file, by the name it goes by."""
+
+    id: str
+    name: str
+
+
 class BulkWriteDone(Wire):
     """How much a write over a selection changed, how many items it skipped, and one reason."""
 
@@ -124,6 +131,24 @@ async def files_left(
     shown = [one for one in asked if one in standing and (viewer.show_hidden or not standing[one])]
     names = await names_for_assets(database, shown)
     return [FileLeft(asset_id=one, name=names[one]) for one in shown if one in names]
+
+
+class FilesAdded(BulkWriteDone):
+    """The reply of a press that puts files on or in one thing, or takes them off."""
+
+    #: The one file the press added, so a screen names it; None where it added none or several.
+    only: FileNamed | None = None
+
+
+async def naming_the_one(
+    database: Database, done: BulkWriteDone, landed: Collection[str]
+) -> FilesAdded:
+    """The reply, naming the file that landed where exactly one did. `landed` is among the files
+    access allowed this viewer, so its name is theirs to read."""
+    files = list(set(landed))
+    names = await names_for_assets(database, files) if len(files) == 1 else {}
+    only = FileNamed(id=files[0], name=names[files[0]]) if names else None
+    return FilesAdded(**done.model_dump(), only=only)
 
 
 class ConcealedByVault(Exception):

@@ -1,7 +1,8 @@
 /* People and Sites, and the writes that change them. */
 
 import { coverBody, type CoverMore } from '$lib/entity/cover-frame';
-import { overChunks, type BulkWriteDone } from '$lib/library/bulk';
+import { overChunks } from '$lib/library/bulk';
+import type { FilesAdded } from '$lib/library/files-added';
 import { libraryChanges, recorded } from '$lib/library/changes.svelte';
 import { api, type ApiPath } from '$lib/api/client';
 import { PICK_PAGE } from '$lib/search/frequent.svelte';
@@ -294,10 +295,10 @@ export class People {
 	}
 
 	/** Attach or detach, for one asset or a whole selection. Moves no file. */
-	async assign(assetIds: string[], personIds: string[], add = true): Promise<BulkWriteDone> {
+	async assign(assetIds: string[], personIds: string[], add = true): Promise<FilesAdded> {
 		// The whole answer. See `Collections.#edit` for why the count alone is not enough.
 		const done = await overChunks(assetIds, (chunk) =>
-			api.post<BulkWriteDone>('/assets/people', {
+			api.post<FilesAdded>('/assets/people', {
 				body: { asset_ids: chunk, person_ids: personIds, add }
 			})
 		);
@@ -308,9 +309,9 @@ export class People {
 	}
 
 	/** Say that these files came from these sites, or that they did not. */
-	async filedUnder(assetIds: string[], siteIds: string[], add = true): Promise<BulkWriteDone> {
+	async filedUnder(assetIds: string[], siteIds: string[], add = true): Promise<FilesAdded> {
 		const done = await overChunks(assetIds, (chunk) =>
-			api.post<BulkWriteDone>('/assets/sites', {
+			api.post<FilesAdded>('/assets/sites', {
 				body: { asset_ids: chunk, site_ids: siteIds, add }
 			})
 		);

@@ -2,6 +2,7 @@
 
 import { recorded } from '$lib/library/changes.svelte';
 import { overChunks, type BulkWriteDone } from '$lib/library/bulk';
+import type { FilesAdded } from '$lib/library/files-added';
 import { api } from '$lib/api/client';
 import { PICK_PAGE } from '$lib/search/frequent.svelte';
 import type { components } from '$lib/api/schema';
@@ -36,9 +37,9 @@ class Songs {
 
 	/** Put files on one song. Returns how many the server actually changed: a file already on it
 	 *  is not written twice, and a file on another song moves to this one. */
-	async add(id: string, assetIds: string[]): Promise<BulkWriteDone> {
+	async add(id: string, assetIds: string[]): Promise<FilesAdded> {
 		const done = await overChunks(assetIds, (chunk) =>
-			api.post<BulkWriteDone>(`/songs/${encodeURIComponent(id)}/files`, {
+			api.post<FilesAdded>(`/songs/${encodeURIComponent(id)}/files`, {
 				body: { asset_ids: chunk }
 			})
 		);

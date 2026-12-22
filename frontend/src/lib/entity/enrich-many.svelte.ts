@@ -3,7 +3,13 @@ import { ApiError, api } from '$lib/api/client';
 import { reasonFor } from '$lib/library/bulk';
 import { filesSaid } from '$lib/entity/entity-counts';
 import { toasts } from '$lib/shell/toasts.svelte';
-import { place, thing, type ToastWords } from '$lib/components/common/toast-pieces';
+import {
+	place,
+	thing,
+	wordsOf,
+	type ToastPiece,
+	type ToastWords
+} from '$lib/components/common/toast-pieces';
 import type { components } from '$lib/api/schema';
 
 /** What the server said about a refusal, when it said something worth repeating. */
@@ -48,8 +54,9 @@ export async function enrichMany(
 		toasts.show(['Asking the stash-boxes about ', about, '.', ...WATCH], { tone: 'success' });
 		return true;
 	} catch (error) {
-		const about = ids.length === 1 ? one : several;
-		toasts.show(why(error, `Sift couldn't ask the stash-boxes about ${about}`), { tone: 'error' });
+		const named = name ? thing(subject, ids[0], name) : one;
+		const about = ids.length === 1 ? named : several;
+		toasts.show(why(error, ["Sift couldn't ask the stash-boxes about ", about]), { tone: 'error' });
 		return false;
 	}
 }
@@ -137,10 +144,15 @@ async function askInChunks(ids: string[], options: object): Promise<Asked> {
 	return done;
 }
 
+/* The one file, by the name its screen shows it under. */
+function theFile(ids: string[], name: string): string | ToastPiece {
+	return name ? thing('asset', ids[0], name) : 'this file';
+}
+
 /** Ask the stash-boxes what these FILES are, by the fingerprints Sift already holds. */
 export async function enrichFiles(
 	ids: string[],
-	{ quiet = false, box = '', auto = false, again = false } = {}
+	{ quiet = false, box = '', auto = false, again = false, name = '' } = {}
 ): Promise<string | null> {
 	if (ids.length === 0) return null;
 	try {
@@ -178,19 +190,19 @@ export async function enrichFiles(
 			const lands = auto
 				? 'Exact matches are filled in. Anything less certain waits for you in '
 				: 'The answers wait for you in ';
-			const about = asked === 1 ? 'this file' : filesSaid(asked);
+			const about = asked === 1 ? theFile(ids, name) : filesSaid(asked);
 			toasts.show(
-				[`Asking the stash-boxes about ${about}. `, lands, place('Organize', '/organize'), '.'],
+				['Asking the stash-boxes about ', about, '. ', lands, place('Organize', '/organize'), '.'],
 				{ tone: 'success' }
 			);
 		}
 		return null;
 	} catch (error) {
-		const said = why(
-			error,
-			`Sift couldn't ask the stash-boxes about ${ids.length === 1 ? 'this file' : 'those files'}`
-		);
+		const said: ToastWords = why(error, [
+			"Sift couldn't ask the stash-boxes about ",
+			ids.length === 1 ? theFile(ids, name) : 'those files'
+		]);
 		if (!quiet) toasts.show(said, { tone: 'error' });
-		return said;
+		return wordsOf(said);
 	}
 }

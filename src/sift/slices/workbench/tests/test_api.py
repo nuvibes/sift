@@ -250,7 +250,7 @@ def test_a_record_this_version_cannot_read_says_nothing_was_put_back(client: Tes
     answer = client.post(f"/api/workbench/decisions/{decision_id}/undo")
 
     assert answer.status_code == 200
-    assert answer.json() == {"undone": False, "put_back": 0, "of": 1, "said": None}
+    assert answer.json() == {"undone": False, "put_back": 0, "of": 1, "said": None, "pieces": []}
 
 
 def test_a_decision_from_a_queue_this_version_lost_is_a_404(client: TestClient) -> None:

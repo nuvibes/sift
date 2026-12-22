@@ -265,13 +265,19 @@ describe('what an undo toast says', () => {
 	const none = 'There was nothing left to undo';
 
 	it("says the caller's word when every act went back, and its other word when none did", () => {
-		expect(undoneLine({ undone: true, put_back: 1, of: 1, said: null }, whole, none)).toBe(whole);
-		expect(undoneLine({ undone: false, put_back: 0, of: 1, said: null }, whole, none)).toBe(none);
+		expect(
+			undoneLine({ undone: true, put_back: 1, of: 1, said: null, pieces: [] }, whole, none)
+		).toBe(whole);
+		expect(
+			undoneLine({ undone: false, put_back: 0, of: 1, said: null, pieces: [] }, whole, none)
+		).toBe(none);
 	});
 
 	it("says the server's line, counts and reason, when a batch went back only in part", () => {
 		const said = 'Put back 7 of 10 names. The others keep the names they have now.';
-		expect(undoneLine({ undone: true, put_back: 7, of: 10, said }, whole, none)).toBe(said);
+		expect(undoneLine({ undone: true, put_back: 7, of: 10, said, pieces: [] }, whole, none)).toBe(
+			said
+		);
 	});
 });
 

@@ -15696,6 +15696,16 @@ export interface components {
             name: string;
         };
         /**
+         * FileNamed
+         * @description One file, by the name it goes by.
+         */
+        FileNamed: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /**
          * FileVerdict
          * @description What will happen to one file, before anything happens to it.
          */
@@ -15913,6 +15923,32 @@ export interface components {
             username: string;
             /** Username Id */
             username_id: string;
+        };
+        /**
+         * FilesAdded
+         * @description The reply of a press that puts files on or in one thing, or takes them off.
+         */
+        FilesAdded: {
+            /**
+             * Changed
+             * @default 0
+             */
+            changed: number;
+            only: components["schemas"]["FileNamed"] | null;
+            /** Reason */
+            reason: string | null;
+            /** Reason Many */
+            reason_many: string | null;
+            /**
+             * Skipped
+             * @default 0
+             */
+            skipped: number;
+            /**
+             * Vault Locked
+             * @default false
+             */
+            vault_locked: boolean;
         };
         /**
          * FilesWrite
@@ -18781,6 +18817,18 @@ export interface components {
             /** Total */
             total: number;
         };
+        /**
+         * LoopNamed
+         * @description A Loop by its own name, where it has one, and the file it was cut from.
+         */
+        LoopNamed: {
+            /** Asset Id */
+            asset_id: string;
+            /** File Name */
+            file_name: string | null;
+            /** Name */
+            name: string | null;
+        };
         /** LoopRename */
         LoopRename: {
             /** Name */
@@ -18934,6 +18982,32 @@ export interface components {
             name?: string | null;
             /** Start Ms */
             start_ms: number;
+        };
+        /**
+         * LoopsForgotten
+         * @description How many Loops a press deleted, and which where it was one.
+         */
+        LoopsForgotten: {
+            /**
+             * Changed
+             * @default 0
+             */
+            changed: number;
+            only: components["schemas"]["LoopNamed"] | null;
+            /** Reason */
+            reason: string | null;
+            /** Reason Many */
+            reason_many: string | null;
+            /**
+             * Skipped
+             * @default 0
+             */
+            skipped: number;
+            /**
+             * Vault Locked
+             * @default false
+             */
+            vault_locked: boolean;
         };
         /**
          * MadeBy
@@ -26382,6 +26456,8 @@ export interface components {
              * @default 0
              */
             of: number;
+            /** Pieces */
+            pieces: components["schemas"]["HistoryPiece"][];
             /**
              * Put Back
              * @default 0
@@ -27690,7 +27766,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["BulkWriteDone"];
+                    "application/json": components["schemas"]["FilesAdded"];
                 };
             };
             /** @description Validation Error */
@@ -27854,7 +27930,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["BulkWriteDone"];
+                    "application/json": components["schemas"]["FilesAdded"];
                 };
             };
             /** @description Validation Error */
@@ -27920,7 +27996,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["BulkWriteDone"];
+                    "application/json": components["schemas"]["FilesAdded"];
                 };
             };
             /** @description Validation Error */
@@ -31015,7 +31091,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["BulkWriteDone"];
+                    "application/json": components["schemas"]["FilesAdded"];
                 };
             };
             /** @description Validation Error */
@@ -36671,7 +36747,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["BulkWriteDone"];
+                    "application/json": components["schemas"]["LoopsForgotten"];
                 };
             };
             /** @description Validation Error */
@@ -39152,7 +39228,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["BulkWriteDone"];
+                    "application/json": components["schemas"]["FilesAdded"];
                 };
             };
             /** @description Validation Error */
@@ -42677,7 +42753,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["BulkWriteDone"];
+                    "application/json": components["schemas"]["FilesAdded"];
                 };
             };
             /** @description Validation Error */

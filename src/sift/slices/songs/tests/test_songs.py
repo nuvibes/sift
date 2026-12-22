@@ -143,6 +143,7 @@ def test_a_file_put_on_a_song_by_hand_moves_from_its_other_song_and_comes_off_ag
     red = named_by_acoustid(client, clips.second, "Red", "rec-2")
     answer = client.post(f"/api/songs/{blue}/files", json={"asset_ids": [clips.second]})
     assert answer.json()["changed"] == 1
+    assert answer.json()["only"]["id"] == clips.second
     assert _files_of(client, blue) == sorted([clips.first, clips.second])
     assert _files_of(client, red) == []
     assert field_of(client, clips.second) == "Blue"
@@ -152,7 +153,7 @@ def test_a_file_put_on_a_song_by_hand_moves_from_its_other_song_and_comes_off_ag
     off = client.post(
         f"/api/songs/{blue}/files", params={"remove": "true"}, json={"asset_ids": [clips.second]}
     )
-    assert off.json()["changed"] == 1
+    assert (off.json()["changed"], off.json()["only"]) == (1, None)
     assert field_of(client, clips.second) is None
     lines = _history(client, blue)
     assert "You named this song on second.mp4" in lines

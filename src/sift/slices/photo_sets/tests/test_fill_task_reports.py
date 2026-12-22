@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import time
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, ClassVar, cast
 
@@ -80,6 +81,7 @@ class _Context:
         self.units: list[int] = []
         self.progress: list[float] = []
         self.note: str | None = None
+        self.kept: dict[str, Any] = {}
 
     async def set_units(self, units: int) -> None:
         self.units.append(units)
@@ -93,12 +95,15 @@ class _Context:
     async def set_note(self, note: str) -> None:
         self.note = note
 
+    async def keep(self, added: Mapping[str, Any]) -> None:
+        self.kept = dict(added)
+
 
 def test_the_fill_says_how_many_pictures_and_its_progress_rises_with_each_page(
     client: TestClient, shoot: Shoot, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     sign_in(client, "admin")
-    _left_to_the_task(client, shoot.folder, monkeypatch)
+    set_id = _left_to_the_task(client, shoot.folder, monkeypatch)
     # One picture a page, so each page is a step of its own.
     monkeypatch.setattr(filling, "ADD_FIRST_PAGE", 1)
     monkeypatch.setattr(filling, "ADD_MOST_PAGE", 1)
@@ -115,6 +120,10 @@ def test_the_fill_says_how_many_pictures_and_its_progress_rises_with_each_page(
     # Rising page by page, and never at its end while the task still runs.
     assert context.progress == [0.5, 0.99]
     assert context.note == "Added 2 pictures to 1 Photo Set."
+    # The row names the set to who may be told it, and the payload holds no name.
+    assert context.kept == {
+        "said": {"note": ["Added 2 pictures to ", ["photo_set", set_id, "1 Photo Set"], "."]}
+    }
 
 
 def test_a_set_left_part_way_is_filled_by_the_next_start_itself(

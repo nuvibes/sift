@@ -83,6 +83,7 @@ def test_assigning_a_person_moves_no_file(client: TestClient, library: Library) 
         "reason": None,
         "reason_many": None,
         "vault_locked": False,
+        "only": {"id": library.shared, "name": "shared.mp4"},
     }
 
     assert library.path_of("shared").exists()
@@ -107,6 +108,7 @@ def test_assigning_the_same_person_twice_changes_nothing_the_second_time(
         "reason": None,
         "reason_many": None,
         "vault_locked": False,
+        "only": {"id": library.shared, "name": "shared.mp4"},
     }
     assert assign(client, [library.shared], [person]).json() == {
         "changed": 0,
@@ -114,6 +116,7 @@ def test_assigning_the_same_person_twice_changes_nothing_the_second_time(
         "reason": None,
         "reason_many": None,
         "vault_locked": False,
+        "only": None,
     }
 
 
@@ -128,6 +131,7 @@ def test_a_person_can_be_taken_off_again(client: TestClient, library: Library) -
         "reason": None,
         "reason_many": None,
         "vault_locked": False,
+        "only": None,
     }
     assert client.get(f"/api/assets/{library.shared}/people").json() == []
 
@@ -184,6 +188,7 @@ def test_one_unknown_asset_is_skipped_and_the_rest_are_assigned(
         # Not the vault: a made-up id is out of reach for a reason no PIN would fix, and offering
         # to unlock for it would be an offer that changes nothing.
         "vault_locked": False,
+        "only": {"id": library.shared, "name": "shared.mp4"},
     }
     assert [row["name"] for row in client.get(f"/api/assets/{library.shared}/people").json()] == [
         "Jane Doe"
@@ -216,6 +221,7 @@ def test_a_selection_where_NOTHING_can_be_reached_writes_nothing_and_says_so(
         "reason": "Sift couldn't find the file.",
         "reason_many": "Sift couldn't find the files.",
         "vault_locked": False,
+        "only": None,
     }
     assert client.get(f"/api/assets/{library.shared}/people").json() == []
 
@@ -545,7 +551,9 @@ def test_filing_a_selection_under_a_site_moves_no_file(
     answer = _file_under(client, [library.shared, library.private], [site])
 
     assert answer.status_code == 200, answer.text
-    assert answer.json()["changed"] == 2
+    assert (answer.json()["changed"], answer.json()["only"]) == (2, None)
+    one = _file_under(client, [library.shared], [site]).json()
+    assert one["only"] == {"id": library.shared, "name": "shared.mp4"}
     assert library.path_of("shared").read_bytes() == before
     assert read(db_path(client), "SELECT * FROM asset_locations ORDER BY id") == locations
 

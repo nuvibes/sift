@@ -3,6 +3,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { api } from '$lib/api/client';
+import { wordsOf, type ToastWords } from '$lib/components/common/toast-pieces';
 import { describeWait, sweep, troubleThisRun } from '$lib/people/faces.svelte';
 
 vi.mock('$lib/api/client', () => ({
@@ -179,7 +180,7 @@ describe('what is said when a run ends', () => {
 
 		let said: string | null = null;
 		sweep.announceWith((message) => {
-			said = message;
+			said = wordsOf(message);
 		});
 		vi.useFakeTimers();
 		try {
@@ -195,6 +196,39 @@ describe('what is said when a run ends', () => {
 		expect(await ranToTheEnd({ enabled: true })).toBe(
 			'Sift has finished going through the library.'
 		);
+	});
+
+	it('names a file it could not read, links it, and opens onto the others', async () => {
+		const files = Array.from({ length: 3 }, (_, at) => ({
+			id: `job-${at}`,
+			subject: `clip ${at}.mp4`,
+			subject_id: `a${at}`,
+			error: 'It was damaged.'
+		}));
+		mocked.get.mockImplementation((path: string, init?: { query?: Record<string, unknown> }) => {
+			const query = init?.query ?? {};
+			if (path === '/faces/settings') return Promise.resolve({ enabled: true });
+			if (query.type === 'face_sweep')
+				return Promise.resolve({
+					jobs: [{ id: 'run-1', parent_id: null, state: 'done', created_at: 10, note: null }]
+				});
+			if (query.type === 'face_scan' && query.state === 'failed')
+				return Promise.resolve({ jobs: files, total: 3 });
+			return Promise.resolve({ jobs: [], total: 0 });
+		});
+		const said: ToastWords[] = [];
+		sweep.announceWith((message) => said.push(message));
+		vi.useFakeTimers();
+		try {
+			sweep.follow('run-1');
+			await vi.advanceTimersByTimeAsync(3000);
+		} finally {
+			vi.useRealTimers();
+		}
+
+		expect(wordsOf(said[0])).toContain("clip 0.mp4 and 2 more couldn't be read.");
+		expect(said[0]).toContainEqual({ text: 'clip 0.mp4', kind: 'asset', id: 'a0' });
+		expect(JSON.stringify(said[0])).toContain('clip 2.mp4');
 	});
 
 	it('says what the run DID, not what it was about to do', async () => {
@@ -264,7 +298,7 @@ describe('what is said when a run ends', () => {
 
 		let said: string | null = null;
 		sweep.announceWith((message) => {
-			said = message;
+			said = wordsOf(message);
 		});
 		vi.useFakeTimers();
 		try {

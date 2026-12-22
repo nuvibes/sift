@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What a task's row says it did, naming its files and folders to whoever is reading.
+"""What a task's row says it did, naming its files, folders and Photo Sets to whoever is reading.
 
 A task's payload keeps the line as words and ids (`kept`), never a name: payloads travel in backups.
 Each name is looked up as the row is read. A file the reader may not be shown is said as a count,
@@ -17,7 +17,7 @@ from sift.kernel.access.repository import Repository
 from sift.kernel.access.sentences_failed import FAILED
 from sift.kernel.access.sentences_ledger import Group
 from sift.kernel.access.sentences_pieces import Line, Piece, said, thing
-from sift.kernel.access.sentences_things import heading
+from sift.kernel.access.sentences_things import heading, with_its_kind
 from sift.kernel.access.viewer import Viewer
 from sift.kernel.content.dashboard_names import names_for_assets
 from sift.kernel.db import Database, in_clause
@@ -34,11 +34,13 @@ _NAMED_WHEN_DELETED = (
     " JOIN workbench_decisions d ON d.id = s.decision_id AND d.verb = 'deleted'"
     " WHERE s.kind = 'asset' AND s.name IS NOT NULL AND s.subject_id IN (?*)"
 )
+_SET_NAMED_WHEN_DELETED = _NAMED_WHEN_DELETED.replace("'asset'", "'photo_set'")
 
 
 @dataclass(frozen=True, slots=True)
 class Kept:
-    """A file or a folder in a task's line; `otherwise` is said where it may not be named."""
+    """A file, a folder or a Photo Set in a task's line; `otherwise` is said where it may not be
+    named."""
 
     kind: str
     id: str
@@ -149,24 +151,54 @@ async def _named(
         if viewer.is_admin:
             there = await subjects_present(database, {"asset": files})
             gone = [one for one in files if ("asset", one) not in there]
-            if gone:
-                asked, values = in_clause(_NAMED_WHEN_DELETED, gone)
-                for row in await database.fetch_all(asked, values):
-                    named["asset", str(row["id"])] = Piece(str(row["name"]))
+            named |= await _when_deleted(database, "asset", _NAMED_WHEN_DELETED, gone)
     if folders:
         for key, one in (await access.visible_folders_of(viewer, folders)).items():
             if not one.concealed or viewer.show_hidden:
                 named["folder", key] = thing("folder", key, one.name)
+    return named | await _sets_named(database, access, viewer, things)
+
+
+async def _sets_named(
+    database: Database, access: Repository, viewer: Viewer, things: Sequence[tuple[str, str]]
+) -> dict[tuple[str, str], Piece]:
+    """The Photo Sets among these, as `_named` names the rest."""
+    sets = sorted({key for kind, key in things if kind == "photo_set"})
+    if not sets:
+        return {}
+    shown = await access.photo_set_names(viewer, sets)
+    named = {("photo_set", key): thing("photo_set", key, name) for key, name in shown.items()}
+    if viewer.is_admin:
+        there = await subjects_present(database, {"photo_set": sets})
+        gone = [one for one in sets if ("photo_set", one) not in there]
+        named |= await _when_deleted(database, "photo_set", _SET_NAMED_WHEN_DELETED, gone)
     return named
+
+
+async def _when_deleted(
+    database: Database, kind: str, statement: str, gone: Sequence[str]
+) -> dict[tuple[str, str], Piece]:
+    """What each of these was called when it was deleted, with nowhere to go."""
+    if not gone:
+        return {}
+    asked, values = in_clause(statement, gone)
+    rows = await database.fetch_all(asked, values)
+    return {(kind, str(row["id"])): Piece(str(row["name"])) for row in rows}
 
 
 def _line(runs: object, named: Mapping[tuple[str, str], Piece]) -> Line:
     return said(
-        *(
-            one if isinstance(one, str) else named.get((str(one[0]), str(one[1])), str(one[2]))
-            for one in _listed(runs)
-        )
+        *(one if isinstance(one, str) else _thing_said(one, named) for one in _listed(runs))
     )
+
+
+def _thing_said(one: Sequence[Any], named: Mapping[tuple[str, str], Piece]) -> Line:
+    """One thing of a line: by its name, a Photo Set's with its kind before it, or as a count."""
+    kind = str(one[0])
+    piece = named.get((kind, str(one[1])))
+    if piece is None:
+        return said(str(one[2]))
+    return with_its_kind(kind, piece) if kind == "photo_set" else said(piece)
 
 
 def _which(each: Mapping[str, Any], named: Mapping[tuple[str, str], Piece]) -> tuple[Group, ...]:

@@ -80,11 +80,10 @@ async def _assign_page(
     names: Mapping[str, str] | None,
     now: int,
     acts: dict[str, str],
-) -> tuple[int, Audience]:
+) -> tuple[list[str], Audience]:
     """One page of `assign`: the rows, the refusals, the stamps, the files that moved added to each
-    person's one act for the press (`acts`, by person); how many rows moved and who to tell."""
+    person's one act for the press (`acts`, by person); each moved row's file and who to tell."""
     statement = _ASSIGN_PERSON if add else _UNASSIGN_PERSON
-    written = 0
     moved: set[str] = set()
     #: The pairs that really changed, which is what the record is written from. A drag that
     #: attaches somebody who is already on the file writes no row and is not an act.
@@ -98,7 +97,6 @@ async def _assign_page(
             else:
                 await refuse_person_on(connection, asset_id=asset_id, person_id=person_id, now=now)
             if cursor.rowcount > 0:
-                written += cursor.rowcount
                 moved.add(person_id)
                 pairs.add((asset_id, person_id))
     # A person is what a share or a hide is attached to, so changing who is in a file
@@ -117,7 +115,7 @@ async def _assign_page(
             object=Object(kind="person", id=person_id, name=(names or {}).get(person_id)),
             into=acts.get(person_id),
         )
-    return written, _and_the_actor(told, actor)
+    return [asset_id for asset_id, _person in pairs], _and_the_actor(told, actor)
 
 
 class FilesMixin(PeopleBase):
@@ -147,8 +145,10 @@ class FilesMixin(PeopleBase):
         add: bool,
         actor: Actor,
         names: Mapping[str, str] | None = None,
+        landed: list[str] | None = None,
     ) -> int:
-        """Attach or detach people, and touch no file on disk; a paced page of files per write."""
+        """Attach or detach people, and touch no file on disk; a paced page of files per write.
+        `landed` is given each file that changed, once per person."""
         now = int(time.time())
         written = 0
         acts: dict[str, str] = {}
@@ -157,7 +157,7 @@ class FilesMixin(PeopleBase):
             nonlocal written
             async with self._db.write() as connection:
                 began = time.monotonic()
-                landed, told = await _assign_page(
+                changed, told = await _assign_page(
                     connection,
                     page,
                     person_ids,
@@ -168,7 +168,9 @@ class FilesMixin(PeopleBase):
                     acts=acts,
                 )
                 announce(told, About.LIBRARY)
-            written += landed
+            written += len(changed)
+            if landed is not None:
+                landed.extend(changed)
             return (time.monotonic() - began) * 1000
 
         await _in_paced_pages(asset_ids, write_page)

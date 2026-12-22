@@ -23,7 +23,7 @@ from sift.kernel.access import (
 from sift.kernel.content import DerivativeKind
 from sift.kernel.front_door import Pace, pace_of, too_fast
 from sift.kernel.paging import resume_at
-from sift.kernel.reach import OUT_OF_REACH, OUT_OF_REACH_MANY, BulkWriteDone
+from sift.kernel.reach import OUT_OF_REACH, OUT_OF_REACH_MANY
 from sift.kernel.seams import FilterEngine
 from sift.kernel.serving import keeps, serve_file
 from sift.kernel.wiring import Part, part_of
@@ -32,7 +32,9 @@ from sift.slices.loops.models import (
     MAX_LOOP_NAME,
     ForgetLoops,
     LoopList,
+    LoopNamed,
     LoopRename,
+    LoopsForgotten,
     LoopSummary,
     LoopTagWrite,
     LoopWrite,
@@ -284,24 +286,28 @@ async def forget_loops(
     service: Annotated[LoopService, Depends(_service)],
     access: Annotated[Repository, Depends(wiring.access)],
     viewer: Annotated[Viewer, Depends(current_viewer)],
-) -> BulkWriteDone:
+) -> LoopsForgotten:
     """Forget a selection of marks in one request; marks not yours are skipped and counted.
     Must stay declared before any `POST /loops/{loop_id}`, or that route would take `forget`."""
     wanted = list(dict.fromkeys(body.loop_ids))
-    mine: list[str] = []
+    mine: dict[str, LoopNamed] = {}
     for loop_id in wanted:
         loop = await access.visible_loop(viewer, loop_id)
         if loop is not None and (viewer.is_admin or loop.created_by == viewer.id):
-            mine.append(loop_id)
+            mine[loop_id] = LoopNamed(
+                name=loop.name, asset_id=loop.asset_id, file_name=loop.original_filename
+            )
     skipped = len(wanted) - len(mine)
-    changed = await service.forget_many(mine)
-    return BulkWriteDone(
+    changed = await service.forget_many(list(mine))
+    return LoopsForgotten(
         changed=changed,
         skipped=skipped,
         reason=OUT_OF_REACH if skipped else None,
         reason_many=OUT_OF_REACH_MANY if skipped else None,
         # Never the vault: a locked mark was never shown to this user.
         vault_locked=False,
+        # Read before the delete, which takes the name with it.
+        only=next(iter(mine.values())) if changed == 1 and len(mine) == 1 else None,
     )
 
 

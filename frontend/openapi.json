@@ -8332,6 +8332,25 @@
         "title": "FileLeft",
         "type": "object"
       },
+      "FileNamed": {
+        "description": "One file, by the name it goes by.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "FileNamed",
+        "type": "object"
+      },
       "FileVerdict": {
         "description": "What will happen to one file, before anything happens to it.",
         "properties": {
@@ -9023,6 +9042,68 @@
           "shown"
         ],
         "title": "FilenameGroupView",
+        "type": "object"
+      },
+      "FilesAdded": {
+        "description": "The reply of a press that puts files on or in one thing, or takes them off.",
+        "properties": {
+          "changed": {
+            "default": 0,
+            "title": "Changed",
+            "type": "integer"
+          },
+          "only": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FileNamed"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "reason_many": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason Many"
+          },
+          "skipped": {
+            "default": 0,
+            "title": "Skipped",
+            "type": "integer"
+          },
+          "vault_locked": {
+            "default": false,
+            "title": "Vault Locked",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "changed",
+          "skipped",
+          "reason",
+          "reason_many",
+          "vault_locked",
+          "only"
+        ],
+        "title": "FilesAdded",
         "type": "object"
       },
       "FilesWrite": {
@@ -15331,6 +15412,44 @@
         "title": "LoopList",
         "type": "object"
       },
+      "LoopNamed": {
+        "description": "A Loop by its own name, where it has one, and the file it was cut from.",
+        "properties": {
+          "asset_id": {
+            "title": "Asset Id",
+            "type": "string"
+          },
+          "file_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File Name"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "required": [
+          "name",
+          "asset_id",
+          "file_name"
+        ],
+        "title": "LoopNamed",
+        "type": "object"
+      },
       "LoopRename": {
         "properties": {
           "name": {
@@ -15645,6 +15764,68 @@
           "end_ms"
         ],
         "title": "LoopWrite",
+        "type": "object"
+      },
+      "LoopsForgotten": {
+        "description": "How many Loops a press deleted, and which where it was one.",
+        "properties": {
+          "changed": {
+            "default": 0,
+            "title": "Changed",
+            "type": "integer"
+          },
+          "only": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LoopNamed"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "reason_many": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason Many"
+          },
+          "skipped": {
+            "default": 0,
+            "title": "Skipped",
+            "type": "integer"
+          },
+          "vault_locked": {
+            "default": false,
+            "title": "Vault Locked",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "changed",
+          "skipped",
+          "reason",
+          "reason_many",
+          "vault_locked",
+          "only"
+        ],
+        "title": "LoopsForgotten",
         "type": "object"
       },
       "MadeBy": {
@@ -33216,6 +33397,13 @@
             "title": "Of",
             "type": "integer"
           },
+          "pieces": {
+            "items": {
+              "$ref": "#/components/schemas/HistoryPiece"
+            },
+            "title": "Pieces",
+            "type": "array"
+          },
           "put_back": {
             "default": 0,
             "title": "Put Back",
@@ -33242,7 +33430,8 @@
           "undone",
           "put_back",
           "of",
-          "said"
+          "said",
+          "pieces"
         ],
         "title": "UndoneView",
         "type": "object"
@@ -36398,7 +36587,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BulkWriteDone"
+                  "$ref": "#/components/schemas/FilesAdded"
                 }
               }
             },
@@ -36632,7 +36821,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BulkWriteDone"
+                  "$ref": "#/components/schemas/FilesAdded"
                 }
               }
             },
@@ -36713,7 +36902,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BulkWriteDone"
+                  "$ref": "#/components/schemas/FilesAdded"
                 }
               }
             },
@@ -41733,7 +41922,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BulkWriteDone"
+                  "$ref": "#/components/schemas/FilesAdded"
                 }
               }
             },
@@ -50307,7 +50496,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BulkWriteDone"
+                  "$ref": "#/components/schemas/LoopsForgotten"
                 }
               }
             },
@@ -55327,7 +55516,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BulkWriteDone"
+                  "$ref": "#/components/schemas/FilesAdded"
                 }
               }
             },
@@ -61600,7 +61789,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BulkWriteDone"
+                  "$ref": "#/components/schemas/FilesAdded"
                 }
               }
             },

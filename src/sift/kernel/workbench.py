@@ -21,6 +21,7 @@ from sift.kernel.vocabulary import LEDGER_QUEUE, Subject
 
 if TYPE_CHECKING:  # pragma: no cover (a name for the annotation, never imported at run time)
     # The ledger imports this module, so importing it back at run time would be a cycle.
+    from sift.kernel.access.sentences_pieces import Piece as LinePiece
     from sift.kernel.ledger import Object as LedgerObject
 
 
@@ -139,6 +140,8 @@ class Reversal:
     said: str | None = None
     #: Receipts of decisions resting on this one, put back in the same press.
     along: tuple[str, ...] = ()
+    #: `said` as pieces, where it names something to open.
+    pieces: tuple[LinePiece, ...] = ()
 
 
 class Reverser(Protocol):
