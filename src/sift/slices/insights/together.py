@@ -98,7 +98,7 @@ TOGETHER_WORDS: Mapping[str, str] = {
     "starred": "you starred the most files",
     "viewed": "you viewed the most",
     "added": "the most files were imported",
-    "sessions": "you had the most visits",
+    "sessions": "you had the most views",
     "decided": "you answered the most questions on Organize",
     "o": "you pressed O the most",
     "person": "you viewed {} most",

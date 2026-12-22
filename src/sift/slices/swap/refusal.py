@@ -21,9 +21,7 @@ Kind = Literal["asset", "person", "site", "tag", "folder"]
 KINDS: tuple[Kind, ...] = ("asset", "person", "site", "tag", "folder")
 Above = Literal["folder", "person", "site", "tag"]
 
-BY_ENRICHMENT = (
-    "Kept out by Don't enrich, which keeps everything about it on the computer running Sift"
-)
+BY_ENRICHMENT = "Kept out by Don't enrich, which keeps its details on the computer running Sift"
 BY_FILING = "Kept out by something it's filed under"
 BY_A_FOLDER_ABOVE = "Kept out by a folder it's inside"
 

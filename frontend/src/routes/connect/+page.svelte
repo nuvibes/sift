@@ -117,7 +117,7 @@
 				{#each servers as one (one.origin)}
 					<li>
 						<Button tone="ghost" onclick={() => use(one)}>{one.label}</Button>
-						<Tooltip label="Forget {one.label}">
+						<Tooltip label="Remove {one.label}">
 							<Button
 								tone="ghost"
 								icon="close"
@@ -152,13 +152,13 @@
 {:else}
 	<DoorCard
 		heading="This screen belongs to the Sift app"
-		explain="It's where the desktop app asks which computer your library is on."
+		explain="The Sift app uses this screen to ask which computer your library is on."
 	>
 		<!-- The same note the other door says its "already running" in (`/start`): one fact, one
 		     shape, whichever of the two a browser lands on. -->
 		<Note>
-			You are looking at a Sift that's already running, so there's nothing to point anywhere. If you
-			meant to open a different library, do it from the Sift app.
+			This Sift is already running, so you don't need to type an address. To open a different
+			library, use the Sift app.
 		</Note>
 	</DoorCard>
 {/if}

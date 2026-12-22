@@ -17,7 +17,7 @@ The pane draws these groups, in this order:
 - **Routing only**: not officially supported, but usually works through a tunnel you added.
 - **One link at a time**: a single link works, but not a whole profile or channel.
 - **Required**: nothing downloads until cookies are added.
-- **Partial**: public content downloads without cookies, and some needs them.
+- **Sometimes required**: public files download without cookies, and other files need cookies.
 - **Not required**: everything downloads without cookies.
 
 ## Which providers work

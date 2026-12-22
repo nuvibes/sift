@@ -64,7 +64,7 @@ log = get_logger(__name__)
 _DISK_CHECK_INTERVAL_SECONDS = 2.0
 
 #: Each read after the tool, as the row names it.
-_READS = {"creator": "who posted it", "art": "the Site's pictures", "music": "the music"}
+_READS = {"creator": "who posted the file", "art": "the Site's pictures", "music": "the music"}
 
 
 @dataclass

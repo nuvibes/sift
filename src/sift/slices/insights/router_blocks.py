@@ -23,8 +23,8 @@ from sift.kernel.db import Database
 from sift.kernel.jobs.families import FAMILY_LABELS, Family
 from sift.kernel.wire import HistoryPiece, pieces_of
 from sift.kernel.workbench import Card, Workbench
-from sift.slices.insights import definitions, store, together
 from sift.slices.insights import statements as st
+from sift.slices.insights import store, together
 from sift.slices.insights.metrics import MINUTES, split_file_key
 from sift.slices.insights.models import (
     Bar,
@@ -59,7 +59,7 @@ TITLES: Mapping[str, str] = {
     "most_viewed": "Most viewed",
     "by_kind": "By kind",
     "theater": "Theater",
-    "sittings": "Visits",
+    "sittings": "Opens",
     "when": "When",
     "opinions": "Opinions",
     # Over a week or longer only: a day has no closed periods inside it to compare.
@@ -498,7 +498,7 @@ async def _overview_block(
             book.figure("Viewed", "viewed_ms", "ms", caption=compared or busiest_day).model_copy(
                 update={"trend": _trend(period, book, "viewed_ms")}
             ),
-            book.figure("Visits", "sittings", "count").model_copy(
+            book.figure("Views", "sittings", "count").model_copy(
                 update={"trend": _trend(period, book, "sittings")}
             ),
             third,
@@ -642,9 +642,7 @@ async def _theater_block(access: Repository, database: Database, page: Page) -> 
         ],
         figures=[
             book.figure("In Theater", "viewed_ms:kind", "ms", st.THEATER),
-            book.figure("Visits", "sittings:kind", "count", st.THEATER).model_copy(
-                update={"defines": _defined("Theater visits")}
-            ),
+            book.figure("Theater views", "sittings:kind", "count", st.THEATER),
             book.figure("Files in Theater", "theater_files", "count"),
         ],
         lists=[named_list("Saved Layouts", named_walls, "ms")],
@@ -655,7 +653,7 @@ async def _theater_block(access: Repository, database: Database, page: Page) -> 
 async def _sittings_block(access: Repository, database: Database, page: Page) -> InsightsBlock:
     """How often Sift was opened, and what was opened first."""
     viewer, period, book = page.viewer, page.period, page.book
-    # Visits: how often you sat down, and what you opened first.
+    # Opens: how often you sat down, and what you opened first.
     pickups = book.total("pickups")
     firsts = await top(access, database, viewer, "person", book.keyed("first_opened:person"))
     sittings = _block(
@@ -734,10 +732,6 @@ async def _opinions_block(access: Repository, database: Database, page: Page) ->
     return opinions
 
 
-def _defined(label: str) -> list[HistoryPiece]:
-    return pieces_of(definitions.definition(label) or ())
-
-
 async def _alongside_block(access: Repository, database: Database, page: Page) -> InsightsBlock:
     """Two measures that rose and fell together over the span's closed periods, said with their
     sample; nothing below the floor, and nothing caused."""
@@ -765,7 +759,7 @@ _MEASURE_LABELS: Mapping[str, str] = {
     "starred": "Starred",
     "viewed": "Viewed",
     "added": "Files imported",
-    "sessions": "Visits",
+    "sessions": "Views",
     "decided": "Questions answered",
     "o": "O count",
     "person": "Viewed",
@@ -812,7 +806,7 @@ def _by_card(board: Workbench, decided: Mapping[str, int]) -> NamedList | None:
         )
         for card, value in ranked
     ]
-    return NamedList(title="By card", rows=rows) if rows else None
+    return NamedList(title="By Organize card", rows=rows) if rows else None
 
 
 def _organizing(page: Page, board: Workbench) -> InsightsBlock:
@@ -828,7 +822,7 @@ def _organizing(page: Page, board: Workbench) -> InsightsBlock:
         figures=[
             book.figure("Questions answered", "decided", "count"),
             book.figure("Faces named", "faces_named", "count"),
-            book.figure("Files filed", "files_filed", "count"),
+            book.figure("Files organized", "files_filed", "count"),
         ],
         lists=[_by_card(board, book.keyed("decided:queue"))],
     )

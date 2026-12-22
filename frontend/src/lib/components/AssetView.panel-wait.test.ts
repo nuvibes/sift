@@ -191,14 +191,14 @@ describe('the panel when no frame is coming', () => {
 	it('reads immediately for a hidden file', async () => {
 		served.detail = clip({ concealed: true });
 		await openFor(EARLY);
-		expect(host.textContent).toContain('This one is hidden');
+		expect(host.textContent).toContain('This file is hidden');
 		expect(panelRead(), 'the panel sat out the cap on a hidden file').toBe(true);
 	});
 
 	it('reads immediately when the record is not found', async () => {
 		served.gone = true;
 		await openFor(EARLY);
-		expect(host.textContent).toContain('Not found.');
+		expect(host.textContent).toContain("Sift couldn't find this file");
 		expect(panelRead(), 'the panel sat out the cap on a missing record').toBe(true);
 	});
 });

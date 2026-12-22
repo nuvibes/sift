@@ -62,7 +62,7 @@ export function groupContext(group: ManifestGroup): string {
 				group.matched_by === 'alias'
 					? ', by another name'
 					: group.matched_by === 'box'
-						? ', by stash-box'
+						? ', by stash-box id'
 						: '';
 			parts.push(`Matches your ${group.match_name}${by}`);
 		} else if (group.have !== null) {
@@ -148,8 +148,8 @@ export function fileFacts(file: ManifestFile): string {
 }
 
 export function heldFileWords(held: ManifestFile['held']): string | null {
-	if (held === 'same') return 'You have this one';
-	if (held === 'look') return 'You have one that looks the same';
+	if (held === 'same') return 'You already have this file';
+	if (held === 'look') return 'You have a file that looks the same';
 	return null;
 }
 
@@ -160,7 +160,7 @@ export function heldFileWords(held: ManifestFile['held']): string | null {
  * one not held, and that is not said.
  */
 export const HELD_SEEN =
-	"Their Sift can tell which of these you already have: those aren't asked for.";
+	"The other person can tell which of these files you already have, because Sift doesn't ask for them.";
 
 /* The very same files are held back for good; those that only look like one here are shown apart,
    unticked, and a tick takes one anyway. */
@@ -168,11 +168,11 @@ export function heldWords(same: number, look: number): string | null {
 	if (same + look === 0) return null;
 	const have =
 		same > 0
-			? `You already have ${counted(same)} of these, the very same ${plural(same, 'file', 'files')}, so ${plural(same, "it isn't", "they aren't")} sent.`
+			? `You already have ${counted(same)} identical ${plural(same, 'file', 'files')}, so ${plural(same, "it isn't", "they aren't")} sent.`
 			: '';
 	const looks =
 		look > 0
-			? `${counted(look)} ${plural(look, 'looks', 'look')} like ${plural(look, 'a file', 'files')} you have: unticked, and you can tick any to take it anyway.`
+			? `${counted(look)} of these files ${plural(look, 'looks', 'look')} like ${plural(look, 'a file', 'files')} you have. Tick a file to take it anyway.`
 			: '';
 	return [have, looks].filter(Boolean).join(' ');
 }
@@ -222,7 +222,7 @@ export function throughWords(
 
 /** What the other side learns from an offer, said once at Start. */
 export const LEARNS_SENTENCE =
-	"They learn these names, aliases, Sites and Usernames, and how many faces each person has. They never learn a file's path, your ratings, your notes or your History.";
+	"The other person's Sift is sent these names, aliases, Sites and Usernames, and how many faces each of your people has. File paths, ratings, notes and History are never sent.";
 
 /** The counts behind it, when the weigh has them. */
 export function learnsCounts(learns: Learns | null | undefined): string | null {
@@ -254,7 +254,7 @@ function overAMinute(seconds: number): string | null {
 export function elapsedWords(since: number | null | undefined, now: number): string | null {
 	if (!since) return null;
 	const gone = overAMinute(now - since);
-	return `${gone ?? UNDER_A_MINUTE} in`.replace(/^./, (first) => first.toUpperCase());
+	return `${gone ?? UNDER_A_MINUTE} so far`.replace(/^./, (first) => first.toUpperCase());
 }
 
 /** How long a token is still good for. */
@@ -274,14 +274,16 @@ export function rejoinWords(
 	if (!until || until <= now) return null;
 	const left = overAMinute(until - now);
 	const time = left ? `another ${left}` : UNDER_A_MINUTE;
-	return role === 'host' ? `They can rejoin for ${time}.` : `Sift keeps trying for ${time}.`;
+	return role === 'host'
+		? `The other person can rejoin for ${time}.`
+		: `Sift keeps trying for ${time}.`;
 }
 
 export function swappedBeforeWords(count: number | null | undefined): string | null {
 	if (count === null || count === undefined) return null;
-	if (count === 0) return "You haven't swapped with this device before.";
-	if (count === 1) return "You've swapped with this device once before.";
-	return `You've swapped with this device ${counted(count)} times before.`;
+	if (count === 0) return "You haven't swapped with the other person's device before.";
+	if (count === 1) return "You've swapped with the other person's device once before.";
+	return `You've swapped with the other person's device ${counted(count)} times before.`;
 }
 
 /** The other device, by its name where there is one, and its id grouped as it is read aloud. */
@@ -295,8 +297,8 @@ export function deviceWords(
 
 /** The guest dialling: whom, and through which tunnel. */
 export function reachingWords(device: string | null, tunnel: string | null | undefined): string {
-	const whom = device ?? 'them';
-	return tunnel ? `Reaching ${whom} through ${tunnel}` : `Reaching ${whom}`;
+	const whom = device ?? 'the other person';
+	return tunnel ? `Connecting to ${whom} through ${tunnel}` : `Connecting to ${whom}`;
 }
 
 /** What a transfer is moving at: the rate, and over how many streams. */
@@ -312,17 +314,19 @@ export function rateWords(
 }
 
 export function refusedWords(reason: RefusedFile['reason']): string {
-	if (reason === 'landing') return "It couldn't be added to your library.";
-	if (reason === 'strip') return "Its hidden details couldn't be removed, so it wasn't let in.";
-	return "Its bytes didn't match what was offered.";
+	if (reason === 'landing') return "This file couldn't be added to your library.";
+	if (reason === 'strip')
+		return "Sift couldn't remove this file's private details, such as its location, so the file wasn't added.";
+	return "What Sift received didn't match the file that was offered, so the file wasn't added.";
 }
 
 /** The guest's next try, counted down in whole seconds. */
 export function retryWords(seconds: number): string {
-	return seconds > 0 ? `Trying again after ${counted(seconds)} s` : 'Trying again';
+	if (seconds <= 0) return 'Trying again';
+	return `Trying again after ${counted(seconds)} ${plural(seconds, 'second', 'seconds')}`;
 }
 
-/** The countdown to a moment, in whole seconds: "Trying again after 15 s". */
+/** The countdown to a moment, in whole seconds: "Trying again after 15 seconds". */
 export function secondsTo(at: number | null | undefined, now: number): number | null {
 	if (!at) return null;
 	return Math.max(0, Math.ceil(at - now));

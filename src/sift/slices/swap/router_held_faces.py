@@ -32,7 +32,7 @@ async def _person_named(access: Repository, viewer: Viewer, person_id: str) -> s
     """Their name, or a 404 where this viewer may not see them."""
     person = await access.visible_person(viewer, person_id)
     if person is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "There's no such person.")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Sift couldn't find that person.")
     return person.name
 
 

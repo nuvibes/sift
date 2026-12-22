@@ -42,7 +42,7 @@
 					[
 						`Sift already had ${counted(claimed)} ${claimed === 1 ? 'photo' : 'photos'} of `,
 						thing('person', made.id, name),
-						' from a file or folder you added. They can be recognized now.'
+						' from a file or folder you added, so Sift can now recognize this person'
 					],
 					{ tone: 'info' }
 				);
@@ -50,9 +50,12 @@
 		} catch {
 			// The person exists by this point, so this is not a failed create: it is a record that
 			// did not finish.
-			toasts.show([thing('person', made.id, name), " was added, but the rest couldn't be saved"], {
-				tone: 'error'
-			});
+			toasts.show(
+				[thing('person', made.id, name), " was added, but some details couldn't be saved"],
+				{
+					tone: 'error'
+				}
+			);
 		}
 		await goto(`/people/${made.id}`);
 	}
@@ -68,8 +71,8 @@
 	/>
 {:else}
 	<PageFrame {crumbs}>
-		<Empty scope="page" icon="lock" title="Only an administrator can add people">
-			Ask whoever runs this library to add them for you.
+		<Empty scope="page" icon="lock" title="Only an admin can add people">
+			Ask your admin to add the person for you.
 		</Empty>
 	</PageFrame>
 {/if}

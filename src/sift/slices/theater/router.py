@@ -184,7 +184,7 @@ async def update_arrangement(
     except Unusable as unusable:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(unusable)) from unusable
     if changed is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "not found")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Sift couldn't find this Saved Layout")
     return _out(changed)
 
 

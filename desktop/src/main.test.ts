@@ -203,11 +203,11 @@ describe('first run', () => {
 		});
 
 		scene.picked = OTHER;
-		scene.refusal = 'Sift cannot write to that folder.';
+		scene.refusal = "Sift can't write to that folder.";
 		const steps: string[] = [];
 		expect(await scene.hooks.setup.library(true, (step) => steps.push(step))).toEqual({
 			ok: false,
-			refusal: 'Sift cannot write to that folder.'
+			refusal: "Sift can't write to that folder."
 		});
 		expect(scene.backends).toHaveLength(0);
 		/* A refused folder was checked and nothing was started. */
@@ -366,12 +366,12 @@ describe('a copy set up for its own library', () => {
 		);
 		expect(electron.dialogCalls[0]?.buttons).toEqual([
 			'Start again',
-			'Choose again',
+			'Choose another folder',
 			'Download log',
 			'Quit'
 		]);
 		expect(electron.dialogCalls[0]?.detail).toContain(
-			'starts a new, empty library there, and your library stays where it is'
+			'starts a new, empty library, and your old library stays untouched'
 		);
 		expect(electron.appCalls.quit).toBe(0);
 		expect(lastSaved()).toMatchObject({ mode: 'standalone', dataDir: null, cacheDir: null });
@@ -401,7 +401,7 @@ describe('a copy set up for its own library', () => {
 		await settle();
 
 		expect(electron.dialogCalls[0]?.detail).toContain(
-			'It stopped inside one of the libraries it runs on.'
+			'Sift stopped because of a fault in a component it uses.'
 		);
 		expect(electron.dialogCalls[0]?.detail).toContain('github.com/nuvibes/sift/issues');
 		expect(electron.dialogCalls[0]?.buttons).toEqual(['Download log', 'Quit']);
@@ -420,7 +420,7 @@ describe('a copy set up for its own library', () => {
 		await settle();
 
 		expect(electron.dialogCalls[0]?.buttons).toEqual([
-			'Start without them',
+			'Start with those features off',
 			'Download log',
 			'Quit'
 		]);
@@ -456,9 +456,11 @@ describe('a copy set up for its own library', () => {
 			stub.dialogAnswers.push(2);
 		});
 
-		expect(electron.dialogCalls[0]?.detail).toContain("It couldn't start because a file it needs");
+		expect(electron.dialogCalls[0]?.detail).toContain(
+			"Sift couldn't start because a file Sift needs"
+		);
 
-		expect(electron.dialogCalls[0]?.buttons?.[0]).toBe('Start without them');
+		expect(electron.dialogCalls[0]?.buttons?.[0]).toBe('Start with those features off');
 		expect(electron.appCalls.quit).toBe(1);
 	});
 
@@ -513,7 +515,7 @@ describe('a copy set up for its own library', () => {
 		scene.backends[0]?.gaveUp('it stopped three times');
 		await settle();
 
-		expect(electron.dialogCalls[1]?.message).toBe("Sift couldn't make the log file");
+		expect(electron.dialogCalls[1]?.message).toBe("Sift couldn't create the log file");
 		expect(electron.dialogCalls[1]?.detail).toBe('The folder is read-only.');
 		expect(electron.dialogCalls[2]?.title).toBe('Sift has stopped');
 		expect(electron.revealed).toEqual([]);
@@ -638,7 +640,7 @@ describe('a copy pointed at another computer', () => {
 
 		expect(windowOf(electron).loaded).toEqual([`${SHELL}/connect`]);
 		expect(scene.hooks.servers.problem()).toBe(
-			`Sift could not reach ${SERVER}. Something answered at that address, but it was not Sift.`
+			`Sift couldn't reach ${SERVER}. Something answered at that address, but Sift isn't running there. Check the address and the port.`
 		);
 	});
 
@@ -658,7 +660,7 @@ describe('a copy pointed at another computer', () => {
 		expect(windowOf(electron).loaded).toEqual([SERVER, `${SHELL}/connect`]);
 		expect(electron.dialogCalls).toEqual([]);
 		expect(scene.hooks.servers.problem()).toBe(
-			`Sift could not reach ${SERVER}. ERR_CONNECTION_REFUSED`
+			`Sift couldn't reach ${SERVER}. ERR_CONNECTION_REFUSED`
 		);
 	});
 
@@ -666,7 +668,7 @@ describe('a copy pointed at another computer', () => {
 		const electron = await boot({ mode: 'client' });
 
 		expect(await scene.hooks.servers.remember('not an address at all')).toContain(
-			'does not look like an address'
+			"doesn't look like an address"
 		);
 		electron.fetchAnswers.push(new Error('ECONNREFUSED'));
 		expect(await scene.hooks.servers.remember(SERVER)).toContain(
@@ -951,7 +953,7 @@ describe('switching library', () => {
 
 		expect(await scene.hooks.libraries.open(OTHER.dataDir)).toEqual({
 			ok: false,
-			refusal: 'Sift has not opened that library before.'
+			refusal: "Sift hasn't opened that library before."
 		});
 	});
 
@@ -1024,10 +1026,10 @@ describe('switching library', () => {
 	});
 
 	it.each([
-		['empty', 'That library is not there any more.'],
-		['newer', 'last opened by a newer version of Sift'],
-		['unreadable', 'There is no Sift library in that folder'],
-		['unknown', 'Sift could not read that folder']
+		['empty', "Sift can't find that library any more."],
+		['newer', 'A newer version of Sift last opened'],
+		['unreadable', "There's no Sift library in that folder"],
+		['unknown', "Sift couldn't read that folder"]
 	])(
 		'refuses a remembered library that reads %s, before stopping anything',
 		async (verdict, said) => {
@@ -1080,9 +1082,7 @@ describe('switching library', () => {
 		scene.backup = null;
 		electron.dialogAnswers.push(0);
 
-		expect((await scene.hooks.libraries.open(OTHER.dataDir)).refusal).toContain(
-			'could not back up'
-		);
+		expect((await scene.hooks.libraries.open(OTHER.dataDir)).refusal).toContain("couldn't back up");
 		expect(scene.backends[0]?.stopped).toBe(0);
 	});
 
@@ -1110,7 +1110,7 @@ describe('switching library', () => {
 
 		expect(outcome).toEqual({
 			ok: false,
-			refusal: 'Sift could not open that library. database is locked'
+			refusal: "Sift couldn't open that library. database is locked"
 		});
 		expect(scene.backends.at(-1)?.locations).toEqual(LIBRARY);
 	});
@@ -1124,10 +1124,10 @@ describe('switching library', () => {
 			refusal: null
 		});
 		electron.folderAnswers.push([`${OTHER.dataDir}\\sift.sqlite3`]);
-		scene.refusal = 'Sift cannot write to that folder.';
+		scene.refusal = "Sift can't write to that folder.";
 		expect(await scene.hooks.libraries.add()).toEqual({
 			ok: false,
-			refusal: 'Sift cannot write to that folder.'
+			refusal: "Sift can't write to that folder."
 		});
 		scene.refusal = null;
 		scene.verdict = 'empty';
@@ -1153,7 +1153,7 @@ describe('switching library', () => {
 		const electron = await boot({ mode: 'client' });
 		electron.folderAnswers.push([`${OTHER.dataDir}\\sift.sqlite3`]);
 
-		expect((await scene.hooks.libraries.add()).refusal).toContain('not running a library');
+		expect((await scene.hooks.libraries.add()).refusal).toContain("isn't running a library");
 	});
 
 	describe('a database file that is not a library of its own', () => {
@@ -1218,10 +1218,10 @@ describe('switching library', () => {
 		});
 
 		it.each([
-			['newer', 'last opened by a newer version of Sift'],
-			['unreadable', 'not a Sift library this copy can read'],
-			['empty', 'not a Sift library'],
-			['unknown', 'could not read that file']
+			['newer', 'A newer version of Sift last opened'],
+			['unreadable', "This version of Sift can't read the file you chose as a Sift library"],
+			['empty', 'has no Sift library in it'],
+			['unknown', "couldn't read the file you chose"]
 		])('refuses a file that reads %s before asking or making anything', async (verdict, said) => {
 			const electron = await boot({ mode: 'standalone', ...LIBRARY });
 			electron.folderAnswers.push([path.join(beside(), 'given.sqlite3')]);
@@ -1266,7 +1266,7 @@ describe('switching library', () => {
 			const electron = await boot({ mode: 'client' });
 			electron.folderAnswers.push([path.join(beside(), 'given.sqlite3')]);
 
-			expect((await scene.hooks.libraries.add()).refusal).toContain('not running a library');
+			expect((await scene.hooks.libraries.add()).refusal).toContain("isn't running a library");
 			expect(electron.dialogCalls).toHaveLength(0);
 			expect(scene.adopted).toEqual([]);
 		});
@@ -1275,11 +1275,11 @@ describe('switching library', () => {
 			const electron = await boot({ mode: 'standalone', ...LIBRARY });
 			electron.folderAnswers.push([path.join(beside(), 'given.sqlite3')]);
 			electron.dialogAnswers.push(0);
-			scene.refusal = 'Sift cannot write to that folder.';
+			scene.refusal = "Sift can't write to that folder.";
 
 			expect(await scene.hooks.libraries.add()).toEqual({
 				ok: false,
-				refusal: 'Sift cannot write to that folder.'
+				refusal: "Sift can't write to that folder."
 			});
 			expect(electron.dialogCalls).toHaveLength(1);
 			expect(scene.adopted).toEqual([]);
@@ -1292,7 +1292,7 @@ describe('switching library', () => {
 			electron.dialogAnswers.push(0);
 			scene.adoptWorks = false;
 
-			expect((await scene.hooks.libraries.add()).refusal).toContain('could not copy that database');
+			expect((await scene.hooks.libraries.add()).refusal).toContain("couldn't copy that database");
 			expect(scene.backends[0]?.stopped).toBe(0);
 		});
 	});

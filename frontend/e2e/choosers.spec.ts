@@ -40,16 +40,14 @@ test('Add a folder lists every folder Sift has, and the rest of the device a pre
 		await page.getByRole('button', { name: 'Add a folder' }).click();
 		const dialog = page.getByRole('dialog', { name: 'Add a folder' });
 
-		await expect(dialog.getByText('Folders Sift already has')).toBeVisible();
+		await expect(dialog.getByText('Folders already in Sift')).toBeVisible();
 		// Added by its path, never through a folder dialog: still one of the folders Sift has.
 		await dialog.getByRole('button', { name: '.chooser-typed', exact: true }).dblclick();
 		await expect(dialog.getByRole('button', { name: 'inside', exact: true })).toBeVisible();
 
 		await dialog.getByRole('button', { name: 'Browse the computer running Sift' }).click();
-		await expect(dialog.getByText('Drives where Sift runs')).toBeVisible();
-		await expect(
-			dialog.getByRole('button', { name: 'Back to the folders Sift has' })
-		).toBeVisible();
+		await expect(dialog.getByText('Drives on the computer running Sift')).toBeVisible();
+		await expect(dialog.getByRole('button', { name: 'Back to the folders in Sift' })).toBeVisible();
 	} finally {
 		await page.request.delete(`/api/library/roots/${rootId}`, {
 			headers: { 'x-csrf-token': await csrfOf(page) }

@@ -61,7 +61,7 @@ const WORTH_SAYING_S = 60;
  * files', the same as their rows'.
  */
 export function contextWords(receipt: SwapReceipt): string {
-	const verb = receipt.role === 'guest' ? 'landed' : 'sent';
+	const verb = receipt.role === 'guest' ? 'received' : 'sent';
 	const noun = receipt.files === 1 ? 'file' : 'files';
 	const bytes = size(receipt.bytes);
 	const length = receipt.moving ?? receipt.seconds;
@@ -76,7 +76,7 @@ export function addedWords(receipt: Pick<SwapReceipt, 'role' | 'files' | 'added'
 	const added = receipt.added;
 	if (receipt.role !== 'host' || added === null || added === undefined) return null;
 	if (added >= receipt.files) return null;
-	return `They had accepted ${counted(added)} of them when it ended: added to their library.`;
+	return `The other person's Sift had added ${counted(added)} of these files to its library when the swap ended.`;
 }
 
 /** The wait before the first file, said apart: "Joined 3 min before the first file." */
@@ -105,7 +105,7 @@ export function backWords(receipt: SwapReceipt): string | null {
 	return `${parts.join(', ')}.`;
 }
 
-/** From whom and how: "From DESK-2F9A through NY-711, average 23.6 MB/s, one cut-off (12 min)". */
+/** From whom and how: "From DESK-2F9A through NY-711, average 23.6 MB/s, the connection dropped once (12 min)". */
 export function howWords(receipt: SwapReceipt): string {
 	const whence = receipt.role === 'guest' ? 'From' : 'To';
 	const parts = [
@@ -115,9 +115,9 @@ export function howWords(receipt: SwapReceipt): string {
 	if (average) parts.push(average);
 	const cut =
 		receipt.cut_offs === 1
-			? 'one cut-off'
+			? 'the connection dropped once'
 			: receipt.cut_offs > 1
-				? `${receipt.cut_offs.toLocaleString()} cut-offs`
+				? `the connection dropped ${receipt.cut_offs.toLocaleString()} times`
 				: null;
 	const cutFor =
 		receipt.cut_seconds >= WORTH_SAYING_S ? ` (${sayDuration(receipt.cut_seconds)})` : '';
@@ -125,17 +125,17 @@ export function howWords(receipt: SwapReceipt): string {
 	return parts.join(', ');
 }
 
-/** How one landed group was filed: "added to your Ava Example", "created, 9 faces learned". */
+/** How one landed group was filed: "added to Ava Example", "created, 9 faces learned". */
 export function filedWords(group: ReceiptGroup): string {
 	const said: string[] = [];
 	if (group.way === 'sent') said.push('sent');
 	else if (group.filed === 'created') said.push('created');
-	else if (group.filed === 'added') said.push(`added to your ${groupName(group)}`);
+	else if (group.filed === 'added') said.push(`added to ${groupName(group)}`);
 	if (group.faces > 0)
-		said.push(`${group.faces.toLocaleString()} ${group.faces === 1 ? 'face' : 'faces'} learned`);
+		said.push(`${group.faces.toLocaleString()} ${group.faces === 1 ? 'face' : 'faces'} added`);
 	if (group.usernames > 0) {
 		said.push(
-			`${group.usernames.toLocaleString()} ${group.usernames === 1 ? 'username' : 'usernames'} filed`
+			`${group.usernames.toLocaleString()} ${group.usernames === 1 ? 'username' : 'usernames'} added`
 		);
 	}
 	return said.join(', ');
@@ -146,7 +146,7 @@ export function notTakenWords(receipt: SwapReceipt): string[] {
 	const said = receipt.skipped.map(
 		(one) => `${groupName(one)} (${one.files.toLocaleString()}) skipped`
 	);
-	if (receipt.refused > 0) said.push(`${receipt.refused.toLocaleString()} refused on import`);
+	if (receipt.refused > 0) said.push(`${receipt.refused.toLocaleString()} couldn't be imported`);
 	if (receipt.held > 0) said.push(`${receipt.held.toLocaleString()} already in library`);
 	if (receipt.not_kept > 0) {
 		said.push(
@@ -170,22 +170,29 @@ function madeWords(people: number, sites: number): string | null {
 
 /** Said once the Undo is pressed, and on the card while it runs: it is a task on Activity. */
 export function undoingWords(receipt: SwapReceipt): string {
-	return `Undoing this ${receipt.two_way ? 'exchange' : 'swap'}. Open Activity to follow it.`;
+	return `Undoing this ${receipt.two_way ? 'exchange' : 'swap'}. Open Activity to follow the undo.`;
 }
 
 /** What the Undo took away, said on the card after it, with what it left and why. */
 export function undoneWords(undo: ReceiptUndo): string {
-	const disk = undo.from_disk ? ' and deleted from disk' : ', and they stay on disk';
-	const inUse = undo.in_use > 0 ? ` ${counted(undo.in_use)} still in use: Undo again later.` : '';
+	const disk = undo.from_disk ? ' and deleted from disk' : ', and the files stay on disk';
+	const inUse =
+		undo.in_use > 0
+			? ` ${counted(undo.in_use)} still in use, so undo again later to remove the rest.`
+			: '';
 	return `Undone: ${filesSaid(undo.files)} removed from the library${disk}.${inUse}`;
 }
 
 /** What else an undo left or took, for the fold under its line: what was kept, what went too. */
 export function undoneMore(undo: ReceiptUndo): string {
 	const made = madeWords(undo.people, undo.sites);
-	const also = made ? ` ${made} the swap created went with them.` : '';
-	const kept = undo.kept > 0 ? ` ${counted(undo.kept)} kept: already in the library.` : '';
-	const edited = undo.changed > 0 ? ` ${counted(undo.changed)} kept: changed since they came.` : '';
+	const also = made ? ` The undo also deleted ${made} that the swap created.` : '';
+	const kept =
+		undo.kept > 0
+			? ` ${counted(undo.kept)} kept, because your library had them before the swap.`
+			: '';
+	const edited =
+		undo.changed > 0 ? ` ${counted(undo.changed)} kept, because they changed after the swap.` : '';
 	return `${kept}${edited}${also}`.trim();
 }
 
@@ -196,11 +203,11 @@ export function undoQuestion(receipt: SwapReceipt): { title: string; consequence
 	const count = receipt.undo?.in_use || landedHere(receipt);
 	const one = count === 1;
 	const disk = receipt.folder?.own
-		? `${one ? 'It is' : 'They are'} deleted from disk in ${receipt.folder.path}.`
-		: `${one ? 'It stays' : 'They stay'} on disk, outside the ${noun}'s own folder.`;
+		? `${one ? 'The file is' : 'The files are'} deleted from disk in ${receipt.folder.path}`
+		: `${one ? 'The file stays' : 'The files stay'} on disk, outside the ${noun}'s own folder`;
 	return {
 		title: `Undo this ${noun}?`,
-		consequence: `${filesSaid(count)} ${one ? 'is' : 'are'} removed from the library, with the People and Sites the ${noun} created that nothing else uses, and this can't be undone. ${disk}`
+		consequence: `${filesSaid(count)} ${one ? 'is' : 'are'} removed from the library, with the People and Sites the ${noun} created that nothing else uses. ${disk}, and you can't reverse the undo.`
 	};
 }
 
@@ -213,13 +220,13 @@ export function headlineWords(receipt: Pick<SwapReceipt, 'reason' | 'two_way'>):
 		case 'ended by you':
 			return `You ended the ${noun}`;
 		case 'ended by them':
-			return `They ended the ${noun}`;
+			return `The other person ended the ${noun}`;
 		case 'lost':
-			return 'The connection to them was lost';
+			return 'The connection was lost';
 		case 'disk full':
 			return 'This device ran out of disk space';
 		case 'not taken':
-			return "Their Sift didn't take the token";
+			return "The other person's Sift didn't accept the token";
 		default:
 			return `The ${noun} ended`;
 	}

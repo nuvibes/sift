@@ -121,7 +121,7 @@ async def test_the_room_names_the_library_folder_and_is_none_with_nothing_to_wei
 
 
 class _Answering:
-    """The receiving half Take these reaches: an offer of two files and a room it is told."""
+    """The answer to Take what you chose: an offer of two files and a room it is told."""
 
     def __init__(self, room: SwapRoom | None) -> None:
         loop = asyncio.get_running_loop()
@@ -164,7 +164,7 @@ async def test_take_these_is_refused_on_the_server_when_the_files_do_not_fit() -
 
 def test_the_refusal_names_the_drive_short_of_space() -> None:
     assert 'the folder "Received"' in no_room_words("Received")
-    assert "until they land" in no_room_words(None)
+    assert "until they're added to your library" in no_room_words(None)
 
 
 class _AtTheTop(_Library):

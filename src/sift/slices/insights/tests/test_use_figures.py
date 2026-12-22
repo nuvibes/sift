@@ -212,15 +212,15 @@ async def test_on_a_season_each_card_says_its_pattern(world: World) -> None:
     assert said == {
         "use_visits": (
             "You keep coming back",
-            "Usual visit",
+            "Usual session",
             "10 min",
-            "132 visits over 70 days, about 10 minutes each.",
+            "132 sessions over 70 days, about 10 minutes each.",
         ),
         "opened_from": (
             "Mostly from Browse",
             "Opened from Browse",
             "62 views",
-            "62 of your 132 views began there.",
+            "62 of your 132 views started on this screen.",
         ),
         "devices": (
             "Split between devices",
@@ -244,8 +244,8 @@ async def test_one_day_and_an_empty_period(world: World) -> None:
     said = _said(use_blocks(_period("day", one, one), Book.of(rows, locked=True)))
     assert said == {
         "use_visits": (
-            "One visit",
-            "Your visit",
+            "One session",
+            "Your session",
             "5 min",
             "5 minutes in Sift.",
         ),
@@ -253,20 +253,27 @@ async def test_one_day_and_an_empty_period(world: World) -> None:
             "From Browse",
             "Opened from Browse",
             "1 view",
-            "The one file you opened began there.",
+            "You opened one file, and this screen is where you started.",
         ),
         "devices": (
             "All on the Sift app",
             "Sift app",
             "5 min",
-            "5 minutes in Sift, all of it there.",
+            "5 minutes in Sift, all on one kind of device.",
         ),
-        "screens": ("All on Favorites", "Favorites", "5 min", "5 minutes with Favorites in front."),
+        "screens": (
+            "All on Favorites",
+            "Favorites",
+            "5 min",
+            "5 minutes with Favorites on screen.",
+        ),
     }
     empty = _said(
         use_blocks(_period("week", date(2025, 6, 2), date(2025, 6, 8)), Book.of([], locked=True))
     )
-    assert set(empty.values()) == {("", "", "", "Not enough yet to say.")}
+    assert set(empty.values()) == {
+        ("", "", "", "There's too little in this period to show figures yet.")
+    }
 
 
 async def test_a_day_has_no_calendar_and_a_week_has_one_a_day(world: World) -> None:
@@ -321,11 +328,11 @@ def test_one_visit_is_never_a_usual_and_a_busy_day_says_its_weekday_or_date() ->
     ("views", "rule", "headline"),
     [
         ({"Browse": 1}, "one", "From Browse"),
-        ({"Browse": 6, "People": 3}, "home", "Browse is where it starts"),
+        ({"Browse": 6, "People": 3}, "home", "Browse is where you start"),
         (
             {"Browse": 3, "People": 3, "Tags": 2, "Search": 2, "Loops": 2},
             "all_over",
-            "All over the library",
+            "All over your library",
         ),
         ({"Browse": 4, "People": 3, "Tags": 2}, "mostly", "Mostly from Browse"),
     ],

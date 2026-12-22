@@ -33,7 +33,7 @@ WEDNESDAY = date(2026, 9, 9)
 #: Words no phrasing says: what the screen calls something else, a judgement, a comparison with
 #: anybody but the reader.
 BANNED = re.compile(
-    r"\b(?:journey|session|sessions|sitting|sittings|making|at once|watch|watched|watching|"
+    r"\b(?:journey|sitting|sittings|making|at once|watch|watched|watching|"
     r"arrive|arrived|arrives|arrival|arriving|percentile|top \d+%|other users|everyone|"
     r"only|just|great|impressive|should|amazing|incredible|epic|we|us|our)\b",
     re.IGNORECASE,
@@ -64,7 +64,7 @@ def test_every_phrasing_is_short_and_in_sifts_words(kind: str, one: Phrasing) ->
         assert not BANNED.search(plain), (one.id, BANNED.search(plain))
         for check in (*vocabulary.CHECKS, *vocabulary.HELD_AT_ZERO):
             assert not vocabulary.offences(check, plain), (one.id, check)
-        assert not history_ratchets.history_words_in(plain), one.id
+        assert not history_ratchets.insights_words_in(plain), one.id
 
 
 def test_every_kind_has_five_phrasings_and_none_is_said_twice() -> None:
@@ -79,9 +79,9 @@ def test_every_kind_has_five_phrasings_and_none_is_said_twice() -> None:
 
 def test_the_banned_words_are_refused() -> None:
     """The check reads what it is meant to: a phrasing that says one is caught."""
-    for line in ("Your viewing session ran late.", "5 files arrived.", "You watched it twice."):
+    for line in ("Your viewing sitting ran late.", "5 files arrived.", "You watched it twice."):
         assert BANNED.search(line), line
-    assert not BANNED.search("5 files imported. A quiet day for the library.")
+    assert not BANNED.search("5 files imported. A quiet day for your library.")
 
 
 # --- the numbers as a person says them ---------------------------------------------------------
@@ -803,7 +803,7 @@ async def test_a_day_is_told_against_its_own_usual_wednesday(world: World) -> No
     cards = await drawn_day(world, await made_day(world), unlocked=True)
     assert cards["sift_did"] == (
         "5 files imported",
-        "A quiet day for the library. Your usual Wednesday brings 40.",
+        "A quiet day for your library. Your usual Wednesday brings 40.",
     )
     assert cards["when"] == ("10 PM was your hour", "Your evenings usually peak closer to 9.")
     assert cards["headline"][0] == "A Theater Wednesday"

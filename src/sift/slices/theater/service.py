@@ -233,7 +233,7 @@ def _clean_name(name: str) -> str:
     """The name with its spacing tidied, or a refusal. Length is capped at the edge, not here."""
     cleaned = " ".join(name.split())
     if not cleaned:
-        raise Unusable("a wall needs a name")
+        raise Unusable("Enter a name for the Saved Layout")
     return cleaned
 
 
@@ -242,7 +242,7 @@ def _checked_shape(shape: Shape, cells: tuple[Cell, ...]) -> None:
     if shape.rows < 1 or shape.cols < 1:
         raise Unusable("a wall needs at least one row and one column")
     if len(shape.slots) != len(cells):
-        raise Unusable(f"the shape has {len(shape.slots)} places and there are {len(cells)} cells")
+        raise Unusable(f"the shape has {len(shape.slots)} slots and there are {len(cells)} cells")
     if not 1 <= len(shape.slots) <= MOST_CELLS:
         raise Unusable(f"a wall holds 1 to {MOST_CELLS} cells, not {len(shape.slots)}")
     _checked_slots(shape)

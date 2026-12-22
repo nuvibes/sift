@@ -1,5 +1,5 @@
 /* The year's own cards, each drawn on its own: the five files large, the first and last as a
- * strip, the first month against the last as two columns of pictures, how one visit went with
+ * strip, the first month against the last as two columns of pictures, how one session went with
  * its pages' pictures, the top five as a podium a month, the year's days with the busiest named,
  * and the closing card with the top face and the top file. */
 import { afterEach, describe, expect, it } from 'vitest';
@@ -170,7 +170,7 @@ describe('the first month against the last', () => {
 	});
 });
 
-describe('how one visit went', () => {
+describe('how one session went', () => {
 	it("draws each page's picture as its node, a dot for a place, and counts the pages between", () => {
 		const step = (text: string, after: number, over: Partial<Piece> = {}) => ({
 			piece: piece(text, over),
@@ -186,7 +186,7 @@ describe('how one visit went', () => {
 			more: 27
 		};
 		const drawn = draw(SessionPath, { path });
-		expect(drawn.querySelector('.title')?.textContent).toBe('How one visit went');
+		expect(drawn.querySelector('.title')?.textContent).toBe('How one session went');
 		expect(sources(drawn, '.pictured')).toEqual(['/api/people/p1/cover', '/api/assets/f1/thumb']);
 		const steps = drawn.querySelectorAll('.step');
 		expect(steps[0].querySelector('.dot')).not.toBeNull();

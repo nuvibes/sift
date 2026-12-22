@@ -252,7 +252,7 @@ export class FileBand {
 					await removeFiling(id, usernameId);
 					return true;
 				} catch {
-					toasts.show("That couldn't be taken off", { tone: 'error' });
+					toasts.show("Sift couldn't remove the username from this file", { tone: 'error' });
 					return false;
 				}
 			}

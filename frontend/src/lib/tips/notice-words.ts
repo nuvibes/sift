@@ -3,7 +3,8 @@
 export const NOTICE_WORDS = {
 	newVersion: {
 		badge: (version: string) => `Sift ${version}`,
-		sentence: (version: string) => `Sift ${version} is available, with notes on what is new.`,
+		sentence: (version: string) =>
+			`Sift ${version} is available. Read what's new, then update when you're ready.`,
 		action: "See what's new"
 	},
 	updated: {
@@ -14,7 +15,8 @@ export const NOTICE_WORDS = {
 	},
 	modelsChanged: {
 		badge: 'New models',
-		sentence: 'Smart Search has new models: describe your library again to use them.',
+		sentence:
+			'Smart Search has new, more accurate models. Describe your library again to use them.',
 		action: 'Open Smart Search'
 	},
 	cookiesWaiting: {
@@ -24,7 +26,7 @@ export const NOTICE_WORDS = {
 	},
 	swapNoTunnel: {
 		badge: 'Needs a tunnel',
-		sentence: 'A swap goes through one of your tunnels, and there are none yet.',
+		sentence: "A swap goes through a tunnel, and you haven't added a tunnel yet.",
 		action: 'Open Sites and Tunnels settings'
 	}
 } as const;

@@ -439,7 +439,7 @@ class TestABuiltWall:
         )
 
         assert answer.status_code == 422
-        assert "3 places" in answer.json()["detail"]
+        assert "3 slots" in answer.json()["detail"]
 
     def test_two_cells_over_one_square_is_refused(self, client: TestClient) -> None:
         """It would draw one picture on top of another, with no error anywhere."""

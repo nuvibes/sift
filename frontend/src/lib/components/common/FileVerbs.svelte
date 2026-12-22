@@ -345,7 +345,7 @@
 		},
 		song: {
 			wall: '/songs',
-			lead: (files, single) => `${files} ${single ? 'was' : 'were'} taken off the song`
+			lead: (files, single) => `${files} ${single ? 'was' : 'were'} removed from the song`
 		}
 	};
 
@@ -378,7 +378,7 @@
 			cameOff(ids, choice, kind, done);
 			return landedOf(done, ids.length);
 		} catch {
-			toasts.show("That couldn't be removed", { tone: 'error' });
+			toasts.show('Nothing was removed. Try again.', { tone: 'error' });
 			return 'refused';
 		}
 	}
@@ -495,7 +495,7 @@
 		if (!movable.possible) {
 			// Said, since the reason is a setting somebody can change.
 			toasts.show(
-				"Sift can't move files because every library folder is read-only to it. Give Sift write access to one first.",
+				"Sift can't move files because all your library folders are read-only. Give Sift write access to one of those folders first.",
 				{
 					tone: 'error'
 				}
@@ -666,11 +666,13 @@
 				(answers) => {
 					for (const one of answers)
 						enrichment[one.id] = { ...enrichment[one.id], keptOut: one.kept_out_here };
-					toasts.show(kept ? 'Kept out of swaps' : 'Can be swapped again');
+					toasts.show(kept ? 'Kept out of swaps' : 'Allowed in swaps again');
 					return true;
 				},
 				() => {
-					toasts.show("That couldn't be changed", { tone: 'error' });
+					toasts.show("Sift couldn't change what is kept out of swaps. Try again.", {
+						tone: 'error'
+					});
 					return false;
 				}
 			);

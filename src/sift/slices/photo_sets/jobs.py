@@ -38,7 +38,7 @@ def _dissolved(count: int) -> str:
         return f"No Photo Set Sift created has fewer than {MIN_PICTURES} photos."
     sets = "Photo Set" if count == 1 else "Photo Sets"
     return (
-        f"Deleted {count} {sets} with fewer than {MIN_PICTURES} photos. The photos are unchanged."
+        f"Deleted {count:,} {sets} with fewer than {MIN_PICTURES} photos. The photos are unchanged."
     )
 
 

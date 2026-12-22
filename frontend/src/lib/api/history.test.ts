@@ -125,7 +125,7 @@ describe('taking an event back', () => {
 
 	it("hands on a Photo Set's words for what it could not put back", async () => {
 		const said =
-			'Put 1 of the 2 files back. The others were deleted since, or are in the set already.';
+			'Put 1 of the 2 files back. The others were deleted since, or are already in the Photo Set.';
 		mocked.post.mockResolvedValueOnce({ put_back: 1, of: 2, said });
 
 		expect(await undoAt({ kind: 'photo_set_change', id: 'p1' })).toBe(said);

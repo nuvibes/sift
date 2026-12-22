@@ -114,7 +114,7 @@ describe('the page it opens', () => {
 		flushSync();
 		await pick("Don't open this page with this filter");
 		expect(savedSearches.openWith).toHaveBeenLastCalledWith('one', null);
-		expect(show).toHaveBeenLastCalledWith('This page now opens with everything', {
+		expect(show).toHaveBeenLastCalledWith('This page now opens without a filter', {
 			tone: 'success'
 		});
 	});
@@ -125,7 +125,9 @@ describe('Update from current filters', () => {
 		draw();
 		await pick('Update from current filters');
 		expect(savedSearches.update).toHaveBeenCalledWith('runway clips', 'tags=beach', 'asset');
-		expect(show).toHaveBeenCalledWith('"runway clips" has been updated', { tone: 'success' });
+		expect(show).toHaveBeenCalledWith('Updated the saved filter "runway clips"', {
+			tone: 'success'
+		});
 	});
 });
 
@@ -140,9 +142,9 @@ it('says which verb was refused', async () => {
 	await pick('Delete');
 	expect(savedSearches.remove).toHaveBeenCalledWith('one');
 	expect(show.mock.calls).toEqual([
-		["That couldn't be renamed", { tone: 'error' }],
-		["That couldn't be saved", { tone: 'error' }],
-		["That couldn't be saved", { tone: 'error' }],
-		["That couldn't be deleted", { tone: 'error' }]
+		["Sift couldn't rename the filter", { tone: 'error' }],
+		["Sift couldn't save the filter", { tone: 'error' }],
+		["Sift couldn't change what this page opens with", { tone: 'error' }],
+		["Sift couldn't delete the filter", { tone: 'error' }]
 	]);
 });

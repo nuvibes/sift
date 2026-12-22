@@ -220,7 +220,8 @@ describe('a bell while the file is open', () => {
 
 		await vi.waitFor(() => {
 			flushSync();
-			if (!host.textContent?.includes('Not found.')) throw new Error('still drawn as here');
+			if (!host.textContent?.includes("Sift couldn't find this file"))
+				throw new Error('still drawn as here');
 		});
 	});
 });

@@ -291,9 +291,9 @@ async def test_the_bar_says_which_file_of_the_set_is_arriving(
     await semantic_jobs.fetch_models(Watching(), service=ThreeFiles())  # type: ignore[arg-type]
 
     notes = [note for _fraction, note in seen]
-    assert "1 of 3 - picture reader" in notes
-    assert "2 of 3 - word reader" in notes
-    assert "3 of 3 - vocabulary" in notes
+    assert "picture reader, 1 of 3" in notes
+    assert "word reader, 2 of 3" in notes
+    assert "vocabulary, 3 of 3" in notes
     # Never backwards: the second file at nothing must still read as further on than the first at
     # half, which is the whole reason the share is taken across the set.
     fractions = [fraction for fraction, _note in seen]

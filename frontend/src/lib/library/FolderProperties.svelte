@@ -95,15 +95,11 @@
 		if (!open) about = null;
 	}}
 	title={about?.name ?? 'This folder'}
-	description="What Sift has recorded about this folder."
+	description="See where this folder is, how big it is, and whether it's shared or hidden."
 	sheetClass="folder-facts"
 	scrolls={false}
 >
-	<DataRows
-		items={aboutFacts}
-		key={(fact) => fact.name}
-		label="What Sift has recorded about this folder"
-	>
+	<DataRows items={aboutFacts} key={(fact) => fact.name} label="Folder details">
 		{#snippet row(fact)}
 			<DataRow>
 				{fact.name}

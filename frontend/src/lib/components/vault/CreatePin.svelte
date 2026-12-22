@@ -81,14 +81,14 @@
 	insistent
 	title={why === 'longer' ? 'Choose a six-digit PIN' : 'Create a PIN'}
 	description={why === 'longer'
-		? 'A PIN is six digits. The one you just used is shorter, and it keeps working until you choose a new one.'
-		: 'Hidden opens with a PIN and nothing else, so you need one before you can hide anything.'}
+		? 'A new PIN is six digits. The PIN you just used is shorter, and keeps working until you choose a new one.'
+		: 'Hidden keeps files off your screens until you enter your PIN. Create a PIN before you hide anything.'}
 >
 	{#snippet children({ Cancel })}
 		<form class="create" onsubmit={submit}>
 			<Field
 				label="Your password"
-				help="So that no one can change your PIN from a screen you left signed in."
+				help="Enter your password, so no one can change your PIN from a screen you left signed in."
 			>
 				{#snippet control({ id, describedBy })}
 					<TextInput

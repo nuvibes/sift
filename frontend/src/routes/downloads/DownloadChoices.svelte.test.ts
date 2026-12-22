@@ -110,7 +110,7 @@ it('says a pasted Site with no tunnel uses your own connection, and one whose tu
 	});
 	expect(lines()).toEqual([
 		'Quillbrook uses your own connection',
-		expect.stringMatching(/^Marchfield Its tunnel was deleted$/)
+		expect.stringMatching(/^Marchfield Tunnel deleted$/)
 	]);
 });
 
@@ -121,7 +121,7 @@ it('glances at every tunnel in use when nothing is pasted', async () => {
 	expect(lines()).toEqual([
 		expect.stringMatching(/^Harborline .*Connected for Sunhollow$/),
 		expect.stringMatching(/^Stillwater .*Not connected for Tidewater$/),
-		'Its tunnel was deleted for Marchfield'
+		'Tunnel deleted for Marchfield'
 	]);
 });
 

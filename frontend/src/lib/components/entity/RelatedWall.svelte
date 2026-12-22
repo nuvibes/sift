@@ -225,7 +225,7 @@
 			if (wanted !== generation) return;
 			// A quiet re-read that fails leaves the wall alone; a loud one says so.
 			if (!quiet) {
-				failed = "That couldn't be loaded.";
+				failed = "This list couldn't be loaded.";
 				rows = [];
 				total = 0;
 				answeredEmpty = null;
@@ -298,7 +298,7 @@
 			/* A network's or a tag's own: every card here is under it. */
 			fixed: showing === 'sites_within' || showing === 'tags_within' ? ['parent'] : undefined,
 			resizable: true,
-			playable: 'A card is a picture and a name, and neither plays',
+			playable: "These cards don't play. Open one to play its files",
 			sorts: ordersFor(showing),
 			sort,
 			onSort: (next) => chosen.set(next)
@@ -344,7 +344,7 @@
 					? 'No other Site is part of this one.'
 					: showing === 'tags_within'
 						? 'No tag is filed under this one yet.'
-						: `Nothing here carries ${title.toLowerCase()} yet.`
+						: `No ${rowNoun.many} here yet.`
 		)
 	);
 

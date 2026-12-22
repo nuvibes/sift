@@ -359,6 +359,19 @@ describe('what a delete says it will do', () => {
 		expect(mocked.del.mock.calls.map((call) => call[0])).toEqual(['/tags/r1', '/tags/r2']);
 		expect(changed).toHaveBeenCalled();
 	});
+
+	it('names the one that was refused, and goes no further', async () => {
+		const { verbs } = wall('tag', [
+			{ id: 'r1', name: 'beach', count: 1 },
+			{ id: 'r2', name: 'shore', count: 1 },
+			{ id: 'r3', name: 'dunes', count: 1 }
+		]);
+		mocked.del.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('down'));
+		verbs.askToDelete(['r1', 'r2', 'r3']);
+		await verbs.remove();
+		expect(mocked.del.mock.calls.map((call) => call[0])).toEqual(['/tags/r1', '/tags/r2']);
+		expect(toasts.items[0].message).toBe("shore couldn't be deleted, so Sift stopped there");
+	});
 });
 
 describe('the opinions, where the kind has them', () => {

@@ -128,8 +128,8 @@ it('shows what the server said, and one flat sentence for everything else', () =
 	expect(problemFrom(new ApiError(409, 'no', 'That box is switched off.'))).toBe(
 		'That box is switched off.'
 	);
-	expect(problemFrom(new ApiError(500, 'no'))).toBe("That didn't work.");
-	expect(problemFrom(null)).toBe("That didn't work.");
+	expect(problemFrom(new ApiError(500, 'no'))).toBe("The stash-box couldn't be asked. Try again.");
+	expect(problemFrom(null)).toBe("The stash-box couldn't be asked. Try again.");
 });
 
 it('asks each kind of row who made it at the address that can answer', async () => {

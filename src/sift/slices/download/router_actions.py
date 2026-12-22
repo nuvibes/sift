@@ -72,7 +72,9 @@ async def remove_download(
     """Take a settled download out of the list; the row and the file stay. 409 while still going."""
     still_going = await service.hide(download_id)
     if still_going is not None:
-        raise HTTPException(status.HTTP_409_CONFLICT, "Cancel it first")
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "Cancel the download first, then remove it from the list."
+        )
 
 
 @router.post(
@@ -117,7 +119,9 @@ async def restore_download(
 ) -> None:
     """Put a removed download back in the list; 404 for a row that was not removed."""
     if not await service.restore(download_id):
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "This download isn't one that was removed")
+        raise HTTPException(
+            status.HTTP_404_NOT_FOUND, "This download hasn't been removed from the list"
+        )
 
 
 @router.post(

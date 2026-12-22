@@ -528,7 +528,7 @@
 	<ConfirmDialog
 		bind:open={reframing}
 		title="Reframe the cover"
-		consequence="Drag the frame, or a corner of it to zoom. Every card shows what is inside it."
+		consequence="Drag the frame to choose the part of the picture every card shows. Drag a corner of the frame to zoom."
 		confirmLabel="Save"
 		destructive={false}
 		confirmDisabled={savingFrame || !framing}
@@ -554,8 +554,8 @@
 	<ConfirmDialog
 		bind:open={confirmDelete}
 		title="Delete {name}?"
-		consequence="This removes the {deleteWord} and everything recorded about it. Your files aren't touched."
-		more="They stay exactly where they are, and stop counting under this {deleteWord}."
+		consequence="This deletes the {deleteWord} and everything recorded about it. Your files aren't touched."
+		more="Your files stay exactly where they are, and no longer count under this {deleteWord}."
 		confirmLabel="Delete"
 		destructive
 		confirmDisabled={deleting}

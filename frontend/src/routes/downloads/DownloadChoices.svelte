@@ -103,8 +103,8 @@
 	<span class="named">Connection</span>
 	{#if session.secretsLocked}
 		<p class="said">
-			Tunnels are locked until you enter your password under Sites. Until then, every download uses
-			your own connection.
+			Tunnels are locked until you enter your password in Settings > Sites and Tunnels. Until then,
+			Sites set to a tunnel don't download.
 		</p>
 	{:else}
 		<ul class="lines">
@@ -114,7 +114,7 @@
 					<li>
 						<span class="site">{site.name}</span>
 						{#if way.gone}
-							<Badge state="failed" label="Its tunnel was deleted" />
+							<Badge state="failed" label="Tunnel deleted" />
 						{:else if way.tunnel === null}
 							<span class="said">uses your own connection</span>
 						{:else}
@@ -136,7 +136,7 @@
 				{/each}
 				{#if stranded !== null}
 					<li>
-						<Badge state="failed" label="Its tunnel was deleted" />
+						<Badge state="failed" label="Tunnel deleted" />
 						<span class="said">for {stranded}</span>
 					</li>
 				{/if}

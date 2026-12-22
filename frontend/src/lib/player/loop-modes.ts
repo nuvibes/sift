@@ -35,7 +35,7 @@ export function loopRepeats(mode: LoopMode): boolean {
 	return mode !== 'once';
 }
 
-export const PLAYS_THROUGH_ONLY = 'A picture plays through only on Repeat all';
+export const PLAYS_THROUGH_ONLY = 'Pictures move on by themselves only with Repeat all on';
 
 export const PICTURES_LEFT_OUT =
-	'A picture plays through only with Include photos on a playthrough';
+	'Pictures move on by themselves only with Include photos on a playthrough turned on';

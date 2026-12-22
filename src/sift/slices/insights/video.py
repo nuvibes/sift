@@ -66,11 +66,11 @@ async def frames_of(chunks: AsyncIterator[bytes]) -> list[Frame]:
         buffer.extend(chunk)
         taken += len(chunk)
         if taken > MOST_BYTES:
-            raise NotAFilm("That film is too large to encode.")
+            raise NotAFilm("The recap's video is too large for Sift to create.")
         while len(buffer) >= _HEAD.size:
             size, held = _HEAD.unpack_from(buffer)
             if size > MOST_PICTURE_BYTES:
-                raise NotAFilm("That film is too large to encode.")
+                raise NotAFilm("The recap's video is too large for Sift to create.")
             if len(buffer) < _HEAD.size + size:
                 break
             picture = bytes(buffer[_HEAD.size : _HEAD.size + size])
@@ -79,7 +79,7 @@ async def frames_of(chunks: AsyncIterator[bytes]) -> list[Frame]:
                 raise NotAFilm("Those aren't frames Sift can encode.")
             count += held
             if count > MOST_FRAMES:
-                raise NotAFilm("That film is too long to encode.")
+                raise NotAFilm("The recap's video is too long for Sift to create.")
             frames.append(Frame(picture, held))
     if buffer or not frames:
         raise NotAFilm("Those aren't frames Sift can encode.")

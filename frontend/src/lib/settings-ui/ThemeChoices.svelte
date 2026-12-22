@@ -1,9 +1,9 @@
 <script lang="ts" module>
 	/* A kept colour's name is its hex, which is what it was kept as. */
 	export function keptLabel(colour: string, worn: 'darker' | 'lighter' | 'softer' | null): string {
-		if (worn === 'darker') return `${colour}, worn darker on this background to stay legible`;
-		if (worn === 'lighter') return `${colour}, worn lighter on this background to stay legible`;
-		if (worn === 'softer') return `${colour}, worn softer on this background to stay legible`;
+		if (worn === 'darker') return `${colour}, shown darker on this background to stay legible`;
+		if (worn === 'lighter') return `${colour}, shown lighter on this background to stay legible`;
+		if (worn === 'softer') return `${colour}, shown softer on this background to stay legible`;
 		return colour;
 	}
 </script>
@@ -63,7 +63,7 @@
 	};
 	const BASE_NOTES: Record<Base, string> = {
 		obsidian: 'True black, with every card a shade above it. The darkest of the four.',
-		midnight: 'Near-black, with a trace of blue in it. What Sift has always looked like.',
+		midnight: 'Near-black, with a trace of blue.',
 		graphite: 'The same gray as Chrome, darker throughout. Neutral rather than blue.',
 		chrome: 'A neutral gray with a cool cast, a few steps lighter. Reads as metal.'
 	};
@@ -127,7 +127,7 @@
 		try {
 			await work;
 		} catch {
-			toasts.show("That couldn't be saved", { tone: 'error' });
+			toasts.show("That setting couldn't be saved", { tone: 'error' });
 		}
 	}
 	const chooseBase = (value: Base) => void saved(theme.set('base', value));
@@ -165,14 +165,14 @@
 	   names the act rather than a pointer: the menu is a right-click on a desk and the three
 	   dots on a phone. */
 	const FULL =
-		"Ten colors are saved, the most there's room for. To make room, remove one from its menu.";
+		'Ten colors are saved, which is the most Sift keeps. To save another, remove a saved color from its menu.';
 
 	async function keepIt(): Promise<void> {
 		try {
 			const came = await theme.keep();
 			keepSaid = came === 'full' ? FULL : '';
 		} catch {
-			toasts.show("That couldn't be saved", { tone: 'error' });
+			toasts.show("That color couldn't be saved", { tone: 'error' });
 		}
 	}
 
@@ -187,7 +187,7 @@
 				action: { label: 'Undo', run: () => void saved(theme.keepAt(colour, at)) }
 			});
 		} catch {
-			toasts.show("That couldn't be saved", { tone: 'error' });
+			toasts.show("That color couldn't be removed", { tone: 'error' });
 		}
 	}
 
@@ -401,10 +401,7 @@
 		{/each}
 	</ChoiceGroup>
 
-	<LabelledRow
-		label="Main"
-		help="Headings, numbers and anything set large, shown above in each pairing's word Sift."
-	>
+	<LabelledRow label="Main" help="Choose the font for headings, numbers and anything set large.">
 		<Select
 			label="Main font"
 			value={theme.faceDisplay}
@@ -423,7 +420,7 @@
 	<LabelledRow
 		id="appearance.theme_face_body"
 		label="Secondary"
-		help="Everything you read: rows, help, the words on a button."
+		help="Choose the font for everything you read, such as rows, help and buttons."
 	>
 		<Select
 			label="Secondary font"

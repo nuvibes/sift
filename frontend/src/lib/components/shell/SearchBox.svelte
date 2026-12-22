@@ -16,7 +16,7 @@
 	import { afterNavigate, goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import Icon from '$lib/components/Icon.svelte';
-	// Shared, because the settings pane can switch searching by meaning off under an open box.
+	// Shared, because the settings pane can switch Smart Search off under an open box.
 	import { availability } from '$lib/jobs/semantic-runs.svelte';
 	import { prepareByLook } from '$lib/search/semantic.svelte';
 	import { screenBar } from './screen-bar.svelte';
@@ -249,7 +249,7 @@
 		input?.setSelectionRange(end, end);
 	}
 
-	/* Searching by meaning, offered only where this install can. Its own address parameter, not the
+	/* Smart Search, offered only where this install can. Its own address parameter, not the
 	   sort, or every order in the Sort panel would be dead; `sort=similarity` is still read for
 	   older links, never written. */
 	const MEANING = 'meaning';
@@ -260,7 +260,7 @@
 	const MODES: readonly TabChoice[] = [
 		{
 			id: 'meaning',
-			label: 'Search by what things look like',
+			label: 'Smart Search',
 			icon: 'auto_awesome',
 			wave: true,
 			hint: SMART_SEARCH_HINT,
@@ -321,7 +321,7 @@
 		if (on) url.searchParams.set(MEANING, '1');
 		else url.searchParams.delete(MEANING);
 		/* The legacy spelling comes off either way: on, so the Sort panel stays; off, so the address
-		   stops searching by meaning. */
+		   leaves Smart Search. */
 		if (url.searchParams.get('sort') === BY_MEANING_SORT) url.searchParams.delete('sort');
 		// A different question is a different page, so the offset goes.
 		url.searchParams.delete('offset');
@@ -332,7 +332,7 @@
 		const carried = whole.trim();
 		/* Not onto a wall with a box of its own, where `q` is that box's words. */
 		if (carried && !screenBar.ownBox) url.searchParams.set('q', carried);
-		/* A second way to run a search, and the only one by meaning, so it is noted for Recent too. */
+		/* A second way to run a search, and the only one by Smart Search, so it is noted for Recent too. */
 		if (carried) void searchBox.remember(carried);
 		await goto(url);
 		/* Cleared as soon as this navigation is done: a shared flag left standing would make the

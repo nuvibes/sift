@@ -33,14 +33,14 @@ interface HideOptions {
 
 /** A PIN has to exist before anything can go in, and this is what a refusal looks like. */
 const NO_PIN = [
-	'Set a PIN in ',
+	'Create a PIN in ',
 	place('Profile', '/settings/profile#profile.pin'),
-	" first. It's what unhides these again."
+	' first. You need the PIN to see hidden files again.'
 ];
 
 /* What the PIN prompt says it is for when an Undo raised it: the act waiting on the PIN, rather
-   than "Show hidden items", which is the prompt's own reason and reads wrong here. */
-const PUT_IT_BACK = 'Put it back';
+   than "Unlock Hidden", which is the prompt's own reason and reads wrong here. */
+const UNDO_HIDING = 'Undo hiding';
 
 /** Hide, or unhide: the same action pointed the other way. */
 export async function setHidden(
@@ -94,11 +94,20 @@ async function inOneRequest(
 	return [];
 }
 
+/** "this file", or "3 files". */
+function whatOf(count: number, options: HideOptions): string {
+	return count === 1
+		? `this ${options.noun}`
+		: `${counted(count)} ${options.plural ?? `${options.noun}s`}`;
+}
+
 /** Undoing a hide made with the vault shut, when the PIN was asked for and not given. */
-function stillHidden(count: number): void {
-	toasts.show(count === 1 ? 'It stayed hidden' : `${counted(count)} stayed hidden`, {
-		icon: 'lock'
-	});
+function stillHidden(count: number, options: HideOptions): void {
+	const what = whatOf(count, options);
+	toasts.show(
+		`${what.charAt(0).toUpperCase()}${what.slice(1)} stayed hidden, because Hidden is still locked`,
+		{ icon: 'lock' }
+	);
 }
 
 /** The one failure worth its own sentence, and the flat one for everything else. */
@@ -109,22 +118,20 @@ function refused(error: unknown, hide: boolean): void {
 		status === 401 || status === 409
 			? NO_PIN
 			: hide
-				? "That couldn't be hidden"
-				: "That couldn't be unhidden",
+				? "Sift couldn't hide what you chose"
+				: "Sift couldn't unhide what you chose",
 		{ tone: 'error' }
 	);
 }
 
 /** What went, and the one press back. The same sentence whichever way the write was sent. */
 function announce(moved: string[], hide: boolean, options: HideOptions): string[] {
-	const plural = options.plural ?? `${options.noun}s`;
-	const what = moved.length === 1 ? 'it' : `${counted(moved.length)} ${plural}`;
-	const them = moved.length === 1 ? 'it' : 'them';
+	const what = whatOf(moved.length, options);
 	const done = !hide
 		? `Unhid ${what}`
 		: options.stays
-			? `Hid ${what}. Still here because the vault is open.`
-			: `Hid ${what}. Unlock Hidden to see ${them}.`;
+			? `Hid ${what}. Still shown here because Hidden is unlocked.`
+			: `Hid ${what}. Unlock Hidden to see what you hid.`;
 	toasts.show(done, {
 		tone: 'success',
 		/* One press back. Hiding takes the row off the screen, so there is nothing left to
@@ -138,14 +145,14 @@ function announce(moved: string[], hide: boolean, options: HideOptions): string[
 async function undoHidden(ids: string[], wasHidden: boolean, options: HideOptions): Promise<void> {
 	let outcome = await putBack(ids, wasHidden, options);
 	if (outcome === 'locked') {
-		if (!(await vaultPrompt.opened(PUT_IT_BACK))) {
-			stillHidden(ids.length);
+		if (!(await vaultPrompt.opened(UNDO_HIDING))) {
+			stillHidden(ids.length, options);
 			return;
 		}
 		outcome = await putBack(ids, wasHidden, options);
 	}
 	if (outcome === 'failed' || outcome === 'locked') {
-		toasts.show("That couldn't be undone", { tone: 'error' });
+		toasts.show("That change couldn't be undone", { tone: 'error' });
 		return;
 	}
 	// However they left, the way back is one re-read of everything: what came back belongs on

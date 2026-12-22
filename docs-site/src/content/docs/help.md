@@ -26,14 +26,14 @@ In the Sift app the file holds the logs of this device. If the app shows a libra
 
 When Sift stops several times in a row, or while it's starting, the Sift app shows what happened and its exit code. It explains what that code usually means and offers these choices:
 
-- **Start without them**: starts Sift this once with face recognition, Smart Search and watermark reading held off. Your settings don't change.
+- **Start with those features off**: starts Sift this once with face recognition, Smart Search and watermark reading turned off. Your settings don't change.
 - **Download log**: saves the same redacted zip without Sift running, and shows where it is. Attach the file to your issue.
 - **Quit**: closes Sift.
 
 Your library may not be where Sift was set up to find it, for example on a drive that isn't plugged in. The dialog then names the folder and offers these instead:
 
 - **Start again**: plug the drive in first, then start again with the same folder.
-- **Choose again**: asks where your library is. A folder with no library in it starts a new, empty library there, and your library stays where it is.
+- **Choose another folder**: asks where your library is now, for when it has moved. A folder with no library in it starts a new, empty library, and your old library stays untouched.
 - **Download log** and **Quit**, as above.
 
 ## Discord

@@ -71,7 +71,7 @@
 	<span class="marks">
 		{#if mark}
 			<Tooltip
-				lead={mark.verb}
+				lead="{mark.verb}:"
 				tone={mark.kind === 'restricted' ? 'restrict' : mark.kind === 'both' ? 'both' : 'share'}
 				label={mark.rest}
 				placement="top"
@@ -100,12 +100,12 @@
 		{/if}
 
 		{#if hidden}
-			<Tooltip lead={HIDDEN_VERB} tone="hidden" label={HIDDEN_REST} placement="top">
+			<Tooltip lead="{HIDDEN_VERB}:" tone="hidden" label={HIDDEN_REST} placement="top">
 				{#if onhidden}
 					<button
 						type="button"
 						class="mark vaulted"
-						aria-label="{HIDDEN_WORDS}. Open hidden"
+						aria-label="{HIDDEN_WORDS}. Open Hidden"
 						onclick={pressHidden}
 					>
 						<Icon name="visibility_off" size={16} filled />
@@ -120,10 +120,10 @@
 
 		{#if refused}
 			<Tooltip
-				lead={refused === 'local' ? 'Kept local' : 'Kept out of swaps'}
+				lead={refused === 'local' ? 'Kept local:' : 'Kept out of swaps:'}
 				label={refused === 'local'
-					? '\u2014 nothing inside is sent to a stash-box or offered in a swap'
-					: '\u2014 nothing inside is offered in a swap'}
+					? 'nothing inside is sent to a stash-box or offered in a swap'
+					: 'nothing inside is offered in a swap'}
 				placement="top"
 			>
 				<span class="mark refused">

@@ -102,8 +102,8 @@ async def save_connection(
     if key is None:
         raise HTTPException(
             status.HTTP_409_CONFLICT,
-            "Your saved cookies and tunnels are locked. Enter your password in the box at the top "
-            "of this page to unlock them, then save the cookies again.",
+            "Your saved cookies and tunnels are locked. Enter your password in the box at the "
+            "top of this page to unlock your cookies, then save the cookies again.",
         )
     record = catalog.by_site(body.site)
     try:
@@ -155,8 +155,8 @@ async def check_connection(
     if key is None:
         raise HTTPException(
             status.HTTP_409_CONFLICT,
-            "Your saved cookies and tunnels are locked. Enter your password in the box at the top "
-            "of this page to unlock them, then check again.",
+            "Your saved cookies and tunnels are locked. Enter your password in the box at the "
+            "top of this page to unlock your cookies, then test the cookies again.",
         )
     saved = await service.connection_by_id(connection_id)
     if saved is None or saved.secret_id is None or saved.site is None:
@@ -166,7 +166,7 @@ async def check_connection(
     if record is None:
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST,
-            f"Sift has no record of {saved.site}, so it has no address to ask.",
+            f"Sift doesn't know the address of {saved.site}, so Sift can't test these cookies.",
         )
     host = record.hosts[0]
     called = site_name_of(f"https://{host}/") or saved.site
@@ -176,7 +176,7 @@ async def check_connection(
     if last is not None and now - last < _CHECK_EVERY_SECONDS:
         raise HTTPException(
             status.HTTP_429_TOO_MANY_REQUESTS,
-            "Checked a moment ago. Try again in a minute.",
+            "You tested these cookies a moment ago. Try again in a minute.",
         )
 
     header = await _header_of(service, saved.secret_id, key, saved.site, host)
@@ -193,7 +193,7 @@ async def _header_of(
     if jar is None:
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST,
-            f"Sift couldn't read the cookies saved for {site}. Add them again.",
+            f"Sift couldn't read the cookies saved for {site}. Add the cookies again.",
         )
     try:
         header = header_for(jar, host)
@@ -202,7 +202,8 @@ async def _header_of(
     if not header:
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST,
-            f"None of the saved cookies are for {site}. Export them again from that Site.",
+            f"None of the saved cookies are for {site}. Export new cookies while you're signed in "
+            "to that Site.",
         )
     return header
 
@@ -214,14 +215,14 @@ async def _answer(
     if verdict is None:
         raise HTTPException(
             status.HTTP_502_BAD_GATEWAY,
-            f"Sift couldn't reach {site} just now. Try the check again in a little while.",
+            f"Sift couldn't reach {site} just now. Test the cookies again in a little while.",
         )
     if verdict == _UNCLEAR:
         return ConnectionCheck(
             accepted=False,
             said=(
-                f"{called} answered, but not in a way that shows whether it accepts these "
-                "cookies. Try the check again in a little while."
+                f"{called} answered, but not in a way that shows whether these cookies work. Test "
+                "the cookies again in a little while."
             ),
         )
     if verdict == _SIGNED_IN:
@@ -231,25 +232,24 @@ async def _answer(
         return ConnectionCheck(
             accepted=True,
             said=(
-                f"{called} let Sift in with these cookies and kept it out without them, so they "
-                "sign you in."
+                f"These cookies work. {called} let Sift in with the cookies, and kept Sift out "
+                "without them."
             ),
         )
     if verdict == _SAME:
         return ConnectionCheck(
             accepted=False,
             said=(
-                f"{called} showed Sift the same page with these cookies and without them, so Sift "
-                "can't tell whether they sign you in \u2014 try downloading a link that needs a "
-                "sign-in."
+                f"Sift can't tell whether these cookies work, because {called} showed the same "
+                "page with and without them. Try downloading a link that needs cookies."
             ),
         )
     await service.record_login_health(site, cookie_health.NEEDS_COOKIES)
     return ConnectionCheck(
         accepted=False,
         said=(
-            f"{called} didn't let Sift in with these cookies \u2014 they've expired or are for "
-            "another account, so export them again from your browser."
+            f"{called} didn't let Sift in with these cookies. The cookies have expired or belong "
+            "to another username, so export new cookies from your browser."
         ),
     )
 

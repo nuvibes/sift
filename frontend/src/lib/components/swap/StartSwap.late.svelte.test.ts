@@ -61,7 +61,7 @@ const page = (id: string, name: string) => ({
 	total: 1
 });
 const listed = () => [...document.querySelectorAll('.rows button')].map((one) => words(one)).join();
-const FAILED = "That list couldn't be loaded. Try again.";
+const FAILED = "The list couldn't be loaded. Try again.";
 
 it('lists what the open sheet asks for, whichever answer comes last', async () => {
 	await press('Choose people');

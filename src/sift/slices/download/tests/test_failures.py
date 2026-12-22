@@ -53,7 +53,7 @@ def test_a_code_no_standard_names_is_explained_and_shown() -> None:
     found = failures.classify(_UNKNOWN, "HTTP Error 522: ")
     assert found is not None
     assert found.tier == 2
-    assert "answered 522: the Site behind the network didn't answer in time" in found.sentence
+    assert "answered 522: the Site didn't answer in time" in found.sentence
 
 
 def test_a_condition_that_is_not_a_status_at_all_is_recognised() -> None:
@@ -396,8 +396,8 @@ def test_pornhub_410_is_a_refusal_of_how_the_tool_connects_said_with_the_code() 
     found = failures.classify(_PORNHUB, _PORNHUB_410)
     assert found is not None
     assert found.sentence == (
-        "Pornhub answered 410 Gone: it refuses the downloader's own way of connecting, so Sift "
-        "has to connect the way a browser does."
+        "Pornhub answered 410 Gone: the Site refuses the downloader's own way of connecting, so "
+        "Sift has to connect the way a browser does."
     )
     assert found.code == "http-410"
     assert found.tier == 3  # the site's own meaning, from its record
@@ -452,8 +452,8 @@ def test_hqporner_404_says_the_code_and_what_it_means() -> None:
     )
     assert found is not None
     assert found.sentence == (
-        "HQporner answered 404 Not Found: there's nothing at that address. It was removed, or "
-        "never existed."
+        "HQporner answered 404 Not Found: there's nothing at that address. The post was "
+        "removed, or never existed."
     )
     assert found.final
 
@@ -671,7 +671,7 @@ def test_a_code_recorded_without_its_output_is_read_from_the_code_and_the_site()
     assert wall is not None
     assert (wall.tier, wall.sentence) == (
         3,
-        "Cookies needed if download method is changed from Sift.",
+        "Cookies are needed if you change the downloader from Sift.",
     )
     assert failures.reading_now(instagram, "wall-region") is None
     assert failures.reading_now("https://example.com/a", "wall-login") is None

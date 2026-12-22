@@ -332,7 +332,7 @@
 	/>
 
 	{#if matching.length === 0 && !isNew}
-		<p class="none">Nothing matched.</p>
+		<p class="none">Nothing matches what you typed.</p>
 	{:else}
 		<!-- The box carries the ceiling the scroller cannot be styled with. -->
 		<div class="rows-box">

@@ -13,9 +13,11 @@ describe('an open folder with nothing on its wall', () => {
 	});
 
 	it('says the folder holds nothing to see only when nothing narrows it', () => {
-		expect(emptyFolderSays('', false, false)).toBe('Nothing in this folder that you can see.');
+		expect(emptyFolderSays('', false, false)).toBe(
+			'There are no files in this folder that you can see.'
+		);
 		expect(emptyFolderSays('', false, true)).toBe(
-			'Nothing loose in this folder. What is here is in the folders above.'
+			'This folder has no files of its own. Open a folder above to see its files.'
 		);
 	});
 

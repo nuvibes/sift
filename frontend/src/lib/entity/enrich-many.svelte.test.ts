@@ -80,7 +80,15 @@ it('says it in the singular for one, which is the ordinary case from a record pa
 
 	await enrichMany('person', ['p-1']);
 
-	expect(said()[0]).toBe('Asking the stash-boxes about it. Watch it in Activity.');
+	expect(said()[0]).toBe('Asking the stash-boxes about this person. Watch it in Activity.');
+});
+
+it('names the one thing asked about, linked to its page, where the caller knows the name', async () => {
+	mocks.post.mockResolvedValue({ asked: 1 });
+
+	await enrichMany('person', ['p-1'], '', 'Esme Wrenfield');
+
+	expect(said()[0]).toBe('Asking the stash-boxes about Esme Wrenfield. Watch it in Activity.');
 });
 
 it('repeats the refusal the server gave rather than a sentence nobody can act on', async () => {
@@ -102,7 +110,7 @@ it('has something to say when the failure carries no sentence of its own', async
 
 	await enrichMany('person', ['p-1']);
 
-	expect(said()[0]).toBe("Those couldn't be asked about");
+	expect(said()[0]).toBe("Sift couldn't ask the stash-boxes about this person");
 	expect(said()[1]).toEqual({ tone: 'error' });
 });
 
@@ -203,7 +211,7 @@ it('says a kept-local file was held back as a decision honoured, not as a file S
 
 	expect(problem).toContain('kept local');
 	expect(said()[0]).toBe(
-		'Asking about 1 of 2. It is kept local \u2014 nothing about it leaves this machine.'
+		'Asking the stash-boxes about 1 of 2 files. It is kept local \u2014 nothing about it leaves this machine.'
 	);
 	expect(said()[1]).toEqual({ tone: 'info', icon: 'shield' });
 });
@@ -222,13 +230,15 @@ it('writes a thousand as the selection bar does, never as a bare 1000', async ()
 
 	await enrichFiles(thousand);
 
-	expect(said()[0]).toBe('Asking about 996 of 1,000. They are in your vault.');
+	expect(said()[0]).toBe(
+		'Asking the stash-boxes about 996 of 1,000 files. They are in your vault.'
+	);
 
 	mocks.post.mockResolvedValue({ asked: 1000, skipped: 0 });
 	await enrichFiles(thousand);
 
 	expect(said()[0]).toBe(
-		'Asking the stash-boxes about 1,000 files. What comes back waits under Organize.'
+		'Asking the stash-boxes about 1,000 files. The answers wait for you in Organize.'
 	);
 });
 
@@ -263,7 +273,9 @@ it('counts a part refused whole as left out, and goes on with the rest', async (
 
 	await enrichFiles(many);
 
-	expect(said()[0]).toBe('Asking about 500 of 1,500. They are in your vault.');
+	expect(said()[0]).toBe(
+		'Asking the stash-boxes about 500 of 1,500 files. They are in your vault.'
+	);
 });
 
 it('passes the box a wall flyout row named on to the enrichment of people', async () => {

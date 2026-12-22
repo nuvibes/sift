@@ -1,7 +1,7 @@
 <script module lang="ts">
 	/** The words a step with nothing beside it is dimmed with. */
-	export const NOTHING_BEFORE = 'Nothing before this';
-	export const NOTHING_AFTER = 'Nothing after this';
+	export const NOTHING_BEFORE = 'This is the first file';
+	export const NOTHING_AFTER = 'This is the last file';
 </script>
 
 <script lang="ts">

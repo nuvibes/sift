@@ -134,9 +134,11 @@ describe('the mark in the corner of a picture', () => {
 	});
 
 	it('falls back to the repair for a file that plays as it is', () => {
-		expect(noticeWords({ route: 'direct', reason: 'as it is' }, 'off')).toContain('switched off');
+		expect(noticeWords({ route: 'direct', reason: 'as it is' }, 'off')).toContain(
+			'turn on Repair videos'
+		);
 		expect(noticeWords({ route: 'direct', reason: 'as it is' }, null)).toBe('');
-		expect(noticeWords(null, 'pending')).toContain('finishes a repackaged copy');
+		expect(noticeWords(null, 'pending')).toContain('finishes a copy that skips smoothly');
 		// The player's own sentence, word for word, and never the packet-order cause it dropped.
 		expect(noticeWords(null, 'repaired')).toBe(REPAIRED_WORDS);
 		for (const state of ['repaired', 'pending', 'off']) {
@@ -145,13 +147,10 @@ describe('the mark in the corner of a picture', () => {
 		expect(noticeLabel({ route: 'direct' }, 'off')).toBe('Why skipping through this file is jerky');
 	});
 
-	it('says what the copy IS in all three states: a repackaged copy, the same picture and sound', () => {
-		// "A smoother copy" would name no act and draw the question "is it transcoding? remuxing?". It
-		// is a remux (nothing re-encoded), and each of the three sentences says so in the same words.
+	it('says what the copy does in all three states: it skips smoothly', () => {
 		for (const state of ['repaired', 'pending', 'off']) {
 			const said = noticeWords(null, state);
-			expect(said).toContain('repackaged copy');
-			expect(said).toContain('the same picture and sound');
+			expect(said).toContain('copy that skips smoothly');
 			expect(said).not.toContain('smoother copy');
 		}
 	});

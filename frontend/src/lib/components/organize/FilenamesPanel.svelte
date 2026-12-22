@@ -207,7 +207,7 @@
 		<Skeleton lines={3} />
 	{:else if failed}
 		<Problem
-			message="Files enriched from filenames couldn't be loaded. Refresh the page to try again."
+			message="Files enriched from filenames couldn't be loaded. Reload the page to try again."
 		/>
 	{:else if groups.length === 0}
 		<Empty scope="page" icon="document_scanner" title="Nothing enriched from a filename">

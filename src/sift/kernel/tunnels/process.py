@@ -81,9 +81,8 @@ class TunnelClientLost(TunnelError):
 
 #: A sentence, not a stack trace, naming the antivirus as the other way the program goes.
 _NO_CLIENT = (
-    "Sift can't find the tunnel program it runs, so it can't start a tunnel. It ships with Sift, "
-    "so the installation is incomplete or your antivirus removed it, and installing Sift again "
-    "over the top replaces it."
+    "Sift can't start a tunnel, because its tunnel program is missing. Your antivirus may have "
+    "removed the program, so allow it there, then install Sift again."
 )
 
 
@@ -186,13 +185,13 @@ def _listener_sections(listener: Listener) -> str:
 _MUST_CONTAIN: tuple[tuple[str, str], ...] = (
     (
         "[interface]",
-        "The file is missing its [Interface] section, so it isn't a whole configuration \u2014 "
-        "copy the file from your provider again, all of it.",
+        "The file is missing its [Interface] section. Copy the whole file from your provider "
+        "again.",
     ),
     (
         "privatekey",
-        "The file has no PrivateKey line. That's the part that identifies you to the provider, so "
-        "a configuration without it can't connect \u2014 copy the file again, all of it.",
+        "The file has no PrivateKey line, which identifies you to the provider. Copy the whole "
+        "file from your provider again.",
     ),
     (
         "[peer]",
@@ -201,8 +200,8 @@ _MUST_CONTAIN: tuple[tuple[str, str], ...] = (
     ),
     (
         "endpoint",
-        "The file has no Endpoint line, so there's no VPN server address to connect to \u2014 copy "
-        "the file again, all of it.",
+        "The file has no Endpoint line, so there's no VPN server address to connect to. Copy the "
+        "whole file from your provider again.",
     ),
 )
 
@@ -242,17 +241,16 @@ def _check_no_listeners(flattened: str, config: str) -> None:
         if _SECOND_FILE.match(heading):
             log.warning("tunnel.config_names_a_second_file", **_shape_of(config))
             raise TunnelConfigInvalid(
-                "That file points at a second file (its WGConfig line), which the tunnel program "
-                "would read from the computer running Sift in its place. Paste the provider's configuration "
-                "itself, with nothing but its [Interface] and [Peer] sections."
+                "That file points at a second file (its WGConfig line), which Sift doesn't "
+                "allow. Paste the provider's configuration itself, with only its [Interface] and "
+                "[Peer] sections."
             )
         if heading in _LISTENER_SECTIONS:
             log.warning("tunnel.config_has_listener", section=heading, **_shape_of(config))
             raise TunnelConfigInvalid(
-                f"That file does more than connect (its {heading} section), which would carry other "
-                "traffic on your network through the subscription that pays for the tunnel. Use "
-                "the plain WireGuard configuration from your provider, with nothing but its "
-                "[Interface] and [Peer] sections."
+                f"That file does more than connect, because of its {heading} section. Use the "
+                "plain WireGuard configuration from your provider, with only its [Interface] and "
+                "[Peer] sections."
             )
 
 
@@ -262,15 +260,15 @@ def _check_the_keys(config: str) -> None:
         field, value = found.group(1), found.group(2)
         if _MASKED.match(value):
             raise TunnelConfigInvalid(
-                f"The {field} in that file is hidden rather than given \u2014 it reads {value!r}, "
-                "as a provider's website masks the key until you reveal it. Download the "
-                "configuration FILE from your provider instead, or reveal the key first and copy it."
+                f"The {field} in that file reads {value!r}, because your provider's website hides "
+                "the key until you reveal it. Download the configuration file instead, or reveal "
+                "the key and copy it again."
             )
         if not _KEY_SHAPE.match(value):
             raise TunnelConfigInvalid(
-                f"The {field} in that file is not a key. It should be 44 characters ending in "
-                "'=' \u2014 download the configuration file from your provider again and use it "
-                "exactly as it came."
+                f"The {field} in that file isn't a key, which is 44 characters ending in '='. "
+                "Download the configuration file from your provider again, and use the file "
+                "unchanged."
             )
 
 
@@ -308,15 +306,15 @@ async def validate_config(config: str, *, port: int = 9000) -> None:
             if not await asyncio.to_thread(_client_is_present):
                 raise TunnelConfigInvalid(_NO_CLIENT) from exc
             raise TunnelConfigInvalid(
-                "The tunnel couldn't be checked. Try saving it again."
+                "The tunnel couldn't be checked. Try saving the tunnel again."
             ) from exc
     if result.returncode != 0:
         # The client's own words name the line it choked on; logged, never shown.
         said = (result.stderr or result.stdout).decode("utf-8", "replace").strip()
         log.warning("tunnel.config_rejected", detail=said[:400], **_shape_of(config))
         raise TunnelConfigInvalid(
-            "The tunnel client wouldn't read that configuration, so something in it is malformed. "
-            "Download the file from your provider again, and use it exactly as it came."
+            "Sift's tunnel program couldn't read that configuration. Download the file from your "
+            "provider again, and use the file unchanged."
         )
 
 
@@ -402,8 +400,8 @@ class TunnelProcess:
             await self.stop_now()
             raise
         raise TunnelError(
-            f"The tunnel {self._spec.name} didn't start, because each time another program on the "
-            "computer running Sift took one of its ports first. Try turning it on again."
+            f"The tunnel {self._spec.name} didn't start, because another program on the computer "
+            "running Sift was using the ports the tunnel needs. Try turning the tunnel on again."
         )
 
     async def _start_on(
@@ -442,7 +440,7 @@ class TunnelProcess:
             for holder in strangers:
                 await self._leave_or_end(holder)
             return False
-        said = f" The client said: {self._client_said}" if self._client_said else ""
+        said = f" The tunnel program's message: {self._client_said}" if self._client_said else ""
         raise TunnelError(
             f"The tunnel {self._spec.name} didn't connect. Check that its configuration is "
             f"current and that the computer running Sift can reach the internet.{said}"
@@ -478,8 +476,8 @@ class TunnelProcess:
 
     def _not_available(self) -> TunnelError:
         return TunnelError(
-            f"The tunnel {self._spec.name} isn't available, so nothing was sent. "
-            "Turn the tunnel on, or route this Site directly."
+            f"The tunnel {self._spec.name} isn't available, so nothing was sent. Turn the tunnel "
+            "on in Settings > Sites and Tunnels, or choose another connection."
         )
 
     def _open_client_log(self) -> IO[bytes]:

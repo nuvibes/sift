@@ -55,8 +55,8 @@ describe('the toast reader', () => {
 		for (const fine of [
 			'Link copied',
 			'Downloading...',
-			'Downloaded. Drag it in from your downloads.',
-			"Kept local, so it isn't offered",
+			'Downloaded. The file is in your downloads folder, ready to drag anywhere.',
+			'Kept local, so not offered',
 			'Added ${n} files to ${}. Nothing moved.'
 		])
 			expect(punctuation(fine), fine).toEqual([]);

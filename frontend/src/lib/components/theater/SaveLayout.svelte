@@ -1,7 +1,7 @@
 <script module lang="ts">
 	/** A Saved Layout keeps filters, and files handed over from a selection are not one. */
 	export const HANDED_NOT_KEPT =
-		"It doesn't keep the files you selected, so those cells play what's shown above.";
+		"The files you selected aren't saved, so those cells play what's shown above.";
 
 	/** The same, where what a cell was handed is a Loop. */
 	export const LOOPS_NOT_KEPT =
@@ -70,8 +70,8 @@
 	portalTo={stage.whatFillsTheWindow}
 	title={over ? `Update ${over.name}` : 'Add to Saved Layouts'}
 	description={over
-		? 'Saves this wall in its place. It stays in Saved Layouts, ready to load again.'
-		: "Saves this wall under a name. It'll be in Saved Layouts, ready to load again."}
+		? 'Replace what this Saved Layout holds with the wall on screen, so you can load it again later.'
+		: 'Save this wall to load the same cells and filters again later.'}
 >
 	<form id="save-layout" class="keeping" onsubmit={keep}>
 		<Field label="Name">
@@ -89,13 +89,13 @@
 			{/snippet}
 		</Field>
 		{#if wall}
-			<div role="group" aria-label="What it keeps">
+			<div role="group" aria-label="What the Saved Layout keeps">
 				<LayoutSnapshot {wall} detailed />
 			</div>
 		{/if}
 		<p class="not-kept">
-			It doesn't keep the file each cell is playing or its position, the loop, Quality, speed, the
-			volume, or which cell has the sound.
+			A Saved Layout doesn't keep each cell's file, position, loop, Quality, speed or volume, or
+			which cell has the sound.
 		</p>
 		{#if loops}
 			<p class="not-kept">{LOOPS_NOT_KEPT}</p>

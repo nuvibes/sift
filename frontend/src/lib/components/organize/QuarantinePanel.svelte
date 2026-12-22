@@ -75,7 +75,7 @@
 	{#if refused.loading && !refused.loaded}
 		<Skeleton lines={3} />
 	{:else if !refused.loaded}
-		<Problem message="Quarantined files couldn't be loaded. Refresh the page to try again." />
+		<Problem message="Quarantined files couldn't be loaded. Reload the page to try again." />
 	{:else if refused.moved.length === 0}
 		<Empty scope="page" icon="shield" title="Nothing quarantined">
 			Downloads that turned out not to be the photo or video the Site promised appear here, so they

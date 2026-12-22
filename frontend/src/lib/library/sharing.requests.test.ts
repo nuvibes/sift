@@ -82,9 +82,9 @@ describe('the words', () => {
 
 	it('says what beat a decision that is not in force', () => {
 		expect(beatenBy(source({ effect: 'share' }))).toBe(
-			'Not in force, because a restrict beats any share'
+			'Has no effect, because Restricted always overrides Shared'
 		);
-		expect(beatenBy(source({ effect: 'restrict' }))).toContain("files this doesn't cover");
+		expect(beatenBy(source({ effect: 'restrict' }))).toContain('files outside this restriction');
 	});
 
 	it('counts the Sites within one, and says nothing for none', () => {

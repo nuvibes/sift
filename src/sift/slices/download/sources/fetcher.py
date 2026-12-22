@@ -115,18 +115,18 @@ def _too_large(size: int, largest: int, *, stated: bool = True) -> Skipped:
     known to be too large once it has passed the ceiling, so it is said as stopped, not measured."""
     if not stated:
         return Skipped(
-            f"Sift stopped this file at {_size_words(largest)} because Skip files larger than "
-            f"is set to {_size_words(largest)}."
+            f'Sift stopped this file at {_size_words(largest)}, because "Skip files larger '
+            f'than" is set to {_size_words(largest)}.'
         )
     return Skipped(
-        f"Sift skipped this {_size_words(size)} file because Skip files larger than is set "
+        f'Sift skipped this {_size_words(size)} file, because "Skip files larger than" is set '
         f"to {_size_words(largest)}."
     )
 
 
 def _too_small(size: int, smallest: int) -> Skipped:
     return Skipped(
-        f"Sift skipped this {_size_words(size)} file because Skip files smaller than is set "
+        f'Sift skipped this {_size_words(size)} file, because "Skip files smaller than" is set '
         f"to {_size_words(smallest)}."
     )
 

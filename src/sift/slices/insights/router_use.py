@@ -100,7 +100,7 @@ _HIDDEN = ("Hidden", "/hidden")
 
 _DEFINES = {
     "opened": "Views outside Theater of files you opened from this screen.",
-    "device": "Time in Sift on this kind of device, counting pages in front and files open.",
+    "device": "Time in Sift on this kind of device, counting the pages and files on screen.",
     "screen": "Time this screen was in front of you.",
 }
 
@@ -175,11 +175,11 @@ def _visits_block(period: Period, book: Book) -> InsightsBlock:
     voiced = use_voice.visits(lengths, per_day, span)
     if voiced is None:
         return _quiet("use_visits")
-    longest = Figure(label="Longest visit", value=max(lengths), unit="ms")
+    longest = Figure(label="Longest session", value=max(lengths), unit="ms")
     figures = (
-        [Figure(label="Your visit", value=lengths[0], unit="ms")]
+        [Figure(label="Your session", value=lengths[0], unit="ms")]
         if len(lengths) == 1
-        else [Figure(label="Usual visit", value=int(median(lengths)), unit="ms"), longest]
+        else [Figure(label="Usual session", value=int(median(lengths)), unit="ms"), longest]
     )
     calendar = None
     if period.span != "day":
@@ -190,7 +190,7 @@ def _visits_block(period: Period, book: Book) -> InsightsBlock:
             days=[DayValue(day=one.isoformat(), value=per_day.get(one, 0)) for one in days],
         )
     statement = (
-        f"{st.counted(len(lengths), 'visit', 'visits')} to Sift, {spoken(sum(lengths))} in all."
+        f"{st.counted(len(lengths), 'session', 'sessions')} in Sift, {spoken(sum(lengths))} in all."
     )
     return _block("use_visits", voiced, statement, figures, calendar=calendar)
 
@@ -211,7 +211,9 @@ def _opened_block(book: Book) -> InsightsBlock:
         unit="views",
         defines=pieces_of(said(_DEFINES["opened"])),
     )
-    statement = f"{st.counted(sum(views.values()), 'view', 'views')} began on a screen of Sift."
+    statement = (
+        f"{st.counted(sum(views.values()), 'view', 'views')} started from one of Sift's screens."
+    )
     lists = [_list(USE_TITLES["opened_from"], views, "views", hrefs)]
     return _block("opened_from", voiced, statement, [figure], lists=lists)
 
@@ -235,7 +237,8 @@ def _devices_block(book: Book) -> InsightsBlock:
         bars=[Bar(label="", parts=[BarPart(kind=kind, value=ms) for kind, ms in time_on.items()])],
     )
     statement = (
-        f"{use_voice.capitalized(spoken(sum(time_on.values())))} in Sift, by the kind of device."
+        f"{use_voice.capitalized(spoken(sum(time_on.values())))} in Sift, split by the kind "
+        "of device you used."
     )
     return _block("devices", voiced, statement, [figure], chart=chart)
 
@@ -248,9 +251,7 @@ def _screens_block(book: Book) -> InsightsBlock:
     top, most = next(iter(time_on.items()))
     hrefs = {name: href for name, href in SCREENS.values()}
     figure = Figure(label=top, value=most, unit="ms", defines=pieces_of(said(_DEFINES["screen"])))
-    statement = (
-        f"{use_voice.capitalized(spoken(sum(time_on.values())))} with a screen of Sift in front."
-    )
+    statement = f"{use_voice.capitalized(spoken(sum(time_on.values())))} on Sift's screens."
     lists = [_list("Time on each screen", time_on, "ms", hrefs)]
     return _block("screens", voiced, statement, [figure], lists=lists)
 

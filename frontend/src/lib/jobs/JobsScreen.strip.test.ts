@@ -189,7 +189,7 @@ describe("the Activity pane's state row", () => {
 describe('a task waiting for its time', () => {
 	it('says how far off it starts, in words, with the moment on the hover', async () => {
 		const at = Math.floor(Date.now() / 1000) + 20 * 3600;
-		const waiting = { ...job('j9', 'queued', 'Clearing old search records'), run_after: at };
+		const waiting = { ...job('j9', 'queued', 'Deleting old search history'), run_after: at };
 		vi.stubGlobal(
 			'fetch',
 			vi.fn(async () => ({ ok: true, status: 200, json: async () => page([waiting]) }) as Response)

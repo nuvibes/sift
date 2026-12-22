@@ -99,7 +99,7 @@ describe('the card follows the button and error rules every form does', () => {
 		flushSync();
 
 		const said = where.querySelector('.problem[role="alert"]');
-		expect(said?.textContent).toContain("Those two passwords aren't the same.");
+		expect(said?.textContent).toContain("The two passwords don't match.");
 	});
 
 	it('keeps its words while busy and wears the spinner, rather than swapping in a second label', async () => {

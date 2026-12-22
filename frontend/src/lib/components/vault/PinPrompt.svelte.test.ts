@@ -112,17 +112,17 @@ describe('the PIN prompt', () => {
 	});
 });
 
-/* Asked so an Undo can put a file back, the prompt says what the PIN is for: "Show hidden items"
+/* Asked so an Undo can put a file back, the prompt says what the PIN is for: "Unlock Hidden"
    would read wrong over a press that meant "put it back". Its own reason otherwise. */
 describe('what the prompt says it is for', () => {
 	it('says its own reason when nothing is waiting on it', () => {
 		open();
-		expect(document.body.textContent).toContain('Show hidden items');
+		expect(document.body.textContent).toContain('Unlock Hidden');
 	});
 
 	it("says the waiting act's words when one raised it", () => {
-		open('Put it back');
-		expect(document.body.textContent).toContain('Put it back');
-		expect(document.body.textContent).not.toContain('Show hidden items');
+		open('Undo hiding');
+		expect(document.body.textContent).toContain('Undo hiding');
+		expect(document.body.textContent).not.toContain('Unlock Hidden');
 	});
 });

@@ -164,7 +164,7 @@ describe('a hidden file reached by stepping', () => {
 		// The frame is still there, which is what keeps the dialog the size it was, and is also the
 		// element a browser holds fullscreen, so it must survive a step onto one of these.
 		expect(host.querySelector('.stage')).not.toBeNull();
-		expect(host.textContent).toContain('It takes the PIN to see');
+		expect(host.textContent).toContain('Unlock the vault with your PIN to see it');
 	});
 
 	it('keeps Previous and Next, so stepping past it works', async () => {
@@ -187,17 +187,17 @@ describe('a hidden file reached by stepping', () => {
 
 		const play = host.querySelector('.player-bar button.play') as HTMLButtonElement | null;
 		expect(play?.disabled).toBe(true);
-		expect(play?.getAttribute('aria-label')).toBe('This one is hidden');
-		const hidden = host.querySelectorAll('.player-bar button[aria-label="This one is hidden"]');
+		expect(play?.getAttribute('aria-label')).toBe('This file is hidden');
+		const hidden = host.querySelectorAll('.player-bar button[aria-label="This file is hidden"]');
 		expect(hidden.length).toBeGreaterThanOrEqual(5);
 		expect([...hidden].every((one) => (one as HTMLButtonElement).disabled)).toBe(true);
-		const steps = ['Nothing before this', 'Nothing after this'];
+		const steps = ['This is the first file', 'This is the last file'];
 		const reasons = new Set(
 			[...host.querySelectorAll('.player-bar button:disabled')]
 				.map((one) => one.getAttribute('aria-label'))
 				.filter((words) => !steps.includes(words ?? ''))
 		);
-		expect([...reasons]).toEqual(['This one is hidden']);
+		expect([...reasons]).toEqual(['This file is hidden']);
 	});
 
 	it('says nothing else about it: no controls, no rows, no record', async () => {
@@ -467,7 +467,7 @@ describe('the rows under the player', () => {
 
 		await vi.waitFor(() => {
 			flushSync();
-			expect(shouted.map((one) => one.words)).toContain("That name couldn't be copied");
+			expect(shouted.map((one) => one.words)).toContain("The file name couldn't be copied");
 		});
 	});
 

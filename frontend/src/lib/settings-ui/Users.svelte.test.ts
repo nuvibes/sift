@@ -117,7 +117,7 @@ describe('what the screen says about a new guest', () => {
 		await show([ADMIN]);
 
 		expect(text()).toContain('first password');
-		expect(text()).toContain('change their password');
+		expect(text()).toContain('a guest can change the password later only if');
 	});
 
 	it('says plainly that no email is involved', async () => {
@@ -306,7 +306,7 @@ describe('a link made and not yet used', () => {
 		const ends = Math.floor(Date.now() / 1000) + 3 * 24 * 3600 + 60;
 		await show([ADMIN, { ...GUEST, signed_in: 0, invite_ends_at: ends }]);
 
-		expect(text()).toContain('an invite link is waiting and stops working in 3 days');
+		expect(text()).toContain('an unused invite link stops working in 3 days');
 		mocks.del.mockResolvedValue(undefined);
 		const cancel = buttons().find(
 			(each) => each.getAttribute('aria-label') === 'Cancel the invite link for sam'
@@ -320,7 +320,7 @@ describe('a link made and not yet used', () => {
 	it('says nothing of a link where none is waiting', async () => {
 		await show([ADMIN, { ...GUEST, signed_in: 0, invite_ends_at: null }]);
 
-		expect(text()).not.toContain('invite link is waiting');
+		expect(text()).not.toContain('unused invite link');
 		expect(buttons().some((each) => each.textContent?.trim() === 'Cancel')).toBe(false);
 	});
 });
@@ -352,9 +352,9 @@ describe('what a guest can see', () => {
 	it("opens that guest's own page from their row, titled with their name", async () => {
 		const { drilldown } = await import('./drilldown.svelte');
 		await show([ADMIN, GUEST]);
-		await press('Show what they can see');
+		await press('Show what this guest can see');
 		expect(drilldown.title).toBe('What sam can see');
-		expect(drilldown.door).toBe('Show what they can see');
+		expect(drilldown.door).toBe('Show what this guest can see');
 		drilldown.close();
 	});
 });

@@ -159,8 +159,8 @@
 	let heldOpen = false;
 
 	function pressStart(event: PointerEvent): void {
-		// Only a mouse. A touch hold is the gesture that opens the menu, which is where Rearrange
-		// is; two things watching the same hold would fight over it.
+		// Only a mouse. A touch hold is the gesture that opens the menu, which is where Edit the
+		// sidebar is; two things watching the same hold would fight over it.
 		if (event.pointerType !== 'mouse' || rail.editing) return;
 		clearTimeout(holdTimer);
 		holdTimer = setTimeout(() => {
@@ -458,7 +458,11 @@
 					{#if rail.editing}
 						<ContextMenuItem label="Done" icon="check" onselect={stopEditing} />
 					{:else}
-						<ContextMenuItem label="Rearrange" icon="drag_indicator" onselect={startEditing} />
+						<ContextMenuItem
+							label="Edit the sidebar"
+							icon="drag_indicator"
+							onselect={startEditing}
+						/>
 					{/if}
 					<ContextMenuItem
 						label="Move up"

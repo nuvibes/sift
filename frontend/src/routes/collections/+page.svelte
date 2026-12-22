@@ -135,7 +135,7 @@
 			subject: 'collection',
 			count: collections.loaded ? collections.total : undefined,
 			resizable: true,
-			playable: "A cover is a still, and a still doesn't play",
+			playable: 'Open a collection to play its files',
 			sorts: [...COLLECTION_ORDERS],
 			sort: order,
 			onSort: (next) => {
@@ -213,12 +213,12 @@
 			toasts.show(
 				done.changed === 0
 					? ['Already in ', named]
-					: [`Added ${filesSaid(done.changed)} to `, named, '. Nothing moved.'],
+					: [`Added ${filesSaid(done.changed)} to `, named, '. Every file stays in its folder.'],
 				{ tone: 'success' }
 			);
 			announceSkipped(done);
 		} catch {
-			toasts.show("Those couldn't be added", { tone: 'error' });
+			toasts.show("Those files couldn't be added", { tone: 'error' });
 		}
 	}
 
@@ -227,7 +227,7 @@
 		try {
 			await collections.setFavorite(one.id, favorite);
 		} catch {
-			toasts.show("That couldn't be saved", { tone: 'error' });
+			toasts.show("Your favorite couldn't be saved", { tone: 'error' });
 		}
 	}
 
@@ -235,7 +235,7 @@
 		try {
 			await collections.setRating(one.id, rating);
 		} catch {
-			toasts.show("That couldn't be saved", { tone: 'error' });
+			toasts.show("Your rating couldn't be saved", { tone: 'error' });
 		}
 	}
 
@@ -294,7 +294,7 @@
 		prefix,
 		Object.keys(narrowedBy).length > 0,
 		session.isAdmin
-			? 'No collections yet. A collection is a sequence you arrange by hand. Make one above, then drag clips onto it.'
+			? 'A collection is a list of files you put in your own order. Use Add collection to create one, then drag files onto it.'
 			: 'Nobody has shared a collection with you yet.'
 	)}
 >
@@ -316,8 +316,7 @@
 	{#snippet status()}
 		{#if held.waiting > 0}
 			<Button tone="secondary" icon="arrow_upward" onclick={() => held.letIn()}>
-				{held.waiting.toLocaleString()}
-				new
+				Show {held.waiting.toLocaleString()} new
 			</Button>
 		{/if}
 	{/snippet}

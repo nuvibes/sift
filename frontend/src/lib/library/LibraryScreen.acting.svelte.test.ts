@@ -163,7 +163,7 @@ describe('where each library folder is', () => {
 		serving([root({ reachable: false })]);
 		await open();
 
-		expect(badge()).toBe("Sift can't see this folder. Check that the disk is still attached.");
+		expect(badge()).toBe("Sift can't see this folder. Check that its drive is connected.");
 	});
 
 	it('says a network folder is on a network drive, and when its drive is not answering', async () => {
@@ -174,14 +174,16 @@ describe('where each library folder is', () => {
 
 		serving([root({ kind: 'nas', reachable: false, presence: 'silent' })]);
 		await open();
-		expect(badge()).toContain("The drive isn't answering right now.");
+		expect(badge()).toContain("The drive isn't answering.");
 	});
 
 	it('says when the folder is gone from a drive that answers', async () => {
 		serving([root({ kind: 'nas', reachable: false, presence: 'missing' })]);
 		await open();
 
-		expect(badge()).toBe("The drive is there, but this folder isn't on it any more.");
+		expect(badge()).toBe(
+			"The drive is there, but this folder isn't on the drive any more. If you moved the folder, use Change location."
+		);
 	});
 });
 
@@ -219,7 +221,7 @@ describe('opening a library folder out', () => {
 		host.querySelector<HTMLButtonElement>('button[aria-label*="what is inside Videos"]')?.click();
 		await settle();
 
-		expect(host.textContent).toContain('This folder is still being scanned.');
+		expect(host.textContent).toContain('Sift is still scanning this folder.');
 	});
 });
 
@@ -330,7 +332,9 @@ describe('the screen as a whole', () => {
 		serving([], []);
 		await open();
 
-		expect(host.textContent).toContain('No folders yet. Add one and Sift will read what is in it.');
+		expect(host.textContent).toContain(
+			'No folders yet. Add a folder and Sift imports the photos and videos in it.'
+		);
 	});
 
 	it("says the server's reason when the folders cannot be read", async () => {
@@ -365,7 +369,7 @@ describe('the screen as a whole', () => {
 		await settle();
 
 		expect(sent.some((one) => one.method === 'PUT' && one.path === '/settings')).toBe(true);
-		expect(vi.mocked(toasts.show)).toHaveBeenCalledWith("That setting couldn't be saved", {
+		expect(vi.mocked(toasts.show)).toHaveBeenCalledWith("Sift couldn't save the setting", {
 			tone: 'error'
 		});
 		expect(toggle().getAttribute('aria-checked')).toBe('true');

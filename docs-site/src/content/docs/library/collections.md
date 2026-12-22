@@ -27,11 +27,11 @@ As an admin, you don't see guests' collections unless you ask. In **Filter** > *
 
 Each card shows the collection's cover, how many files it holds and how much room they take. Its marks count the people, Sites and tags in it.
 
-**Sort by** offers **Newest first**, **Oldest first**, **Recently edited**, **Name A-Z**, **Name Z-A**, **Most files**, **Fewest files**, **Favorites first** and **Highest rated**. Four more add up every file under each collection: **Largest in total**, **Smallest in total**, **Longest in total** and **Shortest in total**. **Filter** works as it does on [People](/library/people/#the-people-wall), and its **Whose** column picks **Mine** or **Shared with me**.
+**Sort by** offers **Newest first**, **Oldest first**, **Recently edited**, **Name A-Z**, **Name Z-A**, **Most files**, **Fewest files**, **Favorites first** and **Highest rated**. Four more add up every file under each collection: **Largest in total**, **Smallest in total**, **Longest in total** and **Shortest in total**. **Filter** works as it does on [People](/library/people/#the-people-wall), and its **Whose** column picks **Yours** or **Shared with you**.
 
 ## A collection's menu on the wall
 
-Right-click a card, or select several, for the menu. It has the rows of a person's menu on [People](/library/people/#a-persons-menu-on-the-wall), with no stash-box rows, because no stash-box knows a collection. **Add to filter** opens Browse on the files, keeping any filter you already have. With several picked, **Add any of them** finds files with at least one, and **Add all of them** files with every one. **Hide** or **Unhide** works as it does there. **Don't swap** or **Allow swapping** keeps it out of a swap, or offers it again. **Delete** deletes the collection and leaves its files where they are.
+Right-click a card, or select several, for the menu. It has the rows of a person's menu on [People](/library/people/#a-persons-menu-on-the-wall), with no stash-box rows, because no stash-box knows a collection. **Add to filter** opens Browse on the files, keeping any filter you already have. With several picked, **Add any of your selection** finds files with at least one, and **Add all of your selection** files with every one. **Hide** or **Unhide** works as it does there. **Don't swap** or **Allow swapping** keeps it out of a swap, or offers it again. **Delete** deletes the collection and leaves its files where they are.
 
 Only an admin sees Tag under Add to and Share. Rename and Delete are an admin's, and a guest's on their own collections.
 
@@ -43,4 +43,4 @@ On **Files**, **Sort by** offers the same orders as on Browse (see [Sort the wal
 
 A file's menu on this page has two more rows, which only an admin sees. **Choose as the cover** makes the file the collection's cover, and **Remove from this collection** takes the file out of this collection and nothing else.
 
-**Options** at the top of the page holds **Hide it**, which moves the collection into Hidden, or **Stop hiding it**.
+**Options** at the top of the page holds **Hide**, which moves the collection into Hidden, or **Unhide**.

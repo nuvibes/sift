@@ -35,7 +35,7 @@ async def _read_body(response: Any) -> str:
     async for chunk in response.aiter_content():
         body.extend(chunk)
         if len(body) > _MAX_BODY_BYTES:
-            raise DownloadError("The service returned an unexpectedly large response.")
+            raise DownloadError("The Site's answer was too large for Sift to read.")
     return bytes(body).decode("utf-8", "replace")
 
 

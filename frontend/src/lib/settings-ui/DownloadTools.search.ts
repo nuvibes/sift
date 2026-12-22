@@ -5,24 +5,27 @@ import type { Searchable } from './search';
 
 export const COPY = {
 	name: 'Download tools',
-	help: "The programs Sift downloads with, and the version of each that's running.",
+	help: 'See which programs Sift downloads with, and the version of each one.',
 	/** What each tool is for, keyed by the server's key so a tool added later still draws. */
 	purpose: {
 		ffmpeg: "Joins a video's picture and sound, and generates every preview.",
 		'yt-dlp': 'Downloads videos from most Sites.',
 		'gallery-dl': 'Downloads galleries of photos.',
-		'js-runtime': "yt-dlp runs some Sites' checks in it. Without one, YouTube offers fewer formats."
+		'js-runtime':
+			"yt-dlp uses this engine to get through some Sites' checks. Without an engine, YouTube offers fewer formats."
 	} as Record<string, string>,
 	shipped: 'Shipped with Sift.',
 	missing: 'Not found on the computer running Sift.',
-	devicesOwn: "A copy already on the computer running Sift, because Sift didn't find its own.",
+	devicesOwn:
+		"Sift didn't find its own copy, so it uses the one already on the computer running Sift.",
 	engine: 'JavaScript engine',
 	noneFound: 'None found',
 	notResponding: 'Not responding',
 	check: 'Check',
 	checkLabel: 'Check for a newer yt-dlp',
 	checkHelp:
-		'Sites change how they serve their files, and a newer yt-dlp is often what fixes a download that stopped. Sift only looks when you choose Check.',
+		'See whether a newer yt-dlp is out, which is often what fixes downloads that stopped working.',
+	checkMore: 'Sift only looks when you choose Check.',
 	cannotAsk: "Couldn't check the tools.",
 	checking: 'Checking\u2026',
 	cannotCheck: "Couldn't check. Try again in a moment.",
@@ -36,8 +39,7 @@ export const COPY = {
 		proxy_refused:
 			"Couldn't reach yt-dlp's release list, because the proxy the computer running Sift is set to use didn't let the connection through. Check the proxy settings on the computer running Sift."
 	},
-	newer: (version: string) =>
-		`yt-dlp ${version} is out, newer than this one. It comes with the next Sift update.`,
+	newer: (version: string) => `yt-dlp ${version} is out, and comes with the next Sift update.`,
 	newest: (version: string) => `This is the newest yt-dlp (${version}).`
 } as const;
 

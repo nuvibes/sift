@@ -84,7 +84,7 @@ describe('Ask for a swap', () => {
 			expect(mineWords(state)).toBeTruthy();
 			expect(everyWords(state)).toBeTruthy();
 		}
-		expect(everyWords('emptied')).toContain('\u2014');
+		expect(everyWords('emptied')).toContain('none of the files are shared');
 		expect(Object.keys(REQUEST_WORDS).join(' ')).not.toMatch(/\bmy\b/i);
 	});
 });

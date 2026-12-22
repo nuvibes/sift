@@ -51,5 +51,5 @@ it('says each origin in the words the Enriched by column uses', () => {
 	expect(nameOrigin({ source: 'username', source_name: 'harlowquin' })?.label).toBe(
 		'Sift: from the Username harlowquin'
 	);
-	expect(nameOrigin({ source: 'something_new' })?.label).toBe('Sift: from a task over the library');
+	expect(nameOrigin({ source: 'something_new' })?.label).toBe('Sift: from a library task');
 });

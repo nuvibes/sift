@@ -1006,7 +1006,10 @@ async def test_a_swap_for_one_device_refuses_another_before_anything_about_the_l
         row = await rig.ended()
         assert (row.state, row.end_reason) == ("ended", swap_handshake.OTHER_GUEST)
         assert row.peer_device is None and row.offered_files == 0
-        assert "other than the one" in swap_handshake.FAILED_WORDS[swap_handshake.OTHER_GUEST]
+        assert (
+            "A different device tried to join"
+            in swap_handshake.FAILED_WORDS[swap_handshake.OTHER_GUEST]
+        )
 
 
 @pytest.mark.integration

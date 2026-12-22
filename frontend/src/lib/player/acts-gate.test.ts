@@ -300,9 +300,9 @@ describe('the rules, on markup written for the purpose', () => {
 	});
 
 	it('follow a label through the const it is worked out in', () => {
-		const through = `{@const words = back ? ACTS.previous : 'Nothing before this'}\n<Tooltip label={words}><Button icon="skip_previous" aria-label={words} /></Tooltip>`;
+		const through = `{@const words = back ? ACTS.previous : 'This is the first file'}\n<Tooltip label={words}><Button icon="skip_previous" aria-label={words} /></Tooltip>`;
 		expect(glyphsNamedElsewhere(through)).toEqual([]);
-		const own = `{@const words = back ? 'Before' : 'Nothing before this'}\n<Tooltip label={words}><Button icon="skip_previous" aria-label={words} /></Tooltip>`;
+		const own = `{@const words = back ? 'Before' : 'This is the first file'}\n<Tooltip label={words}><Button icon="skip_previous" aria-label={words} /></Tooltip>`;
 		expect(glyphsNamedElsewhere(own)).toHaveLength(2);
 	});
 
@@ -326,7 +326,7 @@ describe('the rules, on markup written for the purpose', () => {
 	});
 
 	it('let a control dimmed for good keep its reason', () => {
-		const dimmed = `<Tooltip label="A picture has no seconds to clip"><Button icon="content_cut" aria-label="A picture has no seconds to clip" disabled /></Tooltip>`;
+		const dimmed = `<Tooltip label="You can't clip a picture"><Button icon="content_cut" aria-label="You can't clip a picture" disabled /></Tooltip>`;
 		expect(glyphsNamedElsewhere(dimmed)).toEqual([]);
 	});
 });

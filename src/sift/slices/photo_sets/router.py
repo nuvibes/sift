@@ -94,7 +94,7 @@ from sift.slices.photo_sets.service import (
     TakenBack,
 )
 
-_NOT_FOUND = "not found"
+_NOT_FOUND = "That Photo Set couldn't be found. It may have been deleted."
 
 
 def _service(request: Request) -> PhotoSetService:
@@ -514,12 +514,12 @@ def _short_of(undone: TakenBack) -> str | None:
     files = "file" if undone.of == 1 else "files"
     if undone.verb == "linked":
         return (
-            f"Took {undone.put_back:,} of the {undone.of:,} {files} back out. "
-            "The others had left the set already."
+            f"Removed {undone.put_back:,} of the {undone.of:,} {files} again. The others had "
+            "already left the Photo Set."
         )
     return (
-        f"Put {undone.put_back:,} of the {undone.of:,} {files} back. "
-        "The others were deleted since, or are in the set already."
+        f"Put {undone.put_back:,} of the {undone.of:,} {files} back. The others were deleted "
+        "since, or are already in the Photo Set."
     )
 
 

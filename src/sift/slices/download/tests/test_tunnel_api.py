@@ -150,7 +150,7 @@ def test_a_tunnel_is_imported_named_and_never_handed_back(client: TestClient) ->
 
 
 def test_the_listing_says_whether_each_tunnel_can_host_a_swap(client: TestClient) -> None:
-    """The tunnels screen draws "Can host a swap", "Can't host a swap" or "Not tried for a swap
+    """The tunnels screen draws "Can start a swap", that it can't, or "Not tried for a swap
     yet" from one field, so all three answers have to arrive, and "not tried" as null, never as
     false, or a tunnel nobody has tried reads as one that failed."""
     _admin(client)

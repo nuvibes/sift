@@ -4,6 +4,7 @@
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { ContextMenuGroup, ContextMenuItem, MenuButton } from '$lib/components/common';
+	import { counted } from '$lib/entity/entity-counts';
 	import { Destinations } from '$lib/library/destinations.svelte';
 	import { noteFolderUse, recallInterfaceState } from '$lib/shell/interface-state.svelte';
 	import { settingChanges, whenChanged } from '$lib/library/changes.svelte';
@@ -21,8 +22,10 @@
 		remember?: boolean | null;
 		/** Whether the menu is open. Bound, so the paste box can open it when it asks for a folder. */
 		open?: boolean;
-		/** How many Sites are asking for cookies: said on the Edit cookies row. */
-		cookiesWanted?: number;
+		/** The Sites whose cookies have expired, by name: said on the Edit cookies row. */
+		expired?: readonly string[];
+		/** How many downloads wait for cookies: said on the same row. */
+		waiting?: number;
 		/** Open the cookies sheet, which is the page's. */
 		oncookies: () => void;
 	}
@@ -31,7 +34,8 @@
 		dest = $bindable(''),
 		remember = $bindable(null),
 		open = $bindable(false),
-		cookiesWanted = 0,
+		expired = [],
+		waiting = 0,
 		oncookies
 	}: Props = $props();
 
@@ -87,14 +91,15 @@
 			destinations.defaultOption.label
 	);
 
-	/** The cookies row's small line: how many are asking, where any are. */
-	const asking = $derived(
-		cookiesWanted === 1
-			? '1 is waiting for cookies'
-			: cookiesWanted > 1
-				? `${cookiesWanted.toLocaleString()} are waiting for cookies`
-				: undefined
-	);
+	/** The cookies row's small line: the Sites to renew and the downloads that wait, each said. */
+	const asking = $derived.by(() => {
+		const said: string[] = [];
+		if (expired.length === 1) said.push(`${expired[0]} needs new cookies`);
+		else if (expired.length > 1) said.push(`${counted(expired.length)} Sites need new cookies`);
+		if (waiting === 1) said.push('1 download is waiting for cookies');
+		else if (waiting > 1) said.push(`${counted(waiting)} downloads are waiting for cookies`);
+		return said.length > 0 ? said.join(' \u00b7 ') : undefined;
+	});
 </script>
 
 <!-- The door every entity page wears, worded as theirs is. -->

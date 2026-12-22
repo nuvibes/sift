@@ -92,7 +92,7 @@ async def _vault_view(connection: HTTPConnection, viewer: Viewer, *, unlocked: b
 
 
 #: 423, not 401: a 401 makes a browser drop the session the PIN would open.
-LOCKED_SESSION = "Sift is locked on this session"
+LOCKED_SESSION = "Sift is locked in this browser"
 
 #: Marks this 423 as the whole session shut, not one file in a vault (`kernel.reach.vault_locked`).
 #: The mark is on this one, so a refusal that forgets it reads as the ordinary kind.
@@ -228,7 +228,8 @@ async def own_sign_in(
     share one guest, none of them may shut out the rest."""
     if not await may_change_sign_in(request, is_admin=viewer.is_admin):
         raise HTTPException(
-            status.HTTP_403_FORBIDDEN, "The admin looks after this sign-in. Ask them to change it."
+            status.HTTP_403_FORBIDDEN,
+            "Your admin manages this sign-in. Ask your admin to change it.",
         )
     return viewer
 
@@ -252,7 +253,8 @@ async def require_vault_pin(request: Request, viewer: Viewer) -> None:
     if not await service_of(request).has_pin(viewer.id):
         raise HTTPException(
             status.HTTP_409_CONFLICT,
-            "set a PIN before using the vault \u2014 it's the only thing that opens it again",
+            "Create a PIN before you hide anything. Your PIN is the only thing that unlocks "
+            "Hidden.",
         )
 
 

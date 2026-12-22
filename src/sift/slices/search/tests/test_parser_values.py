@@ -248,7 +248,9 @@ def test_a_year_is_four_digits_and_anything_else_is_a_problem_worth_saying() -> 
     assert scalar(Term(Field.RELEASED, "2021-06"), now=NOW) == AnyOf()
 
     reported = problems_in(parse_tokens("released:2021-06"), now=NOW)
-    assert [(one.field, one.reason) for one in reported] == [("released", "that is not a year")]
+    assert [(one.field, one.reason) for one in reported] == [
+        ("released", "use a four-digit year, like 2024")
+    ]
 
 
 def test_a_network_is_the_site_condition_and_not_a_second_copy_of_it() -> None:

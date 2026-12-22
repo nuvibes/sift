@@ -188,10 +188,10 @@ describe('the saved colors', () => {
 		const kept = colour(250, 240, 150);
 		expect(keptLabel(kept, null)).toBe(kept);
 		expect(keptLabel(kept, 'darker')).toBe(
-			`${kept}, worn darker on this background to stay legible`
+			`${kept}, shown darker on this background to stay legible`
 		);
-		expect(keptLabel(kept, 'lighter')).toContain('worn lighter');
-		expect(keptLabel(kept, 'softer')).toContain('worn softer');
+		expect(keptLabel(kept, 'lighter')).toContain('shown lighter');
+		expect(keptLabel(kept, 'softer')).toContain('shown softer');
 	});
 
 	it('come out on Delete, with Undo', async () => {
@@ -281,7 +281,7 @@ describe('the saved colors', () => {
 		const said = document.querySelector('.keep-said')?.textContent ?? '';
 		expect(said).toContain('Ten colors are saved');
 		// One sentence for a desk and a phone: it names the act, never a pointer a phone lacks.
-		expect(said).toContain('To make room, remove one from its menu.');
+		expect(said).toContain('To save another, remove a saved color from its menu.');
 		expect(said).not.toMatch(/right-click/i);
 		expect(saveSettings).not.toHaveBeenCalled();
 		expect(theme.swatches).toHaveLength(MAX_SWATCHES);

@@ -22,14 +22,14 @@ The pane draws these groups, in this order:
 
 ## What a name template can hold
 
-Choose one of these to add it to the name:
+Choose a word to add it to the name:
 
-- `{site}`: the Site it came from.
-- `{creator}`: whoever posted it, if the Site names them.
-- `{name}`: the name the file already had, which is usually the Site's own title for it.
-- `{date}`: the date it was downloaded.
-- `{time}`: the time it was downloaded.
+- `{site}`: the Site the file came from.
+- `{creator}`: the username that posted the file. Empty on Sites that don't say who posted it.
+- `{name}`: the file's own name, which is often the title the Site gave it.
+- `{date}`: the date the file was downloaded.
+- `{time}`: the time the file was downloaded.
 - `{id}`: the post's own ID on the Site.
-- `{n}`: which file of the post it is, as 1, 2, 3.
+- `{n}`: the file's number in its post, as 1, 2, 3.
 - `{title}`: the post's title or caption, where the Site has one.
-- `{posted}`: the date it was posted, if the Site gives one.
+- `{posted}`: the date the file was posted, if the Site gives one.

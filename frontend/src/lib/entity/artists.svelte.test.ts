@@ -68,6 +68,6 @@ describe('an artist on every song', () => {
 
 	it('says what the rename reaches, and that a taken name joins the two', () => {
 		expect(RENAME_SAYS).toMatch(/every song/i);
-		expect(RENAME_SAYS).toMatch(/joins the two/);
+		expect(RENAME_SAYS).toMatch(/the two become one artist/);
 	});
 });

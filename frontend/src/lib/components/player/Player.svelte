@@ -722,10 +722,9 @@
 		const endMs = Math.round(pointB * 1000);
 		const cut = await clipTheStretch(watching, startMs, endMs - startMs, { asLoop: true });
 		saving = false;
-		toasts.show(
-			cut.made ? 'Saving it as a loop \u2014 exactly the stretch you marked' : cut.because,
-			{ tone: cut.made ? 'success' : 'error' }
-		);
+		toasts.show(cut.made ? 'Saving the part you marked as a Loop' : cut.because, {
+			tone: cut.made ? 'success' : 'error'
+		});
 	}
 
 	/* The last few seconds, kept as a new file beside this one: the same cut Save as Loop makes,
@@ -751,7 +750,7 @@
 			onopen?.(other.id, other.media_type === 'video' || other.media_type === 'gif');
 		} catch {
 			// The library is empty, or everything in it is behind the vault: said, not silently ignored.
-			toasts.show("There's nothing else to show");
+			toasts.show('There are no other files to show');
 		} finally {
 			finding = false;
 		}

@@ -148,7 +148,7 @@ function answer(): InsightsPage {
 				id: 'opinions',
 				title: 'Opinions',
 				floor_reached: false,
-				statements: [[plain('Not enough yet to say.')]]
+				statements: [[plain("There's too little in this period to show figures yet.")]]
 			}),
 			sent({ id: 'recaps', title: 'Recaps' })
 		]
@@ -334,7 +334,7 @@ describe('the Stats view', () => {
 		const opinions = panel(screen, 'opinions-words');
 		expect(tables(opinions)).toHaveLength(0);
 		expect(opinions.querySelector('button')).toBeNull();
-		expect(words(opinions)).toContain('Not enough yet to say.');
+		expect(words(opinions)).toContain("There's too little in this period to show figures yet.");
 	});
 
 	it('copies a table as tab-separated text and says so, or says it could not', async () => {

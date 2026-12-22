@@ -56,7 +56,7 @@ def test_video_quality_says_what_each_answer_picks_and_that_nothing_is_converted
     compatible, best = setting.choice_notes
     assert compatible is not None and "H.264" in compatible and "1080p" in compatible
     assert best is not None and "AV1" in best
-    assert "Nothing converts a download" in setting.disclosure
+    assert "Sift never converts a download" in setting.disclosure
 
 
 def test_the_finished_message_setting_starts_off_and_offers_each_or_once_for_many() -> None:

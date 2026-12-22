@@ -210,7 +210,7 @@ describe('which door the panel was opened by', () => {
 
 	it('says nothing is re-encoded of a cut, and never of a GIF, which is encoded', async () => {
 		await render(A_VIDEO);
-		expect(onScreen()).toContain('Nothing is re-encoded, so Sift creates the copy in seconds.');
+		expect(onScreen()).toContain('The copy is ready in seconds and loses no quality.');
 
 		document.body.innerHTML = '';
 		await render(A_VIDEO, 'gif');
@@ -367,7 +367,7 @@ describe('the editor panel', () => {
 		drag(grip('se'), { x: 200, y: 150 });
 		await settle();
 
-		expect(onScreen()).toContain('The copy comes out 784 by 604');
+		expect(onScreen()).toContain('The copy will be 784 by 604 pixels');
 	});
 
 	it('shows the refusal and will not let the button be pressed', async () => {
@@ -412,7 +412,7 @@ describe('the editor panel', () => {
 			verdict({ approximate_start: true, output_filename: 'clip-from-1m30s.mp4' })
 		);
 		await render(A_VIDEO);
-		expect(onScreen()).toContain('may begin up to a moment');
+		expect(onScreen()).toContain('can start up to a moment');
 	});
 
 	it('expresses a cut as the piece between the two handles', async () => {

@@ -309,7 +309,7 @@ async def test_both_ways_each_side_lands_what_it_took_and_no_place_leaves_either
         assert rig.host.facts().two_way and rig.guest.facts().two_way
         assert (await rig.guest.row()).two_way, "the host's hello said so, and the row says it"
         # The guest's They match says what it sends: with nothing chosen it is refused in words.
-        with pytest.raises(SwapRefused, match="Choose what to send them first"):
+        with pytest.raises(SwapRefused, match="Choose what to send, then press"):
             await rig.guest.sessions.answer_code(rig.guest.id, True, viewer=GUEST_VIEWER)
         await rig.both_match([Chosen(kind="person", id="guest-person")])
         # Each offer comes from its own side's make_offer, the guest's as whoever pressed They

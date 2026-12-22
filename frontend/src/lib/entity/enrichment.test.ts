@@ -17,7 +17,7 @@ describe('the last-enrichment line', () => {
 		const said = lastEnriched(
 			state([{ box_id: 'b-1', box_name: 'StashDB', box_slug: 'stashdb', at: 0, automatic: true }])
 		);
-		expect(said).toContain('Last: ');
+		expect(said).toContain('Last enriched ');
 		expect(said).toContain('StashDB');
 	});
 
@@ -26,7 +26,7 @@ describe('the last-enrichment line', () => {
 		const said = lastEnriched(
 			state([{ box_id: 'b-1', box_name: null, box_slug: null, at: 0, automatic: false }])
 		);
-		expect(said).toContain('Last: ');
+		expect(said).toContain('Last enriched ');
 		expect(said).not.toContain('b-1');
 	});
 

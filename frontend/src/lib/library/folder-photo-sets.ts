@@ -77,13 +77,14 @@ export function leftSaid(left: readonly Left[]): string[] {
 	return out;
 }
 
-/** " \u2014 adding 6,000 pictures to it": where the press left pictures to be put in behind it. */
-function fillingSaid(created: Pressed['created']): string[] {
+/** "Adding 6,000 pictures to the Photo Set": where the press left pictures to be put in behind it. */
+function fillingSaid(created: Pressed['created']): Words[] {
 	const filling = created.filter((one) => one.filling);
 	if (filling.length === 0) return [];
 	const pictures = filling.reduce((sum, one) => sum + one.pictures, 0);
 	const said = pictures === 1 ? '1 picture' : `${counted(pictures)} pictures`;
-	return [` \u2014 adding ${said} to ${created.length === 1 ? 'it' : 'them'}`];
+	const sets = created.length === 1 ? 'the Photo Set' : 'the Photo Sets';
+	return [[`Adding ${said} to ${sets}`]];
 }
 
 /** Sentences as one toast: a lone sentence takes no full stop, several take one each. */
@@ -101,7 +102,7 @@ export function tellCreated(pressed: Pressed, onundone: () => void): void {
 	}
 	const receipt = pressed.receipt;
 	const made = pressed.created;
-	toasts.show(inSentences([['Created ', ...setsSaid(made), ...fillingSaid(made)], ...left]), {
+	toasts.show(inSentences([['Created ', ...setsSaid(made)], ...fillingSaid(made), ...left]), {
 		tone: left.length ? 'info' : 'success',
 		action: { label: 'Undo', run: () => void undo(receipt, made.length, onundone) }
 	});
@@ -115,7 +116,7 @@ async function undo(receipt: string, made: number, onundone: () => void): Promis
 		onundone();
 	} catch (failure) {
 		const why = failure instanceof ApiError ? failure.detail : null;
-		toasts.show(why ?? "That couldn't be undone", { tone: 'error' });
+		toasts.show(why ?? "Sift couldn't undo creating the Photo Sets", { tone: 'error' });
 	}
 }
 

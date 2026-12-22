@@ -74,7 +74,7 @@ describe('a clip in the corner', () => {
 		expect(player.togglePlayback).not.toHaveBeenCalled();
 		expect(pressed(key(' '), table)).toBe(true);
 		expect(player.togglePlayback).toHaveBeenCalledTimes(1);
-		expect(echoes[0].label).toBe('Stopped');
+		expect(echoes[0].label).toBe('Paused');
 	});
 
 	it('mutes once for a held M', () => {

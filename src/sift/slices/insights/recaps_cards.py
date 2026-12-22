@@ -15,6 +15,7 @@ from sift.kernel import when
 from sift.kernel.access.sentences import Line, capitalized, said
 from sift.kernel.wire import pieces_of
 from sift.slices.insights import recaps_voice_facts, statements, statements_cards, together
+from sift.slices.insights.definitions import definition
 from sift.slices.insights.metrics import split_file_key
 from sift.slices.insights.models import (
     Bar,
@@ -81,6 +82,8 @@ class Said:
     figure: str | tuple[str, ...] | None = None
     label: str = ""
     unit: Unit = "count"
+    #: The definition's own label, where the figure's names a wider count.
+    defined_as: str = ""
     cover: str | None = None
     rows: tuple[NamedRow, ...] = ()
     chart: Chart | None = None
@@ -275,7 +278,7 @@ def _sift_did(figures: Figures, recipe: Recipe, period: Period, today: date) -> 
         if added > 0
         else (source("faces_named"), "Faces named")
         if figures.get(source("faces_named"), 0) > 0
-        else (source("files_filed"), "Files filed")
+        else (source("files_filed"), "Files organized")
         if figures.get(source("files_filed"), 0) > 0
         else (source("decided"), "Answered")
     )
@@ -337,7 +340,7 @@ def _summary(figures: Figures, recipe: Recipe, said_on: statements.Period) -> tu
     if busiest is not None:
         line = said(statements_cards.day_named(busiest[0], said_on.today))
         cells.append(Cell("Busiest day", busiest[1], "ms", line, "The day you viewed the most."))
-    cells.append(Cell("Visits", source("sittings"), "count"))
+    cells.append(Cell("Views", source("sittings"), "count"))
     return tuple(cell for cell in cells if figures.get(cell.figure, 0) > 0)
 
 
@@ -389,7 +392,14 @@ def _top_file(figures: Figures, recipe: Recipe, period: Period, today: date) -> 
         return None
     one, name = found
     line = statements_cards.most_viewed_file(period.said_on(today), _file(one), figures[name])
-    return Said(line, name, "Views", "views", cover=cover_of("asset", one.id))
+    return Said(
+        line,
+        name,
+        "Views",
+        "views",
+        defined_as="Views of the file",
+        cover=cover_of("asset", one.id),
+    )
 
 
 def _new_favourite(figures: Figures, recipe: Recipe, period: Period, today: date) -> Said | None:
@@ -467,7 +477,7 @@ def _session(figures: Figures, recipe: Recipe, period: Period, today: date) -> S
     line = statements_cards.longest_session(
         period.said_on(today), figures[name], figures.get(pages, 0)
     )
-    return Said(line, name, "Longest visit", "ms")
+    return Said(line, name, "Longest session", "ms")
 
 
 def _downloads(figures: Figures, recipe: Recipe, period: Period, today: date) -> Said | None:
@@ -713,6 +723,7 @@ def _said(kind: str, words: Said | None, figures: Figures) -> RecapCard | None:
             value=sum(figures.get(name, 0) for name in names),
             unit=words.unit,
             hidden_part=0,
+            defines=pieces_of(definition(words.defined_as) or ()) if words.defined_as else [],
         )
     )
     return RecapCard(

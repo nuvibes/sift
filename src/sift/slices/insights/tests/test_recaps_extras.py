@@ -197,7 +197,7 @@ async def test_a_refused_encode_is_said_in_words(
         f"/api/insights/recaps/{month.id}/video", files={"frames": ("film", film((jpeg(1), 1)))}
     )
     assert (
-        answer.status_code == 500 and answer.json()["detail"] == "Sift couldn't encode the video."
+        answer.status_code == 500 and answer.json()["detail"] == "Sift couldn't create the video."
     )
 
 
@@ -309,7 +309,7 @@ async def test_a_long_session_draws_its_first_pages_and_its_last(
     assert [one["piece"]["text"] for one in body["steps"]] == [
         "Browse",
         "Favorites",
-        "Recent",
+        "Recently viewed",
         "Loops",
         "Start",
         "Sites",

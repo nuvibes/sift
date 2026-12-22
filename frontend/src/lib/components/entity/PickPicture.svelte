@@ -129,7 +129,7 @@
 			items = (answer.items ?? []).filter((one) => one?.id);
 		} catch {
 			if (mine !== readings) return;
-			problem = "Those couldn't be read.";
+			problem = "The files to choose from couldn't be loaded.";
 			items = [];
 		} finally {
 			if (mine === readings) loading = false;
@@ -162,7 +162,7 @@
 			atMs = 0;
 			moved = false;
 		} catch {
-			if (mine === closings) problem = "That clip couldn't be read.";
+			if (mine === closings) problem = "That video couldn't be read.";
 		} finally {
 			saving = '';
 		}
@@ -222,7 +222,7 @@
 				framing = null;
 				fitting = null;
 			} else {
-				problem = "That couldn't be used as the picture.";
+				problem = "That file couldn't be used as the picture.";
 			}
 		} finally {
 			saving = '';
@@ -233,7 +233,7 @@
 <Modal
 	bind:open
 	title="The picture for {name}"
-	description="Pick one of their files. The one in use is marked."
+	description="Choose the file whose picture Sift shows for {name}. The file in use now is marked."
 	onback={fitting ? () => (fitting = null) : framing ? () => (framing = null) : undefined}
 >
 	{#snippet children()}
@@ -295,7 +295,8 @@
 				{:else}
 					<!-- No strip yet: the moment is chosen against the clock. -->
 					<p class="quiet">
-						Sift hasn't built the frames for this clip yet. The moment can still be chosen.
+						Sift hasn't generated the pictures along this video yet. You can still choose a moment
+						by its time.
 					</p>
 				{/if}
 
@@ -304,7 +305,7 @@
 					max={framing.durationMs}
 					step={100}
 					value={atMs}
-					label="Which moment of the clip"
+					label="Which moment of the video"
 					valueText={clock(atMs)}
 					oninput={(next) => {
 						atMs = next;
@@ -314,7 +315,7 @@
 				<p class="at">{clock(atMs)} of {clock(framing.durationMs)}</p>
 			</div>
 		{:else if loading}
-			<Empty scope="block" busy>Reading their files.</Empty>
+			<Empty scope="block" busy>Loading the files to choose from.</Empty>
 		{:else if items.length === 0}
 			<Empty scope="block">There are no files here to take a picture from yet.</Empty>
 		{:else}

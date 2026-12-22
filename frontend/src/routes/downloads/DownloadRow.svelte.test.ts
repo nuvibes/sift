@@ -235,7 +235,7 @@ describe('a read after the file landed that its tunnel refused', () => {
 	// Each mount numbers its ids afresh; everything else is compared as drawn.
 	const drawn = () => host.innerHTML.replace(/bits-\w+/g, 'bits-n');
 	const said =
-		"Sift didn't read who posted it. The tunnel Sweden is turned off, so nothing was sent. Turn it on, or route this directly.";
+		"Sift didn't read who posted the file. The tunnel Sweden is turned off, so nothing was sent. Turn the tunnel on in Settings > Sites and Tunnels, or choose another connection.";
 
 	it('is said in one quiet line under a row that stays done', () => {
 		render(item('done', { asset_id: 'a1', reads_refused: said }));
@@ -313,7 +313,7 @@ describe('every state draws the verbs that state has', () => {
 		['blocked', { site: 'example.test' }, 'Add cookies', ['Cancel', 'Copy link']],
 		['failed', {}, 'Try again', ['Copy link']],
 		['canceled', {}, 'Try again', ['Copy link']],
-		['skipped', {}, 'Download it anyway', ['Copy link']],
+		['skipped', {}, 'Download anyway', ['Copy link']],
 		// No fix at all: the NAME opens the file, and an Open button beside it would say it twice.
 		['duplicate', { asset_id: 'a1' }, null, ['Copy link']],
 		['done', { asset_id: 'a1' }, null, ['Copy link']],
@@ -335,9 +335,9 @@ describe('every state draws the verbs that state has', () => {
 		[
 			'duplicate',
 			{ asset_id: 'a1' },
-			['Open', 'Download it anyway', 'Copy link', 'Remove from the list']
+			['Open', 'Download anyway', 'Copy link', 'Remove from the list']
 		],
-		['skipped', {}, ['Download it anyway', 'Copy link', 'Remove from the list']],
+		['skipped', {}, ['Download anyway', 'Copy link', 'Remove from the list']],
 		['done', { asset_id: 'a1' }, ['Open', 'Copy link', 'Remove from the list']]
 	] as const)('%s offers the same list behind the three dots', async (status, known, expected) => {
 		render(item(status, known));
@@ -519,7 +519,7 @@ describe('cancelling asks only where something is lost', () => {
 			expect(document.body.textContent).toContain('Cancel this download?');
 		});
 		expect(document.body.textContent).toContain(
-			'148.0 MB of clip.mp4 is downloaded. Canceling drops it, and Try again starts from nothing.'
+			'148.0 MB of clip.mp4 is downloaded. Canceling deletes what has downloaded, and Try again starts from the beginning.'
 		);
 		expect(HANDLERS.oncancel).not.toHaveBeenCalled();
 	});

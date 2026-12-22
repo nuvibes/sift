@@ -259,7 +259,9 @@
 				-->
 				<nav class="results" aria-label="Search results">
 					{#if results.length === 0}
-						<div class="no-match"><Empty scope="block">Nothing here matches that.</Empty></div>
+						<div class="no-match">
+							<Empty scope="block">No setting matches what you typed.</Empty>
+						</div>
 					{:else}
 						<ul>
 							{#each results as group (group.section.id)}

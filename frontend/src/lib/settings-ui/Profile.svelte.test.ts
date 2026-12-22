@@ -107,7 +107,7 @@ describe('renaming yourself', () => {
 	}
 
 	it("says the server's own words for a name that can't be used", async () => {
-		const said = "That name can't be used.";
+		const said = "That username can't be used.";
 		expect(await refusedWith(new ApiError(409, 'Conflict', said))).toBe(said);
 	});
 
@@ -118,7 +118,7 @@ describe('renaming yourself', () => {
 
 	it('says only that it could not be saved for any other failure', async () => {
 		const failure = new ApiError(500, 'Internal Server Error', 'a trace nobody should read');
-		expect(await refusedWith(failure)).toBe("That couldn't be saved.");
+		expect(await refusedWith(failure)).toBe("The username couldn't be saved.");
 	});
 });
 
@@ -131,7 +131,7 @@ describe('a guest whose admin looks after the sign-in', () => {
 			may_change_sign_in: false
 		} as never;
 		flushSync();
-		expect(host.textContent).toContain('Your admin looks after this sign-in.');
+		expect(host.textContent).toContain('Your admin manages this sign-in');
 		expect(host.querySelector('input[type="password"]')).toBeNull();
 		expect(host.querySelector('.pin-box')).toBeNull();
 		expect(host.textContent).not.toContain('Sign-in codes');

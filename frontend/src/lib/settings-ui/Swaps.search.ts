@@ -11,7 +11,7 @@ export const COPY = {
 		none: "You haven't finished a swap yet.",
 		cannotLoad: "Past swaps couldn't be loaded. Reload the page to try again.",
 		noun: 'swaps',
-		open: 'Receipt',
+		open: 'Show receipt',
 		close: 'Hide receipt',
 		undone: 'Undone',
 		sent: 'Sent',
@@ -22,15 +22,15 @@ export const COPY = {
 	tunnels: {
 		heading: 'Tunnels',
 		help: 'Choose the tunnel your side of a swap goes through when you join one.',
-		more: 'A swap always goes through one of your tunnels, never your own connection.',
+		more: 'A swap always goes through one of your tunnels, so the other person never sees your own IP address.',
 		hosting:
-			'To host one, the tunnel must be made on a P2P VPN server with port forwarding on. Each tunnel says whether it can, in',
+			'To start a swap, you need a tunnel created on a P2P VPN server with port forwarding on. See which of your tunnels can start a swap in',
 		link: 'Sites and Tunnels',
 		join: {
 			name: 'Tunnel for joining a swap',
 			chosen: (tunnel: string) => `Joins through ${tunnel}.`,
-			unchosen: 'Not chosen yet. You choose it on the swap screen when you join a swap.',
-			gone: 'The tunnel it used has been deleted. Choose another on the swap screen.',
+			unchosen: 'Not chosen yet. You choose the tunnel on the swap screen when you join a swap.',
+			gone: 'The tunnel you chose has been deleted. Choose another tunnel on the swap screen.',
 			unread: "Your tunnels couldn't be read. The swap screen shows the one you chose.",
 			open: 'Open',
 			openLabel: 'Open the swap screen'
@@ -39,17 +39,18 @@ export const COPY = {
 	/* The id a swap tells another Sift about this install, and its reset. */
 	deviceId: {
 		heading: 'Your device',
-		help: 'See the id another Sift is shown when you swap files with it through one of your tunnels.',
+		help: 'See the id the other person is shown when you swap, and reset it.',
 		label: 'Your device id',
 		locked: "Your saved keys are locked, so there's no device id to show yet.",
-		notYet: 'Sift creates it the first time you start or join a swap.',
+		notYet: 'Sift creates your device id the first time you start or join a swap.',
 		copy: 'Copy',
 		copied: 'Device id copied',
 		more: 'More for your device id',
 		reset: {
 			press: 'Reset device id',
 			title: 'Reset device id?',
-			consequence: 'Swaps you start after this show a new id.'
+			consequence:
+				"After the reset, swaps show a new id. People you've swapped with see you as a new device, and their Swap again with your old id stops working."
 		},
 		wasReset: 'Device id reset',
 		cannotLoad: "Your device id couldn't be loaded. Reload the page to try again.",
@@ -58,11 +59,11 @@ export const COPY = {
 	/* The devices a swap has met, by the name given them here; never anything they say. */
 	partners: {
 		heading: "Devices you've swapped with",
-		help: 'Name, forget or swap again with each device you both said the code matches for.',
+		help: "Name a device you've swapped with, forget the device, or swap with it again.",
 		helpMore:
-			'A name helps you know a device next time. Swap again starts a swap only that device can join, the way your last one with it went. It still needs a new token and the code compared.',
+			'Name a device to recognize it next time. Swap again starts a swap that only that device can join, set up like your last swap with it. You still send a new token and compare the code.',
 		none: "You haven't swapped with another device yet.",
-		more: 'More for this device',
+		more: (device: string) => `More for ${device}`,
 		again: 'Swap again',
 		rename: 'Rename',
 		name: 'Name',
@@ -70,9 +71,9 @@ export const COPY = {
 		cancel: 'Cancel',
 		forget: {
 			press: 'Forget',
-			title: 'Forget this device?',
+			title: (device: string) => `Forget ${device}?`,
 			consequence:
-				"Its name goes, and it's off the Swap again list. What its swaps did stays in History."
+				'The device leaves your Swap again list, and the name you gave the device is deleted. Your past swaps stay in History.'
 		},
 		renamed: 'Device renamed',
 		forgotten: 'Device forgotten',
@@ -93,7 +94,7 @@ export const SEARCHABLE: Searchable[] = [
 		name: COPY.deviceId.label,
 		key: 'swaps.device_id',
 		section: 'swaps',
-		help: 'See the id a swap shows another Sift, and reset it.',
+		help: 'See the id the other person is shown when you swap, and reset it.',
 		keywords: 'swap device id reset another sift token code share exchange recognized'
 	},
 	{
@@ -107,7 +108,7 @@ export const SEARCHABLE: Searchable[] = [
 		name: COPY.partners.heading,
 		key: 'swaps.partners',
 		section: 'swaps',
-		help: 'Name or forget the devices you have swapped with.',
+		help: "Name or forget the devices you've swapped with.",
 		keywords: 'swap swaps device devices partner name rename forget another sift'
 	},
 	{

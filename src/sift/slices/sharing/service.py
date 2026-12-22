@@ -146,7 +146,7 @@ class SharingService:
             GrantView(
                 subject_user_id=grant.subject_user_id,
                 # A missing name means a deleted user raced the read; kept so it can be revoked.
-                username=names.get(grant.subject_user_id, "(removed user)"),
+                username=names.get(grant.subject_user_id, "(deleted user)"),
                 effect=grant.effect,
                 created_at=grant.created_at,
                 direct=why[grant.subject_user_id, grant.effect].direct,
@@ -299,7 +299,9 @@ class SharingService:
         if row is None:
             raise NoSuchSubject("there's no such user")
         if str(row["role"]) != "guest":
-            raise SubjectNotAGuest("an admin already sees everything, so a grant would do nothing")
+            raise SubjectNotAGuest(
+                "An admin already sees everything, so sharing with an admin changes nothing."
+            )
 
 
 def _about(object_type: ObjectType, object_id: str | None) -> Thing:

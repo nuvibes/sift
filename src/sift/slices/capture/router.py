@@ -132,7 +132,7 @@ async def import_clipboard(
     """
     decision = route_capture(url=url, has_bytes=file is not None)
     if decision is None:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "There was nothing to add.")
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "There was no link or file to add.")
 
     if decision is Route.DOWNLOAD:
         # route_capture returns DOWNLOAD only for a usable url, and IMPORT only when bytes are here;

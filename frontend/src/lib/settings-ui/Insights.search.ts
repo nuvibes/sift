@@ -11,19 +11,19 @@ export const RECAP_KEYS = [
 ] as const;
 
 export const COPY = {
-	lede: 'Recaps are cards about each day, week, month or year, ready once it ends.',
+	lede: 'Look back on a day, week, month or year in a few cards.',
 	recaps: {
 		heading: 'Recaps',
-		help: 'Turned off, Sift creates no new recaps of that kind, and the ones it already created stay.'
+		help: 'Choose which recaps Sift creates, and keep the ones you already have when you turn one off.'
 	},
 	history: {
 		label: 'Pause or clear your history',
-		help: 'Insights and recaps are counted from your history, which you can pause or clear.',
+		help: 'Pause or clear the history that Insights and recaps are counted from.',
 		link: 'Privacy and Security'
 	},
 	pictures: {
-		label: 'Where saved cards go',
-		help: 'A recap card saved as a picture goes to the folder screenshots are saved to.',
+		label: 'Folder for saved recap cards',
+		help: 'Choose the folder your saved recap cards go to, which is also the folder for your screenshots.',
 		link: 'Save screenshots to'
 	}
 } as const;

@@ -154,9 +154,7 @@ def test_turbovid_521_is_the_server_being_down_and_is_retried() -> None:
     failure = _answered(521).why_nothing("https://turbo.cr/d/abc", "TurboVid")
     assert type(failure) is DownloadError
     assert failure.code == "http-521"
-    assert str(failure) == (
-        "TurboVid answered 521: the Site behind the network is down. Try again later."
-    )
+    assert str(failure) == ("TurboVid answered 521: the Site is down. Try again later.")
 
 
 def test_gofile_401_says_the_code_and_what_it_means() -> None:
@@ -178,7 +176,7 @@ def test_an_address_the_reader_never_asked_about_says_so() -> None:
     failure = _answered().why_nothing("https://pmvhaven.com/playlists/abc", "PMVHaven")
     assert isinstance(failure, NothingFound)
     assert failure.code == "address-not-read"
-    assert str(failure).startswith("PMVHaven: Sift reads single posts and videos there")
+    assert str(failure).startswith("Sift downloads only single posts and videos from PMVHaven")
 
 
 def test_every_page_answering_and_holding_nothing_keeps_the_plain_sentence() -> None:

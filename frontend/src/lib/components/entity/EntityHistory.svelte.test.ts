@@ -210,7 +210,9 @@ describe('what it draws', () => {
 		draw({ subject: 'person', id: 'p1' });
 		await settle();
 
-		expect(words(host.querySelector('.empty'))).toBe('Nothing has been recorded about them yet.');
+		expect(words(host.querySelector('.empty'))).toBe(
+			'Nothing has been recorded about this person yet.'
+		);
 	});
 });
 
@@ -369,7 +371,7 @@ describe('taking one back', () => {
 		asked.undo.mockRejectedValueOnce(new ApiError(500, 'Something went wrong'));
 		(host.querySelector('.history-row button') as HTMLButtonElement).click();
 		await settle();
-		expect(shown).toHaveBeenLastCalledWith("That couldn't be undone", { tone: 'error' });
+		expect(shown).toHaveBeenLastCalledWith("That change couldn't be undone", { tone: 'error' });
 
 		asked.undo.mockResolvedValueOnce('Put 2 of the 3 files back.');
 		(host.querySelector('.history-row button') as HTMLButtonElement).click();

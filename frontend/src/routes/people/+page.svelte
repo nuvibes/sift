@@ -190,7 +190,7 @@
 			subject: 'person',
 			count: people.loaded ? people.total : undefined,
 			resizable: true,
-			playable: "A card is a face, and a face doesn't play",
+			playable: "Open a person to play the files they're on",
 			/* The orders, for everybody. */
 			sorts: [...UNIVERSAL_SORTS, ...ENTITY_OPINION_SORTS],
 			sort: people.sort,
@@ -242,18 +242,18 @@
 
 	async function assignDropped(assetIds: string[], personId: string) {
 		const person = people.byId(personId);
-		const named = person ? thing('person', personId, person.name) : 'them';
+		const named = person ? thing('person', personId, person.name) : 'this person';
 		try {
 			const done = await people.assign(assetIds, [personId]);
 			toasts.show(
 				done.changed === 0
 					? ['Already on ', named]
-					: [`Attributed ${filesSaid(done.changed)} to `, named, '. Nothing moved.'],
+					: [`Added ${filesSaid(done.changed)} to `, named, '. Every file stays in its folder.'],
 				{ tone: 'success' }
 			);
 			announceSkipped(done);
 		} catch {
-			toasts.show("Those couldn't be attributed", { tone: 'error' });
+			toasts.show("Those files couldn't be added", { tone: 'error' });
 		}
 	}
 
@@ -262,7 +262,7 @@
 		try {
 			await people.setFavorite(person.id, favorite);
 		} catch {
-			toasts.show("That couldn't be saved", { tone: 'error' });
+			toasts.show("Your favorite couldn't be saved", { tone: 'error' });
 		}
 	}
 
@@ -270,7 +270,7 @@
 		try {
 			await people.setRating(person.id, rating);
 		} catch {
-			toasts.show("That couldn't be saved", { tone: 'error' });
+			toasts.show("Your rating couldn't be saved", { tone: 'error' });
 		}
 	}
 
@@ -338,7 +338,9 @@
 	failed={people.failed ? "The people couldn't be loaded." : null}
 	empty={matches !== null
 		? `No name here contains "${searched}".`
-		: 'Nobody yet. Add someone, then drag clips onto their card to say who is in each clip.'}
+		: session.isAdmin
+			? "Add the people in your files to see every file each of them is on. Use Add person, then drag files onto that person's card."
+			: 'Nobody has shared a person with you yet.'}
 	measure={paging.cards}
 	page={paging.showing}
 >
@@ -488,11 +490,11 @@
 				Add "{searched}" as another name for <strong>{aliasTarget.name}</strong>?
 			</p>
 			<div class="answer">
-				<Button tone="primary" onclick={() => addAsAlias(aliasTarget!)}>Yes, add it</Button>
+				<Button tone="primary" onclick={() => addAsAlias(aliasTarget!)}>Yes, add the name</Button>
 				<Button onclick={() => (aliasTarget = null)}>No</Button>
 			</div>
 		{:else if candidates.length > 0}
-			<p class="hint">Is it another name for someone already here?</p>
+			<p class="hint">Is "{searched}" another name for someone already here?</p>
 			<ul class="candidates">
 				{#each candidates as person (person.id)}
 					<!--

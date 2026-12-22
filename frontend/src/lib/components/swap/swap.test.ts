@@ -124,16 +124,16 @@ describe('the words around a swap', () => {
 	});
 
 	it('says whether a tunnel can host in three ways', () => {
-		expect(canHostWords(true)).toBe('Can host');
+		expect(canHostWords(true)).toBe('Can start a swap');
 		expect(canHostWords(false)).toBe(
-			"This configuration can't host a swap because it wasn't created properly."
+			"This tunnel can't start a swap, because it wasn't created on a P2P VPN server with port forwarding on."
 		);
 		expect(canHostWords(null)).toBe('Not tried for a swap yet');
 	});
 
 	it("says why a session ended in the reason's own words", () => {
 		expect(endedWords(session({ state: 'failed', end_reason: 'lost', sent_files: 12 }))).toBe(
-			'The connection to them was lost. 12 files received.'
+			'The connection was lost. 12 files received.'
 		);
 		expect(endedWords(session({ state: 'ended', end_reason: 'refused' }))).toBe(
 			"The codes didn't match, so nothing was sent."
@@ -142,7 +142,7 @@ describe('the words around a swap', () => {
 			endedWords(session({ role: 'host', state: 'done', end_reason: 'done', sent_files: 1 }))
 		).toBe('The swap is finished: 1 file sent.');
 		expect(endedWords(session({ state: 'ended', end_reason: 'ended by them' }))).toBe(
-			'They ended the swap. 0 files received.'
+			'The other person ended the swap. 0 files received.'
 		);
 	});
 
@@ -150,10 +150,10 @@ describe('the words around a swap', () => {
 		const expired = endedWords(session({ role: 'host', state: 'ended', end_reason: 'expired' }));
 		const used = endedWords(session({ state: 'ended', end_reason: 'used' }));
 		expect(expired).toBe(
-			'The token ran out before anyone joined, so nothing was sent. Start a new swap to make another.'
+			'The token ran out before anyone joined, so nothing was sent. Start a new swap to get another token.'
 		);
 		expect(used).toBe(
-			'That token has been used already, so nothing was sent. Ask them to start a new swap.'
+			'That token has been used already, so nothing was sent. Ask the other person to start a new swap.'
 		);
 		for (const said of [expired, used]) expect(said).not.toContain('lost');
 		for (const two_way of [false, true]) {
@@ -161,7 +161,7 @@ describe('the words around a swap', () => {
 				'The token was tried too often, so nothing was sent. Start a new swap.'
 			);
 			expect(endedWords(session({ role: 'guest', end_reason: 'tried', two_way }))).toBe(
-				'That token was tried too often, so nothing was sent. Ask them to start a new swap.'
+				'That token was tried too often, so nothing was sent. Ask the other person to start a new swap.'
 			);
 		}
 		// One way from the guest to the host: a swap, its one direction's files, each side's verb.
@@ -197,7 +197,7 @@ describe('a swap cut off by a tunnel', () => {
 	it('says the connection was lost and how long the same token joins it again', () => {
 		const at = () => 'Oct 1, 2026, 3:04 AM';
 		expect(cutOffWords({ role: 'host', rejoin_until: 1790000000 }, at)).toBe(
-			'The connection to them was lost. Their Sift keeps trying to rejoin until Oct 1, 2026, 3:04 AM. If it asks for a new token, send the one below.'
+			"The connection was lost, and the other person's Sift keeps trying to rejoin until Oct 1, 2026, 3:04 AM. If the other person needs a new token, send the one below."
 		);
 		const trying = {
 			role: 'guest',
@@ -206,7 +206,7 @@ describe('a swap cut off by a tunnel', () => {
 			retry_at: 5
 		} as const;
 		expect(cutOffWords(trying, at)).toBe(
-			'The connection to them was lost. Sift keeps trying to reach them until Oct 1, 2026, 3:04 AM.'
+			'The connection was lost. Sift keeps trying to reach the other person until Oct 1, 2026, 3:04 AM.'
 		);
 		expect(gaveUp(trying)).toBe(false);
 	});
@@ -221,7 +221,7 @@ describe('a swap cut off by a tunnel', () => {
 		expect(gaveUp(stopped)).toBe(true);
 		expect(gaveUp({ ...stopped, role: 'host' })).toBe(false);
 		expect(cutOffWords(stopped)).toBe(
-			"The connection to them was lost, and Sift couldn't get through again. Ask for the token their screen shows now, then paste it here."
+			"The connection was lost, and Sift couldn't get through again. Ask the other person for the token on their screen now, then paste that token here."
 		);
 	});
 });
@@ -275,21 +275,21 @@ describe('a swap that sends and receives', () => {
 		// Both ways is an exchange, and its end says so.
 		expect(endedWords(ended)).toBe('The exchange is finished: 3 files sent and 1 received.');
 		expect(endedWords({ ...ended, end_reason: 'ended by them' })).toBe(
-			'They ended the exchange. 3 files sent and 1 received.'
+			'The other person ended the exchange. 3 files sent and 1 received.'
 		);
 		expect(endedWords({ ...ended, end_reason: 'refused' })).toBe(
 			"The codes didn't match, so nothing was sent."
 		);
 		expect(endedWords(session({ state: 'ended', end_reason: 'older' }))).toContain(
-			"Their Sift can't send files back"
+			"The other person's Sift can't send files back"
 		);
 		// Another version of a swap: the words say which side updates, in a swap or an exchange.
 		for (const two_way of [false, true]) {
 			expect(endedWords(session({ state: 'ended', end_reason: 'theirs older', two_way }))).toBe(
-				'Their Sift is older than yours, so nothing was sent. Ask them to update Sift, then swap again.'
+				"The other person's Sift is older than yours, so nothing was sent. Ask the other person to update Sift, then swap again."
 			);
 			expect(endedWords(session({ state: 'ended', end_reason: 'mine older', two_way }))).toBe(
-				'Your Sift is older than theirs, so nothing was sent. Update Sift, then swap again.'
+				"Your Sift is older than the other person's, so nothing was sent. Update Sift, then swap again."
 			);
 		}
 	});
@@ -344,11 +344,13 @@ describe('a swap that sends and receives', () => {
 
 describe('what the receiver and the picks say', () => {
 	it('says sent and added, and only sent where the other side says no count', () => {
-		expect(sentWords(38, 30, 38)).toBe('38 of 38 files sent, 30 accepted');
+		expect(sentWords(38, 30, 38)).toBe(
+			"38 of 38 files sent, 30 added to the other person's library"
+		);
 		expect(sentWords(12, null, 38)).toBe('12 of 38 files sent');
 		expect(sentWords(12, undefined, 38)).toBe('12 of 38 files sent');
 		expect(addingWords({ sent_files: 38, wanted_files: 38, finished: false })).toBe(
-			'Waiting for them to accept what you sent'
+			"Waiting for the other person's Sift to add what you sent"
 		);
 		expect(addingWords({ sent_files: 38, wanted_files: 38, finished: true })).toBeNull();
 		expect(addingWords({ sent_files: 12, wanted_files: 38 })).toBeNull();
@@ -358,15 +360,17 @@ describe('what the receiver and the picks say', () => {
 	it('says a token their Sift did not take in plain words', () => {
 		const ended = { state: 'failed', end_reason: 'not taken' } as Partial<SwapSession>;
 		expect(endedWords(session({ ...ended, role: 'guest' }))).toBe(
-			"Their Sift didn't take that token, so nothing was sent. It may be from a swap that has ended: ask them for the token their screen shows now."
+			"The other person's Sift didn't accept that token, so nothing was sent. The token may be from a swap that has ended, so ask for the one on their screen now."
 		);
 		expect(endedWords(session({ ...ended, role: 'host' }))).toBe(
-			"Their Sift didn't take that token, so nothing was sent."
+			"The other person's Sift didn't accept that token, so nothing was sent."
 		);
 	});
 
 	it('says received and filed, and only filed where the count is not said', () => {
-		expect(receivedWords(4293, 3100, 5000)).toBe('4,293 of 5,000 files received, 3,100 filed');
+		expect(receivedWords(4293, 3100, 5000)).toBe(
+			'4,293 of 5,000 files received, 3,100 added to your library'
+		);
 		expect(receivedWords(null, 12, 38)).toBe('12 of 38 files received');
 		expect(receivedWords(undefined, 12, 38)).toBe('12 of 38 files received');
 	});
@@ -385,13 +389,13 @@ describe('what the receiver and the picks say', () => {
 		const one = { ...ava, kind: 'asset' as const, name: 'holiday.mp4', mark: 'swap' as const };
 		expect(leftOutWords([one], 1)).toEqual([
 			"holiday.mp4 is kept out of swaps, so it isn't offered.",
-			"One more file isn't offered, because it or something it's filed under is kept local or kept out of swaps."
+			"One more file isn't offered, because the file or something it's filed under is kept local or kept out of swaps."
 		]);
 		expect(leftOutWords([], 3)).toEqual([
-			"3 files aren't offered, because they or something they're filed under is kept local or kept out of swaps."
+			"3 files aren't offered, because the files or something they're filed under is kept local or kept out of swaps."
 		]);
 		expect(leftOutWords([ava], 2)[1]).toBe(
-			"Another 2 files aren't offered, because they or something they're filed under is kept local or kept out of swaps."
+			"Another 2 files aren't offered, because the files or something they're filed under is kept local or kept out of swaps."
 		);
 		expect(leftOutWords([], 0)).toEqual([]);
 	});
@@ -411,7 +415,7 @@ describe('whether Start can go', () => {
 	it('is on for an exchange, for facial fingerprints, for a file, and before the weigh', () => {
 		expect(startBlocked(nothing, person, true)).toBeNull();
 		expect(sendingWords(nothing, person, true)).toBe(
-			'You would send no files, and still receive what they send.'
+			'You would send no files, and still receive what the other person sends.'
 		);
 		const faces = [{ kind: 'facial_fingerprints' as const, id: 'p' }];
 		expect(startBlocked(nothing, faces, false)).toBeNull();
@@ -462,10 +466,10 @@ describe('Swap again', () => {
 
 	it('tells the host another device was refused, and that guest only that it was not taken', () => {
 		expect(endedWords(session({ role: 'host', end_reason: 'other guest' }))).toContain(
-			'A device other than the one this swap was for'
+			'A different device tried to join this swap'
 		);
 		expect(endedWords(session({ role: 'guest', end_reason: 'other guest' }))).toBe(
-			"Their Sift didn't take that token, so nothing was sent."
+			"The other person's Sift didn't accept that token, so nothing was sent."
 		);
 	});
 });
@@ -474,13 +478,13 @@ describe('the receipt of a swap that sent files', () => {
 	it('says how many they had added only where that is not all of them', async () => {
 		const { addedWords, headlineWords } = await import('./receipt');
 		expect(addedWords({ role: 'host', files: 40, added: 31 })).toBe(
-			'They had accepted 31 of them when it ended: added to their library.'
+			"The other person's Sift had added 31 of these files to its library when the swap ended."
 		);
 		expect(addedWords({ role: 'host', files: 40, added: 40 })).toBeNull();
 		expect(addedWords({ role: 'host', files: 40, added: null })).toBeNull();
 		expect(addedWords({ role: 'guest', files: 40, added: 3 })).toBeNull();
 		expect(headlineWords({ reason: 'not taken', two_way: false })).toBe(
-			"Their Sift didn't take the token"
+			"The other person's Sift didn't accept the token"
 		);
 	});
 });

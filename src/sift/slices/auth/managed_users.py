@@ -214,7 +214,9 @@ class ManagedUsers:
                 await self._user_event(connection, by, "added", user_id, username)
                 break
             else:
-                raise UsernameTaken("couldn't invent a free username, so add one by hand")
+                raise UsernameTaken(
+                    "Sift couldn't find an unused username. Type one yourself under New guest."
+                )
 
         log.info("auth.guest_created", user_id=user_id)
         return GeneratedUser(
@@ -280,7 +282,7 @@ class ManagedUsers:
             raise UsernameTaken(
                 f"There's already a user called {cleaned!r}."
                 if counted_against_admin
-                else "That name can't be used."
+                else "That username can't be used."
             )
 
         security_event("account.renamed", user_id=user_id)

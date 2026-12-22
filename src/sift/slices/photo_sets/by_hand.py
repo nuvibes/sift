@@ -489,8 +489,8 @@ def _kept_said(kept: int) -> str | None:
     if not kept:
         return None
     if kept == 1:
-        return "1 Photo Set was changed since, so it stays."
-    return f"{kept:,} Photo Sets were changed since, so they stay."
+        return "1 Photo Set was changed since, so Sift kept it."
+    return f"{kept:,} Photo Sets were changed since, so Sift kept them."
 
 
 def _held(payload: str) -> dict[str, list[dict[str, str]]]:

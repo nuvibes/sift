@@ -32,7 +32,7 @@
 		'recently viewed files',
 		typedHere,
 		false,
-		'Nothing opened yet. Whatever you play or look at turns up here.'
+		'Nothing viewed yet. Files you open appear here, so you can get back to them.'
 	)}
 >
 	{#snippet tools()}

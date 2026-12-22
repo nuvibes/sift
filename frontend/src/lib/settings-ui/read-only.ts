@@ -11,7 +11,7 @@ export const READ_ONLY_ON_A_PHONE: ReadonlySet<string> = new Set([
 
 /** What a read-only pane says under its title. */
 export const READ_ONLY_NOTE =
-	'Read only on a phone. These are changed in Sift on the computer it runs on.';
+	'These settings are read only on a phone. Change them in Sift on the computer running Sift.';
 
 const HELD = Symbol('settings-pane-held');
 

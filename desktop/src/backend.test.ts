@@ -107,10 +107,10 @@ describe('the flags the backend is started with', () => {
 
 describe('the exit code, in words', () => {
 	it("reads Windows' own codes in hex, and says when there was none", () => {
-		expect(exitCodeWords(3221225477)).toBe('It stopped with exit code 3221225477 (0xC0000005).');
+		expect(exitCodeWords(3221225477)).toBe('Sift stopped with exit code 3221225477 (0xC0000005).');
 		expect(exitCodeWords(-1073741819)).toContain('(0xC0000005)');
-		expect(exitCodeWords(1)).toBe('It stopped with exit code 1.');
-		expect(exitCodeWords(null)).toBe('It ended without an exit code.');
+		expect(exitCodeWords(1)).toBe('Sift stopped with exit code 1.');
+		expect(exitCodeWords(null)).toBe('Sift ended without an exit code.');
 	});
 
 	it('marks a start error as a crash only when it is told', () => {

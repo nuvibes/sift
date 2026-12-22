@@ -68,7 +68,7 @@
 	<!-- The top-left row, in the order a tile draws them. -->
 	<div class="marks">
 		{#each [{ key: VIEWS_MARK, icon: 'visibility' as const, tally: '24' }, { key: O_COUNT_MARK, icon: 'water_drop' as const, tally: '3' }, { key: PINNED_MARK, icon: 'keep' as const, tally: '' }, { key: SHARING_MARK, icon: shared?.icon ?? ('group' as const), tally: '' }, { key: HIDDEN_MARK, icon: 'visibility_off' as const, tally: '' }] as one (one.key)}
-			<Tooltip label={`${named(one.key)} \u2014 ${explained(one.key)}`} placement="bottom">
+			<Tooltip label={`${named(one.key)}: ${explained(one.key)}`} placement="bottom">
 				<Pressable
 					feedback="lift"
 					radius="sm"
@@ -92,7 +92,7 @@
 
 	<!-- The bottom-left pair: the heart you press and the score you gave. -->
 	<div class="controls">
-		<Tooltip label={`${named(FAVORITE_MARK)} \u2014 ${explained(FAVORITE_MARK)}`} placement="top">
+		<Tooltip label={`${named(FAVORITE_MARK)}: ${explained(FAVORITE_MARK)}`} placement="top">
 			<Pressable
 				feedback="lift"
 				radius="sm"
@@ -112,7 +112,7 @@
 			</Pressable>
 		</Tooltip>
 
-		<Tooltip label={`${named(RATING_MARK)} \u2014 ${explained(RATING_MARK)}`} placement="top">
+		<Tooltip label={`${named(RATING_MARK)}: ${explained(RATING_MARK)}`} placement="top">
 			<Pressable
 				feedback="lift"
 				radius="sm"
@@ -133,7 +133,7 @@
 	     a loop or it is a video), and they sit side by side here because both are pressable. -->
 	<div class="clock">
 		{#each [{ key: GIF_MARK, text: 'GIF' }, { key: DURATION_MARK, text: '1:52' }] as one (one.key)}
-			<Tooltip label={`${named(one.key)} \u2014 ${explained(one.key)}`} placement="top">
+			<Tooltip label={`${named(one.key)}: ${explained(one.key)}`} placement="top">
 				<Pressable
 					feedback="lift"
 					radius="sm"
@@ -154,7 +154,9 @@
 
 <ul class="answer-key">
 	<li><span class="tile-badge tile-badge-square answer-always"></span> Always on the tile</li>
-	<li><span class="tile-badge tile-badge-square answer-hover"></span> Only when you point at it</li>
+	<li>
+		<span class="tile-badge tile-badge-square answer-hover"></span> Only when you point at the tile
+	</li>
 	<li>
 		<span class="tile-badge tile-badge-square answer-never">
 			<span class="crossed" aria-hidden="true"></span>

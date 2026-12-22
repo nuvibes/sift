@@ -770,7 +770,7 @@ test('the bar leads with the transport and keeps Shuffle in its drawer', async (
 		.evaluateAll((buttons) =>
 			buttons.map((one) => one.getAttribute('aria-label') ?? one.textContent?.trim() ?? '')
 		);
-	expect(labels[0]).toMatch(/^(Nothing before this|Previous)/);
+	expect(labels[0]).toMatch(/^(This is the first file|Previous)/);
 	// Play or Pause, by whether the wall is playing.
 	expect(labels[1]).toMatch(/^(Play|Pause)/);
 	expect(labels).not.toContain('Shuffle');
@@ -913,7 +913,7 @@ test('a file the window refuses is asked for again as a conversion, and the cell
 }) => {
 	/* The stream answers 404, so the element errors; the cell asks once more with `fallback`. */
 	const SAID =
-		"Your browser said it could play this file and then couldn't, so it is being converted as you watch.";
+		"Your browser tried to play this file and couldn't, so it is being converted as you watch.";
 	const fallbacks: string[] = [];
 	await page.route('**/api/assets/t1/playback?fallback=true', (route) => {
 		fallbacks.push(route.request().url());

@@ -91,7 +91,7 @@ export class SettingsPanel {
 			await saveSettings({ [key]: next });
 		} catch {
 			this.#values = { ...this.#values, [key]: previous };
-			toasts.show("That couldn't be saved", { tone: 'error' });
+			toasts.show("That setting couldn't be saved", { tone: 'error' });
 		} finally {
 			this.#written.set(key, ++this.#stamp);
 		}

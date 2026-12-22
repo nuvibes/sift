@@ -22,7 +22,9 @@ def _player(request: Request) -> PlayerService:
 
 def _missing() -> HTTPException:
     """The one answer for "no such asset" and "not yours"."""
-    return HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found.")
+    return HTTPException(
+        status_code=status.HTTP_404_NOT_FOUND, detail="Sift couldn't find this file."
+    )
 
 
 async def _open(access: Repository, viewer: Viewer, asset_id: str) -> Asset:

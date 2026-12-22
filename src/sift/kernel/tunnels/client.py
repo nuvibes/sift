@@ -27,14 +27,14 @@ SHA256 = "20d51a3f8532e8e1b77f2741fbc63b118111bf7689420aec563a1297befa9546"
 
 #: What every tunnel row and download says when the program is gone, the cause first.
 CLIENT_REMOVED = (
-    "Windows Defender or another antivirus removed Sift's tunnel program. Restore it from "
-    "quarantine and allow it, or install Sift again."
+    "Windows Defender or another antivirus removed Sift's tunnel program. Restore the program "
+    "from quarantine and allow it there, or install Sift again."
 )
 
 #: The same, for a program that is there and is not the file Sift installed.
 CLIENT_CHANGED = (
-    "Sift's tunnel program isn't the one Sift installed, so Sift won't run it. Install Sift again "
-    "to put it back."
+    "Something changed Sift's tunnel program, so Sift won't run the program. Install Sift again "
+    "to restore the original."
 )
 
 _CHUNK = 1 << 20

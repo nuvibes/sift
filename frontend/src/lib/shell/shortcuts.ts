@@ -60,7 +60,7 @@ export type ShortcutId =
 export const AREAS = [
 	'Anywhere',
 	'In the search box',
-	'Picking things',
+	'Selecting',
 	'Looking at a file',
 	'Watching something',
 	'Theater'
@@ -102,7 +102,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
 		id: 'app.dismiss',
 		keys: ['Escape'],
 		shown: 'Esc',
-		does: 'Close whatever is open — a panel, a menu, or a sheet',
+		does: 'Close whatever is open, such as a panel, a menu or a sheet',
 		area: 'Anywhere'
 	},
 	{
@@ -125,7 +125,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
 		shift: false,
 		whileTyping: true,
 		shown: 'Ctrl + Left arrow',
-		does: 'Search by what things look like',
+		does: "Switch to Smart Search, which finds files by what's in them",
 		area: 'In the search box'
 	},
 	{
@@ -135,7 +135,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
 		shift: false,
 		whileTyping: true,
 		shown: 'Ctrl + Right arrow',
-		does: 'Search for the words',
+		does: 'Switch to searching for the words you type',
 		area: 'In the search box'
 	},
 	{
@@ -145,7 +145,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
 		shift: false,
 		whileTyping: true,
 		shown: 'Ctrl + H',
-		does: 'Shut Hidden — hidden files go off the screen, and you stay signed in',
+		does: 'Lock Hidden, so hidden files leave the screen while you stay signed in',
 		area: 'Anywhere'
 	},
 	{
@@ -155,7 +155,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
 		shift: false,
 		whileTyping: true,
 		shown: 'Ctrl + L',
-		does: 'Lock Sift — the session shuts, and Hidden shuts with it',
+		does: 'Lock Sift and Hidden, so nobody can use Sift until you unlock it or sign in again',
 		area: 'Anywhere'
 	},
 	{
@@ -165,28 +165,28 @@ export const SHORTCUTS: readonly Shortcut[] = [
 		shift: true,
 		whileTyping: true,
 		shown: 'Ctrl + Shift + L',
-		does: 'Hide everything now — the panic key, and it works from inside a text box',
+		does: "Lock Hidden immediately, even while you're typing",
 		area: 'Anywhere'
 	},
 	{
 		id: 'stage.toggleBar',
 		keys: ['b', 'B'],
 		shown: 'B',
-		does: 'Send the controls away, or bring them back — on Theater, and while the screen is filled',
+		does: 'Hide or show the controls in Theater and in full screen',
 		area: 'Anywhere'
 	},
 	{
 		id: 'view.previous',
 		keys: ['ArrowLeft'],
 		shown: 'Left arrow',
-		does: 'The file before this one — hold Shift or Ctrl for that while a video is open, where a bare arrow steps through it instead',
+		does: 'Go to the previous file. While a video is open, hold Shift or Ctrl too, because the arrow alone steps through the video',
 		area: 'Looking at a file'
 	},
 	{
 		id: 'view.next',
 		keys: ['ArrowRight'],
 		shown: 'Right arrow',
-		does: 'The file after this one — hold Shift or Ctrl for that while a video is open',
+		does: 'Go to the next file. While a video is open, hold Shift or Ctrl too',
 		area: 'Looking at a file'
 	},
 	{
@@ -202,7 +202,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
 		keys: ['ArrowLeft'],
 		shift: false,
 		shown: 'Left arrow',
-		does: 'Step back',
+		does: 'Step back in the video',
 		area: 'Watching something'
 	},
 	{
@@ -210,7 +210,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
 		keys: ['ArrowRight'],
 		shift: false,
 		shown: 'Right arrow',
-		does: 'Step forward',
+		does: 'Step forward in the video',
 		area: 'Watching something'
 	},
 	{
@@ -243,7 +243,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
 		ctrl: true,
 		shift: false,
 		shown: 'Ctrl + S',
-		does: 'Save what you are watching to this device',
+		does: "Save the file you're watching to this device",
 		area: 'Watching something'
 	},
 	{
@@ -260,7 +260,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
 		keys: ['s', 'S'],
 		shift: false,
 		shown: 'S',
-		does: 'Play what is on screen in a random order, or back in order',
+		does: "Play what's on screen in a random order, or in order again",
 		area: 'Watching something'
 	},
 	{
@@ -268,7 +268,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
 		keys: ['l', 'L'],
 		shift: false,
 		shown: 'L',
-		does: 'Mark the start of a loop, then its end, then clear it',
+		does: 'Press once to mark where a Loop starts, again to mark where the Loop ends, and a third time to clear both',
 		area: 'Watching something'
 	},
 	{
@@ -280,7 +280,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
 		keys: ['ArrowUp'],
 		shift: false,
 		shown: 'M + Up',
-		does: 'Ten louder. Only while M is held',
+		does: 'Turn the volume up by 10 while you hold M',
 		area: 'Watching something'
 	},
 	{
@@ -288,7 +288,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
 		keys: ['ArrowDown'],
 		shift: false,
 		shown: 'M + Down',
-		does: 'Ten quieter. Only while M is held',
+		does: 'Turn the volume down by 10 while you hold M',
 		area: 'Watching something'
 	},
 	{
@@ -296,7 +296,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
 		keys: ['ArrowRight'],
 		shift: false,
 		shown: 'M + Right',
-		does: 'Two louder. Only while M is held',
+		does: 'Turn the volume up by 2 while you hold M',
 		area: 'Watching something'
 	},
 	{
@@ -304,7 +304,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
 		keys: ['ArrowLeft'],
 		shift: false,
 		shown: 'M + Left',
-		does: 'Two quieter. Only while M is held',
+		does: 'Turn the volume down by 2 while you hold M',
 		area: 'Watching something'
 	},
 	{
@@ -314,7 +314,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
 		ctrl: true,
 		shift: false,
 		shown: 'Ctrl + Left',
-		does: 'The file before this one, on every kind of file',
+		does: 'Go to the previous file, whatever kind of file is open',
 		area: 'Watching something'
 	},
 	{
@@ -323,7 +323,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
 		ctrl: true,
 		shift: false,
 		shown: 'Ctrl + Right',
-		does: 'The file after this one, on every kind of file',
+		does: 'Go to the next file, whatever kind of file is open',
 		area: 'Watching something'
 	},
 	{
@@ -342,7 +342,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
 		id: 'theater.cell',
 		keys: ['1', '2', '3', '4'],
 		shown: '1 to 4',
-		does: 'Control that cell. Press twice for its next file, three times for the one before, or hold for slow motion, faster, or backwards',
+		does: "Choose the cell with that number. Press twice for the cell's next file, three times for the file before, or hold for slow motion, faster play or playing backwards",
 		area: 'Theater'
 	},
 	{
@@ -367,7 +367,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
 		keys: ['m', 'M'],
 		shown: 'M',
 		/* Held, it becomes the modifier, so its own act is settled on release. */
-		does: 'Mute or unmute the cell you are on. Hold it and use the arrows to change its volume',
+		does: "Mute or unmute the chosen cell. Hold M and use the arrows to change the cell's volume",
 		area: 'Theater'
 	},
 	{
@@ -382,42 +382,42 @@ export const SHORTCUTS: readonly Shortcut[] = [
 		id: 'theater.louder',
 		keys: ['ArrowUp'],
 		shown: 'M + Up',
-		does: 'Ten louder, on the cell you are on. Only while M is held',
+		does: "Turn the chosen cell's volume up by 10 while you hold M",
 		area: 'Theater'
 	},
 	{
 		id: 'theater.quieter',
 		keys: ['ArrowDown'],
 		shown: 'M + Down',
-		does: 'Ten quieter, on the cell you are on. Only while M is held',
+		does: "Turn the chosen cell's volume down by 10 while you hold M",
 		area: 'Theater'
 	},
 	{
 		id: 'theater.louderABit',
 		keys: ['ArrowRight'],
 		shown: 'M + Right',
-		does: 'Two louder, on the cell you are on. Only while M is held',
+		does: "Turn the chosen cell's volume up by 2 while you hold M",
 		area: 'Theater'
 	},
 	{
 		id: 'theater.quieterABit',
 		keys: ['ArrowLeft'],
 		shown: 'M + Left',
-		does: 'Two quieter, on the cell you are on. Only while M is held',
+		does: "Turn the chosen cell's volume down by 2 while you hold M",
 		area: 'Theater'
 	},
 	{
 		id: 'theater.repeat',
 		keys: ['r', 'R'],
 		shown: 'R',
-		does: 'Repeat: off, the whole run, or this one file',
+		does: "Repeat: off, the cell's whole list, or this one file",
 		area: 'Theater'
 	},
 	{
 		id: 'theater.loop',
 		keys: ['l', 'L'],
 		shown: 'L',
-		does: 'Mark the start of a loop, then its end, then clear it',
+		does: 'Press once to mark where a Loop starts, again to mark where the Loop ends, and a third time to clear both',
 		area: 'Theater'
 	},
 	{
@@ -425,28 +425,28 @@ export const SHORTCUTS: readonly Shortcut[] = [
 		keys: [' ', 'Spacebar'],
 		ctrl: true,
 		shown: 'Ctrl + Space',
-		does: 'Stop everything, including every timer',
+		does: 'Pause or play every cell and every timer',
 		area: 'Theater'
 	},
 	{
 		id: 'theater.pause',
 		keys: [' ', 'Spacebar'],
 		shown: 'Space',
-		does: 'Stop the cell you are on, and nothing else',
+		does: 'Pause or play the chosen cell only',
 		area: 'Theater'
 	},
 	{
 		id: 'theater.back',
 		keys: ['ArrowLeft'],
 		shown: 'Left',
-		does: 'Five seconds back, in the cell you are on',
+		does: 'Go back five seconds in the chosen cell',
 		area: 'Theater'
 	},
 	{
 		id: 'theater.forward',
 		keys: ['ArrowRight'],
 		shown: 'Right',
-		does: 'Five seconds on, in the cell you are on',
+		does: 'Go forward five seconds in the chosen cell',
 		area: 'Theater'
 	},
 	{
@@ -454,7 +454,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
 		keys: ['ArrowLeft'],
 		ctrl: true,
 		shown: 'Ctrl + Left',
-		does: 'Back to what this cell played before',
+		does: 'Go back to the file the chosen cell played before',
 		area: 'Theater'
 	},
 	{
@@ -462,7 +462,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
 		keys: ['ArrowRight'],
 		ctrl: true,
 		shown: 'Ctrl + Right',
-		does: 'On to the next file in this cell',
+		does: 'Go to the next file in the chosen cell',
 		area: 'Theater'
 	},
 	{
@@ -483,7 +483,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
 		id: 'theater.keys',
 		keys: ['h', 'H'],
 		shown: 'H',
-		does: 'This list, and away again',
+		does: 'Show or hide this list of shortcuts',
 		area: 'Theater'
 	},
 	{
@@ -492,8 +492,8 @@ export const SHORTCUTS: readonly Shortcut[] = [
 		ctrl: true,
 		shift: false,
 		shown: 'Ctrl + Z',
-		does: 'Take back the last thing you picked, or unpicked',
-		area: 'Picking things'
+		does: 'Undo your last selection',
+		area: 'Selecting'
 	},
 	{
 		id: 'select.redo',
@@ -501,8 +501,8 @@ export const SHORTCUTS: readonly Shortcut[] = [
 		ctrl: true,
 		shift: true,
 		shown: 'Ctrl + Shift + Z',
-		does: 'Do that picking again',
-		area: 'Picking things'
+		does: 'Redo the selection you undid',
+		area: 'Selecting'
 	},
 	{
 		id: 'select.all',
@@ -510,8 +510,8 @@ export const SHORTCUTS: readonly Shortcut[] = [
 		ctrl: true,
 		shift: false,
 		shown: 'Ctrl + A',
-		does: 'Pick everything on the page, or let it all go',
-		area: 'Picking things'
+		does: 'Select everything on the page, or clear the selection',
+		area: 'Selecting'
 	},
 	/* In a filter list, where Ctrl + P has nothing to print. */
 	{
@@ -521,8 +521,8 @@ export const SHORTCUTS: readonly Shortcut[] = [
 		shift: false,
 		whileTyping: true,
 		shown: 'Ctrl + P',
-		does: 'Pin the filter type you are on to the top of the list, or unpin it',
-		area: 'Picking things'
+		does: "Pin the filter type you're on to the top of the list, or unpin that filter type",
+		area: 'Selecting'
 	}
 ];
 

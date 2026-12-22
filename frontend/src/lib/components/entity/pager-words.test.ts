@@ -6,7 +6,7 @@ import assetGrid from '../AssetGrid.svelte?raw';
 
 describe('the pager under a wall of files or Loops', () => {
 	it('is told what a row is by where the rows come from', () => {
-		expect(LOOP_SOURCE.noun).toBe('loops');
+		expect(LOOP_SOURCE.noun).toBe('Loops');
 		expect(ASSET_SOURCE.noun, 'the pager says files by itself').toBeUndefined();
 		expect(assetGrid).toMatch(/<Pager\b(?:(?!\/>)[\s\S])*noun=\{source\.noun\}/);
 	});

@@ -122,7 +122,7 @@ it('names the control that saves a filter when nothing has been kept', () => {
 	draw();
 
 	expect(host.querySelector('[role="status"]')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
-		'No saved filters yet. Select some filters, then press the Add to saved filters icon on the filters bar.'
+		'No saved filters yet. To use the same filters again later, select some, then press Add to saved filters on the filters bar.'
 	);
 });
 

@@ -71,7 +71,7 @@
 <ConfirmDialog
 	bind:open
 	title={count === 1 ? 'Move this file?' : `Move ${counted(count)} files?`}
-	consequence={`This moves ${things} on your disk. Sift keeps track of where ${count === 1 ? 'it goes' : 'they go'}, and the move can be undone from the file's own screen.`}
+	consequence={`This moves ${things} to another folder on your disk and keeps ${count === 1 ? 'its' : 'their'} tags, People and ratings. To undo the move, open the file and press Undo move.`}
 	confirmLabel="Move"
 	destructive={false}
 	confirmDisabled={chosen === ''}

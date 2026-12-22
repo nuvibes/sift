@@ -32,7 +32,7 @@ _NEEDS = {
 }
 
 #: The rows of a kind the Files wall can be filtered by, named in FILTERED_AS.
-_FILTERING = ("Add to filter", "Add any of them", "Add all of them")
+_FILTERING = ("Add to filter", "Add any of your selection", "Add all of your selection")
 
 
 def _read(rel: str) -> str:

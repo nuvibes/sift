@@ -166,7 +166,7 @@ it('shuts an open sheet with the recap it is about', async () => {
 	await go('r2');
 	await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull());
 	await go('r1');
-	await press('Leave out');
+	await press('Remove from recap');
 	expect(dialog()).toContain('Elina Sorrel');
 	await go('r2');
 	await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull());
@@ -214,12 +214,12 @@ it('goes on saying a recap is not there when the last one is read through', asyn
 
 it('leaves out of the open recap only what was ticked in it', async () => {
 	await open();
-	await press('Leave out');
+	await press('Remove from recap');
 	document.querySelector<HTMLElement>('[role="dialog"] [role="checkbox"]')!.click();
 	await settle();
 	await press('Save');
 	await go('r2');
-	await press('Leave out');
+	await press('Remove from recap');
 	out[0].land(undefined);
 	await settle();
 	expect(dialog()).toContain('Elina Sorrel');

@@ -23,9 +23,8 @@
 		<!-- The heading names all THREE things this unlocks, and that is not tidying. -->
 		<SectionHeading id="sites.unlock">Unlock your saved keys, cookies and tunnels</SectionHeading>
 		<p class="lede">
-			Sift restarted since you last entered your password. You are still signed in, but your saved
-			stash-box keys, Site cookies and tunnels stay locked until you enter it again. Nothing was
-			lost.
+			Sift restarted, so enter your password again to unlock your saved stash-box keys, Site cookies
+			and tunnels. You're still signed in, and nothing was lost.
 		</p>
 
 		<UnlockField {onunlocked} />

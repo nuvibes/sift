@@ -15,13 +15,14 @@ export const COPY = {
 	screenshots: 'Screenshots',
 	/* Why a search or a link lands on no row. The folder a saved screenshot goes to is an admin's
 	   choice, because it adds a file to the library; the three the player keeps are set by using it. */
-	folderIsAdmins: 'Only an admin chooses a library folder for screenshots. Yours are downloaded.',
+	folderIsAdmins:
+		'Only an admin can choose a library folder for screenshots. Your screenshots are downloaded instead.',
 	onThePlayer: (label: string) =>
 		`Set \u201c${label}\u201d on the player itself, which remembers what you last chose while watching.`,
 	leaveToMini: {
 		name: 'Keep playing when you leave the popout',
 		help: 'Keep the video playing in the mini player when you follow a link out of the popout.',
-		more: 'Otherwise it stops, as closing the popout does. Pressing Escape or clicking outside the popout always stops it.'
+		more: 'When this is off, the video stops, as it does when you close the popout. Pressing Escape or clicking outside the popout always stops the video.'
 	},
 	/* The phone as a remote. A fact about THIS browser, remembered in it, so it is not a registry
 	   setting: the same person may want the laptop on the sofa driven and the desk's tab left alone. */

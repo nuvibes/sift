@@ -1092,7 +1092,7 @@ async def test_a_typed_name_is_used_and_keeps_the_extension_the_copy_really_has(
     ("typed", "complaint"),
     [
         ("holiday/clip", "slash"),
-        ("..", "isn't a file name"),
+        ("..", "can't use that name for a file"),
         ("   ", "Give the file a name"),
         # Short enough to be a name on its own and too long once the extension is on it, which
         # is why the whole thing is checked as well as the stem.

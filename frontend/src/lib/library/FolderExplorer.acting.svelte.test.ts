@@ -178,7 +178,7 @@ describe('creating a folder', () => {
 		await settle();
 
 		expect(document.querySelector('[role="dialog"]')?.textContent).toContain(
-			'Open one of your folders first, then Sift can make a folder inside it.'
+			'Open the folder you want the new folder in first, then press Create folder again.'
 		);
 		expect(sent.some((one) => one.method === 'POST')).toBe(false);
 	});
@@ -271,7 +271,7 @@ describe('deleting a folder', () => {
 		await settle();
 
 		expect(said()).toContain(
-			"Deleted 3 files from Holidays. It's still on your disk because it holds something Sift doesn't index."
+			"Deleted 3 files from Holidays. The folder is still on your disk because it holds something Sift doesn't index."
 		);
 	});
 

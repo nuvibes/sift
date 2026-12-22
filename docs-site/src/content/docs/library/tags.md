@@ -25,7 +25,7 @@ Each card shows the tag's cover, or its first letter on a color, with how many f
 
 ## A tag's menu on the wall
 
-Right-click a card, or select several, to open the menu. It has the rows of a person's menu on [People](/library/people/#a-persons-menu-on-the-wall), without Tag, because a tag can't carry a tag. **Add to filter** opens Browse on the files, keeping any filter you already have. With several picked, **Add any of them** finds files with at least one, and **Add all of them** files with every one. **Hide** or **Unhide**, **Don't enrich** or **Allow enrichment**, and **Don't swap** or **Allow swapping** work as they do there. **Rename** renames the tag everywhere it's used, and **Delete** takes the tag off every file carrying it and leaves the files themselves as they are.
+Right-click a card, or select several, to open the menu. It has the rows of a person's menu on [People](/library/people/#a-persons-menu-on-the-wall), without Tag, because a tag can't carry a tag. **Add to filter** opens Browse on the files, keeping any filter you already have. With several picked, **Add any of your selection** finds files with at least one, and **Add all of your selection** files with every one. **Hide** or **Unhide**, **Don't enrich** or **Allow enrichment**, and **Don't swap** or **Allow swapping** work as they do there. **Rename** renames the tag everywhere it's used, and **Delete** takes the tag off every file carrying it and leaves the files themselves as they are.
 
 Only an admin sees Rename, the three stash-box rows, Don't swap, Share and Delete.
 

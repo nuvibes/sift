@@ -109,7 +109,7 @@ afterEach(() => {
 
 describe('the dialog after a library that is set up kept stopping', () => {
 	it.each([
-		['Start without them', [0]],
+		['Start with those features off', [0]],
 		['Download log, then Quit', [1, 2]],
 		['Quit', [2]]
 	])('leaves every library as it was: %s', async (_press, answers) => {
@@ -121,7 +121,7 @@ describe('the dialog after a library that is set up kept stopping', () => {
 		await settle();
 
 		expect(electron.dialogCalls[0]?.buttons).toEqual([
-			'Start without them',
+			'Start with those features off',
 			'Download log',
 			'Quit'
 		]);
@@ -147,11 +147,11 @@ describe("the dialog when the library isn't where it was set up", () => {
 		scene.backends[0]?.gaveUp('it stopped', true, 1);
 		await settle();
 
-		expect(electron.dialogCalls[0]?.buttons?.[1]).toBe('Choose again');
+		expect(electron.dialogCalls[0]?.buttons?.[1]).toBe('Choose another folder');
 		expect(snapshot()).toEqual(before);
 	});
 
-	it('leaves every library as it was through Choose again and every answer to both questions', async () => {
+	it('leaves every library as it was through Choose another folder and every answer to both questions', async () => {
 		const before = snapshot();
 		const electron = await started(gone());
 		electron.dialogAnswers.push(1);

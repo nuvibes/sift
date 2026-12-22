@@ -172,7 +172,7 @@ def test_the_press_over_http_asks_the_password_and_is_refused_from_outside(
         writing.commit()
     refused = admin.ask("POST", "/auth/master-key", body={"password": ADMIN})
     assert refused.status_code == 409
-    assert "wasn't changed" in refused.json()["detail"]
+    assert "couldn't be changed" in refused.json()["detail"]
 
 
 async def test_a_request_still_holding_the_old_key_seals_and_opens_under_the_new_one(

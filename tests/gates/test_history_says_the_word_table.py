@@ -50,8 +50,18 @@ def test_every_insights_statement_says_the_history_word_table(
     words."""
     words = say.text_of(line or ())
     assert words, what
-    for pattern, instead in _history_words():
-        assert not pattern.search(words), f"{what}: {words!r} -> {instead}"
+    for found, instead in history_ratchets.insights_words_in(words):
+        raise AssertionError(f"{what}: {words!r}: {found} -> {instead}")
+
+
+def test_a_session_is_said_by_insights_and_never_by_a_history_line() -> None:
+    line = "Your longest session in August ran 2 hours."
+    statements = f"{history_ratchets.INSIGHTS}statements.py"
+    copy = [
+        server_copy.Copy(path=path, line=1, text=line, via="line:said")
+        for path in (statements, "src/sift/kernel/access/sentences.py")
+    ]
+    assert history_ratchets.counts(copy, CHECK) == {"src/sift/kernel/access/sentences.py": 1}
 
 
 def test_the_word_table_is_read() -> None:

@@ -148,7 +148,7 @@
 					{tabs}
 					bind:value={tab}
 					onchange={onchoose}
-					label="What this file's record says"
+					label="File details"
 				>
 					{#snippet pane(which)}
 						{#if which === 'about'}
@@ -157,7 +157,7 @@
 									<div class="location">
 										<span class="location-label">Location</span>
 										<p class="location-path">
-											<Copyable text={file.where} what="That location">
+											<Copyable text={file.where} what="The file's location">
 												<PathText path={file.where} />
 											</Copyable>
 										</p>
@@ -198,9 +198,7 @@
 								<!-- Only what the file answers (`appliesToKind` drops a still's frame rate), and
 								     read-only: nothing measured is an opinion. -->
 								{#if mediaCount === 0}
-									<Empty scope="block" icon="info">
-										Nothing has been measured off this file yet.
-									</Empty>
+									<Empty scope="block" icon="info">Sift hasn't read this file's details yet.</Empty>
 								{:else}
 									<RecordGrid
 										subject="asset"
@@ -208,15 +206,14 @@
 										group="media"
 										mediaType={file.media_type ?? null}
 										onlyFilled
-										label="What this file is"
+										label="Media details"
 									/>
 								{/if}
 								<!-- A standing verdict, not a failure: why this file can never be compared. -->
 								{#if file.fingerprint_verdict}
 									<Note tone="caution">
-										Sift couldn't read this file's frames, so it has no fingerprint left and can't
-										be compared again &mdash;
-										{file.fingerprint_verdict}
+										Sift couldn't read this file's frames, so Sift can't compare the file with
+										others to find duplicates. {file.fingerprint_verdict}
 									</Note>
 								{/if}
 							</Scroller>
@@ -233,9 +230,9 @@
 									/>
 								{/if}
 								{#if thread.failed}
-									<Problem message="That history couldn't be read." />
+									<Problem message="Sift couldn't read this file's history." />
 								{:else if thread.events === null}
-									<Empty scope="block" busy>Reading what happened to this file</Empty>
+									<Empty scope="block" busy>Reading this file's history</Empty>
 								{:else}
 									{#if thread.mayGoFurther}
 										<!-- A word at the thread's cut end. -->
@@ -244,7 +241,9 @@
 											busy={thread.widening}
 											onclick={() => void thread.showEarlier(current)}
 										>
-											Show {counted(thread.nextEarlier)} earlier
+											Show {counted(thread.nextEarlier)} earlier {thread.nextEarlier === 1
+												? 'event'
+												: 'events'}
 										</Button>
 									{/if}
 									<HistoryList

@@ -42,7 +42,7 @@
 		if (!vault.unlocked && !always) return;
 		const reached = await vault.lock();
 		if (!reached) {
-			toasts.show("Sift couldn't be reached, so it may still be showing them elsewhere", {
+			toasts.show("Sift couldn't be reached, so hidden files may still show in other tabs", {
 				tone: 'error'
 			});
 			return;
@@ -58,7 +58,7 @@
 		// WATCHING A VIDEO IS USING SIFT: not armed while something plays (see the effect below).
 		if (watching.anything) return;
 		idleTimer = setTimeout(
-			() => void lockNow('Hidden items hidden again after a quiet spell.'),
+			() => void lockNow("Hidden is locked, because you haven't used Sift for a while."),
 			minutes * 60_000
 		);
 	}
@@ -116,13 +116,13 @@
 	}
 
 	function onLeft() {
-		if (prefs[LOCK_ON_BLUR_KEY]) void lockNow('Hidden items hidden again when you left Sift.');
+		if (prefs[LOCK_ON_BLUR_KEY]) void lockNow('Hidden is locked, because you left Sift.');
 	}
 
 	function onVisibilityChange() {
 		// `hidden`: another tab, another window, or the screen locking.
 		if (document.visibilityState === 'hidden' && prefs[LOCK_ON_BLUR_KEY]) {
-			void lockNow('Hidden items hidden again when you left the tab.');
+			void lockNow('Hidden is locked, because you left the tab.');
 		}
 	}
 
@@ -181,7 +181,7 @@
 		// The registry turns down Alt for every shortcut.
 		if (matches(event, 'vault.panicLock')) {
 			event.preventDefault();
-			void lockNow('Hidden items hidden.', { always: true });
+			void lockNow('Hidden is locked.', { always: true });
 		}
 	}
 </script>

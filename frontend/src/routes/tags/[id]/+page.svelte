@@ -95,7 +95,7 @@
 	async function removeTag() {
 		const one = tagId;
 		await tags.remove(one);
-		toasts.show('Deleted. The files it was on are still here.', { tone: 'success' });
+		toasts.show('Tag deleted. The files it was on are still here.', { tone: 'success' });
 		if (one === tagId) await leaveFor('/tags');
 	}
 
@@ -115,7 +115,7 @@
 			subject.value = await tags.setCover(tagId, assetId, atMs, { frame });
 			toasts.show('Cover set', { tone: 'success' });
 		} catch {
-			toasts.show("That couldn't be used as the cover", { tone: 'error' });
+			toasts.show("That picture couldn't be used as the cover", { tone: 'error' });
 		}
 	}
 
@@ -185,7 +185,7 @@
 		const { id, asset_count } = tag;
 		try {
 			subject.value = { ...(await tags.rename(id, to)), asset_count };
-			toasts.show('Renamed', { tone: 'success' });
+			toasts.show('Tag renamed', { tone: 'success' });
 		} catch (error) {
 			toasts.show(renameRefusal('tag', to, error), { tone: 'error' });
 		}
@@ -211,7 +211,7 @@
 	   box handed on. */
 	function autoEnrichThis(id: string, box: string = ''): void {
 		if (enrichRefused) return void sayKeptLocal();
-		void enrichMany('tag', [id], box);
+		void enrichMany('tag', [id], box, tag?.name);
 	}
 
 	const options = $derived<Verb[]>(
@@ -349,7 +349,7 @@
 			parent: String(draft.parent ?? '').trim()
 		});
 		if (one === tagId) editing = false;
-		toasts.show('Saved', { tone: 'success' });
+		toasts.show('Details saved', { tone: 'success' });
 	}
 	/* The trail, handed to whichever grid is showing and drawn by the frame's band above the
 	   identity band: the same trail on every tab of this page. */
@@ -368,7 +368,7 @@
 {#if subject.settling}
 	<Skeleton lines={3} />
 {:else if subject.unreadable}
-	<Problem message="That tag couldn't be loaded. It's still there — try again in a moment." />
+	<Problem message="That tag couldn't be loaded, but nothing is deleted. Try again in a moment." />
 {:else if !tag}
 	<Empty scope="page" icon="shoppingmode" title="That tag isn't here">
 		It may have been deleted, or merged into another tag.
@@ -604,7 +604,7 @@
 <RenameDialog
 	bind:open={renameOpen}
 	named={tag?.name ?? ''}
-	consequence="Everybody's screens and searches say the new name. Nothing else about it changes."
+	consequence="Everyone who uses this library sees the new name, in search too. Nothing else changes."
 	bind:value={renameTo}
 	maxlength={KIND_FACTS.tag.nameLimit}
 	onconfirm={() => void renameTag()}

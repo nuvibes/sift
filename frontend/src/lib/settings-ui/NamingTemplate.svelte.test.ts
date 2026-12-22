@@ -202,7 +202,7 @@ describe('per site', () => {
 	it('puts a site back to following the default', async () => {
 		await render([{ scope: 'youtube', naming: '{name}', dest_folder_id: null }]);
 
-		button('Remove its own settings')?.click();
+		button("Remove this Site's settings")?.click();
 		await tick();
 
 		// The endpoint this row is the one caller of.
@@ -212,7 +212,7 @@ describe('per site', () => {
 	it('takes the row off the list once it follows the default again', async () => {
 		await render([{ scope: 'youtube', naming: '{name}', dest_folder_id: null }]);
 
-		button('Remove its own settings')?.click();
+		button("Remove this Site's settings")?.click();
 		await tick();
 		flushSync();
 
@@ -297,12 +297,14 @@ describe('the download folder, when the folders are not read', () => {
 
 /* THE DEFAULT DOWNLOADS FOLDER, SET FROM ANYWHERE, not only from the folders already in a
    library. */
-describe('the default downloads folder', () => {
+describe('the default download folder', () => {
 	it('is named for what it is, and each Site follows it rather than a row above', async () => {
 		await render();
 		expect(host.textContent).toContain('Download folder');
 		expect(host.textContent).not.toContain('downloader above');
-		expect(host.textContent).toContain('in place of the download folder above');
+		expect(host.textContent).toContain(
+			'Choose a different folder, file name or downloader for one Site.'
+		);
 	});
 
 	it('draws no box to type a folder path into, and a browser chooses through the picker', async () => {
@@ -429,7 +431,9 @@ describe('the box for other addresses', () => {
 
 		const box = templateBox();
 		expect(box.value).toBe('{site} - {name}');
-		expect(host.textContent).toContain('Name files from addresses Sift has no Site for');
+		expect(host.textContent).toContain(
+			"Choose how Sift names files from links that don't belong to any Site"
+		);
 		expect(host.textContent).toContain('A file would be called A file name.mp4');
 		expect(post).toHaveBeenCalledWith('/site-options/preview', {
 			body: { naming: '{site} - {name}', scope: null }

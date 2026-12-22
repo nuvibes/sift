@@ -81,7 +81,7 @@ describe('the heart and the stars', () => {
 		await settled();
 
 		expect(judged.rating).toBe(2);
-		expect(said).toHaveBeenCalledWith("That couldn't be saved", { tone: 'error' });
+		expect(said).toHaveBeenCalledWith("Sift couldn't save the change", { tone: 'error' });
 	});
 
 	it('offers to unlock when the file is behind a locked vault', async () => {

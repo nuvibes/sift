@@ -62,19 +62,18 @@
 			{#if cell.state === 'loading' || cell.state === 'empty'}
 				Finding something to play&hellip;
 			{:else if cell.state === 'waiting'}
-				Waiting for the converter — this install converts one file at a time.
+				Waiting to convert this file. Sift converts one file at a time.
 			{:else if cell.state === 'stopped'}
 				Stopped at the end.
 			{:else if cell.state === 'nothing_here' && cell.unreachable}
-				Sift can't reach the files this cell found. A drive may not be mounted, or a folder may have
-				moved.
+				Sift can't reach the files this cell found. Check that their drive is connected.
 			{:else if cell.state === 'nothing_here' && !cell.source.trim()}
 				<!-- Set to everything: the cell's setting is not what left it empty. -->
 				{nothingYet(session.isAdmin)}
 			{:else if cell.state === 'nothing_here'}
-				Nothing here matches what this cell is set to.
+				No files match this cell's filters.
 			{:else}
-				{cell.problem ?? "That file couldn't be played."}
+				{cell.problem ?? "Sift couldn't play this file."}
 			{/if}
 		</span>
 	</Pressable>

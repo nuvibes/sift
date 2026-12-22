@@ -162,7 +162,7 @@ test('the record is three panes and each draws its own half', async ({ page }) =
 	const sheet = page.getByRole('dialog');
 	await expect(sheet).toBeVisible();
 
-	const strip = sheet.getByRole('tablist', { name: "What this file's record says" });
+	const strip = sheet.getByRole('tablist', { name: 'File details' });
 	await expect(strip.getByRole('tab')).toHaveCount(3);
 	// Every opening starts on About, so this does not depend on an earlier test.
 

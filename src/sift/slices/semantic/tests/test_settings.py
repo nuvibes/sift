@@ -62,5 +62,5 @@ def test_the_tasks_row_says_where_describing_with_new_models_is_stopped() -> Non
     task = registered_schedules()["smart-search"]
     declared = get_registered(when_key("smart-search"))
 
-    assert "Stop and delete is in Settings > Smart Search." in task.explain
+    assert "use Stop and delete in Settings > Smart Search." in task.explain
     assert declared is not None and "Stop and delete" not in declared.help

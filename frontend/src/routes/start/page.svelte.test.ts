@@ -61,8 +61,10 @@ describe('in the desktop app', () => {
 		inTheApp();
 		const where = render();
 
-		expect(card(where, 'This device')?.textContent).toContain('Keeps your library on this device');
-		expect(card(where, 'Another device')?.textContent).toContain('runs on a different device');
+		expect(card(where, 'This device')?.textContent).toContain(
+			'if your photos and videos are on this device'
+		);
+		expect(card(where, 'Another device')?.textContent).toContain('already running Sift');
 	});
 
 	it('tells the shell which was chosen', async () => {

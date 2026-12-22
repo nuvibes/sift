@@ -84,7 +84,7 @@
 				// Named after what was actually typed.
 				error = usingPin ? 'Incorrect PIN.' : 'Incorrect password.';
 			} else {
-				error = "That didn't work.";
+				error = "Sift couldn't be unlocked. Try again.";
 			}
 			refuse();
 			// After the redraw, so a switch to the password lands in the field it just drew.

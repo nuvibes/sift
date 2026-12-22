@@ -40,17 +40,21 @@ function choiceBody(choices: PasteChoices): Record<string, unknown> {
 function said(answer: PastedLinks): string | undefined {
 	const notes: string[] = [];
 	if (answer.refused.length > 0) {
-		notes.push(`These were not links: ${answer.refused.map((one) => one.url).join(', ')}`);
+		notes.push(`These aren't links: ${answer.refused.map((one) => one.url).join(', ')}`);
 	}
 	if (answer.duplicates > 0) {
 		notes.push(
 			answer.duplicates === 1
-				? 'One was already in the list'
-				: `${answer.duplicates} were already in the list`
+				? 'One link was already in the list'
+				: `${counted(answer.duplicates)} links were already in the list`
 		);
 	}
 	if (answer.left_over.length > 0) {
-		notes.push(`${answer.left_over.length} didn't fit in one paste and are still in the box`);
+		notes.push(
+			answer.left_over.length === 1
+				? "1 link didn't fit in one paste and is still in the box"
+				: `${counted(answer.left_over.length)} links didn't fit in one paste and are still in the box`
+		);
 	}
 	if (notes.length === 0) return undefined;
 	return `${counted(answer.queued)} queued. ${notes.join('. ')}.`;
@@ -69,7 +73,7 @@ type DownloadsPage = components['schemas']['DownloadsPage'];
 /** What a playlist or channel address turned out to hold. Reported before anything is queued. */
 export type BulkPreview = components['schemas']['BulkPreview'];
 
-const NOT_ALLOWED = "You aren't signed in as an admin.";
+const NOT_ALLOWED = "Only an admin can change downloads, and you aren't signed in as one.";
 
 /** The states that mean there is still work to happen. */
 const ACTIVE = new Set(['queued', 'running', 'blocked', 'paused']);
@@ -456,7 +460,10 @@ export class DownloadQueue {
 	/** Take rows off the list and say so, with the one press back. */
 	async removeRows(ids: string[]): Promise<void> {
 		for (const id of ids) await this.remove(id);
-		const said = ids.length === 1 ? 'Removed from the list' : `${ids.length} removed from the list`;
+		const said =
+			ids.length === 1
+				? 'Removed from the list'
+				: `${counted(ids.length)} downloads removed from the list`;
 		toasts.show(said, {
 			action: {
 				label: 'Undo',

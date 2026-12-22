@@ -26,7 +26,7 @@ describe('hiding something', () => {
 
 		expect(moved).toEqual(['c1']);
 		expect(set).toHaveBeenCalledWith('c1', true);
-		expect(lastToast().message).toMatch(/^Hid it\. /);
+		expect(lastToast().message).toMatch(/^Hid this collection\. /);
 		expect(
 			lastToast().action,
 			'nothing to undo with, and the row has left the screen'
@@ -40,10 +40,10 @@ describe('hiding something', () => {
 		expect(lastToast().message).toBe('Unhid 2 files');
 
 		await setHidden(['a'], false, { noun: 'file', set });
-		expect(lastToast().message).toBe('Unhid it');
+		expect(lastToast().message).toBe('Unhid this file');
 
 		await setHidden(['a', 'b'], true, { noun: 'file', set, stays: true });
-		expect(lastToast().message).toBe('Hid 2 files. Still here because the vault is open.');
+		expect(lastToast().message).toBe('Hid 2 files. Still shown here because Hidden is unlocked.');
 	});
 
 	it('undoes exactly what it moved, pointed the other way', async () => {
@@ -170,7 +170,7 @@ describe('a kind that can be hidden a selection at a time', () => {
 		await vi.waitFor(() => expect(setMany).toHaveBeenCalledTimes(2));
 
 		expect(opened).toHaveBeenCalledTimes(1);
-		expect(opened).toHaveBeenCalledWith('Put it back');
+		expect(opened).toHaveBeenCalledWith('Undo hiding');
 		expect(setMany.mock.calls).toEqual([
 			[['a'], false],
 			[['a'], false]
@@ -192,7 +192,7 @@ describe('a kind that can be hidden a selection at a time', () => {
 		await vi.waitFor(() => expect(shown).toHaveBeenCalled());
 
 		expect(setMany, 'no second try without the PIN').toHaveBeenCalledTimes(1);
-		expect(lastToast().message).toBe('It stayed hidden');
+		expect(lastToast().message).toBe('This file stayed hidden, because Hidden is still locked');
 		expect(lastToast().action, 'they just said no to the prompt').toBeUndefined();
 	});
 
@@ -231,7 +231,7 @@ describe('a kind that can be hidden a selection at a time', () => {
 		await vi.waitFor(() => expect(shown).toHaveBeenCalled());
 
 		expect(opened).toHaveBeenCalledTimes(1);
-		expect(lastToast().message).toBe("That couldn't be undone");
+		expect(lastToast().message).toBe("That change couldn't be undone");
 	});
 
 	it('takes the rows off at the press, before the answer, with no timer between', async () => {
@@ -298,7 +298,7 @@ describe('a kind that can be hidden a selection at a time', () => {
 
 /* ONE COPY OF THE SENTENCE, and a ratchet at zero other copies. */
 describe('the vault refusal', () => {
-	const A_SECOND_COPY = /Set a PIN in /;
+	const A_SECOND_COPY = /Create a PIN in /;
 	const THE_ONE_PLACE = 'lib/library/hiding.ts';
 
 	it('is written in one place and nowhere else in the client', async () => {

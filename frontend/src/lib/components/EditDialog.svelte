@@ -191,7 +191,7 @@
 				})
 				.catch(() => {
 					answer = null;
-					failed = "Sift couldn't work out what this would do.";
+					failed = "Sift couldn't work out the result. Change a setting to try again.";
 				})
 				.finally(() => {
 					asking = false;
@@ -224,11 +224,11 @@
 		starting = true;
 		try {
 			const result = await startEditing(asset.id, request);
-			toasts.show(`Saving ${result.output_filename} — it runs in the background`);
+			toasts.show(`Saving ${result.output_filename} in the background`);
 			onqueued?.();
 			open = false;
 		} catch {
-			toasts.show("That couldn't be started", { tone: 'error' });
+			toasts.show("Sift couldn't save the copy", { tone: 'error' });
 		} finally {
 			starting = false;
 		}
@@ -237,7 +237,7 @@
 
 <!-- One name box, drawn from the start, so nothing appears under the picture as it is dragged. -->
 {#snippet nameField()}
-	<Field label="Rename to">
+	<Field label="Name for the copy">
 		{#snippet control({ id, describedBy })}
 			<div class="naming">
 				<TextInput
@@ -257,8 +257,8 @@
 	bind:open
 	title={isStill ? 'Modify this picture' : 'Trim this video'}
 	consequence={(copies?.length ?? 0) > 1
-		? 'This file is in more than one place, so the new file is saved in the same folder as the copy you choose. Nothing you already have is changed or replaced.'
-		: 'A new file is saved in the same location. Nothing you already have is changed or replaced.'}
+		? "Sift saves the result as a new file, in the same folder as the copy you choose. Your original doesn't change."
+		: "Sift saves the result as a new file in the same folder. Your original doesn't change."}
 	confirmLabel={starting ? 'Saving\u2026' : 'Save a copy'}
 	confirmDisabled={!ready}
 	destructive={false}
@@ -298,7 +298,7 @@
 				{#if nothingYet}
 					<!-- Nothing yet: the box stays quiet until a change is made. -->
 				{:else if asking && !answer}
-					<Empty scope="block" busy>Working out what this would do</Empty>
+					<Empty scope="block" busy>Working out the result</Empty>
 				{:else if failed}
 					<!-- A failure, so `Problem`, as in `CompressDialog`. -->
 					<Problem message={failed} />
@@ -312,24 +312,27 @@
 						</Panel>
 					{/if}
 					{#if answer.allowed && answer.result_width && answer.result_height}
-						<p class="quiet">The copy comes out {answer.result_width} by {answer.result_height}.</p>
+						<p class="quiet">
+							The copy will be {answer.result_width} by {answer.result_height} pixels.
+						</p>
 					{/if}
 					{#if answer.converted_from}
 						<p class="quiet">
-							Sift can read {answer.converted_from.toUpperCase()} and can't write it, so the copy is saved
-							as a JPEG.
+							Sift can't save {answer.converted_from.toUpperCase()} files, so the copy is saved as a JPEG.
 						</p>
 					{/if}
 					{#if answer.approximate_start}
 						<p class="quiet">
-							Nothing is re-encoded, so Sift creates the copy in seconds. It may begin up to a
-							moment earlier than you asked, at the last full frame before it. Never later.
+							The copy is ready in seconds and loses no quality. The copy can start up to a moment
+							before the point you chose, never after.
 						</p>
 					{:else if answer.allowed && !isStill && kind !== 'gif'}
 						<!-- A GIF is encoded, so this is never said of one. -->
-						<p class="quiet">Nothing is re-encoded, so Sift creates the copy in seconds.</p>
+						<p class="quiet">The copy is ready in seconds and loses no quality.</p>
 					{:else if answer.allowed && answer.lossy}
-						<p class="quiet">Saving in this format compresses the picture again.</p>
+						<p class="quiet">
+							Saving in this format compresses the picture again, which loses a little quality.
+						</p>
 					{/if}
 				{/if}
 			</div>

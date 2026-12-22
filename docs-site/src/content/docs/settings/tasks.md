@@ -199,7 +199,7 @@ Suggests a person for a folder that holds one person's files, for you to confirm
 
 ### Detailed download log
 
-Record every step of each download in the log.
+Record every step of each download in the log, to find out why one fails.
 
 - **Path**: [Settings > Tasks and Activity > Detailed download log](/settings/tasks#download.verbose)
 - **Default**: Off

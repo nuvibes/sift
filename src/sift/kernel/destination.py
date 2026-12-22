@@ -14,10 +14,12 @@ from sift.kernel.content import LibraryStore, Root
 from sift.kernel.ingress import NoDestination
 
 #: Said when nothing chose a folder: no drop target, and no download folder in the settings.
-NOTHING_CHOSEN = "Choose where this should go, or set a download folder in your download settings."
+NOTHING_CHOSEN = (
+    "Choose a folder to save this file in, or set a download folder in Settings > Downloads."
+)
 
 #: Said when the chosen folder, or the library it was in, has gone since it was chosen.
-FOLDER_GONE = "That folder isn't there any more. Pick another one."
+FOLDER_GONE = "That folder isn't in your library any more. Choose another folder."
 
 
 @dataclass(frozen=True, slots=True)

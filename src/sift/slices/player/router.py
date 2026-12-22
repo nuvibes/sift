@@ -453,7 +453,7 @@ async def local_file(
 
 
 #: The words save to device refuses with, so a drag and Copy image say the same.
-SAVING_TURNED_OFF = "saving to your device is turned off"
+SAVING_TURNED_OFF = "an admin has turned off saving files to your device"
 _SAVE_TO_DEVICE_KEY = "guests.can_save_to_device"
 
 
@@ -469,7 +469,8 @@ def _cannot_take_the_place_out() -> HTTPException:
     """The refusal of a file whose location cannot be taken out: it does not leave with it."""
     return HTTPException(
         status.HTTP_422_UNPROCESSABLE_CONTENT,
-        "Sift couldn't take the location out of this file, so it can't be copied out of Sift.",
+        "Sift couldn't remove the GPS location from this file, so the file can't be copied "
+        "out of Sift.",
     )
 
 

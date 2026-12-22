@@ -61,7 +61,9 @@ async def save_to_device(
         raise await refuse_one(access, viewer, asset_id, _missing)
 
     if not viewer.is_admin and not await _guests_may_save(request):
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "saving to your device is turned off")
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN, "an admin has turned off saving files to your device"
+        )
 
     # The bytes are asked for BEFORE the save is recorded, and that ordering is load-bearing rather
     # than a nicety.
@@ -103,7 +105,8 @@ def _cannot_take_the_place_out() -> HTTPException:
     HEAD that asks before it."""
     return HTTPException(
         status.HTTP_422_UNPROCESSABLE_CONTENT,
-        "Sift couldn't take the location out of this file, so it wasn't saved.",
+        "Sift couldn't remove the GPS location from this file, so the file wasn't saved to "
+        "your device.",
     )
 
 

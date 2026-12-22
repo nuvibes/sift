@@ -19,11 +19,11 @@ Use a different configuration on each device. Two devices on the same one push e
 ## Start a swap
 
 1. Open **Swap**, then press the files, people, Sites, tags, Collections, Photo Sets and songs to send.
-2. Choose **Send**, or **Exchange** if they send you files too.
+2. Choose **Send**, or **Exchange** if the other person sends you files too.
 3. Choose the **Tunnel**, and click **Start**.
 4. Send the token Sift gives you to the other person, in a chat you trust. It works for a day.
 
-To receive without offering anything, choose **Receive** and then **Start the swap instead**. They join with your token and choose what to send.
+To receive without offering anything, choose **Receive** and then **Start the swap instead**. The other person joins with your token and chooses what to send.
 
 ## Swap again
 
@@ -35,7 +35,7 @@ The swap is for that device only. Sift checks that it's the same device before i
 
 ## Join a swap
 
-If they started it, open **Swap** and choose **Receive**. Paste the token they sent you, choose the folder for the files you receive and your **Tunnel**, then click **Join**. For an exchange, choose **Exchange** and then **Join their exchange instead**.
+If the other person started the swap, open **Swap** and choose **Receive**. Paste the token you were sent, choose the folder for the files you receive and your **Tunnel**, then click **Join the swap**. For an exchange, choose **Exchange** and then **Join an exchange instead**.
 
 ## Compare the code
 
@@ -45,7 +45,7 @@ If the codes are the same, you both click **They match**. No offer is shown, and
 
 ## Choose what to take
 
-The offer lists their files, and you tick the ones you want. Sift warns you when the drive doesn't have room for what you ticked, and marks the files you already have. **You have this one** means the very same file is already here, so you can't tick it. **You have one that looks the same** means a file here looks like it but may not be it, so it starts unticked.
+The offer lists the other person's files, and you tick the ones you want. Sift warns you when the drive doesn't have room for what you ticked, and marks the files you already have. **You already have this file** means the very same file is already here, so you can't tick it. **You have a file that looks the same** means a file here looks like it but may not be it, so it starts unticked.
 
 Sometimes a swap ends before a file you received whole is added. The next swap with that device always takes that file again.
 
@@ -53,7 +53,7 @@ If the connection drops, the swap continues from where it stopped once both side
 
 ## While it runs, and when it ends
 
-The side that sends sees how many files it sent and, beside them, how many the other side has accepted. A file is sent once the other side has it whole, and accepted once it's in their library. The swap is finished only when every file is accepted.
+The side that sends sees how many files it sent and, beside them, how many were added to the other person's library. A file is sent once the other side has it whole. The swap is finished only when every file has been added.
 
 **End the swap** on either side stops the files still on their way. Sift still adds every file already received whole before the swap ends, and shows that while it does. Only a file that was part-way through is left out, and a later swap with the same device picks it up where it stopped. If Sift is closed, or the disk is full, the files not added yet wait in the same way.
 
@@ -69,9 +69,9 @@ Every swap that has ended is listed under [Settings > Swaps](/settings/swaps#swa
 
 ## What the other side learns
 
-- They see every file you offer, and the people, Site, Username and song it's filed under.
+- The other person sees every file you offer, and the people, Site, Username and song it's filed under.
 - Nothing in [Hidden](/library/hidden/#what-hidden-holds) is ever offered. Nothing marked **Don't swap** is either.
-- They can work out which of the files they offered you already have. A Hidden file you already have is sent again instead, so they can't tell.
-- They see the VPN server's address, never yours.
+- The other person can work out which of the offered files you already have. A Hidden file you already have is sent again instead, so the other person can't tell.
+- The other person sees the VPN server's address, never yours.
 - Where a photo or video was taken is removed from what you send. Your own file isn't changed.
 - Facial fingerprints go only if you choose them. They let the other Sift recognize the same people.

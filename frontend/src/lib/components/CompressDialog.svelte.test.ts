@@ -243,7 +243,7 @@ describe('the compression sheet', () => {
 		await render();
 
 		expect(document.body.textContent?.replace(/\s+/g, ' ')).toContain(
-			'1 file already meets this, so nothing will be done to it.'
+			'1 file is already this size or smaller, so Sift leaves it alone.'
 		);
 		// And does not offer to compress it. The server skips a file that already fits, so a button
 		// counting it promises work that the message afterwards says did not happen.
@@ -261,7 +261,7 @@ describe('the compression sheet', () => {
 		await render();
 
 		expect(document.body.textContent?.replace(/\s+/g, ' ')).toContain(
-			'2 files already meet this, so nothing will be done to them.'
+			'2 files are already this size or smaller, so Sift leaves them alone.'
 		);
 	});
 
@@ -299,15 +299,15 @@ describe('the compression sheet', () => {
 		);
 		await render();
 
-		expect(document.body.textContent).toContain("can't travel in that format");
+		expect(document.body.textContent).toContain("doesn't work in the new format");
 	});
 
 	it('promises in words that nothing already there is replaced', async () => {
 		// The one thing about this verb somebody could be wrong about, and the reason there is no
 		// overwrite. It is stated on the sheet rather than left to be inferred from its absence.
 		await render();
-		expect(document.body.textContent).toMatch(/beside the original/);
-		expect(document.body.textContent).toMatch(/changed or replaced/);
+		expect(document.body.textContent).toMatch(/in the same folder/);
+		expect(document.body.textContent).toMatch(/originals? do(es)?n't change/);
 	});
 });
 
@@ -358,7 +358,7 @@ describe('the sample', () => {
 		await Promise.resolve();
 		flushSync();
 
-		expect(document.body.textContent).toContain("couldn't be made");
+		expect(document.body.textContent).toContain("couldn't create the sample");
 		expect(document.querySelector('video')).toBeNull();
 	});
 });
@@ -407,7 +407,7 @@ describe('a file stored in more than one place', () => {
 		});
 		expect(answers.preflight.mock.calls.at(-1)?.[0].location_id).toBe('l1');
 		expect(document.body.textContent).toContain(
-			'the smaller copy is saved in the same folder as the copy you choose'
+			'Sift saves the smaller copy in the same folder as the copy you choose'
 		);
 
 		(document.querySelectorAll('[role="radio"]')[1] as HTMLElement).click();

@@ -135,8 +135,10 @@ describe('what a press over folders says', () => {
 		);
 
 		expect(text(mocks.shown[0].words)).toBe(
-			'Created the Photo Set Harbour \u2014 adding 6,000 pictures to it'
+			'Created the Photo Set Harbour. Adding 6,000 pictures to the Photo Set.'
 		);
-		expect(text(mocks.shown[1].words)).toBe('Created 2 Photo Sets \u2014 adding 1 picture to them');
+		expect(text(mocks.shown[1].words)).toBe(
+			'Created 2 Photo Sets. Adding 1 picture to the Photo Sets.'
+		);
 	});
 });

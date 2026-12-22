@@ -71,7 +71,7 @@ register_setting(
     section="Theater",
     label="Default layout when Theater opens",
     help="Choose the layout Theater opens with.",
-    disclosure="You can choose another from the wall itself.",
+    disclosure="You can switch to another layout while Theater is open.",
     # What the picker OFFERS, which is a shorter list than what the server accepts. See
     # `LAYOUT_CELLS`, which still answers to the names retired walls are filed under.
     choices=_OFFERED,
@@ -91,7 +91,7 @@ register_setting(
     default=False,
     section="Theater",
     label="Start playing when Theater opens",
-    help="Start every cell as soon as Theater opens.",
+    help="Start every cell as soon as you open Theater.",
 )
 
 register_setting(
@@ -102,7 +102,7 @@ register_setting(
     section="Theater",
     label="Play the next file after",
     automatic_label="No timer",
-    disclosure="Leave it empty to wait for each file to end.",
+    disclosure="Leave the box empty to play each file to the end.",
     help="Choose how long a cell shows one file before it plays the next, finished or not.",
     minimum=0,
     maximum=MAX_TIMER_SECONDS,
@@ -120,7 +120,7 @@ register_setting(
     help=(
         "Bring back the layout and what each cell was playing when you return to Theater or reload."
     ),
-    disclosure="It's forgotten when the window is closed.",
+    disclosure="Sift forgets the wall when you close the window.",
 )
 
 __all__ = [

@@ -189,5 +189,5 @@ it('says why when the cookies could not be deleted', async () => {
 	await settle(500);
 	[...document.querySelectorAll<HTMLButtonElement>('button.confirm')].at(-1)!.click();
 	await settle();
-	expect(text()).toContain("Those cookies couldn't be deleted. The library is busy.");
+	expect(text()).toContain("The saved cookies couldn't be deleted. The library is busy.");
 });

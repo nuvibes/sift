@@ -43,7 +43,7 @@ vi.mock('$app/navigation', () => ({ goto: () => Promise.resolve(), afterNavigate
 let host: HTMLElement;
 
 /* The vault control is drawn only once the vault's own state has arrived, which is deliberate:
- * drawn immediately, it would say "hidden items are hidden" and then correct itself, so every
+ * drawn immediately, it would say Hidden is locked and then correct itself, so every
  * reload of an open vault would flash shut. Without that state set here, every test would measure
  * a bar with no vault control on it at all, and two of them assert it IS there. */
 beforeEach(() => {
@@ -115,7 +115,7 @@ describe('what else is on it', () => {
 
 		expect(joined).toContain('sidebar');
 		expect(joined).not.toContain('saved filters');
-		expect(joined).toContain('hidden items');
+		expect(joined).toContain('lock hidden');
 		expect(joined).toContain('add');
 
 		/*
@@ -179,7 +179,7 @@ describe('what else is on it', () => {
 	});
 
 	it('leaves the hidden-items control off until the vault has said which way it is', () => {
-		/* The control names its own state ("Show hidden items" against "Hide hidden items") so
+		/* The control names its own state ("Unlock Hidden" against "Lock Hidden") so
 		 * drawing it before that state arrives means drawing it wrong and then correcting it. On a
 		 * reload with the vault open that is a flash of "shut" over something that is not.
 		 *
@@ -188,7 +188,7 @@ describe('what else is on it', () => {
 		render();
 
 		const joined = named(host).join(' | ').toLowerCase();
-		expect(joined).not.toContain('hidden items');
+		expect(joined).not.toContain('lock hidden');
 		expect(joined).toContain('sidebar');
 		expect(joined).toContain('add');
 	});
@@ -198,7 +198,7 @@ describe('what else is on it', () => {
 		mocks.session.isAdmin = false;
 		render();
 
-		expect(named(host).join(' ').toLowerCase()).toContain('hidden items');
+		expect(named(host).join(' ').toLowerCase()).toContain('lock hidden');
 	});
 });
 
@@ -469,8 +469,8 @@ describe('the order of the controls about the whole window', () => {
 
 		const order = [...(host.querySelector('.actions') as HTMLElement).querySelectorAll('button')]
 			.map((button) => button.getAttribute('aria-label') ?? '')
-			.filter((label) => /Play everything|hidden items|Mute everything/.test(label));
-		expect(order).toEqual(['Play everything', 'Show hidden items', 'Mute everything']);
+			.filter((label) => /Play everything|Unlock Hidden|Mute everything/.test(label));
+		expect(order).toEqual(['Play everything', 'Unlock Hidden', 'Mute everything']);
 	});
 });
 

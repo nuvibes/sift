@@ -11,7 +11,7 @@ export const GUESTS = {
 /** The one-press guest, by the words on its row and in a search result alike. */
 export const RANDOM_GUEST = {
 	name: 'Create a random guest',
-	help: 'Let Sift pick a username and password, and write the password down, because it appears only once.'
+	help: "Let Sift choose a new guest's username and password, then copy the password, because Sift shows it only once."
 };
 
 /** The groups of guests, by the words on the pane and in a search result alike. */
@@ -28,7 +28,7 @@ export const GROUPS = {
 	notRenamed: "That name couldn't be saved.",
 	given: (things: number): string =>
 		things === 0
-			? 'Nothing is shared with it yet'
+			? 'Nothing is shared with this group yet'
 			: things === 1
 				? '1 thing shared or restricted'
 				: `${things} things shared or restricted`,
@@ -42,7 +42,7 @@ export const GROUPS = {
 	rename: 'Rename',
 	remove: 'Delete group',
 	removeName: 'Delete this group',
-	removeHelp: 'Deleting it ends what you shared with it.',
+	removeHelp: 'Delete this group and stop sharing what you shared with the group.',
 	removed: 'Group deleted'
 } as const;
 
@@ -52,7 +52,7 @@ export const GUEST_RULES = {
 	help: 'Choose what every guest may do with their own sign-in and with what you share.',
 	saved: {
 		label: 'Copies saved to a device',
-		help: 'See every copy saved to a device in Tasks and Activity, under App History.',
+		help: 'See every copy anyone saved to a device, in Settings > Tasks and Activity > App History.',
 		link: 'Show the copies saved to a device',
 		open: 'Open'
 	}
@@ -60,17 +60,17 @@ export const GUEST_RULES = {
 
 /** A User's sub-page of what they can see, by the words on its press and in a search result. */
 export const GRANTS_PAGE = {
-	verb: 'Show what they can see',
+	verb: 'Show what this guest can see',
 	title: (username: string) => `What ${username} can see`,
 	help: 'See everything shared with a guest and everything restricted for them, from the menu on their row.',
-	loading: 'Loading what they can see',
+	loading: 'Loading what this guest can see',
 	admin: 'An admin sees everything in the library, so nothing is shared with them or restricted.',
-	shared: 'Shared with them',
+	shared: 'Shared with this guest',
 	sharedHelp: 'Open a kind to see each thing, and change one with Edit sharing.',
-	noneShared: 'Nothing is shared with them yet.',
+	noneShared: 'Nothing is shared with this guest yet.',
 	restricted: "Can't see",
-	restrictedHelp: 'A restrict always wins, whatever else is shared with them.',
-	noneRestricted: 'Nothing is restricted for them.',
+	restrictedHelp: 'Restricted always wins, whatever else you share with this guest.',
+	noneRestricted: 'Nothing is restricted for this guest.',
 	everything: 'Everything in the library'
 } as const;
 

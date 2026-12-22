@@ -156,9 +156,9 @@ class _Counted:
         await self._send(message)
 
 
-TOO_LARGE = "Request body too large."
-TOO_SLOW = "The request took too long to reach Sift."
-ONE_AT_A_TIME = "One upload at a time — wait for the last one to finish."
+TOO_LARGE = "What you sent is too large for Sift to accept."
+TOO_SLOW = "What you sent took too long to reach Sift. Try again."
+ONE_AT_A_TIME = "Uploads run one at a time. Wait for the last upload to finish, then try again."
 
 
 def _refusal(status: int, words: str) -> JSONResponse:

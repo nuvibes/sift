@@ -31,8 +31,8 @@ async def _record_failure(
     sentence = str(exc)
     if direct and getattr(exc, "a_tunnel_would_help", False):
         sentence = (
-            f"{sentence} The Site seems to block the region the request came from. Route this "
-            "Site through a tunnel to get past it."
+            f"{sentence} The Site seems to block the region the request came from. Choose a "
+            "tunnel for the Site in Settings > Sites and Tunnels to get past the block."
         )
     await service.mark_failed(download_id, error=sentence, code=code, tier=tier)
     return sentence
@@ -77,7 +77,7 @@ def _transient_message() -> str:
 
 
 def _truncated_message() -> str:
-    return "The download was incomplete. Try again, because it usually works the second time."
+    return "The download was incomplete. A second try often finishes, so try again."
 
 
 def _paused_message() -> str:
@@ -92,9 +92,8 @@ def _disk_full_message() -> str:
 
 def _animated_webp_message() -> str:
     return (
-        "Sift couldn't read this animated WebP, so it was quarantined instead of added. The file "
-        "is kept. It may be incomplete, or the WebP tools may be missing from the computer running Sift. Save it "
-        "as a GIF or MP4 and import that instead."
+        "Sift couldn't read this animated WebP, so Sift quarantined the file instead of adding "
+        "it. Save the picture as a GIF or MP4 and import that file instead."
     )
 
 

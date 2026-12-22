@@ -17,7 +17,7 @@ A folder can be on the computer running Sift, on another drive, or on a network 
 2. In the Sift app, choose the folder in the Windows folder window. In a browser, click through the list to the folder you want, then click **Add folder**.
 3. Sift imports the folder's files, and new ones as they appear in it.
 
-In a browser, the list starts at **Folders Sift already has**. Click **Browse the computer running Sift** to see its drives, and **Back to the folders Sift has** to return.
+In a browser, the list starts at **Folders already in Sift**. Click **Browse the computer running Sift** to see its drives, and **Back to the folders in Sift** to return.
 
 > **Note:** A folder Sift can't write in still works. You see everything in it, and Sift can't delete or move anything there.
 
@@ -42,4 +42,4 @@ Right-click a folder in the list to open its menu. These rows need more than the
 - **Change location**: points a folder at a copy of its files on another drive or NAS, keeping their people, tags and ratings.
 - **Auto-enrich this folder**: asks your stash-boxes about each file in the folder. Sift fills in an exact match immediately, and anything less certain waits in Organize.
 - **Don't enrich** or **Allow enrichment**: stops or allows looking up the folder's files anywhere outside the computer running Sift.
-- **Remove**: Sift forgets what's in the folder. Your files stay where they are, and adding the folder again within thirty days brings everything back.
+- **Remove**: Sift stops showing the folder's files, and your files stay on your disk. Add the folder back within thirty days to keep its tags, People and ratings.

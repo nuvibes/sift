@@ -232,14 +232,14 @@ describe('the reason agrees in number with the count beside it', () => {
 			done({
 				changed: 2,
 				skipped: 1,
-				reason: "It's in your vault. Unlock the vault to include it.",
-				reason_many: 'They are in your vault. Unlock the vault to include them.',
+				reason: 'This item is in your vault. Unlock the vault to include it.',
+				reason_many: 'These items are in your vault. Unlock the vault to include them.',
 				vault_locked: true
 			})
 		);
 
 		expect(lastToast().message).toBe(
-			"One file couldn't be included. It's in your vault. Unlock the vault to include it."
+			"One file couldn't be included. This item is in your vault. Unlock the vault to include it."
 		);
 	});
 
@@ -248,14 +248,14 @@ describe('the reason agrees in number with the count beside it', () => {
 			done({
 				changed: 2,
 				skipped: 3,
-				reason: "It's in your vault. Unlock the vault to include it.",
-				reason_many: 'They are in your vault. Unlock the vault to include them.',
+				reason: 'This item is in your vault. Unlock the vault to include it.',
+				reason_many: 'These items are in your vault. Unlock the vault to include them.',
 				vault_locked: true
 			})
 		);
 
 		expect(lastToast().message).toBe(
-			"3 files couldn't be included. They are in your vault. Unlock the vault to include them."
+			"3 files couldn't be included. These items are in your vault. Unlock the vault to include them."
 		);
 	});
 

@@ -198,7 +198,7 @@ describe('what the wall says', () => {
 		server.extra = { complete: false };
 		await wall();
 
-		expect(host.querySelector('.stopped')?.textContent).toContain('Sift stopped looking');
+		expect(host.querySelector('.stopped')?.textContent).toContain('closest to your search');
 	});
 
 	it('names each filter that could not be read, and why', async () => {

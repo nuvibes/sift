@@ -99,9 +99,13 @@ def _check_address(address: str) -> str:
     try:
         parsed = ipaddress.IPv4Address(address)
     except ValueError as error:
-        raise TokenRefused("This token doesn't hold an address Sift can dial.") from error
+        raise TokenRefused(
+            "This token has no address Sift can reach. Ask the other person to start a new swap."
+        ) from error
     if not parsed.is_global or parsed.is_multicast:
-        raise TokenRefused("This token doesn't hold an address Sift can dial.")
+        raise TokenRefused(
+            "This token has no address Sift can reach. Ask the other person to start a new swap."
+        )
     return str(parsed)
 
 
@@ -135,16 +139,24 @@ def parse(text: str, now: int) -> Token:
     """Read a pasted token, checking every field. Raises `TokenRefused` with the screen's words."""
     cleaned = _SPACE.sub("", text or "").replace("-", "").upper()
     if not cleaned or len(cleaned) > 2 * LENGTH:
-        raise TokenRefused("This isn't a swap token. Paste the whole token you were sent.")
+        raise TokenRefused(
+            "That isn't a swap token. Paste the whole token the other person sent you."
+        )
     ip, port, secret, expires, device, server_packed = _unpacked(cleaned)
     if expires <= now:
-        raise TokenRefused("This token has run out. Ask them to start a new swap.")
+        raise TokenRefused("This token has run out. Ask the other person to start a new swap.")
     if expires > now + LIFETIME_SECONDS + _SKEW_SECONDS:
-        raise TokenRefused("This isn't a swap token. Paste the whole token you were sent.")
+        raise TokenRefused(
+            "That isn't a swap token. Paste the whole token the other person sent you."
+        )
     if port == 0:
-        raise TokenRefused("This token doesn't hold an address Sift can dial.")
+        raise TokenRefused(
+            "This token has no address Sift can reach. Ask the other person to start a new swap."
+        )
     if len(device) != ID_BYTES:  # pragma: no cover (the layout fixes it)
-        raise TokenRefused("This isn't a swap token. Paste the whole token you were sent.")
+        raise TokenRefused(
+            "That isn't a swap token. Paste the whole token the other person sent you."
+        )
     server = _server_in(server_packed)
     return Token(
         address=_check_address(str(ipaddress.IPv4Address(ip))),
@@ -157,8 +169,10 @@ def parse(text: str, now: int) -> Token:
 
 
 #: What a token of another version is told, by which side has the older Sift.
-FROM_OLDER = "This token was made by an older Sift. Ask them to update Sift, then start a new swap."
-FROM_NEWER = "This token was made by a newer Sift. Update Sift, then join again."
+FROM_OLDER = (
+    "This token is from an older Sift. Ask the other person to update Sift, then start a new swap."
+)
+FROM_NEWER = "This token is from a newer Sift. Update Sift, then join again."
 
 
 def _unpacked(cleaned: str) -> tuple[bytes, int, bytes, int, bytes, bytes]:
@@ -166,18 +180,22 @@ def _unpacked(cleaned: str) -> tuple[bytes, int, bytes, int, bytes, bytes]:
     try:
         packed = base64.b32decode(cleaned + "=" * (-len(cleaned) % 8))
     except (binascii.Error, ValueError) as error:
-        raise TokenRefused("This isn't a swap token. Paste the whole token you were sent.") from (
-            error
-        )
+        raise TokenRefused(
+            "That isn't a swap token. Paste the whole token the other person sent you."
+        ) from (error)
     # Every version so far opens with its number and is at least as long as the first was.
     if len(packed) < _SHORTEST:
-        raise TokenRefused("This isn't a swap token. Paste the whole token you were sent.")
+        raise TokenRefused(
+            "That isn't a swap token. Paste the whole token the other person sent you."
+        )
     if 0 < packed[0] < VERSION:
         raise TokenRefused(FROM_OLDER)
     if packed[0] > VERSION:
         raise TokenRefused(FROM_NEWER)
     if packed[0] != VERSION or len(packed) != LENGTH:
-        raise TokenRefused("This isn't a swap token. Paste the whole token you were sent.")
+        raise TokenRefused(
+            "That isn't a swap token. Paste the whole token the other person sent you."
+        )
     _version, ip, port, secret, expires, device, server_packed = _LAYOUT.unpack(packed)
     return ip, port, secret, expires, device, server_packed
 
@@ -189,5 +207,7 @@ def _server_in(server_packed: bytes) -> str | None:
         server = server_or_none(str(ipaddress.IPv4Address(server_packed)))
         if server is None:
             # A host writes zeros for a server it cannot carry: only an altered token holds one.
-            raise TokenRefused("This isn't a swap token. Paste the whole token you were sent.")
+            raise TokenRefused(
+                "That isn't a swap token. Paste the whole token the other person sent you."
+            )
     return server

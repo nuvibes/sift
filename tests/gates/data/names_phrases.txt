@@ -113,7 +113,6 @@ Fold Jane
 Folders Needing Your
 Folders Sift
 Folding Twitter
-Follow Windows
 Following Hidden
 Following Sift
 Free Api Limit
@@ -237,6 +236,7 @@ Pictures Stash
 Platform Connection
 Platform Discord
 Point Sift
+Press Add
 Pressing Auto
 Pressing Save
 Profile Any
@@ -618,3 +618,12 @@ Unlock Sift
 Unlocking Hidden
 Videos Sift
 While Hidden
+Checking Music
+Choose Collections
+Forget Hollis
+Location Swaps
+Press Save
+Removed Clips
+Removed Videos
+The Marchfield
+The Tidewater

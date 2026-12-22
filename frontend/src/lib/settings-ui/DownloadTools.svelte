@@ -4,6 +4,7 @@
 	import { jobChanges, whenChanged } from '$lib/library/changes.svelte';
 	import { api } from '$lib/api/client';
 	import type { components } from '$lib/api/schema';
+	import { MoreAbout } from '$lib/components/common';
 	import ActionRow from './ActionRow.svelte';
 	import FactRow from './FactRow.svelte';
 	import SettingGroup from './SettingGroup.svelte';
@@ -108,5 +109,6 @@
 				</ActionRow>
 			{/if}
 		{/each}
+		<MoreAbout text={COPY.checkMore} />
 	{/if}
 </SettingGroup>

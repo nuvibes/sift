@@ -195,7 +195,7 @@ def test_a_guest_takes_no_file_out_while_saving_to_their_device_is_off(
 
 
 def test_save_to_device_and_a_drag_refuse_in_the_same_words() -> None:
-    assert SAVING_TURNED_OFF == "saving to your device is turned off"
+    assert SAVING_TURNED_OFF == "an admin has turned off saving files to your device"
     browse = (Path(__file__).parents[2] / "browse" / "saves_router.py").read_text(encoding="utf-8")
     assert f'"{SAVING_TURNED_OFF}"' in browse
 

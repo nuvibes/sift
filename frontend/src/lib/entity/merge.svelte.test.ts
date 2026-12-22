@@ -118,9 +118,9 @@ it('carries the two-logins refusal through, because it is the one somebody can a
 
 it('falls back to one flat sentence for anything else', async () => {
 	// A refusal that explains itself is the exception.
-	expect(problemFrom(new ApiError(404, 'not found'))).toBe("That didn't work.");
-	expect(problemFrom(new Error('socket hang up'))).toBe("That didn't work.");
-	expect(problemFrom('a string nobody threw on purpose')).toBe("That didn't work.");
+	expect(problemFrom(new ApiError(404, 'not found'))).toBe("The merge didn't work. Try again.");
+	expect(problemFrom(new Error('socket hang up'))).toBe("The merge didn't work. Try again.");
+	expect(problemFrom('a string nobody threw on purpose')).toBe("The merge didn't work. Try again.");
 });
 
 it('says a merge handed to a task once, with where to follow it, and nothing of one already done', async () => {

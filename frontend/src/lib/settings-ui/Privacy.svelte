@@ -131,7 +131,7 @@
 			// Snapped back, deliberately. Leaving the control showing a setting that did not save
 			// is how somebody comes to believe the vault locks on a timer that was never stored.
 			if (prefs) prefs = { ...prefs, [key]: previous } as VaultPreferences;
-			toasts.show("That couldn't be saved", { tone: 'error' });
+			toasts.show("That setting couldn't be saved", { tone: 'error' });
 		}
 	}
 

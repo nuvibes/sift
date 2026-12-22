@@ -70,8 +70,8 @@ _CLEAR_ROUTE = "DELETE FROM tunnel_routes WHERE scope = ?"
 
 #: What a swap is told when the provider gives no port, naming the one fix.
 CANNOT_HOST = (
-    "This tunnel's provider didn't give it a port. A swap needs a tunnel made on a P2P VPN server with "
-    "port forwarding on."
+    "This tunnel's provider didn't give the tunnel a port. To start a swap, you need a tunnel "
+    "created on a P2P VPN server with port forwarding on."
 )
 
 #: Ports inside the tunnel's own network stack, so nothing on the device can hold one.
@@ -192,7 +192,7 @@ class TunnelStore:
         await validate_config(config)
         row = await self._db.fetch_one(_GET, (tunnel_id,))
         if row is None:
-            raise TunnelError("That tunnel isn't there any more.")
+            raise TunnelError("That tunnel has been deleted.")
         secret_id = await self._secrets.seal(config.encode("utf-8"), master_key)
         await self._db.execute(_REPLACE_CONFIG, (secret_id, int(time.time()), tunnel_id))
         if row["secret_id"] is not None:
@@ -229,8 +229,8 @@ class TunnelStore:
         name = str(row["name"])
         if not row["enabled"]:
             return (
-                f"The tunnel {name} is turned off, so nothing was sent. Turn it on, or route this "
-                "directly."
+                f"The tunnel {name} is turned off, so nothing was sent. Turn the tunnel on in "
+                "Settings > Sites and Tunnels, or choose another connection."
             )
         problem = self._problems.get(tunnel_id)
         if problem is not None:
@@ -249,7 +249,8 @@ class TunnelStore:
         config = await self._secrets.open(str(row["secret_id"]), master_key)
         if config is None:
             raise TunnelError(
-                f"The configuration for {row['name']} couldn't be read. Import it again."
+                f"The configuration for {row['name']} couldn't be read. Import the configuration "
+                "again."
             )
         return TunnelSpec(id=str(row["id"]), name=str(row["name"])), config.decode(
             "utf-8", "replace"
@@ -368,7 +369,7 @@ class TunnelStore:
         Renewed every 45 seconds; refused or lost, the tunnel is put back as it was found."""
         async with self._lock_for(tunnel_id):
             if tunnel_id in self._hosted:
-                raise TunnelError("That tunnel is already hosting a swap.")
+                raise TunnelError("Another swap is already using that tunnel.")
             spec, config = await self._open(tunnel_id, master_key)
             process = self._processes.get(tunnel_id)
             was_running = process is not None and process.running()
@@ -588,7 +589,7 @@ async def tunnels_said(connection: Connection, ids: Iterable[object]) -> dict[st
     asked, values = in_clause(_NAMES, wanted)
     rows = await connection.execute_fetchall(asked, values)
     named = {str(row["id"]): str(row["name"]) for row in rows}
-    return {one: named.get(one, "a tunnel since removed") for one in wanted}
+    return {one: named.get(one, "a deleted tunnel") for one in wanted}
 
 
 __all__ = [

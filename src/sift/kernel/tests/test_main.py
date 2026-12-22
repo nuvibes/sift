@@ -505,7 +505,7 @@ def test_a_handler_that_raises_is_answered_generically_and_still_dressed(
     assert plain.status_code == 500
     assert HSTS_HEADER_NAME not in plain.headers
     assert answer.status_code == 500
-    assert answer.json() == {"detail": "Something went wrong."}
+    assert answer.json() == {"detail": "Something went wrong in Sift. Try again in a moment."}
     assert "holiday.mp4" not in answer.text
     assert "RuntimeError" not in answer.text
     for name in security_headers():

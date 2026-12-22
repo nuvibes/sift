@@ -260,7 +260,7 @@ describe.each(KINDS)('%s: what was asked about the one just left', (which) => {
 		await open(which);
 		await press('Options');
 		await press('Delete');
-		await confirm(which === 'songs' || which === 'photo-sets' ? 'Delete it' : 'Delete');
+		await confirm(which === 'songs' || which === 'photo-sets' ? 'Delete' : 'Delete');
 		await go('two');
 		sent(/^del /).land(undefined);
 		await settle();
@@ -271,7 +271,7 @@ describe.each(KINDS)('%s: what was asked about the one just left', (which) => {
 		await open(which);
 		await press('Options');
 		await press('Delete');
-		await confirm(which === 'songs' || which === 'photo-sets' ? 'Delete it' : 'Delete');
+		await confirm(which === 'songs' || which === 'photo-sets' ? 'Delete' : 'Delete');
 		sent(/^del /).land(undefined);
 		await settle();
 		expect(mocks.left).toEqual([`/${which}`]);
@@ -282,7 +282,7 @@ describe.each(['people', 'songs', 'collections'])('%s: hiding the one just left'
 	it('does not walk away from the one open now', async () => {
 		await open(which);
 		await press('Options');
-		const named = which === 'people' ? 'Hide them' : 'Hide it';
+		const named = 'Hide';
 		await press(named);
 		await confirm(named);
 		await go('two');
@@ -506,6 +506,6 @@ describe('tags: a new name', () => {
 		await go('two');
 		sent(/^put \/tags\/one$/).land(row('one', { name: 'Harbour' }));
 		await settle();
-		expect(show.mock.calls.map(([said]) => said)).toEqual(['Renamed']);
+		expect(show.mock.calls.map(([said]) => said)).toEqual(['Tag renamed']);
 	});
 });

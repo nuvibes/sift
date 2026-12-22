@@ -144,15 +144,17 @@ describe('a cell that found nothing', () => {
 	it('tells a guest with nothing shared so, and does not blame the cell', () => {
 		const words = said('', false);
 		expect(words).toContain('Nothing has been shared with you yet.');
-		expect(words).not.toContain('Nothing here matches what this cell is set to.');
+		expect(words).not.toContain("No files match this cell's filters.");
 	});
 
 	it('tells an admin with no files to add some', () => {
-		expect(said('', true)).toContain('Nothing here yet. Add some files and they will appear.');
+		expect(said('', true)).toContain(
+			'There are no files here yet. Press Add to choose files or paste a link.'
+		);
 	});
 
 	it('still names the setting when the cell is set to something', () => {
-		expect(said('tags:beach', false)).toContain('Nothing here matches what this cell is set to.');
+		expect(said('tags:beach', false)).toContain("No files match this cell's filters.");
 	});
 });
 
@@ -575,12 +577,12 @@ describe('pressing a cell with nothing in it', () => {
 		const { cell } = nothing('nothing_here');
 		cell.source = 'tags:beach';
 		flushSync();
-		expect(sentence().textContent).toContain('Nothing here matches what this cell is set to.');
+		expect(sentence().textContent).toContain("No files match this cell's filters.");
 
 		cell.unreachable = true;
 		flushSync();
 		expect(sentence().textContent?.replace(/\s+/g, ' ')).toContain(
-			"Sift can't reach the files this cell found. A drive may not be mounted, or a folder may have moved."
+			"Sift can't reach the files this cell found. Check that their drive is connected."
 		);
 	});
 
@@ -652,14 +654,13 @@ describe('the mark saying this cell is being converted', () => {
 		cell.plan = {
 			...PLAN,
 			route: 'remux',
-			reason:
-				"Your browser can't read this file's container, so it's playing from a repackaged copy."
+			reason: "Your browser can't open this type of file, so Sift is playing a repackaged copy."
 		};
 		cell.repair = null;
 		flushSync();
 
 		expect(mark()).not.toBeNull();
-		expect(host.textContent).toContain('playing from a repackaged copy');
+		expect(host.textContent).toContain('Sift is playing a repackaged copy');
 	});
 
 	it('IS there for a file whose sound is stored far from its picture', () => {
@@ -678,7 +679,7 @@ describe('the mark saying this cell is being converted', () => {
 		flushSync();
 
 		expect(mark()).not.toBeNull();
-		expect(host.textContent).toContain('Playing a repackaged copy');
+		expect(host.textContent).toContain('This is a repackaged copy that skips smoothly');
 	});
 
 	it('says the copy is still being MADE while it is', () => {
@@ -686,7 +687,7 @@ describe('the mark saying this cell is being converted', () => {
 		cell.repair = 'pending';
 		flushSync();
 
-		expect(host.textContent).toContain('Sift finishes a repackaged copy');
+		expect(host.textContent).toContain('Sift finishes a copy that skips smoothly');
 	});
 
 	it('says the repair is switched off, without a link a wall cannot follow', () => {
@@ -694,7 +695,7 @@ describe('the mark saying this cell is being converted', () => {
 		cell.repair = 'off';
 		flushSync();
 
-		expect(host.textContent).toContain("that's switched off");
+		expect(host.textContent).toContain('turn on Repair videos that stutter when skipping');
 		expect(host.textContent).not.toContain('Turn it on');
 	});
 
@@ -1006,7 +1007,7 @@ describe('the mark of a filter waiting for the file to end', () => {
 
 		const said = document.querySelector('[role="tooltip"]');
 		expect(said?.textContent ?? '', 'hovering the mark said nothing').toContain(
-			'New filter starts when this file ends'
+			'The new filter starts when this file ends'
 		);
 	});
 

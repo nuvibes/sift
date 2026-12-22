@@ -141,13 +141,13 @@ test.describe('the swap as the Manifest', () => {
 		await sheet.getByRole('searchbox').fill(name);
 		// The picker's choices are pressable rows in its list.
 		await sheet.getByRole('list').getByRole('button', { name }).click();
-		await sheet.getByRole('button', { name: /^Add 1$/ }).click();
+		await sheet.getByRole('button', { name: /^Add$/ }).click();
 		const list = page.getByRole('list', { name: 'What you are offering' });
 		await expect(list).toContainText('Ava Example');
 		await expect(list).toContainText('Kept local \u00b7 1,200 files not offered');
 		await expect(page.getByText('1 person, 1 Site')).toBeVisible();
 		await expect(
-			page.getByText(/They learn these names, aliases, Sites and Usernames/)
+			page.getByText(/The other person's Sift is sent these names, aliases, Sites and Usernames/)
 		).toBeVisible();
 	});
 
@@ -175,10 +175,10 @@ test.describe('the swap as the Manifest', () => {
 		});
 		await page.goto('/swap?session=m1');
 		await page.getByRole('button', { name: 'They match' }).click();
-		const list = page.getByRole('list', { name: 'What they offered' });
+		const list = page.getByRole('list', { name: 'What the other person offered' });
 		await expect(list).toContainText('203 \u2192 612');
 		await expect(
-			page.getByText(/already have 32 of these, the very same files.*171 look like files you have/)
+			page.getByText(/already have 32 identical files.*171 of these files look like files you have/)
 		).toBeVisible();
 		await page.getByRole('checkbox', { name: /^Take Bryn/ }).click();
 		await page.getByRole('checkbox', { name: 'Take Northlight Media' }).click();

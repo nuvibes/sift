@@ -13,8 +13,8 @@ describe('the mark for one thing', () => {
 	it('is shared when somebody can reach it', () => {
 		const mark = markFor({ shared: true, shared_here: true });
 		expect(mark).toMatchObject({ kind: 'shared', icon: 'group', here: true });
-		expect(mark?.words).toBe('Shared with guests you chose, set here');
-		expect(mark?.rest).toContain('guests you chose can see this');
+		expect(mark?.words).toBe('Shared with guests you chose, set on the item itself');
+		expect(mark?.rest).toContain('guests you chose can see this item');
 	});
 
 	it('is solid where the switch is, and hollow where it is not', () => {
@@ -42,7 +42,7 @@ describe('the mark for one thing', () => {
 		   switch. */
 		const label = markFor({ shared: true, shared_here: false, restricted_here: false });
 		expect(label?.filled).toBe(false);
-		expect(label?.words).toContain('set on something it is in');
+		expect(label?.words).toContain('set on something that holds the item');
 		expect(markFor({ shared: true, shared_here: true, restricted_here: false })?.filled).toBe(true);
 	});
 
@@ -54,9 +54,11 @@ describe('the mark for one thing', () => {
 
 	it('says which of the two it is, in words as well as in the glyph', () => {
 		/* Filled-versus-hollow is only legible to somebody who already knows the rule. */
-		expect(markFor({ shared: true }, { file: true })?.words).toContain('set on something it is in');
+		expect(markFor({ shared: true }, { file: true })?.words).toContain(
+			'set on something that holds the item'
+		);
 		expect(markFor({ shared: true, shared_here: true }, { file: true })?.words).toContain(
-			'set here'
+			'set on the item itself'
 		);
 	});
 
@@ -65,7 +67,7 @@ describe('the mark for one thing', () => {
 		 * saying never behave differently, and the words have to carry that. */
 		const mark = markFor({ restricted: true, restricted_here: true });
 		expect(mark).toMatchObject({ kind: 'restricted', icon: 'group_off', here: true });
-		expect(mark?.words).toBe('Restricted from guests you chose, set here');
+		expect(mark?.words).toBe('Restricted from guests you chose, set on the item itself');
 		expect(mark?.rest).toContain('can never see this');
 	});
 
@@ -73,7 +75,9 @@ describe('the mark for one thing', () => {
 		/* Red would read as "nobody" and the plain ink as "everybody". */
 		const mark = markFor({ shared: true, restricted: true, shared_here: true });
 		expect(mark?.kind).toBe('both');
-		expect(mark?.words).toBe('Shared with some guests and restricted from others, set here');
+		expect(mark?.words).toBe(
+			'Shared with some guests and restricted from others, set on the item itself'
+		);
 	});
 
 	it('is hollow when the switch on the file is the one that lost', () => {
@@ -86,7 +90,7 @@ describe('the mark for one thing', () => {
 		expect(mark?.kind).toBe('restricted');
 		expect(mark?.here).toBe(false);
 		expect(mark?.filled).toBe(false);
-		expect(mark?.words).toContain('set on something it is in');
+		expect(mark?.words).toContain('set on something that holds the item');
 		// The same file with the restrict set on it is the one doing the controlling.
 		expect(
 			markFor({ restricted: true, restricted_here: true, shared_here: true }, { file: true })?.here
@@ -128,7 +132,7 @@ describe('the mark for one thing', () => {
 		]) {
 			const words = markFor(facts)?.words ?? '';
 			expect(words).toMatch(/^(Shared|Restricted) /);
-			expect(words).toMatch(/, set (here|on something it is in)$/);
+			expect(words).toMatch(/, set (on the item itself|on something that holds the item)$/);
 			expect(words).not.toMatch(/controll|click|\(/i);
 		}
 	});

@@ -183,7 +183,7 @@ describe('the end of the backend own log', () => {
 
 		expect(failure.crashed).toBe(true);
 		expect(failure.code).toBe(1);
-		expect(failure.detail.split('\n')[0]).toBe('It stopped with exit code 1.');
+		expect(failure.detail.split('\n')[0]).toBe('Sift stopped with exit code 1.');
 		expect(failure.detail).toContain('the last line');
 	});
 
@@ -196,6 +196,6 @@ describe('the end of the backend own log', () => {
 		const failure = await failed(wait());
 
 		expect(failure.detail).toContain(backendLogFile());
-		expect(failure.detail).toContain('nothing was captured');
+		expect(failure.detail).toContain('Sift wrote nothing in');
 	});
 });

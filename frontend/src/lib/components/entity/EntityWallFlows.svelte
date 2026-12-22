@@ -26,7 +26,7 @@
 <RenameDialog
 	bind:open={verbs.renameOpen}
 	named={verbs.renaming?.name ?? ''}
-	consequence="Everybody's screens and searches say the new name. Nothing else about it changes."
+	consequence="Everyone who uses this library sees the new name, in search too. Nothing else changes."
 	bind:value={verbs.renameTo}
 	maxlength={verbs.facts.nameLimit}
 	onconfirm={() => void verbs.rename()}

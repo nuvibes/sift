@@ -112,10 +112,10 @@ register_setting(
     section="Appearance",
     label="Background",
     disclosure=(
-        "Obsidian is true black. Midnight is the near-black Sift has always used. Graphite and "
-        "Chrome are the same neutral gray, one darker and one a little lighter."
+        "Obsidian is true black. Midnight is near-black, and the one Sift starts with. Graphite "
+        "and Chrome are the same neutral gray, one darker and one a little lighter."
     ),
-    help="The color everything else sits on.",
+    help="Choose the color behind everything in Sift.",
     # Not asked at first run: nothing lasting is lost by never being asked.
 )
 
@@ -132,7 +132,7 @@ register_setting(
         "The six named colors have the same brightness, so none is harder to see. Custom starts "
         "from a color you choose and is adjusted to stay just as legible."
     ),
-    help="The color that marks what is selected, focused or playing.",
+    help="Choose the color that marks what's selected, focused or playing.",
 )
 
 register_setting(
@@ -158,7 +158,7 @@ register_setting(
     section="Appearance",
     label="Saved accent colors",
     help="Save up to ten colors under the six named accents.",
-    disclosure="Press one to wear it as your custom accent.",
+    disclosure="Press a saved color to use it as your custom accent.",
 )
 
 register_setting(

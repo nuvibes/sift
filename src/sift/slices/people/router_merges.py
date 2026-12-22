@@ -76,7 +76,10 @@ async def merge_several(
     await _require_person(service, viewer, body.into)
     going = [one for one in dict.fromkeys(body.people) if one != body.into]
     if not going:
-        raise HTTPException(status.HTTP_409_CONFLICT, "that's the same person")
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "You can't merge a person into the same person. Choose a different person to keep.",
+        )
     for one in going:
         await _require_person(service, viewer, one)
     database = wiring.part_of(request, wiring.DATABASE)
@@ -112,7 +115,10 @@ async def weigh_several(
     await _require_person(service, viewer, body.into)
     going = [one for one in dict.fromkeys(body.people) if one != body.into]
     if not going:
-        raise HTTPException(status.HTTP_409_CONFLICT, "that's the same person")
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "You can't merge a person into the same person. Choose a different person to keep.",
+        )
     for one in going:
         await _require_person(service, viewer, one)
     weighed = await weigh_many(
@@ -135,7 +141,10 @@ def _sites_going(body: MergeSeveralSites) -> list[str]:
     """The set, with the survivor dropped rather than refused."""
     going = [one for one in dict.fromkeys(body.sites) if one != body.into]
     if not going:
-        raise HTTPException(status.HTTP_409_CONFLICT, "that's the same Site")
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "You can't merge a Site into itself. Choose a different Site to keep.",
+        )
     return going
 
 
@@ -196,8 +205,8 @@ async def merge_several_sites(
     except BothHaveALogin as both:
         raise HTTPException(
             status.HTTP_409_CONFLICT,
-            "Both of these Sites have cookies saved, and only one can be kept. "
-            "Remove one of the two logins first, then merge them.",
+            "Both of these Sites have cookies saved, and only one can be kept. Delete the "
+            "cookies of one Site first, then merge the two.",
         ) from both
     if weighed is None:  # pragma: no cover (every id was resolved a line ago)
         raise _missing()

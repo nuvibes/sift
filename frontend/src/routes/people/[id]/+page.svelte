@@ -188,7 +188,7 @@
 			await refreshLists(one.id);
 			if (one.id === personId) editing = false;
 		}
-		toasts.show('Saved', { tone: 'success' });
+		toasts.show('Details saved', { tone: 'success' });
 	}
 
 	/* How many files the Files tab holds while picks filter it (null: nothing picked). */
@@ -250,7 +250,7 @@
 			await people.setFavorite(one, favorite);
 			subject.amend(one, { favorite });
 		} catch {
-			toasts.show("That couldn't be saved", { tone: 'error' });
+			toasts.show("Your favorite couldn't be saved", { tone: 'error' });
 		}
 	}
 
@@ -260,7 +260,7 @@
 			await people.setRating(one, rating);
 			subject.amend(one, { rating });
 		} catch {
-			toasts.show("That couldn't be saved", { tone: 'error' });
+			toasts.show("Your rating couldn't be saved", { tone: 'error' });
 		}
 	}
 
@@ -349,7 +349,7 @@
 	   box handed on. */
 	function autoEnrichThis(id: string, box: string = ''): void {
 		if (enrichRefused) return void sayKeptLocal();
-		void enrichMany('person', [id], box);
+		void enrichMany('person', [id], box, person?.name);
 	}
 
 	const options = $derived<Verb[]>(
@@ -401,7 +401,7 @@
 									run: () =>
 										void setKeptFromSwaps('person', person.id, !swapKept).then(
 											(state) => swaps.mark(state),
-											() => toasts.show("That couldn't be saved", { tone: 'error' })
+											() => toasts.show("The swapping choice couldn't be saved", { tone: 'error' })
 										)
 								},
 								{
@@ -423,13 +423,13 @@
 					person.vault
 						? {
 								id: 'unhide',
-								label: 'Stop hiding them',
+								label: 'Unhide',
 								icon: 'visibility' as const,
 								run: () => void reveal()
 							}
 						: {
 								id: 'hide',
-								label: 'Hide them',
+								label: 'Hide',
 								icon: 'visibility_off' as const,
 								run: () => (confirmVault = true)
 							}
@@ -526,7 +526,7 @@
 		if (!person) return;
 		const one = person.id;
 		await people.remove(one);
-		toasts.show('Deleted. Their files are still here.', { tone: 'success' });
+		toasts.show('Person deleted. Their files are still here.', { tone: 'success' });
 		if (one === personId) await leaveFor('/people');
 	}
 
@@ -568,7 +568,7 @@
 			subject.value = await people.setCover(personId, assetId, atMs, { frame });
 			toasts.show('Cover set', { tone: 'success' });
 		} catch {
-			toasts.show("That couldn't be used as the cover", { tone: 'error' });
+			toasts.show("That picture couldn't be used as the cover", { tone: 'error' });
 		}
 	}
 
@@ -612,7 +612,7 @@
 	<Skeleton lines={3} />
 {:else if subject.unreadable}
 	<Problem
-		message="That person couldn't be loaded. They are still there — try again in a moment."
+		message="That person couldn't be loaded, but nothing is deleted. Try again in a moment."
 	/>
 {:else if !person}
 	<Empty scope="page" icon="person" title="That person isn't here">
@@ -808,7 +808,7 @@
 							'files',
 							fileWords.asked,
 							false,
-							'Nothing is attributed to them yet. Drag clips onto them from the library.'
+							'No files show this person yet. Drop a link onto this page to download its file for this person.'
 						)}
 						pinnable
 					>
@@ -869,10 +869,10 @@
 
 <ConfirmDialog
 	bind:open={confirmVault}
-	title={person ? `Hide ${person.name}?` : 'Hide them?'}
-	consequence={'They disappear from every list, count and search box on your screens. ' +
-		"Their files aren't deleted or moved: unlock Hidden with your PIN to bring them back."}
-	confirmLabel="Hide them"
+	title={person ? `Hide ${person.name}?` : 'Hide this person?'}
+	consequence={'This person disappears from every list, count and search on your screens. Their files ' +
+		"aren't deleted or moved, and unlocking Hidden with your PIN shows this person again."}
+	confirmLabel="Hide"
 	onconfirm={conceal}
 />
 

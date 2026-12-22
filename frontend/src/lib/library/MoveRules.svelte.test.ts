@@ -54,9 +54,9 @@ function press(words: string) {
 
 it('says where each rule sends its files, when, and why it is waiting', async () => {
 	const said = await drawn();
-	expect(said).toContain('To \\\\nas\\Stash \u2014 only when you ask.');
+	expect(said).toContain('To \\\\nas\\Stash, only when you ask.');
 	expect(said).toContain(RULE.said);
-	expect(said).toContain("can't be held back");
+	expect(said).toContain("can't hold back");
 	expect(said).toContain('An archive moves as one file');
 });
 
@@ -69,12 +69,10 @@ it("opens the sheet on what the step asks, in the shared help's ink, the caveats
 	});
 	const sheet = document.querySelector('.move-rule-sheet')!;
 	expect(sheet.querySelector('.consequence')).toBeNull();
-	expect(sheet.querySelector('#move-rule-picker')!.textContent).toContain(
-		'Folder whose files move'
-	);
+	expect(sheet.querySelector('#move-rule-picker')!.textContent).toContain('Move files from');
 	expect(sheet.querySelector('#move-rule-help')!.classList.contains('quiet')).toBe(true);
 	const more = [...sheet.querySelectorAll('details.more')].find((one) =>
-		one.textContent?.includes("can't be held back")
+		one.textContent?.includes("can't hold back")
 	);
 	expect(more).toBeDefined();
 	expect(more!.textContent).toContain(MOVE_COPY.kept);
@@ -123,9 +121,7 @@ it('marks a rule whose copies are not checked, and leaves a checked one unmarked
 	vi.spyOn(api, 'get').mockImplementation(async (path: string) =>
 		path === '/organize/rules' ? { rules: [{ ...RULE, checked: false }] } : null
 	);
-	expect(await drawn()).toContain(
-		'To \\\\nas\\Stash \u2014 only when you ask, copies not checked.'
-	);
+	expect(await drawn()).toContain('To \\\\nas\\Stash, only when you ask, copies not checked.');
 });
 
 it('sends the check as chosen, on unless turned off', async () => {

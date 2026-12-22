@@ -201,9 +201,9 @@ it('can start a swap this side only receives in, which offers nothing picked', a
 	};
 	press('Receive');
 	press('Start the swap instead');
-	expect(document.body.textContent).toContain('Nothing of yours is offered.');
+	expect(document.body.textContent).toContain('nothing of yours is offered.');
 	expect(document.querySelector('#swap-receive-folder'), 'no folder asked for').not.toBeNull();
 	expect(document.body.textContent).not.toContain('Share stash-box ids');
-	press('Join their swap instead');
+	press('Join a swap instead');
 	expect(document.body.textContent).toContain('Paste the token');
 });

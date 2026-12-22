@@ -73,16 +73,16 @@ def visits(lengths: Sequence[int], per_day: Mapping[date, int], span_days: int) 
     if not lengths:
         return None
     if len(lengths) == 1:
-        return Voiced("one", "One visit", f"{spoken(lengths[0])} in Sift.")
+        return Voiced("one", "One session", f"{spoken(lengths[0])} in Sift.")
     usual = int(median(lengths))
     if usual >= SETTLED_MS:
         return Voiced(
             "long_stays",
             "You stay a while",
-            f"Your usual visit runs {spoken(usual)}. The longest ran {spoken(max(lengths))}.",
+            f"Your usual session runs {spoken(usual)}. The longest ran {spoken(max(lengths))}.",
         )
     if len(lengths) >= 3 and usual <= QUICK_MS:
-        return Voiced("quick", "In and out", f"Your usual visit is over in {spoken(usual)}.")
+        return Voiced("quick", "In and out", f"Your usual session is over in {spoken(usual)}.")
     days = [(day, count) for day, count in per_day.items() if count > 0]
     if len(days) >= 2:
         busiest, most = max(days, key=lambda one: (one[1], one[0]))
@@ -91,19 +91,19 @@ def visits(lengths: Sequence[int], per_day: Mapping[date, int], span_days: int) 
             return Voiced(
                 "busiest",
                 f"{_day_said(busiest, span_days)} was the busy one",
-                f"{statements.counted(most, 'visit', 'visits')} that day, against "
+                f"{statements.counted(most, 'session', 'sessions')} that day, against "
                 f"{statements.count(typical)} on a usual day.",
             )
         return Voiced(
             "steady",
             "You keep coming back",
-            f"{statements.counted(len(lengths), 'visit', 'visits')} over "
+            f"{statements.counted(len(lengths), 'session', 'sessions')} over "
             f"{statements.counted(len(days), 'day', 'days')}, about {spoken(usual)} each.",
         )
     return Voiced(
         "one_day",
         "All in one day",
-        f"{statements.counted(len(lengths), 'visit', 'visits')}, {spoken(sum(lengths))} in all.",
+        f"{statements.counted(len(lengths), 'session', 'sessions')}, {spoken(sum(lengths))} in all.",
     )
 
 
@@ -115,25 +115,27 @@ def opened_from(views: Mapping[str, int]) -> Voiced | None:
     total = sum(value for _, value in ranked)
     top, most = ranked[0]
     if total == 1:
-        return Voiced("one", f"From {top}", "The one file you opened began there.")
+        return Voiced(
+            "one", f"From {top}", "You opened one file, and this screen is where you started."
+        )
     part = share(most, total)
     if 2 * most >= total and part is not None:
         return Voiced(
             "home",
-            f"{top} is where it starts",
-            f"{capitalized(part)} of what you opened began there.",
+            f"{top} is where you start",
+            f"{capitalized(part)} of your views started on this screen.",
         )
     if len(ranked) >= 4 and 3 * most < total:
         return Voiced(
             "all_over",
-            "All over the library",
-            f"You opened files from {statements.count(len(ranked))} places, {top} most of all.",
+            "All over your library",
+            f"You opened files from {statements.count(len(ranked))} screens, {top} most of all.",
         )
     return Voiced(
         "mostly",
         f"Mostly from {top}",
-        f"{statements.count(most)} of your {statements.counted(total, 'view', 'views')} began "
-        f"there.",
+        f"{statements.count(most)} of your {statements.counted(total, 'view', 'views')} started "
+        "on this screen.",
     )
 
 
@@ -146,12 +148,16 @@ def devices(time_on: Mapping[str, int]) -> Voiced | None:
     most, phrase = ranked[0][1], DEVICE_PHRASES[ranked[0][0]]
     if len(ranked) == 1:
         return Voiced(
-            "only", f"All on {phrase}", f"{capitalized(spoken(total))} in Sift, all of it there."
+            "only",
+            f"All on {phrase}",
+            f"{capitalized(spoken(total))} in Sift, all on one kind of device.",
         )
     if 4 * most >= 3 * total:
         part = share(most, total) or "most"
         return Voiced(
-            "mostly", f"Mostly on {phrase}", f"{capitalized(part)} of your time in Sift was there."
+            "mostly",
+            f"Mostly on {phrase}",
+            f"{capitalized(part)} of your time in Sift was on this kind of device.",
         )
     second, next_most = ranked[1]
     return Voiced(
@@ -170,7 +176,7 @@ def screens(time_on: Mapping[str, int]) -> Voiced | None:
     total = sum(value for _, value in ranked)
     top, most = ranked[0]
     if len(ranked) == 1:
-        return Voiced("only", f"All on {top}", f"{capitalized(spoken(most))} with {top} in front.")
+        return Voiced("only", f"All on {top}", f"{capitalized(spoken(most))} with {top} on screen.")
     part = share(most, total)
     if 2 * most >= total and part is not None:
         return Voiced("home", f"{top} is home", f"{capitalized(part)} of your time went to {top}.")
@@ -182,5 +188,5 @@ def screens(time_on: Mapping[str, int]) -> Voiced | None:
     return Voiced(
         "most",
         f"Most of it on {top}",
-        f"{capitalized(spoken(most))} there, then {second} with {spoken(next_most)}.",
+        f"{capitalized(spoken(most))} on this screen, then {second} with {spoken(next_most)}.",
     )

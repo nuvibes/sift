@@ -84,7 +84,7 @@ from sift.slices.tags_ratings.service import SERVICE, DuplicateTag, Tag, TagLoop
 
 router = APIRouter(tags=["tags"])
 
-_NOT_FOUND = "not found"
+_NOT_FOUND = "That tag couldn't be found. It may have been deleted."
 
 
 def _disagreement_seam(request: Request) -> DisagreementSeam:
@@ -480,7 +480,9 @@ async def set_tag_favorite(
     """Heart a tag, or take the heart off, for this user; guests too: it reaches nobody else."""
     state = await service.set_favorite(viewer, tag_id, favorite=body.favorite)
     if state is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "no such tag")
+        raise HTTPException(
+            status.HTTP_404_NOT_FOUND, "That tag couldn't be found. It may have been deleted."
+        )
     return TagStateView(favorite=state.favorite, rating=state.rating)
 
 
@@ -494,7 +496,9 @@ async def set_tag_pinned(
 ) -> PinView:
     """Keep a tag at the top of the Tags wall, for this user; looked up first."""
     if not await service.shown(viewer, tag_id):
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "no such tag")
+        raise HTTPException(
+            status.HTTP_404_NOT_FOUND, "That tag couldn't be found. It may have been deleted."
+        )
     return PinView(
         pinned=await pins.set_pinned(PinnableKind.TAG, tag_id, viewer.id, pinned=body.pinned)
     )
@@ -510,7 +514,9 @@ async def set_tag_rating(
     """Set the stars on a tag, or clear them with null. For this user; see the heart above."""
     state = await service.set_rating(viewer, tag_id, rating=body.rating)
     if state is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "no such tag")
+        raise HTTPException(
+            status.HTTP_404_NOT_FOUND, "That tag couldn't be found. It may have been deleted."
+        )
     return TagStateView(favorite=state.favorite, rating=state.rating)
 
 

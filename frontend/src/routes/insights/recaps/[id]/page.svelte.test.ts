@@ -240,7 +240,9 @@ describe('what the vault leaves', () => {
 	it('says there is no recap at an address with none behind it, and nothing about why', async () => {
 		server.get.mockRejectedValue(new ApiError(404, 'not found'));
 		await draw();
-		expect(host.textContent).toContain("There's no recap here.");
+		expect(host.textContent).toContain(
+			"Sift couldn't find this recap. Your recaps are listed on Insights."
+		);
 		expect(host.textContent).not.toMatch(/hidden|vault|locked/i);
 	});
 });
@@ -284,7 +286,7 @@ describe('saving the deck', () => {
 		);
 		await draw();
 		expect(host.querySelector('.left-out')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
-			'3 of 4; 1 names something hidden'
+			'You can save 3 of 4 cards. 1 names something hidden.'
 		);
 		// The first card out of the set.
 		(host.querySelector('.deck-saves [role="checkbox"]') as HTMLElement).click();
@@ -395,7 +397,7 @@ describe('leaving something out', () => {
 		server.put.mockResolvedValue({});
 		await draw();
 		const reads = server.get.mock.calls.length;
-		press('Leave out');
+		press('Remove from recap');
 		flushSync();
 		const tick = [...document.querySelectorAll<HTMLElement>('[role="dialog"] [role="checkbox"]')];
 		expect(tick).toHaveLength(1);
@@ -412,7 +414,7 @@ describe('leaving something out', () => {
 	it('offers nothing to leave out on a card that names nobody', async () => {
 		await draw();
 		const button = [...host.querySelectorAll('button')].find((one) =>
-			one.textContent?.includes('Leave out')
+			one.textContent?.includes('Remove from recap')
 		);
 		expect(button?.disabled).toBe(true);
 	});

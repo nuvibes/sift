@@ -53,14 +53,14 @@
 		const parts = [filesSaid(thing.files)];
 		if (thing.hidden_files > 0) parts[0] += `, and ${counted(thing.hidden_files)} in their Hidden`;
 		parts.push(`Shared ${sayAgo(thing.created_at, now)}`, ...howSaid(thing));
-		if (thing.hidden) parts.push('They hid it');
-		if (thing.restricted) parts.push('A restrict takes some or all of it away');
+		if (thing.hidden) parts.push('Hidden by this guest');
+		if (thing.restricted) parts.push('A restriction hides some or all of these files');
 		return parts.join('. ');
 	}
 </script>
 
 {#if list.failed}
-	<Problem message="These couldn't be loaded. Reload the page to try again." />
+	<Problem message="This list couldn't be loaded. Reload the page to try again." />
 {:else if list.loaded}
 	<DataRows items={list.things} key={(thing: GrantedThing) => thing.id} label={noun[1]} edges>
 		{#snippet row(thing: GrantedThing)}

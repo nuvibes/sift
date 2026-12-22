@@ -192,7 +192,7 @@
 				</Field>
 			{:else if destinations.foldersRead === 'read'}
 				<p class="hint">
-					Sift has no folder to save a download in yet. Add a folder to your library first.
+					Sift has no folder to save downloads in yet. Add a folder to your library first.
 				</p>
 			{:else if destinations.foldersRead === 'failed'}
 				<p class="hint">{FOLDERS_UNREAD}</p>
@@ -208,7 +208,7 @@
 
 			<!-- No paste row here while the half on Add does it; Ctrl-V works everywhere. -->
 		{:else}
-			<Empty scope="block">Adding media is available to admins.</Empty>
+			<Empty scope="block">Only an admin can add files.</Empty>
 		{/if}
 	</Popover>
 </div>

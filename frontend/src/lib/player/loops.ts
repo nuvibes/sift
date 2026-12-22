@@ -8,14 +8,14 @@ import { toasts } from '$lib/shell/toasts.svelte';
 
 /** Names the LOOP: a bare "Delete" beside a video would read as removing the file. */
 export function forgetLabel(count: number): string {
-	return count === 1 ? 'Delete this loop' : `Delete ${counted(count)} loops`;
+	return count === 1 ? 'Delete this Loop' : `Delete ${counted(count)} Loops`;
 }
 
 /** A loop saved as a file is a file too, so the words say no file was touched. */
 export function forgottenWords(count: number): string {
 	return count === 1
-		? 'Loop deleted. No file was touched.'
-		: `${counted(count)} loops deleted. No file was touched.`;
+		? 'Deleted the Loop. No file was deleted.'
+		: `Deleted ${counted(count)} Loops. No file was deleted.`;
 }
 
 /**
@@ -26,8 +26,8 @@ export async function forgetLoops(ids: string[], gone: (id: string) => void): Pr
 		const done = await api.post<BulkWriteDone>('/loops/forget', { body: { loop_ids: ids } });
 		for (const id of ids) gone(id);
 		if (done.changed > 0) toasts.show(forgottenWords(done.changed), { tone: 'success' });
-		announceSkipped(done, 'loop');
+		announceSkipped(done, 'Loop');
 	} catch {
-		toasts.show("Those loops couldn't be deleted", { tone: 'error' });
+		toasts.show("Sift couldn't delete the Loops", { tone: 'error' });
 	}
 }

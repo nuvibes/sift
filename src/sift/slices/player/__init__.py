@@ -70,7 +70,7 @@ register_setting(
     section="Playback",
     label="Start muted",
     help="Start videos with the sound off.",
-    disclosure="Muting or unmuting while you watch saves it here.",
+    disclosure="Sift keeps your choice when you mute or unmute while watching.",
 )
 
 # Whether to remember a place at all: off stores nothing, which a large minimum would not.
@@ -90,7 +90,7 @@ register_setting(
     default=60,
     section="Playback",
     label="Only remember videos longer than",
-    help=("Shorter videos always start at the beginning, and so does one you watched to the end."),
+    help="Start shorter videos from the beginning, along with any video you watched to the end.",
     # Zero lets a clip shorter than the smallest choice resume at all.
     choices=(0, 30, 60, 180, 300, 600, 1800),
     choice_labels=(
@@ -130,8 +130,8 @@ register_setting(
     label="When you take a screenshot",
     help="Choose what happens to a screenshot you take.",
     disclosure=(
-        "Over a plain http address the browser has no clipboard for pictures, so there the "
-        "screenshot is downloaded instead."
+        "If you open Sift at an http address, your browser can't copy pictures, so Sift "
+        "downloads the screenshot instead."
     ),
     choices=(SCREENSHOT_COPY, SCREENSHOT_SAVE),
     choice_labels=("Copy to the clipboard", "Save to a folder"),
@@ -152,7 +152,7 @@ register_setting(
     default="",
     section="Playback",
     label="Save screenshots to",
-    help="Choose a folder in your library, or screenshots go to your download folder.",
+    help="Choose a folder in your library, or leave the default to use your download folder.",
 )
 
 register_setting(
@@ -164,7 +164,7 @@ register_setting(
     help=(
         "Choose the size to convert to when the computer running Sift can't keep up at full size."
     ),
-    disclosure="Used only when your browser can't play a video.",
+    disclosure="Sift uses this size only when your browser can't play a video.",
     choices=(360, 480, 720, 1080, 1440, 2160),
     choice_labels=("360p", "480p", "720p", "1080p", "1440p", "4K"),
 )
@@ -182,7 +182,7 @@ register_setting(
     help="Set how much space converted copies of your videos may take.",
     disclosure=(
         "Sift converts a video only when your browser can't play the original, and keeps the "
-        "converted copy so it doesn't convert it twice."
+        "converted copy so Sift doesn't convert the same video twice."
     ),
 )
 

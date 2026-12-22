@@ -62,7 +62,7 @@ describe('a link dropped on something', () => {
 
 describe('what the offer promises while something is held over a target', () => {
 	it('names what it is going to, where the surface has room for it', () => {
-		expect(dropOffer('person', 'Nadia Vance')).toBe('Drop to add \u2014 it goes to Nadia Vance');
+		expect(dropOffer('person', 'Nadia Vance')).toBe('Drop to add to Nadia Vance');
 	});
 
 	it('says nothing but the act on a card, which is already the name', () => {
@@ -72,9 +72,9 @@ describe('what the offer promises while something is held over a target', () => 
 	it('promises a Site drop keeps the one the link came from', () => {
 		/* A drop ADDS on every kind, and a Site is the one aim that answers a question the link
 		   also answers, so it is the one that reads as "instead". */
-		expect(dropOffer('site')).toBe("Drop to add \u2014 the link's Site is kept too");
+		expect(dropOffer('site')).toBe('Drop to add. Sift also keeps the Site the link came from');
 		expect(dropOffer('site', 'QuillMoss')).toBe(
-			'Drop to add \u2014 it goes to QuillMoss, and the Site the link came from is kept too'
+			'Drop to add to QuillMoss. Sift also keeps the Site the link came from'
 		);
 	});
 

@@ -142,7 +142,7 @@
 		try {
 			await sites.setFavorite(site.id, favorite);
 		} catch {
-			toasts.show("That couldn't be saved", { tone: 'error' });
+			toasts.show("Your favorite couldn't be saved", { tone: 'error' });
 		}
 	}
 
@@ -150,7 +150,7 @@
 		try {
 			await sites.setRating(site.id, rating);
 		} catch {
-			toasts.show("That couldn't be saved", { tone: 'error' });
+			toasts.show("Your rating couldn't be saved", { tone: 'error' });
 		}
 	}
 
@@ -172,7 +172,7 @@
 			subject: 'site',
 			count: sites.loaded ? sites.total : undefined,
 			resizable: true,
-			playable: "A card is a Site mark, and a mark doesn't play",
+			playable: 'Open a Site to play its files',
 			// For everybody, not only an admin. See the People wall: the server refuses a guest
 			// nothing here, and the menu disappearing on one screen and not another is the fault
 			// this bar is for.
@@ -245,12 +245,12 @@
 			toasts.show(
 				done.changed === 0
 					? ['Already filed under ', named]
-					: [`Filed ${filesSaid(done.changed)} under `, named, '. Nothing moved.'],
+					: [`Filed ${filesSaid(done.changed)} under `, named, '. Every file stays in its folder.'],
 				{ tone: 'success' }
 			);
 			announceSkipped(done);
 		} catch {
-			toasts.show("Those couldn't be filed", { tone: 'error' });
+			toasts.show("Those files couldn't be filed under that Site", { tone: 'error' });
 		}
 	}
 
@@ -274,7 +274,7 @@
 		prefix,
 		Object.keys(narrowedBy).length > 0,
 		session.isAdmin
-			? 'No Sites yet. Most appear on their own the first time something is downloaded.'
+			? 'No Sites yet. Sift adds a Site the first time you download a file from it.'
 			: 'No Sites yet.'
 	)}
 >

@@ -70,7 +70,7 @@ test('the History pane reads oldest first and gains a line immediately after Add
 	const sheet = page.getByRole('dialog');
 	await expect(sheet).toBeVisible();
 	await sheet
-		.getByRole('tablist', { name: "What this file's record says" })
+		.getByRole('tablist', { name: 'File details' })
 		.getByRole('tab', { name: /^History/ })
 		.click();
 	/* A file that was only scanned may have nothing recorded yet; either answer is a loaded pane. */

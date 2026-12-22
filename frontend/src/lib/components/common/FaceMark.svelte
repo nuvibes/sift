@@ -54,7 +54,7 @@
 
 	/* What each state means, the Hint's sentence where the caller has none of its own. */
 	const MEANS: Record<FaceMarkKind, string> = {
-		asking: 'Sift found this face and needs you to say who it is.',
+		asking: 'Sift found this face and needs you to say whose face it is.',
 		recognized: 'Sift named this face from the faces you have already named.'
 	};
 

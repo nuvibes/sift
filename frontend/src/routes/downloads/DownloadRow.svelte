@@ -259,8 +259,7 @@
 		if (item.error_code) parts.push(item.error_code);
 		const host = domainOf(item.url);
 		if (host) parts.push(`from ${host}`);
-		if (item.error_tier != null) parts.push(`tier ${item.error_tier}`);
-		return parts.length > 0 ? parts.join(' \u2014 ') : null;
+		return parts.length > 0 ? parts.join(' ') : null;
 	});
 
 	const failing = $derived(item.status === 'failed' || item.status === 'blocked');
@@ -288,7 +287,7 @@
 
 	function copyLink() {
 		void copyText(item.url ?? '').then((landed) => {
-			if (landed) toasts.show('Copied', { tone: 'success' });
+			if (landed) toasts.show('Link copied', { tone: 'success' });
 		});
 	}
 
@@ -304,8 +303,7 @@
 	}
 
 	const cancelConsequence = $derived(
-		`${size(item.progress?.done_bytes ?? 0)} of ${named} is downloaded. ` +
-			'Canceling drops it, and Try again starts from nothing.'
+		`${size(item.progress?.done_bytes ?? 0)} of ${named} is downloaded. Canceling deletes what has downloaded, and Try again starts from the beginning.`
 	);
 
 	/* EVERY act this row offers, declared once. The glyph buttons, the right-click menu and the
@@ -398,7 +396,7 @@
 		if (['skipped', 'duplicate'].includes(item.status) && onanyway) {
 			built.push({
 				id: 'anyway',
-				label: 'Download it anyway',
+				label: 'Download anyway',
 				icon: 'download',
 				group: 'change',
 				run: () => onanyway?.(item.id)

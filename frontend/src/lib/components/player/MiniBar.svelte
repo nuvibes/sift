@@ -59,7 +59,7 @@
 		length
 	}: Props = $props();
 
-	const HIDDEN_REASON = 'This one is hidden';
+	const HIDDEN_REASON = 'This file is hidden';
 
 	/* Where the clip is, on the scrub line: a clip whose length is known. */
 	const timed = $derived(!concealed && !showsPicture && length > 0);

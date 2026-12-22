@@ -79,7 +79,7 @@ async function choose(sheet: string, name: string): Promise<void> {
 	if (!found) throw new Error(`${name} is not in the sheet`);
 	found.click();
 	await settle();
-	await press('Add 1');
+	await press('Add');
 }
 
 const chips = () =>
@@ -93,7 +93,7 @@ describe("a guest's own offer", () => {
 		await choose('Choose people', 'Wren Hale');
 		await choose('Choose Sites', 'lantern');
 		await choose('Choose tags', 'pier');
-		await choose('Choose collections', 'Summer');
+		await choose('Choose Collections', 'Summer');
 		await choose('Choose Photo Sets', 'Dusk');
 		await choose('Choose facial fingerprints', 'Odo Venne');
 		expect(bound.chosen).toEqual([
@@ -124,7 +124,7 @@ describe("a guest's own offer", () => {
 
 	it('says whether they only receive, and carries the stash-box ids only while ticked', async () => {
 		const bound = await draw({ pickOnly: true, sendsOnly: true });
-		expect(words(host)).toContain('They only receive.');
+		expect(words(host)).toContain('The other person only receives');
 		host.querySelector<HTMLElement>('.ticked button, .ticked input')!.click();
 		await settle();
 		expect(bound.shareBoxes).toBe(false);
@@ -136,7 +136,7 @@ describe('a list that cannot be read', () => {
 		refuse = '/tags';
 		await draw({ pickOnly: true });
 		await press('Choose tags', host);
-		expect(words(host)).toContain("That list couldn't be loaded. Try again.");
+		expect(words(host)).toContain("The list couldn't be loaded. Try again.");
 	});
 });
 
@@ -156,7 +156,7 @@ describe('the way a swap goes', () => {
 		await way('Receive');
 		expect(button('Choose people', host)).toBeUndefined();
 		await way('Exchange');
-		expect(words(host)).toContain('What to send them');
+		expect(words(host)).toContain('What to send');
 		expect(words(host)).toContain('Start the exchange');
 	});
 

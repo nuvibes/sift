@@ -43,7 +43,7 @@ register_setting(
     choice_labels=("Show nothing", "Show a locked tile"),
     choice_notes={
         "fully_gone": "Hidden files are left out of every list, count and search",
-        "placeholder": "You see that something is there, but not what it is",
+        "placeholder": "You see that something is hidden there, but not what",
     },
     section="Privacy and Security",
     # It changes what a scoped read returns, so placeholders already drawn must be read again.
@@ -66,7 +66,7 @@ register_setting(
     automatic_label="Never",
     unit="min",
     disclosure="Unlocking Hidden again asks for your PIN.",
-    help="Lock Hidden after this long without use, or leave it empty to never lock it.",
+    help="Lock Hidden after this long without use, or leave the box empty to never lock Hidden.",
 )
 register_setting(
     key=LOCK_ON_BLUR_KEY,
@@ -122,8 +122,8 @@ register_setting(
     automatic_label="Never",
     unit="min",
     disclosure=(
-        "Leave it empty to never lock Sift automatically. Lock Hidden after hides only your "
-        "hidden files."
+        "Leave the box empty to never lock Sift automatically. To lock only your hidden files, "
+        "use Lock Hidden after."
     ),
     help="Lock all of Sift after this long without use.",
 )

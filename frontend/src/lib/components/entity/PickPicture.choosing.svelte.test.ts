@@ -99,7 +99,7 @@ describe('the files to choose from', () => {
 		mocks.get.mockRejectedValue(new Error('down'));
 		await open();
 
-		expect(sheet()).toContain("Those couldn't be read.");
+		expect(sheet()).toContain("The files to choose from couldn't be loaded.");
 	});
 
 	it('says there is nothing to choose from yet', async () => {
@@ -155,7 +155,7 @@ describe('a photograph', () => {
 		button('Choose this picture')?.click();
 		await settle();
 
-		expect(sheet()).toContain("That couldn't be used as the picture.");
+		expect(sheet()).toContain("That file couldn't be used as the picture.");
 	});
 });
 
@@ -206,7 +206,7 @@ describe('a clip', () => {
 
 		await pressOn(1);
 
-		expect(sheet()).toContain("That clip couldn't be read.");
+		expect(sheet()).toContain("That video couldn't be read.");
 	});
 });
 

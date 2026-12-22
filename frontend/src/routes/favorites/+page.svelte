@@ -32,7 +32,7 @@
 		'favorites',
 		typedHere,
 		false,
-		'Nothing here yet. Press the heart on anything you want to find again.'
+		'No favorites yet. Press the heart on any file to keep it here, so you can find it again.'
 	)}
 	pinnable
 >

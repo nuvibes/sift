@@ -196,16 +196,16 @@
 			{#if vault.loaded}
 				<Tooltip
 					label={vault.unlocked
-						? 'Hide hidden items'
+						? 'Lock Hidden'
 						: vault.pinSet
-							? 'Show hidden items (PIN)'
-							: 'Set a PIN to hide items'}
+							? 'Unlock Hidden (PIN)'
+							: 'Set a PIN to use Hidden'}
 					placement="bottom"
 				>
 					<Button
 						tone="ghost"
 						icon={vault.unlocked ? 'visibility' : 'visibility_off'}
-						aria-label={vault.unlocked ? 'Hide hidden items' : 'Show hidden items'}
+						aria-label={vault.unlocked ? 'Lock Hidden' : 'Unlock Hidden'}
 						aria-pressed={vault.unlocked}
 						onclick={toggleVault}
 						class={vault.unlocked ? 'open' : ''}

@@ -183,7 +183,7 @@ describe('when it cannot finish', () => {
 
 		expect(outcome).toMatchObject({ ok: false });
 		expect((outcome as { reason: string }).reason).toContain(
-			'the copy is smaller than what it came from'
+			'the copy is smaller than the original'
 		);
 		expect((outcome as { reason: string }).reason).toContain('Nothing was lost');
 		/* The database is still where it was, which is the whole promise. */
@@ -215,7 +215,7 @@ describe('refusals that need the disk to be in a bad mood', () => {
 		const target = await emptyFolder('other-drive');
 		fake.readdirCode = 'EACCES';
 
-		expect(await refuse(current, target)).toBe('Sift could not read that folder.');
+		expect(await refuse(current, target)).toBe("Sift couldn't read that folder.");
 	});
 
 	it('refuses a folder it cannot write to, BEFORE anything has been stopped', async () => {
@@ -223,7 +223,7 @@ describe('refusals that need the disk to be in a bad mood', () => {
 		const target = await emptyFolder('other-drive');
 		fake.refuseWrites = true;
 
-		expect(await refuse(current, target)).toBe('Sift cannot write to that folder.');
+		expect(await refuse(current, target)).toBe("Sift can't write to that folder.");
 	});
 
 	it('counts a file that went between the listing and the stat as nothing rather than failing', async () => {

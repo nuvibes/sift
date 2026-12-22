@@ -47,18 +47,19 @@ register_setting(
         "Record what you watch, open and search for, so Insights can show how you use your library."
     ),
     disclosure=(
-        "It stays on the computer running Sift, and only you can see it. Turn it off to pause. "
-        "Nothing new is noted until you turn it on again."
+        "Your history stays on the computer running Sift, and only you can see it. Turn off Keep "
+        "your history to pause it. Nothing new is recorded until you turn Keep your history on "
+        "again."
     ),
 )
 
 # Whether Sift creates a recap of each closed day, week, month and year. Read by the quiet helper
 # (`recaps.kinds_on`) before it creates one; turning one off keeps the recaps already created.
 _RECAP_HELP = {
-    recaps.PeriodKind.DAY: "The morning after a day with ten or more sessions, Sift creates its recap.",
-    recaps.PeriodKind.WEEK: "On Monday, Sift creates a recap of the week before.",
-    recaps.PeriodKind.MONTH: "On the first of the month, Sift creates a recap of the month before.",
-    recaps.PeriodKind.YEAR: "On the first day of a year, Sift creates a recap of the year before.",
+    recaps.PeriodKind.DAY: "Get a recap of each day with ten or more views, the next morning.",
+    recaps.PeriodKind.WEEK: "Get a recap of each week with ten or more views, on the Monday after.",
+    recaps.PeriodKind.MONTH: "Get a recap of each month with ten or more views, on the first day of the next month.",
+    recaps.PeriodKind.YEAR: "Get a recap of each year with ten or more views, on the first day of the next year.",
 }
 for _kind in recaps.PeriodKind:
     register_setting(

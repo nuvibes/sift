@@ -161,7 +161,7 @@ test('and it animates ONCE, not again whenever something inside it redraws', asy
 });
 
 /* Sift's own switch defaults to ANIMATING, since Windows turns reduced motion on for reasons that
- * are often not the person's; "Follow Windows" is one press away. Both directions are checked. */
+ * are often not the person's; "Same as this device" is one press away. Both directions are checked. */
 
 /** Open the app with Sift's own motion answer already chosen. */
 async function openWith(browser: Browser, choice: 'system' | 'full' | 'reduce') {

@@ -127,8 +127,8 @@ describe('what the panel is about', () => {
 	it('says what hiding IS, because a crossed-out eye reads as the opposite', async () => {
 		await open([source()]);
 
-		expect(text()).toContain('Hidden is about your screen');
-		expect(text()).toContain('Nobody else is affected');
+		expect(text()).toContain('Hiding something takes it off your own screens only');
+		expect(text()).toContain('Other users still see what you share with them');
 	});
 
 	it('names the thing it was opened on', async () => {
@@ -176,15 +176,15 @@ describe('an empty answer', () => {
 		vaultState.unlocked = false;
 		await open([]);
 
-		expect(text()).toContain('Unlock Hidden to see what is concealing this');
-		expect(text()).not.toContain('Nothing you hid');
+		expect(text()).toContain('Unlock Hidden to see what hides this file');
+		expect(text()).not.toContain("Nothing you've hidden");
 	});
 
 	it('reads as "nothing is" once Hidden is open', async () => {
 		vaultState.unlocked = true;
 		await open([]);
 
-		expect(text()).toContain('Nothing you hid is concealing this');
+		expect(text()).toContain("Nothing you've hidden is hiding this file");
 		expect(text()).not.toContain('Unlock Hidden');
 	});
 });
@@ -231,7 +231,7 @@ describe('the list of what is doing it', () => {
 		await tick();
 		flushSync();
 
-		expect(text()).toContain("couldn't be read");
+		expect(text()).toContain("couldn't load what hides this file");
 	});
 });
 

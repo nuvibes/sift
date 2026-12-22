@@ -199,11 +199,11 @@ def refusal(action: RemoteAction, value: float | None, screen: Screen) -> str | 
     """
     takes = VALUES[action]
     if takes is None:
-        return None if value is None else "That takes no value."
+        return None if value is None else "This control takes no value."
     if value is None or not math.isfinite(value):
-        return "That needs a value."
+        return "This control needs a value."
     if takes.whole and value != int(value):
-        return "That needs a whole number."
+        return "This control needs a whole number."
     high = takes.high
     if action in _SEEKS and screen.report.length is not None:
         high = min(high, screen.report.length)
@@ -213,7 +213,7 @@ def refusal(action: RemoteAction, value: float | None, screen: Screen) -> str | 
     if chooses is not None:
         high = min(high, len(chooses(screen.report.extras)) - 1)
     if not takes.low <= value <= high:
-        return "That's out of range."
+        return "The value is out of range."
     return None
 
 

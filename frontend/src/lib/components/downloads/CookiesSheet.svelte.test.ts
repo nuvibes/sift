@@ -58,7 +58,7 @@ const SITES = [
 		supported: true,
 		names_creators: false,
 		cookies: 'not_needed',
-		cookies_why: 'Everything downloads without them.',
+		cookies_why: 'Everything downloads without cookies.',
 		cookies_with_a_tool: null
 	},
 	{
@@ -209,14 +209,32 @@ describe('the four states, in words', () => {
 
 		// The three the server sent, each in the state's own words rather than a colour alone.
 		expect(words()).toContain('Cookies saved');
-		expect(words()).toContain('Ending soon');
+		expect(words()).toContain('Cookies expire soon');
 		expect(words()).toContain('Cookies expired');
 
 		// The line under the name. Both halves, and neither invented: Tidewater has never been used,
 		// so it says so rather than reporting a moment it does not have.
 		expect(words()).toContain('Last used yesterday.');
 		expect(words()).toContain('Not used yet.');
-		expect(words()).toContain('Ended ');
+		expect(words()).toContain('Expired ');
+	});
+
+	it('names the one Site whose cookies need renewing, and counts several', async () => {
+		await render();
+		expect(words()).toContain('2 Sites need new cookies.');
+	});
+
+	it.each([
+		['ending_soon', 'The Tidewater cookies expire soon.'],
+		['expired', 'The Marchfield cookies have expired.']
+	])('says which Site when only one is %s', async (state, sentence) => {
+		mocks.get.mockImplementation((path: string) =>
+			Promise.resolve(
+				path === '/supported-sites' ? SITES : SAVED.filter((one) => one.state === state)
+			)
+		);
+		await render();
+		expect(words()).toContain(sentence);
 	});
 
 	it('gives a supported Site with nothing saved a line of its own', async () => {
@@ -243,7 +261,7 @@ describe('the four states, in words', () => {
 
 		expect(rowBadge('Marchfield')).toBe('Required');
 		expect(badgeOf('Marchfield')?.classList.contains('state-failed')).toBe(true);
-		expect(rowBadge('Sunhollow')).toBe('Partial');
+		expect(rowBadge('Sunhollow')).toBe('Sometimes required');
 		expect(badgeOf('Sunhollow')?.classList.contains('state-blocked')).toBe(true);
 		expect(rowBadge('Tidewater')).toBe('Not required');
 		expect(badgeOf('Tidewater')?.classList.contains('state-queued')).toBe(true);
@@ -253,14 +271,14 @@ describe('the four states, in words', () => {
 			glyphOf('playlist_add_check')
 		);
 		expect(badgeOf('Tidewater')?.querySelector('.icon')?.textContent).not.toBe(glyphOf('check'));
-		// What Partial means on this Site, under the badge.
+		// What Sometimes required means on this Site, under the badge.
 		expect(rowText('Sunhollow')).toContain('Age-restricted videos need cookies.');
 	});
 
 	it('says how saved cookies stand once there are some, whatever the Site needs', async () => {
 		await render();
 
-		// Sunhollow is Partial and has cookies saved: the badge is about the cookies now.
+		// Sunhollow is Sometimes required and has cookies saved: the badge is about the cookies now.
 		expect(rowBadge('Sunhollow')).toBe('Cookies saved');
 		expect(badgeOf('Sunhollow')?.classList.contains('state-done')).toBe(true);
 	});
@@ -302,7 +320,7 @@ describe('the read-back in front of Save', () => {
 		await paste('a shopping list');
 
 		expect(words()).toContain(
-			"That isn't a cookie file. Export one with a browser extension while signed in to Sunhollow."
+			"That isn't a cookie file. Export a cookie file with a browser extension while you're signed in to Sunhollow."
 		);
 		expect(button('Save cookies').disabled).toBe(true);
 	});
@@ -335,7 +353,7 @@ describe('the read-back in front of Save', () => {
 		await paste('sunhollow.example\tTRUE\t/\tTRUE\t0\tsid\told');
 
 		expect(words()).toContain(
-			'These cookies have already run out. Open the Site in your browser so it hands out new ones, then export a fresh file.'
+			'These cookies have already expired. Open the Site in your browser to get new cookies, then export a new cookie file.'
 		);
 		expect(button('Save cookies').disabled).toBe(true);
 	});
@@ -390,7 +408,7 @@ describe('the two asks', () => {
 
 		expect(words()).toContain('Delete the Sunhollow cookies?');
 		expect(words()).toContain(
-			'Downloads that need these cookies wait until you add new ones. Nothing already downloaded is affected.'
+			"Downloads that need these cookies wait until you add new ones. Files you've already downloaded stay in your library."
 		);
 		expect(mocks.del).not.toHaveBeenCalled();
 	});
@@ -446,7 +464,7 @@ describe('the table', () => {
 		await render();
 
 		expect(rowOf('Sunhollow')).toContain('Age-restricted videos need cookies.');
-		expect(rowOf('Tidewater')).toContain('Everything downloads without them.');
+		expect(rowOf('Tidewater')).toContain('Everything downloads without cookies.');
 		expect(rowOf('Marchfield')).toContain('Every post needs them.');
 		expect(rowOf('Quillbrook')).toContain('Sift never sends cookies here.');
 	});
@@ -565,5 +583,7 @@ describe('the stack', () => {
 it('opens the steps below their press, off the paste box and the line under it', () => {
 	const here = dirname(fileURLToPath(import.meta.url));
 	const sheet = readFileSync(join(here, 'CookiesSheet.svelte'), 'utf8');
-	expect(sheet).toMatch(/<Popover label="Show how to get this" side="bottom" align="start">/);
+	expect(sheet).toMatch(
+		/<Popover label="Show how to get a cookie file" side="bottom" align="start">/
+	);
 });

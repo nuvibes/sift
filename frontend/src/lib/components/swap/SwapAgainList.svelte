@@ -43,7 +43,10 @@
 
 {#if listed.length > 0}
 	<Panel label="Swap again">
-		<p class="door">Start a swap only they can join, the way your last one with them went.</p>
+		<p class="door">
+			Start a swap that only the device you choose can join, set up like your last swap with that
+			device.
+		</p>
 		<ul class="again">
 			{#each listed as partner (partner.device)}
 				<li>

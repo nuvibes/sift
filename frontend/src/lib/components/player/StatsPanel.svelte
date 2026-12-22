@@ -114,7 +114,7 @@
 		const landed = await copyText(rows.map((row) => `${row.name}: ${row.value}`).join('\n'));
 		if (!landed) {
 			// Nothing is on the clipboard, so "Copied" would be a lie.
-			toasts.show("These readings couldn't be copied", { tone: 'error' });
+			toasts.show("Sift couldn't copy the stats", { tone: 'error' });
 			return;
 		}
 		if (copiedFor) clearTimeout(copiedFor);
@@ -141,7 +141,7 @@
 			<Button
 				tone="ghost"
 				icon={copied ? 'check' : 'content_copy'}
-				aria-label="Copy these readings"
+				aria-label="Copy these stats"
 				onclick={() => void copyReadings()}
 			/>
 		</Tooltip>

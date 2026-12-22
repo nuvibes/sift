@@ -91,7 +91,7 @@ below carries the trigger props, and a click opens it from the keyboard too. -->
 {:else}
 	<Popover
 		bind:open
-		label="Rate this"
+		label="Rating"
 		side="bottom"
 		align="start"
 		sideOffset={6}

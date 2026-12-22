@@ -226,7 +226,7 @@
 	class:fills={phoneWidth.yes}
 	role="dialog"
 	aria-modal="true"
-	aria-label={named ?? 'Asset'}
+	aria-label={named ?? 'File'}
 	tabindex="-1"
 	bind:this={dialog}
 	transition:comes

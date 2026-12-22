@@ -146,7 +146,7 @@
 
 <section>
 	{#if failed}
-		<Problem message="Names to choose for couldn't be loaded. Refresh the page to try again." />
+		<Problem message="Names to choose for couldn't be loaded. Reload the page to try again." />
 	{:else if loading && items.length === 0}
 		<Skeleton lines={3} />
 	{:else if total === 0}

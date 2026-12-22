@@ -66,7 +66,7 @@
 		if (!granted) return '';
 		const seen = `${granted.username} can see ${filesSaid(granted.files)}.`;
 		if (granted.hidden_files === 0) return seen;
-		return `${seen} ${counted(granted.hidden_files)} more are in their Hidden.`;
+		return `${seen} This guest has hidden ${counted(granted.hidden_files)} more.`;
 	});
 
 	function edit(target: ShareTarget) {
@@ -125,7 +125,7 @@
 {/snippet}
 
 {#if failed}
-	<Problem message="What they can see couldn't be loaded. Reload the page to try again." />
+	<Problem message="What this guest can see couldn't be loaded. Reload the page to try again." />
 {:else if granted === null}
 	<Empty busy scope="block">{GRANTS_PAGE.loading}</Empty>
 {:else if granted.role === 'admin'}

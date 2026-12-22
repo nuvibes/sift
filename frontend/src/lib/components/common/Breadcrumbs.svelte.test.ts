@@ -177,7 +177,7 @@ describe('folding', () => {
 		expect(nav?.querySelector('ol')).not.toBeNull();
 		const press = nav!.querySelector<HTMLButtonElement>('button.fold');
 		expect(press, 'no fold at four steps').not.toBeNull();
-		expect(press!.getAttribute('aria-label')).toBe('Show the folded steps');
+		expect(press!.getAttribute('aria-label')).toBe('Show the pages in between');
 		expect([...nav!.querySelectorAll('a')].map((link) => link.textContent?.trim())).toEqual([
 			'Holidays',
 			'Harbour'

@@ -138,7 +138,7 @@ describe('downloading the log with no backend', () => {
 
 		expect(await made).toEqual({
 			ok: false,
-			reason: 'The log maker stopped with exit code 0.'
+			reason: 'Sift stopped with exit code 0 while creating the log file'
 		});
 	});
 
@@ -157,7 +157,7 @@ describe('downloading the log with no backend', () => {
 
 		expect(await made).toEqual({
 			ok: false,
-			reason: 'Making the log file took too long.'
+			reason: 'Creating the log file took too long'
 		});
 		expect(child.kill).toHaveBeenCalledOnce();
 	});
@@ -243,7 +243,7 @@ describe('the page asking for the archive', () => {
 		}
 		sender.senderFrame = { url: 'https://example.com/', parent: null };
 		expect(await ipcRenderer.invoke(SAVE_LOG_ARCHIVE, 'Sift log.zip')).toEqual({
-			reason: 'the page is not one this shell serves'
+			reason: "this page isn't part of Sift"
 		});
 		expect(made).toEqual(['Sift log.zip', 'x.zip']);
 	});
@@ -273,7 +273,7 @@ describe('the page asking for the archive', () => {
 		logTo(null);
 		fs.rmSync(where, { force: true });
 		expect(lines.map((line) => [line.event, line.why ?? line.reason])).toEqual([
-			['shell.log_download_refused', 'the page is not one this shell serves'],
+			['shell.log_download_refused', "this page isn't part of Sift"],
 			['shell.log_download_failed', 'Downloads is not a folder here']
 		]);
 	});
@@ -286,7 +286,7 @@ describe('the page asking for the archive', () => {
 		};
 
 		expect(await ipcRenderer.invoke(SAVE_LOG_ARCHIVE, 'Sift log.zip')).toEqual({
-			reason: 'no press'
+			reason: 'Sift saves a log only after you press Download log'
 		});
 		notePress(sender.sender as object);
 		expect(await ipcRenderer.invoke(SAVE_LOG_ARCHIVE, 'Sift log.zip')).toEqual({

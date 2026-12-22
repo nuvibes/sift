@@ -82,7 +82,7 @@ test('a row moved with the keyboard stays moved', async ({ page }) => {
 	expect(startedAt, 'Collections is not on the shipped rail').toBeGreaterThan(0);
 
 	await page.getByRole('link', { name: 'Collections', exact: true }).click({ button: 'right' });
-	await page.getByRole('menuitem', { name: 'Rearrange' }).click();
+	await page.getByRole('menuitem', { name: 'Edit the sidebar' }).click();
 
 	await page.getByRole('link', { name: 'Collections', exact: true }).focus();
 	await page.keyboard.press('ArrowUp');
@@ -302,7 +302,7 @@ test('and a row dragged onto another lands where it was dropped, and stays there
 	await drawn(page);
 
 	await page.getByRole('link', { name: 'Tags', exact: true }).click({ button: 'right' });
-	await page.getByRole('menuitem', { name: 'Rearrange' }).click();
+	await page.getByRole('menuitem', { name: 'Edit the sidebar' }).click();
 	await arranging(page);
 
 	const from = await centre(page, 'Tags');
@@ -331,7 +331,7 @@ test('picking a row up and putting it straight back leaves it where it was', asy
 	const before = await shown(page);
 
 	await page.getByRole('link', { name: 'Browse', exact: true }).click({ button: 'right' });
-	await page.getByRole('menuitem', { name: 'Rearrange' }).click();
+	await page.getByRole('menuitem', { name: 'Edit the sidebar' }).click();
 	await arranging(page);
 
 	const from = await centre(page, 'Browse');
@@ -350,7 +350,7 @@ test('a row below the rule can be walked back above it, press after press', asyn
 
 	// Settings ships below the rule and cannot be put away.
 	await page.getByRole('link', { name: 'Settings', exact: true }).click({ button: 'right' });
-	await page.getByRole('menuitem', { name: 'Rearrange' }).click();
+	await page.getByRole('menuitem', { name: 'Edit the sidebar' }).click();
 	await page.getByRole('link', { name: 'Settings', exact: true }).focus();
 
 	const startedAt = (await shown(page)).indexOf('/settings');
@@ -370,7 +370,7 @@ test('the empty space above the rule takes a drop', async ({ page }) => {
 	await drawn(page);
 
 	await page.getByRole('link', { name: 'Settings', exact: true }).click({ button: 'right' });
-	await page.getByRole('menuitem', { name: 'Rearrange' }).click();
+	await page.getByRole('menuitem', { name: 'Edit the sidebar' }).click();
 	await arranging(page);
 
 	// The group reaches past its last row, or there is no blank space to aim at.
@@ -407,7 +407,7 @@ const inFooter = (page: Page) =>
 
 async function startArranging(page: Page, row: string): Promise<void> {
 	await page.getByRole('link', { name: row, exact: true }).click({ button: 'right' });
-	await page.getByRole('menuitem', { name: 'Rearrange' }).click();
+	await page.getByRole('menuitem', { name: 'Edit the sidebar' }).click();
 	await arranging(page);
 }
 
@@ -451,7 +451,7 @@ test('the drop zones can be reached by a pointer even while the page is inert', 
 	await drawn(page);
 
 	await page.getByRole('link', { name: 'Tags', exact: true }).click({ button: 'right' });
-	await page.getByRole('menuitem', { name: 'Rearrange' }).click();
+	await page.getByRole('menuitem', { name: 'Edit the sidebar' }).click();
 	await expect(page.locator('nav.rail .put-away').first()).toBeVisible();
 	// The menu's clear sheet is waited out; the body's `pointer-events: none` may not linger.
 	await expect(page.locator('.page-shield')).toHaveCount(0);
@@ -553,7 +553,7 @@ test('the rows move while a row is being dragged, not when it is let go', async 
 	await drawn(page);
 
 	await page.getByRole('link', { name: 'Tags', exact: true }).click({ button: 'right' });
-	await page.getByRole('menuitem', { name: 'Rearrange' }).click();
+	await page.getByRole('menuitem', { name: 'Edit the sidebar' }).click();
 	await arranging(page);
 
 	const before = await shown(page);

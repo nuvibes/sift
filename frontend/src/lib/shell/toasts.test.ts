@@ -353,12 +353,14 @@ describe('a message that names something', () => {
 
 	it('keeps every stop where the words are several sentences', () => {
 		toasts.show([
-			'Sift has forgotten ',
+			'Removed ',
 			thing('folder', 'r1', 'Clips'),
-			'. The files are untouched.'
+			' from Sift. The files are still on your disk.'
 		]);
 
-		expect(toasts.items[0].message).toBe('Sift has forgotten Clips. The files are untouched.');
+		expect(toasts.items[0].message).toBe(
+			'Removed Clips from Sift. The files are still on your disk.'
+		);
 	});
 
 	it('carries a place by its address', () => {
@@ -394,9 +396,11 @@ describe('the full stop on a toast', () => {
 	});
 
 	it('leaves every stop on a message that is two', () => {
-		toasts.show('Downloaded. Drag it in from your downloads.');
+		toasts.show('Downloaded. The file is in your downloads folder, ready to drag anywhere.');
 
-		expect(toasts.items[0].message).toBe('Downloaded. Drag it in from your downloads.');
+		expect(toasts.items[0].message).toBe(
+			'Downloaded. The file is in your downloads folder, ready to drag anywhere.'
+		);
 	});
 
 	it('leaves a message that is still running whole', () => {
@@ -432,7 +436,9 @@ describe('the full stop on a toast', () => {
 	it('says whether a message holds one sentence or several', () => {
 		expect(oneSentence('Link copied.')).toBe(true);
 		expect(oneSentence('Tagged 4 files')).toBe(true);
-		expect(oneSentence('Downloaded. Drag it in from your downloads.')).toBe(false);
+		expect(
+			oneSentence('Downloaded. The file is in your downloads folder, ready to drag anywhere.')
+		).toBe(false);
 		expect(oneSentence('Is that right? It looked wrong.')).toBe(false);
 	});
 });

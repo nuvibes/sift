@@ -68,7 +68,7 @@
 			libraryChanges.changed();
 			if (sources.length === 0) open = false;
 		} catch {
-			toasts.show("That couldn't be unhidden", { tone: 'error' });
+			toasts.show("Sift couldn't unhide what you chose", { tone: 'error' });
 		} finally {
 			taking = null;
 		}
@@ -99,7 +99,8 @@
 <Modal bind:open title="Hidden" description={target?.label ?? ''} sheetClass="hidden-sheet">
 	<!-- What hiding IS: the opposite of the common reading of the crossed-out eye. -->
 	<p class="what">
-		Hidden is about your screen. Nobody else is affected, and no share you hold overrides it.
+		Hiding something takes it off your own screens only. Other users still see what you share with
+		them.
 	</p>
 
 	{#if includesSitesWithin(within)}
@@ -110,15 +111,15 @@
 	{/if}
 
 	{#if failed}
-		<p class="note" role="alert">What is hiding this couldn't be read.</p>
+		<p class="note" role="alert">Sift couldn't load what hides this {noun}.</p>
 	{:else if loading}
 		<p class="note">Looking&hellip;</p>
 	{:else if sources.length === 0}
 		<!-- With Hidden shut an empty list means "not telling you". -->
 		<p class="note">
 			{vault.unlocked
-				? `Nothing you hid is concealing this ${noun}.`
-				: `Unlock Hidden to see what is concealing this ${noun}.`}
+				? `Nothing you've hidden is hiding this ${noun}.`
+				: `Unlock Hidden to see what hides this ${noun}.`}
 		</p>
 	{:else}
 		<ul class="by">

@@ -78,7 +78,7 @@ async def _resolve_username(database: Database, requested: str | None) -> str:
         return requested
     admins = await database.fetch_all(_FIND_ADMINS)
     if not admins:
-        raise ResetError("there are no users yet — open Sift in a browser to create one")
+        raise ResetError("there are no users yet. Open Sift in a browser to create one.")
     if len(admins) > 1:
         names = ", ".join(str(row["username"]) for row in admins)
         raise ResetError(f"there's more than one admin, so add --username (one of: {names})")
@@ -89,9 +89,9 @@ def _confirm(who: str) -> bool:
     """Warn in plain words and read the confirmation; blocking, so the caller threads it."""
     sys.stdout.write(
         f"\nThis resets the password for {who!r}.\n\n"
-        "Your saved Site logins will be lost, because they are locked with your old password,\n"
-        "which this tool doesn't have. Everything else (your tags, ratings, people, collections\n"
-        "and media) is kept.\n\n"
+        "Your saved cookies, keys and tunnels will be lost, because they're locked with your old\n"
+        "password, which this tool doesn't have. Everything else (your tags, ratings, people,\n"
+        "collections and media) is kept.\n\n"
     )
     return input("Type 'reset' to continue: ").strip() == "reset"
 

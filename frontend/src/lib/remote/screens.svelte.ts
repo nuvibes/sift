@@ -23,7 +23,7 @@ const ANSWER_MS = 5_000;
 /** Twice a second, so a position shown in whole seconds never looks stuck. */
 const TICK_MS = 500;
 
-const NO_ANSWER = "The screen didn't answer. It may be asleep or closed.";
+const NO_ANSWER = "The screen didn't answer, and may be asleep or closed.";
 
 /** This phone's name for the server while it drives a screen, made on plain http too. */
 function mintController(): string {

@@ -215,8 +215,8 @@ def test_checking_cookies_says_what_the_site_said_and_writes_the_health(
     assert answer.status_code == 200, answer.text
     assert answer.json() == {
         "accepted": True,
-        "said": "TikTok let Sift in with these cookies and kept it out without them, so they "
-        "sign you in.",
+        "said": "These cookies work. TikTok let Sift in with the cookies, and kept Sift out "
+        "without them.",
     }
     assert asked == ["sessionid=kept-secret"]
     checked = client.get("/api/site-connections").json()[0]
@@ -236,8 +236,8 @@ def test_checking_cookies_says_what_the_site_said_and_writes_the_health(
     assert refused.status_code == 200, refused.text
     assert refused.json()["accepted"] is False
     assert refused.json()["said"] == (
-        "TikTok didn't let Sift in with these cookies \u2014 they've expired or are for another "
-        "account, so export them again from your browser."
+        "TikTok didn't let Sift in with these cookies. The cookies have expired or belong to another "
+        "username, so export new cookies from your browser."
     )
     shown = client.get("/api/site-connections").json()[0]
     assert shown["status"] == "needs_cookies"
@@ -272,7 +272,7 @@ def test_checking_the_same_site_twice_in_a_minute_is_refused(
     again = client.post(f"/api/site-connections/{connection_id}/check")
 
     assert again.status_code == 429
-    assert again.json()["detail"] == "Checked a moment ago. Try again in a minute."
+    assert again.json()["detail"] == "You tested these cookies a moment ago. Try again in a minute."
     assert how_many == 1, "the site was asked a second time anyway"
 
 
@@ -338,7 +338,7 @@ def test_cookies_for_a_site_sift_has_no_record_of_cannot_be_checked(client: Test
 
     assert answer.status_code == 400
     assert answer.json()["detail"] == (
-        "Sift has no record of Quillmoss, so it has no address to ask."
+        "Sift doesn't know the address of Quillmoss, so Sift can't test these cookies."
     )
 
 
@@ -361,7 +361,7 @@ def test_cookies_sealed_under_another_key_are_reported_unreadable(
 
     assert answer.status_code == 400
     assert answer.json()["detail"] == (
-        "Sift couldn't read the cookies saved for TikTok. Add them again."
+        "Sift couldn't read the cookies saved for TikTok. Add the cookies again."
     )
 
 
@@ -420,7 +420,8 @@ def test_cookies_saved_for_another_host_are_not_sent_to_the_site(
 
     assert answer.status_code == 400
     assert answer.json()["detail"] == (
-        "None of the saved cookies are for TikTok. Export them again from that Site."
+        "None of the saved cookies are for TikTok. Export new cookies while you're signed in to "
+        "that Site."
     )
 
 
@@ -447,8 +448,8 @@ def test_a_page_the_same_with_and_without_the_cookies_proves_nothing_and_says_so
     assert answer.status_code == 200, answer.text
     assert answer.json() == {
         "accepted": False,
-        "said": "Imgur showed Sift the same page with these cookies and without them, so Sift "
-        "can't tell whether they sign you in \u2014 try downloading a link that needs a sign-in.",
+        "said": "Sift can't tell whether these cookies work, because Imgur showed the same "
+        "page with and without them. Try downloading a link that needs cookies.",
     }
     assert asked == [("https://imgur.com/", ("imgur.com", "imgur.io"))]
     assert client.get("/api/site-connections").json()[0]["status"] == "saved"

@@ -34,7 +34,7 @@ it('draws a glyph and a title when it is the whole screen', () => {
 	expect(shown.querySelector('.empty .glyph')).not.toBeNull();
 	expect(words(shown.querySelector('.empty .title'))).toBe('No recaps yet');
 	expect(words(shown.querySelector('.empty .said'))).toBe(
-		'After a day, a week, a month or a year with enough viewing in it, its recap appears here.'
+		'Sift creates a recap after each day, week, month or year with ten or more views, and the recap appears here.'
 	);
 });
 
@@ -43,6 +43,6 @@ it('says the whole of it in one sentence inside a block', () => {
 
 	expect(shown.querySelector('.empty .title')).toBeNull();
 	expect(words(shown.querySelector('.empty .said'))).toMatch(
-		/^No recaps yet\. After a day, a week/
+		/^No recaps yet\. Sift creates a recap after each day, week/
 	);
 });

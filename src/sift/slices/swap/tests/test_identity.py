@@ -102,13 +102,11 @@ def test_a_token_of_another_version_says_which_side_to_update() -> None:
         with pytest.raises(token.TokenRefused) as refused:
             token.parse(older, _NOW)
         assert str(refused.value) == (
-            "This token was made by an older Sift. Ask them to update Sift, then start a new swap."
+            "This token is from an older Sift. Ask the other person to update Sift, then start a new swap."
         )
     with pytest.raises(token.TokenRefused) as refused:
         token.parse(_packed(version=4), _NOW)
-    assert (
-        str(refused.value) == "This token was made by a newer Sift. Update Sift, then join again."
-    )
+    assert str(refused.value) == "This token is from a newer Sift. Update Sift, then join again."
 
 
 @pytest.mark.unit
@@ -192,7 +190,7 @@ def test_a_host_cannot_mint_a_token_for_a_private_address() -> None:
         token.mint("8.8.4.4", 0, _HOST, _NOW)
     # An address that is not an IPv4 address at all is refused in the same words, and a secret
     # that is not thirty-two bytes is a bug in the caller rather than a token.
-    with pytest.raises(token.TokenRefused, match="address Sift can dial"):
+    with pytest.raises(token.TokenRefused, match="no address Sift can reach"):
         token.mint("tunnel.example", 41234, _HOST, _NOW)
     with pytest.raises(ValueError, match="32 bytes"):
         token.mint("8.8.4.4", 41234, _HOST, _NOW, secret=b"\x05" * 31)

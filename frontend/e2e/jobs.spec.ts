@@ -10,7 +10,7 @@ test('the dashboard is a screen, not a placeholder', async ({ page }) => {
 	await page.goto('/settings/tasks?show=now');
 
 	await expect(page.getByRole('heading', { name: 'Tasks and Activity' })).toBeVisible();
-	await expect(page.getByText('Nothing here yet.')).toHaveCount(0);
+	await expect(page.getByText('This page has no settings yet.')).toHaveCount(0);
 });
 
 test('the queue is drawn from what the server answered with, not left blank', async ({ page }) => {

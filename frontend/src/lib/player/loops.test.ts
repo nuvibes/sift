@@ -41,15 +41,15 @@ describe('what the verb says', () => {
 	it('says Delete and names the LOOP, never the file, however many there are', () => {
 		// The whole wording problem on this wall: the shared file verb is hidden here because it
 		// removes the video, so this one names what it deletes. Never "Forget".
-		expect(forgetLabel(1)).toBe('Delete this loop');
-		expect(forgetLabel(12)).toBe('Delete 12 loops');
+		expect(forgetLabel(1)).toBe('Delete this Loop');
+		expect(forgetLabel(12)).toBe('Delete 12 Loops');
 		expect(forgetLabel(1)).not.toMatch(/forget|file|video/i);
 		expect(forgetLabel(12)).not.toMatch(/forget|file|video/i);
 	});
 
 	it('says afterwards that no file went, because a loop IS a file', () => {
-		expect(forgottenWords(1)).toBe('Loop deleted. No file was touched.');
-		expect(forgottenWords(3)).toBe('3 loops deleted. No file was touched.');
+		expect(forgottenWords(1)).toBe('Deleted the Loop. No file was deleted.');
+		expect(forgottenWords(3)).toBe('Deleted 3 Loops. No file was deleted.');
 	});
 });
 
@@ -73,7 +73,7 @@ describe('forgetting a selection', () => {
 		await forgetLoops(['a', 'b'], gone);
 
 		expect(gone.mock.calls.map((call) => call[0])).toEqual(['a', 'b']);
-		expect(shown).toHaveBeenCalledWith('2 loops deleted. No file was touched.', {
+		expect(shown).toHaveBeenCalledWith('Deleted 2 Loops. No file was deleted.', {
 			tone: 'success'
 		});
 	});
@@ -85,7 +85,7 @@ describe('forgetting a selection', () => {
 
 		await forgetLoops(['a', 'b'], vi.fn());
 
-		expect(skipped).toHaveBeenCalledWith(expect.objectContaining({ skipped: 1 }), 'loop');
+		expect(skipped).toHaveBeenCalledWith(expect.objectContaining({ skipped: 1 }), 'Loop');
 	});
 
 	it('says nothing cheerful when nothing went', async () => {
@@ -104,6 +104,6 @@ describe('forgetting a selection', () => {
 		await forgetLoops(['a'], gone);
 
 		expect(gone).not.toHaveBeenCalled();
-		expect(shown).toHaveBeenCalledWith("Those loops couldn't be deleted", { tone: 'error' });
+		expect(shown).toHaveBeenCalledWith("Sift couldn't delete the Loops", { tone: 'error' });
 	});
 });

@@ -176,7 +176,7 @@ describe('groups of guests on the sharing panel', () => {
 		await press(sam.querySelector('.choices') ?? undefined, 'Share');
 		const still = rows()[2].querySelector('.still');
 		expect((still?.textContent ?? '').replace(/\s+/g, ' ').trim()).toBe(
-			'sam still sees this through Friends. Or remove them from the group in Users. Stop sharing with Friends'
+			'sam still sees this through the group Friends. To stop that, remove sam from the group in User Management, or stop sharing with the whole group. Stop sharing with Friends'
 		);
 		// The word beside the name is still the truth: the group gives it.
 		expect(rows()[2].querySelector('.standing')?.textContent?.trim()).toBe('Shared');

@@ -255,7 +255,7 @@
 	async function lockNow() {
 		const wasOpen = vault.unlocked;
 		await vault.lock();
-		toasts.show(wasOpen ? 'Hidden items are hidden again' : 'Hidden items are hidden', {
+		toasts.show(wasOpen ? 'Hidden is locked' : 'Hidden was already locked', {
 			tone: 'success'
 		});
 	}

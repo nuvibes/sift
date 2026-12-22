@@ -107,7 +107,7 @@
 			subject: 'tag',
 			count: tags.loaded ? tags.total : undefined,
 			resizable: true,
-			playable: "A tag is a word, and a word doesn't play",
+			playable: 'Open a tag to play its files',
 			sorts: [...TAG_ORDERS],
 			sort: order,
 			onSort: (next) => {
@@ -205,12 +205,12 @@
 			toasts.show(
 				done.changed === 0
 					? ['Already tagged ', named]
-					: [`Tagged ${filesSaid(done.changed)} `, named, '. Nothing moved.'],
+					: [`Tagged ${filesSaid(done.changed)} `, named, '. Every file stays in its folder.'],
 				{ tone: 'success' }
 			);
 			announceSkipped(done);
 		} catch {
-			toasts.show("Those couldn't be tagged", { tone: 'error' });
+			toasts.show("Those files couldn't be tagged", { tone: 'error' });
 		}
 	}
 
@@ -219,7 +219,7 @@
 		try {
 			await tags.setFavorite(one.id, favorite);
 		} catch {
-			toasts.show("That couldn't be saved", { tone: 'error' });
+			toasts.show("Your favorite couldn't be saved", { tone: 'error' });
 		}
 	}
 
@@ -227,7 +227,7 @@
 		try {
 			await tags.setRating(one.id, rating);
 		} catch {
-			toasts.show("That couldn't be saved", { tone: 'error' });
+			toasts.show("Your rating couldn't be saved", { tone: 'error' });
 		}
 	}
 
@@ -294,7 +294,7 @@
 		prefix,
 		Object.keys(narrowedBy).length > 0,
 		session.isAdmin
-			? 'No tags yet. A tag is a word you can search for. Make one above, then drag clips onto it.'
+			? 'A tag is a word that finds every file you put it on. Use Add tag to create one, then drag files onto it.'
 			: 'Nobody has shared a tag with you yet.'
 	)}
 >
@@ -316,8 +316,7 @@
 	{#snippet status()}
 		{#if held.waiting > 0}
 			<Button tone="secondary" icon="arrow_upward" onclick={() => held.letIn()}>
-				{held.waiting.toLocaleString()}
-				new
+				Show {held.waiting.toLocaleString()} new
 			</Button>
 		{/if}
 	{/snippet}

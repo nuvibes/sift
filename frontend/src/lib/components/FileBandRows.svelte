@@ -145,7 +145,7 @@
 							removeLabel={one.kind === 'collection'
 								? `Remove from the collection ${one.name}`
 								: one.kind === 'song'
-									? `Take off the song ${one.name}`
+									? `Remove the song ${one.name}`
 									: `Remove from the Photo Set ${one.name}`}
 							confirm={{ what: one.name, where: pageOf(one.kind, one.id) }}
 						>

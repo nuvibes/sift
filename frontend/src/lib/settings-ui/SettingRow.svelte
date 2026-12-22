@@ -202,7 +202,7 @@
 	{:else}
 		<!-- Nothing here knows what this holds. Saying so beats drawing the nearest thing, which
 			     would make a number a switch that could only fail. -->
-		<span class="unknown">Not shown — this setting has no control yet</span>
+		<span class="unknown">Not shown, because this setting has no control yet</span>
 	{/if}
 {/snippet}
 

@@ -55,7 +55,7 @@ export function forWords(device: string, name: string | null | undefined): strin
 
 /** Why Swap again still makes a token. */
 export const TOKEN_STILL_NEEDED =
-	'A new token is still needed. It carries the address and key of this one tunnel, and works once.';
+	'You still need to send a new token, because each token works only once.';
 export type SwapJoined = components['schemas']['SwapJoined'];
 export type SwapTunnel = components['schemas']['SwapTunnel'];
 export type SwapDevice = components['schemas']['SwapDevice'];
@@ -286,7 +286,7 @@ export function tokenFrom(pasted: string): string {
 }
 
 export function canHostWords(canHost: boolean | null | undefined): string {
-	if (canHost === true) return 'Can host';
+	if (canHost === true) return 'Can start a swap';
 	if (canHost === false) return SITES.tunnels.hosting.cannot;
 	return SITES.tunnels.hosting.untried;
 }
@@ -384,47 +384,49 @@ export function cutOffWords(
 ): string {
 	const until = session.rejoin_until ? ` until ${at(session.rejoin_until)}` : '';
 	if (session.role === 'host') {
-		return `The connection to them was lost. Their Sift keeps trying to rejoin${until}. If it asks for a new token, send the one below.`;
+		return `The connection was lost, and the other person's Sift keeps trying to rejoin${until}. If the other person needs a new token, send the one below.`;
 	}
 	if (gaveUp(session)) {
-		return "The connection to them was lost, and Sift couldn't get through again. Ask for the token their screen shows now, then paste it here.";
+		return "The connection was lost, and Sift couldn't get through again. Ask the other person for the token on their screen now, then paste that token here.";
 	}
-	return `The connection to them was lost. Sift keeps trying to reach them${until}.`;
+	return `The connection was lost. Sift keeps trying to reach the other person${until}.`;
 }
 
 /** In the reason's own words; an unknown reason is said as it came. */
 /* Ends before anything could move, the same whichever way the swap went, by who reads them. */
 const ENDED_BEFORE: Record<string, { host: string; guest: string }> = {
 	older: {
-		host: "Their Sift can't send files back, so nothing was sent. Ask them to update Sift, or start a swap that only sends.",
+		host: "The other person's Sift can't send files back, so nothing was sent. Ask the other person to update Sift, or start a swap that only sends.",
 		guest:
-			"Their Sift can't send files back, so nothing was sent. Ask them to update Sift, or start a swap that only sends."
+			"The other person's Sift can't send files back, so nothing was sent. Ask the other person to update Sift, or start a swap that only sends."
 	},
 	/* The two Sifts speak different versions of a swap: which side needs updating. */
 	'theirs older': {
-		host: 'Their Sift is older than yours, so nothing was sent. Ask them to update Sift, then swap again.',
+		host: "The other person's Sift is older than yours, so nothing was sent. Ask the other person to update Sift, then swap again.",
 		guest:
-			'Their Sift is older than yours, so nothing was sent. Ask them to update Sift, then swap again.'
+			"The other person's Sift is older than yours, so nothing was sent. Ask the other person to update Sift, then swap again."
 	},
 	'mine older': {
-		host: 'Your Sift is older than theirs, so nothing was sent. Update Sift, then swap again.',
-		guest: 'Your Sift is older than theirs, so nothing was sent. Update Sift, then swap again.'
+		host: "Your Sift is older than the other person's, so nothing was sent. Update Sift, then swap again.",
+		guest:
+			"Your Sift is older than the other person's, so nothing was sent. Update Sift, then swap again."
 	},
 	/* Their Sift turned the token down: a token of a swap it has ended, or of another one. */
 	'not taken': {
-		host: "Their Sift didn't take that token, so nothing was sent.",
+		host: "The other person's Sift didn't accept that token, so nothing was sent.",
 		guest:
-			"Their Sift didn't take that token, so nothing was sent. It may be from a swap that has ended: ask them for the token their screen shows now."
+			"The other person's Sift didn't accept that token, so nothing was sent. The token may be from a swap that has ended, so ask for the one on their screen now."
 	},
 	/* Swap again: another device than the one it was for tried its token. */
 	'other guest': {
-		host: 'A device other than the one this swap was for tried to join, so it was refused and nothing was sent. Swap again for a new token.',
-		guest: "Their Sift didn't take that token, so nothing was sent."
+		host: 'A different device tried to join this swap, so Sift refused the device and sent nothing. Swap again to get a new token.',
+		guest: "The other person's Sift didn't accept that token, so nothing was sent."
 	},
 	/* Each joining is a guess at the code, so a token tried too often ends the swap. */
 	tried: {
 		host: 'The token was tried too often, so nothing was sent. Start a new swap.',
-		guest: 'That token was tried too often, so nothing was sent. Ask them to start a new swap.'
+		guest:
+			'That token was tried too often, so nothing was sent. Ask the other person to start a new swap.'
 	}
 };
 
@@ -444,17 +446,17 @@ export function endedWords(session: SwapSession): string {
 		case 'ended by you':
 			return `You ended the swap. ${files} ${verb}.`;
 		case 'ended by them':
-			return `They ended the swap. ${files} ${verb}.`;
+			return `The other person ended the swap. ${files} ${verb}.`;
 		case 'lost':
-			return `The connection to them was lost. ${files} ${verb}.`;
+			return `The connection was lost. ${files} ${verb}.`;
 		case 'refused':
 			return "The codes didn't match, so nothing was sent.";
 		case 'wrong device':
 			return 'A different device answered the token, so nothing was sent.';
 		case 'expired':
-			return 'The token ran out before anyone joined, so nothing was sent. Start a new swap to make another.';
+			return 'The token ran out before anyone joined, so nothing was sent. Start a new swap to get another token.';
 		case 'used':
-			return 'That token has been used already, so nothing was sent. Ask them to start a new swap.';
+			return 'That token has been used already, so nothing was sent. Ask the other person to start a new swap.';
 		case 'disk full':
 			return 'The swap stopped because this device ran out of disk space. Free some space, then swap again.';
 		default:
@@ -469,7 +471,7 @@ export function sentWords(sent: number, added: number | null | undefined, wanted
 	const said = `${sent.toLocaleString()} of ${wanted.toLocaleString()} files sent`;
 	return added === null || added === undefined
 		? said
-		: `${said}, ${added.toLocaleString()} accepted`;
+		: `${said}, ${added.toLocaleString()} added to the other person's library`;
 }
 
 /** Every file sent, and the other side still adding them: what the sender waits for, in place of
@@ -478,14 +480,14 @@ export function addingWords(
 	session: Pick<SwapSession, 'sent_files' | 'wanted_files'> & { finished?: boolean }
 ): string | null {
 	const sentAll = session.wanted_files > 0 && session.sent_files >= session.wanted_files;
-	return sentAll && !session.finished ? 'Waiting for them to accept what you sent' : null;
+	return sentAll && !session.finished
+		? "Waiting for the other person's Sift to add what you sent"
+		: null;
 }
 
-/** What "accepted" means, said once under the count. */
-export const ACCEPTED_MEANS = 'Accepted means added to their library, not only received.';
-
 /** Ended, and adding what was received whole before the receipt is written. */
-export const ADDING_RECEIVED = 'Adding the files received. The swap ends once they are in.';
+export const ADDING_RECEIVED =
+	'Adding the files you received. The swap ends when the files are in your library.';
 
 /** Received counts a whole checked file, filed counts one landed; `received` is null once ended. */
 export function receivedWords(
@@ -495,7 +497,7 @@ export function receivedWords(
 ): string {
 	const of = `of ${wanted.toLocaleString()} files received`;
 	if (received === null || received === undefined) return `${filed.toLocaleString()} ${of}`;
-	return `${received.toLocaleString()} ${of}, ${filed.toLocaleString()} filed`;
+	return `${received.toLocaleString()} ${of}, ${filed.toLocaleString()} added to your library`;
 }
 
 function sentAndReceived(sent: number, received: number): string {
@@ -523,9 +525,9 @@ function endedBothWays(session: SwapSession): string {
 		case 'ended by you':
 			return `You ended the exchange. ${both}.`;
 		case 'ended by them':
-			return `They ended the exchange. ${both}.`;
+			return `The other person ended the exchange. ${both}.`;
 		case 'lost':
-			return `The connection to them was lost. ${both}.`;
+			return `The connection was lost. ${both}.`;
 		default:
 			return endedWords({ ...session, two_way: false });
 	}
@@ -541,7 +543,7 @@ export function landingWords(
 	noun: 'swap' | 'exchange' = 'swap'
 ): string {
 	const parent = shortId ? `Swap-${shortId}` : `a new folder for this ${noun}`;
-	return `Files land under ${parent} in ${folder}, in folders named for their people and Sites.`;
+	return `Files you receive are saved in ${parent} inside ${folder}, in folders named for their people and Sites.`;
 }
 
 export type LeftOut = components['schemas']['LeftOut'];
@@ -556,12 +558,12 @@ export function leftOutWords(named: readonly LeftOut[], other: number): string[]
 	if (other === 1) {
 		const lead = named.length > 0 ? 'One more file' : 'One file';
 		lines.push(
-			`${lead} isn't offered, because it or something it's filed under is kept local or kept out of swaps.`
+			`${lead} isn't offered, because the file or something it's filed under is kept local or kept out of swaps.`
 		);
 	} else if (other > 1) {
 		const lead = named.length > 0 ? `Another ${filesSaid(other)}` : filesSaid(other);
 		lines.push(
-			`${lead} aren't offered, because they or something they're filed under is kept local or kept out of swaps.`
+			`${lead} aren't offered, because the files or something they're filed under is kept local or kept out of swaps.`
 		);
 	}
 	return lines;
@@ -593,7 +595,7 @@ export function sendingWords(
 	if (chosen.some((one) => one.kind === 'facial_fingerprints')) {
 		return 'You would send facial fingerprints and no files.';
 	}
-	return 'You would send no files, and still receive what they send.';
+	return 'You would send no files, and still receive what the other person sends.';
 }
 
 export type SwapRoom = components['schemas']['SwapRoom'];
@@ -603,7 +605,7 @@ export type SwapRoom = components['schemas']['SwapRoom'];
 export function roomWords(room: SwapRoom): string {
 	const where = room.folder
 		? `the disk the folder "${room.folder}" is on`
-		: 'the disk Sift keeps received files on until they land';
+		: "the disk where Sift keeps received files until they're added to your library";
 	const figures = `${size(room.needed) ?? '0 B'} needed, ${size(room.free) ?? '0 B'} free`;
 	return room.fits
 		? `There's room on ${where}: ${figures}.`

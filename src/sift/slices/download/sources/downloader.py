@@ -378,8 +378,8 @@ class Downloader:
         if catalog.cookie_need(record, tool_chosen=tool_chosen) is not catalog.CookieNeed.REQUIRED:
             return
         raise CookiesNeeded(
-            f"{record.site} needs cookies before it will download anything this way. Add cookies "
-            "for it and the download carries on by itself.",
+            f"{record.site} needs cookies for this download. Add cookies for the Site, and the "
+            "download continues automatically.",
             code=CODE_COOKIES_REQUIRED,
         )
 
@@ -608,7 +608,7 @@ class Downloader:
 
     @staticmethod
     def _site(url: str) -> str:
-        return classify(url).site or "this site"
+        return classify(url).site or "this Site"
 
     def _login_message(self, url: str) -> str:
         return (
@@ -620,19 +620,19 @@ class Downloader:
         """The wait, and why the Site wants cookies where the reading knows."""
         if code == "wall-age":
             return (
-                f"{self._site(url)} wants proof of age before it will show this. Add cookies from "
-                "a browser you are signed in to and the download carries on by itself."
+                f"{self._site(url)} asks for proof of age. Add cookies from a browser where you're "
+                "signed in, and the download continues automatically."
             )
         return (
-            f"{self._site(url)} needs cookies before it will show this. Add cookies for it and "
-            "the download carries on by itself."
+            f"{self._site(url)} needs cookies to show this post. Add cookies for the Site, and "
+            "the download continues automatically."
         )
 
     def _cookies_refused_message(self, url: str) -> str:
         """The jar was sent and came back. Nothing to wait for: it needs replacing."""
         return (
-            f"{self._site(url)} turned the saved cookies away. Export them from the browser "
-            "again and replace them under Cookies."
+            f"{self._site(url)} refused the saved cookies. Export fresh cookies from your browser "
+            "and replace the old ones in Settings > Sites and Tunnels > Cookies."
         )
 
     def _nothing_message(self, url: str) -> str:

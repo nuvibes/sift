@@ -6,6 +6,7 @@
 import { counted, filesSaid } from '$lib/entity/entity-counts';
 import { goto } from '$app/navigation';
 import { api, ApiError, type ApiPath } from '$lib/api/client';
+import { thing } from '$lib/components/common/toast-pieces';
 import { lettingGoOn, type ChoicePicture, type VerbPick } from '$lib/components/common/verbs';
 import { enrichMany, type EnrichSubject } from '$lib/entity/enrich-many.svelte';
 import { EntityEnrichment, sayKeptLocal, setKeptLocal } from '$lib/entity/enrichment.svelte';
@@ -112,7 +113,7 @@ export const KIND_FACTS: Record<EntityKind, KindFacts> = {
 		reach: 'person',
 		nameLimit: 120,
 		consequence: (rows) =>
-			`${rows.length === 1 ? 'They come' : 'They all come'} off ${amount(rows, 'every file they are on')}, their other names are forgotten, and any sharing set on them is forgotten. The files themselves aren't touched.`
+			`Sift removes ${rows.length === 1 ? 'this person' : 'these people'} from ${amount(rows, 'every file they are on')}, and deletes their other names and any sharing set on them. The files themselves aren't touched.`
 	},
 	site: {
 		wall: 'sites',
@@ -125,7 +126,7 @@ export const KIND_FACTS: Record<EntityKind, KindFacts> = {
 		reach: 'site',
 		nameLimit: 120,
 		consequence: (rows) =>
-			`What Sift recorded about where ${amount(rows, 'the files filed under it')} came from is forgotten too, along with any sharing set on ${rows.length === 1 ? 'it' : 'them'}. The people stay, and so do the files \u2014 only the Site they were attributed to goes.`
+			`Sift no longer knows where ${amount(rows, 'the files filed under it')} came from, and deletes any sharing set on ${rows.length === 1 ? 'the Site' : 'these Sites'}. The people and the files stay.`
 	},
 	tag: {
 		wall: 'tags',
@@ -138,7 +139,7 @@ export const KIND_FACTS: Record<EntityKind, KindFacts> = {
 		reach: 'tag',
 		nameLimit: 64,
 		consequence: (rows) =>
-			`${rows.length === 1 ? 'It comes' : 'They come'} off ${amount(rows, 'every file carrying it')}, and any sharing set on ${rows.length === 1 ? 'it' : 'them'} is forgotten. The files themselves aren't touched.`
+			`Sift removes ${rows.length === 1 ? 'this tag' : 'these tags'} from ${amount(rows, 'every file carrying it')}, and deletes any sharing set on ${rows.length === 1 ? 'it' : 'them'}. The files themselves aren't touched.`
 	},
 	collection: {
 		wall: 'collections',
@@ -151,7 +152,7 @@ export const KIND_FACTS: Record<EntityKind, KindFacts> = {
 		reach: 'collection',
 		nameLimit: 120,
 		consequence: (rows) =>
-			`${rows.length === 1 ? 'It stops' : 'They stop'} holding ${amount(rows, 'everything in it')}, and any sharing set on ${rows.length === 1 ? 'it' : 'them'} is forgotten. The files themselves aren't touched and stay exactly where they are.`
+			`Sift deletes ${rows.length === 1 ? 'the list' : 'the lists'} of ${amount(rows, 'everything in it')}, and any sharing set on ${rows.length === 1 ? 'it' : 'them'}. The files themselves aren't touched and stay exactly where they are.`
 	},
 	photo_set: {
 		wall: 'photo-sets',
@@ -165,12 +166,12 @@ export const KIND_FACTS: Record<EntityKind, KindFacts> = {
 		nameLimit: 120,
 		consequence: (rows) => {
 			const count = held(rows);
-			const many = rows.some((row) => row.count === undefined)
-				? 'pictures in it'
+			const stay = rows.some((row) => row.count === undefined)
+				? 'pictures in it stay exactly where they are'
 				: count === 1
-					? '1 picture'
-					: `${counted(count)} pictures`;
-			return `The ${many} stay exactly where they are on disk. Only the grouping goes, and that can't be undone.`;
+					? '1 picture stays exactly where it is'
+					: `${counted(count)} pictures stay exactly where they are`;
+			return `The ${stay} on disk. Only the grouping is deleted, and you can't undo the deletion.`;
 		}
 	},
 	/* A song: shared, restricted and hidden like the rest; no tags or stash-box; it merges. */
@@ -185,7 +186,7 @@ export const KIND_FACTS: Record<EntityKind, KindFacts> = {
 		reach: 'song',
 		nameLimit: 200,
 		consequence: (rows) =>
-			`${rows.length === 1 ? 'It comes' : 'They come'} off ${amount(rows, 'every file carrying it')}, and those files' Music field is left empty. The files themselves aren't touched.`
+			`Sift removes ${rows.length === 1 ? 'this song' : 'these songs'} from ${amount(rows, 'every file carrying it')}, and leaves those files' Music field empty. The files themselves aren't touched.`
 	}
 };
 
@@ -378,7 +379,7 @@ export class WallVerbs {
 			// The flyout's box, so a per-box row asks only that box.
 			handlers.enrich = (ids, box) => {
 				if (stands.anyRefused(ids)) return void sayKeptLocal();
-				lettingGoOn(enrichMany(asking, ids, box ?? ''), letGo);
+				lettingGoOn(enrichMany(asking, ids, box ?? '', this.rowsFor(ids)[0]?.name), letGo);
 			};
 			/* To its own page with the chooser open, rather than a second copy of that screen. */
 			handlers.lookUp = (ids) => {
@@ -534,14 +535,21 @@ export class WallVerbs {
 		const rows = this.confirming;
 		const facts = this.facts;
 		if (rows.length === 0) return;
+		let at = rows[0];
 		try {
-			for (const row of rows) await api.del(`/${facts.wall}/${row.id}` as ApiPath);
+			for (const row of rows) {
+				at = row;
+				await api.del(`/${facts.wall}/${row.id}` as ApiPath);
+			}
 			this.#around.clear();
 		} catch {
 			toasts.show(
 				rows.length === 1
 					? `That ${facts.one} couldn't be deleted`
-					: "Some of those couldn't be deleted",
+					: [
+							thing(this.#around.kind(), at.id, at.name),
+							" couldn't be deleted, so Sift stopped there"
+						],
 				{ tone: 'error' }
 			);
 		} finally {
@@ -593,7 +601,7 @@ export class WallVerbs {
 			try {
 				await api.put(`/${facts.wall}/${id}/${what}` as ApiPath, { body });
 			} catch {
-				toasts.show("That couldn't be saved", { tone: 'error' });
+				toasts.show(`Your ${what} couldn't be saved`, { tone: 'error' });
 				return;
 			}
 		}

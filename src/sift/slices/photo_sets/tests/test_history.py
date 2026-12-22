@@ -241,8 +241,8 @@ def test_a_file_deleted_since_stays_out_and_is_said(client: TestClient, shoot: S
     assert answer == {
         "put_back": 1,
         "of": 2,
-        "said": "Put 1 of the 2 files back. The others were deleted since, or are in the set "
-        "already.",
+        "said": "Put 1 of the 2 files back. The others were deleted since, or are already in "
+        "the Photo Set.",
     }
     assert list(_items(client, set_id)) == [shoot.first]
 
@@ -292,7 +292,11 @@ def test_the_cover_before_comes_back_while_that_file_is_in_the_set(
     # Taken out since: the cover stays, said, and the line stays offered.
     _items_write(client, set_id, [shoot.first], remove=True)
     refused = client.post(f"/api/photo-sets/changes/{undo}/undo").json()
-    assert refused == {"put_back": 0, "of": 1, "said": "That picture is no longer in the set."}
+    assert refused == {
+        "put_back": 0,
+        "of": 1,
+        "said": "That picture is no longer in the Photo Set, so it can't be the cover again.",
+    }
     assert client.get(f"/api/photo-sets/{set_id}").json()["cover_asset_id"] == shoot.second
 
     _items_write(client, set_id, [shoot.first])
@@ -360,7 +364,7 @@ def test_undoing_an_add_says_how_many_had_left_the_set_already(
     assert answer == {
         "put_back": 1,
         "of": 2,
-        "said": "Took 1 of the 2 files back out. The others had left the set already.",
+        "said": "Removed 1 of the 2 files again. The others had already left the Photo Set.",
     }
     assert _items(client, set_id) == {}
 

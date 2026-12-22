@@ -84,11 +84,13 @@ describe('a card', () => {
 	});
 
 	it('wears the hidden mark while the vault is open and it names something hidden', () => {
-		expect(draw(card({ hidden_things: ['p1'] })).textContent).toContain('Names something hidden');
+		expect(draw(card({ hidden_things: ['p1'] })).textContent).toContain(
+			'This card names something you hid'
+		);
 	});
 
 	it('wears no mark when nothing it names is hidden', () => {
-		expect(draw(card()).textContent).not.toContain('Names something hidden');
+		expect(draw(card()).textContent).not.toContain('This card names something you hid');
 	});
 });
 

@@ -127,11 +127,11 @@ async def reindex(context: JobContext, *, database: Database) -> None:
 def _what_it_is_doing(waiting: int, *, catching_up: bool) -> str:
     """The sentence on the row while the pass runs, naming the version that started it."""
     files = f"{waiting:,} {'file' if waiting == 1 else 'files'}"
-    scope = "Indexing what was imported" if catching_up else "Rebuilding the search index"
+    scope = "Indexing what was imported" if catching_up else "Recreating the search index"
     version = app_version()
     if version:
-        return f"Catching up after the upgrade to {version} \u2014 {scope}, {files}"
-    return f"{scope} \u2014 {files}"
+        return f"Catching up after the upgrade to {version}. {scope}: {files}"
+    return f"{scope}: {files}"
 
 
 async def _pending(queue: JobQueue) -> bool:
@@ -222,4 +222,4 @@ def register_handlers(
     async def prune(context: JobContext) -> None:
         await prune_search_events(context, database=database, preferences=preferences, queue=queue)
 
-    register_handler(SEARCH_EVENTS_PRUNE, prune, name="Clearing old search records", unlisted=True)
+    register_handler(SEARCH_EVENTS_PRUNE, prune, name="Deleting old search history", unlisted=True)

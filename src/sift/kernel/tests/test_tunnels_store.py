@@ -287,7 +287,7 @@ async def test_a_tunnel_is_said_by_its_name_and_a_removed_one_as_removed(
         said = await store_module.tunnels_said(connection, [kept, gone, None, "", kept])
         nothing = await store_module.tunnels_said(connection, [None, ""])
 
-    assert said == {kept: "Sweden", gone: "a tunnel since removed"}
+    assert said == {kept: "Sweden", gone: "a deleted tunnel"}
     assert nothing == {}
 
 
@@ -364,7 +364,7 @@ async def test_a_download_over_a_tunnel_that_is_down_is_told_why_not_that_it_is_
     assert "is turned off" in await refusal()
 
     await store.remove(tunnel_id)
-    assert "no longer exists" in await refusal()
+    assert "has been deleted" in await refusal()
 
 
 def test_the_composition_root_hands_the_router_the_stores_reason() -> None:
@@ -667,8 +667,8 @@ async def test_a_tunnel_whose_provider_gives_no_port_says_so_and_is_put_back(
         ("Sweden", "proxy", "relay_closed")
     ]
     assert CANNOT_HOST == (
-        "This tunnel's provider didn't give it a port. A swap needs a tunnel made on a P2P VPN "
-        "server with port forwarding on."
+        "This tunnel's provider didn't give the tunnel a port. To start a swap, you need a "
+        "tunnel created on a P2P VPN server with port forwarding on."
     )
     assert await store.can_host(running) is False
     assert [view.can_host for view in await store.list()] == [False]
@@ -744,7 +744,7 @@ async def test_a_tunnel_hosts_one_swap_at_a_time(
     monkeypatch.setattr(store_module, "NatPmp", _Provider())
     await store.host_on(running, target_port=53002, master_key=master_key)
 
-    with pytest.raises(TunnelError, match="already hosting"):
+    with pytest.raises(TunnelError, match="Another swap is already using that tunnel"):
         await store.host_on(running, target_port=53003, master_key=master_key)
     await store.stop_hosting(running)
     await store.stop_hosting(running)  # and a second stop is nothing

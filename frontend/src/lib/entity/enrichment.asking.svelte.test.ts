@@ -43,8 +43,8 @@ afterEach(() => {
 
 describe('Kept local', () => {
 	it.each([
-		[true, "Kept local \u2014 it won't be sent outside the computer running Sift from now on"],
-		[false, 'It can be enriched from a stash-box again']
+		[true, 'Kept local, so Sift sends nothing about this person outside the computer running Sift'],
+		[false, 'You can enrich this person from a stash-box again']
 	])('sends %s and says what changed', async (kept, words) => {
 		vi.mocked(api.put).mockResolvedValue(state('p1', { kept_local: kept }) as never);
 
@@ -63,7 +63,9 @@ describe('Kept local', () => {
 
 		vi.mocked(api.put).mockRejectedValueOnce(new TypeError('dropped'));
 		await enrichment.setKeptLocal('person', 'p1', true);
-		expect(said).toHaveBeenLastCalledWith("That couldn't be changed", { tone: 'error' });
+		expect(said).toHaveBeenLastCalledWith("The enrichment choice couldn't be changed", {
+			tone: 'error'
+		});
 	});
 
 	it('is said as a refusal when somebody asks anyway', () => {

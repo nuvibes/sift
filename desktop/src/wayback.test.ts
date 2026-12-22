@@ -77,14 +77,15 @@ afterEach(() => {
 describe('what an exit code means', () => {
 	it('says a sentence for the codes Windows ends a program with when it could not start or faulted', () => {
 		for (const code of NEVER_STARTED) expect(whatItMeans(code)).toContain("couldn't start");
-		for (const code of FAULTED) expect(whatItMeans(code)).toContain('inside one of the libraries');
-		expect(whatItMeans(-1073741819)).toContain('inside one of the libraries');
+		for (const code of FAULTED)
+			expect(whatItMeans(code)).toContain('a fault in a component it uses');
+		expect(whatItMeans(-1073741819)).toContain('a fault in a component it uses');
 		expect(whatItMeans(1)).toBe('');
 		expect(whatItMeans(null)).toBe('');
 	});
 
 	/* The Python tree words the same codes for a tool that never started; the two say one thing. */
-	it("covers every code the Python tree says couldn't start, in its words", () => {
+	it("covers every code the Python tree says couldn't start, in its words with Sift named", () => {
 		const source = fs.readFileSync(
 			path.join(__dirname, '..', '..', 'src', 'sift', 'kernel', 'subprocess.py'),
 			'utf8'
@@ -94,7 +95,7 @@ describe('what an exit code means', () => {
 		expect(listed.length).toBeGreaterThan(0);
 		for (const code of listed) expect(NEVER_STARTED.has(code)).toBe(true);
 		const words = /NEVER_STARTED = "it ([^"]*)"/.exec(source)?.[1] ?? 'missing';
-		expect(whatItMeans(0xc0000135)).toContain(`It ${words}.`);
+		expect(whatItMeans(0xc0000135)).toContain(`Sift ${words.replace('it needs', 'Sift needs')}.`);
 	});
 });
 
@@ -118,7 +119,7 @@ describe('the way back', () => {
 		const back = way();
 		dialogAnswers.push(1);
 
-		back.offer('Sift could not start', 'boom', false, 0xc0000005);
+		back.offer("Sift couldn't start", 'boom', false, 0xc0000005);
 		await settle();
 
 		expect(dialogCalls[0]?.buttons).toEqual(['Download log', 'Quit']);
@@ -136,7 +137,11 @@ describe('the way back', () => {
 		back.offer('Sift has stopped', 'it stopped four times', true);
 		await settle();
 
-		expect(dialogCalls[0]?.buttons).toEqual(['Start without them', 'Download log', 'Quit']);
+		expect(dialogCalls[0]?.buttons).toEqual([
+			'Start with those features off',
+			'Download log',
+			'Quit'
+		]);
 		expect(back.holding()).toBe(true);
 		expect(startAgain).toHaveBeenCalledOnce();
 		back.started();
@@ -169,7 +174,7 @@ describe('the way back', () => {
 		way().offer('Sift has stopped', 'it stopped');
 		await settle();
 
-		expect(dialogCalls[1]?.message).toBe("Sift couldn't make the log file");
+		expect(dialogCalls[1]?.message).toBe("Sift couldn't create the log file");
 		expect(dialogCalls[1]?.detail).toBe('no room');
 		expect(revealed).toEqual([]);
 	});
@@ -189,12 +194,12 @@ describe('the library not where it was', () => {
 		expect(dialogCalls[0]?.message).toBe(`Sift can't open your library at ${settings.dataDir}`);
 		expect(dialogCalls[0]?.buttons).toEqual([
 			'Start again',
-			'Choose again',
+			'Choose another folder',
 			'Download log',
 			'Quit'
 		]);
 		expect(dialogCalls[0]?.detail).toContain('plug the drive in and press Start again');
-		expect(dialogCalls[0]?.detail).toContain('a new, empty library there, and your library stays');
+		expect(dialogCalls[0]?.detail).toContain('a new, empty library, and your old library stays');
 		expect(appCalls.quit).toBe(1);
 	});
 
@@ -250,8 +255,12 @@ describe('the order the dialog decides in', () => {
 		dialogAnswers.push(2);
 		way().offer('Sift stopped while it was starting up.', 'its lines', true, 0xc0000005);
 		await settle();
-		expect(dialogCalls[0]?.buttons).toEqual(['Start without them', 'Download log', 'Quit']);
-		expect(dialogCalls[0]?.detail).toContain('inside one of the libraries');
+		expect(dialogCalls[0]?.buttons).toEqual([
+			'Start with those features off',
+			'Download log',
+			'Quit'
+		]);
+		expect(dialogCalls[0]?.detail).toContain('a fault in a component it uses');
 	});
 
 	it('says a library opened before whose database is gone is missing', async () => {

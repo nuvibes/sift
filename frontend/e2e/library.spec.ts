@@ -122,7 +122,7 @@ test('a fresh install, with nothing handed to Sift yet, explains what to do', as
 	// A region, not a heading: the screen's title already says "Folders".
 	await expect(pane.getByRole('region', { name: 'Your folders' })).toBeVisible();
 	await expect(
-		pane.getByText('No folders yet. Add one and Sift will read what is in it.')
+		pane.getByText('No folders yet. Add a folder and Sift imports the photos and videos in it.')
 	).toBeVisible();
 
 	// A regex: the icon font puts its ligature inside the button's text.
@@ -427,7 +427,7 @@ test('removing a folder asks first: Cancel keeps it, Remove takes it', async ({ 
 
 	await rowAction(page, 'Fragile', 'Remove');
 	await page.getByRole('alertdialog').getByRole('button', { name: 'Remove' }).click();
-	await expect(page.getByText(/Sift has forgotten Fragile/)).toBeVisible();
+	await expect(page.getByText(/Removed Fragile from Sift/)).toBeVisible();
 	await expect(rootRow(page, 'Fragile')).toBeHidden();
 });
 

@@ -50,7 +50,7 @@
 		person: {
 			read: historyOfPerson,
 			busy: (who) => (who ? `Reading what happened to ${who}` : 'Reading what happened'),
-			nothing: 'Nothing has been recorded about them yet.',
+			nothing: 'Nothing has been recorded about this person yet.',
 			failed: "That history couldn't be read."
 		},
 		/* A site records no moment itself, so its empty thread is a real one. */
@@ -152,7 +152,7 @@
 		} catch (error) {
 			// The server's own sentence where it wrote one, as for a name another thing holds now.
 			const said = error instanceof ApiError && error.said ? error.message : null;
-			toasts.show(said ?? "That couldn't be undone", { tone: 'error' });
+			toasts.show(said ?? "That change couldn't be undone", { tone: 'error' });
 		} finally {
 			undoing = null;
 		}

@@ -164,6 +164,25 @@ def root_level() -> int:
     return logging.getLogger().level
 
 
+def root_handlers() -> list[logging.Handler]:
+    return list(logging.getLogger().handlers)
+
+
+@contextmanager
+def root_handed_back() -> Iterator[None]:
+    """The root logger's level and handlers, on the way out, as they were on the way in."""
+    root = logging.getLogger()
+    level, handlers = root.level, list(root.handlers)
+    try:
+        yield
+    finally:
+        left = [one for one in root.handlers if one not in handlers]
+        root.handlers[:] = handlers
+        root.setLevel(level)
+        for one in left:
+            one.close()
+
+
 def listen(handler: logging.Handler, on: bool) -> None:
     """Hand every line, after redaction, to a handler of the recorder's, or stop."""
     root = logging.getLogger()

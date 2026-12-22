@@ -109,7 +109,7 @@
 			// The filter's own wall, carried on the draft, not read off the screen.
 			await savedSearches.update(was.name, was.draft, was.kind);
 		} catch {
-			toasts.show("That couldn't be saved", { tone: 'error' });
+			toasts.show("Sift couldn't save the filter", { tone: 'error' });
 			return;
 		} finally {
 			saving = false;
@@ -122,9 +122,9 @@
 		updating = kept.id;
 		try {
 			await savedSearches.update(kept.name, current, kept.kind ?? ASSET_WALL);
-			toasts.show(`"${kept.name}" has been updated`, { tone: 'success' });
+			toasts.show(`Updated the saved filter "${kept.name}"`, { tone: 'success' });
 		} catch {
-			toasts.show("That couldn't be saved", { tone: 'error' });
+			toasts.show("Sift couldn't save the filter", { tone: 'error' });
 		} finally {
 			updating = null;
 		}
@@ -142,7 +142,7 @@
 		try {
 			await savedSearches.rename(kept.id, wanted);
 		} catch {
-			toasts.show("That couldn't be renamed", { tone: 'error' });
+			toasts.show("Sift couldn't rename the filter", { tone: 'error' });
 		}
 	}
 
@@ -152,11 +152,11 @@
 		try {
 			await savedSearches.openWith(kept.id, on ? wall : null);
 			toasts.show(
-				on ? `This page now opens with "${kept.name}"` : 'This page now opens with everything',
+				on ? `This page now opens with "${kept.name}"` : 'This page now opens without a filter',
 				{ tone: 'success' }
 			);
 		} catch {
-			toasts.show("That couldn't be saved", { tone: 'error' });
+			toasts.show("Sift couldn't change what this page opens with", { tone: 'error' });
 		}
 	}
 
@@ -164,7 +164,7 @@
 		try {
 			await savedSearches.remove(kept.id);
 		} catch {
-			toasts.show("That couldn't be deleted", { tone: 'error' });
+			toasts.show("Sift couldn't delete the filter", { tone: 'error' });
 		}
 	}
 </script>
@@ -175,8 +175,8 @@
 	{#if keptHere.length === 0}
 		<!-- Names the control by its own tooltip, never by where it sits. -->
 		<Empty scope="block">
-			No saved filters yet. Select some filters, then press the Add to saved filters icon on the
-			filters bar.
+			No saved filters yet. To use the same filters again later, select some, then press Add to
+			saved filters on the filters bar.
 		</Empty>
 	{:else}
 		<ul>
@@ -190,7 +190,7 @@
 								oncancel={() => (renaming = null)}
 								onkeep={() => void commitRename(kept)}
 								cancelLabel="Keep the name {kept.name}"
-								keepLabel="Rename it to what is typed"
+								keepLabel="Save the new name"
 							>
 								<!-- svelte-ignore a11y_autofocus: the menu row that opened this exists to type into -->
 								<TextInput
@@ -230,8 +230,7 @@
 			<SectionHeading band>Editing &ldquo;{editing.name}&rdquo;</SectionHeading>
 
 			<p class="quiet">
-				The columns above are the editor while this is open. Nothing on the screen changes until you
-				save.
+				Change the filter in the columns above. Nothing on the screen changes until you save.
 			</p>
 
 			<ul>

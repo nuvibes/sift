@@ -300,7 +300,7 @@ export const LOOP_SOURCE: RowSource = {
 	filterable: true,
 	files: { loops: 'any' },
 	captioned: true,
-	noun: 'loops'
+	noun: 'Loops'
 };
 
 export const ASSET_SOURCE: RowSource = {
@@ -763,7 +763,8 @@ export class Grid {
 	#fail(error: unknown, options: { quiet?: boolean }): void {
 		if (options.quiet) return;
 		this.items = [];
-		this.failed = error instanceof Error ? error.message : "That didn't work.";
+		this.failed =
+			error instanceof Error ? error.message : "Sift couldn't load this page. Try again.";
 	}
 
 	#land(

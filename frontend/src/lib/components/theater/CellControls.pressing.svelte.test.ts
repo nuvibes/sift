@@ -187,7 +187,7 @@ describe('one panel under the bar at a time', () => {
 
 	it('takes how long a file is held, and zero for no timer', () => {
 		const { cell } = draw();
-		press('How long cell 1 holds a file');
+		press('How long cell 1 shows a file');
 		const box = host.querySelector<HTMLInputElement>('.cell-settings input')!;
 		const type = (value: string) => {
 			box.focus();
@@ -201,7 +201,7 @@ describe('one panel under the bar at a time', () => {
 		expect(cell.timerSeconds).toBe(30);
 		type('0');
 		expect(cell.timerSeconds).toBeNull();
-		press('How long cell 1 holds a file');
+		press('How long cell 1 shows a file');
 		expect(host.querySelector('.cell-settings')).toBeNull();
 	});
 });

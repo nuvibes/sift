@@ -215,7 +215,7 @@ it('says what it is waiting for instead of leaving a dead button on the sheet', 
 	await settle();
 
 	expect(act().disabled).toBe(true);
-	expect(document.body.textContent).toContain('Pick the person to keep');
+	expect(document.body.textContent).toContain('Choose the person to keep');
 });
 
 it('says so when the library could not be read, rather than drawing an empty chooser', async () => {
@@ -223,7 +223,7 @@ it('says so when the library could not be read, rather than drawing an empty cho
 	drawOne();
 	await settle();
 
-	expect(document.body.textContent).toContain("That didn't work.");
+	expect(document.body.textContent).toContain("The merge didn't work. Try again.");
 });
 
 it('asks the server for what was typed, so anybody past the first page can be merged into', async () => {
@@ -245,6 +245,21 @@ it('asks the server for what was typed, so anybody past the first page can be me
 		'/people',
 		expect.objectContaining({ query: expect.objectContaining({ prefix: 'Jane Roe' }) })
 	);
+});
+
+it('tells a library with nobody else in it from a typed name nobody has', async () => {
+	mocks.get.mockResolvedValue({ items: [], total: 0 });
+	drawOne();
+	await settle();
+	expect(document.body.textContent).toContain('There are no other people to choose from.');
+
+	const box = document.querySelector('input');
+	if (!box) throw new Error('no search box');
+	box.value = 'Jane Roe';
+	box.dispatchEvent(new Event('input', { bubbles: true }));
+	flushSync();
+	await settle();
+	expect(document.body.textContent).toContain('No people match what you typed.');
 });
 
 it('folds the list away once somebody is picked, so what would happen is on the screen', async () => {
@@ -429,9 +444,9 @@ it('always promises what does not happen, whatever the counts are', async () => 
 	await settle();
 
 	const said = lines();
-	expect(said).toContain('Nothing already filled in changes');
+	expect(said).toContain('Details already filled in stay as they are');
 	expect(said).toContain('No file is deleted');
-	expect(said).toContain("This can't be undone");
+	expect(said).toContain("This merge can't be undone");
 	expect(said.some((one) => one.includes('searchable'))).toBe(true);
 });
 
@@ -535,7 +550,7 @@ it('leaves the thing where it is when the merge is refused, and says so on the s
 	flushSync();
 
 	expect(merged).not.toHaveBeenCalled();
-	expect(document.body.textContent).toContain("That didn't work.");
+	expect(document.body.textContent).toContain("The merge didn't work. Try again.");
 });
 
 it('does not throw away the keeper, or ask again, when the wall behind it redraws', async () => {
@@ -640,8 +655,8 @@ it('says WHICH username, WHAT field and which aliases, each in its own line', as
 	expect(said).toContain('Username janedoe on Another Studio moves too');
 	expect(said).toContain('2 aliases move to Jane Doe: JD, J. Doe');
 	expect(said).toContain('3 confirmed faces move too, from Jane');
-	expect(said).toContain('Birthdate, missing here, is filled in from Jane: 1998-04-02');
-	expect(said).toContain('Nothing already filled in changes');
+	expect(said).toContain('Birthdate, missing on Jane Doe, is filled in from Jane: 1998-04-02');
+	expect(said).toContain('Details already filled in stay as they are');
 });
 
 it('folds a long list past five, opens it in place, and says how many it was never told', async () => {

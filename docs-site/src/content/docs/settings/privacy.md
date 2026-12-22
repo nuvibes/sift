@@ -36,7 +36,7 @@ What every guest may do is in [Settings > User Management](/settings/users#users
 
 Record what you watch, open and search for, so Insights can show how you use your library.
 
-It stays on the computer running Sift, and only you can see it. Turn it off to pause. Nothing new is noted until you turn it on again.
+Your history stays on the computer running Sift, and only you can see it. Turn off Keep your history to pause it. Nothing new is recorded until you turn Keep your history on again.
 
 - **Path**: [Settings > Privacy and Security > Keep your history](/settings/privacy#history.keep)
 - **Default**: On
@@ -91,14 +91,14 @@ Either way, Sift never sends a hidden file until you unlock Hidden.
 - **Default**: Show nothing
 - **Choices**: Show nothing, Show a locked tile
 - **Show nothing**: Hidden files are left out of every list, count and search
-- **Show a locked tile**: You see that something is there, but not what it is
+- **Show a locked tile**: You see that something is hidden there, but not what
 - **Who sets it**: each User, for themselves
 
 <a id="vault.lock_after_idle_minutes"></a>
 
 ### Lock Hidden after
 
-Lock Hidden after this long without use, or leave it empty to never lock it.
+Lock Hidden after this long without use, or leave the box empty to never lock Hidden.
 
 Unlocking Hidden again asks for your PIN.
 
@@ -157,7 +157,7 @@ Locking Sift keeps you signed in either way, and you can still sign out at any t
 
 Lock all of Sift after this long without use.
 
-Leave it empty to never lock Sift automatically. Lock Hidden after hides only your hidden files.
+Leave the box empty to never lock Sift automatically. To lock only your hidden files, use Lock Hidden after.
 
 - **Path**: [Settings > Privacy and Security > Lock Sift after](/settings/privacy#vault.app_lock_after_idle_minutes)
 - **Default**: Never
@@ -168,7 +168,7 @@ Leave it empty to never lock Sift automatically. Lock Hidden after hides only yo
 
 ### Keep search history for
 
-Delete your searches after this many days, or leave it empty to keep every search until you clear it.
+Delete your searches after this many days, or leave the box empty to keep every search.
 
 Sift saves each search you run, so it can show how you use your library. Only you can see your search history, and Sift's log never records a search.
 
@@ -181,7 +181,7 @@ Sift saves each search you run, so it can show how you use your library. Only yo
 
 ### Delete old search history
 
-Deletes searches older than the limit you set in Privacy.
+Deletes searches older than the limit you set in [Settings > Privacy and Security](/settings/privacy).
 
 - **Path**: [Settings > Privacy and Security > Delete old search history](/settings/privacy#search.keep_records_days)
 - **Default**: During quiet hours

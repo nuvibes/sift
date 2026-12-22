@@ -11,9 +11,9 @@ A wall holds up to four cells. Each cell plays one file after another from its f
 
 ## Start a wall
 
-With autoplay off, a wall you open with nothing chosen asks how to start. **Play some at random** fills every cell from the whole library. **Open a Saved Layout** is there once you have saved one.
+With autoplay off, a wall you open with nothing chosen asks how to start. **Play random files** fills every cell from the whole library. **Open a Saved Layout** is there once you have saved one.
 
-To play files you picked, select them on any wall of files and choose **Open in Theater**. The cells take the files in the order you picked them, and pictures stay out, because the Theater plays videos and GIFs.
+To play files you picked, select them on any wall of files and choose **Open in Theater**. The cells take the files in the order you picked them, and pictures are left out, because Theater plays videos and GIFs only.
 
 An empty cell says **Choose what plays here**. Press it to open the filter panel on that cell.
 
@@ -31,22 +31,22 @@ Click **Choose layout**, then a shape. Each is named rows by columns, and the tw
 
 Point at the foot of the wall to bring up its bar. Press 1 to 4 to choose the cell the bar controls. A cell shows its number while you point at it, and screen readers hear it as **Cell** and its number. **All** (**All cells**) points the bar at every cell together, and so does Ctrl + A. **Open mini player** takes the whole wall into the mini player, so it keeps playing while you use the rest of Sift.
 
-To change what a cell plays, use **Filter** on the bar above the wall, or **What it plays** in the cell's menu. **More controls** opens the cell's drawer. These need a word:
+To change what a cell plays, use **Filter** on the bar above the wall, or **Choose what this cell plays** in the cell's menu. **More controls** opens the cell's drawer. These need a word:
 
 - **Randomize**: plays another file, picked at random from the cell's filter.
 - **Set the loop start**, **Set the loop end** and **Clear the loop** are the three steps of one button that repeats a stretch.
 - **Save as Loop**: saves the marked stretch to [Loops](/library/loops/#save-a-loop), once both ends are marked.
-- **Hear only this**: mutes every other cell.
+- **Hear only this cell**: mutes every other cell.
 - **Video and GIF** or **Everything**: whether the cell plays pictures too.
-- **Move on after**: how many seconds a cell holds a file before it plays the next.
+- **Play the next file after**: how many seconds a cell shows a file before it plays the next.
 
 ## What a cell's menu does
 
-Right-click a cell for its menu, or press and hold the cell on a touch screen. **Randomize**, **Hear only this** and **Full screen** come first. Besides the play and sound controls, it holds **What it plays** and **Shape**, the cell's frame, such as **Dynamic** or **Widescreen (16:9)**. It also acts on the file playing, with **Add to**, **Rating**, **Copy filename** and **Save to device**. **Add a cell** and **Duplicate cell** make the wall one cell larger, up to four. **Remove this feed** takes the cell off the wall.
+Right-click a cell for its menu, or press and hold the cell on a touch screen. **Randomize**, **Hear only this cell** and **Full screen** come first. Besides the play and sound controls, it holds **Choose what this cell plays** and **Shape**, the cell's frame, such as **Dynamic** or **Widescreen (16:9)**. It also acts on the file playing, with **Add to**, **Rating**, **Copy file name** and **Save to device**. **Add a cell** and **Duplicate cell** make the wall one cell larger, up to four. **Remove this feed** takes the cell off the wall.
 
 ## Keep a wall to open again
 
-A Saved Layout keeps the wall's layout and, for each cell, its filter, order, what happens at the end, its timer and its shape. It doesn't keep the file each cell is on or where, the loop marks, Quality, speed, the volume, or which cell has the sound. Click **Saved Layouts**, then **Save as new**, give it a name, and click **Save**.
+A Saved Layout keeps the wall's layout and, for each cell, its filter, order, what happens at the end, its timer and its shape. It doesn't keep each cell's file, position, loop, Quality, speed or volume, or which cell has the sound. Click **Saved Layouts**, then **Save as new**, give it a name, and click **Save**.
 
 Click a Saved Layout's picture to put that wall on screen. Its menu offers **Rename**, **Update from the wall on screen** and **Delete**.
 

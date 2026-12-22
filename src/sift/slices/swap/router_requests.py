@@ -38,7 +38,10 @@ router = APIRouter(tags=["swap"])
 REQUESTS: Part[SwapRequests] = Part("swap_requests")
 
 #: Said where Approve has no tunnel to open the swap through, as the Start screen says it.
-NO_TUNNELS = "A swap goes through one of your tunnels, and there are none yet."
+NO_TUNNELS = (
+    "A swap goes through a tunnel, so the other person never sees your home's address. You don't "
+    "have a tunnel yet, so import one in Settings > Sites and Tunnels."
+)
 
 RequestId = Annotated[str, Path(min_length=1, max_length=64, pattern=r"^[0-9A-Za-z]+$")]
 FileId = Annotated[str, Field(min_length=1, max_length=64)]

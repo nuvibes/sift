@@ -28,7 +28,7 @@ Each card shows a person's cover, how many files they're on and how much room th
 
 Right-click a card, or select several, to open the menu. Most rows, such as **Hide** or **Unhide**, match a file's menu (see [A file's menu](/library/browse/#a-files-menu)). These are the person's own:
 
-- **Add to filter**: opens Browse on the person's files, keeping any filter you already have there. With several people picked, **Add any of them** finds files with at least one, and **Add all of them** finds files with every one.
+- **Add to filter**: opens Browse on the person's files, keeping any filter you already have there. With several people picked, **Add any of your selection** finds files with at least one. **Add all of your selection** finds files with every one.
 - **Add to**: **Tag** puts a tag on the person, and **Favorites** adds them to your Favorites.
 - **Merge**: folds the people you picked into one. You choose which one stays.
 - **Don't enrich** or **Allow enrichment**: stops or allows sending the person to any stash-box.
@@ -77,4 +77,4 @@ On the **Files** tab, **Choose as the cover** on a tile makes that file the pers
 **Options** at the top of a person's page holds the stash-box rows, **Don't swap**, **Edit sharing** and **Delete**, as on the wall, and these:
 
 - **Merge into&hellip;**: folds this person into another one you pick. Their files, usernames, aliases, links and confirmed faces move across, and empty fields are filled in. You can't undo a merge.
-- **Hide them**: moves the person into Hidden. On a hidden person the row reads **Stop hiding them**.
+- **Hide**: moves the person into Hidden. On a hidden person the row reads **Unhide**.

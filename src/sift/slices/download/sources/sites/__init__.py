@@ -114,15 +114,15 @@ class Answers:
         """The failure an empty result is: final for a 404 or an unread address, else retryable."""
         if self.asked == 0:
             return NothingFound(
-                f"{site}: Sift reads single posts and videos there, and this address is not one. "
-                "Paste the link of one post or video.",
+                f"Sift downloads only single posts and videos from {site}, and this link isn't "
+                "one. Paste the link of one post or video.",
                 code=failures.CODE_ADDRESS_NOT_READ,
                 tier=2,
             )
         if self.refused is None:
             return NothingFound(
-                f"Nothing could be downloaded from {site}: every page it asked for answered, and "
-                "none of them held a file."
+                f"Nothing could be downloaded from {site}. Sift read every page the link led to, "
+                "and none of the pages held a file."
             )
         reading = failures.explain_status(url, self.refused)
         kind = NothingFound if reading.final else DownloadError

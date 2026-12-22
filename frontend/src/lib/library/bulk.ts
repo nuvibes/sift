@@ -56,15 +56,15 @@ export function announceKept(done: DeleteDone): void {
 	if (moved > 0) {
 		said.push(
 			moved === 1
-				? 'One file has moved or is gone. The next scan will find it.'
-				: `${counted(moved)} files have moved or are gone. The next scan will find them.`
+				? "Sift couldn't find one file in its folder. The next scan looks for it again."
+				: `Sift couldn't find ${counted(moved)} files in their folders. The next scan looks for them again.`
 		);
 	}
 	if (inUse > 0) {
 		said.push(
 			inUse === 1
-				? 'One file is open in another program and stayed.'
-				: `${counted(inUse)} files are open in another program and stayed.`
+				? "One file is open in another program, so Sift didn't remove it."
+				: `${counted(inUse)} files are open in another program, so Sift didn't remove them.`
 		);
 	}
 	if (other > 0) {
@@ -94,13 +94,13 @@ export function mergeBulk(results: BulkWriteDone[]): BulkWriteDone {
 const VAULT_LOCKED = 423;
 
 /** Say why ONE write was refused, and offer the way through when there is one. */
-export function announceRefusal(caught: unknown, fallback = "That couldn't be saved"): void {
+export function announceRefusal(caught: unknown, fallback = "Sift couldn't save the change"): void {
 	const locked = caught instanceof ApiError && caught.status === VAULT_LOCKED;
 	if (!locked) {
 		toasts.show(fallback, { tone: 'error' });
 		return;
 	}
-	toasts.show(caught.detail ?? "It's in your vault. Unlock the vault to include it.", {
+	toasts.show(caught.detail ?? 'This item is in your vault. Unlock the vault to include it.', {
 		// Not an error. Nothing failed: the vault did exactly what it was asked to do, and the same
 		// reasoning `announceSkipped` gives for its own tone applies with more force here.
 		tone: 'info',
@@ -135,7 +135,10 @@ export async function overChunks(
 			done.skipped += ids.length - at;
 			// One wording for both numbers: a request that failed outright names no count, so the
 			// same sentence is true of the one file left and of the four thousand.
-			const stopped = failure instanceof ApiError ? failure.message : "Sift couldn't finish.";
+			const stopped =
+				failure instanceof ApiError
+					? failure.message
+					: 'Sift stopped before it finished. Try again.';
 			done.reason ??= stopped;
 			done.reason_many ??= stopped;
 			return done;

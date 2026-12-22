@@ -169,7 +169,7 @@
 
 <section>
 	{#if failed}
-		<Problem message="Enriched records couldn't be loaded. Refresh the page to try again." />
+		<Problem message="Enriched records couldn't be loaded. Reload the page to try again." />
 	{:else if !loading && total === 0 && subject === ''}
 		<Empty scope="page" icon="inventory_2" title="Nothing enriched by a stash-box yet">
 			Every person, Site and tag linked to a stash-box appears here, with the stash-box and the

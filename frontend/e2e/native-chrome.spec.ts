@@ -664,7 +664,7 @@ test('nor the controls the sidebar only grows while it is being rearranged', asy
 	/* Rearranging is a mode: its buttons do not exist until it is asked for. */
 	await page.goto('/browse');
 	await page.getByRole('link', { name: 'Tags', exact: true }).click({ button: 'right' });
-	await page.getByRole('menuitem', { name: 'Rearrange' }).click();
+	await page.getByRole('menuitem', { name: 'Edit the sidebar' }).click();
 	await expect(page.getByRole('button', { name: 'Done' })).toBeVisible();
 
 	const offences = await nativeChromeOn(page, '/browse (rearranging the sidebar)');

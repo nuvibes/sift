@@ -228,7 +228,7 @@ def test_the_warning_says_what_is_lost_before_anything_happens(
 
     said = capsys.readouterr().out
     assert "kate" in said
-    assert "saved Site logins will be lost" in said
+    assert "saved cookies, keys and tunnels will be lost" in said
 
 
 def test_anything_other_than_the_word_cancels(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -4,13 +4,11 @@ import type { IconName } from '$lib/design/icons';
 import type { components } from '$lib/api/schema';
 
 /** What a mark's tooltip ends with, because a mark that can be pressed says so. */
-export const CLICK_THROUGH = 'Press to see what decides this.';
-/** The same press, at the end of a Hint's one sentence. */
-const CLICK_THROUGH_AFTER = '\u2014 press to see what decides this.';
+export const CLICK_THROUGH = 'Press to see why.';
 
 /* What each answer means, as the tooltip's sentence after the status word. */
-const SHARED_WORDS = 'guests you chose can see this';
-const RESTRICTED_WORDS = 'guests you chose can never see this';
+const SHARED_WORDS = 'guests you chose can see this item';
+const RESTRICTED_WORDS = 'guests you chose can never see this item';
 const BOTH_WORDS = 'shared with some guests and restricted from others';
 
 /* The same answers as a name a screen reader says, which starts with the answer itself. */
@@ -19,19 +17,19 @@ const RESTRICTED_NAME = 'Restricted from guests you chose';
 const BOTH_NAME = 'Shared with some guests and restricted from others';
 
 /* Where the switch is, in the words a person uses for it. */
-const SET_HERE = 'set here';
-const SET_ABOVE = 'set on something it is in';
+const SET_HERE = 'set on the item itself';
+const SET_ABOVE = 'set on something that holds the item';
 
 /* Hidden, split the way the other three are. */
 export const HIDDEN_VERB = 'Hidden';
-export const HIDDEN_REST = '\u2014 visible to you only when you unhide with your PIN';
-export const HIDDEN_WORDS = `${HIDDEN_VERB} ${HIDDEN_REST}`;
+export const HIDDEN_REST = 'shown to you only after you unlock Hidden with your PIN';
+export const HIDDEN_WORDS = `${HIDDEN_VERB}: ${HIDDEN_REST}`;
 
 /** The same fact as a sentence that stands on its own. */
-export const HIDDEN_EXPLAINS = 'Visible to you only when you unhide with your PIN.';
+export const HIDDEN_EXPLAINS = 'Shown to you only after you unlock Hidden with your PIN.';
 
 /** Hidden as a Hint's sentence on a mark that can be pressed. */
-export const HIDDEN_HINT = `${HIDDEN_EXPLAINS.replace(/\.$/, '')} ${CLICK_THROUGH_AFTER}`;
+export const HIDDEN_HINT = `${HIDDEN_EXPLAINS} ${CLICK_THROUGH}`;
 
 /** Said where a guest is created and where one is shared with: one sign-in is one audience. */
 export const ONE_GUEST_EACH =
@@ -52,7 +50,7 @@ export interface Mark {
 	rest: string;
 	/** The mark as one plain sentence, for an accessible name, which cannot be two elements. */
 	words: string;
-	/** The Hint's one sentence under the status word, ending with what a press does. */
+	/** The Hint's words under the status word, ending with what a press does. */
 	sentence: string;
 }
 
@@ -95,11 +93,10 @@ export function markFor(facts: MarkFacts, { file = false } = {}): Mark | null {
 		here,
 		filled,
 		verb,
-		// An em dash between the status word and its sentence, the one mark the words on screen use
-		// for a pause (`COUNTS_SEPARATOR` in `entity-counts`).
-		rest: `\u2014 ${said}, ${switchedAt}. ${CLICK_THROUGH}`,
+		// Drawn after the status word and a colon.
+		rest: `${said}, ${switchedAt}. ${CLICK_THROUGH}`,
 		words: `${name}, ${switchedAt}`,
-		sentence: `${said.charAt(0).toUpperCase()}${said.slice(1)}, ${switchedAt} ${CLICK_THROUGH_AFTER}`
+		sentence: `${said.charAt(0).toUpperCase()}${said.slice(1)}, ${switchedAt}. ${CLICK_THROUGH}`
 	});
 
 	if (shared && restricted)

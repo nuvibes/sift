@@ -10,7 +10,7 @@ from fastapi import HTTPException, status
 from sift.kernel.access import Actionable, Repository, Viewer
 from sift.kernel.wire import Wire
 
-VAULT_LOCKED = "It's in your vault. Unlock the vault to include it."
+VAULT_LOCKED = "This item is in your vault. Unlock the vault to include it."
 """Why an item was left out, when the reason is the viewer's own locked vault.
 
 One sentence, here, because seven routes and one screen have to say the same thing about the same
@@ -21,7 +21,7 @@ Singular. `VAULT_LOCKED_MANY` is the same sentence about more than one; see `Bul
 for why both are sent rather than the screen inflecting one.
 """
 
-VAULT_LOCKED_MANY = "They are in your vault. Unlock the vault to include them."
+VAULT_LOCKED_MANY = "These items are in your vault. Unlock the vault to include them."
 """The same refusal, about more than one item."""
 
 OUT_OF_REACH = "Sift couldn't find the file."
@@ -45,7 +45,9 @@ Singular; `OUT_OF_REACH_MANY` is its plural. See `BulkWriteDone.reason`.
 OUT_OF_REACH_MANY = "Sift couldn't find the files."
 """The same refusal, about more than one file."""
 
-KEPT_LOCAL_LEFT_OUT = "It's kept local \u2014 nothing about it leaves the computer running Sift."
+KEPT_LOCAL_LEFT_OUT = (
+    "This file is kept local, so nothing about the file leaves the computer running Sift."
+)
 """Why a file was left out of a question to a stash-box: somebody said "Do not enrich".
 
 Here beside the other two reasons because it answers in the same place and the same shape (a
@@ -61,7 +63,7 @@ send somebody to a row that changes nothing.
 """
 
 KEPT_LOCAL_LEFT_OUT_MANY = (
-    "They're kept local \u2014 nothing about them leaves the computer running Sift."
+    "These files are kept local, so nothing about the files leaves the computer running Sift."
 )
 """The same reason, about more than one file."""
 

@@ -155,7 +155,7 @@ describe('moving a folder', () => {
 			.find((one) => words(one).includes('Archive'))
 			?.click();
 		await settle(1);
-		dialogButton('Move it').click();
+		dialogButton('Move folder').click();
 		await settle();
 
 		expect(sent).toContainEqual({
@@ -184,7 +184,7 @@ describe('moving a folder', () => {
 			.find((one) => words(one).includes('Archive'))
 			?.click();
 		await settle(1);
-		dialogButton('Move it').click();
+		dialogButton('Move folder').click();
 		await settle();
 
 		expect(said().join(' ')).toContain('That folder is busy.');
@@ -249,7 +249,7 @@ describe('the top of the tree', () => {
 		await open({ here: null });
 
 		expect(host.textContent).toContain(
-			'No folders yet. Add one in Settings and it will appear here.'
+			'No folders yet. Add a folder in Settings > Folders and its files appear here.'
 		);
 	});
 });

@@ -52,11 +52,8 @@ from sift.slices.search.reindex import Reindexer
 from sift.slices.search.router import router
 from sift.slices.search.service import SERVICE, SearchService, Suggestion
 
-# How long the record of searches is kept.
-#
-# Filed under Scheduled tasks rather than anywhere search-shaped, which is where the backup's
-# cadence and the quarantine sweep's rule already are: the question it answers is "what does Sift
-# do on a clock", and that question has one door.
+# How long the record of searches is kept. Filed under Scheduled tasks, with the backup's
+# cadence and the quarantine sweep's rule: what Sift does on a clock has one door.
 register_setting(
     key=jobs.KEEP_DAYS_KEY,
     scope="app",
@@ -72,8 +69,7 @@ register_setting(
         "see your search history, and Sift's log never records a search."
     ),
     help=(
-        "Delete your searches after this many days, or leave it empty to keep every search until "
-        "you clear it."
+        "Delete your searches after this many days, or leave the box empty to keep every search."
     ),
 )
 
@@ -84,7 +80,7 @@ register_schedule(
     ScheduledTask(
         id="search-records-prune",
         title="Delete old search history",
-        explain="Deletes searches older than the limit you set in Privacy.",
+        explain="Deletes searches older than the limit you set in Settings > Privacy and Security.",
         setting_keys=(jobs.KEEP_DAYS_KEY,),
         job_type=SEARCH_EVENTS_PRUNE,
         when_default=WHEN_QUIET,

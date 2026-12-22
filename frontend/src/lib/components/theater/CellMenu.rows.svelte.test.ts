@@ -144,19 +144,19 @@ describe("a cell's menu", () => {
 		for (const label of [
 			'Play',
 			'Next',
-			'Hear only this',
+			'Hear only this cell',
 			'Unmute',
-			'Move on after',
-			'What it plays',
-			'Copy filename'
+			'Play the next file after',
+			'Choose what this cell plays',
+			'Copy file name'
 		])
 			expect(row(label)).toBeTruthy();
 	});
 
-	it('puts Randomize, Hear only this and Full screen first, then a line, then the rest', async () => {
+	it('puts Randomize, Hear only this cell and Full screen first, then a line, then the rest', async () => {
 		await openMenu();
 		const named = rows().map((one) => one.querySelector('.said > span')?.textContent?.trim() ?? '');
-		expect(named.slice(0, 3)).toEqual(['Randomize', 'Hear only this', 'Full screen']);
+		expect(named.slice(0, 3)).toEqual(['Randomize', 'Hear only this cell', 'Full screen']);
 		const first = rows()[2].closest('.menu-group');
 		expect(first?.contains(rows()[3]), 'no line after the first three').toBe(false);
 	});
@@ -247,7 +247,7 @@ describe("a cell's menu", () => {
 	it('hears only this cell', async () => {
 		const { wall } = await openMenu();
 		const solo = vi.spyOn(wall, 'solo');
-		row('Hear only this').click();
+		row('Hear only this cell').click();
 		expect(solo).toHaveBeenCalledWith(0);
 	});
 
@@ -269,9 +269,9 @@ describe("a cell's menu", () => {
 	it("copies the playing file's name, and says so", async () => {
 		copied.mockResolvedValue(true);
 		await openMenu();
-		row('Copy filename').click();
+		row('Copy file name').click();
 		await vi.waitFor(() =>
-			expect(shown).toHaveBeenCalledWith('Filename copied', { tone: 'success' })
+			expect(shown).toHaveBeenCalledWith('File name copied', { tone: 'success' })
 		);
 		expect(copied).toHaveBeenCalledWith('harbour at dusk.mp4');
 	});
@@ -279,9 +279,9 @@ describe("a cell's menu", () => {
 	it('says so when the name could not be copied', async () => {
 		copied.mockResolvedValue(false);
 		await openMenu();
-		row('Copy filename').click();
+		row('Copy file name').click();
 		await vi.waitFor(() =>
-			expect(shown).toHaveBeenCalledWith("That name couldn't be copied", { tone: 'error' })
+			expect(shown).toHaveBeenCalledWith("Sift couldn't copy the file name", { tone: 'error' })
 		);
 	});
 
@@ -292,9 +292,9 @@ describe("a cell's menu", () => {
 		expect(spawned).toHaveBeenCalledTimes(1);
 	});
 
-	it('hands "What it plays" to the screen', async () => {
+	it('hands "Choose what this cell plays" to the screen', async () => {
 		const { picked } = await openMenu();
-		row('What it plays').click();
+		row('Choose what this cell plays').click();
 		expect(picked).toHaveBeenCalledTimes(1);
 	});
 });

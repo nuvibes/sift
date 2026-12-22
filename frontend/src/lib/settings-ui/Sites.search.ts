@@ -9,23 +9,23 @@ export const COPY = {
 	cookies: {
 		name: 'Cookies',
 		help: 'Add the cookies your browser holds for a Site, and Sift can download from it.',
-		lede: 'Some Sites show their files only when you are signed in. Add the cookies your browser already holds for a Site, and Sift can download from it.',
+		lede: "Some Sites show their files only when you're signed in. Add your browser's cookies for a Site, so Sift can download from that Site.",
 		row: 'Saved cookies',
 		none: 'No cookies saved yet.',
-		saved: (n: number) =>
-			n === 1 ? 'Cookies are saved for 1 Site.' : `Cookies are saved for ${counted(n)} Sites.`,
+		savedFor: (site: string) => `Cookies are saved for ${site}.`,
+		saved: (n: number) => `Cookies are saved for ${counted(n)} Sites.`,
 		edit: 'Edit cookies'
 	},
 	unlock: {
 		name: 'Unlock your saved keys',
-		help: 'Your password unlocks the cookies, tunnels and keys Sift has saved.'
+		help: 'Enter your password to unlock the cookies, tunnels and keys Sift has saved.'
 	},
 	tunnels: {
 		name: 'Tunnels',
-		help: 'Send a Site through a WireGuard tunnel instead of your own connection.',
-		lede: 'A download uses your own IP address unless its Site uses a tunnel. Sift supports WireGuard tunnels.',
+		help: "Send a Site's downloads through a tunnel, so the Site doesn't see your own IP address.",
+		lede: 'Use a tunnel to hide your own IP address from a Site, or to download what the Site blocks in your region. Sift supports WireGuard tunnels.',
 		noFallback:
-			"A Site set to a tunnel that isn't connected doesn't download at all. It never falls back to your own connection.",
+			"A Site set to a tunnel that isn't connected doesn't download at all. Sift never falls back to your own connection.",
 		states: {
 			locked: 'Locked',
 			finishing: 'Finishing',
@@ -36,19 +36,20 @@ export const COPY = {
 		/* Whether a swap can be hosted on the tunnel, as the last try to host one found: the
 		   server's `can_host`, which is null until somebody tries. */
 		hosting: {
-			can: 'Can host a swap',
-			cannot: "This configuration can't host a swap because it wasn't created properly.",
+			can: 'Can start a swap',
+			cannot:
+				"This tunnel can't start a swap, because it wasn't created on a P2P VPN server with port forwarding on.",
 			untried: 'Not tried for a swap yet'
 		},
 		/* "P2P VPN server", not "P2P server": a VPN or proxy server keeps its word, and a bare
 		   "server" is the retired word for this device. */
 		hostingHelp:
-			'A swap needs a tunnel made on a P2P VPN server with port forwarding on. While a swap starts or ends, downloads through that tunnel pause for a moment.',
-		imported: 'Tunnel imported. Turn it on to use it.',
+			'To start a swap, you need a tunnel created on a P2P VPN server with port forwarding on. While a swap starts or ends, downloads through that tunnel pause for a moment.',
+		imported: 'Tunnel imported. Turn the tunnel on to use it.',
 		use: (name: string) => `Use ${name}`,
 		replaceFor: (name: string) => `Replace the configuration for ${name}`,
 		replaced: (name: string) => `Configuration replaced for ${name}.`,
-		emptyFile: 'That file is empty — choose the configuration file from your provider.',
+		emptyFile: 'That file is empty. Choose the configuration file from your provider.',
 		replace: 'Replace',
 		deleteNamed: (name: string) => `Delete the tunnel ${name}`,
 		import: 'Import a tunnel',
@@ -58,12 +59,12 @@ export const COPY = {
 		fileFrom: 'A',
 		fileRest: 'file from your provider. Nothing is uploaded until you choose Import tunnel.',
 		nameLabel: 'Name',
-		nameHelp: 'A name for this tunnel.',
+		nameHelp: 'Name this tunnel, so you can tell it from your others.',
 		configLabel: 'Configuration',
 		configHelp:
-			"Filled in by the file you chose, or paste what is inside one. It's encrypted and never shown again.",
+			'Choose a file above or paste the configuration, which Sift encrypts and never shows again.',
 		lockedFirst:
-			'Unlock your saved cookies and tunnels at the top of this page first. Tunnel settings are encrypted with your password, and Sift needs it again after a restart.',
+			'Unlock your saved cookies and tunnels at the top of this page first. Sift encrypts tunnels with your password, and needs the password again after each restart.',
 		importButton: 'Import tunnel',
 		deleteTitle: (name: string | null) =>
 			name ? `Delete the tunnel ${name}?` : 'Delete this tunnel?',
@@ -71,23 +72,23 @@ export const COPY = {
 		   deleted tunnel on purpose (`delete_tunnel`, and the routes table's own note), so those
 		   Sites refuse to download until they are pointed somewhere else. */
 		deleteSays:
-			'Its configuration is deleted. Sites that use it stop downloading until you choose another tunnel or your own connection for them.',
+			"The tunnel's configuration is deleted. Sites that use this tunnel stop downloading until you choose another tunnel or your own connection for them.",
 		deleteConfirm: 'Delete'
 	},
 	routing: {
 		name: 'Site tunnels',
-		help: 'Which connection each Site uses.',
+		help: "Choose which connection each Site's downloads use.",
 		nothingYet:
 			"There's nothing to choose yet. Every Site uses your own connection until you import a tunnel above.",
 		ownIp: 'Every Site uses your own IP address unless you choose a tunnel for it.',
-		direct: 'Direct \u2014 your own connection',
-		useDefault: 'Use the default',
-		deleted: 'The tunnel this used has been deleted',
+		direct: 'Direct (your own connection)',
+		useDefault: 'Default',
+		deleted: 'Deleted tunnel',
 		defaultLabel: 'Default for every Site',
-		defaultHelp: "What a Site uses when you haven't chosen for it.",
+		defaultHelp: "Choose what a Site uses when you haven't chosen a connection for that Site.",
 		/** What Show N more counts under the Sites. */
 		noun: 'Sites',
-		itsDeleted: 'Its tunnel has been deleted',
+		itsDeleted: 'Tunnel deleted',
 		using: (tunnel: string) => `Using ${tunnel}`,
 		down: (tunnel: string) => `${tunnel} isn't connected`,
 		connectionFor: (site: string) => `Connection for ${site}`

@@ -443,7 +443,8 @@
 		if (asking === 'make') {
 			// At the top there is no folder open; a library folder is added in Settings.
 			if (folder === null) {
-				refusal = 'Open one of your folders first, then Sift can make a folder inside it.';
+				refusal =
+					'Open the folder you want the new folder in first, then press Create folder again.';
 				return;
 			}
 			refusal = await library.createFolder(folder.id, typed);
@@ -501,7 +502,7 @@
 		if (said.left_behind) {
 			// A partial run said out loud: the directory stays for what Sift does not index.
 			toasts.show(
-				`Deleted ${said.files === 1 ? 'one file' : `${said.files.toLocaleString()} files`} from ${folder.name}. It's still on your disk because it holds something Sift doesn't index.`,
+				`Deleted ${said.files === 1 ? 'one file' : `${said.files.toLocaleString()} files`} from ${folder.name}. The folder is still on your disk because it holds something Sift doesn't index.`,
 				{ tone: 'info' }
 			);
 		} else {
@@ -535,12 +536,14 @@
 >
 	<div class="band" class:whole>
 		{#if failed}
-			<Problem message="Those couldn't be read." />
+			<Problem message="Sift couldn't read your folders." />
 		{:else if !loaded}
 			<Skeleton lines={3} />
 		{:else if children.length === 0 && here === null}
 			<!-- Only at the TOP is an empty answer worth a sentence: no folders at all. -->
-			<Empty scope="block">No folders yet. Add one in Settings and it will appear here.</Empty>
+			<Empty scope="block">
+				No folders yet. Add a folder in Settings > Folders and its files appear here.
+			</Empty>
 		{:else if children.length > 0 || zips.length > 0}
 			<!-- As a BAND it caps itself and scrolls inside; as the WHOLE screen the frame scrolls, and a
 			     second scrollbar is forbidden. -->
@@ -754,11 +757,11 @@
 	onOpenChange={(open) => {
 		if (!open) asking = null;
 	}}
-	title={asking === 'rename' ? 'Rename this folder' : 'New folder'}
+	title={asking === 'rename' ? 'Rename this folder' : 'Create folder'}
 	scrolls={false}
 	description={asking === 'rename'
-		? 'Sift renames the folder on your disk, and keeps everything it knows about it.'
-		: "Sift creates it inside the folder you're in, both on your disk and in your library."}
+		? 'Give the folder a new name on your disk. The files inside keep their tags, People and ratings.'
+		: 'Create a folder to sort files into. Sift adds the new folder inside the one you have open, on your disk and in your library.'}
 >
 	<form
 		onsubmit={(event) => {
@@ -798,8 +801,8 @@
 	bind:open={deleteOpen}
 	title="Delete {deleting?.name ?? 'this folder'}?"
 	consequence={deletingCount === null
-		? "This deletes the folder and everything Sift has indexed inside it from your disk. There's no bin and no way back."
-		: `This deletes ${countOf(deletingCount.copies_on_disk, 'file')} and ${countOf(deletingCount.folder_count, 'folder')} from your disk. There's no bin and no way back.`}
+		? "This deletes the folder and every file Sift has indexed inside it from your disk. Nothing goes to the Recycle Bin, so you can't get the files back."
+		: `This deletes ${countOf(deletingCount.copies_on_disk, 'file')} and ${countOf(deletingCount.folder_count, 'folder')} from your disk. Nothing goes to the Recycle Bin, so you can't get the files back.`}
 	confirmLabel="Delete"
 	onconfirm={() => {
 		const folder = deleting;
@@ -810,9 +813,9 @@
 <PickDialog
 	bind:open={movingOpen}
 	title="Move {subject?.name ?? 'this folder'}"
-	subject="Anywhere in the same library. Everything inside it goes too, and Sift keeps what it knows about it."
+	subject="Move the folder anywhere in the same library folder. Everything inside the folder moves too, and Sift keeps what it knows about each file."
 	choices={destinations}
-	confirmLabel={() => 'Move it'}
+	confirmLabel={() => 'Move folder'}
 	onpick={(picked) => void moveTo(picked[0].id)}
 />
 

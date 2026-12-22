@@ -175,10 +175,10 @@ describe('a row that cannot be chosen here', () => {
 		// A swap's chooser: a person kept local is listed, so nobody wonders where she went, and
 		// never ticked, the rule the walls hold for her card.
 		const props = open({
-			choices: [...CHOICES, { id: 'j', name: 'Julia', refused: "Kept local, so it isn't offered" }]
+			choices: [...CHOICES, { id: 'j', name: 'Julia', refused: 'Kept local, so not offered' }]
 		});
 		const julia = row('Julia');
-		expect(julia.textContent).toContain("Kept local, so it isn't offered");
+		expect(julia.textContent).toContain('Kept local, so not offered');
 		expect(julia.getAttribute('aria-disabled')).toBe('true');
 		expect(julia.classList.contains('refused')).toBe(true);
 

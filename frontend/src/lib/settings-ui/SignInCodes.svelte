@@ -67,7 +67,7 @@
 		try {
 			offer = await api.post<CodeOffer>('/auth/codes/offer', { body: { password } });
 		} catch (error) {
-			passwordError = refusal(error, "That couldn't be started.");
+			passwordError = refusal(error, "Sign-in codes couldn't be set up.");
 		} finally {
 			working = false;
 		}
@@ -87,7 +87,7 @@
 			password = '';
 			code = '';
 		} catch (error) {
-			codeError = refusal(error, "That couldn't be saved.");
+			codeError = refusal(error, "Sign-in codes couldn't be turned on.");
 		} finally {
 			working = false;
 		}
@@ -108,9 +108,14 @@
 
 	async function copyBackup() {
 		const copied = await copyText(backupText);
-		toasts.show(copied ? 'Backup codes copied' : "Couldn't copy them. Write them down instead.", {
-			tone: copied ? 'success' : 'error'
-		});
+		toasts.show(
+			copied
+				? 'Backup codes copied'
+				: "Couldn't copy the backup codes. Write the codes down instead.",
+			{
+				tone: copied ? 'success' : 'error'
+			}
+		);
 	}
 
 	function saveBackup() {
@@ -135,7 +140,7 @@
 			toasts.show('Sign-in codes turned off', { tone: 'success' });
 			await load();
 		} catch (error) {
-			passwordError = refusal(error, "That couldn't be saved.");
+			passwordError = refusal(error, "Sign-in codes couldn't be turned off.");
 		} finally {
 			working = false;
 		}
@@ -161,7 +166,7 @@
 	{:else if codes?.on}
 		<FactRow
 			label={CODES.left}
-			help="Each one works once, in place of a code."
+			help="Use each backup code once, instead of a code from your app."
 			fact={String(codes.backup_codes_left)}
 		/>
 		{#if codes.backup_codes_left <= FEW_LEFT}
@@ -198,7 +203,7 @@
 					icon="content_copy"
 					onclick={async () => {
 						const copied = await copyText(offer?.typed ?? '');
-						toasts.show(copied ? 'Key copied' : "Couldn't copy the key. Type it instead.", {
+						toasts.show(copied ? 'Key copied' : "Couldn't copy the key. Type the key instead.", {
 							tone: copied ? 'success' : 'error'
 						});
 					}}

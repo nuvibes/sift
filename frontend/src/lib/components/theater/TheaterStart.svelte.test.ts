@@ -53,20 +53,20 @@ describe('the wall waiting for its start', () => {
 	it('says one sentence and offers only the random start when there is nothing else', () => {
 		draw();
 		expect(host?.querySelector('p')?.textContent).toBe(START_WORDS);
-		expect(starts()).toEqual(['Play some at random']);
+		expect(starts()).toEqual(['Play random files']);
 	});
 
 	it('offers the files handed to it, counted, only when there are some', () => {
 		showing.handed = handedFiles(Array.from({ length: 12 }, (_, at) => `f${at}`));
 		draw();
-		expect(starts()).toEqual(['Play some at random', 'Play the 12 you selected']);
+		expect(starts()).toEqual(['Play random files', 'Play the 12 files you selected']);
 		expect(selectedWords(1)).toBe('Play the file you selected');
 	});
 
 	it('names one handed Loop as a Loop', () => {
 		showing.handed = handedLoops(['l1']);
 		draw();
-		expect(starts()).toEqual(['Play some at random', 'Play the Loop you selected']);
+		expect(starts()).toEqual(['Play random files', 'Play the Loop you selected']);
 	});
 
 	it('offers a Saved Layout only when there is one', () => {
@@ -79,7 +79,7 @@ describe('the wall waiting for its start', () => {
 		const wall = new Wall();
 		const drawn = vi.spyOn(wall, 'drawAtRandom').mockResolvedValue();
 		draw(wall);
-		press('Play some at random');
+		press('Play random files');
 		expect(drawn).toHaveBeenCalledTimes(1);
 	});
 
@@ -88,7 +88,7 @@ describe('the wall waiting for its start', () => {
 		const wall = new Wall();
 		const played = vi.spyOn(wall, 'playList').mockImplementation(() => {});
 		draw(wall);
-		press('Play the 3 you selected');
+		press('Play the 3 files you selected');
 		expect(played).toHaveBeenCalledWith(handedFiles(['a', 'b', 'c']));
 	});
 

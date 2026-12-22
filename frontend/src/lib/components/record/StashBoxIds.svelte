@@ -129,7 +129,7 @@
 	<ConfirmDialog
 		bind:open
 		title="Remove the {asking?.box_name ?? 'stash-box'} link from {name}?"
-		consequence="Everything it filled in stays. To link it again, use Enrich."
+		consequence="The details this stash-box filled in stay. To link {name} again, use Enrich."
 		confirmLabel="Remove"
 		onconfirm={() => {
 			if (asking) void forget(asking);

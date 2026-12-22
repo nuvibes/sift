@@ -322,7 +322,7 @@
 										<span class="context now">Now: {now.title}, {size(now.size)}</span>
 									{/if}
 									{#if group.failed > 0}
-										<span class="context reason">{counted(group.failed)} refused on import</span>
+										<span class="context reason">{counted(group.failed)} couldn't be imported</span>
 									{/if}
 								{/if}
 								{#if tight && !group.left_out}
@@ -336,7 +336,9 @@
 									</span>
 									{#if href}
 										<span class="open">
-											<Button tone="quiet" onclick={() => void goto(href)}>Open what landed</Button>
+											<Button tone="quiet" onclick={() => void goto(href)}>
+												Open what you received
+											</Button>
 										</span>
 									{/if}
 								{/if}
@@ -357,7 +359,7 @@
 					{/snippet}
 					{#snippet landed()}
 						{#if href}
-							<Button tone="quiet" onclick={() => void goto(href)}>Open what landed</Button>
+							<Button tone="quiet" onclick={() => void goto(href)}>Open what you received</Button>
 						{/if}
 					{/snippet}
 					<DataRow

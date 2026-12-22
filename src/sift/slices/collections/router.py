@@ -101,7 +101,7 @@ from sift.slices.collections.service import SERVICE, CollectionService
 
 router = APIRouter(tags=["collections"])
 
-_NOT_FOUND = "not found"
+_NOT_FOUND = "That collection couldn't be found. It may have been deleted."
 
 
 def _service(request: Request) -> CollectionService:

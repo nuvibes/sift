@@ -64,7 +64,9 @@ describe('saving a whole selection', () => {
 
 		await saveEach([file('a1')]);
 
-		expect(said()).toEqual(['Downloaded. Drag it in from your downloads.']);
+		expect(said()).toEqual([
+			'Downloaded. The file is in your downloads folder, ready to drag anywhere.'
+		]);
 	});
 
 	it('says how many went when some files are gone', async () => {
@@ -74,7 +76,7 @@ describe('saving a whole selection', () => {
 
 		expect(clicks).toHaveBeenCalledTimes(1);
 		expect(said()).toEqual([
-			"1 of 3 downloaded. Sift couldn't get 2 of them. Those files aren't where they were."
+			"1 of 3 files downloaded. Sift couldn't get 2 files. They aren't in their folders any more."
 		]);
 	});
 
@@ -84,7 +86,7 @@ describe('saving a whole selection', () => {
 		await saveEach([file('a1')]);
 
 		expect(clicks).not.toHaveBeenCalled();
-		expect(said()).toEqual(["Sift couldn't get a1.mp4. The file isn't where it was."]);
+		expect(said()).toEqual(["Sift couldn't get a1.mp4. The file isn't in its folder any more."]);
 	});
 
 	it('puts the vault first, with the way to unlock it', async () => {
@@ -94,7 +96,7 @@ describe('saving a whole selection', () => {
 		await saveEach([file('a1'), file('a2'), file('a3'), file('a4')]);
 
 		expect(said()).toEqual([
-			'1 of 4 downloaded. 2 are in your vault. Unlock the vault to save them.'
+			'1 of 4 files downloaded. 2 files are in your vault. Unlock the vault to save them.'
 		]);
 		const options = vi.mocked(toasts.show).mock.calls[0][1] as {
 			action: { label: string; run: () => void };
@@ -109,7 +111,7 @@ describe('saving a whole selection', () => {
 
 		await saveEach([file('a1')]);
 
-		expect(said()).toEqual(['One is in your vault. Unlock the vault to save it.']);
+		expect(said()).toEqual(['One file is in your vault. Unlock the vault to save it.']);
 	});
 
 	it('says a location could not be taken out of the files, one or several', async () => {
@@ -119,8 +121,8 @@ describe('saving a whole selection', () => {
 		await saveEach([file('a1'), file('a2')]);
 
 		expect(said()).toEqual([
-			"Sift couldn't take the location out of a1.mp4, so it wasn't saved.",
-			"Sift couldn't take the location out of 2 of them, so they weren't saved."
+			"Sift couldn't remove the GPS location from a1.mp4, so the file wasn't saved.",
+			"Sift couldn't remove the GPS location from 2 files, so they weren't saved."
 		]);
 	});
 
@@ -129,7 +131,7 @@ describe('saving a whole selection', () => {
 
 		await saveEach([{ id: 'a1', original_filename: null }]);
 
-		expect(said()).toEqual(["Sift couldn't get a1. The file isn't where it was."]);
+		expect(said()).toEqual(["Sift couldn't get a1. The file isn't in its folder any more."]);
 	});
 
 	it('downloads when the question itself could not be asked', async () => {
@@ -166,7 +168,7 @@ describe('saving one file to this device', () => {
 
 		expect(clicks).not.toHaveBeenCalled();
 		expect(said()).toEqual([
-			"Sift couldn't get still.png. It's in your vault. Unlock the vault to save it."
+			"Sift couldn't get still.png. The file is in your vault. Unlock the vault to save it."
 		]);
 	});
 
@@ -176,7 +178,7 @@ describe('saving one file to this device', () => {
 		await saveToDevice(one);
 
 		expect(said()).toEqual([
-			"Sift couldn't take the location out of still.png, so it wasn't saved."
+			"Sift couldn't remove the GPS location from still.png, so the file wasn't saved."
 		]);
 	});
 });
@@ -272,7 +274,7 @@ describe('a desktop drag fetching its file first', () => {
 
 		await vi.waitFor(() => expect(dismiss).toHaveBeenCalledWith(7));
 		expect(said().at(-1)).toBe(
-			"Sift couldn't get clip.mp4. It's in your vault. Unlock the vault to save it."
+			"Sift couldn't get clip.mp4. The file is in your vault. Unlock the vault to save it."
 		);
 	});
 });

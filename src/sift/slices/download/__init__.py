@@ -75,7 +75,9 @@ register_setting(
     default=True,
     section="Downloads",
     label="Skip links you already downloaded",
-    disclosure="Turning it off keeps your download history.",
+    disclosure=(
+        "Turning the skip off keeps your download history, so you can turn the skip on again later."
+    ),
     help="Skip a link that's already in your download history.",
 )
 
@@ -146,7 +148,7 @@ register_setting(
     default=False,
     section="Downloads",
     label="Play a sound when finished",
-    help="Play a short tone when a download finishes, fails or needs you to sign in.",
+    help="Play a short tone when a download finishes, fails or needs cookies.",
     read_by=ReadBy.CLIENT,
 )
 
@@ -180,8 +182,8 @@ register_setting(
     label="Say when a download finishes",
     help="Show a message on any screen when downloads finish.",
     disclosure=(
-        "Once for many names the file when only one finished, or says how many did. The sound is "
-        "a separate setting."
+        '"Once for many" names the file when only one finished, or says how many did. The '
+        "sound is a separate setting."
     ),
     choices=list(FINISHED_MESSAGE_CHOICES),
     choice_labels=("Off", "Each download", "Once for many"),
@@ -207,9 +209,8 @@ register_setting(
 #:
 #: A cap of zero rather than a flag anything checks: the worker pool already understands a job type
 #: it may run none of, so pausing is the same mechanism as the limit beside it and there is no
-#: second answer to "may this start". Anything already running finishes: a transfer cannot be
-#: suspended halfway and resumed, so stopping one means losing it, and that is Cancel's job. The key
-#: itself is the service's (`PAUSED_KEY`), because the rail's read asks it too.
+#: second answer to "may this start". Anything already running finishes; stopping one is
+#: that download's own Pause, which keeps what it has. The key itself is the service's (`PAUSED_KEY`), because the rail's read asks it too.
 
 register_setting(
     key=PAUSED_KEY,
@@ -217,7 +218,10 @@ register_setting(
     default=False,
     section="Downloads",
     label="Pause downloads",
-    disclosure="Downloads already running finish. A transfer can't be paused halfway and resumed later.",
+    disclosure=(
+        "Downloads already running finish. To stop one of those partway, pause that download on "
+        "the Downloads screen."
+    ),
     help="Hold new downloads while the ones already running finish.",
 )
 
@@ -230,7 +234,9 @@ register_setting(
     unit="ms",
     # 0 is honoured as no pause at all (`policy._count`), so the help says so rather than leaving a
     # 0 to be read as "the default".
-    disclosure="Applies to every Site.",
+    disclosure=(
+        "A longer wait helps you stay under a Site's limit on requests. Applies to every Site."
+    ),
     help="Pause this long between requests to a Site, or choose 0 for no pause.",
     minimum=0,
     maximum=policy.PACE_MS_MAX,
@@ -256,11 +262,11 @@ register_setting(
     label="Give up after no response for",
     unit="sec",
     disclosure=(
-        "Raise it on a slow connection. Lower it if stuck downloads are holding up the others. A "
-        "Site that never answers costs one wait rather than one for every retry, and a download "
-        "that stalls partway through is tried again. Applies to every Site."
+        "Choose a longer wait on a slow connection, or a shorter one if stuck downloads hold up "
+        "the others. A Site that never answers costs one wait instead of one for every retry. A "
+        "download that stalls partway through is tried again. Applies to every Site."
     ),
-    help="Give up on a try after a download sends nothing for this long.",
+    help="Stop waiting for a Site that sends nothing for this long.",
     minimum=5,
     maximum=600,
 )
@@ -287,7 +293,7 @@ register_setting(
     automatic_label="No limit",
     unit="KB/s",
     disclosure="Applies to every Site.",
-    help="Limit how fast each download can go, or leave it empty for no limit.",
+    help="Limit how fast each download can go, or leave the box empty for no limit.",
     minimum=0,
     maximum=1_000_000,
 )
@@ -300,7 +306,7 @@ register_setting(
     label="Skip files smaller than",
     automatic_label="No minimum",
     unit="MB",
-    disclosure="Leave it empty to skip nothing. Applies to every Site.",
+    disclosure="Leave the box empty to skip nothing. Applies to every Site.",
     help="Skip files below this size, such as a thumbnail sent in place of the real file.",
     minimum=0,
     maximum=100_000,
@@ -315,8 +321,8 @@ register_setting(
     automatic_label="No maximum",
     unit="MB",
     disclosure=(
-        "Leave it empty to skip nothing. Applies to every Site. Sift goes by the size a Site "
-        "states in advance, so use Minimum free space to protect your disk."
+        "Leave the box empty to skip nothing. Applies to every Site. Sift goes by the size a "
+        "Site states in advance, so use Minimum free space to protect your disk."
     ),
     help="Skip files above this size.",
     minimum=0,
@@ -335,9 +341,9 @@ register_setting(
     # rung the same way (`sites.common.pick_rung`): the tallest at or under 1080p, or the tallest.
     # Nothing converts a download after it lands.
     disclosure=(
-        "When a Site doesn't offer the version you prefer, the best one it does offer is taken, "
-        "and some Sites offer only one. Nothing converts a download, so the file is kept exactly "
-        "as the Site sent it."
+        "When a Site doesn't offer the version you chose, Sift gets the best version the Site "
+        "does offer. Sift never converts a download, so you keep the file exactly as the Site "
+        "sent it."
     ),
     help="Choose which version to download when a Site offers several.",
     choices=[QUALITY_COMPATIBLE, QUALITY_BEST],
@@ -363,7 +369,7 @@ register_setting(
     default=policy.DEFAULTS[policy.VERBOSE_KEY],
     section="Logs",
     label="Detailed download log",
-    help="Record every step of each download in the log.",
+    help="Record every step of each download in the log, to find out why one fails.",
 )
 
 

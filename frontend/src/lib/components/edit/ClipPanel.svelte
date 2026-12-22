@@ -245,7 +245,7 @@
 			class="handle"
 			data-end="start"
 			style:left={place(startMs)}
-			aria-label="Where it starts — {clock(startMs)}"
+			aria-label="Clip start, at {clock(startMs)}"
 			onpointerdown={(event) => take(event, 'start')}
 			onkeydown={(event) => nudge(event, 'start')}
 		></button>
@@ -253,7 +253,7 @@
 			type="button"
 			class="head"
 			style:left={place(atMs)}
-			aria-label="Look through the clip — {clock(atMs)}"
+			aria-label="Playhead, at {clock(atMs)}"
 			onpointerdown={(event) => take(event, 'head')}
 		></button>
 		<button
@@ -261,7 +261,7 @@
 			class="handle"
 			data-end="end"
 			style:left={place(endMs)}
-			aria-label="Where it ends — {clock(endMs)}"
+			aria-label="Clip end, at {clock(endMs)}"
 			onpointerdown={(event) => take(event, 'end')}
 			onkeydown={(event) => nudge(event, 'end')}
 		></button>
@@ -275,7 +275,7 @@
 	<Button icon={playing ? 'pause' : 'play_arrow'} pressed={playing} onclick={playClip}>
 		{playing ? 'Stop' : 'Play selection'}
 	</Button>
-	<div class="modes" role="group" aria-label="How long a clip">
+	<div class="modes" role="group" aria-label="Clip length">
 		<span class="lengths-label"><Icon name="content_cut" size={18} /> Clip</span>
 		{#each LENGTHS as seconds (seconds)}
 			<Button pressed={asked === seconds} onclick={() => keepFor(seconds)}>
@@ -291,7 +291,7 @@
 </div>
 
 <p class="quiet length">
-	{clock(keptMs)} long — {clock(startMs)} to {clock(endMs)}.
+	{clock(keptMs)} long, from {clock(startMs)} to {clock(endMs)}.
 </p>
 
 <style>

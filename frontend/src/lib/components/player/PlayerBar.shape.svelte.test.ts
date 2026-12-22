@@ -45,8 +45,8 @@ const button = (label: string) =>
 	host.querySelector(`button[aria-label="${label}"]`) as HTMLButtonElement | null;
 
 it('draws the drawer button dimmed with its reason when there is no drawer', () => {
-	draw({ trayWhy: 'This one is hidden' });
-	expect(button('This one is hidden')?.disabled).toBe(true);
+	draw({ trayWhy: 'This file is hidden' });
+	expect(button('This file is hidden')?.disabled).toBe(true);
 });
 
 it('stands the transport first on a row with nothing to lead with', () => {
@@ -75,7 +75,7 @@ it("stands a lead after the transport on Theater's bar, and before it elsewhere"
 
 it('stands the step pair down only where a finger on a phone swipes instead', () => {
 	draw();
-	expect(button('Nothing before this')?.disabled).toBe(true);
+	expect(button('This is the first file')?.disabled).toBe(true);
 	unmount(mounted!);
 	host.remove();
 

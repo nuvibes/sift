@@ -17,10 +17,9 @@
 </script>
 
 <Empty scope="page" icon="unknown_document" title="Sift can't reach this file">
-	It's still in the library, but its file isn't where Sift last saw it.
-	{#if scanQueued}
-		A scan of its library folder is queued, and finds it if it was moved.
+	The file is still in your library, but it isn't where Sift last saw it. {#if scanQueued}
+		Sift is about to scan its library folder, which finds the file if you moved it.
 	{:else}
-		A drive may not be mounted, a folder may have moved, or an archive may have been deleted.
+		Connect its drive, or scan its library folder if you moved the file.
 	{/if}
 </Empty>

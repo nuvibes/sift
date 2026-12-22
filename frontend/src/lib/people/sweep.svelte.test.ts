@@ -233,9 +233,9 @@ describe('what is said when a run ends', () => {
 		   looked at, and from out here the two are identical. */
 		const said = await ranToTheEnd({ enabled: false });
 
-		expect(said).toMatch(/switched off/i);
+		expect(said).toMatch(/turned off/i);
 		expect(said).not.toMatch(/finished going through the library/i);
-		expect(said).toMatch(/nothing found so far has been lost/i);
+		expect(said).toMatch(/already found are kept/i);
 	});
 
 	it('still announces the ending when the settings answer cannot be read', async () => {

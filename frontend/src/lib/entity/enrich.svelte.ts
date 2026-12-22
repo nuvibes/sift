@@ -14,7 +14,9 @@ export type LinkSubject = 'person' | 'site' | 'tag';
 export type StashBoxLink = components['schemas']['sift__slices__stash_boxes__models__LinkView'];
 
 function said(error: unknown): string {
-	return error instanceof ApiError && error.detail ? error.detail : "That didn't work.";
+	return error instanceof ApiError && error.detail
+		? error.detail
+		: "The stash-box couldn't be asked. Try again.";
 }
 
 /** WHO INVENTED a subject (a box, one of Sift's own passes, or somebody) and how. */

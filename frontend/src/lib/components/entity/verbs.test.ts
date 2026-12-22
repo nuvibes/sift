@@ -419,7 +419,10 @@ describe('Add to filter', () => {
 
 	it('offers any of them first and all of them second, from two picks', () => {
 		const door = shapeOf(2);
-		expect(door?.children?.map((row) => row.label)).toEqual(['Add any of them', 'Add all of them']);
+		expect(door?.children?.map((row) => row.label)).toEqual([
+			'Add any of your selection',
+			'Add all of your selection'
+		]);
 		door?.children?.[0].run?.(['a', 'b']);
 		expect(added.at(-1)).toEqual([['a', 'b'], false]);
 		door?.children?.[1].run?.(['a', 'b']);

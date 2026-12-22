@@ -86,7 +86,7 @@ describe('a video Sift cannot reach', () => {
 		flushSync();
 		const said = (host.textContent ?? '').replace(/\s+/g, ' ');
 		expect(said).toContain("Sift can't reach this file");
-		expect(said).toContain("It's still in the library");
+		expect(said).toContain('The file is still in your library');
 		expect(said).not.toContain('Not found.');
 	});
 });
@@ -100,7 +100,7 @@ describe('a video recorded where it no longer is', () => {
 		} as never);
 		const said = await open();
 		expect(said).toContain("Sift can't reach this file");
-		expect(said).toContain('A scan of its library folder is queued');
+		expect(said).toContain('Sift is about to scan its library folder');
 		expect(playback.attach).not.toHaveBeenCalled();
 	});
 
@@ -116,7 +116,7 @@ describe('a video recorded where it no longer is', () => {
 		const failed = vi.mocked(playback.attach).mock.calls[0]?.[2];
 		expect(failed, 'the direct plan was never attached').toBeTypeOf('function');
 
-		failed?.("Your browser said it could play this file and then couldn't.");
+		failed?.("Your browser tried to play this file and couldn't.");
 		for (let turn = 0; turn < 6; turn += 1) await Promise.resolve();
 		flushSync();
 

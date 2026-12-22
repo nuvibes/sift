@@ -55,13 +55,10 @@ log = get_logger(__name__)
 router = APIRouter(prefix="/desktop", tags=["desktop"])
 
 #: What an act says where no desktop app started this backend.
-NO_SHELL = (
-    "Sift on the computer running your library isn't running in the Sift app, "
-    "so this can't be changed from here."
-)
+NO_SHELL = "The computer running Sift isn't using the Sift app, so you can't change this from here."
 
 #: What any ask says when the app there did not answer.
-NO_ANSWER = "The Sift app on the computer running your library didn't answer. Try again."
+NO_ANSWER = "The Sift app on the computer running Sift didn't answer. Try again."
 
 
 #: What the window asking calls its own computer, where it knows (the Sift app does; a browser

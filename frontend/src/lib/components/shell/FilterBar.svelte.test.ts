@@ -934,8 +934,7 @@ describe('the files of one History line', () => {
 		draw('?filed=s9~~');
 		await settle();
 
-		/* `barChips` keeps plain ASCII only, so the dash between is not in what it reads. */
-		expect(barChips()).toEqual(['filed under: a Site by hand no date recorded']);
+		expect(barChips()).toEqual(['filed under: a Site by hand, with no date recorded']);
 		expect(host?.querySelector('.filters a')).toBeNull();
 		restore();
 	});
@@ -1010,7 +1009,7 @@ describe('a kept filter saved on a username wall', () => {
 		host?.querySelector<HTMLElement>('[aria-label="Add to saved filters"]')?.click();
 		flushSync();
 
-		const kept = document.querySelector('form#keep-filter [aria-label="The filters it keeps"]');
+		const kept = document.querySelector('form#keep-filter [aria-label="The filters to save"]');
 		expect(kept, 'the sheet lists nothing it keeps').not.toBeNull();
 		const onTheBar = host?.querySelector('.narrows');
 		expect(kept!.textContent?.replace(/\s+/g, ' ').trim()).toContain('esmewrenfield');

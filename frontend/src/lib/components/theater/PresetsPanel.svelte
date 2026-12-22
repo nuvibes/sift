@@ -90,7 +90,9 @@
 
 <BarPanel label="Saved Layouts">
 	{#if presets.items.length === 0}
-		<Empty scope="block">No Saved Layouts yet &mdash; set the cells up and save this one.</Empty>
+		<Empty scope="block">
+			No Saved Layouts yet. Set up the cells, then save the wall to load it again later.
+		</Empty>
 	{:else}
 		<ul>
 			{#each presets.items as one (one.id)}

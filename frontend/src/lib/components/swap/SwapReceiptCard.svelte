@@ -173,7 +173,7 @@
 		{/if}
 		{#if receipt.folder}
 			<p class="fact">
-				<span class="label">Where</span>
+				<span class="label">Location</span>
 				<span class="path">{receipt.folder.path}</span>
 			</p>
 		{/if}

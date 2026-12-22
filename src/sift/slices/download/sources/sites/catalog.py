@@ -221,7 +221,7 @@ _LOGIN_WALL = Wall(
 _LOGIN_WALL_INSTAGRAM = Wall(
     kind="login",
     pattern=_LOGIN_PATTERN,
-    sentence="Cookies needed if download method is changed from Sift.",
+    sentence="Cookies are needed if you change the downloader from Sift.",
 )
 
 _AGE_PATTERN = (
@@ -232,14 +232,16 @@ _AGE_PATTERN = (
 _AGE_WALL_LOGIN = Wall(
     kind="age",
     pattern=_AGE_PATTERN,
-    sentence="Age restricted content requires cookies.",
+    sentence="Age-restricted files need cookies.",
 )
 
 _REGION_WALL_BEHIND_AN_AGE_GATE = Wall(
     kind="region",
     pattern=_AGE_PATTERN,
-    sentence="Georestricted in some locations. Adding this Site to a download Tunnel can help "
-    "bypass those restrictions. Adding cookies may help.",
+    sentence=(
+        "Blocked in some regions. Choose a tunnel for this Site to get past the block, or try "
+        "adding cookies."
+    ),
     # The sentence already names the tunnel; true would append a second one (`jobs.py`).
     a_tunnel_would_help=False,
 )
@@ -252,7 +254,9 @@ SITES: tuple[SiteRecord, ...] = (
         name_words=("id", "title", "posted", "n"),
         cookies_help=False,
         cookies=CookieNeed.NOT_NEEDED,
-        cookies_why="Sift's own method never sends cookies, and yt-dlp downloads without them too.",
+        cookies_why=(
+            "Sift's own method never sends cookies, and yt-dlp downloads without cookies too."
+        ),
         cookies_with_a_tool=CookieNeed.NOT_NEEDED,
         hosts=("tiktok.com",),
         site="TikTok",
@@ -286,7 +290,7 @@ SITES: tuple[SiteRecord, ...] = (
         cookies=CookieNeed.NOT_NEEDED,
         cookies_why=(
             "Sift's own method never sends cookies. Set Instagram to yt-dlp or gallery-dl and "
-            "every post needs them."
+            "every post needs cookies."
         ),
         cookies_with_a_tool=CookieNeed.REQUIRED,
         tested=True,
@@ -334,7 +338,7 @@ SITES: tuple[SiteRecord, ...] = (
         name_words=("id", "title", "posted"),
         cookies_help=False,
         cookies=CookieNeed.NOT_NEEDED,
-        cookies_why="Everything downloads without them.",
+        cookies_why="Everything downloads without cookies.",
         hosts=("redgifs.com", "redgifs.app"),
         site="RedGIFs",
         backend=Backend.YTDLP,
@@ -364,7 +368,7 @@ SITES: tuple[SiteRecord, ...] = (
         name_words=("n",),
         cookies_help=False,
         cookies=CookieNeed.NOT_NEEDED,
-        cookies_why="Everything downloads without them.",
+        cookies_why="Everything downloads without cookies.",
         tested=True,
         hosts=("goonbox.cr", "cuckcapital.cr"),
         site="GoonBox",
@@ -379,7 +383,7 @@ SITES: tuple[SiteRecord, ...] = (
         name_words=("title", "n"),
         cookies_help=False,
         cookies=CookieNeed.NOT_NEEDED,
-        cookies_why="Everything downloads without them.",
+        cookies_why="Everything downloads without cookies.",
         hosts=("pmvhaven.com",),
         site="PMVHaven",
         backend=Backend.YTDLP,
@@ -395,7 +399,7 @@ SITES: tuple[SiteRecord, ...] = (
         name_words=("n",),
         cookies_help=False,
         cookies=CookieNeed.NOT_NEEDED,
-        cookies_why="Everything downloads without them.",
+        cookies_why="Everything downloads without cookies.",
         hosts=("fapello.com", "fapello.su"),
         site="Fapello",
         backend=Backend.GALLERYDL,
@@ -409,7 +413,7 @@ SITES: tuple[SiteRecord, ...] = (
         name_words=("n",),
         cookies_help=False,
         cookies=CookieNeed.NOT_NEEDED,
-        cookies_why="Posts download without them.",
+        cookies_why="Posts download without cookies.",
         # Both domains: a host left out would read as the Site refusing.
         hosts=("coomer.st", "coomer.su"),
         site="Coomer",
@@ -424,7 +428,7 @@ SITES: tuple[SiteRecord, ...] = (
         name_words=("n",),
         cookies_help=False,
         cookies=CookieNeed.NOT_NEEDED,
-        cookies_why="Posts download without them.",
+        cookies_why="Posts download without cookies.",
         hosts=("kemono.su", "kemono.cr"),
         site="Kemono",
         backend=Backend.GALLERYDL,
@@ -449,8 +453,10 @@ SITES: tuple[SiteRecord, ...] = (
         failure_words=(
             Meaning(
                 code="http-410",
-                meaning="it refuses the downloader's own way of connecting, so Sift has to "
-                "connect the way a browser does",
+                meaning=(
+                    "the Site refuses the downloader's own way of connecting, so Sift has to "
+                    "connect the way a browser does"
+                ),
                 seen="yt-dlp's default client got 410 for real, invented and front-page addresses "
                 "alike; the same request with --impersonate chrome got the video (and 404 for an "
                 "invented one); a plain request from a walled region got a 302 to the front page.",
@@ -464,7 +470,7 @@ SITES: tuple[SiteRecord, ...] = (
         name_words=("title", "n"),
         cookies_help=False,
         cookies=CookieNeed.NOT_NEEDED,
-        cookies_why="Nothing on it needs cookies.",
+        cookies_why="Nothing on this Site needs cookies.",
         hosts=("hqporner.com",),
         site="HQporner",
         backend=Backend.YTDLP,
@@ -478,7 +484,7 @@ SITES: tuple[SiteRecord, ...] = (
         name_words=("id", "title", "posted"),
         cookies_help=False,
         cookies=CookieNeed.NOT_NEEDED,
-        cookies_why="Nothing on it needs cookies.",
+        cookies_why="Nothing on this Site needs cookies.",
         hosts=("redtube.com",),
         site="RedTube",
         backend=Backend.YTDLP,
@@ -491,7 +497,7 @@ SITES: tuple[SiteRecord, ...] = (
         name_words=("id", "title", "posted"),
         cookies_help=False,
         cookies=CookieNeed.NOT_NEEDED,
-        cookies_why="Nothing on it needs cookies.",
+        cookies_why="Nothing on this Site needs cookies.",
         hosts=("xvideos.com",),
         site="XVideos",
         backend=Backend.YTDLP,
@@ -504,7 +510,7 @@ SITES: tuple[SiteRecord, ...] = (
         name_words=("n",),
         cookies_help=False,
         cookies=CookieNeed.NOT_NEEDED,
-        cookies_why="A file host \u2014 nothing Sift downloads from it carries cookies.",
+        cookies_why="Nothing Sift downloads from this file host needs cookies.",
         tested=True,
         hosts=_BUNKR_HOSTS,
         site="Bunkr",
@@ -518,7 +524,7 @@ SITES: tuple[SiteRecord, ...] = (
         name_words=("n",),
         cookies_help=False,
         cookies=CookieNeed.NOT_NEEDED,
-        cookies_why="A file host \u2014 nothing Sift downloads from it carries cookies.",
+        cookies_why="Nothing Sift downloads from this file host needs cookies.",
         tested=True,
         hosts=("cyberdrop.me", "cyberdrop.cr", "cyberdrop.to"),
         site="Cyberdrop",
@@ -532,7 +538,7 @@ SITES: tuple[SiteRecord, ...] = (
         name_words=("n",),
         cookies_help=False,
         cookies=CookieNeed.NOT_NEEDED,
-        cookies_why="A file host \u2014 nothing Sift downloads from it carries cookies.",
+        cookies_why="Nothing Sift downloads from this file host needs cookies.",
         tested=True,
         hosts=("cyberfile.me",),
         site="Cyberfile",
@@ -546,7 +552,7 @@ SITES: tuple[SiteRecord, ...] = (
         name_words=("n",),
         cookies_help=False,
         cookies=CookieNeed.NOT_NEEDED,
-        cookies_why="A file host \u2014 nothing Sift downloads from it carries cookies.",
+        cookies_why="Nothing Sift downloads from this file host needs cookies.",
         tested=True,
         hosts=("gofile.io",),
         site="GoFile",
@@ -560,7 +566,7 @@ SITES: tuple[SiteRecord, ...] = (
         name_words=("posted",),
         cookies_help=False,
         cookies=CookieNeed.NOT_NEEDED,
-        cookies_why="An attachment link is signed \u2014 cookies never reach it.",
+        cookies_why="Links to attachments work without cookies.",
         tested=True,
         # The attachment hosts only: a `discord.com` channel is a conversation no tool can fetch.
         hosts=("discordapp.com", "discordapp.net"),
@@ -577,7 +583,7 @@ SITES: tuple[SiteRecord, ...] = (
         name_words=("id", "n"),
         cookies_help=False,
         cookies=CookieNeed.NOT_NEEDED,
-        cookies_why="A file host \u2014 nothing Sift downloads from it carries cookies.",
+        cookies_why="Nothing Sift downloads from this file host needs cookies.",
         hosts=("pixeldrain.com",),
         site="Pixeldrain",
         backend=Backend.GALLERYDL,
@@ -590,7 +596,7 @@ SITES: tuple[SiteRecord, ...] = (
         name_words=("n",),
         cookies_help=False,
         cookies=CookieNeed.NOT_NEEDED,
-        cookies_why="A file host \u2014 nothing Sift downloads from it carries cookies.",
+        cookies_why="Nothing Sift downloads from this file host needs cookies.",
         hosts=("xbunkr.com", "xbunker.nu"),
         site="XBunkr",
         backend=Backend.GALLERYDL,
@@ -603,7 +609,7 @@ SITES: tuple[SiteRecord, ...] = (
         name_words=("n",),
         cookies_help=False,
         cookies=CookieNeed.NOT_NEEDED,
-        cookies_why="A file host \u2014 nothing Sift downloads from it carries cookies.",
+        cookies_why="Nothing Sift downloads from this file host needs cookies.",
         tested=True,
         hosts=(
             "jpg1.su",
@@ -629,7 +635,7 @@ SITES: tuple[SiteRecord, ...] = (
         name_words=("n",),
         cookies_help=False,
         cookies=CookieNeed.NOT_NEEDED,
-        cookies_why="A file host \u2014 nothing Sift downloads from it carries cookies.",
+        cookies_why="Nothing Sift downloads from this file host needs cookies.",
         hosts=("turbovid.cr", "turbo.cr"),
         site="TurboVid",
         backend=Backend.YTDLP,
@@ -642,7 +648,7 @@ SITES: tuple[SiteRecord, ...] = (
         name_words=("n",),
         cookies_help=False,
         cookies=CookieNeed.NOT_NEEDED,
-        cookies_why="A file host \u2014 nothing Sift downloads from it carries cookies.",
+        cookies_why="Nothing Sift downloads from this file host needs cookies.",
         hosts=("saint.to", "saint2.su", "saint2.cr"),
         site="Saint",
         backend=Backend.YTDLP,
@@ -655,7 +661,7 @@ SITES: tuple[SiteRecord, ...] = (
         name_words=("id", "title", "posted"),
         cookies_help=False,
         cookies=CookieNeed.NOT_NEEDED,
-        cookies_why="Everything downloads without them.",
+        cookies_why="Everything downloads without cookies.",
         hosts=("imgur.com", "imgur.io"),
         site="Imgur",
         backend=Backend.YTDLP,

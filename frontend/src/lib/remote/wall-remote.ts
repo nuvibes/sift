@@ -65,10 +65,9 @@ async function saveTheLoop(cell: Cell): Promise<void> {
 		const cut = await clipTheStretch(file.id, startMs, Math.round(to * 1000) - startMs, {
 			asLoop: true
 		});
-		toasts.show(
-			cut.made ? 'Saving it as a loop \u2014 exactly the stretch you marked' : cut.because,
-			{ tone: cut.made ? 'success' : 'error' }
-		);
+		toasts.show(cut.made ? 'Saving the part you marked as a Loop' : cut.because, {
+			tone: cut.made ? 'success' : 'error'
+		});
 	} finally {
 		saving = false;
 	}

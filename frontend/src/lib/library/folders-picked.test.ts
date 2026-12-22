@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Selection } from '$lib/components/common/selection.svelte';
+import { thing, wordsOf } from '$lib/components/common/toast-pieces';
 import {
 	actsOn,
 	eachFolder,
@@ -37,7 +38,7 @@ const at: PickedAt = {
 
 function lastToast(): { message: string; tone?: string } {
 	const call = shown.mock.calls.at(-1) ?? [];
-	return { message: String(call[0] ?? ''), ...(call[1] ?? {}) };
+	return { message: wordsOf(call[0] ?? ''), ...(call[1] ?? {}) };
 }
 
 beforeEach(() => {
@@ -58,7 +59,15 @@ describe('a parent picked with its own subfolder', () => {
 		expect(post).toHaveBeenCalledWith('/library/roots/music-root/rescan', {
 			query: { scan_only: true }
 		});
-		expect(lastToast().message).toBe('Checking 2 folders for new files');
+		expect(lastToast().message).toBe('Checking Music and Films for new files');
+		// Each folder is a link, in the words around it.
+		expect(shown.mock.calls.at(-1)?.[0]).toEqual([
+			'Checking ',
+			thing('folder', 'music', 'Music'),
+			' and ',
+			thing('folder', 'films', 'Films'),
+			' for new files'
+		]);
 	});
 
 	it('asks the stash-boxes once per file, through the parent', async () => {
@@ -86,7 +95,9 @@ describe('a press where some folders go and some do not', () => {
 		);
 		await keepFoldersLocal(['music', 'films', 'live'], true, at);
 		expect(shown).toHaveBeenCalledTimes(1);
-		expect(lastToast().message).toMatch(/^Kept 2 folders local\..* Films couldn't be changed\.$/);
+		expect(lastToast().message).toBe(
+			"Sift won't ask the stash-boxes about the files in Music and Live. Films couldn't be changed."
+		);
 		expect(lastToast().tone).toBe('info');
 	});
 
@@ -105,7 +116,7 @@ describe('a press where some folders go and some do not', () => {
 		);
 		const done = await hideFoldersWith(write, at)(['music', 'films'], true);
 		expect(done).toMatchObject({ changed: 1, skipped: 1 });
-		expect(done.reason).toBe('Films stayed as it was; 1 folder was hidden.');
+		expect(done.reason).toBe('Films stayed as it was. Music was hidden.');
 	});
 
 	it('hands the refusal on when nothing was hidden, for the PIN sentence', async () => {

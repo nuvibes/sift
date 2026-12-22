@@ -64,7 +64,9 @@
 			const answer = await link.ask('around', file.id, endRule());
 			if (answer !== null && held?.id === file.id) around = answer.around;
 		} catch {
-			toasts.show("Sift couldn't open that. The file isn't where it was.", { tone: 'error' });
+			toasts.show("Sift couldn't open the file. The file isn't in its folder any more.", {
+				tone: 'error'
+			});
 		}
 	}
 
@@ -125,7 +127,9 @@
 		try {
 			await saveToDevice(await api.get<AssetDetail>(`/assets/${encodeURIComponent(id)}`));
 		} catch {
-			toasts.show("Sift couldn't save that. The file isn't where it was.", { tone: 'error' });
+			toasts.show("Sift couldn't save the file. The file isn't in its folder any more.", {
+				tone: 'error'
+			});
 		}
 	}
 
@@ -188,7 +192,7 @@
 	{#if held && concealed}
 		<div class="veiled">
 			<Empty scope="block" icon="visibility_off">
-				This one is hidden. It takes the PIN to see.
+				This file is hidden. Unlock the vault with your PIN to see it.
 			</Empty>
 		</div>
 	{:else if held && showsPicture}

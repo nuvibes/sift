@@ -37,14 +37,17 @@ export async function saveDownloadFolder(folderId: string | null, name?: string)
 		});
 	} catch (error) {
 		const said = error instanceof ApiError ? (error.detail ?? error.message) : null;
-		toasts.show(said ?? "Couldn't change that", { tone: 'error' });
+		toasts.show(said ?? "Sift couldn't change your download folder", { tone: 'error' });
 		return false;
 	}
 	stored.folderId = folderId;
 	if (folderId) {
-		toasts.show(['Downloads will go to ', thing('folder', folderId, name ?? 'that folder')], {
-			tone: 'success'
-		});
+		toasts.show(
+			['Downloads will go to ', thing('folder', folderId, name ?? 'the folder you chose')],
+			{
+				tone: 'success'
+			}
+		);
 	}
 	return true;
 }

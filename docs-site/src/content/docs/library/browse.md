@@ -13,7 +13,7 @@ Smart Search finds files by what they look like, with the SigLIP 2 model on the 
 
 Each tile is a file. Point at a video to preview it, and click a tile to open the file over the wall (see [The file page](/library/browse/#the-file-page)).
 
-The bar at the top of every wall holds the same controls. [Filter](/library/browse/#filter-the-wall), [Sort by](/library/browse/#sort-the-wall) and [Search](/library/browse/#search-and-smart-search) each have a section below, and **Ctrl+F** jumps to the search box. **Preview everything visible** plays every video tile on screen together. **Show hidden items** puts the files in Hidden on the wall after you enter your PIN. **Add** adds files, or a link to download.
+The bar at the top of every wall holds the same controls. [Filter](/library/browse/#filter-the-wall), [Sort by](/library/browse/#sort-the-wall) and [Search](/library/browse/#search-and-smart-search) each have a section below, and **Ctrl+F** jumps to the search box. **Preview everything visible** plays every video tile on screen together. **Unlock Hidden** puts the files in Hidden on the wall after you enter your PIN. **Add** adds files, or a link to download.
 
 Under the wall, the page controls move a page at a time, and **Go to a position** jumps to any page.
 
@@ -25,7 +25,7 @@ Type in **Search** and the wall shows the files that match your words. As you ty
 
 A search can name a field, so `tags:Beach media:image` finds the photos tagged Beach. The chips under the bar show each part of the search. Click a chip to change it.
 
-Click the sparkle beside the box to switch to Smart Search, **Search by what things look like**. Then `a red car at night` finds files that look like that, whatever their names say. Click it again for **Search for the words**.
+Click the sparkle beside the box, **Smart Search**, to find files by what's in them. Then `a red car at night` finds files that look like that, whatever their names say. Click **Search for the words** to go back to a plain search.
 
 Smart Search needs its models, and Sift describes each file first. Download them and turn it on in [Settings > Smart Search > Search by describing what you want](/settings/semantic#semantic.enabled).
 
@@ -95,11 +95,11 @@ Right-click a folder for its menu. Most rows match a file's menu (see [A file's 
 - **Auto-enrich this folder** and **Scan this folder**: ask the stash-boxes about the files under it, or read it from the disk again.
 - **Offer in a swap**: picks the folder for a swap, with every file under it.
 - **Properties**: what Sift has recorded about the folder, its size on disk among it.
-- **Delete**: deletes the folder and the files in it from your disk, after you confirm. There's no bin and no way back.
+- **Delete**: deletes the folder and the files in it from your disk, after you confirm. Nothing goes to the Recycle Bin, so you can't get the files back.
 
 Select several folders the way you select files: hold the pointer down on one, then click the others, or use **Ctrl** and **Shift**. Right-click one of the selected folders for the rows that act on all of them.
 
-A folder you added in [Settings > Folders](/settings/library) has no Move to, Rename or Delete here. Right-click the empty space of a folder for **New folder** and **Properties**.
+A folder you added in [Settings > Folders](/settings/library) has no Move to, Rename or Delete here. Right-click the empty space of a folder for **Create folder** and **Properties**.
 
 ## A file's menu
 

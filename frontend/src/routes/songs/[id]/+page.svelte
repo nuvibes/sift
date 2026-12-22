@@ -149,13 +149,13 @@
 		song?.vault
 			? {
 					id: 'unhide',
-					label: 'Stop hiding it',
+					label: 'Unhide',
 					icon: 'visibility' as const,
 					run: () => void reveal()
 				}
 			: {
 					id: 'hide',
-					label: 'Hide it',
+					label: 'Hide',
 					icon: 'visibility_off' as const,
 					run: () => (confirmVault = true)
 				}
@@ -219,7 +219,7 @@
 			subject.value = await api.put<Song>(`/songs/${one.id}/artists`, { body: { names } });
 		}
 		if (one.id === songId) editing = false;
-		toasts.show('Saved', { tone: 'success' });
+		toasts.show('Details saved', { tone: 'success' });
 	}
 
 	/* The form's list as names: trimmed, blanks dropped, each once (the first spelling kept), in
@@ -277,7 +277,7 @@
 			await api.put(`/songs/${one}/favorite`, { body: { favorite } });
 			subject.amend(one, { favorite });
 		} catch {
-			toasts.show("That couldn't be saved", { tone: 'error' });
+			toasts.show("Your favorite couldn't be saved", { tone: 'error' });
 		}
 	}
 
@@ -288,7 +288,7 @@
 			await api.put(`/songs/${one}/rating`, { body: { rating } });
 			subject.amend(one, { rating });
 		} catch {
-			toasts.show("That couldn't be saved", { tone: 'error' });
+			toasts.show("Your rating couldn't be saved", { tone: 'error' });
 		}
 	}
 
@@ -311,9 +311,9 @@
 			subject.value = await api.put<Song>(`/songs/${song.id}/cover`, {
 				body: coverBody(assetId, atMs, { frame })
 			});
-			toasts.show("That's the cover now", { tone: 'success' });
+			toasts.show('Cover set', { tone: 'success' });
 		} catch {
-			toasts.show("That couldn't be made the cover", { tone: 'error' });
+			toasts.show("That picture couldn't be used as the cover", { tone: 'error' });
 		}
 	}
 
@@ -323,7 +323,7 @@
 		const form = new FormData();
 		form.set('file', file);
 		subject.value = await api.post<Song>(`/songs/${song.id}/cover-picture`, { body: form });
-		toasts.show("That's the cover now", { tone: 'success' });
+		toasts.show('Cover set', { tone: 'success' });
 	}
 
 	/* Taking a file off the song. The file stays exactly where it is on disk and keeps its
@@ -336,9 +336,9 @@
 			forget(assetId);
 			recorded.changed();
 			if (song) subject.amend(id, { item_count: Math.max(0, song.item_count - 1) });
-			toasts.show('Off the song. The file is where it was.', { tone: 'success' });
+			toasts.show("Removed from this song. The file hasn't moved.", { tone: 'success' });
 		} catch {
-			toasts.show("Couldn't remove that", { tone: 'error' });
+			toasts.show("That file couldn't be removed from this song", { tone: 'error' });
 		}
 	}
 
@@ -347,10 +347,10 @@
 		try {
 			const one = song.id;
 			await api.del(`/songs/${one}`);
-			toasts.show('The song is gone. Its files are where they were.', { tone: 'success' });
+			toasts.show("Song deleted. Its files haven't moved.", { tone: 'success' });
 			if (one === songId) await leaveFor('/songs');
 		} catch {
-			toasts.show("That couldn't be deleted", { tone: 'error' });
+			toasts.show("That song couldn't be deleted", { tone: 'error' });
 		}
 	}
 
@@ -373,7 +373,7 @@
 	<Skeleton lines={3} />
 {:else if subject.unreadable}
 	<Problem
-		message={"That song couldn't be loaded. It's still there \u2014 try again in a moment."}
+		message={"That song couldn't be loaded, but nothing is deleted. Try again in a moment."}
 	/>
 {:else if !song}
 	<Empty scope="page" icon={MUSIC} title="That song isn't here">It may have been deleted.</Empty>
@@ -531,18 +531,16 @@
 	<ConfirmDialog
 		bind:open={confirmVault}
 		title={`Hide "${held.name}"?`}
-		consequence={'It disappears from every list, count and search box on your screens, and so ' +
-			'does every file carrying it. Nothing is deleted or moved: unlock Hidden with your PIN to ' +
-			'bring it back.'}
-		confirmLabel="Hide it"
+		consequence={'The song and every file carrying it disappear from every list, count and search on your screens. Nothing is deleted or moved, and unlocking Hidden with your PIN shows the song again.'}
+		confirmLabel="Hide"
 		onconfirm={conceal}
 	/>
 
 	<ConfirmDialog
 		bind:open={confirmDelete}
-		title="Delete this song?"
+		title={`Delete "${held.name}"?`}
 		consequence="Its files stay exactly where they are and keep their music fingerprints. Their Music field is left empty."
-		confirmLabel="Delete it"
+		confirmLabel="Delete"
 		onconfirm={remove}
 	/>
 {/if}

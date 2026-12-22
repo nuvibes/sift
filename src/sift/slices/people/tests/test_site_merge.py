@@ -291,7 +291,7 @@ def test_two_logins_refuse_the_merge_rather_than_choosing_one(client: TestClient
     answer = _merge(client, gone, keep)
 
     assert answer.status_code == 409
-    assert "login" in answer.json()["detail"]
+    assert "Delete the cookies of one Site first" in answer.json()["detail"]
     # Refused before anything was written: both sites are still there.
     assert client.get(f"/api/sites/{gone}").status_code == 200
 

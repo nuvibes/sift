@@ -103,7 +103,7 @@ describe('past swaps', () => {
 		read.mockResolvedValue({ swaps: [swap(1)], total: 1 });
 		await draw();
 		const press = [...host.querySelectorAll('button')].find(
-			(one) => one.textContent?.trim() === 'Receipt'
+			(one) => one.textContent?.trim() === 'Show receipt'
 		);
 		press?.click();
 		await settle();
@@ -127,7 +127,9 @@ describe('past swaps', () => {
 	});
 
 	const receipts = () =>
-		[...host.querySelectorAll('button')].filter((one) => one.textContent?.trim() === 'Receipt');
+		[...host.querySelectorAll('button')].filter(
+			(one) => one.textContent?.trim() === 'Show receipt'
+		);
 	const showMore = () =>
 		[...host.querySelectorAll('button')].find((one) =>
 			/^Show \d+ more$/.test(one.textContent?.trim() ?? '')

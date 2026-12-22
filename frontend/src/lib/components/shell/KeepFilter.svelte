@@ -41,7 +41,7 @@
 			open = false;
 			name = '';
 		} catch {
-			toasts.show("That search couldn't be saved. Try again.", { tone: 'error' });
+			toasts.show("That filter couldn't be saved. Try again.", { tone: 'error' });
 		} finally {
 			keeping = false;
 		}
@@ -52,7 +52,7 @@
 	bind:open
 	portalTo={stage.whatFillsTheWindow}
 	title="Add to saved filters"
-	description="Saves the filters below under a name. They'll be in the Filter panel, ready to use again."
+	description="Save these filters under a name, so you don't have to choose them again. You'll find the name in the Filter panel."
 >
 	<form id="keep-filter" class="keeping" onsubmit={keep}>
 		<Field label="Name">
@@ -69,7 +69,7 @@
 				/>
 			{/snippet}
 		</Field>
-		<div class="kept-chips" role="group" aria-label="The filters it keeps">
+		<div class="kept-chips" role="group" aria-label="The filters to save">
 			{@render chips()}
 		</div>
 	</form>

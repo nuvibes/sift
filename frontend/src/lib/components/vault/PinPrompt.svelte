@@ -21,7 +21,7 @@
 	interface Props {
 		open?: boolean;
 		onunlocked?: () => void;
-		/** The act waiting on the PIN ("Put it back"), said as the title (`vaultPrompt.opened`). */
+		/** The act waiting on the PIN ("Undo hiding"), said as the title (`vaultPrompt.opened`). */
 		reason?: string | null;
 	}
 
@@ -32,12 +32,12 @@
 			? {
 					title: reason,
 					description:
-						'Enter your PIN so Sift can do this. Hidden items then stay showing on this device until you hide them again, and hide themselves when Sift restarts.'
+						'Enter your PIN to continue. Hidden files then show on this device until Hidden locks again.'
 				}
 			: {
-					title: 'Show hidden items',
+					title: 'Unlock Hidden',
 					description:
-						'Enter your PIN to show what you have hidden. It stays showing on this device until you hide it again, and it hides itself when Sift restarts.'
+						"Enter your PIN to see what you've hidden. Hidden files then show on this device until Hidden locks again."
 				}
 	);
 

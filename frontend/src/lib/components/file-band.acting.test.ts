@@ -172,5 +172,7 @@ it('puts a Username back and says so when the server refuses', async () => {
 	await band.unfile('u1');
 
 	expect(band.filings.map((one) => one.username_id)).toEqual(['u1', 'u2']);
-	expect(toasts.show).toHaveBeenCalledWith("That couldn't be taken off", { tone: 'error' });
+	expect(toasts.show).toHaveBeenCalledWith("Sift couldn't remove the username from this file", {
+		tone: 'error'
+	});
 });

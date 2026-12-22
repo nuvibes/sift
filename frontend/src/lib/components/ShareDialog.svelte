@@ -312,7 +312,10 @@
 						type: kind,
 						id: null,
 						decides: one.effect === decisive,
-						why: one.effect === decisive ? '' : 'Not in force, because a restrict beats any share'
+						why:
+							one.effect === decisive
+								? ''
+								: 'Has no effect, because Restricted always overrides Shared'
 					}))
 				)
 		);
@@ -342,7 +345,7 @@
 			libraryChanges.changed();
 			rang = libraryChanges.generation;
 		} catch {
-			toasts.show("That couldn't be unhidden", { tone: 'error' });
+			toasts.show("Sift couldn't unhide what you chose", { tone: 'error' });
 		} finally {
 			unhiding = null;
 		}
@@ -383,14 +386,14 @@
 			toasts.show(
 				changed === 1 || forGroups > 0
 					? 'Sharing changed'
-					: `Sharing changed for ${counted(changed)} users`,
+					: `Sharing changed for ${counted(changed)} guests`,
 				{
 					tone: 'success'
 				}
 			);
 			onapplied?.();
 		} catch {
-			toasts.show("That couldn't be saved", { tone: 'error' });
+			toasts.show("The sharing change couldn't be saved", { tone: 'error' });
 		} finally {
 			saving = false;
 		}
@@ -464,12 +467,12 @@
 	{#if loading}
 		<p class="note">Loading&hellip;</p>
 	{:else if failed}
-		<p class="note">That couldn't be loaded.</p>
+		<p class="note">The guests couldn't be loaded. Close this panel and open it again.</p>
 	{:else if guests.length === 0 && groups.length === 0}
 		<!-- No guests is the ordinary state: said as a fact. -->
 		<p class="note">
-			There are no guests yet. Add one in
-			<SettingLink section="users">Users</SettingLink>, and it will appear here.
+			You have no guests to share with yet. Add a guest in
+			<SettingLink section="users">User Management</SettingLink>, and the guest appears here.
 		</p>
 	{:else}
 		<div class="rows-box">
@@ -599,8 +602,11 @@
 							{#each stillThrough(user) as one (one.group_id)}
 								<p class="still">
 									<span>
-										{user.username} still sees this through {one.name}. Or remove them from the
-										group in <SettingLink section="users">Users</SettingLink>.
+										{user.username} still sees this through the group {one.name}. To stop that,
+										remove
+										{user.username} from the group in
+										<SettingLink section="users">User Management</SettingLink>, or stop sharing with
+										the whole group.
 									</span>
 									<Button onclick={() => stopSharingWith(one.group_id)}>
 										Stop sharing with {one.name}

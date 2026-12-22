@@ -64,7 +64,7 @@ export async function clipTheStretch(
 	options: { asLoop?: boolean } = {}
 ): Promise<ClipOutcome> {
 	if (!Number.isFinite(durationMs) || durationMs <= 0) {
-		return { made: false, because: 'That has no length to save.' };
+		return { made: false, because: "There's nothing between the start and the end to save." };
 	}
 	const request: EditRequest = {
 		steps: [
@@ -81,11 +81,14 @@ export async function clipTheStretch(
 		const verdict = await preflight(assetId, request);
 		if (!verdict.allowed) {
 			// `reason` is the answer's field; a wrong name would show the fallback on every refusal.
-			return { made: false, because: verdict.reason || "That can't be saved as a clip." };
+			return {
+				made: false,
+				because: verdict.reason || "Sift can't save this part of the video as a clip."
+			};
 		}
 		await start(assetId, request);
 		return { made: true };
 	} catch {
-		return { made: false, because: "That couldn't be saved as a clip." };
+		return { made: false, because: "Sift couldn't save the clip." };
 	}
 }

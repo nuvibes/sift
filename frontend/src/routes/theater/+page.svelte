@@ -87,7 +87,7 @@
 
 	/** Why a phone gets no wall, under the title every such refusal wears. */
 	const PHONE_REFUSAL =
-		"Several videos side by side don't fit on a screen this size. Open it on a computer or a tablet.";
+		"Several videos side by side don't fit on a screen this size. Open Theater on a computer or a tablet.";
 	/** Whether the vault was open last time this looked, so a relock can be told from an unlock. */
 	let wasUnlocked = vault.unlocked;
 
@@ -134,7 +134,7 @@
 			/* What the press MEANS is `$lib/theater/orders`'s, where it is tested; nothing
 			   stores `reshuffle`. */
 			onSort: (next) => applyOrder(wall.addressed, next),
-			resizable: 'Choose a layout, on this row',
+			resizable: 'Choose a layout to change the size of the cells',
 			/* The wall's own hold, on the bar's own play control: one question, one control. */
 			playable: true,
 			playing: !wall.paused,
@@ -330,7 +330,7 @@
 
 	async function stepBack(cell: Cell): Promise<void> {
 		if (!cell.hasBack) {
-			echo([cell], { icon: 'skip_previous', label: 'Nothing before this', muted: true });
+			echo([cell], { icon: 'skip_previous', label: 'This is the first file', muted: true });
 			return;
 		}
 		await cell.back();
@@ -409,7 +409,7 @@
 		cells.forEach((cell, at) => (cell.rate = rates[at]));
 		echo(cells, {
 			icon: 'play_arrow',
-			label: rewinding ? 'Playing' : 'Ordinary speed',
+			label: rewinding ? 'Playing' : 'Normal speed',
 			detail: rateWords(rates[0] ?? 1)
 		});
 	}
@@ -514,7 +514,7 @@
 			wall.toggleMaster();
 			echo(wall.cells, {
 				icon: wall.masterMuted ? 'volume_off' : 'volume_up',
-				label: wall.masterMuted ? 'Everything silenced' : 'Sound back',
+				label: wall.masterMuted ? 'Everything muted' : 'Everything unmuted',
 				muted: wall.masterMuted
 			});
 			return true;
@@ -561,7 +561,7 @@
 			wall.togglePause();
 			echo(wall.cells, {
 				icon: wall.paused ? 'pause' : 'play_arrow',
-				label: wall.paused ? 'Everything stopped' : 'Everything playing',
+				label: wall.paused ? 'Everything paused' : 'Everything playing',
 				muted: wall.paused
 			});
 			return true;
@@ -585,7 +585,7 @@
 			cells.forEach((cell) => (cell.paused = next));
 			echo(cells, {
 				icon: next ? 'pause' : 'play_arrow',
-				label: next ? 'Stopped' : 'Playing',
+				label: next ? 'Paused' : 'Playing',
 				muted: next
 			});
 			return true;
@@ -731,7 +731,7 @@
 				<!-- It is in the corner. Said, rather than drawn as an empty screen: a wall that is
 				     somewhere else looks exactly like one that failed to load. -->
 				<p class="narrow">
-					The wall is in the corner panel — close the panel to bring it back here.
+					Theater is playing in the corner panel. Close the panel to bring the wall back here.
 				</p>
 			{:else}
 				<TheaterWall {wall} onfullscreen={fullscreen} {echoes} />

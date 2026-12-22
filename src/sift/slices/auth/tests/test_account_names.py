@@ -289,7 +289,7 @@ def test_a_guest_pays_for_asking_about_a_name_that_is_taken(client: TestClient) 
     for _ in range(3):
         refused = rename(client, guest_id, taken)
         assert refused.status_code == 409
-        assert refused.json()["detail"] == "That name can't be used."
+        assert refused.json()["detail"] == "That username can't be used."
 
     spent_on_taken = rename(client, guest_id, taken)
     spent_on_free = rename(client, guest_id, "Unclaimed")

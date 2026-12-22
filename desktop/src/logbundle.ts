@@ -98,7 +98,7 @@ export function bundleLogs(ask: BundleAsk): Promise<Bundled> {
 		});
 		const timer = setTimeout(() => {
 			child.kill();
-			done({ ok: false, reason: 'Making the log file took too long.' });
+			done({ ok: false, reason: 'Creating the log file took too long' });
 		}, BUNDLE_TIMEOUT_MS);
 		child.stderr?.on('data', (chunk: Buffer) => {
 			said += chunk.toString('utf8');
@@ -109,7 +109,7 @@ export function bundleLogs(ask: BundleAsk): Promise<Bundled> {
 			const line = said.trim().split('\n')[0]?.trim();
 			done({
 				ok: false,
-				reason: line || `The log maker stopped with exit code ${String(code)}.`
+				reason: line || `Sift stopped with exit code ${String(code)} while creating the log file`
 			});
 		});
 	});
@@ -127,11 +127,12 @@ export function registerLogArchive(
 			return { reason: why };
 		};
 		const frame = askingFrame(event, reachOf, SAVE_LOG_ARCHIVE);
-		if (frame === null) return refused('the page is not one this shell serves');
-		if (typeof name !== 'string') return refused('no file name');
-		if (reachOf(frame.url) === 'remote' && !takeGesture(event.sender)) return refused('no press');
+		if (frame === null) return refused("this page isn't part of Sift");
+		if (typeof name !== 'string') return refused('the log file has no name');
+		if (reachOf(frame.url) === 'remote' && !takeGesture(event.sender))
+			return refused('Sift saves a log only after you press Download log');
 		const base = path.win32.basename(name);
-		if (base === '' || base === '.' || base === '..') return refused('an empty file name');
+		if (base === '' || base === '.' || base === '..') return refused('the log file has no name');
 		try {
 			const made = await archive(base);
 			return made.ok ? { file: made.file } : { reason: made.reason };

@@ -292,11 +292,11 @@ test('the sharing legend in Settings shows every mark the app can draw', async (
 	await page.locator('details.more', { has: legend }).locator('summary').click();
 	await expect(legend).toBeVisible();
 
-	await expect(legend).toContainText('guests you chose can see this');
-	await expect(legend).toContainText('guests you chose can never see this');
+	await expect(legend).toContainText('guests you chose can see this item');
+	await expect(legend).toContainText('guests you chose can never see this item');
 	await expect(legend).toContainText('some guests and restricted from others');
-	await expect(legend).toContainText('Press to see what decides this.');
-	await expect(legend).toContainText('unhide with your PIN');
+	await expect(legend).toContainText('Press to see why.');
+	await expect(legend).toContainText('unlock Hidden with your PIN');
 
 	// `.on-a-tile`: a badge with a scrim, not a chip.
 	await expect(legend.locator('.on-a-tile')).toHaveCount(6);
@@ -510,7 +510,9 @@ test('and pressing the crossed-out eye opens Hidden rather than Sharing', async 
 	await page.locator('.tile-frame').first().hover();
 	await eye.click();
 
-	const panel = page.getByRole('dialog').filter({ hasText: 'Hidden is about your screen' });
+	const panel = page
+		.getByRole('dialog')
+		.filter({ hasText: 'Hiding something takes it off your own screens only' });
 	await expect(panel).toBeVisible();
 	await expect(page.locator('.share-sheet')).toHaveCount(0);
 	await expect(page).not.toHaveURL(/\/asset\//);

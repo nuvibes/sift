@@ -44,7 +44,7 @@ _WALLS: dict[str, tuple[str, str]] = {
     "library": ("Browse", "/browse"),
     "search": ("Search", "/browse"),
     "favorites": ("Favorites", "/favorites"),
-    "recent": ("Recent", "/recent"),
+    "recent": ("Recently viewed", "/recent"),
     "loops": ("Loops", "/loops"),
     "downloads": ("Downloads", "/downloads"),
     "start": ("Start", "/start"),
@@ -54,7 +54,7 @@ _WALLS: dict[str, tuple[str, str]] = {
     "sites": ("Sites", "/sites"),
     "collections": ("Collections", "/collections"),
     "photo_sets": ("Photo Sets", "/photo-sets"),
-    "songs": ("Songs", "/songs"),
+    "songs": ("Music", "/songs"),
 }
 
 _INSIGHTS: dict[str, tuple[str, str]] = {

@@ -50,9 +50,10 @@ export type Standing = 'opening' | 'live' | 'reconnecting' | 'full' | 'stopped';
 
 /** Never silent about a screen that has stopped following. */
 export function liveWords(standing: Standing): string {
-	if (standing === 'full') return 'Live updates are paused: too many windows are open';
+	if (standing === 'full') return 'Live updates are paused because too many Sift windows are open';
 	if (standing === 'reconnecting') return 'Reconnecting\u2026';
-	if (standing === 'stopped') return 'Live updates are off';
+	if (standing === 'stopped')
+		return 'Live updates have stopped. Reload the page to see what changed';
 	return '';
 }
 

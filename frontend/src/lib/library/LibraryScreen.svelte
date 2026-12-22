@@ -128,7 +128,7 @@
 
 	/** What an open root with no folders inside says: still being scanned, or truly none. */
 	const STILL_SCANNING =
-		"This folder is still being scanned. Its folders show here as they're found.";
+		'Sift is still scanning this folder. The folders inside it appear here as Sift finds them.';
 	const NOTHING_INSIDE = 'No folders inside this one.';
 
 	/* Adding a folder (the button and its dialog) is `AddFolder`, shared with the empty Browse
@@ -364,8 +364,10 @@
 	/* What the mark on a folder on another machine says. */
 	const NAS_SAYS = {
 		here: 'On a network drive',
-		silent: "The drive isn't answering right now. Sift keeps what it knows and tries again.",
-		missing: "The drive is there, but this folder isn't on it any more."
+		silent:
+			"The drive isn't answering. Sift keeps everything it knows about the folder and tries the drive again.",
+		missing:
+			"The drive is there, but this folder isn't on the drive any more. If you moved the folder, use Change location."
 	} as const;
 
 	function nasSays(root: Root): string {
@@ -487,7 +489,7 @@
 			await saveSettings({ [key]: value });
 		} catch {
 			preferences = previous;
-			toasts.show("That setting couldn't be saved", { tone: 'error' });
+			toasts.show("Sift couldn't save the setting", { tone: 'error' });
 		}
 	}
 
@@ -641,13 +643,11 @@
 										</span>
 									</Tooltip>
 								{:else if root.reachable === false}
-									<Tooltip
-										label="Sift can't see this folder. Check that the disk is still attached."
-									>
+									<Tooltip label="Sift can't see this folder. Check that its drive is connected.">
 										<span
 											class="badge down"
 											role="img"
-											aria-label="Sift can't see this folder. Check that the disk is still attached."
+											aria-label="Sift can't see this folder. Check that its drive is connected."
 										>
 											<Icon name="warning" size={14} />
 										</span>
@@ -671,7 +671,9 @@
 			<ShowMore of={rootSteps} noun="library folders" />
 
 			{#if library.roots.length === 0}
-				<Empty scope="block">No folders yet. Add one and Sift will read what is in it.</Empty>
+				<Empty scope="block">
+					No folders yet. Add a folder and Sift imports the photos and videos in it.
+				</Empty>
 			{/if}
 		</section>
 		<!-- Where each folder's files go once Sift has finished with them. -->
@@ -756,7 +758,7 @@
 <ConfirmDialog
 	bind:open={removeOpen}
 	title={removing ? `Remove ${removing.name} from Sift?` : 'Remove this folder?'}
-	consequence="Sift forgets what is in it, and your files aren't touched, moved or deleted. Add the folder again within thirty days to get everything back, tags and all, before Maintenance may throw the records away."
+	consequence="Sift stops showing the folder's files, and your files stay on your disk. Add the folder back within thirty days to keep its tags, People and ratings."
 	confirmLabel="Remove"
 	destructive={false}
 	onconfirm={confirmRemove}

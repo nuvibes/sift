@@ -91,7 +91,7 @@ describe('a menu over declared choices', () => {
 				default: 'fully_gone',
 				choices: ['fully_gone', 'placeholder'],
 				choice_labels: ['Show nothing', 'Show a locked tile'],
-				choice_notes: [null, 'You see that something is there, but not what it is']
+				choice_notes: [null, 'You see that something is hidden there, but not what']
 			}),
 			() => {}
 		);
@@ -102,7 +102,7 @@ describe('a menu over declared choices', () => {
 		const notes = items.map(
 			(one) => one.querySelector('.ui-select-item-note')?.textContent ?? null
 		);
-		expect(notes).toEqual([null, 'You see that something is there, but not what it is']);
+		expect(notes).toEqual([null, 'You see that something is hidden there, but not what']);
 	});
 });
 

@@ -131,8 +131,8 @@ def _refuse_a_creator_nobody_fills(scope: str, template: str | None) -> None:
     if with_one != without:
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST,
-            f"{record.site} doesn't say who posted a file, so {{creator}} would always be"
-            " empty. Remove it from the name.",
+            f"{record.site} doesn't say who posted a file, so {{creator}} would always be empty. "
+            "Remove the word from the name.",
         )
 
 
@@ -140,10 +140,14 @@ async def _check_downloads_can_land_there(library: LibraryStore, folder_id: str)
     """That the folder exists and its library was handed over read-write."""
     folder = await library.get_folder(folder_id)
     if folder is None:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "That folder isn't there any more.")
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST, "Sift couldn't find that folder. Choose another folder."
+        )
     root = await library.get_root(folder.root_id)
     if root is None:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "That folder isn't there any more.")
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST, "Sift couldn't find that folder. Choose another folder."
+        )
     try:
         await check_folder_may_change(
             Path(root.abs_path) / folder.rel_path, so="it can't save downloads in it"
@@ -167,7 +171,7 @@ async def clear_site_options(
     if scope == OPTIONS_DEFAULT:
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST,
-            "You can't clear the default. Set it to something else instead.",
+            "You can't clear the default. Choose something else for the default instead.",
         )
     held = await store.held(scope)
     await store.clear(

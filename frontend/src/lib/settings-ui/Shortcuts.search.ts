@@ -8,7 +8,7 @@ export const SEARCHABLE: Searchable[] = [
 		name: 'Keyboard shortcuts',
 		key: 'shortcuts.keys',
 		section: 'shortcuts',
-		help: 'Every key Sift listens for.',
+		help: 'See every keyboard shortcut in Sift.',
 		keywords: 'keys hotkeys keybindings ctrl space escape arrow what does this key do'
 	}
 ];

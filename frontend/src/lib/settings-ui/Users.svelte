@@ -75,7 +75,7 @@
 			};
 			await load();
 		} catch {
-			toasts.show(`Couldn't make a link for ${user.username}`, { tone: 'error' });
+			toasts.show(`Couldn't create a link for ${user.username}`, { tone: 'error' });
 		} finally {
 			busy = null;
 		}
@@ -84,16 +84,19 @@
 	async function copyLink() {
 		if (!invited) return;
 		const copied = await copyText(invited.link.link);
-		toasts.show(copied ? 'Link copied' : "Couldn't copy the link. Select it and copy it instead.", {
-			tone: copied ? 'success' : 'error'
-		});
+		toasts.show(
+			copied ? 'Link copied' : "Couldn't copy the link. Select the link and copy it yourself.",
+			{
+				tone: copied ? 'success' : 'error'
+			}
+		);
 	}
 
 	/* A link made and not yet used, and when it stops working. */
 	function inviteWords(user: User): string {
 		const ends = user.invite_ends_at;
 		if (ends === null || ends === undefined) return '';
-		return `. An invite link is waiting and stops working ${sayWhen(ends, Date.now() / 1000)}`;
+		return `. An unused invite link stops working ${sayWhen(ends, Date.now() / 1000)}`;
 	}
 
 	async function cancelInvite(user: User) {
@@ -177,9 +180,12 @@
 		// Through the app's own helper rather than the browser clipboard API, which is absent on a
 		// plain-http origin, which is what Sift is on a home network.
 		const copied = await copyText(generated.password);
-		toasts.show(copied ? 'Password copied' : "Couldn't copy the password. Write it down instead.", {
-			tone: copied ? 'success' : 'error'
-		});
+		toasts.show(
+			copied ? 'Password copied' : "Couldn't copy the password. Write the password down instead.",
+			{
+				tone: copied ? 'success' : 'error'
+			}
+		);
 	}
 
 	async function rename(event: SubmitEvent) {
@@ -197,12 +203,12 @@
 			// Their own name is on screen in the session menu, so a rename of yourself has to be
 			// re-read rather than left showing the old one until the next reload.
 			if (user.id === session.viewer?.id) await session.load();
-			toasts.show('Renamed', { tone: 'success' });
+			toasts.show('Guest renamed', { tone: 'success' });
 		} catch (error) {
 			/* The server's own words, not a sentence written here. */
 			if (error instanceof ApiError && error.status === 409)
-				renameError = error.detail ?? "That name can't be used.";
-			else renameError = "That couldn't be saved.";
+				renameError = error.detail ?? "That username can't be used.";
+			else renameError = "The username couldn't be saved.";
 		} finally {
 			busy = null;
 		}
@@ -313,10 +319,10 @@
 			// The conflict is the one refusal worth saying plainly.
 			/* The server's own words, not a sentence written here. */
 			if (error instanceof ApiError && error.status === 409)
-				nameError = error.detail ?? "That name can't be used.";
+				nameError = error.detail ?? "That username can't be used.";
 			else if (error instanceof ApiError && error.status === 422)
 				passwordError = error.detail ?? "That password doesn't meet the requirements.";
-			else toasts.show("That couldn't be saved", { tone: 'error' });
+			else toasts.show("The guest couldn't be created", { tone: 'error' });
 		} finally {
 			creating = false;
 		}
@@ -328,7 +334,7 @@
 			await api.put<User>(`/auth/users/${user.id}/disabled`, { body: { disabled } });
 			await load();
 		} catch {
-			toasts.show("That couldn't be saved", { tone: 'error' });
+			toasts.show("That guest's sign-in couldn't be changed", { tone: 'error' });
 		} finally {
 			busy = null;
 		}
@@ -357,7 +363,7 @@
 		} catch (error) {
 			if (error instanceof ApiError && error.status === 422)
 				resetError = error.detail ?? "That password doesn't meet the requirements.";
-			else resetError = "That couldn't be saved.";
+			else resetError = "The new password couldn't be saved.";
 		} finally {
 			busy = null;
 		}
@@ -390,9 +396,11 @@
 	{:else}
 		<SettingGroup
 			heading="New guest"
-			help="Choose their first password and tell them, or send an invite link from their row so they choose their own."
+			help="Choose a guest's first password yourself, or send an invite link from the guest's row so the guest chooses one."
 		>
-			<MoreAbout text="Sift sends no email. They can change their password themselves later." />
+			<MoreAbout
+				text="Sift sends no email, so tell the guest their password yourself. A guest can change the password later only if you turn on Guests can change their own sign-in, under What guests can do."
+			/>
 			<Note>{ONE_GUEST_EACH}</Note>
 			<FormCard onsubmit={create}>
 				<FieldRow label="Username" error={nameError}>
@@ -462,7 +470,8 @@
 					<p class="username">{generated.user.username}</p>
 					<p class="password">{generated.password}</p>
 					<p class="note">
-						This password appears only now. If it's lost, reset their password below.
+						This password appears only now. If you lose the password, reset it from the guest's row
+						below.
 					</p>
 					<span class="actions">
 						<Button tone="ghost" icon="content_copy" onclick={() => void copyPassword()}>
@@ -522,10 +531,10 @@
 					<p class="username">Invite link for {invited.user.username}</p>
 					<p class="password">{invited.link.link}</p>
 					<p class="note">
-						It works once, for a week, and a new link ends this one. Until it's used, anyone holding
-						it can set {invited.user.username}'s password, so send it privately. It appears only
-						now.
+						Copy the link now, because it appears only once and works once, for a week. Send it
+						privately, because anyone holding the link can set {invited.user.username}'s password.
 					</p>
+					<MoreAbout text="Creating a new invite link for this guest ends this one." />
 					{#if invited.link.homeOnly}
 						<Note tone="caution">
 							No public address is set in Privacy and Security, so this link only opens on this
@@ -547,7 +556,7 @@
 		{#if renaming}
 			<SettingGroup
 				heading="Rename {renaming.username}"
-				help="Change only the username, while they stay signed in and see the same things."
+				help="Change this guest's username, while their sign-in and what they can see stay the same."
 			>
 				<FormCard onsubmit={rename}>
 					<FieldRow label="Username" error={renameError}>
@@ -575,7 +584,7 @@
 		{#if resetting}
 			<SettingGroup
 				heading="New password for {resetting.username}"
-				help="Set a new password without their old one, signing them out everywhere until they use it."
+				help="Set a new password when a guest forgets theirs, which signs the guest out everywhere."
 			>
 				<FormCard onsubmit={resetTheirPassword}>
 					<FieldRow label="New password" error={resetError}>
@@ -638,7 +647,7 @@
 <ConfirmDialog
 	bind:open={signOutOpen}
 	title={signingOut ? `Sign ${signingOut.username} out everywhere?` : 'Sign this guest out?'}
-	consequence="Every device signed in as them is signed out now. Their password still works, so they can sign in again."
+	consequence="Every device signed in as this guest is signed out now. The password still works, so reset the password too if another person knows it."
 	confirmLabel="Sign out everywhere"
 	onconfirm={() => {
 		if (signingOut) void signOutEverywhere(signingOut);
@@ -648,7 +657,7 @@
 <ConfirmDialog
 	bind:open={removeOpen}
 	title={removing ? `Delete ${removing.username}?` : 'Delete this guest?'}
-	consequence="Their sign-in, their Loops and everything shared with them are deleted. Your files aren't touched."
+	consequence="This guest's sign-in, collections and Loops are deleted, and everything stops being shared with them. Your files aren't touched."
 	confirmLabel="Delete guest"
 	onconfirm={() => {
 		if (removing) void remove(removing);

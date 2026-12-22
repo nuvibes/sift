@@ -165,7 +165,7 @@ describe('the file open is deleted', () => {
 describe('the dialog', () => {
 	it('is named by the file once it has loaded', () => {
 		open();
-		expect(sheet().getAttribute('aria-label')).toBe('Asset');
+		expect(sheet().getAttribute('aria-label')).toBe('File');
 
 		callback('onloaded')?.({ id: 'f-here', filename: 'heron.mp4' });
 		flushSync();

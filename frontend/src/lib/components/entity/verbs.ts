@@ -135,10 +135,16 @@ function filterVerbs({ count = 1, handlers }: EntityVerbsContext): Verb[] {
 			group: 'open',
 			primary: true,
 			children: [
-				{ id: 'filter-any', label: 'Add any of them', icon: 'filter_alt', alone: true, run: anyOf },
+				{
+					id: 'filter-any',
+					label: 'Add any of your selection',
+					icon: 'filter_alt',
+					alone: true,
+					run: anyOf
+				},
 				{
 					id: 'filter-all',
-					label: 'Add all of them',
+					label: 'Add all of your selection',
 					icon: 'filter_alt',
 					alone: true,
 					run: (ids) => filtering.add(ids, true)

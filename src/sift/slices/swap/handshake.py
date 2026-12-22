@@ -131,8 +131,8 @@ CUT_STREAMS_LOST = "streams_lost"
 CUT_HOSTING_LOST = "hosting_lost"
 
 #: What the session's task says of itself on Activity: before the other side is there, and cut off.
-WAITING_NOTE = "Waiting for them"
-CUT_OFF_NOTE = "Cut off, waiting for them"
+WAITING_NOTE = "Waiting for the other person to join"
+CUT_OFF_NOTE = "Connection lost, waiting for the other person"
 
 #: The code is this many characters of base32.
 CODE_LENGTH = 6
@@ -208,30 +208,31 @@ _STATE_OF = {
 #: What the session's task says when the swap did not happen or did not finish: the task fails with
 #: it. Done, and an end either person pressed, are not failures.
 FAILED_WORDS = {
-    LOST: "The connection to them was lost.",
+    LOST: "The connection was lost.",
     EXPIRED: "The token ran out before anyone joined, so nothing was sent.",
     REFUSED: "The codes didn't match, so nothing was sent.",
     WRONG_DEVICE: "A different device answered the token, so nothing was sent.",
     USED: "That token has been used already, so nothing was sent.",
     TRIED: "The token was tried too often, so nothing was sent. Start a new swap.",
-    OLDER: "Their Sift can't send files back, so nothing was sent.",
+    OLDER: "The other person's Sift can't send files back, so nothing was sent.",
     THEIRS_OLDER: (
-        "Their Sift is older than yours, so nothing was sent. Ask them to update Sift, then "
-        "swap again."
+        "The other person's Sift is older than yours, so nothing was sent. Ask the other person "
+        "to update Sift, then swap again."
     ),
     MINE_OLDER: (
-        "Your Sift is older than theirs, so nothing was sent. Update Sift, then swap again."
+        "Your Sift is older than the other person's, so nothing was sent. Update Sift, then swap "
+        "again."
     ),
     DISK_FULL: (
         "This device ran out of disk space, so the swap stopped. Free some space, then swap again."
     ),
     NOT_TAKEN: (
-        "Their Sift didn't take that token, so nothing was sent. It may be from a swap that has "
-        "ended: ask them for the token their screen shows now."
+        "The other person's Sift didn't accept that token, so nothing was sent. The token may be "
+        "from a swap that has ended, so ask for the one on their screen now."
     ),
     OTHER_GUEST: (
-        "A device other than the one this swap was for tried to join, so it was refused and "
-        "nothing was sent. Swap again for a new token."
+        "A different device tried to join this swap, so Sift refused the device and sent "
+        "nothing. Swap again to get a new token."
     ),
 }
 
@@ -250,27 +251,26 @@ _CODE_CONTEXT = b"sift-swap-code-2"
 _KEY_CONTEXT = b"sift-swap-key-2"
 
 #: What the screens say when a swap cannot start. Each is shown as it is.
-NO_TUNNEL = (
-    "A swap goes through a tunnel on your side too. Choose one under Tunnel, then join again."
-)
+NO_TUNNEL = "A swap goes through a tunnel on your side too. Choose a tunnel, then join again."
 LOCKED = (
-    "Your saved keys are locked. Enter your password in the box at the top of this page to unlock "
-    "them, then try again."
+    "Your saved keys are locked. Enter your password in the box at the top of this page to "
+    "unlock your keys, then try again."
 )
 #: A guest tunnel on the server the token names, or leaving from its address, has its dial answered
 #: by that server and never reaches them. Refused before dialling (`SwapSessions.join`).
 SAME_SERVER = (
-    "Your tunnel and theirs leave from the same server. Choose a tunnel on another server."
+    "Your tunnel and the other person's tunnel use the same VPN server. Choose a tunnel on "
+    "another VPN server."
 )
 
 PAUSED = (
-    "All tasks are paused, and a swap runs as a task. Press Resume all tasks in Tasks and "
-    "Activity, then try again."
+    "All tasks are paused, and a swap runs as a task. Press Resume all tasks in Settings > Tasks "
+    "and Activity, then try again."
 )
 
 #: A swap both ways asks for a folder beside Start, and the guest's files with its They match.
 NO_FOLDER = "Choose a folder to put received files in."
-CHOOSE_FIRST = "Choose what to send them first."
+CHOOSE_FIRST = "Choose what to send, then press They match."
 
 
 def no_room_words(folder: str | None) -> str:
@@ -278,7 +278,7 @@ def no_room_words(folder: str | None) -> str:
     where = (
         f'the disk the folder "{folder}" is on'
         if folder
-        else "the disk Sift keeps received files on until they land"
+        else "the disk where Sift keeps received files until they're added to your library"
     )
     return (
         f"There isn't enough free space on {where} for these files. Take fewer, or free some "

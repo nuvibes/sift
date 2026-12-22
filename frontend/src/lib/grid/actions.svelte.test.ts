@@ -147,7 +147,7 @@ describe('every verb that puts files on something', () => {
 
 		store.collections.add.mockRejectedValueOnce(new ApiError(500, 'Something went wrong.'));
 		await actions.collect(['a'], [{ id: 'c1', name: 'Best of' }]);
-		expect(lastToast().message).toBe("Those couldn't be added");
+		expect(lastToast().message).toBe("Sift couldn't add the files to the collection");
 	});
 
 	it('sends one call per destination when several were ticked, still with every id', async () => {
@@ -227,7 +227,7 @@ describe('what a verb says when it lands', () => {
 		});
 	});
 
-	it('counts the destinations and offers no link when several were picked', async () => {
+	it('names and links each destination when several were picked', async () => {
 		const { actions } = around([file('a'), file('b'), file('c')]);
 
 		await actions.photoSet(
@@ -238,12 +238,23 @@ describe('what a verb says when it lands', () => {
 			]
 		);
 
-		// No link, because there is no page for "2 photo sets": a link has to go somewhere.
-		expect(lastToast()).toEqual({
-			message: '3 files were added to 2 Photo Sets',
-			href: undefined,
-			label: undefined
-		});
+		expect(said.mock.calls.at(-1)?.[0]).toEqual([
+			'3 files were added to the Photo Sets ',
+			{ text: 'beach days', kind: 'photo_set', id: 'ps1', href: '/photo-sets/ps1' },
+			' and ',
+			{ text: 'Summer', kind: 'photo_set', id: 'ps2', href: '/photo-sets/ps2' }
+		]);
+	});
+
+	it('names the first three destinations and counts the rest', async () => {
+		const { actions } = around([file('a')]);
+		const sets = ['one', 'two', 'three', 'four', 'five'].map((name) => ({ id: name, name }));
+
+		await actions.photoSet(['a'], sets);
+
+		expect(wordsOf(said.mock.calls.at(-1)?.[0] ?? '')).toBe(
+			'The file was added to the Photo Sets one, two, three and 2 more'
+		);
 	});
 
 	it('counts what actually landed, not what was asked for', async () => {
@@ -359,6 +370,17 @@ describe('a rating set from the bar', () => {
 		// The third file was never named. A bulk action that reaches something outside the selection
 		// is worse than one that misses part of it: nothing on screen said it was included.
 		expect(mocked.put).not.toHaveBeenCalled();
+	});
+
+	it('says one star in the singular', async () => {
+		mocked.post.mockResolvedValue({ ...done, changed: 2 });
+		const { actions } = around([file('a'), file('b')]);
+
+		await actions.rate(['a', 'b'], 1);
+		expect(lastToast().message).toBe('Gave 1 star to 2 files');
+
+		await actions.rate(['a', 'b'], 4);
+		expect(lastToast().message).toBe('Gave 4 stars to 2 files');
 	});
 
 	it('sends the value that was chosen, not a nudge from what each file had', async () => {
@@ -549,7 +571,7 @@ describe('removing files', () => {
 		const { actions } = wall([file('a')]);
 		await actions.remove(['a', 'b', 'c', 'd', 'e', 'f'], 'disk');
 		expect(lastToast().message).toBe(
-			'2 files have moved or are gone. The next scan will find them. One file is open in another program and stayed.'
+			"Sift couldn't find 2 files in their folders. The next scan looks for them again. One file is open in another program, so Sift didn't remove it."
 		);
 	});
 

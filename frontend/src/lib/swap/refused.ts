@@ -28,9 +28,7 @@ const REFUSED_ICON = 'do_not_disturb_on';
 
 /** Why a chooser's row cannot be chosen, in the walls' words, without the name it shows. */
 function refusedReason(mark: RefusedMark): string {
-	return mark === 'local'
-		? "Kept local, so it isn't offered"
-		: "Kept out of swaps, so it isn't offered";
+	return mark === 'local' ? 'Kept local, so not offered' : 'Kept out of swaps, so not offered';
 }
 
 /** A chooser's row refused as its card would be: one rule. */
@@ -58,16 +56,22 @@ export function refusedWords(
 }
 
 /** Take the mark off through its own switch; the wall reads its rows again on the change. */
-async function letGo(kind: RefusalSubject, id: string, mark: RefusedMark): Promise<void> {
+async function letGo(
+	kind: RefusalSubject,
+	id: string,
+	name: string | ToastPiece,
+	mark: RefusedMark
+): Promise<void> {
 	if (mark === 'local') {
 		await setKeptLocal(kind, id, false);
 		return;
 	}
 	try {
 		await setKeptFromSwaps(kind, id, false);
-		toasts.show('It can be offered in a swap again', { tone: 'success' });
+		const tail = ' can be offered in swaps again';
+		toasts.show(typeof name === 'string' ? name + tail : [name, tail], { tone: 'success' });
 	} catch {
-		toasts.show("That couldn't be changed", { tone: 'error' });
+		toasts.show("The swap setting couldn't be changed", { tone: 'error' });
 	}
 }
 
@@ -78,10 +82,11 @@ export function sayRefused(
 	name: string,
 	mark: RefusedMark
 ): void {
-	const { words, change } = refusedWords(thing(kind, id, name), mark);
+	const named = thing(kind, id, name);
+	const { words, change } = refusedWords(named, mark);
 	toasts.show(words, {
 		icon: REFUSED_ICON,
-		action: { label: change, run: () => void letGo(kind, id, mark) }
+		action: { label: change, run: () => void letGo(kind, id, named, mark) }
 	});
 }
 
@@ -100,15 +105,16 @@ export async function sayFileRefused(id: string): Promise<void> {
 		const { words, change } = refusedWords('This file', mark);
 		toasts.show(words, {
 			icon: REFUSED_ICON,
-			action: { label: change, run: () => void letGo('asset', id, mark) }
+			action: { label: change, run: () => void letGo('asset', id, 'This file', mark) }
 		});
 		return;
 	}
 	const first = state.by[0];
 	if (!first) {
-		toasts.show("This file isn't offered because something it's filed under keeps it out", {
-			icon: REFUSED_ICON
-		});
+		toasts.show(
+			"This file isn't offered, because something it's filed under is kept out of swaps",
+			{ icon: REFUSED_ICON }
+		);
 		return;
 	}
 	// The name ends the sentence as a link to its page, where its own menu holds the switch.

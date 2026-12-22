@@ -114,20 +114,20 @@ test('a swap ended, its receipt read from History, and Undo pressed', async ({ p
 	await page.getByRole('button', { name: 'Receipt', exact: true }).click();
 	const card = page.locator('.receipt');
 	await expect(card.locator('.figure')).toHaveText('12');
-	await expect(card).toContainText('files landed, 1.2 GB, in 11 min');
+	await expect(card).toContainText('files received, 1.2 GB, in 11 min');
 	await expect(card).toContainText('Joined 3 min before the first file.');
 	await expect(card).toContainText('Bryn Calloway');
-	await expect(card).toContainText('created, 3 faces learned');
+	await expect(card).toContainText('created, 3 faces added');
 	await expect(card).toContainText('2 already here');
 
 	await card.getByRole('button', { name: 'Undo this swap' }).click();
 	const dialog = page.getByRole('alertdialog');
-	await expect(dialog).toContainText('They are deleted from disk in Swaps/Swap-E2E.');
+	await expect(dialog).toContainText('The files are deleted from disk in Swaps/Swap-E2E');
 	expect(undos).toBe(0);
 	await dialog.getByRole('button', { name: 'Undo this swap' }).click();
 
 	await expect(card).toContainText(
-		'Undone: 9 files removed from the library and deleted from disk. 1 kept: already in the library. 2 still in use: Undo again later.'
+		'Undone: 9 files removed from the library and deleted from disk. 1 kept, because your library had them before the swap. 2 still in use, so undo again later to remove the rest.'
 	);
 	expect(undos).toBe(1);
 
@@ -136,7 +136,7 @@ test('a swap ended, its receipt read from History, and Undo pressed', async ({ p
 	await expect(dialog).toContainText('2 files are removed from the library');
 	await dialog.getByRole('button', { name: 'Undo this swap' }).click();
 	await expect(card).toContainText(
-		'Undone: 11 files removed from the library and deleted from disk. 1 kept: already in the library. 1 person the swap created went with them.'
+		'Undone: 11 files removed from the library and deleted from disk. 1 kept, because your library had them before the swap. The undo also deleted 1 person that the swap created.'
 	);
 	expect(undos).toBe(2);
 	await expect(card.getByRole('button', { name: 'Undo this swap' })).toHaveCount(0);

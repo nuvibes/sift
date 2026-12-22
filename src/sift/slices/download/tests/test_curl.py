@@ -189,7 +189,7 @@ async def test_an_oversized_response_body_is_refused(monkeypatch: pytest.MonkeyP
         _fake_session_factory(_FakeResponse(200, {}, "a body well past four bytes"), [], []),
     )
 
-    with pytest.raises(DownloadError, match="unexpectedly large"):
+    with pytest.raises(DownloadError, match="too large for Sift to read"):
         await guarded_get("https://api.example/x")
 
 

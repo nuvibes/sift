@@ -40,7 +40,7 @@ describe('the mark that moves', () => {
 
 	it('does not move on the toast that says the fetch is over', () => {
 		// Nearly the same words, opposite meaning.
-		toasts.show('Downloaded. Drag it in from your downloads.');
+		toasts.show('Downloaded. The file is in your downloads folder, ready to drag anywhere.');
 		flushSync();
 
 		expect(mark()?.classList.contains('fetching')).toBe(false);

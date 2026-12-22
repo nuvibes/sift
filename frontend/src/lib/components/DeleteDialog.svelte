@@ -101,10 +101,12 @@
 		}
 	});
 
-	const things = $derived(count === 1 ? 'file' : `${counted(count)} files`);
+	const things = $derived(count === 1 ? 'this file' : `${counted(count)} files`);
 
 	/* Says BOTH halves: gone from the disk AND from Sift. */
-	const diskConsequence = "This deletes the file from your disk and from Sift. It can't be undone.";
+	const diskConsequence = $derived(
+		`Free up space by deleting ${count === 1 ? 'the file' : 'the files'} from your disk as well as from Sift. A deleted file can't be recovered.`
+	);
 
 	const title = $derived(
 		mode === 'sift' ? `Remove ${things} from Sift?` : `Delete ${things} from disk?`
@@ -114,21 +116,21 @@
 	   Organize > Skipped: a scan leaves a removed file out until then. */
 	const consequence = $derived(
 		mode === 'disk'
-			? `This deletes ${count === 1 ? 'the file' : `all ${counted(count)} files`} from your disk. There's no Trash and nothing to restore from.`
+			? `This deletes ${count === 1 ? 'the file' : `all ${counted(count)} files`} from your disk and from Sift. Nothing goes to the Recycle Bin, so you can't get deleted files back.`
 			: allInside
-				? `The ZIP file stays as it is, and later scans leave ${count === 1 ? 'this picture' : 'these pictures'} out. Try again under Organize > Skipped brings ${count === 1 ? 'it' : 'them'} back.`
-				: `Your ${count === 1 ? 'file stays' : 'files stay'} on disk, and later scans leave ${count === 1 ? 'it' : 'them'} out. Try again under Organize > Skipped brings ${count === 1 ? 'it' : 'them'} back.`
+				? `The ZIP file stays as it is, and later scans skip ${count === 1 ? 'this picture' : 'these pictures'}. To get ${count === 1 ? 'the picture' : 'the pictures'} back, press Try again under Organize > Skipped.`
+				: `Your ${count === 1 ? 'file stays' : 'files stay'} on disk, and later scans skip ${count === 1 ? 'it' : 'them'}. To get ${count === 1 ? 'the file' : 'the files'} back in Sift, press Try again under Organize > Skipped.`
 	);
 
 	const siftNote = $derived(
 		count === 1
-			? 'Your file stays on disk. A scan leaves it out until you bring it back.'
-			: 'Your files stay on disk. A scan leaves them out until you bring these back.'
+			? 'Your file stays on disk, and scans skip the file until you press Try again under Organize > Skipped.'
+			: 'Your files stay on disk, and scans skip the files until you press Try again under Organize > Skipped.'
 	);
 
 	const leftInside = $derived(
 		someInside && reach
-			? `${reach.inside_archives === 1 ? 'One of these is a picture' : `${counted(reach.inside_archives)} of these are pictures`} inside a ZIP file, and ${reach.inside_archives === 1 ? 'it stays' : 'they stay'}.`
+			? `${reach.inside_archives === 1 ? 'One of these is a picture' : `${counted(reach.inside_archives)} of these are pictures`} inside a ZIP file, and Sift leaves ${reach.inside_archives === 1 ? 'it' : 'them'} there.`
 			: undefined
 	);
 
@@ -199,10 +201,9 @@
 <ConfirmDialog
 	bind:open={confirming}
 	title="Permanently delete {things}?"
-	consequence="{count === 1
-		? 'This file'
-		: `These ${counted(count)} files`} will be removed from your disk
-		straight away. Sift keeps no copy and this can't be undone."
+	consequence="Sift deletes {count === 1
+		? 'this file'
+		: `these ${counted(count)} files`} from your disk immediately and keeps no copy. A deleted file can't be recovered."
 	confirmLabel="Delete permanently"
 	consequenceClass="asked-again"
 	destructive={true}
@@ -221,7 +222,7 @@
 				onclick={() => (dontAskAgain = !dontAskAgain)}
 			>
 				<Checkbox state={dontAskAgain ? 'on' : 'off'} mark />
-				<span>I understand this is permanent. Don't ask me again.</span>
+				<span>I understand that deleted files can't be recovered. Don't ask me again.</span>
 			</Pressable>
 		</div>
 	{/snippet}

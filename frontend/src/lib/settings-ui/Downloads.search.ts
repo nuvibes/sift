@@ -3,7 +3,7 @@
 import type { Searchable } from './search';
 
 export const COPY = {
-	lede: "Choose what Sift downloads from a link, and where each file lands and what it's called.",
+	lede: 'Choose what Sift downloads from a link, where each file is saved and what each file is called.',
 	/* The screen a row drawn there is sent on to: the rail's own word for it. */
 	downloadsScreen: 'Downloads',
 	groups: {
@@ -15,7 +15,7 @@ export const COPY = {
 	more: {
 		label: 'More settings',
 		title: 'More settings',
-		help: 'Set downloads at the same time, speed limit, retries and every wait, including after rate limits and stalls.',
+		help: 'Set how many downloads run together, how fast each one goes, and when Sift waits or tries again.',
 		open: 'Edit'
 	},
 	cannotLoad: "Couldn't load these settings. The rest of the screen still works.",

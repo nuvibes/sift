@@ -46,7 +46,7 @@ async def test_a_site_pointed_at_a_tunnel_that_is_gone_refuses_rather_than_namin
         return "a-tunnel-that-was-deleted"
 
     router = EgressRouter({}, read_site=routed_through_a_ghost, site_of=site_key_of)
-    with pytest.raises(TunnelError, match="no longer exists"):
+    with pytest.raises(TunnelError, match="has been deleted"):
         async with router.take(_URL):
             pytest.fail("a gone tunnel let the download out directly")
 
@@ -274,11 +274,11 @@ async def test_a_block_on_where_the_request_came_from_names_the_fix(tmp_path: Pa
     )
 
     await _record_failure(_Ledger(), "d1", wall, direct=True)  # type: ignore[arg-type]
-    assert "Route this Site through a tunnel" in written[0][0]
+    assert "Choose a tunnel for the Site" in written[0][0]
     assert written[0] == (written[0][0], "wall-x", 3)
 
     await _record_failure(_Ledger(), "d2", wall, direct=False)  # type: ignore[arg-type]
-    assert "Route this Site through a tunnel" not in written[1][0]
+    assert "Choose a tunnel for the Site" not in written[1][0]
 
 
 async def test_a_site_with_no_wall_matching_still_falls_through_to_the_lower_tiers() -> None:

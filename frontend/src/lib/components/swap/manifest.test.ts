@@ -113,13 +113,11 @@ describe('the manifest', () => {
 
 	it('splits the held row by its two reasons', () => {
 		expect(heldWords(32, 171)).toBe(
-			"You already have 32 of these, the very same files, so they aren't sent. 171 look like files you have: unticked, and you can tick any to take it anyway."
+			"You already have 32 identical files, so they aren't sent. 171 of these files look like files you have. Tick a file to take it anyway."
 		);
-		expect(heldWords(1, 0)).toBe(
-			"You already have 1 of these, the very same file, so it isn't sent."
-		);
+		expect(heldWords(1, 0)).toBe("You already have 1 identical file, so it isn't sent.");
 		expect(heldWords(0, 1)).toBe(
-			'1 looks like a file you have: unticked, and you can tick any to take it anyway.'
+			'1 of these files looks like a file you have. Tick a file to take it anyway.'
 		);
 		expect(heldWords(0, 0)).toBeNull();
 	});
@@ -156,24 +154,29 @@ describe('the manifest', () => {
 	});
 
 	it('words the waiting lines', () => {
-		expect(elapsedWords(1000, 1000 + 9 * 60 + 5)).toBe('9 min in');
-		expect(elapsedWords(1000, 1030)).toBe('Under a minute in');
+		expect(elapsedWords(1000, 1000 + 9 * 60 + 5)).toBe('9 min so far');
+		expect(elapsedWords(1000, 1030)).toBe('Under a minute so far');
 		expect(goodForWords(1000 + 23 * 3600 + 50 * 60, 1000)).toBe(
 			'The token is good for another 23 h 50 min.'
 		);
 		expect(goodForWords(900, 1000)).toBe('The token has run out.');
 		expect(goodForWords(1030, 1000)).toBe('The token is about to run out.');
-		expect(swappedBeforeWords(2)).toBe("You've swapped with this device 2 times before.");
-		expect(swappedBeforeWords(0)).toBe("You haven't swapped with this device before.");
+		expect(swappedBeforeWords(2)).toBe(
+			"You've swapped with the other person's device 2 times before."
+		);
+		expect(swappedBeforeWords(0)).toBe(
+			"You haven't swapped with the other person's device before."
+		);
 		expect(swappedBeforeWords(null)).toBeNull();
 		expect(deviceWords('DESK-2F9A', 'abcd1234efgh')).toBe('DESK-2F9A (ABCD-1234-EFGH)');
-		expect(reachingWords('DESK-2F9A', 'NY-711')).toBe('Reaching DESK-2F9A through NY-711');
-		expect(reachingWords(null, null)).toBe('Reaching them');
+		expect(reachingWords('DESK-2F9A', 'NY-711')).toBe('Connecting to DESK-2F9A through NY-711');
+		expect(reachingWords(null, null)).toBe('Connecting to the other person');
 		expect(secondsTo(1015, 1000.2)).toBe(15);
-		expect(retryWords(15)).toBe('Trying again after 15 s');
+		expect(retryWords(15)).toBe('Trying again after 15 seconds');
+		expect(retryWords(1)).toBe('Trying again after 1 second');
 		expect(retryWords(0)).toBe('Trying again');
 		expect(rejoinWords(1000 + 14 * 60 + 20, 1000, 'host')).toBe(
-			'They can rejoin for another 14 min.'
+			'The other person can rejoin for another 14 min.'
 		);
 		expect(rejoinWords(1030, 1000, 'guest')).toBe('Sift keeps trying for under a minute.');
 		expect(rejoinWords(900, 1000, 'guest')).toBeNull();

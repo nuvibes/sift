@@ -261,7 +261,7 @@ it('opens the folders Sift has in a browser, with a way to send a folder from th
 	await settle();
 
 	expect(calls.post).not.toHaveBeenCalled();
-	expect(document.body.textContent).toContain('Folders Sift already has');
+	expect(document.body.textContent).toContain('Folders already in Sift');
 	expect(document.body.querySelector('input[webkitdirectory]')).not.toBeNull();
 	expect(document.body.textContent).toContain('every photo is sent first');
 });

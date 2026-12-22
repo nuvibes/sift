@@ -266,7 +266,7 @@
 				try {
 					await keepPicture(to.subject, to.id, from.source_id);
 				} catch {
-					left = "The fields were saved. Their picture couldn't be downloaded.";
+					left = "The details were saved, but the picture couldn't be downloaded.";
 				}
 			}
 			onlinked?.();
@@ -317,7 +317,7 @@
 	description={chosen
 		? `Tick a field to take ${chosen.source_name}'s answer for it. Anything left unticked stays` +
 			' unchanged.'
-		: 'Search the stash-boxes you have switched on, and choose the entry that matches this one.'}
+		: 'Fill in details from a stash-box instead of typing them. Search by name, then choose the entry that matches.'}
 	sheetClass="stash-look"
 >
 	{#snippet children()}
@@ -365,7 +365,7 @@
 				<TextInput
 					value={term}
 					oninput={(event) => (term = event.currentTarget.value)}
-					aria-label="A name"
+					aria-label="Name to search for"
 					autocomplete="off"
 				/>
 				<Button type="submit" tone="primary" icon="search" busy={looking}>Search</Button>
@@ -438,13 +438,15 @@
 				{#if asleep.length > 0}
 					<p class="quiet skipped">
 						{asleep.map((one) => one.name).join(', ')}
-						{asleep.length === 1 ? 'was' : 'were'} not asked &mdash; switched off under Settings, Stash-boxes.
+						{asleep.length === 1
+							? "wasn't asked, because it's turned off"
+							: "weren't asked, because they're turned off"} in Settings &gt; Stash-boxes.
 					</p>
 				{/if}
 			{/if}
 		{:else}
 			<p class="picked">
-				Keeping <strong>{chosen.name}</strong> from <strong>{chosen.source_name}</strong>.
+				You chose <strong>{chosen.name}</strong> from <strong>{chosen.source_name}</strong>.
 			</p>
 
 			<!--
@@ -456,16 +458,16 @@
 					<Checkbox
 						state={takePicture ? 'on' : 'off'}
 						onchange={(next) => (takePicture = next === 'on')}
-						label="Also use their picture from {chosen.source_name}"
+						label="Also use the picture from {chosen.source_name}"
 					/>
 					<Avatar src={chosen.image_url} name={chosen.name} decorative />
 					<!-- Said in words, not only in the box's label. -->
-					<span class="offer">Also use their picture from {chosen.source_name}</span>
+					<span class="offer">Also use the picture from {chosen.source_name}</span>
 				</div>
 			{/if}
 
 			{#if rows.length === 0 && addresses.length === 0}
-				<Empty scope="block">That entry carries nothing Sift has a field for.</Empty>
+				<Empty scope="block">That entry has no details Sift can use.</Empty>
 			{:else}
 				<!--
 				The tick sits in the column it TAKES from, headed by the verb; the take-all box

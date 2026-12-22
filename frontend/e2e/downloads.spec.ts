@@ -122,7 +122,7 @@ test('it offers one box to paste links into, and the button counts what is in it
 	await expect(page.getByRole('button', { name: /^Download$/ })).toBeVisible();
 
 	await box.fill('https://one-site.test/a\nhttps://one-site.test/b');
-	await expect(page.getByRole('button', { name: /^Download 2$/ })).toBeVisible();
+	await expect(page.getByRole('button', { name: /^Download 2 links$/ })).toBeVisible();
 });
 
 test('the queue is narrowed by state tabs that say how many are in each state', async ({
@@ -309,7 +309,7 @@ test('several links pasted together go as one request, not one each', async ({ p
 	await page
 		.getByLabel('Paste a link')
 		.fill('https://one-site.test/one\nhttps://one-site.test/two\nhttps://one-site.test/three');
-	await page.getByRole('button', { name: /^Download 3$/ }).click();
+	await page.getByRole('button', { name: /^Download 3 links$/ }).click();
 
 	await expect.poll(() => many.length).toBe(1);
 	expect(many[0]).toEqual([
@@ -340,7 +340,7 @@ test('what is left in the box after a paste is only what still needs doing', asy
 	await page.goto('/downloads');
 	const box = page.getByLabel('Paste a link');
 	await box.fill('https://one-site.test/taken\nnot-a-link\nhttps://one-site.test/later');
-	await page.getByRole('button', { name: /^Download 3$/ }).click();
+	await page.getByRole('button', { name: /^Download 3 links$/ }).click();
 
 	await expect.poll(() => box.inputValue()).toBe('not-a-link\nhttps://one-site.test/later');
 });

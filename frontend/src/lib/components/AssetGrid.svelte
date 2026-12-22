@@ -350,7 +350,7 @@
 			filesBeyond = new Map(rows.map((each) => [each.id, each]));
 			selection.pickWholeQuery(rows.map((each) => each.id));
 		} catch {
-			toasts.show("Sift couldn't read the whole list, so nothing was picked", {
+			toasts.show("Sift couldn't read every file that matches, so no files were selected", {
 				tone: 'error'
 			});
 		}
@@ -645,14 +645,15 @@
 			     the closest files away, and an empty page would read as files gone. -->
 			{#if !grid.complete && !grid.loading}
 				<p class="stopped" role="status">
-					Sift stopped looking after the closest few thousand files — add a filter to reach further.
+					Sift only checks the few thousand files closest to your search. Add a filter to find files
+					beyond them.
 				</p>
 			{/if}
 			<!-- How much of the library a search by meaning could come from, while some is left to
 			     describe; scoped to this account, so it says nothing about anything hidden. -->
 			{#if order.describedMatters && !grid.loading && coverage.library > 0 && coverage.described < coverage.library}
 				<p class="described">
-					Sift has described {coverage.described.toLocaleString()} of {coverage.library.toLocaleString()}
+					Smart Search can find {coverage.described.toLocaleString()} of your {coverage.library.toLocaleString()}
 					files so far.
 				</p>
 			{/if}
@@ -660,7 +661,7 @@
 			     rather than captioning an empty wall as if the library held no such file. Keyed by
 			     position too: the same bad term twice is two equal problems. -->
 			{#each grid.problems as problem, at (`${at}:${problem.field}:${problem.value}`)}
-				<Problem message="{problem.field}:{problem.value} couldn't be read — {problem.reason}." />
+				<Problem message="{problem.field}:{problem.value} couldn't be read: {problem.reason}." />
 			{/each}
 
 			{#if grid.failed}

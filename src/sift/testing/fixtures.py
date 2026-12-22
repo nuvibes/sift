@@ -29,7 +29,7 @@ from sift.kernel.ids import new_id
 from sift.kernel.jobs import JobQueue, worker_pool
 from sift.kernel.sorting import sort_key
 from sift.testing.library import hidden_row
-from sift.testing.logs import no_logger_is_cached
+from sift.testing.logs import log_handed_back, no_logger_is_cached
 from sift.testing.threads_left import described, threads_holding_the_exit
 
 if TYPE_CHECKING:
@@ -208,6 +208,21 @@ async def temp_db(tmp_path: Path) -> AsyncIterator[Database]:
         await database.close()
 
 
+def let_closed_databases_go() -> None:
+    """Drop what Smart Search keeps in memory of every closed database."""
+    # Read from what is loaded: a kernel test has no reason to import a slice.
+    kept = getattr(sys.modules.get("sift.slices.semantic.kept_files"), "_KEPT", None) or {}
+    for database in [one for one in kept if one._writer is None]:
+        del kept[database]
+
+
+@pytest.fixture(autouse=True)
+def a_closed_database_is_let_go() -> Iterator[None]:
+    """Free each test's application: the copies kept of its database lead back to all of it."""
+    yield
+    let_closed_databases_go()
+
+
 #: One left behind changes a later test's enqueue, claim or page, in another file.
 JOB_REGISTRIES = (
     "_HANDLERS",
@@ -252,6 +267,20 @@ def module_keeps_the_job_registries() -> Iterator[None]:
 def clean_handlers() -> Iterator[None]:
     """Restore the job-handler registry around a test."""
     with job_registries_kept():
+        yield
+
+
+@pytest.fixture(scope="module", autouse=True)
+def module_hands_back_the_log() -> Iterator[None]:
+    """Hand the log back after every module, for a wider fixture that booted the app."""
+    with log_handed_back():
+        yield
+
+
+@pytest.fixture(autouse=True)
+def each_test_hands_back_the_log() -> Iterator[None]:
+    """Hand the log back after a test that configured it."""
+    with log_handed_back():
         yield
 
 

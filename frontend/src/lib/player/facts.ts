@@ -98,16 +98,15 @@ function repairWords(state: string | null | undefined): string {
 	if (state === 'repaired') return REPAIRED_WORDS;
 	if (state === 'pending') {
 		return (
-			'Skipping through this file may be jerky until Sift finishes a repackaged copy ' +
-			'\u2014 the same picture and sound, rewrapped so it skips smoothly. ' +
-			'The original file is untouched.'
+			'Skipping through this file may be jerky until Sift finishes a copy that skips smoothly. ' +
+			"The copy has the same picture and sound, and the original file doesn't change."
 		);
 	}
 	/* The one where something is wrong for the reader; a wall has no link, so it stands alone. */
 	if (state === 'off') {
 		return (
-			'Skipping through this file may be jerky. Sift can keep a repackaged copy \u2014 the ' +
-			"same picture and sound, rewrapped so it skips smoothly \u2014 and that's switched off."
+			'Skipping through this file may be jerky. To have Sift keep a copy that skips smoothly, ' +
+			'turn on Repair videos that stutter when skipping.'
 		);
 	}
 	return '';
@@ -115,8 +114,8 @@ function repairWords(state: string | null | undefined): string {
 
 /** The server's `_COPY_REASON`, held once so a test can hold the two together. */
 export const REPAIRED_WORDS =
-	'Playing a repackaged copy \u2014 the same picture and sound, rewrapped so skipping through ' +
-	"it doesn't stall. The original file is untouched.";
+	'This is a repackaged copy that skips smoothly, with the same picture and sound. ' +
+	"The original file doesn't change.";
 
 /**
  * Why the file takes the path it takes, in the server's words, for the file page, the corner panel

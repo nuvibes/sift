@@ -170,7 +170,7 @@ describe('the verbs', () => {
 	beforeEach(() => {
 		registerVerbs(reachOf);
 		registerPopout(reachOf, popout);
-		/* A press left over from another test is used up, so "no press" means none. */
+		/* A press left over from another test is used up, so "Sift saves a log only after you press Download log" means none. */
 		takeGesture(sender.sender as object);
 	});
 

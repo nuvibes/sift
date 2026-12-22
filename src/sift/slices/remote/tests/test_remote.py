@@ -631,13 +631,13 @@ def test_the_screens_own_numbers_bound_a_seek_and_a_cell() -> None:
     player = Screen("u", DESK, a_screen_report(), 0.0)
     wall = Screen("u", DESK, a_screen_report(surface="theater", cells=4, length=None), 0.0)
     assert refusal(RemoteAction.SEEK_TO, 100.0, player) is None
-    assert refusal(RemoteAction.SEEK_TO, 100.5, player) == "That's out of range."
+    assert refusal(RemoteAction.SEEK_TO, 100.5, player) == "The value is out of range."
     assert refusal(RemoteAction.SEEK_TO, 5000.0, wall) is None
     assert refusal(RemoteAction.THEATER_CELL, 3, wall) is None
-    assert refusal(RemoteAction.THEATER_CELL, 4, wall) == "That's out of range."
+    assert refusal(RemoteAction.THEATER_CELL, 4, wall) == "The value is out of range."
     assert refusal(RemoteAction.BACK, 10.5, player) is None
-    assert refusal(RemoteAction.BACK, 0.5, player) == "That's out of range."
-    assert refusal(RemoteAction.VOLUME_TO, float("nan"), player) == "That needs a value."
+    assert refusal(RemoteAction.BACK, 0.5, player) == "The value is out of range."
+    assert refusal(RemoteAction.VOLUME_TO, float("nan"), player) == "This control needs a value."
 
 
 def test_a_choice_is_held_to_the_list_the_screen_reported() -> None:
@@ -651,14 +651,14 @@ def test_a_choice_is_held_to_the_list_the_screen_reported() -> None:
         0.0,
     )
     assert refusal(RemoteAction.THEATER_LAYOUT, 1, wall) is None
-    assert refusal(RemoteAction.THEATER_LAYOUT, 2, wall) == "That's out of range."
+    assert refusal(RemoteAction.THEATER_LAYOUT, 2, wall) == "The value is out of range."
     assert refusal(RemoteAction.THEATER_PRESET, 0, wall) is None
-    assert refusal(RemoteAction.THEATER_PRESET, 1, wall) == "That's out of range."
-    assert refusal(RemoteAction.THEATER_QUALITY, 0, wall) == "That's out of range."
-    assert refusal(RemoteAction.THEATER_SEEK_TO, 100.5, wall) == "That's out of range."
-    assert refusal(RemoteAction.REPEAT, 3, wall) == "That's out of range."
-    assert refusal(RemoteAction.THEATER_TIMER, 3601, wall) == "That's out of range."
-    assert refusal(RemoteAction.THEATER_SOLO, 1, wall) == "That takes no value."
+    assert refusal(RemoteAction.THEATER_PRESET, 1, wall) == "The value is out of range."
+    assert refusal(RemoteAction.THEATER_QUALITY, 0, wall) == "The value is out of range."
+    assert refusal(RemoteAction.THEATER_SEEK_TO, 100.5, wall) == "The value is out of range."
+    assert refusal(RemoteAction.REPEAT, 3, wall) == "The value is out of range."
+    assert refusal(RemoteAction.THEATER_TIMER, 3601, wall) == "The value is out of range."
+    assert refusal(RemoteAction.THEATER_SOLO, 1, wall) == "This control takes no value."
 
 
 def test_every_verb_the_phone_can_send_is_bounded() -> None:

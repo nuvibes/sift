@@ -107,7 +107,7 @@ describe('play and pause', () => {
 		expect(pressed(key(' '), keys.actions)).toBe(true);
 
 		expect(parts.toggle).toHaveBeenCalledTimes(1);
-		expect(echoes[0].label).toBe('Stopped');
+		expect(echoes[0].label).toBe('Paused');
 	});
 
 	it.each(['button', 'a'])('leaves Space to a focused %s, which it presses', (tag) => {

@@ -17,18 +17,18 @@
 	const SAID = {
 		damaged:
 			"Sift found damage in this library's database and has stopped saving anything to it, so nothing more is harmed and your files are untouched.",
-		askAdmin: 'An admin can repair it from here.',
+		askAdmin: 'An admin can repair the library from this page.',
 		press: 'Repair',
 		running: (step: string, left: string | null) =>
-			`Repairing the library: ${step}${left === null ? '' : `, ${left} left`}. Sift saves nothing until it's done.`,
+			`Repairing the library: ${step}${left === null ? '' : `, ${left} left`}. Sift saves nothing until the repair is done.`,
 		done: 'The library is repaired. Sift is starting again, and this page comes back by itself.',
 		failed:
 			"The repair didn't finish, so nothing was changed. Restore a saved backup from Settings > Backup and restore.",
 		steps: {
-			copying: 'copying it',
-			rebuilding: 'rebuilding it',
+			copying: 'copying the library',
+			rebuilding: 'rebuilding the library',
 			proving: 'checking the rebuilt copy',
-			swapping: 'putting it in place'
+			swapping: 'switching to the rebuilt copy'
 		} as Record<string, string>
 	};
 

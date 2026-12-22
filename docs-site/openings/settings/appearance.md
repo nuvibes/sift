@@ -13,10 +13,10 @@ The pane draws these groups, in this order:
 - **Time**: a 12-hour or 24-hour clock.
 - **Motion**: how much Sift animates. It's saved in this browser only.
 - **People details**: how much of a person's record you see, and the units heights are shown in.
-- <a id="appearance.tile_marks"></a>**Marks on a tile**: when each mark appears. Select a mark on the picture, then choose **Always on the tile**, **Only when you point at it** or **Never**.
+- <a id="appearance.tile_marks"></a>**Marks on a tile**: when each mark appears. Select a mark on the picture, then choose **Always on the tile**, **Only when you point at the tile** or **Never**.
 - **Sidebar**: which pages the sidebar shows, and their order. Drag a row by its grip to move it. It's saved in this browser only.
 
 ## Rows the pane draws by hand
 
-- **Movement**: **Full motion**, **Follow Windows** or **Reduced motion**, for this browser.
+- **Movement**: **Full motion**, **Same as this device** or **Reduced motion**, for this browser.
 - <a id="appearance.sidebar-reset"></a>**Reset the sidebar**: **Reset** shows every page again, in the order Sift started with.

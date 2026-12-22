@@ -149,7 +149,9 @@
 		if (!asset) return;
 		const cut = await clipTheStretch(asset, from, to - from, { asLoop: true });
 		toasts.show(
-			cut.made ? 'Saving it as a clip. This mark goes when the file lands.' : cut.because,
+			cut.made
+				? "Saving this loop as a clip. The clip replaces the loop once it's saved."
+				: cut.because,
 			{ tone: cut.made ? 'success' : 'error' }
 		);
 	}
@@ -167,7 +169,7 @@
 			// the wall re-reads rather than being patched: the same signal a share or a hide sends.
 			libraryChanges.changed();
 		} catch {
-			toasts.show("That couldn't be renamed", { tone: 'error' });
+			toasts.show("That loop couldn't be renamed", { tone: 'error' });
 		} finally {
 			busy = false;
 		}
@@ -185,10 +187,10 @@
 	icon="all_inclusive"
 	title="Loops"
 	empty={settled
-		? `No loop or the file it's cut from has a name with "${settled}" in it.`
+		? `No loop matches "${settled}", by its own name or the name of the file it's cut from.`
 		: narrowed
 			? 'No loops are cut from files that match these filters.'
-			: 'No loops yet. Mark the two ends of a stretch in the player, then save it.'}
+			: "A loop replays the part of a video you choose. Set the loop's start and end in the player, then save the loop."}
 	pinnable
 >
 	{#snippet tools()}
@@ -275,9 +277,8 @@
 		bind:open={() => tagging !== null, closeTagging}
 		title="Tag this loop"
 		subject={mark.on.length
-			? `The moment, not the whole video. Cut from ${mark.label}. Already on it: ` +
-				`${mark.on.map((one) => one.name).join(', ')}.`
-			: `The moment, not the whole video. Cut from ${mark.label}. Nothing on it yet.`}
+			? `These tags go on the loop, not on the whole of ${mark.label}. Already added: ${mark.on.map((one) => one.name).join(', ')}.`
+			: `These tags go on the loop, not on the whole of ${mark.label}. No tags are added yet.`}
 		choices={offerable}
 		placeholder="Tag name"
 		createLabel="Create"

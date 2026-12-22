@@ -165,11 +165,11 @@ const askInWindow: Confirm = async (event) => {
 	const options = {
 		type: 'warning' as const,
 		title: 'Turn signing off',
-		message: 'Turn off the signing requirement for every NAS or PC this one opens files from?',
+		message: 'Turn off the signing requirement for every NAS or PC this device opens files from?',
 		detail:
-			'Signing proves that nobody on the network changed your files on their way. Turning it ' +
-			'off applies to all of this device, not only Sift. Do it only on a network you trust. ' +
-			"Windows then asks you to approve it. Turn it back on when you're done.",
+			'Signing proves that nobody on the network changed your files on their way. Turning ' +
+			'signing off applies to all of this device, not only Sift, so do it only on a network you ' +
+			"trust. Windows then asks you to approve the change. Turn signing back on when you're done.",
 		buttons: ['Cancel', 'Turn signing off'],
 		defaultId: 0,
 		cancelId: 0,

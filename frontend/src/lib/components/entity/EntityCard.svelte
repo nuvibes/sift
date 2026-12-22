@@ -412,7 +412,7 @@
 			class="face"
 			feedback="none"
 			radius="md"
-			aria-label="Hidden. Unhide to show it"
+			aria-label="Hidden. Unhide to show this card"
 			onclick={() => vaultPrompt.ask()}
 		>
 			<!-- The locked file tile's own picture, drawn by the one component that draws it. -->

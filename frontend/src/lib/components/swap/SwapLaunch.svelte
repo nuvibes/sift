@@ -85,7 +85,7 @@
 
 	async function start(): Promise<void> {
 		if (chosen.length === 0 && !receives) {
-			problem = 'Choose what to offer first.';
+			problem = 'Choose something to offer, then start.';
 			return;
 		}
 		if (takes && !folderId) {
@@ -147,7 +147,8 @@
 
 	{#if tunnels !== null && tunnels.length === 0}
 		<p class="note">
-			{both ? 'An exchange' : 'A swap'} goes through one of your tunnels, and there are none yet.
+			{both ? 'An exchange' : 'A swap'} goes through a tunnel, so the other person never sees your home's
+			address. You don't have a tunnel yet, so import one in Settings > Sites and Tunnels.
 		</p>
 		<div class="finish">
 			<Button data-tip="swap-tunnel" onclick={() => openSettings('sites', 'sites.tunnels')}>

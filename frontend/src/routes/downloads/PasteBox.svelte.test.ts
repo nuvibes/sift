@@ -46,7 +46,7 @@ function site(key: string, name: string, hosts: string[]): SupportedSite {
 		name_words: [],
 		walls: [],
 		cookies: 'not_needed',
-		cookies_why: 'Everything downloads without them.',
+		cookies_why: 'Everything downloads without cookies.',
 		cookies_with_a_tool: null
 	};
 }
@@ -89,7 +89,7 @@ it('names the act plainly for one link', () => {
 /* The count is the only warning somebody gets that a stray line came along with the paste. */
 it('counts the links it would queue', () => {
 	draw({ value: 'https://a.example/1\n\nhttps://b.example/2\nhttps://c.example/3  ' });
-	expect(buttonSaying('Download 3')).toBeDefined();
+	expect(buttonSaying('Download 3 links')).toBeDefined();
 });
 
 /** The Site pills, and nothing else drawn under the box. */
@@ -147,7 +147,7 @@ it('asks the playlist question with the number in front of it', () => {
 	expect(words(host.querySelector('.count'))).toBe('42 files on YouTube.');
 	buttonSaying('Download all')?.click();
 	expect(onall).toHaveBeenCalled();
-	expect(buttonSaying('Download only this one')).toBeDefined();
+	expect(buttonSaying('Download only this link')).toBeDefined();
 });
 
 /* What is left over is still sitting in the box, so the cap is said where the decision is made. */
@@ -232,7 +232,7 @@ async function press(props: Record<string, unknown>) {
 	return onsubmit;
 }
 
-const ASKS = 'No download folder is set. Choose one under Options, Download folder.';
+const ASKS = 'No download folder is set. Choose a folder in Options > Download folder.';
 
 it('asks where a paste goes instead of sending it when no folder is set', async () => {
 	holds(null);

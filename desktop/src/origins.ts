@@ -33,10 +33,10 @@ export function plainHttpRefusal(origin: string): string | null {
 	try {
 		url = new URL(origin);
 	} catch {
-		return 'That does not look like an address.';
+		return "That doesn't look like an address.";
 	}
 	if (url.protocol === 'https:') return null;
-	if (url.protocol !== 'http:') return 'That does not look like an address.';
+	if (url.protocol !== 'http:') return "That doesn't look like an address.";
 	/* The URL parser has already put the host in one canonical form: lower case, and an IPv4
 	   address written as a number or in hex spelled out as four decimals. */
 	const host = url.hostname;
@@ -85,11 +85,11 @@ export function shareAddress(host: string | null, port: number): string | null {
 /** Whether what answered at an address is a Sift, judged from one response to `/health`. */
 export function looksLikeSift(status: number, headers: Headers, body: string): string | null {
 	if (headers.get(SIFT_MARK_HEADER) !== SIFT_MARK_VALUE) {
-		return 'Something answered at that address, but it was not Sift.';
+		return "Something answered at that address, but Sift isn't running there. Check the address and the port.";
 	}
 	if (status === 401) return null;
 	if (!(status >= 200 && status < 300)) {
-		return `Something answered at that address, but it was not Sift (it said ${status}).`;
+		return `Something answered at that address with ${status}, which isn't Sift's answer. Check the address and the port.`;
 	}
 	try {
 		const parsed: unknown = JSON.parse(body);
@@ -97,7 +97,7 @@ export function looksLikeSift(status: number, headers: Headers, body: string): s
 	} catch {
 		/* not JSON: not Sift's health answer */
 	}
-	return 'Something answered at that address, but it did not answer the way Sift does.';
+	return 'Something answered at that address, but not the way Sift does. Check the address and the port.';
 }
 
 /** The player's own window's page, on whichever Sift it plays from. */

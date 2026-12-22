@@ -54,6 +54,16 @@ def history_words_in(text: str) -> list[tuple[str, str]]:
     ]
 
 
+#: Insights calls each time somebody uses Sift a session. A swap's own line still never does.
+INSIGHTS = "src/sift/slices/insights/"
+INSIGHTS_OWN = frozenset({"session"})
+
+
+def insights_words_in(text: str) -> list[tuple[str, str]]:
+    """`history_words_in`, less the one word that is Insights' own."""
+    return [one for one in history_words_in(text) if one[0].lower() not in INSIGHTS_OWN]
+
+
 def unnamed_words_in(text: str) -> list[tuple[str, str]]:
     """`(found, instead)` for every word standing in for a thing in one piece of copy."""
     return [
@@ -79,11 +89,18 @@ CHECKS: dict[str, Callable[[str], list[tuple[str, str]]]] = {
 }
 
 
+def found_in(one: server_copy.Copy, check: str) -> list[tuple[str, str]]:
+    """What a check finds in one piece of copy, by the words of the file it is in."""
+    if check == "history_words" and one.path.startswith(INSIGHTS):
+        return insights_words_in(one.text)
+    return CHECKS[check](one.text)
+
+
 def counts(copy: Sequence[server_copy.Copy], check: str) -> dict[str, int]:
     """`{file: occurrences}` of one check, files with none left out."""
     found: Counter[str] = Counter()
     for one in copy:
-        hits = len(CHECKS[check](one.text))
+        hits = len(found_in(one, check))
         if hits:
             found[one.path] += hits
     return dict(sorted(found.items()))
@@ -95,7 +112,7 @@ def where(copy: Sequence[server_copy.Copy], check: str, paths: set[str]) -> list
         f"    {one.path}:{one.line}  {found!r} -> {instead}\n        {one.text.strip()[:100]}"
         for one in copy
         if one.path in paths
-        for found, instead in CHECKS[check](one.text)
+        for found, instead in found_in(one, check)
     ]
 
 

@@ -46,7 +46,7 @@
 		</ContextMenuGroup>
 		<ContextMenuGroup>
 			<ContextMenuItem
-				label="Start again"
+				label="Reset the O counter"
 				icon="restore_from_trash"
 				disabled={counted.count === 0}
 				why={counted.count === 0 ? GREYED.counterAtZero : ''}

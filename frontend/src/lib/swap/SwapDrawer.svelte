@@ -185,7 +185,7 @@
 			{#if swapMode.picks.length === 0}
 				<p class="lede">
 					Press files, People, Sites, tags, Collections, Photo Sets and songs to add them to the
-					swap. Press one again to remove it.
+					swap. Press the same thing again to remove it.
 				</p>
 			{:else}
 				{#each groups as group (group.kind)}
@@ -251,14 +251,12 @@
 								<!-- Not on show: nothing asked for. -->
 							{:else if which === 'receive' && asking}
 								<p class="lede">
-									They offer, and you take what you want. Nothing of yours is offered. Send them the
-									token Sift gives you.
+									Send the token Sift gives you to the other person, who then offers files. You take
+									what you want, and nothing of yours is offered.
 								</p>
 								<SwapLaunch chosen={[]} onstarted={started} way="receive" />
 								<div class="instead">
-									<Button tone="quiet" onclick={() => (asking = false)}>
-										Join their swap instead
-									</Button>
+									<Button tone="quiet" onclick={() => (asking = false)}>Join a swap instead</Button>
 								</div>
 							{:else if which === 'receive'}
 								<JoinSwap framed={false} onjoined={joined} />
@@ -269,8 +267,8 @@
 								</div>
 							{:else if which === 'both' && pasting}
 								<p class="lede">
-									Paste the token they sent you. What you picked is what you send them, once you've
-									compared the code.
+									Paste the token the other person sent you. After you've both compared the code,
+									Sift offers what you chose.
 								</p>
 								<JoinSwap framed={false} exchange onjoined={joinedExchange} />
 								<div class="instead">
@@ -287,7 +285,7 @@
 								{#if which === 'both'}
 									<div class="instead">
 										<Button tone="quiet" onclick={() => (pasting = true)}>
-											Join their exchange instead
+											Join an exchange instead
 										</Button>
 									</div>
 								{/if}

@@ -133,7 +133,7 @@ describe('in a browser', () => {
 
 		expect(choose).not.toHaveBeenCalled();
 		expect(picker.open).toHaveBeenCalled();
-		expect(document.body.textContent).toContain('Folders Sift already has');
+		expect(document.body.textContent).toContain('Folders already in Sift');
 	});
 
 	it('names the list it opens on, with the way to the whole computer beside it', async () => {
@@ -142,7 +142,7 @@ describe('in a browser', () => {
 		await settle();
 
 		const head = document.querySelector('.list-head');
-		expect(head?.querySelector('#picker-label')?.textContent).toBe('Folders Sift already has');
+		expect(head?.querySelector('#picker-label')?.textContent).toBe('Folders already in Sift');
 		expect(head?.querySelector('button')?.textContent?.trim()).toBe(
 			'Browse the computer running Sift'
 		);

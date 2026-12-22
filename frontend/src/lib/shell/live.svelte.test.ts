@@ -368,12 +368,16 @@ describe('what the screen is told about the connection itself', () => {
 	it('names the cap in words that say what to do about it', () => {
 		/* The refusal is "this account already holds every connection it may", and what clears it is
 		   closing a window somewhere else, so the sentence is about windows, not about a server. */
-		expect(liveWords('full')).toBe('Live updates are paused: too many windows are open');
+		expect(liveWords('full')).toBe(
+			'Live updates are paused because too many Sift windows are open'
+		);
 	});
 
 	it('says it is coming back, and says when it is not', () => {
 		expect(liveWords('reconnecting')).toBe('Reconnecting\u2026');
-		expect(liveWords('stopped')).toBe('Live updates are off');
+		expect(liveWords('stopped')).toBe(
+			'Live updates have stopped. Reload the page to see what changed'
+		);
 	});
 });
 
@@ -417,7 +421,9 @@ describe('where this browser stands', () => {
 		await vi.advanceTimersByTimeAsync(100);
 
 		expect(feed.standing).toBe('full');
-		expect(liveWords(feed.standing)).toBe('Live updates are paused: too many windows are open');
+		expect(liveWords(feed.standing)).toBe(
+			'Live updates are paused because too many Sift windows are open'
+		);
 	});
 
 	it('says it is coming back after an ordinary drop', async () => {
@@ -437,7 +443,9 @@ describe('where this browser stands', () => {
 		FakeSocket.made[0].onclose?.({ code: 1008 });
 
 		await vi.waitFor(() => expect(feed.standing).toBe('stopped'));
-		expect(liveWords(feed.standing)).toBe('Live updates are off');
+		expect(liveWords(feed.standing)).toBe(
+			'Live updates have stopped. Reload the page to see what changed'
+		);
 	});
 });
 

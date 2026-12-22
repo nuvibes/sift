@@ -63,13 +63,13 @@ Var siftRemoveBox
   ; Sift first opens, which is where somebody would otherwise look for it.
   !define MUI_PAGE_HEADER_TEXT "Where to install Sift"
   !define MUI_PAGE_HEADER_SUBTEXT "Sift installs for you only, so Windows doesn't ask for administrator rights."
-  !define MUI_DIRECTORYPAGE_TEXT_TOP "Sift's program goes in this folder. Your library is kept somewhere else, and Sift asks where the first time it opens."
+  !define MUI_DIRECTORYPAGE_TEXT_TOP "Choose the folder for Sift's program. Your library goes in a different folder, which Sift asks you for the first time you open Sift."
   !define MUI_DIRECTORYPAGE_TEXT_DESTINATION "Folder"
   ; The progress page once it has finished, or stopped.
   !define MUI_INSTFILESPAGE_FINISHHEADER_TEXT "Sift is installed"
   !define MUI_INSTFILESPAGE_FINISHHEADER_SUBTEXT "Press Next to finish."
   !define MUI_INSTFILESPAGE_ABORTHEADER_TEXT "Sift wasn't installed"
-  !define MUI_INSTFILESPAGE_ABORTHEADER_SUBTEXT "The installation stopped before it finished. Run the installer again to try again."
+  !define MUI_INSTFILESPAGE_ABORTHEADER_SUBTEXT "The installation stopped before it finished. Run the installer again."
   ; The finish page. Its tick box opens Sift (electron-builder's own `StartApp`).
   !define MUI_FINISHPAGE_TITLE "Sift is installed"
   !define MUI_FINISHPAGE_TEXT "The first time Sift opens, it asks where to keep your library and which folders to look in.$\r$\n$\r$\nYour photos and videos stay where they are."
@@ -129,7 +129,7 @@ Var siftRemoveBox
   StrCpy $R9 ""
   Call un.siftEachLibrary
   ${If} $R8 > 0
-    ${NSD_CreateLabel} 14u 62u 95% 26u "${BEFORE} Deleting it also deletes these other libraries, and any files Sift quarantined. Libraries you keep in other folders stay."
+    ${NSD_CreateLabel} 14u 62u 95% 26u "${BEFORE} Deleting Sift's data also deletes these other libraries, and any files Sift quarantined. Libraries you keep in other folders stay."
     Pop $0
     ${NSD_CreateListBox} 14u 89u 95% 30u ""
     Pop $R9
@@ -137,7 +137,7 @@ Var siftRemoveBox
     ${NSD_CreateLabel} 14u 121u 95% 20u "${AFTER}"
     Pop $0
   ${Else}
-    ${NSD_CreateLabel} 14u 62u 95% 40u "${BEFORE} Deleting it also deletes any files Sift quarantined. ${AFTER}"
+    ${NSD_CreateLabel} 14u 62u 95% 40u "${BEFORE} Deleting Sift's data also deletes any files Sift quarantined. ${AFTER}"
     Pop $0
   ${EndIf}
 !macroend
@@ -177,15 +177,15 @@ Function un.siftFarewell
     StrCpy $siftDataDir "$LOCALAPPDATA\Sift"
     StrCpy $siftCacheDir ""
     StrCpy $siftLibrariesDir "$LOCALAPPDATA\Sift\libraries"
-    ${NSD_CreateLabel} 0 0 100% 44u "Sift was set up on this device to open a library on another device, so there is no library here. There is still some Sift data from before, in:$\r$\n$\r$\n      $siftDataDir"
+    ${NSD_CreateLabel} 0 0 100% 44u "Sift was set up on this device to open a library on another device, so there's no library here. Some of Sift's older data is still in:$\r$\n$\r$\n      $siftDataDir"
     Pop $0
     ${NSD_CreateCheckbox} 0 46u 100% 14u "Also delete Sift's data (the database and settings)"
     Pop $siftRemoveBox
-    !insertmacro siftNameTheLibraries "Nothing on this device uses it." "If you leave it, you can install Sift again later, choose This device and pick the same folder. Sift picks up where it left off."
+    !insertmacro siftNameTheLibraries "Nothing on this device uses this data." "Keep the data if you might install Sift again. Choose This device and the same folder then, and Sift picks up where it left off."
   ${ElseIf} $siftDataDir == ""
     ; Nothing recorded and nothing in the default place: a client installation that never held a
     ; library, or one that was never opened. Offering anyway would name a folder that is not there.
-    ${NSD_CreateLabel} 0 0 100% 40u "Sift didn't keep any data of its own on this computer, so there is nothing else to remove."
+    ${NSD_CreateLabel} 0 0 100% 40u "Sift didn't keep any data of its own on this device, so there's nothing else to delete."
     Pop $0
   ${Else}
     ; The libraries folder as the application found it (see desktop/src/uninstall.ts): from a library
@@ -206,13 +206,13 @@ Function un.siftFarewell
       StrCpy $siftBesideDir ""
       StrCpy $siftLibrariesDir ""
     ${EndIf}
-    ${NSD_CreateLabel} 0 0 100% 44u "Sift keeps its own data on this device: the database with your tags, people and ratings, its settings, its thumbnails and the models it downloaded. It's in:$\r$\n$\r$\n      $siftDataDir"
+    ${NSD_CreateLabel} 0 0 100% 44u "Sift keeps its own data on this device: the database with your tags, people and ratings, its settings, its thumbnails and the models it downloaded. This data is in:$\r$\n$\r$\n      $siftDataDir"
     Pop $0
     ${NSD_CreateCheckbox} 0 46u 100% 14u "Also delete Sift's data (the database and settings)"
     Pop $siftRemoveBox
     ; What a later install does with a kept folder is said in the words the first run uses: only
     ; "This device" opens a library here, and "Another device" never reads this folder at all.
-    !insertmacro siftNameTheLibraries "" "If you leave it, Sift offers to carry on with it the next time you install it and choose This device."
+    !insertmacro siftNameTheLibraries "" "If you keep the data, Sift offers to use it again the next time you install Sift and choose This device."
   ${EndIf}
 
   nsDialogs::Show

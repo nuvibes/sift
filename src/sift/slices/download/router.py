@@ -152,7 +152,9 @@ def _failure_said(view: DownloadView) -> str | None:
         and code.startswith("http-")
         and view.via == DIRECT_LABEL
     ):
-        said = f"{said.rstrip('.')}. Routing {site or 'this site'} through a tunnel gets past it."
+        said = (
+            f"{said.rstrip('.')}. Choose a tunnel for {site or 'this Site'} to get past the block."
+        )
     return said
 
 
@@ -274,7 +276,7 @@ async def _resolve_aim(
     if kind == "favorite":
         if target_id is not None:
             raise HTTPException(
-                status.HTTP_422_UNPROCESSABLE_CONTENT, "favorites is a place, not a thing to name"
+                status.HTTP_422_UNPROCESSABLE_CONTENT, "Favorites doesn't take an ID."
             )
         return
     if not target_id:
@@ -295,7 +297,9 @@ async def _resolve_aim(
     else:
         found = await access.visible_tag(viewer, target_id)
     if found is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "no such thing to drop this on")
+        raise HTTPException(
+            status.HTTP_404_NOT_FOUND, "What you dropped the link on isn't there any more."
+        )
 
 
 @router.post(
@@ -599,8 +603,8 @@ def _needs_a_key(key: bytes | None) -> bytes:
     if key is None:
         raise HTTPException(
             status.HTTP_409_CONFLICT,
-            "Your saved cookies and tunnels are locked. Enter your password in the box at the top "
-            "of this page to unlock them, then import the tunnel again.",
+            "Your saved cookies and tunnels are locked. Enter your password in the box at the "
+            "top of this page to unlock your tunnels, then import the tunnel again.",
         )
     return key
 
@@ -786,7 +790,7 @@ async def clear_route(
     if scope == DEFAULT_SCOPE:
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST,
-            "The default has to be one thing or the other \u2014 set it to Direct instead.",
+            "You can't clear the default. Set the default to Direct instead.",
         )
     await store.clear_route(scope)
     announce_now(EVERY_ADMIN, About.SETTINGS)

@@ -28,7 +28,7 @@ export interface CookiesChecked {
 /** The pill's word; `none` only for a Site the supported list does not name. */
 export const STATE_WORD: Record<CookieState, string> = {
 	saved: 'Cookies saved',
-	ending_soon: 'Ending soon',
+	ending_soon: 'Cookies expire soon',
 	expired: 'Cookies expired',
 	none: 'No cookies'
 };
@@ -45,7 +45,7 @@ interface NeedBadge {
 /** One table for the cookies sheet and the supported list, so a need is never said two ways. */
 export const NEED_BADGE: Record<CookieNeed, NeedBadge> = {
 	required: { label: 'Required', state: 'failed', icon: 'lock' },
-	partial: { label: 'Partial', state: 'blocked', icon: 'cookie' },
+	partial: { label: 'Sometimes required', state: 'blocked', icon: 'cookie' },
 	not_needed: { label: 'Not required', state: 'queued', icon: 'playlist_add_check' }
 };
 
@@ -65,8 +65,8 @@ export function saidAbout(row: CookieRow, now: number, site: string): string {
 	if (row.state === 'none') return `No cookies saved for ${site}.`;
 	const ends =
 		row.expires_at === null
-			? 'No end date.'
-			: `${row.state === 'expired' ? 'Ended' : 'Ends'} ${dayOf(row.expires_at)}.`;
+			? 'No expiry date.'
+			: `${row.state === 'expired' ? 'Expired' : 'Expires'} ${dayOf(row.expires_at)}.`;
 	const used =
 		row.last_used_at === null ? 'Not used yet.' : `Last used ${sayAgo(row.last_used_at, now)}.`;
 	return `${ends} ${used}`;
@@ -79,14 +79,14 @@ export function readIsGood(read: CookiesRead): boolean {
 /** What the box says about a file BEFORE it is saved: after Save a cookie cannot be looked at. */
 export function readBack(read: CookiesRead, site: string): string {
 	if (read.cookies === 0) {
-		return `That isn't a cookie file. Export one with a browser extension while signed in to ${site}.`;
+		return `That isn't a cookie file. Export a cookie file with a browser extension while you're signed in to ${site}.`;
 	}
 	if (read.expired) {
-		return 'These cookies have already run out. Open the Site in your browser so it hands out new ones, then export a fresh file.';
+		return 'These cookies have already expired. Open the Site in your browser to get new cookies, then export a new cookie file.';
 	}
 	const count = `${counted(read.cookies)} ${read.cookies === 1 ? 'cookie' : 'cookies'}`;
 	const where = read.domains.length > 0 ? ` for ${read.domains.join(', ')}` : '';
 	const until =
-		read.expires_at === null ? ', with no end date' : `, until ${dayOf(read.expires_at)}`;
+		read.expires_at === null ? ', with no expiry date' : `, until ${dayOf(read.expires_at)}`;
 	return `Read: ${count}${where}${until}`;
 }

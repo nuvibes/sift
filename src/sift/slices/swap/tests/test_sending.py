@@ -329,7 +329,7 @@ async def test_a_whole_swap_sends_the_plain_file_as_it_is_and_the_placed_one_str
             await guest.answer_code(joined, True)
             await _until(lambda: (guest.facts(joined) or SimpleNamespace(screen=None)).screen)
 
-            # What the answer would bring, before Take these: every file, then one unticked.
+            # What the answer would bring, before Take what you chose: every file, then one unticked.
             both = sum(path.stat().st_size for path in named.values())
             assert await guest.weigh_answer(joined, Taken()) == (2, both, None)
             assert await guest.weigh_answer(joined, Taken(unticked=frozenset({"key-plain"}))) == (

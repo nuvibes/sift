@@ -50,7 +50,7 @@ describe('a library whose database is damaged', () => {
 		const banner = shown.querySelector('[data-testid="damaged-library-banner"]');
 		const said = (banner?.textContent ?? '').replace(/\s+/g, ' ');
 		expect(said).toContain('has stopped saving anything to it');
-		expect(said).toContain('An admin can repair it from here.');
+		expect(said).toContain('An admin can repair the library from this page.');
 		// Signed out, or a guest: nothing to press.
 		expect(banner?.querySelector('button')).toBeNull();
 	});
@@ -66,7 +66,7 @@ describe('a library whose database is damaged', () => {
 		const shown = await draw();
 		const said = (shown.textContent ?? '').replace(/\s+/g, ' ');
 		expect(said).toContain(
-			"Repairing the library: rebuilding it, about 25 minutes left. Sift saves nothing until it's done."
+			'Repairing the library: rebuilding the library, about 25 minutes left. Sift saves nothing until the repair is done.'
 		);
 	});
 
@@ -75,7 +75,7 @@ describe('a library whose database is damaged', () => {
 		const shown = await draw();
 		const said = (shown.textContent ?? '').replace(/\s+/g, ' ');
 		expect(said).toContain(
-			"Repairing the library: copying it. Sift saves nothing until it's done."
+			'Repairing the library: copying the library. Sift saves nothing until the repair is done.'
 		);
 	});
 

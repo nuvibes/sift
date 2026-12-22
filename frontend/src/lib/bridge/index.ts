@@ -615,7 +615,11 @@ export const bridge: NativeBridge = {
 	canReadShellLog: () => typeof injected()?.shellLog === 'function',
 
 	async saveLogArchive(name: string) {
-		return (await injected()?.saveLogArchive?.(name)) ?? { reason: 'this app has no log maker' };
+		return (
+			(await injected()?.saveLogArchive?.(name)) ?? {
+				reason: "this version of the Sift app can't save a log"
+			}
+		);
 	},
 
 	canSaveLogArchive: () => typeof injected()?.saveLogArchive === 'function',

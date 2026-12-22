@@ -283,7 +283,7 @@ export const NOT_YET = 'not on this page yet';
 const NOT_IN_THE_LIBRARY = "a download isn't in the library yet";
 
 /** Why a guest sees an admin's column greyed: the server answers it to an admin only. */
-export const ADMIN_ONLY = 'only an admin can filter by this';
+export const ADMIN_ONLY = 'only an admin can use this filter';
 
 /** Why a column every row of this wall answers alike is greyed, by its key. */
 const ALIKE = 'every file here has the same value';
@@ -317,7 +317,7 @@ const FILTER_TYPES: Record<string, FilterType> = {
 	media: { about: FILES },
 	tags: {
 		about: ['asset', 'person', 'site', 'collection', 'photo_set'],
-		why: { tag: 'a tag has no tags, only Part of', song: 'a song has no tags of its own' }
+		why: { tag: 'tags are grouped under Part of instead', song: 'a song has no tags of its own' }
 	},
 	people: { about: FILES, why: { person: ONE_CARD_EACH('person') } },
 	in: { about: FILES },
@@ -331,7 +331,7 @@ const FILTER_TYPES: Record<string, FilterType> = {
 	size: { about: FILES },
 	sites: {
 		about: ['asset', 'download'],
-		why: { site: 'a Site within another is under Network' }
+		why: { site: 'a Site inside another Site is under Network' }
 	},
 	collections: { about: FILES, why: { collection: ONE_CARD_EACH('collection') } },
 	photo_sets: { about: FILES, why: { photo_set: ONE_CARD_EACH('Photo Set') } },
@@ -359,7 +359,7 @@ const FILTER_TYPES: Record<string, FilterType> = {
 	career_start_year: { about: PEOPLE },
 	pmv_creator: { about: PEOPLE },
 	usernames: { about: ['asset', 'person', 'site'] },
-	cover: { about: THINGS, why: { asset: 'a file is its own picture' } },
+	cover: { about: THINGS, why: { asset: 'a file has no separate cover photo' } },
 	disagrees: { about: ['person', 'site', 'tag'] },
 	category: { about: ['tag'] },
 	part_of: { about: ['tag'] },

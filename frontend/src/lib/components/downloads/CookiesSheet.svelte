@@ -159,9 +159,14 @@
 			.sort((one, other) => one.label.localeCompare(other.label))
 	);
 
-	/** How many Sites have something saved that has stopped being any use, or is about to. */
+	/** The Sites with something saved that has stopped being any use, or is about to. */
 	const wanting = $derived(
-		cookies.items.filter((row) => row.state === 'expired' || row.state === 'ending_soon').length
+		cookies.items.filter((row) => row.state === 'expired' || row.state === 'ending_soon')
+	);
+	const wantingWords = $derived(
+		wanting.length === 1
+			? `The ${nameOf(wanting[0].site, cookies.sites)} cookies ${wanting[0].state === 'expired' ? 'have expired' : 'expire soon'}.`
+			: `${counted(wanting.length)} Sites need new cookies.`
 	);
 
 	/** The colour a state is said in. The words are `STATE_WORD`'s; only the tone is chosen here. */
@@ -300,14 +305,14 @@
 		if (!forgetting) return;
 		said = null;
 		const refusal = await cookies.remove(forgetting);
-		if (refusal) said = `Those cookies couldn't be deleted. ${refusal}`;
+		if (refusal) said = `The saved cookies couldn't be deleted. ${refusal}`;
 	}
 </script>
 
 <Modal
 	bind:open
 	title="Cookies"
-	description="Cookies are what your browser holds for a Site that shows its files only to a browser it recognizes. Sift locks the cookies with your password and never shows them again."
+	description="Add cookies so Sift can download from Sites that show their files only when you're signed in. Sift locks the cookies with your password and never shows them again."
 	sheetClass="cookies-sheet"
 	onback={adding === null ? undefined : back}
 >
@@ -425,7 +430,7 @@
 			</SectionHeading>
 
 			{#if adding === ''}
-				<Field label="Site" help="Which Site these cookies are for.">
+				<Field label="Site" help="Choose the Site these cookies are for.">
 					{#snippet control({ id, describedBy })}
 						<Select
 							{id}
@@ -447,10 +452,9 @@
 					ondrop={(event) => void dropped(event)}
 				>
 					<Icon name="upload" size={28} />
-					<p class="ask">Drop the cookie file here, or paste it</p>
+					<p class="ask">Drop the cookie file here, or paste what's inside the file</p>
 					<p class="small">
-						Exported with a browser extension such as Get cookies.txt LOCALLY, while you are signed
-						in to {name}.
+						Export the cookie file with a browser extension while you're signed in to {name}.
 					</p>
 					<ChooseFile
 						icon="upload"
@@ -466,7 +470,7 @@
 					label="Paste the cookie file"
 					hideLabel
 					error={cookies.saveError}
-					help="Everything inside the file, exactly as it was exported."
+					help="Paste the whole cookie file, unchanged."
 				>
 					{#snippet control({ id, describedBy, invalid })}
 						<!-- Write-only: never bound to anything stored, so saved cookies have no way back
@@ -503,17 +507,17 @@
 				{/if}
 
 				<!-- Below its press, over the sheet's foot: nothing there is needed while reading the steps. -->
-				<Popover label="Show how to get this" side="bottom" align="start">
+				<Popover label="Show how to get a cookie file" side="bottom" align="start">
 					{#snippet trigger({ props })}
-						<Button {...props} tone="ghost" type="button">Show how to get this</Button>
+						<Button {...props} tone="ghost" type="button">Show how to get a cookie file</Button>
 					{/snippet}
 					<ol class="steps">
-						<li>Open {name} in your browser and use it as you usually do.</li>
+						<li>Open {name} in your browser and check that you're signed in.</li>
 						<li>
-							Open a cookie export extension &mdash; Get cookies.txt LOCALLY is the one most people
-							use &mdash; and export for that Site.
+							Open a cookie export extension, such as Get cookies.txt LOCALLY, and export the
+							cookies for {name}.
 						</li>
-						<li>Drop the file it saves here, or paste what is inside it.</li>
+						<li>Drop the file the extension saves here, or paste what's inside the file.</li>
 					</ol>
 				</Popover>
 			{/if}
@@ -522,9 +526,9 @@
 
 	{#snippet footer({ Cancel })}
 		{#if adding === null}
-			{#if wanting > 0}
+			{#if wanting.length > 0}
 				<Note tone="caution">
-					{wanting === 1 ? '1 Site needs' : `${counted(wanting)} Sites need`} your attention.
+					{wantingWords}
 				</Note>
 			{/if}
 			<Cancel class="cancel">Done</Cancel>
@@ -556,7 +560,7 @@
 	title={forgetting
 		? `Delete the ${nameOf(forgetting.site, cookies.sites)} cookies?`
 		: 'Delete these cookies?'}
-	consequence="Downloads that need these cookies wait until you add new ones. Nothing already downloaded is affected."
+	consequence="Downloads that need these cookies wait until you add new ones. Files you've already downloaded stay in your library."
 	confirmLabel="Delete"
 	destructive={true}
 	onconfirm={() => void forget()}

@@ -4,7 +4,7 @@
 	   `Button` it is made of is on the gallery. */
 
 	/*
-	 * "Sift has been updated. This window is still showing the older version."
+	 * "Sift has been updated, but this window still shows the older version. Refresh to use the new version."
 	 *
 	 * The sibling of `UpdateBanner`, and deliberately a separate component, because the two say
 	 * different things to different people: that one tells an admin a newer Sift exists and that
@@ -27,7 +27,8 @@
      object, and one looking different would read as one being more serious. -->
 {#if build.stale}
 	<ShellBanner>
-		Sift has been updated. This window is still showing the older version.
+		Sift has been updated, but this window still shows the older version. Refresh to use the new
+		version.
 		{#snippet action()}
 			<Button tone="primary" icon="cached" onclick={() => build.reload()}>Refresh</Button>
 		{/snippet}

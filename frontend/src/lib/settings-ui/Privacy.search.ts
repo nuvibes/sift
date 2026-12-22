@@ -11,7 +11,7 @@ export const COPY = {
 		more: 'Hidden guards against someone looking at your screen, not against other users.'
 	},
 	siftLock: {
-		help: 'Lock the whole app, in every tab, until you unlock it, which locks Hidden too.',
+		help: "Lock all of Sift, Hidden included, so nobody can use Sift while you're away.",
 		more: 'Locking Hidden only hides your hidden files.'
 	},
 	/** The block holding "Hide your profile folder in paths": how a file's full location reads. */
@@ -30,7 +30,7 @@ export const COPY = {
 			title: 'Clear your history?',
 			consequence:
 				"Sift deletes its record of what you've watched, the pages you've opened and what you've searched for, and this can't be undone.",
-			consequenceMore: 'Insights counts again from what is left.',
+			consequenceMore: 'Insights is counted again without the deleted history.',
 			confirm: 'Clear history',
 			done: 'Your history is cleared.',
 			failed: "Your history couldn't be cleared. Try again."
@@ -40,7 +40,7 @@ export const COPY = {
 	   naming both. */
 	everyone: {
 		label: 'Sign everyone out',
-		help: "Sign out every browser and device but this one, and stop invite links that haven't been used.",
+		help: 'Sign out every other browser and device, and stop unused invite links, when another person may have your password.',
 		action: 'Sign out',
 		title: 'Sign everyone out?',
 		consequence:
@@ -64,17 +64,17 @@ export const FAILED = {
 	last: (ago: string) =>
 		`See the sign-ins refused in the last 7 days, for any username, the last of them ${ago}.`,
 	passwordKnown: (tries: number) =>
-		`${tries} of these had the right password but not the code. If that wasn't you or a guest, change the password.`,
+		`${tries.toLocaleString()} of these sign-ins had the right password and the wrong code. If neither you nor a guest tried, change that password.`,
 	unread: "Failed sign-ins couldn't be loaded. Reload the page to try again."
 };
 
 /* A new key for what Sift keeps sealed, for after somebody else may have read the old one. */
 export const KEY = {
 	name: 'Key for saved cookies and keys',
-	help: 'Seal your saved cookies, keys and tunnels under a new key when the old one may have been read.',
+	help: 'Protect your saved cookies, keys and tunnels with a new key when another person may have read the old one.',
 	password: 'Your password',
 	action: 'Change key',
-	done: 'Your saved cookies, keys and tunnels are sealed under a new key',
+	done: 'Your saved cookies, keys and tunnels are protected by a new key',
 	wrong: "That isn't your password.",
 	failed: "The key couldn't be changed. Try again."
 };

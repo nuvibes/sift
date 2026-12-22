@@ -358,7 +358,7 @@
 					{#if card.hidden_things.length > 0}
 						<p class="mark">
 							<Icon name="visibility_off" size={16} filled />
-							Names something hidden
+							This card names something you hid
 						</p>
 					{/if}
 				</div>

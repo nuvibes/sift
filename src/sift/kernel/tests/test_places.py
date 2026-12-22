@@ -1229,7 +1229,7 @@ def test_a_copy_still_holding_a_place_is_refused_and_removed(
     source = _made(tmp_path, "trip.jpg", _jpeg(_exif_segment(_tiff())))
     scratch = tmp_path / "scratch"
 
-    with pytest.raises(places.CannotRemovePlaces, match="still there"):
+    with pytest.raises(places.CannotRemovePlaces, match="still in the file"):
         places.remove_places(source, scratch)
     assert list(scratch.iterdir()) == []
 
@@ -1241,7 +1241,7 @@ def test_a_built_file_still_holding_a_place_after_its_edit_is_left_as_it_was(
     data = _jpeg(_exif_segment(_tiff()))
     built = _made(tmp_path, ".trip.jpg.01ABC.sift-part", data)
 
-    with pytest.raises(places.CannotRemovePlaces, match="still there"):
+    with pytest.raises(places.CannotRemovePlaces, match="still in the file"):
         places.remove_places_from_own(built)
     assert built.read_bytes() == data
     assert [one.name for one in tmp_path.iterdir()] == [built.name]
@@ -1292,5 +1292,5 @@ def test_the_door_in_memory_takes_the_place_out_of_the_bytes(
     assert places.without_places(b"not media at all") is None
 
     monkeypatch.setattr(places, "_plan_bytes", lambda _data: [places_pictures._Splice(0, 1, b"x")])
-    with pytest.raises(places.CannotRemovePlaces, match="still there"):
+    with pytest.raises(places.CannotRemovePlaces, match="still in the file"):
         places.without_places(data)

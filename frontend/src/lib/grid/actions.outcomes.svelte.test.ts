@@ -80,32 +80,32 @@ const VERBS: [
 	[
 		'tag',
 		() => vi.spyOn(tags, 'assign').mockRejectedValue(new Error('no')),
-		"That tag couldn't be added"
+		"Sift couldn't add the tags"
 	],
 	[
 		'collect',
 		() => vi.spyOn(collections, 'add').mockRejectedValue(new Error('no')),
-		"Those couldn't be added"
+		"Sift couldn't add the files to the collection"
 	],
 	[
 		'assign',
 		() => vi.spyOn(people, 'assign').mockRejectedValue(new Error('no')),
-		"That person couldn't be added"
+		"Sift couldn't add the person to the files"
 	],
 	[
 		'site',
 		() => vi.spyOn(people, 'filedUnder').mockRejectedValue(new Error('no')),
-		"Those couldn't be added to a Site"
+		"Sift couldn't add the files to the Site"
 	],
 	[
 		'photoSet',
 		() => vi.spyOn(photoSets, 'add').mockRejectedValue(new Error('no')),
-		"Those couldn't be added"
+		"Sift couldn't add the files to the Photo Set"
 	],
 	[
 		'song',
 		() => vi.spyOn(songs, 'add').mockRejectedValue(new Error('no')),
-		"Those couldn't be added to the song"
+		"Sift couldn't add the files to the song"
 	]
 ];
 
@@ -156,7 +156,7 @@ describe('moving to a folder', () => {
 		await wall().actions.move(['a', 'b'], 'd1');
 		expect(said()).toEqual([
 			'Moved the file',
-			'Moving 2 files to another drive. You can follow it under Tasks and Activity in Settings.',
+			'Moving 2 files to another drive. You can follow the move under Settings > Tasks and Activity.',
 			'It is open'
 		]);
 	});
@@ -209,7 +209,11 @@ describe('a delete', () => {
 			.mockRejectedValueOnce(new Error('no'));
 		await wall().actions.remove(IDS, 'disk');
 		await vi.advanceTimersByTimeAsync(FOLLOW_EVERY_MS);
-		expect(ended()).toEqual([7, "Couldn't follow the delete. Open Activity to see it.", 'error']);
+		expect(ended()).toEqual([
+			7,
+			"Sift lost track of the delete's progress. Open Activity to see whether the delete finished.",
+			'error'
+		]);
 	});
 
 	it("says a refusal in the server's words, and lets the selection go", async () => {

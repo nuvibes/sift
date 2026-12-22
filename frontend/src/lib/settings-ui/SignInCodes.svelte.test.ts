@@ -127,12 +127,18 @@ describe('sign-in codes, on', () => {
 		draw(true, 8);
 		await settled(() => expect(host.textContent).not.toContain('Few backup codes'));
 		vi.mocked(api.post).mockRejectedValueOnce(
-			new ApiError(403, 'no', 'This can only be done from the network Sift is on.')
+			new ApiError(
+				403,
+				'no',
+				'You can only do this from the same network as the computer running Sift.'
+			)
 		);
 		type('my password');
 		submit();
 		await settled(() =>
-			expect(host.textContent).toContain('This can only be done from the network Sift is on.')
+			expect(host.textContent).toContain(
+				'You can only do this from the same network as the computer running Sift.'
+			)
 		);
 		expect(api.post).toHaveBeenCalledWith('/auth/codes/off', { body: { password: 'my password' } });
 	});

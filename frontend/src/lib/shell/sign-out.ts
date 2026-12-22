@@ -34,7 +34,9 @@ export async function signOut(): Promise<void> {
 		// A sign-out the server never heard still clears this browser: leaving somebody on a screen
 		// that says they are signed in, right after they pressed sign out, is the worse outcome.
 		if (!(error instanceof ApiError)) {
-			toasts.show("Signed out here, but Sift couldn't confirm it", { tone: 'error' });
+			toasts.show("You're signed out on this device, but Sift couldn't confirm the sign-out", {
+				tone: 'error'
+			});
 		}
 	}
 	session.forget();

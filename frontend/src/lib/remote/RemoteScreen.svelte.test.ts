@@ -455,7 +455,7 @@ describe('the Remote screen', () => {
 		expect(none.querySelector('.holding-back')?.closest('.empty')).not.toBeNull();
 		expect(none.textContent).not.toContain(COPY.empty);
 		expect(COPY.notOffering).toBe(
-			"A browser signed in on another computer isn't offering its screens. Turn on Settings > Playback > Remote > Let your phone control this browser there."
+			"A browser signed in on another device isn't offering its screens. In that browser, turn on Settings > Playback > Remote > Let your phone control this browser."
 		);
 		unmount(drawn!);
 		drawn = undefined;
@@ -575,7 +575,7 @@ describe('the Remote screen', () => {
 	it('says in one line why a press was refused', async () => {
 		const { ApiError } = await import('$lib/api/client');
 		mocked.post.mockRejectedValue(
-			new ApiError(409, "That's already done.", "That screen can't do that.")
+			new ApiError(409, "That's already done.", "The screen can't use that control.")
 		);
 		const root = await open(aScreen());
 
@@ -583,7 +583,9 @@ describe('the Remote screen', () => {
 
 		await vi.waitFor(() => {
 			flushSync();
-			expect(root.querySelector('.problem')?.textContent).toBe("That screen can't do that.");
+			expect(root.querySelector('.problem')?.textContent).toBe(
+				"The screen can't use that control."
+			);
 		});
 	});
 });

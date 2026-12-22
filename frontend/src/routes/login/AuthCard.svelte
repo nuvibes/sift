@@ -58,12 +58,12 @@
 
 	/* What a refused setup or sign-in says. */
 	function refusal(caught: unknown): string {
-		if (!(caught instanceof ApiError)) return "That didn't work.";
+		if (!(caught instanceof ApiError)) return "Sift couldn't be reached. Try again.";
 		if (caught.status === 422 && mode === 'setup') {
 			// The server owns the password policy; it says what is wrong with this one.
 			return caught.detail ?? "That password isn't strong enough.";
 		}
-		if (caught.status === 409) return 'This instance already has an admin. Sign in instead.';
+		if (caught.status === 409) return 'This Sift already has an admin. Sign in instead.';
 		if (caught.status === 429 && mode === 'login') {
 			// Not a refusal: another sign-in for this name is still being checked.
 			return (
@@ -81,7 +81,7 @@
 		error = null;
 
 		if (mode === 'setup' && password !== confirmation) {
-			error = "Those two passwords aren't the same.";
+			error = "The two passwords don't match.";
 			return;
 		}
 

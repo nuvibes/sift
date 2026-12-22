@@ -16,7 +16,11 @@ from pathlib import Path
 
 import pytest
 
-pytest_plugins = ["sift.testing.fixtures", "sift.testing.bytes_compared"]
+pytest_plugins = [
+    "sift.testing.fixtures",
+    "sift.testing.bytes_compared",
+    "sift.testing.passed_output",
+]
 
 
 _failed: set[str] = set()

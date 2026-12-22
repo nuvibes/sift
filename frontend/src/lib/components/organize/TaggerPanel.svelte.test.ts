@@ -359,7 +359,7 @@ it('says so when the pile could not be read', async () => {
 
 	await draw();
 
-	expect(host.textContent).toContain("That didn't work.");
+	expect(host.textContent).toContain("The match couldn't be saved. Try again.");
 });
 
 it('leaves a disagreement alone until somebody answers it', async () => {

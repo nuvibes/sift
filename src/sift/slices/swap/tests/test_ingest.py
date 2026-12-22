@@ -1123,7 +1123,7 @@ async def test_a_destination_folder_deleted_since_it_was_chosen_is_said_in_words
 
     from sift.kernel.ingress import NoDestination
 
-    with pytest.raises(NoDestination, match="isn't there any more"):
+    with pytest.raises(NoDestination, match="Sift couldn't find that folder"):
         await run(_received(_staged(tmp_path, "k1.part", _photo_with_location())), session=gone)
 
     assert await _asset_count(temp_db) == 0

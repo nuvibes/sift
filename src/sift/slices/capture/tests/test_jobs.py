@@ -175,7 +175,7 @@ async def test_a_file_dropped_again_lands_nothing_and_its_job_says_where_it_alre
 
     assert await content_store.location_at(root.id, "the same clip.mp4") is None
     job = await ctx.queue.get(ctx.job.id)
-    assert job is not None and job.note == f"Already here: {root.name}"
+    assert job is not None and job.note == f"Already in your library: {root.name}"
     assert not (settings.data_dir / STAGING_DIR_NAME / staging_id).exists()
 
 

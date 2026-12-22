@@ -67,7 +67,7 @@ export const TOURS: readonly Tour[] = [
 			{
 				at: 'filter',
 				mark: 'filter_alt',
-				heading: 'Keep a filter',
+				heading: 'Save a filter',
 				sentence: 'Save the filters you use most and open any page with them already on.'
 			}
 		]
@@ -88,7 +88,7 @@ export const TOURS: readonly Tour[] = [
 			{
 				at: 'filter',
 				mark: 'filter_alt',
-				heading: 'Filter and keep it',
+				heading: 'Filter, and save the filter',
 				sentence: 'Filter the wall by People, Tags and more, and save the filters you use most.'
 			},
 			{
@@ -113,7 +113,8 @@ export const TOURS: readonly Tour[] = [
 				at: 'swap-tunnel',
 				mark: 'hub',
 				heading: 'Choose a tunnel',
-				sentence: 'Choose the tunnel your swap goes through, or add one in Sites and Tunnels first.'
+				sentence:
+					'Choose the tunnel your swap goes through, or add one in Settings > Sites and Tunnels first.'
 			},
 			{
 				at: 'swap-start',

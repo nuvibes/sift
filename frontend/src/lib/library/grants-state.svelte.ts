@@ -36,7 +36,7 @@ export class Grants {
 			this.items = body.grants;
 			this.failed = null;
 		} catch (error) {
-			this.failed = refusalFrom(error, "Sift couldn't read which folders it has been given.");
+			this.failed = refusalFrom(error, "Sift couldn't load the folders you've added. Try again.");
 		} finally {
 			this.loading = false;
 		}

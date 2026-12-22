@@ -944,7 +944,7 @@ def test_a_strip_that_cannot_be_read_is_a_miss_not_a_crash(
     answer = client.get(f"/api/assets/{library.shared}/sprite")
 
     assert answer.status_code == 404
-    assert answer.json() == {"detail": "not found"}
+    assert answer.json() == {"detail": "Sift couldn't find this file"}
 
 
 def test_the_newest_strip_wins_where_a_file_was_rebuilt(
@@ -1179,7 +1179,7 @@ def test_a_derivative_row_pointing_outside_the_cache_is_a_miss_not_a_crash(
     answer = client.get(f"/api/assets/{library.shared}/thumb")
 
     assert answer.status_code == 404
-    assert answer.json() == {"detail": "not found"}
+    assert answer.json() == {"detail": "Sift couldn't find this file"}
 
 
 def _grant(client: TestClient, asset_id: str, subject: str, effect: str) -> None:
@@ -1477,7 +1477,7 @@ def test_a_filter_matching_nothing_is_the_ordinary_miss(
     answer = client.get("/api/assets/random", params={"filetype": "mkv"})
 
     assert answer.status_code == 404
-    assert answer.json() == {"detail": "not found"}
+    assert answer.json() == {"detail": "Sift couldn't find this file"}
 
 
 def test_randomize_never_answers_with_something_out_of_scope(
@@ -1598,7 +1598,7 @@ def test_randomize_answers_the_ordinary_miss_when_there_is_nothing(
     answer = client.get("/api/assets/random")
 
     assert answer.status_code == 404
-    assert answer.json() == {"detail": "not found"}
+    assert answer.json() == {"detail": "Sift couldn't find this file"}
 
 
 def test_the_wall_narrows_to_one_username_and_the_narrowing_folds_into_the_query(

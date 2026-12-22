@@ -59,10 +59,10 @@ export type GrantSource = components['schemas']['GrantSourceResponse'];
 
 /** What each kind of source is called in a sentence, so a line reads as English. */
 const SOURCE_NOUNS: Record<ShareableType, string> = {
-	global: 'everything in Sift',
-	root: 'the library',
+	global: 'the rule for everything in Sift',
+	root: 'the library folder',
 	folder: 'the folder',
-	item: 'file level',
+	item: 'the file',
 	tag: 'the tag',
 	person: 'the person',
 	collection: 'the collection',
@@ -127,8 +127,8 @@ export function includesSitesWithin(count: number): string | null {
  * in force lost to a restrict. */
 export function beatenBy(source: GrantSource): string {
 	return source.effect === 'share'
-		? 'Not in force, because a restrict beats any share'
-		: "Not in force, because they reach it through files this doesn't cover";
+		? 'Has no effect, because Restricted always overrides Shared'
+		: "Doesn't decide here, because the guest can still see files outside this restriction";
 }
 
 /** One thing YOU have hidden that is concealing this, and where you did it. */

@@ -17,7 +17,7 @@ Sift downloads with yt-dlp and gallery-dl, which come with Sift. It finds who po
 2. On Downloads, paste it into **Paste a link**. Pasting anywhere on the screen fills the box too.
 3. Click **Download**.
 
-To download several links, paste one per line. A link to a playlist or a channel first shows how many files it holds, with **Download all** and **Download only this one**.
+To download several links, paste one per line. A link to a playlist or a channel first shows how many files it holds, with **Download all** and **Download only this link**.
 
 The **Connection** line under the box shows which connection each Site downloads through. Its **Edit** opens [Settings > Sites and Tunnels > Site tunnels](/settings/sites#sites.routing), where a Site can use a tunnel instead of your own connection.
 
@@ -25,13 +25,13 @@ The **Connection** line under the box shows which connection each Site downloads
 
 Every download goes in the **Download folder**. To choose it for every download, use [Settings > Downloads > Download folder](/settings/downloads#downloads.default_folder). To choose it for the next download only, click **Options**, then **Download folder**.
 
-While no folder is chosen, Options reads **Not set, so each download asks**, and a paste waits for you to pick one. A folder outside your library is added to your library, and whatever is already in it is imported.
+While no folder is chosen, Options reads **Not set, so each download asks**, and a paste waits for you to pick one. If you choose a folder outside your library, Sift adds the folder to your library and imports the files already inside.
 
 ## Cookies for a Site that needs them
 
 Some Sites show their files only when you're signed in. Add the cookies your browser already holds for that Site, and Sift can download from it. Click **Options**, then **Edit cookies**, or open [Settings > Sites and Tunnels > Cookies](/settings/sites#sites.cookies).
 
-To get the cookie file, click **Show how to get this** in the Cookies window:
+To get the cookie file, click **Show how to get a cookie file** in the Cookies window:
 
 - Open the Site in your browser and sign in.
 - Export the cookies for that Site with a cookie export extension for your browser.
@@ -43,7 +43,7 @@ Sift shows what it read from the file before you save it, and never shows the co
 
 **Options** at the top right of Downloads holds:
 
-- **Edit cookies**: adds, checks or replaces the cookies for a Site, and shows how many downloads are waiting for cookies.
+- **Edit cookies**: adds, checks or replaces the cookies for a Site. It also shows which Site needs new cookies, and how many downloads are waiting for cookies.
 - **Open settings**: opens [Settings > Downloads](/settings/downloads).
 - **Start or join a swap**: trades files with another Sift.
 - **Skip links you already downloaded**: when selected, a link Sift has downloaded before isn't downloaded again.

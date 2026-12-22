@@ -41,17 +41,23 @@ CHOOSABLE_DOWNLOADERS: tuple[ChoosableDownloader, ...] = (
     ChoosableDownloader(
         value="",
         label="Sift",
-        help="Whatever suits the Site. For a few, that's a service that returns a clean file.",
+        help=(
+            "Sift chooses what suits the Site. For TikTok, that's a service that returns the "
+            "video without a watermark."
+        ),
     ),
     ChoosableDownloader(
         value=Backend.YTDLP.value,
         label="yt-dlp",
-        help="Reads a great many video Sites. Slower, and copes with more.",
+        help=(
+            "Downloads from most video Sites. Slower than Sift's own method, and works on more "
+            "Sites."
+        ),
     ),
     ChoosableDownloader(
         value=Backend.GALLERYDL.value,
         label="gallery-dl",
-        help="Reads image galleries and the Sites that serve sets of pictures.",
+        help="Downloads photo galleries and sets of pictures.",
     ),
 )
 

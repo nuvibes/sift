@@ -57,7 +57,7 @@
 	const edged = $derived(aimed || hovered || (chosen && !quiet));
 
 	/** The waiting mark's words, on hover and to a screen reader alike, so the two cannot differ. */
-	const WAITS_WORDS = 'New filter starts when this file ends';
+	const WAITS_WORDS = 'The new filter starts when this file ends';
 </script>
 
 <!-- The number, only while the cell is pointed at or aimed at, so the number keys can be learned
@@ -102,7 +102,7 @@
 <!-- An outline (the cell's own, in its stylesheet) AND a glyph, faded rather than removed so the
      pair goes quiet on a clock instead of blinking out each time the sound moves. -->
 <span class="hearing" class:up={marked} aria-hidden={!marked}>
-	<Icon name="volume_up" size={20} label="You are hearing this" />
+	<Icon name="volume_up" size={20} label="Sound is playing from this cell" />
 </span>
 
 <!-- A filter chosen while this cell plays is taken up at the end of the file (see `Cell.narrowTo`);

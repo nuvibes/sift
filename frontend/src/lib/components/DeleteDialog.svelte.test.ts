@@ -108,7 +108,7 @@ describe('which tier is the default', () => {
 		expect(row?.label).toBe('Remove');
 		expect(chosen(`${row?.label} from Sift`)).toBe(true);
 		expect(confirmButton().textContent?.trim()).toBe(`${row?.label} from Sift`);
-		expect(text()).toContain(`${row?.label} file from Sift?`);
+		expect(text()).toContain(`${row?.label} this file from Sift?`);
 	});
 
 	it('confirming without choosing anything removes from Sift', () => {
@@ -133,8 +133,10 @@ describe('what each tier promises', () => {
 		open();
 
 		expect(text()).toContain('stays on disk');
-		expect(text()).toContain('A scan leaves it out until you bring it back.');
-		expect(text()).toContain('Try again under Organize > Skipped brings it back.');
+		expect(text()).toContain(
+			'scans skip the file until you press Try again under Organize > Skipped.'
+		);
+		expect(text()).toContain('To get the file back in Sift, press Try again');
 		expect(text()).not.toContain('re-scanning');
 	});
 
@@ -149,8 +151,8 @@ describe('what each tier promises', () => {
 		flushSync();
 
 		expect(text()).toContain('deletes');
-		expect(text()).toContain('no Trash');
-		expect(text()).not.toContain('moved to Trash');
+		expect(text()).toContain('Nothing goes to the Recycle Bin');
+		expect(text()).not.toContain('moved to');
 		expect(text()).not.toContain('days');
 	});
 });
@@ -270,7 +272,9 @@ describe('the second question', () => {
 
 	it('offers to stop asking, in words that say what is being agreed to', () => {
 		reachIt();
-		expect(text()).toContain("I understand this is permanent. Don't ask me again.");
+		expect(text()).toContain(
+			"I understand that deleted files can't be recovered. Don't ask me again."
+		);
 	});
 
 	it('closes the gap on the sentence, not by pulling the row up under it', () => {
@@ -348,10 +352,10 @@ describe('the second question', () => {
 describe('what each card says and shows', () => {
 	it('says the file goes from the disk AND from Sift', () => {
 		open({ count: 1 });
-		// Both halves. "This deletes the file from your disk" alone leaves it open to read the safe
+		// Both halves. "deleting the file from your disk" alone leaves it open to read the safe
 		// tier as the one that keeps a copy in Sift, which is the opposite of what it does.
-		expect(text()).toContain('This deletes the file from your disk and from Sift.');
-		expect(text()).toContain("It can't be undone.");
+		expect(text()).toContain('deleting the file from your disk as well as from Sift.');
+		expect(text()).toContain("A deleted file can't be recovered.");
 	});
 
 	it('marks each card with the glyph the app already draws that action with', () => {
@@ -397,7 +401,7 @@ describe('pictures inside a ZIP file', () => {
 
 	it('and the safe tier says the scan leaves it out, not that a rescan brings it back', async () => {
 		await answered({ inside_archives: 1, why: WHY });
-		expect(text()).toContain('later scans leave this picture out');
+		expect(text()).toContain('later scans skip this picture');
 		expect(text()).toContain('Organize > Skipped');
 		expect(text()).not.toContain('re-scanning');
 	});
@@ -405,14 +409,14 @@ describe('pictures inside a ZIP file', () => {
 	it('some inside: the disk card stays, saying how many are left', async () => {
 		await answered({ inside_archives: 1, why: WHY }, { ids: ['a1', 'a2', 'a3'], count: 3 });
 		expect(tier('Delete from disk').textContent).toContain(
-			'One of these is a picture inside a ZIP file, and it stays.'
+			'One of these is a picture inside a ZIP file, and Sift leaves it there.'
 		);
 	});
 
 	it('an ordinary file changes nothing on the sheet', async () => {
 		await answered({ inside_archives: 0, why: null });
 		expect(tier('Delete from disk')).toBeTruthy();
-		expect(text()).toContain('later scans leave it out');
+		expect(text()).toContain('later scans skip it');
 	});
 
 	it('nothing is asked where the disk tier is not offered at all', async () => {

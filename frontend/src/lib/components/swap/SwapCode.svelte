@@ -39,17 +39,19 @@
 </script>
 
 <Panel label="The code">
-	<p class="lede">Compare this code with them before you go on.</p>
+	<p class="lede">
+		Check that the other person sees the same code, so you know nobody else is using the token.
+	</p>
 	<p class="code" aria-label="The code, {code.split('').join(' ')}">{code}</p>
 	{#if who}
-		<p class="device">Their device: {who}</p>
+		<p class="device">The other person's device: {who}</p>
 	{/if}
 	{#if known}
 		<p class="device">{known}</p>
 	{/if}
 	<p class="how">
-		Read it to them on the chat the token went through. If theirs differs, another device has the
-		token: press They don't match.
+		Read the code to the other person in the chat you used for the token. If their code is
+		different, another device has the token, so press They don't match.
 	</p>
 	{@render children?.()}
 	<div class="answers">

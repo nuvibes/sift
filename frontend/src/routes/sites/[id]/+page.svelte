@@ -122,7 +122,7 @@
 		}
 
 		if (one === siteId) editing = false;
-		toasts.show('Saved', { tone: 'success' });
+		toasts.show('Details saved', { tone: 'success' });
 	}
 
 	/* Which wall this page is showing, read off the address so every tab is a real place: the
@@ -249,7 +249,7 @@
 	   box handed on. */
 	function autoEnrichThis(id: string, box: string = ''): void {
 		if (enrichRefused) return void sayKeptLocal();
-		void enrichMany('site', [id], box);
+		void enrichMany('site', [id], box, site?.name);
 	}
 
 	const options = $derived<Verb[]>(
@@ -296,7 +296,7 @@
 						run: () =>
 							void setKeptFromSwaps('site', site.id, !swapKept).then(
 								(state) => swaps.mark(state),
-								() => toasts.show("That couldn't be saved", { tone: 'error' })
+								() => toasts.show("The swapping choice couldn't be saved", { tone: 'error' })
 							)
 					},
 					{
@@ -391,7 +391,7 @@
 			subject.value = await sites.setCover(siteId, assetId, atMs, { frame });
 			toasts.show('Cover set', { tone: 'success' });
 		} catch {
-			toasts.show("That couldn't be used as the cover", { tone: 'error' });
+			toasts.show("That picture couldn't be used as the cover", { tone: 'error' });
 		}
 	}
 
@@ -409,7 +409,7 @@
 	async function removeSite() {
 		const one = siteId;
 		await sites.remove(one);
-		toasts.show('Deleted. The files that came from it are still here.', { tone: 'success' });
+		toasts.show('Site deleted. The files that came from it are still here.', { tone: 'success' });
 		if (one === siteId) await leaveFor('/sites');
 	}
 
@@ -419,7 +419,7 @@
 			await sites.setFavorite(one, favorite);
 			subject.amend(one, { favorite });
 		} catch {
-			toasts.show("That couldn't be saved", { tone: 'error' });
+			toasts.show("Your favorite couldn't be saved", { tone: 'error' });
 		}
 	}
 
@@ -429,7 +429,7 @@
 			await sites.setRating(one, rating);
 			subject.amend(one, { rating });
 		} catch {
-			toasts.show("That couldn't be saved", { tone: 'error' });
+			toasts.show("Your rating couldn't be saved", { tone: 'error' });
 		}
 	}
 
@@ -480,7 +480,7 @@
 {#if subject.settling}
 	<Skeleton lines={3} />
 {:else if subject.unreadable}
-	<Problem message="That Site couldn't be loaded. It's still there — try again in a moment." />
+	<Problem message="That Site couldn't be loaded, but nothing is deleted. Try again in a moment." />
 {:else if !site}
 	<Empty scope="page" icon="public" title="That Site isn't here">
 		It may have been deleted, or merged into another Site.

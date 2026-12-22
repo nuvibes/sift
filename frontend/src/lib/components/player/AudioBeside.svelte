@@ -44,7 +44,7 @@
 		end
 	}: Props = $props();
 
-	const HIDDEN_REASON = 'This one is hidden';
+	const HIDDEN_REASON = 'This file is hidden';
 
 	/* The end the account last left it at, read once it is drawn. */
 	onMount(() => void recallInterfaceState());

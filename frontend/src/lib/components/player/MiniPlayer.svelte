@@ -52,7 +52,8 @@
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import { ACTS, keyOf } from '$lib/player/acts';
 
-	const KEEP_ON_TOP = 'Watch in a window of its own that stays above your other windows.';
+	const KEEP_ON_TOP =
+		'Keep watching while you use other apps, in a window that stays on top of them.';
 
 	/** What the panel is showing. Null the rest of the time, and then nothing is drawn. */
 	const asset = $derived(mini.asset);
@@ -205,7 +206,9 @@
 			// disk.
 			await saveToDevice(file);
 		} catch {
-			toasts.show("Sift couldn't save that. The file isn't where it was.", { tone: 'error' });
+			toasts.show("Sift couldn't save the file. The file isn't in its folder any more.", {
+				tone: 'error'
+			});
 		}
 	}
 
@@ -260,7 +263,9 @@
 			mini.open(heldOf(file), { width: window.innerWidth, height: window.innerHeight });
 			byTheRun = byRun ? mini.asset : null;
 		} catch {
-			toasts.show("Sift couldn't open that. The file isn't where it was.", { tone: 'error' });
+			toasts.show("Sift couldn't open the file. The file isn't in its folder any more.", {
+				tone: 'error'
+			});
 		}
 	}
 
@@ -541,7 +546,7 @@
 				     panel. -->
 				<div class="veiled">
 					<Empty scope="block" icon="visibility_off">
-						This one is hidden. It takes the PIN to see.
+						This file is hidden. Unlock the vault with your PIN to see it.
 					</Empty>
 				</div>
 			{:else if asset && showsPicture}

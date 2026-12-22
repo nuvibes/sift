@@ -74,5 +74,5 @@ it('says the pane in one short sentence, and what turning a recap off keeps unde
 	const { COPY } = await import('./Insights.search');
 	expect(COPY.lede.split(/\s+/).length).toBeLessThanOrEqual(15);
 	expect(COPY.lede.match(/[.!?](\s|$)/g)).toHaveLength(1);
-	expect(COPY.recaps.help).toContain('the ones it already created stay');
+	expect(COPY.recaps.help).toContain('keep the ones you already have');
 });

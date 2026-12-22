@@ -56,13 +56,15 @@
 				[
 					thing('username', one.id, shownAs(one)),
 					' is ',
-					joined.person_id ? thing('person', joined.person_id, joined.person_name ?? '') : 'them'
+					joined.person_id
+						? thing('person', joined.person_id, joined.person_name ?? '')
+						: 'this person'
 				],
 				{ tone: 'success' }
 			);
 			onjoined?.();
 		} catch {
-			toasts.show("That couldn't be assigned", { tone: 'error' });
+			toasts.show("That username couldn't be assigned", { tone: 'error' });
 		} finally {
 			busy = false;
 		}

@@ -3,7 +3,7 @@
 	 * HOW ONE VISIT WENT: the pages of the longest one, top to bottom in the order they were
 	 * opened, each on one line with its picture as the node (a person's face, a file's picture, a
 	 * Site's mark; a dot for a page that is a place, as Browse), its name a way back to it, and how
-	 * far into the visit it was. The pages between the first few and the last are counted, not
+	 * far into the session it was. The pages between the first few and the last are counted, not
 	 * drawn. The server names each page for the reader now and leaves out anything hidden
 	 * (`session_router.py`).
 	 */
@@ -23,7 +23,7 @@
 </script>
 
 <div class="session">
-	<p class="title">How one visit went</p>
+	<p class="title">How one session went</p>
 	<div class="track">
 		<span class="rail"></span>
 		<ol class="path">

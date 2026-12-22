@@ -110,7 +110,7 @@ class SecondStep:
         """Make a secret, sealed under the password. It is asked of nobody until a code from it
         has been given back (`confirm`)."""
         if (await self.state(user_id)).on:
-            raise CodeAlreadyOn("turn the sign-in code off before making another")
+            raise CodeAlreadyOn("turn sign-in codes off before creating a new one")
         secret = codes.new_secret()
         sealed = await self._hashed(seal_for_codes, secret, password)
         await self._db.execute(_BEGIN, (user_id, sealed.ciphertext, sealed.nonce, sealed.salt))

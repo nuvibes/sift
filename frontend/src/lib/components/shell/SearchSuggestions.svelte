@@ -174,7 +174,7 @@
 							{:else if row.kind === 'text'}
 								<!-- Unmarked: this row IS what was typed. -->
 								<span class="value">{row.query}</span>
-								<span class="detail">Search for this</span>
+								<span class="detail">Search for these words</span>
 							{:else}
 								<span class="value">{@render marked(row.remembered.label)}</span>
 								{#if leaves(row)}

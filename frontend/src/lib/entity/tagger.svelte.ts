@@ -32,7 +32,9 @@ export type Applied = components['schemas']['Applied'];
 export const PAGE = 24;
 
 function said(error: unknown): string {
-	return error instanceof ApiError && error.detail ? error.detail : "That didn't work.";
+	return error instanceof ApiError && error.detail
+		? error.detail
+		: "The match couldn't be saved. Try again.";
 }
 
 /** One page of the pile, surest first. */

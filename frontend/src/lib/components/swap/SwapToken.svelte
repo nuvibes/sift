@@ -37,14 +37,14 @@
 	async function copy(): Promise<void> {
 		if (await copyText(token)) toasts.show('Token copied');
 		else
-			toasts.show("The token couldn't be copied. Select it and copy it yourself.", {
+			toasts.show("The token couldn't be copied. Select the token and copy it yourself.", {
 				tone: 'error'
 			});
 	}
 </script>
 
 <Panel label="Your swap token">
-	<p class="lede">Send this token to the person you are swapping with.</p>
+	<p class="lede">Send this token to the person you're swapping with.</p>
 	<div class="box">
 		<Panel tone="recessed" inset="sm">
 			<p class="token">{token}</p>
@@ -52,7 +52,7 @@
 		<Button icon="content_copy" onclick={() => void copy()}>Copy</Button>
 	</div>
 	<p class="sentence">{sentence}</p>
-	<Empty busy scope="block">Waiting for them to join</Empty>
+	<Empty busy scope="block">Waiting for the other person to join</Empty>
 	{#if waited}<p class="sentence">{waited}</p>{/if}
 	{#if known}<p class="sentence">{known}</p>{/if}
 </Panel>

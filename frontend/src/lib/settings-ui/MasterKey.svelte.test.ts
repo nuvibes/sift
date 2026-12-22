@@ -79,11 +79,17 @@ describe('the key for saved cookies, keys and tunnels', () => {
 		await settled(() => expect(host.textContent).toContain(KEY.wrong));
 
 		vi.mocked(api.post).mockRejectedValueOnce(
-			new ApiError(403, 'Forbidden', 'This can only be done from the network Sift is on.')
+			new ApiError(
+				403,
+				'Forbidden',
+				'You can only do this from the same network as the computer running Sift.'
+			)
 		);
 		submit();
 		await settled(() =>
-			expect(host.textContent).toContain('This can only be done from the network Sift is on.')
+			expect(host.textContent).toContain(
+				'You can only do this from the same network as the computer running Sift.'
+			)
 		);
 
 		vi.mocked(api.post).mockRejectedValueOnce(new Error('offline'));

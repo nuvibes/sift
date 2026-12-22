@@ -517,7 +517,7 @@
 				</Select.Item>
 			{/if}
 			{#if narrowing && listed.length === 0}
-				<p class="ui-select-none">Nothing is called that</p>
+				<p class="ui-select-none">Nothing matches what you typed</p>
 			{/if}
 		</Select.Viewport>
 	</Scroller>

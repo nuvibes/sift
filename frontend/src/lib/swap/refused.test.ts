@@ -45,11 +45,9 @@ describe('the mark on a row', () => {
 	it("refuses a chooser's row in words, and leaves an open one as it was", () => {
 		const choice = { id: 'p1', label: 'Ada Byron' } as unknown as PickChoice;
 		expect(refusedChoice(choice, {})).toBe(choice);
-		expect(refusedChoice(choice, { keep_local: true }).refused).toBe(
-			"Kept local, so it isn't offered"
-		);
+		expect(refusedChoice(choice, { keep_local: true }).refused).toBe('Kept local, so not offered');
 		expect(refusedChoice(choice, { keep_from_swaps: true }).refused).toBe(
-			"Kept out of swaps, so it isn't offered"
+			'Kept out of swaps, so not offered'
 		);
 	});
 });
@@ -65,7 +63,8 @@ describe('a press on a refused person', () => {
 		said[0].options.action?.run();
 		await vi.waitFor(() => expect(said).toHaveLength(2));
 		expect(api.put).toHaveBeenCalledWith('/swap/keep-out/person/p1', { body: { kept_out: false } });
-		expect(said[1].words).toBe('It can be offered in a swap again');
+		expect(wordsOf(said[1].words)).toBe('Ada Byron can be offered in swaps again');
+		expect(said[1].words[0]).toMatchObject({ kind: 'person', id: 'p1' });
 	});
 
 	it('says so when the switch could not be changed', async () => {
@@ -74,7 +73,7 @@ describe('a press on a refused person', () => {
 		said[0].options.action?.run();
 		await vi.waitFor(() => expect(said).toHaveLength(2));
 		expect(said[1]).toMatchObject({
-			words: "That couldn't be changed",
+			words: "The swap setting couldn't be changed",
 			options: { tone: 'error' }
 		});
 	});
@@ -115,7 +114,7 @@ describe('a press on a refused file', () => {
 		standing({});
 		await sayFileRefused('f1');
 		expect(said[0].words).toBe(
-			"This file isn't offered because something it's filed under keeps it out"
+			"This file isn't offered, because something it's filed under is kept out of swaps"
 		);
 	});
 

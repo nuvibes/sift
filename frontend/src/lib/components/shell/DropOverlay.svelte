@@ -13,7 +13,7 @@
 	import { session } from '$lib/shell/session.svelte';
 	import { toasts } from '$lib/shell/toasts.svelte';
 
-	const ADMINS_ONLY = 'Adding media is available to admins';
+	const ADMINS_ONLY = 'Only an admin can add files to this library';
 
 	// `depth` counts every enter against every leave (enter fires before leave); `offering` is
 	// whether we would take what is carried here.

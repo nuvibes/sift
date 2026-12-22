@@ -614,7 +614,7 @@ class AuthService(ManagedUsers):
         row = await self._db.fetch_one(_USER_BY_ID, (user_id,))
         if row is None or not await self._hash(self._hasher.verify, row["password_hash"], password):
             security_event("password_again.failed", user_id=user_id)
-            raise InvalidCredentials("password is incorrect")
+            raise InvalidCredentials("Incorrect password.")
         self._login_tarpit.record_success(key)
         return row
 

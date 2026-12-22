@@ -674,8 +674,8 @@ def test_a_selection_with_one_file_in_the_vault_tags_the_rest_and_says_what_it_l
     assert answer.json() == {
         "changed": 1,
         "skipped": 1,
-        "reason": "It's in your vault. Unlock the vault to include it.",
-        "reason_many": "They are in your vault. Unlock the vault to include them.",
+        "reason": "This item is in your vault. Unlock the vault to include it.",
+        "reason_many": "These items are in your vault. Unlock the vault to include them.",
         "vault_locked": True,
     }
     tagged = {

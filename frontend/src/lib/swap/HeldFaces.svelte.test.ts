@@ -63,9 +63,7 @@ describe('what a swap brought, on the person page', () => {
 			'12 facial fingerprints from a swap'
 		);
 		const press = host.querySelector('button');
-		expect(press?.getAttribute('aria-label')).toBe(
-			'Add what a swap brought: 12 facial fingerprints'
-		);
+		expect(press?.getAttribute('aria-label')).toBe('Add 12 facial fingerprints from a swap');
 		expect(add).not.toHaveBeenCalled();
 	});
 

@@ -158,7 +158,10 @@ def _add_error_handlers(app: FastAPI) -> None:
             route=getattr(request.scope.get("route"), "path", "unmatched"),
             correlation_id=correlation_id,
         )
-        response = JSONResponse(status_code=500, content={"detail": "Something went wrong."})
+        response = JSONResponse(
+            status_code=500,
+            content={"detail": "Something went wrong in Sift. Try again in a moment."},
+        )
         for name, value in security_headers().items():
             response.headers[name] = value
         if is_https(request.url.scheme, request.headers.get("x-forwarded-proto", "")):

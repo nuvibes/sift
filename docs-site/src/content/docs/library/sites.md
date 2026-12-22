@@ -23,7 +23,7 @@ The logos come from a pack that ships with Sift, with one for each of hundreds o
 
 ## A Site's menu on the wall
 
-Right-click a card, or select several, to open the menu. It has the same rows as a person's menu on [People](/library/people/#a-persons-menu-on-the-wall). **Add to filter** opens Browse on the files, keeping any filter you already have. With several picked, **Add any of them** finds files with at least one, and **Add all of them** files with every one. **Add to**, **Rename**, **Auto-enrich**, **Enrich**, **Don't enrich** or **Allow enrichment**, **Don't swap** or **Allow swapping**, **Hide** or **Unhide**, and **Share** work as they do there. **Delete** forgets the Site and where its files came from, and the people and the files stay.
+Right-click a card, or select several, to open the menu. It has the same rows as a person's menu on [People](/library/people/#a-persons-menu-on-the-wall). **Add to filter** opens Browse on the files, keeping any filter you already have. With several picked, **Add any of your selection** finds files with at least one, and **Add all of your selection** files with every one. **Add to**, **Rename**, **Auto-enrich**, **Enrich**, **Don't enrich** or **Allow enrichment**, **Don't swap** or **Allow swapping**, **Hide** or **Unhide**, and **Share** work as they do there. **Delete** forgets the Site and where its files came from, and the people and the files stay.
 
 ## A Site's page
 
@@ -47,6 +47,6 @@ When you download from a Site, Sift adds the username in the link too. [Settings
 
 A download from a Site uses your own connection unless you choose a tunnel for that Site. Import a WireGuard tunnel in [Settings > Sites and Tunnels > Tunnels](/settings/sites#sites.tunnels). Then choose which Sites use it in [Settings > Sites and Tunnels > Site tunnels](/settings/sites#sites.routing).
 
-> **Note:** A Site set to a tunnel that isn't connected doesn't download at all. It never falls back to your own connection.
+> **Note:** A Site set to a tunnel that isn't connected doesn't download at all. Sift never falls back to your own connection.
 
 Some Sites show their files only when you're signed in. Add the cookies your browser holds for that Site in [Settings > Sites and Tunnels > Cookies](/settings/sites#sites.cookies). [Settings > Sites and Tunnels > Supported Sites](/settings/sites#sites.supported) lists the Sites Sift recognizes and what each one needs.

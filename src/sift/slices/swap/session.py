@@ -513,8 +513,8 @@ class SwapSessions(GuestTunnelMixin):
             )
         except (TokenRefused, ValueError) as error:
             raise SwapRefused(
-                "This tunnel's provider didn't give it a public address, so a swap can't "
-                "reach it. Choose a tunnel made on a P2P VPN server with port forwarding on."
+                "This tunnel has no public address, so the other person can't reach you through "
+                "it. Choose a tunnel created on a P2P VPN server with port forwarding on."
             ) from error
         live.token = token
         await self.store.create(
@@ -577,7 +577,8 @@ class SwapSessions(GuestTunnelMixin):
         device = await ensure_device(self.store, self.secrets, master_key)
         if token.host_device == device:
             raise SwapRefused(
-                "This token was made on this device. Send it to the person you are swapping with.",
+                "You created this token yourself. Send the token to the person you're swapping "
+                "with.",
                 field=PASTED_FIELD,
             )
         switched_on = await self._tunnel_ready(route, token, master_key)

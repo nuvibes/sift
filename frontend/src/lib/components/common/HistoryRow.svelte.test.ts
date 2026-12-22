@@ -147,7 +147,7 @@ describe('the time', () => {
 	it('says so in words when nothing recorded it, rather than drawing a date nobody wrote', () => {
 		const { moment } = render({ event: event({ at: null }) });
 
-		expect(moment.textContent).toBe('Before this was recorded');
+		expect(moment.textContent).toBe('Before Sift recorded dates');
 		expect(moment.classList.contains('unrecorded')).toBe(true);
 	});
 

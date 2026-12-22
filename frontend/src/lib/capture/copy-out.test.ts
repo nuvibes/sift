@@ -209,9 +209,12 @@ describe('dragging out of the window', () => {
 		window.sift = { startDrag: async () => 'unavailable' };
 		const asked = vi.fn(async (input: RequestInfo | URL) =>
 			String(input).endsWith('/local-file')
-				? new Response(JSON.stringify({ detail: 'saving to your device is turned off' }), {
-						status: 403
-					})
+				? new Response(
+						JSON.stringify({ detail: 'an admin has turned off saving files to your device' }),
+						{
+							status: 403
+						}
+					)
 				: new Response(null, { status: 200 })
 		);
 		vi.stubGlobal('fetch', asked);
@@ -219,7 +222,7 @@ describe('dragging out of the window', () => {
 
 		await vi.waitFor(() =>
 			expect(toasts.items.map((toast) => toast.message)).toEqual([
-				'Saving to your device is turned off'
+				'An admin has turned off saving files to your device'
 			])
 		);
 		expect(asked.mock.calls[0]?.[0]).toBe('/api/assets/a3/local-file');
@@ -319,7 +322,7 @@ describe('Copy image', () => {
 		expect(click).toHaveBeenCalledOnce();
 		expect(document.querySelector('.sift-shutter')).toBeNull();
 		expect(toasts.items.map((toast) => toast.message)).toEqual([
-			"The image couldn't be copied, so it was downloaded. Drag it in from your downloads."
+			"Sift couldn't copy the image, so Sift downloaded the image instead. Find it in your downloads folder."
 		]);
 	});
 });
@@ -353,9 +356,12 @@ describe('what leaves carries no location', () => {
 			'fetch',
 			vi.fn(
 				async () =>
-					new Response(JSON.stringify({ detail: 'saving to your device is turned off' }), {
-						status: 403
-					})
+					new Response(
+						JSON.stringify({ detail: 'an admin has turned off saving files to your device' }),
+						{
+							status: 403
+						}
+					)
 			)
 		);
 		const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
@@ -364,7 +370,7 @@ describe('what leaves carries no location', () => {
 		expect(navigator.clipboard.write).not.toHaveBeenCalled();
 		expect(click).not.toHaveBeenCalled();
 		expect(toasts.items.map((toast) => toast.message)).toEqual([
-			'Saving to your device is turned off'
+			'An admin has turned off saving files to your device'
 		]);
 		expect(toasts.items[0]?.tone).toBe('error');
 	});
@@ -381,7 +387,7 @@ describe('what leaves carries no location', () => {
 
 		expect(click).not.toHaveBeenCalled();
 		expect(toasts.items.map((toast) => toast.message)).toContain(
-			"Sift couldn't take the location out of x.jpg, so it wasn't saved"
+			"Sift couldn't remove the GPS location from x.jpg, so the file wasn't saved"
 		);
 	});
 });

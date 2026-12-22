@@ -318,7 +318,7 @@ describe("the panel's words and its last row", () => {
 		await vi.waitFor(() => {
 			flushSync();
 			expect(panel()?.textContent).toContain(
-				'Sift has no folder to save a download in yet. Add a folder to your library first.'
+				'Sift has no folder to save downloads in yet. Add a folder to your library first.'
 			);
 		});
 		expect(panel()?.textContent).not.toContain('Download folder');
@@ -348,7 +348,7 @@ describe("the panel's words and its last row", () => {
 		expect(last, 'there is no last row').not.toBeNull();
 		expect(last?.parentElement?.lastElementChild, 'the row is not the last thing').toBe(last);
 		const buttons = [...(last?.querySelectorAll('button') ?? [])];
-		expect(buttons.at(-1)?.getAttribute('aria-label')).toBe('Pick what to offer in a swap');
+		expect(buttons.at(-1)?.getAttribute('aria-label')).toBe('Choose what to offer in a swap');
 		expect(last?.textContent).toContain('Choose files');
 		expect(addSource).toMatch(/\.last-row \{[^}]*justify-content: space-between;/);
 

@@ -178,7 +178,9 @@ describe('the bar on a picture in a run', () => {
 			expect(play, `no Play on the bar under ${mode}`).not.toBeNull();
 			expect(play?.disabled).toBe(mode !== 'loop_all');
 			if (mode !== 'loop_all') {
-				expect(play?.getAttribute('aria-label')).toBe('A picture plays through only on Repeat all');
+				expect(play?.getAttribute('aria-label')).toBe(
+					'Pictures move on by themselves only with Repeat all on'
+				);
 			}
 		}
 		expect(shapes[0].length).toBeGreaterThan(2);

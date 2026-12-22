@@ -36,15 +36,15 @@
 				role="button"
 				name="This device"
 				aside="(most common)"
-				note="Keeps your library on this device. Turn on Network sharing in Settings to open it from other devices on your network too."
-				footnote="(Choose this if you are setting up Sift for the first time.)"
+				note="Choose this if your photos and videos are on this device. To open your library from your other devices too, turn on Network sharing in Settings later."
+				footnote="(Choose this if you're setting up Sift for the first time.)"
 				chosen={busy === 'standalone'}
 				onchoose={() => void choose('standalone')}
 			/>
 			<ChoiceCard
 				role="button"
 				name="Another device"
-				note="Opens a Sift library that runs on a different device, in this app."
+				note="Open the library on another device that's already running Sift."
 				footnote="(Only if Sift is already running on another device.)"
 				chosen={busy === 'client'}
 				onchoose={() => void choose('client')}
@@ -53,16 +53,16 @@
 
 		<!-- `inline` because it is one short line under the choice it belongs to: the mark stacked
 		     above it would spend a whole row of the screen on a 16-pixel glyph. -->
-		<Note>You can change this later with Run setup again, in Settings &gt; General.</Note>
+		<Note>You can change your choice later with Run setup again, in Settings &gt; General.</Note>
 	</DoorCard>
 {:else}
 	<DoorCard
 		heading="This screen belongs to the Sift app"
-		explain="It's where the desktop app asks whether this device holds the library or opens one on another device."
+		explain="The Sift app uses this screen to ask whether your library is on this device or another one."
 	>
 		<Note>
-			You are looking at a Sift that's already running, so this question has been answered. If you
-			meant to set up a different copy, do it from the Sift app on that device.
+			You're looking at a Sift that's already set up, so there's nothing to choose here. To set up
+			another copy, open the Sift app on the device you want it on.
 		</Note>
 	</DoorCard>
 {/if}

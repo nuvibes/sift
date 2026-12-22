@@ -239,7 +239,7 @@ async def test_the_receipt_reads_back_and_its_undo_runs_once(world: Any) -> None
     await store.create(other, role="guest", started_at=1, started_by=VIEWER)
     await store.end(other, state="ended", reason="ended_by_you", now=2)
     nothing = await client.post(f"/api/swap/receipts/{other}/undo")
-    assert nothing.status_code == 409 and "Nothing" in nothing.text
+    assert nothing.status_code == 409 and "added no files" in nothing.text
 
 
 class _Refusing(_Remover):

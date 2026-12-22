@@ -30,7 +30,7 @@
 	 * ## What was offered, and what taking these would bring
 	 *
 	 * The lede says everything offered, as files and a size, the ones already here included. Above
-	 * Take these, what the answer as it stands would bring: every offered file not already here at
+	 * Take what you chose, what the answer as it stands would bring: every offered file not already here at
 	 * first, then, after each Take or Skip, the server's own weighing of that answer
 	 * (`weighAnswer`), since which files a skip drops is the server's rule and not this screen's.
 	 */
@@ -61,7 +61,7 @@
 		/** The session the offer belongs to, for weighing an answer before it is sent. */
 		sessionId?: string;
 		busy?: boolean;
-		/** Take these: the offered people skipped, by their place in the offer, and after the two
+		/** Take what you chose: the offered people skipped, by their place in the offer, and after the two
 		 *  lists this screen never fills, the files that only look like one here ticked. */
 		ontake: (skipped: number[], unticked: string[], groups: string[], ticked: string[]) => void;
 	}
@@ -145,9 +145,9 @@
 
 	function here(row: PersonRow): string {
 		if (!row.match_id || !row.match_name) return 'New to your library';
-		if (row.matched_by === 'box') return `${row.match_name} here, by stash-box`;
-		if (row.matched_by === 'alias') return `${row.match_name} here, by another name`;
-		return `${row.match_name} here`;
+		if (row.matched_by === 'box') return `Matches your ${row.match_name}, by stash-box id`;
+		if (row.matched_by === 'alias') return `Matches your ${row.match_name}, by another name`;
+		return `Matches your ${row.match_name}`;
 	}
 
 	const sharedWords = $derived(
@@ -157,7 +157,7 @@
 	);
 
 	const whyHeld = (reason: string) =>
-		reason === 'same' ? 'You have this one' : 'You have one that looks the same';
+		reason === 'same' ? 'You already have this file' : 'You have a file that looks the same';
 	const same = $derived(screen.held.filter((one) => one.reason === 'same').length);
 </script>
 
@@ -174,14 +174,14 @@
 	</li>
 {/snippet}
 
-<Panel label="What they offered">
+<Panel label="What the other person offered">
 	{#if screen.layout === 'whole'}
 		<p class="lede">
-			They offered {offered} under {screen.everyone.length.toLocaleString()}
-			people. The five with the most:
+			The other person offered {offered} under {screen.everyone.length.toLocaleString()} people. The five
+			people whose files take up the most space:
 		</p>
 	{:else}
-		<p class="lede">They offered {offered}.</p>
+		<p class="lede">The other person offered {offered}.</p>
 	{/if}
 
 	<ul class="people">
@@ -195,7 +195,8 @@
 	{/if}
 	{#if screen.unfiled_files > 0}
 		<p class="note">
-			Also {filesAndSize(screen.unfiled_files, screen.unfiled_bytes)} under nobody listed here.
+			The offer also holds {filesAndSize(screen.unfiled_files, screen.unfiled_bytes)} with none of these
+			people.
 		</p>
 	{/if}
 
@@ -233,7 +234,7 @@
 				trailing={heldOpen ? 'expand_less' : 'expand_more'}
 				onclick={() => (heldOpen = !heldOpen)}
 			>
-				Show the {screen.held.length.toLocaleString()} you have
+				Show the files you already have ({screen.held.length.toLocaleString()})
 			</Button>
 		</div>
 		{#if heldOpen}
@@ -266,7 +267,7 @@
 	{#if room}<p class="note" class:short>{roomWords(room)}</p>{/if}
 
 	<div class="finish">
-		<Hint onlyWhy heading="Take these" sentence={short ? GREYED.noRoom : ''}>
+		<Hint onlyWhy heading="Take what you chose" sentence={short ? GREYED.noRoom : ''}>
 			<Button
 				tone="primary"
 				{busy}
@@ -279,7 +280,7 @@
 						[...ticked].sort()
 					)}
 			>
-				Take these
+				Take what you chose
 			</Button>
 		</Hint>
 	</div>

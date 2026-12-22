@@ -33,6 +33,6 @@ Only an admin sees Tag under Add to, Rename, Share and Delete.
 
 The page shows the pictures in the set, with the tabs **Pictures**, **People**, **Tags**, **Sites** and **History**. **Edit** turns the record into a form with its **Name**, **Details** and **Downloaded from**.
 
-A picture's menu on this page has two more rows. **Remove from this Photo Set** takes the picture out of the set and leaves the picture itself as it is. **Use as this set's cover** makes it the cover.
+A picture's menu on this page has two more rows. **Remove from this Photo Set** takes the picture out of the set and leaves the picture itself as it is. **Choose as this Photo Set's cover** makes it the cover.
 
 **Options** at the top of the page holds **Edit sharing** and **Delete**, as on the wall.

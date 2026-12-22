@@ -48,8 +48,8 @@
 				? 'Which file'
 				: 'Which folder'
 			: picker.scope === 'machine'
-				? 'Drives where Sift runs'
-				: 'Folders Sift already has'
+				? 'Drives on the computer running Sift'
+				: 'Folders already in Sift'
 	);
 
 	function enter(entry: Entry) {
@@ -87,7 +87,7 @@
 				</Button>
 			{:else}
 				<Button tone="quiet" onclick={() => void picker.look('granted')}>
-					Back to the folders Sift has
+					Back to the folders in Sift
 				</Button>
 			{/if}
 		</span>
@@ -100,7 +100,7 @@
 	<!-- Only inside a folder: over the list of folders Sift already has there is no place to name,
 	     and the heading above the picker already says what the list is. -->
 	{#if !picker.atTopLevel}
-		<nav class="crumbs" aria-label="Where you are">
+		<nav class="crumbs" aria-label="Folder location">
 			{#each picker.breadcrumb as crumb, index (crumb.path)}
 				{#if index > 0}
 					<Icon name="chevron_right" />
@@ -216,17 +216,20 @@
 		{#if picker.names.length > 0}
 			{#if picker.files.length === 0}
 				<p class="quiet note">
-					No file here you can choose. Click through to the folder that holds it.
+					There's no file here you can choose. Open the folder that holds the file.
 				</p>
 			{/if}
 		{:else if picker.fileCount > 0}
 			<p class="quiet note">
-				{picker.fileCount === 1 ? '1 file' : `${counted(picker.fileCount)} files`} in this folder.
-				{picker.entries.length === 0 ? 'Choose it and Sift will read them.' : ''}
+				{picker.fileCount === 1 ? '1 file' : `${counted(picker.fileCount)} files`} in this folder. {picker
+					.entries.length === 0
+					? 'Choose this folder and Sift imports the files.'
+					: ''}
 			</p>
 		{:else if picker.entries.length === 0}
 			<p class="quiet note">
-				This folder is empty. You can still choose it — anything put in it later is picked up.
+				This folder is empty. You can still choose this folder, and Sift imports anything you put in
+				it later.
 			</p>
 		{/if}
 	{/if}

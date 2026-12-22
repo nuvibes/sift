@@ -42,7 +42,7 @@ def film_name(period: str) -> str:
 
 #: One at a time for the whole Sift: each holds its pictures in memory and the processor for minutes.
 _ENCODING = asyncio.Lock()
-ANOTHER_IS_ENCODING = "Sift is already encoding a video. Try again when it's done."
+ANOTHER_IS_ENCODING = "Sift is already creating a video. Try again when that video is done."
 
 #: Films one User may have encoded: two in a row, then one every five minutes.
 FILMS_PER_SECOND, FILMS_BURST = 1 / 300, 2
@@ -97,7 +97,7 @@ async def recap_video(
         except FFmpegError as failure:
             log.warning("insights.recap_video_failed", detail=str(failure)[:400])
             raise HTTPException(
-                status.HTTP_500_INTERNAL_SERVER_ERROR, "Sift couldn't encode the video."
+                status.HTTP_500_INTERNAL_SERVER_ERROR, "Sift couldn't create the video."
             ) from failure
     name = film_name(found.period)
     return Response(

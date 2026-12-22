@@ -360,7 +360,7 @@ async def test_join_goes_through_the_tunnel_chosen_beside_it_or_the_one_chosen_l
         with pytest.raises(SwapRefused) as refused:
             await join()
         assert str(refused.value) == swap.NO_TUNNEL
-        assert "under Tunnel" in swap.NO_TUNNEL and "Settings" not in swap.NO_TUNNEL
+        assert "Choose a tunnel" in swap.NO_TUNNEL and "Settings" not in swap.NO_TUNNEL
 
         chosen = sessions.live(await join(tunnel_id="tunnel-chosen"))
         assert isinstance(chosen, swap.GuestSession) and chosen.route == "tunnel-chosen"

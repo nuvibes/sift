@@ -113,7 +113,7 @@
 	{#if refused.loading && !refused.loaded}
 		<Skeleton lines={3} />
 	{:else if !refused.loaded}
-		<Problem message="Skipped files couldn't be loaded. Refresh the page to try again." />
+		<Problem message="Skipped files couldn't be loaded. Reload the page to try again." />
 	{:else if refused.skippedCount === 0}
 		<Empty scope="page" icon="rule_folder" title="Nothing skipped">
 			Files Sift can't import, and files you removed from Sift, appear here.

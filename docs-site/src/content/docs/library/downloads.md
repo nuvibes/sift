@@ -13,7 +13,7 @@ Sift downloads with yt-dlp and gallery-dl, two open-source downloaders that read
 
 Paste a link into **Paste a link**, or anywhere on the screen, and click **Download**. Paste several links together to queue them all.
 
-When a link is a creator's whole page, Sift first shows how many files it found, with **Download all** and **Download only this one**. Nothing is queued until you choose.
+When a link is a creator's whole page, Sift first shows how many files it found, with **Download all** and **Download only this link**. Nothing is queued until you choose.
 
 ## The queue
 
@@ -28,7 +28,7 @@ Right-click a row, or click its three dots, to open its menu. It offers only the
 - **Move to the front**: on a queued download, starts it next.
 - **Cancel**: stops a download and drops what it downloaded so far.
 - **Open quarantine**: on a quarantined download, opens [`Organize > Quarantined and skipped files`](/organize/quarantine).
-- **Download it anyway**: on a download Sift skipped, downloads it after all.
+- **Download anyway**: on a download Sift skipped, downloads it after all.
 - **Remove from the list**: takes the row off this list. The file stays in your library.
 
 **Already in library** on a row means you already have the file.

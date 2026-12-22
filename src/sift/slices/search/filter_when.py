@@ -81,7 +81,7 @@ def _range(
 def _number(text: str) -> int:
     """A whole number small enough to be stored. Anything else cannot describe an asset."""
     if not _NUMBER.match(text) or len(text) > 10 or int(text) > MAX_NUMBER:
-        raise Unreadable("that is not a number of a size anything could have")
+        raise Unreadable("the number is too big or isn't a whole number")
     return int(text)
 
 
@@ -127,7 +127,7 @@ def _instant(value: str, now: int) -> tuple[int, int]:
     try:
         day = date.fromisoformat(text)
     except ValueError as bad:
-        raise Unreadable("that is not a date on the calendar") from bad
+        raise Unreadable("the date isn't on the calendar") from bad
 
     start, end = day_bounds(day)
     return start, end - 1
@@ -179,7 +179,7 @@ def _flag(value: str) -> bool:
         return True
     if text in _FALSE:
         return False
-    raise Unreadable("that is not a yes or a no")
+    raise Unreadable("use yes or no")
 
 
 def presence_word(found: Field, value: str) -> bool | None:

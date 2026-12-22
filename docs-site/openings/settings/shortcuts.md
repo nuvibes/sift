@@ -8,9 +8,9 @@ A shortcut works only on the screen it belongs to, and none works while you type
 
 <a id="shortcuts.keys"></a>You can't change these keys. The pane lists them in these groups:
 
-- **Anywhere**: closing what is open, searching, locking Hidden and Sift, and the panic key.
-- **In the search box**: switching between searching by what things look like and by words.
-- **Picking things**: picking everything, and taking back or doing again the last pick.
+- **Anywhere**: closing what is open, searching, and locking Hidden or Sift.
+- **In the search box**: switching between Smart Search and searching for the words you type.
+- **Selecting**: selecting everything, undoing or redoing the last selection, and pinning a filter type.
 - **Looking at a file**: the file before and after this one.
 - **Watching something**: play, pause, step, volume, the Mini player, repeat, shuffle, Loops and full screen.
 - **Theater**: controlling one cell or every cell, and their volume.

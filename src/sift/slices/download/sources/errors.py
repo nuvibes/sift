@@ -65,4 +65,4 @@ def nothing_message(site: str) -> str:
 
 
 def busy_message(site: str) -> str:
-    return f"{site} is busy, so the download could not start. Try again in a few minutes."
+    return f"{site} is busy, so the download couldn't start. Try again in a few minutes."

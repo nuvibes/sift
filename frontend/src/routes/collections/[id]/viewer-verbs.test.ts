@@ -160,7 +160,11 @@ describe("a collection's own verbs", () => {
 		confirm.click();
 		await vi.waitFor(() => expect(server.posts).toHaveLength(1));
 		await vi.waitFor(() =>
-			expect(toasts.items.some((toast) => toast.message === "Couldn't remove that")).toBe(true)
+			expect(
+				toasts.items.some(
+					(toast) => toast.message === "That file couldn't be removed from this collection"
+				)
+			).toBe(true)
 		);
 	});
 });

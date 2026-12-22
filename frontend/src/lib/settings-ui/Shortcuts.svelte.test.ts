@@ -55,6 +55,6 @@ it('says what the section is and that a key only answers where it belongs', () =
 	   that wrote one would be the second copy. */
 	expect(host.querySelector('h1')).toBeNull();
 	expect(host.querySelector('[id="shortcuts.keys"]')?.textContent).toContain(
-		'only answers on the screen'
+		'works only on the screen'
 	);
 });

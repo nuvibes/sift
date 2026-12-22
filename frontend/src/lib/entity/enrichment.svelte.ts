@@ -12,6 +12,14 @@ type EnrichmentRun = components['schemas']['EnrichmentRunView'];
 /** The kinds that carry "Don't enrich". The server names the same five; a folder's reaches its files. */
 type EnrichmentSubject = 'asset' | 'person' | 'site' | 'tag' | 'folder';
 
+const ABOUT: Record<EnrichmentSubject, string> = {
+	asset: 'this file',
+	person: 'this person',
+	site: 'this Site',
+	tag: 'this tag',
+	folder: 'the files in this folder'
+};
+
 /** WHAT SOMEBODY IS TOLD when they ask for something kept local to be enriched. */
 export const KEPT_LOCAL_SAID =
 	'Kept local \u2014 not sent outside the computer running Sift. Allow enrichment on it first.';
@@ -47,14 +55,16 @@ export async function setKeptLocal(
 		);
 		toasts.show(
 			keptLocal
-				? "Kept local \u2014 it won't be sent outside the computer running Sift from now on"
-				: 'It can be enriched from a stash-box again',
+				? `Kept local, so Sift sends nothing about ${ABOUT[subject]} outside the computer running Sift`
+				: `You can enrich ${ABOUT[subject]} from a stash-box again`,
 			{ tone: 'success' }
 		);
 		return state;
 	} catch (error) {
 		toasts.show(
-			error instanceof ApiError && error.detail ? error.detail : "That couldn't be changed",
+			error instanceof ApiError && error.detail
+				? error.detail
+				: "The enrichment choice couldn't be changed",
 			{ tone: 'error' }
 		);
 		return null;
@@ -75,7 +85,7 @@ export function lastEnriched(state: EnrichmentState | null): string | null {
 	if (!run) return null;
 	const when = onRecord(run.at);
 	/* The box is named where it can be. */
-	return run.box_name ? `Last: ${when} \u2014 ${run.box_name}` : `Last: ${when}`;
+	return run.box_name ? `Last enriched ${when} from ${run.box_name}` : `Last enriched ${when}`;
 }
 
 /** The stash-boxes this install has configured, for the Enrich flyout's rows. */

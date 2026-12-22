@@ -20,12 +20,12 @@ The pane draws these groups, in this order:
 - **Time**: a 12-hour or 24-hour clock.
 - **Motion**: how much Sift animates. It's saved in this browser only.
 - **People details**: how much of a person's record you see, and the units heights are shown in.
-- <a id="appearance.tile_marks"></a>**Marks on a tile**: when each mark appears. Select a mark on the picture, then choose **Always on the tile**, **Only when you point at it** or **Never**.
+- <a id="appearance.tile_marks"></a>**Marks on a tile**: when each mark appears. Select a mark on the picture, then choose **Always on the tile**, **Only when you point at the tile** or **Never**.
 - **Sidebar**: which pages the sidebar shows, and their order. Drag a row by its grip to move it. It's saved in this browser only.
 
 ## Rows the pane draws by hand
 
-- **Movement**: **Full motion**, **Follow Windows** or **Reduced motion**, for this browser.
+- **Movement**: **Full motion**, **Same as this device** or **Reduced motion**, for this browser.
 - <a id="appearance.sidebar-reset"></a>**Reset the sidebar**: **Reset** shows every page again, in the order Sift started with.
 
 ## Every setting
@@ -34,9 +34,9 @@ The pane draws these groups, in this order:
 
 ### Background
 
-The color everything else sits on.
+Choose the color behind everything in Sift.
 
-Obsidian is true black. Midnight is the near-black Sift has always used. Graphite and Chrome are the same neutral gray, one darker and one a little lighter.
+Obsidian is true black. Midnight is near-black, and the one Sift starts with. Graphite and Chrome are the same neutral gray, one darker and one a little lighter.
 
 - **Path**: [Settings > Appearance > Background](/settings/appearance#appearance.theme_base)
 - **Default**: Midnight
@@ -47,7 +47,7 @@ Obsidian is true black. Midnight is the near-black Sift has always used. Graphit
 
 ### Accent color
 
-The color that marks what is selected, focused or playing.
+Choose the color that marks what's selected, focused or playing.
 
 The six named colors have the same brightness, so none is harder to see. Custom starts from a color you choose and is adjusted to stay just as legible.
 
@@ -74,7 +74,7 @@ Used only while Accent color is Custom.
 
 Save up to ten colors under the six named accents.
 
-Press one to wear it as your custom accent.
+Press a saved color to use it as your custom accent.
 
 - **Path**: [Settings > Appearance > Saved accent colors](/settings/appearance#appearance.theme_accent_swatches)
 - **Default**: empty
@@ -121,105 +121,105 @@ Choose how Sift writes a time of day, such as when a file was added or a task la
 
 ### Times watched
 
-An eye and a number, on anything you have opened at least once.
+Show an eye with how many times you've opened the file.
 
 - **Path**: [Settings > Appearance > Times watched](/settings/appearance#appearance.tile.views)
-- **Default**: Only when you point at it
-- **Choices**: Always, Only when you point at it, Never
+- **Default**: Only when you point at the tile
+- **Choices**: Always, Only when you point at the tile, Never
 - **Who sets it**: each User, for themselves
 
 <a id="appearance.tile.o_count"></a>
 
 ### O counter
 
-A drop and a number, on anything you have pressed the O counter on.
+Show a drop with the file's O count.
 
 - **Path**: [Settings > Appearance > O counter](/settings/appearance#appearance.tile.o_count)
-- **Default**: Only when you point at it
-- **Choices**: Always, Only when you point at it, Never
+- **Default**: Only when you point at the tile
+- **Choices**: Always, Only when you point at the tile, Never
 - **Who sets it**: each User, for themselves
 
 <a id="appearance.tile.pinned"></a>
 
 ### Pinned
 
-A pin, on anything you have put at the top of a wall.
+Show a pin on files you've pinned to the top.
 
 - **Path**: [Settings > Appearance > Pinned](/settings/appearance#appearance.tile.pinned)
-- **Default**: Only when you point at it
-- **Choices**: Always, Only when you point at it, Never
+- **Default**: Only when you point at the tile
+- **Choices**: Always, Only when you point at the tile, Never
 - **Who sets it**: each User, for themselves
 
 <a id="appearance.tile.sharing"></a>
 
 ### Shared or private
 
-A badge on anything you have shared with a guest or kept private from one.
+Show a badge on files you've shared with a guest or kept private from one.
 
-It shows that a choice was made, never who it was about.
+The badge never shows which guest.
 
 - **Path**: [Settings > Appearance > Shared or private](/settings/appearance#appearance.tile.sharing)
-- **Default**: Only when you point at it
-- **Choices**: Always, Only when you point at it, Never
+- **Default**: Only when you point at the tile
+- **Choices**: Always, Only when you point at the tile, Never
 - **Who sets it**: each User, for themselves
 
 <a id="appearance.tile.hidden"></a>
 
 ### Hidden
 
-A crossed-out eye, on anything you keep out of the ordinary view.
+Show a crossed-out eye on files you've hidden.
 
 - **Path**: [Settings > Appearance > Hidden](/settings/appearance#appearance.tile.hidden)
-- **Default**: Only when you point at it
-- **Choices**: Always, Only when you point at it, Never
+- **Default**: Only when you point at the tile
+- **Choices**: Always, Only when you point at the tile, Never
 - **Who sets it**: each User, for themselves
 
 <a id="appearance.tile.favorite"></a>
 
 ### Heart
 
-The heart you press to like a file.
+Show a heart you can press to favorite a file.
 
-Without it, you can still like a file from the file itself or from its menu.
+Without the heart, you can still favorite a file from its page or its menu.
 
 - **Path**: [Settings > Appearance > Heart](/settings/appearance#appearance.tile.favorite)
-- **Default**: Only when you point at it
-- **Choices**: Always, Only when you point at it, Never
+- **Default**: Only when you point at the tile
+- **Choices**: Always, Only when you point at the tile, Never
 - **Who sets it**: each User, for themselves
 
 <a id="appearance.tile.rating"></a>
 
 ### Rating
 
-The rating you gave a file, beside the heart.
+Show your rating beside the heart.
 
-You rate a file on the file itself.
+Open a file to rate it.
 
 - **Path**: [Settings > Appearance > Rating](/settings/appearance#appearance.tile.rating)
-- **Default**: Only when you point at it
-- **Choices**: Always, Only when you point at it, Never
+- **Default**: Only when you point at the tile
+- **Choices**: Always, Only when you point at the tile, Never
 - **Who sets it**: each User, for themselves
 
 <a id="appearance.tile.gif"></a>
 
 ### The word GIF
 
-In the corner of a looping picture, where a video shows its length.
+Show the word GIF in the corner of a looping picture, where a video shows its length.
 
 - **Path**: [Settings > Appearance > The word GIF](/settings/appearance#appearance.tile.gif)
 - **Default**: Always
-- **Choices**: Always, Only when you point at it, Never
+- **Choices**: Always, Only when you point at the tile, Never
 - **Who sets it**: each User, for themselves
 
 <a id="appearance.tile.duration"></a>
 
 ### Duration
 
-The clock in the bottom corner of a video.
+Show how long a video runs in its bottom corner.
 
 - **Path**: [Settings > Appearance > Duration](/settings/appearance#appearance.tile.duration)
 - **Default**: Always
-- **Choices**: Always, Only when you point at it, Never
+- **Choices**: Always, Only when you point at the tile, Never
 - **Who sets it**: each User, for themselves
 
 <a id="ratings.scale"></a>
@@ -253,7 +253,7 @@ When off, a record shows only its main fields. Nothing is saved or deleted.
 
 Choose how heights are shown.
 
-Sift stores them in centimeters.
+Sift stores every height in centimeters, so switching changes only how heights are shown.
 
 - **Path**: [Settings > Appearance > Units](/settings/appearance#appearance.units)
 - **Default**: Feet and inches

@@ -233,7 +233,7 @@ describe('the folder explorer', () => {
 		await settle();
 
 		const said = host.textContent ?? '';
-		expect(said).toContain("couldn't be read");
+		expect(said).toContain("Sift couldn't read your folders");
 		expect(said).not.toContain('No folders');
 	});
 
@@ -290,7 +290,7 @@ describe('the folder explorer', () => {
 		await settle();
 
 		expect(shown()).toContain('Holidays');
-		expect(host.textContent ?? '').not.toContain("couldn't be read");
+		expect(host.textContent ?? '').not.toContain("Sift couldn't read your folders");
 	});
 
 	it('shows a folder whose parent the viewer cannot see', async () => {

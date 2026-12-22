@@ -322,7 +322,7 @@ async def resolve_instagram(
     if _CANON_RE.search(url) is None and _STORIES_RE.search(url) is None:
         raise UnsupportedURL(
             "Sift can't download a whole Instagram profile. Open a single post or reel and paste "
-            "that link (it has /p/ or /reel/ in it), and Sift downloads it."
+            "its link, which has /p/ or /reel/ in it."
         )
     return await _post_instasave(
         url,

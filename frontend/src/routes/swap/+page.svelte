@@ -99,7 +99,7 @@
 		} catch (error) {
 			if (id === sessionId && isMissing(error)) {
 				session = null;
-				problem = "There's no such swap. It may have ended when Sift last restarted.";
+				problem = "Sift couldn't find that swap. The swap may have ended when Sift last restarted.";
 			}
 			// Anything else is the server briefly out of reach: the next poll or bell asks again.
 		}
@@ -168,12 +168,12 @@
 		if (!session) return;
 		const sends = match && picksHere;
 		if (sends && offering.length === 0) {
-			problem = 'Choose what to send them first.';
+			problem = 'Choose what to send, then press They match.';
 			return;
 		}
 		problem = null;
 		const offered = sends ? { chosen: offering, shareBoxes: offeringBoxes } : undefined;
-		if (await wrote((id) => answerCode(id, match, offered), "That answer couldn't be sent."))
+		if (await wrote((id) => answerCode(id, match, offered), "Your answer couldn't be sent."))
 			compared = match;
 	}
 
@@ -185,7 +185,7 @@
 	): Promise<void> {
 		const answered = await wrote(
 			(id) => takeOffer(id, skipped, unticked, skippedGroups, ticked),
-			"That answer couldn't be sent."
+			"Your answer couldn't be sent."
 		);
 		if (answered) took = true;
 	}
@@ -193,7 +193,7 @@
 	/* The guest cut off: dial now rather than at the next try. */
 	async function retry(): Promise<void> {
 		problem = null;
-		await wrote(retrySwap, "They couldn't be reached. Sift keeps trying.");
+		await wrote(retrySwap, "Sift couldn't reach the other person, and keeps trying.");
 	}
 
 	/* The other device as the screens name it: its name where there is one, its id grouped. */
@@ -225,7 +225,7 @@
 		<Empty busy scope="block">{words}</Empty>
 		{#if groups?.length}
 			<!-- On the host: what they chose fills in here the moment they answer. -->
-			<SwapManifest {groups} label="What you offered them" />
+			<SwapManifest {groups} label="What you offered" />
 		{/if}
 		<div class="finish">
 			<Button tone="quiet" {busy} onclick={() => void end()}>End the {noun}</Button>
@@ -261,7 +261,7 @@
 				{:else if stage === 'connecting'}
 					{@render waiting(
 						session.role === 'host'
-							? 'Connecting to them'
+							? 'Connecting to the other person'
 							: reachingWords(peer, session.tunnel_name)
 					)}
 				{:else if stage === 'code' && session.code}
@@ -276,7 +276,7 @@
 					{:else if meantExchange && session.role === 'guest'}
 						<!-- Pasted under Exchange, and their token is a swap that only sends. -->
 						<p class="lands">
-							This swap only sends. You receive their files and send nothing back.
+							This swap goes one way. You receive the other person's files and send nothing back.
 						</p>
 					{/if}
 					<SwapCode
@@ -288,15 +288,15 @@
 						onanswer={answer}
 					>
 						{#if session.role === 'host' && session.two_way && session.manifest?.length}
-							<SectionHeading>What you send them</SectionHeading>
-							<SwapManifest groups={session.manifest} label="What you send them" />
+							<SectionHeading>What you send</SectionHeading>
+							<SwapManifest groups={session.manifest} label="What you send" />
 						{/if}
 					</SwapCode>
 				{:else if stage === 'waiting-for-them'}
 					{@render waiting(
 						session.role === 'host'
-							? 'Waiting for them to choose what to take'
-							: 'Waiting for what they offer',
+							? 'Waiting for the other person to choose what to take'
+							: "Waiting for the other person's offer",
 						session.role === 'host' ? session.manifest : null
 					)}
 				{:else if stage === 'offer' && session.offer}
@@ -325,8 +325,8 @@
 						{#if session.kept_files}
 							<p class="lands">
 								{session.kept_files === 1
-									? 'The 1 file that landed stays.'
-									: `The ${counted(session.kept_files)} files that landed stay.`}
+									? 'The file already added to your library stays there.'
+									: `The ${counted(session.kept_files)} files already added to your library stay there.`}
 							</p>
 						{/if}
 						{#if session.manifest?.length}
@@ -360,7 +360,7 @@
 					<SwapReceipt sessionId={session.id} />
 				{/if}
 			{:else if !problem}
-				<Empty busy scope="block">Reading the swap</Empty>
+				<Empty busy scope="block">Loading the swap</Empty>
 			{/if}
 		{:else if againDevice}
 			{#key againDevice}
@@ -384,23 +384,26 @@
 			<div class="doors">
 				<Panel label="Start a swap">
 					<p class="door">
-						Send what you choose, receive what they choose, or both, and send the token Sift gives
-						you.
+						Send files to another person's Sift, receive files from it, or both. Sift gives you a
+						token to send to that person.
 					</p>
 					<div class="finish">
 						<Button tone="primary" onclick={() => open({ door: 'start' })}>Start a swap</Button>
 					</div>
 				</Panel>
 				<Panel label="Join a swap">
-					<p class="door">Paste the token they sent you, and choose where their files go.</p>
+					<p class="door">
+						Paste the token the other person sent you, and choose where the files you receive are
+						saved.
+					</p>
 					<div class="finish">
 						<Button onclick={() => open({ door: 'join' })}>Join a swap</Button>
 					</div>
 				</Panel>
 				<Panel label="Exchange">
 					<p class="door">
-						You each send files to the other. One of you starts it and sends the token Sift gives
-						you, and the other joins with that token.
+						You and the other person each send files. One of you starts the exchange and sends a
+						token, and the other joins with that token.
 					</p>
 					<div class="finish both">
 						<Button onclick={() => open({ door: 'both-join' })}>Join an exchange</Button>
@@ -409,7 +412,7 @@
 				</Panel>
 				<Panel label="Requests">
 					<p class="door">
-						Approve or decline the files guests asked for in a swap into their own Sift.
+						Approve or decline the files guests have asked you to send to their own Sift.
 					</p>
 					<div class="finish">
 						<Button onclick={() => void goto(REQUESTS_HREF)}>Show requests</Button>

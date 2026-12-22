@@ -169,13 +169,13 @@ test('Ctrl+H shuts the vault from wherever somebody is standing, and says so', a
 
 	await page.goto('/browse');
 	// Either name: the control says what pressing it does.
-	await expect(page.getByRole('button', { name: /hidden items/i })).toBeVisible();
+	await expect(page.getByRole('button', { name: /^(Lock|Unlock) Hidden$/ })).toBeVisible();
 	const before = locks.length;
 
 	await page.keyboard.press('Control+h');
 
 	await expect.poll(() => locks.length).toBeGreaterThan(before);
-	await expect(page.getByText(/Hidden items are hidden/)).toBeVisible();
+	await expect(page.getByText(/Hidden (is|was already) locked/)).toBeVisible();
 });
 
 test('and Ctrl+L locks Sift itself, which is the bigger of the two', async ({ page }) => {
@@ -268,7 +268,7 @@ test('and both shortcuts mean the same two sizes of thing to a guest', async ({
 
 		await asGuest.keyboard.press('Control+h');
 		await expect.poll(() => locks.length).toBeGreaterThan(0);
-		await expect(asGuest.getByText(/Hidden items are hidden/)).toBeVisible();
+		await expect(asGuest.getByText(/Hidden (is|was already) locked/)).toBeVisible();
 		await expect(asGuest).toHaveURL(/\/browse/);
 
 		await asGuest.keyboard.press('Control+l');

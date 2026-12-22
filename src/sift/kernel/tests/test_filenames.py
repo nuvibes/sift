@@ -47,13 +47,13 @@ def test_a_null_or_a_line_break_is_refused(name: str) -> None:
 
 @pytest.mark.parametrize("name", [".", ".."])
 def test_the_two_names_that_are_folders_are_refused(name: str) -> None:
-    with pytest.raises(InvalidFilename, match="isn't a file name"):
+    with pytest.raises(InvalidFilename, match="can't use that name for a file"):
         check_filename(name)
 
 
 def test_a_drive_qualified_name_is_refused() -> None:
     """`C:clip.mp4` is refused: joined on Windows it replaces the root."""
-    with pytest.raises(InvalidFilename, match="isn't a file name Sift can store"):
+    with pytest.raises(InvalidFilename, match="can't use that name for a file"):
         check_filename("C:clip.mp4")
 
 

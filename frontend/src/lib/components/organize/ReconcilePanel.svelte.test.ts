@@ -282,7 +282,7 @@ it('says so when the pile could not be read', async () => {
 
 	await draw();
 
-	expect(host.textContent).toContain("That didn't work.");
+	expect(host.textContent).toContain("Your answer couldn't be saved. Try again.");
 });
 
 it('keeps the other rows on screen while it reloads after a decision', async () => {
@@ -359,7 +359,7 @@ it('puts the row back where it stood when the server refuses it, and says so', a
 
 	const rows = [...host.querySelectorAll('tbody tr th')].map((one) => one.textContent?.trim());
 	expect(rows).toEqual(['Born', 'Height']);
-	expect(host.textContent).toContain("That didn't work.");
+	expect(host.textContent).toContain("Your answer couldn't be saved. Try again.");
 });
 
 it('does not bring a pressed row back from a read that answers before its write lands', async () => {
@@ -494,7 +494,7 @@ it('but a real failure is still reported', async () => {
 
 	// `problemFrom` says the one-liner for anything that is not the server's own sentence, which is
 	// what a reader sees; what matters here is that the block is NOT silent about it.
-	expect(host.textContent).toContain("That didn't work.");
+	expect(host.textContent).toContain("Your answer couldn't be saved. Try again.");
 });
 
 /*

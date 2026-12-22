@@ -22,7 +22,7 @@ export function startSilently(installer: string, start: Spawn = spawn): Promise<
 			settle(error instanceof Error ? error.message : String(error));
 			return;
 		}
-		child.once('error', (error) => settle(error.message || 'The installer did not start.'));
+		child.once('error', (error) => settle(error.message || "The installer didn't start."));
 		child.once('spawn', () => {
 			child.unref();
 			settle('');

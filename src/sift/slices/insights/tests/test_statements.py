@@ -193,7 +193,7 @@ SAID: tuple[tuple[str, say.Line | None], ...] = (
 #: THE EXAMPLE SET, WORD FOR WORD, pinned so the sentences cannot drift.
 PINNED = [
     (SAID[0][1], "You viewed 41 hours in August: 29 of videos, 9 of pictures, 3 of GIFs."),
-    (SAID[9][1], "312 videos, 1,240 pictures and 96 GIFs, across 212 visits."),
+    (SAID[9][1], "312 videos, 1,240 pictures and 96 GIFs, across 212 views."),
     (
         SAID[11][1],
         f"Your most-viewed person this month was {SOMEBODY}: 6 hours, 38 videos and 140 pictures.",
@@ -201,7 +201,7 @@ PINNED = [
     (SAID[12][1], "You spent 5 hours in Theater, mostly on your Saved Layout 'Nine up'."),
     (SAID[14][1], "14 files you came back to three times or more."),
     (SAID[16][1], "You looked through 36 Photo Sets."),
-    (SAID[59][1], "You viewed files carrying 12 songs."),
+    (SAID[59][1], "You viewed files with 12 songs in them."),
     (SAID[17][1], "You opened Sift 38 times this week."),
     (
         SAID[21][1],
@@ -219,7 +219,7 @@ PINNED = [
     (SAID[6][1], "That's 12 hours fewer than July."),
     (SAID[7][1], "That's 12 hours more than July."),
     (SAID[8][1], "That's the same as July."),
-    (SAID[10][1], "12 videos across 30 visits."),
+    (SAID[10][1], "12 videos across 30 views."),
     (SAID[13][1], "You spent 5 hours in Theater."),
     (SAID[15][1], "1 file you came back to three times or more."),
     (SAID[18][1], "You opened Sift twice today."),
@@ -235,14 +235,14 @@ PINNED = [
     (SAID[26][1], "You starred 3 files."),
     (SAID[27][1], "You pressed O 12 times this month."),
     (SAID[28][1], "You answered 120 questions on Organize this month."),
-    (SAID[29][1], "You named 30 faces and filed 45 files."),
+    (SAID[29][1], "You named 30 faces and organized 45 files."),
     (SAID[30][1], "142 files were imported this month."),
     (SAID[31][1], "No files were imported this month."),
     (SAID[32][1], "3 files were deleted."),
     (SAID[33][1], "Sift worked on tasks for 14 hours this month."),
     (SAID[34][1], "Sift found 1,204 faces and fingerprinted 3,000 files."),
-    (SAID[35][1], "Some of September is hidden. Unlock to include it."),
-    (SAID[36][1], "Not enough yet to say."),
+    (SAID[35][1], "Some of September is hidden. Unlock Hidden to include what you hid."),
+    (SAID[36][1], "There's too little in this period to show figures yet."),
     (SAID[39][1], "Sift is still counting some earlier days."),
     (SAID[40][1], "You spent no time in Theater this month."),
     (SAID[41][1], "Sift spent no time on tasks in July."),
@@ -256,7 +256,7 @@ PINNED = [
     (SAID[49][1], "Each opened three times or more."),
     (SAID[50][1], "On Tuesday."),
     (SAID[51][1], "On Saturday."),
-    (SAID[52][1], "Most came from Quillhouse: 40 files."),
+    (SAID[52][1], "Most of these files came from Quillhouse: 40 files."),
     (SAID[53][1], "Your most-viewed Site in August was Quillhouse: 5 hours."),
     (SAID[54][1], "Your most-viewed tag in August was runway: 2 hours."),
     (SAID[55][1], "The people you viewed most in August."),
@@ -296,11 +296,11 @@ PINNED += [
     ),
     (
         said_as("longest session"),
-        "Your longest visit in August ran 2 hours, across 34 pages.",
+        "Your longest session in August ran 2 hours, across 34 pages.",
     ),
     (
         said_as("longest session, no pages"),
-        "Your longest visit today ran 40 minutes.",
+        "Your longest session today ran 40 minutes.",
     ),
     (said_as("downloads"), "Sift finished 40 downloads for you in August."),
     (said_as("Theater showed"), "Theater showed you 1,240 files in August."),
@@ -317,7 +317,7 @@ PINNED += [
     ),
     (
         said_as("together, months"),
-        "Over 8 months, the months you had the most visits were the months you answered the"
+        "Over 8 months, the months you had the most views were the months you answered the"
         " most questions on Organize.",
     ),
 ]
@@ -366,7 +366,7 @@ def test_every_builder_is_in_the_table() -> None:
 def test_the_floors_are_the_plans() -> None:
     """Rule 2: 10 sittings, 5 decisions, a share of no fewer than 10 things."""
     assert (st.SITTINGS_FLOOR, st.DECISIONS_FLOOR, st.SHARE_FLOOR) == (10, 5, 10)
-    assert st.NOT_ENOUGH == "Not enough yet to say."
+    assert st.NOT_ENOUGH == "There's too little in this period to show figures yet."
 
 
 @pytest.mark.parametrize(
@@ -608,7 +608,7 @@ def test_every_figure_the_page_draws_carries_its_definition() -> None:
     from sift.slices.insights import router, router_blocks
 
     labels = _labels_drawn(router) | _labels_drawn(router_blocks)
-    assert {"Viewed", "Files opened", "In Theater", "Theater visits", "Tasks"} <= labels
+    assert {"Viewed", "Files opened", "In Theater", "Theater views", "Tasks"} <= labels
     missing = sorted(label for label in labels if definitions.definition(label) is None)
     assert not missing, missing
     for label in labels:
@@ -698,3 +698,7 @@ def test_a_figure_takes_its_definition_from_its_label_unless_named() -> None:
         Figure(label="Deleted", value=3, unit="count").defines
     )
     assert Figure(label="Not a figure", value=3, unit="count").defines == []
+
+
+def test_one_imported_file_was_imported() -> None:
+    assert say.text_of(st.arrived(THIS_MONTH, 1)) == "1 file was imported this month."

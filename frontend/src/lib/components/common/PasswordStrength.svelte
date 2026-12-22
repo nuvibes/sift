@@ -77,7 +77,7 @@
 		};
 	});
 
-	const LEAK_RULE = 'Not a password that has turned up in a leak';
+	const LEAK_RULE = "A password that hasn't turned up in a leak";
 
 	const WORDS: Record<string, string> = {
 		weak: 'Weak',

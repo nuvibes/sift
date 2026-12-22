@@ -39,7 +39,7 @@ from sift.slices.people.service import (
     Site,
 )
 
-_NOT_FOUND = "not found"
+_NOT_FOUND = "Sift couldn't find what you asked for. It may have been deleted."
 
 
 def _disagreement_seam(request: Request) -> DisagreementSeam:

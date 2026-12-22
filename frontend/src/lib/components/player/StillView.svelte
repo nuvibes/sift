@@ -329,9 +329,9 @@
 			});
 			if (answer?.id)
 				onopen?.(answer.id, answer.media_type === 'video' || answer.media_type === 'gif');
-			else toasts.show("There's nothing else to show");
+			else toasts.show('There are no other files to show');
 		} catch {
-			toasts.show("There's nothing else to show");
+			toasts.show('There are no other files to show');
 		} finally {
 			finding = false;
 		}
@@ -445,8 +445,8 @@
 	<!-- Undrawable here and no copy: a fact about the browser, never a missing file. -->
 	<div class="gone">
 		<Empty scope="page" icon="hide_image" title="This browser can't show this kind of picture">
-			The file is here and nothing is wrong with it. Save to device gives you the original, to open
-			in an app that can show it.
+			Nothing is wrong with the file. Press Save to device to get the original, then open it in an
+			app that can show it.
 		</Empty>
 	</div>
 {:else if unreachable}
@@ -557,13 +557,8 @@
 
 <!-- The drawer: THE SAME NINE as a clip's, what a picture cannot do dimmed with its reason. -->
 {#snippet pictureTray()}
-	<Hint heading={ACTS.clip} sentence="A picture has no seconds to clip." placement="top">
-		<Button
-			tone="ghost"
-			icon="content_cut"
-			aria-label="A picture has no seconds to clip"
-			disabled
-		/>
+	<Hint heading={ACTS.clip} sentence="You can't clip a picture." placement="top">
+		<Button tone="ghost" icon="content_cut" aria-label="You can't clip a picture" disabled />
 	</Hint>
 	<ScreenshotButton
 		of={id}
@@ -576,13 +571,13 @@
 	</Hint>
 	<Hint
 		heading={ACTS.randomize}
-		sentence={onopen ? RANDOM_OPENS : 'Nothing here can open a random file.'}
+		sentence={onopen ? RANDOM_OPENS : "You can't open a random file from here."}
 		placement="top"
 	>
 		<Button
 			tone="ghost"
 			icon="casino"
-			aria-label={onopen ? ACTS.randomize : 'Nothing here can open a random file'}
+			aria-label={onopen ? ACTS.randomize : "You can't open a random file from here"}
 			disabled={!onopen}
 			onclick={randomize}
 		/>
@@ -592,21 +587,11 @@
 		shuffle={{ on: run.shuffle, onpress: () => toggleShuffle(id) }}
 		keyboard="picture"
 	/>
-	<Hint heading="Set the loop start" sentence="A picture has no stretch to loop." placement="top">
-		<Button
-			tone="ghost"
-			icon="all_inclusive"
-			aria-label="A picture has no stretch to loop"
-			disabled
-		/>
+	<Hint heading="Set the loop start" sentence="You can't loop a picture." placement="top">
+		<Button tone="ghost" icon="all_inclusive" aria-label="You can't loop a picture" disabled />
 	</Hint>
-	<Hint heading={ACTS.saveLoop} sentence="A picture has no stretch to save." placement="top">
-		<Button
-			tone="ghost"
-			icon="bookmark_add"
-			aria-label="A picture has no stretch to save"
-			disabled
-		/>
+	<Hint heading={ACTS.saveLoop} sentence="A picture has no loop to save." placement="top">
+		<Button tone="ghost" icon="bookmark_add" aria-label="A picture has no loop to save" disabled />
 	</Hint>
 	<Tooltip label={ACTS.stats} placement="top">
 		<Button
@@ -622,8 +607,8 @@
 {#snippet pictureTrailing()}
 	<Separator vertical />
 	{#if !phoneWidth.yes}
-		<Hint heading={ACTS.audioPlayer} sentence="There's no sound in this.">
-			<Button tone="ghost" icon="cadence" aria-label="No sound in this" disabled />
+		<Hint heading={ACTS.audioPlayer} sentence="This picture has no sound.">
+			<Button tone="ghost" icon="cadence" aria-label="This picture has no sound" disabled />
 		</Hint>
 	{/if}
 	<Tooltip label={ACTS.miniPlayer} shortcut={keyOf('miniPlayer', 'picture')}>

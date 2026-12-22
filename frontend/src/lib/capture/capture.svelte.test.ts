@@ -158,27 +158,56 @@ describe('settling a placeholder', () => {
 		/* A file the library already has is not copied again; the import's note says where it is,
 		   and that sentence is what the drop answers with. */
 		imports.page = {
-			jobs: [{ id: 'j1', type: 'import', state: 'done', note: 'Already here: Photos > Summer' }]
+			jobs: [
+				{
+					id: 'j1',
+					type: 'import',
+					state: 'done',
+					note: 'Already in your library: Photos > Summer'
+				}
+			]
 		} as unknown as typeof imports.page;
 		capture.imports = [{ id: 'j1', name: 'a' }];
 
 		capture.settled('j1');
 		capture.settled('j1');
 
-		expect(toasts.items.map((toast) => toast.message)).toEqual(['Already here: Photos > Summer']);
+		expect(toasts.items.map((toast) => toast.message)).toEqual([
+			'Already in your library: Photos > Summer'
+		]);
 		imports.page = null;
+	});
+
+	it('names what is importing, and says the link where a paste has no file', async () => {
+		respondWith({ job_id: 'j1' });
+		await capture.handlePaste(transfer({ files: [aFile()] }));
+		await capture.handlePaste(transfer({ url: 'https://example.com/a.png' }));
+
+		expect(toasts.items.map((one) => one.message)).toEqual([
+			'Importing clip.png\u2026',
+			'Importing the link\u2026'
+		]);
 	});
 
 	it('takes the Importing toast away when the answer says where the file already is', () => {
 		imports.page = {
-			jobs: [{ id: 'j1', type: 'import', state: 'done', note: 'Already here: Photos > Summer' }]
+			jobs: [
+				{
+					id: 'j1',
+					type: 'import',
+					state: 'done',
+					note: 'Already in your library: Photos > Summer'
+				}
+			]
 		} as unknown as typeof imports.page;
 		const toast = toasts.show('Importing\u2026');
 		capture.imports = [{ id: 'j1', name: 'a', toast }];
 
 		capture.settled('j1');
 
-		expect(toasts.items.map((one) => one.message)).toEqual(['Already here: Photos > Summer']);
+		expect(toasts.items.map((one) => one.message)).toEqual([
+			'Already in your library: Photos > Summer'
+		]);
 		imports.page = null;
 	});
 

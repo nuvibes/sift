@@ -58,14 +58,14 @@ describe('what it will not do', () => {
 	});
 
 	it('refuses a folder that does not exist', async () => {
-		expect(await refuse(current, path.join(root, 'nowhere'))).toMatch(/does not exist/i);
+		expect(await refuse(current, path.join(root, 'nowhere'))).toMatch(/doesn't exist/i);
 	});
 
 	it('refuses a folder with anything already in it', async () => {
 		const busy = await emptyFolder('busy');
 		await fs.writeFile(path.join(busy, 'holiday.jpg'), 'mine');
 
-		expect(await refuse(current, busy)).toMatch(/not empty/i);
+		expect(await refuse(current, busy)).toMatch(/isn't empty/i);
 	});
 
 	it('refuses a folder on a network drive, however empty', async () => {

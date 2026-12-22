@@ -162,7 +162,7 @@ def test_an_error_no_kind_knows_says_the_tool_failed_and_where_its_words_are() -
 @pytest.mark.parametrize(
     "sentence",
     [
-        "The connection to them was lost.",
+        "The connection was lost.",
         "That folder isn't inside one you gave Sift.",
         "  The Stash copy has gone. Read the database again.\n",
     ],

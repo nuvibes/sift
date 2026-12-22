@@ -110,7 +110,7 @@
 
 		{#if admin}
 			{#if every === null}
-				{#if !problem}<Empty busy scope="block">Reading the requests</Empty>{/if}
+				{#if !problem}<Empty busy scope="block">Loading the requests</Empty>{/if}
 			{:else if every.length === 0}
 				<Empty scope="block">{REQUEST_WORDS.everyEmpty}</Empty>
 			{:else}
@@ -179,7 +179,7 @@
 				<ShowMore of={listed} noun={REQUEST_WORDS.noun} />
 			{/if}
 		{:else if mine === null}
-			{#if !problem}<Empty busy scope="block">Reading the requests</Empty>{/if}
+			{#if !problem}<Empty busy scope="block">Loading the requests</Empty>{/if}
 		{:else if mine.length === 0}
 			<Empty scope="block">{REQUEST_WORDS.mineEmpty}</Empty>
 		{:else}

@@ -64,7 +64,7 @@ describe('asked by the backend, for an admin on another computer', () => {
 	it('refuses a folder before anything stops, and moves into a good one only after answering', async () => {
 		await boot({ mode: 'standalone', ...LIBRARY });
 		scene.order = [];
-		scene.storageRefusal = 'That folder is not empty. Choose an empty one, or make a new one.';
+		scene.storageRefusal = "That folder isn't empty. Choose an empty folder, or create a new one.";
 
 		const refused = await scene.link.moveStorage('E:\\Full');
 		expect(refused).toEqual({
@@ -106,7 +106,7 @@ describe('asked by the backend, for an admin on another computer', () => {
 
 		expect((await scene.link.openLibrary('Z:\\Nowhere\\data')).answer).toEqual({
 			ok: false,
-			refusal: 'Sift has not opened that library before.'
+			refusal: "Sift hasn't opened that library before."
 		});
 		expect((await scene.link.openLibrary(LIBRARY.dataDir)).answer.ok).toBe(false);
 		const taken = await scene.link.openLibrary(OTHER.dataDir);

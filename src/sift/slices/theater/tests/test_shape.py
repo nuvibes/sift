@@ -87,7 +87,7 @@ class TestRefusingOne:
             _checked(CUSTOM, Shape(rows=0, cols=1, slots=()), ())
 
     def test_more_places_than_cells(self) -> None:
-        with pytest.raises(Unusable, match="2 places"):
+        with pytest.raises(Unusable, match="2 slots"):
             _checked(CUSTOM, _row(1, 1), (_cell(),))
 
     def test_more_cells_than_a_wall_holds(self) -> None:
@@ -136,7 +136,7 @@ class TestRefusingOne:
 
     def test_more_cells_than_places(self) -> None:
         """A cell for each place and no more: a cell nothing draws would still stream."""
-        with pytest.raises(Unusable, match="1 places and there are 6 cells"):
+        with pytest.raises(Unusable, match="1 slots and there are 6 cells"):
             _checked(CUSTOM, _row(1), tuple(_cell() for _ in range(6)))
 
     def test_no_layout_holds_more_cells_than_a_wall_may(self) -> None:

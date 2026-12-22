@@ -33,7 +33,7 @@
 
 	/* What an empty answer means, which depends on why it is empty. */
 	const empty =
-		'Nothing is hidden. Anything you hide — a person, a collection, a folder — shows up here.';
+		'Nothing is hidden. Anything you hide, such as a person, a collection or a folder, shows up here.';
 </script>
 
 <svelte:head><title>Hidden</title></svelte:head>
@@ -70,7 +70,8 @@
 		{/snippet}
 		<Empty scope="page" icon="lock">
 			{#if vault.loaded && !vault.pinSet}
-				Hiding things takes a PIN, and it's what shows them again. You haven't made one yet.
+				Hidden keeps files off your screens until you enter your PIN. Create a PIN to start hiding
+				files.
 			{:else}
 				Enter your PIN to view your hidden items.
 			{/if}

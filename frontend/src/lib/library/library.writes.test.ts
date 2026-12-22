@@ -143,7 +143,7 @@ describe('telling Sift where a library folder is now', () => {
 			path: '/library/roots/r1/moved',
 			body: { abs_path: 'E:\\Videos' }
 		});
-		expect(words(said()[0].message)).toBe('Sift is reading Videos where it is now');
+		expect(words(said()[0].message)).toBe('Sift is reading Videos at its new location');
 		expect(library.busy).toBe(false);
 	});
 
@@ -206,7 +206,7 @@ describe('writing a folder inside a library', () => {
 });
 
 describe('forgetting a library folder', () => {
-	it('says the files are untouched and tells the wall behind it', async () => {
+	it('says the files stay on disk and tells the wall behind it', async () => {
 		const sent = serving();
 		const changed = vi.spyOn(libraryChanges, 'changed');
 		const library = new Library();
@@ -216,7 +216,7 @@ describe('forgetting a library folder', () => {
 		expect(sent[0]).toMatchObject({ method: 'DELETE', path: '/library/roots/r1' });
 		expect(said()).toEqual([
 			{
-				message: 'Sift has forgotten Videos. The files are untouched.',
+				message: 'Removed Videos from Sift. The files are still on your disk.',
 				options: { tone: 'success' }
 			}
 		]);

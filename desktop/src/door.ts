@@ -40,7 +40,7 @@ export const DOOR_WORDS = {
 	libraryCheck: `Checking your library after an update${ELLIPSIS}`,
 	refused: 'Incorrect username or password.',
 	busy: 'A sign-in for that username is already being checked. Try again in a moment.',
-	unreached: 'Sift did not answer. Try again in a moment.'
+	unreached: "Sift didn't answer. Try again in a moment."
 } as const;
 
 /** What a press waits in: the server starting, or the server checking it. */

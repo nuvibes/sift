@@ -99,8 +99,8 @@ async function ask(contents: WebContents, origin: string, share: string): Promis
 		title: 'Open files from a network share',
 		message: `Open files straight from ${share}?`,
 		detail:
-			`The Sift at ${origin} says its files are there, and Windows signs in to that share ` +
-			'as you to open one.',
+			`The Sift at ${origin} says its files are on this share, and Windows signs in to the share ` +
+			'as you to open a file. Open from the share only if you trust that Sift.',
 		buttons: ['Not now', 'Open from the share'],
 		defaultId: 0,
 		cancelId: 0,

@@ -274,8 +274,9 @@ export function theaterOffered(): boolean {
 /** The pictures left out, said before the press; nothing when none are. */
 export function picturesLeftOut(pictures: number): string | undefined {
 	if (pictures <= 0) return undefined;
-	const said = pictures === 1 ? '1 picture stays' : `${counted(pictures)} pictures stay`;
-	return `${said} out \u2014 the Theater plays videos and GIFs`;
+	const said =
+		pictures === 1 ? '1 picture is left out' : `${counted(pictures)} pictures are left out`;
+	return `${said}, because Theater plays videos and GIFs only`;
 }
 
 function theaterVerb(context: FileVerbsContext): Verb | null {

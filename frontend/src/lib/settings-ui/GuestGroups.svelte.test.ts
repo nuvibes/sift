@@ -103,7 +103,7 @@ describe('groups of guests on the Users pane', () => {
 		const text = (host.textContent ?? '').replace(/\s+/g, ' ');
 		expect(text).toContain('Friends 3 things shared or restricted');
 		expect(text).toContain('2 guests');
-		expect(text).toContain('Family Nothing is shared with it yet');
+		expect(text).toContain('Family Nothing is shared with this group yet');
 		expect(text).toContain('1 guest');
 		expect(text.indexOf('Friends')).toBeLessThan(text.indexOf('Family'));
 	});

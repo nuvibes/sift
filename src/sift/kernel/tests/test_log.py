@@ -444,7 +444,10 @@ def test_the_handle_reveals_nothing() -> None:
         (PermissionError("/srv/library/one.mp4"), "You don't have access to that."),
         (FileNotFoundError("/srv/library/one.mp4"), "That's no longer available."),
         (TimeoutError("waited 30s for ffprobe"), "That took too long. Try again."),
-        (RuntimeError("SELECT * FROM users WHERE id = 'u1'"), "Something went wrong."),
+        (
+            RuntimeError("SELECT * FROM users WHERE id = 'u1'"),
+            "Something went wrong.",
+        ),
     ],
 )
 def test_every_error_a_guest_can_provoke_says_only_what_it_may(

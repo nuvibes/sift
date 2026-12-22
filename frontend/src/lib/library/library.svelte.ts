@@ -118,7 +118,7 @@ export class Library {
 		try {
 			await api.post(`/library/roots/${root.id}/moved`, { body: { abs_path: absPath } });
 			await this.load();
-			toasts.show(['Sift is reading ', this.named(root.id, root.name), ' where it is now'], {
+			toasts.show(['Sift is reading ', this.named(root.id, root.name), ' at its new location'], {
 				tone: 'success'
 			});
 			return null;
@@ -212,7 +212,9 @@ export class Library {
 			// The grid on the page behind this one has to lose the removed folder's tiles, and
 			// nothing else would tell it to: a removal enqueues no job the way adding one does.
 			libraryChanges.changed();
-			toasts.show(`Sift has forgotten ${root.name}. The files are untouched.`, { tone: 'success' });
+			toasts.show(`Removed ${root.name} from Sift. The files are still on your disk.`, {
+				tone: 'success'
+			});
 		} catch (error) {
 			toasts.show(messageOf(error), { tone: 'error' });
 		} finally {

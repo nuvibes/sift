@@ -154,7 +154,7 @@ async def test_the_pass_says_how_big_it_is_before_it_starts(
     said = during[0]
     assert said is not None
     assert "3 files" in said, said
-    assert "Rebuilding the search index" in said, said
+    assert "Recreating the search index" in said, said
     # And what it really wrote at the end, which is not always what it expected.
     after = await job_queue.get(job.id)
     assert after is not None and after.note == "Indexed 3 files"
@@ -189,14 +189,14 @@ def test_a_checkout_says_the_sentence_without_a_version_and_an_install_names_its
     if version:
         assert said.startswith("Catching up after the upgrade to 0.2.0"), said
     else:
-        assert said == "Rebuilding the search index \u2014 2 files", said
+        assert said == "Recreating the search index: 2 files", said
 
 
 @pytest.mark.unit
 def test_the_catch_up_and_the_rebuild_are_not_described_the_same_way() -> None:
     """Two different passes wear one job type, and a person watching should be told which."""
     assert "Indexing what was imported" in _what_it_is_doing(5, catching_up=True)
-    assert "Rebuilding the search index" in _what_it_is_doing(5, catching_up=False)
+    assert "Recreating the search index" in _what_it_is_doing(5, catching_up=False)
 
 
 # --- queueing only when there is work -----------------------------------------------------------

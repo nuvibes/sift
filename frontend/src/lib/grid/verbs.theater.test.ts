@@ -44,9 +44,11 @@ describe('Open in Theater', () => {
 
 	it('counts the pictures it leaves out, in one sentence, only when some are', () => {
 		expect(theater(12, 3)?.note).toBe(
-			'3 pictures stay out \u2014 the Theater plays videos and GIFs'
+			'3 pictures are left out, because Theater plays videos and GIFs only'
 		);
-		expect(picturesLeftOut(1)).toBe('1 picture stays out \u2014 the Theater plays videos and GIFs');
+		expect(picturesLeftOut(1)).toBe(
+			'1 picture is left out, because Theater plays videos and GIFs only'
+		);
 		expect(picturesLeftOut(0)).toBeUndefined();
 	});
 

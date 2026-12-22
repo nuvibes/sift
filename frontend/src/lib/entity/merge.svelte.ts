@@ -72,7 +72,9 @@ function asWeighed(kind: MergeableKind, answer: Weighed | SongsWeighed): Weighed
 }
 
 function said(error: unknown): string {
-	return error instanceof ApiError && error.detail ? error.detail : "That didn't work.";
+	return error instanceof ApiError && error.detail
+		? error.detail
+		: "The merge didn't work. Try again.";
 }
 
 /** What folding SEVERAL into one would move, added up. */

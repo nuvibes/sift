@@ -105,7 +105,7 @@
 				<span>{COPY.singleSays}</span>
 			</li>
 			<!-- The Cookies column's three words, from the same table the column and the cookies sheet
-				     draw. Each Site's own sentence says which of its content "Partial" covers. -->
+				     draw. Each Site's own sentence says which of its content "Sometimes required" covers. -->
 			<li>
 				<Badge
 					state={NEED_BADGE.required.state}

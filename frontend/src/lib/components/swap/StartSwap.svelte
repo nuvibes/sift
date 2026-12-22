@@ -122,11 +122,11 @@
 	}
 
 	const FILES_SUBJECT =
-		'Their files are offered once the codes match. Nothing in Hidden is ever offered.';
+		"Files under what you choose are offered after you've both confirmed the code. Nothing in Hidden is ever offered.";
 
 	/** The category's own line, under the pickers: what it offers, and what it does not. */
 	const FINGERPRINTS_LINE =
-		'Facial fingerprints let the other Sift recognize the same people. No files go with them.';
+		"Send facial fingerprints so the other person's Sift can recognize the same people. No files go with facial fingerprints.";
 
 	const PICKERS: readonly Picker[] = [
 		{
@@ -134,7 +134,7 @@
 			label: 'Choose people',
 			title: 'Choose people to offer',
 			subject: FILES_SUBJECT,
-			placeholder: 'Who',
+			placeholder: "Person's name",
 			icon: 'person',
 			ask: async (typed) =>
 				(await people.choices(typed)).items.map((one) => refusedChoice(personRow(one), one))
@@ -144,7 +144,7 @@
 			label: 'Choose Sites',
 			title: 'Choose Sites to offer',
 			subject: FILES_SUBJECT,
-			placeholder: 'Which Site',
+			placeholder: 'Site name',
 			icon: 'public',
 			ask: async (typed) =>
 				(await sites.choices(typed)).items.map((one) => refusedChoice(siteRow(one), one))
@@ -161,8 +161,8 @@
 		},
 		{
 			kind: 'collection',
-			label: 'Choose collections',
-			title: 'Choose collections to offer',
+			label: 'Choose Collections',
+			title: 'Choose Collections to offer',
 			subject: FILES_SUBJECT,
 			placeholder: 'Collection name',
 			icon: 'box',
@@ -184,8 +184,8 @@
 			label: 'Choose facial fingerprints',
 			title: 'Choose whose facial fingerprints to offer',
 			subject:
-				'What your Sift learned from their faces is offered once the codes match, and none of their files.',
-			placeholder: 'Who',
+				"The facial fingerprints of the people you choose are offered after you've both confirmed the code. None of those people's files are offered.",
+			placeholder: "Person's name",
 			icon: 'face',
 			// Only people with a page of their own: a name a file is holding for has nothing here yet.
 			// Each drawn by the picture the rest of the app draws them by, as the people picker above
@@ -199,14 +199,14 @@
 		{
 			value: 'send',
 			name: 'Send',
-			note: 'You offer what you choose, and they take what they want.'
+			note: 'You offer what you choose, and the other person takes what they want.'
 		},
 		{
 			value: 'receive',
 			name: 'Receive',
-			note: 'They offer, and you take what you want. Nothing of yours is offered.'
+			note: 'The other person offers, and you take what you want. Nothing of yours is offered.'
 		},
-		{ value: 'exchange', name: 'Exchange', note: 'You each send files to the other.' }
+		{ value: 'exchange', name: 'Exchange', note: 'You and the other person each send files.' }
 	];
 	let way = $state<SwapWay>(untrack(() => again?.way ?? (both ? 'exchange' : 'send')));
 	const noun = $derived(way === 'exchange' ? 'exchange' : 'swap');
@@ -236,7 +236,7 @@
 			const answer = await picker.ask('');
 			if (mine === opening) choices = answer;
 		} catch {
-			if (mine === opening) problem = "That list couldn't be loaded. Try again.";
+			if (mine === opening) problem = "The list couldn't be loaded. Try again.";
 		}
 	}
 
@@ -298,18 +298,18 @@
 		</ChipRow>
 	{/if}
 
-	<label class="named" for="swap-filter">And one saved filter</label>
+	<label class="named" for="swap-filter">Also offer a saved filter</label>
 	<Select id="swap-filter" bind:value={filterId} options={filterOptions} />
 
 	<Problem message={problem} />
 {/snippet}
 
 {#if pickOnly}
-	<Panel label="What you send them">
+	<Panel label="What you send">
 		<p class="line">
 			{sendsOnly
-				? 'They only receive. Choose what to send them, then compare the code.'
-				: 'This is an exchange. Choose what to send them, then compare the code.'}
+				? 'The other person only receives in this swap. Choose what to send, then compare the code.'
+				: 'You each send files in an exchange. Choose what to send, then compare the code.'}
 		</p>
 		{@render pickers()}
 		<span class="ticked">
@@ -337,7 +337,7 @@
 			{/each}
 		</ChoiceGroup>
 		{#if way !== 'receive'}
-			<SectionHeading>{way === 'exchange' ? 'What to send them' : 'What to offer'}</SectionHeading>
+			<SectionHeading>{way === 'exchange' ? 'What to send' : 'What to offer'}</SectionHeading>
 			{@render pickers()}
 		{/if}
 		<SectionHeading>Start the {noun}</SectionHeading>
@@ -358,7 +358,7 @@
 		{choices}
 		onsearch={picking.ask}
 		placeholder={picking.placeholder}
-		confirmLabel={(on: number) => (on === 1 ? 'Add 1' : `Add ${on}`)}
+		confirmLabel={(on: number) => (on === 1 ? 'Add' : `Add ${on}`)}
 		onpick={(chosen: Choice[]) => picking && add(picking.kind, chosen)}
 	/>
 {/if}

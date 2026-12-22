@@ -235,7 +235,7 @@ describe('the connect screen', () => {
 	const book = {
 		remember: vi.fn(async () => null),
 		last: () => 'http://10.0.0.5:5171',
-		problem: () => 'Sift could not reach http://10.0.0.5:5171. Nothing answered at that address.',
+		problem: () => "Sift couldn't reach http://10.0.0.5:5171. Nothing answered at that address.",
 		saved: () => saved,
 		forget: vi.fn((origin: string) => saved.filter((one) => one.origin !== origin))
 	};
@@ -250,7 +250,7 @@ describe('the connect screen', () => {
 	it('answers where the screen stands in one question', async () => {
 		expect(await ipcRenderer.invoke(CONNECT_STATE)).toEqual({
 			last: 'http://10.0.0.5:5171',
-			problem: 'Sift could not reach http://10.0.0.5:5171. Nothing answered at that address.',
+			problem: "Sift couldn't reach http://10.0.0.5:5171. Nothing answered at that address.",
 			servers: saved
 		});
 	});

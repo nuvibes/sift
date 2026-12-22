@@ -250,7 +250,7 @@ it('draws the route on the pane, the last row under the switch, starting from yo
 	const row = host.querySelector('[id="music.lookup_route"]');
 	expect(row, 'the route row has no address a search can ring').not.toBeNull();
 	expect(row?.textContent).toContain('Connect to AcoustID through');
-	expect(row?.textContent).toContain('Direct \u2014 your own connection');
+	expect(row?.textContent).toContain('Direct (your own connection)');
 });
 
 it('writes the route through the ordinary settings write, direct as nothing', async () => {

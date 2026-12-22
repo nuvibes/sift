@@ -17,7 +17,7 @@ class Motion {
 
 	/**
 	 * Sift's own switch, defaulting to ANIMATING: Windows turns reduced motion on for reasons
-	 * unrelated to the person (battery saver, a remote session). "Follow Windows" is one press
+	 * unrelated to the person (battery saver, a remote session). "Same as this device" is one press
 	 * away.
 	 */
 	preference = $state<'system' | 'reduce' | 'full'>('full');
@@ -32,7 +32,7 @@ class Motion {
 		this.#system = query.matches;
 		query.addEventListener('change', (event) => {
 			this.#system = event.matches;
-			// The stylesheet is told too, or "Follow Windows" would stop following once the app
+			// The stylesheet is told too, or "Same as this device" would stop following once the app
 			// opened.
 			reflectMotion();
 		});

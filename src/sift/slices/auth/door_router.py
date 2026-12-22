@@ -65,7 +65,7 @@ _LINK_GONE = "That link doesn't work. It may have been used already, or be more 
 
 
 def _wrong_password() -> HTTPException:
-    return HTTPException(status.HTTP_401_UNAUTHORIZED, "password is incorrect")
+    return HTTPException(status.HTTP_401_UNAUTHORIZED, "Incorrect password.")
 
 
 def _already_on() -> HTTPException:
@@ -217,7 +217,8 @@ async def turn_codes_off(
 # --- the master key --------------------------------------------------------------------------
 
 _KEY_NOT_CHANGED = (
-    "The key that protects your saved cookies and keys wasn't changed. Nothing was altered."
+    "The key that protects your saved cookies and keys couldn't be changed. The old key "
+    "still works."
 )
 
 

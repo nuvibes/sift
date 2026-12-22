@@ -95,6 +95,8 @@
 		await act(() => forgetPartner(partner.device), COPY.forgotten);
 	}
 
+	const called = (partner: SwapPartner) =>
+		deviceWords(partner.name, partner.device) ?? partner.device;
 	const said = (at: number) => sayWhen(at, now);
 </script>
 
@@ -103,14 +105,11 @@
 		<Empty scope="block">{COPY.none}</Empty>
 	{/if}
 	{#each partners ?? [] as partner (partner.device)}
-		<LabelledRow
-			label={deviceWords(partner.name, partner.device) ?? partner.device}
-			help={partnerWords(partner, said)}
-		>
+		<LabelledRow label={called(partner)} help={partnerWords(partner, said)}>
 			<Button onclick={() => void goto(`/swap?${new URLSearchParams({ again: partner.device })}`)}>
 				{COPY.again}
 			</Button>
-			<MenuButton label={COPY.more} disabled={momentary(busy)}>
+			<MenuButton label={COPY.more(called(partner))} disabled={momentary(busy)}>
 				<ContextMenuItem label={COPY.rename} onselect={() => startRenaming(partner)} />
 				<ContextMenuItem
 					label={COPY.forget.press}
@@ -150,7 +149,7 @@
 
 <ConfirmDialog
 	bind:open={confirming}
-	title={COPY.forget.title}
+	title={COPY.forget.title(forgetting ? called(forgetting) : 'the device')}
 	consequence={COPY.forget.consequence}
 	confirmLabel={COPY.forget.press}
 	onconfirm={() => void forget()}

@@ -403,7 +403,7 @@ async def test_approve_from_the_message_and_its_refusals(rig: Rig, tmp_path: Pat
         lambda: rig.requests, lambda: cast(Any, tunnels), lambda _user: _MASTER
     )
 
-    with pytest.raises(Exception, match="none yet") as none:
+    with pytest.raises(Exception, match="You don't have a tunnel yet") as none:
         await approve(admin, asked)
     assert getattr(none.value, "status_code", None) == 409
 

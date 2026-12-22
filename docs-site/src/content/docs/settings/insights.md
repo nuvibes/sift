@@ -13,7 +13,7 @@ This page lists every setting on the pane, in the order Sift declares them. To o
 
 ### Create a recap of each day
 
-The morning after a day with ten or more sessions, Sift creates its recap.
+Get a recap of each day with ten or more views, the next morning.
 
 Recaps already created stay until you clear your history.
 
@@ -25,7 +25,7 @@ Recaps already created stay until you clear your history.
 
 ### Create a recap of each week
 
-On Monday, Sift creates a recap of the week before.
+Get a recap of each week with ten or more views, on the Monday after.
 
 Recaps already created stay until you clear your history.
 
@@ -37,7 +37,7 @@ Recaps already created stay until you clear your history.
 
 ### Create a recap of each month
 
-On the first of the month, Sift creates a recap of the month before.
+Get a recap of each month with ten or more views, on the first day of the next month.
 
 Recaps already created stay until you clear your history.
 
@@ -49,7 +49,7 @@ Recaps already created stay until you clear your history.
 
 ### Create a recap of each year
 
-On the first day of a year, Sift creates a recap of the year before.
+Get a recap of each year with ten or more views, on the first day of the next year.
 
 Recaps already created stay until you clear your history.
 

@@ -5,7 +5,7 @@ import type { Searchable } from './search';
 /** The block on Appearance, by the words on its heading and in a search result alike. */
 export const TILE_MARKS = {
 	name: 'Marks on a tile',
-	help: 'Which marks appear on a file, and when.'
+	help: 'Choose which marks appear on a file, and when.'
 };
 
 export const SEARCHABLE: Searchable[] = [

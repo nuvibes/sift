@@ -36,7 +36,7 @@ Resume a video where you stopped instead of starting over.
 
 ### Only remember videos longer than
 
-Shorter videos always start at the beginning, and so does one you watched to the end.
+Start shorter videos from the beginning, along with any video you watched to the end.
 
 - **Path**: [Settings > Playback > Only remember videos longer than](/settings/playback#playback.resume_minimum_seconds)
 - **Default**: 1 minute
@@ -61,7 +61,7 @@ A GIF plays once.
 
 Choose what happens to a screenshot you take.
 
-Over a plain http address the browser has no clipboard for pictures, so there the screenshot is downloaded instead.
+If you open Sift at an http address, your browser can't copy pictures, so Sift downloads the screenshot instead.
 
 - **Path**: [Settings > Playback > When you take a screenshot](/settings/playback#playback.screenshot)
 - **Default**: Copy to the clipboard
@@ -74,7 +74,7 @@ Over a plain http address the browser has no clipboard for pictures, so there th
 
 ### Save screenshots to
 
-Choose a folder in your library, or screenshots go to your download folder.
+Choose a folder in your library, or leave the default to use your download folder.
 
 - **Path**: [Settings > Playback > Save screenshots to](/settings/playback#playback.screenshot_folder)
 - **Default**: empty
@@ -86,7 +86,7 @@ Choose a folder in your library, or screenshots go to your download folder.
 
 Choose the size to convert to when the computer running Sift can't keep up at full size.
 
-Used only when your browser can't play a video.
+Sift uses this size only when your browser can't play a video.
 
 - **Path**: [Settings > Playback > Largest size for converted videos](/settings/playback#playback.max_transcode_height)
 - **Default**: 1080p
@@ -99,7 +99,7 @@ Used only when your browser can't play a video.
 
 Set how much space converted copies of your videos may take.
 
-Sift converts a video only when your browser can't play the original, and keeps the converted copy so it doesn't convert it twice.
+Sift converts a video only when your browser can't play the original, and keeps the converted copy so Sift doesn't convert the same video twice.
 
 - **Path**: [Settings > Playback > Space for converted copies](/settings/playback#playback.cache_max_gb)
 - **Default**: 5 GB
@@ -112,7 +112,7 @@ Sift converts a video only when your browser can't play the original, and keeps 
 
 Choose the layout Theater opens with.
 
-You can choose another from the wall itself.
+You can switch to another layout while Theater is open.
 
 - **Path**: [Settings > Playback > Default layout when Theater opens](/settings/playback#theater.layout)
 - **Default**: Grid 1x3
@@ -123,7 +123,7 @@ You can choose another from the wall itself.
 
 ### Start playing when Theater opens
 
-Start every cell as soon as Theater opens.
+Start every cell as soon as you open Theater.
 
 - **Path**: [Settings > Playback > Start playing when Theater opens](/settings/playback#theater.autoplay)
 - **Default**: Off
@@ -135,7 +135,7 @@ Start every cell as soon as Theater opens.
 
 Choose how long a cell shows one file before it plays the next, finished or not.
 
-Leave it empty to wait for each file to end.
+Leave the box empty to play each file to the end.
 
 - **Path**: [Settings > Playback > Play the next file after](/settings/playback#theater.timer_seconds)
 - **Default**: No timer
@@ -148,7 +148,7 @@ Leave it empty to wait for each file to end.
 
 Bring back the layout and what each cell was playing when you return to Theater or reload.
 
-It's forgotten when the window is closed.
+Sift forgets the wall when you close the window.
 
 - **Path**: [Settings > Playback > Pick up where you left off](/settings/playback#theater.resume)
 - **Default**: Off

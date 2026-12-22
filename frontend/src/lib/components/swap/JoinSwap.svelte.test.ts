@@ -95,7 +95,7 @@ describe('Join an exchange', () => {
 		expect(where.querySelector('button[type="submit"]')?.textContent?.trim()).toBe(
 			'Join the exchange'
 		);
-		expect(where.textContent).toContain('An exchange goes through one of your tunnels');
+		expect(where.textContent).toContain('An exchange goes through a tunnel, so');
 		expect(where.textContent).not.toMatch(/\bswap\b/i);
 	});
 });
@@ -113,7 +113,7 @@ describe('Join a swap', () => {
 
 		// What this side needs, said under the choice.
 		expect(where.textContent).toContain(
-			'You can join through any working tunnel, a free VPN plan included \u2014 only the side that starts needs port forwarding.'
+			'You can join through any working tunnel, even one from a free VPN plan. Only the person who starts the swap needs port forwarding.'
 		);
 
 		// Only the tunnels this library has, each by its name.
@@ -124,10 +124,10 @@ describe('Join a swap', () => {
 	it('says where files land, before the join and once there is a session', async () => {
 		const { landingWords } = await import('./swap');
 		expect(landingWords('Received')).toBe(
-			'Files land under a new folder for this swap in Received, in folders named for their people and Sites.'
+			'Files you receive are saved in a new folder for this swap inside Received, in folders named for their people and Sites.'
 		);
 		expect(landingWords('Received', '7K3QM2RD')).toBe(
-			'Files land under Swap-7K3QM2RD in Received, in folders named for their people and Sites.'
+			'Files you receive are saved in Swap-7K3QM2RD inside Received, in folders named for their people and Sites.'
 		);
 	});
 
@@ -141,8 +141,8 @@ describe('Join a swap', () => {
 		where.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
 		await settled();
 		expect(api.joinSwap).not.toHaveBeenCalled();
-		expect(where.textContent).toContain(
-			'A swap goes through one of your tunnels, and there are none yet.'
+		expect(where.textContent?.replace(/\s+/g, ' ')).toContain(
+			"A swap goes through a tunnel, so the other person never sees your home's address. You don't have a tunnel yet, so import one in Settings > Sites and Tunnels."
 		);
 	});
 
@@ -150,7 +150,7 @@ describe('Join a swap', () => {
 	 * said, and the token box it has nothing to do with stays as it was. */
 	it('says a refusal about the tunnel under the Tunnel chooser, not under the token', async () => {
 		const SAME =
-			'Your tunnel and theirs leave from the same server. Choose a tunnel on another server.';
+			"Your tunnel and the other person's tunnel use the same VPN server. Choose a tunnel on another VPN server.";
 		api.joinSwap.mockRejectedValue(new ApiError(409, 'refused', SAME, 'tunnel_id'));
 		const where = await filledIn();
 		where.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
@@ -163,7 +163,7 @@ describe('Join a swap', () => {
 	});
 
 	it('says a token that does not read under the token, and one about no part over Join', async () => {
-		const UNREAD = "This isn't a swap token. Paste the whole token you were sent.";
+		const UNREAD = "That isn't a swap token. Paste the whole token the other person sent you.";
 		api.joinSwap.mockRejectedValueOnce(new ApiError(409, 'refused', UNREAD, 'token'));
 		const where = await filledIn();
 		where.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
@@ -232,6 +232,8 @@ describe('who the token is from', () => {
 			)
 		);
 		expect(api.readToken).toHaveBeenCalledWith('ABCDEFGH');
-		expect(where.textContent).toContain("You haven't swapped with this device before.");
+		expect(where.textContent).toContain(
+			"You haven't swapped with the other person's device before."
+		);
 	});
 });

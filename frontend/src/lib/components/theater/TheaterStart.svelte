@@ -1,10 +1,12 @@
 <script lang="ts" module>
+	import { counted } from '$lib/entity/entity-counts';
+
 	/** The one sentence the wall says while nothing is chosen. */
 	export const START_WORDS = 'Choose what Theater plays.';
 
 	/** The selected files' start, counted; one Loop is named as what it is. */
 	export function selectedWords(count: number, loops = false): string {
-		if (count !== 1) return `Play the ${count} you selected`;
+		if (count !== 1) return `Play the ${counted(count)} files you selected`;
 		return loops ? 'Play the Loop you selected' : 'Play the file you selected';
 	}
 </script>
@@ -47,7 +49,7 @@
 	<p>{START_WORDS}</p>
 	<div class="starts" data-tip="theater-start">
 		<Button tone="primary" icon="play_arrow" onclick={() => void wall.drawAtRandom()}>
-			Play some at random
+			Play random files
 		</Button>
 		{#if handed.length > 0}
 			<Button tone="secondary" icon="play_arrow" onclick={() => wall.playList(handed)}>

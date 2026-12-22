@@ -106,7 +106,7 @@
 		joined(
 			from ? `From ${from}` : null,
 			`${offered} offered`,
-			`you lack ${counted(lacking.files)}`,
+			`${counted(lacking.files)} you don't have`,
 			throughWords(lacking.bytes, rate, null)
 		)
 	);
@@ -129,9 +129,9 @@
 	}
 </script>
 
-<Panel label={from ? `What they offered, from ${from}` : 'What they offered'}>
+<Panel label={from ? `What ${from} offered` : 'What the other person offered'}>
 	<p class="lede">{lede}</p>
-	<SwapManifest {groups} label="What they offered" sessionId={session.id} {choose} />
+	<SwapManifest {groups} label="What the other person offered" sessionId={session.id} {choose} />
 	{#if held}<p class="note">{held} {HELD_SEEN}</p>{/if}
 	<p class="bringing">
 		{bringing.files > 0
@@ -143,12 +143,12 @@
 		<Button tone="quiet" disabled={momentary(busy)} onclick={skipAll}>Skip all</Button>
 		<Hint
 			onlyWhy
-			heading="Take these"
+			heading="Take what you chose"
 			sentence={bringing.files === 0 ? GREYED.nothingTicked : short ? GREYED.noRoom : ''}
 		>
 			<Button tone="primary" {busy} disabled={bringing.files === 0 || short} onclick={take}>
 				{bringing.files === 0
-					? 'Take these'
+					? 'Take what you chose'
 					: bringing.files === 1
 						? 'Take 1 file'
 						: `Take ${counted(bringing.files)} files`}

@@ -19,14 +19,14 @@ from sift.slices.download.sources.sites.catalog import Meaning, SiteRecord, Wall
 NAMED_CODES: dict[int, str] = {
     419: "the page's session expired before the request was made",
     509: "the Site has used up its bandwidth allowance",
-    520: "the Site behind the network returned something the network couldn't read",
-    521: "the Site behind the network is down. Try again later",
-    522: "the Site behind the network didn't answer in time. Try again later",
-    523: "the Site behind the network couldn't be reached",
-    524: "the Site behind the network took too long to answer. Try again later",
+    520: "the Site sent an answer that couldn't be read",
+    521: "the Site is down. Try again later",
+    522: "the Site didn't answer in time. Try again later",
+    523: "the Site couldn't be reached",
+    524: "the Site took too long to answer. Try again later",
     525: "the secure connection to the Site couldn't be set up",
     526: "the Site's security certificate couldn't be verified",
-    527: "the connection was interrupted between the network and the Site",
+    527: "the connection to the Site was interrupted",
     530: "the Site refused this connection outright",
     999: "the Site refused without giving a reason, which Sites use for automated access",
 }
@@ -34,12 +34,12 @@ NAMED_CODES: dict[int, str] = {
 #: What a standard code means for a download; not 403, which means different things
 #: on different Sites. "Try again" only where it is true.
 STATUS_MEANS: dict[int, str] = {
-    401: "the Site shows this only when you are signed in",
-    404: "there's nothing at that address. It was removed, or never existed",
+    401: "the Site shows this file only when you're signed in",
+    404: "there's nothing at that address. The post was removed, or never existed",
     408: "the request timed out. Try again later",
     410: "the post has been removed permanently",
     429: "the Site is limiting how many requests it accepts. Try again in a few minutes",
-    451: "the Site withholds this where the request came from, for legal reasons",
+    451: "the Site doesn't show this file in the region the request came from, for legal reasons",
     500: "the Site had an error of its own. Try again later",
     502: "the Site is having trouble. Try again later",
     503: "the Site is having trouble. Try again later",
@@ -97,8 +97,8 @@ _CONDITIONS: tuple[tuple[str, str, str, bool], ...] = (
     (
         "ddos-guard",
         r"ddos.?guard|just a moment|checking your browser|cf.?challenge",
-        "The Site put a bot check in front of the download. It usually clears by itself. Try again "
-        "in a few minutes.",
+        "The Site put a bot check in front of the download, which often clears by itself. Try "
+        "again in a few minutes.",
         False,
     ),
     (
@@ -123,22 +123,21 @@ _CONDITIONS: tuple[tuple[str, str, str, bool], ...] = (
     (
         "unreadable-type",
         r"invalid content type|unexpected mime|not a (?:media|video|image) file",
-        "The Site sent something that isn't media where the file should be. This usually means "
-        "a placeholder page, not a broken file.",
+        "The Site sent something other than a photo or video, which is often a placeholder page.",
         False,
     ),
     (
         # A redirect to the front page is a refusal reported as a redirect.
         "sent-to-the-front-page",
         r"redirection detected|redirected to (?:the )?(?:home|front) ?page",
-        "The Site redirected to its front page instead of the video. Usually the video isn't "
-        "shown in the region the request came from, or it has been removed.",
+        "The Site redirected to its front page instead of the video. The video may be blocked in "
+        "the region the request came from, or removed.",
         True,
     ),
     (
         "too-slow",
         r"download (?:is )?too slow|slow download|throttl",
-        "The Site sent this too slowly, so Sift canceled the download. Try again later.",
+        "The Site sent the file too slowly, so Sift canceled the download. Try again later.",
         False,
     ),
 )
@@ -156,7 +155,8 @@ _TOOL_REASONS: tuple[tuple[str, str, str, bool, bool], ...] = (
         "wall-region",
         r"not available in your (?:country|region|location)|geo.?restrict|"
         r"blocked (?:in|from) your (?:country|region)",
-        "it isn't shown in the region the request came from. A tunnel gets past it",
+        "the file isn't shown in the region the request came from. Choose a tunnel for the Site "
+        "to get past the block",
         False,
         # The meaning already says a tunnel gets past it.
         False,
@@ -164,7 +164,7 @@ _TOOL_REASONS: tuple[tuple[str, str, str, bool, bool], ...] = (
     (
         "wall-age",
         r"confirm your age|age.?restricted|inappropriate for some users",
-        "it wants proof of age. Cookies from a signed-in browser get past it",
+        "the Site asks for proof of age. Add cookies from a browser where you're signed in",
         False,
         False,
     ),
@@ -172,7 +172,7 @@ _TOOL_REASONS: tuple[tuple[str, str, str, bool, bool], ...] = (
         "wall-login",
         r"requires authentication|login required|log ?in to (?:view|see|watch)|"
         r"only available for registered users",
-        "it shows this only when you are signed in. Cookies get past it",
+        "the Site shows this file only when you're signed in. Add cookies for the Site",
         False,
         False,
     ),
@@ -195,7 +195,7 @@ _TOOL_REASONS: tuple[tuple[str, str, str, bool, bool], ...] = (
         # Not "too many requests": a 429 present is read as the status.
         "rate-limited",
         r"rate.?limit",
-        "it's limiting how many requests it accepts. Try again in a few minutes",
+        "the Site is limiting how many requests it accepts. Try again in a few minutes",
         False,
         False,
     ),

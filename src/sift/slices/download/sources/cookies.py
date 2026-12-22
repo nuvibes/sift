@@ -66,9 +66,8 @@ def _from_header_string(body: str, domain: str | None) -> str:
     """Convert `name=value; name=value` into an exported file for one known site."""
     if not domain:
         raise CookieInvalid(
-            "That looks like the short form a browser's developer tools give you, which doesn't "
-            "say which Site it's for. Sift doesn't recognize this Site, so it can't work it "
-            "out \u2014 export a cookies file from the Site instead."
+            "That's the short form of cookies from a browser's developer tools, which doesn't "
+            "name the Site. Export a cookies file from the Site instead."
         )
     pairs = [match.groups() for part in body.split(";") if (match := _PAIR.match(part))]
     expiry = int(time.time()) + _ASSUMED_LIFETIME_SECONDS
@@ -129,9 +128,8 @@ def header_for(body: str, host: str) -> str:
 
 def _expected_message() -> str:
     return (
-        "Sift couldn't read that as cookies. Paste the contents of a cookies.txt file exported "
-        "from your browser, or the short name=value; name=value line your browser's developer "
-        "tools show you."
+        "Sift couldn't read that as cookies. Paste what's inside an exported cookies file, or "
+        "the name=value; name=value line your browser's developer tools show."
     )
 
 

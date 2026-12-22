@@ -530,7 +530,7 @@
 							<span class="name">Create {typed.trim()}</span>
 						</ContextMenu.Item>
 					{:else if shown.length === 0}
-						<Empty scope="block">Nothing here is called that.</Empty>
+						<Empty scope="block">Nothing matches what you typed.</Empty>
 					{/if}
 				{/if}
 			</Scroller>

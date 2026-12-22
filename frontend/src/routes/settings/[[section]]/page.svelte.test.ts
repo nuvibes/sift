@@ -67,6 +67,6 @@ describe('settings at its own address', () => {
 		const page = open('nowhere', true);
 		expect(entered).not.toHaveBeenCalled();
 		expect(page.textContent?.replace(/\s+/g, ' ')).toContain("That address isn't a settings page.");
-		expect(page.textContent).not.toContain('Nothing here yet');
+		expect(page.textContent).not.toContain('This page has no settings yet');
 	});
 });

@@ -4,8 +4,8 @@ import type { Searchable } from './search';
 
 export const COPY = {
 	name: 'Supported Sites',
-	help: 'What happens when you paste a link from a given Site.',
-	lede: "Sift recognizes a link from any of these and adds the file to its Site, and to the username in the address where there's one. Links from other Sites may still download.",
+	help: 'See which Sites Sift can download from, and which of those Sites need cookies.',
+	lede: 'Paste a link from any of these Sites, and Sift adds the file to its Site, and to the username when the link names one. Links from other Sites may still download.',
 	supported: 'Supported',
 	supportedSays: 'Tested and working.',
 	routing: 'Routing only',
@@ -14,7 +14,7 @@ export const COPY = {
 	single: 'One link at a time',
 	singleSays: 'Partly supported. A single link works, but not a whole profile or channel.',
 	requiredSays: 'Nothing downloads until cookies are added.',
-	partialSays: 'Public content downloads without cookies, and some needs them.',
+	partialSays: 'Public files download without cookies, and other files need cookies.',
 	notNeededSays: 'Everything downloads without cookies.',
 	unreachable: "Couldn't reach Sift. Check that it's still running.",
 	/* What Show N more counts under the table. */

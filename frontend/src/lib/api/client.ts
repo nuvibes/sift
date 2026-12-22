@@ -194,17 +194,19 @@ function messageFor(status: number): string {
 		case 401:
 			return 'Please sign in.';
 		case 403:
-			return "That isn't allowed.";
+			return "You don't have permission to do that.";
 		case 404:
-			return 'Not found.';
+			return "Sift couldn't find that.";
 		case 409:
 			return "That's already done.";
 		case 422:
-			return 'Some of those details were not valid.';
+			return "Some of those details weren't valid.";
 		case 429:
 			return 'Too many attempts. Wait a moment and try again.';
 		default:
-			return status >= 500 ? 'Something went wrong.' : "That request didn't work.";
+			return status >= 500
+				? 'Something went wrong in Sift. Try again in a moment.'
+				: "Sift couldn't do that. Try again in a moment.";
 	}
 }
 

@@ -29,17 +29,17 @@ The pane draws these groups, in this order:
 
 ## What a name template can hold
 
-Choose one of these to add it to the name:
+Choose a word to add it to the name:
 
-- `{site}`: the Site it came from.
-- `{creator}`: whoever posted it, if the Site names them.
-- `{name}`: the name the file already had, which is usually the Site's own title for it.
-- `{date}`: the date it was downloaded.
-- `{time}`: the time it was downloaded.
+- `{site}`: the Site the file came from.
+- `{creator}`: the username that posted the file. Empty on Sites that don't say who posted it.
+- `{name}`: the file's own name, which is often the title the Site gave it.
+- `{date}`: the date the file was downloaded.
+- `{time}`: the time the file was downloaded.
 - `{id}`: the post's own ID on the Site.
-- `{n}`: which file of the post it is, as 1, 2, 3.
+- `{n}`: the file's number in its post, as 1, 2, 3.
 - `{title}`: the post's title or caption, where the Site has one.
-- `{posted}`: the date it was posted, if the Site gives one.
+- `{posted}`: the date the file was posted, if the Site gives one.
 
 ## Every setting
 
@@ -61,7 +61,7 @@ Only on Sites where a username belongs to a person, such as PMV Haven, TikTok, I
 
 Skip a link that's already in your download history.
 
-Turning it off keeps your download history.
+Turning the skip off keeps your download history, so you can turn the skip on again later.
 
 - **Path**: [Settings > Downloads > Skip links you already downloaded](/settings/downloads#download.remember)
 - **Default**: On
@@ -95,7 +95,7 @@ A download never fills the disk, which leaves room for your library's records.
 
 ### Play a sound when finished
 
-Play a short tone when a download finishes, fails or needs you to sign in.
+Play a short tone when a download finishes, fails or needs cookies.
 
 - **Path**: [Settings > Downloads > Play a sound when finished](/settings/downloads#download.sound)
 - **Default**: Off
@@ -118,7 +118,7 @@ Set how loud the tone is.
 
 Show a message on any screen when downloads finish.
 
-Once for many names the file when only one finished, or says how many did. The sound is a separate setting.
+"Once for many" names the file when only one finished, or says how many did. The sound is a separate setting.
 
 - **Path**: [Settings > Downloads > Say when a download finishes](/settings/downloads#download.finished_message)
 - **Default**: Off
@@ -133,7 +133,7 @@ Once for many names the file when only one finished, or says how many did. The s
 
 Hold new downloads while the ones already running finish.
 
-Downloads already running finish. A transfer can't be paused halfway and resumed later.
+Downloads already running finish. To stop one of those partway, pause that download on the Downloads screen.
 
 - **Path**: [Settings > Downloads > Pause downloads](/settings/downloads#download.paused)
 - **Default**: Off
@@ -145,7 +145,7 @@ Downloads already running finish. A transfer can't be paused halfway and resumed
 
 Pause this long between requests to a Site, or choose 0 for no pause.
 
-Applies to every Site.
+A longer wait helps you stay under a Site's limit on requests. Applies to every Site.
 
 - **Path**: [Settings > Downloads > Wait between requests](/settings/downloads#download.pace_ms)
 - **Default**: 500 ms
@@ -169,9 +169,9 @@ Applies to every Site.
 
 ### Give up after no response for
 
-Give up on a try after a download sends nothing for this long.
+Stop waiting for a Site that sends nothing for this long.
 
-Raise it on a slow connection. Lower it if stuck downloads are holding up the others. A Site that never answers costs one wait rather than one for every retry, and a download that stalls partway through is tried again. Applies to every Site.
+Choose a longer wait on a slow connection, or a shorter one if stuck downloads hold up the others. A Site that never answers costs one wait instead of one for every retry. A download that stalls partway through is tried again. Applies to every Site.
 
 - **Path**: [Settings > Downloads > Give up after no response for](/settings/downloads#download.timeout_seconds)
 - **Default**: 30 sec
@@ -195,7 +195,7 @@ Applies to every Site.
 
 ### Download speed limit
 
-Limit how fast each download can go, or leave it empty for no limit.
+Limit how fast each download can go, or leave the box empty for no limit.
 
 Applies to every Site.
 
@@ -210,7 +210,7 @@ Applies to every Site.
 
 Skip files below this size, such as a thumbnail sent in place of the real file.
 
-Leave it empty to skip nothing. Applies to every Site.
+Leave the box empty to skip nothing. Applies to every Site.
 
 - **Path**: [Settings > Downloads > Skip files smaller than](/settings/downloads#download.skip_smaller_mb)
 - **Default**: No minimum
@@ -223,7 +223,7 @@ Leave it empty to skip nothing. Applies to every Site.
 
 Skip files above this size.
 
-Leave it empty to skip nothing. Applies to every Site. Sift goes by the size a Site states in advance, so use Minimum free space to protect your disk.
+Leave the box empty to skip nothing. Applies to every Site. Sift goes by the size a Site states in advance, so use Minimum free space to protect your disk.
 
 - **Path**: [Settings > Downloads > Skip files larger than](/settings/downloads#download.skip_larger_mb)
 - **Default**: No maximum
@@ -236,7 +236,7 @@ Leave it empty to skip nothing. Applies to every Site. Sift goes by the size a S
 
 Choose which version to download when a Site offers several.
 
-When a Site doesn't offer the version you prefer, the best one it does offer is taken, and some Sites offer only one. Nothing converts a download, so the file is kept exactly as the Site sent it.
+When a Site doesn't offer the version you chose, Sift gets the best version the Site does offer. Sift never converts a download, so you keep the file exactly as the Site sent it.
 
 - **Path**: [Settings > Downloads > Video quality](/settings/downloads#download.quality)
 - **Default**: Best compatible (1080p)

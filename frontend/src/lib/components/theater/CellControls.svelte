@@ -127,7 +127,7 @@
 	const savable = $derived(mine && cell.loop.running && !saving);
 
 	const saveLabel = $derived(
-		savable ? ACTS.saveLoop : saving ? 'Saving it as a Loop' : 'Mark both ends of a loop to save it'
+		savable ? ACTS.saveLoop : saving ? 'Saving the Loop' : 'Mark both ends of a loop to save it'
 	);
 
 	async function saveLoop() {
@@ -140,10 +140,9 @@
 		const endMs = Math.round(to * 1000);
 		const cut = await clipTheStretch(file.id, startMs, endMs - startMs, { asLoop: true });
 		saving = false;
-		toasts.show(
-			cut.made ? 'Saving it as a loop \u2014 exactly the stretch you marked' : cut.because,
-			{ tone: cut.made ? 'success' : 'error' }
-		);
+		toasts.show(cut.made ? 'Saving the part you marked as a Loop' : cut.because, {
+			tone: cut.made ? 'success' : 'error'
+		});
 	}
 
 	/* The cell carries the act and its view installs it, as `seek` does. */
@@ -339,7 +338,7 @@
 		/>
 	</Tooltip>
 
-	<Tooltip label="Hear only this" placement="top">
+	<Tooltip label="Hear only this cell" placement="top">
 		<Button
 			{...aims}
 			tone="ghost"
@@ -368,12 +367,12 @@
 	{/each}
 
 	<!-- The only one needing a number: one field under the bar. -->
-	<Tooltip label="Move on after" placement="top">
+	<Tooltip label="Play the next file after" placement="top">
 		<Button
 			{...aims}
 			tone="ghost"
 			icon="timer"
-			aria-label="How long cell {number} holds a file"
+			aria-label="How long cell {number} shows a file"
 			pressed={cell.timing || cell.timerSeconds !== null}
 			aria-expanded={cell.timing}
 			onclick={() => openBelow(cell.timing ? null : 'timer')}
@@ -405,14 +404,14 @@
 		<div
 			class="cell-settings"
 			role="group"
-			aria-label="How long cell {number} holds a file"
+			aria-label="How long cell {number} shows a file"
 			onpointerenter={(event) => frame?.hold(event)}
 			onpointermove={(event) => frame?.hold(event)}
 			onpointerleave={() => frame?.wake()}
 		>
 			<label class="cell-setting">
 				<span class="cell-icon-label">
-					<Icon name="timer" size={20} label="Move on after" />
+					<Icon name="timer" size={20} label="Play the next file after" />
 				</span>
 				<!-- `NumberInput`, committing on blur; zero is a word, as under Playback. -->
 				<NumberInput
@@ -422,7 +421,7 @@
 					width={5}
 					unit="sec"
 					automatic="No timer"
-					label="Seconds before cell {number} moves on"
+					label="Seconds before cell {number} plays the next file"
 					onchange={(next) => setTimer(next)}
 				/>
 			</label>

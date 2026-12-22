@@ -261,7 +261,9 @@ async def test_locked_placeholder_keeps_a_locked_tile_and_one_line(world: World)
     assert card(opened, "headline") == (
         "You viewed 35 hours in September: 23 of videos, 9 of pictures, 3 of GIFs."
     )
-    assert opened.hidden_line == "Some of September is hidden. Unlock to include it."
+    assert (
+        opened.hidden_line == "Some of September is hidden. Unlock Hidden to include what you hid."
+    )
     assert "Elina" not in json.dumps(opened.model_dump(mode="json"))
 
 
@@ -506,7 +508,9 @@ async def test_locked_below_the_floor_the_recap_is_gone_or_all_tiles(world: Worl
     assert [one.kind for one in tiles.cards if not one.hidden] == ["closing"]
     assert all(one.statement == [] for one in tiles.cards if one.hidden)
     assert "o" not in {one.kind for one in tiles.cards}
-    assert tiles.hidden_line == "Some of September is hidden. Unlock to include it."
+    assert (
+        tiles.hidden_line == "Some of September is hidden. Unlock Hidden to include what you hid."
+    )
 
 
 async def test_a_card_whose_every_figure_is_hidden_is_a_tile_or_absent(world: World) -> None:
@@ -597,7 +601,7 @@ async def test_a_day_is_recapped_the_next_day_against_the_usual_day(world: World
     assert card(found, "when") == "Your most-viewed hour began at 10:00 PM: 3 hours."
     compared = next(one for one in found.cards if one.kind == "compared")
     assert compared.figure is not None and compared.figure.value == 3 * HOUR
-    assert words(compared.figure.defines).startswith("Time files were in front of you")
+    assert words(compared.figure.defines).startswith("Time you spent viewing files")
     period = recaps.period_from_key("day:2026-09-22")
     assert period is not None and period.key == "day:2026-09-22"
     assert recaps.period_from_key("day:2026-02-30") is None
@@ -748,10 +752,15 @@ async def test_the_new_cards_say_what_the_new_figures_hold(world: World) -> None
         "Your first file in September was harbour.mp4, on September 2 at 10:00 AM, and your last"
         " lantern.jpg, on September 20 at 11:20 PM."
     )
-    assert card(recap, "session") == "Your longest visit in September ran 2 hours, across 34 pages."
+    assert (
+        card(recap, "session") == "Your longest session in September ran 2 hours, across 34 pages."
+    )
     assert card(recap, "downloads") == "Sift finished 40 downloads for you in September."
     assert card(recap, "theater_files") == "Theater showed you 1,250 files in September."
     by_kind = {one.kind: one for one in recap.cards}
+    # The file's own views, not every file's.
+    shown = by_kind["top_file"].figure
+    assert shown is not None and words(shown.defines).startswith("Times you viewed the file")
     assert by_kind["top_file"].cover == f"/api/assets/{harbour}/thumb"
     first_last = by_kind["first_last"]
     assert [(one.value, one.unit) for one in first_last.rows] == [

@@ -9,6 +9,7 @@ import { copyText } from '$lib/shell/clipboard';
 import { saveAsset, saveEach } from '$lib/capture/copy-out';
 import { collections } from '$lib/library/collections.svelte';
 import type { Selection } from '$lib/components/common';
+import type { ToastPiece } from '$lib/components/common/toast-pieces';
 import type { Choice } from '$lib/components/common/PickDialog.svelte';
 import { setHidden as applyHidden } from '$lib/library/hiding';
 import { filesGone, filesLeaving, libraryChanges } from '$lib/library/changes.svelte';
@@ -212,7 +213,11 @@ class DeleteFollower {
 			try {
 				for (const one of run.followed) await this.#ask(one);
 			} catch {
-				this.#end(run, "Couldn't follow the delete. Open Activity to see it.", 'error');
+				this.#end(
+					run,
+					"Sift lost track of the delete's progress. Open Activity to see whether the delete finished.",
+					'error'
+				);
 				return;
 			}
 			if (run.followed.every((one) => ENDED.includes(one.state))) {
@@ -262,47 +267,62 @@ const LANDED: Record<
 	{
 		wall: string;
 		lead: (files: string, single: boolean) => string;
-		many: (files: string, single: boolean, onto: number) => string;
+		many: (files: string, single: boolean) => string;
 	}
 > = {
 	tag: {
 		wall: '/tags',
 		lead: (files, single) => `${files} ${single ? 'was' : 'were'} tagged`,
-		many: (files, single, onto) =>
-			`${files} ${single ? 'was' : 'were'} tagged with ${counted(onto)} tags`
+		many: (files, single) => `${files} ${single ? 'was' : 'were'} tagged with`
 	},
 	collection: {
 		wall: '/collections',
 		lead: (files, single) => `${files} ${single ? 'was' : 'were'} added to the collection`,
-		many: (files, single, onto) =>
-			`${files} ${single ? 'was' : 'were'} added to ${counted(onto)} collections`
+		many: (files, single) => `${files} ${single ? 'was' : 'were'} added to the collections`
 	},
 	person: {
 		wall: '/people',
 		// A person is named bare.
 		lead: (files, single) => `${files} ${single ? 'was' : 'were'} added to`,
-		many: (files, single, onto) =>
-			`${files} ${single ? 'was' : 'were'} added to ${counted(onto)} people`
+		many: (files, single) => `${files} ${single ? 'was' : 'were'} added to`
 	},
 	site: {
 		wall: '/sites',
 		lead: (files, single) => `${files} ${single ? 'was' : 'were'} added to the Site`,
-		many: (files, single, onto) =>
-			`${files} ${single ? 'was' : 'were'} added to ${counted(onto)} Sites`
+		many: (files, single) => `${files} ${single ? 'was' : 'were'} added to the Sites`
 	},
 	photo_set: {
 		wall: '/photo-sets',
 		lead: (files, single) => `${files} ${single ? 'was' : 'were'} added to the Photo Set`,
-		many: (files, single, onto) =>
-			`${files} ${single ? 'was' : 'were'} added to ${counted(onto)} Photo Sets`
+		many: (files, single) => `${files} ${single ? 'was' : 'were'} added to the Photo Sets`
 	},
 	/* One song a file: the sentence says where it is now. */
 	song: {
 		wall: '/songs',
 		lead: (files, single) => `${files} ${single ? 'was' : 'were'} added to the song`,
-		many: (files, single) => `${files} ${single ? 'was' : 'were'} added to a song`
+		many: (files, single) => `${files} ${single ? 'was' : 'were'} added to the song`
 	}
 };
+
+/** The first three picks by name, each a link to its page, and how many more there are. */
+function linksTo(
+	wall: string,
+	kind: LandedKind,
+	chosen: readonly Choice[]
+): (string | ToastPiece)[] {
+	const more = chosen.length - 3;
+	const words = chosen.slice(0, 3).flatMap((one, at, first) => {
+		const link = {
+			text: one.name,
+			kind,
+			id: one.id,
+			href: `${wall}/${encodeURIComponent(one.id)}`
+		};
+		if (at === 0) return [link];
+		return [at === first.length - 1 && more <= 0 ? ' and ' : ', ', link];
+	});
+	return more > 0 ? [...words, ` and ${counted(more)} more`] : words;
+}
 
 export class AssetActions<Item extends Actionable> {
 	#around: Surroundings<Item>;
@@ -386,7 +406,7 @@ export class AssetActions<Item extends Actionable> {
 		}
 		if (!this.#around.setState) this.#around.refresh?.();
 		// Said only for more than one file.
-		this.#done(ids, wanted ? 'Favorited' : 'Removed from Favorites');
+		this.#done(ids, wanted ? 'Favorited' : 'Unfavorited');
 		// The action is over, so the selection is too.
 		this.#selection.clear();
 	}
@@ -471,7 +491,9 @@ export class AssetActions<Item extends Actionable> {
 			if (tasks.length) deletes.follow(tasks, mode);
 			this.#readBack();
 			toasts.show(
-				failure instanceof ApiError ? (failure.detail ?? failure.message) : "Couldn't delete those",
+				failure instanceof ApiError
+					? (failure.detail ?? failure.message)
+					: "Sift couldn't remove what you selected",
 				{ tone: 'error' }
 			);
 			return;
@@ -492,7 +514,7 @@ export class AssetActions<Item extends Actionable> {
 		/* Said once; it settles pairs on the duplicate screens. */
 		if (answer.changed > 0 && answer.skipped === 0) libraryChanges.changed();
 		if (answer.changed > 0) {
-			const what = answer.changed === 1 ? 'file' : `${counted(answer.changed)} files`;
+			const what = answer.changed === 1 ? 'the file' : `${counted(answer.changed)} files`;
 			toasts.show(
 				mode === 'sift'
 					? `Removed ${what} from Sift. The ${answer.changed === 1 ? 'file is' : 'files are'} still on disk.`
@@ -548,7 +570,12 @@ export class AssetActions<Item extends Actionable> {
 			);
 		}
 		if (!this.#around.setState) this.#around.refresh?.();
-		this.#done(ids, rating === null ? 'Cleared the rating on' : `Rated ${rating} stars,`);
+		this.#done(
+			ids,
+			rating === null
+				? 'Cleared the rating on'
+				: `Gave ${rating} ${rating === 1 ? 'star' : 'stars'} to`
+		);
 		this.#selection.clear();
 	}
 
@@ -561,19 +588,10 @@ export class AssetActions<Item extends Actionable> {
 		const landed = ids.length - skipped;
 		const files = landed === 1 ? 'The file' : `${counted(landed)} files`;
 		const one = LANDED[kind];
-		/* One known name is a link; several have no page to point at. */
-		const only = chosen.length === 1 ? chosen[0] : undefined;
-		if (only && only.name) {
-			const href = `${one.wall}/${encodeURIComponent(only.id)}`;
-			toasts.show(
-				[`${one.lead(files, landed === 1)} `, { text: only.name, kind, id: only.id, href }],
-				{
-					tone: 'success'
-				}
-			);
-			return;
-		}
-		toasts.show(`${one.many(files, landed === 1, chosen.length)}`, { tone: 'success' });
+		const words = chosen.length === 1 ? one.lead : one.many;
+		toasts.show([`${words(files, landed === 1)} `, ...linksTo(one.wall, kind, chosen)], {
+			tone: 'success'
+		});
 	}
 
 	/** One request; nothing is removed. */
@@ -594,7 +612,7 @@ export class AssetActions<Item extends Actionable> {
 			if (!how.keepSelection) this.#selection.clear();
 			return done;
 		} catch {
-			toasts.show("That tag couldn't be added", { tone: 'error' });
+			toasts.show("Sift couldn't add the tags", { tone: 'error' });
 			return null;
 		}
 	}
@@ -618,7 +636,9 @@ export class AssetActions<Item extends Actionable> {
 		} catch (failure) {
 			// A cap the server words for the person (a guest's collection is full) is said as it is.
 			const said = failure instanceof ApiError && failure.said;
-			toasts.show(said ? failure.message : "Those couldn't be added", { tone: 'error' });
+			toasts.show(said ? failure.message : "Sift couldn't add the files to the collection", {
+				tone: 'error'
+			});
 			return null;
 		}
 	}
@@ -640,7 +660,7 @@ export class AssetActions<Item extends Actionable> {
 			if (!how.keepSelection) this.#selection.clear();
 			return done;
 		} catch {
-			toasts.show("That person couldn't be added", { tone: 'error' });
+			toasts.show("Sift couldn't add the person to the files", { tone: 'error' });
 			return null;
 		}
 	}
@@ -662,7 +682,7 @@ export class AssetActions<Item extends Actionable> {
 			if (!how.keepSelection) this.#selection.clear();
 			return done;
 		} catch {
-			toasts.show("Those couldn't be added to a Site", { tone: 'error' });
+			toasts.show("Sift couldn't add the files to the Site", { tone: 'error' });
 			return null;
 		}
 	}
@@ -684,7 +704,7 @@ export class AssetActions<Item extends Actionable> {
 			if (!how.keepSelection) this.#selection.clear();
 			return done;
 		} catch {
-			toasts.show("Those couldn't be added", { tone: 'error' });
+			toasts.show("Sift couldn't add the files to the Photo Set", { tone: 'error' });
 			return null;
 		}
 	}
@@ -705,7 +725,7 @@ export class AssetActions<Item extends Actionable> {
 			if (!how.keepSelection) this.#selection.clear();
 			return done;
 		} catch {
-			toasts.show("Those couldn't be added to the song", { tone: 'error' });
+			toasts.show("Sift couldn't add the files to the song", { tone: 'error' });
 			return null;
 		}
 	}
@@ -733,13 +753,13 @@ export class AssetActions<Item extends Actionable> {
 		}
 		if (queued > 0) {
 			toasts.show(
-				`Moving ${queued === 1 ? 'the file' : `${counted(queued)} files`} to another drive. You can follow it under Tasks and Activity in Settings.`,
+				`Moving ${queued === 1 ? 'the file' : `${counted(queued)} files`} to another drive. You can follow the move under Settings > Tasks and Activity.`,
 				{ tone: 'success' }
 			);
 		}
 		if (done.skipped > 0) {
 			// The server's sentence says how to fix it.
-			toasts.show(done.reason ?? "Some of those couldn't be moved", { tone: 'error' });
+			toasts.show(done.reason ?? "Sift couldn't move some of the files", { tone: 'error' });
 		}
 	}
 

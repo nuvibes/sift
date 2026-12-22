@@ -595,7 +595,7 @@ async def test_resolve_destination_refuses_when_the_library_goes_between_the_two
 
     monkeypatch.setattr(library_store, "get_root", gone)
 
-    with pytest.raises(NoDestination, match="isn't there any more"):
+    with pytest.raises(NoDestination, match="isn't in your library any more"):
         await resolve_destination(library_store, subfolder.id)  # type: ignore[arg-type]
 
 

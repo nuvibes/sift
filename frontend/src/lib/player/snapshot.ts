@@ -40,7 +40,7 @@ export async function keepTheLast(
 ): Promise<void> {
 	const stretch = lastStretch(playheadSeconds, seconds);
 	if (stretch === null) {
-		toasts.show('Nothing has played yet to keep', { tone: 'error' });
+		toasts.show("Nothing has played yet, so there's nothing to clip", { tone: 'error' });
 		return;
 	}
 	const cut = await clipTheStretch(of, stretch.startMs, stretch.durationMs);

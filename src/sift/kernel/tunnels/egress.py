@@ -141,8 +141,10 @@ class EgressRouter:
             why = await self._why_down(route)
             raise TunnelError(
                 why
-                or "This is set to use a tunnel that no longer exists, so nothing was sent. Choose "
-                "a tunnel for it, or route it directly."
+                or (
+                    "Nothing was sent, because the tunnel chosen for this connection has been "
+                    "deleted. Choose another tunnel, then try again."
+                )
             )
         async with tunnel.lease() as proxy:
             yield proxy, tunnel

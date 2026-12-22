@@ -174,7 +174,7 @@ describe('creating a guest by hand', () => {
 
 		await submitAround(field('Username'));
 
-		expect(said()).toContain("That couldn't be saved");
+		expect(said()).toContain("The guest couldn't be created");
 	});
 });
 
@@ -222,7 +222,7 @@ describe('creating a guest at random', () => {
 			?.click();
 		await settle();
 
-		expect(said()).toContain("Couldn't copy the password. Write it down instead.");
+		expect(said()).toContain("Couldn't copy the password. Write the password down instead.");
 	});
 
 	it('says so when no guest could be created', async () => {
@@ -252,7 +252,7 @@ describe('renaming a guest', () => {
 		expect(mocks.post).toHaveBeenCalledWith('/auth/users/u2/username', {
 			body: { username: 'wren-two' }
 		});
-		expect(said()).toContain('Renamed');
+		expect(said()).toContain('Guest renamed');
 		expect(mocks.session.load).not.toHaveBeenCalled();
 	});
 
@@ -329,7 +329,7 @@ describe('turning sign-in off, and deleting', () => {
 
 		await press('Turn off sign-in');
 
-		expect(said()).toContain("That couldn't be saved");
+		expect(said()).toContain("That guest's sign-in couldn't be changed");
 	});
 
 	it('deletes after the question, and says it was deleted', async () => {

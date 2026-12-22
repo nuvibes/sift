@@ -55,7 +55,7 @@ async def test_the_short_form_is_refused_when_the_site_is_not_known() -> None:
     read happily and send to nobody, which is worse than refusing."""
     with pytest.raises(CookieInvalid) as refusal:
         await understand("sessionid=abc; csrftoken=xyz", domain=None)
-    assert "which Site" in str(refusal.value)
+    assert "doesn't name the Site" in str(refusal.value)
 
 
 async def test_a_login_that_is_already_dead_is_recognized_at_the_moment_it_is_pasted() -> None:

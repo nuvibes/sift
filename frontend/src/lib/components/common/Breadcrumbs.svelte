@@ -109,10 +109,15 @@
 			{#if parts.folded.length > 0}
 				<li>
 					{#if parts.before.length > 0}{@render separator()}{/if}
-					<MenuButton label="Show the folded steps">
+					<MenuButton label="Show the pages in between">
 						{#snippet trigger({ props })}
-							<Tooltip label="Show the folded steps" placement="bottom">
-								<button {...props} type="button" class="fold" aria-label="Show the folded steps">
+							<Tooltip label="Show the pages in between" placement="bottom">
+								<button
+									{...props}
+									type="button"
+									class="fold"
+									aria-label="Show the pages in between"
+								>
 									<Icon name="more_horiz" size={16} />
 								</button>
 							</Tooltip>

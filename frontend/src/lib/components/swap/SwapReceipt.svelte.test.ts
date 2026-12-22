@@ -68,17 +68,19 @@ describe('the guest card', () => {
 		const card = draw(SwapReceiptCard, { receipt: guestReceipt(), onundo: vi.fn() });
 		expect(said(card.querySelector('.headline')!)).toBe('Done');
 		expect(said(card.querySelector('.figure')!)).toBe('1,065');
-		expect(said(card.querySelector('.context')!)).toBe('files landed, 30 GB, in 21 min');
-		expect(said(card)).toContain('From DESK-2F9A through NY-711, average 24 MB/s, one cut-off');
+		expect(said(card.querySelector('.context')!)).toBe('files received, 30 GB, in 21 min');
+		expect(said(card)).toContain(
+			'From DESK-2F9A through NY-711, average 24 MB/s, the connection dropped once'
+		);
 	});
 
 	it('lists the groups in the order Sift files things, each with how it was filed', () => {
 		const card = draw(SwapReceiptCard, { receipt: guestReceipt() });
 		const rows = [...card.querySelectorAll('.group .said')].map(said);
 		expect(rows).toEqual([
-			'Ava added to your Ava',
-			'Bryn created, 9 faces learned',
-			'Northlight added to your Northlight, 6 usernames filed'
+			'Ava added to Ava',
+			'Bryn created, 9 faces added',
+			'Northlight added to Northlight, 6 usernames added'
 		]);
 		const link = card.querySelector<HTMLAnchorElement>('a.named');
 		expect(link?.getAttribute('href')).toBe('/people/person-1');
@@ -88,9 +90,9 @@ describe('the guest card', () => {
 	it('says what was not taken and why, and where it landed', () => {
 		const card = draw(SwapReceiptCard, { receipt: guestReceipt() });
 		expect(said(card)).toContain(
-			'Not taken Summer edits (51) skipped \u00b7 1 refused on import \u00b7 203 already in library'
+			"Not taken Summer edits (51) skipped \u00b7 1 couldn't be imported \u00b7 203 already in library"
 		);
-		expect(said(card)).toContain('Where Swaps/Swap-825HYGXC');
+		expect(said(card)).toContain('Location Swaps/Swap-825HYGXC');
 	});
 
 	it('puts Open the folder and Undo this swap at the end, and Undo only where it may', () => {
@@ -124,7 +126,7 @@ describe('the guest card', () => {
 		);
 		// What else went with them is folded under the line.
 		expect(card.querySelector('details')?.textContent).toContain(
-			'1 person the swap created went with them.'
+			'The undo also deleted 1 person that the swap created.'
 		);
 		expect(() => button(card, 'Undo this swap')).toThrow();
 		expect(() => button(card, 'Open the folder')).toThrow();
@@ -151,7 +153,7 @@ describe('the numbers agree with each other', () => {
 				cut_offs: 0
 			})
 		});
-		expect(said(card.querySelector('.context')!)).toBe('files landed, 543 MB, in under a minute');
+		expect(said(card.querySelector('.context')!)).toBe('files received, 543 MB, in under a minute');
 		expect(said(card)).toContain('average 12 MB/s');
 		expect(said(card)).toContain('Joined 3 min before the first file.');
 	});
@@ -171,13 +173,13 @@ describe('the numbers agree with each other', () => {
 		const card = draw(SwapReceiptCard, {
 			receipt: guestReceipt({ moving: 420, cut_offs: 1, cut_seconds: 720 })
 		});
-		expect(said(card.querySelector('.context')!)).toBe('files landed, 30 GB, in 7 min');
-		expect(said(card)).toContain('one cut-off (12 min)');
+		expect(said(card.querySelector('.context')!)).toBe('files received, 30 GB, in 7 min');
+		expect(said(card)).toContain('the connection dropped once (12 min)');
 		unmount(shown!);
 		shown = undefined;
 		const many = draw(SwapReceiptCard, { receipt: guestReceipt({ cut_offs: 13, cut_seconds: 9 }) });
-		expect(said(many)).toContain('13 cut-offs');
-		expect(said(many)).not.toContain('13 cut-offs (');
+		expect(said(many)).toContain('the connection dropped 13 times');
+		expect(said(many)).not.toContain('dropped 13 times (');
 	});
 
 	it('an exchange gives the other way its own average and says the files it did not keep', () => {
@@ -199,7 +201,7 @@ describe('the numbers agree with each other', () => {
 				held: 0
 			})
 		});
-		expect(said(card.querySelector('.context')!)).toBe('files landed, 60 MB, in 1 min');
+		expect(said(card.querySelector('.context')!)).toBe('files received, 60 MB, in 1 min');
 		expect(said(card)).toContain('And 971 files sent the other way, 8.7 GB, average 16 MB/s.');
 		expect(said(card)).toContain('average 1.0 MB/s');
 		expect(said(card)).toContain(
@@ -226,9 +228,11 @@ describe('the numbers agree with each other', () => {
 			onundo: vi.fn()
 		});
 		expect(said(card)).toContain(
-			'Undone: 30 files removed from the library and deleted from disk. 11 still in use: Undo again later.'
+			'Undone: 30 files removed from the library and deleted from disk. 11 still in use, so undo again later to remove the rest.'
 		);
-		expect(card.querySelector('details')?.textContent).toContain('1 kept: already in the library.');
+		expect(card.querySelector('details')?.textContent).toContain(
+			'1 kept, because your library had them before the swap.'
+		);
 		expect(button(card, 'Undo this swap')).toBeTruthy();
 	});
 });
@@ -254,7 +258,7 @@ describe('a group with no one name', () => {
 			})
 		});
 		expect([...card.querySelectorAll('.group .said')].map(said)).toEqual(['Other files']);
-		expect(said(card.querySelector('.context')!)).toBe('files landed, 30 GB');
+		expect(said(card.querySelector('.context')!)).toBe('files received, 30 GB');
 	});
 });
 
@@ -311,7 +315,7 @@ describe('the receipt read by its session', () => {
 		flushSync();
 		const dialog = document.querySelector('[role="alertdialog"]') as HTMLElement;
 		expect(said(dialog)).toContain(
-			"1,065 files are removed from the library, with the People and Sites the swap created that nothing else uses, and this can't be undone. They are deleted from disk in Swaps/Swap-825HYGXC."
+			"1,065 files are removed from the library, with the People and Sites the swap created that nothing else uses. The files are deleted from disk in Swaps/Swap-825HYGXC, and you can't reverse the undo."
 		);
 		expect(api.undoSwap).not.toHaveBeenCalled();
 		(document.querySelector('.confirm') as HTMLButtonElement).click();
@@ -332,7 +336,7 @@ describe('the receipt read by its session', () => {
 		flushSync();
 		(document.querySelector('.confirm') as HTMLButtonElement).click();
 		await settle();
-		const begun = 'Undoing this swap. Open Activity to follow it.';
+		const begun = 'Undoing this swap. Open Activity to follow the undo.';
 		expect(toasts.items.map((one) => one.message)).toEqual([begun]);
 		expect(said(where)).toContain(begun);
 		expect(said(where)).not.toContain('Undo this swap');

@@ -150,7 +150,7 @@ export class FileHistory {
 			// One re-read: the reload asks for the thread again itself while its pane is showing.
 			await reload();
 		} catch {
-			toasts.show("That couldn't be undone", { tone: 'error' });
+			toasts.show("Sift couldn't undo the change", { tone: 'error' });
 		} finally {
 			this.undoing = null;
 		}

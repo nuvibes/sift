@@ -132,7 +132,7 @@ test('the tag screen explains the gesture to somebody who has no tags yet', asyn
 	);
 	await page.goto('/tags');
 
-	await expect(page.getByText(/drag clips onto it/i)).toBeVisible();
+	await expect(page.getByText(/drag files onto it/i)).toBeVisible();
 });
 
 test('the heart is on a tile and is saved, and the stars are not on a tile at all', async ({

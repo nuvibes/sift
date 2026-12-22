@@ -638,8 +638,7 @@ class Sweep {
 			const still = await faceSettings().catch(() => null);
 			if (still && !still.enabled) {
 				this.#say?.(
-					'Recognition was switched off, so the files still waiting were not looked at. ' +
-						'Nothing found so far has been lost.'
+					"Face recognition was turned off, so the files still waiting weren't checked. Faces already found are kept."
 				);
 				return;
 			}

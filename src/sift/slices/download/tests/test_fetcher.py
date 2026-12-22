@@ -724,7 +724,7 @@ async def test_a_declared_size_above_the_ceiling_is_refused_before_a_byte_is_wri
         )
 
     assert str(caught.value) == (
-        "Sift skipped this 50 MB file because Skip files larger than is set to 10 MB."
+        'Sift skipped this 50 MB file, because "Skip files larger than" is set to 10 MB.'
     )
     # Final, like the tools' own skip: the same file is the same size on the next attempt.
     assert isinstance(caught.value, NothingFound)
@@ -747,7 +747,7 @@ async def test_a_stream_that_states_no_size_is_cut_off_once_it_passes_the_ceilin
         )
 
     assert str(caught.value) == (
-        "Sift stopped this file at 1 MB because Skip files larger than is set to 1 MB."
+        'Sift stopped this file at 1 MB, because "Skip files larger than" is set to 1 MB.'
     )
     assert content.read == 2  # two halves and a byte is past 1 MB: nothing after is read
     assert not dest.exists()
@@ -766,7 +766,7 @@ async def test_a_declared_size_below_the_floor_is_refused(tmp_path: Path) -> Non
         )
 
     assert str(caught.value) == (
-        "Sift skipped this 1 KB file because Skip files smaller than is set to 1 MB."
+        'Sift skipped this 1 KB file, because "Skip files smaller than" is set to 1 MB.'
     )
     assert content.read == 0
     assert not dest.exists()

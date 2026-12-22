@@ -106,8 +106,8 @@ def _refused(error: SwapRefused | device.DeviceLocked) -> HTTPException:
     if isinstance(error, device.DeviceLocked):
         return HTTPException(
             status.HTTP_409_CONFLICT,
-            "Your saved keys are locked. Enter your password in the box at the top of this page to "
-            "unlock them, then try again.",
+            "Your saved keys are locked. Enter your password in the box at the top of this page "
+            "to unlock your keys, then try again.",
         )
     # The part of the form it is about, so the form says it there (the `Sift-Field` header).
     return HTTPException(
@@ -210,7 +210,7 @@ async def _session_view(
 ) -> SwapSession:
     row = await sessions.row(session_id)
     if row is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "There's no such swap.")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Sift couldn't find that swap.")
     facts = sessions.facts(session_id)
     extras = sessions.extras(session_id)
     before, tunnel_name = await _said_of_peer(request, sessions, row)
@@ -379,7 +379,7 @@ async def answer_code(
     """They match / They don't match. On the host, They match releases the offer; on the guest
     of a swap that sends and receives, the guest's own offer, of what the body chose."""
     if await sessions.row(session_id) is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "There's no such swap.")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Sift couldn't find that swap.")
     try:
         chosen = chosen_list([one.model_dump() for one in body.chosen]) if body.chosen else ()
     except ValueError as error:
@@ -402,7 +402,7 @@ async def end_swap(
 ) -> SwapSession:
     """End the swap. The other side is told; what has arrived stays."""
     if await sessions.row(session_id) is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "There's no such swap.")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Sift couldn't find that swap.")
     await sessions.end(session_id)
     return await _session_view(sessions, session_id, request)
 
@@ -462,7 +462,7 @@ async def take_offer(
     """Take these: the answer to the other side's offer (the guest's, and the host's in a swap
     that sends and receives). What is taken starts arriving."""
     if await sessions.row(session_id) is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "There's no such swap.")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Sift couldn't find that swap.")
     try:
         await sessions.take(session_id, _taken(sessions, session_id, body))
     except SwapRefused as error:
@@ -494,7 +494,7 @@ async def weigh_answer(
     """What this answer to the offer would bring, before Take these is pressed: the files and the
     bytes, by the same rule the answer itself is made by. Changes nothing."""
     if await sessions.row(session_id) is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "There's no such swap.")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Sift couldn't find that swap.")
     try:
         files, size, room = await sessions.weigh_answer(
             session_id, _taken(sessions, session_id, body)
@@ -627,7 +627,7 @@ async def forget_swap_partner(
         raise HTTPException(status.HTTP_404_NOT_FOUND, _NO_PARTNER)
 
 
-_NO_PARTNER = "There's no such device."
+_NO_PARTNER = "Sift couldn't find that device."
 
 
 def _partner(row: Row) -> SwapPartner:
@@ -663,7 +663,7 @@ async def group_files(
     """A page of one group's files, in the offer's order: what a group row folds open to past
     the first few the session view carries."""
     if await sessions.row(session_id) is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "There's no such swap.")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Sift couldn't find that swap.")
     try:
         files, total = sessions.group_files(session_id, key, offset=offset, limit=limit)
     except SwapRefused as error:
@@ -702,7 +702,7 @@ async def retry_swap(
 ) -> SwapSession:
     """Try now: the guest of a swap a tunnel cut off dials again immediately."""
     if await sessions.row(session_id) is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "There's no such swap.")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Sift couldn't find that swap.")
     try:
         sessions.try_now(session_id)
     except SwapRefused as error:
@@ -801,11 +801,12 @@ async def undo_swap(
         raise HTTPException(status.HTTP_409_CONFLICT, BEING_UNDONE)
     if not shown.can_undo:
         raise HTTPException(
-            status.HTTP_409_CONFLICT, "Nothing this swap brought is here to take back."
+            status.HTTP_409_CONFLICT,
+            "This swap added no files to your library, so there's nothing to undo.",
         )
     row = await sessions.row(session_id)
     if row is None:  # pragma: no cover (read just above)
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "There's no such swap.")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Sift couldn't find that swap.")
     if not await receipt.begin(sessions.store.database, row, actor_id=viewer.id, content=content):
         raise HTTPException(status.HTTP_409_CONFLICT, BEING_UNDONE)
     await undo_task.start(queue, session_id, actor_id=viewer.id)

@@ -85,8 +85,9 @@ def test_a_machine_without_the_add_on_says_so_rather_than_failing_oddly(
         without_extension.require()
 
     message = str(failure.value)
-    assert "everything else in Sift works without it" in message
-    assert "container" in message
+    assert "Everything else in Sift works without it" in message
+    # No image of Sift carries the add-on now, so the message sends nobody to one.
+    assert "container" not in message
 
 
 async def test_the_questions_that_can_be_answered_without_it_are(

@@ -149,7 +149,7 @@ describe('the answers', () => {
 		expect(row).toContain('Wren Halloway');
 		expect(row).toContain('dancer');
 		expect(row).toContain('1,200 files');
-		expect(text()).toContain('FansDB was not asked');
+		expect(text()).toContain("FansDB wasn't asked, because it's turned off");
 	});
 
 	it('say a box that failed apart from one that found nothing', async () => {
@@ -167,7 +167,7 @@ describe('taking an entry', () => {
 	it('takes the picture only when that is ticked, after the fields, and shuts', async () => {
 		const props = await draw();
 		await candidate();
-		await press('Also use their picture from StashDB');
+		await press('Also use the picture from StashDB');
 		sent.length = 0;
 		await press('Take what is ticked');
 		expect(sent.slice(0, 3)).toEqual([
@@ -192,10 +192,10 @@ describe('taking an entry', () => {
 	it('keeps the fields and stays open when the picture could not be downloaded', async () => {
 		const props = await draw();
 		await candidate();
-		await press('Also use their picture from StashDB');
+		await press('Also use the picture from StashDB');
 		failing = { picture: new Error('no') };
 		await press('Take what is ticked');
-		expect(text()).toContain("The fields were saved. Their picture couldn't be downloaded.");
+		expect(text()).toContain("The details were saved, but the picture couldn't be downloaded.");
 		expect(sent.some((one) => one.endsWith('/take'))).toBe(true);
 		expect(props.open).toBe(true);
 	});
@@ -211,7 +211,7 @@ describe('taking an entry', () => {
 		];
 		await draw();
 		await candidate();
-		expect(text()).toContain('That entry carries nothing Sift has a field for.');
+		expect(text()).toContain('That entry has no details Sift can use.');
 		await press('Back');
 		expect(document.querySelector('.found')).not.toBeNull();
 	});

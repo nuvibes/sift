@@ -12,20 +12,20 @@ export const PROFILE = {
 /** The three blocks of the pane, by the words on their headings and in a search result alike. */
 export const USERNAME = {
 	name: 'Username',
-	help: 'The username you sign in with.',
-	lede: "Your username is only a label. Changing it signs nobody out, changes nothing you can see, and leaves every saved Site's cookies working."
+	help: 'Change the username you sign in with.',
+	lede: 'Change the name you sign in with. A new username signs nobody out, and your saved cookies keep working.'
 };
 export const PASSWORD = {
 	name: 'Password',
 	help: 'Change the password you sign in with.',
 	ledeAdmin:
-		'Changing it signs you out anywhere else you are signed in and keeps you signed in here. Your saved Site cookies are kept.',
-	ledeGuest: 'Changing it keeps you signed in here.'
+		'Changing your password signs you out everywhere else and keeps you signed in here. Your saved cookies are kept.',
+	ledeGuest: 'Changing your password keeps you signed in here.'
 };
 export const PIN = {
 	name: 'PIN',
 	help: 'Create or change the PIN that unlocks Hidden.',
-	ledeSet: 'A PIN is set. Entering a new one replaces it.',
+	ledeSet: 'Your PIN unlocks Hidden. Enter a new PIN to replace the one you have.',
 	ledeUnset:
 		'No PIN yet. You need one before you can hide anything, because the PIN is what unlocks Hidden.',
 	after:
@@ -57,12 +57,12 @@ export const CODES = {
 		"Enter a code from an authenticator app as well as your password when you sign in from outside your network. Until you turn this on, you can't sign in from outside your network at all.",
 	ledeOn:
 		'Signing in from outside your network asks for a code from your authenticator app as well as your password.',
-	scan: 'Scan this with your authenticator app, or type the key into it. Then type the code the app shows.',
+	scan: 'Scan the picture with your authenticator app, or type the key into the app. Then type the code the app shows.',
 	left: 'Backup codes left',
 	password: 'Your password',
 	code: 'Code from the app',
 	backup:
-		'Each of these works once, in place of a code, if you lose your phone. They appear only now. Keep them somewhere safe, away from your phone.'
+		'If you lose your phone, each backup code signs you in once. Save the codes somewhere safe now, because Sift shows them only once.'
 };
 
 /* Every session of yours that is still signed in. */
@@ -85,7 +85,8 @@ export const DEVICES = {
 };
 
 /* A guest whose admin keeps one sign-in for several people. */
-export const LOOKED_AFTER = 'Your admin looks after this sign-in.';
+export const LOOKED_AFTER =
+	'Your admin manages this sign-in, so ask your admin to change the username, password or PIN.';
 
 export const SEARCHABLE: Searchable[] = [
 	{

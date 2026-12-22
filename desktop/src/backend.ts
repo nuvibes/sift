@@ -72,10 +72,10 @@ export const DRAIN_MS = 2_000;
 
 /** The exit code as a person can look it up: Windows' own codes read in hex. */
 export function exitCodeWords(code: number | null): string {
-	if (code === null) return 'It ended without an exit code.';
+	if (code === null) return 'Sift ended without an exit code.';
 	const unsigned = code >>> 0;
 	const hex = unsigned >= 0x80000000 ? ` (0x${unsigned.toString(16).toUpperCase()})` : '';
-	return `It stopped with exit code ${unsigned}${hex}.`;
+	return `Sift stopped with exit code ${unsigned}${hex}.`;
 }
 
 /* What the backend exits with when the stop was ASKED FOR: somebody pressed Restart in Settings,
@@ -114,21 +114,16 @@ export async function assertPortIsFree(port: number): Promise<void> {
 
 	if (!(await probe(HOST))) {
 		throw new BackendStartError(
-			`Something is already using port ${port} on this device.`,
-			'Sift needs that port. It is most often Sift itself, already running \u2014 check the ' +
-				'taskbar and the notification area. If it is another program, close it and start ' +
-				'Sift again.'
+			`Another program is already using port ${port} on this device.`,
+			'Sift needs this port, and Sift may already be running. Look for Sift on the taskbar and in the notification area, or close the other program, then start Sift again.'
 		);
 	}
 
 	if (!(await probe('0.0.0.0'))) {
 		throw new BackendStartError(
-			`Something else is already using port ${port}.`,
-			'Sift can start, but it would be sharing the port, and there would be no way to tell ' +
-				'which one you were looking at. You could end up staring at an empty library here ' +
-				'while your real one is still being served by something else.\n\n' +
-				'This is usually another copy of Sift sharing its library on your network. Close ' +
-				'it, then start Sift again.'
+			`Another program is already using port ${port} on this device.`,
+			'The other program is usually another copy of Sift sharing its library on your network. ' +
+				"Close that copy, then start Sift again, so you don't end up looking at the wrong library."
 		);
 	}
 }
@@ -184,8 +179,8 @@ export class Backend {
 		 * no backend behind it. */
 		if (await this.relisten(previous)) return false;
 		this.onGaveUp(
-			'Sift changed the sharing setting, and then could not start its backend again on ' +
-				`either address. The reason is at the end of ${backendLogFile()}.`,
+			"Sift changed whether other devices can open this library, and then couldn't start again. " +
+				`The reason is at the end of ${backendLogFile()}.`,
 			false
 		);
 		return false;
@@ -213,9 +208,9 @@ export class Backend {
 		const { python, vendorBin } = bundlePaths();
 		if (!fs.existsSync(python)) {
 			throw new BackendStartError(
-				'Sift cannot find the Python it runs on.',
-				`Expected it at ${python}. In a development checkout, create the environment first, ` +
-					'and in an installed copy, reinstall, because the installation is incomplete.'
+				"Sift can't find Python, which Sift needs to run.",
+				`Sift looked for Python at ${python}. Install Sift again to put Python back, or in a ` +
+					'development checkout, create the environment first.'
 			);
 		}
 
@@ -326,8 +321,7 @@ export class Backend {
 			});
 			void this.drained.then(() =>
 				this.onGaveUp(
-					`Sift's backend stopped ${MAX_RESTARTS + 1} times in a few minutes, so it hasn't been ` +
-						`started again. ${this.lastWords()}`,
+					`Sift stopped ${MAX_RESTARTS + 1} times in a few minutes, so Sift won't start again by itself. ${this.lastWords()}`,
 					true,
 					this.lastExit
 				)
@@ -387,7 +381,8 @@ export class Backend {
 
 	/** The exit code, then the end of the start that failed. */
 	private lastWords(): string {
-		const which = this.startNumber === null ? '' : `The end of start ${this.startNumber}:\n`;
+		const which =
+			this.startNumber === null ? '' : `The last lines Sift wrote in start ${this.startNumber}:\n`;
 		return `${exitCodeWords(this.lastExit)}\n\n${which}${this.tailOfLog()}`;
 	}
 
@@ -397,7 +392,7 @@ export class Backend {
 			const text = fs.readFileSync(backendLogFile(), 'utf8');
 			return text.split('\n').slice(-25).join('\n').trim();
 		} catch {
-			return `(nothing was captured in ${backendLogFile()})`;
+			return `(Sift wrote nothing in ${backendLogFile()})`;
 		}
 	}
 

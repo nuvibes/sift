@@ -82,7 +82,7 @@ describe('what a value reads as', () => {
 		const last = calendarDay('2026-03-31');
 		expect(first).not.toContain('2026-03');
 		expect(facetValueLabel('added', '2026-03-01..2026-03-01')).toBe(first);
-		expect(facetValueLabel('added', '2026-03-01..2026-03-31')).toBe(`${first} \u2014 ${last}`);
+		expect(facetValueLabel('added', '2026-03-01..2026-03-31')).toBe(`${first} to ${last}`);
 		expect(facetValueLabel('added', '2026-03-01..')).toBe(`from ${first}`);
 		expect(facetValueLabel('added', '..2026-03-31')).toBe(`until ${last}`);
 		// A span counted back from today is not a calendar day, and keeps its own words.
@@ -147,8 +147,8 @@ describe('what a value reads as', () => {
 		expect(facetValueLabel('cover', 'yes')).toBe('Has a cover photo');
 		expect(facetValueLabel('cover', 'no')).toBe('No cover photo');
 		expect(facetValueLabel('usernames', 'yes')).toBe('Has usernames');
-		expect(facetValueLabel('mine', 'yes')).toBe('Mine');
-		expect(facetValueLabel('mine', 'no')).toBe('Shared with me');
+		expect(facetValueLabel('mine', 'yes')).toBe('Yours');
+		expect(facetValueLabel('mine', 'no')).toBe('Shared with you');
 	});
 
 	it('names the three kinds of file with the nouns the screen uses, on a row and on a chip', () => {
@@ -256,7 +256,7 @@ describe('what a value reads as', () => {
 		 * row made before that column existed appears under neither.
 		 */
 		expect(facetValueLabel('created', 'sift')).toBe('Sift');
-		expect(facetValueLabel('created', 'me')).toBe('Me');
+		expect(facetValueLabel('created', 'me')).toBe('You');
 		// Their own marks: `created:` says only THAT a pass made it, where `enriched:` names which
 		// pass, so the glyphs must not be the same one.
 		expect(facetValueIcon('created', 'sift')).toBeDefined();
@@ -424,7 +424,7 @@ describe('the columns belong to the noun', () => {
 		expect(facetValueIcon('created', 'edit')).toBe('design_services');
 		expect(facetValueIcon('created', 'swap')).toBe('swap_horiz');
 		// A person's, a Site's or a tag's makers keep their own words.
-		expect(facetValueLabel('created', 'me')).toBe('Me');
+		expect(facetValueLabel('created', 'me')).toBe('You');
 		expect(facetValueLabel('fav', 'yes')).toBe('Favorite');
 		expect(facetValueLabel('loops', 'none')).toBe('No Loops');
 		expect(facetValueLabel('left_out', 'previews')).toBe('Hover previews');
@@ -686,7 +686,7 @@ describe('the files of one History line, as the chip says them', () => {
 			'Instagram by Sift on Nov 14, 2023'
 		);
 		expect(filingLabel(readFiling('filed', 's1~~')!, 'Instagram')).toBe(
-			'Instagram by hand \u2014 no date recorded'
+			'Instagram by hand, with no date recorded'
 		);
 	});
 

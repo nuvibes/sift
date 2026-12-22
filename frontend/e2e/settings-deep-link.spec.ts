@@ -67,7 +67,7 @@ test('a SettingLink in a sentence opens the pane and rings the row', async ({ pa
 	await page.goto('/asset/d1');
 	/* The stage keeps drawing while the fake's clip never arrives, so the link is pressed by its
 	   own event rather than waited on to hold still: what is proved is where the link lands. */
-	const link = page.getByRole('link', { name: 'Turn it on' }).first();
+	const link = page.getByRole('link', { name: 'Open the setting' }).first();
 	await expect(link).toBeAttached({ timeout: 15_000 });
 	await link.dispatchEvent('click');
 

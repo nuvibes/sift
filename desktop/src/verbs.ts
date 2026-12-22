@@ -212,11 +212,32 @@ export interface Sharing {
 	port: number;
 }
 
+/** What the folder dialog says it is for. */
+interface FolderAsk {
+	title: string;
+	buttonLabel: string;
+}
+
+const FOR_THE_PAGE: FolderAsk = {
+	title: 'Choose a folder for Sift to use',
+	buttonLabel: 'Choose this folder'
+};
+const FOR_SAVING: FolderAsk = {
+	title: 'Choose a folder to save files in',
+	buttonLabel: 'Save in this folder'
+};
+const FOR_SIFTS_FILES: FolderAsk = {
+	title: "Choose an empty folder for Sift's files",
+	buttonLabel: 'Move to this folder'
+};
+
 /* Windows' own dialog, deliberately: the security property of a grant. */
-export async function chooseFolder(parent: BrowserWindow | null): Promise<string | null> {
+export async function chooseFolder(
+	parent: BrowserWindow | null,
+	ask: FolderAsk = FOR_THE_PAGE
+): Promise<string | null> {
 	const options = {
-		title: 'Choose a folder Sift may look in',
-		buttonLabel: 'Let Sift see this folder',
+		...ask,
 		properties: ['openDirectory', 'dontAddToRecent'] as const
 	};
 	const picked =
@@ -673,7 +694,8 @@ export function registerVerbs(reachOf: ReachCheck, hooks: ShellHooks = {}): void
 	ipcMain.handle(SAVE_SERVER, async (event, origin: unknown): Promise<string | null> => {
 		const frame = askingFrame(event, reachOf, SAVE_SERVER);
 		if (frame === null || servers === null) return 'This only works in the Sift app.';
-		if (typeof origin !== 'string') return 'That is not an address.';
+		if (typeof origin !== 'string')
+			return "That isn't an address. Type an address like http://192.168.1.20:5171.";
 		return servers.remember(origin);
 	});
 
@@ -833,7 +855,7 @@ export function registerVerbs(reachOf: ReachCheck, hooks: ShellHooks = {}): void
 			if (reset === null) {
 				downloads.choose(null);
 			} else {
-				const picked = await chooseFolder(BrowserWindow.fromWebContents(event.sender));
+				const picked = await chooseFolder(BrowserWindow.fromWebContents(event.sender), FOR_SAVING);
 				if (picked !== null) downloads.choose(picked);
 			}
 			return { path: downloads.folder(), chosen: downloads.chosen() !== null };
@@ -864,9 +886,10 @@ export function registerVerbs(reachOf: ReachCheck, hooks: ShellHooks = {}): void
 	/* The picker, so a page never names where this application writes. */
 	ipcMain.handle(MOVE_STORAGE, async (event): Promise<MoveOutcome> => {
 		const frame = askingFrame(event, reachOf, MOVE_STORAGE);
-		if (frame === null || storage === null) return { ok: false, reason: 'Not available here.' };
+		if (frame === null || storage === null)
+			return { ok: false, reason: "Sift's files can't be moved from this page." };
 		const window = BrowserWindow.fromWebContents(event.sender);
-		const picked = await chooseFolder(window);
+		const picked = await chooseFolder(window, FOR_SIFTS_FILES);
 		if (picked === null) return { ok: false, reason: null };
 		return storage.move(picked, (copied, total) => {
 			/* Sent as it goes: a copy across drives takes minutes, like a drag-out's progress. */

@@ -82,7 +82,7 @@
 				toasts.show('PIN saved', { tone: 'success' });
 			}
 		} catch {
-			pinError = "That couldn't be saved.";
+			pinError = "The PIN couldn't be saved.";
 		} finally {
 			savingPin = false;
 		}
@@ -98,12 +98,12 @@
 			await api.post(`/auth/users/${viewer.id}/username`, { body: { username: newName } });
 			// Re-read rather than assumed: the name on screen everywhere else comes from here.
 			await session.load();
-			toasts.show('Name changed', { tone: 'success' });
+			toasts.show('Username changed', { tone: 'success' });
 		} catch (error) {
 			/* The server's own words, not a sentence written here. */
 			if (error instanceof ApiError && (error.status === 409 || error.status === 429))
-				nameError = error.detail ?? "That name can't be used.";
-			else nameError = "That couldn't be saved.";
+				nameError = error.detail ?? "That username can't be used.";
+			else nameError = "The username couldn't be saved.";
 		} finally {
 			renaming = false;
 		}
@@ -137,7 +137,7 @@
 				// The policy sentence is written for the person to act on, so it is shown as-is.
 				newError = error.detail ?? "That password doesn't meet the requirements.";
 			} else {
-				toasts.show("That couldn't be saved", { tone: 'error' });
+				toasts.show("The password couldn't be changed", { tone: 'error' });
 			}
 		} finally {
 			busy = false;
@@ -251,7 +251,7 @@
 		<FormCard onsubmit={savePin}>
 			<FieldRow
 				label="Your password"
-				help="So that no one can change your PIN from a screen you left signed in."
+				help="Enter your password, so no one can change your PIN from a screen you left signed in."
 			>
 				{#snippet control({ id, describedBy })}
 					<TextInput

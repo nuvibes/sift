@@ -96,7 +96,7 @@ router = APIRouter(tags=["browse"])
 #: Whether Sift keeps corrected copies of files that are hard to seek through.
 REPAIR_PLAYBACK_KEY = "performance.repair_playback"
 
-_NOT_FOUND = "not found"
+_NOT_FOUND = "Sift couldn't find this file"
 
 
 def _service(request: Request) -> BrowseService:

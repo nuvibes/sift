@@ -106,7 +106,7 @@ const LABELS: Record<string, Record<string, string>> = {
 	/** Who made the row; rows older than the column carry no word. */
 	created: {
 		sift: 'Sift',
-		me: 'Me',
+		me: 'You',
 		/* Reviewing these is the reason to open this column after bringing Stash in. */
 		stash_unattached: 'From Stash, attached to nothing',
 		...BOX_NAMES
@@ -131,7 +131,7 @@ const LABELS: Record<string, Record<string, string>> = {
 	usernames: { yes: 'Has usernames', no: 'No usernames' },
 	// A shelf somebody else made is here because it was SHARED, which is the fact worth reading.
 	// A guest's own collections are counted for an admin only, and listed only on picking them.
-	mine: { yes: 'Mine', no: 'Shared with me', guests: "Guests' collections" }
+	mine: { yes: 'Yours', no: 'Shared with you', guests: "Guests' collections" }
 };
 
 // A stash-box's enum words (`BLONDE`), title-cased only per facet: a tag is a chosen name.
@@ -335,7 +335,7 @@ function addedLabel(value: string): string {
 	if (rest.length > 0 || !value.includes('..')) return value;
 	if (![from, to].every((end) => end === '' || DAY.test(end)) || (!from && !to)) return value;
 	if (from && to) {
-		return from === to ? calendarDay(from) : `${calendarDay(from)} \u2014 ${calendarDay(to)}`;
+		return from === to ? calendarDay(from) : `${calendarDay(from)} to ${calendarDay(to)}`;
 	}
 	return from ? `from ${calendarDay(from)}` : `until ${calendarDay(to)}`;
 }
@@ -592,6 +592,6 @@ function filingActor(filing: Filing): string {
 /** The chip's value, "<name> by Sift on <day>"; with no name known it says "a Site". */
 export function filingLabel(filing: Filing, name: string | null): string {
 	const who = name ?? FILING_WORDS[filing.parameter].unnamed;
-	const when = filing.day ? ` on ${calendarDay(filing.day)}` : ' \u2014 no date recorded';
+	const when = filing.day ? ` on ${calendarDay(filing.day)}` : ', with no date recorded';
 	return `${who} ${filingActor(filing)}${when}`;
 }

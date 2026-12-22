@@ -42,7 +42,7 @@ export function nameOrigin(person: OriginOf): NameOrigin | null {
 	}
 	const said = facetValueLabel('enriched', source);
 	return {
-		label: said === source ? 'Sift: from a task over the library' : said,
+		label: said === source ? 'Sift: from a library task' : said,
 		icon: facetValueIcon('enriched', source) ?? 'auto_fix_high'
 	};
 }

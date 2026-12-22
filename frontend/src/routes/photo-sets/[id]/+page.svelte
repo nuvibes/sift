@@ -168,7 +168,7 @@
 			subject.value = await api.put<PhotoSet>(`/photo-sets/${one.id}/notes`, { body: { notes } });
 		}
 		if (one.id === setId) editing = false;
-		toasts.show('Saved', { tone: 'success' });
+		toasts.show('Details saved', { tone: 'success' });
 	}
 
 	$effect(() => counts.follow('photo_set', setId));
@@ -216,7 +216,7 @@
 			await api.put(`/photo-sets/${one}/favorite`, { body: { favorite } });
 			subject.amend(one, { favorite });
 		} catch {
-			toasts.show("That couldn't be saved", { tone: 'error' });
+			toasts.show("Your favorite couldn't be saved", { tone: 'error' });
 		}
 	}
 
@@ -227,7 +227,7 @@
 			await api.put(`/photo-sets/${one}/rating`, { body: { rating } });
 			subject.amend(one, { rating });
 		} catch {
-			toasts.show("That couldn't be saved", { tone: 'error' });
+			toasts.show("Your rating couldn't be saved", { tone: 'error' });
 		}
 	}
 
@@ -239,9 +239,9 @@
 			subject.value = await api.put<PhotoSet>(`/photo-sets/${set.id}`, {
 				body: { name: renamed.trim() }
 			});
-			toasts.show('Renamed', { tone: 'success' });
+			toasts.show('Photo Set renamed', { tone: 'success' });
 		} catch {
-			toasts.show("That couldn't be renamed", { tone: 'error' });
+			toasts.show("That Photo Set couldn't be renamed", { tone: 'error' });
 		} finally {
 			busy = false;
 		}
@@ -257,9 +257,9 @@
 			subject.value = await api.put<PhotoSet>(`/photo-sets/${set.id}/notes`, {
 				body: { notes: held || null }
 			});
-			toasts.show('Saved', { tone: 'success' });
+			toasts.show('Notes saved', { tone: 'success' });
 		} catch {
-			toasts.show("That couldn't be saved", { tone: 'error' });
+			toasts.show("The notes couldn't be saved", { tone: 'error' });
 		} finally {
 			busy = false;
 		}
@@ -285,9 +285,9 @@
 			subject.value = await api.put<PhotoSet>(`/photo-sets/${set.id}/cover`, {
 				body: coverBody(assetId, atMs, { frame })
 			});
-			toasts.show("That's the cover now", { tone: 'success' });
+			toasts.show('Cover set', { tone: 'success' });
 		} catch {
-			toasts.show("That couldn't be made the cover", { tone: 'error' });
+			toasts.show("That picture couldn't be used as the cover", { tone: 'error' });
 		}
 	}
 
@@ -298,7 +298,7 @@
 		const form = new FormData();
 		form.set('file', file);
 		subject.value = await api.post<PhotoSet>(`/photo-sets/${set.id}/cover-picture`, { body: form });
-		toasts.show("That's the cover now", { tone: 'success' });
+		toasts.show('Cover set', { tone: 'success' });
 	}
 
 	/* Taking a picture out of the set. It leaves the grouping and stays exactly where it is on
@@ -316,9 +316,9 @@
 			// write in this tab that a history shows does.
 			recorded.changed();
 			if (set) subject.amend(id, { item_count: Math.max(0, set.item_count - 1) });
-			toasts.show('Out of the set. The file is where it was.', { tone: 'success' });
+			toasts.show("Removed from this Photo Set. The file hasn't moved.", { tone: 'success' });
 		} catch {
-			toasts.show("Couldn't remove that", { tone: 'error' });
+			toasts.show("That picture couldn't be removed from this Photo Set", { tone: 'error' });
 		}
 	}
 
@@ -327,10 +327,10 @@
 		try {
 			const one = set.id;
 			await api.del(`/photo-sets/${one}`);
-			toasts.show('The set is gone. The pictures are where they were.', { tone: 'success' });
+			toasts.show("Photo Set deleted. The pictures haven't moved.", { tone: 'success' });
 			if (one === setId) await leaveFor('/photo-sets');
 		} catch {
-			toasts.show("That couldn't be deleted", { tone: 'error' });
+			toasts.show("That Photo Set couldn't be deleted", { tone: 'error' });
 		}
 	}
 	/* The trail, handed to whichever grid is showing and drawn by the frame's band above the
@@ -353,7 +353,9 @@
 {#if subject.settling}
 	<Skeleton lines={3} />
 {:else if subject.unreadable}
-	<Problem message="That Photo Set couldn't be loaded. It's still there — try again in a moment." />
+	<Problem
+		message="That Photo Set couldn't be loaded, but nothing is deleted. Try again in a moment."
+	/>
 {:else if !set}
 	<Empty scope="page" icon="photo_library" title="That Photo Set isn't here">
 		It may have been deleted.
@@ -457,7 +459,12 @@
 						titleHidden
 						above={identity}
 						{crumbs}
-						empty={emptyWallSays('pictures', fileWords.asked, false, 'Nothing in this set yet.')}
+						empty={emptyWallSays(
+							'pictures',
+							fileWords.asked,
+							false,
+							'This Photo Set has no pictures yet.'
+						)}
 						pinnable
 						menuExtraGrouped
 					>
@@ -485,7 +492,7 @@
 								</ContextMenuGroup>
 								<ContextMenuGroup>
 									<ContextMenuItem
-										label="Use as this set's cover"
+										label="Choose as this Photo Set's cover"
 										icon="photo_library"
 										onselect={() => void useAsCover(item.id)}
 									/>
@@ -521,9 +528,9 @@
 
 	<ConfirmDialog
 		bind:open={confirmDelete}
-		title="Delete this Photo Set?"
-		consequence="The pictures stay exactly where they are on disk. Only the grouping goes, and that can't be undone."
-		confirmLabel="Delete it"
+		title={`Delete "${shot.name}"?`}
+		consequence="The pictures stay exactly where they are on disk. Only the grouping is deleted, and you can't undo the deletion."
+		confirmLabel="Delete"
 		onconfirm={remove}
 	/>
 {/if}

@@ -300,7 +300,7 @@ export function planForDatabase(file: string, known: readonly KnownLibrary[]): D
 	if (path.extname(name).toLowerCase() !== '.sqlite3') {
 		return {
 			kind: 'refused',
-			refusal: 'Choose a Sift database \u2014 its name ends in .sqlite3.'
+			refusal: 'Choose a Sift database. The name of a Sift database ends in .sqlite3.'
 		};
 	}
 	if (name.toLowerCase() === DATABASE_FILENAME) {

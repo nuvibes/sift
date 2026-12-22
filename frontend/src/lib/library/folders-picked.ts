@@ -8,6 +8,7 @@ import type { BulkWriteDone } from '$lib/library/bulk';
 import { setKeptFromSwaps } from '$lib/components/swap/swap';
 import type { Selection } from '$lib/components/common/selection.svelte';
 import { counted } from '$lib/entity/entity-counts';
+import { thing, type ToastPiece } from '$lib/components/common/toast-pieces';
 import { toasts } from '$lib/shell/toasts.svelte';
 
 /** How many writes go out together: enough to be quick, few enough not to crowd the server. */
@@ -82,27 +83,45 @@ export function foldersSaid(count: number): string {
 	return `${counted(count)} ${count === 1 ? 'folder' : 'folders'}`;
 }
 
-/** What a press says: what went, in a sentence counting them, and what a folder that did not go
+/** The names `namesOf` says, each a link to its folder. */
+export function linksOf(
+	ids: readonly string[],
+	nameOf: (id: string) => string
+): (string | ToastPiece)[] {
+	const more = ids.length - 3;
+	const named = ids.slice(0, 3).map((id) => thing('folder', id, nameOf(id)));
+	return named
+		.flatMap((one, at) => {
+			if (at === 0) return [one];
+			return [at === named.length - 1 && more <= 0 ? ' and ' : ', ', one];
+		})
+		.concat(more > 0 ? [` and ${counted(more)} more`] : []);
+}
+
+/** What a press says: what went, in words around their names, and what a folder that did not go
  *  could not be ("scanned", "changed"). */
+type Words = (string | ToastPiece)[];
+
 interface Said {
-	went: (count: number) => string;
+	went: (folders: Words) => Words;
 	not: string;
 }
 
 /** The one toast a press over several folders earns, whatever came of it. */
 function tellOnce(settled: Settled, said: Said, nameOf: (id: string) => string): void {
 	const { done, failed } = settled;
+	const went = said.went(linksOf(done, nameOf));
 	if (failed.length === 0) {
-		toasts.show(said.went(done.length), { tone: 'success' });
+		toasts.show(went, { tone: 'success' });
 		return;
 	}
-	const missed = `${namesOf(failed, nameOf)} couldn't be ${said.not}`;
+	const missed: Words = [...linksOf(failed, nameOf), ` couldn't be ${said.not}`];
 	if (done.length === 0) {
 		const why = settled.first instanceof ApiError ? settled.first.detail : null;
-		toasts.show(why ? `${missed}. ${why}` : missed, { tone: 'error' });
+		toasts.show(why ? [...missed, `. ${why}`] : missed, { tone: 'error' });
 		return;
 	}
-	toasts.show(`${said.went(done.length)}. ${missed}.`, { tone: 'info' });
+	toasts.show([...went, '. ', ...missed, '.'], { tone: 'info' });
 }
 
 /** Where a picked folder is: its library folder, and whether it is that library folder's top. */
@@ -130,7 +149,7 @@ export async function scanFolders(ids: readonly string[], at: PickedAt): Promise
 	});
 	tellOnce(
 		settled,
-		{ went: (count) => `Checking ${foldersSaid(count)} for new files`, not: 'scanned' },
+		{ went: (folders) => ['Checking ', ...folders, ' for new files'], not: 'scanned' },
 		at.nameOf
 	);
 	return settled;
@@ -146,7 +165,7 @@ export async function enrichFolders(ids: readonly string[], at: PickedAt): Promi
 	tellOnce(
 		settled,
 		{
-			went: (count) => `Asking the stash-boxes about what is in ${foldersSaid(count)}`,
+			went: (folders) => ['Asking the stash-boxes about the files in ', ...folders],
 			not: 'asked about'
 		},
 		at.nameOf
@@ -169,10 +188,10 @@ export async function keepFoldersLocal(
 	tellOnce(
 		settled,
 		{
-			went: (count) =>
+			went: (folders) =>
 				kept
-					? `Kept ${foldersSaid(count)} local. They won't be sent outside the computer running Sift.`
-					: `${foldersSaid(count)} can be enriched from a stash-box again`,
+					? ["Sift won't ask the stash-boxes about the files in ", ...folders]
+					: [...folders, ' can be enriched from a stash-box again'],
 			not: 'changed'
 		},
 		at.nameOf
@@ -190,10 +209,10 @@ export async function keepFoldersFromSwaps(
 	tellOnce(
 		settled,
 		{
-			went: (count) =>
+			went: (folders) =>
 				kept
-					? `Kept ${foldersSaid(count)} out of swaps, with every file inside them`
-					: `${foldersSaid(count)} can be offered in a swap again`,
+					? ["Sift won't offer ", ...folders, ' in a swap, or any file inside']
+					: [...folders, ' can be offered in a swap again'],
 			not: 'changed'
 		},
 		at.nameOf
@@ -218,7 +237,7 @@ export function hideFoldersWith(
 		const reason =
 			settled.failed.length === 0
 				? null
-				: `${namesOf(settled.failed, at.nameOf)} ${stayed}; ${foldersSaid(settled.done.length)} ${settled.done.length === 1 ? 'was' : 'were'} ${went}.`;
+				: `${namesOf(settled.failed, at.nameOf)} ${stayed}. ${namesOf(settled.done, at.nameOf)} ${settled.done.length === 1 ? 'was' : 'were'} ${went}.`;
 		return {
 			changed: settled.done.length,
 			skipped: settled.failed.length,

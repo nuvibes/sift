@@ -490,7 +490,10 @@ def test_an_amd_card_is_offered_its_own_small_runtime_and_refused_while_unchecke
         False,
     )
     refused = admin.post("/api/performance/accelerator")
-    assert refused.status_code == 409 and "isn't available" in refused.json()["detail"]
+    assert (
+        refused.status_code == 409
+        and "doesn't have GPU support for your GPU yet" in refused.json()["detail"]
+    )
     offer = admin.get("/api/performance/models").json()
     assert offer["gpu"] == {
         "card": "AMD test card",

@@ -70,9 +70,9 @@ for (const [bad, rule] of KNOWN) {
 for (const fine of [
 	'Link copied',
 	'Downloading...',
-	'Downloaded. Drag it in from your downloads.',
+	'Downloaded. The file is in your downloads folder, ready to drag anywhere.',
 	'Is that the right file?',
-	"Kept local, so it isn't offered",
+	'Kept local, so not offered',
 	''
 ]) {
 	if (punctuation(fine).length > 0 || wouldBeCorrected(fine)) {
@@ -103,7 +103,8 @@ const PLAIN = {
 	'lib/components/shell/SavedFilters.svelte': ['kept.name'],
 	// A user has no page; the toast is said on that user's own row.
 	'lib/settings-ui/Users.svelte': ['user.username'],
-	// A folder that was just deleted, and a file saved out of Sift to the device.
+	// A folder just deleted, a file still importing, and a file saved out of Sift to the device.
+	'lib/capture/capture.svelte.ts': ['name'],
 	'lib/library/FolderExplorer.svelte': ['folder.name'],
 	'lib/library/library.svelte.ts': ['root.name'],
 	'lib/player/snapshot.ts': ['name'],

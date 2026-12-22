@@ -79,13 +79,13 @@ describe('Open in Theater on the selection bar', () => {
 		const ids = ['f-gif', 'f-photo', 'f-clip', 'f-locked'];
 		const theater = bar()(ids).find((verb) => verb.id === 'theater');
 		expect(theater?.label).toBe('Open in Theater');
-		expect(theater?.note).toBe('1 picture stays out \u2014 the Theater plays videos and GIFs');
+		expect(theater?.note).toBe('1 picture is left out, because Theater plays videos and GIFs only');
 
 		theater?.run?.(ids);
 
 		expect(handed).toHaveBeenCalledWith(handedFiles(['f-gif', 'f-clip']));
 		expect(said).toHaveBeenCalledWith(
-			'1 picture stays out \u2014 the Theater plays videos and GIFs'
+			'1 picture is left out, because Theater plays videos and GIFs only'
 		);
 		expect(went, 'the ids went into the address').toHaveBeenCalledWith('/theater');
 	});

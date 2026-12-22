@@ -303,7 +303,7 @@ def test_a_backend_no_app_started_says_so(tmp_path: Path, monkeypatch: pytest.Mo
         }
         refused = client.put("/api/desktop/start-with-windows", json={"on": True})
         assert refused.status_code == 409
-        assert "isn't running in the Sift app" in refused.json()["detail"]
+        assert "isn't using the Sift app" in refused.json()["detail"]
         assert client.post("/api/desktop/firewall", json={}).status_code == 409
         assert client.get("/api/desktop/firewall").status_code == 409
     get_settings.cache_clear()
@@ -370,7 +370,7 @@ def test_a_move_the_app_refuses_is_said_in_its_words(
     client: TestClient, shell: tuple[FakeShell, str]
 ) -> None:
     sign_in(client, "admin")
-    shell[0].refusal = "That folder is not empty. Choose an empty one, or make a new one."
+    shell[0].refusal = "That folder isn't empty. Choose an empty folder, or create a new folder."
 
     body = client.post("/api/desktop/storage/move", json={"folder": "E:\\Full"}).json()
 
@@ -476,7 +476,7 @@ def test_every_act_says_so_where_no_app_started_the_backend(
             client.post("/api/desktop/libraries/open", json={"data_dir": "D:\\x"}),
         ):
             assert answer.status_code == 409
-            assert "isn't running in the Sift app" in answer.json()["detail"]
+            assert "isn't using the Sift app" in answer.json()["detail"]
     get_settings.cache_clear()
 
 
@@ -611,7 +611,7 @@ def test_an_act_the_app_refuses_or_a_read_writes_nothing(
     """Nothing changed there, so History has nothing to say: a refusal, an update with nothing
     newer, a firewall nobody approved, and every read."""
     sign_in(client, "admin")
-    shell[0].refusal = "That folder is not empty. Choose an empty one, or make a new one."
+    shell[0].refusal = "That folder isn't empty. Choose an empty folder, or create a new folder."
     shell[0].update = {"ok": False, "reason": "none"}
 
     client.put("/api/desktop/sharing", json={"on": True})

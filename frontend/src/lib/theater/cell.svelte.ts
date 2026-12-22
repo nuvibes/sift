@@ -11,7 +11,7 @@ import { isLoopMode, type LoopMode } from '$lib/player/loop-modes';
 
 const SIMILARITY = 'similarity';
 
-export const PLAN_UNASKED = "Couldn't ask how to play this. Press it again to try.";
+export const PLAN_UNASKED = "Sift couldn't start this file. Press Next to play another file.";
 import { savedQuery } from '$lib/search/search.svelte';
 import { newSittingId } from '$lib/player/sitting.svelte';
 import { mintSeed, RANDOM } from '$lib/grid/sort-state.svelte';

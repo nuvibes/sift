@@ -82,6 +82,7 @@ const addon = require(FAKE_ADDON) as {
 import {
 	app,
 	folderAnswers,
+	openCalls,
 	ipcRenderer,
 	paths,
 	resetElectronStub,
@@ -202,6 +203,7 @@ describe('where a saved file lands', () => {
 			path: 'D:\\Saved',
 			chosen: true
 		});
+		expect(openCalls[0]?.title).toBe('Choose a folder to save files in');
 	});
 
 	it('leaves the folder alone when the picker is closed without one', async () => {
@@ -657,6 +659,7 @@ describe('where Sift keeps its own two folders', () => {
 			renamed: false
 		});
 		expect(moves).toEqual(['E:\\Sift']);
+		expect(openCalls[0]?.title).toBe("Choose an empty folder for Sift's files");
 	});
 
 	/* A copy across drives takes minutes, and a screen with nothing on it for minutes is a
@@ -702,7 +705,7 @@ describe('where Sift keeps its own two folders', () => {
 		expect(await ipcRenderer.invoke(GET_STORAGE)).toBeNull();
 		expect(await ipcRenderer.invoke(MOVE_STORAGE)).toEqual({
 			ok: false,
-			reason: 'Not available here.'
+			reason: "Sift's files can't be moved from this page."
 		});
 		expect(folderAnswers.length).toBe(1);
 	});
@@ -751,7 +754,7 @@ describe('where Sift keeps its own two folders', () => {
 		expect(await ipcRenderer.invoke(FORGET_MODE)).toBe(false);
 		expect(await ipcRenderer.invoke(MOVE_STORAGE)).toEqual({
 			ok: false,
-			reason: 'Not available here.'
+			reason: "Sift's files can't be moved from this page."
 		});
 	});
 });
@@ -1029,7 +1032,9 @@ describe('the address client mode was told', () => {
 	});
 
 	it('says what is wrong in words a person can read, and tries nothing', async () => {
-		expect(await ipcRenderer.invoke(SAVE_SERVER, 5171)).toBe('That is not an address.');
+		expect(await ipcRenderer.invoke(SAVE_SERVER, 5171)).toBe(
+			"That isn't an address. Type an address like http://192.168.1.20:5171."
+		);
 		expect(book.remember).not.toHaveBeenCalled();
 	});
 

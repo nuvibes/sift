@@ -124,7 +124,9 @@ def _left_out_of(value: str) -> tuple[VerdictProduct, ...]:
         return LEFT_OUT_PRODUCTS
     if text in LEFT_OUT_WAYS:
         return (LEFT_OUT_WAYS[text],)
-    raise Unreadable("that is not something Sift makes for a file")
+    raise Unreadable(
+        "use thumbnails, previews, sprites, fingerprints, faces, meaning or watermarks"
+    )
 
 
 def _left_out(value: str) -> Constraint:
@@ -171,7 +173,7 @@ def _enrichment(value: str) -> Constraint:
     """`enrichment:` as a condition: how lately a stash-box was asked about this file, or never."""
     text = value.strip().lower()
     if text not in _ENRICHMENT_BANDS:
-        raise Unreadable("that is not a way a file stands with enrichment")
+        raise Unreadable("use local, never, today, week, month or older")
     return Where("enrichment", (_ENRICHMENT_BANDS[text],))
 
 
@@ -179,7 +181,7 @@ def _orientation(value: str) -> Constraint:
     """`orientation:` as a condition. Three words; a file never measured answers none of them."""
     text = value.strip().lower()
     if text not in _ORIENTATIONS:
-        raise Unreadable("that is not an orientation")
+        raise Unreadable("use landscape, portrait or square")
     return Where("orientation", (_ORIENTATIONS[text],))
 
 
@@ -187,7 +189,7 @@ def _created(value: str) -> Constraint:
     """`created:` as a condition: which of the five made the file. One value, bound."""
     text = value.strip().lower()
     if text not in _CREATED_WAYS:
-        raise Unreadable("that is not a way a file is made")
+        raise Unreadable("use library, download, swap, compress or edit")
     return Where("created", (_CREATED_WAYS[text],))
 
 
@@ -211,7 +213,9 @@ def _enriched(value: str) -> Constraint:
         return Where(_ENRICHED_WAYS[text])
     if _looks_like_a_box(text):
         return Where("enriched_box", (text,))
-    raise Unreadable("that is not a way a file is enriched")
+    raise Unreadable(
+        "use a stash-box's name, or faces, folder, filename, watermark, metadata or acoustid"
+    )
 
 
 #: What a stash-box's own word may be made of, and nothing else.
@@ -246,7 +250,7 @@ def _year(value: str) -> str:
     """A year, for the two dates a file carries. The year and not the day (see `Field.RELEASED`)."""
     text = value.strip()
     if not _YEAR.match(text):
-        raise Unreadable("that is not a year")
+        raise Unreadable("use a four-digit year, like 2024")
     return text
 
 
@@ -273,7 +277,7 @@ def _band(value: str) -> str:
     """One band name, as the facet column writes it. See `_BAND` for why it is not parsed."""
     text = value.strip()
     if not _BAND.match(text):
-        raise Unreadable("that is not a band")
+        raise Unreadable("use a range like 160-169, 200+ or <150")
     return text
 
 
@@ -304,7 +308,7 @@ def _sharing(value: str) -> Constraint:
         return AllOf((Not(shared), Not(restricted)))
     if text in _EITHER_WORDS:
         return AnyOf((shared, restricted))
-    raise Unreadable("that is not a sharing state")
+    raise Unreadable("use shared, restricted, any or none")
 
 
 #: The three kinds of media, as the schema spells them. Read by the parser and by the values the
@@ -319,7 +323,7 @@ def _media_type(value: str) -> str:
     aliases = {"photo": "image", "picture": "image", "clip": "video", "movie": "video"}
     text = aliases.get(text, text)
     if text not in _MEDIA_KINDS:
-        raise Unreadable("that is not a kind of media")
+        raise Unreadable("use video, image or gif")
     return text
 
 
@@ -360,7 +364,7 @@ def _pixels(value: str) -> int:
     if named is not None:
         return named
     if not _NUMBER.match(text):
-        raise Unreadable("that is not a picture size")
+        raise Unreadable("use a size like 1080p, or a number of pixels")
     return _number(text)
 
 
@@ -392,7 +396,7 @@ def _bytes(value: str) -> int:
         return _number(text)
     found = _SIZE.match(text)
     if found is None:
-        raise Unreadable("that is not a file size")
+        raise Unreadable("use a size like 500mb or 1.5gb")
     amount = float(found.group(1))
     scaled = int(amount * _SIZE_UNITS[found.group(2)])
     if scaled > MAX_NUMBER:
@@ -433,7 +437,7 @@ def _codec(value: str) -> str:
         "vp-9": "vp9",
     }
     if not text:
-        raise Unreadable("that is not a codec")
+        raise Unreadable("use a codec, like h264 or hevc")
     return aliases.get(text, text)
 
 
@@ -441,7 +445,7 @@ def _container(value: str) -> str:
     """A file type, without the dot somebody may have typed in front of it."""
     text = value.strip().lower().lstrip(".")
     if not text:
-        raise Unreadable("that is not a file type")
+        raise Unreadable("use a file type, like mp4")
     return text
 
 

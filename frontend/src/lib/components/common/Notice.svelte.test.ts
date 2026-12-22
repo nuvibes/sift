@@ -19,7 +19,7 @@ function draw(anchor: HTMLElement | null = null) {
 		props: {
 			badge: 'Needs a tunnel',
 			tone: 'off',
-			sentence: 'A swap goes through one of your tunnels, and there are none yet.',
+			sentence: "A swap goes through a tunnel, and you haven't added a tunnel yet.",
 			action: 'Open Sites and Tunnels settings',
 			onaction,
 			onclose,
@@ -36,7 +36,7 @@ it('is a polite status named by its one sentence, with one action and Not now', 
 	const { card } = draw();
 	expect(card.getAttribute('aria-live')).toBe('polite');
 	expect(document.getElementById(card.getAttribute('aria-labelledby') ?? '')?.textContent).toBe(
-		'A swap goes through one of your tunnels, and there are none yet.'
+		"A swap goes through a tunnel, and you haven't added a tunnel yet."
 	);
 	const presses = [...card.querySelectorAll('button')].map((one) => one.textContent?.trim());
 	expect(presses).toEqual(['Not now', 'Open Sites and Tunnels settings']);

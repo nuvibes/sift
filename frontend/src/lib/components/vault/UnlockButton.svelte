@@ -22,7 +22,11 @@
 
 <!-- Named for what pressing it will do: with no PIN yet, that is making one. -->
 <Button icon={vault.unlocked ? 'visibility' : 'lock'} onclick={press}>
-	{vault.unlocked ? 'Hide' : vault.loaded && !vault.pinSet ? 'Create a PIN' : 'Unlock'}
+	{vault.unlocked
+		? 'Lock Hidden'
+		: vault.loaded && !vault.pinSet
+			? 'Create a PIN'
+			: 'Unlock Hidden'}
 </Button>
 
 <style>

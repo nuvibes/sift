@@ -433,11 +433,13 @@ describe('a block below its floor', () => {
 				id: 'when',
 				title: 'When',
 				floor_reached: false,
-				statements: [[plain('Not enough yet to say.')]]
+				statements: [[plain("There's too little in this period to show figures yet.")]]
 			})
 		);
 		expect(words(block.querySelector('h2'))).toBe('When');
-		expect(words(block.querySelector('.statements'))).toBe('Not enough yet to say.');
+		expect(words(block.querySelector('.statements'))).toBe(
+			"There's too little in this period to show figures yet."
+		);
 		expect(block.querySelector('.figures, .bar-chart, .ranked-list')).toBeNull();
 	});
 });
@@ -491,10 +493,12 @@ describe('Alongside', () => {
 				id: 'alongside',
 				title: 'Alongside',
 				floor_reached: false,
-				statements: [[plain('Not enough yet to say.')]]
+				statements: [[plain("There's too little in this period to show figures yet.")]]
 			})
 		);
-		expect(words(block.querySelector('.statements'))).toBe('Not enough yet to say.');
+		expect(words(block.querySelector('.statements'))).toBe(
+			"There's too little in this period to show figures yet."
+		);
 		expect(block.querySelector('.side-by-side')).toBeNull();
 	});
 });

@@ -766,7 +766,7 @@ async def _folder_for(library: LibraryStore, dest_folder_id: str, name: str) -> 
     """The named folder inside the destination, made if it is not there."""
     destination = await library.get_folder(dest_folder_id)
     if destination is None:
-        raise NoDestination("That folder isn't there any more. Pick another one.")
+        raise NoDestination("Sift couldn't find that folder. Choose another folder.")
     rel_path = f"{destination.rel_path}/{name}" if destination.rel_path else name
     return await library.upsert_folder(destination.root_id, rel_path)
 

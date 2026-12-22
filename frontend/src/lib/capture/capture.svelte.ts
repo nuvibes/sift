@@ -24,7 +24,7 @@ class Capture {
 	/** Files taken in and not yet drawn. Published for the grid to render as placeholders. */
 	imports = $state<Importing[]>([]);
 
-	/** Forget a placeholder once its tile exists, saying "Already here" for a duplicate. */
+	/** Forget a placeholder once its tile exists, saying "Already in your library" for a duplicate. */
 	settled(id: string): void {
 		const item = this.imports.find((one) => one.id === id);
 		if (!item) return;
@@ -102,7 +102,7 @@ class Capture {
 		if (item.url) form.set('url', item.url);
 		if (item.file) form.set('file', item.file);
 		if (destFolderId) form.set('dest_folder_id', destFolderId);
-		await this._send('/capture/import/clipboard', form, item.file?.name ?? 'link');
+		await this._send('/capture/import/clipboard', form, item.file?.name ?? 'the link');
 	}
 
 	private async _send(path: ApiPath, form: FormData, name: string): Promise<void> {
@@ -111,7 +111,7 @@ class Capture {
 			if (accepted.download_id) {
 				toasts.show('Downloading\u2026', { icon: 'download' });
 			} else if (accepted.job_id) {
-				const toast = toasts.show('Importing\u2026');
+				const toast = toasts.show(`Importing ${name}\u2026`);
 				this.imports = [...this.imports, { id: accepted.job_id, name, toast }];
 			}
 		} catch (error) {

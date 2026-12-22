@@ -392,11 +392,11 @@ FRONT_DOOR: Part[FrontDoor] = Part("front_door")
 
 
 NOT_OPEN = "This address isn't in use."
-HOME_ONLY = "This can only be done from the network Sift is on."
+HOME_ONLY = "You can only do this from the same network as the computer running Sift."
 TOO_FAST = "Too many requests. Try again in a moment."
 WRONG_NAME = (
-    "Sift doesn't answer to this address. Open it by the name or number of the computer running "
-    "Sift, then set the address in Settings > Privacy and Security."
+    "Sift doesn't answer to this address. Open Sift by the name or IP address of the computer "
+    "running Sift, then set the address in Settings > Privacy and Security."
 )
 
 

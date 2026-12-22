@@ -38,8 +38,8 @@ describe('the facial fingerprints sheet', () => {
 		]);
 		expect(rows.map((row) => [row.name, row.refused ?? null])).toEqual([
 			['Wren Hale', null],
-			['Odo Venne', "Kept out of swaps, so it isn't offered"],
-			['Ilsa Moor', "Kept local, so it isn't offered"]
+			['Odo Venne', 'Kept out of swaps, so not offered'],
+			['Ilsa Moor', 'Kept local, so not offered']
 		]);
 	});
 

@@ -35,7 +35,7 @@
 	 * Collections. Every card stands on the deck's own pictures (`groundOf`), on screen, in a
 	 * picture and in the video alike.
 	 *
-	 * Leave out, before a picture is taken: the people and files the card in view names, any of
+	 * Remove from recap, before a picture is taken: the people and files the card in view names, any of
 	 * them ticked to be taken out of this recap (`PUT .../left-out`, the whole list each time, so
 	 * one unticked is put back). The deck is read again and every card naming one is drawn
 	 * without it, on screen and in every picture after.
@@ -310,7 +310,7 @@
 			leaving = null;
 			await read(id);
 		} catch {
-			toasts.show("This recap couldn't be drawn again", { tone: 'error' });
+			toasts.show("Your change to this recap couldn't be saved", { tone: 'error' });
 		}
 	}
 
@@ -489,7 +489,7 @@
 	{/snippet}
 
 	{#if missing}
-		<Empty scope="page">There's no recap here.</Empty>
+		<Empty scope="page">Sift couldn't find this recap. Your recaps are listed on Insights.</Empty>
 		<BackButton to="/insights" label="Insights" />
 	{:else if failed}
 		<Problem message="This recap couldn't be opened." />
@@ -552,17 +552,22 @@
 					</Hint>
 					<Hint
 						heading={namedOn(at).length === 0
-							? 'Leave out'
-							: 'Remove people and files this card names from this recap'}
+							? 'Remove from recap'
+							: 'Choose people and files on this card to remove from the whole recap'}
 						sentence={namedOn(at).length === 0 ? GREYED.noNamesOnCard : ''}
 					>
-						<Button tone="ghost" disabled={namedOn(at).length === 0 || taking} onclick={openLeave}>
-							Leave out
+						<Button
+							icon="close"
+							tone="ghost"
+							disabled={namedOn(at).length === 0 || taking}
+							onclick={openLeave}
+						>
+							Remove from recap
 						</Button>
 					</Hint>
 					<Hint
 						heading={savable(recap.cards[at])
-							? 'A picture of this card, where your screenshots go'
+							? 'Save this card as a picture in your screenshots folder'
 							: 'Save as picture'}
 						sentence={savable(recap.cards[at]) ? '' : GREYED.cardNotSaved}
 					>
@@ -591,17 +596,17 @@
 				<div class="deck-saves">
 					<Hint
 						onlyWhy
-						heading="This card in the set"
+						heading="Include this card in the pictures"
 						sentence={savable(recap.cards[at]) ? '' : GREYED.cardNotSaved}
 					>
 						<Checkbox
 							state={savable(recap.cards[at]) && !untick.has(at) ? 'on' : 'off'}
 							disabled={!savable(recap.cards[at])}
-							label="This card in the set"
+							label="Include this card in the pictures"
 							onchange={(next) => pick(at, next === 'on')}
 						/>
 					</Hint>
-					<span class="pick" aria-hidden="true">This card in the set</span>
+					<span class="pick" aria-hidden="true">Include this card in the pictures</span>
 					<Checkbox
 						state={square ? 'on' : 'off'}
 						disabled={momentary(taking || filming !== null)}
@@ -653,8 +658,8 @@
 				</div>
 				{#if leftOut > 0}
 					<p class="left-out">
-						{savables.length} of {recap.cards.length}; {leftOut}
-						{leftOut === 1 ? 'names' : 'name'} something hidden
+						You can save {savables.length} of {recap.cards.length} cards. {leftOut}
+						{leftOut === 1 ? 'names' : 'name'} something hidden.
 					</p>
 				{/if}
 				{#if takingAll}
@@ -669,7 +674,7 @@
 						value={filming.encoding ? null : filming.done}
 						max={filming.total}
 						label={filming.encoding
-							? 'Encoding the video'
+							? 'Creating the video file'
 							: `Drawing the video: ${filming.done} of ${filming.total} cards`}
 					/>
 				{/if}
@@ -703,7 +708,7 @@
 					if (!open) sheet = null;
 				}}
 				title="Keep as Collections"
-				description="Sift creates each one you tick as a Collection, named for the year."
+				description="Keep these files together so you can open them again any time. Sift creates a Collection from each list you tick."
 			>
 				{#snippet children()}
 					<ul class="keep">
@@ -739,8 +744,8 @@
 				onOpenChange={(open) => {
 					if (!open) leaving = null;
 				}}
-				title="Leave out"
-				description="Sift draws this recap again without what you tick, in the deck and in its pictures."
+				title="Remove from recap"
+				description="Tick the people and files you don't want in this recap. Sift then draws the recap and its pictures again without them."
 			>
 				{#snippet children()}
 					<ul class="keep">

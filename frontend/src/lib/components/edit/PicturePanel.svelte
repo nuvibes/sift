@@ -61,7 +61,7 @@
 {@render under?.()}
 
 <div class="tools">
-	<div class="modes" role="group" aria-label="What shape">
+	<div class="modes" role="group" aria-label="Crop shape">
 		{#each SHAPES as one (one.id)}
 			<Button pressed={shape === one.id} onclick={() => chooseShape(one.id)}>
 				{one.label}
@@ -69,7 +69,7 @@
 		{/each}
 	</div>
 	<!-- Four presses; a drawn rectangle turns with the picture. -->
-	<div class="modes" role="group" aria-label="Which way round">
+	<div class="modes" role="group" aria-label="Turn or mirror">
 		{#each TURNS as turn (turn.id)}
 			<Tooltip label={turn.label}>
 				<!-- Mirroring down is the mirror glyph turned a quarter. -->

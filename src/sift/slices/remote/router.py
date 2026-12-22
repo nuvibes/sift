@@ -65,7 +65,7 @@ NO_SCREEN = "Sift couldn't find that screen."
 One sentence for a screen that went quiet, one that was never offered and one belonging to somebody
 else, because telling those apart is telling a stranger which ids are real."""
 
-CANNOT_DO = "That screen can't do that."
+CANNOT_DO = "The screen can't use that control."
 
 
 class ScreenReport(Wire):
@@ -343,7 +343,9 @@ async def report_screen(
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "That cell isn't on the wall.")
     for chosen, among in ((body.quality, body.qualities), (body.layout, body.layouts)):
         if chosen is not None and chosen >= len(among):
-            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "That isn't one it offers.")
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_CONTENT, "The screen doesn't offer that choice."
+            )
     report = Report(
         label=body.label,
         surface=body.surface,

@@ -72,7 +72,7 @@
 		{ value: 'standard', label: 'Standard' },
 		{ value: 'large', label: 'Large' },
 		{ value: 'very_large', label: 'Very large' },
-		{ value: 'custom', label: 'A size I type' }
+		{ value: 'custom', label: 'Custom size' }
 	];
 
 	let preset = $state<Preset>('standard');
@@ -171,7 +171,7 @@
 			})
 			.catch(() => {
 				answer = null;
-				failed = "Sift couldn't work out what this would do.";
+				failed = "Sift couldn't work out the result. Change a setting to try again.";
 			})
 			.finally(() => {
 				asking = false;
@@ -220,12 +220,12 @@
 			const result = await startCompressing({ ...request, force });
 			toasts.show(
 				result.started === 0
-					? 'Nothing was queued'
-					: `Compressing ${counted(result.started)} — it runs in the background`
+					? 'There was nothing to compress, so no task started'
+					: `Compressing ${counted(result.started)} in the background`
 			);
 			onqueued?.(result.started);
 		} catch {
-			toasts.show("That couldn't be started", { tone: 'error' });
+			toasts.show("Sift couldn't start compressing", { tone: 'error' });
 		} finally {
 			starting = false;
 		}
@@ -236,8 +236,8 @@
 	bind:open
 	title="Compress {counted(assetIds.length)}?"
 	consequence={(copies?.length ?? 0) > 1
-		? 'This file is in more than one place, so the smaller copy is saved in the same folder as the copy you choose. Nothing you already have is changed or replaced.'
-		: 'Each one is copied smaller, beside the original. Nothing you already have is changed or replaced.'}
+		? "Get a smaller copy that's easier to share. Sift saves the smaller copy in the same folder as the copy you choose, and your originals don't change."
+		: "Get smaller copies that are easier to share. Sift saves each copy in the same folder as its original, and your originals don't change."}
 	confirmLabel={starting
 		? 'Starting\u2026'
 		: willRun === 0
@@ -258,7 +258,7 @@
 			</Field>
 
 			{#if preset === 'custom'}
-				<Field label="Megabytes" help="The size each copy is worked down to.">
+				<Field label="Megabytes" help="Choose the largest size each copy may be.">
 					{#snippet control({ id, describedBy })}
 						<!-- `NumberInput`, not a bare `type="number"`: that draws the operating system's
 						     own stepper arrows, in its look, at a size the page has no say over. -->
@@ -287,10 +287,10 @@
 			>
 				<Checkbox state={compatibility ? 'on' : 'off'} mark />
 				<span>
-					<strong>Play it anywhere</strong>
+					<strong>Play on any device</strong>
 					<small>
-						A widely-supported format. Where the file is already one, this only rewraps it — quick,
-						and nothing is re-encoded.
+						Save each copy in a format every device plays. A file already in that format is only
+						repackaged, which is quick and loses no quality.
 					</small>
 				</span>
 			</Pressable>
@@ -298,19 +298,19 @@
 			{#if assetIds.length === 1 && !asking && answer && willRun > 0}
 				<div class="sample">
 					<Button onclick={() => void showASample()} disabled={momentary(sampling)}>
-						{sampling ? 'Encoding\u2026' : 'Show me a few seconds'}
+						{sampling ? 'Creating\u2026' : 'Show a few seconds'}
 					</Button>
 					{#if sampleAt}
 						<!-- svelte-ignore a11y_media_has_caption -->
 						<video src={sampleAt} controls autoplay muted {@attach letGo}></video>
 					{:else if sampleFailed}
-						<Problem message="That sample couldn't be made." />
+						<Problem message="Sift couldn't create the sample." />
 					{/if}
 				</div>
 			{/if}
 
 			{#if asking}
-				<Empty scope="block" busy>Working out what this would do</Empty>
+				<Empty scope="block" busy>Working out the result</Empty>
 			{:else if failed}
 				<!-- A failure, so `Problem`: the one line a screen shows when something went wrong,
 				     announced once wherever it is drawn, and a different object from the caution
@@ -319,16 +319,16 @@
 			{:else if answer}
 				{#if answer.copy_only_count > 0}
 					<p class="quiet">
-						{counted(answer.copy_only_count)} already
-						{answer.copy_only_count === 1 ? 'meets' : 'meet'} this, so nothing will be done to
-						{answer.copy_only_count === 1 ? 'it' : 'them'}.
+						{counted(answer.copy_only_count)}
+						{answer.copy_only_count === 1 ? 'is' : 'are'} already this size or smaller, so Sift leaves
+						{answer.copy_only_count === 1 ? 'it' : 'them'} alone.
 					</p>
 				{/if}
 
 				{#if answer.audio_conversion_count > 0}
 					<p class="quiet">
-						The sound on {counted(answer.audio_conversion_count)} can't travel in that format, so it's
-						converted. Everywhere else the sound is copied untouched.
+						The sound on {counted(answer.audio_conversion_count)} doesn't work in the new format, so Sift
+						converts the sound. Other files keep their sound as it is.
 					</p>
 				{/if}
 
@@ -342,7 +342,7 @@
 						<div class="advisory">
 							<p role="alert">
 								<Icon name="warning" />
-								<strong>{counted(unreachable)} can't be made that small.</strong>
+								<strong>{counted(unreachable)} can't be compressed to this size.</strong>
 							</p>
 							<Scroller>
 								<ul>
@@ -356,8 +356,9 @@
 							</Scroller>
 							{#if answer.suggested_target_bytes}
 								<p>
-									The smallest every one of them could meet is about
-									{megabytes(answer.suggested_target_bytes)}.
+									The smallest size every file can reach is about {megabytes(
+										answer.suggested_target_bytes
+									)}.
 								</p>
 							{/if}
 							<!-- The row is the control, for the reason given at the first tick above. -->
@@ -377,7 +378,7 @@
 
 				{#if blocked.length > 0}
 					<div class="quiet capped-list">
-						<p>{counted(blocked.length)} will be left alone:</p>
+						<p>{counted(blocked.length)} will be skipped:</p>
 						<Scroller>
 							<ul>
 								{#each blocked as file (file.asset_id)}
@@ -394,7 +395,7 @@
 				{#if willRun > 0}
 					<p class="quiet">
 						{#if answer.files.length === 1 && answer.files[0].predicted_bytes}
-							About {megabytes(answer.files[0].predicted_bytes)}, estimated before encoding.
+							About {megabytes(answer.files[0].predicted_bytes)}, estimated before compressing.
 						{:else}
 							{counted(willRun)} will be compressed.
 						{/if}

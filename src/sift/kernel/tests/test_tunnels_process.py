@@ -186,7 +186,7 @@ async def test_a_configuration_the_client_rejects_says_what_to_do(
     monkeypatch.setattr(tunnels, "run_once", fake_run)
     # A WHOLE configuration the client still refuses: the parts are all present, so the answer is
     # about the file being malformed rather than about a missing half.
-    with pytest.raises(TunnelConfigInvalid, match="exactly as it came"):
+    with pytest.raises(TunnelConfigInvalid, match="use the file unchanged"):
         await validate_config(_CONFIG)
 
 
@@ -271,7 +271,7 @@ async def test_a_key_that_is_not_a_key_says_what_one_looks_like(
         raise AssertionError("a key of the wrong shape is refused before the client is asked")
 
     monkeypatch.setattr(tunnels, "run_once", never_asked)
-    with pytest.raises(TunnelConfigInvalid, match="is not a key"):
+    with pytest.raises(TunnelConfigInvalid, match="isn't a key"):
         await validate_config(_CONFIG.replace(_A_KEY, "PUT-YOUR-KEY-HERE"))
 
 
@@ -290,7 +290,7 @@ async def test_a_key_that_was_masked_on_a_website_is_named_as_masked(
         raise AssertionError("a masked key is refused before the client is asked")
 
     monkeypatch.setattr(tunnels, "run_once", never_asked)
-    with pytest.raises(TunnelConfigInvalid, match="hidden rather than given"):
+    with pytest.raises(TunnelConfigInvalid, match="hides the key until you reveal it"):
         await validate_config(_CONFIG.replace(_A_KEY, "*****"))
 
 
@@ -978,7 +978,7 @@ async def test_a_client_that_is_not_on_the_machine_is_an_installation_problem(
     monkeypatch.setattr(tunnels, "start_long_lived", missing)
 
     tunnel = TunnelProcess(spec)
-    with pytest.raises(TunnelError, match="installation is incomplete") as raised:
+    with pytest.raises(TunnelError, match="its tunnel program is missing") as raised:
         await tunnel.start(_CONFIG)
     _names_both_causes_and_one_fix(str(raised.value))
 
@@ -987,13 +987,11 @@ def _names_both_causes_and_one_fix(said: str) -> None:
     """The missing-program sentence, as the Sites screen draws it.
 
     Two causes remove the program and one fix restores it. A virus scanner taking it off the disk is
-    the one people do not think of, because the install finished cleanly the day it ran, so the
-    sentence names it rather than leaving "the installation is incomplete" to send somebody hunting
-    for a fault in an install that was whole. No spaced double hyphen either: the words are shown
-    on screen, and a double hyphen there is a typing habit, not punctuation.
+    the one people do not think of, so the sentence names it. No spaced double hyphen either: the
+    words are shown on screen.
     """
-    assert "your antivirus removed it" in said, said
-    assert "installing Sift again over the top replaces it" in said, said
+    assert "Your antivirus may have removed the program" in said, said
+    assert "install Sift again" in said, said
     assert " -- " not in said, said
 
 
@@ -1013,7 +1011,7 @@ async def test_a_configuration_that_cannot_be_checked_because_the_client_is_gone
     monkeypatch.setattr(tunnels, "run_once", refuse)
     monkeypatch.setattr(tunnels, "_client_is_present", lambda: False)
 
-    with pytest.raises(TunnelConfigInvalid, match="installation is incomplete") as raised:
+    with pytest.raises(TunnelConfigInvalid, match="its tunnel program is missing") as raised:
         await validate_config(_CONFIG)
     _names_both_causes_and_one_fix(str(raised.value))
 
@@ -1029,7 +1027,7 @@ async def test_a_configuration_that_cannot_be_checked_with_the_client_present_sa
     monkeypatch.setattr(tunnels, "run_once", refuse)
     monkeypatch.setattr(tunnels, "_client_is_present", lambda: True)
 
-    with pytest.raises(TunnelConfigInvalid, match="Try saving it again"):
+    with pytest.raises(TunnelConfigInvalid, match="Try saving the tunnel again"):
         await validate_config(_CONFIG)
 
 

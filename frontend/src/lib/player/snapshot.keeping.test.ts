@@ -63,15 +63,24 @@ describe('keeping the last seconds', () => {
 	});
 
 	it('says why it was refused, and asks nothing before anything has played', async () => {
-		mocks.clip.mockResolvedValue({ made: false, because: 'That has no length to save.' });
+		mocks.clip.mockResolvedValue({
+			made: false,
+			because: "There's nothing between the start and the end to save."
+		});
 		await keepTheLast('f1', 42.5, 10);
-		expect(mocks.show).toHaveBeenLastCalledWith('That has no length to save.', { tone: 'error' });
+		expect(mocks.show).toHaveBeenLastCalledWith(
+			"There's nothing between the start and the end to save.",
+			{ tone: 'error' }
+		);
 
 		await keepTheLast('f1', 0, 10);
 		expect(mocks.clip).toHaveBeenCalledTimes(1);
-		expect(mocks.show).toHaveBeenLastCalledWith('Nothing has played yet to keep', {
-			tone: 'error'
-		});
+		expect(mocks.show).toHaveBeenLastCalledWith(
+			"Nothing has played yet, so there's nothing to clip",
+			{
+				tone: 'error'
+			}
+		);
 	});
 });
 

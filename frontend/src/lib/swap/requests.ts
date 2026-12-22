@@ -47,7 +47,7 @@ export const REQUEST_WORDS = {
 	act: 'Ask for a swap',
 	askTitle: (n: number) => `Ask for ${files(n)} in a swap?`,
 	askWhat:
-		'An admin must approve your request first. Then your own Sift joins the swap with the token shown under Requests.',
+		'Ask the admin to send these files to your own Sift. After your request is approved, join the swap with the token shown under Requests.',
 	ask: 'Send request',
 	sent: 'Request sent',
 	notSent: "The request couldn't be sent",
@@ -56,7 +56,7 @@ export const REQUEST_WORDS = {
 	mineEmpty: 'You have no requests. Select files and press Ask for a swap to send one.',
 	everyEmpty: 'No guest has asked for a swap.',
 	failed: "Sift couldn't read the requests.",
-	notDone: "That couldn't be done. Try again.",
+	notDone: "The request couldn't be updated. Try again.",
 	again: 'Try again',
 	withdraw: 'Withdraw',
 	approve: 'Approve',
@@ -64,12 +64,12 @@ export const REQUEST_WORDS = {
 	openSwap: 'Open the swap',
 	copy: 'Copy',
 	copied: 'Token copied',
-	notCopied: "The token couldn't be copied. Select it and copy it yourself.",
+	notCopied: "The token couldn't be copied. Select the token and copy it yourself.",
 	tokenHow: 'Paste this token under Join a swap in your own Sift.',
-	codeHow: 'Compare this code with the one your own Sift shows before you press They match there.',
+	codeHow: 'Check that your own Sift shows the same code, then press They match on your own Sift.',
 	asked: (n: number) => `Asked for ${files(n)}`,
 	noLongerShared: (n: number, guest: string) => `${counted(n)} no longer shared with ${guest}`,
-	tunnel: 'Approve opens the swap through this tunnel.',
+	tunnel: 'Choose the tunnel the swap goes through when you approve a request.',
 	noun: 'requests'
 } as const;
 
@@ -77,9 +77,9 @@ export const REQUEST_WORDS = {
 const MINE: Record<MySwapRequest['state'], string> = {
 	waiting: 'Waiting for an admin',
 	expired: 'No answer came within 14 days',
-	withdrawn: 'You withdrew it',
+	withdrawn: 'You withdrew this request',
 	declined: 'Declined',
-	open: 'Approved \u2014 join the swap from your own Sift',
+	open: 'Approved. Join the swap from your own Sift',
 	moving: 'In progress',
 	done: 'Done',
 	ended: 'The swap ended before everything was sent'
@@ -91,8 +91,8 @@ const EVERY: Record<SwapRequestRow['state'], string> = {
 	expired: 'No answer came within 14 days',
 	withdrawn: 'Withdrawn',
 	declined: 'Declined',
-	emptied: 'Nothing left to send \u2014 none of it is shared with them now',
-	open: 'Approved \u2014 waiting for their Sift to join',
+	emptied: 'Nothing left to send, because none of the files are shared with this guest now',
+	open: "Approved. Waiting for the guest's Sift to join",
 	moving: 'In progress',
 	done: 'Done',
 	ended: 'The swap ended before everything was sent'

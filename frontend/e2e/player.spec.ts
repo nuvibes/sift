@@ -46,7 +46,7 @@ const REAL_MP4 = readFileSync(
 
 const TRANSCODE: Plan = {
 	route: 'transcode',
-	reason: "Your browser can't play HEVC, so it's being converted as you watch.",
+	reason: "Your browser can't play HEVC, so Sift is converting the file as you watch.",
 	url: '/api/assets/p1/hls/index.m3u8',
 	scale_height: null,
 	projected_realtime: 3.2,
@@ -137,7 +137,7 @@ test('a file recorded where it no longer is says so, and names the scan that wil
 	await page.locator('.tile').first().click();
 
 	await expect(page.getByText("Sift can't reach this file")).toBeVisible();
-	await expect(page.getByText('A scan of its library folder is queued')).toBeVisible();
+	await expect(page.getByText('Sift is about to scan its library folder')).toBeVisible();
 	expect(segments, 'a file nobody can read was fetched or converted').toEqual([]);
 });
 
@@ -168,7 +168,7 @@ test('a stream that answers 404 is never blamed on the codec or converted', asyn
 
 	await expect(page.getByText("Sift can't reach this file")).toBeVisible();
 	expect(asked).toBe(2);
-	await expect(page.getByText('being converted')).toHaveCount(0);
+	await expect(page.getByText('converting the file')).toHaveCount(0);
 	await expect(page.getByText('could play this file')).toHaveCount(0);
 	expect(segments).toEqual([]);
 });
@@ -182,16 +182,16 @@ test('a file that would stall says so instead of spinning, and offers to try any
 		streamable: false,
 		projected_realtime: 0.6,
 		reason:
-			"Your browser can't play AV1, and the computer running Sift can't convert it fast enough to play " +
-			'smoothly \u2014 it would keep pausing to catch up. You can try anyway.'
+			"Your browser can't play AV1, and the computer running Sift is too slow to convert " +
+			'the video without pauses. You can play the video anyway.'
 	});
 
 	await page.goto('/browse');
 	await page.locator('.tile').first().click();
 
 	// Once: the corner mark does not repeat the stall sentence.
-	await expect(page.getByText('it would keep pausing to catch up')).toHaveCount(1);
-	await expect(page.getByText('it would keep pausing to catch up')).toBeVisible();
+	await expect(page.getByText('too slow to convert the video without pauses')).toHaveCount(1);
+	await expect(page.getByText('too slow to convert the video without pauses')).toBeVisible();
 	await expect(page.locator('video')).toHaveCount(0);
 
 	await page.getByRole('button', { name: 'Play anyway' }).click();
@@ -205,15 +205,15 @@ test('the player says when a file is being converted', async ({ page }) => {
 		...TRANSCODE,
 		scale_height: 1080,
 		reason:
-			"Your browser can't play HEVC. The computer running Sift can't convert it at full size fast " +
-			"enough to play smoothly, so it's being reduced to 1080p."
+			"Your browser can't play HEVC. The computer running Sift is too slow to convert the " +
+			'video at full size, so Sift is reducing it to 1080p.'
 	});
 
 	await page.goto('/browse');
 	await page.locator('.tile').first().click();
 
 	await page.getByRole('button', { name: 'Why this file is being converted' }).hover();
-	await expect(page.getByText("it's being reduced to 1080p")).toBeVisible();
+	await expect(page.getByText('Sift is reducing it to 1080p')).toBeVisible();
 });
 
 test('a real browser tells a bare mp4 apart from one with a codec (the direct-play premise)', async ({

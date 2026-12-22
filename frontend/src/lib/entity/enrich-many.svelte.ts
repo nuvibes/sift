@@ -16,13 +16,22 @@ const WATCH = [' Watch it in ', place('Activity', '/settings/tasks?show=now'), '
 /** What kind of thing is being enriched. The server names the same three. */
 export type EnrichSubject = 'person' | 'site' | 'tag';
 
+/** One of them and several, where no name is in hand. */
+const ABOUT: Record<EnrichSubject, [string, string]> = {
+	person: ['this person', 'these people'],
+	site: ['this Site', 'these Sites'],
+	tag: ['this tag', 'these tags']
+};
+
 /** Ask about these, say what happened, and answer whether they were asked about. */
 export async function enrichMany(
 	subject: EnrichSubject,
 	ids: string[],
-	box = ''
+	box = '',
+	name = ''
 ): Promise<boolean> {
 	if (ids.length === 0) return false;
+	const [one, several] = ABOUT[subject];
 	try {
 		const started = await api.post<components['schemas']['EnrichStarted']>('/stash-boxes/enrich', {
 			// The flyout's answer: a box's word, `EVERY_BOX` for every switched-on box, or nothing
@@ -30,11 +39,17 @@ export async function enrichMany(
 			body: { subject, ids, ...(box ? { box } : {}) }
 		});
 		const asked = started.asked ?? ids.length;
-		const about = asked === 1 ? 'it' : asked.toLocaleString();
-		toasts.show([`Asking the stash-boxes about ${about}.`, ...WATCH], { tone: 'success' });
+		const about =
+			asked !== 1
+				? asked.toLocaleString()
+				: ids.length === 1 && name
+					? thing(subject, ids[0], name)
+					: one;
+		toasts.show(['Asking the stash-boxes about ', about, '.', ...WATCH], { tone: 'success' });
 		return true;
 	} catch (error) {
-		toasts.show(why(error, "Those couldn't be asked about"), { tone: 'error' });
+		const about = ids.length === 1 ? one : several;
+		toasts.show(why(error, `Sift couldn't ask the stash-boxes about ${about}`), { tone: 'error' });
 		return false;
 	}
 }
@@ -76,7 +91,7 @@ export async function lookUpSongs(ids: string[], again = false): Promise<boolean
 		}
 		return true;
 	} catch (error) {
-		toasts.show(why(error, "Sift couldn't ask AcoustID about those"), { tone: 'error' });
+		toasts.show(why(error, "Sift couldn't ask AcoustID about those files"), { tone: 'error' });
 		return false;
 	}
 }
@@ -112,7 +127,7 @@ async function askInChunks(ids: string[], options: object): Promise<Asked> {
 		} catch (error) {
 			refused ??= error;
 			done.skipped += part.length;
-			done.reason ??= why(error, "Those couldn't be asked about");
+			done.reason ??= why(error, "Sift couldn't ask the stash-boxes about those files");
 			done.vault_locked ||= error instanceof ApiError && error.status === 423;
 		}
 	}
@@ -147,7 +162,7 @@ export async function enrichFiles(
 				// about 996 of 1000" beside a bar saying "1,000 files selected" would be the same
 				// number written two ways on one screen.
 				toasts.show(
-					`Asking about ${asked.toLocaleString()} of ${ids.length.toLocaleString()}. ${why}`,
+					`Asking the stash-boxes about ${asked.toLocaleString()} of ${ids.length.toLocaleString()} files. ${why}`,
 					{
 						tone: honoured ? 'info' : 'error',
 						icon: started.vault_locked ? 'lock' : started.kept_local ? 'shield' : undefined
@@ -159,9 +174,9 @@ export async function enrichFiles(
 		if (!quiet) {
 			// Auto-enrich says what lands on its own and what waits; Enrich says everything waits.
 			const lands = auto
-				? 'Exact matches are filled in. Anything less certain waits under '
-				: 'What comes back waits under ';
-			const about = asked === 1 ? 'it' : filesSaid(asked);
+				? 'Exact matches are filled in. Anything less certain waits for you in '
+				: 'The answers wait for you in ';
+			const about = asked === 1 ? 'this file' : filesSaid(asked);
 			toasts.show(
 				[`Asking the stash-boxes about ${about}. `, lands, place('Organize', '/organize'), '.'],
 				{ tone: 'success' }
@@ -169,7 +184,10 @@ export async function enrichFiles(
 		}
 		return null;
 	} catch (error) {
-		const said = why(error, "Those couldn't be asked about");
+		const said = why(
+			error,
+			`Sift couldn't ask the stash-boxes about ${ids.length === 1 ? 'this file' : 'those files'}`
+		);
 		if (!quiet) toasts.show(said, { tone: 'error' });
 		return said;
 	}

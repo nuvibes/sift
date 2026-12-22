@@ -43,7 +43,9 @@ function countGridRequests(page: Page): { get: () => number } {
 // Serial: every test changes the shared admin's vault state and wrong-PIN count.
 test.describe.configure({ mode: 'serial' });
 
-const vaultButton = (page: Page) => page.getByRole('button', { name: /hidden items/i });
+// The top bar's: the Hidden page's own press has no pressed state.
+const vaultButton = (page: Page) =>
+	page.getByRole('button', { name: /^(Lock|Unlock) Hidden$/ }).and(page.locator('[aria-pressed]'));
 
 /** Open the vault as a person does: the control, the PIN, Show. */
 async function openWithPin(page: Page): Promise<void> {
@@ -81,7 +83,7 @@ test('opening the prompt puts the caret straight in the PIN field', async ({ pag
 	await expect(prompt.getByLabel('PIN')).toBeFocused();
 });
 
-test('showing hidden items asks for the PIN, and a wrong one is refused', async ({ page }) => {
+test('unlocking Hidden asks for the PIN, and a wrong one is refused', async ({ page }) => {
 	await page.goto('/browse');
 
 	await vaultButton(page).click();
@@ -90,7 +92,7 @@ test('showing hidden items asks for the PIN, and a wrong one is refused', async 
 	await expect(prompt).toBeVisible();
 	await expect(prompt).toContainText('Enter your PIN');
 	// Without this the app reads as broken after a restart.
-	await expect(prompt).toContainText('hides itself when Sift restarts');
+	await expect(prompt).toContainText('until Hidden locks again');
 
 	await prompt.getByLabel('PIN').fill('000000');
 	await prompt.getByRole('button', { name: 'Show' }).click();
@@ -103,7 +105,7 @@ test('a wrong PIN on the Hidden page leaves the prompt standing too', async ({ p
 	// The same prompt from the Hidden screen's control, the other door.
 	await page.goto('/hidden');
 
-	await page.getByRole('main').getByRole('button', { name: 'Unlock', exact: true }).click();
+	await page.getByRole('main').getByRole('button', { name: 'Unlock Hidden', exact: true }).click();
 
 	const prompt = page.getByRole('alertdialog');
 	await expect(prompt).toBeVisible();
@@ -208,7 +210,7 @@ test('the settings screen offers the PIN and says what it is for', async ({ page
 	await page.goto('/settings/profile');
 	// Exact: the form's own title "Change your PIN" contains it.
 	await expect(page.getByRole('heading', { name: 'PIN', exact: true })).toBeVisible();
-	await expect(page.getByText(/A PIN is set/)).toBeVisible();
+	await expect(page.getByText(/Your PIN unlocks Hidden/)).toBeVisible();
 });
 
 test('hiding a file with the vault OPEN leaves it on the grid, marked', async ({ page }) => {

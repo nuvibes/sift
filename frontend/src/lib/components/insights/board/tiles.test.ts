@@ -188,9 +188,9 @@ describe("the board's tiles", () => {
 			answer('day', [block('overview'), block('most_viewed', { statements: [] })], '')
 		);
 		expect(of(tiles, 'people')?.title).toBe('People');
-		expect(of(tiles, 'people')?.card?.statement[0].text).toBe('No People in what you viewed.');
+		expect(of(tiles, 'people')?.card?.statement[0].text).toBe('No People in the files you viewed.');
 		expect(of(tiles, 'sites')?.title).toBe('Sites');
-		expect(of(tiles, 'sites')?.card?.statement[0].text).toBe('No Sites in what you viewed.');
+		expect(of(tiles, 'sites')?.card?.statement[0].text).toBe('No Sites on the files you viewed.');
 	});
 
 	it('leads with the server sentence below the floor, and draws a slot with no block empty', () => {
@@ -301,10 +301,12 @@ describe("the board's tiles", () => {
 	it('says Alongside is below its floor only while the viewing is past its own', () => {
 		const below = block('alongside', {
 			floor_reached: false,
-			statements: [[plain('Not enough yet to say.')]]
+			statements: [[plain("There's too little in this period to show figures yet.")]]
 		});
 		const past = tilesOf(answer('month', [block('overview'), below]));
-		expect(of(past, 'alongside')?.card?.statement[0].text).toBe('Not enough yet to say.');
+		expect(of(past, 'alongside')?.card?.statement[0].text).toBe(
+			"There's too little in this period to show figures yet."
+		);
 		const quiet = tilesOf(answer('month', [block('overview', { floor_reached: false }), below]));
 		expect(of(quiet, 'alongside')).toBeUndefined();
 	});

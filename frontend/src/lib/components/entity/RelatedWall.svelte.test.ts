@@ -303,7 +303,7 @@ describe('an empty wall', () => {
 	it('names what was looked for rather than saying nothing reaches anything', async () => {
 		await draw('tags');
 
-		expect(host.textContent).toContain('Nothing here carries tags yet.');
+		expect(host.textContent).toContain('No tags here yet.');
 	});
 
 	it("says the seen-with wall's own sentence, because 'carries people' is not English", async () => {
@@ -565,7 +565,7 @@ describe('a tab somebody moves to', () => {
 describe('a tab left while it said it was empty', () => {
 	it('keeps its empty sentence until the next answer lands, never the waiting cards', async () => {
 		const props = await draw('sites', { title: 'Sites' });
-		expect(host.textContent).toContain('Nothing here carries sites yet.');
+		expect(host.textContent).toContain('No Sites here yet.');
 		let release: ((page: { items: RelatedRow[]; total: number }) => void) | null = null;
 		load.mockImplementation(
 			() => new Promise((resolve) => (release = resolve)) as ReturnType<typeof loadRelated>
@@ -583,7 +583,7 @@ describe('a tab left while it said it was empty', () => {
 		await settle();
 		// The sentence on screen is still the one the Sites answer drew, not a claim about
 		// Collections nobody has answered yet.
-		expect(host.textContent).toContain('Nothing here carries sites yet.');
+		expect(host.textContent).toContain('No Sites here yet.');
 		expect(host.textContent).not.toContain('carries collections');
 
 		release!(answered([row({ id: 'c1', name: 'a collection' })]));
@@ -593,7 +593,7 @@ describe('a tab left while it said it was empty', () => {
 
 		expect(waited.filter(Boolean)).toEqual([]);
 		expect(host.textContent).toContain('a collection');
-		expect(host.textContent).not.toContain('Nothing here carries');
+		expect(host.textContent).not.toContain('here yet.');
 	});
 });
 

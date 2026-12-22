@@ -190,7 +190,7 @@ describe('the control', () => {
 		// is dimmed rather than taken away.
 		render();
 
-		const mute = host.querySelector('[aria-label="No sound in this"]') as HTMLElement;
+		const mute = host.querySelector('[aria-label="This file has no sound"]') as HTMLElement;
 		expect((mute.closest('button') as HTMLButtonElement).disabled).toBe(true);
 	});
 
@@ -787,14 +787,14 @@ describe('the drawer, in the same nine places as a clip', () => {
 		const named = (one: Element) => one.getAttribute('aria-label') ?? '';
 
 		expect(buttons.map(named)).toEqual([
-			'A picture has no seconds to clip',
+			"You can't clip a picture",
 			'Screenshot',
 			'A picture has one size',
-			'Nothing here can open a random file',
+			"You can't open a random file from here",
 			'Repeat all',
 			'Shuffle',
-			'A picture has no stretch to loop',
-			'A picture has no stretch to save',
+			"You can't loop a picture",
+			'A picture has no loop to save',
 			'Stats for nerds'
 		]);
 		const dimmed = buttons.filter((one) => (one as HTMLButtonElement).disabled).map(named);
@@ -851,7 +851,7 @@ describe('a picture this browser cannot draw', () => {
 		flushSync();
 
 		expect(host.textContent).toContain("This browser can't show this kind of picture");
-		expect(host.textContent).toContain('Save to device gives you the original');
+		expect(host.textContent).toContain('Press Save to device to get the original');
 		expect(host.textContent).not.toContain("Sift can't reach this file");
 		expect(host.querySelector('img')).toBeNull();
 	});

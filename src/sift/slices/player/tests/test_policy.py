@@ -80,7 +80,7 @@ def test_a_file_the_element_refused_is_converted_and_the_sentence_says_why() -> 
     )
     assert plan.route is policy.Route.TRANSCODE
     assert plan.reason.startswith(policy.FALLBACK_REFUSAL)
-    assert plan.reason.endswith("so it's being converted as you watch.")
+    assert plan.reason.endswith("so Sift is converting the file as you watch.")
 
 
 def test_a_fallback_leaves_a_picture_and_an_unread_file_alone() -> None:
@@ -159,7 +159,7 @@ def test_a_container_the_browser_refuses_is_named_rather_than_a_codec_it_plays()
     )
 
     assert plan.route is policy.Route.TRANSCODE
-    assert plan.reason.startswith("Your browser can't play files in this container (Matroska)")
+    assert plan.reason.startswith("Your browser can't play this type of file (Matroska)")
     assert "repackaged copy" in plan.reason
     assert "VP9" not in plan.reason
 
@@ -174,7 +174,7 @@ def test_a_codec_the_browser_lacks_is_named_even_in_a_container_it_refuses() -> 
     )
 
     assert plan.reason.startswith("Your browser can't play VP9")
-    assert "container" not in plan.reason
+    assert "type of file" not in plan.reason
 
 
 def test_sound_the_browser_lacks_is_named_rather_than_the_picture() -> None:
@@ -372,7 +372,7 @@ def test_a_file_that_would_stall_is_reported_rather_than_offered() -> None:
     assert plan.streamable is False
     assert plan.projected_realtime is not None
     assert plan.projected_realtime < tuning.MIN_REALTIME_RATIO
-    assert "try anyway" in plan.reason
+    assert "play the video anyway" in plan.reason
 
 
 def test_a_file_that_cannot_be_measured_is_allowed_through() -> None:
@@ -812,7 +812,7 @@ def test_a_repackaged_copy_names_the_container_the_file_is_stored_in() -> None:
     )
 
     assert plan.route is policy.Route.REMUX
-    assert plan.reason.startswith("Your browser can't read this file's container (Matroska), so")
+    assert plan.reason.startswith("Your browser can't open this type of file (Matroska), so")
     assert "repackaged copy" in plan.reason
     # The interleave's copy names no container.
     repaired = policy.decide(
@@ -845,11 +845,11 @@ def test_a_copy_written_for_the_INTERLEAVE_does_not_blame_the_container() -> Non
     )
 
     assert plan.route is policy.Route.REMUX
-    assert "container" not in plan.reason.lower()
+    assert "type of file" not in plan.reason
     # What the copy is, and that the file on disk is untouched (worded beside `_COPY_REASON`).
     assert "repackaged copy" in plan.reason
     assert "the same picture and sound" in plan.reason
-    assert "untouched" in plan.reason
+    assert "original file doesn't change" in plan.reason
 
 
 def test_the_repaired_sentence_is_the_players_word_for_word_on_the_client() -> None:

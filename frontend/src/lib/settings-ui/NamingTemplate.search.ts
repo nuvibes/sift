@@ -8,13 +8,13 @@ export const COPY = {
 	heading: 'Folders and file names',
 	name: 'Name template',
 	help: 'Choose what a downloaded file is called, and which folder it goes in.',
-	cannotLoad: "Couldn't load these settings. Refresh the page to try again.",
+	cannotLoad: "Couldn't load these settings. Reload the page to try again.",
 	notSaved: "Couldn't save that",
 	notUndone: "Couldn't undo that",
 	folder: 'Download folder',
-	folderHelp: "Choose where a download lands when you don't choose a folder for it.",
+	folderHelp: "Choose where downloads are saved when you don't choose another folder.",
 	folderMore:
-		'A folder outside your library is added to your library, and whatever is already in it is imported.',
+		'If you choose a folder outside your library, Sift adds the folder to your library and imports the files already inside.',
 	choose: 'Choose a folder',
 	/** The one folder sheet, as every chooser of a folder opens it. */
 	picker: {
@@ -29,7 +29,7 @@ export const COPY = {
 	notSet: NO_DOWNLOAD_FOLDER,
 	perSite: {
 		name: 'Per-Site settings',
-		help: "Give a Site its own folder, file names or downloader, in place of the download folder above and Sift's choices."
+		help: 'Choose a different folder, file name or downloader for one Site.'
 	},
 	noneYet: 'No Site has its own settings yet.',
 	addSite: 'Give a Site its own settings',
@@ -37,8 +37,8 @@ export const COPY = {
 	   own: the folder follows the row above, the name is the one Sift ships for that Site, and
 	   the downloader is Sift's choice (the server's word for it, "Sift"). */
 	/* Short enough for the row's control column, where a longer phrase would be cut short. */
-	followFolder: 'The download folder above',
-	reset: 'Remove its own settings',
+	followFolder: 'Default',
+	reset: "Remove this Site's settings",
 	resetSite: (site: string) => `Remove the settings for ${site}`,
 	afterReset: (site: string) =>
 		`Without settings of its own, ${site} uses the download folder above, Sift's default name and the downloader Sift chooses.`,
@@ -48,7 +48,7 @@ export const COPY = {
 	/** The box for the rule every address Sift has no Site for follows. */
 	otherAddresses: 'Name template for other addresses',
 	otherAddressesHelp:
-		'Name files from addresses Sift has no Site for, while each Site keeps its own rule under Per-Site settings.',
+		"Choose how Sift names files from links that don't belong to any Site in the list.",
 	selectSite: 'Select a Site',
 	field: {
 		presets: 'Name presets',
@@ -60,9 +60,9 @@ export const COPY = {
 		/** The fold the words are kept under, counted. */
 		tokensFold: (count: number) =>
 			count === 1 ? 'Show the word you can add' : `Show the ${count} words you can add`,
-		tokens: 'Choose one to add it to the name.',
+		tokens: 'Choose a word to add it to the name.',
 		tokensFor: (site: string) =>
-			`Choose one to add it to the name. These are the words ${site} can fill.`,
+			`Choose a word to add it to the name. Sift can fill in all of these words for ${site}.`,
 		/* Which of the three states a Site's row is in. */
 		shippedRule: (site: string, rule: string) =>
 			`Sift names ${site} files ${rule} unless you type a rule.`,

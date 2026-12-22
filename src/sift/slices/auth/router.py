@@ -241,7 +241,7 @@ async def unlock_secrets(
 ) -> None:
     """Put this user's master key back in memory, keeping the session."""
     if not await service.unlock_secrets(viewer.id, body.password):
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "password is incorrect")
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Incorrect password.")
 
 
 @router.post(
@@ -262,7 +262,9 @@ async def change_password(
             viewer.id, body.old_password, body.new_password, current_token=current
         )
     except InvalidCredentials as exc:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "old password is incorrect") from exc
+        raise HTTPException(
+            status.HTTP_401_UNAUTHORIZED, "That isn't your current password."
+        ) from exc
     except PasswordPolicyError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
     except MasterKeyCorrupted as exc:
@@ -282,7 +284,7 @@ async def set_pin(
     try:
         await service.set_pin(viewer.id, body.pin, body.current_password)
     except InvalidCredentials as exc:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "password is incorrect") from exc
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Incorrect password.") from exc
     except PasswordPolicyError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
     return Response(status_code=status.HTTP_204_NO_CONTENT)
@@ -496,7 +498,7 @@ async def unlock_app_with_password(
     del viewer
     ok = await service.unlock_app_with_password(token_from(request), body.password)
     if not ok:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "password is incorrect")
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Incorrect password.")
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 

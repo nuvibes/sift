@@ -9,13 +9,15 @@ on their absence passes on nothing. So no logger is cached while the suite runs.
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 from types import ModuleType
 from typing import Any
 
 import pytest
 import structlog
 
-from sift.kernel.log import get_logger
+from sift.kernel.log import get_logger, root_handed_back
 
 _configure = structlog.configure
 
@@ -28,6 +30,16 @@ def no_logger_is_cached() -> None:
     """Have every configuration of the log in this process leave its loggers uncached, so each
     line asks for the processors in place as it is written."""
     structlog.configure = _uncached
+
+
+@contextmanager
+def log_handed_back() -> Iterator[None]:
+    """The root logger's level and handlers, on the way out, as they were on the way in.
+
+    A handler left behind writes to a capture that has closed, and every later line then prints a
+    traceback: megabytes a test."""
+    with root_handed_back():
+        yield
 
 
 def uncached_log(monkeypatch: pytest.MonkeyPatch, module: ModuleType) -> None:

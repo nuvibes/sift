@@ -234,7 +234,7 @@ test('an icon and a word inside a button are centred together', async ({ page })
 
 	// The rail's Done button exists only while the rail is being arranged.
 	await page.locator('nav.rail a.item').first().click({ button: 'right' });
-	await page.getByRole('menuitem', { name: 'Rearrange' }).click();
+	await page.getByRole('menuitem', { name: 'Edit the sidebar' }).click();
 	await expect(page.locator('button.done')).toBeVisible();
 
 	const room = await page.evaluate(() => {

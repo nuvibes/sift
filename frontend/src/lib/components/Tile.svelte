@@ -167,7 +167,7 @@
 				aria-pressed={picked || undefined}
 				style:width="{width}px"
 				style:height="{height}px"
-				aria-label="Hidden item"
+				aria-label="Hidden file"
 				disabled
 			>
 				<Withheld label="Hidden" />
@@ -256,7 +256,10 @@
 	     not a button. -->
 	{#if showMarks && showsGone}
 		<span class="centre-mark">
-			<Tooltip label="Sift can't reach this file. It's still in the library." placement="bottom">
+			<Tooltip
+				label="Sift can't reach this file's folder or drive. The file's tags, People and ratings are still in your library."
+				placement="bottom"
+			>
 				<span class="mark tile-badge tile-badge-square gone">
 					<Icon name="unknown_document" size={16} />
 				</span>

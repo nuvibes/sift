@@ -148,7 +148,7 @@
 		<Skeleton lines={3} />
 	{:else if failed}
 		<Problem
-			message="Folders added without asking couldn't be loaded. Refresh the page to try again."
+			message="Folders added without asking couldn't be loaded. Reload the page to try again."
 		/>
 	{:else if filed.length === 0}
 		<Empty scope="page" icon="folder_supervised" title="Nothing added without asking">

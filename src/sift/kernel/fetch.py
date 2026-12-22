@@ -103,8 +103,8 @@ UNTRUSTED = "a secure connection to {host} couldn't be made{because}"
 SAYS_NO_MORE = "."
 UNKNOWN_ISSUER = ", because its certificate was issued by an authority Sift doesn't trust."
 OUT_OF_DATE = (
-    ", because its certificate isn't valid at this computer's date and time. Check the computer's"
-    " clock."
+    ", because its certificate isn't valid at the date and time on the computer running Sift. "
+    "Check the clock on the computer running Sift."
 )
 WRONG_NAME = ", because its certificate is for a different name."
 WITHDRAWN = ", because its certificate has been withdrawn."
@@ -119,7 +119,10 @@ _CHECKS = {
     23: WITHDRAWN,
     62: WRONG_NAME,
 }
-PROXY = "the proxy didn't let the connection through. Check the system's proxy settings."
+PROXY = (
+    "the proxy didn't let the connection through. Check the proxy settings on the computer "
+    "running Sift."
+)
 UNREACHED = (
     "Sift couldn't connect to {host}. Check the internet connection, and whether a firewall blocks"
     " {host}."

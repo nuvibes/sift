@@ -42,7 +42,7 @@ export async function pickDataLocation(): Promise<DataLocations | null> {
 	const picked = await dialog.showOpenDialog({
 		title: 'Choose where Sift keeps your library',
 		properties: ['openDirectory', 'createDirectory', 'dontAddToRecent'],
-		buttonLabel: 'Keep my library here'
+		buttonLabel: 'Keep library here'
 	});
 	const chosen = picked.filePaths[0];
 	if (picked.canceled || chosen === undefined) return null;
@@ -56,7 +56,7 @@ export function assertWritable(locations: DataLocations): string | null {
 			fs.mkdirSync(dir, { recursive: true });
 			fs.accessSync(dir, fs.constants.W_OK);
 		} catch (err) {
-			return `Sift cannot write to ${dir}.\n\n${err instanceof Error ? err.message : String(err)}`;
+			return `Sift can't write to ${dir}.\n\n${err instanceof Error ? err.message : String(err)}`;
 		}
 	}
 	return null;

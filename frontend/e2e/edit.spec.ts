@@ -244,12 +244,12 @@ test('a photograph is offered the gestures you do to a photograph', async ({ pag
 	await openTheEditor(page);
 
 	// Free is a shape somebody chooses, so it is a button too.
-	const shapes = page.getByRole('group', { name: 'What shape' }).getByRole('button');
+	const shapes = page.getByRole('group', { name: 'Crop shape' }).getByRole('button');
 	await expect(shapes).toHaveCount(5);
 	await expect(shapes.nth(0)).toContainText('Free');
 	await expect(shapes.nth(1)).toContainText('Square');
 
-	const ways = page.getByRole('group', { name: 'Which way round' }).getByRole('button');
+	const ways = page.getByRole('group', { name: 'Turn or mirror' }).getByRole('button');
 	await expect(ways).toHaveCount(4);
 	await expect(page.getByRole('button', { name: 'Mirror across' })).toBeVisible();
 	await expect(page.getByRole('button', { name: 'Mirror down' })).toBeVisible();
@@ -262,7 +262,7 @@ test('a video is offered the lengths worth asking for, and marks on the picture'
 	await openTheEditor(page, 'Trim');
 
 	/* Six buttons, five of them lengths: Create GIF is a pressed state, checked by position. */
-	const lengths = page.getByRole('group', { name: 'How long a clip' }).getByRole('button');
+	const lengths = page.getByRole('group', { name: 'Clip length' }).getByRole('button');
 	await expect(lengths).toHaveCount(6);
 	await expect(lengths.nth(0)).toContainText('5s');
 	await expect(lengths.nth(4)).toContainText('60s');
@@ -441,7 +441,7 @@ test('the size reported back is the one the server will really cut', async ({ pa
 	await openTheEditor(page);
 	await dragGrip(page, 'se', { x: 0.5, y: 0.5 });
 
-	await expect(page.getByText('The copy comes out 604 by 404')).toBeVisible();
+	await expect(page.getByText('The copy will be 604 by 404 pixels')).toBeVisible();
 });
 
 test('a refusal is shown and the button cannot be pressed', async ({ page }) => {
@@ -578,7 +578,7 @@ test('the name the copy will have can be typed over, and the extension cannot', 
 	await page.getByRole('button', { name: 'Turn left' }).click();
 	await expect.poll(() => traffic.asked.length).toBeGreaterThan(0);
 
-	const field = page.getByLabel('Rename to');
+	const field = page.getByLabel('Name for the copy');
 	await expect(field).toHaveValue('holiday-cropped-800x600');
 	await field.fill('the good one');
 

@@ -21,9 +21,9 @@ Sift slows down repeated wrong guesses, and after too many it stops taking the P
 
 ## Unlock and lock Hidden
 
-Click **Unlock** on the Hidden screen, or **Show hidden items** on the top bar, and enter your PIN. Hidden things come back into every wall, and the Hidden screen lists them all with its own search box.
+Click **Unlock Hidden**, on the Hidden screen or on the top bar, and enter your PIN. Hidden things come back into every wall, and the Hidden screen lists them all with its own search box.
 
-To lock it again, click **Hide** on the Hidden screen, or **Hide hidden items** on the top bar of any screen.
+To lock it again, click **Lock Hidden**, on the Hidden screen or on the top bar of any screen.
 
 Unlocking applies to the browser you unlocked it in. Restarting Sift always locks Hidden. These settings lock it for you:
 

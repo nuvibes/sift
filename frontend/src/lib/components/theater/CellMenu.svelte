@@ -91,12 +91,9 @@
 		const cut = await clipTheStretch(playing.id, startMs, Math.round(to * 1000) - startMs, {
 			asLoop: true
 		});
-		toasts.show(
-			cut.made ? 'Saving it as a loop \u2014 exactly the stretch you marked' : cut.because,
-			{
-				tone: cut.made ? 'success' : 'error'
-			}
-		);
+		toasts.show(cut.made ? 'Saving the part you marked as a Loop' : cut.because, {
+			tone: cut.made ? 'success' : 'error'
+		});
 	}
 
 	/* Clip, Screenshot and Quality: the drawer's own acts on this cell, offered while they apply. */
@@ -118,9 +115,9 @@
 	}
 
 	async function copyFilename(name: string): Promise<void> {
-		if (await copyText(name)) toasts.show('Filename copied', { tone: 'success' });
+		if (await copyText(name)) toasts.show('File name copied', { tone: 'success' });
 		// Nothing landed, and silence would read as it having worked.
-		else toasts.show("That name couldn't be copied", { tone: 'error' });
+		else toasts.show("Sift couldn't copy the file name", { tone: 'error' });
 	}
 </script>
 
@@ -132,7 +129,7 @@
 		note="The next file at random"
 		onselect={() => void cell.somethingElse()}
 	/>
-	<ContextMenuItem label="Hear only this" icon="hearing" onselect={() => wall.solo(index)} />
+	<ContextMenuItem label="Hear only this cell" icon="hearing" onselect={() => wall.solo(index)} />
 	<ContextMenuItem
 		label={stage.filling ? ACTS.leaveFullScreen : ACTS.fullScreen}
 		icon={stage.filling ? 'fullscreen_exit' : 'fullscreen'}
@@ -238,8 +235,8 @@
 </ContextMenuGroup>
 
 <ContextMenuGroup>
-	<ContextMenuItem label="Move on after" icon="timer" onselect={ontimer} />
-	<ContextMenuItem label="Plays" icon="videocam">
+	<ContextMenuItem label="Play the next file after" icon="timer" onselect={ontimer} />
+	<ContextMenuItem label="Media type" icon="videocam">
 		{#each MEDIA_KINDS as kind (kind)}
 			<ContextMenuItem
 				label={MEDIA_KIND_LABELS[kind]}
@@ -262,7 +259,7 @@
 			/>
 		{/each}
 	</ContextMenuItem>
-	<ContextMenuItem label="What it plays" icon="filter_alt" onselect={onpick} />
+	<ContextMenuItem label="Choose what this cell plays" icon="filter_alt" onselect={onpick} />
 </ContextMenuGroup>
 
 {#if playing}
@@ -279,7 +276,7 @@
 					<VerbMenuItems verbs={[addTo]} ids={on} subjectId={playing.id} />
 				{/if}
 				<ContextMenuItem
-					label="Copy filename"
+					label="Copy file name"
 					icon="content_copy"
 					disabled={filename === ''}
 					why={filename === '' ? GREYED.noFilename : ''}

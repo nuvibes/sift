@@ -48,7 +48,9 @@ def _service(request: Request) -> LoopService:
 
 
 def _missing() -> HTTPException:
-    return HTTPException(status.HTTP_404_NOT_FOUND, "not found")
+    return HTTPException(
+        status.HTTP_404_NOT_FOUND, "That loop couldn't be found. It may have been deleted."
+    )
 
 
 async def _marks(access: Repository, viewer: Viewer, loops: list[LoopView]) -> dict[str, GrantMark]:

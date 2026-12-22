@@ -475,7 +475,7 @@ def test_the_boot_message_names_a_typo_as_a_typo(
     finally:
         get_settings.cache_clear()
 
-    assert "SIFT_CHACE_DIR is not a setting Sift recognizes" in str(exc.value)
+    assert "SIFT_CHACE_DIR isn't a setting Sift recognizes" in str(exc.value)
 
 
 def test_a_refusal_that_names_no_variable_is_reported_as_it_was_written(
@@ -530,7 +530,7 @@ def test_an_unknown_keyword_is_explained_as_a_typo_rather_than_as_extra_input(
     with pytest.raises(ValidationError) as exc:
         _settings(tmp_path, chace_dir=str(tmp_path / "typo"))
 
-    assert "SIFT_CHACE_DIR is not a setting Sift recognizes" in _explain(exc.value)
+    assert "SIFT_CHACE_DIR isn't a setting Sift recognizes" in _explain(exc.value)
 
 
 def test_a_report_that_already_names_the_variable_is_not_prefixed_twice() -> None:

@@ -118,7 +118,7 @@
 	function copyDetails() {
 		const lines = [sentence, raw, item.url].filter(Boolean).join('\n');
 		void copyText(lines).then((landed) => {
-			if (landed) toasts.show('Copied', { tone: 'success' });
+			if (landed) toasts.show('Details copied', { tone: 'success' });
 		});
 	}
 </script>

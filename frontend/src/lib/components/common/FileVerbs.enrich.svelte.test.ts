@@ -162,7 +162,7 @@ describe('Enrich over a selection', () => {
 		row('enrich', TWO).run?.(TWO);
 		await settle();
 
-		expect(said()).toContain("Those couldn't be asked about");
+		expect(said()).toContain("Sift couldn't ask the stash-boxes about those files");
 		expect(selection.count).toBe(2);
 	});
 });
@@ -192,7 +192,7 @@ describe("Don't enrich", () => {
 		row('keep-local', TWO).run?.(TWO);
 		await settle();
 
-		expect(said()).toContain("That couldn't be changed");
+		expect(said()).toContain("The enrichment choice couldn't be changed");
 		expect(selection.count).toBe(2);
 	});
 });
@@ -221,6 +221,6 @@ describe("Don't swap", () => {
 		row('keep-from-swaps', [ONE]).run?.([ONE]);
 		await settle();
 
-		expect(said()).toContain("That couldn't be changed");
+		expect(said()).toContain("Sift couldn't change what is kept out of swaps. Try again.");
 	});
 });

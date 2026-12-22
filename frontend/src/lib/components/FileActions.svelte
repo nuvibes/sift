@@ -141,7 +141,7 @@
 			renaming = false;
 			onrenamed?.(done.filename);
 		} catch (failure) {
-			const why = refusal(failure, "That name couldn't be used.");
+			const why = refusal(failure, "Sift couldn't rename the file.");
 			// The box shuts with the file it was opened on.
 			if (wanted === id) error = why;
 			else toasts.show(why, { tone: 'error' });
@@ -162,7 +162,9 @@
 			onrenamed?.(done.filename);
 			await ask(wanted);
 		} catch (failure) {
-			toasts.show(refusal(failure, "That couldn't be undone"), { tone: 'error' });
+			toasts.show(refusal(failure, "Sift couldn't undo your last change to this file"), {
+				tone: 'error'
+			});
 		} finally {
 			busy = false;
 		}
@@ -182,7 +184,7 @@
 <Modal
 	bind:open={renaming}
 	title="Rename this file"
-	description="Only the name changes. The file stays in the folder it is in."
+	description="Give the file a new name on your disk. The file stays in the same folder."
 >
 	<form
 		class="naming"

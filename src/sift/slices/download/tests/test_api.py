@@ -287,7 +287,7 @@ def test_a_removed_row_can_be_put_back_and_only_once(client: TestClient) -> None
 
     refused = client.post(f"/api/downloads/{download_id}/restore")
     assert refused.status_code == 404
-    assert refused.json()["detail"] == "This download isn't one that was removed"
+    assert refused.json()["detail"] == "This download hasn't been removed from the list"
 
 
 def test_a_waiting_download_says_where_it_is_in_the_line(client: TestClient, app: FastAPI) -> None:
@@ -993,7 +993,7 @@ def test_a_download_still_going_cannot_be_removed(client: TestClient) -> None:
     refused = client.post(f"/api/downloads/{download_id}/remove")
 
     assert refused.status_code == 409
-    assert refused.json()["detail"] == "Cancel it first"
+    assert refused.json()["detail"] == "Cancel the download first, then remove it from the list."
     assert [one["id"] for one in client.get("/api/downloads").json()["downloads"]] == [download_id]
 
 

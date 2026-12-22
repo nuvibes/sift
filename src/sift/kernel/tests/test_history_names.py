@@ -87,7 +87,7 @@ async def test_an_older_tunnel_setting_line_is_said_by_the_tunnels_name_now(
 
     assert [(one.get("before_said"), one.get("after_said")) for one in said] == [
         ("Direct", "Home VPN"),
-        ("Home VPN", "a tunnel since removed"),
+        ("Home VPN", "a deleted tunnel"),
         (None, "Kept"),
         (None, None),
         (None, None),

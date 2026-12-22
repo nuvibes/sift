@@ -19,7 +19,7 @@ interface ArtistRef {
 
 /** What renaming an artist does, said under the sheet's title. */
 export const RENAME_SAYS =
-	'Every song crediting them says the new name. A name another artist already has joins the two into one artist.';
+	'Every song crediting this artist shows the new name. If another artist already has that name, the two become one artist.';
 
 class ArtistRename {
 	/** The artist the sheet is open on, and what is typed over their name. */

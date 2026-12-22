@@ -209,12 +209,12 @@ describe('a clip in the panel', () => {
 		served.plan = {
 			...served.plan,
 			route: 'transcode',
-			reason: "Your browser can't play VP9, so it's being converted as you watch."
+			reason: "Your browser can't play VP9, so Sift is converting the file as you watch."
 		};
 		await show({ id: 'asset-1', mediaType: 'video' });
 
 		expect(button('Why this file is being converted')).not.toBeNull();
-		expect(host.textContent).toContain('being converted as you watch');
+		expect(host.textContent).toContain('converting the file as you watch');
 	});
 
 	it('draws no mark on a file that plays as it is', async () => {
@@ -700,7 +700,7 @@ describe('stepping onto a file that is hidden', () => {
 	it('says so where the picture would be, rather than pointing a picture at bytes it cannot have', async () => {
 		await stepToHidden();
 
-		expect(host.textContent).toContain('This one is hidden');
+		expect(host.textContent).toContain('This file is hidden');
 		expect(host.querySelector('img')).toBeNull();
 		expect(host.querySelector('video')).toBeNull();
 	});
@@ -840,7 +840,7 @@ describe('Hidden shut on the file in the Audio player', () => {
 
 		expect(host.querySelector('.mini')?.getAttribute('aria-label')).toBe('Audio player');
 		expect(host.querySelector('.what')?.textContent).toBe('Hidden');
-		expect(button('This one is hidden')?.hasAttribute('disabled')).toBe(true);
+		expect(button('This file is hidden')?.hasAttribute('disabled')).toBe(true);
 	});
 
 	it('brings the clip back when Hidden is opened again', async () => {
@@ -1256,7 +1256,7 @@ describe('the audio-only bar keeps one shape', () => {
 		expect(after.length).toBe(before.length);
 		/* Repeat first, then the step pair, as on every player bar. */
 		expect(before.slice(0, 2)).toEqual(['Repeat all', 'Previous']);
-		expect(after[1]).toBe('Nothing before this (dimmed)');
+		expect(after[1]).toBe('This is the first file (dimmed)');
 		expect([after[0], ...after.slice(2)]).toEqual([before[0], ...before.slice(2)]);
 	});
 

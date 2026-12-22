@@ -68,7 +68,7 @@ async def run_import(context: JobContext, *, settings: Settings, reindexer: Rein
         )
         if outcome.already_at is not None:
             # Nothing landed: the note is the sentence the drop answers with.
-            await context.set_note(f"Already here: {outcome.already_at}")
+            await context.set_note(f"Already in your library: {outcome.already_at}")
     except IngressRejected as refused:
         await _remove(staging_dir)
         raise ImportRefused(str(refused)) from refused
@@ -140,11 +140,17 @@ def _staged_origin(value: object) -> Origin:
 def _staged_file(staging_dir: Path) -> Path:
     """The one file in a staging directory. Blocking."""
     if not staging_dir.is_dir():
-        raise StagingGone(f"the staged file {staging_dir.name} is gone")
+        raise StagingGone(
+            f"The temporary copy {staging_dir.name} is gone, so Sift couldn't import the file. "
+            "Add the file again."
+        )
     for entry in sorted(staging_dir.iterdir()):
         if entry.is_file():
             return entry
-    raise StagingGone(f"the staged file {staging_dir.name} is gone")
+    raise StagingGone(
+        f"The temporary copy {staging_dir.name} is gone, so Sift couldn't import the file. Add "
+        "the file again."
+    )
 
 
 def register_handlers(*, settings: Settings, reindexer: ReindexSeam) -> None:

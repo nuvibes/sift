@@ -12,10 +12,10 @@ import { bundleLogs, type Bundled } from './logbundle';
 import { bundlePaths } from './paths';
 import { locations, type DesktopSettings } from './settings';
 
-const HOLD = 'Start without them';
+const HOLD = 'Start with those features off';
 const LOG = 'Download log';
 const AGAIN = 'Start again';
-const CHOOSE = 'Choose again';
+const CHOOSE = 'Choose another folder';
 const QUIT = 'Quit';
 
 /** Windows' statuses for a program that couldn't start: `could_not_start` in the Python tree, and
@@ -30,10 +30,10 @@ export const ISSUES = 'github.com/nuvibes/sift/issues';
 export function whatItMeans(code: number | null): string {
 	const status = code === null ? null : code >>> 0;
 	if (status !== null && NEVER_STARTED.has(status)) {
-		return "It couldn't start because a file it needs is in use or missing. Installing Sift again puts its files back. ";
+		return "Sift couldn't start because a file Sift needs is in use or missing. Installing Sift again puts that file back. ";
 	}
 	if (status !== null && FAULTED.has(status)) {
-		return 'It stopped inside one of the libraries it runs on. Starting without face recognition, Smart Search and watermark reading often gets past that. ';
+		return 'Sift stopped because of a fault in a component it uses. Starting without face recognition, Smart Search and watermark reading often avoids the fault. ';
 	}
 	return '';
 }
@@ -112,7 +112,7 @@ export function wayBack(ways: Ways): WayBack {
 		dialog.showMessageBoxSync({
 			type: 'error',
 			title: 'Sift',
-			message: "Sift couldn't make the log file",
+			message: "Sift couldn't create the log file",
 			detail: made.reason,
 			buttons: ['OK'],
 			noLink: true
@@ -142,9 +142,10 @@ export function wayBack(ways: Ways): WayBack {
 		const settings = ways.settings();
 		const chosen = ask(
 			`Sift can't open your library at ${locations(settings).dataDir}`,
-			`${missing}\n\nIf it's on a drive that isn't plugged in, plug the drive in and press ${AGAIN}. ` +
-				`${CHOOSE} asks where your library is. A folder with no library in it starts a new, ` +
-				'empty library there, and your library stays where it is, untouched.',
+			`${missing}\n\nIf your library is on a drive that isn't plugged in, plug the drive in and ` +
+				`press ${AGAIN}. If your library has moved, press ${CHOOSE} and choose the folder it's in ` +
+				'now. Choosing a folder with no library in it starts a new, empty library, and your old ' +
+				'library stays untouched.',
 			[AGAIN, CHOOSE, LOG, QUIT]
 		);
 		if (chosen === CHOOSE) {
@@ -164,11 +165,11 @@ export function wayBack(ways: Ways): WayBack {
 	): void {
 		const holdOffered = crashed && !holding;
 		const offered = holdOffered
-			? "You can start Sift this once with face recognition, Smart Search and watermark reading held off. Your settings don't change. "
+			? "You can start Sift this once with face recognition, Smart Search and watermark reading turned off. Your settings don't change. "
 			: '';
 		const chosen = ask(
 			message,
-			`${detail}\n\n${whatItMeans(code)}${offered}If it keeps stopping, download the log and add it to an issue at ${ISSUES}.`,
+			`${detail}\n\n${whatItMeans(code)}${offered}If Sift keeps stopping, download the log and add the log to an issue at ${ISSUES}.`,
 			[...(holdOffered ? [HOLD] : []), LOG, QUIT]
 		);
 		if (chosen === HOLD) {
@@ -201,7 +202,8 @@ export function wayBack(ways: Ways): WayBack {
 			type: 'info',
 			title: 'Sift',
 			message: 'Sift started without face recognition, Smart Search and watermark reading',
-			detail: "They're still on in Settings. The next time you open Sift, it uses them again.",
+			detail:
+				'All three are still on in Settings. The next time you open Sift, Sift uses them again.',
 			buttons: ['OK'],
 			noLink: true
 		});

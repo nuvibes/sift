@@ -103,7 +103,7 @@ describe("the player's answers to the Remote", () => {
 		expect(offered.state().loop_marks).toBe(0);
 		expect(commanded(offered.actions, 'player.quality', 0)).toBe(false);
 		expect(commanded(offered.actions, 'player.saveLoop', null)).toBe(false);
-		// Nothing here can open a random file: a player drawn with nowhere to open one.
+		// You can't open a random file from here: a player drawn with nowhere to open one.
 		expect(commanded(offered.actions, 'player.random', null)).toBe(false);
 	});
 });

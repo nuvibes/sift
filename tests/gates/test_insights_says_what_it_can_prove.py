@@ -352,7 +352,7 @@ def broken_rules(sentence: str) -> list[str]:
         )
     broken.extend(
         f"History word: {found!r} -> {instead}"
-        for found, instead in history_ratchets.history_words_in(sentence)
+        for found, instead in history_ratchets.insights_words_in(sentence)
     )
     return broken
 

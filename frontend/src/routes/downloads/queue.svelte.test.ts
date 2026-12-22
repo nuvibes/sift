@@ -310,7 +310,7 @@ describe('a paste of several links', () => {
 		await queue.submitMany(['https://a/1', 'https://a/1', 'https://a/2', 'https://a/9']);
 		expect(queue.submitError).toContain('2 queued');
 		expect(queue.submitError).toContain('already in the list');
-		expect(queue.submitError).toContain("1 didn't fit in one paste");
+		expect(queue.submitError).toContain("1 link didn't fit in one paste and is still in the box");
 	});
 
 	it('says nothing at all when the whole paste went in', async () => {
@@ -560,7 +560,7 @@ describe('holding a download, and putting a removed one back', () => {
 
 		expect(pathsPosted()).toEqual(['/api/downloads/a/remove', '/api/downloads/b/remove']);
 		const said = toasts.items.at(-1);
-		expect(said?.message).toBe('2 removed from the list');
+		expect(said?.message).toBe('2 downloads removed from the list');
 		expect(said?.action?.label).toBe('Undo');
 
 		said?.action?.run();

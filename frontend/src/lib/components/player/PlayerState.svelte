@@ -57,7 +57,7 @@
 {:else if unasked}
 	<div class="warning over">
 		<Icon name="warning" size={20} label="" />
-		<p>Couldn't ask how to play this.</p>
+		<p>Sift couldn't start this file.</p>
 		<Button tone="primary" onclick={onretry}>Try again</Button>
 	</div>
 {:else if !plan}

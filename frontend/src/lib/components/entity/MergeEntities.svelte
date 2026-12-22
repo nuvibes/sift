@@ -200,7 +200,7 @@
 			subjects = [];
 			const which =
 				wanted.length > 1 ? `One of the ${words.many} picked` : `The ${words.one} picked`;
-			failed = `${which} couldn't be read \u2014 it may have been removed or hidden. Nothing was merged.`;
+			failed = `${which} couldn't be read, so nothing was merged. It may have been deleted or hidden.`;
 		} finally {
 			if (mine === readingFor) reading = false;
 		}
@@ -307,8 +307,8 @@
 			lines.push({
 				id: `filled-${one.key}`,
 				text: one.value
-					? `${one.label}, missing here, is filled in from ${one.whose}: ${one.value}`
-					: `${one.label}, missing here, is taken from ${one.whose}`
+					? `${one.label}, missing on ${survivor}, is filled in from ${one.whose}: ${one.value}`
+					: `${one.label}, missing on ${survivor}, is taken from ${one.whose}`
 			});
 		// A count with nothing named beside it is still said, as the count.
 		if (filled.length === 0 && w.facts > 0)
@@ -384,9 +384,9 @@
 			w.children,
 			(w.children_named ?? []).map((one) => one.name),
 			(name) =>
-				`${name}, published under ${others}, is published under ${survivor} instead \u2014 it isn't removed`,
-			`1 Site published under ${others} is published under ${survivor} instead \u2014 it isn't removed`,
-			`Sites published under ${others} are published under ${survivor} instead \u2014 none of them is removed`
+				`${name}, published under ${others}, is published under ${survivor} instead, and isn't removed`,
+			`1 Site published under ${others} is published under ${survivor} instead, and isn't removed`,
+			`Sites published under ${others} are published under ${survivor} instead, and none of them is removed`
 		);
 		lines.push(...filledLines(w, survivor, others));
 		return lines;
@@ -406,15 +406,15 @@
 			return [
 				`${leader} ${going.length === 1 ? 'is' : 'are'} then removed`,
 				'No file is deleted',
-				"This can't be undone"
+				"This merge can't be undone"
 			];
 		}
 		return [
-			'Nothing already filled in changes',
+			'Details already filled in stay as they are',
 			`${leader} ${going.length === 1 ? 'is' : 'are'} then removed, and the ` +
 				`${going.length === 1 ? 'name stays' : 'names stay'} searchable`,
 			'No file is deleted',
-			"This can't be undone"
+			"This merge can't be undone"
 		];
 	});
 
@@ -428,8 +428,8 @@
 	/** The one line under the title: the question this sheet is asking, and nothing else. */
 	const subject = $derived(
 		several
-			? `Everything the others hold moves to whichever you keep. Pick the one to keep.`
-			: `Everything ${only.name} holds moves to whichever you pick. ${only.name} is then removed.`
+			? `Merge these ${words.many} when they're the same ${words.one}. Choose the one to keep, and everything the others hold moves there.`
+			: `Merge ${only.name} when another ${words.one} here is the same one. Everything ${only.name} holds moves to the ${words.one} you choose, and ${only.name} is then removed.`
 	);
 
 	/** How many files a candidate holds, for the line under its name. Absent is said as nothing. */
@@ -542,7 +542,11 @@ merge runs. -->
 				<NarrowBox bind:value={typed} label={words.find} placeholder={words.find} />
 				{#if found.length === 0}
 					<p class="quiet">
-						{looked ? 'Nothing matched.' : `Reading the ${words.many}`}
+						{!looked
+							? `Reading the ${words.many}`
+							: typed.trim()
+								? `No ${words.many} match what you typed.`
+								: `There are no other ${words.many} to choose from.`}
 					</p>
 				{:else}
 					<ChoiceGroup
@@ -568,7 +572,7 @@ merge runs. -->
 		<div class="comes-to">
 			{#if into === null}
 				<p class="quiet">
-					Pick the {words.one} to keep and this says exactly what would move.
+					Choose the {words.one} to keep, and Sift lists exactly what would move.
 				</p>
 			{:else if weighed === null && busy}
 				<p class="quiet">Counting what would move</p>
@@ -584,7 +588,7 @@ merge runs. -->
 							{#if beyond > 0 && shown.length === names.length}
 								and {counted(beyond)} more
 							{/if}
-							<ShowMore of={steps} noun="named" />
+							<ShowMore of={steps} noun="names" />
 						</li>
 					{/each}
 				</ul>

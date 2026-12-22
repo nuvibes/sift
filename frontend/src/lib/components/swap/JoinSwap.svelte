@@ -111,7 +111,7 @@
 
 	/* What the joining side needs, said where its tunnel is chosen. */
 	const JOINS_THROUGH =
-		'You can join through any working tunnel, a free VPN plan included \u2014 only the side that starts needs port forwarding.';
+		'You can join through any working tunnel, even one from a free VPN plan. Only the person who starts the swap needs port forwarding.';
 
 	const destinations = new Destinations();
 	destinations.follow();
@@ -122,7 +122,7 @@
 
 	async function join(): Promise<void> {
 		if (!tokenFrom(token)) {
-			problem = { part: 'token', words: 'Paste the token they sent you.' };
+			problem = { part: 'token', words: 'Paste the token the other person sent you.' };
 			return;
 		}
 		if (!folderId) {
@@ -207,14 +207,17 @@
 		/>
 		{#if tunnels !== null && tunnels.length === 0}
 			<p class="lands">
-				{exchange ? 'An exchange' : 'A swap'} goes through one of your tunnels, and there are none yet.
+				{exchange ? 'An exchange' : 'A swap'} goes through a tunnel, so the other person never sees your
+				home's address. You don't have a tunnel yet, so import one in Settings > Sites and Tunnels.
 			</p>
 		{:else if tunnels !== null}
 			<p class="lands">{JOINS_THROUGH}</p>
 		{/if}
 		<Problem message={saidUnder(null)} />
 		<div class="finish">
-			<Button type="submit" tone="primary" {busy}>{exchange ? 'Join the exchange' : 'Join'}</Button>
+			<Button type="submit" tone="primary" {busy}>
+				{exchange ? 'Join the exchange' : 'Join the swap'}
+			</Button>
 		</div>
 	</form>
 {/snippet}
@@ -224,7 +227,8 @@
 		{#if exchange}
 			<SectionHeading>Join an exchange</SectionHeading>
 			<p class="lands">
-				Paste the token they sent you. Once you've compared the code, you choose what to send them.
+				Paste the token the other person sent you. After you've both compared the code, you choose
+				what to send back.
 			</p>
 		{/if}
 		{@render form()}

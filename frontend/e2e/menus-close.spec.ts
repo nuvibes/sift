@@ -70,7 +70,7 @@ const list = (page: Page) => page.locator('.pick');
 /** Nothing of any menu left on screen: no menu, no flyout, no clear sheet taking the next press. */
 async function noMenuLeft(page: Page): Promise<void> {
 	await expect(page.getByRole('menu')).toHaveCount(0);
-	await expect(page.getByRole('dialog', { name: 'Rate this' })).toHaveCount(0);
+	await expect(page.getByRole('dialog', { name: 'Rating' })).toHaveCount(0);
 	await expect(page.locator('.page-shield')).toHaveCount(0);
 }
 

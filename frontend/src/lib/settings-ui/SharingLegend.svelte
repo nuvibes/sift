@@ -21,19 +21,19 @@
 		},
 		{
 			mark: markFor({ restricted: true, restricted_here: true }, ON_A_FILE)!,
-			note: 'Solid: set on this file only. Keeping it private overrides sharing set on a folder, tag or collection it is in.'
+			note: 'Solid: set on this file only. Restricting the file overrides sharing set on a folder, tag or collection that holds the file.'
 		},
 		{
 			mark: markFor({ shared: true, restricted: true, shared_here: true }, ON_A_FILE)!,
-			note: 'Shared with one guest and kept private from another. Open Sharing to see which.'
+			note: 'Shared with one guest and restricted from another. Open Sharing to see which guest is which.'
 		},
 		{
 			mark: markFor({ shared: true }, ON_A_FILE)!,
-			note: 'Outlined: set on something the file is in, like a folder, tag or collection. Change it there. A folder or tag also shows the solid mark in its own row.'
+			note: 'Outlined: set on something the file is in, like a folder, tag or collection. Change the sharing there, where a folder or tag shows the solid mark in its own row.'
 		},
 		{
 			mark: markFor({ restricted: true }, ON_A_FILE)!,
-			note: 'Outlined: something this file is in is kept private, not the file itself.'
+			note: 'Outlined: something this file is in is restricted, not the file itself.'
 		}
 	];
 </script>
@@ -55,7 +55,7 @@
 				</span>
 				<span class="words">
 					<span class="what">
-						<span class="verb" data-kind={row.mark.kind}>{row.mark.verb}</span>
+						<span class="verb" data-kind={row.mark.kind}>{row.mark.verb}:</span>
 						{row.mark.rest}
 					</span>
 					<span class="note">{row.note}</span>

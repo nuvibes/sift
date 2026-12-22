@@ -351,7 +351,7 @@ async def save_search(
     if not is_a_wall(body.kind):
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
-            "You can't keep a filter on that wall.",
+            "You can't save a filter on this page.",
         )
     try:
         await service.save_search(viewer, body.name, body.query, body.kind)
@@ -378,12 +378,12 @@ async def rename_saved_search(
     except NameTaken as taken:
         # This user already keeps a search under that name; merging would lose one.
         raise HTTPException(
-            status.HTTP_409_CONFLICT, f'You already have a saved search called "{taken}".'
+            status.HTTP_409_CONFLICT, f'You already have a saved filter called "{taken}".'
         ) from taken
     except ValueError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
     if not renamed:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "not found")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Sift couldn't find this saved filter")
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -401,7 +401,7 @@ async def open_wall_with(
     except ValueError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
     if not found:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "not found")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Sift couldn't find this saved filter")
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 

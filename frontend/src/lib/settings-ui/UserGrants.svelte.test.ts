@@ -102,7 +102,7 @@ describe('what a guest can see', () => {
 		answer(GUEST);
 		await show();
 		expect(text()).toContain(
-			`sam can see ${(1234).toLocaleString()} files. 3 more are in their Hidden.`
+			`sam can see ${(1234).toLocaleString()} files. This guest has hidden 3 more.`
 		);
 	});
 
@@ -110,7 +110,7 @@ describe('what a guest can see', () => {
 		answer(GUEST);
 		await show();
 		const words = text();
-		expect(words).toContain('Shared with them');
+		expect(words).toContain('Shared with this guest');
 		expect(words.indexOf('Library folders')).toBeLessThan(words.indexOf('People'));
 		expect(words.indexOf('People')).toBeLessThan(words.indexOf('Single files'));
 		expect(words).toContain('120');
@@ -127,8 +127,8 @@ describe('what a guest can see', () => {
 		expect(asked.at(-1)?.query).toMatchObject({ user: 'u2', kind: 'person', effect: 'share' });
 		const link = host.querySelector<HTMLAnchorElement>('a[href="/people/p1"]');
 		expect(link?.textContent).toBe('name p1');
-		expect(text()).toContain('7 files. Shared 3 days ago. They hid it');
-		expect(text()).toContain('A restrict takes some or all of it away');
+		expect(text()).toContain('7 files. Shared 3 days ago. Hidden by this guest');
+		expect(text()).toContain('A restriction hides some or all of these files');
 		const edits = [...host.querySelectorAll('button')].filter((one) =>
 			(one.getAttribute('aria-label') ?? '').startsWith('Edit sharing for')
 		);
@@ -168,7 +168,7 @@ describe('what a guest can see', () => {
 		});
 		await show();
 		expect(text()).toContain("Can't see");
-		expect(text()).toContain('A restrict always wins');
+		expect(text()).toContain('Restricted always wins');
 		await open('Folders');
 		expect(asked.at(-1)?.query).toMatchObject({ kind: 'folder', effect: 'restrict' });
 		expect(text()).toContain('In Pictures');
@@ -179,15 +179,15 @@ describe('what a guest can see', () => {
 		answer({ ...GUEST, files: 0, hidden_files: 0, kinds: [] });
 		await show();
 		expect(text()).toContain('sam can see 0 files.');
-		expect(text()).toContain('Nothing is shared with them yet.');
-		expect(text()).toContain('Nothing is restricted for them.');
+		expect(text()).toContain('Nothing is shared with this guest yet.');
+		expect(text()).toContain('Nothing is restricted for this guest.');
 	});
 
 	it('names everything in the library when that is what was shared', async () => {
 		answer({ ...GUEST, kinds: [{ kind: 'global', shared: 1, restricted: 0 }] });
 		await show();
 		expect(text()).toContain('Everything in the library');
-		expect(text()).toContain('Nothing is restricted for them.');
+		expect(text()).toContain('Nothing is restricted for this guest.');
 	});
 });
 
@@ -196,7 +196,7 @@ describe('an admin', () => {
 		answer({ ...GUEST, role: 'admin', kinds: [] });
 		await show();
 		expect(text()).toContain('An admin sees everything in the library');
-		expect(text()).not.toContain('Shared with them');
+		expect(text()).not.toContain('Shared with this guest');
 	});
 });
 

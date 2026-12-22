@@ -32,7 +32,9 @@ def _auth(request: Request) -> AuthService:
 
 def _missing() -> HTTPException:
     """The same 404 as a never-minted id: "you may not" is what concealment withholds."""
-    return HTTPException(status.HTTP_404_NOT_FOUND, "not found")
+    return HTTPException(
+        status.HTTP_404_NOT_FOUND, "That file couldn't be found. It may have been deleted."
+    )
 
 
 # --- Opening and shutting --------------------------------------------------------------------

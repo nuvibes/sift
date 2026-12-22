@@ -437,7 +437,7 @@ class Settings(BaseSettings):
         )
         if unknown:
             raise ValueError(
-                f"{', '.join(unknown)} is not a setting Sift recognizes. Check it for a typo. "
+                f"{', '.join(unknown)} isn't a setting Sift recognizes. Check it for a typo. "
                 f"The settings are: {', '.join(sorted(known))}."
                 if len(unknown) == 1
                 else f"These aren't settings Sift recognizes. Check them for typos: "

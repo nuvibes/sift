@@ -38,7 +38,7 @@
 	import { openAsset } from '$lib/player/asset-view';
 	import { api } from '$lib/api/client';
 	import type { components } from '$lib/api/schema';
-	import { Connections } from '$lib/settings-ui/connections-state.svelte';
+	import { Connections, nameOf } from '$lib/settings-ui/connections-state.svelte';
 	import { fetchSettings, saveSettings } from '$lib/settings-ui/settings';
 	import { Changes, Sounds } from './sounds.svelte';
 	import { FACTS_UNDER_THE_NAME, Narrow } from './narrow.svelte';
@@ -239,16 +239,16 @@
 		empty(link);
 	}
 
-	/* How many Sites are asking for something. Two halves, and both are about the same act. */
-	const expiredCookies = $derived(
-		connections.items.filter((one) => one.state === 'expired').length
+	const expiredSites = $derived(
+		connections.items
+			.filter((one) => one.state === 'expired')
+			.map((one) => nameOf(one.site, connections.sites))
 	);
 	/* Over the whole queue, from the server's counts: the page holds fifty of however many, and
-	   a blocked row on page three is still a Site waiting on somebody. */
+	   a blocked row on page three is still waiting on somebody. */
 	const waitingOnCookies = $derived(
 		queue.summary?.by_state?.blocked ?? queue.items.filter((one) => one.status === 'blocked').length
 	);
-	const cookiesWanted = $derived(expiredCookies + waitingOnCookies);
 
 	function openCookies(site: string | null, retry: string | null = null) {
 		cookiesSite = site;
@@ -517,10 +517,10 @@
 		queue.search
 			? 'Nothing matches that search.'
 			: queue.siteNames.length === 1
-				? `Nothing from ${queue.siteNames[0]} is in that state right now.`
+				? `Nothing from ${queue.siteNames[0]} is in this tab.`
 				: queue.siteNames.length > 1
-					? 'Nothing from those Sites is in that state right now.'
-					: 'Nothing in the queue is in that state right now.'
+					? 'Nothing from the Sites you chose is in this tab.'
+					: 'No downloads are in this tab.'
 	);
 </script>
 
@@ -541,18 +541,18 @@
 						bind:open={optionsOpen}
 						bind:dest
 						bind:remember
-						{cookiesWanted}
+						expired={expiredSites}
+						waiting={waitingOnCookies}
 						oncookies={() => openCookies(null)}
 					/>
 					{#if queue.total > 0 || paused}
-						<!-- The queue's one verb, after the Options. The tip says what pausing does: a
-					     transfer cannot be picked up halfway, so what is running finishes and only
-					     what has not started is held. -->
+						<!-- The queue's one verb, after the Options. The tip says what pausing does:
+					     what is running finishes, and only what has not started is held. -->
 						<span class="act-slot">
 							<Tooltip
 								label={paused
-									? 'Paused \u2014 what is running finishes, nothing new starts'
-									: "Hold back anything that hasn't started, and let what is running finish"}
+									? 'Start the downloads that are waiting'
+									: 'Hold downloads that are waiting, and let the ones in progress finish'}
 							>
 								<Button
 									icon={paused ? 'play_arrow' : 'pause'}
@@ -606,7 +606,7 @@
 
 	{#if queue.total === 0}
 		<Empty scope="page" icon="download" title="Nothing downloading">
-			Paste a link, and Sift downloads it and files it under the Username who posted it.
+			Paste a link, and Sift downloads the file and adds it to the Username that posted it.
 			{#if familiar.length > 0 && alsoWorks > 0}
 				<br />
 				Works with {familiar.map((site) => site.name).join(', ')} and {counted(alsoWorks)} more.

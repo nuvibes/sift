@@ -34,6 +34,6 @@ The last rows act on the Loop itself:
 - **Tag this loop**: puts a tag on the Loop, not on the whole video. Only an admin sees this row.
 - **Save as a clip**: turns a Loop that's still a stretch of its video into a clip of its own. It's offered only on those Loops.
 - **Rename this loop**: gives the Loop a name, shown under its tile.
-- **Delete this loop**: deletes the Loop and leaves the video as it was.
+- **Delete this Loop**: deletes the Loop and leaves the video as it was.
 
 Select several tiles to delete them together.

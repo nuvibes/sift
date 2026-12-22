@@ -296,7 +296,7 @@
 				throw new SaveRefused(
 					failure instanceof ApiError && failure.detail
 						? failure.detail
-						: "That file couldn't be renamed."
+						: "Sift couldn't rename this file."
 				);
 			}
 		}
@@ -491,7 +491,7 @@
 <svelte:window onkeydown={onKeydown} onkeydowncapture={shutDetailsFirst} />
 
 {#if failed}
-	<p class="note">Not found.</p>
+	<p class="note">Sift couldn't find this file, or you don't have access to it.</p>
 {:else if !asset}
 	<p class="note">Loading&hellip;</p>
 {:else}
@@ -503,7 +503,7 @@
 			<!-- Only here, since a wall has nowhere to send somebody; the link goes to the row itself. -->
 			{#if asset?.playback_repair === 'off' && (!plan || plan.route === 'direct')}
 				<SettingLink section="performance" setting="performance.repair_playback">
-					Turn it on
+					Open the setting
 				</SettingLink>
 			{/if}
 		</StageNotice>
@@ -632,7 +632,7 @@
 							<!-- The name is the control: pressing it copies it (`Copyable`), and it is the one thing
 							     in the row that gives ground (`shrinks`). -->
 							<div class="name">
-								<Copyable text={label ?? file.id} what="That name" class="filename" shrinks />
+								<Copyable text={label ?? file.id} what="The file name" class="filename" shrinks />
 							</div>
 							<!-- Which passes wrote to this file, beside its name, by the marks every page wears. -->
 							<EnrichmentMarks sources={file.enriched_by ?? []} />

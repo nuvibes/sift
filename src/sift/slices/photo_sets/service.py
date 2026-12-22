@@ -484,7 +484,9 @@ class PhotoSetService(OpinionsMixin, DeletingMixin):
             if asset_id is not None and not list(
                 await connection.execute_fetchall(_IN_SET, (photo_set_id, asset_id))
             ):
-                raise CannotTakeBack("That picture is no longer in the set.")
+                raise CannotTakeBack(
+                    "That picture is no longer in the Photo Set, so it can't be the cover again."
+                )
             was = list(await connection.execute_fetchall(_CHOSEN_COVER, (photo_set_id,)))
             await connection.execute_fetchall(
                 _PUT_COVER_BACK,

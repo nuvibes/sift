@@ -202,7 +202,7 @@ describe('one chooser for every place', () => {
 			props: { picker: picker({ ...TOP, look }), labelledBy: 'label', device: true }
 		});
 		flushSync();
-		expect(host.querySelector('#label')?.textContent).toBe('Folders Sift already has');
+		expect(host.querySelector('#label')?.textContent).toBe('Folders already in Sift');
 		const toggle = [...host.querySelectorAll('button')].find((one) =>
 			one.textContent?.includes('Browse the computer running Sift')
 		);
@@ -239,7 +239,7 @@ describe('one chooser for every place', () => {
 		const drawn = render(
 			picker({ atTopLevel: false, canGoUp: true, names: ['stash-go.sqlite*'], files: [] })
 		);
-		expect(drawn.textContent).toContain('No file here you can choose');
+		expect(drawn.textContent).toContain("There's no file here you can choose");
 	});
 });
 

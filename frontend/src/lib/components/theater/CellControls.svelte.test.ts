@@ -148,7 +148,7 @@ describe('pointing at a verb on the wall bar', () => {
  *
  * The backtick and the All chip put every verb on the whole wall: the transport, the sound, the
  * volume, the two steps and five seconds either way. Deliberately NOT reached: the scrubber, the
- * A-B marks, Save as Loop, Quality and Hear only this.
+ * A-B marks, Save as Loop, Quality and Hear only this cell.
  *
  * The line between them is the difference between a RELATIVE move and an ABSOLUTE position. "Five
  * seconds back" is true of nine clips at the same time; "four minutes and eleven seconds in" is
@@ -485,7 +485,7 @@ describe('Previous on the wall bar', () => {
 		const wall = draw(0, false, true);
 		await wall.all[0].startOn(tile('picture', 'image') as never);
 		flushSync();
-		expect(control('Nothing before this')).toHaveProperty('disabled', true);
+		expect(control('This is the first file')).toHaveProperty('disabled', true);
 
 		await wall.all[0].advance();
 		flushSync();

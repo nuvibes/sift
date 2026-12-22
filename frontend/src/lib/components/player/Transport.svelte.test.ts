@@ -57,9 +57,9 @@ it('draws a step with no handler dimmed, with its reason or the default words', 
 	draw({ onplay: () => {} });
 	expect(presses(), 'a list of one keeps all five').toEqual([
 		'Repeat all',
-		'Nothing before this (dimmed)',
+		'This is the first file (dimmed)',
 		'Play',
-		'Nothing after this (dimmed)',
+		'This is the last file (dimmed)',
 		'Shuffle'
 	]);
 });
@@ -67,16 +67,16 @@ it('draws a step with no handler dimmed, with its reason or the default words', 
 it('dims Shuffle, Play and Repeat with the reason their caller gives', () => {
 	draw({
 		playable: false,
-		playWhy: 'This one is hidden',
-		shuffle: { on: false, onpress: () => {}, why: 'This one is hidden' },
-		repeat: { mode: 'once', onpress: () => {}, why: 'This one is hidden' }
+		playWhy: 'This file is hidden',
+		shuffle: { on: false, onpress: () => {}, why: 'This file is hidden' },
+		repeat: { mode: 'once', onpress: () => {}, why: 'This file is hidden' }
 	});
 	expect(presses()).toEqual([
-		'This one is hidden (dimmed)',
-		'Nothing before this (dimmed)',
-		'This one is hidden (dimmed)',
-		'Nothing after this (dimmed)',
-		'This one is hidden (dimmed)'
+		'This file is hidden (dimmed)',
+		'This is the first file (dimmed)',
+		'This file is hidden (dimmed)',
+		'This is the last file (dimmed)',
+		'This file is hidden (dimmed)'
 	]);
 });
 
@@ -98,7 +98,7 @@ it('lights Shuffle while the order is shuffled', () => {
 
 it('dims Play where there is nothing to play and no reason given', () => {
 	draw({ playable: false, onback: () => {} });
-	expect(presses()[2]).toBe('Nothing after this (dimmed)');
+	expect(presses()[2]).toBe('This is the last file (dimmed)');
 });
 
 it('draws Play alone on the docked strip, and no step pair where a swipe steps', () => {

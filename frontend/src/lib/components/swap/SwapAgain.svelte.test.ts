@@ -127,7 +127,7 @@ describe('Swap again with one device', () => {
 		expect(start).not.toHaveBeenCalled();
 		const text = host.textContent ?? '';
 		expect(text).toContain('is for Hollis only.');
-		expect(text).toContain('A new token is still needed');
+		expect(text).toContain('You still need to send a new token');
 	});
 
 	it('says why when it cannot', async () => {

@@ -363,7 +363,7 @@ class SiteRecordWrite(SiteDetailsWrite):
 
     name: str = Field(max_length=MAX_NAME)
 
-    _clean_name = field_validator("name")(_named("a site's name"))
+    _clean_name = field_validator("name")(_named("a Site's name"))
 
 
 class TagOnEntity(Wire):

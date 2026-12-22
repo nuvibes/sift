@@ -2,7 +2,14 @@
 	/* The look of the app (background, accent, lettering) and the sidebar. */
 	import { onMount, tick } from 'svelte';
 	import Icon from '$lib/components/Icon.svelte';
-	import { Button, SectionHeading, Select, Switch, Tooltip } from '$lib/components/common';
+	import {
+		Button,
+		MoreAbout,
+		SectionHeading,
+		Select,
+		Switch,
+		Tooltip
+	} from '$lib/components/common';
 	import LabelledRow from '$lib/components/common/LabelledRow.svelte';
 	import ActionRow from './ActionRow.svelte';
 	import SettingRow from './SettingRow.svelte';
@@ -35,7 +42,7 @@
 		type MotionPreference
 	} from '$lib/shell/motion.svelte';
 
-	/* The three answers, and "Follow Windows" first because it is the right one for almost
+	/* The three answers, and "Same as this device" first because it is the right one for almost
 	   everybody: the operating system already carries an accessibility preference and honouring
 	   it is not optional. */
 	/* Animating FIRST, because it is the default. */
@@ -43,7 +50,11 @@
 	   GIF, as every screen calls it). */
 	const MOTION_OPTIONS = [
 		{ value: 'full', label: 'Full motion', note: 'Things slide and fade' },
-		{ value: 'system', label: 'Follow Windows', note: "This device's own motion setting decides" },
+		{
+			value: 'system',
+			label: 'Same as this device',
+			note: "Uses this device's own motion setting"
+		},
 		{ value: 'reduce', label: 'Reduced motion', note: 'Things fade, but nothing slides' }
 	];
 	import { session } from '$lib/shell/session.svelte';
@@ -52,9 +63,9 @@
 
 	/* The custom accent's colour has no row of its own: Custom, among the accents, opens its
 	   picker. */
-	const CUSTOM_ACCENT_IS = 'A color of your own is chosen with Custom, among the accent colors.';
+	const CUSTOM_ACCENT_IS = 'Choose a color of your own with Custom, among the accent colors.';
 	/* The saved colors are listed only once there is one. */
-	const NONE_SAVED = 'Colors you keep with Custom are listed here once you have kept one.';
+	const NONE_SAVED = "Colors you save with Custom are listed here, and you haven't saved one yet.";
 	$effect(() =>
 		explainAbsentRows((key) =>
 			key === ACCENT_HEX_KEY
@@ -110,7 +121,7 @@
 		try {
 			await appearance.setUnits(unitSystem(next));
 		} catch {
-			toasts.show("That couldn't be saved", { tone: 'error' });
+			toasts.show("The units couldn't be saved", { tone: 'error' });
 		}
 	}
 
@@ -221,15 +232,16 @@
 	<section class="block">
 		<SectionHeading>Motion</SectionHeading>
 		<p class="note">
-			How much Sift animates when things open, close and change. Saved in this browser only.
+			Choose how much Sift moves things on screen when they open, close and change. The choice is
+			saved in this browser only.
 		</p>
 
 		<!-- A settings row like every other control on this pane, not a stacked form field. -->
 		<LabelledRow
 			label="Movement"
 			help={motion.reduced
-				? 'Motion is reduced, so things still fade but nothing slides.'
-				: 'Things slide and fade as they open and close.'}
+				? 'Choose Full motion to let panels and menus slide as well as fade.'
+				: 'Choose Reduced motion to stop panels and menus sliding, so they only fade.'}
 		>
 			<Select
 				label="Movement"
@@ -244,9 +256,7 @@
 	     DRESSED BY: .choices (LabelledRow draws no line between the rows of a group of choices) -->
 	<section class="block choices">
 		<SectionHeading>People details</SectionHeading>
-		<p class="note">
-			These decide how a person's record is drawn, from how much of it you see to how heights read.
-		</p>
+		<p class="note">Choose how much of a person's details you see, and how heights are shown.</p>
 
 		{#if recordFieldsEntry}
 			<SettingRow
@@ -272,9 +282,9 @@
 	<section class="block">
 		<SectionHeading id="appearance.tile_marks">{TILE_MARKS.name}</SectionHeading>
 		<p class="note">
-			Select a mark on the picture to choose when it appears: always, only when you point at a tile,
-			or never. The warning Sift shows when it can't reach a file always appears, because it means
-			your library and your disk disagree.
+			Select a mark on the picture to choose when the mark appears: always, only when you point at a
+			tile, or never. The warning on a file Sift can't reach always appears, so you know that file
+			may be missing.
 		</p>
 
 		<TileMarksPicture {declarations} />
@@ -294,10 +304,12 @@
 	<section class="block">
 		<SectionHeading>Sidebar</SectionHeading>
 		<p class="note">
-			Choose which pages the sidebar shows, and their order. Drag a row by its grip to move it, and
-			rows below the line sit at the bottom of the sidebar. You can also rearrange the sidebar
-			itself: hold a row down, or right-click it and choose Rearrange.
+			Choose which pages the sidebar shows, and drag a page by its grip to move the page. Pages
+			below the line sit at the bottom of the sidebar.
 		</p>
+		<MoreAbout
+			text="You can also rearrange the sidebar itself. Hold a page down, or right-click the page and choose Edit the sidebar."
+		/>
 		<p class="note">Saved in this browser only, so each device can have its own arrangement.</p>
 
 		<ul class="rows" bind:this={listEl}>
@@ -357,7 +369,7 @@
 		<ActionRow
 			id="appearance.sidebar-reset"
 			label="Reset the sidebar"
-			help="Shows every page again, in the order Sift started with."
+			help="Show every page again, in the order Sift started with."
 			action="Reset"
 			actionLabel="Reset the sidebar"
 			disabled={!arranged}

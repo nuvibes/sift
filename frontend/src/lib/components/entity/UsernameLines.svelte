@@ -126,8 +126,8 @@
 		const what = one.site_name ? `A username on ${one.site_name}.` : 'A username.';
 		const posted =
 			one.asset_count === 1
-				? '1 file was posted under it'
-				: `${one.asset_count.toLocaleString()} files were posted under it`;
+				? '1 file was posted under this username'
+				: `${one.asset_count.toLocaleString()} files were posted under this username`;
 		// How much room those files take, off the same row as their count; said only where known.
 		const bytes = one.asset_count > 0 ? size(sizeOf(one)) : null;
 		return `${what} ${posted}${bytes ? `, ${bytes} in all` : ''}.`;
@@ -197,9 +197,9 @@
 			editingId = false;
 			typedId = '';
 			landed(saved);
-			toasts.show('Saved', { tone: 'success' });
+			toasts.show('ID saved', { tone: 'success' });
 		} catch (error) {
-			idProblem = refusal(error, "That ID couldn't be saved.");
+			idProblem = refusal(error, "That ID couldn't be saved. Try again.");
 		} finally {
 			savingId = false;
 		}
@@ -216,12 +216,12 @@
 				url: typedPage.trim() || null
 			});
 			landed(saved);
-			toasts.show('Saved', { tone: 'success' });
+			toasts.show('Username details saved', { tone: 'success' });
 		} catch (error) {
 			detailsProblem =
 				error instanceof ApiError && error.status === 422
 					? 'A page link starts with http:// or https://.'
-					: "Those couldn't be saved.";
+					: "The username details couldn't be saved.";
 		} finally {
 			savingDetails = false;
 		}
@@ -240,12 +240,14 @@
 				[
 					thing('username', one.id, shownAs(one)),
 					' is ',
-					joined.person_id ? thing('person', joined.person_id, joined.person_name ?? '') : 'them'
+					joined.person_id
+						? thing('person', joined.person_id, joined.person_name ?? '')
+						: 'this person'
 				],
 				{ tone: 'success' }
 			);
 		} catch {
-			toasts.show("That couldn't be saved", { tone: 'error' });
+			toasts.show("That username couldn't be assigned", { tone: 'error' });
 		} finally {
 			choosing = false;
 		}
@@ -260,14 +262,15 @@
 			open = null;
 			toasts.show(
 				[
-					'Removed from ',
-					one.person_id ? thing('person', one.person_id, one.person_name ?? '') : 'them'
+					thing('username', one.id, shownAs(one)),
+					' was removed from ',
+					one.person_id ? thing('person', one.person_id, one.person_name ?? '') : 'this person'
 				],
 				{ tone: 'success' }
 			);
 			onchanged?.();
 		} catch {
-			toasts.show("That couldn't be undone", { tone: 'error' });
+			toasts.show("That username couldn't be removed from the person", { tone: 'error' });
 		} finally {
 			parting = false;
 		}
@@ -324,7 +327,7 @@
 >
 	{#snippet children()}
 		{#if open}
-			<section class="line" aria-label="Who it belongs to">
+			<section class="line" aria-label="Who this username belongs to">
 				<p class="about">
 					{open.person_name ? `Belongs to ${open.person_name}` : 'Belongs to nobody yet'}
 				</p>
@@ -354,7 +357,7 @@
 						</MenuButton>
 						{#if open.person_id}
 							<Button tone="ghost" icon="close" busy={parting} onclick={() => void takeOff()}>
-								Remove from {open.person_name ?? 'them'}
+								Remove from {open.person_name ?? 'this person'}
 							</Button>
 						{/if}
 					</div>
@@ -415,7 +418,7 @@
 			{#if session.isAdmin}
 				<form
 					class="line field"
-					aria-label="How {siteOf(open)} shows it"
+					aria-label="How {siteOf(open)} shows this username"
 					onsubmit={(event) => {
 						event.preventDefault();
 						void saveDetails();
@@ -482,7 +485,7 @@
 <ConfirmDialog
 	bind:open={confirmingId}
 	title={open ? `Change the ${idLabel(open)}?` : 'Change the ID?'}
-	consequence="Future downloads and file names will match the new ID. Files already filed stay where they are."
+	consequence="Sift matches new downloads by this ID, so a wrong ID sends them to the wrong person. Files you already have stay where they are."
 	confirmLabel="Save ID"
 	destructive={false}
 	onconfirm={() => void saveId(true)}

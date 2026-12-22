@@ -35,7 +35,7 @@ function site(key: string, name: string, cookies: string, why: string) {
 const SITES = [
 	site('marchfield', 'Marchfield', 'required', 'Every post needs them.'),
 	site('sunhollow', 'Sunhollow', 'partial', 'Age-restricted videos need cookies.'),
-	site('tidewater', 'Tidewater', 'not_needed', 'Everything downloads without them.')
+	site('tidewater', 'Tidewater', 'not_needed', 'Everything downloads without cookies.')
 ];
 
 let host: HTMLElement;
@@ -86,7 +86,7 @@ describe('the Cookies column', () => {
 		expect(march?.textContent).toContain('Every post needs them.');
 
 		const sun = cellOf('Sunhollow');
-		expect(badgeWord(sun)).toBe('Partial');
+		expect(badgeWord(sun)).toBe('Sometimes required');
 		expect(sun?.querySelector('.badge')?.classList.contains('state-blocked')).toBe(true);
 		expect(sun?.textContent).toContain('Age-restricted videos need cookies.');
 
@@ -99,7 +99,7 @@ describe('the Cookies column', () => {
 /* The table draws its first five Sites and five more a press, the legend above the rows. */
 it('draws the first five Sites, five more a press, with what the badges mean above them', async () => {
 	const many = Array.from({ length: 12 }, (_, at) =>
-		site(`s${at}`, `Site ${at}`, 'not_needed', 'Everything downloads without them.')
+		site(`s${at}`, `Site ${at}`, 'not_needed', 'Everything downloads without cookies.')
 	);
 	mocks.get.mockResolvedValue(many);
 	await render();
@@ -158,7 +158,7 @@ describe('at a phone width', () => {
 				(row) => row.querySelector('dt')?.textContent?.trim() === heading
 			)!;
 		expect(answer(COPY.columns.addresses).textContent).toContain('sunhollow.example');
-		expect(badgeWord(answer(COPY.columns.cookies))).toBe('Partial');
+		expect(badgeWord(answer(COPY.columns.cookies))).toBe('Sometimes required');
 		expect(answer(COPY.columns.cookies).textContent).toContain(
 			'Age-restricted videos need cookies.'
 		);

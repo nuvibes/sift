@@ -4,18 +4,8 @@
 import type { components } from '$lib/api/schema';
 import { fetchSettings } from '$lib/settings-ui/settings';
 
-/* A short sound when something finishes, if somebody asked for one. */
-
-/** What can make a noise. All of them, once sounds are on at all: a per-event list nobody
- *  ever filters is four more controls for nothing, and turning the lot off is one click. */
-const EVENTS = {
-	done: 'A download finishes',
-	failed: 'A download fails',
-	blocked: 'A download needs cookies',
-	empty: 'The whole queue finishes'
-} as const;
-
-type SoundEvent = keyof typeof EVENTS;
+/** What can make a noise: all of them, once sounds are on at all. */
+type SoundEvent = 'done' | 'failed' | 'blocked' | 'empty';
 
 /** The shape of each tone: how high, how long, and whether it rises or falls. */
 const TONES: Record<SoundEvent, { from: number; to: number; seconds: number }> = {

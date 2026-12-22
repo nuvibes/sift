@@ -416,7 +416,7 @@ async function moveFolders(
 	if (backend === null) {
 		return {
 			ok: false,
-			reason: 'Sift is not running a library on this device.'
+			reason: "Sift isn't running a library on this device."
 		};
 	}
 	await backend.stop();
@@ -444,7 +444,7 @@ async function moveFolders(
 
 const NOT_RUNNING_HERE: Settled = {
 	ok: false,
-	refusal: 'The Sift app there is not running a library.'
+	refusal: 'The Sift app on the computer running Sift has no library open.'
 };
 
 /** What the last move asked from another computer came to; this launch only. */
@@ -498,12 +498,12 @@ function updateFromAfar(): Promise<Deferred<UpdateOutcome>> {
 async function openLibraryFromAfar(dataDir: string): Promise<Deferred<Settled>> {
 	const known = findLibrary(settings.libraries, dataDir);
 	if (known === null) {
-		return { answer: { ok: false, refusal: 'Sift has not opened that library before.' } };
+		return { answer: { ok: false, refusal: "Sift hasn't opened that library before." } };
 	}
 	if (backend === null) return { answer: NOT_RUNNING_HERE };
 	const target: DataLocations = { dataDir: known.dataDir, cacheDir: known.cacheDir };
 	if (sameFolder(locations(settings).dataDir, target.dataDir)) {
-		return { answer: { ok: false, refusal: 'That library is the one open now.' } };
+		return { answer: { ok: false, refusal: 'That library is already open.' } };
 	}
 	const refusal = await settleSchema(target, true, false, true);
 	if (refusal !== undefined) return { answer: { ok: false, refusal: refusal ?? OLDER_FROM_AFAR } };
@@ -548,7 +548,7 @@ async function advanceFirstRun(): Promise<void> {
 	} catch (err) {
 		/* In client mode a failed load is a server that stopped answering: the connect screen. */
 		if (settings.mode === 'client' && !(err instanceof BackendStartError)) {
-			connectProblem = `Sift could not reach ${settings.lastServer ?? 'the saved address'}. ${
+			connectProblem = `Sift couldn't reach ${settings.lastServer ?? 'the saved address'}. ${
 				err instanceof Error ? err.message : String(err)
 			}`;
 			await loadPage(window, `${SHELL_ORIGIN}/connect`);
@@ -594,7 +594,7 @@ async function prepareTarget(): Promise<string> {
 		/* Asked before it is loaded, as a typed address is; a server gone shows the connect screen. */
 		const refusal = await answersAsSift(normalised);
 		if (refusal !== null) {
-			connectProblem = `Sift could not reach ${normalised}. ${refusal}`;
+			connectProblem = `Sift couldn't reach ${normalised}. ${refusal}`;
 			return `${SHELL_ORIGIN}/connect`;
 		}
 		connectProblem = null;
@@ -632,7 +632,7 @@ async function startOnTheOpeningLibrary(): Promise<void> {
 async function rememberServer(typed: string): Promise<string | null> {
 	const normalised = normaliseOrigin(typed);
 	if (normalised === null) {
-		return 'That does not look like an address. It should look like http://192.168.1.20:5171.';
+		return "That doesn't look like an address. Type an address like http://192.168.1.20:5171.";
 	}
 	/* Before anything is sent: an insecure address is not even asked whether it is a Sift. */
 	const insecure = plainHttpRefusal(normalised);
@@ -681,7 +681,7 @@ async function answersAsSift(origin: string): Promise<string | null> {
 		const body = await response.text();
 		return looksLikeSift(response.status, response.headers, body);
 	} catch {
-		return 'Nothing answered at that address. Check that the device is on and the address is right.';
+		return 'Nothing answered at that address. Check that the computer running Sift is on and that the address is right.';
 	}
 }
 
@@ -704,7 +704,7 @@ function libraryList(): LibraryList {
 /** Open a library this copy has opened before: anything off the list is refused. */
 async function openLibrary(dataDir: string): Promise<Settled> {
 	const known = findLibrary(settings.libraries, dataDir);
-	if (known === null) return { ok: false, refusal: 'Sift has not opened that library before.' };
+	if (known === null) return { ok: false, refusal: "Sift hasn't opened that library before." };
 	/* `mustBeThere`: a missing database means the library has gone, not that it is new. */
 	return switchTo({ dataDir: known.dataDir, cacheDir: known.cacheDir }, { mustBeThere: true });
 }
@@ -728,7 +728,7 @@ async function adoptAndOpen(plan: Extract<DatabasePlan, { kind: 'adopt' }>): Pro
 	if (backend === null) {
 		return {
 			ok: false,
-			refusal: 'Sift is not running a library on this device.'
+			refusal: "Sift isn't running a library on this device."
 		};
 	}
 	const report = await inspectDatabase(plan.source);
@@ -739,9 +739,7 @@ async function adoptAndOpen(plan: Extract<DatabasePlan, { kind: 'adopt' }>): Pro
 	if (fs.existsSync(plan.root)) {
 		return {
 			ok: false,
-			refusal:
-				`There is already a folder called ${plan.stem} next to that file, so Sift did not create ` +
-				`another. To open the library in it, choose the sift.sqlite3 in its data folder.`
+			refusal: `There's already a folder called ${plan.stem} next to that file, so Sift didn't create another. To open the library in that folder, choose the sift.sqlite3 file in the data folder inside it.`
 		};
 	}
 
@@ -752,11 +750,11 @@ async function adoptAndOpen(plan: Extract<DatabasePlan, { kind: 'adopt' }>): Pro
 		title: 'Open this database?',
 		message: `Sift will create a library folder called ${plan.stem} next to this file.`,
 		detail:
-			'It copies the database into that folder and opens the copy. The file you chose is not ' +
-			'changed.' +
+			"Sift copies the database into that folder and opens the copy, so the file you chose doesn't " +
+			'change.' +
 			(older
-				? ' The copy was last opened by an older Sift, so opening it upgrades it, and the ' +
-					'older Sift cannot read it afterwards. Sift backs it up first.'
+				? ' An older Sift last opened this database. Opening the copy upgrades it, and the ' +
+					"older Sift can't read the copy afterwards. Sift backs up the copy first."
 				: ''),
 		buttons: [older ? 'Upgrade and open' : 'Create folder and open', 'Cancel'],
 		defaultId: MAKE,
@@ -777,7 +775,7 @@ async function adoptAndOpen(plan: Extract<DatabasePlan, { kind: 'adopt' }>): Pro
 		return {
 			ok: false,
 			refusal:
-				'Sift could not copy that database into a new library folder, so nothing has been opened.'
+				"Sift couldn't copy that database into a new library folder, so Sift didn't open anything."
 		};
 	}
 	log.info('library.adopted', { from: plan.source, into: made });
@@ -792,7 +790,7 @@ async function switchTo(
 	if (backend === null) {
 		return {
 			ok: false,
-			refusal: 'Sift is not running a library on this device.'
+			refusal: "Sift isn't running a library on this device."
 		};
 	}
 	const open = locations(settings);
@@ -808,7 +806,7 @@ async function restartOn(target: DataLocations): Promise<Settled> {
 	if (backend === null) {
 		return {
 			ok: false,
-			refusal: 'Sift is not running a library on this device.'
+			refusal: "Sift isn't running a library on this device."
 		};
 	}
 	await backend.stop();
@@ -830,7 +828,7 @@ async function restartOn(target: DataLocations): Promise<Settled> {
 		await startBackend().catch(() => showStartFailure(err));
 		return {
 			ok: false,
-			refusal: `Sift could not open that library. ${err instanceof Error ? err.message : String(err)}`
+			refusal: `Sift couldn't open that library. ${err instanceof Error ? err.message : String(err)}`
 		};
 	}
 
@@ -948,7 +946,7 @@ function showStartFailure(err: unknown): void {
 		return;
 	}
 	crashDialog.offer(
-		'Sift could not start',
+		"Sift couldn't start",
 		err instanceof Error ? `${err.message}\n\n${err.stack ?? ''}` : String(err)
 	);
 }

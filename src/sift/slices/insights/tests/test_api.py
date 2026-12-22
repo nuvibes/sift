@@ -462,7 +462,7 @@ async def test_every_block_names_what_it_counted(
         "Files": "solo.mp4",
     }
     assert [said(line) for line in block(body, "by_kind")["statements"]] == [
-        "1 video and 1 picture, across 12 visits.",
+        "1 video and 1 picture, across 12 views.",
         "1 file you came back to three times or more.",
         "You looked through 1 Photo Set.",
     ]
@@ -900,7 +900,7 @@ async def test_alongside_says_two_measures_rose_together_with_its_sample(
     assert all(one["value"] > 0 and one["defines"] for one in alongside["figures"])
     theater = block(body, "theater")
     defines = {one["label"]: said(one["defines"]) for one in theater["figures"]}
-    assert defines["Visits"] == text_of(definitions.definition("Theater visits") or ())
+    assert defines["Theater views"] == text_of(definitions.definition("Theater views") or ())
     assert defines["In Theater"].startswith("Each hour a Theater wall played counts once")
 
     week = (

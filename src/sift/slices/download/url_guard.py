@@ -84,7 +84,8 @@ def _resolve(host: str) -> list[str]:
         if exc.errno in _FOR_NOW or not _has_a_route():
             raise LookupFailedForNow(LOOKUP_FAILED_FOR_NOW) from exc
         raise UrlRejected(
-            "That address couldn't be found. Check it and try again.", reason="unresolvable"
+            "That address couldn't be found. Check the address and try again.",
+            reason="unresolvable",
         ) from exc
     return [str(info[4][0]) for info in infos]
 

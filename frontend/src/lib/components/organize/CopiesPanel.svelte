@@ -174,7 +174,7 @@
 	{#if view.loading && !view.loaded}
 		<Skeleton lines={3} />
 	{:else if !view.loaded}
-		<Problem message="Exact duplicates couldn't be loaded. Refresh the page to try again." />
+		<Problem message="Exact duplicates couldn't be loaded. Reload the page to try again." />
 	{:else if view.totalRedundant === 0}
 		<Empty scope="page" icon="file_copy" title="No exact duplicates">
 			No file is stored more than once, so there's nothing to delete.

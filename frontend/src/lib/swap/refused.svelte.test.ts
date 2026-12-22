@@ -117,10 +117,10 @@ describe("a swap's chooser", () => {
 		const ava: PickChoice = { id: 'p-ava', name: 'Ava Example' };
 		expect(refusedChoice(ava, { keep_local: true })).toEqual({
 			...ava,
-			refused: "Kept local, so it isn't offered"
+			refused: 'Kept local, so not offered'
 		});
 		expect(refusedChoice(ava, { keep_from_swaps: true }).refused).toBe(
-			"Kept out of swaps, so it isn't offered"
+			'Kept out of swaps, so not offered'
 		);
 		expect(refusedChoice(ava, { keep_local: false, keep_from_swaps: false })).toEqual(ava);
 	});

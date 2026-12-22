@@ -87,6 +87,8 @@ export const app: AppStub = {
  * mode, and nothing about the code would look wrong. */
 export const dialogAnswers: number[] = [];
 export const folderAnswers: (string[] | null)[] = [];
+/** What each folder or file dialog was asked, in order. */
+export const openCalls: { title?: string; buttonLabel?: string }[] = [];
 export const dialogCalls: MessageBoxOptions[] = [];
 /** The window each asynchronous dialog was shown over, or null for one that stood alone. */
 export const dialogParents: unknown[] = [];
@@ -107,7 +109,8 @@ export const dialog = {
 		dialogCalls.push(given[given.length - 1] as MessageBoxOptions);
 		return { response: dialogAnswers.shift() ?? 0, checkboxChecked: false };
 	},
-	showOpenDialog: async (): Promise<OpenDialogResult> => {
+	showOpenDialog: async (...given: unknown[]): Promise<OpenDialogResult> => {
+		openCalls.push(given[given.length - 1] as { title?: string; buttonLabel?: string });
 		const picked = folderAnswers.shift() ?? null;
 		return picked === null
 			? { canceled: true, filePaths: [] }
@@ -600,6 +603,7 @@ export function resetElectronStub(): void {
 	for (const key of Object.keys(paths)) delete paths[key];
 	dialogAnswers.length = 0;
 	folderAnswers.length = 0;
+	openCalls.length = 0;
 	dialogCalls.length = 0;
 	dialogParents.length = 0;
 	handlers.clear();

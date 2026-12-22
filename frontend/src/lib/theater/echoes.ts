@@ -64,14 +64,14 @@ export function muteEcho(silent: boolean): Echo {
 
 /** Play and pause, as the state the press left. */
 export function playEcho(paused: boolean): Echo {
-	return { icon: paused ? 'pause' : 'play_arrow', label: paused ? 'Stopped' : 'Playing' };
+	return { icon: paused ? 'pause' : 'play_arrow', label: paused ? 'Paused' : 'Playing' };
 }
 
 /** The seek keys: which way, and how far. */
 export function skipEcho(by: number): Echo {
 	return {
 		icon: by < 0 ? 'replay_5' : 'forward_5',
-		label: by < 0 ? 'Back' : 'On',
+		label: by < 0 ? 'Back' : 'Forward',
 		detail: `${by > 0 ? '+' : ''}${by}s`
 	};
 }

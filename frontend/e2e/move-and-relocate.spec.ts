@@ -107,7 +107,9 @@ async function point(sheet: Locator, folder: string): Promise<void> {
 
 /** The folder the sheet's picker stands in. */
 function standingIn(sheet: Locator): Locator {
-	return sheet.getByRole('navigation', { name: 'Where you are' }).locator('[aria-current="true"]');
+	return sheet
+		.getByRole('navigation', { name: 'Folder location' })
+		.locator('[aria-current="true"]');
 }
 
 test('a rule is added through its sheet, says when copies go unchecked, and is removed', async ({
@@ -121,7 +123,7 @@ test('a rule is added through its sheet, says when copies go unchecked, and is r
 	await expect(sheet).toBeVisible();
 
 	// First the folder whose files move, then where they go.
-	await expect(sheet.getByText('Folder whose files move')).toBeVisible();
+	await expect(sheet.getByText('Move files from')).toBeVisible();
 	const next = sheet.getByRole('button', { name: 'Next' });
 	// On the list of folders nothing is chosen yet, and the sheet says what Next waits for.
 	await expect(next).toBeDisabled();
@@ -133,7 +135,7 @@ test('a rule is added through its sheet, says when copies go unchecked, and is r
 	await expect(standingIn(sheet)).toHaveText(MEDIA_NAME);
 	await point(sheet, SOURCE);
 	await next.click();
-	await expect(sheet.getByText('Folder they go to')).toBeVisible();
+	await expect(sheet.getByText('Move files to')).toBeVisible();
 	// The second step opens where the first stood.
 	await expect(standingIn(sheet)).toHaveText(MEDIA_NAME);
 	await point(sheet, TARGET);
@@ -190,7 +192,7 @@ test('a folder inside a library folder refuses a new place inside a library fold
 	// A location inside a library folder is refused in words, and the sheet stays to choose again.
 	await sheet.getByRole('button', { name: 'New location' }).click();
 	const chooser = page.getByRole('dialog', { name: 'New location' });
-	await chooser.getByRole('button', { name: 'Back to the folders Sift has' }).click();
+	await chooser.getByRole('button', { name: 'Back to the folders in Sift' }).click();
 	await chooser.getByRole('button', { name: MEDIA_NAME, exact: true }).dblclick();
 	await point(chooser, SOURCE);
 	await chooser.getByRole('button', { name: 'Use this folder' }).click();

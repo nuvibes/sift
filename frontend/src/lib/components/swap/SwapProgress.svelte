@@ -58,7 +58,6 @@
 	import { size, sizeOf } from '$lib/library/facts';
 	import {
 		ADDING_RECEIVED,
-		ACCEPTED_MEANS,
 		addingWords,
 		isExchange,
 		receivedWords,
@@ -95,8 +94,8 @@
 	const refusedSteps = new FirstFew(() => refused.length);
 	const refusedSummary = $derived(
 		refusedCount === 1
-			? '1 file refused on import'
-			: `${counted(refusedCount)} files refused on import`
+			? "1 file couldn't be imported"
+			: `${counted(refusedCount)} files couldn't be imported`
 	);
 
 	/* An exchange is a swap that sends and receives, and says so. */
@@ -128,21 +127,21 @@
 	}
 
 	/* Each direction from this side, and what it waits for while it is not moving yet: its offer
-	   answered by them, or theirs answered here (Take these) and the first file on its way. */
+	   answered by them, or theirs answered here (Take what you chose) and the first file on its way. */
 	const ways = $derived<Way[]>([
 		{
 			heading: 'Send',
 			verb: 'sent',
-			bar: 'How much of what you send has gone',
+			bar: "How much you've sent",
 			direction: session.sending,
-			waiting: 'Waiting for them to choose what to take'
+			waiting: 'Waiting for the other person to choose what to take'
 		},
 		{
 			heading: 'Receive',
 			verb: 'received',
-			bar: 'How much of what you receive is here',
+			bar: "How much you've received",
 			direction: session.receiving,
-			waiting: session.answered ? LABELS.running : 'Waiting for what they offer'
+			waiting: session.answered ? LABELS.running : "Waiting for the other person's offer"
 		}
 	]);
 
@@ -191,9 +190,6 @@
 		<p class="figures whole"><span>{timeLeftBothWays(session)}</span></p>
 	{:else}
 		<p class="files">{files}</p>
-		{#if session.role === 'host' && session.added_files !== null && session.added_files !== undefined}
-			<p class="figures">{ACCEPTED_MEANS}</p>
-		{/if}
 		<ProgressBar value={fraction} label="How much of the swap is done" />
 		<p class="figures">
 			<span>{bytes}</span>
@@ -219,7 +215,11 @@
 		</ul>
 		<ShowMore of={refusedSteps} noun="files" />
 		{#if refusedCount > refused.length && refusedSteps.shown === refused.length}
-			<p class="why">And {counted(refusedCount - refused.length)} more.</p>
+			<p class="why">
+				And {counted(refusedCount - refused.length)} more {refusedCount - refused.length === 1
+					? 'file'
+					: 'files'}.
+			</p>
 		{/if}
 	{/if}
 	{#if session.ending}

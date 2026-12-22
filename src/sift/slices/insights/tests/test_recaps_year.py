@@ -123,7 +123,7 @@ async def test_the_year_draws_its_own_cards(world: World) -> None:
         ("Top person", "Elina Sorrel"),
         ("Top Site", "Another Studio"),
         ("Busiest day", "Thursday, June 5, 2025"),
-        ("Visits", ""),
+        ("Views", ""),
     ]
     assert all(one.defines for one in closing.figures)
     assert closing.hidden_things == [HER]
@@ -142,7 +142,7 @@ async def test_a_locked_year_leaves_out_what_it_may_not_say(world: World) -> Non
         "Files imported",
         "Top Site",
         "Busiest day",
-        "Visits",
+        "Views",
     ]
     # June's hidden part is out of its day, so December is the busiest the reader is told of.
     heat = of(recap, "heatmap")

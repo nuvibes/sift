@@ -106,7 +106,7 @@ def test_a_machine_that_already_has_a_runtime_is_offered_nothing(
 
     refused = admin.post("/api/performance/accelerator")
     assert refused.status_code == 409
-    assert "won't replace it" in refused.json()["detail"]
+    assert "won't replace GPU support you installed yourself" in refused.json()["detail"]
 
 
 def test_a_disk_without_the_room_is_refused_the_download_and_told_the_figure(
@@ -179,7 +179,7 @@ def test_testing_the_card_says_what_is_wrong_rather_than_only_that_it_failed(
     body = _as(client, "admin").post("/api/performance/accelerator/test").json()
 
     assert body["works"] is False
-    assert "isn't installed" in body["problem"]
+    assert "isn't downloaded" in body["problem"]
 
 
 def test_removing_it_when_there_is_nothing_to_remove_is_not_an_error(client: TestClient) -> None:
@@ -260,7 +260,7 @@ def test_a_backend_nobody_is_watching_refuses_and_says_so(client: TestClient) ->
     answer = _as(client, "admin").post("/api/performance/restart")
 
     assert answer.status_code == 409
-    assert "Nothing is watching" in answer.text
+    assert "nothing would start it again" in answer.text
 
 
 def test_a_guest_cannot_restart_the_library(client: TestClient) -> None:

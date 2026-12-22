@@ -827,7 +827,7 @@ describe('the grid of controls behind one button', () => {
 		const drawer = [...panel.querySelectorAll('button')].map((one) =>
 			one.getAttribute('aria-label')
 		);
-		const randomize = drawer.indexOf('Nothing here can open a random file');
+		const randomize = drawer.indexOf("You can't open a random file from here");
 		expect(drawer.slice(randomize + 1, randomize + 3)).toEqual(['Repeat all', 'Shuffle']);
 	});
 
@@ -887,7 +887,7 @@ describe('the drawer keeps one shape', () => {
 		const dimmed = buttons.filter((one) => (one as HTMLButtonElement).disabled).map(named);
 		expect(dimmed).toEqual([
 			'This file has one size',
-			'Nothing here can open a random file',
+			"You can't open a random file from here",
 			'Mark both ends of a loop to save it'
 		]);
 	});

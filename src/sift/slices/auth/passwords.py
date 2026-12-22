@@ -88,7 +88,7 @@ def validate_password(password: str) -> None:
     if len(password) < PASSWORD_MIN_LENGTH:
         raise PasswordPolicyError(f"Use at least {PASSWORD_MIN_LENGTH} characters.")
     if len(password) > PASSWORD_MAX_LENGTH:
-        raise PasswordPolicyError(f"That's longer than {PASSWORD_MAX_LENGTH} characters.")
+        raise PasswordPolicyError(f"Use at most {PASSWORD_MAX_LENGTH} characters.")
 
     has_upper, has_lower, has_digit, has_symbol = _character_classes(password)
     missing = []

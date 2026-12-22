@@ -221,7 +221,7 @@ export function hrefOfPiece(piece: HistoryPiece): string | null {
 
 /** When it happened, as a person reads it; null predates the recording, said in words. */
 export function whenText(at: number | null, now?: number): string {
-	if (at === null) return 'Before this was recorded';
+	if (at === null) return 'Before Sift recorded dates';
 	return onRecord(at, { now });
 }
 

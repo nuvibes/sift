@@ -571,7 +571,7 @@ async def test_a_tunnel_setting_is_written_down_by_the_tunnels_name_and_never_it
         "You changed Tunnel for joining a swap from Home VPN to Away VPN",
         "You changed Connect to AcoustID through from Direct to Home VPN",
         "You changed Connect to AcoustID through from Home VPN to Away VPN",
-        "You changed Connect to AcoustID through from a tunnel since removed to Direct",
+        "You changed Connect to AcoustID through from a deleted tunnel to Direct",
     ]
     assert not [line for line in lines if "tun-" in line]
 

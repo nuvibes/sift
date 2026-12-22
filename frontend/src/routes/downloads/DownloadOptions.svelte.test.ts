@@ -80,7 +80,10 @@ interface Chosen {
 	remember: boolean | null;
 }
 
-async function draw(start: Chosen = { dest: '', remember: null }) {
+async function draw(
+	start: Chosen = { dest: '', remember: null },
+	cookies: { expired: string[]; waiting: number } = { expired: ['Sunhollow'], waiting: 1 }
+) {
 	// Reactive, as the page's own `$state` is, so a flip is drawn back into the row's tick.
 	const chosen = $state(start);
 	const oncookies = vi.fn();
@@ -101,7 +104,8 @@ async function draw(start: Chosen = { dest: '', remember: null }) {
 			set remember(next: boolean | null) {
 				chosen.remember = next;
 			},
-			cookiesWanted: 2,
+			expired: cookies.expired,
+			waiting: cookies.waiting,
 			oncookies
 		}
 	});
@@ -149,8 +153,22 @@ it('holds the three doors and the two choices as its five rows, in the screen wo
 		expect.stringContaining('Skip links you already downloaded'),
 		expect.stringContaining('Download folder')
 	]);
-	// The cookies row says how many are asking, as the count on the door does.
-	expect(words(rows[0])).toContain('2 are waiting for cookies');
+	// Two facts, never added into one number: the Site to renew, and the download that waits.
+	expect(words(rows[0])).toContain(
+		'Sunhollow needs new cookies \u00b7 1 download is waiting for cookies'
+	);
+});
+
+it('counts the Sites and the downloads when there are several of each', async () => {
+	await draw(undefined, { expired: ['Sunhollow', 'Tidewater'], waiting: 3 });
+	const row = words((await open())[0]);
+	expect(row).toContain('2 Sites need new cookies \u00b7 3 downloads are waiting for cookies');
+});
+
+it('says nothing under Edit cookies when no Site and no download asks', async () => {
+	await draw(undefined, { expired: [], waiting: 0 });
+	expect(words((await open())[0])).not.toContain('cookies ');
+	expect(words((await open())[0])).not.toContain('waiting');
 });
 
 it('opens the cookies, the settings and the swap', async () => {

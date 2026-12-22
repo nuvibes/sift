@@ -12,16 +12,16 @@ export type Timing = MoveRule['timing'];
 
 export const MOVE_COPY = {
 	heading: 'Move finished files',
-	help: "Files Sift has finished with move to the folder you name, and the folders they're in come along.",
-	held: "Files another program writes into the folder can't be held back \u2014 each moves once Sift has finished with it. An archive moves as one file, once Sift has finished every picture in it.",
-	kept: "A folder the files leave is kept, even once it's empty.",
+	help: "Move files to another folder once Sift finishes importing them, so one folder holds only what's new.",
+	held: "Sift can't hold back files another program writes into the folder, so each one moves as soon as Sift finishes with it. An archive moves as one file, after Sift finishes every picture in it.",
+	kept: 'The original folder stays, even when every file in it has moved.',
 	shared:
-		'People you shared the folder with keep seeing these files only if the folder they move to is shared with them too.',
+		'Anyone you shared the original folder with keeps seeing the files only if you share the new folder with them too.',
 	add: 'Add a rule',
 	addHelp: 'Pick a folder in your library, then the folder its finished files go to.',
-	from: 'Folder whose files move',
+	from: 'Move files from',
 	fromHelp: 'A library folder or any folder inside one.',
-	to: 'Folder they go to',
+	to: 'Move files to',
 	toHelp: 'Any folder in your library, on any drive. The folders below stay as they are.',
 	next: 'Next',
 	back: 'Back',
@@ -34,9 +34,9 @@ export const MOVE_COPY = {
 	] as { value: Timing; label: string }[],
 	checked: 'Check each copy before removing the original',
 	checkedHelp:
-		'Each copy is read back and compared first. Turn this off only for files you could get again.',
+		'Read each copy back and compare it with the original, so a damaged copy never replaces a good file.',
 	checkedMore:
-		"Off, each copy is still flushed and its size checked. Its first and last 4 MB are read back and compared too. Damage in the middle of a large file isn't caught.",
+		"When this check is off, Sift checks only each copy's size and its first and last 4 MB. Damage in the middle of a large file isn't caught.",
 	unchecked: 'copies not checked',
 	toward: (target: string) => `To ${target}`,
 	asTheyFinish: 'as files finish',
@@ -44,16 +44,16 @@ export const MOVE_COPY = {
 	moveNow: 'Move now',
 	moveAll: 'Move all now',
 	remove: 'Remove',
-	queued: 'Moving finished files. You can follow it under Tasks and Activity in Settings.',
-	none: 'No rule yet.',
-	failed: "The rules couldn't be read."
+	queued: 'Moving finished files. You can follow the move under Settings > Tasks and Activity.',
+	none: 'No rules yet.',
+	failed: "Sift couldn't read your rules for moving files."
 };
 
 /** The line under a rule's name: where its files go and when. */
 export function ruleHelp(rule: MoveRule): string {
 	const when = rule.timing === 'finished' ? MOVE_COPY.asTheyFinish : MOVE_COPY.onlyPressed;
 	const checked = rule.checked === false ? `, ${MOVE_COPY.unchecked}` : '';
-	return `${MOVE_COPY.toward(rule.target_path)} \u2014 ${when}${checked}.`;
+	return `${MOVE_COPY.toward(rule.target_path)}, ${when}${checked}.`;
 }
 
 function refusal(error: unknown): string {

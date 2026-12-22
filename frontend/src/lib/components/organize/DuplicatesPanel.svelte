@@ -422,7 +422,7 @@
 		<Skeleton lines={3} />
 	{:else if !view.loaded}
 		<!-- Not "nothing to review": a failed read says nothing about the library. -->
-		<Problem message="Duplicates couldn't be loaded. Refresh the page to try again." />
+		<Problem message="Duplicates couldn't be loaded. Reload the page to try again." />
 	{:else if view.groups.length === 0}
 		<Empty scope="block">
 			{#if needsYou}

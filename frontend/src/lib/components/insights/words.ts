@@ -13,7 +13,7 @@ export const INSIGHTS_WORDS = {
 	/** The arrows either side of the tabs: the period before this one, and the one after. */
 	earlier: 'Earlier',
 	later: 'Later',
-	failed: "That couldn't be loaded. Try again in a moment.",
+	failed: "Insights couldn't be loaded. Try again in a moment.",
 	/** Beside a figure while the vault is open: how much of it is hidden things. */
 	hidden: 'Hidden',
 	recaps: 'Recaps',
@@ -31,19 +31,19 @@ export const DECK_WORDS: Record<
 	day: {
 		see: "See this day's recap",
 		today: "See today's recap",
-		none: 'No recap of this day yet. Sift creates one the morning after a day with enough viewing in it.'
+		none: 'No recap of this day yet. Sift creates a recap the morning after a day with ten or more views.'
 	},
 	week: {
 		see: "See this week's recap",
-		none: 'No recap of this week yet. Sift creates one the day after a week with enough viewing in it.'
+		none: 'No recap of this week yet. Sift creates a recap the day after a week with ten or more views.'
 	},
 	month: {
 		see: "See this month's recap",
-		none: 'No recap of this month yet. Sift creates one the day after a month with enough viewing in it.'
+		none: 'No recap of this month yet. Sift creates a recap the day after a month with ten or more views.'
 	},
 	year: {
 		see: "See this year's recap",
-		none: 'No recap of this year yet. Sift creates one the day after a year with enough viewing in it.'
+		none: 'No recap of this year yet. Sift creates a recap the day after a year with ten or more views.'
 	}
 };
 
@@ -91,7 +91,7 @@ export const BOARD_WORDS = {
 		week: 'Your week',
 		month: 'Your month',
 		year: 'Your year',
-		all: 'All of it'
+		all: 'All time'
 	} satisfies Record<Span, string>,
 	/** The time viewed tile's title: what each of its bars is. */
 	bars: {
@@ -105,8 +105,8 @@ export const BOARD_WORDS = {
 	days: 'Calendar',
 	/** A first-screen list the period has no rows for: its title and its one line. */
 	none: {
-		people: { title: 'People', says: 'No People in what you viewed.' },
-		sites: { title: 'Sites', says: 'No Sites in what you viewed.' }
+		people: { title: 'People', says: 'No People in the files you viewed.' },
+		sites: { title: 'Sites', says: 'No Sites on the files you viewed.' }
 	},
 	/** The keyboard's way into a tile's table on Stats. */
 	open: (title: string) => `${title} in Stats`

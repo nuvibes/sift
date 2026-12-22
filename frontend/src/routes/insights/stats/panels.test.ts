@@ -94,7 +94,10 @@ describe('the Stats panels', () => {
 			block('theater', { figures: [figure('In Theater', 'ms')] }),
 			block('something_new', { figures: [figure('New', 'count')] }),
 			block('recaps', { figures: [figure('Kept', 'count')] }),
-			block('alongside', { floor_reached: false, statements: [[plain('Not enough yet to say.')]] })
+			block('alongside', {
+				floor_reached: false,
+				statements: [[plain("There's too little in this period to show figures yet.")]]
+			})
 		];
 		expect(ids(blocks)).toEqual([
 			['viewing', ['most_viewed-asset', 'most_viewed-list-4', 'something_new-figures']],
@@ -129,7 +132,7 @@ describe('the Stats panels', () => {
 			defines: [plain('Time in front of you.')],
 			trend: [1, 2]
 		});
-		const visits = figure('Visits', 'count', { defines: [plain('Each time Sift opened.')] });
+		const visits = figure('Views', 'count', { defines: [plain('Each file viewed.')] });
 		const [overview] = familiesOf([
 			block('overview', {
 				statements: [[plain('You viewed 3 hours.')], [plain('A second line.')]],
@@ -141,7 +144,7 @@ describe('the Stats panels', () => {
 			block('overview', { figures: [viewed, visits], chart: bars(2) })
 		])[0].panels;
 		expect(overview.sentence?.[0].text).toBe('You viewed 3 hours.');
-		expect(overview.defines.map((one) => one.label)).toEqual(['Viewed', 'Visits']);
+		expect(overview.defines.map((one) => one.label)).toEqual(['Viewed', 'Views']);
 		expect(chart.sentence).toBeNull();
 		expect(chart.defines.map((one) => one.label)).toEqual(['Viewed']);
 		/* A trend's bars are named by Overview's own. */

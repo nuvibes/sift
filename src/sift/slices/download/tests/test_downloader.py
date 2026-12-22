@@ -230,8 +230,8 @@ async def test_an_age_gate_with_no_cookies_saved_waits_and_says_it_is_about_age(
     with pytest.raises(CookiesNeeded) as caught:
         await Downloader().fetch("https://www.youtube.com/watch?v=abc", into=tmp_path)
     assert str(caught.value) == (
-        "YouTube wants proof of age before it will show this. Add cookies from a browser you are "
-        "signed in to and the download carries on by itself."
+        "YouTube asks for proof of age. Add cookies from a browser where you're signed in, and the "
+        "download continues automatically."
     )
 
 
@@ -255,7 +255,7 @@ async def test_a_refusal_with_cookies_saved_is_the_jar_being_turned_away(
             )
         assert not isinstance(caught.value, CookiesNeeded)
         assert caught.value.code == "cookies-refused"
-        assert "turned the saved cookies away" in str(caught.value)
+        assert "refused the saved cookies" in str(caught.value)
 
     assert cookie_health.status_for("youtube.com") == cookie_health.NEEDS_COOKIES
     cookie_health.reset()
@@ -375,8 +375,8 @@ async def test_a_410_is_recorded_once_with_the_site_and_the_code(
             "https://www.pornhub.com/view_video.php?viewkey=abc", into=tmp_path
         )
     assert str(caught.value) == (
-        "Pornhub answered 410 Gone: it refuses the downloader's own way of connecting, so Sift "
-        "has to connect the way a browser does."
+        "Pornhub answered 410 Gone: the Site refuses the downloader's own way of connecting, so "
+        "Sift has to connect the way a browser does."
     )
     assert (caught.value.code, caught.value.tier) == ("http-410", 3)
     assert not caught.value.a_tunnel_would_help
@@ -1046,12 +1046,12 @@ async def test_a_download_of_only_refused_files_says_why_it_has_nothing(
 
     async def fake_fetch(_session: object, **_kwargs: object) -> tuple[Path, int]:
         raise fetcher_mod.Skipped(
-            "Sift skipped this 50 MB file because Skip files larger than is set to 10 MB."
+            'Sift skipped this 50 MB file, because "Skip files larger than" is set to 10 MB.'
         )
 
     monkeypatch.setattr(fetcher_mod, "fetch_to_file", fake_fetch)
 
-    with pytest.raises(fetcher_mod.Skipped, match="Skip files larger than is set to 10 MB"):
+    with pytest.raises(fetcher_mod.Skipped, match='Skip files larger than" is set to 10 MB'):
         await Downloader().fetch("https://site/a", into=tmp_path)
 
 
@@ -1230,12 +1230,12 @@ _GALLERYDL_TOO_SMALL = (
         (
             _YTDLP_TOO_LARGE,
             "",
-            "Sift skipped this 292 KB file because Skip files larger than is set to 100 KB.",
+            'Sift skipped this 292 KB file, because "Skip files larger than" is set to 100 KB.',
         ),
         (
             "",
             _GALLERYDL_TOO_SMALL,
-            "Sift skipped this 292 KB file because Skip files smaller than is set to 1 MB.",
+            'Sift skipped this 292 KB file, because "Skip files smaller than" is set to 1 MB.',
         ),
     ],
 )

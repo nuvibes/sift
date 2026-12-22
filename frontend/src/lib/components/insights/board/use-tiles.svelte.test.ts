@@ -58,7 +58,7 @@ function quiet(id: string, title: string): InsightsBlock {
 		id,
 		title,
 		floor_reached: false,
-		statements: [[plain('Not enough yet to say.')]],
+		statements: [[plain("There's too little in this period to show figures yet.")]],
 		voices: [],
 		figures: [],
 		chart: null,
@@ -77,12 +77,12 @@ function season(scale = 1): InsightsBlock[] {
 			'use_visits',
 			'Time in Sift',
 			'You keep coming back',
-			`${132 * scale} visits over 70 days, about 12 minutes each.`,
-			`${132 * scale} visits to Sift, 33 hours in all.`,
+			`${132 * scale} sessions over 70 days, about 12 minutes each.`,
+			`${132 * scale} sessions in Sift, 33 hours in all.`,
 			{
 				figures: [
-					figure('Usual visit', 12 * MIN, '12 min'),
-					figure('Longest visit', 70 * MIN, '1 h 10 min')
+					figure('Usual session', 12 * MIN, '12 min'),
+					figure('Longest session', 70 * MIN, '1 h 10 min')
 				],
 				calendar: {
 					unit: 'count',
@@ -240,10 +240,10 @@ describe('the tiles about using Sift', () => {
 		expect(words(root)).toEqual([
 			'You keep coming back',
 			expect.stringContaining('12 min'),
-			'132 visits over 70 days, about 12 minutes each.',
-			'132 visits to Sift, 33 hours in all.'
+			'132 sessions over 70 days, about 12 minutes each.',
+			'132 sessions in Sift, 33 hours in all.'
 		]);
-		expect(text(root.querySelector('.number'))).toContain('Usual visit');
+		expect(text(root.querySelector('.number'))).toContain('Usual session');
 		expect(root.querySelectorAll('.days .square').length).toBe(7);
 	});
 
@@ -298,7 +298,7 @@ describe('the tiles about using Sift', () => {
 		);
 		expect(tiles.map((one) => [one.slot, one.shape])).toEqual([['use_visits', '2x1']]);
 		const root = draw(tiles[0]);
-		expect(text(root)).toContain('Not enough yet to say.');
+		expect(text(root)).toContain("There's too little in this period to show figures yet.");
 		expect(root.querySelector('.number')).toBeNull();
 	});
 
@@ -306,9 +306,9 @@ describe('the tiles about using Sift', () => {
 		const week = useTiles(tilesOf(answer('week', season(1))));
 		const month = useTiles(tilesOf(answer('month', season(2))));
 		const context = (tiles: Tile[]) => text(draw(tiles[0]).querySelector('.context'));
-		expect(context(week)).toBe('132 visits over 70 days, about 12 minutes each.');
+		expect(context(week)).toBe('132 sessions over 70 days, about 12 minutes each.');
 		if (mounted) void unmount(mounted);
 		host.remove();
-		expect(context(month)).toBe('264 visits over 70 days, about 12 minutes each.');
+		expect(context(month)).toBe('264 sessions over 70 days, about 12 minutes each.');
 	});
 });

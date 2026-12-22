@@ -242,7 +242,7 @@ describe('the sheet a username line opens', () => {
 		expect(mocks.save).not.toHaveBeenCalled();
 		expect(document.body.textContent).toContain('Change the SomeSite ID?');
 		expect(document.body.textContent).toContain(
-			'Future downloads and file names will match the new ID. Files already filed stay where they are.'
+			'Sift matches new downloads by this ID, so a wrong ID sends them to the wrong person. Files you already have stay where they are.'
 		);
 
 		const confirm = [...document.body.querySelectorAll<HTMLButtonElement>('button.confirm')].at(-1);

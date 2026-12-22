@@ -494,7 +494,7 @@ describe('the search-by-meaning control', () => {
 	   by its words. Two positions rather than one control that flips: with one control, the way back
 	   out of meaning would be pressing again the control you had just pressed. */
 	function control(): HTMLButtonElement | null {
-		return host.querySelector('[role="tab"][aria-label="Search by what things look like"]');
+		return host.querySelector('[role="tab"][aria-label="Smart Search"]');
 	}
 
 	function wordsControl(): HTMLButtonElement | null {

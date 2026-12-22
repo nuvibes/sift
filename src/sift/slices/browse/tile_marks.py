@@ -12,7 +12,7 @@ NEVER = "never"
 ANSWERS: tuple[str, ...] = (ALWAYS, ON_HOVER, NEVER)
 
 #: About the tile, not the mouse: the middle answer is true of keyboard focus too.
-ANSWER_LABELS: tuple[str, ...] = ("Always", "Only when you point at it", "Never")
+ANSWER_LABELS: tuple[str, ...] = ("Always", "Only when you point at the tile", "Never")
 
 
 VIEWS_KEY = "appearance.tile.views"
@@ -43,58 +43,60 @@ TILE_MARKS: tuple[TileMark, ...] = (
         key=VIEWS_KEY,
         default=ON_HOVER,
         label="Times watched",
-        help="An eye and a number, on anything you have opened at least once.",
+        help="Show an eye with how many times you've opened the file.",
     ),
     TileMark(
         key=O_COUNT_KEY,
         default=ON_HOVER,
         label="O counter",
-        help="A drop and a number, on anything you have pressed the O counter on.",
+        help="Show a drop with the file's O count.",
     ),
     TileMark(
         key=PINNED_KEY,
         default=ON_HOVER,
         label="Pinned",
-        help="A pin, on anything you have put at the top of a wall.",
+        help="Show a pin on files you've pinned to the top.",
     ),
     TileMark(
         key=SHARING_KEY,
         default=ON_HOVER,
         label="Shared or private",
-        help="A badge on anything you have shared with a guest or kept private from one.",
-        disclosure="It shows that a choice was made, never who it was about.",
+        help="Show a badge on files you've shared with a guest or kept private from one.",
+        disclosure="The badge never shows which guest.",
     ),
     TileMark(
         key=HIDDEN_KEY,
         default=ON_HOVER,
         label="Hidden",
-        help="A crossed-out eye, on anything you keep out of the ordinary view.",
+        help="Show a crossed-out eye on files you've hidden.",
     ),
     TileMark(
         key=FAVORITE_KEY,
         default=ON_HOVER,
         label="Heart",
-        help="The heart you press to like a file.",
-        disclosure="Without it, you can still like a file from the file itself or from its menu.",
+        help="Show a heart you can press to favorite a file.",
+        disclosure="Without the heart, you can still favorite a file from its page or its menu.",
     ),
     TileMark(
         key=RATING_KEY,
         default=ON_HOVER,
         label="Rating",
-        help="The rating you gave a file, beside the heart.",
-        disclosure="You rate a file on the file itself.",
+        help="Show your rating beside the heart.",
+        disclosure="Open a file to rate it.",
     ),
     TileMark(
         key=GIF_KEY,
         default=ALWAYS,
         label="The word GIF",
-        help="In the corner of a looping picture, where a video shows its length.",
+        help=(
+            "Show the word GIF in the corner of a looping picture, where a video shows its length."
+        ),
     ),
     TileMark(
         key=DURATION_KEY,
         default=ALWAYS,
         label="Duration",
-        help="The clock in the bottom corner of a video.",
+        help="Show how long a video runs in its bottom corner.",
     ),
 )
 

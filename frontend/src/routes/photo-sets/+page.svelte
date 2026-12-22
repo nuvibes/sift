@@ -128,7 +128,7 @@
 			subject: 'photo_set',
 			count: loading ? undefined : total,
 			resizable: true,
-			playable: "A cover is a still, and a still doesn't play",
+			playable: "Photo Sets hold pictures, so there's nothing to play here",
 			sorts: [...COLLECTION_ORDERS],
 			sort: order,
 			onSort: (next) => {
@@ -190,7 +190,7 @@
 			rememberAnchor(address.url, path, items[0]?.id, page.offset);
 			loading = false;
 		} catch {
-			failed = "Those couldn't be loaded.";
+			failed = "The Photo Sets couldn't be loaded.";
 			loading = false;
 		}
 	}
@@ -287,7 +287,7 @@
 			put(set.id, held);
 		} catch {
 			put(set.id, { favorite: set.favorite, rating: set.rating });
-			toasts.show("That couldn't be saved", { tone: 'error' });
+			toasts.show("Your favorite couldn't be saved", { tone: 'error' });
 		}
 	}
 
@@ -301,7 +301,7 @@
 			put(set.id, held);
 		} catch {
 			put(set.id, { favorite: set.favorite, rating: set.rating });
-			toasts.show("That couldn't be saved", { tone: 'error' });
+			toasts.show("Your rating couldn't be saved", { tone: 'error' });
 		}
 	}
 
@@ -319,14 +319,14 @@
 					: [
 							`Added ${counted(done.changed)} ${done.changed === 1 ? 'picture' : 'pictures'} to `,
 							named,
-							'. Nothing moved.'
+							'. Every file stays in its folder.'
 						],
 				{ tone: 'success' }
 			);
 			announceSkipped(done, 'picture');
 			await load();
 		} catch {
-			toasts.show("Those couldn't be added", { tone: 'error' });
+			toasts.show("Those files couldn't be added", { tone: 'error' });
 		}
 	}
 </script>
@@ -347,7 +347,7 @@
 		prefix,
 		Object.keys(narrowedBy).length > 0,
 		session.isAdmin
-			? 'No Photo Sets yet. One is made from a folder of pictures, or from a gallery you download.'
+			? 'A Photo Set keeps the pictures of one folder or download together. Choose Create a Photo Set on a folder to add your first.'
 			: 'Nobody has shared a Photo Set with you yet.'
 	)}
 >

@@ -129,7 +129,7 @@
 					? artistVerbs({ id: value, name: label }, session.isAdmin)
 					: [],
 			resizable: true,
-			playable: "A cover is a still, and a still doesn't play",
+			playable: 'Open a song to play its files',
 			sorts: [...SONG_ORDERS],
 			sort: order,
 			onSort: (next) => {
@@ -202,7 +202,7 @@
 			rememberAnchor(address.url, path, items[0]?.id, page.offset);
 			loading = false;
 		} catch {
-			failed = "Those couldn't be loaded.";
+			failed = "The songs couldn't be loaded.";
 			loading = false;
 		}
 	}
@@ -294,7 +294,7 @@
 			put(song.id, held);
 		} catch {
 			put(song.id, { favorite: song.favorite ?? false, rating: song.rating ?? null });
-			toasts.show("That couldn't be saved", { tone: 'error' });
+			toasts.show("Your favorite couldn't be saved", { tone: 'error' });
 		}
 	}
 
@@ -308,7 +308,7 @@
 			put(song.id, held);
 		} catch {
 			put(song.id, { favorite: song.favorite ?? false, rating: song.rating ?? null });
-			toasts.show("That couldn't be saved", { tone: 'error' });
+			toasts.show("Your rating couldn't be saved", { tone: 'error' });
 		}
 	}
 
@@ -325,14 +325,14 @@
 					: [
 							`Added ${counted(done.changed)} ${done.changed === 1 ? 'file' : 'files'} to `,
 							named,
-							'. Nothing moved.'
+							'. Every file stays in its folder.'
 						],
 				{ tone: 'success' }
 			);
 			announceSkipped(done);
 			await load();
 		} catch {
-			toasts.show("Those couldn't be added", { tone: 'error' });
+			toasts.show("Those files couldn't be added", { tone: 'error' });
 		}
 	}
 </script>

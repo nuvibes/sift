@@ -2,6 +2,6 @@
  * added no files, a guest has been shared none. */
 export function nothingYet(isAdmin: boolean): string {
 	return isAdmin
-		? 'Nothing here yet. Add some files and they will appear.'
+		? 'There are no files here yet. Press Add to choose files or paste a link.'
 		: 'Nothing has been shared with you yet.';
 }

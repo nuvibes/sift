@@ -406,7 +406,7 @@ describe('what a wall waits for', () => {
 		expect(asked.pages).toBe(0);
 	});
 
-	it('draws one file each on Play some at random, and plays', async () => {
+	it('draws one file each on Play random files, and plays', async () => {
 		library([file('a'), file('b'), file('c')]);
 		const wall = new Wall();
 		await wall.open();

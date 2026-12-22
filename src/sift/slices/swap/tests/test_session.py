@@ -1046,7 +1046,7 @@ async def test_a_provider_that_gives_no_public_address_is_refused_and_put_back(
     database = await _database(tmp_path / "s.sqlite3")
     sessions = _sessions(database, tmp_path, hoster=hoster)
     try:
-        with pytest.raises(swap.SwapRefused, match="didn't give it a public address"):
+        with pytest.raises(swap.SwapRefused, match="This tunnel has no public address"):
             await _start_host(sessions)
         assert not sessions.any_live()
         assert hoster.stopped == ["tunnel-host"], "the hosting is put back"
@@ -1100,7 +1100,7 @@ async def test_a_token_that_does_not_read_or_was_made_here_is_refused_with_words
                 viewer_id=VIEWER, token_text="nonsense", dest_folder_id="f", master_key=_MASTER
             )
         started = await _start_host(sessions)
-        with pytest.raises(swap.SwapRefused, match="made on this device"):
+        with pytest.raises(swap.SwapRefused, match="You created this token yourself"):
             await sessions.join(
                 viewer_id=VIEWER,
                 token_text=started.token.text,

@@ -37,7 +37,7 @@ export interface FolderSteps {
 
 /** Said when a folder was added and still cannot be found among the library's folders. */
 const NOT_FOUND_AFTER_ADDING =
-	"Sift added that folder but couldn't find it in your library. Choose it from the list instead.";
+	"Sift added that folder but couldn't find it in your library. Choose the folder from the list instead.";
 
 /* A path as its separate names, so `C:\Media\` and `C:/Media` are one place. */
 function segments(path: string): string[] {

@@ -31,9 +31,12 @@
 			if (cover) await sites.uploadCover(made.id, cover);
 			toasts.show([thing('site', made.id, name), ' was added'], { tone: 'success' });
 		} catch {
-			toasts.show([thing('site', made.id, name), " was added, but the rest couldn't be saved"], {
-				tone: 'error'
-			});
+			toasts.show(
+				[thing('site', made.id, name), " was added, but some details couldn't be saved"],
+				{
+					tone: 'error'
+				}
+			);
 		}
 		await goto(`/sites/${made.id}`);
 	}
@@ -49,8 +52,8 @@
 	/>
 {:else}
 	<PageFrame {crumbs}>
-		<Empty scope="page" icon="lock" title="Only an administrator can add Sites">
-			Ask whoever runs this library to add one for you.
+		<Empty scope="page" icon="lock" title="Only an admin can add Sites">
+			Ask your admin to add one for you.
 		</Empty>
 	</PageFrame>
 {/if}

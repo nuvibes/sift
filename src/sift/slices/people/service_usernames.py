@@ -75,7 +75,7 @@ class UsernamesMixin(PeopleBase):
     ) -> str | None:
         """Say who a username belongs to. Returns the person it landed on, or None if it did not."""
         if (person_id is None) == (new_person_name is None):
-            raise ValueError("say either who this is, or that it is somebody new \u2014 not both")
+            raise ValueError("say either who this is, or that it's somebody new, not both")
 
         row = await self._db.fetch_one(_USERNAME_NAME, (username_id,))
         if row is None:

@@ -201,7 +201,7 @@ async def test_probe_refuses_a_file_that_does_not_decode(
     taken = await take_in(content_store, library_root, video, settings)
     video.write_bytes(video.read_bytes()[: len(video.read_bytes()) // 3])
 
-    with pytest.raises(jobs.Unusable, match="could not be read"):
+    with pytest.raises(jobs.Unusable, match="couldn't be read"):
         await jobs.probe(
             await context_for("probe", {"asset_id": taken.asset.id}),
             settings=settings,
@@ -242,7 +242,7 @@ async def test_a_file_that_will_not_decode_is_failed_once_and_written_on_the_fil
     verdict = await content_store.verdict_of(taken.asset.id, VerdictProduct.PROBE)
     assert verdict is not None
     assert verdict.code == "not_decodable" and verdict.transient is False
-    assert "could not be read" in verdict.reason
+    assert "couldn't be read" in verdict.reason
     assert await content_store.unread_count() == 0, "read and refused is not unread"
 
 

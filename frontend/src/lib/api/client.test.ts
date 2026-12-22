@@ -168,12 +168,12 @@ describe('what a failure says', () => {
 	/* The one that matters. The server answers an identical 404 whether a thing is missing or is
 	 * there and not yours, so that asking cannot be a way of finding out. */
 	it('says a thing was not found, and never that it was forbidden', async () => {
-		respondWith(404, { detail: 'Not found.' });
+		respondWith(404, { detail: "Sift couldn't find that." });
 
 		const error = await failure(api.get('/assets/01HX'));
 
 		expect(error.status).toBe(404);
-		expect(error.message).toBe('Not found.');
+		expect(error.message).toBe("Sift couldn't find that.");
 
 		for (const leak of ['access', 'permission', 'forbidden', 'allowed', 'yours', 'denied']) {
 			expect(error.message.toLowerCase()).not.toContain(leak);
@@ -186,14 +186,14 @@ describe('what a failure says', () => {
 
 		const error = await failure(api.get('/assets/01HX'));
 
-		expect(error.message).toBe('Not found.');
+		expect(error.message).toBe("Sift couldn't find that.");
 		expect(error.message).not.toContain('someone else');
 	});
 
 	it.each([
 		[401, 'Please sign in.'],
-		[403, "That isn't allowed."],
-		[500, 'Something went wrong.']
+		[403, "You don't have permission to do that."],
+		[500, 'Something went wrong in Sift. Try again in a moment.']
 	])('turns %i into a sentence', async (status, expected) => {
 		respondWith(status);
 
@@ -295,7 +295,7 @@ describe("the server's own words", () => {
 	it('but never a 404, whatever it is marked', async () => {
 		respondWith(404, { detail: 'kept from you' }, { 'Sift-Said': 'words' });
 
-		expect((await failure(api.get(ANY_PATH))).message).toBe('Not found.');
+		expect((await failure(api.get(ANY_PATH))).message).toBe("Sift couldn't find that.");
 	});
 
 	it('are absent when the server sent none', async () => {
@@ -315,7 +315,7 @@ describe("the server's own words", () => {
 		const error = await failure(api.get(ANY_PATH));
 
 		expect(error.detail).toBeUndefined();
-		expect(error.message).toBe('Something went wrong.');
+		expect(error.message).toBe('Something went wrong in Sift. Try again in a moment.');
 	});
 
 	it('are not a way around what a 404 refuses to say', async () => {
@@ -324,7 +324,7 @@ describe("the server's own words", () => {
 
 		const error = await failure(api.get('/assets/01HX'));
 
-		expect(error.message).toBe('Not found.');
+		expect(error.message).toBe("Sift couldn't find that.");
 		expect(error.message).not.toContain('someone else');
 	});
 });

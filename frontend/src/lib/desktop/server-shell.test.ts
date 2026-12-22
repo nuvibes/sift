@@ -187,12 +187,12 @@ describe('the acts that restart Sift there', () => {
 	it('says a server refusal, a failure and a wait that ran out, each in its words', async () => {
 		serverBootId.mockResolvedValue('run-1');
 		const refused = async () => {
-			throw new ApiError(409, 'Conflict', "isn't running in the Sift app");
+			throw new ApiError(409, 'Conflict', "isn't using the Sift app");
 		};
 		expect(await actThere(refused, 'cannot', 'slow')).toEqual({
 			ok: false,
 			refused: true,
-			problem: "isn't running in the Sift app"
+			problem: "isn't using the Sift app"
 		});
 		const failed = async () => {
 			throw new TypeError('network');

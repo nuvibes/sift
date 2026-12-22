@@ -199,12 +199,17 @@ export async function saveEach(
 		return;
 	}
 	if (left > 0) {
-		announceLeftBehind(missed, locked, placed, `${went.length} of ${assets.length} downloaded.`);
+		announceLeftBehind(
+			missed,
+			locked,
+			placed,
+			`${went.length} of ${counted(assets.length)} files downloaded.`
+		);
 		return;
 	}
 	toasts.show(
 		went.length === 1
-			? 'Downloaded. Drag it in from your downloads.'
+			? 'Downloaded. The file is in your downloads folder, ready to drag anywhere.'
 			: `Downloading ${counted(went.length)} files. Find them in your downloads.`
 	);
 }
@@ -218,7 +223,7 @@ function announceLeftBehind(
 ): void {
 	const lead = went ? `${went} ` : '';
 	if (locked > 0) {
-		const many = locked === 1 ? 'One is' : `${locked} are`;
+		const many = locked === 1 ? 'One file is' : `${counted(locked)} files are`;
 		toasts.show(
 			`${lead}${many} in your vault. Unlock the vault to save ${locked === 1 ? 'it' : 'them'}.`,
 			{
@@ -239,14 +244,15 @@ function announceLeftBehind(
 /** The server's 422 in this screen's words: a HEAD has no body to read. */
 function unplaceable(names: string[]): string {
 	if (names.length === 1) {
-		return `Sift couldn't take the location out of ${names[0]}, so it wasn't saved.`;
+		return `Sift couldn't remove the GPS location from ${names[0]}, so the file wasn't saved.`;
 	}
-	return `Sift couldn't take the location out of ${names.length} of them, so they weren't saved.`;
+	return `Sift couldn't remove the GPS location from ${counted(names.length)} files, so they weren't saved.`;
 }
 
 function missing(names: string[]): string {
-	if (names.length === 1) return `Sift couldn't get ${names[0]}. The file isn't where it was.`;
-	return `Sift couldn't get ${names.length} of them. Those files aren't where they were.`;
+	if (names.length === 1)
+		return `Sift couldn't get ${names[0]}. The file isn't in its folder any more.`;
+	return `Sift couldn't get ${counted(names.length)} files. They aren't in their folders any more.`;
 }
 
 /*
@@ -273,7 +279,7 @@ function announceUnreachable(named: string | ToastPiece, why: Reachable): void {
 	if (why === 'locked') {
 		/* This screen's words: a HEAD carries no body with the server's. */
 		toasts.show(
-			["Sift couldn't get ", named, ". It's in your vault. Unlock the vault to save it."],
+			["Sift couldn't get ", named, '. The file is in your vault. Unlock the vault to save it.'],
 			{
 				tone: 'error',
 				icon: 'lock',
@@ -286,7 +292,9 @@ function announceUnreachable(named: string | ToastPiece, why: Reachable): void {
 		toasts.show(unplaceable([typeof named === 'string' ? named : named.text]), { tone: 'error' });
 		return;
 	}
-	toasts.show(["Sift couldn't get ", named, ". The file isn't where it was."], { tone: 'error' });
+	toasts.show(["Sift couldn't get ", named, ". The file isn't in its folder any more."], {
+		tone: 'error'
+	});
 }
 
 async function copyImageToClipboard(src: string): Promise<'copied' | 'refused' | 'failed'> {
@@ -323,7 +331,7 @@ async function sentenceOf(answer: Response): Promise<string | null> {
 
 /** Say a 403 in the server's words, with a capital: the server's sentence starts lower case. */
 function announceForbidden(sentence: string | null): void {
-	const said = sentence ?? "That isn't allowed.";
+	const said = sentence ?? "You don't have permission to save this file.";
 	toasts.show(said.charAt(0).toUpperCase() + said.slice(1), { tone: 'error' });
 }
 
@@ -342,8 +350,8 @@ async function dragRefusal(id: string): Promise<string | null | undefined> {
 }
 
 const NOT_COPIED =
-	"The image couldn't be copied, so it was downloaded. Drag it in from your downloads.";
-const DOWNLOADED = 'Downloaded. Drag it in from your downloads.';
+	"Sift couldn't copy the image, so Sift downloaded the image instead. Find it in your downloads folder.";
+const DOWNLOADED = 'Downloaded. The file is in your downloads folder, ready to drag anywhere.';
 
 async function download(src: string, filename: string, said = DOWNLOADED): Promise<void> {
 	// Asked before it is claimed. See `isThere`.

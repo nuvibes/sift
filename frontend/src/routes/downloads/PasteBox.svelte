@@ -3,7 +3,7 @@
 	import { onMount, tick } from 'svelte';
 	import { Button, Chip, ChipRow, Field, TextArea } from '$lib/components/common';
 	import { Destinations, FOLDERS_UNREAD } from '$lib/library/destinations.svelte';
-	import { filesSaid } from '$lib/entity/entity-counts';
+	import { counted, filesSaid } from '$lib/entity/entity-counts';
 	import type { components } from '$lib/api/schema';
 	import { lines, type BulkPreview } from './queue.svelte';
 	import DownloadChoices from './DownloadChoices.svelte';
@@ -53,7 +53,9 @@
 	/* The button counts what it will do. "Download" over three links says nothing about the
 	   third one, and the count is the only warning somebody gets that a stray line came along
 	   with the paste. */
-	const label = $derived(pasted.length > 1 ? `Download ${pasted.length}` : 'Download');
+	const label = $derived(
+		pasted.length > 1 ? `Download ${counted(pasted.length)} links` : 'Download'
+	);
 
 	/** The site a pasted address belongs to, by host, or nothing where Sift has no record. */
 	function siteOf(address: string): SupportedSite | undefined {
@@ -117,7 +119,7 @@
 			asking = 'Sift has no folder to save a download in yet. Add a folder to your library first.';
 			return;
 		}
-		asking = 'No download folder is set. Choose one under Options, Download folder.';
+		asking = 'No download folder is set. Choose a folder in Options > Download folder.';
 		await tick();
 		onask?.();
 	}
@@ -191,7 +193,7 @@
 				Download all
 			</Button>
 			<Button icon="download" disabled={momentary(busy)} onclick={onjustone}>
-				Download only this one
+				Download only this link
 			</Button>
 		</div>
 	</div>

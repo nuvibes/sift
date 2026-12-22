@@ -24,10 +24,12 @@ DECISIONS_FLOOR = 5
 SHARE_FLOOR = 10
 
 
-NOT_ENOUGH = "Not enough yet to say."
+NOT_ENOUGH = "There's too little in this period to show figures yet."
 
 
-NOTHING_YET = "Insights start once you have viewed a few things. Sift is keeping count from today."
+NOTHING_YET = (
+    "Figures appear here after you view a few files. Sift counts what you view from today."
+)
 
 
 NOTHING_SHARED = "Nothing is shared with you yet."
@@ -405,13 +407,13 @@ def busiest_hour(hour: int, ms: int, hours: Clock) -> Line | None:
 
 
 def files_by_kind(files: Mapping[str, int], sittings: int) -> Line | None:
-    """ "312 videos, 1,240 pictures and 96 GIFs, across 212 visits." """
+    """ "312 videos, 1,240 pictures and 96 GIFs, across 212 views." """
     parts = [counted(files.get(kind, 0), *KIND_WORDS[kind]) for kind in KINDS if files.get(kind)]
     if not parts:
         return None
     joined = and_then(parts)
     comma = "," if len(parts) > 1 else ""
-    return said(f"{joined}{comma} across {counted(sittings, 'visit', 'visits')}.")
+    return said(f"{joined}{comma} across {counted(sittings, 'view', 'views')}.")
 
 
 def most_viewed_person(period: Period, person: Named, ms: int, files: Mapping[str, int]) -> Line:
@@ -473,7 +475,7 @@ def songs(heard: int) -> Line | None:
     """ "You viewed files carrying 12 songs." """
     if heard <= 0:
         return None
-    return said(f"You viewed files carrying {counted(heard, 'song', 'songs')}.")
+    return said(f"You viewed files with {counted(heard, 'song', 'songs')} in them.")
 
 
 def opened(period: Period, pickups: int) -> Line | None:
@@ -569,12 +571,12 @@ def organized(period: Period, decisions: int) -> Line | None:
 
 
 def named_and_filed(faces_named: int, files_filed: int) -> Line | None:
-    """ "You named 30 faces and filed 45 files." A part with nothing in it is left out."""
+    """ "You named 30 faces and organized 45 files." A part with nothing in it is left out."""
     parts = []
     if faces_named > 0:
         parts.append(f"named {counted(faces_named, 'face', 'faces')}")
     if files_filed > 0:
-        parts.append(f"filed {counted(files_filed, 'file', 'files')}")
+        parts.append(f"organized {counted(files_filed, 'file', 'files')}")
     if not parts:
         return None
     return said(f"You {and_then(parts)}.")
@@ -584,14 +586,17 @@ def arrived(period: Period, added: int) -> Line:
     """ "142 files were imported this month.", or "No files..."."""
     if added <= 0:
         return said(f"No files were imported {when(period)}.")
-    return said(f"{counted(added, 'file', 'files')} were imported {when(period)}.")
+    were = "was" if added == 1 else "were"
+    return said(f"{counted(added, 'file', 'files')} {were} imported {when(period)}.")
 
 
 def most_from(site: Named, files: int) -> Line | None:
-    """ "Most came from Quillhouse: 40 files." The Site that brought the most files."""
+    """ "Most of these files came from Quillhouse: 40 files." The Site that brought the most files."""
     if files <= 0:
         return None
-    return said("Most came from ", named(site), f": {counted(files, 'file', 'files')}.")
+    return said(
+        "Most of these files came from ", named(site), f": {counted(files, 'file', 'files')}."
+    )
 
 
 def deleted(removed: int) -> Line | None:
@@ -627,8 +632,8 @@ def still_counting() -> Line:
 
 
 def some_hidden(period: Period) -> Line:
-    """ "Some of September is hidden. Unlock to include it.", in placeholder mode only."""
-    return said(f"Some of {named_period(period)} is hidden. Unlock to include it.")
+    """ "Some of September is hidden. Unlock Hidden to include what you hid.", in placeholder mode only."""
+    return said(f"Some of {named_period(period)} is hidden. Unlock Hidden to include what you hid.")
 
 
 def statements_of(lines: Sequence[Line | None]) -> list[Line]:

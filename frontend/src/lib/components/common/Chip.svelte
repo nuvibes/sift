@@ -282,7 +282,7 @@
 					onclick={() => (stopAsking = !stopAsking)}
 				>
 					<Checkbox state={stopAsking ? 'on' : 'off'} mark />
-					<span>Don't ask me again for these</span>
+					<span>Don't ask again before removing</span>
 				</Pressable>
 			</div>
 		{/snippet}

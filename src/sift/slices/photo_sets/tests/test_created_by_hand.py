@@ -151,7 +151,7 @@ def test_undo_leaves_a_set_changed_since_and_says_so(client: TestClient, shoot: 
     undone = client.post(f"/api/workbench/decisions/{pressed['receipt']}/undo").json()
 
     assert (undone["put_back"], undone["of"]) == (1, 2)
-    assert undone["said"] == "1 Photo Set was changed since, so it stays."
+    assert undone["said"] == "1 Photo Set was changed since, so Sift kept it."
     assert [one["id"] for one in _sets(client)] == [renamed]
 
 

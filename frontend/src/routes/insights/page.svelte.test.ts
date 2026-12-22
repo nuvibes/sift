@@ -69,7 +69,7 @@ const VIEWING: [string, string][] = [
 	['most_viewed', 'Most viewed'],
 	['by_kind', 'By kind'],
 	['theater', 'Theater'],
-	['sittings', 'Visits'],
+	['sittings', 'Opens'],
 	['when', 'When'],
 	['opinions', 'Opinions']
 ];
@@ -277,15 +277,22 @@ describe('the Insights screen', () => {
 				period: 'day',
 				first_sentences: [[plain('142 files imported today.')]],
 				blocks: [
-					block('overview', 'Overview', 'Not enough yet to say.', false),
-					block('when', 'When', 'Not enough yet to say.', false),
+					block(
+						'overview',
+						'Overview',
+						"There's too little in this period to show figures yet.",
+						false
+					),
+					block('when', 'When', "There's too little in this period to show figures yet.", false),
 					block('arrived', 'What was imported', '142 files imported today.')
 				]
 			})
 		);
 		const screen = await open({ period: 'day', at: null });
 		expect(words(tile(screen, 'headline'))).toContain('142 files imported today.');
-		expect(words(tile(screen, 'viewed'))).toContain('Not enough yet to say.');
+		expect(words(tile(screen, 'viewed'))).toContain(
+			"There's too little in this period to show figures yet."
+		);
 		expect(slots(screen)).toEqual([
 			'headline',
 			'viewed',
@@ -307,16 +314,23 @@ describe('the Insights screen', () => {
 				first_sentences: [
 					[
 						plain(
-							'Insights start once you have viewed a few things. Sift is keeping count from today.'
+							'Figures appear here after you view a few files. Sift counts what you view from today.'
 						)
 					]
 				],
-				blocks: [block('overview', 'Overview', 'Not enough yet to say.', false)]
+				blocks: [
+					block(
+						'overview',
+						'Overview',
+						"There's too little in this period to show figures yet.",
+						false
+					)
+				]
 			})
 		);
 		const screen = await open({ period: 'week', at: null });
 		expect(words(tile(screen, 'headline'))).toContain(
-			'Insights start once you have viewed a few things. Sift is keeping count from today.'
+			'Figures appear here after you view a few files. Sift counts what you view from today.'
 		);
 	});
 
@@ -368,10 +382,19 @@ describe('the Insights screen', () => {
 
 	it('says Alongside under its floor while the viewing is past its own', async () => {
 		const answer = page();
-		answer.blocks.push(block('alongside', 'Alongside', 'Not enough yet to say.', false));
+		answer.blocks.push(
+			block(
+				'alongside',
+				'Alongside',
+				"There's too little in this period to show figures yet.",
+				false
+			)
+		);
 		mocks.insights.mockResolvedValue(answer);
 		const screen = await open({ period: 'month', at: null });
-		expect(words(tile(screen, 'alongside'))).toContain('Not enough yet to say.');
+		expect(words(tile(screen, 'alongside'))).toContain(
+			"There's too little in this period to show figures yet."
+		);
 		expect(slots(screen)).toContain('opinions');
 	});
 
@@ -379,8 +402,18 @@ describe('the Insights screen', () => {
 		mocks.insights.mockResolvedValue(
 			page({
 				blocks: [
-					block('overview', 'Overview', 'Not enough yet to say.', false),
-					block('alongside', 'Alongside', 'Not enough yet to say.', false)
+					block(
+						'overview',
+						'Overview',
+						"There's too little in this period to show figures yet.",
+						false
+					),
+					block(
+						'alongside',
+						'Alongside',
+						"There's too little in this period to show figures yet.",
+						false
+					)
 				]
 			})
 		);

@@ -90,7 +90,11 @@ describe('the filter a wall opens with', () => {
 		// A wall of files publishes what it is as a question of its own: still a wall.
 		expect(wallOf('/favorites', { filterable: true })).toBe('favorites');
 		expect(wallOf('/browse', { filterable: true })).toBe('browse');
-		expect(wallOf('/browse', { filterable: 'These are your folders, not files' })).toBeNull();
+		expect(
+			wallOf('/browse', {
+				filterable: "Folders can't be filtered. Open a folder to filter its files."
+			})
+		).toBeNull();
 		expect(wallOf('/people/p1', { filterable: true })).toBeNull();
 		expect(wallOf('/theater', { filterable: true, narrowing: {} })).toBeNull();
 		expect(wallOf('/favorites', { filterable: true, narrowing: {} })).toBeNull();

@@ -196,13 +196,13 @@
 					collection.vault
 						? {
 								id: 'unhide',
-								label: 'Stop hiding it',
+								label: 'Unhide',
 								icon: 'visibility' as const,
 								run: () => void reveal()
 							}
 						: {
 								id: 'hide',
-								label: 'Hide it',
+								label: 'Hide',
 								icon: 'visibility_off' as const,
 								run: () => (confirmVault = true)
 							},
@@ -387,7 +387,7 @@
 			keep(await collections.setCover(id, assetId, atMs, { frame }));
 			toasts.show('Cover set', { tone: 'success' });
 		} catch {
-			toasts.show("That couldn't be used as the cover", { tone: 'error' });
+			toasts.show("That picture couldn't be used as the cover", { tone: 'error' });
 		}
 	}
 
@@ -418,7 +418,7 @@
 				icon: 'star',
 				singleOnly: true,
 				disabled: collection?.cover_asset_id === item.id,
-				why: "It's already the cover",
+				why: 'This file is already the cover',
 				run: () => void makeCover(item.id)
 			},
 			removeVerb
@@ -437,6 +437,10 @@
 		const taken = confirming;
 		if (taken.length === 0) return;
 		const one = id;
+		const notRemoved =
+			taken.length === 1
+				? "That file couldn't be removed from this collection"
+				: "Some files couldn't be removed from this collection";
 		try {
 			const done = await collections.removeItems(
 				one,
@@ -445,9 +449,9 @@
 			if (done.skipped === 0 && one === id) selection.clear();
 			await reread();
 			/* A refused write comes back counted as skipped, not thrown. */
-			if (done.skipped > 0) toasts.show("Couldn't remove that", { tone: 'error' });
+			if (done.skipped > 0) toasts.show(notRemoved, { tone: 'error' });
 		} catch {
-			toasts.show("Couldn't remove that", { tone: 'error' });
+			toasts.show(notRemoved, { tone: 'error' });
 		} finally {
 			if (confirming === taken) confirming = [];
 		}
@@ -459,13 +463,13 @@
 			toasts.show(
 				done.changed === 0
 					? 'Already in this collection'
-					: `Added ${filesSaid(done.changed)}. Nothing moved.`,
+					: `Added ${filesSaid(done.changed)}. Every file stays in its folder.`,
 				{ tone: 'success' }
 			);
 			announceSkipped(done);
 			await reread();
 		} catch {
-			toasts.show("Those couldn't be added", { tone: 'error' });
+			toasts.show("Those files couldn't be added", { tone: 'error' });
 		}
 	}
 
@@ -474,7 +478,7 @@
 	async function removeCollection() {
 		const one = id;
 		await collections.remove(one);
-		toasts.show('Deleted. The files in it are still here.', { tone: 'success' });
+		toasts.show('Collection deleted. The files in it are still here.', { tone: 'success' });
 		if (one === id) await leaveFor('/collections');
 	}
 
@@ -520,7 +524,7 @@
 			await collections.setFavorite(one, favorite);
 			if (collection?.id === one) collection = { ...collection, favorite };
 		} catch {
-			toasts.show("That couldn't be saved", { tone: 'error' });
+			toasts.show("Your favorite couldn't be saved", { tone: 'error' });
 		}
 	}
 
@@ -530,7 +534,7 @@
 			await collections.setRating(one, rating);
 			if (collection?.id === one) collection = { ...collection, rating };
 		} catch {
-			toasts.show("That couldn't be saved", { tone: 'error' });
+			toasts.show("Your rating couldn't be saved", { tone: 'error' });
 		}
 	}
 
@@ -790,8 +794,8 @@
 										{clearWallSays(fileWords.asked, filtered)} to see the whole collection.
 									</Empty>
 								{:else if !grid.loading && items.length === 0 && narrowed}
-									<Empty scope="page" icon="box" title="Nothing here has every pick">
-										Take a pick off to see more of this collection.
+									<Empty scope="page" icon="box" title="No file here matches everything you picked">
+										Remove a pick to see more of this collection.
 									</Empty>
 								{:else if !grid.loading && items.length === 0}
 									<Empty scope="page" icon="box" title="Nothing in here yet">
@@ -916,10 +920,9 @@
 
 <ConfirmDialog
 	bind:open={confirmVault}
-	title={collection ? `Hide "${collection.name}"?` : 'Hide it?'}
-	consequence={'It disappears from every list, count and search box on your screens, and so does ' +
-		'everything in it. Nothing is deleted or moved: unlock Hidden with your PIN to bring it back.'}
-	confirmLabel="Hide it"
+	title={collection ? `Hide "${collection.name}"?` : 'Hide this collection?'}
+	consequence={'The collection and everything in it disappear from every list, count and search on your screens. Nothing is deleted or moved, and unlocking Hidden with your PIN shows the collection again.'}
+	confirmLabel="Hide"
 	onconfirm={conceal}
 />
 
@@ -927,10 +930,10 @@
 	bind:open={confirmOpen}
 	title={confirming.length > 1
 		? `Remove ${counted(confirming.length)} files from the collection?`
-		: 'Remove this from the collection?'}
+		: `Remove ${confirming[0]?.original_filename ?? 'this file'} from the collection?`}
 	consequence={confirming.length > 1
-		? "They leave this collection only. The files themselves aren't touched and stay exactly where they are."
-		: "It leaves this collection only. The file itself isn't touched and stays exactly where it is."}
+		? "The files leave this collection only. They aren't deleted or moved."
+		: "The file leaves this collection only. It isn't deleted or moved."}
 	confirmLabel="Remove"
 	onconfirm={removeItem}
 />

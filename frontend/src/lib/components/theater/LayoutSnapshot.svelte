@@ -49,7 +49,7 @@
 		const kind = MEDIA_KIND_LABELS[cell.media_kind as MediaKind] ?? MEDIA_KIND_LABELS.video_gif;
 		const end = isLoopMode(cell.end_behaviour) ? cell.end_behaviour : 'loop_all';
 		const timer = cell.timer_seconds
-			? `Move on after ${sayLength(cell.timer_seconds)}`
+			? `Play the next file after ${sayLength(cell.timer_seconds)}`
 			: 'No timer';
 		const aspect = aspectLabel(isAspect(cell.aspect) ? cell.aspect : 'dynamic');
 		const parts = [

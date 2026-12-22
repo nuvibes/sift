@@ -155,7 +155,7 @@ describe('the Manifest', () => {
 		flushSync();
 		expect(words(at.querySelector('[aria-label="The files of Ava Example"]'))).toContain('a1.mp4');
 		expect(words(at.querySelector('[aria-label="The files of Ava Example"]'))).toContain(
-			'You have one that looks the same'
+			'You have a file that looks the same'
 		);
 		expect(words(at)).toContain('2 of 152 files');
 		const more = [...at.querySelectorAll('button')].find((one) => words(one) === 'Show 5 more');
@@ -268,7 +268,7 @@ describe('the offer as the Manifest', () => {
 		expect(words(at)).toContain('203 \u2192 612');
 		expect(words(at)).toContain('1,412 files \u00b7 38 GB offered');
 		expect(words(at)).toContain(
-			"You already have 32 of these, the very same files, so they aren't sent. 171 look like files you have: unticked, and you can tick any to take it anyway."
+			"You already have 32 identical files, so they aren't sent. 171 of these files look like files you have. Tick a file to take it anyway."
 		);
 		expect(words(at)).toContain('Take 1,066 files');
 		at.querySelector<HTMLElement>('[aria-label="Take Bryn Calloway"]')?.click();
@@ -298,7 +298,7 @@ describe('the offer as the Manifest', () => {
 		});
 		await vi.waitFor(() =>
 			expect(words(at)).toContain(
-				"There isn't enough free space on the disk Sift keeps received files on until they land"
+				"There isn't enough free space on the disk where Sift keeps received files until they\'re added to your library"
 			)
 		);
 		expect(api.weighAnswer).toHaveBeenCalledWith('S1', [], [], [], []);
@@ -337,8 +337,16 @@ describe('the transfer', () => {
 			onend: () => undefined
 		});
 		expect(words(at)).toContain('24 MB/s on 16 streams');
-		expect(words(at)).toContain('1 file refused on import');
+		expect(words(at)).toContain("1 file couldn't be imported");
 		expect(words(at)).toContain('Ava Example');
+	});
+
+	it('says how many refused files the list leaves out, one of them as one', () => {
+		const refused = [{ title: 'clip 9.mp4', reason: 'bytes' as const }];
+		const sentence = (refused_count: number) =>
+			words(draw(SwapProgress, { session: session({ refused, refused_count }), onend: () => {} }));
+		expect(sentence(2)).toContain('And 1 more file.');
+		expect(sentence(4)).toContain('And 3 more files.');
 	});
 
 	it('names a first five refused files, and five more a press', () => {
@@ -364,10 +372,10 @@ describe('the waiting steps', () => {
 			sentence: 'S',
 			since: Date.now() / 1000 - 125,
 			expires: Date.now() / 1000 + 23 * 3600 + 50 * 60 + 10,
-			known: "You've swapped with this device once before."
+			known: "You've swapped with the other person's device once before."
 		});
-		expect(words(at)).toContain('2 min in \u00b7 The token is good for another 23 h 50 min.');
-		expect(words(at)).toContain("You've swapped with this device once before.");
+		expect(words(at)).toContain('2 min so far \u00b7 The token is good for another 23 h 50 min.');
+		expect(words(at)).toContain("You've swapped with the other person's device once before.");
 	});
 
 	it('names the device beside its id, says how to compare, and draws what goes under the code', () => {
@@ -377,9 +385,9 @@ describe('the waiting steps', () => {
 			name: 'DESK-2F9A',
 			onanswer: () => undefined
 		});
-		expect(words(at)).toContain('Their device: DESK-2F9A (ABCD-1234)');
+		expect(words(at)).toContain("The other person's device: DESK-2F9A (ABCD-1234)");
 		expect(words(at)).toContain(
-			"Read it to them on the chat the token went through. If theirs differs, another device has the token: press They don't match."
+			"Read the code to the other person in the chat you used for the token. If their code is different, another device has the token, so press They don't match."
 		);
 	});
 });
@@ -433,7 +441,11 @@ describe('two groups opened one after the other', () => {
 			group({ key: 'person:0', name: 'Ava Example', more: 9 }),
 			group({ key: 'person:1', index: 1, name: 'Bryn Calloway', more: 9 })
 		];
-		const where = draw(SwapManifest, { groups, label: 'What they offered', sessionId: 'S1' });
+		const where = draw(SwapManifest, {
+			groups,
+			label: 'What the other person offered',
+			sessionId: 'S1'
+		});
 		const settle = async () => {
 			for (let turn = 0; turn < 6; turn += 1) {
 				await tick();

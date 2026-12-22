@@ -154,7 +154,7 @@ it('forgets a link only once the question is answered, then asks the page to rea
 	expect(mocks.forgetLink).not.toHaveBeenCalled();
 	const dialog = document.querySelector('[role="alertdialog"]');
 	expect(dialog?.textContent).toContain('Remove the StashDB link from Esme Wrenfield?');
-	expect(dialog?.textContent).toContain('Everything it filled in stays.');
+	expect(dialog?.textContent).toContain('The details this stash-box filled in stay.');
 
 	document.querySelector<HTMLButtonElement>('.confirm')?.click();
 	flushSync();

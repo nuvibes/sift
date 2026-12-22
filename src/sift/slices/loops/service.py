@@ -216,7 +216,7 @@ class LoopService:
         if start_ms < 0:
             raise Refused("A loop can't start before the file does.")
         if end_ms - start_ms < MIN_LOOP_MS:
-            raise Refused("a loop that short is a mis-click")
+            raise Refused("That loop is too short. Move its start and end further apart.")
         if duration_ms is not None and start_ms >= duration_ms:
             raise Refused("A loop can't start after the file ends.")
         # It cannot end after the file either; ending exactly at the end is allowed.

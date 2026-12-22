@@ -225,7 +225,7 @@ async def test_saving_a_sites_settings_writes_one_history_line_per_answer_that_m
         "after_said": "{name}",
     }
     assert (folder_set["before_said"], folder_set["after_said"]) == (
-        "the default downloads folder",
+        "the default download folder",
         "Library",
     )
     assert folder_set["after"] is None
@@ -242,7 +242,7 @@ async def test_the_rule_for_other_addresses_and_a_kept_name_are_said_in_words(
 
     (_, other, _), (_, _, kept) = await _lines(temp_db)
     assert other == "The name template for other addresses"
-    assert kept["after_said"] == "the name the Site gave it"
+    assert kept["after_said"] == "the Site's own file name"
 
 
 async def test_the_default_folder_is_named_by_its_row(

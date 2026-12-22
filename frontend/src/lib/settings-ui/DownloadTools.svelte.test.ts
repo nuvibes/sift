@@ -69,7 +69,7 @@ describe('the rows', () => {
 		});
 
 		expect(text()).toContain(
-			"A copy already on the computer running Sift, because Sift didn't find its own."
+			"Sift didn't find its own copy, so it uses the one already on the computer running Sift."
 		);
 		expect(text()).not.toContain('Shipped with Sift.');
 	});

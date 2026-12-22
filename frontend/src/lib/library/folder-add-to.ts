@@ -44,7 +44,7 @@ function refused(name: string | ToastPiece, why: unknown): void {
 		toasts.show(
 			[
 				name,
-				` holds ${counted(why.total)} files. Add to takes ${counted(MOST_SELECTED)} at a time, so open the folder and select the files there.`
+				` holds ${counted(why.total)} files, and Sift adds up to ${counted(MOST_SELECTED)} at a time. Open the folder and select the files to add.`
 			],
 			{ tone: 'error' }
 		);
@@ -75,7 +75,7 @@ export function namingFolder(folderId: string): NameFolder {
 			toasts.show([`Added ${filesSaid(applied.files)} to `, named], { tone: 'success' });
 			return 'landed';
 		} catch (error) {
-			toasts.show(error instanceof Error ? error.message : "That couldn't be applied", {
+			toasts.show(error instanceof Error ? error.message : "Sift couldn't add the files", {
 				tone: 'error'
 			});
 			return 'refused';

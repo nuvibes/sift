@@ -7,7 +7,7 @@
 	import Routing from './Routing.svelte';
 	import SettingGroup from './SettingGroup.svelte';
 	import SupportedSitesSection from './SupportedSites.svelte';
-	import { Connections } from './connections-state.svelte';
+	import { Connections, nameOf } from './connections-state.svelte';
 	import TunnelsSection from './Tunnels.svelte';
 	import { Tunnels } from './tunnels-state.svelte';
 	import UnlockSecrets from './UnlockSecrets.svelte';
@@ -27,9 +27,13 @@
 
 	onMount(() => connections.load());
 
-	/** How many Sites have cookies, in a sentence. A count with no noun is a number nobody reads. */
-	const saved = $derived(connections.items.length);
-	const summary = $derived(saved === 0 ? COPY.cookies.none : COPY.cookies.saved(saved));
+	/** Which Site has cookies, or how many do, in a sentence. */
+	const saved = $derived(connections.items);
+	const summary = $derived.by(() => {
+		if (saved.length === 0) return COPY.cookies.none;
+		if (saved.length > 1) return COPY.cookies.saved(saved.length);
+		return COPY.cookies.savedFor(nameOf(saved[0].site, connections.sites));
+	});
 </script>
 
 <PaneLede text={COPY.lede} />

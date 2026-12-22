@@ -163,7 +163,7 @@ describe("the vault's switches", () => {
 		await settle();
 
 		expect(blurSwitch()?.getAttribute('aria-checked')).toBe('false');
-		expect(said()).toContain("That couldn't be saved");
+		expect(said()).toContain("That setting couldn't be saved");
 	});
 
 	it('says the settings could not be loaded rather than drawing them empty', async () => {

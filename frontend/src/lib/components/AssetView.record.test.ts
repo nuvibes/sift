@@ -427,14 +427,14 @@ describe('a file nothing can compare', () => {
 	 */
 	it('says so where the rest of what was measured off the file is said', async () => {
 		served.detail = detail({
-			fingerprint_verdict: 'this file could not be decoded (Invalid NAL unit size)'
+			fingerprint_verdict: "It wouldn't open."
 		});
 
 		await show();
 		press('Media');
 
-		expect(pane().textContent).toContain('no fingerprint');
-		expect(pane().textContent).toContain('Invalid NAL unit size');
+		expect(pane().textContent).toContain("can't compare the file");
+		expect(pane().textContent).toContain("It wouldn't open.");
 	});
 
 	it('and says nothing at all about an ordinary file', async () => {
@@ -443,7 +443,7 @@ describe('a file nothing can compare', () => {
 		await show();
 		press('Media');
 
-		expect(pane().textContent).not.toContain('no fingerprint');
+		expect(pane().textContent).not.toContain("can't compare the file");
 	});
 });
 
@@ -565,7 +565,8 @@ describe('what happened to the file', () => {
 		press('History');
 		await vi.waitFor(() => {
 			flushSync();
-			if (!pane().textContent?.includes("couldn't be read")) throw new Error('no word yet');
+			if (!pane().textContent?.includes("couldn't read this file's history"))
+				throw new Error('no word yet');
 		});
 
 		served.historyFails = false;
@@ -1157,7 +1158,11 @@ describe('run task on the file', () => {
 		const before = vi.mocked(api.post).getMockImplementation();
 		vi.mocked(api.post).mockImplementation(async (path: string) => {
 			if (path === '/assets/run') {
-				throw new ApiError(409, 'no', 'Nothing was queued: this file is already waiting for it.');
+				throw new ApiError(
+					409,
+					'no',
+					'There was nothing to compress, so no task started: this file is already waiting for it.'
+				);
 			}
 			return { changed: 1, skipped: 0, reason: null };
 		});
@@ -1167,7 +1172,7 @@ describe('run task on the file', () => {
 
 		await vi.waitFor(() =>
 			expect(said).toHaveBeenCalledWith(
-				'Nothing was queued: this file is already waiting for it.',
+				'There was nothing to compress, so no task started: this file is already waiting for it.',
 				{ tone: 'error' }
 			)
 		);

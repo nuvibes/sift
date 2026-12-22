@@ -499,8 +499,8 @@ describe('who it offers', () => {
 		 * reading this needs the next step rather than a blank panel. */
 		await open([ADMIN], [[]]);
 
-		expect(text()).toContain('no guests yet');
-		expect(text()).toContain('Users');
+		expect(text()).toContain('no guests to share with yet');
+		expect(text()).toContain('User Management');
 	});
 });
 

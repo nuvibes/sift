@@ -66,7 +66,7 @@ const page = {
 			id: 'alongside',
 			title: 'Alongside',
 			floor_reached: false,
-			statements: [said('Not enough yet to say.')],
+			statements: [said("There's too little in this period to show figures yet.")],
 			figures: [],
 			chart: null,
 			lists: [],
@@ -306,7 +306,7 @@ test('a figure says what it counts on a hover, and Alongside under its floor say
 	).toBeVisible();
 	await expect(browser).toHaveURL(/\/insights\?period=week/);
 	await expect(browser.locator('li.tile[data-slot="alongside"]')).toContainText(
-		'Not enough yet to say.'
+		"There's too little in this period to show figures yet."
 	);
 });
 
@@ -324,7 +324,7 @@ test('a set of cards is saved one file each, the unticked card left out', async 
 	// The tick is the card in view's: turn to the last card and leave it out of the set.
 	for (let turn = 0; turn < 3; turn += 1)
 		await browser.getByRole('button', { name: 'Later' }).click();
-	await browser.getByRole('checkbox', { name: 'This card in the set' }).click();
+	await browser.getByRole('checkbox', { name: 'Include this card in the pictures' }).click();
 	const downloads: string[] = [];
 	browser.on('download', (one) => downloads.push(one.suggestedFilename()));
 	await browser.getByRole('button', { name: 'Save 3 as pictures' }).click();

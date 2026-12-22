@@ -40,7 +40,7 @@ def _check_segment(name: str, *, noun: str) -> str:
         raise InvalidFilename(f"Give the {noun} a name.")
     if len(cleaned) > MAX_FILENAME_LENGTH:
         raise InvalidFilename(
-            f"That name is too long. Keep it under {MAX_FILENAME_LENGTH} characters."
+            f"That name is too long. Use at most {MAX_FILENAME_LENGTH} characters."
         )
     if "/" in cleaned or "\\" in cleaned:
         raise InvalidFilename(
@@ -49,10 +49,10 @@ def _check_segment(name: str, *, noun: str) -> str:
     if any(ord(char) < 32 for char in cleaned):
         raise InvalidFilename(f"A {noun} name can't contain line breaks.")
     if cleaned in (".", ".."):
-        raise InvalidFilename(f"That isn't a {noun} name.")
+        raise InvalidFilename(f"Sift can't use that name for a {noun}. Choose another name.")
     if PureWindowsPath(cleaned).drive:
         # `C:name` replaces the root on Windows; refused so a name accepted can be stored.
-        raise InvalidFilename(f"That name isn't a {noun} name Sift can store.")
+        raise InvalidFilename(f"Sift can't use that name for a {noun}. Choose another name.")
     if found := next((char for char in cleaned if char in _REFUSED_BY_WINDOWS), None):
         raise InvalidFilename(f"A {noun} name can't contain {found}")
     if cleaned.endswith((".", " ")):

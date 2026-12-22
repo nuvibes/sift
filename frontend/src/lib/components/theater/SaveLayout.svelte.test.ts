@@ -75,7 +75,7 @@ it('shows what the wall on screen keeps, and what it does not', () => {
 	expect(sheet.textContent).toContain('1x3');
 	expect(sheet.querySelectorAll('.behaviour')).toHaveLength(3);
 	expect(sheet.querySelector('.behaviour')?.textContent).toContain('Video and GIF');
-	expect(sheet.textContent).toContain("It doesn't keep the file each cell is playing");
+	expect(sheet.textContent).toContain("A Saved Layout doesn't keep each cell's file");
 });
 
 it('says the files handed to a cell are not kept, only while a cell plays some', () => {

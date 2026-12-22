@@ -117,7 +117,7 @@ const bar = (label: string, parts: [string, number][]) => ({
 
 describe('a year card', () => {
 	it('is the figure and its sentence until its pages arrive', () => {
-		const drawn = draw(card('session', { figure: figure('Longest visit', 7_200_000, 'ms') }));
+		const drawn = draw(card('session', { figure: figure('Longest session', 7_200_000, 'ms') }));
 		expect(drawn.querySelector('.figure-card')).not.toBeNull();
 		expect(drawn.querySelector('.art')).toBeNull();
 	});

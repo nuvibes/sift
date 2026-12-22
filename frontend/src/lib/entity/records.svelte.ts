@@ -164,7 +164,7 @@ export function saveProblem(failure: unknown): string {
 	if (failure instanceof SaveRefused) return failure.message;
 	if (failure instanceof ApiError && failure.status === 422 && failure.detail)
 		return failure.detail;
-	return "That couldn't be saved.";
+	return "Your changes couldn't be saved.";
 }
 
 /* Follow the switch, on the shared instance only, so a test's `Fields` leaves no listener. */
