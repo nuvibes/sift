@@ -10,7 +10,8 @@ vi.mock('$lib/settings-ui/settings', async (importOriginal) => ({
 	...(await importOriginal<typeof import('$lib/settings-ui/settings')>()),
 	fetchSettings: async () => []
 }));
-vi.mock('$lib/shell/session.svelte', () => ({ session: { isAdmin: true, isSignedIn: true } }));
+const session = vi.hoisted(() => ({ isAdmin: true, isSignedIn: true }));
+vi.mock('$lib/shell/session.svelte', () => ({ session }));
 vi.mock('$app/navigation', () => ({ goto: vi.fn(), afterNavigate: vi.fn() }));
 vi.mock('$app/state', () => ({
 	navigating: { to: null, from: null, type: null, complete: null, delta: null, willUnload: false },
@@ -31,6 +32,7 @@ let drawn: Record<string, unknown> | undefined;
 afterEach(() => {
 	if (drawn) unmount(drawn);
 	drawn = undefined;
+	session.isAdmin = true;
 	host?.remove();
 	removeStyles();
 });
@@ -70,6 +72,32 @@ describe('Enter in the search box', () => {
 		box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
 		flushSync();
 		expect(opened).toHaveBeenLastCalledWith('backup', 'backup.now', undefined);
+	});
+});
+
+describe('a search of Settings', () => {
+	it.each([
+		{ who: 'an admin', isAdmin: true, found: true },
+		{ who: 'a guest', isAdmin: false, found: false }
+	])('answers "profile folder" for $who: $found', async ({ isAdmin, found }) => {
+		session.isAdmin = isAdmin;
+		host = document.createElement('div');
+		document.body.append(host);
+		drawn = mount(SettingsShell, {
+			target: host,
+			props: {
+				current: 'privacy',
+				showingSection: true,
+				children: createRawSnippet(() => ({ render: () => '<p>A section.</p>' }))
+			}
+		});
+		await Promise.resolve();
+		flushSync();
+		const box = host.querySelector<HTMLInputElement>('.search-slot input')!;
+		box.value = 'profile folder';
+		box.dispatchEvent(new Event('input', { bubbles: true }));
+		flushSync();
+		expect(host.textContent?.includes('File locations')).toBe(found);
 	});
 });
 

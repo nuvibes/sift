@@ -12,7 +12,7 @@ import {
 	matching,
 	nameToFind
 } from './search';
-import { resolveAddress, type SettingsSection } from './sections';
+import { resolveAddress, SETTINGS_SECTIONS, type SettingsSection } from './sections';
 import type { Searchable } from './search';
 
 /* Finding a setting by typing what you call it. */
@@ -78,7 +78,7 @@ describe('the registry half of the index', () => {
 });
 
 describe('what matches', () => {
-	const index = indexOf(REGISTRY);
+	const index = indexOf(REGISTRY, true);
 
 	it('finds nothing for nothing typed, rather than everything', () => {
 		expect(matching(index, '')).toEqual([]);
@@ -114,7 +114,7 @@ describe('what matches', () => {
 
 	it('reaches a control through a word that appears nowhere on it', () => {
 		/* The control is called Tunnels and says "WireGuard". */
-		const names = matching(indexOf([]), 'vpn').map((one) => one.name);
+		const names = matching(indexOf([], true), 'vpn').map((one) => one.name);
 
 		expect(names).toContain('Tunnels');
 	});
@@ -156,7 +156,7 @@ describe('where a row was found, which is what the list shows to explain itself'
 
 	it('agrees with the order `matching` puts things in', () => {
 		/* The two must never part company. */
-		const index = indexOf(REGISTRY);
+		const index = indexOf(REGISTRY, true);
 		for (const found of matching(index, 'dark')) {
 			expect(matchedIn(found, 'dark')).not.toBeNull();
 		}
@@ -186,6 +186,39 @@ describe('the declared half', () => {
 		const seen = DECLARED.map((one) => `${one.section}:${one.name}`);
 
 		expect(new Set(seen).size).toBe(seen.length);
+	});
+});
+
+describe('who an entry is offered to', () => {
+	const GUEST_SECTIONS = SETTINGS_SECTIONS.filter((one) => !one.admin);
+	const offered = (typed: string, admin: boolean) =>
+		grouped(indexOf([], admin), admin ? SETTINGS_SECTIONS : GUEST_SECTIONS, typed).flatMap(
+			(group) => group.entries.map((one) => one.name)
+		);
+
+	it("leaves an admin's entry out for a guest and keeps it for an admin", () => {
+		const marked = DECLARED.filter((entry) => entry.admin);
+		expect(marked.length).toBeGreaterThan(0);
+
+		const guest = indexOf([], false);
+		const admin = indexOf([], true);
+		for (const entry of marked) {
+			expect(guest, entry.name).not.toContain(entry);
+			expect(admin, entry.name).toContain(entry);
+		}
+	});
+
+	it('keeps every other entry for both', () => {
+		const everybody = DECLARED.filter((entry) => !entry.admin);
+
+		expect(indexOf([], false)).toEqual(everybody);
+		expect(indexOf([], true)).toEqual(DECLARED);
+	});
+
+	it('offers a guest who types "profile folder" nothing, and an admin its block', () => {
+		expect(offered('profile folder', false)).toEqual([]);
+		expect(offered('profile folder', true)).toContain('File locations');
+		expect(offered('clear your history', false)).toContain('Clear your history');
 	});
 });
 
@@ -310,7 +343,7 @@ describe('the sections that moved', () => {
 			settings: [{ key: 'music.lookup', value: false, label: 'Name songs with AcoustID' }]
 		}
 	];
-	const EVERYTHING = indexOf(REAL_REGISTRY);
+	const EVERYTHING = indexOf(REAL_REGISTRY, true);
 	const ALL = everySection();
 
 	it('finds Music by its name and by AcoustID, on the Music pane', () => {
@@ -351,7 +384,7 @@ describe('one place, one result', () => {
 				]
 			}
 		];
-		const found = grouped(indexOf(registry), everySection(), 'tunnel for joining a swap');
+		const found = grouped(indexOf(registry, true), everySection(), 'tunnel for joining a swap');
 		const rows = found.flatMap((one) => one.entries);
 		expect(rows.map((one) => one.name)).toEqual(['Tunnel for joining a swap']);
 		const only = rows[0];
@@ -381,6 +414,6 @@ describe('a name that begins with what was typed', () => {
 				settings: [{ key: 'faces.ask', value: true, label: 'Ask about a newer version' }]
 			}
 		];
-		expect(firstMatch(grouped(indexOf(registry), everySection(), 'version'))).toBe('updates');
+		expect(firstMatch(grouped(indexOf(registry, true), everySection(), 'version'))).toBe('updates');
 	});
 });

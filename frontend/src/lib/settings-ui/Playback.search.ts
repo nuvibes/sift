@@ -60,6 +60,7 @@ export const SEARCHABLE: Searchable[] = [
 	{
 		name: COPY.converted,
 		section: 'playback',
+		admin: true,
 		keywords: 'converted transcode videos largest size space disk cache copies'
 	},
 	{

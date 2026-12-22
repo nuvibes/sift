@@ -320,6 +320,7 @@ export const SEARCHABLE: Searchable[] = [
 		name: COPY.switcher.name,
 		key: 'general.libraries',
 		section: 'general',
+		admin: true,
 		help: COPY.switcher.help,
 		keywords:
 			'switch switcher change libraries library database sqlite file another second archive external drive open browse backup copy new create make empty import upload delete remove recycle bin forget default startup start launch first'
@@ -328,6 +329,7 @@ export const SEARCHABLE: Searchable[] = [
 		name: COPY.switcher.newLabel,
 		key: 'general.new_library',
 		section: 'general',
+		admin: true,
 		help: COPY.switcher.createdHelp,
 		keywords: 'new create make add empty fresh another second library start over'
 	},
@@ -335,6 +337,7 @@ export const SEARCHABLE: Searchable[] = [
 		name: COPY.switcher.where.label,
 		key: 'general.new_library_folder',
 		section: 'general',
+		admin: true,
 		help: COPY.switcher.where.help,
 		keywords: 'new library folder where place drive location keep store create elsewhere'
 	},
@@ -342,6 +345,7 @@ export const SEARCHABLE: Searchable[] = [
 		name: COPY.switcher.duplicate.name,
 		key: 'general.duplicate',
 		section: 'general',
+		admin: true,
 		help: COPY.switcher.duplicate.help,
 		keywords: 'duplicate copy clone second library same users test try experiment sandbox'
 	},
@@ -394,6 +398,7 @@ export const SEARCHABLE: Searchable[] = [
 	{
 		name: COPY.switcher.duplicate.pictures,
 		section: 'general',
+		admin: true,
 		keywords: 'duplicate copy pictures thumbnails previews generated'
 	},
 	{

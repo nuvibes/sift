@@ -107,16 +107,17 @@ function nameSnippet(source, from, tag) {
  * Every name a pane draws on a row or heading, as written in its markup.
  *
  * @param {string} source a `.svelte` file
- * @returns {{ tag: string, line: number, literal?: string, expression?: string }[]}
+ * @returns {{ tag: string, at: number, line: number, literal?: string, expression?: string }[]}
  */
 export function namesIn(source) {
 	const bare = withoutComments(source);
 	const markupFrom = bare.lastIndexOf('</script>');
-	/** @type {{ tag: string, line: number, literal?: string, expression?: string }[]} */
+	/** @type {{ tag: string, at: number, line: number, literal?: string, expression?: string }[]} */
 	const found = [];
 	for (const match of bare.matchAll(OPENING)) {
 		if (match.index < markupFrom) continue;
 		const tag = match[1];
+		const at = match.index;
 		const { end, selfClosing } = tagEnd(bare, match.index + match[0].length);
 		const line = bare.slice(0, match.index).split('\n').length;
 		const carrier = NAMED_BY[/** @type {keyof typeof NAMED_BY} */ (tag)];
@@ -124,16 +125,16 @@ export function namesIn(source) {
 			const value =
 				attribute(bare.slice(match.index, end), carrier) ??
 				(selfClosing ? null : nameSnippet(bare, end, tag));
-			if (value) found.push({ tag, line, ...value });
+			if (value) found.push({ tag, at, line, ...value });
 			continue;
 		}
 		if (selfClosing) continue;
 		const close = bare.indexOf(`</${tag}>`, end);
 		const inner = bare.slice(end, close).trim();
 		const braced = /^\{([^{}]*)\}$/.exec(inner);
-		if (braced) found.push({ tag, line, expression: braced[1].trim() });
+		if (braced) found.push({ tag, at, line, expression: braced[1].trim() });
 		else if (inner && !inner.includes('{') && !inner.includes('<')) {
-			found.push({ tag, line, literal: inner.replace(/\s+/g, ' ') });
+			found.push({ tag, at, line, literal: inner.replace(/\s+/g, ' ') });
 		}
 	}
 	return found;

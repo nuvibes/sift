@@ -63,10 +63,11 @@
 		/* Read again when a setting moves: which settings are declared depends on the role (a
 		 * guest is not sent installation-wide ones). */
 		void settingChanges.generation;
+		const admin = session.isAdmin;
 		let alive = true;
 		void fetchSettings()
 			.then((sections) => {
-				if (alive) found = indexOf(sections);
+				if (alive) found = indexOf(sections, admin);
 			})
 			// Silent. The search box is an accelerator, not the way in: the list beside it still
 			// reaches every section, so a failed index is a slower screen and not a broken one.

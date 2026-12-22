@@ -84,6 +84,7 @@ export const SEARCHABLE: Searchable[] = [
 		name: KEY.name,
 		key: 'privacy.saved_key',
 		section: 'privacy',
+		admin: true,
 		help: KEY.help,
 		keywords: 'master key rotate rekey re-encrypt secrets cookies tunnels leak break-in stolen'
 	},
@@ -91,18 +92,21 @@ export const SEARCHABLE: Searchable[] = [
 		name: FAILED.name,
 		help: FAILED.help,
 		section: 'privacy',
+		admin: true,
 		keywords: 'failed sign in login attempts wrong password refused attack brute force'
 	},
 	/* Every other name the pane draws, so the search finds each (`check_settings_search_covers_panes.js`). */
 	{
 		name: 'Sign-in',
 		section: 'privacy',
+		admin: true,
 		keywords: 'sign in session how long stay signed in login'
 	},
 	{
 		name: COPY.everyone.label,
 		key: 'privacy.sign_out_everyone',
 		section: 'privacy',
+		admin: true,
 		help: COPY.everyone.help,
 		keywords: 'sign everyone out log out all sessions devices invites stolen revoke'
 	},
@@ -125,6 +129,7 @@ export const SEARCHABLE: Searchable[] = [
 		name: COPY.reaching.heading,
 		key: 'privacy.reaching',
 		section: 'privacy',
+		admin: true,
 		help: COPY.reaching.help,
 		keywords:
 			'reach outside internet public address network sharing lan firewall exposed tunnel proxy'
@@ -132,6 +137,7 @@ export const SEARCHABLE: Searchable[] = [
 	{
 		name: COPY.locations.heading,
 		section: 'privacy',
+		admin: true,
 		keywords: 'file locations paths profile folder hide'
 	},
 	{

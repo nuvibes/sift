@@ -120,12 +120,14 @@ export const SEARCHABLE: Searchable[] = [
 		name: COPY.checking.label,
 		key: 'updates.check_for_new_versions',
 		section: 'updates',
+		admin: true,
 		help: COPY.checking.on,
 		keywords: 'update check automatic internet outbound request offline silent version release'
 	},
 	{
 		name: COPY.install.name,
 		section: 'updates',
+		admin: true,
 		help: COPY.install.help,
 		keywords: 'update upgrade new version install installer release download latest'
 	},
@@ -134,12 +136,14 @@ export const SEARCHABLE: Searchable[] = [
 		name: "What's new",
 		key: 'notes-heading',
 		section: 'updates',
+		admin: true,
 		keywords: 'whats new release notes changelog changes'
 	},
 	{
 		name: COPY.notice,
 		key: 'updates.notice',
 		section: 'updates',
+		admin: true,
 		keywords: 'update notice tell me new version'
 	},
 	{

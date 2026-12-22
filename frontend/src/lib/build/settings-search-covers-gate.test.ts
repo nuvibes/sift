@@ -113,7 +113,7 @@ it('finds "import a structured fol" in the real settings index', () => {
 	expect(
 		declaredNames(['Faces.search'], (module: string) => loadSearchModule(module, real))
 	).toContain(said('Import a structured folder to create facial fingerprints'));
-	const found = grouped(indexOf([]), everySection(), 'import a structured fol');
+	const found = grouped(indexOf([], true), everySection(), 'import a structured fol');
 	expect(found.map((group) => group.section.id)).toContain('faces');
 	expect(found.flatMap((group) => group.entries.map((one) => one.key))).toContain(
 		'faces.folder-import'
@@ -125,7 +125,7 @@ it('finds "New library" as its own row, landing on it, and Duplicate this librar
 		['new library', 'general.new_library'],
 		['duplicate this library', 'general.duplicate']
 	]) {
-		const found = grouped(indexOf([]), everySection(), typed);
+		const found = grouped(indexOf([], true), everySection(), typed);
 		expect(found.flatMap((group) => group.entries.map((one) => one.key))).toContain(key);
 	}
 });

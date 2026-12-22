@@ -46,6 +46,7 @@ export const SEARCHABLE: Searchable[] = [
 		name: COPY.name,
 		key: 'updates.download_tools',
 		section: 'updates',
+		admin: true,
 		help: COPY.help,
 		keywords:
 			'yt-dlp ytdlp gallery-dl ffmpeg quickjs javascript engine version versions out of date outdated update newer check tools programs'
@@ -55,6 +56,7 @@ export const SEARCHABLE: Searchable[] = [
 		name: COPY.checkLabel,
 		key: 'updates.download_tools.yt-dlp',
 		section: 'updates',
+		admin: true,
 		keywords: 'yt-dlp newer version update downloader tool check'
 	}
 ];

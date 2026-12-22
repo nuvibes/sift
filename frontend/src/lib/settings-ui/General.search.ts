@@ -136,6 +136,7 @@ export const SEARCHABLE: Searchable[] = [
 		name: COPY.server.heading,
 		key: 'general.server',
 		section: 'general',
+		admin: true,
 		help: COPY.server.help(null),
 		keywords: 'server remote other computer client mode restart start with windows host'
 	},
@@ -151,6 +152,7 @@ export const SEARCHABLE: Searchable[] = [
 		/* Drawn on Privacy and Security, under Reaching Sift, with its words kept here. */
 		name: COPY.server.firewall.label,
 		section: 'privacy',
+		admin: true,
 		keywords: 'firewall windows port open block other devices network server remote'
 	},
 	/* Every other name the pane draws, so the search finds each (`check_settings_search_covers_panes.js`). */

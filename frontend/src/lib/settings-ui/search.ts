@@ -63,6 +63,8 @@ export interface Searchable {
 	keywords?: string;
 	/** The title of the sub-page the row is drawn on, for a row one level in (More settings). */
 	page?: string;
+	/** Drawn for an admin only, so left out of a guest's search. */
+	admin?: boolean;
 }
 
 /** Every section, flattened out of its groups, so a section id can be given its label. */
@@ -166,9 +168,10 @@ export const DECLARED: Searchable[] = [
 	...documentation
 ];
 
-/** The whole index: what the registry declares, plus what the panes declare about themselves. */
-export function indexOf(sections: SettingSection[]): Searchable[] {
-	return [...fromRegistry(sections), ...DECLARED];
+/** The whole index for one viewer: what the registry declares (the server sends a guest only a
+ * guest's), plus what the panes declare about themselves. */
+export function indexOf(sections: SettingSection[], admin: boolean): Searchable[] {
+	return [...fromRegistry(sections), ...DECLARED.filter((entry) => admin || !entry.admin)];
 }
 
 /* One section with whatever matched on it: what the results are drawn as. */
