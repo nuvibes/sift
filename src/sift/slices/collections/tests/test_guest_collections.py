@@ -234,7 +234,7 @@ def test_a_guest_is_held_to_the_caps(
 
     another = client.post("/api/collections", json={"name": "Two"})
     assert another.status_code == 409
-    assert another.json()["detail"] == "You have 1 collections, the most a guest can make."
+    assert another.json()["detail"] == "You have 1 collections, the most a guest can create."
     # Said as it stands: the client shows this sentence, not its wording for the status.
     assert another.headers[SAID_HEADER_NAME] == "words"
     too_many = edit_items(client, collection_id, [library.first, library.second])

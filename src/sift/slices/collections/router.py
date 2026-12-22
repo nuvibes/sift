@@ -359,7 +359,7 @@ async def create_collection(
     and to an admin only on asking, and a guest makes at most `GUEST_MOST_COLLECTIONS`."""
     if not viewer.is_admin and await service.owned_by(viewer.id) >= GUEST_MOST_COLLECTIONS:
         raise _refused(
-            f"You have {GUEST_MOST_COLLECTIONS:,} collections, the most a guest can make."
+            f"You have {GUEST_MOST_COLLECTIONS:,} collections, the most a guest can create."
         )
     collection = await service.create(body.name, owner_id=viewer.id, actor=Actor.user(viewer.id))
     return CollectionSummary(id=collection.id, name=collection.name, editable=True)
