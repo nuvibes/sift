@@ -547,9 +547,12 @@
 									{#if reason.decides}
 										<span class="reason">
 											<!--
-											Weight on the verb and the name, never a whole red line.
+											Weight on the verb and the name, never a whole red line. The
+											verb the line above already says is not said again.
 											-->
-											<span class="verb" data-effect={reason.effect}>{reason.verb}</span>
+											{#if reason.verb.toLowerCase() !== word}
+												<span class="verb" data-effect={reason.effect}>{reason.verb}</span>
+											{/if}
 											{reason.lead}
 											{#if reason.name}
 												{@render named(reason.type, reason.id, reason.name)}
@@ -662,10 +665,13 @@
 		flex-wrap: wrap;
 	}
 
+	/* Every row gives its words the same room, so the presses sit at the right of each or under
+	   each, never one row one way and the next the other. */
 	.who {
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-half);
+		flex: 1 1 10rem;
 		min-inline-size: 0;
 	}
 

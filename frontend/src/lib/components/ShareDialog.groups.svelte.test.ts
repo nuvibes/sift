@@ -148,7 +148,7 @@ describe('groups of guests on the sharing panel', () => {
 	it('says a guest holds the thing through a group, and lights no button of their own', async () => {
 		await open([grant(SAM, false)]);
 		const sam = rows()[2];
-		expect(said(sam)).toBe('sam Guest Shared Shared through Friends');
+		expect(said(sam)).toBe('sam Guest Shared through Friends');
 		expect(lit(sam)).toEqual([]);
 		expect(said(sam)).not.toContain('itself');
 		// A guest nothing reaches says nothing of the group.
@@ -169,7 +169,7 @@ describe('groups of guests on the sharing panel', () => {
 		await open([grant(SAM, true)]);
 		const sam = rows()[2];
 		expect(lit(sam)).toEqual(['Share']);
-		expect(said(sam)).toBe('sam Guest Shared Shared on this tag itself Shared through Friends');
+		expect(said(sam)).toBe('sam Guest Shared on this tag itself through Friends');
 		expect(sam.querySelector('.still')).toBeNull();
 		await press(sam.querySelector('.choices') ?? undefined, 'Share');
 		const still = rows()[2].querySelector('.still');
