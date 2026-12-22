@@ -1,7 +1,7 @@
 <script lang="ts">
 	/* NOT ON THE GALLERY: it reads and renames this install's real swap devices. */
 	/*
-	 * Settings > Swaps > Devices you've swapped with: each device a swap met once both
+	 * The Swaps page's devices you've swapped with: each device a swap met once both
 	 * people said the code matches, by the name given it here, with how often and when. A name is
 	 * this admin's own text and nothing the other device said. Rename and Forget wait behind the
 	 * three dots, as the device id's reset does; forgetting leaves History as it was.
@@ -19,22 +19,19 @@
 		MenuButton,
 		MoreAbout,
 		Problem,
+		ShowMore,
 		TextInput
 	} from '$lib/components/common';
-	import { deviceWords } from '$lib/components/swap/manifest';
-	import {
-		forgetPartner,
-		namePartner,
-		partnerWords,
-		swapPartners,
-		type SwapPartner
-	} from '$lib/components/swap/swap';
+	import { FirstFew } from '$lib/components/common/show-more.svelte';
+	import { deviceWords } from './manifest';
+	import { forgetPartner, namePartner, partnerWords, swapPartners, type SwapPartner } from './swap';
+	import { SWAPS_HREF, SWAPS_SECTION } from '$lib/swap/swaps-page';
 	import { settingChanges, whenChanged } from '$lib/library/changes.svelte';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import { sayWhen } from '$lib/shell/when';
-	import FieldRow from './FieldRow.svelte';
-	import SettingGroup from './SettingGroup.svelte';
-	import { COPY as PANE } from './Swaps.search';
+	import FieldRow from '$lib/settings-ui/FieldRow.svelte';
+	import SettingGroup from '$lib/settings-ui/SettingGroup.svelte';
+	import { COPY as PANE } from '$lib/settings-ui/Swaps.search';
 	import { momentary } from '$lib/tips/greyed';
 
 	const COPY = PANE.partners;
@@ -45,6 +42,8 @@
 	let newName = $state('');
 	let forgetting = $state<SwapPartner | null>(null);
 	let confirming = $state(false);
+	/* Kept past the press, so the title holds its name while the dialog closes. */
+	let forgetName = $state('');
 	/* Read with the list: when each was last met, said against it. */
 	let now = $state(Math.floor(Date.now() / 1000));
 	let busy = $state(false);
@@ -98,15 +97,19 @@
 	const called = (partner: SwapPartner) =>
 		deviceWords(partner.name, partner.device) ?? partner.device;
 	const said = (at: number) => sayWhen(at, now);
+	/* The last met first, a few, then more by a press. */
+	const listed = new FirstFew(() => partners?.length ?? 0);
 </script>
 
-<SettingGroup id="swaps.partners" heading={COPY.heading} help={COPY.help}>
+<SettingGroup id={SWAPS_SECTION.devices} heading={COPY.heading} help={COPY.help}>
 	{#if partners && partners.length === 0}
 		<Empty scope="block">{COPY.none}</Empty>
 	{/if}
-	{#each partners ?? [] as partner (partner.device)}
+	{#each listed.of(partners ?? []) as partner (partner.device)}
 		<LabelledRow label={called(partner)} help={partnerWords(partner, said)}>
-			<Button onclick={() => void goto(`/swap?${new URLSearchParams({ again: partner.device })}`)}>
+			<Button
+				onclick={() => void goto(`${SWAPS_HREF}?${new URLSearchParams({ again: partner.device })}`)}
+			>
 				{COPY.again}
 			</Button>
 			<MenuButton label={COPY.more(called(partner))} disabled={momentary(busy)}>
@@ -115,6 +118,7 @@
 					label={COPY.forget.press}
 					onselect={() => {
 						forgetting = partner;
+						forgetName = called(partner);
 						confirming = true;
 					}}
 				/>
@@ -142,6 +146,7 @@
 			</FormCard>
 		{/if}
 	{/each}
+	<ShowMore of={listed} noun={COPY.noun} />
 	<MoreAbout text={COPY.helpMore} />
 
 	<Problem message={problem} />
@@ -149,7 +154,7 @@
 
 <ConfirmDialog
 	bind:open={confirming}
-	title={COPY.forget.title(forgetting ? called(forgetting) : 'the device')}
+	title={COPY.forget.title(forgetName)}
 	consequence={COPY.forget.consequence}
 	confirmLabel={COPY.forget.press}
 	onconfirm={() => void forget()}

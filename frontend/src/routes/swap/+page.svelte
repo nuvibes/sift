@@ -1,7 +1,8 @@
 <script lang="ts">
-	/* Swap with another Sift: three doors, Start a swap, Join a swap and Exchange, and then the
-	 * one session. */
-	import { onDestroy } from 'svelte';
+	/* Swaps: for an admin the three doors (Start a swap, Join a swap, Exchange), the requests,
+	 * what is in progress, the devices met and the past swaps; for a guest how to ask, and their
+	 * requests. With a session or a door in the address, that one screen and a way back. */
+	import { onDestroy, tick } from 'svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { ApiError, isMissing } from '$lib/api/client';
@@ -13,6 +14,7 @@
 		SectionHeading,
 		SettingLink
 	} from '$lib/components/common';
+	import type { Crumb } from '$lib/components/common/Breadcrumbs.svelte';
 	import PageFrame from '$lib/components/shell/PageFrame.svelte';
 	import PageHeader from '$lib/components/shell/PageHeader.svelte';
 	import { jobChanges, whenChanged } from '$lib/library/changes.svelte';
@@ -54,18 +56,26 @@
 		type Chosen,
 		type SwapSession
 	} from '$lib/components/swap/swap';
-	import SwapAgainList from '$lib/components/swap/SwapAgainList.svelte';
+	import PastSwaps from '$lib/components/swap/PastSwaps.svelte';
 	import SwapAgainStart from '$lib/components/swap/SwapAgainStart.svelte';
-	import { REQUESTS_HREF } from '$lib/swap/requests';
+	import SwapPartners from '$lib/components/swap/SwapPartners.svelte';
+	import SwapRequests from '$lib/components/swap/SwapRequests.svelte';
+	import SwapsRunning from '$lib/components/swap/SwapsRunning.svelte';
+	import { noteOpened } from '$lib/swap/opened';
+	import { SWAPS_HREF, SWAPS_WORDS } from '$lib/swap/swaps-page';
+	import { session as viewer } from '$lib/shell/session.svelte';
 	import { toasts } from '$lib/shell/toasts.svelte';
 
 	/** How often a running session is read between bells. */
 	const POLL_MS = 2000;
 
-	const sessionId = $derived(page.url.searchParams.get('session'));
-	const door = $derived(page.url.searchParams.get('door'));
-	/* Swap again with one device: from its row here or in Settings > Swaps. */
-	const againDevice = $derived(page.url.searchParams.get('again'));
+	/* A guest starts and joins nothing here: the address opens one swap or a door for an admin. */
+	const admin = $derived(viewer.isAdmin);
+	const asked = (name: string) => (admin ? page.url.searchParams.get(name) : null);
+	const sessionId = $derived(asked('session'));
+	const door = $derived(asked('door'));
+	/* Swap again with one device, from its row under the devices. */
+	const againDevice = $derived(asked('again'));
 	/* Joined from the Exchange door: what the person meant, which the server cannot know. */
 	const meantExchange = $derived(page.url.searchParams.get('exchange') === '1');
 
@@ -95,6 +105,8 @@
 		if (!id) return;
 		try {
 			const read = await readSession(id);
+			/* A way back to it from the Swaps page while it has not ended. */
+			if (isLive(read)) noteOpened(id);
 			if (id === sessionId) session = read;
 		} catch (error) {
 			if (id === sessionId && isMissing(error)) {
@@ -137,8 +149,36 @@
 	});
 
 	function open(params: Record<string, string>): void {
-		void goto(`/swap?${new URLSearchParams(params)}`);
+		void goto(`${SWAPS_HREF}?${new URLSearchParams(params)}`);
 	}
+
+	/* The way back to the page from one swap or one door. */
+	const DOORS: Readonly<Record<string, string>> = {
+		start: SWAPS_WORDS.start,
+		join: SWAPS_WORDS.join,
+		both: SWAPS_WORDS.startExchange,
+		'both-join': SWAPS_WORDS.joinExchange
+	};
+	const here = $derived(
+		sessionId
+			? SWAPS_WORDS.swap
+			: againDevice
+				? SWAPS_WORDS.again
+				: door
+					? (DOORS[door] ?? null)
+					: null
+	);
+	const crumbs = $derived<Crumb[] | undefined>(
+		here ? [{ label: SWAPS_WORDS.title, href: SWAPS_HREF }, { label: here }] : undefined
+	);
+
+	/* A link to one section: once the page is drawn, bring its heading into view. */
+	const hash = $derived(decodeURIComponent(page.url.hash.slice(1)));
+	$effect(() => {
+		const to = hash;
+		if (to === '' || here) return;
+		void tick().then(() => document.getElementById(to)?.scrollIntoView?.({ block: 'start' }));
+	});
 
 	/* One write about the swap on screen, and whether its answer was drawn. Once another swap is
 	   open the answer is dropped, and a refusal is said in a toast. */
@@ -233,9 +273,12 @@
 	</Panel>
 {/snippet}
 
-<PageFrame>
+{#snippet what()}{admin ? SWAPS_WORDS.lede : SWAPS_WORDS.guestLede}{/snippet}
+
+<PageFrame {crumbs}>
 	{#snippet header()}
-		<PageHeader title="Swap with another Sift" icon="swap_horiz" />
+		<!-- The page's sentence stands over the page, not over one swap or one door. -->
+		<PageHeader title={SWAPS_WORDS.title} icon="swap_horiz" lede={here ? undefined : what} />
 	{/snippet}
 
 	<div class="swap">
@@ -380,6 +423,15 @@
 			<StartSwap both onstarted={(started) => open({ session: started.session_id })} />
 		{:else if door === 'both-join'}
 			<JoinSwap exchange onjoined={(id) => open({ session: id, exchange: '1' })} />
+		{:else if !admin}
+			<div class="ask">
+				<Panel label={SWAPS_WORDS.ask.heading}>
+					<SectionHeading>{SWAPS_WORDS.ask.heading}</SectionHeading>
+					<p class="door">{SWAPS_WORDS.ask.how}</p>
+					<p class="door">{SWAPS_WORDS.ask.next}</p>
+				</Panel>
+			</div>
+			<SwapRequests />
 		{:else}
 			<div class="doors">
 				<Panel label="Start a swap">
@@ -410,18 +462,16 @@
 						<Button onclick={() => open({ door: 'both' })}>Start an exchange</Button>
 					</div>
 				</Panel>
-				<Panel label="Requests">
-					<p class="door">
-						Approve or decline the files guests have asked you to send to their own Sift.
-					</p>
-					<div class="finish">
-						<Button onclick={() => void goto(REQUESTS_HREF)}>Show requests</Button>
-					</div>
-				</Panel>
-				<SwapAgainList onagain={(device) => open({ again: device })} />
+			</div>
+			<!-- In reading order; on a wide window the two that grow stand on the left. -->
+			<div class="sections">
+				<div class="asked"><SwapRequests /></div>
+				<div class="running"><SwapsRunning /></div>
+				<div class="devices"><SwapPartners /></div>
+				<div class="finished"><PastSwaps /></div>
 			</div>
 			<p class="past">
-				<SettingLink section="swaps">Past swaps and swap settings</SettingLink>
+				<SettingLink section="swaps">{SWAPS_WORDS.settings}</SettingLink>
 			</p>
 		{/if}
 	</div>
@@ -432,6 +482,8 @@
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-4);
+		/* The sections lay out by the room the page has, whatever the rail takes. */
+		container-type: inline-size;
 	}
 
 	.doors {
@@ -445,7 +497,51 @@
 		margin: 0;
 	}
 
-	/* The one quiet way to the swaps' own page in Settings, under the doors. */
+	/* A guest's one panel reads at a page's measure, not across a wide window. */
+	.ask {
+		max-inline-size: var(--page-measure);
+	}
+
+	/* One column in reading order: requests, in progress, devices, past swaps. */
+	.sections {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-8);
+	}
+
+	/* A table or a card shrinks with its column instead of pushing it wider. */
+	.sections > div {
+		min-inline-size: 0;
+	}
+
+	/* Wide: requests and past swaps on the left, what is in progress and the devices beside
+	   them. The middle row takes the slack, so neither column opens a gap for the other. */
+	@container (min-width: 1200px) {
+		.sections {
+			display: grid;
+			grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+			grid-template-rows: auto 1fr auto;
+			align-items: start;
+		}
+
+		.asked {
+			grid-area: 1 / 1 / span 2;
+		}
+
+		.running {
+			grid-area: 1 / 2;
+		}
+
+		.devices {
+			grid-area: 2 / 2 / span 2;
+		}
+
+		.finished {
+			grid-area: 3 / 1;
+		}
+	}
+
+	/* The one quiet way to the swaps' own pane in Settings, under the lists. */
 	.past {
 		margin: 0;
 		font: var(--text-body-sm);

@@ -7,12 +7,8 @@
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { ApiError } from '$lib/api/client';
-	import { Button, Empty, Panel, Problem, ShowMore } from '$lib/components/common';
+	import { Button, Empty, Panel, Problem, SectionHeading, ShowMore } from '$lib/components/common';
 	import { FirstFew } from '$lib/components/common/show-more.svelte';
-	import PageFrame from '$lib/components/shell/PageFrame.svelte';
-	import PageHeader from '$lib/components/shell/PageHeader.svelte';
-	import RequestCard from '$lib/components/swap/RequestCard.svelte';
-	import SwapTunnelChooser from '$lib/components/swap/SwapTunnelChooser.svelte';
 	import { jobChanges, messageChanges, whenChanged } from '$lib/library/changes.svelte';
 	import { copyText } from '$lib/shell/clipboard';
 	import { session } from '$lib/shell/session.svelte';
@@ -29,6 +25,9 @@
 		type RequestPage,
 		type SwapRequestRow
 	} from '$lib/swap/requests';
+	import { swapHref, SWAPS_SECTION } from '$lib/swap/swaps-page';
+	import RequestCard from './RequestCard.svelte';
+	import SwapTunnelChooser from './SwapTunnelChooser.svelte';
 
 	const admin = $derived(session.isAdmin);
 
@@ -73,8 +72,6 @@
 		}
 	}
 
-	const swapHref = (sessionId: string) => `/swap?${new URLSearchParams({ session: sessionId })}`;
-
 	async function approve(id: string): Promise<void> {
 		let opened: SwapRequestRow | null = null;
 		await press(id, async () => {
@@ -95,86 +92,87 @@
 	let now = $state(Date.now() / 1000);
 </script>
 
-<PageFrame>
-	{#snippet header()}
-		<PageHeader title={REQUEST_WORDS.title} icon="swap_horiz" />
-	{/snippet}
+<section class="requests">
+	<SectionHeading id={SWAPS_SECTION.requests}>{REQUEST_WORDS.title}</SectionHeading>
+	<Problem message={problem}>
+		{#snippet action()}
+			<Button onclick={() => void read()}>{REQUEST_WORDS.again}</Button>
+		{/snippet}
+	</Problem>
 
-	<div class="requests">
-		<Problem message={problem}>
-			{#snippet action()}
-				<Button onclick={() => void read()}>{REQUEST_WORDS.again}</Button>
-			{/snippet}
-		</Problem>
-
-		{#if admin}
-			{#if every === null}
-				{#if !problem}<Empty busy scope="block">Loading the requests</Empty>{/if}
-			{:else if every.total === 0}
-				<Empty scope="block">{REQUEST_WORDS.everyEmpty}</Empty>
-			{:else}
-				{#if every.items.some((row) => row.state === 'waiting')}
+	{#if admin}
+		{#if every === null}
+			{#if !problem}<Empty busy scope="block">Loading the requests</Empty>{/if}
+		{:else if every.total === 0}
+			<Empty icon="swap_horiz" scope="block">{REQUEST_WORDS.everyEmpty}</Empty>
+		{:else}
+			{#if every.items.some((row) => row.state === 'waiting')}
+				<div class="tunnel">
 					<Panel label="Tunnel">
 						<p class="note">{REQUEST_WORDS.tunnel}</p>
 						<SwapTunnelChooser side="host" bind:value={tunnelId} />
 					</Panel>
-				{/if}
-				<ul class="list">
-					{#each listed.of(every.items) as row (row.id)}
-						<li>
-							<RequestCard
-								request={row}
-								{now}
-								busy={busy === row.id}
-								ondecline={() => void press(row.id, () => declineRequest(row.id))}
-								onapprove={() => void approve(row.id)}
-								onopenswap={(sessionId) => void goto(swapHref(sessionId))}
-							/>
-						</li>
-					{/each}
-				</ul>
-				<ShowMore of={listed} noun={REQUEST_WORDS.noun} />
+				</div>
 			{/if}
-		{:else if mine === null}
-			{#if !problem}<Empty busy scope="block">Loading the requests</Empty>{/if}
-		{:else if mine.total === 0}
-			<Empty scope="block">{REQUEST_WORDS.mineEmpty}</Empty>
-		{:else}
 			<ul class="list">
-				{#each listed.of(mine.items) as one (one.id)}
+				{#each listed.of(every.items) as row (row.id)}
 					<li>
 						<RequestCard
-							request={one}
+							request={row}
 							{now}
-							busy={busy === one.id}
-							onwithdraw={() => void press(one.id, () => withdrawRequest(one.id))}
-							oncopy={(token) => void copy(token)}
+							busy={busy === row.id}
+							ondecline={() => void press(row.id, () => declineRequest(row.id))}
+							onapprove={() => void approve(row.id)}
+							onopenswap={(sessionId) => void goto(swapHref(sessionId))}
 						/>
 					</li>
 				{/each}
 			</ul>
 			<ShowMore of={listed} noun={REQUEST_WORDS.noun} />
 		{/if}
-	</div>
-</PageFrame>
+	{:else if mine === null}
+		{#if !problem}<Empty busy scope="block">Loading the requests</Empty>{/if}
+	{:else if mine.total === 0}
+		<Empty icon="swap_horiz" scope="block">{REQUEST_WORDS.mineEmpty}</Empty>
+	{:else}
+		<ul class="list">
+			{#each listed.of(mine.items) as one (one.id)}
+				<li>
+					<RequestCard
+						request={one}
+						{now}
+						busy={busy === one.id}
+						onwithdraw={() => void press(one.id, () => withdrawRequest(one.id))}
+						oncopy={(token) => void copy(token)}
+					/>
+				</li>
+			{/each}
+		</ul>
+		<ShowMore of={listed} noun={REQUEST_WORDS.noun} />
+	{/if}
+</section>
 
 <style>
-	.requests,
-	.list {
+	.requests {
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-4);
 	}
 
-	/* A page of reading: no wider on a wide window. */
-	.requests {
-		max-inline-size: var(--page-measure);
-	}
-
+	/* As many cards across as fit at a card's reading width, so a wide page is filled. */
 	.list {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--reading-measure)), 1fr));
+		align-items: start;
+		gap: var(--space-4);
 		margin: 0;
 		padding: 0;
 		list-style: none;
+	}
+
+	/* A choice, not a list: no wider than one card. */
+	.tunnel {
+		max-inline-size: var(--page-measure);
 	}
 
 	.note {

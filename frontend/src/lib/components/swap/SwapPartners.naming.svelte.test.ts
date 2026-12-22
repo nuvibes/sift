@@ -8,11 +8,14 @@ vi.mock('$lib/shell/toasts.svelte', () => ({ toasts: { show } }));
 
 import { api, ApiError } from '$lib/api/client';
 import { words } from '$lib/design/testing.svelte';
+import { deviceWords } from './manifest';
 import SwapPartners from './SwapPartners.svelte';
-import { COPY as PANE } from './Swaps.search';
+import { COPY as PANE } from '$lib/settings-ui/Swaps.search';
 
 const COPY = PANE.partners;
 const DEVICE = { device: 'abcd1234', name: 'Hollis', first_at: 1, last_at: 2, swaps: 3 };
+/* The device as its row names it. */
+const NAMED = deviceWords(DEVICE.name, DEVICE.device) ?? '';
 
 let host: HTMLElement;
 let drawn: Record<string, unknown> | undefined;
@@ -56,7 +59,7 @@ async function press(label: string, within: string): Promise<void> {
 
 async function fromMenu(label: string): Promise<void> {
 	host
-		.querySelector(`button[aria-label="${COPY.more('Hollis (ABCD-1234)')}"]`)
+		.querySelector(`button[aria-label="${COPY.more(NAMED)}"]`)
 		?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }));
 	flushSync();
 	await press(label, '.ui-menu [role="menuitem"]');
@@ -113,7 +116,7 @@ describe('forgetting', () => {
 	it('is asked first, and done on the answer', async () => {
 		await draw();
 		await fromMenu(COPY.forget.press);
-		expect(words(document.body)).toContain('Forget Hollis (ABCD-1234)?');
+		expect(words(document.body)).toContain(COPY.forget.title(NAMED));
 		expect(words(document.body)).toContain(COPY.forget.consequence);
 		expect(api.del).not.toHaveBeenCalled();
 

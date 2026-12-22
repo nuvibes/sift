@@ -278,6 +278,7 @@
     "swaps.device",
     "swaps.device_id",
     "swaps.join_tunnel",
+    "swaps.page",
     "swaps.partners",
     "swaps.past",
     "swaps.tunnels"

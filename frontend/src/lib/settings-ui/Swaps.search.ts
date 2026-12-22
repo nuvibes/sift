@@ -3,7 +3,15 @@
 import type { Searchable } from './search';
 
 export const COPY = {
-	lede: 'Set up how you swap with other devices, and read or undo a past swap.',
+	lede: 'Set up how you swap with other devices.',
+	/* What left this pane for the Swaps page, each a press away. */
+	page: {
+		heading: 'On the Swaps page',
+		help: 'Open the Swaps page to start or join a swap, answer requests and undo a past swap.',
+		open: 'Open',
+		partners: "Open the devices you've swapped with on the Swaps page",
+		past: 'Open past swaps on the Swaps page'
+	},
 	/* The swaps that have ended, newest first, each opening its receipt and its Undo. */
 	past: {
 		heading: 'Past swaps',
@@ -64,6 +72,7 @@ export const COPY = {
 			'Name a device to recognize it next time. Swap again starts a swap that only that device can join, set up like your last swap with it. You still send a new token and compare the code.',
 		none: "You haven't swapped with another device yet.",
 		more: (device: string) => `More for ${device}`,
+		noun: 'devices',
 		again: 'Swap again',
 		rename: 'Rename',
 		name: 'Name',
@@ -83,6 +92,13 @@ export const COPY = {
 } as const;
 
 export const SEARCHABLE: Searchable[] = [
+	{
+		name: COPY.page.heading,
+		key: 'swaps.page',
+		section: 'swaps',
+		help: COPY.page.help,
+		keywords: 'swap swaps page start join exchange request requests approve decline'
+	},
 	{
 		name: COPY.past.heading,
 		key: 'swaps.past',

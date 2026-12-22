@@ -12,6 +12,7 @@
     "library/theater",
     "library/organize",
     "library/downloads",
+    "library/swaps",
     "library/hidden",
     "library/insights",
     "library/recently-viewed",
@@ -77,6 +78,7 @@
     "/theater": "/library/theater/",
     "/organize": "/library/organize/",
     "/downloads": "/library/downloads/",
+    "/swap": "/library/swaps/",
     "/hidden": "/library/hidden/",
     "/insights": "/library/insights/",
     "/recent": "/library/recently-viewed/"

@@ -8,6 +8,7 @@
 import { api } from '$lib/api/client';
 import type { components } from '$lib/api/schema';
 import { counted } from '$lib/entity/entity-counts';
+import { sectionHref, SWAPS_SECTION } from './swaps-page';
 
 export type MySwapRequest = components['schemas']['MySwapRequest'];
 export type SwapRequestRow = components['schemas']['SwapRequestRow'];
@@ -20,8 +21,8 @@ export interface RequestPage<T> {
 	total: number;
 }
 
-/** The Requests page, the same address for a guest and an admin. */
-export const REQUESTS_HREF = '/swap/requests';
+/** Requests on the Swaps page, the same address for a guest and an admin. */
+export const REQUESTS_HREF = sectionHref(SWAPS_SECTION.requests);
 /** Where an admin opens a guest: Settings, under Users. */
 export const USERS_HREF = '/settings/users';
 

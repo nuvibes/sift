@@ -1,4 +1,4 @@
-/* The Requests page: who asked and for which files by name, for the admin and the guest alike. */
+/* Requests on the Swaps page: who asked and for which files by name, for the admin and the guest alike. */
 
 import { afterEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
@@ -26,7 +26,7 @@ vi.mock('$lib/components/organize/Thumb.svelte', async () => ({
 	default: (await import('./Blank.test.svelte')).default
 }));
 
-import Page from './+page.svelte';
+import Page from './SwapRequests.svelte';
 
 let host: HTMLElement;
 let shown: ReturnType<typeof mount> | undefined;

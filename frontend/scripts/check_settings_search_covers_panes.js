@@ -61,7 +61,6 @@ const EXCUSED = {
 		'CPU while recording': 'a chart of that answer, found by Record something slow',
 		'Earlier recordings': 'drawn only once a recording is kept, found by Record something slow'
 	},
-	'SwapPartners.svelte': { Name: 'the box of the Rename form for one device, found by its group' },
 	'NetworkSharing.svelte': { Address: 'a fact of Network sharing, found by that heading' },
 	'Profile.svelte': {
 		'Current password': 'a box of the Password form, found by Password',

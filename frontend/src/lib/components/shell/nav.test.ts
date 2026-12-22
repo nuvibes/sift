@@ -67,6 +67,7 @@ describe('the rail lists', () => {
 			RAIL_DIVIDER,
 			'organize',
 			'downloads',
+			'swaps',
 			'hidden',
 			'insights',
 			'settings',
@@ -80,6 +81,18 @@ describe('the rail lists', () => {
 		expect(RAIL_NAV.map((item) => item.id)).toEqual(
 			DEFAULT_RAIL_ORDER.filter((id) => id !== RAIL_DIVIDER)
 		);
+	});
+});
+
+describe('Swaps', () => {
+	it("is every signed-in person's, a guest's too, at the swap page's address", () => {
+		expect(navItem('swaps')).toMatchObject({ href: '/swap', label: 'Swaps' });
+		expect(navItem('swaps')?.admin).toBeUndefined();
+	});
+
+	it('stands between Downloads and Hidden on the rail', () => {
+		const at = DEFAULT_RAIL_ORDER.indexOf('swaps');
+		expect(DEFAULT_RAIL_ORDER.slice(at - 1, at + 2)).toEqual(['downloads', 'swaps', 'hidden']);
 	});
 });
 
@@ -153,6 +166,7 @@ describe('a way in on a phone', () => {
 			'loops',
 			'favorites',
 			'organize',
+			'swaps',
 			'hidden',
 			'insights'
 		]);

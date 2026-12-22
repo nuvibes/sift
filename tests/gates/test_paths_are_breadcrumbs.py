@@ -44,6 +44,7 @@ SCREENS = (
     "Loops",
     "Theater",
     "Downloads",
+    "Swaps",
     "Activity",
     "Insights",
     "Favorites",

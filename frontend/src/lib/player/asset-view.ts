@@ -149,7 +149,6 @@ export const OPENS_NO_FILE: readonly string[] = [
 	'/songs',
 	'/songs/new',
 	'/swap',
-	'/swap/requests',
 	'/tags',
 	'/tags/new',
 	'/theater'

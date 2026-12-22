@@ -69,6 +69,7 @@ exceptions:
   - 'Stash'
   - 'Stash-boxes'
   - 'Stats'
+  - 'Swaps'
   - 'Tag'
   - 'Task Queue'
   - 'Tasks'

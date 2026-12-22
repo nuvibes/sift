@@ -314,16 +314,16 @@ export const LIVE_MATRIX: MatrixRow[] = [
 		why: 'a setup step, before any library'
 	},
 	{
+		/* A request's swap moves with the jobs; a new request or an answer rings messages too. */
 		screen: 'routes/swap/+page.svelte',
 		file: 'routes/swap/+page.svelte',
-		via: ['lib/components/swap/SwapAgainList.svelte'],
-		shows: ['jobs', 'settings']
-	},
-	{
-		/* A request's swap moves with the jobs; a new request or an answer rings messages too. */
-		screen: 'routes/swap/requests/+page.svelte',
-		file: 'routes/swap/requests/+page.svelte',
-		via: ['lib/components/swap/SwapTunnelChooser.svelte'],
+		via: [
+			'lib/components/swap/SwapRequests.svelte',
+			'lib/components/swap/SwapTunnelChooser.svelte',
+			'lib/components/swap/SwapsRunning.svelte',
+			'lib/components/swap/SwapPartners.svelte',
+			'lib/components/swap/PastSwaps.svelte'
+		],
 		shows: ['jobs', 'settings']
 	},
 	{
@@ -379,13 +379,8 @@ export const LIVE_MATRIX: MatrixRow[] = [
 	{
 		screen: 'settings/swaps',
 		file: 'lib/settings-ui/Swaps.svelte',
-		via: [
-			'lib/settings-ui/PastSwaps.svelte',
-			'lib/settings-ui/DeviceId.svelte',
-			'lib/settings-ui/SwapPartners.svelte',
-			'lib/settings-ui/SwapTunnels.svelte'
-		],
-		shows: ['jobs', 'settings']
+		via: ['lib/settings-ui/DeviceId.svelte', 'lib/settings-ui/SwapTunnels.svelte'],
+		shows: ['settings']
 	},
 	{ screen: 'settings/editing', file: 'lib/settings-ui/Editing.svelte', shows: ['settings'] },
 	{ screen: 'settings/playback', file: 'lib/settings-ui/Playback.svelte', shows: ['settings'] },

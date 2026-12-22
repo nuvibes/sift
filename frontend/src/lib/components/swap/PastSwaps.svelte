@@ -1,7 +1,7 @@
 <script lang="ts">
 	/* NOT ON THE GALLERY: it reads this install's real past swaps, and each opens its real receipt and its Undo. */
 	/*
-	 * Settings > Swaps > Past swaps: every swap that has ended, newest first, a few at a time. Each
+	 * The Swaps page's past swaps: every swap that has ended, newest first, a few at a time. Each
 	 * row says when, with whom, which way, how many files and how much, how it ended and whether it
 	 * was undone; its press opens the receipt under it, the same card History opens, with its Undo.
 	 */
@@ -18,15 +18,16 @@
 	} from '$lib/components/common';
 	import type { Column } from '$lib/components/common/DataRows.svelte';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
-	import { headlineWords, deviceWords } from '$lib/components/swap/receipt';
-	import SwapReceipt from '$lib/components/swap/SwapReceipt.svelte';
-	import { pastSwaps, type PastSwap } from '$lib/components/swap/swap';
+	import { headlineWords, deviceWords } from './receipt';
+	import SwapReceipt from './SwapReceipt.svelte';
+	import { pastSwaps, type PastSwap } from './swap';
 	import { filesSaid } from '$lib/entity/entity-counts';
 	import { size } from '$lib/library/facts';
 	import { WalkingPace, jobChanges, whenChanged } from '$lib/library/changes.svelte';
 	import { exactly } from '$lib/shell/when';
-	import SettingGroup from './SettingGroup.svelte';
-	import { COPY as PANE } from './Swaps.search';
+	import { SWAPS_SECTION } from '$lib/swap/swaps-page';
+	import SettingGroup from '$lib/settings-ui/SettingGroup.svelte';
+	import { COPY as PANE } from '$lib/settings-ui/Swaps.search';
 
 	const COPY = PANE.past;
 
@@ -95,7 +96,7 @@
 	}
 </script>
 
-<SettingGroup id="swaps.past" heading={COPY.heading} help={COPY.help}>
+<SettingGroup id={SWAPS_SECTION.past} heading={COPY.heading} help={COPY.help}>
 	<Problem message={problem} />
 	{#if swaps === null}
 		{#if !problem}<Empty busy scope="block">{COPY.heading}</Empty>{/if}

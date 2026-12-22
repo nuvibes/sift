@@ -73,6 +73,29 @@ describe("devices you've swapped with", () => {
 		expect(went).toEqual(['/swap?again=abcd1234']);
 	});
 
+	it('shows the first five, and five more a press', async () => {
+		list.mockResolvedValue(
+			Array.from({ length: 7 }, (_, at) => ({
+				device: `abcd123${at}`,
+				name: null,
+				first_at: 1,
+				last_at: NOW - 30,
+				swaps: 1
+			}))
+		);
+		await draw();
+		const rows = () =>
+			[...host.querySelectorAll('button')].filter((one) => one.textContent?.trim() === 'Swap again')
+				.length;
+		expect(rows()).toBe(5);
+		const more = [...host.querySelectorAll('button')].find(
+			(one) => one.textContent?.trim() === 'Show 2 more'
+		);
+		more?.click();
+		flushSync();
+		expect(rows()).toBe(7);
+	});
+
 	it('says when there is nobody yet', async () => {
 		list.mockResolvedValue([]);
 		await draw();

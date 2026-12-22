@@ -405,7 +405,6 @@
 		'/library',
 		'/more',
 		'/swap',
-		'/swap/requests',
 		'/loops',
 		'/organize',
 		'/organize/[queue]',

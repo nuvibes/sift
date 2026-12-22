@@ -117,6 +117,8 @@ export const RAIL_NAV: RailItem[] = [
 		verbs: downloadsVerbs,
 		phone: 'tab'
 	},
+	/* No `admin`: a guest asks for a swap and reads their requests here. */
+	{ id: 'swaps', href: '/swap', label: 'Swaps', icon: 'swap_horiz', phone: 'library' },
 	/* The vault as a place to look; the top bar's control still opens and shuts it. */
 	{ id: 'hidden', href: '/hidden', label: 'Hidden', icon: 'visibility_off', phone: 'library' },
 	/* No `admin`: an account's figures are its own. */
@@ -150,6 +152,7 @@ export const DEFAULT_RAIL_ORDER: string[] = [
 	RAIL_DIVIDER,
 	'organize',
 	'downloads',
+	'swaps',
 	'hidden',
 	'insights',
 	'settings',

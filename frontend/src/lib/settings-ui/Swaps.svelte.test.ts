@@ -1,5 +1,5 @@
-/* Settings > Swaps: this install's device id, the devices met and the tunnel a join goes through,
-   then the swaps that have ended, last. */
+/* Settings > Swaps: this install's device id and the tunnel a join goes through, then the ways to
+   the lists that are on the Swaps page. */
 import { afterEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import Swaps from './Swaps.svelte';
@@ -11,16 +11,15 @@ vi.mock('$lib/components/swap/swap', async (importOriginal) => {
 	return {
 		...(await importOriginal<typeof import('$lib/components/swap/swap')>()),
 		swapDevice: waiting,
-		swapPartners: waiting,
-		swapTunnels: waiting,
-		pastSwaps: waiting
+		swapTunnels: waiting
 	};
 });
 vi.mock('$lib/settings-ui/settings', async (importOriginal) => ({
 	...(await importOriginal<typeof import('$lib/settings-ui/settings')>()),
 	fetchSettings: () => new Promise<never>(() => {})
 }));
-vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
+const went = vi.hoisted(() => ({ goto: vi.fn() }));
+vi.mock('$app/navigation', () => ({ goto: went.goto }));
 vi.mock('$lib/api/client', async (importOriginal) => {
 	const actual = await importOriginal<typeof import('$lib/api/client')>();
 	return { ...actual, api: { ...actual.api, get: () => new Promise<never>(() => {}) } };
@@ -34,7 +33,7 @@ afterEach(() => {
 	document.body.innerHTML = '';
 });
 
-it('draws the device id, the devices met and the tunnel first, and the past swaps last', () => {
+it('draws the device id and the tunnel, then the ways to the Swaps page', () => {
 	drawn = mount(Swaps, { target: document.body });
 	flushSync();
 
@@ -42,10 +41,14 @@ it('draws the device id, the devices met and the tunnel first, and the past swap
 		one.textContent?.trim()
 	);
 
-	expect(groups).toEqual([
-		COPY.deviceId.heading,
-		COPY.partners.heading,
-		COPY.tunnels.heading,
-		COPY.past.heading
-	]);
+	expect(groups).toEqual([COPY.deviceId.heading, COPY.tunnels.heading, COPY.page.heading]);
+
+	/* The old addresses of the two lists still land on a row, which opens the list. */
+	for (const [id, to] of [
+		['swaps.partners', '/swap#devices'],
+		['swaps.past', '/swap#past']
+	]) {
+		document.getElementById(id)?.querySelector('button')?.click();
+		expect(went.goto).toHaveBeenLastCalledWith(to);
+	}
 });

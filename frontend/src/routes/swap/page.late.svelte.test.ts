@@ -11,6 +11,13 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
+vi.mock('$lib/shell/session.svelte', () => ({ session: { isAdmin: true } }));
+/* The page's lists read the server; each has its own tests. */
+for (const list of ['SwapRequests', 'SwapsRunning', 'SwapPartners', 'PastSwaps']) {
+	vi.doMock(`$lib/components/swap/${list}.svelte`, async () => ({
+		default: (await import('$lib/components/swap/Blank.test.svelte')).default
+	}));
+}
 vi.mock('$app/state', async () => {
 	const { reactiveProps } = await import('$lib/design/testing.svelte');
 	const at = reactiveProps<{ url: URL }>({ url: new URL('http://sift.local/swap') });
