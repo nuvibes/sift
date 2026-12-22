@@ -31,8 +31,8 @@ export const GREYED = {
 	weakPassword: 'Choose a password that meets every rule first.',
 	noFolder: 'Choose a folder first.',
 	noFile: 'Choose a file first.',
-	noCookies: 'Choose or paste a cookie file first.',
-	badCookies: 'Choose a cookie file Sift can read first.',
+	noCookies: 'Choose or paste a cookies file first.',
+	badCookies: 'Choose a cookies file Sift can read first.',
 	noPlaces: 'Choose the old location and the new location first.',
 	noKeeper: 'Choose which one to keep first.',
 

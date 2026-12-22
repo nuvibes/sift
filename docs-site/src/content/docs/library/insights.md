@@ -23,14 +23,14 @@ Insights is a board of tiles that fills the window, opening with the period's he
 - **Most viewed**: your top People, Sites, Tags, Photo Sets and Files.
 - **Theater**: the time you spent in [Theater](/library/theater/#keep-a-wall-to-open-again), and the Saved Layouts you watched.
 - **Opens**: how many times you opened Sift, and under **First opened**, the people you opened first.
-- **Opinions**: the files you rated and starred, and your O count.
+- **Opinions**: the files you rated and added to your favorites, and your O count.
 - **Organizing**: the questions you answered in [Organize](/library/organize/#the-board), card by card.
 - **What was imported**: the files imported into your library, by Site.
 - **What Sift did**: how long Sift worked on its tasks. Only an admin sees this card.
 
 Point at a bar, a day or an hour of a chart to read its figures. Point at the **What counts** mark on a card to read exactly what it counts. **Stats** shows every figure behind Insights, one panel per table, and **Copy** puts a table on the clipboard for a spreadsheet.
 
-**Alongside**, last on Week, Month, Year and All, shows when two things rose and fell together in your own record. It needs at least eight periods, and shows both figures. It never claims that one thing caused another. For example: "Over 9 weeks, the weeks you viewed Theater most were the weeks you starred the most files."
+**Alongside**, last on Week, Month, Year and All, shows when two things rose and fell together in your own record. It needs at least eight periods, and shows both figures. It never claims that one thing caused another. For example: "Over 9 weeks, the weeks you viewed Theater most were the weeks you added the most files to your favorites."
 
 A card with too little in it yet is left out. While [Hidden](/library/hidden/#unlock-and-lock-hidden) is locked, the figures leave out what you hid, and the page shows that. Unlock Hidden to include them.
 

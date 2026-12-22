@@ -3,7 +3,7 @@ import type { JobsPage } from './family';
 import { kindChoices } from './kinds';
 import { OLDER_KINDS } from './queue.svelte';
 
-/* The list's Type choice: the kinds the server names, by their names, and ONE "Older tasks" for
+/* The list's Type choice: the kinds the server names, by their names, and ONE "Runs from older versions" for
  * every kind this version no longer runs, whose stored id is never a word on the list. */
 
 function page(over: Partial<JobsPage>): JobsPage {
@@ -46,29 +46,37 @@ const HELD = page({
 
 describe('the Type choice', () => {
 	it('offers every named kind by its name, then one choice for the older kinds', () => {
-		expect(kindChoices(HELD, null, 'Older tasks')).toEqual([
+		expect(kindChoices(HELD, null, 'Runs from older versions')).toEqual([
 			{ value: 'fingerprint_stash_box', label: 'Fingerprinting for duplicates' },
 			{ value: 'thumbnail', label: 'Generating thumbnail' },
-			{ value: OLDER_KINDS, label: 'Older tasks' }
+			{ value: OLDER_KINDS, label: 'Runs from older versions' }
 		]);
 	});
 
 	it('never offers a stored id as a word', () => {
-		const words = kindChoices(HELD, 'face_asked_only', 'Older tasks').map((one) => one.label);
+		const words = kindChoices(HELD, 'face_asked_only', 'Runs from older versions').map(
+			(one) => one.label
+		);
 		expect(words).not.toContain('face_asked_only');
 		expect(words).not.toContain('download_undouble_names');
 	});
 
 	it('offers no older choice while the table holds none, unless it is the one chosen', () => {
 		const none = page({ names: { thumbnail: 'Generating thumbnail' } });
-		expect(kindChoices(none, null, 'Older tasks').map((one) => one.value)).toEqual(['thumbnail']);
-		expect(kindChoices(none, OLDER_KINDS, 'Older tasks').at(-1)?.value).toBe(OLDER_KINDS);
+		expect(kindChoices(none, null, 'Runs from older versions').map((one) => one.value)).toEqual([
+			'thumbnail'
+		]);
+		expect(kindChoices(none, OLDER_KINDS, 'Runs from older versions').at(-1)?.value).toBe(
+			OLDER_KINDS
+		);
 	});
 
 	it('keeps a chosen kind whose last row went, under the name it was given', () => {
 		const gone = page({ names: {} });
 		expect(
-			kindChoices(gone, 'thumbnail', 'Older tasks', { thumbnail: 'Generating thumbnail' })
+			kindChoices(gone, 'thumbnail', 'Runs from older versions', {
+				thumbnail: 'Generating thumbnail'
+			})
 		).toEqual([{ value: 'thumbnail', label: 'Generating thumbnail' }]);
 	});
 });

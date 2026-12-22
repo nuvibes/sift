@@ -50,5 +50,5 @@ def test_a_kind_this_build_does_not_know_is_said_plainly() -> None:
     one = Stored(id="m", kind="from_a_later_build", about=None, at=0, read_at=None)
     assert (
         "".join(piece.text for piece in sentence_of(one, None))
-        == "An act this version of Sift has no words for"
+        == "This version of Sift can't show what happened here"
     )

@@ -51,7 +51,7 @@ const rows = (page: Page) => page.locator('.history-row');
 async function addToCollection(page: Page, name: string): Promise<void> {
 	await page.getByRole('button', { name: 'Add to', exact: true }).click();
 	await page.getByRole('menuitem', { name: 'Collection', exact: true }).hover();
-	await expect(page.getByLabel('Filter the collections list')).toBeVisible();
+	await expect(page.getByLabel('Filter the Collections list')).toBeVisible();
 	await page.locator('.pick .list .item').filter({ hasText: name }).first().click();
 	/* The pick closes the flyout by itself. NO Escape is pressed on top of that: while the menu
 	   animates out it still counts as open, and an Escape sent then lands on the popout and

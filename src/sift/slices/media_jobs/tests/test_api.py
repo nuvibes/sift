@@ -355,7 +355,7 @@ def test_rows_of_a_type_no_handler_claims_are_older_tasks_never_their_ids(
     client: TestClient,
 ) -> None:
     """A type an older release left in the table is not named by its id anywhere: the Type choice
-    offers it under "Older tasks" (`older`), its row reads "Older task", and `older=true` lists
+    offers it under "Runs from older versions" (`older`), its row reads "Task from an older version", and `older=true` lists
     those rows and no other."""
     seed(client, "01HX0000000000000000000041", state="failed", job_type="face_asked_only")
     seed(client, "01HX0000000000000000000042", state="failed", job_type="thumbnail")
@@ -365,7 +365,7 @@ def test_rows_of_a_type_no_handler_claims_are_older_tasks_never_their_ids(
     assert "face_asked_only" not in page["names"]
     assert page["older"] == ["face_asked_only"]
     assert all(name != kind for kind, name in page["names"].items()), "a raw id is a name"
-    assert row_for(client, "01HX0000000000000000000041")["name"] == "Older task"
+    assert row_for(client, "01HX0000000000000000000041")["name"] == "Task from an older version"
 
     older = client.get("/api/jobs", params={"older": True}).json()
     assert [job["id"] for job in older["jobs"]] == ["01HX0000000000000000000041"]

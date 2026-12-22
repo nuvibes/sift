@@ -172,13 +172,13 @@ describe('a cross that asks first', () => {
 		remembered.skipped = false;
 		const chip = render({
 			onremove: () => {},
-			removeLabel: 'Remove from the collection Keepers',
+			removeLabel: 'Remove from the Collection Keepers',
 			confirm: { what: 'Keepers' }
 		});
 
 		press(cross(chip));
 
-		expect(document.body.textContent).toContain('Remove from the collection Keepers');
+		expect(document.body.textContent).toContain('Remove from the Collection Keepers');
 	});
 
 	it('puts the thing itself on the question, as a link to its own page', () => {

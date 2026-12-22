@@ -44,5 +44,5 @@ def register_agreeing(service: FaceService) -> None:
     register_handler(
         FACE_AGREE,
         lambda context: agree(context, service=service, ask=ask_for_rematching),
-        name="Agreeing with faces",
+        name="Confirming faces",
     )

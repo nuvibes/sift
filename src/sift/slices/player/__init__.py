@@ -111,7 +111,7 @@ register_setting(
     scope="user",
     default=True,
     section="Playback",
-    label="Include photos on a playthrough",
+    label="Include photos in Repeat all",
     help="Show each photo for two seconds during Repeat all, then move on.",
     disclosure="A GIF plays once.",
 )

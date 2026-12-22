@@ -13,7 +13,7 @@ export const COPY = {
 		', so backing those up is up to you.'
 	],
 	holds:
-		'A backup holds your Sift library: tags, ratings, People, collections and settings. A backup also holds the faces you confirmed, the covers you uploaded and the fingerprints that link them to your files.',
+		'A backup holds your Sift library: tags, ratings, People, Collections and settings. A backup also holds the faces you confirmed, the covers you uploaded and the fingerprints that link them to your files.',
 	comesBack:
 		'To get everything back, restore the file and scan your folders again. Thumbnails and previews are generated again from your media. Saved Site cookies and tunnels come back only under the admin password they were saved with.',
 	now: {
@@ -98,7 +98,7 @@ export const COPY = {
 	confirm: {
 		title: 'Restore from this backup?',
 		consequence: (file: string) =>
-			`Your tags, ratings, People, collections, settings, confirmed faces and uploaded covers are replaced by what is in ${file}. Your media files aren't touched, and this can't be undone.`,
+			`Your tags, ratings, People, Collections, settings, confirmed faces and uploaded covers are replaced by what is in ${file}. Your media files aren't touched, and this can't be undone.`,
 		confirm: 'Restore'
 	},
 	/** The libraries on this device (`DatabaseSwitcher.svelte`): listed and made on General, imported

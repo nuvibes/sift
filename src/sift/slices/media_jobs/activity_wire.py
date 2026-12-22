@@ -472,7 +472,7 @@ class JobsPage(Wire):
     #: not on the page in hand.
     names: dict[str, str] = Field(default={})
     #: The kinds in `by_type` this version of Sift has no handler for: rows older releases left
-    #: in the table. The Type choice offers them as ONE entry, "Older tasks" (`?older=true`),
+    #: in the table. The Type choice offers them as ONE entry, "Runs from older versions" (`?older=true`),
     #: never by their stored ids, and `names` does not name them.
     older: list[str] = Field(default=[])
     #: What each kind of job has to do IN THE CURRENT RUN, and how fast it is going.

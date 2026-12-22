@@ -61,7 +61,7 @@ _WORDS: dict[ObjectType, str] = {
     ObjectType.FOLDER: "folder",
     ObjectType.TAG: "tag",
     ObjectType.PERSON: "person",
-    ObjectType.COLLECTION: "collection",
+    ObjectType.COLLECTION: "Collection",
     ObjectType.PHOTO_SET: "Photo Set",
     ObjectType.SITE: "Site",
     ObjectType.SONG: "song",

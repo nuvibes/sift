@@ -329,7 +329,7 @@
 		},
 		collection: {
 			wall: '/collections',
-			lead: (files, single) => `${files} ${single ? 'was' : 'were'} removed from the collection`
+			lead: (files, single) => `${files} ${single ? 'was' : 'were'} removed from the Collection`
 		},
 		person: {
 			wall: '/people',
@@ -442,7 +442,7 @@
 			},
 			collect: {
 				kind: 'collection',
-				plural: 'collections',
+				plural: 'Collections',
 				ask: async (typed) => pageOf(await collectionStore.choices(typed), collectionRow),
 				already: async (ids) => onAlready((await membershipsOf(ids)).collections),
 				pick: (ids, choice) => wentOn(ids, (how) => actions.collect(ids, [choice], how)),

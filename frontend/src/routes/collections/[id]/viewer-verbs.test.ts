@@ -133,21 +133,21 @@ describe("a collection's own verbs", () => {
 		await open('guest');
 		const rows = (await menuRows()).join(' | ');
 		expect(rows).not.toContain('Choose as the cover');
-		expect(rows).not.toContain('Remove from this collection');
+		expect(rows).not.toContain('Remove from this Collection');
 	});
 
 	it('offers an admin both', async () => {
 		await open('admin');
 		const rows = (await menuRows()).join(' | ');
 		expect(rows).toContain('Choose as the cover');
-		expect(rows).toContain('Remove from this collection');
+		expect(rows).toContain('Remove from this Collection');
 	});
 
 	it('says so when the server refuses a remove', async () => {
 		await open('admin');
 		await menuRows();
 		const row = [...document.querySelectorAll<HTMLElement>('.ui-menu [role^="menuitem"]')].find(
-			(one) => one.textContent?.includes('Remove from this collection')
+			(one) => one.textContent?.includes('Remove from this Collection')
 		)!;
 		row.click();
 		const confirm = await vi.waitFor(() => {
@@ -162,7 +162,7 @@ describe("a collection's own verbs", () => {
 		await vi.waitFor(() =>
 			expect(
 				toasts.items.some(
-					(toast) => toast.message === "That file couldn't be removed from this collection"
+					(toast) => toast.message === "That file couldn't be removed from this Collection"
 				)
 			).toBe(true)
 		);

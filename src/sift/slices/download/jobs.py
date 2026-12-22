@@ -125,7 +125,7 @@ async def _cookies_for(
     workspace: Path,
     site: str | None,
 ) -> Path | None:
-    """The decrypted cookie file for a site that needs cookies, or None if it needs none.
+    """The decrypted cookies file for a site that needs cookies, or None if it needs none.
 
     If cookies are saved for this site, opening them needs the master key. When nobody is signed in
     the key is absent, and that is a wait, not a failure: the job blocks and carries on once somebody

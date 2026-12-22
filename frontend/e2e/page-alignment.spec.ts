@@ -208,7 +208,7 @@ test('and so does the one asking a question', async ({ page }) => {
 	expect(made.ok(), await made.text()).toBeTruthy();
 	// Narrowed to it: a new, unused collection can sit on a page out of view.
 	await page.goto('/collections');
-	await page.getByRole('searchbox', { name: 'Search collections' }).fill(name);
+	await page.getByRole('searchbox', { name: 'Search Collections' }).fill(name);
 	// Delete is on the card's right-click menu, like every verb on a row.
 	const row = page.locator('.card').filter({ hasText: name });
 	await expect(row).toBeVisible();

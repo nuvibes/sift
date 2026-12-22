@@ -351,6 +351,7 @@ describe('what the rail contains, and in what order', () => {
 			'/theater',
 			'/organize',
 			'/downloads',
+			'/swap',
 			'/hidden',
 			'/insights',
 			'/settings',
@@ -415,7 +416,7 @@ describe('the rail at the width of a snapped window', () => {
 
 		const hrefs = [...host.querySelectorAll('nav a.item')].map((link) => link.getAttribute('href'));
 		expect(hrefs).toContain('/theater');
-		expect(hrefs).toHaveLength(16);
+		expect(hrefs).toHaveLength(17);
 		expect(host.querySelector('nav.rail')?.classList.contains('collapsed')).toBe(true);
 	});
 });

@@ -380,7 +380,7 @@ def test_every_kind_has_its_own_mark_and_words() -> None:
     The glyph is read as text, because the table is TypeScript: a kind with no entry falls through
     to "info", a mark saying nothing about a line that says something. The WORDS are the server's
     (`sentences.MEANS`, sent as each line's `means`), so a kind with no words there would say
-    "An act this version of Sift has no words for".
+    "This version of Sift can't show what happened here".
     """
     source = _HISTORY_TS.read_text(encoding="utf-8")
     marks = source[source.index("const MARKS") : source.index("const COPY_MARKS")]

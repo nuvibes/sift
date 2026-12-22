@@ -42,7 +42,7 @@ TILE_MARKS: tuple[TileMark, ...] = (
     TileMark(
         key=VIEWS_KEY,
         default=ON_HOVER,
-        label="Times watched",
+        label="Times viewed",
         help="Show an eye with how many times you've opened the file.",
     ),
     TileMark(

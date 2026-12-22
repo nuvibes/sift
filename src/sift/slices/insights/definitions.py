@@ -38,7 +38,7 @@ DEFINITIONS: Mapping[str, str] = {
         "before."
     ),
     "Rated": "Files whose rating you changed, each counted once.",
-    "Starred": "Files you starred, each counted once.",
+    "Added to favorites": "Files you added to your favorites, each counted once.",
     "O count": "Each press of O that raised the O count.",
     "Questions answered": "Answers you gave on Organize. An answer you undid isn't counted.",
     "Answered": "Answers you gave on Organize. An answer you undid isn't counted.",

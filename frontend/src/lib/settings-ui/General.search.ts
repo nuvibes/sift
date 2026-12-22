@@ -30,7 +30,7 @@ export const COPY = {
 	},
 	askRemove: {
 		name: 'Ask before removing from a file',
-		help: 'Confirm before you remove a person, Site, collection, Photo Set or tag from a file, wherever you sign in.',
+		help: 'Confirm before you remove a person, Site, Collection, Photo Set or tag from a file, wherever you sign in.',
 		more: "Ticking Don't ask again before removing when you remove a person or a tag turns this setting off. Turn the setting back on here."
 	},
 	location: {

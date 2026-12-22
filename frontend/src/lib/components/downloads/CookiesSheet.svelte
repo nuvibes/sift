@@ -92,7 +92,7 @@
 	let forgetting = $state<CookieRow | null>(null);
 	let forgetOpen = $state(false);
 
-	/* The read-back is asked for after typing STOPS, not on every keystroke: a cookie file is
+	/* The read-back is asked for after typing STOPS, not on every keystroke: a cookies file is
 	   thousands of characters, arriving as one event in a paste and as a stream of them when
 	   somebody types, and a request per character would be exactly that. */
 	const SETTLE_MS = 400;
@@ -452,14 +452,14 @@
 					ondrop={(event) => void dropped(event)}
 				>
 					<Icon name="upload" size={28} />
-					<p class="ask">Drop the cookie file here, or paste what's inside the file</p>
+					<p class="ask">Drop the cookies file here, or paste what's inside the file</p>
 					<p class="small">
-						Export the cookie file with a browser extension while you're signed in to {name}.
+						Export the cookies file with a browser extension while you're signed in to {name}.
 					</p>
 					<ChooseFile
 						icon="upload"
 						accept=".txt,.json,text/plain,application/json"
-						label="Choose a cookie file"
+						label="Choose a cookies file"
 						onchoose={(file: File) => void take(file)}
 					>
 						Choose a file
@@ -467,10 +467,10 @@
 				</div>
 
 				<Field
-					label="Paste the cookie file"
+					label="Paste the cookies file"
 					hideLabel
 					error={cookies.saveError}
-					help="Paste the whole cookie file, unchanged."
+					help="Paste the whole cookies file, unchanged."
 				>
 					{#snippet control({ id, describedBy, invalid })}
 						<!-- Write-only: never bound to anything stored, so saved cookies have no way back
@@ -498,7 +498,7 @@
 						<span aria-hidden="true">
 							<Badge
 								state={readIsGood(read) ? 'done' : 'failed'}
-								label={readIsGood(read) ? 'Read' : 'Not a cookie file'}
+								label={readIsGood(read) ? 'Read' : 'Not a cookies file'}
 								wordless
 							/>
 						</span>
@@ -507,9 +507,9 @@
 				{/if}
 
 				<!-- Below its press, over the sheet's foot: nothing there is needed while reading the steps. -->
-				<Popover label="Show how to get a cookie file" side="bottom" align="start">
+				<Popover label="Show how to get a cookies file" side="bottom" align="start">
 					{#snippet trigger({ props })}
-						<Button {...props} tone="ghost" type="button">Show how to get a cookie file</Button>
+						<Button {...props} tone="ghost" type="button">Show how to get a cookies file</Button>
 					{/snippet}
 					<ol class="steps">
 						<li>Open {name} in your browser and check that you're signed in.</li>

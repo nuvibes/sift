@@ -57,7 +57,10 @@ def test_a_pass_a_sub_task_or_the_whole_queue_pauses_and_resumes(client: TestCli
     assert client.post("/api/jobs/resume", json={}).json()["paused"] is False
     assert client.post("/api/jobs/pause", json={"type": "nothing_runs_this"}).status_code == 404
 
-    assert client.post("/api/jobs/cancel-work", json={"type": "face_scan"}).json() == {"stopped": 1}
+    assert client.post("/api/jobs/cancel-work", json={"type": "face_scan"}).json() == {
+        "stopped": 1,
+        "task": None,
+    }
     assert client.post("/api/jobs/cancel-work", json={}).status_code == 400
 
 
@@ -149,7 +152,8 @@ def test_a_pass_paused_holds_its_products_run_as_another_passs_steps(client: Tes
     assert holding.products == frozenset()
 
     assert client.post("/api/jobs/cancel-work", json={"family": "fingerprint"}).json() == {
-        "stopped": 1
+        "stopped": 1,
+        "task": None,
     }
 
 
@@ -199,7 +203,10 @@ def test_a_cancel_of_one_pass_stops_its_own_run_and_no_pass_beside_it(
     seed(client, "01HX00000000000000000000D1", state="queued", job_type="face_scan")
     sign_in(client, "admin")
 
-    assert client.post("/api/jobs/cancel-work", json={"type": "face_scan"}).json() == {"stopped": 1}
+    assert client.post("/api/jobs/cancel-work", json={"type": "face_scan"}).json() == {
+        "stopped": 1,
+        "task": None,
+    }
     client.post("/api/jobs/cancel-work", json={"family": "fingerprint"})
 
     from sift.kernel.jobs import registered_families

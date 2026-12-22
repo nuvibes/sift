@@ -22,11 +22,11 @@ describe('hiding something', () => {
 	it('writes it, says so, and offers the way back', async () => {
 		const set = vi.fn().mockResolvedValue(undefined);
 
-		const moved = await setHidden(['c1'], true, { noun: 'collection', set });
+		const moved = await setHidden(['c1'], true, { noun: 'Collection', set });
 
 		expect(moved).toEqual(['c1']);
 		expect(set).toHaveBeenCalledWith('c1', true);
-		expect(lastToast().message).toMatch(/^Hid this collection\. /);
+		expect(lastToast().message).toMatch(/^Hid this Collection\. /);
 		expect(
 			lastToast().action,
 			'nothing to undo with, and the row has left the screen'
@@ -200,7 +200,7 @@ describe('a kind that can be hidden a selection at a time', () => {
 	 * unknown one gets while Hidden is locked. That is the same refusal and gets the same prompt. */
 	it('reads a 404 on a single undo as the same refusal, and tries once more after the PIN', async () => {
 		const set = vi.fn().mockResolvedValue(undefined);
-		await setHidden(['c1'], true, { noun: 'collection', set });
+		await setHidden(['c1'], true, { noun: 'Collection', set });
 		set
 			.mockReset()
 			.mockRejectedValueOnce(new ApiError(404, 'no such'))
@@ -221,7 +221,7 @@ describe('a kind that can be hidden a selection at a time', () => {
 
 	it('asks only once: a second refusal after the PIN is a failure, not another prompt', async () => {
 		const set = vi.fn().mockResolvedValue(undefined);
-		await setHidden(['c1'], true, { noun: 'collection', set });
+		await setHidden(['c1'], true, { noun: 'Collection', set });
 		set.mockReset().mockRejectedValue(new ApiError(404, 'no such'));
 		opened.mockReset().mockResolvedValue(true);
 		const undo = lastToast().action;

@@ -51,7 +51,7 @@ def register_handlers(*, service: PlayerService) -> None:
     async def handle(context: JobContext) -> None:
         await transcode(context, service=service)
 
-    register_handler(TRANSCODE, handle, name="Transcoding")
+    register_handler(TRANSCODE, handle, name="Converting video for playback")
 
 
 def job_limits(encoder: Encoder = Encoder.CPU) -> dict[str, int]:

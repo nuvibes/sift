@@ -7,11 +7,11 @@ Tags lists every tag in your library, each with the files, people and Sites that
 
 ![Tags, with the demo library's tags as lettered cards](../../../assets/screens/library-tags.jpg)
 
-A tag is a word you put on a file, a person, a Site, a collection or a Photo Set. Everyone who uses your library shares the same tags, so only an admin adds, renames or deletes one.
+A tag is a word you put on a file, a person, a Site, a Collection or a Photo Set. Everyone who uses your library shares the same tags, so only an admin adds, renames or deletes one.
 
 ## Put a tag on something
 
-On a file, choose **Add to** > **Tag** in its menu, then pick the tag. On a person's or Site's page, click **Add tag** under the name. On a wall of people, Sites, collections or Photo Sets, **Add to** > **Tag** tags every card you picked.
+On a file, choose **Add to** > **Tag** in its menu, then pick the tag. On a person's or Site's page, click **Add tag** under the name. On a wall of people, Sites, Collections or Photo Sets, **Add to** > **Tag** tags every card you picked.
 
 A stash-box can add tags too, when you enrich a file or a person from it. [Settings > Stash-boxes > Create new tags](/settings/stash-boxes#stash_boxes.invent.tag) decides whether it may make a tag you don't have yet.
 

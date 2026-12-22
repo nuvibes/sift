@@ -143,8 +143,8 @@ export const KIND_FACTS: Record<EntityKind, KindFacts> = {
 	},
 	collection: {
 		wall: 'collections',
-		one: 'collection',
-		many: 'collections',
+		one: 'Collection',
+		many: 'Collections',
 		tagWall: 'collections',
 		opinions: true,
 		enrichAs: null,

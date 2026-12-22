@@ -721,11 +721,11 @@ async def _opinions_block(access: Repository, database: Database, page: Page) ->
         ],
         figures=[
             book.files_figure("Rated", "rated:file"),
-            book.files_figure("Starred", "starred:file"),
+            book.files_figure("Added to favorites", "starred:file"),
             book.figure("O count", "o", "count"),
         ],
         lists=[
-            named_list("Files you starred", starred_files, "times"),
+            named_list("Files you added to favorites", starred_files, "times"),
             named_list("Most O presses", o_files, "presses"),
         ],
     )
@@ -756,7 +756,7 @@ async def _alongside_block(access: Repository, database: Database, page: Page) -
 #: Each Alongside measure's figure label, one the definitions know.
 _MEASURE_LABELS: Mapping[str, str] = {
     "theater": "In Theater",
-    "starred": "Starred",
+    "starred": "Added to favorites",
     "viewed": "Viewed",
     "added": "Files imported",
     "sessions": "Views",

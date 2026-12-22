@@ -454,7 +454,7 @@ def test_a_failed_download_away_from_its_file_never_says_what_was_asked_for() ->
 
 
 def test_the_mark_of_an_act_from_a_newer_version_says_it_has_no_words() -> None:
-    assert say.means("a kind from later") == "An act this version of Sift has no words for"
+    assert say.means("a kind from later") == "This version of Sift can't show what happened here"
 
 
 def test_a_days_downloads_on_a_persons_page_are_counted_as_that_persons() -> None:

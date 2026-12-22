@@ -64,7 +64,7 @@ A saved filter keeps what is filtering the wall under a name, so one click puts 
 
 Your saved filters are at the foot of the filter panel. Click one to apply it. Its menu has **Edit**, **Rename**, **Update from current filters**, **Open this page with this filter** and **Delete**. **Update from current filters** keeps what is filtering the wall now under the same name. **Open this page with this filter** puts it on each time you open the page with nothing filtered. Clear its chips to see everything. Each page opens with one at most, and a person's or a Site's own page never does.
 
-A saved filter can name a tag, person, Site, collection, Photo Set, song or folder. When you delete the last thing it names, Sift deletes the saved filter too, and App History records it. A saved filter that holds something else keeps the deleted one, and its chip shows that it doesn't exist.
+A saved filter can name a tag, person, Site, Collection, Photo Set, song or folder. When you delete the last thing it names, Sift deletes the saved filter too, and App History records it. A saved filter that holds something else keeps the deleted one, and its chip shows that it doesn't exist.
 
 ## Sort the wall
 

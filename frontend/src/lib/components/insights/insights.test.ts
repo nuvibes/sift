@@ -181,11 +181,11 @@ describe('a block with nothing to draw', () => {
 		expect(
 			drawsAnything(withAlso({ figures: [{ label: 'Rated', value: 4, unit: 'count' }] }))
 		).toBe(true);
-		expect(drawsAnything(withAlso({ statements: [[{ text: 'You starred 3 files.' }]] }))).toBe(
-			true
-		);
-		expect(drawsAnything(withAlso({ lists: [{ title: 'Files you starred', rows: [] }] }))).toBe(
-			true
-		);
+		expect(
+			drawsAnything(withAlso({ statements: [[{ text: 'You added 3 files to your favorites.' }]] }))
+		).toBe(true);
+		expect(
+			drawsAnything(withAlso({ lists: [{ title: 'Files you added to favorites', rows: [] }] }))
+		).toBe(true);
 	});
 });

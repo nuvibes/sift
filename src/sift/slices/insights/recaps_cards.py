@@ -249,7 +249,7 @@ def _rated(figures: Figures, recipe: Recipe, period: Period, today: date) -> Sai
         return None
     if rated > 0:
         return Said(line, source("rated"), "Rated", "count")
-    return Said(line, source("starred"), "Starred", "count")
+    return Said(line, source("starred"), "Added to favorites", "count")
 
 
 def _o(figures: Figures, recipe: Recipe, period: Period, today: date) -> Said | None:

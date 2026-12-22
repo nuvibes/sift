@@ -363,7 +363,7 @@ export const MORE_ICON_USES = {
 	filter_alt: {
 		what: 'Filter it',
 		where:
-			"The filter panel on the bar, and a theater cell's own filter. Filled, in the accent, over the picture of a card picked on an entity page's tab, to show that card is filtering the page's files. And Add to filter on picked people, tags, Sites and collections, which adds them to the filter on Browse."
+			"The filter panel on the bar, and a theater cell's own filter. Filled, in the accent, over the picture of a card picked on an entity page's tab, to show that card is filtering the page's files. And Add to filter on picked people, tags, Sites and Collections, which adds them to the filter on Browse."
 	},
 	filter_plus: {
 		what: 'Keep these filters',

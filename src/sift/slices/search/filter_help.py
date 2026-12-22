@@ -120,7 +120,7 @@ FILTERS: tuple[FilterHelp, ...] = (
     FilterHelp(Field.PEOPLE, "People", "Someone in the file", "people:alex"),
     FilterHelp(Field.SITES, "Sites", "The Site the file came from", "sites:youtube"),
     FilterHelp(
-        Field.COLLECTIONS, "Collections", "A collection the file is in", "collections:summer"
+        Field.COLLECTIONS, "Collections", "A Collection the file is in", "collections:summer"
     ),
     FilterHelp(
         Field.PHOTO_SETS,

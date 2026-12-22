@@ -787,5 +787,5 @@ def register_handlers(
     register_handler(
         STASH_LINK_INVENTED,
         lambda context: link_what_boxes_invented(context, service=service, entities=entities),
-        name="Linking people and Sites the stash-boxes added to them",
+        name="Linking People and Sites to the stash-boxes that added them",
     )

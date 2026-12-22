@@ -66,7 +66,7 @@ test('the flyout draws the last five picks first, marked, then every collection 
 	await page.locator('.tile').first().click({ button: 'right' });
 	await page.getByRole('menuitem', { name: 'Add to' }).hover();
 	await page.getByRole('menuitem', { name: 'Collection', exact: true }).hover();
-	const narrow = page.getByLabel('Filter the collections list');
+	const narrow = page.getByLabel('Filter the Collections list');
 	await expect(narrow).toBeVisible();
 
 	const list = page.locator('.pick .list').filter({ hasText: STEM }).first();

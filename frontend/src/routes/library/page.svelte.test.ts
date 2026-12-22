@@ -49,6 +49,7 @@ describe('the Library list', () => {
 			['/loops', 'Loops'],
 			['/favorites', 'Favorites'],
 			['/organize', 'Organize'],
+			['/swap', 'Swaps'],
 			['/hidden', 'Hidden'],
 			['/insights', 'Insights']
 		]);

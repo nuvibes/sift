@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* The ways a cookie file reaches the sheet, and what happens to it: a drop, a paste once typing
+/* The ways a cookies file reaches the sheet, and what happens to it: a drop, a paste once typing
  * stops, a Site chosen first, and a save that was refused. The file's text here is made up. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';

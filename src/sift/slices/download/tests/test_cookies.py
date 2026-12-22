@@ -51,7 +51,7 @@ async def test_the_short_form_a_browser_hands_out_is_converted_rather_than_refus
 
 
 async def test_the_short_form_is_refused_when_the_site_is_not_known() -> None:
-    """A cookie file says which site each cookie is for. Inventing that would build a file the tools
+    """A cookies file says which site each cookie is for. Inventing that would build a file the tools
     read happily and send to nobody, which is worse than refusing."""
     with pytest.raises(CookieInvalid) as refusal:
         await understand("sessionid=abc; csrftoken=xyz", domain=None)

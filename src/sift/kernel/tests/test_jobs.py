@@ -111,7 +111,7 @@ def test_work_that_runs_by_itself_is_declared_beside_its_handler() -> None:
     async def handler(context: JobContext) -> None:
         return None
 
-    register_handler("probe", handler, name="Probing file", by_itself=True)
+    register_handler("probe", handler, name="Reading file details", by_itself=True)
     register_handler("scan", handler, name="Scanning folder")
 
     assert "probe" in by_itself_job_types()

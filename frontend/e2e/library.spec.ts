@@ -256,10 +256,10 @@ test('the jobs dashboard updates live while a folder is being read', async ({ pa
 	const opener = page.getByRole('button', { name: 'Show more: the steps of Scanned' }).first();
 	await expect(opener).toBeVisible({ timeout: 20_000 });
 	await opener.click();
-	await expect(page.getByText('Probing file').first()).toBeVisible({ timeout: 20_000 });
+	await expect(page.getByText('Reading file details').first()).toBeVisible({ timeout: 20_000 });
 
 	const rows = page.getByRole('listitem');
-	await expect(rows.filter({ hasText: 'Probing file' }).first()).toBeVisible();
+	await expect(rows.filter({ hasText: 'Reading file details' }).first()).toBeVisible();
 });
 
 test('a guest is not shown the folders, and cannot ask for them either', async ({ page }) => {

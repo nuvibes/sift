@@ -888,7 +888,7 @@ def test_a_guest_s_own_collection_cannot_be_shared_with_another_guest(
     )
 
     assert answer.status_code == 404, answer.text
-    assert answer.json()["detail"] == "there's no such collection"
+    assert answer.json()["detail"] == "there's no such Collection"
     panel = client.get("/api/sharing", params={"object_type": "collection", "object_id": shelf})
     assert panel.status_code == 200 and panel.json() == []
 

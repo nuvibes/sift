@@ -320,7 +320,7 @@ describe('the read-back in front of Save', () => {
 		await paste('a shopping list');
 
 		expect(words()).toContain(
-			"That isn't a cookie file. Export a cookie file with a browser extension while you're signed in to Sunhollow."
+			"That isn't a cookies file. Export a cookies file with a browser extension while you're signed in to Sunhollow."
 		);
 		expect(button('Save cookies').disabled).toBe(true);
 	});
@@ -333,7 +333,7 @@ describe('the read-back in front of Save', () => {
 		await paste('a shopping list');
 
 		const said = document.querySelector('.readback .badge .unseen');
-		expect(said?.textContent).toBe('Not a cookie file');
+		expect(said?.textContent).toBe('Not a cookies file');
 		expect(
 			said?.closest('[aria-hidden="true"]'),
 			'the badge is read before its sentence'
@@ -353,7 +353,7 @@ describe('the read-back in front of Save', () => {
 		await paste('sunhollow.example\tTRUE\t/\tTRUE\t0\tsid\told');
 
 		expect(words()).toContain(
-			'These cookies have already expired. Open the Site in your browser to get new cookies, then export a new cookie file.'
+			'These cookies have already expired. Open the Site in your browser to get new cookies, then export a new cookies file.'
 		);
 		expect(button('Save cookies').disabled).toBe(true);
 	});
@@ -547,7 +547,7 @@ describe('the stack', () => {
 		await press('Cancel');
 		expect(props.open).toBe(true);
 		expect(document.querySelector('ul.sites')).not.toBeNull();
-		expect(words()).not.toContain('Drop the cookie file here');
+		expect(words()).not.toContain('Drop the cookies file here');
 	});
 
 	it('goes back to the list on Cancel when it was opened on one Site', async () => {
@@ -569,7 +569,7 @@ describe('the stack', () => {
 		await escape();
 		expect(props.open).toBe(true);
 		expect(document.querySelector('ul.sites')).not.toBeNull();
-		expect(words()).not.toContain('Drop the cookie file here');
+		expect(words()).not.toContain('Drop the cookies file here');
 	});
 
 	it('closes on Escape from the list, where there is nothing under it', async () => {
@@ -584,6 +584,6 @@ it('opens the steps below their press, off the paste box and the line under it',
 	const here = dirname(fileURLToPath(import.meta.url));
 	const sheet = readFileSync(join(here, 'CookiesSheet.svelte'), 'utf8');
 	expect(sheet).toMatch(
-		/<Popover label="Show how to get a cookie file" side="bottom" align="start">/
+		/<Popover label="Show how to get a cookies file" side="bottom" align="start">/
 	);
 });

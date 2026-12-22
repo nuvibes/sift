@@ -108,7 +108,7 @@ test('the places a file can be filed sit under one row that opens out', async ({
 	/* A picking verb opens into the list itself (`VerbMenuItems` draws a `PickMenu`); the sheet
 	 * stays on the action bar over a selection. */
 	await page.getByRole('menuitem', { name: 'Collection', exact: true }).hover();
-	await expect(page.getByLabel('Filter the collections list')).toBeVisible();
+	await expect(page.getByLabel('Filter the Collections list')).toBeVisible();
 	await expect(page.locator('.pick-sheet')).toHaveCount(0);
 });
 

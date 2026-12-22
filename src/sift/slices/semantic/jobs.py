@@ -282,7 +282,7 @@ def register_handlers(
     register_handler(
         SEMANTIC_WHOLE_PICTURE,
         lambda context: tile_pass(context, service=service, tiles=tiles),
-        name="Looking again at descriptions in photos read from one tile",
+        name="Describing photos again from the whole picture",
         family=Family.SEMANTIC,
         # One at a time: two copies would queue the same files twice.
         alone=True,

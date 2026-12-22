@@ -127,7 +127,7 @@ async function pressableLabels(page: Page): Promise<string[]> {
  * collection of their own; named by screen and label so a Rename anywhere else still counts. */
 const THEIRS: Record<string, RegExp[]> = {
 	'/settings/profile': [/^Rename$/i, /^(Create|Save) PIN$/i],
-	'/collections': [/^Add collection$/i]
+	'/collections': [/^Add Collection$/i]
 };
 
 function offending(labels: string[], where = ''): string[] {
@@ -397,7 +397,7 @@ test("a guest's own collection is theirs alone", async ({ page, browser }) => {
 			await guest.locator('.tile').first().click({ button: 'right' });
 			await guest.getByRole('menuitem', { name: 'Add to' }).hover();
 			await guest.getByRole('menuitem', { name: 'Collection', exact: true }).hover();
-			const narrow = guest.getByLabel('Filter the collections list');
+			const narrow = guest.getByLabel('Filter the Collections list');
 			await expect(narrow).toBeVisible();
 			return narrow;
 		};
@@ -414,7 +414,7 @@ test("a guest's own collection is theirs alone", async ({ page, browser }) => {
 		await expect(first.getByText(shelf)).toBeVisible();
 
 		// And from the Collections page's own Add, with no picture offered: that is an admin's.
-		await first.getByRole('button', { name: 'Add collection' }).click();
+		await first.getByRole('button', { name: 'Add Collection' }).click();
 		await expect(first).toHaveURL(/\/collections\/new/);
 		await expect(first.getByText('Choose a picture')).toHaveCount(0);
 		await first.getByLabel('Name').fill(`${stem}-added`);
@@ -436,7 +436,7 @@ test("a guest's own collection is theirs alone", async ({ page, browser }) => {
 		await expect(page.locator('h1').first()).toBeVisible();
 		await expect(page.getByText(shelf)).toHaveCount(0);
 		await page.getByRole('button', { name: 'Filter', exact: true }).click();
-		await page.getByText("Guests' collections").first().click();
+		await page.getByText("Guests' Collections").first().click();
 		await page.keyboard.press('Escape');
 		const card = page.locator('.card').filter({ hasText: shelf });
 		await expect(card).toBeVisible();

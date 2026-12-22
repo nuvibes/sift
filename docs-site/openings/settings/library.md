@@ -30,7 +30,7 @@ Click **More** at the end of a folder's row, or right-click the row, to choose o
 
 ## Move your library to another drive or NAS
 
-Sift never copies, moves or deletes your files, so the copy is yours to make. Everything about each file stays: people, tags, ratings, faces, collections, sharing, Hidden, Smart Search and the thumbnails. Nothing is imported again.
+Sift never copies, moves or deletes your files, so the copy is yours to make. Everything about each file stays: people, tags, ratings, faces, Collections, sharing, Hidden, Smart Search and the thumbnails. Nothing is imported again.
 
 1. Copy the files to the new location with any tool. Keep the folders inside as they are. If the tool can keep the files' dates, let it. If it can't, your files are still recognized.
 2. Open **More** on a library folder and choose **Change location**. Under **Old location**, choose the folder your library folders sit in, such as `\\nas-one\Stash`. Under **New location**, click **Choose** and open the folder that holds the copy, such as `\\nas-two\Stash`, then click **Show library folders**. Every library folder in the old location is listed with where it will be. Leave out any you didn't copy.

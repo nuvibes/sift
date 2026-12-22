@@ -544,14 +544,17 @@ def busiest_weekday(period: Period, weekday: int, ms: int, total_ms: int) -> Lin
 
 
 def opinions(rated: int, starred: int) -> Line | None:
-    """ "You rated 44 files and starred 19." No average: that is a judgement dressed as a figure."""
+    """ "You rated 44 files and added 19 to your favorites." No average: that is a judgement
+    dressed as a figure."""
     if rated <= 0 and starred <= 0:
         return None
     if rated <= 0:
-        return said(f"You starred {counted(starred, 'file', 'files')}.")
+        return said(f"You added {counted(starred, 'file', 'files')} to your favorites.")
     if starred <= 0:
         return said(f"You rated {counted(rated, 'file', 'files')}.")
-    return said(f"You rated {counted(rated, 'file', 'files')} and starred {count(starred)}.")
+    return said(
+        f"You rated {counted(rated, 'file', 'files')} and added {count(starred)} to your favorites."
+    )
 
 
 def o_count(period: Period, presses: int) -> Line | None:

@@ -40,7 +40,7 @@ _FILTERS: tuple[tuple[str, str], ...] = (
     ("tops_only", "root_id = id"),
     # Every row but the types named (a JSON list): the upkeep a listing leaves off.
     ("leaving_out", "type NOT IN (SELECT value FROM json_each(:leaving_out))"),
-    # Only the types named (a JSON list), for "Older tasks"; an empty list matches no row.
+    # Only the types named (a JSON list), for "Runs from older versions"; an empty list matches no row.
     ("among", "type IN (SELECT value FROM json_each(:among))"),
     # Every row but the quiet ones: by-itself work heading its own family, unpressed, waiting,
     # running or done, with no step failed. Failed and canceled rows stay, since the bulk actions

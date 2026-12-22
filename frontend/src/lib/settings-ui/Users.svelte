@@ -387,7 +387,7 @@
 	<header>
 		<p class="lede">
 			Add guests here, who see nothing until you use Share on a file, folder, person, tag or
-			collection.
+			Collection.
 		</p>
 	</header>
 
@@ -657,7 +657,7 @@
 <ConfirmDialog
 	bind:open={removeOpen}
 	title={removing ? `Delete ${removing.username}?` : 'Delete this guest?'}
-	consequence="This guest's sign-in, collections and Loops are deleted, and everything stops being shared with them. Your files aren't touched."
+	consequence="This guest's sign-in, Collections and Loops are deleted, and everything stops being shared with them. Your files aren't touched."
 	confirmLabel="Delete guest"
 	onconfirm={() => {
 		if (removing) void remove(removing);

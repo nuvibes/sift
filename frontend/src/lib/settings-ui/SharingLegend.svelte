@@ -21,7 +21,7 @@
 		},
 		{
 			mark: markFor({ restricted: true, restricted_here: true }, ON_A_FILE)!,
-			note: 'Solid: set on this file only. Restricting the file overrides sharing set on a folder, tag or collection that holds the file.'
+			note: 'Solid: set on this file only. Restricting the file overrides sharing set on a folder, tag or Collection that holds the file.'
 		},
 		{
 			mark: markFor({ shared: true, restricted: true, shared_here: true }, ON_A_FILE)!,
@@ -29,7 +29,7 @@
 		},
 		{
 			mark: markFor({ shared: true }, ON_A_FILE)!,
-			note: 'Outlined: set on something the file is in, like a folder, tag or collection. Change the sharing there, where a folder or tag shows the solid mark in its own row.'
+			note: 'Outlined: set on something the file is in, like a folder, tag or Collection. Change the sharing there, where a folder or tag shows the solid mark in its own row.'
 		},
 		{
 			mark: markFor({ restricted: true }, ON_A_FILE)!,

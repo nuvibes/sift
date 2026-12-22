@@ -135,7 +135,7 @@
 			subject: 'collection',
 			count: collections.loaded ? collections.total : undefined,
 			resizable: true,
-			playable: 'Open a collection to play its files',
+			playable: 'Open a Collection to play its files',
 			sorts: [...COLLECTION_ORDERS],
 			sort: order,
 			onSort: (next) => {
@@ -207,7 +207,7 @@
 		const collection = collections.byId(collectionId);
 		const named = collection
 			? thing('collection', collectionId, collection.name)
-			: 'that collection';
+			: 'that Collection';
 		try {
 			const done = await collections.add(collectionId, assetIds);
 			toasts.show(
@@ -288,14 +288,14 @@
 	loading={collections.loading}
 	measure={measureWall}
 	page={paging.showing}
-	failed={collections.failed ? "The collections couldn't be loaded." : null}
+	failed={collections.failed ? "The Collections couldn't be loaded." : null}
 	empty={emptyWallSays(
-		'collections',
+		'Collections',
 		prefix,
 		Object.keys(narrowedBy).length > 0,
 		session.isAdmin
-			? 'A collection is a list of files you put in your own order. Use Add collection to create one, then drag files onto it.'
-			: 'Nobody has shared a collection with you yet.'
+			? 'A Collection is a list of files you put in your own order. Use Add Collection to create one, then drag files onto it.'
+			: 'Nobody has shared a Collection with you yet.'
 	)}
 >
 	{#snippet pager()}
@@ -303,7 +303,7 @@
 			offset={paging.place}
 			shown={shown.length}
 			total={collections.total}
-			noun="collections"
+			noun="Collections"
 			onfirst={() => paging.goTo(0, collections.total)}
 			onprevious={() => paging.step(-1, collections.total)}
 			onnext={() => paging.step(1, collections.total)}
@@ -324,8 +324,8 @@
 	{#snippet controls()}
 		<!-- The box and the Add, in the one shape every entity wall wears (see `WallControls`). -->
 		<WallControls
-			noun="collection"
-			plural="collections"
+			noun="Collection"
+			plural="Collections"
 			bind:term
 			onsettled={(typed) => words.write(address.url, typed)}
 			onadd={() => void goto('/collections/new')}
@@ -420,7 +420,7 @@
 		<EntitySelectionBar
 			{selection}
 			order={() => shown.map((one) => one.id)}
-			noun="collection"
+			noun="Collection"
 			showingHidden={verbs.allHidden(pickedIds)}
 			pinned={verbs.allPinned(pickedIds)}
 			favorite={verbs.allFavorite(pickedIds)}

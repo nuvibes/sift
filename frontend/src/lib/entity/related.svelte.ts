@@ -125,7 +125,7 @@ const SPECS: Record<RelatedKind, RelatedSpec> = {
 		label: 'Collections',
 		icon: 'box',
 		path: '/collections',
-		noun: { one: 'collection', many: 'collections' },
+		noun: { one: 'Collection', many: 'Collections' },
 		carries: false
 	},
 	// The wall a song is a row of, and so where a song's page is (`pageOf`).

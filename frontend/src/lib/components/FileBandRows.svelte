@@ -143,7 +143,7 @@
 							picture={entityPicture(one.kind, one.id, one.name, one)}
 							onremove={session.isAdmin ? () => void band.leave(one) : undefined}
 							removeLabel={one.kind === 'collection'
-								? `Remove from the collection ${one.name}`
+								? `Remove from the Collection ${one.name}`
 								: one.kind === 'song'
 									? `Remove the song ${one.name}`
 									: `Remove from the Photo Set ${one.name}`}

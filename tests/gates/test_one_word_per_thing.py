@@ -481,7 +481,7 @@ def test_the_membership_removes_keep_their_word() -> None:
         ("lib/components/common/TagChip.svelte", 'removeLabel="Remove {name}"'),
         (
             "lib/components/FileBandRows.svelte",
-            "removeLabel={one.kind === 'collection' ? `Remove from the collection ${one.name}`"
+            "removeLabel={one.kind === 'collection' ? `Remove from the Collection ${one.name}`"
             " : `Remove from the Photo Set ${one.name}`}",
         ),
         (
@@ -491,7 +491,7 @@ def test_the_membership_removes_keep_their_word() -> None:
         ("lib/grid/verbs.ts", "label: 'Remove from favorites',"),
         ("lib/components/DeleteDialog.svelte", 'name="Remove from Sift"'),
         ("lib/library/LibraryScreen.svelte", 'confirmLabel="Remove"'),
-        ("routes/collections/[id]/+page.svelte", "label: 'Remove from this collection',"),
+        ("routes/collections/[id]/+page.svelte", "label: 'Remove from this Collection',"),
         ("routes/downloads/+page.svelte", "label: 'Remove from the list',"),
         ("lib/components/record/FieldEditor.svelte", 'aria-label="Remove {entry}"'),
         ("lib/components/theater/CellMenu.svelte", 'label="Remove this cell"'),

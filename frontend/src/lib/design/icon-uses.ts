@@ -173,7 +173,7 @@ const FIRST_ICON_USES = {
 	},
 	video_camera_back_add: {
 		what: 'This cell plays a set',
-		where: "On a theater cell's drawer, for the source that's a search or a collection."
+		where: "On a theater cell's drawer, for the source that's a search or a Collection."
 	},
 	timer: {
 		what: 'How long before it moves on',
@@ -191,12 +191,12 @@ const FIRST_ICON_USES = {
 	arrow_back: {
 		what: 'Back',
 		where:
-			'The back control at the top of a face group, a collection and a settings section on a phone.'
+			'The back control at the top of a face group, a Collection and a settings section on a phone.'
 	},
 	arrow_downward: {
 		what: 'Sort descending, and move down',
 		where:
-			"On the rail while rearranging it, and on a collection's ordering. Also on an entry of an ordered list in a record's form, such as a song's artists."
+			"On the rail while rearranging it, and on a Collection's ordering. Also on an entry of an ordered list in a record's form, such as a song's artists."
 	},
 	arrow_forward: {
 		what: 'Go there',
@@ -349,9 +349,9 @@ const FIRST_ICON_USES = {
 		where: 'Closing a dialog or the player, taking a chip off, and clearing a selection.'
 	},
 	box: {
-		what: 'A collection',
+		what: 'A Collection',
 		where:
-			"The rail's Collections, the collection wall, the search dropdown, and the verb that puts something into one."
+			"The rail's Collections, the Collection wall, the search dropdown, and the verb that puts something into one."
 	},
 	content_copy: {
 		what: 'Copy this',
@@ -386,7 +386,7 @@ const FIRST_ICON_USES = {
 	delete: {
 		what: 'Delete permanently',
 		where:
-			'The destructive verb, on a file, a person, a collection and a saved search. Always last in a menu.'
+			'The destructive verb, on a file, a person, a Collection and a saved search. Always last in a menu.'
 	},
 	download: {
 		what: 'Download it from a Site',
@@ -444,7 +444,7 @@ const FIRST_ICON_USES = {
 	keep: {
 		what: 'Pinned to the top',
 		where:
-			'The pin on a person, a Site, a collection, a tag or a Photo Set: the row is pinned to the top of its wall. On the mini player in the Sift app, the Keep on top press. The heart beside a row is for what you think of it.'
+			'The pin on a person, a Site, a Collection, a tag or a Photo Set: the row is pinned to the top of its wall. On the mini player in the Sift app, the Keep on top press. The heart beside a row is for what you think of it.'
 	},
 	keep_off: {
 		what: 'Unpin',

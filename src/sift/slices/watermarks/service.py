@@ -426,7 +426,12 @@ class WatermarkService:
             queue=QUEUE,
             user_id=None,
             via=VIA_WATERMARK,
-            title=f"Added {name or 'a file'} to {where} from a watermark",
+            # Unnamed, the line is said in the passive: no word stands in for the name.
+            title=(
+                f"Added {name} to {where} from a watermark"
+                if name
+                else f"Added to {where} from a watermark"
+            ),
             detail=(
                 f"Sift read {where} from a watermark on {name or 'the picture'}, and added the "
                 "file there."

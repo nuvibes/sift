@@ -28,7 +28,7 @@ export const COPY = {
 		name: 'How to update',
 		help: 'Download and install a new version of Sift.'
 	},
-	app: 'Sift can download the new version, check that it came from Sift and open the installer, which asks you to confirm. Your files, tags, ratings and collections stay as they are.',
+	app: 'Sift can download the new version, check that it came from Sift and open the installer, which asks you to confirm. Your files, tags, ratings and Collections stay as they are.',
 	downloading: 'Downloading\u2026',
 	downloadInstall: (version: string) => `Download and install Sift ${version}`,
 	windowsWarns: {
@@ -41,12 +41,12 @@ export const COPY = {
 			'. Sift checks the download against its own signature before the installer opens, which proves the file came from Sift.'
 	},
 	elsewhereInstall:
-		'Install the new version from the Sift app on the computer running Sift. Your files, tags, ratings and collections stay as they are.',
+		'Install the new version from the Sift app on the computer running Sift. Your files, tags, ratings and Collections stay as they are.',
 	/* Installing on the computer running Sift, from another computer, where the Sift app there
 	   answers through the server. */
 	there: {
 		says: (machine: string | null) =>
-			`Sift can download the new version on ${machine ?? 'the computer running Sift'}, check that it came from Sift, install it and start again. Your files, tags, ratings and collections stay as they are.`,
+			`Sift can download the new version on ${machine ?? 'the computer running Sift'}, check that it came from Sift, install it and start again. Your files, tags, ratings and Collections stay as they are.`,
 		action: (version: string, machine: string | null) =>
 			`Install Sift ${version} on ${machine ?? 'the computer running Sift'}`,
 		checking: 'Downloading and checking\u2026',

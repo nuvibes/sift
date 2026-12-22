@@ -162,7 +162,7 @@ async function openList(landed: PickLanded, finished: () => void): Promise<void>
 			icon: 'box',
 			pick: {
 				kind: 'collection',
-				plural: 'collections',
+				plural: 'Collections',
 				ask: async () => ({ choices: ROWS, more: 0 }),
 				pick: async (_ids: string[], _choice: PickChoice) => landed,
 				finished

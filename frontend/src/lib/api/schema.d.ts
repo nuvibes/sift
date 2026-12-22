@@ -34627,7 +34627,7 @@ export interface operations {
                 offset?: number;
                 /** @description Page by FAMILY: only the rows that head one (a download, a scan, anything with no parent), each carrying `steps`, its family folded. `total` is then families. Beside `state`, the families whose folded row SHOWS that state (failed if anything in the family failed): each family is in exactly one, so the tabs add up to All. Refused beside `parent_id`, whose rows are one family's steps. */
                 fold?: boolean;
-                /** @description Only the rows of the types this version of Sift has no handler for (`older` on the page): the Type choice's one entry for them, "Older tasks". */
+                /** @description Only the rows of the types this version of Sift has no handler for (`older` on the page): the Type choice's one entry for them, "Runs from older versions". */
                 older?: boolean;
             };
             header?: never;

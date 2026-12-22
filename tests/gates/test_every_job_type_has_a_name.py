@@ -4,7 +4,7 @@
 Activity lists the queue's rows and offers a Type choice built from them, each kind by the name
 its handler declares. A kind with no name would be offered by its id, an identifier among the
 words of the list. The list names only what a handler claims and folds the rest (rows left by a
-type whose handler has gone) under "Older tasks"; this holds the other half, that everything a
+type whose handler has gone) under "Runs from older versions"; this holds the other half, that everything a
 handler claims has a name, and one that reads as words rather than as an id: not blank, not the
 type itself, no underscore, a capital first.
 

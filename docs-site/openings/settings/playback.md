@@ -6,7 +6,7 @@ Use Playback to choose how videos and photos play in the player, the popout and 
 
 The pane draws these groups, in this order:
 
-- **Where you left off**: whether a video starts where you stopped, for which videos, and whether photos are part of a playthrough.
+- **Where you left off**: whether a video starts where you stopped, for which videos, and whether Repeat all includes photos.
 - **Converted videos**: the largest size Sift converts a video to, and the space its converted copies may take.
 - **Screenshots**: what happens when you take a screenshot of a video, and where a saved one goes.
 - **Popout**: whether a video keeps playing in the Mini player when you leave the popout.

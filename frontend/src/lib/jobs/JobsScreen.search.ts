@@ -53,7 +53,7 @@ export const COPY = {
 		type: { label: 'Type', help: 'Show only one type of run.' },
 		everything: 'Everything',
 		/* Every kind this version no longer runs, as one choice. */
-		older: 'Older runs',
+		older: 'Runs from older versions',
 		noneOfType: 'No runs of this type.',
 		noneOfTypeInState: 'No runs of this type in this state.'
 	},

@@ -113,7 +113,7 @@ _THE_REST: tuple[tuple[str, Any, str, Family], ...] = (
     (REBUILD_THUMBNAILS, rebuild_thumbnails, "Rebuilding thumbnails", Family.GENERATE),
     (REIDENTIFY, reidentify, "Re-identifying files", Family.OTHER),
     (READ_UNREAD, read_unread, "Reading files that were never read", Family.SCAN),
-    (KEEP_PROBES, keep_probes, "Keeping file details", Family.OTHER),
+    (KEEP_PROBES, keep_probes, "Saving file details", Family.OTHER),
     (RECLASSIFY, reclassify, "Reclassifying files", Family.OTHER),
 )
 
@@ -266,7 +266,7 @@ def _register_probing(
             ),
             settings=settings,
         ),
-        name="Probing file",
+        name="Reading file details",
         family=Family.SCAN,
         counts=_COUNTED[PROBE],
         by_itself=True,

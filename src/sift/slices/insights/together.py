@@ -95,7 +95,7 @@ TOGETHER_MOST = 3
 #: the recaps' (`MEASURES`); `person` is the top person of the span, named when said.
 TOGETHER_WORDS: Mapping[str, str] = {
     "theater": "you viewed Theater most",
-    "starred": "you starred the most files",
+    "starred": "you added the most files to your favorites",
     "viewed": "you viewed the most",
     "added": "the most files were imported",
     "sessions": "you had the most views",
@@ -178,9 +178,9 @@ def _together_clause(measure: str, person: Named | None) -> list[str | Piece]:
 
 
 def together(unit: str, pair: Pair, person: Named | None = None) -> Line:
-    """ "Over 9 weeks, the weeks you viewed Theater most were the weeks you starred the most
-    files." Two measures said as happening together, never one as the other's cause, with the
-    sample the coefficient was read over."""
+    """ "Over 9 weeks, the weeks you viewed Theater most were the weeks you added the most
+    files to your favorites." Two measures said as happening together, never one as the other's
+    cause, with the sample the coefficient was read over."""
     one, more = TOGETHER_UNITS[unit]
     return said(
         f"Over {counted(pair.n, one, more)}, the {more} ",

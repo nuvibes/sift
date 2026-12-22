@@ -9,8 +9,8 @@ export const COPY = {
 	name: 'Name template',
 	help: 'Choose what a downloaded file is called, and which folder it goes in.',
 	cannotLoad: "Couldn't load these settings. Reload the page to try again.",
-	notSaved: "Couldn't save that",
-	notUndone: "Couldn't undo that",
+	notSaved: "Your change couldn't be saved",
+	notUndone: "Your change couldn't be undone",
 	folder: 'Download folder',
 	folderHelp: "Choose where downloads are saved when you don't choose another folder.",
 	folderMore:

@@ -231,8 +231,8 @@ PINNED = [
         "Your earliest start was 06:05 on August 4, and your latest finish was 23:00 on August 21.",
     ),
     (SAID[24][1], "You viewed the most on Fridays: 12 hours."),
-    (SAID[25][1], "You rated 44 files and starred 19."),
-    (SAID[26][1], "You starred 3 files."),
+    (SAID[25][1], "You rated 44 files and added 19 to your favorites."),
+    (SAID[26][1], "You added 3 files to your favorites."),
     (SAID[27][1], "You pressed O 12 times this month."),
     (SAID[28][1], "You answered 120 questions on Organize this month."),
     (SAID[29][1], "You named 30 faces and organized 45 files."),
@@ -307,13 +307,13 @@ PINNED += [
     (said_as("a definition"), "Files you opened outside Theater, each counted once."),
     (
         said_as("together, weeks"),
-        "Over 9 weeks, the weeks you viewed Theater most were the weeks you starred the most"
-        " files.",
+        "Over 9 weeks, the weeks you viewed Theater most were the weeks you added the most"
+        " files to your favorites.",
     ),
     (
         said_as("together, the top person"),
-        f"Over 12 days, the days you viewed {SOMEBODY} most were the days you starred the most"
-        " files.",
+        f"Over 12 days, the days you viewed {SOMEBODY} most were the days you added the most"
+        " files to your favorites.",
     ),
     (
         said_as("together, months"),

@@ -9,7 +9,7 @@
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import { thing } from '$lib/components/common/toast-pieces';
 
-	const crumbs = [{ label: 'Collections', href: '/collections' }, { label: 'New collection' }];
+	const crumbs = [{ label: 'Collections', href: '/collections' }, { label: 'New Collection' }];
 
 	async function create(draft: Record<string, unknown>, cover: File | null): Promise<void> {
 		const name = String(draft.name);
@@ -29,7 +29,7 @@
 </script>
 
 <NewEntity
-	noun="collection"
+	noun="Collection"
 	{crumbs}
 	picture={session.isAdmin}
 	oncreate={create}

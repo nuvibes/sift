@@ -141,7 +141,7 @@ describe('every verb that puts files on something', () => {
 		const { actions } = around([file('a')]);
 		store.collections.add.mockRejectedValueOnce(new ApiError(500, 'Something went wrong.'));
 		await actions.collect(['a'], [{ id: 'c1', name: 'Best of' }]);
-		expect(lastToast().message).toBe("Sift couldn't add the files to the collection");
+		expect(lastToast().message).toBe("Sift couldn't add the files to the Collection");
 	});
 
 	it('sends one call per destination when several were ticked, still with every id', async () => {
@@ -215,7 +215,7 @@ describe('what a verb says when it lands', () => {
 		const { actions } = around([file('a'), file('b'), file('c')]);
 		await actions.collect(['a', 'b', 'c'], [{ id: 'c1', name: 'Best of' }]);
 		expect(lastToast()).toEqual({
-			message: '3 files were added to the collection',
+			message: '3 files were added to the Collection',
 			href: '/collections/c1',
 			label: 'Best of'
 		});

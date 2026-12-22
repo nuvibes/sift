@@ -188,7 +188,7 @@
 	let confirmOpen = $state(false);
 	let confirmVault = $state(false);
 
-	/* What this page can do to this collection, behind the one door every entity page wears. */
+	/* What this page can do to this Collection, behind the one door every entity page wears. */
 	const options = $derived<Verb[]>(
 		!session.isAdmin || !collection
 			? []
@@ -425,10 +425,10 @@
 		];
 	}
 
-	/** Out of this collection, and out of nothing else. Offered on both surfaces, worded once. */
+	/** Out of this Collection, and out of nothing else. Offered on both surfaces, worded once. */
 	const removeVerb: Verb = {
 		id: 'remove-from-collection',
-		label: 'Remove from this collection',
+		label: 'Remove from this Collection',
 		icon: 'close',
 		run: (ids) => askToRemoveIds(ids)
 	};
@@ -439,8 +439,8 @@
 		const one = id;
 		const notRemoved =
 			taken.length === 1
-				? "That file couldn't be removed from this collection"
-				: "Some files couldn't be removed from this collection";
+				? "That file couldn't be removed from this Collection"
+				: "Some files couldn't be removed from this Collection";
 		try {
 			const done = await collections.removeItems(
 				one,
@@ -462,7 +462,7 @@
 			const done = await collections.add(id, assetIds);
 			toasts.show(
 				done.changed === 0
-					? 'Already in this collection'
+					? 'Already in this Collection'
 					: `Added ${filesSaid(done.changed)}. Every file stays in its folder.`,
 				{ tone: 'success' }
 			);
@@ -485,7 +485,7 @@
 	/* What the two below are about, in one place: the noun the sentence uses, its plural being
 	   the obvious one, and the write itself. */
 	const hiddenAs = $derived({
-		noun: 'collection',
+		noun: 'Collection',
 		stays: vault.unlocked,
 		set: (one: string, flag: boolean) => collections.setVault(one, flag)
 	});
@@ -498,7 +498,7 @@
 		if (moved.length > 0 && one === id) await leaveFor('/collections');
 	}
 
-	/* The tags on this collection, as every other kind of thing carries them. */
+	/* The tags on this Collection, as every other kind of thing carries them. */
 	let chips = $state<Tag[]>([]);
 	/* Raised by each read and by each tag put on or off, so a slower read cannot undo either. */
 	let chipsAsked = 0;
@@ -608,7 +608,7 @@
 		<Tabs
 			tabs={tabsCarryingPicks(tabs, page.url)}
 			current={showingHistory ? HISTORY : shown}
-			label="What to show for {collection?.name ?? 'this collection'}"
+			label="What to show for {collection?.name ?? 'this Collection'}"
 		/>
 	{/if}
 	<!-- The cards picked on the tabs, counted, and the press that filters the Files tab to
@@ -627,7 +627,7 @@
 		icon={iconOf('collection')}
 		kind="collection"
 		mayEdit={session.isAdmin}
-		deleteWord="collection"
+		deleteWord="Collection"
 		ondelete={session.isAdmin ? removeCollection : undefined}
 		name={collection?.name ?? ''}
 		onpicture={() => (pickingPicture = true)}
@@ -660,7 +660,7 @@
 -->
 {#if missing}
 	<!-- No header, no tabs and no verbs: a collection that is not there has nothing to act on. -->
-	<Empty scope="page" icon="box" title="That collection isn't here">
+	<Empty scope="page" icon="box" title="That Collection isn't here">
 		It may have been deleted.
 	</Empty>
 {:else if showingHistory}
@@ -784,18 +784,18 @@
 								{/snippet}
 
 								{#if failed}
-									<Problem message="This collection couldn't be loaded." />
+									<Problem message="This Collection couldn't be loaded." />
 								{:else if !grid.loading && items.length === 0 && searched}
 									<Empty
 										scope="page"
 										icon="box"
 										title={emptyWallSays('files', fileWords.asked, filtered, '')}
 									>
-										{clearWallSays(fileWords.asked, filtered)} to see the whole collection.
+										{clearWallSays(fileWords.asked, filtered)} to see the whole Collection.
 									</Empty>
 								{:else if !grid.loading && items.length === 0 && narrowed}
 									<Empty scope="page" icon="box" title="No file here matches everything you picked">
-										Remove a pick to see more of this collection.
+										Remove a pick to see more of this Collection.
 									</Empty>
 								{:else if !grid.loading && items.length === 0}
 									<Empty scope="page" icon="box" title="Nothing in here yet">
@@ -920,8 +920,8 @@
 
 <ConfirmDialog
 	bind:open={confirmVault}
-	title={collection ? `Hide "${collection.name}"?` : 'Hide this collection?'}
-	consequence={'The collection and everything in it disappear from every list, count and search on your screens. Nothing is deleted or moved, and unlocking Hidden with your PIN shows the collection again.'}
+	title={collection ? `Hide "${collection.name}"?` : 'Hide this Collection?'}
+	consequence={'The Collection and everything in it disappear from every list, count and search on your screens. Nothing is deleted or moved, and unlocking Hidden with your PIN shows the Collection again.'}
 	confirmLabel="Hide"
 	onconfirm={conceal}
 />
@@ -929,20 +929,20 @@
 <ConfirmDialog
 	bind:open={confirmOpen}
 	title={confirming.length > 1
-		? `Remove ${counted(confirming.length)} files from the collection?`
-		: `Remove ${confirming[0]?.original_filename ?? 'this file'} from the collection?`}
+		? `Remove ${counted(confirming.length)} files from the Collection?`
+		: `Remove ${confirming[0]?.original_filename ?? 'this file'} from the Collection?`}
 	consequence={confirming.length > 1
-		? "The files leave this collection only. They aren't deleted or moved."
-		: "The file leaves this collection only. It isn't deleted or moved."}
+		? "The files leave this Collection only. They aren't deleted or moved."
+		: "The file leaves this Collection only. It isn't deleted or moved."}
 	confirmLabel="Remove"
 	onconfirm={removeItem}
 />
 
-<!-- The pencil's sheet. The same files this collection holds, and the same route the right-click
+<!-- The pencil's sheet. The same files this Collection holds, and the same route the right-click
      menu on a tile already writes through: one way to set a cover, reached from two places. -->
 <PickPicture
 	bind:open={pickingPicture}
-	name={collection?.name ?? 'this collection'}
+	name={collection?.name ?? 'this Collection'}
 	query={{ collection: id }}
 	current={collection?.cover_asset_id ?? null}
 	onpick={makeCover}

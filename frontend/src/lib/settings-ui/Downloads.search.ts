@@ -19,7 +19,7 @@ export const COPY = {
 		open: 'Edit'
 	},
 	cannotLoad: "Couldn't load these settings. The rest of the screen still works.",
-	notSaved: "Couldn't save that"
+	notSaved: "Your change couldn't be saved"
 } as const;
 
 export const SEARCHABLE: Searchable[] = [

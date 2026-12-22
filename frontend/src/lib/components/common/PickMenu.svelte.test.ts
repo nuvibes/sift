@@ -121,7 +121,7 @@ function verbs(
 			run: () => {},
 			pick: {
 				kind: 'collection',
-				plural: 'collections',
+				plural: 'Collections',
 				ask: over.ask ?? ASKED,
 				pick: over.pick ?? PICKED,
 				...(over.already
@@ -549,7 +549,7 @@ describe('the list inside it', () => {
 	it('says so when there is nothing to pick at all', async () => {
 		await openTheList(verbs({ ask: async () => ({ choices: [], more: 0 }) }));
 
-		expect(document.querySelector('.pick')?.textContent).toContain('No collections yet.');
+		expect(document.querySelector('.pick')?.textContent).toContain('No Collections yet.');
 	});
 });
 
@@ -1122,7 +1122,7 @@ describe('what this selection is already on', () => {
 				run: () => {},
 				pick: {
 					kind: 'collection',
-					plural: 'collections',
+					plural: 'Collections',
 					ask: ASKED,
 					pick: async () => 'refused'
 				}

@@ -89,7 +89,7 @@ class CollectionWrite(Wire):
     @classmethod
     def _tidy(cls, value: str) -> str:
         """Trim the name and refuse one that could never be typed as a filter token."""
-        return clean_name(value, what="a collection's name")
+        return clean_name(value, what="a Collection's name")
 
 
 class FavoriteWrite(Wire):

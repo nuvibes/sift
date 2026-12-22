@@ -253,7 +253,7 @@ const NOUNS: Record<Subject, string> = {
 	person: 'people',
 	site: 'Sites',
 	tag: 'tags',
-	collection: 'collections',
+	collection: 'Collections',
 	photo_set: 'Photo Sets',
 	song: 'songs',
 	download: 'downloads'
@@ -265,7 +265,7 @@ const NOUN: Record<Subject, string> = {
 	person: 'person',
 	site: 'Site',
 	tag: 'tag',
-	collection: 'collection',
+	collection: 'Collection',
 	photo_set: 'Photo Set',
 	song: 'song',
 	download: 'download'
@@ -333,7 +333,7 @@ const FILTER_TYPES: Record<string, FilterType> = {
 		about: ['asset', 'download'],
 		why: { site: 'a Site inside another Site is under Network' }
 	},
-	collections: { about: FILES, why: { collection: ONE_CARD_EACH('collection') } },
+	collections: { about: FILES, why: { collection: ONE_CARD_EACH('Collection') } },
 	photo_sets: { about: FILES, why: { photo_set: ONE_CARD_EACH('Photo Set') } },
 	songs: { about: FILES, why: { song: ONE_CARD_EACH('song') } },
 	filetype: { about: FILES },

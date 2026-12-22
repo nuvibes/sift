@@ -474,12 +474,15 @@ async def test_every_block_names_what_it_counted(
     assert "your latest finish was 11:00 PM on " in when[0]
     assert when[1] == "You viewed the most on Fridays: 12 hours."
     opinions = block(body, "opinions")
-    assert [one["title"] for one in opinions["lists"]] == ["Files you starred", "Most O presses"]
+    assert [one["title"] for one in opinions["lists"]] == [
+        "Files you added to favorites",
+        "Most O presses",
+    ]
     # A count on a list says what it counts: a file's figure is its views, never a bare number.
     units = {one["title"]: one["rows"][0]["unit"] for one in most["lists"] + opinions["lists"]}
     assert units["Files"] == "views"
     assert units["People"] == "ms"
-    assert units["Files you starred"] == "times"
+    assert units["Files you added to favorites"] == "times"
     assert units["Most O presses"] == "presses"
     (tasks,) = block(body, "machine")["lists"]
     assert [row["piece"]["text"] for row in tasks["rows"]] == ["Other", "Scan"]
@@ -890,12 +893,12 @@ async def test_alongside_says_two_measures_rose_together_with_its_sample(
     alongside = block(body, "alongside")
     assert alongside["title"] == "Alongside"
     assert [said(line) for line in alongside["statements"]] == [
-        "Over 10 days, the days you viewed Theater most were the days you starred the most files."
+        "Over 10 days, the days you viewed Theater most were the days you added the most files to your favorites."
     ]
     # Two figures a sentence, the first measure's then the second's, each with its definition.
     assert [(one["label"], one["unit"]) for one in alongside["figures"]] == [
         ("In Theater", "ms"),
-        ("Starred", "count"),
+        ("Added to favorites", "count"),
     ]
     assert all(one["value"] > 0 and one["defines"] for one in alongside["figures"])
     theater = block(body, "theater")

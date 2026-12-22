@@ -36,7 +36,7 @@ export const NOUNS: Record<ShareableType, readonly [string, string]> = {
 	item: ['file', 'files'],
 	tag: ['tag', 'tags'],
 	person: ['person', 'people'],
-	collection: ['collection', 'collections'],
+	collection: ['Collection', 'Collections'],
 	site: ['Site', 'Sites'],
 	photo_set: ['Photo Set', 'Photo Sets'],
 	song: ['song', 'songs']
@@ -65,7 +65,7 @@ const SOURCE_NOUNS: Record<ShareableType, string> = {
 	item: 'the file',
 	tag: 'the tag',
 	person: 'the person',
-	collection: 'the collection',
+	collection: 'the Collection',
 	site: 'the Site',
 	photo_set: 'the Photo Set',
 	song: 'the song'

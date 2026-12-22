@@ -375,7 +375,7 @@ async def _opinion(world: World, kind: str, subject: str, what: str, after: int)
 
 
 async def test_rated_and_starred_count_files_each_once_a_day(world: World) -> None:
-    """ "You rated N files and starred M": a file re-rated is one file, and a person rated or
+    """ "You rated N files and added M to your favorites": a file re-rated is one file, and a person rated or
     starred is no file at all."""
     clip = await world.add_file("video")
     await _opinion(world, "asset", clip, "rating", 3)

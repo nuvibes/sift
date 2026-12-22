@@ -30,7 +30,7 @@ class StrandedSamples:
 
     name = "stranded-samples"
     costly = False
-    title = "Compression samples nothing can show you"
+    title = "Leftover compression samples"
     noun = "sample"
     nouns = "samples"
     detail = (

@@ -642,7 +642,7 @@ def register_handlers(
     register_handler(
         FACE_FLOOR,
         lambda context: floor_pass(context, service=service),
-        name="Looking again at faces refused for size",
+        name="Scanning again for smaller faces",
         family=Family.IDENTIFY,
         # One at a time: two copies would queue the same files twice.
         alone=True,
@@ -650,14 +650,14 @@ def register_handlers(
     register_handler(
         FACE_WHOLE_PICTURE,
         lambda context: tile_pass(context, service=service),
-        name="Looking again at faces in photos read from one tile",
+        name="Scanning again for faces in photos read in part",
         family=Family.IDENTIFY,
         alone=True,
     )
     register_handler(
         FACE_BOX_QUESTIONS,
         lambda context: box_questions(context, service=service),
-        name="Asking about faces in files a stash-box filed",
+        name="Asking about faces in files a stash-box matched",
         # Reads stored rows and opens no file: one act, not Identify's pace.
         family=Family.OTHER,
         # One at a time: two copies would read the same faces before either wrote.
@@ -666,7 +666,7 @@ def register_handlers(
     register_handler(
         FACE_REMATCH,
         lambda context: rematch(context, service=service),
-        name="Re-matching People",
+        name="Matching faces to People again",
         family=Family.IDENTIFY,
     )
     register_handler(

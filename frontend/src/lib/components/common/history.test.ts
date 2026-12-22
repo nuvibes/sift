@@ -188,7 +188,7 @@ describe('what a mark means, in words', () => {
 
 	it('says something rather than nothing for a reply that sent no words', () => {
 		expect(markWords({ via: null, means: '', actor: 'sift' })).toBe(
-			'An act this version of Sift has no words for'
+			"This version of Sift can't show what happened here"
 		);
 		expect(markWords({ via: null, means: '', actor: 'you' })).toBe('You did this');
 	});

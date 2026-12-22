@@ -47233,13 +47233,13 @@
             }
           },
           {
-            "description": "Only the rows of the types this version of Sift has no handler for (`older` on the page): the Type choice's one entry for them, \"Older tasks\".",
+            "description": "Only the rows of the types this version of Sift has no handler for (`older` on the page): the Type choice's one entry for them, \"Runs from older versions\".",
             "in": "query",
             "name": "older",
             "required": false,
             "schema": {
               "default": false,
-              "description": "Only the rows of the types this version of Sift has no handler for (`older` on the page): the Type choice's one entry for them, \"Older tasks\".",
+              "description": "Only the rows of the types this version of Sift has no handler for (`older` on the page): the Type choice's one entry for them, \"Runs from older versions\".",
               "title": "Older",
               "type": "boolean"
             }

@@ -27,7 +27,9 @@ async def _nothing(_context: object) -> None:
 def _read(found: int, done: int) -> dict[str, KindOfWork]:
     """The read as the library counts it: the files taken in so far, `done` of them read."""
     register_handler("walking", _nothing, name="walking", family=Family.SCAN)
-    register_handler(PROBE, _nothing, name="Probing file", family=Family.SCAN, counts="files read")
+    register_handler(
+        PROBE, _nothing, name="Reading file details", family=Family.SCAN, counts="files read"
+    )
     return {
         "walking": KindOfWork(done=0, outstanding=1, failed=0),
         PROBE: KindOfWork(

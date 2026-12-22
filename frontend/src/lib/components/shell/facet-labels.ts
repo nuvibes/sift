@@ -55,7 +55,7 @@ const LABELS: Record<string, Record<string, string>> = {
 	tags: { any: 'Has tags', none: 'No tags' },
 	people: { any: 'Has people', none: 'No people' },
 	sites: { any: 'Has a Site', none: 'No Site' },
-	collections: { any: 'In a collection', none: 'In no collection' },
+	collections: { any: 'In a Collection', none: 'In no Collection' },
 	photo_sets: { any: 'In a Photo Set', none: 'In no Photo Set' },
 	// What Sift could not make for a file, in the words the rest of Sift names each product by.
 	left_out: {
@@ -131,7 +131,7 @@ const LABELS: Record<string, Record<string, string>> = {
 	usernames: { yes: 'Has usernames', no: 'No usernames' },
 	// A shelf somebody else made is here because it was SHARED, which is the fact worth reading.
 	// A guest's own collections are counted for an admin only, and listed only on picking them.
-	mine: { yes: 'Yours', no: 'Shared with you', guests: "Guests' collections" }
+	mine: { yes: 'Yours', no: 'Shared with you', guests: "Guests' Collections" }
 };
 
 // A stash-box's enum words (`BLONDE`), title-cased only per facet: a tag is a chosen name.

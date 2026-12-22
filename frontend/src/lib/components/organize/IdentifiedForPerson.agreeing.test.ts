@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /*
  * A Yes on a person's own page. Agreeing with her proposals is a task: the press says what it
- * handed over ("Agreeing with N faces") and marks her while it and the re-match after it run.
+ * handed over ("Confirming N faces") and marks her while it and the re-match after it run.
  * Agreeing with her matches marks her the same way. The server's answers are faked.
  */
 import { afterEach, expect, it, vi } from 'vitest';

@@ -839,7 +839,7 @@ _cov_sizes() { _cov src/sift/kernel/tests/test_sizes.py --cov=sift.kernel.sizes;
 _cov_attribution() { _cov src/sift/kernel/tests/test_attribution.py --cov=sift.kernel.attribution; }
 # The ffmpeg seam: which encoder this machine gets, and finding a copy of a file that opens. Its
 # own file plus the slices that drive it. The failures here are a job that cannot run.
-_cov_media() { _cov src/sift/kernel/tests/test_media.py src/sift/kernel/tests/test_moments.py src/sift/kernel/tests/test_moving_stream.py src/sift/kernel/tests/test_media_colour.py src/sift/kernel/tests/test_media_seek.py src/sift/kernel/tests/test_spool.py src/sift/kernel/tests/test_media_stills.py --cov=sift.kernel.media --cov=sift.kernel.media_stills --cov=sift.kernel.media_seek --cov=sift.kernel.media_share --cov=sift.kernel.media_card --cov=sift.kernel.media_frames --cov=sift.kernel.media_sources; }
+_cov_media() { _cov src/sift/kernel/tests/test_media.py src/sift/kernel/tests/test_moments.py src/sift/kernel/tests/test_moving_stream.py src/sift/kernel/tests/test_media_colour.py src/sift/kernel/tests/test_media_seek.py src/sift/kernel/tests/test_spool.py src/sift/kernel/tests/test_media_stills.py src/sift/kernel/tests/test_media_shape.py --cov=sift.kernel.media --cov=sift.kernel.media_shape --cov=sift.kernel.media_stills --cov=sift.kernel.media_seek --cov=sift.kernel.media_share --cov=sift.kernel.media_card --cov=sift.kernel.media_frames --cov=sift.kernel.media_sources; }
 # The shapes a write to the library is described by, and the permission behind them. Reached
 # through the editor and the deleter, which are the two features allowed to move a FILE, and
 # through the library slice, which is the one allowed to arrange the FOLDERS they sit in.

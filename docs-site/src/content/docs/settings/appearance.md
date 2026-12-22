@@ -119,11 +119,11 @@ Choose how Sift writes a time of day, such as when a file was added or a task la
 
 <a id="appearance.tile.views"></a>
 
-### Times watched
+### Times viewed
 
 Show an eye with how many times you've opened the file.
 
-- **Path**: [Settings > Appearance > Times watched](/settings/appearance#appearance.tile.views)
+- **Path**: [Settings > Appearance > Times viewed](/settings/appearance#appearance.tile.views)
 - **Default**: Only when you point at the tile
 - **Choices**: Always, Only when you point at the tile, Never
 - **Who sets it**: each User, for themselves

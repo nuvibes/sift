@@ -283,7 +283,7 @@ describe("the server's own words", () => {
 	});
 
 	it('are the message when the server marks them as said for a person', async () => {
-		const sentence = 'You have 200 collections, the most a guest can create.';
+		const sentence = 'You have 200 Collections, the most a guest can create.';
 		respondWith(409, { detail: sentence, people: ['p1'] }, { 'Sift-Said': 'words' });
 
 		const error = await failure(api.post('/collections', { body: { name: 'x' } }));

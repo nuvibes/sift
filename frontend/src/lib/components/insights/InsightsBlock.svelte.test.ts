@@ -446,7 +446,7 @@ describe('a block below its floor', () => {
 
 describe('Alongside', () => {
 	const SAID = [
-		'Over 9 weeks, the weeks you viewed Theater most were the weeks you starred the most files.',
+		'Over 9 weeks, the weeks you viewed Theater most were the weeks you added the most files to your favorites.',
 		'Over 9 weeks, the weeks you viewed the most were the weeks the most files were imported.'
 	];
 
@@ -464,7 +464,7 @@ describe('Alongside', () => {
 		const block = draw(
 			alongside([
 				figure('In Theater', 9 * HOUR, 'ms'),
-				figure('Starred', 40, 'count'),
+				figure('Added to favorites', 40, 'count'),
 				figure('Viewed', 30 * HOUR, 'ms'),
 				figure('Files imported', 900, 'count')
 			])
@@ -474,7 +474,7 @@ describe('Alongside', () => {
 		expect(
 			rows.map((row) => [...row.querySelectorAll('.figure .label')].map((label) => words(label)))
 		).toEqual([
-			['In Theater', 'Starred'],
+			['In Theater', 'Added to favorites'],
 			['Viewed', 'Files imported']
 		]);
 	});

@@ -181,7 +181,7 @@
 	);
 
 	/* THE TYPE NARROWING: one kind of task, or every kind, by the names the server declares and
-	   one "Older tasks" for every kind this version no longer runs. */
+	   one "Runs from older versions" for every kind this version no longer runs. */
 	const EVERY_KIND = 'all';
 	/* Every name a page has given a kind, so a chosen kind whose last row went keeps its words. */
 	const remembered: Record<string, string> = {};

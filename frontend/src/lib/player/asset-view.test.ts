@@ -284,7 +284,7 @@ describe('a run that reaches past the loaded page', () => {
 		 *
 		 * A still has no end to reach, so it never carries `runs`. Read as "there is nowhere to go",
 		 * that would tell a run of photographs to stop on an install that had asked for photographs
-		 * to be held. The setting is called "Include photos on a playthrough"; without this it would
+		 * to be held. The setting is called "Include photos in Repeat all"; without this it would
 		 * include them in everything except whether the run started.
 		 */
 		openAsset('a', [PHOTO('a'), PHOTO('b')]);

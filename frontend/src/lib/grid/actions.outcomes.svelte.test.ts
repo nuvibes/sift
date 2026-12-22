@@ -85,7 +85,7 @@ const VERBS: [
 	[
 		'collect',
 		() => vi.spyOn(collections, 'add').mockRejectedValue(new Error('no')),
-		"Sift couldn't add the files to the collection"
+		"Sift couldn't add the files to the Collection"
 	],
 	[
 		'assign',

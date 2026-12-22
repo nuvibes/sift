@@ -281,9 +281,9 @@ describe("the board's tiles", () => {
 			statements: [[plain('One.')], [plain('Two.')]],
 			figures: [
 				figure('Viewed', 1),
-				figure('Starred', 2),
+				figure('Added to favorites', 2),
 				figure('Viewed', 3),
-				figure('Starred', 4)
+				figure('Added to favorites', 4)
 			]
 		});
 		const tiles = tilesOf(answer('month', [block('overview'), pair]));

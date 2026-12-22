@@ -33,7 +33,7 @@
 
 	/* What an empty answer means, which depends on why it is empty. */
 	const empty =
-		'Nothing is hidden. Anything you hide, such as a person, a collection or a folder, shows up here.';
+		'Nothing is hidden. Anything you hide, such as a person, a Collection or a folder, shows up here.';
 </script>
 
 <svelte:head><title>Hidden</title></svelte:head>

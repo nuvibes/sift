@@ -785,7 +785,7 @@ async def test_nothing_is_asked_for_an_empty_list(temp_db: Database) -> None:
 @pytest.mark.unit
 def test_the_declared_order_is_what_is_handed_out_not_the_order_asked_for() -> None:
     """The point of declaring it: the caller's list order stops deciding anything."""
-    register_handler("probe", noop, name="Probing")
+    register_handler("probe", noop, name="Reading file details")
     register_handler("thumbnail", noop, name="Thumbnail", follows="probe")
     register_handler("preview", noop, name="Preview", follows="thumbnail")
     register_handler("sprite", noop, name="Sprite", follows="preview")
@@ -805,7 +805,7 @@ def test_a_type_that_declared_nothing_goes_after_every_type_that_did() -> None:
     would move the other five in front of them: a reordering nobody asked for, arriving as a side
     effect of writing down the order that was already right.
     """
-    register_handler("probe", noop, name="Probing")
+    register_handler("probe", noop, name="Reading file details")
     register_handler("thumbnail", noop, name="Thumbnail", follows="probe")
     register_handler("face_scan", noop, name="Faces")
 
@@ -830,7 +830,7 @@ def test_a_type_that_trails_goes_after_even_the_types_that_declared_nothing() ->
     Following the last picture would put it before every face pass and description, because those
     are other features' and declare nothing, and an undeclared type sorts after every declared one.
     """
-    register_handler("probe", noop, name="Probing")
+    register_handler("probe", noop, name="Reading file details")
     register_handler("thumbnail", noop, name="Thumbnail", follows="probe")
     register_handler("remux", noop, name="Repair", trails=True)
     register_handler("face_scan", noop, name="Faces")
@@ -870,7 +870,7 @@ async def test_a_probes_children_are_claimed_in_the_declared_order_inside_one_se
     would look right, AND a job of another kind lands in the middle of them, so this fails
     for a fan-out that hands its children out in the order its own list happens to be in.
     """
-    register_handler("probe", noop, name="Probing")
+    register_handler("probe", noop, name="Reading file details")
     register_handler("thumbnail", noop, name="Thumbnail", follows="probe")
     register_handler("preview", noop, name="Preview", follows="thumbnail")
     register_handler("sprite", noop, name="Sprite", follows="preview")
@@ -927,7 +927,7 @@ async def test_a_type_that_declared_no_urgency_takes_the_priority_it_was_asked_f
     job_queue: JobQueue,
 ) -> None:
     """The ordinary case, which the clamp must leave exactly as it was."""
-    register_handler("probe", noop, name="Probing")
+    register_handler("probe", noop, name="Reading file details")
 
     job_id = await job_queue.enqueue("probe", priority=WAITED_ON_PRIORITY)
 

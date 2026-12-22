@@ -249,8 +249,13 @@ LINES: Mapping[str, tuple[Phrasing, ...]] = {
     "rated": _kind(
         "rated",
         ("opinions", "", "You had opinions", "{rated} rated {when}."),
-        ("stars", "stars", "Stars handed out", "{starred} starred {when}."),
-        ("both", "both", "Rated and starred", "{rated} rated, {starred_n} starred."),
+        ("stars", "stars", "New in your favorites", "{starred} added to your favorites {when}."),
+        (
+            "both",
+            "both",
+            "Rated and favorited",
+            "{rated} rated, {starred_n} added to your favorites.",
+        ),
         ("many", "many", "The critic is in", "{rated_n} ratings {when}. That's {per_day} a day."),
         ("few", "few", "A careful eye", "{rated} rated, each one on purpose."),
     ),

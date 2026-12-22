@@ -9,7 +9,7 @@ Hidden holds everything you hid, in one wall, and shows it only after you enter 
 
 ## What Hidden holds
 
-Choose **Hide** from the menu of a file, a person, a collection or a folder, and it leaves every wall, count and search in Sift. Everything a hidden person or folder holds is hidden with it. While Hidden is unlocked, the same row reads **Unhide**.
+Choose **Hide** from the menu of a file, a person, a Collection or a folder, and it leaves every wall, count and search in Sift. Everything a hidden person or folder holds is hidden with it. While Hidden is unlocked, the same row reads **Unhide**.
 
 Hidden keeps things off the screen. Your files stay on the disk exactly where they were, and Sift doesn't encrypt them. Hidden guards against someone looking over your shoulder or a screen you're sharing, not against someone holding the disk.
 

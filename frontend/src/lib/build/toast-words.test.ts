@@ -63,7 +63,7 @@ describe('the toast reader', () => {
 	});
 
 	it('finds a name said as words, however it is reached', () => {
-		expect(namesAsWords('Already in ${collection?.name ?? "that collection"}')).toEqual([
+		expect(namesAsWords('Already in ${collection?.name ?? "that Collection"}')).toEqual([
 			'collection.name'
 		]);
 		expect(namesAsWords('Removed from ${nameOf(group)}')).toEqual(['nameOf(group)']);

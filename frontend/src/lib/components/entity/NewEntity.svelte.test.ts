@@ -60,24 +60,24 @@ it("draws the record form, and every field in it is the registry's", () => {
 });
 
 it('draws a name and nothing else for a kind with no record', () => {
-	draw({ noun: 'collection' });
-	expect(host.querySelector('form')?.getAttribute('aria-label')).toBe('New collection');
+	draw({ noun: 'Collection' });
+	expect(host.querySelector('form')?.getAttribute('aria-label')).toBe('New Collection');
 	expect(host.querySelectorAll('input:not([type="file"])').length).toBe(1);
 });
 
 it('refuses a blank name and makes nothing', async () => {
 	const oncreate = vi.fn(async () => {});
-	draw({ noun: 'collection', oncreate });
+	draw({ noun: 'Collection', oncreate });
 	(host.querySelector('form') as HTMLFormElement).requestSubmit();
 	await Promise.resolve();
 	flushSync();
 	expect(oncreate).not.toHaveBeenCalled();
-	expect(host.textContent).toContain('Give the collection a name.');
+	expect(host.textContent).toContain('Give the Collection a name.');
 });
 
 it('hands over the trimmed name when there is one', async () => {
 	const oncreate = vi.fn(async () => {});
-	draw({ noun: 'collection', oncreate });
+	draw({ noun: 'Collection', oncreate });
 	const box = host.querySelector('input:not([type="file"])') as HTMLInputElement;
 	box.value = '  Best of  ';
 	box.dispatchEvent(new Event('input', { bubbles: true }));
@@ -96,7 +96,7 @@ it('says the name is taken when the create answers 409, and keeps the form', asy
 	const oncreate = vi.fn(async () => {
 		throw new ApiError(409, 'That clashes with something already there.');
 	});
-	draw({ noun: 'collection', oncreate });
+	draw({ noun: 'Collection', oncreate });
 	const box = host.querySelector('input:not([type="file"])') as HTMLInputElement;
 	box.value = 'Best of';
 	box.dispatchEvent(new Event('input', { bubbles: true }));
@@ -107,13 +107,13 @@ it('says the name is taken when the create answers 409, and keeps the form', asy
 	flushSync();
 
 	expect(oncreate).toHaveBeenCalledOnce();
-	expect(host.textContent).toContain('There\'s already a collection called "Best of".');
+	expect(host.textContent).toContain('There\'s already a Collection called "Best of".');
 	expect(host.querySelector('form')).not.toBeNull();
 });
 
 it('goes back to the wall when Cancel is pressed', () => {
 	const oncancel = vi.fn();
-	draw({ noun: 'collection', oncancel });
+	draw({ noun: 'Collection', oncancel });
 	const cancel = [...host.querySelectorAll('button')].find(
 		(one) => one.textContent?.trim() === 'Cancel'
 	);
@@ -127,7 +127,7 @@ it('goes back to the wall when Cancel is pressed', () => {
  * mirrored from the other.
  */
 it('offers Save and Cancel at the top and at the foot, Save last in both', () => {
-	draw({ noun: 'collection' });
+	draw({ noun: 'Collection' });
 	const rows = [...host.querySelectorAll('header .controls, form .close')];
 	expect(rows.length).toBe(2);
 	for (const row of rows) {
@@ -142,7 +142,7 @@ it('offers Save and Cancel at the top and at the foot, Save last in both', () =>
 
 it('submits the form from the button in the header, which is outside it', async () => {
 	const oncreate = vi.fn(async () => {});
-	draw({ noun: 'collection', oncreate });
+	draw({ noun: 'Collection', oncreate });
 	const box = host.querySelector('input:not([type="file"])') as HTMLInputElement;
 	box.value = 'Best of';
 	box.dispatchEvent(new Event('input', { bubbles: true }));
@@ -168,7 +168,7 @@ it('submits the form from the button in the header, which is outside it', async 
  * own page, which a new Site does not have yet. */
 it('offers a picture, and hands the chosen file to the create', async () => {
 	const oncreate = vi.fn(async () => {});
-	draw({ noun: 'collection', oncreate });
+	draw({ noun: 'Collection', oncreate });
 
 	const chooser = host.querySelector('input[type="file"]') as HTMLInputElement;
 	expect(chooser).not.toBeNull();
@@ -206,7 +206,7 @@ it('says a refusal the server wrote for the person as it stands, not as a taken 
 	const oncreate = vi.fn(async () => {
 		throw new ApiError(409, said, said, undefined, false, true);
 	});
-	draw({ noun: 'collection', oncreate, picture: false });
+	draw({ noun: 'Collection', oncreate, picture: false });
 	expect(host.querySelector('input[type="file"]')).toBeNull();
 	const box = host.querySelector('input') as HTMLInputElement;
 	box.value = 'Best of';
@@ -218,5 +218,5 @@ it('says a refusal the server wrote for the person as it stands, not as a taken 
 	flushSync();
 
 	expect(host.textContent).toContain(said);
-	expect(host.textContent).not.toContain('already a collection');
+	expect(host.textContent).not.toContain('already a Collection');
 });

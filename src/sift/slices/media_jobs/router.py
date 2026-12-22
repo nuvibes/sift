@@ -146,7 +146,7 @@ def _pool(request: Request) -> WorkerPool | None:
 
 
 #: What a row of a type this version has no handler for is called: work an older release did.
-OLDER_TASK = "Older task"
+OLDER_TASK = "Task from an older version"
 
 
 def _named(job_type: str) -> str:
@@ -552,7 +552,7 @@ async def _page(
     upkeep = unlisted_job_types()
     unnamed = job_type is None and parent_id is None
     quiet = sorted((by_itself_job_types() | BACKGROUND) - upkeep) if unnamed else []
-    # The queue's shape first: "Older tasks" are kinds no handler claims (a press is no kind).
+    # The queue's shape first: "Runs from older versions" are kinds no handler claims (a press is no kind).
     summary = await _timed("summary", queue.work_summary())
     claimed = registered_job_names()
     gone = sorted(kind for kind in summary.states if kind not in {*claimed, *upkeep, PRESS})
@@ -725,7 +725,7 @@ async def list_jobs(
         bool,
         Query(
             description="Only the rows of the types this version of Sift has no handler for "
-            '(`older` on the page): the Type choice\'s one entry for them, "Older tasks".'
+            '(`older` on the page): the Type choice\'s one entry for them, "Runs from older versions".'
         ),
     ] = False,
 ) -> JobsPage:

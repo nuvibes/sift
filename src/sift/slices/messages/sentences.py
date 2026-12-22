@@ -111,7 +111,7 @@ def sentence_of(message: Stored, name: str | None) -> Line:
     """The message in words; a kind this build has no words for says so plainly."""
     build = SENTENCES.get(message.kind)
     return (
-        said("An act this version of Sift has no words for")
+        said("This version of Sift can't show what happened here")
         if build is None
         else build(message, name)
     )

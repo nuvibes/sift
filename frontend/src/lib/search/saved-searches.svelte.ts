@@ -28,7 +28,7 @@ const THING: Record<string, string> = {
 	people: 'a person',
 	sites: 'a Site',
 	platforms: 'a Site',
-	collections: 'a collection',
+	collections: 'a Collection',
 	photo_sets: 'a Photo Set',
 	songs: 'a song',
 	song: 'a song',

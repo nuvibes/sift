@@ -79,10 +79,10 @@ export function readIsGood(read: CookiesRead): boolean {
 /** What the box says about a file BEFORE it is saved: after Save a cookie cannot be looked at. */
 export function readBack(read: CookiesRead, site: string): string {
 	if (read.cookies === 0) {
-		return `That isn't a cookie file. Export a cookie file with a browser extension while you're signed in to ${site}.`;
+		return `That isn't a cookies file. Export a cookies file with a browser extension while you're signed in to ${site}.`;
 	}
 	if (read.expired) {
-		return 'These cookies have already expired. Open the Site in your browser to get new cookies, then export a new cookie file.';
+		return 'These cookies have already expired. Open the Site in your browser to get new cookies, then export a new cookies file.';
 	}
 	const count = `${counted(read.cookies)} ${read.cookies === 1 ? 'cookie' : 'cookies'}`;
 	const where = read.domains.length > 0 ? ` for ${read.domains.join(', ')}` : '';

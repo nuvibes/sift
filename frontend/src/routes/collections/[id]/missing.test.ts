@@ -72,7 +72,7 @@ describe('a collection that is not there', () => {
 	it('says so, with no header, tabs or verbs', async () => {
 		server.status = 404;
 		const said = await open();
-		expect(said).toContain("That collection isn't here");
+		expect(said).toContain("That Collection isn't here");
 		expect(host!.querySelector('[role="tablist"]')).toBeNull();
 		expect(said).not.toContain('0 items');
 	});
@@ -80,7 +80,7 @@ describe('a collection that is not there', () => {
 	it('keeps the page and says it could not be loaded for any other failure', async () => {
 		server.status = 500;
 		const said = await open();
-		expect(said).not.toContain("That collection isn't here");
-		expect(said).toContain("This collection couldn't be loaded.");
+		expect(said).not.toContain("That Collection isn't here");
+		expect(said).toContain("This Collection couldn't be loaded.");
 	});
 });

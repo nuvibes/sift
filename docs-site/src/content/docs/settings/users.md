@@ -7,7 +7,7 @@ description: What each setting in User Management does.
 
 Use User Management to add guests, to turn their sign-in on or off, and to choose what every guest can do. To open it, go to [Settings > User Management](/settings/users).
 
-A guest sees nothing until you share something with them, with **Share** on a file, folder, person, tag or collection.
+A guest sees nothing until you share something with them, with **Share** on a file, folder, person, tag or Collection.
 
 ![The pane for managing guests in Settings](../../../assets/screens/settings-users.jpg)
 

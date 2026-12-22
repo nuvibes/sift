@@ -200,7 +200,7 @@ describe('taking the files back off a list', () => {
 		{
 			id: 'collect',
 			wrote: () => vi.spyOn(collections, 'removeItems').mockResolvedValue(WROTE),
-			says: 'The file was removed from the collection Marram'
+			says: 'The file was removed from the Collection Marram'
 		},
 		{
 			id: 'photo_set',

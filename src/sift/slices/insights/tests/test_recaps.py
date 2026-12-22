@@ -427,9 +427,9 @@ def test_a_card_of_stars_alone_shows_the_stars() -> None:
     )
     assert card is not None
     assert (text_of(card.statement), card.figure, card.label) == (
-        "You starred 4 files.",
+        "You added 4 files to your favorites.",
         recaps.source("starred"),
-        "Starred",
+        "Added to favorites",
     )
 
 
@@ -683,7 +683,7 @@ async def test_a_month_recap_says_what_rose_together(world: World) -> None:
     await a_month_together(world)
     recap = await open_as(world, await made(world), reader(world, unlocked=True))
     assert card(recap, "alongside") == (
-        "Over 10 days, the days you viewed Theater most were the days you starred the most files."
+        "Over 10 days, the days you viewed Theater most were the days you added the most files to your favorites."
     )
 
 
@@ -887,6 +887,6 @@ async def test_alongside_in_a_recap_names_the_top_person_where_it_is_them(world:
     await added_up_to(world, date(2026, 9, 30))
     recap = await open_as(world, await made(world), reader(world, unlocked=True))
     assert card(recap, "alongside") == (
-        "Over 10 days, the days you viewed Elina Sorrel most were the days you starred the most"
-        " files."
+        "Over 10 days, the days you viewed Elina Sorrel most were the days you added the most"
+        " files to your favorites."
     )

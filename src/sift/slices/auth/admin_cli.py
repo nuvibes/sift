@@ -91,7 +91,7 @@ def _confirm(who: str) -> bool:
         f"\nThis resets the password for {who!r}.\n\n"
         "Your saved cookies, keys and tunnels will be lost, because they're locked with your old\n"
         "password, which this tool doesn't have. Everything else (your tags, ratings, people,\n"
-        "collections and media) is kept.\n\n"
+        "Collections and media) is kept.\n\n"
     )
     return input("Type 'reset' to continue: ").strip() == "reset"
 

@@ -87,7 +87,7 @@ export const COPY = {
 		renamed: 'Device renamed',
 		forgotten: 'Device forgotten',
 		cannotLoad: "The devices couldn't be loaded. Reload the page to try again.",
-		cannotSave: "That couldn't be saved. Try again in a moment."
+		cannotSave: "Your change couldn't be saved. Try again in a moment."
 	}
 } as const;
 

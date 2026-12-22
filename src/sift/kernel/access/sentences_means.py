@@ -103,5 +103,5 @@ def means(kind: str, how: str | None = None, actor: str | None = None) -> str:
     if actor == "you":
         return "Done by you"
     return (_COPY_MEANS.get(how or "") if how else None) or MEANS.get(
-        kind, "An act this version of Sift has no words for"
+        kind, "This version of Sift can't show what happened here"
     )

@@ -563,7 +563,7 @@ def _counted(noun: str, nouns: str, metric: str, big: int) -> Callable[[Card], F
 #: Each measure Alongside pairs, as a line names it.
 _MEASURES = {
     "theater": "Theater",
-    "starred": "stars",
+    "starred": "favorites",
     "viewed": "viewing",
     "added": "imports",
     "sessions": "views",

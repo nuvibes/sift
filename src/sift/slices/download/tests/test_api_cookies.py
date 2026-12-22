@@ -368,7 +368,7 @@ def test_cookies_sealed_under_another_key_are_reported_unreadable(
 def test_a_saved_jar_this_sift_cannot_read_is_refused_with_the_reason(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A jar that opens and is not a cookie file (sealed by a Sift that read jars differently)
+    """A jar that opens and is not a cookies file (sealed by a Sift that read jars differently)
     is answered with the sentence a paste of it would get, and nothing is sent."""
     from sift.slices.download.secrets import SecretStore
 
@@ -382,7 +382,7 @@ def test_a_saved_jar_this_sift_cannot_read_is_refused_with_the_reason(
     database = client.app.state.database  # type: ignore[attr-defined]
 
     async def reseal(database: Database, connection_id: str) -> None:
-        secret_id = await SecretStore(database).seal(b"not a cookie file at all", key)
+        secret_id = await SecretStore(database).seal(b"not a cookies file at all", key)
         await database.execute(
             "UPDATE site_connections SET secret_id = ? WHERE id = ?", (secret_id, connection_id)
         )

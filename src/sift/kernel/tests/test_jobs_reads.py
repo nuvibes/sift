@@ -569,7 +569,7 @@ async def test_work_that_runs_by_itself_is_quiet_only_where_it_heads_its_own_row
 
 @pytest.mark.integration
 async def test_a_page_can_be_kept_to_the_types_named(job_queue: JobQueue) -> None:
-    """The list's "Older tasks": only the rows of the types named, and none for an empty list."""
+    """The list's "Runs from older versions": only the rows of the types named, and none for an empty list."""
     gone = await job_queue.enqueue("face_asked_only", {}, require_handler=False)
     await job_queue.enqueue("thumbnail", {}, require_handler=False)
 

@@ -320,12 +320,12 @@ function families(shape: Shape): Block[] {
 	});
 	const opinions = block('opinions', 'Opinions', {
 		statements: [
-			line('You rated 1,234 files and starred 345.'),
+			line('You rated 1,234 files and added 345 to your favorites.'),
 			line(`You pressed O 12,345 times ${shape.when}.`)
 		],
 		figures: [
 			figure('Rated', 1_234, 'files', '1,234 files'),
-			figure('Starred', 345, 'files', '345 files'),
+			figure('Added to favorites', 345, 'files', '345 files'),
 			figure('O count', 12_345, 'count', '12,345')
 		]
 	});
@@ -500,7 +500,7 @@ function alongside(): Block {
 	return block('alongside', 'Alongside', {
 		statements: [
 			line(
-				'Over 9 weeks, the weeks you viewed Theater most were the weeks you starred the most files.'
+				'Over 9 weeks, the weeks you viewed Theater most were the weeks you added the most files to your favorites.'
 			),
 			line(
 				'Over 9 weeks, the weeks you viewed ',
@@ -510,7 +510,7 @@ function alongside(): Block {
 		],
 		figures: [
 			figure('Time in Theater', 119 * MINUTE, 'ms', '1 hour 59 minutes', false),
-			figure('Files starred', 345, 'count', '345', false),
+			figure('Added to favorites', 345, 'count', '345', false),
 			figure('Time viewing', 119 * MINUTE, 'ms', '1 hour 59 minutes', false),
 			figure('Times you opened Sift', 12_345, 'count', '12,345', false)
 		]

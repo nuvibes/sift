@@ -20,7 +20,7 @@ import { wordsOf } from '$lib/components/common/toast-pieces';
 function place(): VerbPick {
 	return {
 		kind: 'collection',
-		plural: 'collections',
+		plural: 'Collections',
 		ask: async () => ({ choices: [], more: 0 }),
 		pick: vi.fn(async () => 'landed' as const),
 		unpick: vi.fn(async () => 'landed' as const),

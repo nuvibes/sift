@@ -277,8 +277,8 @@ const LANDED: Record<
 	},
 	collection: {
 		wall: '/collections',
-		lead: (files, single) => `${files} ${single ? 'was' : 'were'} added to the collection`,
-		many: (files, single) => `${files} ${single ? 'was' : 'were'} added to the collections`
+		lead: (files, single) => `${files} ${single ? 'was' : 'were'} added to the Collection`,
+		many: (files, single) => `${files} ${single ? 'was' : 'were'} added to the Collections`
 	},
 	person: {
 		wall: '/people',
@@ -636,7 +636,7 @@ export class AssetActions<Item extends Actionable> {
 		} catch (failure) {
 			// A cap the server words for the person (a guest's collection is full) is said as it is.
 			const said = failure instanceof ApiError && failure.said;
-			toasts.show(said ? failure.message : "Sift couldn't add the files to the collection", {
+			toasts.show(said ? failure.message : "Sift couldn't add the files to the Collection", {
 				tone: 'error'
 			});
 			return null;
