@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import AsyncIterator
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, cast
 
@@ -20,9 +20,10 @@ from fastapi import FastAPI
 from structlog.testing import capture_logs
 
 import sift.main  # noqa: F401 (every component registers its tables on import)
-from sift.kernel import messages
-from sift.kernel.access import Effect, ObjectType, Repository, Role, Viewer
+from sift.kernel import messages, wiring
+from sift.kernel.access import Concealment, Effect, ObjectType, Repository, Role, Viewer
 from sift.kernel.db import Database
+from sift.kernel.front_door import TOO_FAST
 from sift.kernel.ids import new_id
 from sift.kernel.tunnels import TunnelError
 from sift.kernel.wiring import provide
@@ -34,7 +35,7 @@ from sift.slices.swap.models import Chosen
 from sift.slices.swap.router_requests import REQUESTS, answers
 from sift.slices.swap.session import SwapSessions
 from sift.slices.swap.tests.test_session import _MASTER, _Hoster, _sessions
-from sift.testing.fixtures import Actors, World, create_user
+from sift.testing.fixtures import Actors, World, create_user, hide
 from sift.testing.steps import Counted
 
 pytestmark = [
@@ -68,6 +69,7 @@ class Rig:
     requests: requests.SwapRequests
     sessions: SwapSessions
     sharing: SharingService
+    access: Repository
     who: dict[str, Viewer]
     actors: Actors
     world: World
@@ -78,6 +80,11 @@ class Rig:
 
     async def ask(self, *ids: str) -> httpx.Response:
         return await self.client.post("/api/swap/requests", json={"asset_ids": list(ids)})
+
+    async def listed(self, path: str = "") -> list[dict[str, Any]]:
+        answer = await self.client.get(f"/api/swap/requests{path}")
+        assert answer.status_code == 200, answer.text
+        return list(answer.json()["items"])
 
     async def unshare(self, asset_id: str) -> None:
         await self.sharing.revoke(
@@ -107,11 +114,12 @@ async def rig(
     app.include_router(router_requests.router, prefix="/api")
     who = {"now": actors.guest}
     app.dependency_overrides[current_viewer] = lambda: who["now"]
+    app.dependency_overrides[wiring.access] = lambda: access
     app.dependency_overrides[csrf_protect] = lambda: None
     app.dependency_overrides[master_key] = lambda: _MASTER
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url="http://sift.test") as client:
-        yield Rig(client, service, sessions, sharing, who, actors, world, temp_db)
+        yield Rig(client, service, sessions, sharing, access, who, actors, world, temp_db)
     for session_id in list(sessions._live):
         await sessions.end(session_id)
 
@@ -134,6 +142,10 @@ async def _said(database: Database, viewer: Viewer) -> list[tuple[str, str, list
     ]
 
 
+def _named(request: dict[str, Any]) -> list[tuple[str, str | None, bool]]:
+    return [(one["id"], one["name"], one["shared"]) for one in request["files"]["items"]]
+
+
 async def _stored_files(database: Database, request_id: str) -> list[str]:
     rows = await database.fetch_all(
         "SELECT asset_id FROM swap_request_files WHERE request_id = ? ORDER BY asset_id",
@@ -150,7 +162,7 @@ async def test_a_guest_asks_only_for_what_they_may_see(rig: Rig) -> None:
 
     assert asked.status_code == 200, asked.text
     mine = asked.json()
-    assert (mine["state"], mine["files"], mine["token"], mine["code"]) == (
+    assert (mine["state"], mine["files"]["total"], mine["token"], mine["code"]) == (
         "waiting",
         1,
         None,
@@ -206,15 +218,13 @@ async def test_approve_opens_a_swap_of_exactly_what_the_guest_may_still_see(rig:
     await rig.unshare(world.twin)
 
     rig.as_(admin)
-    (listed,) = (await rig.client.get("/api/swap/requests")).json()
-    assert (listed["files"], listed["no_longer_shared"], listed["guest_name"]) == (
-        [world.solo],
-        1,
-        guest_name(guest),
-    )
+    (listed,) = await rig.listed()
+    assert (listed["no_longer_shared"], listed["guest_name"]) == (1, guest_name(guest))
+    assert _named(listed) == [(world.solo, "solo.mp4", True), (world.twin, "twin.mp4", False)]
     rig.as_(guest)
-    (mine,) = (await rig.client.get("/api/swap/requests/mine")).json()
-    assert mine["files"] == 1, "the guest's count leaves out what they may not see now"
+    (mine,) = await rig.listed("/mine")
+    assert _named(mine) == [(world.solo, "solo.mp4", True)]
+    assert mine["files"]["total"] == 1, "the guest's count leaves out what they may not see now"
 
     rig.as_(admin)
     approved = await rig.client.post(
@@ -233,7 +243,7 @@ async def test_approve_opens_a_swap_of_exactly_what_the_guest_may_still_see(rig:
     assert await _said(rig.database, admin) == [], "an answered request leaves every admin's list"
 
     rig.as_(guest)
-    (mine,) = (await rig.client.get("/api/swap/requests/mine")).json()
+    (mine,) = await rig.listed("/mine")
     facts = rig.sessions.facts(session_id)
     assert facts is not None and facts.token
     assert (mine["state"], mine["token"]) == ("open", facts.token)
@@ -249,7 +259,7 @@ async def test_approve_opens_a_swap_of_exactly_what_the_guest_may_still_see(rig:
     assert list(await rig.sessions.still_asked(session_id, picks)) == []
 
     await rig.sessions.end(session_id)
-    (mine,) = (await rig.client.get("/api/swap/requests/mine")).json()
+    (mine,) = await rig.listed("/mine")
     assert (mine["state"], mine["token"]) == ("ended", None), "the token goes with the swap"
 
 
@@ -270,8 +280,7 @@ async def test_nothing_left_reads_to_the_guest_exactly_as_declined(rig: Rig) -> 
     assert rig.sessions._live == {}
 
     rig.as_(guest)
-    read = await rig.client.get("/api/swap/requests/mine")
-    first, second = read.json()
+    first, second = await rig.listed("/mine")
 
     def without_which_and_when(one: dict[str, Any]) -> dict[str, Any]:
         return {k: v for k, v in one.items() if k not in ("id", "asked_at", "expires_at")}
@@ -281,7 +290,7 @@ async def test_nothing_left_reads_to_the_guest_exactly_as_declined(rig: Rig) -> 
         == without_which_and_when(second)
         == {
             "state": "declined",
-            "files": 0,
+            "files": {"items": [], "total": 0},
             "token": None,
             "token_expires": None,
             "code": None,
@@ -301,7 +310,11 @@ async def test_another_guest_reaches_nothing_of_a_request(rig: Rig) -> None:
     other = await create_user(rig.database, Role.GUEST)
 
     rig.as_(other)
-    assert (await rig.client.get("/api/swap/requests/mine")).json() == []
+    assert await rig.listed("/mine") == []
+    files = await rig.client.get(f"/api/swap/requests/{asked['id']}/files")
+    none = await rig.client.get(f"/api/swap/requests/{new_id()}/files")
+    assert (files.status_code, files.json()) == (none.status_code, none.json())
+    assert files.status_code == 404
     theirs = await rig.client.post(f"/api/swap/requests/{asked['id']}/withdraw")
     nobodys = await rig.client.post(f"/api/swap/requests/{new_id()}/withdraw")
     assert (theirs.status_code, theirs.json()) == (nobodys.status_code, nobodys.json())
@@ -346,29 +359,111 @@ async def test_the_token_is_said_to_the_asker_alone(rig: Rig) -> None:
         assert all(token not in json.dumps(dict(row), default=str) for row in rows), table
 
 
-async def test_bounds_and_withdrawing(rig: Rig) -> None:
-    world, guest, admin = rig.world, rig.actors.guest, rig.actors.admin
-    ids = [(await rig.ask(world.solo)).json()["id"] for _ in range(requests.MOST_WAITING)]
-    refused = await rig.ask(world.solo)
-    assert (refused.status_code, refused.json()["detail"]) == (409, requests.TOO_MANY_WAITING)
+async def test_a_guest_asks_as_often_as_they_like_and_withdraws(rig: Rig) -> None:
+    world, admin = rig.world, rig.actors.admin
+    sent = requests.LISTED + 1
+    ids = [(await rig.ask(world.solo)).json()["id"] for _ in range(sent)]
+    assert len(set(ids)) == sent
+    first = (await rig.client.get("/api/swap/requests/mine")).json()
+    rest = (await rig.client.get(f"/api/swap/requests/mine?offset={requests.LISTED}")).json()
+    assert (len(first["items"]), first["total"], rest["total"]) == (requests.LISTED, sent, sent)
+    assert {one["id"] for one in first["items"] + rest["items"]} == set(ids)
 
     assert (await rig.client.post(f"/api/swap/requests/{ids[0]}/withdraw")).status_code == 204
     again = await rig.client.post(f"/api/swap/requests/{ids[0]}/withdraw")
     assert (again.status_code, again.json()["detail"]) == (409, requests.NOT_WAITING)
-    assert len(await _said(rig.database, admin)) == requests.MOST_WAITING - 1
-
-    for one in ids[1:]:
-        await rig.client.post(f"/api/swap/requests/{one}/withdraw")
-    for _ in range(requests.MOST_A_DAY - requests.MOST_WAITING):
-        made = (await rig.ask(world.solo)).json()["id"]
-        await rig.client.post(f"/api/swap/requests/{made}/withdraw")
-    day = await rig.ask(world.solo)
-    assert (day.status_code, day.json()["detail"]) == (409, requests.TOO_MANY_TODAY)
 
     rig.as_(admin)
+    every = (await rig.client.get(f"/api/swap/requests?offset={requests.LISTED}")).json()
+    assert every["total"] == sent
+    assert [one["id"] for one in every["items"]] == [ids[0]], "waiting first, a page at a time"
     own = await rig.client.post("/api/swap/requests", json={"asset_ids": [world.solo]})
     assert (own.status_code, own.json()["detail"]) == (409, requests.ADMINS_START)
-    del guest
+
+
+async def test_a_burst_of_requests_waits(rig: Rig) -> None:
+    for _ in range(router_requests.REQUESTS_BURST):
+        assert (await rig.ask(rig.world.solo)).status_code == 200
+    refused = await rig.ask(rig.world.solo)
+    assert (refused.status_code, refused.json()["detail"]) == (429, TOO_FAST)
+    assert int(refused.headers["retry-after"]) >= 1
+
+
+async def test_a_request_names_only_what_its_reader_may_see(rig: Rig) -> None:
+    """Neither reader is told of a file that is hidden from them or deleted, by name or by count."""
+    world, guest, admin = rig.world, rig.actors.guest, rig.actors.admin
+    asked = (await rig.ask(world.solo, world.twin)).json()
+    assert _named(asked) == [(world.solo, "solo.mp4", True), (world.twin, "twin.mp4", True)]
+
+    await hide(rig.database, "asset", world.twin, admin.id)
+    for concealment in Concealment:
+        rig.as_(replace(admin, show_hidden=False, concealment=concealment))
+        answer = await rig.client.get("/api/swap/requests")
+        (listed,) = answer.json()["items"]
+        assert _named(listed) == [(world.solo, "solo.mp4", True)]
+        assert (listed["files"]["total"], listed["no_longer_shared"]) == (1, 0)
+        assert world.twin not in answer.text and "twin" not in answer.text
+    rig.as_(replace(admin, show_hidden=True))
+    (listed,) = await rig.listed()
+    assert listed["files"]["total"] == 2
+
+    # What a guest put in their own Hidden is not sent, and their card does not list it.
+    await hide(rig.database, "asset", world.twin, guest.id)
+    rig.as_(replace(guest, show_hidden=True))
+    (mine,) = await rig.listed("/mine")
+    assert _named(mine) == [(world.solo, "solo.mp4", True)]
+    await hide(rig.database, "asset", world.twin, guest.id, hidden=False)
+
+    rig.as_(guest)
+    await rig.unshare(world.solo)
+    answer = await rig.client.get("/api/swap/requests/mine")
+    assert world.solo not in answer.text and "solo" not in answer.text
+    await rig.database.execute("DELETE FROM assets WHERE id = ?", (world.twin,))
+    (mine,) = await rig.listed("/mine")
+    assert mine["files"] == {"items": [], "total": 0}
+
+
+async def test_a_long_request_is_read_a_page_of_files_at_a_time(
+    rig: Rig, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    world, admin = rig.world, rig.actors.admin
+    monkeypatch.setattr(requests, "FILES_A_PAGE", 1)
+    asked = (await rig.ask(world.solo, world.twin)).json()
+    assert (len(asked["files"]["items"]), asked["files"]["total"]) == (1, 2)
+    await rig.unshare(world.twin)
+    path = f"/api/swap/requests/{asked['id']}/files?offset=1"
+    assert (await rig.client.get(path)).json() == {"items": [], "total": 1}
+    rig.as_(admin)
+    more = (await rig.client.get(path)).json()
+    assert (more["total"], [one["name"] for one in more["items"]]) == (2, ["twin.mp4"])
+
+
+async def test_an_open_swap_keeps_its_request_however_many_follow(
+    rig: Rig, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The swap reads its request to leave out what the guest may no longer see."""
+    monkeypatch.setattr(requests, "KEPT", 0)
+    world, guest, admin = rig.world, rig.actors.guest, rig.actors.admin
+    asked = (await rig.ask(world.solo)).json()["id"]
+    rig.as_(admin)
+    opened = await rig.client.post(
+        f"/api/swap/requests/{asked}/approve", json={"tunnel_id": "tunnel-host"}
+    )
+    rig.as_(guest)
+    declined = (await rig.ask(world.twin)).json()["id"]
+    await rig.client.post(f"/api/swap/requests/{declined}/withdraw")
+    late = (await rig.ask(world.twin)).json()["id"]
+    await rig.database.execute("UPDATE swap_requests SET expires_at = 0 WHERE id = ?", (late,))
+
+    last = (await rig.ask(world.twin)).json()["id"]
+    assert {one["id"] for one in await rig.listed("/mine")} == {asked, last}
+    await rig.unshare(world.solo)
+    picks = [Chosen(kind="asset", id=world.solo)]
+    assert list(await rig.sessions.still_asked(opened.json()["session_id"], picks)) == []
+
+    await rig.sessions.end(opened.json()["session_id"])
+    await rig.ask(world.twin)
+    assert asked not in {one["id"] for one in await rig.listed("/mine")}
 
 
 async def test_an_expired_or_turned_off_guests_request_waits_no_more(rig: Rig) -> None:
@@ -380,13 +475,13 @@ async def test_an_expired_or_turned_off_guests_request_waits_no_more(rig: Rig) -
     )
     assert len(await _said(rig.database, admin)) == 1
     rig.as_(admin)
-    listed = {one["id"]: one for one in (await rig.client.get("/api/swap/requests")).json()}
+    listed = {one["id"]: one for one in await rig.listed()}
     assert (listed[late]["state"], listed[off]["state"]) == ("expired", "waiting")
 
     await rig.database.execute("UPDATE users SET disabled = 1 WHERE id = ?", (guest.id,))
-    listed = {one["id"]: one for one in (await rig.client.get("/api/swap/requests")).json()}
+    listed = {one["id"]: one for one in await rig.listed()}
     assert listed[off]["state"] == "withdrawn"
-    assert listed[off]["files"] == [], "a guest turned off may see nothing"
+    assert _named(listed[off]) == [(world.twin, "twin.mp4", False)], "one turned off sees nothing"
     for one in (late, off):
         pressed = await rig.client.post(
             f"/api/swap/requests/{one}/approve", json={"tunnel_id": "tunnel-host"}
@@ -414,11 +509,12 @@ async def test_approve_from_the_message_and_its_refusals(rig: Rig, tmp_path: Pat
     _approve, _ = answers(lambda: refusing, lambda: cast(Any, tunnels), lambda _user: _MASTER)
     with pytest.raises(Exception, match="did not give it a port"):
         await _approve(admin, asked)
-    assert (await rig.requests.every(only=asked))[0][0].state == "waiting", "still waiting"
+    ((left,), _) = await rig.requests.every(rig.access, admin, only=asked)
+    assert left.request.state == "waiting", "still waiting"
 
     await approve(admin, asked)
-    ((opened, _files, _gone),) = await rig.requests.every(only=asked)
-    row = await rig.sessions.row(opened.session_id or "")
+    ((opened,), _) = await rig.requests.every(rig.access, admin, only=asked)
+    row = await rig.sessions.row(opened.request.session_id or "")
     assert row is not None and row.tunnel_id == "hosts", "the tunnel Start offers first"
 
     other = (await rig.ask(world.twin)).json()["id"]
@@ -426,4 +522,4 @@ async def test_approve_from_the_message_and_its_refusals(rig: Rig, tmp_path: Pat
     with pytest.raises(Exception, match="any more"):
         await decline(admin, other)
     assert await requests.seen_by_guest(rig.database, rig.actors.guest.id, []) == set()
-    assert await rig.requests.mine(admin) == []
+    assert await rig.requests.mine(rig.access, admin) == ([], 0)

@@ -199,10 +199,10 @@ it('offers a picture, and hands the chosen file to the create', async () => {
 	vi.restoreAllMocks();
 });
 
-/* A GUEST'S LIMIT IS SAID IN THE SERVER'S WORDS: their refusal is a 409 too, but it is not about
- * the name, and "already a collection called" would send somebody hunting for a clash. */
+/* A 409 the server worded for the person need not be about the name: its words stand, as "already a
+ * collection called" would send somebody hunting for a clash. */
 it('says a refusal the server wrote for the person as it stands, not as a taken name', async () => {
-	const said = 'You have 200 collections, the most a guest can make.';
+	const said = 'Collections are read-only while Sift restores a backup.';
 	const oncreate = vi.fn(async () => {
 		throw new ApiError(409, said, said, undefined, false, true);
 	});

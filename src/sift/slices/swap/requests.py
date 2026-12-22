@@ -17,15 +17,16 @@ from __future__ import annotations
 import asyncio
 import json
 import time
-from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Final
 
 from sift.kernel import messages
-from sift.kernel.access import Viewer
+from sift.kernel.access import Concealment, Repository, Viewer
+from sift.kernel.access.history_names import names_now
 from sift.kernel.audience import EVERY_ADMIN, Audience
 from sift.kernel.changes import About, announce
-from sift.kernel.db import Connection, Database, Row, in_clause
+from sift.kernel.db import Database, Row, in_clause
 from sift.kernel.ids import new_id
 from sift.kernel.log import get_logger
 from sift.slices.swap.models import MAX_CHOSEN, Chosen
@@ -37,15 +38,13 @@ log = get_logger(__name__)
 
 #: As many files as a wall lets a person select at once, which is as many as a swap offers.
 MOST_FILES: Final = MAX_CHOSEN
-#: Requests one guest may have waiting at once, and may send in a day.
-MOST_WAITING: Final = 3
-MOST_A_DAY: Final = 10
-#: The answered requests one guest keeps; past it the oldest go when they ask again.
+#: The finished requests kept for each guest; past it the oldest go when they ask again.
 KEPT: Final = 20
 #: How long a request waits for an admin.
 WAITS_SECONDS: Final = 14 * 24 * 60 * 60
-#: The most requests the Swaps page lists.
-MOST_LISTED: Final = 100
+#: The requests on one page of a list, and the files named with each before the next page of them.
+LISTED: Final = 20
+FILES_A_PAGE: Final = 20
 
 ABOUT: Final = "swap_request"
 
@@ -69,7 +68,7 @@ CREATE TABLE IF NOT EXISTS swap_request_files (
 ) WITHOUT ROWID
 """
 REQUEST_INDEXES = (
-    # A guest's own list, and their counts of waiting and of today's.
+    # A guest's own list.
     "CREATE INDEX IF NOT EXISTS ix_swap_requests_user ON swap_requests(user_id, asked_at)",
     # The Swaps page's list, waiting first.
     "CREATE INDEX IF NOT EXISTS ix_swap_requests_state ON swap_requests(state, asked_at)",
@@ -80,10 +79,6 @@ NO_REQUEST = "Sift couldn't find that request."
 NOT_WAITING = "This request isn't waiting for an answer any more."
 NOTHING_TO_ASK = "Choose files to ask for."
 ADMINS_START = "You can start a swap yourself, under Swap with another Sift."
-TOO_MANY_WAITING = (
-    f"You have {MOST_WAITING} requests waiting. Withdraw one or wait for an answer, then ask again."
-)
-TOO_MANY_TODAY = "That's as many requests as one day allows. Try again tomorrow."
 
 
 class RequestMissing(Exception):
@@ -102,11 +97,6 @@ _SEEN = (
     " AND va.concealed = 0"
     " WHERE EXISTS (SELECT 1 FROM users u WHERE u.id = :guest AND u.disabled = 0)"
 )
-_COUNTS = (
-    "SELECT COALESCE(SUM(state = 'waiting' AND expires_at > :now), 0) AS waiting,"
-    " COALESCE(SUM(asked_at > :day), 0) AS today"
-    " FROM swap_requests WHERE user_id = :guest"
-)
 _INSERT = (
     "INSERT INTO swap_requests (id, user_id, asked_at, expires_at, state)"
     " VALUES (?, ?, ?, ?, 'waiting')"
@@ -115,10 +105,14 @@ _INSERT_FILES = (
     "INSERT OR IGNORE INTO swap_request_files (request_id, asset_id)"
     " SELECT ?, value FROM json_each(?)"
 )
+# Never one whose swap is still open: `still_asked` reads the request to leave out what its guest
+# may no longer see. One that expired goes a day after, so none goes while it is being answered.
 _TRIM = (
-    "DELETE FROM swap_requests WHERE id IN (SELECT id FROM swap_requests"
-    " WHERE user_id = ? AND state != 'waiting' ORDER BY asked_at DESC, id DESC"
-    " LIMIT -1 OFFSET ?)"
+    "DELETE FROM swap_requests WHERE id IN (SELECT r.id FROM swap_requests r"
+    " LEFT JOIN swap_sessions s ON s.id = r.session_id"
+    " WHERE r.user_id = :guest AND (r.state != 'waiting' OR r.expires_at < :expired)"
+    " AND COALESCE(s.state, 'ended') IN ('done', 'ended', 'failed')"
+    " ORDER BY r.asked_at DESC, r.id DESC LIMIT -1 OFFSET :kept)"
 )
 # A request, who asked, and the state of the swap it opened: one shape, read three ways. A guest's
 # own are sought by their id, so others' requests cost them nothing.
@@ -128,16 +122,19 @@ _MINE = (
     " FROM swap_requests r JOIN users u ON u.id = r.user_id"
     " LEFT JOIN swap_sessions s ON s.id = r.session_id"
     " WHERE r.user_id = :user AND (:only IS NULL OR r.id = :only)"
-    " ORDER BY r.asked_at DESC, r.id DESC LIMIT :limit"
+    " ORDER BY r.asked_at DESC, r.id DESC LIMIT :limit OFFSET :offset"
 )
+_MINE_TOTAL = "SELECT COUNT(*) AS total FROM swap_requests WHERE user_id = ?"
 _EVERY = (
     "SELECT r.id, r.user_id, u.username, u.disabled, r.asked_at, r.expires_at, r.state,"
     " r.answered_at, r.session_id, s.state AS session_state"
     " FROM swap_requests r JOIN users u ON u.id = r.user_id"
     " LEFT JOIN swap_sessions s ON s.id = r.session_id"
     " WHERE (:only IS NULL OR r.id = :only)"
-    " ORDER BY r.state = 'waiting' DESC, r.asked_at DESC, r.id DESC LIMIT :limit"
+    " ORDER BY (r.state = 'waiting' AND r.expires_at > :now AND u.disabled = 0) DESC,"
+    " r.asked_at DESC, r.id DESC LIMIT :limit OFFSET :offset"
 )
+_EVERY_TOTAL = "SELECT COUNT(*) AS total FROM swap_requests"
 _ASKED_BY = "SELECT user_id FROM swap_requests WHERE session_id = ?"
 _ONE = (
     "SELECT r.id, r.user_id, u.username, u.disabled, r.asked_at, r.expires_at, r.state,"
@@ -171,7 +168,28 @@ class SwapRequest:
     answered_at: int | None
     session_id: str | None
     session_state: str | None
-    files: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class AskedFile:
+    """One file of a request as its reader may see it, and whether its guest still may."""
+
+    id: str
+    media_type: str
+    name: str | None
+    art: str | None
+    shared: bool
+
+
+@dataclass(frozen=True, slots=True)
+class ShownRequest:
+    """A request for one reader: a page of its files, how many of them this reader may see in all,
+    and how many of those its guest may not see any more."""
+
+    request: SwapRequest
+    files: tuple[AskedFile, ...]
+    total: int
+    unshared: int
 
 
 def phase_of(request: SwapRequest, now: int) -> str:
@@ -249,10 +267,11 @@ class SwapRequests:
         now = self._now()
         request_id = new_id()
         async with self._db.write() as connection:
-            await self._charge(connection, guest.id, now)
             await connection.execute(_INSERT, (request_id, guest.id, now, now + WAITS_SECONDS))
             await connection.execute(_INSERT_FILES, (request_id, json.dumps(sorted(seen))))
-            await connection.execute(_TRIM, (guest.id, KEPT))
+            await connection.execute(
+                _TRIM, {"guest": guest.id, "expired": now - 86_400, "kept": KEPT}
+            )
             await messages.post_to_admins(
                 connection, messages.Kind.SWAP_ASKED, messages.Thing(ABOUT, request_id)
             )
@@ -260,17 +279,6 @@ class SwapRequests:
             announce(Audience.of_user(guest.id), About.MESSAGES)
         log.info("swap.request_asked", request=request_id[-8:], files=len(seen))
         return request_id
-
-    async def _charge(self, connection: Connection, guest_id: str, now: int) -> None:
-        rows = list(
-            await connection.execute_fetchall(
-                _COUNTS, {"guest": guest_id, "now": now, "day": now - 86_400}
-            )
-        )
-        if int(rows[0]["waiting"]) >= MOST_WAITING:
-            raise RequestRefused(TOO_MANY_WAITING)
-        if int(rows[0]["today"]) >= MOST_A_DAY:
-            raise RequestRefused(TOO_MANY_TODAY)
 
     async def withdraw(self, guest: Viewer, request_id: str) -> None:
         """The guest takes back a request of theirs that is still waiting."""
@@ -354,39 +362,115 @@ class SwapRequests:
             files.setdefault(str(row["request_id"]), []).append(str(row["asset_id"]))
         return {key: tuple(sorted(value)) for key, value in files.items()}
 
-    async def mine(self, guest: Viewer, only: str | None = None) -> list[tuple[SwapRequest, int]]:
-        """A User's own requests, newest first, each with how many of its files they may see;
-        with `only`, the one of that id."""
-        rows = [
-            _request(row)
-            for row in await self._db.fetch_all(
-                _MINE, {"user": guest.id, "only": only, "limit": KEPT}
-            )
-        ]
-        stored = await self._files_of([one.id for one in rows])
-        out = []
-        for one in rows:
-            seen = await seen_by_guest(self._db, guest.id, stored.get(one.id, ()))
-            out.append((one, len(seen)))
-        return out
+    async def mine(
+        self,
+        access: Repository,
+        guest: Viewer,
+        *,
+        only: str | None = None,
+        limit: int = LISTED,
+        offset: int = 0,
+    ) -> tuple[list[ShownRequest], int]:
+        """A page of a User's own requests, newest first, and how many they have; with `only`, the
+        one of that id."""
+        rows = await self._db.fetch_all(
+            _MINE, {"user": guest.id, "only": only, "limit": limit, "offset": offset}
+        )
+        (counted,) = await self._db.fetch_all(_MINE_TOTAL, (guest.id,))
+        shown = await self._shown(access, guest, [_request(row) for row in rows], own=True)
+        return shown, int(counted["total"])
 
     async def every(
-        self, only: str | None = None
-    ) -> list[tuple[SwapRequest, tuple[str, ...], int]]:
-        """Every request for the Swaps page, waiting first: each with the files its guest may see
-        now, and how many asked for they may not see any more; with `only`, the one of that id."""
-        rows = [
-            _request(row)
-            for row in await self._db.fetch_all(_EVERY, {"only": only, "limit": MOST_LISTED})
+        self,
+        access: Repository,
+        admin: Viewer,
+        *,
+        only: str | None = None,
+        limit: int = LISTED,
+        offset: int = 0,
+    ) -> tuple[list[ShownRequest], int]:
+        """A page of every guest's requests, waiting first, and how many there are; with `only`, the
+        one of that id."""
+        page = {"only": only, "now": self._now(), "limit": limit, "offset": offset}
+        rows = await self._db.fetch_all(_EVERY, page)
+        (counted,) = await self._db.fetch_all(_EVERY_TOTAL)
+        shown = await self._shown(access, admin, [_request(row) for row in rows], own=False)
+        return shown, int(counted["total"])
+
+    async def files(
+        self, access: Repository, viewer: Viewer, request_id: str, offset: int
+    ) -> ShownRequest:
+        """A request with a later page of its files: anybody's for an admin, their own for a guest."""
+        found = await self._one(request_id)
+        if found is None or not (viewer.is_admin or found.user_id == viewer.id):
+            raise RequestMissing(request_id)
+        own = not viewer.is_admin
+        (shown,) = await self._shown(access, viewer, [found], own=own, start=offset)
+        return shown
+
+    async def _shown(
+        self,
+        access: Repository,
+        viewer: Viewer,
+        requests: Sequence[SwapRequest],
+        *,
+        own: bool,
+        start: int = 0,
+    ) -> list[ShownRequest]:
+        """These requests as this reader may be told of them. A file the reader may not see is left
+        out unsaid; one the guest may not see any more is said to an admin alone (`own` False)."""
+        stored = await self._files_of([one.id for one in requests])
+        asked: dict[str, set[str]] = {}
+        for one in requests:
+            asked.setdefault(one.user_id, set()).update(stored.get(one.id, ()))
+        seen = {
+            guest_id: await seen_by_guest(self._db, guest_id, sorted(ids))
+            for guest_id, ids in asked.items()
+        }
+        # A card has no locked tile: with Hidden shut, what is in it is left out like the rest.
+        reader = replace(viewer, concealment=Concealment.FULLY_GONE)
+        readable = await access.visible_of(reader, sorted(set().union(*asked.values())))
+        pages: list[tuple[SwapRequest, list[str], int, int]] = []
+        for one in requests:
+            files = [file for file in stored.get(one.id, ()) if file in readable]
+            shared = [file for file in files if file in seen[one.user_id]]
+            gone = [] if own else [file for file in files if file not in seen[one.user_id]]
+            listed = [*shared, *gone]
+            page = listed[start : start + FILES_A_PAGE]
+            pages.append((one, page, len(listed), len(gone)))
+        named = await self._named(
+            access, reader, [file for _, page, _, _ in pages for file in page]
+        )
+        return [
+            ShownRequest(
+                request=one,
+                files=tuple(
+                    replace(named[file], shared=file in seen[one.user_id])
+                    for file in page
+                    if file in named
+                ),
+                total=total,
+                unshared=gone,
+            )
+            for one, page, total, gone in pages
         ]
-        stored = await self._files_of([one.id for one in rows])
-        out = []
-        for one in rows:
-            asked = stored.get(one.id, ())
-            seen = await seen_by_guest(self._db, one.user_id, asked)
-            shown = tuple(file for file in asked if file in seen)
-            out.append((one, shown, len(asked) - len(shown)))
-        return out
+
+    async def _named(
+        self, access: Repository, viewer: Viewer, asset_ids: Sequence[str]
+    ) -> Mapping[str, AskedFile]:
+        """These files by id, called what History calls them now."""
+        views = await access.assets_of(viewer, asset_ids)
+        names = await names_now(self._db, {"asset": list(views)})
+        return {
+            one: AskedFile(
+                id=one,
+                media_type=view.asset.media_type,
+                name=names.get(("asset", one)),
+                art=view.art_version,
+                shared=True,
+            )
+            for one, view in views.items()
+        }
 
     def now(self) -> int:
         """The clock the phases are read with."""

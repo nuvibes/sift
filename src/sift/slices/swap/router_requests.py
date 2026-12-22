@@ -3,7 +3,8 @@
 
 A guest asks, reads their own and withdraws one still waiting; every route reads only the asker's
 own, so an id that is somebody else's answers exactly as one that never was. An admin reads every
-request and approves or declines it. Approve opens the swap through the one way a swap is opened,
+request and approves or declines it. Each request names its files as its reader may see them, a page
+at a time. Approve opens the swap through the one way a swap is opened,
 and is refused in the same words as Start when the tunnel cannot host it.
 """
 
@@ -12,10 +13,13 @@ from __future__ import annotations
 from collections.abc import Awaitable, Callable
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Request, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response, status
 from pydantic import Field
 
-from sift.kernel.access import Viewer
+from sift.kernel import wiring
+from sift.kernel.access import Repository, Viewer
+from sift.kernel.front_door import Pace, pace_of, too_fast
+from sift.kernel.paging import MAX_PAGE_SIZE
 from sift.kernel.tunnels import TunnelStore
 from sift.kernel.wire import Wire
 from sift.kernel.wiring import Part, part_of
@@ -23,11 +27,12 @@ from sift.slices.auth import csrf_protect, current_viewer, master_key, require_a
 from sift.slices.swap.device import DeviceLocked
 from sift.slices.swap.handshake import LOCKED, SwapRefused
 from sift.slices.swap.requests import (
+    LISTED,
     MOST_FILES,
     NO_REQUEST,
     RequestMissing,
     RequestRefused,
-    SwapRequest,
+    ShownRequest,
     SwapRequests,
     guest_phase,
     phase_of,
@@ -43,6 +48,13 @@ NO_TUNNELS = (
     "have a tunnel yet, so import one in Settings > Sites and Tunnels."
 )
 
+#: Requests one guest may send: one every ten seconds without pause, with a burst of thirty. Each is
+#: a row kept and a message to every admin, so nobody asking by hand meets it.
+REQUESTS_PER_SECOND, REQUESTS_BURST = 0.1, 30
+_REQUESTS_PACE: Part[Pace] = Part("swap_requests_pace")
+
+Limit = Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)]
+Offset = Annotated[int, Query(ge=0)]
 RequestId = Annotated[str, Path(min_length=1, max_length=64, pattern=r"^[0-9A-Za-z]+$")]
 FileId = Annotated[str, Field(min_length=1, max_length=64)]
 
@@ -66,23 +78,42 @@ class ApproveRequest(Wire):
     tunnel_id: str = Field(min_length=1, max_length=64)
 
 
+class RequestedFile(Wire):
+    """One file of a request: its name now, null where it has none, the token of its picture, and
+    whether the guest who asked may still see it."""
+
+    id: str
+    media_type: str
+    name: str | None = None
+    art: str | None = None
+    shared: bool = True
+
+
+class RequestedFiles(Wire):
+    """A page of a request's files its reader may see, and how many there are in all."""
+
+    items: list[RequestedFile]
+    total: int
+
+
 class MySwapRequest(Wire):
-    """One of the asker's own requests: its state, how many of its files they may see now, and
-    while the swap waits for their Sift, its token; once their Sift has joined, the code."""
+    """One of the asker's own requests: its state, the first page of its files they may see now and
+    how many there are, and while the swap waits for their Sift, its token; once their Sift has
+    joined, the code."""
 
     id: str
     asked_at: int
     expires_at: int
     state: GuestState
-    files: int
+    files: RequestedFiles
     token: str | None = None
     token_expires: int | None = None
     code: str | None = None
 
 
 class SwapRequestRow(Wire):
-    """A request as the Swaps page lists it: who asked, the files they may still see, and how many
-    they asked for that are no longer shared with them."""
+    """A request as an admin reads it: who asked, the first page of the files they asked for, and
+    how many of those are no longer shared with them, which come last."""
 
     id: str
     guest_id: str
@@ -90,9 +121,23 @@ class SwapRequestRow(Wire):
     asked_at: int
     expires_at: int
     state: AdminState
-    files: list[str]
+    files: RequestedFiles
     no_longer_shared: int
     session_id: str | None
+
+
+class MySwapRequests(Wire):
+    """A page of the asker's own requests, and how many they have."""
+
+    items: list[MySwapRequest]
+    total: int
+
+
+class SwapRequestRows(Wire):
+    """A page of every guest's requests, and how many there are."""
+
+    items: list[SwapRequestRow]
+    total: int
 
 
 def _requests(request: Request) -> SwapRequests:
@@ -108,23 +153,35 @@ def refusal(error: Exception) -> HTTPException:
     return HTTPException(status.HTTP_409_CONFLICT, str(error))
 
 
-def _mine(requests: SwapRequests, one: SwapRequest, files: int) -> MySwapRequest:
+def _files(shown: ShownRequest) -> RequestedFiles:
+    return RequestedFiles(
+        items=[
+            RequestedFile(
+                id=one.id, media_type=one.media_type, name=one.name, art=one.art, shared=one.shared
+            )
+            for one in shown.files
+        ],
+        total=shown.total,
+    )
+
+
+def _mine(requests: SwapRequests, shown: ShownRequest) -> MySwapRequest:
+    one = shown.request
     token, code, expires = requests.handed(one)
     return MySwapRequest(
         id=one.id,
         asked_at=one.asked_at,
         expires_at=one.expires_at,
         state=guest_phase(phase_of(one, requests.now())),  # type: ignore[arg-type]
-        files=files,
+        files=_files(shown),
         token=token,
         token_expires=expires,
         code=code,
     )
 
 
-def _row(
-    requests: SwapRequests, one: SwapRequest, files: tuple[str, ...], gone: int
-) -> SwapRequestRow:
+def _row(requests: SwapRequests, shown: ShownRequest) -> SwapRequestRow:
+    one = shown.request
     return SwapRequestRow(
         id=one.id,
         guest_id=one.user_id,
@@ -132,8 +189,8 @@ def _row(
         asked_at=one.asked_at,
         expires_at=one.expires_at,
         state=phase_of(one, requests.now()),  # type: ignore[arg-type]
-        files=list(files),
-        no_longer_shared=gone,
+        files=_files(shown),
+        no_longer_shared=shown.unshared,
         session_id=one.session_id,
     )
 
@@ -141,25 +198,50 @@ def _row(
 @router.post("/swap/requests", dependencies=[Depends(csrf_protect)])
 async def ask_for_swap(
     body: AskForSwap,
+    request: Request,
     requests: Annotated[SwapRequests, Depends(_requests)],
+    access: Annotated[Repository, Depends(wiring.access)],
     viewer: Annotated[Viewer, Depends(current_viewer)],
 ) -> MySwapRequest:
     """A guest asks for these files to be swapped into their own Sift; an admin must approve."""
+    pace = pace_of(request, _REQUESTS_PACE, per_second=REQUESTS_PER_SECOND, burst=REQUESTS_BURST)
+    refused = too_fast(pace, viewer.id)
+    if refused is not None:
+        raise refused
     try:
         asked = await requests.ask(viewer, body.asset_ids)
     except RequestRefused as error:
         raise refusal(error) from None
-    ((one, files),) = await requests.mine(viewer, only=asked)
-    return _mine(requests, one, files)
+    ((shown,), _total) = await requests.mine(access, viewer, only=asked)
+    return _mine(requests, shown)
 
 
 @router.get("/swap/requests/mine")
 async def my_swap_requests(
     requests: Annotated[SwapRequests, Depends(_requests)],
+    access: Annotated[Repository, Depends(wiring.access)],
     viewer: Annotated[Viewer, Depends(current_viewer)],
-) -> list[MySwapRequest]:
-    """The asker's own requests, newest first."""
-    return [_mine(requests, one, files) for one, files in await requests.mine(viewer)]
+    limit: Limit = LISTED,
+    offset: Offset = 0,
+) -> MySwapRequests:
+    """The asker's own requests, newest first, a page at a time."""
+    found, total = await requests.mine(access, viewer, limit=limit, offset=offset)
+    return MySwapRequests(items=[_mine(requests, one) for one in found], total=total)
+
+
+@router.get("/swap/requests/{request_id}/files")
+async def files_of_a_swap_request(
+    request_id: RequestId,
+    requests: Annotated[SwapRequests, Depends(_requests)],
+    access: Annotated[Repository, Depends(wiring.access)],
+    viewer: Annotated[Viewer, Depends(current_viewer)],
+    offset: Offset = 0,
+) -> RequestedFiles:
+    """The next page of a request's files: any request's for an admin, the asker's own otherwise."""
+    try:
+        return _files(await requests.files(access, viewer, request_id, offset))
+    except RequestMissing as error:
+        raise refusal(error) from None
 
 
 @router.post(
@@ -183,10 +265,14 @@ async def withdraw_swap_request(
 @router.get("/swap/requests")
 async def swap_requests(
     requests: Annotated[SwapRequests, Depends(_requests)],
+    access: Annotated[Repository, Depends(wiring.access)],
     viewer: Annotated[Viewer, Depends(require_admin)],
-) -> list[SwapRequestRow]:
-    """Every guest's requests, waiting first."""
-    return [_row(requests, one, files, gone) for one, files, gone in await requests.every()]
+    limit: Limit = LISTED,
+    offset: Offset = 0,
+) -> SwapRequestRows:
+    """Every guest's requests, waiting first, a page at a time."""
+    found, total = await requests.every(access, viewer, limit=limit, offset=offset)
+    return SwapRequestRows(items=[_row(requests, one) for one in found], total=total)
 
 
 @router.post("/swap/requests/{request_id}/approve", dependencies=[Depends(csrf_protect)])
@@ -194,13 +280,14 @@ async def approve_swap_request(
     request_id: RequestId,
     body: ApproveRequest,
     requests: Annotated[SwapRequests, Depends(_requests)],
+    access: Annotated[Repository, Depends(wiring.access)],
     viewer: Annotated[Viewer, Depends(require_admin)],
     key: Annotated[bytes | None, Depends(master_key)],
 ) -> SwapRequestRow:
     """Open a swap holding the files the guest may still see, through the chosen tunnel."""
     await _approve(requests, viewer, request_id, body.tunnel_id, key)
-    ((one, files, gone),) = await requests.every(only=request_id)
-    return _row(requests, one, files, gone)
+    ((shown,), _total) = await requests.every(access, viewer, only=request_id)
+    return _row(requests, shown)
 
 
 @router.post(

@@ -11,24 +11,64 @@ import { counted } from '$lib/entity/entity-counts';
 
 export type MySwapRequest = components['schemas']['MySwapRequest'];
 export type SwapRequestRow = components['schemas']['SwapRequestRow'];
+export type RequestedFile = components['schemas']['RequestedFile'];
+type RequestedFiles = components['schemas']['RequestedFiles'];
+
+/** A page of requests, and how many there are in all. */
+export interface RequestPage<T> {
+	items: T[];
+	total: number;
+}
 
 /** The Requests page, the same address for a guest and an admin. */
 export const REQUESTS_HREF = '/swap/requests';
+/** Where an admin opens a guest: Settings, under Users. */
+export const USERS_HREF = '/settings/users';
+
+/** Requests read at a time, and the most the server hands over in one answer. */
+export const REQUESTS_A_PAGE = 20;
+const MOST_A_PAGE = 200;
 
 export function askForSwap(assetIds: string[]): Promise<MySwapRequest> {
 	return api.post<MySwapRequest>('/swap/requests', { body: { asset_ids: assetIds } });
 }
 
-export function myRequests(): Promise<MySwapRequest[]> {
-	return api.get<MySwapRequest[]>('/swap/requests/mine');
+/** The first `wanted` requests, at least a page of them, in as few answers as hold them. */
+async function readTo<T extends { id: string }>(
+	path: Parameters<typeof api.get>[0],
+	wanted: number
+): Promise<RequestPage<T>> {
+	const upTo = Math.max(REQUESTS_A_PAGE, wanted);
+	const found = new Map<string, T>();
+	let offset = 0;
+	for (;;) {
+		const limit = Math.min(MOST_A_PAGE, upTo - offset);
+		const page = await api.get<RequestPage<T>>(path, { query: { limit, offset } });
+		for (const one of page.items) found.set(one.id, one);
+		offset += limit;
+		if (offset >= Math.min(upTo, page.total)) {
+			return { items: [...found.values()], total: page.total };
+		}
+	}
+}
+
+export function myRequests(wanted = 0): Promise<RequestPage<MySwapRequest>> {
+	return readTo<MySwapRequest>('/swap/requests/mine', wanted);
+}
+
+/** The next files of a request, from where the list has got to. */
+export function filesOfRequest(id: string, offset: number): Promise<RequestedFiles> {
+	return api.get<RequestedFiles>(`/swap/requests/${encodeURIComponent(id)}/files`, {
+		query: { offset }
+	});
 }
 
 export function withdrawRequest(id: string): Promise<void> {
 	return api.post<void>(`/swap/requests/${encodeURIComponent(id)}/withdraw`);
 }
 
-export function everyRequest(): Promise<SwapRequestRow[]> {
-	return api.get<SwapRequestRow[]>('/swap/requests');
+export function everyRequest(wanted = 0): Promise<RequestPage<SwapRequestRow>> {
+	return readTo<SwapRequestRow>('/swap/requests', wanted);
 }
 
 export function approveRequest(id: string, tunnelId: string): Promise<SwapRequestRow> {
@@ -41,11 +81,15 @@ export function declineRequest(id: string): Promise<void> {
 	return api.post<void>(`/swap/requests/${encodeURIComponent(id)}/decline`);
 }
 
-const files = (n: number) => (n === 1 ? '1 file' : `${counted(n)} files`);
+const files = (n: number) => `${counted(n)} files`;
+
+/** What a file is called by its kind, as Sift says one of them. */
+const KINDS: Record<string, string> = { video: 'video', image: 'photo', gif: 'GIF' };
+const kindOf = (file: Pick<RequestedFile, 'media_type'>) => KINDS[file.media_type] ?? 'file';
 
 export const REQUEST_WORDS = {
 	act: 'Ask for a swap',
-	askTitle: (n: number) => `Ask for ${files(n)} in a swap?`,
+	askTitle: (n: number) => `Ask for ${n === 1 ? 'this file' : files(n)} in a swap?`,
 	askWhat:
 		'Ask the admin to send these files to your own Sift. After your request is approved, join the swap with the token shown under Requests.',
 	ask: 'Send request',
@@ -56,6 +100,7 @@ export const REQUEST_WORDS = {
 	mineEmpty: 'You have no requests. Select files and press Ask for a swap to send one.',
 	everyEmpty: 'No guest has asked for a swap.',
 	failed: "Sift couldn't read the requests.",
+	filesFailed: "Sift couldn't read the rest of this request's files.",
 	notDone: "The request couldn't be updated. Try again.",
 	again: 'Try again',
 	withdraw: 'Withdraw',
@@ -67,8 +112,27 @@ export const REQUEST_WORDS = {
 	notCopied: "The token couldn't be copied. Select the token and copy it yourself.",
 	tokenHow: 'Paste this token under Join a swap in your own Sift.',
 	codeHow: 'Check that your own Sift shows the same code, then press They match on your own Sift.',
-	asked: (n: number) => `Asked for ${files(n)}`,
-	noLongerShared: (n: number, guest: string) => `${counted(n)} no longer shared with ${guest}`,
+	from: (guest: string) => `Request from ${guest}`,
+	yours: 'Your request',
+	you: 'You',
+	askedFor: 'asked for',
+	the: (file: Pick<RequestedFile, 'media_type'>) => `the ${kindOf(file)}`,
+	unnamed: (file: Pick<RequestedFile, 'media_type'>) => `a ${kindOf(file)}`,
+	and: 'and',
+	andMore: (n: number) => `and ${counted(n)} more files`,
+	/* None left to name: the line under it says so. */
+	aSwap: 'a swap',
+	each: 'Show each',
+	unshared: (guest: string) => `no longer shared with ${guest}`,
+	noneFrom: (guest: string) => `None of the files ${guest} asked for are in your library now.`,
+	noneOfYours: 'None of the files you asked for are shared with you now.',
+	isNoLongerShared: (guest: string) => `is no longer shared with ${guest}`,
+	noLongerShared: (n: number, of: number, guest: string) =>
+		of === 1
+			? `This file is no longer shared with ${guest}`
+			: n === of
+				? `None of these files are shared with ${guest} now`
+				: `${counted(n)} of these files are no longer shared with ${guest}`,
 	tunnel: 'Choose the tunnel the swap goes through when you approve a request.',
 	noun: 'requests'
 } as const;

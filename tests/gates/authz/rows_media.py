@@ -180,6 +180,9 @@ ROWS: dict[tuple[str, str], Case] = {
     # read only the asker's own; an admin asking is told to start one (409). Answering is an admin's.
     ("POST", "/api/swap/requests"): Case(Policy.AUTHENTICATED, body={"asset_ids": [AN_ASSET]}),
     ("GET", "/api/swap/requests/mine"): Case(Policy.AUTHENTICATED),
+    ("GET", "/api/swap/requests/{request_id}/files"): Case(
+        Policy.AUTHENTICATED, params={"request_id": "nosuchrequest"}, answers_anyway=404
+    ),
     ("POST", "/api/swap/requests/{request_id}/withdraw"): Case(
         Policy.AUTHENTICATED, params={"request_id": "nosuchrequest"}, answers_anyway=404
     ),

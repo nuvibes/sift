@@ -15,7 +15,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from sift.kernel.http import SAID_HEADER_NAME
+from sift.kernel.front_door import TOO_FAST
 from sift.kernel.ids import new_id
 from sift.slices.collections.tests.conftest import (
     NEVER_EXISTED,
@@ -223,32 +223,38 @@ def test_deleting_a_guest_takes_their_collections(client: TestClient, library: L
     assert _listed(client)["total"] == 0
 
 
-def test_a_guest_is_held_to_the_caps(
+def test_a_guest_has_no_limit_of_collections_but_a_burst_of_creates_waits(
     client: TestClient, library: Library, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(collections_router, "GUEST_MOST_COLLECTIONS", 1)
-    monkeypatch.setattr(collections_router, "GUEST_MOST_ITEMS", 1)
-    _guests(client, library)
+    """More of them than the 200 a guest was once held to."""
+    first, _second = _guests(client, library)
+    held = [(new_id(), f"kept {n}") for n in range(200)]
+    write(
+        db_path(client),
+        [
+            (
+                "INSERT INTO collections (id, name, name_sort, owner_id, created_at)"
+                " VALUES (?, ?, ?, ?, 1000000)",
+                (one, name, name, first),
+            )
+            for one, name in held
+        ],
+    )
+    monkeypatch.setattr(collections_router, "COLLECTIONS_BURST", 2)
     sign_in(client, "guest", who="a")
     collection_id = make_collection(client, "Mine")
+    assert _listed(client)["total"] == 201
+    assert edit_items(client, collection_id, [library.first, library.second]).status_code == 200
 
-    another = client.post("/api/collections", json={"name": "Two"})
-    assert another.status_code == 409
-    assert another.json()["detail"] == "You have 1 collections, the most a guest can create."
-    # Said as it stands: the client shows this sentence, not its wording for the status.
-    assert another.headers[SAID_HEADER_NAME] == "words"
-    too_many = edit_items(client, collection_id, [library.first, library.second])
-    assert too_many.status_code == 409
-    assert too_many.json()["detail"] == "A guest's collection holds at most 1 files."
-    assert too_many.headers[SAID_HEADER_NAME] == "words"
-    assert item_ids(client, collection_id) == []
-    # The same file again is not a second one.
-    assert edit_items(client, collection_id, [library.first]).status_code == 200
-    assert edit_items(client, collection_id, [library.first]).status_code == 200
-    # An admin is not held to them.
-    sign_in(client)
-    make_collection(client, "One")
     make_collection(client, "Two")
+    refused = client.post("/api/collections", json={"name": "Three"})
+    assert (refused.status_code, refused.json()["detail"]) == (429, TOO_FAST)
+    # Held to per guest, and an admin not at all.
+    sign_in(client, "guest", who="b")
+    make_collection(client, "One")
+    sign_in(client)
+    for name in ("One", "Two", "Three"):
+        make_collection(client, name)
 
 
 def test_a_guests_collection_cannot_be_shared(client: TestClient, library: Library) -> None:

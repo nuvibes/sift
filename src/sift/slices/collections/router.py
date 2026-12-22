@@ -63,7 +63,7 @@ from sift.kernel.covers import (
     upload_kept_by_put,
 )
 from sift.kernel.db import Database, IntegrityError
-from sift.kernel.http import IN_WORDS
+from sift.kernel.front_door import Pace, pace_of, too_fast
 from sift.kernel.ledger import Actor
 from sift.kernel.paging import resume_at
 from sift.kernel.reach import BulkWriteDone, require_reachable
@@ -76,12 +76,10 @@ from sift.kernel.wire import (
     MadeBy,
     made_by_wire,
 )
-from sift.kernel.wiring import part_of
+from sift.kernel.wiring import Part, part_of
 from sift.kernel.workbench import Workbench
 from sift.slices.auth import csrf_protect, current_viewer, require_admin, require_vault_pin
 from sift.slices.collections.models import (
-    GUEST_MOST_COLLECTIONS,
-    GUEST_MOST_ITEMS,
     MAX_COLLECTION_NAME,
     CollectionContents,
     CollectionItem,
@@ -193,11 +191,6 @@ async def _require_editable(
     if not _edits(viewer, collection):
         raise _missing()
     return collection
-
-
-def _refused(sentence: str) -> HTTPException:
-    """A guest's cap, refused in the sentence the person sees (`IN_WORDS`)."""
-    return HTTPException(status.HTTP_409_CONFLICT, sentence, headers=IN_WORDS)
 
 
 class CollectionsNarrowing:
@@ -347,20 +340,30 @@ async def collection_facets(
     )
 
 
+#: Collections one guest may create: one every five seconds without pause, with a burst of sixty.
+#: Each is a row kept, so nobody creating them by hand meets it.
+COLLECTIONS_PER_SECOND, COLLECTIONS_BURST = 0.2, 60
+_COLLECTIONS_PACE: Part[Pace] = Part("collections_pace")
+
+
 @router.post(
     "/collections", status_code=status.HTTP_201_CREATED, dependencies=[Depends(csrf_protect)]
 )
 async def create_collection(
     body: CollectionWrite,
+    request: Request,
     service: Annotated[CollectionService, Depends(_service)],
     viewer: Annotated[Viewer, Depends(current_viewer)],
 ) -> CollectionSummary:
     """Make an empty collection; names are not unique. A guest's is their own, told to nobody else
-    and to an admin only on asking, and a guest makes at most `GUEST_MOST_COLLECTIONS`."""
-    if not viewer.is_admin and await service.owned_by(viewer.id) >= GUEST_MOST_COLLECTIONS:
-        raise _refused(
-            f"You have {GUEST_MOST_COLLECTIONS:,} collections, the most a guest can create."
+    and to an admin only on asking."""
+    if not viewer.is_admin:
+        pace = pace_of(
+            request, _COLLECTIONS_PACE, per_second=COLLECTIONS_PER_SECOND, burst=COLLECTIONS_BURST
         )
+        refused = too_fast(pace, viewer.id)
+        if refused is not None:
+            raise refused
     collection = await service.create(body.name, owner_id=viewer.id, actor=Actor.user(viewer.id))
     return CollectionSummary(id=collection.id, name=collection.name, editable=True)
 
@@ -627,8 +630,6 @@ async def edit_items(
         actionable = await access.actionable_of(viewer, body.asset_ids)
         wanted = list(actionable.allowed)
         changed = 0
-        if wanted and body.action == "add" and not viewer.is_admin:
-            await _within_guest_cap(service, collection_id, wanted)
         if wanted:
             changed = (
                 await service.add(collection_id, wanted, actor=Actor.user(viewer.id))
@@ -640,15 +641,6 @@ async def edit_items(
         return BulkWriteDone.after(actionable, changed)
     except IntegrityError:
         raise _missing() from None
-
-
-async def _within_guest_cap(
-    service: CollectionService, collection_id: str, wanted: list[str]
-) -> None:
-    """A guest's collection holds at most `GUEST_MOST_ITEMS` files; an add past it is refused
-    whole, so what lands never depends on the order the files were named in."""
-    if await service.size_after_adding(collection_id, wanted) > GUEST_MOST_ITEMS:
-        raise _refused(f"A guest's collection holds at most {GUEST_MOST_ITEMS:,} files.")
 
 
 @router.get("/collections/{collection_id}/cover")

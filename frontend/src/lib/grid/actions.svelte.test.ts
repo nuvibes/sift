@@ -137,14 +137,8 @@ describe('every verb that puts files on something', () => {
 		expect(store.photoSets.add.mock.calls).toEqual([['ps1', ids]]);
 	});
 
-	it("says a full collection in the server's own sentence, and anything else in its own", async () => {
+	it('says files that could not go in a collection in its own words', async () => {
 		const { actions } = around([file('a')]);
-		const sentence = "A guest's collection holds at most 10,000 files.";
-		const full = Object.assign(new ApiError(409, sentence), { said: true });
-		store.collections.add.mockRejectedValueOnce(full);
-		await actions.collect(['a'], [{ id: 'c1', name: 'Best of' }]);
-		expect(lastToast().message).toBe(sentence);
-
 		store.collections.add.mockRejectedValueOnce(new ApiError(500, 'Something went wrong.'));
 		await actions.collect(['a'], [{ id: 'c1', name: 'Best of' }]);
 		expect(lastToast().message).toBe("Sift couldn't add the files to the collection");

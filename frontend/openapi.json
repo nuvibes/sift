@@ -17086,7 +17086,7 @@
         "type": "object"
       },
       "MySwapRequest": {
-        "description": "One of the asker's own requests: its state, how many of its files they may see now, and\nwhile the swap waits for their Sift, its token; once their Sift has joined, the code.",
+        "description": "One of the asker's own requests: its state, the first page of its files they may see now and\nhow many there are, and while the swap waits for their Sift, its token; once their Sift has\njoined, the code.",
         "properties": {
           "asked_at": {
             "title": "Asked At",
@@ -17108,8 +17108,7 @@
             "type": "integer"
           },
           "files": {
-            "title": "Files",
-            "type": "integer"
+            "$ref": "#/components/schemas/RequestedFiles"
           },
           "id": {
             "title": "Id",
@@ -17163,6 +17162,28 @@
           "code"
         ],
         "title": "MySwapRequest",
+        "type": "object"
+      },
+      "MySwapRequests": {
+        "description": "A page of the asker's own requests, and how many they have.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MySwapRequest"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "MySwapRequests",
         "type": "object"
       },
       "NameAFolder": {
@@ -23800,6 +23821,77 @@
         "title": "ReplayCurve",
         "type": "object"
       },
+      "RequestedFile": {
+        "description": "One file of a request: its name now, null where it has none, the token of its picture, and\nwhether the guest who asked may still see it.",
+        "properties": {
+          "art": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Art"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "media_type": {
+            "title": "Media Type",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "shared": {
+            "default": true,
+            "title": "Shared",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "media_type",
+          "name",
+          "art",
+          "shared"
+        ],
+        "title": "RequestedFile",
+        "type": "object"
+      },
+      "RequestedFiles": {
+        "description": "A page of a request's files its reader may see, and how many there are in all.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RequestedFile"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "RequestedFiles",
+        "type": "object"
+      },
       "RestartView": {
         "description": "That a restart has been arranged. Not that it has happened. See the route.",
         "properties": {
@@ -29984,7 +30076,7 @@
         "type": "object"
       },
       "SwapRequestRow": {
-        "description": "A request as the Swaps page lists it: who asked, the files they may still see, and how many\nthey asked for that are no longer shared with them.",
+        "description": "A request as an admin reads it: who asked, the first page of the files they asked for, and\nhow many of those are no longer shared with them, which come last.",
         "properties": {
           "asked_at": {
             "title": "Asked At",
@@ -29995,11 +30087,7 @@
             "type": "integer"
           },
           "files": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Files",
-            "type": "array"
+            "$ref": "#/components/schemas/RequestedFiles"
           },
           "guest_id": {
             "title": "Guest Id",
@@ -30056,6 +30144,28 @@
           "session_id"
         ],
         "title": "SwapRequestRow",
+        "type": "object"
+      },
+      "SwapRequestRows": {
+        "description": "A page of every guest's requests, and how many there are.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SwapRequestRow"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "SwapRequestRows",
         "type": "object"
       },
       "SwapRoom": {
@@ -39542,7 +39652,7 @@
         ]
       },
       "post": {
-        "description": "Make an empty collection; names are not unique. A guest's is their own, told to nobody else\nand to an admin only on asking, and a guest makes at most `GUEST_MOST_COLLECTIONS`.",
+        "description": "Make an empty collection; names are not unique. A guest's is their own, told to nobody else\nand to an admin only on asking.",
         "operationId": "create_collection_api_collections_post",
         "requestBody": {
           "content": {
@@ -63908,22 +64018,53 @@
     },
     "/api/swap/requests": {
       "get": {
-        "description": "Every guest's requests, waiting first.",
+        "description": "Every guest's requests, waiting first, a page at a time.",
         "operationId": "swap_requests_api_swap_requests_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/SwapRequestRow"
-                  },
-                  "title": "Response Swap Requests Api Swap Requests Get",
-                  "type": "array"
+                  "$ref": "#/components/schemas/SwapRequestRows"
                 }
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "summary": "Swap Requests",
@@ -63976,22 +64117,53 @@
     },
     "/api/swap/requests/mine": {
       "get": {
-        "description": "The asker's own requests, newest first.",
+        "description": "The asker's own requests, newest first, a page at a time.",
         "operationId": "my_swap_requests_api_swap_requests_mine_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/MySwapRequest"
-                  },
-                  "title": "Response My Swap Requests Api Swap Requests Mine Get",
-                  "type": "array"
+                  "$ref": "#/components/schemas/MySwapRequests"
                 }
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "summary": "My Swap Requests",
@@ -64092,6 +64264,64 @@
           }
         },
         "summary": "Decline Swap Request",
+        "tags": [
+          "swap",
+          "swap"
+        ]
+      }
+    },
+    "/api/swap/requests/{request_id}/files": {
+      "get": {
+        "description": "The next page of a request's files: any request's for an admin, the asker's own otherwise.",
+        "operationId": "files_of_a_swap_request_api_swap_requests__request_id__files_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[0-9A-Za-z]+$",
+              "title": "Request Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestedFiles"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Files Of A Swap Request",
         "tags": [
           "swap",
           "swap"

@@ -752,8 +752,8 @@ describe('the box at the top', () => {
 	});
 
 	it("says a refused create in the server's words, and throws nothing", async () => {
-		const sentence = 'You have 200 collections, the most a guest can make.';
-		MADE_INLINE.mockRejectedValueOnce(new ApiError(409, sentence, sentence));
+		const sentence = 'Too many attempts. Wait a moment and try again.';
+		MADE_INLINE.mockRejectedValueOnce(new ApiError(429, sentence, sentence));
 		shown.toasts.length = 0;
 		await openTheBox();
 

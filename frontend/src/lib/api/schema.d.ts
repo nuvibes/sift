@@ -2063,7 +2063,7 @@ export interface paths {
         /**
          * Create Collection
          * @description Make an empty collection; names are not unique. A guest's is their own, told to nobody else
-         *     and to an admin only on asking, and a guest makes at most `GUEST_MOST_COLLECTIONS`.
+         *     and to an admin only on asking.
          */
         post: operations["create_collection_api_collections_post"];
         delete?: never;
@@ -10772,7 +10772,7 @@ export interface paths {
         };
         /**
          * Swap Requests
-         * @description Every guest's requests, waiting first.
+         * @description Every guest's requests, waiting first, a page at a time.
          */
         get: operations["swap_requests_api_swap_requests_get"];
         put?: never;
@@ -10796,7 +10796,7 @@ export interface paths {
         };
         /**
          * My Swap Requests
-         * @description The asker's own requests, newest first.
+         * @description The asker's own requests, newest first, a page at a time.
          */
         get: operations["my_swap_requests_api_swap_requests_mine_get"];
         put?: never;
@@ -10841,6 +10841,26 @@ export interface paths {
          * @description Decline a waiting request; the guest is told it was declined and nothing more.
          */
         post: operations["decline_swap_request_api_swap_requests__request_id__decline_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/swap/requests/{request_id}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Files Of A Swap Request
+         * @description The next page of a request's files: any request's for an admin, the asker's own otherwise.
+         */
+        get: operations["files_of_a_swap_request_api_swap_requests__request_id__files_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -19365,8 +19385,9 @@ export interface components {
         };
         /**
          * MySwapRequest
-         * @description One of the asker's own requests: its state, how many of its files they may see now, and
-         *     while the swap waits for their Sift, its token; once their Sift has joined, the code.
+         * @description One of the asker's own requests: its state, the first page of its files they may see now and
+         *     how many there are, and while the swap waits for their Sift, its token; once their Sift has
+         *     joined, the code.
          */
         MySwapRequest: {
             /** Asked At */
@@ -19375,8 +19396,7 @@ export interface components {
             code: string | null;
             /** Expires At */
             expires_at: number;
-            /** Files */
-            files: number;
+            files: components["schemas"]["RequestedFiles"];
             /** Id */
             id: string;
             /**
@@ -19388,6 +19408,16 @@ export interface components {
             token: string | null;
             /** Token Expires */
             token_expires: number | null;
+        };
+        /**
+         * MySwapRequests
+         * @description A page of the asker's own requests, and how many they have.
+         */
+        MySwapRequests: {
+            /** Items */
+            items: components["schemas"]["MySwapRequest"][];
+            /** Total */
+            total: number;
         };
         /**
          * NameAFolder
@@ -22218,6 +22248,36 @@ export interface components {
             worth_drawing: boolean;
         };
         /**
+         * RequestedFile
+         * @description One file of a request: its name now, null where it has none, the token of its picture, and
+         *     whether the guest who asked may still see it.
+         */
+        RequestedFile: {
+            /** Art */
+            art: string | null;
+            /** Id */
+            id: string;
+            /** Media Type */
+            media_type: string;
+            /** Name */
+            name: string | null;
+            /**
+             * Shared
+             * @default true
+             */
+            shared: boolean;
+        };
+        /**
+         * RequestedFiles
+         * @description A page of a request's files its reader may see, and how many there are in all.
+         */
+        RequestedFiles: {
+            /** Items */
+            items: components["schemas"]["RequestedFile"][];
+            /** Total */
+            total: number;
+        };
+        /**
          * RestartView
          * @description That a restart has been arranged. Not that it has happened. See the route.
          */
@@ -24836,16 +24896,15 @@ export interface components {
         };
         /**
          * SwapRequestRow
-         * @description A request as the Swaps page lists it: who asked, the files they may still see, and how many
-         *     they asked for that are no longer shared with them.
+         * @description A request as an admin reads it: who asked, the first page of the files they asked for, and
+         *     how many of those are no longer shared with them, which come last.
          */
         SwapRequestRow: {
             /** Asked At */
             asked_at: number;
             /** Expires At */
             expires_at: number;
-            /** Files */
-            files: string[];
+            files: components["schemas"]["RequestedFiles"];
             /** Guest Id */
             guest_id: string;
             /** Guest Name */
@@ -24861,6 +24920,16 @@ export interface components {
              * @enum {string}
              */
             state: "waiting" | "expired" | "withdrawn" | "declined" | "emptied" | "open" | "moving" | "done" | "ended";
+        };
+        /**
+         * SwapRequestRows
+         * @description A page of every guest's requests, and how many there are.
+         */
+        SwapRequestRows: {
+            /** Items */
+            items: components["schemas"]["SwapRequestRow"][];
+            /** Total */
+            total: number;
         };
         /**
          * SwapRoom
@@ -44193,7 +44262,10 @@ export interface operations {
     };
     swap_requests_api_swap_requests_get: {
         parameters: {
-            query?: never;
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -44206,7 +44278,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SwapRequestRow"][];
+                    "application/json": components["schemas"]["SwapRequestRows"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -44246,7 +44327,10 @@ export interface operations {
     };
     my_swap_requests_api_swap_requests_mine_get: {
         parameters: {
-            query?: never;
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -44259,7 +44343,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MySwapRequest"][];
+                    "application/json": components["schemas"]["MySwapRequests"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -44316,6 +44409,39 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    files_of_a_swap_request_api_swap_requests__request_id__files_get: {
+        parameters: {
+            query?: {
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequestedFiles"];
+                };
             };
             /** @description Validation Error */
             422: {

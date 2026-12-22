@@ -16,10 +16,6 @@ MAX_COLLECTION_NAME = 120
 #: Bounded: the write loop holds the one write lock while it runs.
 MAX_BULK_ITEMS = 500
 
-#: How many collections a guest may make, and how many files one of theirs may hold.
-GUEST_MOST_COLLECTIONS = 200
-GUEST_MOST_ITEMS = 10_000
-
 
 class CollectionSummary(Wire):
     """One collection; an unseen cover is reported as none, so it is never published."""

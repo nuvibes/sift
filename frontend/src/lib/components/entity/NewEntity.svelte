@@ -78,7 +78,7 @@
 	});
 
 	/* A name is required and not taken: a 409 from `oncreate` is the name in use, unless the
-	   server said why in its own words (a guest's limit), which is said as it stands. */
+	   server said why in its own words (`said`), which is said as it stands. */
 	async function make(draft: Record<string, unknown>): Promise<void> {
 		const typed = String(draft.name ?? '').trim();
 		if (!typed) throw new SaveRefused(`Give the ${noun} a name.`);
