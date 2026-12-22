@@ -38,8 +38,20 @@ export function readGranted(user: string): Promise<Granted> {
 	return api.get<Granted>('/sharing/granted', { query: { user } });
 }
 
+/** What a group's thing is called: its name, or its kind for one gone or in a locked Hidden. */
+export function groupThingName(thing: { kind: ShareableType; name: string | null }): string {
+	if (thing.kind === 'global') return 'The whole library';
+	if (thing.name) return thing.name;
+	const kind = GRANTED_KINDS.find((one) => one.kind === thing.kind);
+	return `A ${kind?.one ?? 'thing'}`;
+}
+
 /** Where a thing opens: its own page, a folder's place in Browse, a file's page. */
-export function grantedHref(kind: ShareableType, thing: GrantedThing): string | null {
+export function grantedHref(
+	kind: ShareableType,
+	thing: { id: string | null; place: string | null }
+): string | null {
+	if (thing.id === null) return null;
 	if (kind === 'root' || kind === 'folder') {
 		return thing.place ? `/browse?in=${encodeURIComponent(thing.place)}` : null;
 	}

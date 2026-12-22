@@ -1,5 +1,6 @@
 import { api } from '$lib/api/client';
 import type { components } from '$lib/api/schema';
+import { allNamed, thing, type ToastPiece } from '$lib/components/common/toast-pieces';
 import { counted } from '$lib/entity/entity-counts';
 
 /* Sharing, from the client's side. Nothing here decides anything. */
@@ -48,6 +49,44 @@ export function subjectOf(targets: ShareTarget[]): string {
 	if (targets.length === 1) return targets[0].label;
 	const [one, many] = NOUNS[targets[0]?.type ?? 'item'];
 	return `${counted(targets.length)} ${targets.length === 1 ? one : many}`;
+}
+
+/** Who a change was made for, as a toast names them: the lists that hold them in Settings. */
+export interface SharedWith {
+	guests: readonly { id: string; username: string }[];
+	groups: readonly { id: string; name: string }[];
+}
+
+/** The most names the press after the first one opens onto in a toast. */
+const MOST_NAMED = 20;
+
+/** What Apply says: the thing by its link, and each group and guest the change was made for. */
+export function sharingSaid(targets: ShareTarget[], who: SharedWith): ToastPiece[] {
+	return [
+		{ text: 'Sharing of ' },
+		...(targets.length === 1 ? [pieceFor(targets[0])] : [{ text: subjectOf(targets) }]),
+		{ text: ' changed for ' },
+		...allNamed(
+			[
+				...who.groups.map((one) => ({
+					...thing('guest_group', one.id, one.name),
+					href: '/settings/users#users.groups'
+				})),
+				...who.guests.map((one) => ({
+					...thing('login', one.id, one.username),
+					href: '/settings/users#users.guests'
+				}))
+			],
+			MOST_NAMED
+		)
+	];
+}
+
+/** One target as a link, where its kind has a page; a library folder's id is not a folder's. */
+function pieceFor(target: ShareTarget): ToastPiece {
+	if (target.id === null || target.type === 'root' || target.type === 'global')
+		return { text: target.label };
+	return thing(target.type === 'item' ? 'asset' : target.type, target.id, target.label);
 }
 
 export async function fetchUsers(): Promise<ShareableUser[]> {

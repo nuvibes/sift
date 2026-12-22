@@ -80,10 +80,14 @@ def test_signing_in_from_outside_tells_that_admin(app: TestClient) -> None:
     assert admin.ask("POST", "/auth/setup", body={"username": "kate", "password": ADMIN}).is_success
     secret, _backup = turn_on(admin, ADMIN)
     away = Person(app)
+    app.headers["user-agent"] = "Mozilla/5.0 (Linux; Android 14) Chrome/131.0"
     assert away.sign_in("kate", ADMIN, away=True, code=code_for(secret)).status_code == 200
 
     told = away.ask("GET", "/messages", away=True).json()
-    assert [one["what"] for one in told["messages"]] == ["You signed in from outside your network"]
+    assert [one["what"] for one in told["messages"]] == [
+        "You signed in from outside your network, on Chrome on Android."
+        " If that wasn't you, change your password."
+    ]
     assert admin.ask("GET", "/messages/unread").json() == {"unread": 1}
 
 

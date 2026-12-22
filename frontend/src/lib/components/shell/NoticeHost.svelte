@@ -24,7 +24,8 @@
 	);
 
 	$effect(() => {
-		if (!session.isAdmin || imports.waitingForCookies === 0) {
+		const sites = imports.sitesWaiting;
+		if (!session.isAdmin || sites.length === 0) {
 			notices.withdraw('notice.cookies_waiting');
 			return;
 		}
@@ -34,9 +35,9 @@
 			occasion: 'seen',
 			badge: words.badge,
 			tone: 'off',
-			sentence: words.sentence,
+			sentence: words.sentence(sites.map((one) => one.name)),
 			action: words.action,
-			onaction: () => void goto('/downloads')
+			onaction: () => void goto('/downloads?show=needs')
 		});
 	});
 

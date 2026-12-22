@@ -49,6 +49,7 @@
 	import { EntitySubject } from '$lib/entity/subject.svelte';
 	import { session } from '$lib/shell/session.svelte';
 	import { songs } from '$lib/entity/songs.svelte';
+	import { thing } from '$lib/components/common/toast-pieces';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import type { components } from '$lib/api/schema';
 	import { filesSized, sizeOf } from '$lib/entity/entity-counts';
@@ -167,6 +168,7 @@
 	const hiddenAs = $derived({
 		noun: 'song',
 		stays: vault.unlocked,
+		named: (one: string) => (song ? thing('song', one, song.name) : undefined),
 		set: (one: string, flag: boolean) =>
 			api.put<void>(`/songs/${one}/vault`, { body: { vault: flag } })
 	});

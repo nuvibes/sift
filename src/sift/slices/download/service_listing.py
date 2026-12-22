@@ -25,6 +25,7 @@ from sift.slices.download.service_base import (
     DownloadBase,
 )
 from sift.slices.download.service_sites import (
+    SiteWaiting,
     _by_site,
     _creator_scope_of,
     _display_status,
@@ -32,6 +33,7 @@ from sift.slices.download.service_sites import (
     _site_named,
     _site_of,
     site_name_of,
+    sites_waiting_on,
 )
 from sift.slices.download.service_views import (
     SiteCount,
@@ -99,6 +101,8 @@ class RailFacts:
     waiting_for_cookies: int
     landed_unseen: int
     failed_unseen: int
+    #: Which Sites those are, read only while something is blocked.
+    sites_waiting: tuple[SiteWaiting, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -761,11 +765,16 @@ class DownloadListing(DownloadBase):
                 int(row["failed"]),
             )
         )
+        waiting: list[SiteWaiting] = []
+        if blocked:
+            async with self._db.read() as connection:
+                waiting = await sites_waiting_on(connection)
         return RailFacts(
             downloading=running + (0 if paused else queued),
             waiting_for_cookies=blocked,
             landed_unseen=landed,
             failed_unseen=failed,
+            sites_waiting=tuple(waiting),
         )
 
     async def mark_seen(self) -> int:

@@ -2,7 +2,7 @@ import { ApiError } from '$lib/api/client';
 import { announceSkipped, type BulkWriteDone } from '$lib/library/bulk';
 import { libraryChanges } from '$lib/library/changes.svelte';
 import { toasts } from '$lib/shell/toasts.svelte';
-import { place } from '$lib/components/common/toast-pieces';
+import { place, type ToastPiece, type ToastWords } from '$lib/components/common/toast-pieces';
 import { counted } from '$lib/entity/entity-counts';
 import { vaultPrompt } from '$lib/shell/vault.svelte';
 
@@ -29,6 +29,8 @@ interface HideOptions {
 	restore?: () => void;
 	/** Whether what was hidden is still on screen afterwards. */
 	stays?: boolean;
+	/** One of them by its name, as a link, where the caller has the name in hand. */
+	named?: (id: string) => ToastPiece | undefined;
 }
 
 /** A PIN has to exist before anything can go in, and this is what a refusal looks like. */
@@ -48,10 +50,12 @@ export async function setHidden(
 	hide: boolean,
 	options: HideOptions
 ): Promise<string[]> {
+	// Asked before the write: the press may take the row that holds the name off the screen.
+	const first = ids.length > 0 ? options.named?.(ids[0]) : undefined;
 	const setMany = options.setMany;
 	if (setMany) {
 		const sent = await inOneRequest(ids, hide, setMany, options);
-		return sent.length === 0 ? sent : announce(sent, hide, options);
+		return sent.length === 0 ? sent : announce(sent, hide, options, first);
 	}
 	const moved: string[] = [];
 	for (const id of ids) {
@@ -65,7 +69,7 @@ export async function setHidden(
 		}
 	}
 	if (moved.length === 0) return moved;
-	return announce(moved, hide, options);
+	return announce(moved, hide, options, first);
 }
 
 /** The whole selection in ONE request, for a kind whose endpoint takes a list. */
@@ -125,13 +129,23 @@ function refused(error: unknown, hide: boolean): void {
 }
 
 /** What went, and the one press back. The same sentence whichever way the write was sent. */
-function announce(moved: string[], hide: boolean, options: HideOptions): string[] {
-	const what = whatOf(moved.length, options);
-	const done = !hide
-		? `Unhid ${what}`
+function announce(
+	moved: string[],
+	hide: boolean,
+	options: HideOptions,
+	first?: ToastPiece
+): string[] {
+	/* Never by name once Hidden is locked over it: the name is what was just hidden. */
+	const shown = !hide || options.stays;
+	const one = shown && moved.length === 1 ? first : undefined;
+	const [verb, after] = !hide
+		? ['Unhid ', '']
 		: options.stays
-			? `Hid ${what}. Still shown here because Hidden is unlocked.`
-			: `Hid ${what}. Unlock Hidden to see what you hid.`;
+			? ['Hid ', '. Still shown here because Hidden is unlocked.']
+			: ['Hid ', '. Unlock Hidden to see what you hid.'];
+	const done: ToastWords = one
+		? [verb, one, ...(after ? [after] : [])]
+		: `${verb}${whatOf(moved.length, options)}${after}`;
 	toasts.show(done, {
 		tone: 'success',
 		/* One press back. Hiding takes the row off the screen, so there is nothing left to

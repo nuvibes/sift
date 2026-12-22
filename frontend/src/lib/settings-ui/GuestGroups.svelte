@@ -22,6 +22,7 @@
 		addToGroup,
 		createGroup,
 		fetchGroup,
+		fetchGroupThings,
 		fetchGroups,
 		guestsSaid,
 		removalSaid,
@@ -34,7 +35,9 @@
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import ActionRow from './ActionRow.svelte';
 	import FieldRow from './FieldRow.svelte';
+	import GroupThings from './GroupThings.svelte';
 	import SettingGroup from './SettingGroup.svelte';
+	import { grantedHref, groupThingName } from './user-grants.svelte';
 	import { GROUPS } from './Users.search';
 
 	interface Guest {
@@ -70,6 +73,19 @@
 		untrack(() => (renameError = undefined));
 	});
 	let removing = $state(false);
+	/* Which guests lose which, under the question; shut again each time it is asked. */
+	let showingLost = $state(false);
+	$effect(() => {
+		if (removing) untrack(() => (showingLost = false));
+	});
+
+	/* A new reader with each answer drawn, so a list on screen is read again after a change. */
+	const reader = (which: 'things' | 'losing') => {
+		const id = detail?.id ?? '';
+		return (limit: number, offset: number) => fetchGroupThings(id, which, limit, offset);
+	};
+	const given = $derived(reader('things'));
+	const lost = $derived(reader('losing'));
 
 	const folds = new FirstFewEach();
 
@@ -256,13 +272,26 @@
 				>
 					<span class="who">
 						<span class="name">{group.name}</span>
-						<span class="state">{GROUPS.given(group.things)}</span>
+						<span class="state">
+							{#if group.only?.name || group.only?.kind === 'global'}
+								{@const href = grantedHref(group.only.kind, group.only)}
+								{group.only.effect === 'share' ? GROUPS.shared : GROUPS.restricted}:
+								{#if href}<a {href}>{groupThingName(group.only)}</a>{:else}{groupThingName(
+										group.only
+									)}{/if}
+							{:else}{GROUPS.given(group.things)}{/if}
+						</span>
 					</span>
 					{#snippet expansion()}
 						{#if open === group.id && detail}
 							{@const inside = folds.of(`in:${group.id}`, () => detail?.members.length ?? 0)}
 							{@const others = folds.of(`out:${group.id}`, () => outside.length)}
 							<div class="inside">
+								{#if detail.things > 0}
+									<SectionHeading level={3}>{GROUPS.things}</SectionHeading>
+									<GroupThings read={given} label={GROUPS.things} />
+								{/if}
+
 								<SectionHeading level={3}>{GROUPS.inIt}</SectionHeading>
 								{#if detail.members.length === 0}
 									<p class="note">{GROUPS.empty}</p>
@@ -372,7 +401,22 @@
 		confirmLabel={GROUPS.remove}
 		destructive
 		onconfirm={() => void remove()}
-	/>
+	>
+		{#snippet extra()}
+			{#if detail && detail.losing_guests > 0}
+				<div class="lost">
+					<Button
+						tone="link"
+						aria-expanded={showingLost}
+						onclick={() => (showingLost = !showingLost)}
+					>
+						{GROUPS.showWhich}
+					</Button>
+					{#if showingLost}<GroupThings read={lost} label={GROUPS.losing} />{/if}
+				</div>
+			{/if}
+		{/snippet}
+	</ConfirmDialog>
 {/if}
 
 <style>
@@ -396,6 +440,11 @@
 	.state {
 		font: var(--text-body-sm);
 		color: var(--sift-ink-3);
+	}
+
+	/* Clear of the question above it and the buttons below. */
+	.lost {
+		margin-block: var(--space-2);
 	}
 
 	/* What a group's row opens on, under the row. */

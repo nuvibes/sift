@@ -92,6 +92,31 @@ it('counts the links it would queue', () => {
 	expect(buttonSaying('Download 3 links')).toBeDefined();
 });
 
+it('names the one link pasted twice and leads to its download', () => {
+	draw({ repeated: [{ url: 'https://a.example/1', download_id: 'd 1' }] });
+	const line = host.querySelector('.repeats');
+	expect(words(line)).toContain('https://a.example/1 was already in the list.');
+	expect(line?.querySelector('a')?.getAttribute('href')).toBe('/downloads?row=d%201');
+});
+
+it('counts several repeated links, and lists them a press away', () => {
+	draw({
+		repeated: [
+			{ url: 'https://a.example/1', download_id: 'd1' },
+			{ url: 'https://b.example/2', download_id: null }
+		]
+	});
+	expect(words(host.querySelector('.repeats'))).toContain('2 links were already in the list.');
+	expect(host.querySelectorAll('.repeats li')).toHaveLength(0);
+	buttonSaying('Show which')?.click();
+	flushSync();
+	expect([...host.querySelectorAll('.repeats li')].map((one) => words(one))).toEqual([
+		'https://a.example/1',
+		'https://b.example/2'
+	]);
+	expect(host.querySelectorAll('.repeats li a')).toHaveLength(1);
+});
+
 /** The Site pills, and nothing else drawn under the box. */
 const pills = () => [...host.querySelectorAll('[aria-label="Sites this paste is from"] li')];
 

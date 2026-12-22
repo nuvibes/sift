@@ -252,7 +252,7 @@ describe('DownloadQueue', () => {
 it('sends what the page chose for this paste on every route the box uses', async () => {
 	reply = (url, init) =>
 		init.method === 'POST'
-			? new Response(JSON.stringify({ id: 'd1', queued: 1, refused: [], duplicates: 0 }), {
+			? new Response(JSON.stringify({ id: 'd1', queued: 1, refused: [], repeated: [] }), {
 					status: 201
 				})
 			: new Response(JSON.stringify({ downloads: [], total: 0 }), { status: 200 });
@@ -281,7 +281,7 @@ describe('a paste of several links', () => {
 	}
 
 	it('queues them all and says nothing was wrong', async () => {
-		answering({ queued: 3, refused: [], duplicates: 0, left_over: [] });
+		answering({ queued: 3, refused: [], repeated: [], left_over: [] });
 		const queue = new DownloadQueue();
 		const answer = await queue.submitMany(['https://a/1', 'https://a/2', 'https://a/3']);
 		expect(answer?.queued).toBe(3);
@@ -294,7 +294,7 @@ describe('a paste of several links', () => {
 		answering({
 			queued: 2,
 			refused: [{ url: 'not a link', reason: 'That line has no website in it.' }],
-			duplicates: 0,
+			repeated: [],
 			left_over: []
 		});
 		const queue = new DownloadQueue();
@@ -305,16 +305,21 @@ describe('a paste of several links', () => {
 
 	it('says what it silently dropped as well as what it refused', async () => {
 		// A repeat and an overflow both mean a link somebody pasted did not become a download.
-		answering({ queued: 2, refused: [], duplicates: 1, left_over: ['https://a/9'] });
+		const again = [{ url: 'https://a/1', download_id: 'd1' }];
+		answering({ queued: 2, refused: [], repeated: again, left_over: ['https://a/9'] });
 		const queue = new DownloadQueue();
 		await queue.submitMany(['https://a/1', 'https://a/1', 'https://a/2', 'https://a/9']);
 		expect(queue.submitError).toContain('2 queued');
-		expect(queue.submitError).toContain('already in the list');
-		expect(queue.submitError).toContain("1 link didn't fit in one paste and is still in the box");
+		expect(queue.submitError).toContain(
+			"https://a/9 didn't fit in one paste and is still in the box"
+		);
+		expect(queue.repeated).toEqual(again);
+		await queue.submit('https://a/3');
+		expect(queue.repeated, 'the next press is its own').toEqual([]);
 	});
 
 	it('says nothing at all when the whole paste went in', async () => {
-		answering({ queued: 2, refused: [], duplicates: 0, left_over: [] });
+		answering({ queued: 2, refused: [], repeated: [], left_over: [] });
 		const queue = new DownloadQueue();
 		await queue.submitMany(['https://a/1', 'https://a/2']);
 		expect(queue.submitError).toBeUndefined();

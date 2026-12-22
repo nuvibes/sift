@@ -12,6 +12,8 @@ import type { Effect, Grant, Reading, ShareTarget, Standing } from '$lib/library
 export type GuestGroup = components['schemas']['GroupResponse'];
 export type GroupDetail = components['schemas']['GroupDetailResponse'];
 export type GroupGrant = components['schemas']['GroupGrantResponse'];
+export type GroupThing = components['schemas']['GroupThingResponse'];
+export type GroupThings = components['schemas']['GroupThingsResponse'];
 export type SharePanel = components['schemas']['SharePanel'];
 
 /** The longest name a group may carry, as the server holds it. */
@@ -23,6 +25,18 @@ export function fetchGroups(): Promise<GuestGroup[]> {
 
 export function fetchGroup(id: string): Promise<GroupDetail> {
 	return api.get<GroupDetail>(`/sharing/groups/${encodeURIComponent(id)}`);
+}
+
+/** What a group was given, or who would lose what were it removed, a page at a time. */
+export function fetchGroupThings(
+	id: string,
+	which: 'things' | 'losing',
+	limit: number,
+	offset: number
+): Promise<GroupThings> {
+	return api.get<GroupThings>(`/sharing/groups/${encodeURIComponent(id)}/${which}`, {
+		query: { limit, offset }
+	});
 }
 
 export function createGroup(name: string): Promise<GuestGroup> {

@@ -99,6 +99,12 @@ ROWS: dict[tuple[str, str], Case] = {
     ("PUT", "/api/sharing/groups/grants"): Case(Policy.ADMIN),
     ("POST", "/api/sharing/groups/grants/revoke"): Case(Policy.ADMIN),
     ("GET", "/api/sharing/groups/{group_id}"): Case(Policy.ADMIN, params={"group_id": A_GROUP}),
+    ("GET", "/api/sharing/groups/{group_id}/things"): Case(
+        Policy.ADMIN, params={"group_id": A_GROUP}
+    ),
+    ("GET", "/api/sharing/groups/{group_id}/losing"): Case(
+        Policy.ADMIN, params={"group_id": A_GROUP}
+    ),
     ("PUT", "/api/sharing/groups/{group_id}"): Case(
         Policy.ADMIN, params={"group_id": A_GROUP}, body={"name": "Renamed group"}
     ),

@@ -42,17 +42,10 @@ function said(answer: PastedLinks): string | undefined {
 	if (answer.refused.length > 0) {
 		notes.push(`These aren't links: ${answer.refused.map((one) => one.url).join(', ')}`);
 	}
-	if (answer.duplicates > 0) {
-		notes.push(
-			answer.duplicates === 1
-				? 'One link was already in the list'
-				: `${counted(answer.duplicates)} links were already in the list`
-		);
-	}
 	if (answer.left_over.length > 0) {
 		notes.push(
 			answer.left_over.length === 1
-				? "1 link didn't fit in one paste and is still in the box"
+				? `${answer.left_over[0]} didn't fit in one paste and is still in the box`
 				: `${counted(answer.left_over.length)} links didn't fit in one paste and are still in the box`
 		);
 	}
@@ -67,6 +60,8 @@ export function lines(text: string): string[] {
 		.map((one) => one.trim())
 		.filter((one) => one.length > 0);
 }
+
+export type RepeatedLink = components['schemas']['RepeatedLink'];
 
 type DownloadsPage = components['schemas']['DownloadsPage'];
 
@@ -188,6 +183,8 @@ export class DownloadQueue {
 	refused = $state(false);
 	/** Set under the submit box when a pasted link is refused. */
 	submitError = $state<string | undefined>(undefined);
+	/** The links the last paste held more than once: each is one download, said under the box. */
+	repeated = $state.raw<readonly RepeatedLink[]>([]);
 	busy = $state(false);
 
 	/** What somebody is looking for. The whole queue, not only the finished part: a failure
@@ -351,6 +348,7 @@ export class DownloadQueue {
 	async submit(url: string, choices: PasteChoices = {}): Promise<string | undefined> {
 		this.busy = true;
 		this.submitError = undefined;
+		this.repeated = [];
 		try {
 			await api.post('/downloads', { body: { url, ...choiceBody(choices) } });
 			await this.refresh();
@@ -367,12 +365,14 @@ export class DownloadQueue {
 	async submitMany(urls: string[], choices: PasteChoices = {}): Promise<PastedLinks | undefined> {
 		this.busy = true;
 		this.submitError = undefined;
+		this.repeated = [];
 		try {
 			const answer = await api.post<PastedLinks>('/downloads/links', {
 				body: { urls, ...choiceBody(choices) }
 			});
 			await this.refresh();
 			this.submitError = said(answer);
+			this.repeated = answer.repeated ?? [];
 			return answer;
 		} catch (error) {
 			this.submitError = describe(error);
@@ -386,6 +386,7 @@ export class DownloadQueue {
 	async preview(url: string, choices: PasteChoices = {}): Promise<BulkPreview | undefined> {
 		this.busy = true;
 		this.submitError = undefined;
+		this.repeated = [];
 		try {
 			return await api.post<BulkPreview>('/downloads/bulk-preview', {
 				body: { url, ...choiceBody(choices) }
@@ -402,6 +403,7 @@ export class DownloadQueue {
 	async queueAll(url: string, choices: PasteChoices = {}): Promise<string | undefined> {
 		this.busy = true;
 		this.submitError = undefined;
+		this.repeated = [];
 		try {
 			await api.post('/downloads/bulk', { body: { url, ...choiceBody(choices) } });
 			await this.refresh();

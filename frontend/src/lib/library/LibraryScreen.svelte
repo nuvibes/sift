@@ -67,6 +67,7 @@
 	import { Picker } from '$lib/library/picker.svelte';
 	import { api } from '$lib/api/client';
 	import { fetchSettings, saveSettings, type SettingEntry } from '$lib/settings-ui/settings';
+	import { thing, type ToastPiece } from '$lib/components/common/toast-pieces';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import { setHidden } from '$lib/library/hiding';
 	import { vault } from '$lib/shell/vault.svelte';
@@ -301,6 +302,11 @@
 		);
 	}
 
+	function folderPiece(id: string): ToastPiece | undefined {
+		const name = library.folder(id)?.name;
+		return name ? thing('folder', id, name) : undefined;
+	}
+
 	/* Hiding a whole selection: ONE call, so one sentence afterwards. */
 	async function hideFolders(ids: string[], wanted: boolean) {
 		const set = async (each: string, vault: boolean) => {
@@ -309,6 +315,7 @@
 		/* One write a folder, said in one toast that names what stayed: `hideFoldersWith`. */
 		const moved = await setHidden(ids, wanted, {
 			noun: 'folder',
+			named: folderPiece,
 			stays: vault.unlocked,
 			set,
 			setMany: hideFoldersWith(set, pickedAt)
@@ -499,6 +506,7 @@
 	async function hideFolder(id: string, hide: boolean) {
 		const moved = await setHidden([id], hide, {
 			noun: 'folder',
+			named: folderPiece,
 			stays: vault.unlocked,
 			set: (each, vault) => api.put(`/folders/${each}/vault`, { body: { vault } })
 		});

@@ -53,12 +53,19 @@ class RefusedLink(Wire):
     reason: str
 
 
+class RepeatedLink(Wire):
+    """One link a paste held more than once, and the download the first of them became."""
+
+    url: str
+    download_id: str | None = None
+
+
 class PastedLinks(Wire):
     """What a paste of several links did: one bad line never loses the rest."""
 
     queued: int
     refused: list[RefusedLink] = Field(default_factory=list)
-    duplicates: int = 0
+    repeated: list[RepeatedLink] = Field(default_factory=list)
     left_over: list[str] = Field(default_factory=list)
 
 
@@ -180,11 +187,20 @@ class DownloadPlace(Wire):
     before: int | None = None
 
 
+class SiteWaitingForCookies(Wire):
+    """One Site whose downloads wait for cookies: the key its Cookies are saved under, and more."""
+
+    key: str
+    name: str
+    downloads: int
+
+
 class DownloadsAtAGlance(Wire):
     """What the Downloads row on the rail says, from the download rows themselves."""
 
     downloading: int
     waiting_for_cookies: int
+    sites_waiting: list[SiteWaitingForCookies] = Field(default_factory=list)
     landed_unseen: int
     failed_unseen: int
 

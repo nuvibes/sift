@@ -42,6 +42,25 @@ class GrantResponse(Wire):
     through: list[GroupName]
 
 
+class GroupThingResponse(Wire):
+    """One thing a group was given: no id, name or place where the caller's Hidden holds it."""
+
+    kind: ObjectType
+    id: str | None
+    name: str | None
+    place: str | None
+    effect: Effect
+    #: The guest who would lose it were the group removed, where that is what was asked.
+    guest: str | None = None
+
+
+class GroupThingsResponse(Wire):
+    """A page of what a group was given, or of who would lose what were it removed."""
+
+    total: int
+    items: list[GroupThingResponse]
+
+
 class GroupResponse(Wire):
     """One group of guests: how many are in it and how many things it was given."""
 
@@ -49,6 +68,8 @@ class GroupResponse(Wire):
     name: str
     members: int
     things: int
+    #: The one thing it was given, where it was given one.
+    only: GroupThingResponse | None = None
 
 
 class GroupMemberResponse(Wire):

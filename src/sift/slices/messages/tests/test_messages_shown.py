@@ -20,8 +20,9 @@ from sift.kernel.audience import Audience
 from sift.kernel.changes import About
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
-from sift.kernel.messages import Kind, Reader, Thing
-from sift.slices.messages.sentences import names_of, sentence_of
+from sift.kernel.messages import Kind, Reader, Thing, library_folders
+from sift.slices.messages.sentences import names_of, placed, sentence_of
+from sift.slices.messages.tests.test_messages_kinds import OUTSIDE
 from sift.slices.sharing.service import SharingService
 from sift.testing.fixtures import Actors, World, hide
 from sift.testing.steps import Counted
@@ -36,8 +37,9 @@ def reader(viewer: Viewer, *, hidden_open: bool = False) -> Reader:
 async def words(database: Database, viewer: Viewer, *, hidden_open: bool = False) -> list[str]:
     """The reader's list as the sentences they read, newest first."""
     found = await messages.shown(database, reader(viewer, hidden_open=hidden_open), limit=50)
-    names = await names_of(database, found.messages)
-    return ["".join(p.text for p in sentence_of(one, names.get(one.id))) for one in found.messages]
+    page = await placed(database, reader(viewer, hidden_open=hidden_open), found.messages)
+    names = await names_of(database, page)
+    return ["".join(p.text for p in sentence_of(one, names.get(one.id))) for one in page]
 
 
 async def unread(database: Database, viewer: Viewer, *, hidden_open: bool = False) -> int:
@@ -101,12 +103,40 @@ async def test_a_thing_hidden_some_other_way_drops_out_of_the_page_and_the_count
     )
 
     # Counted over the same rows the page is: the one still shown, never the one taken away.
-    assert await words(temp_db, actors.guest) == ["You signed in from outside your network"]
+    assert await words(temp_db, actors.guest) == [OUTSIDE]
     assert await unread(temp_db, actors.guest) == 1
     stored = await temp_db.fetch_all(
         "SELECT kind FROM messages WHERE user_id = ? AND about_kind = 'tag'", (actors.guest.id,)
     )
     assert [row["kind"] for row in stored] == ["shared"]
+
+
+async def test_a_shared_library_folder_is_named_and_linked_only_while_it_may_be_seen(
+    temp_db: Database, sharing: SharingService, actors: Actors, world: World
+) -> None:
+    # The folder a scan keeps for the library folder itself, above the ones the world starts from.
+    folder = new_id()
+    await temp_db.execute(
+        "INSERT INTO folders (id, root_id, parent_id, rel_path, name) VALUES (?, ?, NULL, '', ?)",
+        (folder, world.root, "Zebrafinch"),
+    )
+    await temp_db.execute(
+        "UPDATE folders SET parent_id = ? WHERE root_id = ? AND parent_id IS NULL AND id <> ?",
+        (folder, world.root, folder),
+    )
+    await sharing.share(actors.admin, ObjectType.ROOT, world.root, actors.guest.id, Effect.SHARE)
+    await settled(sharing)
+
+    assert await words(temp_db, actors.guest) == ["You were given access to Zebrafinch"]
+    found = await messages.shown(temp_db, reader(actors.guest), limit=5)
+    (one,) = await placed(temp_db, reader(actors.guest), found.messages)
+    assert one.about == Thing("folder", folder)
+
+    # The guest hides that folder themselves, and Hidden is locked: its name is not said.
+    await hide(temp_db, "folder", folder, actors.guest.id)
+    assert await library_folders(temp_db, reader(actors.guest), [world.root]) == {}
+    opened = reader(actors.guest, hidden_open=True)
+    assert await library_folders(temp_db, opened, [world.root]) == {world.root: folder}
 
 
 async def test_the_unread_count_is_the_visible_unread(

@@ -8473,6 +8473,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sharing/groups/{group_id}/losing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Losing With A Group
+         * @description Which guests would lose which things were this group removed, a page at a time.
+         */
+        get: operations["losing_with_a_group_api_sharing_groups__group_id__losing_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sharing/groups/{group_id}/members": {
         parameters: {
             query?: never;
@@ -8508,6 +8528,26 @@ export interface paths {
          * @description Take a guest out of a group: what only it gave them is gone on their next request.
          */
         delete: operations["take_out_of_group_api_sharing_groups__group_id__members__user_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sharing/groups/{group_id}/things": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Things Of A Group
+         * @description What a group was given, by name, a page at a time.
+         */
+        get: operations["things_of_a_group_api_sharing_groups__group_id__things_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -14775,6 +14815,8 @@ export interface components {
             failed_unseen: number;
             /** Landed Unseen */
             landed_unseen: number;
+            /** Sites Waiting */
+            sites_waiting: components["schemas"]["SiteWaitingForCookies"][];
             /** Waiting For Cookies */
             waiting_for_cookies: number;
         };
@@ -16986,6 +17028,7 @@ export interface components {
             members: number;
             /** Name */
             name: string;
+            only: components["schemas"]["GroupThingResponse"] | null;
             /** Things */
             things: number;
         };
@@ -17043,6 +17086,32 @@ export interface components {
              * @default 0
              */
             unknown: number;
+        };
+        /**
+         * GroupThingResponse
+         * @description One thing a group was given: no id, name or place where the caller's Hidden holds it.
+         */
+        GroupThingResponse: {
+            effect: components["schemas"]["Effect"];
+            /** Guest */
+            guest: string | null;
+            /** Id */
+            id: string | null;
+            kind: components["schemas"]["ObjectType"];
+            /** Name */
+            name: string | null;
+            /** Place */
+            place: string | null;
+        };
+        /**
+         * GroupThingsResponse
+         * @description A page of what a group was given, or of who would lose what were it removed.
+         */
+        GroupThingsResponse: {
+            /** Items */
+            items: components["schemas"]["GroupThingResponse"][];
+            /** Total */
+            total: number;
         };
         /**
          * GroupView
@@ -20658,17 +20727,14 @@ export interface components {
          * @description What a paste of several links did: one bad line never loses the rest.
          */
         PastedLinks: {
-            /**
-             * Duplicates
-             * @default 0
-             */
-            duplicates: number;
             /** Left Over */
             left_over: string[];
             /** Queued */
             queued: number;
             /** Refused */
             refused: components["schemas"]["RefusedLink"][];
+            /** Repeated */
+            repeated: components["schemas"]["RepeatedLink"][];
         };
         /**
          * Path
@@ -22695,6 +22761,16 @@ export interface components {
             step: string | null;
         };
         /**
+         * RepeatedLink
+         * @description One link a paste held more than once, and the download the first of them became.
+         */
+        RepeatedLink: {
+            /** Download Id */
+            download_id: string | null;
+            /** Url */
+            url: string;
+        };
+        /**
          * ReplaceTunnelConfigRequest
          * @description A reissued configuration for a tunnel that already exists.
          */
@@ -24455,6 +24531,18 @@ export interface components {
             site_url: string | null;
             /** Size Bytes */
             size_bytes: number | null;
+        };
+        /**
+         * SiteWaitingForCookies
+         * @description One Site whose downloads wait for cookies: the key its Cookies are saved under, and more.
+         */
+        SiteWaitingForCookies: {
+            /** Downloads */
+            downloads: number;
+            /** Key */
+            key: string;
+            /** Name */
+            name: string;
         };
         /**
          * SkippedFile
@@ -41083,6 +41171,40 @@ export interface operations {
             };
         };
     };
+    losing_with_a_group_api_sharing_groups__group_id__losing_get: {
+        parameters: {
+            query?: {
+                offset?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                group_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupThingsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     add_to_group_api_sharing_groups__group_id__members_put: {
         parameters: {
             query?: never;
@@ -41137,6 +41259,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GroupDetailResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    things_of_a_group_api_sharing_groups__group_id__things_get: {
+        parameters: {
+            query?: {
+                offset?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                group_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupThingsResponse"];
                 };
             };
             /** @description Validation Error */

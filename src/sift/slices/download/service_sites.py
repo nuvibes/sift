@@ -5,11 +5,13 @@ from __future__ import annotations
 
 import json
 from collections.abc import Mapping
+from dataclasses import dataclass
 from functools import lru_cache
 from typing import Any
 
-from sift.kernel.access.sites import site_for_key_on
+from sift.kernel.access.sites import site_for_key_on, site_names_for_keys_on
 from sift.kernel.db import Connection
+from sift.kernel.jobs import UNLOCK_WAIT
 from sift.kernel.ledger import Actor, Object, record_event
 from sift.kernel.sorting import sort_key
 from sift.kernel.vocabulary import VIA_DOWNLOAD, Subject
@@ -25,6 +27,49 @@ from sift.slices.download.sources.sites import catalog as site_catalog
 
 #: The Site ROW an address belongs to, found by the name the address is worked out to.
 _SITE_ROW_BY_NAME = "SELECT id, name FROM sites WHERE name = ? COLLATE NOCASE"
+
+#: The hosts whose downloads are parked for cookies, read from the few blocked jobs. One parked
+#: until the password is given has its cookies already, so it is no Site's to ask for.
+_HOSTS_WAITING = """
+SELECT lower(CASE WHEN instr(d.url, '://') = 0 THEN ''
+         ELSE substr(substr(d.url, instr(d.url, '://') + 3), 1,
+              instr(replace(replace(substr(d.url, instr(d.url, '://') + 3), '?', '/'), '#', '/')
+                    || '/', '/') - 1)
+       END) AS host,
+       COUNT(*) AS n
+  FROM jobs j
+  JOIN downloads d ON d.job_id = j.id
+ WHERE j.state = 'blocked'
+   AND d.hidden_at IS NULL
+   AND (j.error IS NULL OR substr(j.error, 1, ?) <> ?)
+ GROUP BY 1
+"""
+
+
+@dataclass(frozen=True, slots=True)
+class SiteWaiting:
+    """One Site whose downloads wait for cookies: its key, its name here, and how many wait."""
+
+    key: str
+    name: str
+    downloads: int
+
+
+async def sites_waiting_on(connection: Connection) -> list[SiteWaiting]:
+    """The Sites with downloads waiting for cookies, by the name each has here, the most first."""
+    rows = await connection.execute_fetchall(_HOSTS_WAITING, (len(UNLOCK_WAIT), UNLOCK_WAIT))
+    held: dict[str, int] = {}
+    known: dict[str, str] = {}
+    for row in rows:
+        address = f"https://{row['host']}/"
+        key, name = site_key(address), _site_named(str(row["host"]))
+        if key is None or name is None:
+            continue
+        known[key] = name
+        held[key] = held.get(key, 0) + int(row["n"])
+    called = await site_names_for_keys_on(connection, sorted(held))
+    waiting = [SiteWaiting(key, called.get(key, known[key]), many) for key, many in held.items()]
+    return sorted(waiting, key=lambda one: (-one.downloads, sort_key(one.name)))
 
 
 def _flag(chosen: bool | None) -> int | None:

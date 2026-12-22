@@ -9,6 +9,7 @@ import { flushSync, mount, tick } from 'svelte';
 import ShareDialog from './ShareDialog.svelte';
 import type { Grant, GrantSource, ShareableUser, ShareTarget } from '$lib/library/sharing';
 import type { GroupGrant, GuestGroup } from '$lib/library/guest-groups';
+import { toasts } from '$lib/shell/toasts.svelte';
 
 const mocks = vi.hoisted(() => ({
 	fetchUsers: vi.fn(),
@@ -48,8 +49,8 @@ vi.mock('$lib/shell/toasts.svelte', () => ({ toasts: { show: vi.fn() } }));
 const SAM: ShareableUser = { id: 'u2', username: 'sam', role: 'guest' };
 const LEE: ShareableUser = { id: 'u3', username: 'lee', role: 'guest' };
 const TARGET: ShareTarget = { type: 'tag', id: 't1', label: 'beach' };
-const FRIENDS: GuestGroup = { id: 'g1', name: 'Friends', members: 2, things: 1 };
-const FAMILY: GuestGroup = { id: 'g2', name: 'Family', members: 1, things: 0 };
+const FRIENDS: GuestGroup = { id: 'g1', name: 'Friends', members: 2, things: 1, only: null };
+const FAMILY: GuestGroup = { id: 'g2', name: 'Family', members: 1, things: 0, only: null };
 const GIVEN: GroupGrant = { group_id: 'g1', name: 'Friends', effect: 'share', members: 2 };
 const THROUGH = [{ group_id: 'g1', name: 'Friends' }];
 
@@ -163,6 +164,13 @@ describe('groups of guests on the sharing panel', () => {
 		await tick();
 		expect(mocks.putGroup).toHaveBeenCalledWith(TARGET, 'g2', 'shared', []);
 		expect(mocks.put).not.toHaveBeenCalled();
+		await tick();
+		expect(vi.mocked(toasts.show).mock.calls.at(-1)?.[0]).toEqual([
+			{ text: 'Sharing of ' },
+			{ text: TARGET.label, kind: 'tag', id: TARGET.id },
+			{ text: ' changed for ' },
+			{ text: 'Family', kind: 'guest_group', id: 'g2', href: '/settings/users#users.groups' }
+		]);
 	});
 
 	it("says a guest's own share taken off still reaches them, and offers the press that ends it", async () => {

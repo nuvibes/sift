@@ -24,6 +24,7 @@ vi.mock('$lib/api/client', async (importOriginal) => ({
 }));
 
 import { reactiveProps, words as wordsOn } from '$lib/design/testing.svelte';
+import { imports } from '$lib/library/imports.svelte';
 import CookiesSheet from './CookiesSheet.svelte';
 import codepoints from '$lib/generated/icon-codepoints.json';
 
@@ -222,6 +223,39 @@ describe('the four states, in words', () => {
 	it('names the one Site whose cookies need renewing, and counts several', async () => {
 		await render();
 		expect(words()).toContain('2 Sites need new cookies.');
+	});
+
+	it('counts a Site whose downloads wait for the first cookies it is given', async () => {
+		imports.sitesWaiting = [{ key: 'quillbrook', name: 'Quillbrook', downloads: 2 }];
+		await render();
+		expect(words()).toContain('3 Sites need new cookies.');
+		imports.sitesWaiting = [];
+
+		mocks.get.mockImplementation((path: string) =>
+			Promise.resolve(path === '/supported-sites' ? SITES : [SAVED[0]])
+		);
+		imports.sitesWaiting = [{ key: 'quillbrook', name: 'Quillbrook', downloads: 2 }];
+		await render();
+		expect(words()).toContain('Quillbrook needs your cookies before its downloads can start.');
+		imports.sitesWaiting = [];
+	});
+
+	it('shows which Sites the count is, and every Site again on the next press', async () => {
+		await render();
+		const listed = () =>
+			[...document.querySelectorAll('.sites .site')].map((row) => wordsOn(row as HTMLElement));
+		const press = (label: string) => {
+			[...document.querySelectorAll('button')].find((one) => wordsOn(one) === label)?.click();
+			flushSync();
+		};
+		expect(listed()).toHaveLength(4);
+
+		press('Show which');
+		expect(listed()).toHaveLength(2);
+		expect(listed().join(' ')).toMatch(/Marchfield.*Tidewater|Tidewater.*Marchfield/);
+
+		press('Show every Site');
+		expect(listed()).toHaveLength(4);
 	});
 
 	it.each([

@@ -9,19 +9,29 @@ thing holds (a request's files and things) is said by the feature that owns it, 
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from sift.kernel.access import Viewer
 from sift.kernel.access.history_events import names_now
 from sift.kernel.access.sentences import A_THING, Line, Piece, said
 from sift.kernel.access.sentences_ledger import NOT_NAMED
 from sift.kernel.db import Database
-from sift.kernel.messages import WHOLE_LIBRARY, Kind, Stored
+from sift.kernel.messages import (
+    SIGN_IN,
+    WHOLE_LIBRARY,
+    Kind,
+    Reader,
+    Stored,
+    Thing,
+    devices_of,
+    library_folders,
+)
 
 #: Where a thing that is not a page of its own is opened.
 EVERYTHING = "/browse"
 USERS = "/settings/users"
 PROFILE = "/settings/profile"
+SIGN_IN_ROW = "/settings/profile#profile.password"
 #: A guest's requests for a swap and the Swaps page's list of them: one page, by who reads it.
 REQUESTS = "/swap/requests"
 
@@ -62,7 +72,13 @@ def _invite_used(message: Stored, name: str | None, _held: Line) -> Line:
 
 
 def _outside_sign_in(message: Stored, name: str | None, _held: Line) -> Line:
-    return said(Piece("You signed in", href=PROFILE), " from outside your network")
+    device = f", on {name}" if name else ""
+    return said(
+        Piece("You signed in", href=PROFILE),
+        f" from outside your network{device}. If that wasn't you, ",
+        Piece("change your password", href=SIGN_IN_ROW),
+        ".",
+    )
 
 
 def _request(message: Stored, words: str) -> Piece:
@@ -102,13 +118,29 @@ ACTIONS: dict[str, tuple[Action, ...]] = {
 }
 
 
+async def placed(
+    database: Database, reader: Reader, messages: tuple[Stored, ...]
+) -> tuple[Stored, ...]:
+    """The messages with a library folder said as the folder it is, where the reader may see it."""
+    roots = [one.about.id for one in messages if one.about and one.about.kind == "library"]
+    folders = await library_folders(database, reader, roots)
+    return tuple(
+        replace(one, about=Thing("folder", folders[one.about.id]))
+        if one.about and one.about.kind == "library" and one.about.id in folders
+        else one
+        for one in messages
+    )
+
+
 async def names_of(database: Database, messages: tuple[Stored, ...]) -> Mapping[str, str]:
     """The name of each message's thing now, by message id, read once per kind."""
     wanted: dict[str, list[str]] = {}
     for one in messages:
         if one.about is not None and one.about.kind != "library":
             wanted.setdefault(one.about.kind, []).append(one.about.id)
-    now = await names_now(database, wanted) if wanted else {}
+    devices = await devices_of(database, wanted.pop(SIGN_IN, []))
+    now = dict(await names_now(database, wanted)) if wanted else {}
+    now.update({(SIGN_IN, one): device for one, device in devices.items()})
     return {
         one.id: now[(one.about.kind, one.about.id)]
         for one in messages

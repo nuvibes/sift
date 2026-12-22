@@ -77,6 +77,7 @@
 	} from '$lib/entity/enrichment.svelte';
 	import { enrichMany } from '$lib/entity/enrich-many.svelte';
 	import { session } from '$lib/shell/session.svelte';
+	import { thing } from '$lib/components/common/toast-pieces';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import { api } from '$lib/api/client';
 	import { setHidden } from '$lib/library/hiding';
@@ -539,6 +540,7 @@
 		noun: 'person',
 		plural: 'people',
 		stays: vault.unlocked,
+		named: (id: string) => (person ? thing('person', id, person.name) : undefined),
 		set: (id: string, flag: boolean) => people.setVault(id, flag)
 	});
 

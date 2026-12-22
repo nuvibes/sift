@@ -42,6 +42,7 @@
 	import { Connections, nameOf } from '$lib/settings-ui/connections-state.svelte';
 	import SettingsSearch from '$lib/settings-ui/SettingsSearch.svelte';
 	import { linkMarks } from '$lib/entity/entity-picture';
+	import { imports } from '$lib/library/imports.svelte';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import { UNREACHABLE } from '$lib/shell/unreachable';
 	import {
@@ -112,6 +113,7 @@
 			unread();
 			said = null;
 			searched = '';
+			narrowed = false;
 		});
 	});
 
@@ -119,6 +121,9 @@
 
 	/** What is typed in the search over the list. Emptied whenever the sheet opens. */
 	let searched = $state('');
+
+	/** Whether "Show which" narrowed the list to the Sites the note counts. */
+	let narrowed = $state(false);
 
 	/*
 	 * Every row, with what the table draws beside the Site's name: the addresses that reach it (for
@@ -140,6 +145,7 @@
 				};
 			})
 			.filter((entry) => siteMatches(searched, entry.name, entry.hosts))
+			.filter((entry) => !onlyWanting || wants(entry.row))
 	);
 
 	/*
@@ -159,14 +165,23 @@
 			.sort((one, other) => one.label.localeCompare(other.label))
 	);
 
-	/** The Sites with something saved that has stopped being any use, or is about to. */
-	const wanting = $derived(
-		cookies.items.filter((row) => row.state === 'expired' || row.state === 'ending_soon')
-	);
+	/** A Site whose saved cookies are no use soon, or whose downloads wait for the first ones. */
+	const wants = (row: CookieRow) =>
+		row.state === 'expired' ||
+		row.state === 'ending_soon' ||
+		imports.sitesWaiting.some((one) => one.key === row.site);
+	const wanting = $derived(cookies.rows.map((entry) => entry.row).filter(wants));
+	/* Off by itself once fewer than two are left: the note then names the one. */
+	const onlyWanting = $derived(narrowed && wanting.length > 1);
+	const wantingSite = $derived(wanting.length === 1 ? nameOf(wanting[0].site, cookies.sites) : '');
 	const wantingWords = $derived(
-		wanting.length === 1
-			? `The ${nameOf(wanting[0].site, cookies.sites)} cookies ${wanting[0].state === 'expired' ? 'have expired' : 'expire soon'}.`
-			: `${counted(wanting.length)} Sites need new cookies.`
+		wanting.length !== 1
+			? `${counted(wanting.length)} Sites need new cookies.`
+			: wanting[0].state === 'expired'
+				? `The ${wantingSite} cookies have expired.`
+				: wanting[0].state === 'ending_soon'
+					? `The ${wantingSite} cookies expire soon.`
+					: `${wantingSite} needs your cookies before its downloads can start.`
 	);
 
 	/** The colour a state is said in. The words are `STATE_WORD`'s; only the tone is chosen here. */
@@ -530,6 +545,17 @@
 				<Note tone="caution">
 					{wantingWords}
 				</Note>
+				{#if wanting.length > 1}
+					<Button
+						tone="link"
+						onclick={() => {
+							narrowed = !narrowed;
+							searched = '';
+						}}
+					>
+						{onlyWanting ? 'Show every Site' : 'Show which'}
+					</Button>
+				{/if}
 			{/if}
 			<Cancel class="cancel">Done</Cancel>
 		{:else}

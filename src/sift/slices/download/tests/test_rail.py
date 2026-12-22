@@ -12,8 +12,11 @@ from __future__ import annotations
 
 import pytest
 
+from sift.kernel.access.sites import keep_site_key_on
 from sift.kernel.db import Database
+from sift.kernel.jobs import WaitingForPassword
 from sift.slices.download.service import DownloadService, RailFacts
+from sift.slices.download.service_sites import SiteWaiting
 from sift.slices.download.sources import url_hash
 from sift.slices.download.tests.test_service import registered_download
 
@@ -73,13 +76,62 @@ async def test_waiting_for_cookies_is_read_off_the_job_and_does_not_turn_the_gly
 ) -> None:
     download_id = await download_service.submit_url(url="https://www.tiktok.com/@a/video/1")
     await download_service.mark_running(download_id)
-    # Parked the way the kernel parks a job whose Site needs cookies nobody has unlocked.
-    await temp_db.execute(
-        "UPDATE jobs SET state = 'blocked' WHERE id = (SELECT job_id FROM downloads WHERE id = ?)",
-        (download_id,),
+    await _parked(temp_db, download_id, "That Site needs cookies.")
+
+    assert await download_service.rail(paused=False) == RailFacts(
+        0, 1, 0, 0, (SiteWaiting("tiktok", "TikTok", 1),)
     )
 
-    assert await download_service.rail(paused=False) == RailFacts(0, 1, 0, 0)
+
+async def _parked(db: Database, download_id: str, error: str) -> None:
+    """Parked the way the kernel parks a job whose Site needs cookies."""
+    await db.execute(
+        "UPDATE jobs SET state = 'blocked', error = ?"
+        " WHERE id = (SELECT job_id FROM downloads WHERE id = ?)",
+        (error, download_id),
+    )
+
+
+async def test_each_waiting_site_is_named_once_the_most_downloads_first(
+    download_service: DownloadService, temp_db: Database
+) -> None:
+    for url in (
+        "https://clips.example/1",
+        "https://www.tiktok.com/@a/video/1",
+        "https://vm.tiktok.com/2",
+    ):
+        await _parked(temp_db, await download_service.submit_url(url=url), "It needs cookies.")
+
+    facts = await download_service.rail(paused=False)
+    assert [(one.name, one.downloads) for one in facts.sites_waiting] == [
+        ("TikTok", 2),
+        ("Clips", 1),
+    ]
+
+
+async def test_a_download_waiting_for_the_password_asks_no_site_for_cookies(
+    download_service: DownloadService, temp_db: Database
+) -> None:
+    download_id = await download_service.submit_url(url="https://www.tiktok.com/@a/video/1")
+    await _parked(temp_db, download_id, str(WaitingForPassword("the saved cookies for TikTok")))
+
+    facts = await download_service.rail(paused=False)
+    assert (facts.waiting_for_cookies, facts.sites_waiting) == (1, ())
+
+
+async def test_a_waiting_site_wears_the_name_it_has_here(
+    download_service: DownloadService, temp_db: Database
+) -> None:
+    async with temp_db.write() as connection:
+        await connection.execute(
+            "INSERT INTO sites (id, name, created_at) VALUES ('s1', 'Short clips', 0)"
+        )
+        await keep_site_key_on(connection, "tiktok", "s1")
+    download_id = await download_service.submit_url(url="https://www.tiktok.com/@a/video/1")
+    await _parked(temp_db, download_id, "That Site needs cookies.")
+
+    facts = await download_service.rail(paused=False)
+    assert facts.sites_waiting == (SiteWaiting("tiktok", "Short clips", 1),)
 
 
 async def test_a_row_put_away_lights_nothing(

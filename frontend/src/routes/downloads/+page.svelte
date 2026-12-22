@@ -244,11 +244,6 @@
 			.filter((one) => one.state === 'expired')
 			.map((one) => nameOf(one.site, connections.sites))
 	);
-	/* Over the whole queue, from the server's counts: the page holds fifty of however many, and
-	   a blocked row on page three is still waiting on somebody. */
-	const waitingOnCookies = $derived(
-		queue.summary?.by_state?.blocked ?? queue.items.filter((one) => one.status === 'blocked').length
-	);
 
 	function openCookies(site: string | null, retry: string | null = null) {
 		cookiesSite = site;
@@ -542,7 +537,7 @@
 						bind:dest
 						bind:remember
 						expired={expiredSites}
-						waiting={waitingOnCookies}
+						waiting={imports.sitesWaiting}
 						oncookies={() => openCookies(null)}
 					/>
 					{#if queue.total > 0 || paused}
@@ -575,6 +570,7 @@
 		onask={() => (optionsOpen = true)}
 		busy={queue.busy}
 		error={queue.submitError}
+		repeated={queue.repeated}
 		{sites}
 		{found}
 		narrow={narrow.yes}

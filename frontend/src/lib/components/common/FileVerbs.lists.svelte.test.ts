@@ -185,32 +185,32 @@ describe('taking the files back off a list', () => {
 		{
 			id: 'tag',
 			wrote: () => vi.spyOn(tags, 'assign').mockResolvedValue(WROTE),
-			says: 'The file is no longer tagged Marram'
+			says: 'f-otter.mp4 is no longer tagged Marram'
 		},
 		{
 			id: 'assign',
 			wrote: () => vi.spyOn(people, 'assign').mockResolvedValue(WROTE),
-			says: 'The file was removed from Marram'
+			says: 'f-otter.mp4 was removed from Marram'
 		},
 		{
 			id: 'site',
 			wrote: () => vi.spyOn(people, 'filedUnder').mockResolvedValue(WROTE),
-			says: 'The file was removed from the Site Marram'
+			says: 'f-otter.mp4 was removed from the Site Marram'
 		},
 		{
 			id: 'collect',
 			wrote: () => vi.spyOn(collections, 'removeItems').mockResolvedValue(WROTE),
-			says: 'The file was removed from the Collection Marram'
+			says: 'f-otter.mp4 was removed from the Collection Marram'
 		},
 		{
 			id: 'photo_set',
 			wrote: () => vi.spyOn(photoSets, 'remove').mockResolvedValue(WROTE),
-			says: 'The file was removed from the Photo Set Marram'
+			says: 'f-otter.mp4 was removed from the Photo Set Marram'
 		},
 		{
 			id: 'song',
 			wrote: () => vi.spyOn(songs, 'remove').mockResolvedValue(WROTE),
-			says: 'The file was removed from the song Marram'
+			says: 'f-otter.mp4 was removed from the song Marram'
 		}
 	];
 
@@ -225,6 +225,21 @@ describe('taking the files back off a list', () => {
 			expect(said()).toEqual([place.says]);
 		});
 	}
+
+	it('names the file as a link, and not one of several it cannot tell apart', async () => {
+		vi.spyOn(tags, 'assign')
+			.mockResolvedValueOnce(WROTE)
+			.mockResolvedValueOnce({ ...WROTE, skipped: 1, reason: 'It is not tagged.' });
+		await list('tag').unpick?.([ONE], CHOICE);
+		expect(vi.mocked(toasts.show).mock.calls[0][0]).toContainEqual({
+			text: 'f-otter.mp4',
+			kind: 'asset',
+			id: ONE
+		});
+
+		await list('tag').unpick?.([ONE, 'f-heron'], CHOICE);
+		expect(said()[1]).toBe('The file is no longer tagged Marram');
+	});
 
 	it('counts several files in the sentence', async () => {
 		vi.spyOn(tags, 'assign').mockResolvedValue({ ...WROTE, changed: 2 });

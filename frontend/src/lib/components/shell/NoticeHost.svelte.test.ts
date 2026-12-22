@@ -40,7 +40,7 @@ import NoticeHost from './NoticeHost.svelte';
 
 let host: HTMLElement;
 let drawn: Record<string, unknown> | undefined;
-let waiting = 0;
+let waiting: string[] = [];
 let swapping = false;
 
 beforeEach(() => {
@@ -48,9 +48,11 @@ beforeEach(() => {
 	mocks.seenFor.mockResolvedValue(null);
 	mocks.tunnels.mockResolvedValue([]);
 	mocks.semantic.mockResolvedValue({ switch: null });
-	waiting = 0;
+	waiting = [];
 	swapping = false;
-	vi.spyOn(imports, 'waitingForCookies', 'get').mockImplementation(() => waiting);
+	vi.spyOn(imports, 'sitesWaiting', 'get').mockImplementation(() =>
+		waiting.map((name) => ({ key: name, name, downloads: 1 }))
+	);
 	vi.spyOn(swapMode, 'on', 'get').mockImplementation(() => swapping);
 	session.viewer = { role: 'admin' } as never;
 });
@@ -87,13 +89,23 @@ async function press(label: string): Promise<void> {
 
 describe('a Site waiting for Cookies', () => {
 	it('is told with the way to the Downloads page, and marked seen by the press', async () => {
-		waiting = 2;
+		waiting = ['Sunhollow'];
 		await draw();
-		expect(notices.showing?.sentence).toBe(NOTICE_WORDS.cookiesWaiting.sentence);
+		expect(notices.showing?.sentence).toBe(
+			'Sunhollow needs your cookies before its downloads can start.'
+		);
 		await press(NOTICE_WORDS.cookiesWaiting.action);
-		expect(mocks.goto).toHaveBeenCalledWith('/downloads');
+		expect(mocks.goto).toHaveBeenCalledWith('/downloads?show=needs');
 		expect(mocks.markSeen).toHaveBeenCalledWith('notice.cookies_waiting', 'seen');
 		expect(notices.showing).toBeNull();
+	});
+
+	it('counts several Sites', async () => {
+		waiting = ['Sunhollow', 'Tidewater'];
+		await draw();
+		expect(notices.showing?.sentence).toBe(
+			'2 Sites need your cookies before their downloads can start.'
+		);
 	});
 });
 
@@ -142,7 +154,7 @@ describe('swap mode with no tunnel', () => {
 
 it('tells nobody but an admin, and asks nothing for them', async () => {
 	session.viewer = { role: 'guest' } as never;
-	waiting = 2;
+	waiting = ['Sunhollow'];
 	swapping = true;
 	await draw();
 	expect(notices.showing).toBeNull();

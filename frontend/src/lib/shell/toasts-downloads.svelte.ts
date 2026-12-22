@@ -11,7 +11,12 @@ import { counted } from '$lib/entity/entity-counts';
 import { downloadChanges, settingChanges } from '$lib/library/changes.svelte';
 import { fetchSettings } from '$lib/settings-ui/settings';
 import { toasts } from '$lib/shell/toasts.svelte';
-import { thing, type ToastPiece, type ToastWords } from '$lib/components/common/toast-pieces';
+import {
+	place,
+	thing,
+	type ToastPiece,
+	type ToastWords
+} from '$lib/components/common/toast-pieces';
 
 const FINISHED_MESSAGE_KEY = 'download.finished_message';
 
@@ -30,12 +35,20 @@ export interface FinishedToast {
 const LOOK = 50;
 
 /**
- * THE SHAPE RULE: one download is its name and Open; several together under once-for-many, a count.
+ * THE SHAPE RULE: one download is its name and Open; several together, a count and which they are.
  */
 export function finishedToasts(answer: FinishedMessage, finished: Finished[]): FinishedToast[] {
 	if (answer === 'off' || finished.length === 0) return [];
 	if (answer === 'together' && finished.length > 1) {
-		return [{ message: `${counted(finished.length)} downloads finished`, assetId: null }];
+		return [
+			{
+				message: [
+					`${counted(finished.length)} downloads finished. `,
+					place('Show which', '/downloads?show=done')
+				],
+				assetId: null
+			}
+		];
 	}
 	return finished.map((one) => ({
 		message: one.filename

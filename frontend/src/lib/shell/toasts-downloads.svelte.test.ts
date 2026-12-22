@@ -42,9 +42,15 @@ describe('the shape rule', () => {
 		]);
 	});
 
-	it('says many once, as a count, and one as that one', () => {
+	it('says many once, as a count that opens onto them, and one as that one', () => {
 		expect(finishedToasts('together', [one('1'), one('2'), one('3'), one('4')])).toEqual([
-			{ message: '4 downloads finished', assetId: null }
+			{
+				message: [
+					'4 downloads finished. ',
+					{ text: 'Show which', kind: 'place', id: null, href: '/downloads?show=done' }
+				],
+				assetId: null
+			}
 		]);
 		expect(finishedToasts('together', [one('1')]).map((toast) => wordsOf(toast.message))).toEqual([
 			'Downloaded clip-1.mp4'
@@ -105,7 +111,9 @@ describe('the listener', () => {
 		expect(said).toEqual([]);
 		now = page([one('c'), one('b'), one('a'), one('old')], 0);
 		await listener.look();
-		expect(said).toEqual([{ message: '3 downloads finished', assetId: null }]);
+		expect(said.map((toast) => wordsOf(toast.message))).toEqual([
+			'3 downloads finished. Show which'
+		]);
 	});
 
 	it('under Once for many, says a lone finish as that file', async () => {

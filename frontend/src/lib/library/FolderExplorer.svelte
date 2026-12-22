@@ -48,6 +48,7 @@
 	import PickDialog from '$lib/components/common/PickDialog.svelte';
 	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
 	import Problem from '$lib/components/common/Problem.svelte';
+	import { thing } from '$lib/components/common/toast-pieces';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import { FileVerbs, Selection, VerbMenuItems } from '$lib/components/common';
 	import { filesUnder, namingFolder, overFolder } from '$lib/library/folder-add-to';
@@ -386,6 +387,7 @@
 	async function hideFolder(folder: Folder, hide: boolean) {
 		const moved = await setHidden([folder.id], hide, {
 			noun: 'folder',
+			named: (id) => thing('folder', id, folder.name),
 			set: (id, wanted) => api.put(`/folders/${id}/vault`, { body: { vault: wanted } })
 		});
 		if (moved.length > 0) await load();

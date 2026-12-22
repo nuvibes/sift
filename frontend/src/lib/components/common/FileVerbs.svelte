@@ -23,6 +23,7 @@
 	import { openAsset } from '$lib/player/asset-view';
 	import { showing } from '$lib/theater/wall.svelte';
 	import { handedFiles } from '$lib/theater/plays';
+	import { thing } from '$lib/components/common/toast-pieces';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import { vaultPrompt } from '$lib/shell/vault.svelte';
 	import { enrichFiles, lookUpSongs } from '$lib/entity/enrich-many.svelte';
@@ -347,11 +348,18 @@
 		const off = ids.length - done.skipped;
 		if (done.changed > 0 && off > 0) {
 			const one = TAKEN_OFF[kind];
-			const lead = one.lead(off === 1 ? 'The file' : `${grouped(off)} files`, off === 1);
 			const href = `${one.wall}/${encodeURIComponent(choice.id)}`;
-			toasts.show([`${lead} `, { text: choice.name, kind, id: choice.id, href }], {
-				tone: 'success'
-			});
+			/* One of several: the answer never says which, so it is named only where one was asked. */
+			const name = ids.length === 1 ? lookup(ids[0])?.original_filename : undefined;
+			const files = name ? '' : off === 1 ? 'The file' : `${grouped(off)} files`;
+			toasts.show(
+				[
+					...(name ? [thing('asset', ids[0], name)] : []),
+					`${one.lead(files, off === 1)} `,
+					{ text: choice.name, kind, id: choice.id, href }
+				],
+				{ tone: 'success' }
+			);
 		}
 		announceSkipped(done, kind === 'photo_set' ? 'picture' : 'file');
 	}

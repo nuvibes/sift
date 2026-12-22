@@ -597,8 +597,10 @@ This reference lists every route Sift answers, grouped by what it's about. The f
 - `GET /api/sharing/groups/{group_id}`: Guest Group
 - `PUT /api/sharing/groups/{group_id}`: Rename Group
 - `DELETE /api/sharing/groups/{group_id}`: Remove Group
+- `GET /api/sharing/groups/{group_id}/losing`: Losing With A Group
 - `PUT /api/sharing/groups/{group_id}/members`: Add To Group
 - `DELETE /api/sharing/groups/{group_id}/members/{user_id}`: Take Out Of Group
+- `GET /api/sharing/groups/{group_id}/things`: Things Of A Group
 - `GET /api/sharing/hidden-by`: Vault Sources
 - `POST /api/sharing/revoke`: Revoke
 - `GET /api/sharing/sources`: Grant Sources

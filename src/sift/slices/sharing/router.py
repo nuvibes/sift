@@ -8,9 +8,10 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, status
 
 from sift.kernel import wiring
-from sift.kernel.access import Effect, ObjectType, Repository, Viewer
+from sift.kernel.access import Effect, ObjectType, Repository, Viewer, group_things
 from sift.kernel.access.granted import MOST_PER_PAGE, granted_things, granted_to
 from sift.kernel.db import Database
+from sift.kernel.paging import MAX_PAGE_SIZE
 from sift.kernel.wiring import part_of
 from sift.slices.auth import csrf_protect, current_viewer, require_admin
 from sift.slices.sharing.groups import (
@@ -35,6 +36,8 @@ from sift.slices.sharing.models import (
     GroupMembersWrite,
     GroupName,
     GroupResponse,
+    GroupThingResponse,
+    GroupThingsResponse,
     GroupWrite,
     ShareableUserResponse,
     SharePanel,
@@ -288,6 +291,17 @@ def _detail(found: GroupDetail) -> GroupDetailResponse:
     )
 
 
+def _thing(one: group_things.GroupThing) -> GroupThingResponse:
+    return GroupThingResponse(
+        kind=one.kind,
+        id=one.id,
+        name=one.name,
+        place=one.place,
+        effect=one.effect,
+        guest=one.guest,
+    )
+
+
 async def _panel(
     service: SharingService, object_type: ObjectType, object_id: str | None
 ) -> SharePanel:
@@ -305,13 +319,23 @@ async def _panel(
 @router.get("/sharing/groups")
 async def guest_groups(
     admin: Annotated[Viewer, Depends(require_admin)],
+    database: Annotated[Database, Depends(wiring.database)],
     service: Annotated[SharingService, Depends(_service)],
 ) -> list[GroupResponse]:
     """Every group of guests, by name."""
-    del admin
+    found = await service.groups.listed()
+    only = await group_things.only_things(
+        database, admin, [one.id for one in found if one.things == 1]
+    )
     return [
-        GroupResponse(id=one.id, name=one.name, members=one.members, things=one.things)
-        for one in await service.groups.listed()
+        GroupResponse(
+            id=one.id,
+            name=one.name,
+            members=one.members,
+            things=one.things,
+            only=_thing(only[one.id]) if one.id in only else None,
+        )
+        for one in found
     ]
 
 
@@ -396,6 +420,46 @@ async def guest_group(
         return _detail(await service.groups.detail(group_id))
     except NoSuchGroup as exc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, _NO_GROUP) from exc
+
+
+async def _real_group(service: SharingService, group_id: str) -> None:
+    try:
+        await service.groups.detail(group_id)
+    except NoSuchGroup as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, _NO_GROUP) from exc
+
+
+_ThingsLimit = Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)]
+
+
+@router.get("/sharing/groups/{group_id}/things")
+async def things_of_a_group(
+    group_id: _GroupId,
+    admin: Annotated[Viewer, Depends(require_admin)],
+    service: Annotated[SharingService, Depends(_service)],
+    database: Annotated[Database, Depends(wiring.database)],
+    offset: Annotated[int, Query(ge=0)] = 0,
+    limit: _ThingsLimit = 50,
+) -> GroupThingsResponse:
+    """What a group was given, by name, a page at a time."""
+    await _real_group(service, group_id)
+    page = await group_things.things_of(database, admin, group_id, limit=limit, offset=offset)
+    return GroupThingsResponse(total=page.total, items=[_thing(one) for one in page.items])
+
+
+@router.get("/sharing/groups/{group_id}/losing")
+async def losing_with_a_group(
+    group_id: _GroupId,
+    admin: Annotated[Viewer, Depends(require_admin)],
+    service: Annotated[SharingService, Depends(_service)],
+    database: Annotated[Database, Depends(wiring.database)],
+    offset: Annotated[int, Query(ge=0)] = 0,
+    limit: _ThingsLimit = 50,
+) -> GroupThingsResponse:
+    """Which guests would lose which things were this group removed, a page at a time."""
+    await _real_group(service, group_id)
+    page = await group_things.losing_with(database, admin, group_id, limit=limit, offset=offset)
+    return GroupThingsResponse(total=page.total, items=[_thing(one) for one in page.items])
 
 
 @router.put("/sharing/groups/{group_id}", dependencies=[Depends(csrf_protect)])

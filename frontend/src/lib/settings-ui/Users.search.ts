@@ -32,6 +32,14 @@ export const GROUPS = {
 			: things === 1
 				? '1 thing shared or restricted'
 				: `${things} things shared or restricted`,
+	/** After the one thing a group was given, by name. */
+	shared: 'Shared',
+	restricted: 'Restricted',
+	things: 'Shared or restricted',
+	losing: 'What each guest loses',
+	lostBy: (guest: string): string => `Lost by ${guest}`,
+	showWhich: 'Show which',
+	thingsNotLoaded: "This list couldn't be loaded. Reload the page to try again.",
 	inIt: 'In this group',
 	empty: 'No guests are in this group yet.',
 	add: 'Add a guest',
@@ -97,6 +105,12 @@ export const SEARCHABLE: Searchable[] = [
 	},
 	/* The names a group's row draws, found at the groups. */
 	{ name: GROUPS.field, key: 'users.groups', section: 'users', keywords: 'group name rename' },
+	{
+		name: GROUPS.things,
+		key: 'users.groups',
+		section: 'users',
+		keywords: 'group given shared restricted things'
+	},
 	{ name: GROUPS.inIt, key: 'users.groups', section: 'users', keywords: 'group members guests' },
 	{ name: GROUPS.add, key: 'users.groups', section: 'users', keywords: 'group add guest member' },
 	{

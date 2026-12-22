@@ -13,6 +13,7 @@ import { groupsSaid, guestsSaid, removalSaid } from '$lib/library/guest-groups';
 const mocks = vi.hoisted(() => ({
 	fetchGroups: vi.fn(),
 	fetchGroup: vi.fn(),
+	fetchGroupThings: vi.fn(),
 	createGroup: vi.fn(),
 	renameGroup: vi.fn(),
 	removeGroup: vi.fn(),
@@ -29,6 +30,19 @@ vi.mock('$lib/library/guest-groups', async () => {
 vi.mock('$lib/shell/toasts.svelte', () => ({ toasts: { show: vi.fn() } }));
 
 const GUESTS = Array.from({ length: 9 }, (_, at) => ({ id: `u${at}`, username: `guest ${at}` }));
+
+const TAG = { kind: 'tag', id: 't1', name: 'evening swim', place: null, effect: 'share' };
+const WITHHELD = { kind: 'person', id: null, name: null, place: null, effect: 'restrict' };
+const HELD: Record<string, unknown> = {
+	things: {
+		total: 2,
+		items: [
+			{ ...TAG, guest: null },
+			{ ...WITHHELD, guest: null }
+		]
+	},
+	losing: { total: 1, items: [{ ...TAG, guest: 'guest 0' }] }
+};
 
 function detail(members: number, extra: Record<string, unknown> = {}) {
 	return {
@@ -54,6 +68,7 @@ async function settle() {
 async function draw(groups: unknown[], found: unknown = detail(2)) {
 	mocks.fetchGroups.mockResolvedValue(groups);
 	mocks.fetchGroup.mockResolvedValue(found);
+	mocks.fetchGroupThings.mockImplementation(async (_id: string, which: string) => HELD[which]);
 	host = document.createElement('div');
 	document.body.append(host);
 	mount(GuestGroups, { target: host, props: { guests: GUESTS } });
@@ -106,6 +121,47 @@ describe('groups of guests on the Users pane', () => {
 		expect(text).toContain('Family Nothing is shared with this group yet');
 		expect(text).toContain('1 guest');
 		expect(text.indexOf('Friends')).toBeLessThan(text.indexOf('Family'));
+	});
+
+	it('names the one thing a group was given as a link, and counts one it may not name', async () => {
+		await draw([
+			{ id: 'g1', name: 'Friends', members: 2, things: 1, only: { ...TAG, guest: null } },
+			{ id: 'g2', name: 'Family', members: 1, things: 1, only: { ...WITHHELD, guest: null } }
+		]);
+		const text = (host.textContent ?? '').replace(/\s+/g, ' ');
+		expect(text).toContain('Shared: evening swim');
+		expect(text).toContain('Family 1 thing shared or restricted');
+		const link = [...host.querySelectorAll('a')].find((one) => one.textContent === 'evening swim');
+		expect(link?.getAttribute('href')).toContain('t1');
+	});
+
+	it('lists what an opened group was given, one it may not name by its kind alone', async () => {
+		await draw([{ id: 'g1', name: 'Friends', members: 2, things: 3 }]);
+		await openRow();
+		expect(mocks.fetchGroupThings).toHaveBeenCalledWith('g1', 'things', 50, 0);
+		const rows = [...host.querySelectorAll('.thing')].map((one) =>
+			(one.textContent ?? '').replace(/\s+/g, ' ').trim()
+		);
+		expect(rows).toEqual(['evening swim Shared', 'A person Restricted']);
+		expect(host.querySelectorAll('.thing a')).toHaveLength(1);
+	});
+
+	it('shows which guest loses which thing from the question itself', async () => {
+		await draw([{ id: 'g1', name: 'Friends', members: 2, things: 3 }]);
+		await openRow();
+		[...host.querySelectorAll('button')]
+			.filter((one) => one.textContent?.includes('Delete group'))
+			.at(-1)
+			?.click();
+		await settle();
+		const asked = document.querySelector('[role="alertdialog"], [role="dialog"]');
+		expect(mocks.fetchGroupThings).not.toHaveBeenCalledWith('g1', 'losing', 50, 0);
+		button('Show which', asked ?? document)?.click();
+		await settle();
+		expect(mocks.fetchGroupThings).toHaveBeenCalledWith('g1', 'losing', 50, 0);
+		expect((asked?.querySelector('.thing')?.textContent ?? '').replace(/\s+/g, ' ').trim()).toBe(
+			'evening swim Lost by guest 0'
+		);
 	});
 
 	it('opens a group on who is in it and who could be added, and takes one out', async () => {

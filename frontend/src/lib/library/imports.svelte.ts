@@ -31,6 +31,7 @@ export type Glance = components['schemas']['DownloadsAtAGlance'];
 export const NOTHING_TO_GLANCE_AT: Glance = {
 	downloading: 0,
 	waiting_for_cookies: 0,
+	sites_waiting: [],
 	landed_unseen: 0,
 	failed_unseen: 0
 };
@@ -79,6 +80,9 @@ export class Imports {
 
 	/** How many downloads are stopped waiting for somebody to hand over cookies. */
 	waitingForCookies = $state(0);
+
+	/** The Sites those are from, by name: none for a download that waits for the password instead. */
+	sitesWaiting = $state<components['schemas']['SiteWaitingForCookies'][]>([]);
 
 	/** How many Sites have saved cookies that have run out. */
 	expiredCookies = $state(0);
@@ -144,6 +148,7 @@ export class Imports {
 	glance(facts: Glance): void {
 		this.downloading = facts.downloading;
 		this.waitingForCookies = facts.waiting_for_cookies;
+		this.sitesWaiting = facts.sites_waiting ?? [];
 		this.downloadFailed = facts.failed_unseen > 0;
 		this.downloadSucceeded = facts.landed_unseen > 0;
 	}

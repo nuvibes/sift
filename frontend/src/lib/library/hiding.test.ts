@@ -46,6 +46,41 @@ describe('hiding something', () => {
 		expect(lastToast().message).toBe('Hid 2 files. Still shown here because Hidden is unlocked.');
 	});
 
+	it('names the one thing with a link while it can be seen, and never once Hidden is locked', async () => {
+		const set = vi.fn().mockResolvedValue(undefined);
+		const file = { text: 'clip.mp4', kind: 'asset', id: 'a' };
+		const named = (id: string) => ({ ...file, id });
+
+		await setHidden(['a'], false, { noun: 'file', set, named });
+		expect(shown.mock.calls.at(-1)?.[0]).toEqual(['Unhid ', file]);
+
+		await setHidden(['a'], true, { noun: 'file', set, named, stays: true });
+		expect(shown.mock.calls.at(-1)?.[0]).toEqual([
+			'Hid ',
+			file,
+			'. Still shown here because Hidden is unlocked.'
+		]);
+
+		await setHidden(['a'], true, { noun: 'file', set, named });
+		expect(shown.mock.calls.at(-1)?.[0]).toBe('Hid this file. Unlock Hidden to see what you hid.');
+
+		await setHidden(['a', 'b'], false, { noun: 'file', set, named });
+		expect(shown.mock.calls.at(-1)?.[0]).toBe('Unhid 2 files');
+	});
+
+	it('has the name before the press takes the row off the screen', async () => {
+		const rows = new Map([['a', 'clip.mp4']]);
+		await setHidden(['a'], false, {
+			noun: 'file',
+			set: async () => {},
+			forget: (id) => rows.delete(id),
+			named: (id) => ({ text: rows.get(id) ?? 'gone', kind: 'asset', id })
+		});
+		expect(shown.mock.calls.at(-1)?.[0]).toContainEqual(
+			expect.objectContaining({ text: 'clip.mp4' })
+		);
+	});
+
 	it('undoes exactly what it moved, pointed the other way', async () => {
 		const set = vi.fn().mockResolvedValue(undefined);
 		await setHidden(['a', 'b'], true, { noun: 'file', set });

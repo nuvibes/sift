@@ -24,8 +24,8 @@
 		open?: boolean;
 		/** The Sites whose cookies have expired, by name: said on the Edit cookies row. */
 		expired?: readonly string[];
-		/** How many downloads wait for cookies: said on the same row. */
-		waiting?: number;
+		/** The Sites whose downloads wait for cookies, and how many each: said on the same row. */
+		waiting?: readonly { name: string; downloads: number }[];
 		/** Open the cookies sheet, which is the page's. */
 		oncookies: () => void;
 	}
@@ -35,7 +35,7 @@
 		remember = $bindable(null),
 		open = $bindable(false),
 		expired = [],
-		waiting = 0,
+		waiting = [],
 		oncookies
 	}: Props = $props();
 
@@ -96,8 +96,15 @@
 		const said: string[] = [];
 		if (expired.length === 1) said.push(`${expired[0]} needs new cookies`);
 		else if (expired.length > 1) said.push(`${counted(expired.length)} Sites need new cookies`);
-		if (waiting === 1) said.push('1 download is waiting for cookies');
-		else if (waiting > 1) said.push(`${counted(waiting)} downloads are waiting for cookies`);
+		const held = waiting.reduce((sum, one) => sum + one.downloads, 0);
+		if (held > 0) {
+			const from = waiting.length === 1 ? waiting[0].name : `${counted(waiting.length)} Sites`;
+			said.push(
+				held === 1
+					? `1 download from ${from} is waiting for cookies`
+					: `${counted(held)} downloads from ${from} are waiting for cookies`
+			);
+		}
 		return said.length > 0 ? said.join(' \u00b7 ') : undefined;
 	});
 </script>

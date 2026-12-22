@@ -47,10 +47,10 @@ async def record_act(
 
 async def record_act_on(
     connection: Connection, user_id: str, verb: str, device: str | None, **more: str
-) -> None:
-    """The same line on the caller's own write; the caller tells whoever draws History."""
+) -> str:
+    """The same line on the caller's own write, by its id; the caller tells whoever draws it."""
     machine = machine_name()
-    await record_event(
+    return await record_event(
         connection,
         actor=Actor.user(user_id),
         verb=verb,

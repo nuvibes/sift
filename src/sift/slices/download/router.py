@@ -65,10 +65,12 @@ from sift.slices.download.models import (
     QueueSummary,
     RefusedLink,
     RenameTunnelRequest,
+    RepeatedLink,
     ReplaceTunnelConfigRequest,
     RouteRequest,
     RoutesResponse,
     SiteChoice,
+    SiteWaitingForCookies,
     StopTunnelRequest,
     SubmitDownloadRequest,
     SubmittedDownload,
@@ -86,6 +88,7 @@ from sift.slices.download.service import (
     FileFacts,
     PasteChoices,
 )
+from sift.slices.download.service_sites import _shown_url
 from sift.slices.download.site_options import SITE_OPTIONS, SiteOptionStore
 from sift.slices.download.sources import failures, progress
 from sift.slices.download.sources.normalize import url_hash
@@ -345,7 +348,7 @@ async def submit_links(
     """Queue several pasted links, one download each; a line that is not a link is skipped."""
     seen: set[str] = set()
     refused: list[RefusedLink] = []
-    duplicates = 0
+    repeated: dict[str, str] = {}
     taking: list[str] = []
     left_over: list[str] = []
     for line in body.urls:
@@ -359,7 +362,7 @@ async def submit_links(
         # Compared as it will be fetched: two links differing in a tracking parameter are one.
         key = url_hash(url)
         if key in seen:
-            duplicates += 1
+            repeated.setdefault(key, url)
             continue
         seen.add(key)
         if len(taking) >= MAX_PASTED_LINKS:
@@ -367,11 +370,11 @@ async def submit_links(
             continue
         taking.append(url)
 
-    queued = 0
+    became: dict[str, str] = {}
     choices = PasteChoices(remember=body.remember)
     for url in taking:
         try:
-            await service.submit_url(
+            became[url_hash(url)] = await service.submit_url(
                 url=url,
                 dest_folder_id=body.dest_folder_id,
                 choices=choices,
@@ -381,9 +384,15 @@ async def submit_links(
             # Anything else would answer 500 and say nothing about the links already queued.
             log.warning("downloads.paste_refused", error=str(refusal))
             refused.append(RefusedLink(url=url[:200], reason="That link couldn't be queued."))
-            continue
-        queued += 1
-    return PastedLinks(queued=queued, refused=refused, duplicates=duplicates, left_over=left_over)
+    return PastedLinks(
+        queued=len(became),
+        refused=refused,
+        repeated=[
+            RepeatedLink(url=(_shown_url(url) or url)[:200], download_id=became.get(key))
+            for key, url in repeated.items()
+        ],
+        left_over=left_over,
+    )
 
 
 def _not_an_address(url: str) -> str | None:
@@ -498,6 +507,10 @@ async def downloads_at_a_glance(
     return DownloadsAtAGlance(
         downloading=facts.downloading,
         waiting_for_cookies=facts.waiting_for_cookies,
+        sites_waiting=[
+            SiteWaitingForCookies(key=one.key, name=one.name, downloads=one.downloads)
+            for one in facts.sites_waiting
+        ],
         landed_unseen=facts.landed_unseen,
         failed_unseen=facts.failed_unseen,
     )

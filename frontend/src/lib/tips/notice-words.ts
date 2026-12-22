@@ -1,4 +1,5 @@
 /* The words of the six Notices: a badge, one sentence, one action. */
+import { counted } from '$lib/entity/entity-counts';
 
 export const NOTICE_WORDS = {
 	newVersion: {
@@ -21,7 +22,11 @@ export const NOTICE_WORDS = {
 	},
 	cookiesWaiting: {
 		badge: 'Waiting for cookies',
-		sentence: 'A Site is waiting for cookies, and its downloads start once you add them.',
+		/** One Site by name, several by their count; Downloads lists them. */
+		sentence: (sites: readonly string[]) =>
+			sites.length === 1
+				? `${sites[0]} needs your cookies before its downloads can start.`
+				: `${counted(sites.length)} Sites need your cookies before their downloads can start.`,
 		action: 'Open Downloads'
 	},
 	swapNoTunnel: {

@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { counted } from '$lib/entity/entity-counts';
 	import { Button, SettingLink } from '$lib/components/common';
 	import Scroller from '$lib/components/common/Scroller.svelte';
 	/*
@@ -24,6 +23,7 @@
 		hiddenLabel,
 		includesSitesWithin,
 		put,
+		sharingSaid,
 		readingOf,
 		sourceHref,
 		sourceLabel,
@@ -362,7 +362,6 @@
 			open = false;
 			return;
 		}
-		const changed = changes;
 		saving = true;
 		try {
 			for (const [groupId, desired] of Object.entries(groupStaged)) {
@@ -378,19 +377,15 @@
 			}
 			// Tiles' badges and who sees what both move.
 			libraryChanges.changed();
-			const forGroups = Object.keys(groupStaged).length;
+			const said = sharingSaid(targets, {
+				groups: groups.filter((one) => one.id in groupStaged),
+				guests: users.filter((one) => one.id in staged)
+			});
 			staged = {};
 			groupStaged = {};
 			open = false;
 			// Said out loud: nothing on this screen moves.
-			toasts.show(
-				changed === 1 || forGroups > 0
-					? 'Sharing changed'
-					: `Sharing changed for ${counted(changed)} guests`,
-				{
-					tone: 'success'
-				}
-			);
+			toasts.show(said, { tone: 'success' });
 			onapplied?.();
 		} catch {
 			toasts.show("The sharing change couldn't be saved", { tone: 'error' });

@@ -569,10 +569,13 @@ export class WallVerbs {
 	async hideAll(ids: string[], wanted: boolean): Promise<void> {
 		if (ids.length === 0) return;
 		const facts = this.facts;
+		const kind = this.kind;
+		const name = this.rowsFor(ids.slice(0, 1))[0]?.name;
 		const moved = await setHidden(ids, wanted, {
 			noun: facts.one,
 			plural: facts.many,
 			stays: vault.unlocked,
+			named: (id) => (name ? thing(kind, id, name) : undefined),
 			set: (id, flag) => api.put(`/${facts.wall}/${id}/vault` as ApiPath, { body: { vault: flag } })
 		});
 		/* A library change, so other screens hear it; this wall reads again below either way. */

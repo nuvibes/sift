@@ -2,7 +2,16 @@
 
 import { describe, expect, it, vi } from 'vitest';
 import * as client from '../api/client';
-import { holds, put, readingOf, standingOf, type Grant, type ShareTarget } from './sharing';
+import {
+	holds,
+	put,
+	readingOf,
+	sharingSaid,
+	standingOf,
+	type Grant,
+	type ShareTarget
+} from './sharing';
+import { wordsOf } from '$lib/components/common/toast-pieces';
 
 function grant(subject: string, effect: 'share' | 'restrict'): Grant {
 	return {
@@ -14,6 +23,36 @@ function grant(subject: string, effect: 'share' | 'restrict'): Grant {
 		through: []
 	};
 }
+
+describe('what a changed sharing says', () => {
+	const FILE: ShareTarget = { type: 'item', id: 'a1', label: 'clip.mp4' };
+	const guest = (id: string) => ({ id, username: id });
+
+	it('names the thing and the one guest, each a link', () => {
+		expect(sharingSaid([FILE], { guests: [guest('sam')], groups: [] })).toEqual([
+			{ text: 'Sharing of ' },
+			{ text: 'clip.mp4', kind: 'asset', id: 'a1' },
+			{ text: ' changed for ' },
+			{ text: 'sam', kind: 'login', id: 'sam', href: '/settings/users#users.guests' }
+		]);
+	});
+
+	it('counts several files, and folds several guests behind the first', () => {
+		const said = sharingSaid([FILE, { ...FILE, id: 'a2' }], {
+			guests: [guest('sam'), guest('alex')],
+			groups: [{ id: 'g1', name: 'Friends' }]
+		});
+		expect(wordsOf(said)).toBe('Sharing of 2 files changed for Friends and 2 more');
+		expect(wordsOf(said.at(-1)?.rest ?? [])).toBe(', sam and alex');
+	});
+
+	it('gives a library folder no link: its id is not a folder id', () => {
+		const root: ShareTarget = { type: 'root', id: 'r1', label: 'Clips' };
+		expect(sharingSaid([root], { guests: [guest('sam')], groups: [] })[1]).toEqual({
+			text: 'Clips'
+		});
+	});
+});
 
 describe('what one account currently holds', () => {
 	it('is private when nothing names them', () => {

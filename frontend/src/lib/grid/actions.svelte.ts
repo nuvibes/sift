@@ -460,6 +460,10 @@ export class AssetActions<Item extends Actionable> {
 		if (leaves) filesGone.left(ids);
 		const moved = await applyHidden(ids, hide, {
 			noun: 'file',
+			named: (id) => {
+				const name = this.#around.lookup(id)?.original_filename;
+				return name ? thing('asset', id, name) : undefined;
+			},
 			set: (id, wanted) => api.put(`/assets/${id}/vault`, { body: { vault: wanted } }),
 			/* The whole selection in one request. */
 			setMany: (wanted, vault) =>

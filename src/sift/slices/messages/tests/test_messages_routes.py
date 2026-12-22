@@ -26,6 +26,7 @@ from sift.kernel.ids import new_id
 from sift.kernel.messages import Kind, Thing
 from sift.main import create_app
 from sift.slices.messages import ACTIONS, ANSWERS, Action
+from sift.slices.messages.tests.test_messages_kinds import OUTSIDE
 from sift.testing.auth import establish_session
 from sift.testing.steps import Counted
 
@@ -90,7 +91,7 @@ def test_a_user_reads_marks_and_removes_their_own(client: TestClient) -> None:
     first = page(client)
     assert [m["what"] for m in first["messages"]] == [
         "mira used their invite link and signed in",
-        "You signed in from outside your network",
+        OUTSIDE,
     ]
     assert (first["total"], first["unread"]) == (2, 2)
     assert client.get("/api/messages/unread").json() == {"unread": 2}
@@ -112,7 +113,7 @@ def test_a_page_is_a_few_at_a_time_newest_first(client: TestClient) -> None:
         post(client, admin, Kind.INVITE_USED, Thing("login", guest))
     post(client, admin, Kind.OUTSIDE_SIGN_IN)
     newest = page(client)["messages"][0]
-    assert newest["what"] == "You signed in from outside your network"
+    assert newest["what"] == OUTSIDE
     second = client.get("/api/messages", params={"offset": 5, "limit": 5}).json()
     assert (len(second["messages"]), second["total"], second["offset"]) == (0, 5, 5)
     first = client.get("/api/messages", params={"offset": 3, "limit": 5}).json()

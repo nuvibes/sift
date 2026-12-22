@@ -6263,6 +6263,13 @@
             "title": "Landed Unseen",
             "type": "integer"
           },
+          "sites_waiting": {
+            "items": {
+              "$ref": "#/components/schemas/SiteWaitingForCookies"
+            },
+            "title": "Sites Waiting",
+            "type": "array"
+          },
           "waiting_for_cookies": {
             "title": "Waiting For Cookies",
             "type": "integer"
@@ -6271,6 +6278,7 @@
         "required": [
           "downloading",
           "waiting_for_cookies",
+          "sites_waiting",
           "landed_unseen",
           "failed_unseen"
         ],
@@ -11357,6 +11365,16 @@
             "title": "Name",
             "type": "string"
           },
+          "only": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GroupThingResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "things": {
             "title": "Things",
             "type": "integer"
@@ -11366,7 +11384,8 @@
           "id",
           "name",
           "members",
-          "things"
+          "things",
+          "only"
         ],
         "title": "GroupResponse",
         "type": "object"
@@ -11457,6 +11476,93 @@
           "decision_ids"
         ],
         "title": "GroupSettleResult",
+        "type": "object"
+      },
+      "GroupThingResponse": {
+        "description": "One thing a group was given: no id, name or place where the caller's Hidden holds it.",
+        "properties": {
+          "effect": {
+            "$ref": "#/components/schemas/Effect"
+          },
+          "guest": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Guest"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ObjectType"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "place": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Place"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "name",
+          "place",
+          "effect",
+          "guest"
+        ],
+        "title": "GroupThingResponse",
+        "type": "object"
+      },
+      "GroupThingsResponse": {
+        "description": "A page of what a group was given, or of who would lose what were it removed.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/GroupThingResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "items"
+        ],
+        "title": "GroupThingsResponse",
         "type": "object"
       },
       "GroupView": {
@@ -19497,11 +19603,6 @@
       "PastedLinks": {
         "description": "What a paste of several links did: one bad line never loses the rest.",
         "properties": {
-          "duplicates": {
-            "default": 0,
-            "title": "Duplicates",
-            "type": "integer"
-          },
           "left_over": {
             "items": {
               "type": "string"
@@ -19519,12 +19620,19 @@
             },
             "title": "Refused",
             "type": "array"
+          },
+          "repeated": {
+            "items": {
+              "$ref": "#/components/schemas/RepeatedLink"
+            },
+            "title": "Repeated",
+            "type": "array"
           }
         },
         "required": [
           "queued",
           "refused",
-          "duplicates",
+          "repeated",
           "left_over"
         ],
         "title": "PastedLinks",
@@ -24555,6 +24663,32 @@
         "title": "RepairView",
         "type": "object"
       },
+      "RepeatedLink": {
+        "description": "One link a paste held more than once, and the download the first of them became.",
+        "properties": {
+          "download_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Download Id"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "download_id"
+        ],
+        "title": "RepeatedLink",
+        "type": "object"
+      },
       "ReplaceTunnelConfigRequest": {
         "description": "A reissued configuration for a tunnel that already exists.",
         "properties": {
@@ -28774,6 +28908,30 @@
           "keep_from_swaps"
         ],
         "title": "SiteView",
+        "type": "object"
+      },
+      "SiteWaitingForCookies": {
+        "description": "One Site whose downloads wait for cookies: the key its Cookies are saved under, and more.",
+        "properties": {
+          "downloads": {
+            "title": "Downloads",
+            "type": "integer"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "downloads"
+        ],
+        "title": "SiteWaitingForCookies",
         "type": "object"
       },
       "SkippedFile": {
@@ -58173,6 +58331,74 @@
         ]
       }
     },
+    "/api/sharing/groups/{group_id}/losing": {
+      "get": {
+        "description": "Which guests would lose which things were this group removed, a page at a time.",
+        "operationId": "losing_with_a_group_api_sharing_groups__group_id__losing_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "group_id",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Group Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupThingsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Losing With A Group",
+        "tags": [
+          "sharing"
+        ]
+      }
+    },
     "/api/sharing/groups/{group_id}/members": {
       "put": {
         "description": "Put guests in a group: each sees what the group was given.",
@@ -58279,6 +58505,74 @@
           }
         },
         "summary": "Take Out Of Group",
+        "tags": [
+          "sharing"
+        ]
+      }
+    },
+    "/api/sharing/groups/{group_id}/things": {
+      "get": {
+        "description": "What a group was given, by name, a page at a time.",
+        "operationId": "things_of_a_group_api_sharing_groups__group_id__things_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "group_id",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Group Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupThingsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Things Of A Group",
         "tags": [
           "sharing"
         ]

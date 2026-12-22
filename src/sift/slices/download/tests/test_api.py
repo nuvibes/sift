@@ -477,6 +477,7 @@ def test_the_rail_turns_for_nothing_the_paused_queue_holds_and_the_dot_goes_out_
     assert client.get("/api/downloads/glance").json() == {
         "downloading": 0,
         "waiting_for_cookies": 0,
+        "sites_waiting": [],
         "landed_unseen": 0,
         "failed_unseen": 0,
     }
@@ -724,7 +725,10 @@ def test_the_same_link_twice_in_one_paste_is_one_download(client: TestClient) ->
         },
     )
     assert answer.json()["queued"] == 2
-    assert answer.json()["duplicates"] == 1
+    (repeated,) = answer.json()["repeated"]
+    assert repeated["url"].startswith("https://www.tiktok.com/@a/video/1")
+    rows = {one["id"]: one["url"] for one in client.get("/api/downloads").json()["downloads"]}
+    assert rows[repeated["download_id"]] == "https://www.tiktok.com/@a/video/1"
 
 
 def test_a_paste_of_blank_lines_queues_nothing_and_complains_about_nothing(
@@ -734,7 +738,7 @@ def test_a_paste_of_blank_lines_queues_nothing_and_complains_about_nothing(
     sign_in(client, "admin")
     answer = client.post("/api/downloads/links", json={"urls": ["", "   ", ""]})
     assert answer.status_code == 201
-    assert answer.json() == {"queued": 0, "refused": [], "duplicates": 0, "left_over": []}
+    assert answer.json() == {"queued": 0, "refused": [], "repeated": [], "left_over": []}
 
 
 def test_a_paste_longer_than_one_go_takes_what_it_can_and_hands_back_the_rest(

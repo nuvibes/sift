@@ -9,7 +9,9 @@ not be shown now, so its page, its total and the unread count all follow one rul
 
 from __future__ import annotations
 
+import json
 import time
+from collections.abc import Iterable
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Final
@@ -42,6 +44,9 @@ class Kind(StrEnum):
     SWAP_DECLINED = "swap_declined"
 
 
+#: A sign-in's own line in History, by its id: what still says its device once the session ends.
+SIGN_IN: Final = "sign_in"
+
 #: What a message can be about: the things a share names, a User, and a whole library or folder.
 ABOUT_KINDS: Final = frozenset(
     {
@@ -56,6 +61,7 @@ ABOUT_KINDS: Final = frozenset(
         "login",
         "library",
         "swap_request",
+        SIGN_IN,
     }
 )
 
@@ -188,6 +194,7 @@ SELECT m.id, m.kind, m.about_kind, m.about_id, m.at, m.read_at,
          AND (va.concealed = 0 OR :open = 1))
      WHEN 'library' THEN EXISTS (SELECT 1 FROM viewer_assets va
        WHERE va.user_id = :viewer AND (va.concealed = 0 OR :open = 1))
+     WHEN 'sign_in' THEN 1
      WHEN 'login' THEN :is_admin = 1 AND EXISTS (SELECT 1 FROM users u WHERE u.id = m.about_id)
      WHEN 'swap_request' THEN EXISTS (SELECT 1 FROM swap_requests r
        JOIN users g ON g.id = r.user_id AND g.disabled = 0
@@ -200,6 +207,24 @@ SELECT m.id, m.kind, m.about_kind, m.about_id, m.at, m.read_at,
  ORDER BY m.at DESC, m.id DESC
  LIMIT :limit OFFSET :offset
 """
+
+
+#: The folder each library folder is, only where the reader may be shown it now: `_SHOWN`'s own
+#: rule for a folder. The top one alone has an empty path.
+_LIBRARY_FOLDERS = (
+    "SELECT f.root_id, f.id FROM json_each(:roots) w"
+    # Scoped to this reader by their own counts, two lines down.
+    " JOIN folders f"  # nosemgrep: sift-no-asset-sql-outside-kernel
+    " ON f.root_id = w.value AND f.rel_path = ''"
+    " JOIN viewer_entity_counts ve"
+    " ON ve.user_id = :viewer AND ve.kind = 'folder' AND ve.object_id = f.id"
+    " WHERE ve.permitted - CASE WHEN :open = 1 THEN 0 ELSE ve.concealed END > 0"
+)
+
+_SIGN_INS = (
+    "SELECT id, payload FROM workbench_decisions"
+    " WHERE id IN (SELECT value FROM json_each(?)) AND verb = 'signed_in_outside'"
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -229,6 +254,34 @@ class Reader:
     user_id: str
     is_admin: bool
     hidden_open: bool
+
+
+async def library_folders(
+    database: Database, reader: Reader, root_ids: Iterable[str]
+) -> dict[str, str]:
+    """The folder each of these library folders is, by its id, where this reader may see it."""
+    wanted = sorted(set(root_ids) - {WHOLE_LIBRARY})
+    if not wanted:
+        return {}
+    rows = await database.fetch_all(
+        _LIBRARY_FOLDERS,
+        {
+            "roots": json.dumps(wanted),
+            "viewer": reader.user_id,
+            "open": int(reader.hidden_open),
+        },
+    )
+    return {str(row["root_id"]): str(row["id"]) for row in rows}
+
+
+async def devices_of(database: Database, sign_ins: Iterable[str]) -> dict[str, str]:
+    """The device each of these sign-ins was from, by its line's id; none on this computer."""
+    wanted = sorted(set(sign_ins))
+    if not wanted:
+        return {}
+    rows = await database.fetch_all(_SIGN_INS, (json.dumps(wanted),))
+    said = {str(row["id"]): json.loads(row["payload"] or "{}").get("from") for row in rows}
+    return {one: str(device) for one, device in said.items() if device}
 
 
 async def shown(

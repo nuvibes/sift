@@ -71,6 +71,7 @@
 	import { askForThing } from '$lib/swap/ask.svelte';
 	import { announceSkipped } from '$lib/library/bulk';
 	import { addedFiles, staysPut } from '$lib/library/files-added';
+	import { thing } from '$lib/components/common/toast-pieces';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import { api, isMissing } from '$lib/api/client';
 	import { thumbUrl } from '$lib/entity/art';
@@ -490,6 +491,7 @@
 	const hiddenAs = $derived({
 		noun: 'Collection',
 		stays: vault.unlocked,
+		named: (one: string) => (collection ? thing('collection', one, collection.name) : undefined),
 		set: (one: string, flag: boolean) => collections.setVault(one, flag)
 	});
 

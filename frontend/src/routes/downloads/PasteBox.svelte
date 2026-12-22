@@ -1,11 +1,12 @@
 <script lang="ts">
 	/* Where a download starts: one box, one button, and the line saying which way it goes out. */
 	import { onMount, tick } from 'svelte';
-	import { Button, Chip, ChipRow, Field, TextArea } from '$lib/components/common';
+	import { Button, Chip, ChipRow, Field, Note, ShowMore, TextArea } from '$lib/components/common';
+	import { FirstFew } from '$lib/components/common/show-more.svelte';
 	import { Destinations, FOLDERS_UNREAD } from '$lib/library/destinations.svelte';
 	import { counted, filesSaid } from '$lib/entity/entity-counts';
 	import type { components } from '$lib/api/schema';
-	import { lines, type BulkPreview } from './queue.svelte';
+	import { lines, type BulkPreview, type RepeatedLink } from './queue.svelte';
 	import DownloadChoices from './DownloadChoices.svelte';
 	import { momentary } from '$lib/tips/greyed';
 
@@ -17,6 +18,8 @@
 		busy: boolean;
 		/** The refusal to show under the box, from the queue. */
 		error: string | undefined;
+		/** The links the last paste held more than once, each with the download it became. */
+		repeated?: readonly RepeatedLink[];
 		/** Every site Sift has a record for, for the pills. Empty until the read lands. */
 		sites: readonly SupportedSite[];
 		/** What a playlist or channel address turned out to hold, once asked. Null until then. */
@@ -38,6 +41,7 @@
 		value = $bindable(),
 		busy,
 		error,
+		repeated = [],
 		sites,
 		found,
 		narrow,
@@ -95,6 +99,14 @@
 	/** Whether any pasted line is from a Site Sift does not recognize: that one follows the
 	 *  default alone, since no Site's own folder can speak for it. */
 	const unrecognized = $derived(pasted.some((line) => siteOf(line) === undefined));
+
+	/* Shut again for the next paste's repeats. */
+	let openedFor = $state.raw<readonly RepeatedLink[] | null>(null);
+	const repeatsOpen = $derived(openedFor === repeated);
+	const repeats = $derived.by(() => {
+		const held = repeated;
+		return new FirstFew(() => held.length);
+	});
 
 	/** The question, once a paste had nowhere to go. Cleared the moment a folder is chosen. */
 	let asking = $state<string | undefined>(undefined);
@@ -165,6 +177,41 @@
 		{/snippet}
 	</Field>
 </form>
+
+{#snippet repeat(one: RepeatedLink)}
+	{#if one.download_id}
+		<a class="repeat" href="/downloads?row={encodeURIComponent(one.download_id)}">{one.url}</a>
+	{:else}
+		<span class="repeat">{one.url}</span>
+	{/if}
+{/snippet}
+
+{#if repeated.length > 0}
+	<div class="repeats" role="status">
+		<Note>
+			{#if repeated.length === 1}
+				{@render repeat(repeated[0])} was already in the list.
+			{:else}
+				{counted(repeated.length)} links were already in the list.
+				<Button
+					tone="link"
+					aria-expanded={repeatsOpen}
+					onclick={() => (openedFor = repeatsOpen ? null : repeated)}
+				>
+					Show which
+				</Button>
+			{/if}
+		</Note>
+		{#if repeated.length > 1 && repeatsOpen}
+			<ul aria-label="The links that were already in the list">
+				{#each repeats.of(repeated) as one, at (at)}
+					<li>{@render repeat(one)}</li>
+				{/each}
+			</ul>
+			<ShowMore of={repeats} noun="links" />
+		{/if}
+	</div>
+{/if}
 
 {#if recognised.length > 0}
 	<!-- In a box of its own for the room above it: the row itself carries no margin. -->
@@ -252,6 +299,23 @@
 	/* The Sites the paste names stand clear of the box they read, as a field's help does. */
 	.pasted-sites {
 		margin-block-start: var(--space-2);
+	}
+
+	.repeats {
+		margin-block-start: var(--space-2);
+	}
+
+	.repeats ul {
+		display: grid;
+		gap: var(--space-2);
+		margin: var(--space-2) 0;
+		padding: 0;
+		list-style: none;
+		font: var(--text-body-sm);
+	}
+
+	.repeat {
+		overflow-wrap: anywhere;
 	}
 
 	.found {

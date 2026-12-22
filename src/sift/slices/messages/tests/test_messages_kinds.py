@@ -5,10 +5,13 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from sift.kernel.messages import WHOLE_LIBRARY, Kind, Stored, Thing
+from sift.kernel.messages import SIGN_IN, WHOLE_LIBRARY, Kind, Stored, Thing
 from sift.slices.messages.sentences import SENTENCES, sentence_of
 
 HERE = Path(__file__).parent
+
+#: The sentence a sign-in from outside is told in, where its device is not known.
+OUTSIDE = "You signed in from outside your network. If that wasn't you, change your password."
 
 
 def _said(kind: Kind, about: Thing | None, name: str | None) -> str:
@@ -42,7 +45,11 @@ def test_each_kinds_sentence() -> None:
     assert _said(Kind.INVITE_USED, Thing("login", "u"), None) == (
         "A guest used their invite link and signed in"
     )
-    assert _said(Kind.OUTSIDE_SIGN_IN, None, None) == "You signed in from outside your network"
+    assert _said(Kind.OUTSIDE_SIGN_IN, None, None) == OUTSIDE
+    assert _said(Kind.OUTSIDE_SIGN_IN, Thing(SIGN_IN, "e"), "Chrome on Android") == (
+        "You signed in from outside your network, on Chrome on Android."
+        " If that wasn't you, change your password."
+    )
     assert _said(Kind.SHARED, None, None) == "You were given access to something"
 
 
