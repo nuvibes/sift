@@ -3520,6 +3520,11 @@ export interface paths {
          * Make Person From Fingerprints
          * @description Yes to a group's question: make the person, with the file's faces as her references, and
          *     match the library again so the faces that look like her are named. Undone from History.
+         *
+         *     Where somebody here already answers to the name, by name or alias, nothing is written and the
+         *     409 lists them: sent again with `join` the faces go to that person, with `another` a second
+         *     person of the name is made. Somebody behind a shut Hidden is never listed, so they alone are
+         *     no question.
          */
         post: operations["make_person_from_fingerprints_api_faces_fingerprints__entry_id__person_post"];
         delete?: never;
@@ -15862,6 +15867,20 @@ export interface components {
             waiting: number;
         };
         /**
+         * FingerprintsAnswer
+         * @description Whose the faces are, where somebody here already answers to the name: the person they are
+         *     added to, or `another` for a new person of the same name. Neither asks (`NameTakenView`).
+         */
+        FingerprintsAnswer: {
+            /**
+             * Another
+             * @default false
+             */
+            another: boolean;
+            /** Join */
+            join?: string | null;
+        };
+        /**
          * FirewallView
          * @description Says whether Windows on the computer running Sift lets other computers reach it.
          */
@@ -18585,7 +18604,7 @@ export interface components {
         };
         /**
          * MadeFromFingerprints
-         * @description The person a Yes made, so the screen can link to her.
+         * @description The person a Yes made, or added the faces to, so the screen can link to her.
          */
         MadeFromFingerprints: {
             /** Person Id */
@@ -19435,6 +19454,19 @@ export interface components {
             scope?: string | null;
         };
         /**
+         * NameTakenView
+         * @description The refusal of a Yes that has to say whose the faces are. Nothing was created.
+         */
+        NameTakenView: {
+            /** Detail */
+            detail: string;
+            /**
+             * People
+             * @default []
+             */
+            people: components["schemas"]["Namesake"][];
+        };
+        /**
          * Named
          * @description What a plain word names in this library: people, sites, tags, collections and folders.
          */
@@ -19480,6 +19512,29 @@ export interface components {
         NamesNow: {
             /** Items */
             items: components["schemas"]["NameOut"][];
+        };
+        /**
+         * Namesake
+         * @description One person already answering to the name, with what tells two of them apart.
+         */
+        Namesake: {
+            /** Art */
+            art: string | null;
+            /** Cover Asset Id */
+            cover_asset_id: string | null;
+            /** Cover At Ms */
+            cover_at_ms: number | null;
+            cover_frame: components["schemas"]["CoverFrame"] | null;
+            /** Cover Track Id */
+            cover_track_id: string | null;
+            /** Cover Upload Id */
+            cover_upload_id: string | null;
+            /** Files */
+            files: number;
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
         };
         /**
          * NarrowedToUsername
@@ -32255,7 +32310,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["FingerprintsAnswer"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -32264,6 +32323,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MadeFromFingerprints"];
+                };
+            };
+            /** @description A person here already answers to that name. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NameTakenView"];
                 };
             };
             /** @description Validation Error */

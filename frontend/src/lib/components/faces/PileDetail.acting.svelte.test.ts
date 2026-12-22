@@ -381,6 +381,47 @@ describe('a group that looks like somebody in a facial fingerprints file', () =>
 		expect(buttons().some((one) => words(one) === 'Create a person')).toBe(false);
 	});
 
+	it('asks about somebody here of that name, and says whom the faces went to', async () => {
+		server.offers = [offer];
+		let presses = 0;
+		server.post = () => {
+			presses += 1;
+			if (presses > 1) return { person_id: 'person-3' };
+			throw new ApiError(409, 'taken', 'taken', undefined, false, false, {
+				people: [{ id: 'person-3', name: 'Fenn Marchetti', files: 4 }]
+			});
+		};
+		await open();
+
+		button('Create a person').click();
+		await settle();
+		dialogButton('Add to Fenn Marchetti').click();
+		await settle();
+
+		expect(server.posted.map((one) => one.body)).toEqual([undefined, { join: 'person-3' }]);
+		expect(document.querySelector('.offer')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+			'Added these faces to Fenn Marchetti'
+		);
+	});
+
+	it('keeps asking the group when the question is canceled', async () => {
+		server.offers = [offer];
+		server.post = () => {
+			throw new ApiError(409, 'taken', 'taken', undefined, false, false, {
+				people: [{ id: 'person-3', name: 'Fenn Marchetti', files: 4 }]
+			});
+		};
+		await open();
+
+		button('Create a person').click();
+		await settle();
+		dialogButton('Cancel').click();
+		await settle();
+
+		expect(said).toEqual([]);
+		expect(button('Create a person').disabled).toBe(false);
+	});
+
 	it('says so when the person could not be created, and keeps asking', async () => {
 		server.offers = [offer];
 		server.post = () => {

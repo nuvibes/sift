@@ -284,12 +284,13 @@ describe("the server's own words", () => {
 
 	it('are the message when the server marks them as said for a person', async () => {
 		const sentence = 'You have 200 collections, the most a guest can create.';
-		respondWith(409, { detail: sentence }, { 'Sift-Said': 'words' });
+		respondWith(409, { detail: sentence, people: ['p1'] }, { 'Sift-Said': 'words' });
 
 		const error = await failure(api.post('/collections', { body: { name: 'x' } }));
 
 		expect(error.message).toBe(sentence);
 		expect(error.detail).toBe(sentence);
+		expect(error.body).toEqual({ detail: sentence, people: ['p1'] });
 	});
 
 	it('but never a 404, whatever it is marked', async () => {

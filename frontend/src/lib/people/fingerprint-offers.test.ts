@@ -61,4 +61,8 @@ it('removes a waiting entry and makes a person from one by its id, escaped for t
 	expect(calls.del).toHaveBeenCalledWith('/faces/fingerprints/waiting/a%2Fb');
 	expect(await makePersonFromFingerprints('a/b')).toBe('p9');
 	expect(calls.post).toHaveBeenCalledWith('/faces/fingerprints/a%2Fb/person');
+	await makePersonFromFingerprints('a/b', { join: 'p1' });
+	expect(calls.post).toHaveBeenLastCalledWith('/faces/fingerprints/a%2Fb/person', {
+		body: { join: 'p1' }
+	});
 });

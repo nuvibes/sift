@@ -1069,7 +1069,7 @@ def test_a_group_asks_about_fingerprints_and_a_yes_makes_the_person_then_matches
 
     made_by: list[str] = []
 
-    async def make(entry_id: str, *, by: str) -> str | None:
+    async def make(entry_id: str, *, by: str, **_: object) -> str | None:
         made_by.append(by)
         return "p9" if entry_id == "e1" else None
 

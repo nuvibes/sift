@@ -518,10 +518,46 @@ class PackRemovedView(Wire):
     decision_id: str | None = None
 
 
+class FingerprintsAnswer(Wire):
+    """Whose the faces are, where somebody here already answers to the name: the person they are
+    added to, or `another` for a new person of the same name. Neither asks (`NameTakenView`)."""
+
+    join: str | None = Field(default=None, min_length=1, max_length=64)
+    another: bool = False
+
+    @model_validator(mode="after")
+    def _one_answer(self) -> FingerprintsAnswer:
+        if self.another and self.join is not None:
+            raise ValueError("Choose one: add the faces to a person, or create another.")
+        return self
+
+
 class MadeFromFingerprints(Wire):
-    """The person a Yes made, so the screen can link to her."""
+    """The person a Yes made, or added the faces to, so the screen can link to her."""
 
     person_id: str
+
+
+class Namesake(Wire):
+    """One person already answering to the name, with what tells two of them apart."""
+
+    id: str
+    name: str
+    files: int
+    cover_asset_id: str | None = None
+    cover_upload_id: str | None = None
+    cover_at_ms: int | None = None
+    cover_frame: CoverFrame | None = None
+    cover_track_id: str | None = None
+    art: str | None = None
+
+
+class NameTakenView(Wire):
+    """The refusal of a Yes that has to say whose the faces are. Nothing was created."""
+
+    detail: str
+    #: Everybody answering to the name whom this viewer may be shown; absent on any other refusal.
+    people: list[Namesake] = Field(default=[])
 
 
 class FolderImportStarted(Wire):

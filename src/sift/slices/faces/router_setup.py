@@ -4,6 +4,7 @@ regrouping, packs, and forgetting everything."""
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import replace
 from typing import Annotated
 
@@ -17,9 +18,10 @@ from fastapi import (
     UploadFile,
     status,
 )
+from fastapi.responses import JSONResponse
 
 from sift.kernel import wiring
-from sift.kernel.access import Repository, Viewer
+from sift.kernel.access import PersonSuggestion, Repository, Viewer
 from sift.kernel.access.catalog import refused_over
 from sift.kernel.db import Database
 from sift.kernel.jobs import WAITED_ON_PRIORITY, JobQueue
@@ -39,11 +41,14 @@ from sift.slices.faces.models_http import (
     FetchStarted,
     FingerprintOffers,
     FingerprintOfferView,
+    FingerprintsAnswer,
     InstalledPacks,
     InstalledPackView,
     KnownPeople,
     KnownPerson,
     MadeFromFingerprints,
+    Namesake,
+    NameTakenView,
     PackExportRequest,
     PackImported,
     PackRemovedView,
@@ -59,6 +64,7 @@ from sift.slices.faces.router_common import (
 from sift.slices.faces.service import (
     FaceService,
 )
+from sift.slices.faces.service_fingerprints import NameTaken
 from sift.slices.faces.service_references import band_of
 from sift.slices.faces.weights import CATALOG, WeightError, installed
 
@@ -395,18 +401,74 @@ async def remove_waiting_fingerprints(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "That person is no longer waiting.")
 
 
-@router.post("/faces/fingerprints/{entry_id}/person", dependencies=[Depends(csrf_protect)])
+def _name_taken(name: str, people: Iterable[PersonSuggestion], viewer: Viewer) -> JSONResponse:
+    """The refusal that asks whose the faces are, naming everybody the answer may choose."""
+    art = face_version(viewer.cache_stamp)
+    refusal = NameTakenView(
+        detail=f"Someone here is already called {name}. Add these faces to that person,"
+        " or create another person of that name.",
+        people=[
+            Namesake(
+                id=one.id,
+                name=one.name,
+                files=one.asset_count,
+                cover_asset_id=one.cover_asset_id,
+                cover_upload_id=one.cover_upload_id,
+                cover_at_ms=one.cover_at_ms,
+                cover_frame=one.cover_frame,
+                cover_track_id=one.cover_track_id,
+                art=art,
+            )
+            for one in people
+        ],
+    )
+    return JSONResponse(refusal.model_dump(mode="json"), status_code=status.HTTP_409_CONFLICT)
+
+
+@router.post(
+    "/faces/fingerprints/{entry_id}/person",
+    dependencies=[Depends(csrf_protect)],
+    response_model=MadeFromFingerprints,
+    responses={
+        status.HTTP_409_CONFLICT: {
+            "model": NameTakenView,
+            "description": "A person here already answers to that name.",
+        }
+    },
+)
 async def make_person_from_fingerprints(
     entry_id: str,
     service: Annotated[FaceService, Depends(_service)],
+    access: Annotated[Repository, Depends(wiring.access)],
     queue: Annotated[JobQueue, Depends(wiring.queue)],
     viewer: Annotated[Viewer, Depends(require_admin)],
-) -> MadeFromFingerprints:
+    body: FingerprintsAnswer | None = None,
+) -> MadeFromFingerprints | JSONResponse:
     """Yes to a group's question: make the person, with the file's faces as her references, and
-    match the library again so the faces that look like her are named. Undone from History."""
+    match the library again so the faces that look like her are named. Undone from History.
+
+    Where somebody here already answers to the name, by name or alias, nothing is written and the
+    409 lists them: sent again with `join` the faces go to that person, with `another` a second
+    person of the name is made. Somebody behind a shut Hidden is never listed, so they alone are
+    no question.
+    """
     if not await service.enabled():
         raise _off()
-    person_id = await service.make_person_from_entry(entry_id, by=viewer.id)
+    answer = body or FingerprintsAnswer()
+    if answer.join is not None and not await access.visible_person(viewer, answer.join):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "that person is no longer here")
+    beside: frozenset[str] | None = None if answer.another else frozenset()
+    while True:
+        try:
+            person_id = await service.make_person_from_entry(
+                entry_id, by=viewer.id, join=answer.join, beside=beside
+            )
+            break
+        except NameTaken as taken:
+            shown = await access.visible_people(viewer, sorted(taken.people))
+            if shown:
+                return _name_taken(taken.name, shown.values(), viewer)
+            beside = taken.people
     if person_id is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "That person is no longer waiting.")
     await ask_for_rematching(queue, delay=0)

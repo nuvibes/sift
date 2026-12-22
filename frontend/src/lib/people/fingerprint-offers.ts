@@ -42,11 +42,19 @@ export async function removeWaitingFingerprints(entryId: string): Promise<void> 
 	await api.del(`/faces/fingerprints/waiting/${encodeURIComponent(entryId)}`);
 }
 
+/** Whose the faces are, where somebody here already answers to the name. */
+export type FingerprintsAnswer = { join: string } | { another: true };
+
 /* The Yes to a group's question: the person is made with the file's faces, and the library is
-   matched again so the faces that look like them are named. */
-export async function makePersonFromFingerprints(entryId: string): Promise<string> {
+   matched again so the faces that look like them are named. Pressed by a screen through
+   `NamesakeQuestion.create`, which asks where the server refuses without an answer. */
+export async function makePersonFromFingerprints(
+	entryId: string,
+	answer?: FingerprintsAnswer
+): Promise<string> {
 	const made = await api.post<components['schemas']['MadeFromFingerprints']>(
-		`/faces/fingerprints/${encodeURIComponent(entryId)}/person`
+		`/faces/fingerprints/${encodeURIComponent(entryId)}/person`,
+		...(answer ? [{ body: answer }] : [])
 	);
 	return made.person_id;
 }

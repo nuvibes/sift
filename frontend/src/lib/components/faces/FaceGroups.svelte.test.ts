@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount, tick } from 'svelte';
 
 import FaceGroups from './FaceGroups.svelte';
+import { ApiError } from '$lib/api/client';
 import source from './FaceGroups.svelte?raw';
 import entityCard from '$lib/components/entity/EntityCard.svelte?raw';
 import { applyStyles, removeStyles } from '$lib/design/testing-styles';
@@ -423,6 +424,31 @@ describe('the fingerprints question on a card', () => {
 		expect(second.querySelector('.foot .split .lead button')?.textContent).toContain(
 			'Create a person'
 		);
+	});
+
+	it('says whom the faces went to where somebody of that name was here', async () => {
+		fingerprintOffers.mockResolvedValue(new Map([['pile-2', offer]]));
+		makePersonFromFingerprints
+			.mockRejectedValueOnce(
+				new ApiError(409, 'taken', 'taken', undefined, false, false, {
+					people: [{ id: 'person-3', name: 'Liora Fenwick', files: 4 }]
+				})
+			)
+			.mockResolvedValueOnce('person-3');
+		const root = await render();
+		const second = root.querySelectorAll<HTMLElement>('.wall > li')[1];
+		second.querySelector<HTMLButtonElement>('.foot .split .lead button')?.click();
+		await vi.waitFor(() =>
+			expect(document.querySelector('[role="alertdialog"] .confirm')).not.toBeNull()
+		);
+		document.querySelector<HTMLButtonElement>('[role="alertdialog"] .confirm')?.click();
+		await vi.waitFor(() =>
+			expect(
+				second.querySelector('.foot .section-heading')?.textContent?.replace(/\s+/g, ' ').trim()
+			).toBe('Added these faces to Liora Fenwick')
+		);
+
+		expect(makePersonFromFingerprints).toHaveBeenLastCalledWith('entry-7', { join: 'person-3' });
 	});
 
 	it('makes the person in one press, then links to them', async () => {

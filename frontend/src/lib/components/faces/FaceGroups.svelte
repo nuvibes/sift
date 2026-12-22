@@ -4,9 +4,10 @@
 	import {
 		fingerprintOffers,
 		fingerprintQuestion,
-		makePersonFromFingerprints,
 		type FingerprintOffer
 	} from '$lib/people/fingerprint-offers';
+	import { NamesakeQuestion, type FromFingerprints } from '$lib/people/namesakes.svelte';
+	import NamesakeDialog from './NamesakeDialog.svelte';
 	import { goto } from '$app/navigation';
 	import { pageOf } from '$lib/entity/related.svelte';
 	import { thing } from '$lib/components/common/toast-pieces';
@@ -223,7 +224,8 @@
 	 * tab only.
 	 */
 	let offers = $state<Map<string, FingerprintOffer>>(new Map());
-	let madeHere = $state<Map<string, { id: string; name: string }>>(new Map());
+	let madeHere = $state<Map<string, FromFingerprints>>(new Map());
+	const namesakes = new NamesakeQuestion();
 
 	async function readOffers() {
 		offers = status === 'open' ? await fingerprintOffers() : new Map();
@@ -243,9 +245,13 @@
 	async function makeFromFingerprints(group: FaceGroup, offer: FingerprintOffer) {
 		busy = true;
 		try {
-			const id = await makePersonFromFingerprints(offer.entry_id);
-			madeHere = new Map(madeHere).set(group.id, { id, name: offer.name });
-			toasts.show([thing('person', id, offer.name), ' is now in People'], { tone: 'success' });
+			const made = await namesakes.create(offer.entry_id, offer.name);
+			if (!made) return;
+			madeHere = new Map(madeHere).set(group.id, made);
+			const who = thing('person', made.id, made.name);
+			toasts.show(made.joined ? ['Added these faces to ', who] : [who, ' is now in People'], {
+				tone: 'success'
+			});
 		} catch {
 			toasts.show("That person couldn't be created", { tone: 'error' });
 		} finally {
@@ -493,7 +499,9 @@
 			<li>
 				<!-- `DecisionCard`'s shape: the crops, "Who is this?", the answers. -->
 				{#snippet asked()}
-					{#if made}
+					{#if made?.joined}
+						Added these faces to <a href={pageOf('person', made.id)}>{made.name}</a>
+					{:else if made}
 						<a href={pageOf('person', made.id)}>{made.name}</a> is now in People
 					{:else if offer}
 						{fingerprintQuestion(offer)}
@@ -603,6 +611,8 @@
 		{/each}
 	</CardWall>
 {/if}
+
+<NamesakeDialog question={namesakes} />
 
 <ConfirmDialog
 	bind:open={confirmOpen}

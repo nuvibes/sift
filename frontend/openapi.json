@@ -9261,6 +9261,31 @@
         "title": "FingerprintUnsubscribed",
         "type": "object"
       },
+      "FingerprintsAnswer": {
+        "description": "Whose the faces are, where somebody here already answers to the name: the person they are\nadded to, or `another` for a new person of the same name. Neither asks (`NameTakenView`).",
+        "properties": {
+          "another": {
+            "default": false,
+            "title": "Another",
+            "type": "boolean"
+          },
+          "join": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Join"
+          }
+        },
+        "title": "FingerprintsAnswer",
+        "type": "object"
+      },
       "FirewallView": {
         "description": "Says whether Windows on the computer running Sift lets other computers reach it.",
         "properties": {
@@ -15270,7 +15295,7 @@
         "type": "object"
       },
       "MadeFromFingerprints": {
-        "description": "The person a Yes made, so the screen can link to her.",
+        "description": "The person a Yes made, or added the faces to, so the screen can link to her.",
         "properties": {
           "person_id": {
             "title": "Person Id",
@@ -17271,6 +17296,29 @@
         "title": "NamePreviewRequest",
         "type": "object"
       },
+      "NameTakenView": {
+        "description": "The refusal of a Yes that has to say whose the faces are. Nothing was created.",
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "people": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Namesake"
+            },
+            "title": "People",
+            "type": "array"
+          }
+        },
+        "required": [
+          "detail",
+          "people"
+        ],
+        "title": "NameTakenView",
+        "type": "object"
+      },
       "Named": {
         "description": "What a plain word names in this library: people, sites, tags, collections and folders.",
         "properties": {
@@ -17377,6 +17425,101 @@
           "items"
         ],
         "title": "NamesNow",
+        "type": "object"
+      },
+      "Namesake": {
+        "description": "One person already answering to the name, with what tells two of them apart.",
+        "properties": {
+          "art": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Art"
+          },
+          "cover_asset_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover Asset Id"
+          },
+          "cover_at_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover At Ms"
+          },
+          "cover_frame": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CoverFrame"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cover_track_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover Track Id"
+          },
+          "cover_upload_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover Upload Id"
+          },
+          "files": {
+            "title": "Files",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "files",
+          "cover_asset_id",
+          "cover_upload_id",
+          "cover_at_ms",
+          "cover_frame",
+          "cover_track_id",
+          "art"
+        ],
+        "title": "Namesake",
         "type": "object"
       },
       "NarrowedToUsername": {
@@ -43242,7 +43385,7 @@
     },
     "/api/faces/fingerprints/{entry_id}/person": {
       "post": {
-        "description": "Yes to a group's question: make the person, with the file's faces as her references, and\nmatch the library again so the faces that look like her are named. Undone from History.",
+        "description": "Yes to a group's question: make the person, with the file's faces as her references, and\nmatch the library again so the faces that look like her are named. Undone from History.\n\nWhere somebody here already answers to the name, by name or alias, nothing is written and the\n409 lists them: sent again with `join` the faces go to that person, with `another` a second\nperson of the name is made. Somebody behind a shut Hidden is never listed, so they alone are\nno question.",
         "operationId": "make_person_from_fingerprints_api_faces_fingerprints__entry_id__person_post",
         "parameters": [
           {
@@ -43255,6 +43398,23 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/FingerprintsAnswer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "content": {
@@ -43265,6 +43425,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NameTakenView"
+                }
+              }
+            },
+            "description": "A person here already answers to that name."
           },
           "422": {
             "content": {

@@ -92,6 +92,28 @@ it("creates the person, says so, and the toast's Open goes to their page", async
 	expect(held.goto).toHaveBeenCalledWith('/people/p9');
 });
 
+it('asks about somebody here of that name, and says whom the faces were added to', async () => {
+	held.make
+		.mockRejectedValueOnce(
+			new ApiError(409, 'taken', 'taken', undefined, false, false, {
+				people: [{ id: 'p3', name: 'Wren Halloway', files: 4 }]
+			})
+		)
+		.mockResolvedValueOnce('p3');
+	const onchanged = vi.fn();
+	const host = await draw(onchanged);
+
+	pressNamed(host, 'Create a person').click();
+	await settle();
+	expect(held.show).not.toHaveBeenCalled();
+	pressNamed(document.querySelector('[role="alertdialog"]')!, 'Add to Wren Halloway').click();
+	await settle();
+
+	expect(held.make).toHaveBeenLastCalledWith('e1', { join: 'p3' });
+	expect(held.show.mock.calls[0][0]).toBe('Added the faces to Wren Halloway.');
+	expect(onchanged).toHaveBeenCalled();
+});
+
 it("says a refused create in the server's words", async () => {
 	held.make.mockRejectedValue(new ApiError(409, 'refused', 'Turn on face recognition first.'));
 	const host = await draw();

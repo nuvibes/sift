@@ -14,8 +14,9 @@
 	import { ApiError } from '$lib/api/client';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import { onRecord } from '$lib/shell/when';
+	import NamesakeDialog from '$lib/components/faces/NamesakeDialog.svelte';
+	import { NamesakeQuestion } from '$lib/people/namesakes.svelte';
 	import {
-		makePersonFromFingerprints,
 		removeWaitingFingerprints,
 		waitingFingerprints,
 		type WaitingFingerprints
@@ -50,6 +51,7 @@
 	let busy = $state<string | null>(null);
 	let removing = $state<{ id: string; name: string } | null>(null);
 	let removeOpen = $state(false);
+	const namesakes = new NamesakeQuestion();
 
 	async function readHeld() {
 		try {
@@ -71,11 +73,15 @@
 		if (busy) return;
 		busy = entryId;
 		try {
-			const person = await makePersonFromFingerprints(entryId);
-			toasts.show(COPY.waiting.created(name), {
-				tone: 'success',
-				action: { label: COPY.waiting.open, run: () => void goto(`/people/${person}`) }
-			});
+			const person = await namesakes.create(entryId, name);
+			if (!person) return;
+			toasts.show(
+				person.joined ? COPY.waiting.joined(person.name) : COPY.waiting.created(person.name),
+				{
+					tone: 'success',
+					action: { label: COPY.waiting.open, run: () => void goto(`/people/${person.id}`) }
+				}
+			);
 			await readHeld();
 			onchanged();
 		} catch (error) {
@@ -168,6 +174,8 @@
 		if (removing) void remove(removing.id);
 	}}
 />
+
+<NamesakeDialog question={namesakes} />
 
 <style>
 	.stack {

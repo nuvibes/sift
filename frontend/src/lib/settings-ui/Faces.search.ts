@@ -208,6 +208,7 @@ export const COPY = {
 		count: (people: number) => `${people.toLocaleString()} ${people === 1 ? 'person' : 'people'}.`,
 		create: 'Create a person',
 		created: (name: string) => `Created ${name}.`,
+		joined: (name: string) => `Added the faces to ${name}.`,
 		open: 'Open',
 		remove: 'Remove',
 		removeTitle: (name: string) => `Remove ${name}?`,

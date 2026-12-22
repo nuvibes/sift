@@ -37,13 +37,17 @@ export class ApiError extends Error {
 	 * a screen says it rather than a wording of its own. */
 	readonly said: boolean;
 
+	/** The refusal as the server sent it, for a screen that reads more than its sentence. */
+	readonly body?: unknown;
+
 	constructor(
 		status: number,
 		message: string,
 		detail?: string,
 		field?: string,
 		codeAsked = false,
-		said = false
+		said = false,
+		body?: unknown
 	) {
 		super(message);
 		this.name = 'ApiError';
@@ -52,6 +56,7 @@ export class ApiError extends Error {
 		this.field = field;
 		this.codeAsked = codeAsked;
 		this.said = said;
+		this.body = body;
 	}
 }
 
@@ -210,15 +215,19 @@ function messageFor(status: number): string {
 	}
 }
 
-/** The server's own words for a refusal, if it sent any and they are words. */
-async function detailOf(response: Response): Promise<string | undefined> {
+/** What a refusal carried, or undefined where it was not JSON. */
+async function bodyOf(response: Response): Promise<unknown> {
 	try {
-		const body: unknown = await response.json();
-		const detail = (body as { detail?: unknown } | null)?.detail;
-		return typeof detail === 'string' ? detail : undefined;
+		return await response.json();
 	} catch {
 		return undefined;
 	}
+}
+
+/** The server's own words for a refusal, if it sent any and they are words. */
+function detailOf(body: unknown): string | undefined {
+	const detail = (body as { detail?: unknown } | null | undefined)?.detail;
+	return typeof detail === 'string' ? detail : undefined;
 }
 
 interface RequestOptions {
@@ -381,7 +390,8 @@ async function send<T>(
 async function refusalOf(response: Response): Promise<ApiError> {
 	if (endsTheSession(response)) onSessionEnded();
 	if (locksTheSession(response)) onSessionLocked();
-	const detail = await detailOf(response);
+	const body = await bodyOf(response);
+	const detail = detailOf(body);
 	// A sentence the server wrote for the person (`Sift-Said: words`) is said as it stands.
 	// Never a 404's, which says nothing about why.
 	const said = response.headers?.get(SAID_HEADER) === 'words' && response.status !== 404;
@@ -392,7 +402,8 @@ async function refusalOf(response: Response): Promise<ApiError> {
 		detail,
 		response.headers?.get(FIELD_HEADER) ?? undefined,
 		response.headers?.get(CODE_HEADER) === 'asked',
-		inWords !== undefined
+		inWords !== undefined,
+		body
 	);
 }
 

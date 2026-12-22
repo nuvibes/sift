@@ -26,6 +26,8 @@ from sift.kernel.access import (
     Viewer,
     by_sift,
     by_user,
+    people_named,
+    people_named_on,
     person_is_bare_on,
     remove_alias_on,
     remove_person_on,
@@ -55,10 +57,22 @@ _ATTRIBUTIONS = frozenset(one.value for one in Attribution)
 #: to a few megabytes whatever the size of the library.
 _BLOCK = 8192
 
-#: The two acts a receipt of the pass records: a person made from an entry, and an entry given to
-#: somebody whose own pictures matched the same faces.
+#: The acts a receipt records: a person made from an entry, an entry given to somebody whose own
+#: pictures matched the same faces, and one somebody said is a person already here.
 MADE = "made"
 CLAIMED = "claimed"
+JOINED = "joined"
+
+
+class NameTaken(Exception):
+    """Somebody here already answers to the entry's name, so whoever pressed has to say whether it
+    is them. Nothing was written."""
+
+    def __init__(self, name: str, people: Collection[str]) -> None:
+        super().__init__(name)
+        self.name = name
+        self.people = frozenset(people)
+
 
 #: One face of the library as the pass reads it: (track, file, person, attribution, group, numbers).
 Face = tuple[str, str, str | None, str | None, str | None, bytes]
@@ -268,11 +282,7 @@ class FingerprintsMixin(ReferencesMixin, MatchingMixin):
             if placement.person_id is not None:
                 # A face somebody said is not her stays off her, whatever the entry says.
                 refused = await self._store.rejections() if refused is None else refused
-                faces = [
-                    one
-                    for one in placement.unnamed
-                    if placement.person_id not in refused.get(one[0], ())
-                ]
+                faces = _not_refused(placement.unnamed, placement.person_id, refused)
                 given = await self._give_entry(
                     entry, placement.person_id, act=CLAIMED, by=None, faces=faces, made=None
                 )
@@ -337,21 +347,42 @@ class FingerprintsMixin(ReferencesMixin, MatchingMixin):
             )
         return offers
 
-    async def make_person_from_entry(self, entry_id: str, *, by: str) -> str | None:
+    async def make_person_from_entry(
+        self,
+        entry_id: str,
+        *,
+        by: str,
+        join: str | None = None,
+        beside: Collection[str] | None = (),
+    ) -> str | None:
         """The answer Yes to a group's question: make the person a held entry names, with its
         faces as her references and the library's faces that match it above its bar named as her.
         Pressed by `by`, so the person is theirs and so is the History line, with its Undo. None
-        when the entry is gone or already somebody's."""
+        when the entry is gone or already somebody's.
+
+        `join` gives all of that to a person already here instead. Otherwise anybody answering to
+        the name raises `NameTaken`, except the people in `beside`; None is everybody, for a press
+        that asked for another person of the name.
+        """
         await self._require_enabled()
         entry = await self._store.entry(entry_id)
         if entry is None or entry["claimed_person_id"] is not None:
             return None
+        name = str(entry["name"])
+        if join is None and beside is not None:
+            # Asked before the slow comparison, and again inside the write that makes the person.
+            _refuse_a_namesake(name, await people_named(self._store.database, name), beside)
         configured = await self.configuration()
         faces: Sequence[tuple[str, str, float]] = ()
         for placement in await self._placements(configured.recognizer):
             if placement.entry_id == entry_id:
                 faces = placement.unnamed
-        return await self._give_entry(entry, None, act=MADE, by=by, faces=faces, made=by_user(by))
+        if join is not None:
+            faces = _not_refused(faces, join, await self._store.rejections())
+            return await self._give_entry(entry, join, act=JOINED, by=by, faces=faces, made=None)
+        return await self._give_entry(
+            entry, None, act=MADE, by=by, faces=faces, made=by_user(by), beside=beside
+        )
 
     async def _give_entry(
         self,
@@ -362,13 +393,15 @@ class FingerprintsMixin(ReferencesMixin, MatchingMixin):
         by: str | None,
         faces: Sequence[tuple[str, str, float]],
         made: Made | None,
+        beside: Collection[str] | None = None,
     ) -> str | None:
         """Give one entry to a person, made here from `made` where `person_id` is None, in ONE
         write with everything that follows: its faces as her references, the names she also
         answers to (skipping her own and any somebody else answers to), `faces` named as her at
         the likeness each matched the entry with, their files filed under her, and one History
         line holding all of it, which is what the Undo takes away. Answers whom it went to, or
-        None where another write placed the entry first and nothing was written."""
+        None where another write placed the entry first and nothing was written. `beside` is as
+        `make_person_from_entry` takes it; the pass, which goes by faces, leaves it None."""
         held = await self._entry_held(entry)
         own = (
             str(entry["name"]) if person_id is None else await self._store.person_name(person_id)
@@ -386,6 +419,9 @@ class FingerprintsMixin(ReferencesMixin, MatchingMixin):
                 if person_id is None:
                     if made is None:  # pragma: no cover (every caller making a person says who)
                         raise ValueError("a person made here needs a maker")
+                    if beside is not None:
+                        name = str(entry["name"])
+                        _refuse_a_namesake(name, await people_named_on(connection, name), beside)
                     person_id = await self._store.create_person_on(
                         connection, str(entry["name"]), made
                     )
@@ -581,6 +617,19 @@ class FingerprintsMixin(ReferencesMixin, MatchingMixin):
         return Reversal(put_back=1, of=1, along=tuple(taken))
 
 
+def _refuse_a_namesake(name: str, found: Sequence[str], beside: Collection[str]) -> None:
+    """Raise `NameTaken` where anybody but the people in `beside` answers to this name."""
+    if set(found) - set(beside):
+        raise NameTaken(name, found)
+
+
+def _not_refused(
+    faces: Sequence[tuple[str, str, float]], person_id: str, refused: Mapping[str, set[str]]
+) -> list[tuple[str, str, float]]:
+    """These faces without the ones somebody said are not this person's."""
+    return [one for one in faces if person_id not in refused.get(one[0], ())]
+
+
 def _was_named(raw: object) -> list[tuple[str, str | None, Attribution | None, float | None]]:
     """The faces a receipt says the entry named, as (face, whose before, how, at what likeness),
     skipping any entry it cannot read."""
@@ -653,7 +702,8 @@ class FingerprintRecords:
     def worded(self, recorded: Recorded) -> Worded | None:
         """ "Sift created Liora Fenwick from facial fingerprints", or "Sift added the facial
         fingerprints of Wren Halloway to Wren". The person is named as she is called now; the
-        entry by the name its file gave it, which is the fact."""
+        entry by the name its file gave it, which is the fact. One somebody joined says how many
+        faces she was given, since they went by the name and not by a match."""
         held = recorded.held()
         person_id, entry = held.get("person_id"), held.get("entry")
         if not isinstance(person_id, str) or not isinstance(entry, str):
@@ -661,7 +711,13 @@ class FingerprintRecords:
         person = Named(kind="person", id=person_id, recorded=entry)
         if held.get("act") == "made":
             return Worded(said=(DOER, " created ", person, " from facial fingerprints"))
+        said = (DOER, f" added the facial fingerprints of {entry} to ", person)
+        if held.get("act") == JOINED:
+            given = held.get("references")
+            count = len(given) if isinstance(given, list) else 0
+            faces = "1 face was" if count == 1 else f"{count:,} faces were"
+            return Worded(said=said, more=(f"{faces} added.",))
         return Worded(
-            said=(DOER, f" added the facial fingerprints of {entry} to ", person),
+            said=said,
             more=("Sift went by the faces that match them, never by the name.",),
         )

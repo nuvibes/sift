@@ -66,9 +66,10 @@
 	import {
 		fingerprintOffers,
 		fingerprintQuestion,
-		makePersonFromFingerprints,
 		type FingerprintOffer
 	} from '$lib/people/fingerprint-offers';
+	import { NamesakeQuestion, type FromFingerprints } from '$lib/people/namesakes.svelte';
+	import NamesakeDialog from './NamesakeDialog.svelte';
 	import { pageOf } from '$lib/entity/related.svelte';
 	import { reloadOnLibraryChange } from '$lib/library/changes.svelte';
 	import type { PickChoice, PickPage } from '$lib/components/common/verbs';
@@ -267,7 +268,8 @@
 
 	/* A group like somebody in a fingerprints file asks first whether to make them a person. */
 	let offer = $state<FingerprintOffer | null>(null);
-	let made = $state<{ id: string; name: string } | null>(null);
+	let made = $state<FromFingerprints | null>(null);
+	const namesakes = new NamesakeQuestion();
 
 	/* Raised by each read, so a slower one cannot bring back an offer already answered. */
 	let offersAsked = 0;
@@ -287,7 +289,10 @@
 		total = 0;
 		acting = [];
 		naming = moving = confirmAside = confirmRemove = busy = false;
-		untrack(() => void readOffer());
+		untrack(() => {
+			namesakes.settle(null);
+			void readOffer();
+		});
 	});
 
 	reloadOnLibraryChange(() => void readOffer());
@@ -296,9 +301,13 @@
 		const of = pileId;
 		busy = true;
 		try {
-			const id = await makePersonFromFingerprints(asked.entry_id);
-			if (of === pileId) made = { id, name: asked.name };
-			toasts.show([thing('person', id, asked.name), ' is now in People'], { tone: 'success' });
+			const from = await namesakes.create(asked.entry_id, asked.name);
+			if (!from) return;
+			if (of === pileId) made = from;
+			const who = thing('person', from.id, from.name);
+			toasts.show(from.joined ? ['Added these faces to ', who] : [who, ' is now in People'], {
+				tone: 'success'
+			});
 		} catch {
 			toasts.show("That person couldn't be created", { tone: 'error' });
 		} finally {
@@ -552,7 +561,11 @@
 	{:else}
 		{#if status === 'open' && (made || offer)}
 			<div class="bar offer">
-				{#if made}
+				{#if made?.joined}
+					<p class="asks">
+						Added these faces to <a href={pageOf('person', made.id)}>{made.name}</a>
+					</p>
+				{:else if made}
 					<p class="asks"><a href={pageOf('person', made.id)}>{made.name}</a> is now in People</p>
 				{:else if offer}
 					{@const asked = offer}
@@ -678,6 +691,8 @@
 		{/if}
 	{/snippet}
 </ActionBar>
+
+<NamesakeDialog question={namesakes} />
 
 <ConfirmDialog
 	bind:open={confirmRemove}
