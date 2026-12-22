@@ -8,7 +8,13 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 
-from sift.kernel.content import ContentStore, Within, wanted_outside
+from sift.kernel.content import (
+    ContentStore,
+    Within,
+    wanted_by_both,
+    wanted_inside,
+    wanted_outside,
+)
 from sift.kernel.log import get_logger
 from sift.kernel.seams import SettingsSeam
 from sift.kernel.settings_registry import get_retired
@@ -105,15 +111,34 @@ class ImportPolicy:
                 return key
         return None
 
-    async def folder_term(self, job_type: str) -> Within | None:
-        """The files this work is still wanted for once refusing folders are counted, as a press.
+    async def wanted_anywhere(self, job_type: str) -> bool:
+        """Whether a press of this work is wanted for any file: each switch on, or turned on by a
+        folder."""
+        for key in self._asked(job_type, pressed=True):
+            if await self._settings.get_app(key):
+                continue
+            _refusing, allowing = await self._roots.answering(key)
+            if not allowing:
+                return False
+        return True
 
-        None when no folder refuses it, so the count it narrows pays nothing.
+    async def folder_term(self, job_type: str, *, as_if_on: bool = False) -> Within | None:
+        """The files the folders' answers leave this work wanted for, as a press: outside those
+        refusing a switch that is on, inside those turning on one that is off. `as_if_on` reads
+        every switch as on.
+
+        None when no folder answers so, which `wanted_anywhere` tells from wanted nowhere.
         """
-        keys = self._asked(job_type, pressed=True)
-        if not keys:
-            return None
-        return wanted_outside([await self._roots.refusing(key) for key in keys])
+        outside: list[list[str]] = []
+        inside: list[list[str]] = []
+        for key in self._asked(job_type, pressed=True):
+            refusing, allowing = await self._roots.answering(key)
+            # The library's word matters only where a folder turns the switch on.
+            if allowing and not as_if_on and not await self._settings.get_app(key):
+                inside.append(allowing)
+            else:
+                outside.append(refusing)
+        return wanted_by_both(wanted_outside(outside), wanted_inside(inside))
 
     async def _on(self, key: str, overrides: Sequence[Mapping[str, object]]) -> bool:
         """One key's answer: allowed if EITHER folder holding the file allows it, a silent folder

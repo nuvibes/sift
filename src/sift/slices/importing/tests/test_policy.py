@@ -20,7 +20,7 @@ from typing import Any
 import pytest
 
 from sift.kernel.config import Settings
-from sift.kernel.content import ContentStore
+from sift.kernel.content import ContentStore, Lack
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
 from sift.kernel.ingress import Origin, verify_ingress
@@ -416,7 +416,6 @@ async def test_a_folder_that_refuses_takes_its_files_out_of_both_ends_of_the_bar
     include it; the other two are wanted, the third because a folder following a library yes still
     has a say.
     """
-    from sift.kernel.content import Lack
     from sift.kernel.jobs.families import Family
     from sift.slices.importing.products import Product, ProductRegistry, count_lacking
 
@@ -480,6 +479,51 @@ async def test_a_folder_that_refuses_takes_its_files_out_of_both_ends_of_the_bar
 
 async def _hour() -> str:
     return "23:00"
+
+
+async def test_the_files_a_folder_turns_work_on_for_are_the_ones_the_policy_allows(
+    temp_db: Database,
+    content_store: ContentStore,
+    library_root: LibraryRoot,
+    settings: Settings,
+    tmp_path: Path,
+) -> None:
+    """The term the counts read and the answer for one file are one rule, for each library switch
+    and each folder answer, a copy gone missing included."""
+    roots = RootPreferences(temp_db)
+    second = await a_second_folder(temp_db, tmp_path)
+    one = await _distinct_file_in(library_root, content_store, settings, "a.mp4", b"\x00a")
+    other = await _distinct_file_in(second, content_store, settings, "b.mp4", b"\x00b")
+    both = await _distinct_file_in(library_root, content_store, settings, "c.mp4", b"\x00c")
+    await _distinct_file_in(second, content_store, settings, "c.mp4", b"\x00c")
+    await temp_db.execute(
+        "UPDATE asset_locations SET status = 'missing' WHERE asset_id = ? AND root_id = ?",
+        (both, library_root.id),
+    )
+    files = [one, other, both]
+    key = "performance.generate_thumbnails"
+    seen: dict[tuple[bool, bool | None], set[str]] = {}
+    for library in (True, False):
+        policy = policy_over(
+            Preferences(**{"importing.generate": True, key: library}), content_store, roots
+        )
+        for answer in (True, False, None):
+            await roots.set(library_root.id, {key: answer})
+            wanted = {one for one in files if await policy.allows("thumbnail", one, pressed=True)}
+            assert await policy.wanted_anywhere("thumbnail") is bool(wanted)
+            if wanted:
+                term = Lack("1", within=await policy.folder_term("thumbnail"))
+                assert await content_store.true_among(term, files) == wanted, (library, answer)
+            seen[library, answer] = wanted
+
+    assert seen[False, True] == {one, both}, "off, and one folder turns it on"
+    assert seen[True, False] == {other, both}, "on, and one folder refuses it"
+    assert seen[False, None] == seen[False, False] == set()
+
+    await roots.set(library_root.id, {key: True})
+    assert await policy.folder_term("thumbnail", as_if_on=True) is None, (
+        "work a Build makes whatever the library says is narrowed by a refusal alone"
+    )
 
 
 async def test_a_press_is_not_asked_whether_the_work_starts_on_its_own(

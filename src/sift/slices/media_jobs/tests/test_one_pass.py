@@ -155,16 +155,16 @@ async def test_a_pictures_term_names_its_own_kind_and_nothing_when_switched_off(
     """The Generate row counts each picture by its own term, the same kind
     `picture_lacking_among` asks about a page at a time."""
 
-    async def only_thumbnails(job: str, _asset: str | None) -> bool:
+    async def only_thumbnails(job: str) -> bool:
         return job == jobs.THUMBNAIL
 
     thumbnails, previews, _sprites = jobs.PICTURES
-    lack = await jobs.picture_lack(picture=thumbnails, allowed=only_thumbnails)
+    lack = await jobs.picture_lack(picture=thumbnails, anywhere=only_thumbnails)
     assert lack is not None
     # The kind and the recipe it is built at: a picture made by an older recipe is still work to do.
     assert lack.params == (DerivativeKind.THUMB.value, RECIPE_VERSIONS[DerivativeKind.THUMB])
     assert lack.condition.count("NOT EXISTS") == 1
-    assert await jobs.picture_lack(picture=previews, allowed=only_thumbnails) is None, (
+    assert await jobs.picture_lack(picture=previews, anywhere=only_thumbnails) is None, (
         "a picture that is switched off is nothing lacking"
     )
 

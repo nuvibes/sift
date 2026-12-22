@@ -100,7 +100,7 @@ class _Refusing:
     def __init__(self, job_type: str, roots: list[str]) -> None:
         self.job_type, self.roots = job_type, roots
 
-    async def folder_term(self, job_type: str) -> Within | None:
+    async def folder_term(self, job_type: str, *, as_if_on: bool = False) -> Within | None:
         return wanted_outside([self.roots]) if job_type == self.job_type else None
 
 

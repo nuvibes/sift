@@ -19,9 +19,11 @@ from fastapi.testclient import TestClient
 
 from sift import main
 from sift.kernel import log_settings, wiring
+from sift.kernel.access import Role, Viewer
 from sift.kernel.config import get_settings
 from sift.kernel.content import lacks_derivative, lacks_fingerprint
 from sift.kernel.db import DatabaseError
+from sift.kernel.ingress import ALLOWED_MEDIA, Kind
 from sift.kernel.jobs.quiet_hours import next_opening
 from sift.slices import (
     faces,
@@ -34,6 +36,7 @@ from sift.slices import (
     tasks,
     watermarks,
 )
+from sift.slices.importing.products import lacking_on_page
 from sift.slices.media_jobs.jobs import PICTURES
 from sift.testing.eventually import EVENTUALLY_SECONDS
 from sift.wiring import (
@@ -329,3 +332,72 @@ def test_each_product_asks_the_feature_that_owns_its_answer(
 
     assembled.portal.call(check)  # type: ignore[union-attr]
     assert fingerprinted == ["a-file"]
+
+
+def test_a_folder_that_turns_hover_previews_on_is_counted_while_the_library_has_them_off(
+    assembled: TestClient, tmp_path: Path
+) -> None:
+    """The Build's count, its page, its press and the wait for finished files name one set: the
+    files in the folder that asked, and none while no folder does."""
+    app = cast(Any, assembled.app)
+    key = performance.GENERATE_PREVIEWS_KEY
+    video = next(media for media in ALLOWED_MEDIA if media.kind is Kind.VIDEO)
+
+    async def check() -> None:
+        store = wiring.part_of_app(app, wiring.CONTENT)
+        database = wiring.part_of_app(app, wiring.DATABASE)
+        queue = wiring.part_of_app(app, wiring.QUEUE)
+        hub = cast(Any, wiring.part_of_app(app, wiring.SETTINGS_HUB))
+        registry = wiring.part_of_app(app, importing.PRODUCTS)
+        policy = wiring.part_of_app(app, importing.SERVICE)
+        answers = wiring.part_of_app(app, importing.ROOT_PREFS)
+        finished = importing.FinishedFiles(registry, policy, store)
+        admin = Viewer(id="an-admin", role=Role.ADMIN)
+        files = {}
+        for name in ("asks", "silent"):
+            await database.execute(
+                "INSERT INTO library_roots (id, name, abs_path, created_at) VALUES (?, ?, ?, 0)",
+                (name, name, str(tmp_path / name)),
+            )
+            asset, _ = await store.upsert_asset(digest=name, media=video, size_bytes=1)
+            await store.record_probe(asset.id, width=16, height=16, duration_ms=1000)
+            await store.add_location(asset_id=asset.id, root_id=name, rel_path=name)
+            files[name] = asset.id
+        every = list(files.values())
+        previews = registry.get("previews")
+        assert previews is not None
+
+        async def counted() -> tuple[int, dict[str, list[str]]]:
+            page = await lacking_on_page(registry, ["previews"], every, store)
+            return await importing.files_lacking(registry, ["previews"], store), page.by_file
+
+        async def waited_for() -> set[str]:
+            # The other products off the wait, so it is about hover previews alone.
+            for product in registry:
+                if product.key != "previews":
+                    for one in every:
+                        await store.record_verdict(one, product.key, code="no_frame", reason="No.")
+            return await finished.unfinished_among(every)
+
+        assert (await counted())[0] == 2, "the library's switch wants both"
+        await hub.apply(admin, {key: False})
+        assert await previews.lack() is None
+        assert await counted() == (0, {})
+        assert await waited_for() == set()
+
+        await answers.set("asks", {key: True})
+        assert await previews.switched_on() is False, "the tick stays the library's switch"
+        assert await counted() == (1, {files["asks"]: ["previews"]})
+        assert await waited_for() == {files["asks"]}
+        _count, runs = await importing.start_runs(
+            ["previews"], content=store, products=registry, queue=queue, requested_by=None
+        )
+        assert len(runs) == 1
+
+        fingerprints = registry.get("fingerprints")
+        assert fingerprints is not None
+        await hub.apply(admin, {performance.GENERATE_FINGERPRINTS_KEY: False})
+        await answers.set("asks", {performance.GENERATE_FINGERPRINTS_KEY: True})
+        assert await registry.within(fingerprints) is None, "a Build makes these for every file"
+
+    assembled.portal.call(check)  # type: ignore[union-attr]

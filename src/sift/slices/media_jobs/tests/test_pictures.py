@@ -51,6 +51,18 @@ async def _only_thumbnails(job: str, _asset: str | None) -> bool:
     return job == jobs.THUMBNAIL
 
 
+async def _anywhere(_job: str) -> bool:
+    return True
+
+
+async def _nowhere(_job: str) -> bool:
+    return False
+
+
+async def _thumbnails_somewhere(job: str) -> bool:
+    return job == jobs.THUMBNAIL
+
+
 async def test_the_pictures_a_page_lacks_are_the_ones_the_switches_want(
     ingested_video: Ingested, content_store: ContentStore
 ) -> None:
@@ -62,11 +74,11 @@ async def test_the_pictures_a_page_lacks_are_the_ones_the_switches_want(
 
     for picture in jobs.PICTURES:
         assert await jobs.picture_lacking_among(
-            content_store, [asset_id], picture=picture, allowed=_yes
+            content_store, [asset_id], picture=picture, anywhere=_anywhere
         ) == {asset_id}
         assert (
             await jobs.picture_lacking_among(
-                content_store, [asset_id], picture=picture, allowed=_no
+                content_store, [asset_id], picture=picture, anywhere=_nowhere
             )
             == set()
         )
@@ -78,13 +90,13 @@ async def test_the_pictures_a_page_lacks_are_the_ones_the_switches_want(
     )
     assert (
         await jobs.picture_lacking_among(
-            content_store, [asset_id], picture=thumbnails, allowed=_only_thumbnails
+            content_store, [asset_id], picture=thumbnails, anywhere=_thumbnails_somewhere
         )
         == set()
     ), "the one picture wanted is there, so nothing is lacking"
     assert (
         await jobs.picture_lacking_among(
-            content_store, [asset_id], picture=previews, allowed=_only_thumbnails
+            content_store, [asset_id], picture=previews, anywhere=_thumbnails_somewhere
         )
         == set()
     ), "a picture that is switched off is not lacking"

@@ -71,10 +71,14 @@ class RootPreferences:
             )
         return found
 
-    async def refusing(self, key: str) -> list[str]:
-        """The folders that answer this switch NO, overriding the library. Usually none."""
-        rows = await self._db.fetch_all(_ANSWERS_TO, (key,))
-        return [str(row["root_id"]) for row in rows if not json.loads(str(row["value"]))]
+    async def answering(self, key: str) -> tuple[list[str], list[str]]:
+        """The folders that answer this switch NO, and those that answer it YES. Usually none."""
+        refusing: list[str] = []
+        allowing: list[str] = []
+        for row in await self._db.fetch_all(_ANSWERS_TO, (key,)):
+            says = allowing if json.loads(str(row["value"])) else refusing
+            says.append(str(row["root_id"]))
+        return refusing, allowing
 
     async def set(self, root_id: str, values: Mapping[str, object | None]) -> None:
         """Write this folder's answers; None removes the override, so the folder keeps following."""

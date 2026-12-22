@@ -57,6 +57,8 @@ from sift.kernel.content.identity import (
     lacks_fingerprint,
     location_from_row,
     params_key,
+    wanted_by_both,
+    wanted_inside,
     wanted_outside,
 )
 from sift.kernel.content.library import (
@@ -155,5 +157,7 @@ __all__ = [
     "schema",
     "state_from_row",
     "subtree_prefix",
+    "wanted_by_both",
+    "wanted_inside",
     "wanted_outside",
 ]

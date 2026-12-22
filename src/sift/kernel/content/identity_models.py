@@ -300,7 +300,7 @@ def _verdict_from_row(row: Row) -> Verdict:
 class Within:
     """Which files a piece of work is WANTED for at all, as a condition on the assets row `a`.
 
-    Built only by `wanted_outside`, which owns the statement; a feature never writes SQL against
+    Built only by `identity_counts`, which owns the statements; a feature never writes SQL against
     `assets` or `asset_locations`. Carried by a `Lack` so the count of what is lacking and the
     count of what is wanted (a bar's numerator and its denominator) apply the same rule.
     """
@@ -337,8 +337,8 @@ class Lack:
     """The product a verdict about this is filed under (see `file_verdicts`). A term with one
     leaves out every file the feature has already said it cannot make this for."""
     within: Within | None = None
-    """Which files want it at all, where a folder refuses it (see `wanted_outside`). A file only
-    in a folder that said no to this work is not lacking it: nothing is going to make it there."""
+    """Which files want it at all, where a folder answers for itself (`wanted_outside`,
+    `wanted_inside`). A file no folder wants it for is not lacking it: nothing will make it."""
 
 
 #: Which reading of a kept probe answer this is. Raised by hand when what is stored changes shape

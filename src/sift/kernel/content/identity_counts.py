@@ -65,6 +65,30 @@ def wanted_outside(refusing: Sequence[Sequence[str]]) -> Within | None:
     )
 
 
+#: A file in a folder that turns the work on, whatever became of the copy, as `ImportPolicy._on`
+#: reads the folders holding it.
+_INSIDE_ALLOWING_ROOTS = (
+    "EXISTS (SELECT 1 FROM asset_locations l WHERE l.asset_id = a.id"
+    " AND l.root_id IN (SELECT value FROM json_each(?)))"
+)
+
+
+def wanted_inside(allowing: Sequence[Sequence[str]]) -> Within | None:
+    """The files in folders that turn on work the library has off, one set of roots per KEY the
+    work depends on. None when no key is answered so."""
+    sets = [json.dumps(sorted(set(roots))) for roots in allowing if roots]
+    if not sets:
+        return None
+    return Within(" AND ".join([_INSIDE_ALLOWING_ROOTS] * len(sets)), tuple(sets))
+
+
+def wanted_by_both(one: Within | None, other: Within | None) -> Within | None:
+    """The files both terms want; None is every file."""
+    if one is None or other is None:
+        return one or other
+    return Within(f"({one.condition}) AND ({other.condition})", (*one.params, *other.params))
+
+
 #: A file with a copy present in one of the named folders, the ids bound once as a JSON array.
 _IN_ROOTS = (
     "EXISTS (SELECT 1 FROM asset_locations l WHERE l.asset_id = a.id AND l.status = 'present'"

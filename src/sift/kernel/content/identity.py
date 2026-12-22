@@ -40,6 +40,8 @@ from sift.kernel.content.identity_counts import (
     _term_params,
     lacks_derivative,
     lacks_fingerprint,
+    wanted_by_both,
+    wanted_inside,
     wanted_outside,
 )
 from sift.kernel.content.identity_derivatives import Derivatives
@@ -128,6 +130,8 @@ __all__ = [
     "song_and_length",
     "songs_of",
     "unseed_music_on",
+    "wanted_by_both",
+    "wanted_inside",
     "wanted_outside",
 ]
 

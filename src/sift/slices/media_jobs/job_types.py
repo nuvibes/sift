@@ -34,6 +34,9 @@ _DERIVATIVE_JOBS = (THUMBNAIL, PREVIEW, SPRITE)
 #: Whether a derivative is built at all, asked per file; None asks about the whole library.
 ShouldGenerate = Callable[[str, str | None], Awaitable[bool]]
 
+#: Whether any file wants a job type: the library's switch, or a folder's own answer.
+WantedAnywhere = Callable[[str], Awaitable[bool]]
+
 #: The hover clip shape somebody chose, read per file; the setting belongs to another feature.
 ChosenShape = Callable[[], Awaitable[str]]
 

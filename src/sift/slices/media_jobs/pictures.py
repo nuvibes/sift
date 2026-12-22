@@ -23,7 +23,14 @@ from sift.kernel.log import get_logger
 from sift.kernel.media import (
     Accelerator,
 )
-from sift.slices.media_jobs.job_types import PREVIEW, SPRITE, THUMBNAIL, ChosenShape, ShouldGenerate
+from sift.slices.media_jobs.job_types import (
+    PREVIEW,
+    SPRITE,
+    THUMBNAIL,
+    ChosenShape,
+    ShouldGenerate,
+    WantedAnywhere,
+)
 from sift.slices.media_jobs.previews import preview
 from sift.slices.media_jobs.shared import _asset_id, recording_verdicts
 from sift.slices.media_jobs.sprites import sprite
@@ -82,19 +89,20 @@ PICTURES: tuple[Picture, ...] = (
 
 
 async def picture_lacking_among(
-    content: ContentStore, asset_ids: Sequence[str], *, picture: Picture, allowed: ShouldGenerate
+    content: ContentStore, asset_ids: Sequence[str], *, picture: Picture, anywhere: WantedAnywhere
 ) -> set[str]:
-    """Which of these files lack this picture, where its switch wants it."""
-    if not await allowed(picture.job_type, None):
+    """Which of these files lack this picture, while the library or a folder wants it. Which files
+    want it is the import policy's answer, asked by `lacking_on_page`."""
+    if not await anywhere(picture.job_type):
         return set()
     return await content.lacking_derivative(picture.kind, asset_ids)
 
 
-async def picture_lack(*, picture: Picture, allowed: ShouldGenerate) -> Lack | None:
+async def picture_lack(*, picture: Picture, anywhere: WantedAnywhere) -> Lack | None:
     """Lacking this picture, as one term of the Generate count: the same kind
     `picture_lacking_among` asks about, so the count and the pass describe one set. None while
-    its switch is off."""
-    if not await allowed(picture.job_type, None):
+    neither the library nor a folder wants it."""
+    if not await anywhere(picture.job_type):
         return None
     return lacks_derivative([picture.kind])
 

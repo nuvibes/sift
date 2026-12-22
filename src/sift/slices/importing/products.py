@@ -56,10 +56,13 @@ class Product:
     have left the library, say. None for a product with none."""
     governed_by: str | None = None
     """This product's own job type: the one an arriving file's work for it is queued as. Two
-    readers ask it. The import policy gates the product under it, so a folder that refuses that
-    work takes its files out of the count. See `ProductRegistry.within`; and the work ledger
+    readers ask it. The import policy gates the product under it, so a folder's own answer moves
+    its files out of the count or into it. See `ProductRegistry.within`; and the work ledger
     records a run of that type as a run FOR this product (`Ledger.started`), which is what a task's
     "last ran" is read by. None for a product with no job of its own."""
+    made_while_off: bool = False
+    """Whether a Build makes it for every file while the library's switch is off, so only a folder
+    refusing it narrows the count."""
     doing: str | None = None
     """What a "Run task" press on some files is doing, as the head of the sentence it answers with:
     "Looking for faces in" becomes "Looking for faces in 12 files." Declared beside the label so the
@@ -147,10 +150,10 @@ class AlreadyMeasured:
 
 
 class FolderPolicy(Protocol):
-    """The import policy, as the count needs it: which files a piece of work is still wanted for
-    once the folders refusing it are counted. See `ImportPolicy.folder_term`."""
+    """The import policy, as the count needs it: which files the folders' answers leave a piece
+    of work wanted for. See `ImportPolicy.folder_term`."""
 
-    async def folder_term(self, job_type: str) -> Within | None: ...
+    async def folder_term(self, job_type: str, *, as_if_on: bool = False) -> Within | None: ...
 
 
 class ProductRegistry:
@@ -191,12 +194,12 @@ class ProductRegistry:
         return moment_of(begins)
 
     async def within(self, product: Product) -> Within | None:
-        """The files this product is still wanted for, where a folder refuses its work. One answer
+        """The files this product is wanted for, where a folder answers for itself. One answer
         for the count of what is lacking and the count of what is wanted, so the two ends of its
         bar describe one set of files."""
         if self._policy is None or product.governed_by is None:
             return None
-        return await self._policy.folder_term(product.governed_by)
+        return await self._policy.folder_term(product.governed_by, as_if_on=product.made_while_off)
 
     def register(self, product: Product) -> None:
         if product.key in self._products or any(one.key == product.key for one in self._readings):
@@ -248,8 +251,8 @@ async def lacking_on_page(
         # same exclusion the count makes, taken out of the page here.
         given_up = await content.verdicted_among(key, asset_ids)
         lacking = await product.lacking_among(asset_ids)
-        # Nor is a file only in folders refusing its work, as the count narrows by `within`; a
-        # page walked for another product would otherwise make this one there too.
+        # Nor is a file no folder wants it for, as the count narrows by `within`; a page walked
+        # for another product would otherwise make this one there too.
         within = await registry.within(product)
         if within is not None:
             lacking &= await content.true_among(Lack("1", within=within), sorted(lacking))
@@ -387,8 +390,7 @@ async def _terms(
     # Each term is filed under its product, so the count leaves out the files the product has
     # already given up on: the same files `lacking_on_page` takes out of a page.
     lacks = [(product, await product.lack()) for product in products]
-    # And narrowed to the files the folders' answers still want it for: a file only in a folder
-    # that refused this work is not lacking it, because nothing is going to make it there.
+    # And narrowed to the files the folders' answers want it for: nothing makes it for the rest.
     present = [
         (product.key, replace(lack, product=product.key, within=await registry.within(product)))
         for product, lack in lacks

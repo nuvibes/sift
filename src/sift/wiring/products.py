@@ -63,6 +63,7 @@ async def _music_waiting(service: music.MusicService, viewer: Viewer) -> int:
 
 def _register_pictures(
     products: importing.ProductRegistry,
+    app: FastAPI,
     settings: Settings,
     hardware: HardwareReport,
     store: Storage,
@@ -70,6 +71,8 @@ def _register_pictures(
     accelerator: Accelerator,
     wanted: Wanted,
 ) -> None:
+    anywhere = wiring.part_of_app(app, importing.SERVICE).wanted_anywhere
+
     async def chosen_preview_shape() -> str:
         return str(await hub.get_app(performance.PREVIEW_SHAPE_KEY))
 
@@ -85,12 +88,12 @@ def _register_pictures(
                 switched_on=partial(
                     media_jobs.picture_switched_on, picture=picture, allowed=wanted
                 ),
-                lack=partial(media_jobs.picture_lack, picture=picture, allowed=wanted),
+                lack=partial(media_jobs.picture_lack, picture=picture, anywhere=anywhere),
                 lacking_among=partial(
                     media_jobs.picture_lacking_among,
                     store.content,
                     picture=picture,
-                    allowed=wanted,
+                    anywhere=anywhere,
                 ),
                 build=partial(
                     media_jobs.build_picture,
@@ -142,6 +145,7 @@ def _register_fingerprints(
             build=fingerprint_file,
             frames=media_jobs.fingerprint_frames,
             governed_by=media_jobs.FINGERPRINT_FILE,
+            made_while_off=True,
             doing="Fingerprinting",
             # `fingerprint_one` measures the file every time it is asked.
             again=True,
@@ -392,7 +396,7 @@ def _registry(
         night_start=night_start,
         quiet_opens=quiet_opens,
         machine=machine,
-        # So a folder that refuses a product's work takes its files out of the counts: see
+        # So a folder's own answer for a product's work counts for its files: see
         # `Product.governed_by`, named on each registration below.
         policy=policy,
         one_pass=media_jobs.OnePassReader(
@@ -432,7 +436,7 @@ def build_products(
         return await policy.allows(job_type, asset_id, pressed=True)
 
     products = _registry(app, settings, store, hub)
-    _register_pictures(products, settings, hardware, store, hub, accelerator, wanted)
+    _register_pictures(products, app, settings, hardware, store, hub, accelerator, wanted)
     _register_fingerprints(products, settings, store, wanted)
     _register_faces_and_meaning(products, understanding, wanted)
     _register_watermarks(products, app, wanted)
