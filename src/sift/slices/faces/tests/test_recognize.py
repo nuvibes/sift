@@ -20,6 +20,7 @@ from sift.slices.faces import recognize
 from sift.slices.faces.recognize import Recognizer, recognisability
 from sift.slices.faces.runner import Loaded
 from sift.slices.faces.weights import CATALOG
+from sift.testing.eventually import HELD_SECONDS, until
 
 pytestmark = pytest.mark.unit
 
@@ -260,7 +261,7 @@ class ByShade(InProcess):
 
     def run(self, loaded: Loaded | None, blob: np.ndarray) -> list[np.ndarray]:
         self.started.set()
-        self.release.wait(10)
+        self.release.wait(HELD_SECONDS)
         self.blobs.append(blob)
         shades = blob.reshape(len(blob), -1)[:, 0].astype(np.float32)
         return [np.stack([shades + 2.0, np.ones(len(blob), np.float32)], axis=1)]
@@ -270,11 +271,11 @@ async def test_faces_of_several_files_on_a_card_share_a_run_and_keep_their_own_a
     runner = ByShade()
     recognizer = Recognizer(runner, loaded_for("permissive"))  # type: ignore[arg-type]
     first = asyncio.create_task(recognizer.describe([a_chip(1)]))
-    await asyncio.to_thread(runner.started.wait, 10)
+    await until(runner.started.is_set, "the first file's run")
 
     files = [[a_chip(2), a_chip(3)], [a_chip(4)], [a_chip(5), a_chip(6), a_chip(7)]]
     tasks = [asyncio.create_task(recognizer.describe(one)) for one in files]
-    await asyncio.sleep(0.05)
+    await until(lambda: len(recognizer._gathered._queue) == 3, "three files waiting")
     runner.release.set()
     await first
 

@@ -16,6 +16,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
+from sift import client as browser_client
 from sift.kernel.config import get_settings
 from sift.kernel.db import DATABASE_FILENAME, Database
 from sift.kernel.db_damage import REFUSAL, DamageWatch
@@ -94,6 +95,11 @@ def test_the_sign_in_screen_is_answered_while_the_check_still_reads(
     async def never_done(*_args: object, **_kwargs: object) -> None:
         await asyncio.Event().wait()
 
+    page = tmp_path / "web" / "index.html"
+    page.parent.mkdir()
+    page.write_text("<!doctype html><title>Sift</title>", encoding="utf-8")
+    monkeypatch.setattr(browser_client, "CLIENT_DIR", page.parent)
+    monkeypatch.setattr(browser_client, "INDEX", page)
     # A library already current: a start with schema steps due waits for the check by design.
     _current_library(tmp_path / "data" / DATABASE_FILENAME)
     monkeypatch.setattr("sift.kernel.db.check_once", never_done)

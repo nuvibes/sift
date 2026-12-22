@@ -15,6 +15,7 @@ from sift.slices.diagnosis import recorder as recorder_module
 from sift.slices.diagnosis.capture import Listener, Window
 from sift.slices.diagnosis.recorder import AlreadyRecording, NotRecording, Recorder
 from sift.slices.diagnosis.tests.scene import cid
+from sift.testing.eventually import HELD_SECONDS, until
 
 BIG = 64 * 1024 * 1024
 
@@ -95,18 +96,18 @@ async def test_a_recording_ends_by_itself_and_waits_for_the_browser(monkeypatch:
     monkeypatch.setattr(recorder_module, "SAMPLE_SECONDS", 0.01)
     recorder, kept = Recorder(most_seconds=0.05, grace=0.05), Kept()
     running = recorder.start(lambda: {"workers": 3}, kept)
-    await asyncio.sleep(0.3)
+    await until(lambda: kept.documents, "the recording kept")
     assert running.ended_by_itself and running.closed
-    assert kept.documents and kept.documents[0]["ended_by_itself"]
+    assert kept.documents[0]["ended_by_itself"]
     assert kept.documents[0]["server"]["samples"][0]["workers"] == 3
     assert listening() == []
 
 
 async def test_a_browser_half_sent_in_the_grace_is_kept() -> None:
-    recorder, kept = Recorder(most_seconds=0.01, grace=5.0), Kept()
+    recorder, kept = Recorder(most_seconds=0.01, grace=HELD_SECONDS), Kept()
     running = recorder.start(quiet, kept)
-    await asyncio.sleep(0.05)
-    assert running.closed and recorder.running is running
+    await until(lambda: running.closed, "the recording ended")
+    assert recorder.running is running
     await recorder.stop(running.id, {"requests": []}, kept)
     assert len(kept.documents) == 1 and kept.documents[0]["browser"] == {"requests": []}
 

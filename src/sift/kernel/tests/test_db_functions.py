@@ -4,13 +4,13 @@ the inline point-read connection alike, so a statement reads the same wherever i
 
 from __future__ import annotations
 
-import asyncio
 from pathlib import Path
 
 import pytest
 
 from sift.kernel.db import Database, point_read
 from sift.kernel.db_functions import fold_case
+from sift.testing.eventually import until
 
 pytestmark = [pytest.mark.unit, pytest.mark.usefixtures("clean_registry")]
 
@@ -28,11 +28,9 @@ async def test_every_connection_folds_case_in_every_alphabet(tmp_path: Path) -> 
             await connection.execute("CREATE TABLE t (id TEXT PRIMARY KEY, v TEXT)")
             await connection.execute("INSERT INTO t VALUES ('a', casefold(?))", (_WORD,))
         read = await database.fetch_one("SELECT v, casefold(NULL) AS none FROM t")
-        for _ in range(500):
-            if database._inline(declared) is not None:
-                break
-            await asyncio.sleep(0.01)
-        assert database._inline(declared) is not None, "the inline connection never caught up"
+        await until(
+            lambda: database._inline(declared) is not None, "the inline connection caught up"
+        )
         inline = await database.fetch_one(declared, ("a",))
     finally:
         await database.close()

@@ -30,6 +30,7 @@ from sift.slices.performance.selftest import StorageCurve, StorageLevel, Storage
 from sift.slices.performance.storage_watch import RETRY_SECONDS, StorageWatch
 from sift.slices.performance.tests.test_runner import a_machine, a_measurement, a_runner, a_store
 from sift.slices.performance.tests.test_selftest import Reader
+from sift.testing.eventually import EVENTUALLY_SECONDS
 
 router_module = importlib.import_module("sift.slices.performance.router")
 
@@ -477,7 +478,7 @@ async def test_quiet_s_clock_looks_for_storages_too(tmp_path: Path, job_queue: J
         storages=look,
     )
     going = asyncio.create_task(quiet.keep_looking(stop, every=0.01))
-    await asyncio.wait_for(looked.wait(), 5)
+    await asyncio.wait_for(looked.wait(), EVENTUALLY_SECONDS)
     stop.set()
     await going
 

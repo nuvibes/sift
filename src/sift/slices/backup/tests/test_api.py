@@ -28,6 +28,7 @@ from sift.main import create_app
 from sift.slices.backup.jobs import run_backup
 from sift.slices.backup.service import BACKING_UP, BUSY, RESTORING, SERVICE
 from sift.testing.auth import establish_session
+from sift.testing.eventually import EVENTUALLY_SECONDS, HELD_SECONDS
 
 pytestmark = [pytest.mark.integration]
 
@@ -382,7 +383,7 @@ def test_the_contents_answer_while_the_folders_are_still_being_measured(
     walked = sizes._measure
 
     def held_measure(folder: Path, stop: threading.Event) -> tuple[int, int]:
-        released.wait(timeout=5)
+        released.wait(timeout=HELD_SECONDS)
         return walked(folder, stop)
 
     monkeypatch.setattr(sizes, "_measure", held_measure)
@@ -397,7 +398,7 @@ def test_the_contents_answer_while_the_folders_are_still_being_measured(
     finally:
         released.set()
 
-    deadline = time.monotonic() + 10
+    deadline = time.monotonic() + EVENTUALLY_SECONDS
     while (answer := app.get("/api/backup/contents").json())["measuring"]:
         assert time.monotonic() < deadline, "the walk never finished"
         time.sleep(0.02)

@@ -214,9 +214,23 @@ def _row(index: Index, pane: Any, key: str, setting: Any) -> list[str]:
     return lines
 
 
+def _panes_linked(index: Index, words: str) -> str:
+    """A sentence of the app's that names a pane as `Settings > Its Name`, with that path a link."""
+
+    def linked(found: re.Match[str]) -> str:
+        label = found.group(0).split(">", 1)[1].strip()
+        pane = next((one for one in index.panes if one.label == label), None)
+        if pane is None:
+            return found.group(0)
+        return docs_paths.link(f"Settings > {pane.label}", f"/settings/{pane.id}")
+
+    return docs_paths.PLAIN.sub(linked, words)
+
+
 def _task(index: Index, pane: Any, task: Any, settings: dict[str, Any]) -> list[str]:
     when = settings.get(task.when_key)
-    lines = [f'<a id="{task.when_key}"></a>', "", f"### {task.title}", "", _text(task.explain), ""]
+    explain = _panes_linked(index, _text(task.explain))
+    lines = [f'<a id="{task.when_key}"></a>', "", f"### {task.title}", "", explain, ""]
     path = docs_paths.link(
         f"Settings > {pane.label} > {task.title}", f"/settings/{pane.id}#{task.when_key}"
     )

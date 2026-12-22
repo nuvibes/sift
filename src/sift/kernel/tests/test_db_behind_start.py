@@ -7,6 +7,8 @@ from __future__ import annotations
 import asyncio
 import itertools
 import sqlite3  # nosemgrep: sift-no-database-driver-outside-kernel
+import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -17,6 +19,7 @@ from sift.kernel import db_boot, db_writer
 from sift.kernel.db import Database
 from sift.kernel.db_library import vacuum_into
 from sift.kernel.db_writer import keep_the_log_folded
+from sift.testing.eventually import until
 
 pytestmark = pytest.mark.usefixtures("clean_registry")
 
@@ -115,10 +118,10 @@ async def test_a_fold_offered_while_a_write_is_held_is_not_taken(tmp_path: Path)
         await database.close()
 
 
-async def _kept_for_a_moment(database: Database, **asked: Any) -> None:
+async def _kept_until(database: Database, enough: Callable[[], object], **asked: Any) -> None:
     stop = asyncio.Event()
     keeper = asyncio.create_task(keep_the_log_folded(database, stop, **asked))
-    await asyncio.sleep(0.1)
+    await until(enough, "the keeper had enough turns")
     stop.set()
     await keeper
 
@@ -136,8 +139,12 @@ async def test_the_keeper_copies_nothing_into_a_damaged_file(
 
     monkeypatch.setattr(db_writer, "_log_bytes", sized)
     database.damage.found(source="test", detail="malformed")
+    began = time.monotonic()
     try:
-        await _kept_for_a_moment(database, interval=0.01, look=0.005)
+        # A tenth of a second is twenty of the keeper's looks.
+        await _kept_until(
+            database, lambda: time.monotonic() - began > 0.1, interval=0.01, look=0.005
+        )
         assert measured == []
     finally:
         await database.close()
@@ -162,10 +169,15 @@ async def test_a_log_past_the_copy_point_is_copied(
     monkeypatch.setattr(database, "copy_the_log_back", copied)
     monkeypatch.setattr(db_writer, "_log_bytes", lambda _path: 100)
     try:
-        await _kept_for_a_moment(
-            database, interval=10.0, look=0.005, copy_at=50, must_copy_at=must_copy_at
+        await _kept_until(
+            database,
+            lambda: asked,
+            interval=10.0,
+            look=0.005,
+            copy_at=50,
+            must_copy_at=must_copy_at,
         )
-        assert asked and all(asked_with == how for asked_with in asked)
+        assert all(asked_with == how for asked_with in asked)
     finally:
         await database.close()
 
@@ -189,9 +201,8 @@ async def test_a_fold_a_write_came_before_is_offered_again(
     monkeypatch.setattr(database, "fold_the_log_back", beaten)
     monkeypatch.setattr(db_writer, "_log_bytes", size)
     try:
-        await _kept_for_a_moment(database, interval=0.005, look=0.005)
+        await _kept_until(database, lambda: len(offered) > 1, interval=0.005, look=0.005)
         # Offered at every look, and never measured after: nothing was folded to measure.
-        assert len(offered) > 1
         assert len(measured) == len(offered)
     finally:
         await database.close()
@@ -208,10 +219,7 @@ async def test_the_check_gives_way_only_once_the_log_reaches_its_cap(
     gave_way: list[int] = []
     monkeypatch.setattr(database._check, "give_way", lambda: gave_way.append(1))
     watching = asyncio.create_task(database._give_way_past(100))
-    for _ in range(50):
-        await real_sleep(0.01)
-        if gave_way:
-            break
+    await until(lambda: gave_way, "the check gave way")
     watching.cancel()
     await asyncio.gather(watching, return_exceptions=True)
     assert gave_way == [1]

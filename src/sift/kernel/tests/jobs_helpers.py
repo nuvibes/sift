@@ -13,6 +13,7 @@ from sift.kernel.jobs import (
     JobState,
     register_handler,
 )
+from sift.testing.eventually import EVENTUALLY_SECONDS
 
 WORKER = "worker-one"
 OTHER_WORKER = "worker-two"
@@ -38,7 +39,7 @@ class Recorder:
         self.seen.append(context.job.id)
 
 
-async def drain(queue: JobQueue, *, give_up_after: float = 10.0) -> None:
+async def drain(queue: JobQueue, *, give_up_after: float = EVENTUALLY_SECONDS) -> None:
     """Wait until nothing is queued or running."""
     deadline = time.monotonic() + give_up_after
     while time.monotonic() < deadline:
@@ -51,7 +52,7 @@ async def drain(queue: JobQueue, *, give_up_after: float = 10.0) -> None:
 
 async def wait_for_state(queue: JobQueue, job_id: str, state: JobState) -> Job:
     """Wait for a job to reach a state, and hand it back."""
-    deadline = time.monotonic() + 10.0
+    deadline = time.monotonic() + EVENTUALLY_SECONDS
     while time.monotonic() < deadline:
         job = await queue.get(job_id)
         assert job is not None

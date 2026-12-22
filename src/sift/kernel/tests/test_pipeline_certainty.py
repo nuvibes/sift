@@ -28,6 +28,7 @@ from sift.kernel.jobs import (
     registry,
     worker_pool,
 )
+from sift.testing.eventually import EVENTUALLY_SECONDS
 from sift.testing.fixtures import LibraryRoot
 
 pytestmark = pytest.mark.unit
@@ -147,7 +148,7 @@ async def test_a_job_the_machine_cannot_run_just_now_waits_without_spending_an_a
     pool = WorkerPool(job_queue, concurrency=1, poll_interval=0.01)
     await pool.start()
     try:
-        deadline = time.monotonic() + 10
+        deadline = time.monotonic() + EVENTUALLY_SECONDS
         while time.monotonic() < deadline:
             job = await job_queue.get(job_id)
             assert job is not None

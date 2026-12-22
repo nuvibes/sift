@@ -3,7 +3,6 @@
 
 from __future__ import annotations
 
-import asyncio
 import logging
 import os
 import time
@@ -20,6 +19,7 @@ from sift.slices.diagnosis.capture import Listener, Window
 from sift.slices.diagnosis.judge import judge
 from sift.slices.diagnosis.router import route_templates
 from sift.slices.diagnosis.tests.scene import Scene, cid
+from sift.testing.eventually import until
 
 
 @pytest.fixture
@@ -199,7 +199,11 @@ async def test_a_sample_that_fails_is_counted_and_the_recording_goes_on(
 
     monkeypatch.setattr(recorder_module, "SAMPLE_SECONDS", 0.001)
 
+    asked = 0
+
     def broken() -> dict[str, Any]:
+        nonlocal asked
+        asked += 1
         raise RuntimeError
 
     async def finish(document: dict[str, Any]) -> dict[str, Any]:
@@ -207,7 +211,7 @@ async def test_a_sample_that_fails_is_counted_and_the_recording_goes_on(
 
     recorder = recorder_module.Recorder(most_seconds=10.0)
     running = recorder.start(broken, finish)
-    await asyncio.sleep(0.05)
+    await until(lambda: asked > 1, "a sample after the one that failed")
     document = await recorder.stop(running.id, None, finish)
     assert document["server"]["dropped"] > 0
 

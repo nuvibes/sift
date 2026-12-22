@@ -4,7 +4,6 @@ the fingerprint job it hands out, and two watchers."""
 
 from __future__ import annotations
 
-import time
 from collections.abc import Awaitable, Callable
 from typing import Any
 
@@ -23,6 +22,7 @@ from sift.kernel.jobs import (
 from sift.kernel.ml import steps
 from sift.slices.media_jobs import jobs, probing
 from sift.slices.media_jobs.activity_families import CALCULATING_THE_COUNT
+from sift.testing.eventually import until_here
 
 Context = Callable[[str, dict[str, object]], Awaitable[JobContext]]
 
@@ -30,15 +30,13 @@ Context = Callable[[str, dict[str, object]], Awaitable[JobContext]]
 def counted_page(client: TestClient, **params: object) -> dict[str, Any]:
     """The Tasks page once the first count after the start has landed: the first read is
     answered immediately, every pass saying it is calculating, and never waits for it."""
-    for _ in range(500):
+
+    def counted() -> dict[str, Any] | None:
         body: dict[str, Any] = client.get("/api/jobs", params=params).json()
-        calculating = [
-            one for one in body["families"].values() if one["time_unknown"] == CALCULATING_THE_COUNT
-        ]
-        if not calculating:
-            return body
-        time.sleep(0.01)
-    raise AssertionError("the first count after the start never landed")
+        unknown = {one["time_unknown"] for one in body["families"].values()}
+        return None if CALCULATING_THE_COUNT in unknown else body
+
+    return until_here(counted, "the first count after the start landed")
 
 
 def force_the_gap(monkeypatch: pytest.MonkeyPatch, gap: int) -> None:

@@ -134,13 +134,12 @@ describe('the words a People wall is searched by', () => {
 		box.value = 'jane';
 		box.dispatchEvent(new Event('input', { bubbles: true }));
 		// The box settles its typing before it writes.
-		await new Promise((resolve) => setTimeout(resolve, 250));
-		await settle();
-
-		expect(vi.mocked(goto)).toHaveBeenCalledWith('/people?q=jane', {
-			replace: true,
-			reset: false
-		});
+		await vi.waitFor(() =>
+			expect(vi.mocked(goto)).toHaveBeenCalledWith('/people?q=jane', {
+				replace: true,
+				reset: false
+			})
+		);
 	});
 });
 

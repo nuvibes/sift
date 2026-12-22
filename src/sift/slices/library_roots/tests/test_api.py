@@ -11,6 +11,7 @@ import json
 import os
 import sqlite3  # nosemgrep: sift-no-database-driver-outside-kernel
 import sys
+import threading
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -34,20 +35,18 @@ from sift.kernel.jobs.worker_pool import WorkerPool
 from sift.kernel.paths import presence
 from sift.main import create_app
 from sift.slices.library_roots.router import (
-    _REACHABLE_TIMEOUT,
     _created_at,
     _reachable,
 )
 from sift.slices.library_roots.service import FOLDER_STILL_MOVING
 from sift.slices.library_roots.tests.conftest import POSIX_ONLY, VIDEO_SECONDS, draw
 from sift.testing.auth import TEST_PIN, establish_session, give_pin
+from sift.testing.eventually import EVENTUALLY_SECONDS, HELD_SECONDS
 from sift.testing.library import write_rows
 from sift.testing.settings import set_app_setting
 
 pytestmark = [pytest.mark.integration]
 
-#: The check must give up before the filesystem answers.
-SLOWER_THAN_THE_WAIT = _REACHABLE_TIMEOUT * 2
 
 LIBRARY = "/api/library"
 ROOTS = "/api/library/roots"
@@ -102,7 +101,7 @@ def library(tmp_path: Path) -> Path:
 def folders_named(client: TestClient, *names: str) -> dict[str, dict[str, object]]:
     """Wait for a scan to have made folder rows for these, then hand them back by name. A folder
     row exists once a scan has found a file inside it."""
-    deadline = time.monotonic() + 30
+    deadline = time.monotonic() + EVENTUALLY_SECONDS
     while time.monotonic() < deadline:
         found = {
             str(folder["name"]): dict(folder) for folder in client.get(FOLDERS).json()["folders"]
@@ -637,7 +636,7 @@ def test_the_tree_can_be_asked_for_one_folder_s_children(client: TestClient, lib
 def _properties_holding(client: TestClient, folder_id: str, *, files: int) -> dict[str, Any]:
     """A folder's properties, once the scan has taken in every file under it, which can lag behind
     the row appearing."""
-    deadline = time.monotonic() + 30
+    deadline = time.monotonic() + EVENTUALLY_SECONDS
     while True:
         said = client.get(f"{FOLDERS}/{folder_id}/properties")
         assert said.status_code == 200, said.text
@@ -692,7 +691,7 @@ def _facts_holding(
     client: TestClient, parent_id: str, folder_id: str, *, files: int
 ) -> dict[str, Any]:
     """One folder's row from the facts route, once its subtree count has settled."""
-    deadline = time.monotonic() + 30
+    deadline = time.monotonic() + EVENTUALLY_SECONDS
     while True:
         said = client.get(f"{FOLDERS}/facts", params={"parent": parent_id})
         assert said.status_code == 200, said.text
@@ -1042,17 +1041,22 @@ async def test_a_share_that_never_answers_is_given_up_on(
     """A share that never answers is given up on at the real bound; the folder is there, so the
     False comes from giving up."""
 
+    answer = threading.Event()
+    answered: list[str] = []
+
     def slowly(_path: Path) -> str:
-        time.sleep(SLOWER_THAN_THE_WAIT)
+        answer.wait(HELD_SECONDS)
+        answered.append("here")
         return "here"
 
     # The package exports a `router` object, so the module is reached by name.
     monkeypatch.setattr(sys.modules["sift.slices.library_roots.router"], "presence", slowly)
 
-    started = time.monotonic()
-    assert await _reachable(tmp_path) is False
-    waited = time.monotonic() - started
-    assert waited < SLOWER_THAN_THE_WAIT, "it waited for the filesystem instead of for itself"
+    try:
+        assert await _reachable(tmp_path) is False
+        assert answered == [], "it waited for the filesystem instead of for itself"
+    finally:
+        answer.set()
 
 
 async def test_a_folder_on_this_computer_is_read_on_the_spot(tmp_path: Path) -> None:
@@ -1108,19 +1112,25 @@ def test_a_folder_on_another_machine_is_still_asked_behind_the_guard(
     db_path = client.app.state.database.path  # type: ignore[attr-defined]
     write_rows(db_path, [("UPDATE library_roots SET kind = 'nas' WHERE id = ?", (root["id"],))])
 
+    answer = threading.Event()
+    answered: list[str] = []
+
     def slowly(_path: Path) -> str:
-        time.sleep(SLOWER_THAN_THE_WAIT)
+        answer.wait(HELD_SECONDS)
+        answered.append("here")
         return "here"
 
     # The package exports a `router` object, so the module is reached by name.
     monkeypatch.setattr(sys.modules["sift.slices.library_roots.router"], "presence", slowly)
 
-    started = time.monotonic()
-    listed = client.get(ROOTS).json()["roots"][0]
+    try:
+        listed = client.get(ROOTS).json()["roots"][0]
+        assert answered == [], "the screen was held for the share"
+    finally:
+        answer.set()
     assert listed["reachable"] is False
     # Kept waiting: silent, never missing.
     assert listed["presence"] == "silent"
-    assert time.monotonic() - started < SLOWER_THAN_THE_WAIT
 
 
 def test_a_rescan_can_be_narrowed_to_one_folder(client: TestClient, library: Path) -> None:
@@ -1760,7 +1770,7 @@ def test_library_folders_change_location_together_after_a_check(
     started = client.post(f"{ROOTS}/change-location/check", json=asked)
     assert started.status_code == 200, started.text
     check_id = started.json()["id"]
-    deadline = time.monotonic() + 30
+    deadline = time.monotonic() + EVENTUALLY_SECONDS
     while (check := client.get(f"{ROOTS}/change-location/check/{check_id}").json())[
         "state"
     ] == "running":
@@ -1818,7 +1828,7 @@ def test_a_change_of_location_from_an_unknown_check_is_refused(idle_client: Test
 def _checked_change(client: TestClient, old: Path, new: Path, root_ids: list[str]) -> str:
     asked = {"old_start": str(old), "new_start": str(new), "root_ids": root_ids}
     check_id = str(client.post(f"{ROOTS}/change-location/check", json=asked).json()["id"])
-    deadline = time.monotonic() + 30
+    deadline = time.monotonic() + EVENTUALLY_SECONDS
     while client.get(f"{ROOTS}/change-location/check/{check_id}").json()["state"] == "running":
         assert time.monotonic() < deadline, "the check never finished"
         time.sleep(0.05)

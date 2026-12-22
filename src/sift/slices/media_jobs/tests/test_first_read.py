@@ -14,6 +14,7 @@ from sift.kernel.jobs import JobContext, JobQueue, register_handler
 from sift.kernel.jobs.work_ahead import WorkAhead
 from sift.slices.media_jobs.activity_families import CALCULATING_THE_COUNT
 from sift.slices.media_jobs.router import JobsPage, _page, _Shown
+from sift.testing.eventually import EVENTUALLY_SECONDS
 
 
 @pytest.mark.integration
@@ -54,7 +55,7 @@ async def test_the_first_read_after_a_start_says_calculating_while_the_count_is_
             shown=_Shown(None, viewer),
         )
 
-    first = await asyncio.wait_for(page(), 5.0)
+    first = await asyncio.wait_for(page(), EVENTUALLY_SECONDS)
     assert "held_kind" not in first.work
     assert first.families
     assert {row.time_unknown for row in first.families.values()} == {CALCULATING_THE_COUNT}

@@ -1,6 +1,9 @@
 /* Import tasks: what happens to a file as it arrives, and what is missing from the files here. */
 
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { applyStyles, removeStyles } from '$lib/design/testing-styles';
+import taskWhenSource from './TaskWhen.svelte?raw';
+import importingSource from './Importing.svelte?raw';
 import { words as wordsOn } from '$lib/design/testing.svelte';
 import { flushSync, mount, tick, unmount } from 'svelte';
 
@@ -516,8 +519,6 @@ it("gives each stage its task's own line, the one Tasks draws under the same tas
 it('lets a sentence about files left out wrap, where the facts beside it keep to one line', async () => {
 	/* On a phone a sentence kept to one line would run under the Edit button and off the pane,
 	   and its Try again could not be reached. */
-	const { applyStyles, removeStyles } = await import('$lib/design/testing-styles');
-	const { default: taskWhen } = await import('./TaskWhen.svelte?raw');
 	mocks.fetchBuildSheet.mockResolvedValue(
 		sheet({ files: 40, rows: [row('thumbnails', 'Thumbnails', { files: 0, cannot: 22 })] })
 	);
@@ -527,7 +528,7 @@ it('lets a sentence about files left out wrap, where the facts beside it keep to
 		expect(found?.textContent).toContain('failed');
 		return found!;
 	});
-	applyStyles(taskWhen, facts);
+	applyStyles(taskWhenSource, facts);
 	const sentence = [...facts.children].find((one) => one.textContent?.includes('failed'));
 	expect(sentence?.classList.contains('sentence')).toBe(true);
 	expect(getComputedStyle(sentence!).whiteSpace).not.toBe('nowrap');
@@ -537,8 +538,6 @@ it('lets a sentence about files left out wrap, where the facts beside it keep to
 it('keeps Try again on the line with the last word of its sentence', async () => {
 	/* Wrapped alone under the sentence, the press reads as a stray line of help rather than as
 	   something to press. */
-	const { applyStyles, removeStyles } = await import('$lib/design/testing-styles');
-	const { default: importing } = await import('./Importing.svelte?raw');
 	mocks.fetchBuildSheet.mockResolvedValue(
 		sheet({ files: 40, rows: [row('thumbnails', 'Thumbnails', { files: 0, cannot: 22 })] })
 	);
@@ -551,7 +550,7 @@ it('keeps Try again on the line with the last word of its sentence', async () =>
 		return found!;
 	});
 	const joined = sentence.querySelector<HTMLElement>('.with-press')!;
-	applyStyles(importing, joined);
+	applyStyles(importingSource, joined);
 	expect(joined.querySelector('button')?.textContent?.trim()).toBe('Try again');
 	expect(joined.textContent?.trim().startsWith('generated.')).toBe(true);
 	expect(getComputedStyle(joined).whiteSpace).toBe('nowrap');

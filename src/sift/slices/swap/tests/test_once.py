@@ -403,7 +403,7 @@ async def test_a_guest_resumes_by_version_across_a_cut(
         rig.pinger.cancel()
         control.close()
         await _until(lambda: live.cut_at)
-        await _until(lambda: all(task.done() for task in live.streams.values()), 3)
+        await _until(lambda: all(task.done() for task in live.streams.values()))
         await _drained(rig.accepted)
         rig.lock_with[0] = rig.secret
         while True:

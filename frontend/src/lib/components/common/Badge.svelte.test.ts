@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import { applyStyles, removeStyles } from '$lib/design/testing-styles';
+import badgeSource from './Badge.svelte?raw';
 import { mount, unmount } from 'svelte';
 import { words } from '$lib/design/testing.svelte';
 import codepoints from '$lib/generated/icon-codepoints.json';
@@ -53,10 +55,8 @@ describe('the state', () => {
 describe('in a column narrower than its words', () => {
 	it('is never wider than what it stands in, and cuts its words short inside the pill', async () => {
 		/* A pill that cannot give way runs a running task's state on under Activity's Time left. */
-		const { applyStyles, removeStyles } = await import('$lib/design/testing-styles');
-		const { default: source } = await import('./Badge.svelte?raw');
 		const { badge } = render({ state: 'queued', label: 'Running, 8 in progress' });
-		applyStyles(source, badge);
+		applyStyles(badgeSource, badge);
 		try {
 			expect(getComputedStyle(badge).maxInlineSize).toBe('100%');
 			const word = badge.querySelector<HTMLElement>('.word');

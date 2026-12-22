@@ -17,6 +17,7 @@ from sift.kernel.jobs import (
     register_handler,
 )
 from sift.kernel.tests.jobs_helpers import noop_handler, wait_for_state
+from sift.testing.eventually import EVENTUALLY_SECONDS
 
 pytestmark = pytest.mark.usefixtures("clean_handlers")
 
@@ -38,7 +39,7 @@ async def test_a_job_handed_back_carries_its_work_left_and_its_attempt_back(
     job_id = await job_queue.enqueue("probe", {"left": ["a", "b", "c"]}, max_attempts=1)
     pool = WorkerPool(job_queue, concurrency=1, poll_interval=0.01)
     await pool.start()
-    await asyncio.wait_for(running.wait(), timeout=10)
+    await asyncio.wait_for(running.wait(), timeout=EVENTUALLY_SECONDS)
     await pool.stop()
 
     job = await job_queue.get(job_id)

@@ -29,6 +29,7 @@ from sift.slices.media_jobs import REBUILD_THUMBNAILS
 from sift.slices.media_jobs import jobs as media_jobs_jobs
 from sift.slices.media_jobs.tests.support import counted_page
 from sift.testing.auth import establish_session
+from sift.testing.eventually import EVENTUALLY_SECONDS
 from sift.testing.jobs import seed_job
 from sift.testing.library import seed_asset, seed_root, write_rows
 
@@ -112,8 +113,7 @@ def row_for(client: TestClient, job_id: str) -> dict[str, object]:
 
 
 def test_a_guest_is_refused_every_endpoint_with_no_interface_involved(client: TestClient) -> None:
-    """The dashboard reports what Sift is doing with the files in the library, which is a picture
-    of the library. Hiding the nav item is not what keeps a guest out of it; this is."""
+    """What Sift is doing with the files is a picture of the library: a guest is kept out here."""
     seed(client, "01HX0000000000000000000009")
     sign_in(client, "guest")
 
@@ -1295,7 +1295,7 @@ async def test_a_pass_that_has_just_finished_is_not_left_reading_not_started(
     lacking = 0
     await queue.cancel(job_id)
 
-    assert await asyncio.wait_for(waiting(), 5.0) == 3, "the read waited for the count"
+    assert await asyncio.wait_for(waiting(), EVENTUALLY_SECONDS) == 3, "the read waited"
     for _ in range(20):
         await asyncio.sleep(0)
     assert await waiting() == 0, "a run that had ended was drawn from the count taken before it"

@@ -27,6 +27,7 @@ from sift.kernel.ml import runtime, session, tuned, worker
 from sift.kernel.ml.child import DEVICES_FLAG, ChildRunner, DeviceQuestion, receive, send
 from sift.kernel.ml.runtime import DeviceUnavailable, OutOfMemory, Runner
 from sift.kernel.ml.weights import Weight, WeightError, WeightStore, digest_of
+from sift.testing.eventually import EVENTUALLY_SECONDS
 
 pytestmark = pytest.mark.integration
 
@@ -134,7 +135,7 @@ async def test_a_child_that_dies_is_replaced_on_the_next_ask(store: WeightStore)
         first = child._child
         assert first is not None
         first.kill()
-        first.wait(timeout=10)
+        first.wait(timeout=EVENTUALLY_SECONDS)
 
         with pytest.raises(DeviceUnavailable, match="stopped"):
             child.run(loaded, np.ones((3, 2), dtype=np.float32))
@@ -872,7 +873,7 @@ async def test_a_running_child_s_lines_reach_this_process_s_log(
         # A model call is a stage of the job it is for, its wait for the child included.
         with costing(cost):
             child.run(loaded, np.arange(6, dtype=np.float32).reshape(3, 2))
-        deadline = time.monotonic() + 10
+        deadline = time.monotonic() + EVENTUALLY_SECONDS
         while not any(event.startswith("ml.") for _, event, _ in heard.lines):
             assert time.monotonic() < deadline, heard.lines
             await asyncio.sleep(0.05)

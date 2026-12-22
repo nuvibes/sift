@@ -1,5 +1,6 @@
 /* The Log's pinned day never stands over a line, and its filter stands in the controls column. */
 import { describe, expect, it } from 'vitest';
+import logsSource from './Logs.svelte?raw';
 import { compile } from 'svelte/compiler';
 
 import source from './ApplicationLog.svelte?raw';
@@ -53,8 +54,7 @@ describe('the pinned day', () => {
 
 describe('the Log settings', () => {
 	it('are the rows of the group the heading opens, so nothing is drawn over its sentence', async () => {
-		const logs = (await import('./Logs.svelte?raw')).default;
-		const group = logs.slice(logs.indexOf('<SettingGroup id="activity.log"'));
+		const group = logsSource.slice(logsSource.indexOf('<SettingGroup id="activity.log"'));
 		expect(group.indexOf('<SettingsList')).toBeGreaterThan(-1);
 		expect(group.indexOf('<SettingsList')).toBeLessThan(group.indexOf('</SettingGroup>'));
 	});

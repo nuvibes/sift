@@ -12,6 +12,8 @@
  */
 
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { applyStyles, removeStyles } from '$lib/design/testing-styles';
+import copiesPanelSource from './CopiesPanel.svelte?raw';
 import { flushSync, mount, unmount } from 'svelte';
 import type { Copy, Redundancy } from '$lib/settings-ui/maintenance-state.svelte';
 
@@ -241,10 +243,8 @@ it("puts a copy's presses at the foot of its tile, with its name free to wrap be
 		one.loaded = true;
 	});
 	expect(host.querySelector('.file .name wbr')).not.toBeNull();
-	const source = (await import('./CopiesPanel.svelte?raw')).default;
-	const { applyStyles, removeStyles } = await import('$lib/design/testing-styles');
 	const acts = host.querySelector('.file .acts') as HTMLElement;
-	applyStyles(source, acts);
+	applyStyles(copiesPanelSource, acts);
 	expect(getComputedStyle(acts).marginBlockStart).toBe('auto');
 	// The keeping mark is a control's height, so its words share the keep press's line.
 	const kept = host.querySelector('.file .kept') as HTMLElement;

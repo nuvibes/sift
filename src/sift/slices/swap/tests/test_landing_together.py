@@ -15,6 +15,7 @@ from sift.slices.swap.ingest import Landed, LandingSession
 from sift.slices.swap.live import Watchdog, _Live
 from sift.slices.swap.models import Diff, Offer, OfferedFile, OfferedPerson
 from sift.slices.swap.receiving import _Receiving
+from sift.testing.eventually import EVENTUALLY_SECONDS
 
 _SESSION = "01HLANDINGTOGETHER0000001"
 
@@ -153,7 +154,7 @@ async def test_the_landing_takes_as_many_files_together_as_the_destination_reads
         for key in ["k0", "k1", "k2", "k3", "k4", "k5", "k6"]:
             land.let_go(key)
             await _settle()
-        await asyncio.wait_for(side.landing.join(), 5)
+        await asyncio.wait_for(side.landing.join(), EVENTUALLY_SECONDS)
     finally:
         landing.cancel()
     assert land.most == 3
@@ -191,7 +192,7 @@ async def test_a_persons_first_file_lands_alone_and_the_rest_of_theirs_together(
         assert land.running == {"k1", "k2"}
         land.let_go("k1")
         land.let_go("k2")
-        await asyncio.wait_for(side.landing.join(), 5)
+        await asyncio.wait_for(side.landing.join(), EVENTUALLY_SECONDS)
     finally:
         landing.cancel()
     assert side.done_files == {0, 1, 2, 3}
@@ -212,7 +213,7 @@ async def test_a_first_file_that_fails_leaves_the_next_of_theirs_to_go_first(
         assert len(land.running) == 1, "the person is not settled yet: one goes first again"
         for key in ["k1", "k2"]:
             land.let_go(key)
-        await asyncio.wait_for(side.landing.join(), 5)
+        await asyncio.wait_for(side.landing.join(), EVENTUALLY_SECONDS)
     finally:
         landing.cancel()
     assert side.failed_files == {0} and side.done_files == {1, 2}

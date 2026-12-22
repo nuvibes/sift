@@ -14,6 +14,7 @@ from sift.slices.auth import AuthService, Hasher
 from sift.slices.auth.crypto import resolve_argon2_params
 from sift.slices.auth.errors import InvalidCredentials
 from sift.slices.auth.tests.conftest import PASSWORD
+from sift.testing.eventually import HELD_SECONDS, until
 
 pytestmark = pytest.mark.integration
 
@@ -30,7 +31,7 @@ class _HeldHasher(Hasher):
 
     def dummy_hash(self) -> str:
         self.made_on = threading.get_ident()
-        assert self.release.wait(10)
+        assert self.release.wait(HELD_SECONDS)
         self.made = super().dummy_hash()
         return self.made
 
@@ -45,11 +46,7 @@ async def test_the_dummy_hash_is_not_made_on_the_loop(
     held = _HeldHasher()
     make_service(service_hasher=held)
     held.release.set()
-    for _ in range(200):
-        if held.made is not None:
-            break
-        await asyncio.sleep(0.01)
-    assert held.made is not None
+    await until(lambda: held.made is not None, "the dummy hash made")
     assert held.made_on != threading.get_ident()
 
 

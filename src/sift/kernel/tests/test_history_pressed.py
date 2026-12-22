@@ -39,6 +39,7 @@ from sift.kernel.ledger import Actor as ActorOf
 from sift.kernel.ledger import record_event
 from sift.kernel.presses import Pressed, carry_into_the_ledger, pressed_job
 from sift.kernel.vocabulary import LEDGER_QUEUE, VIA_FACES, VIA_FINGERPRINT, Subject
+from sift.testing.eventually import EVENTUALLY_SECONDS
 from sift.testing.fixtures import Actors, World, create_user
 
 pytestmark = pytest.mark.anyio
@@ -332,7 +333,7 @@ async def test_a_pressed_run_records_its_own_family_s_files_and_no_other(
     pool = WorkerPool(job_queue, concurrency=1, poll_interval=0.01, watchdog=False)
     await pool.start()
     try:
-        deadline = time.monotonic() + 10
+        deadline = time.monotonic() + EVENTUALLY_SECONDS
         while time.monotonic() < deadline:
             counts = await job_queue.counts()
             if not counts.get("queued") and not counts.get("running"):

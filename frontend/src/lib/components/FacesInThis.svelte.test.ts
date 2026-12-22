@@ -449,9 +449,12 @@ describe('the cards on the strip', () => {
 		disabled
 			.closest('.target')
 			?.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerType: 'mouse' }));
-		await new Promise((done) => setTimeout(done, 400));
-		flushSync();
-		const hint = document.querySelector('[role="tooltip"]');
+		const hint = await vi.waitFor(() => {
+			flushSync();
+			const shown = document.querySelector('[role="tooltip"]');
+			expect(shown, 'no tooltip yet').not.toBeNull();
+			return shown;
+		});
 		expect(hint?.querySelector('.heading')?.textContent).toBe('Show the face group');
 		expect(hint?.textContent).toContain('Turned away from the camera.');
 	});
@@ -462,11 +465,12 @@ describe('the cards on the strip', () => {
 		disabled
 			.closest('.target')
 			?.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerType: 'mouse' }));
-		await new Promise((done) => setTimeout(done, 400));
-		flushSync();
-		expect(document.querySelector('[role="tooltip"]')?.textContent).toContain(
-			'Not grouped yet \u2014 the next Identify run puts it in a group.'
-		);
+		await vi.waitFor(() => {
+			flushSync();
+			expect(document.querySelector('[role="tooltip"]')?.textContent).toContain(
+				'Not grouped yet \u2014 the next Identify run puts it in a group.'
+			);
+		});
 	});
 
 	it('stretches every card to the tallest, so the presses stand on one line', () => {

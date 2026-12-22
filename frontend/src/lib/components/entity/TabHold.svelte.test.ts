@@ -65,7 +65,10 @@ describe('a tab on another wall', () => {
 
 		arrivals.get('people')?.();
 		// The entrance is looked for two frames after the answer.
-		await new Promise((done) => setTimeout(done, 100));
+		await vi.waitFor(() => {
+			flushSync();
+			expect(layers()).toEqual(['people']);
+		});
 		await settle();
 		watcher.disconnect();
 

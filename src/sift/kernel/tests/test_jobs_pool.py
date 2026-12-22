@@ -53,7 +53,7 @@ from sift.kernel.tests.jobs_helpers import (
     noop_handler,
     wait_for_state,
 )
-from sift.testing.eventually import EVENTUALLY_SECONDS
+from sift.testing.eventually import EVENTUALLY_SECONDS, HELD_SECONDS, until
 from sift.testing.fixtures import FakeClock
 
 pytestmark = pytest.mark.usefixtures("clean_handlers")
@@ -521,7 +521,7 @@ async def test_a_download_kind_that_fails_waits_longer_each_time_and_others_do_n
         await pool.start()
         try:
             await wait_for_state(job_queue, other, JobState.FAILED)
-            deadline = time.monotonic() + 10
+            deadline = time.monotonic() + EVENTUALLY_SECONDS
             while (job := await job_queue.get(fetch)) is not None and job.attempts < 1:
                 assert time.monotonic() < deadline, "the fetch never ran"
                 await asyncio.sleep(0.01)
@@ -606,7 +606,7 @@ async def test_broken_bytes_fail_once_and_a_busy_database_waits(job_queue: JobQu
     await pool.start()
     try:
         await wait_for_state(job_queue, refused, JobState.FAILED)
-        deadline = time.monotonic() + 10
+        deadline = time.monotonic() + EVENTUALLY_SECONDS
         while (job := await job_queue.get(waited)) is not None and job.attempts < 1:
             assert time.monotonic() < deadline, "the busy job never ran"
             await asyncio.sleep(0.01)
@@ -1294,7 +1294,7 @@ async def test_a_handler_the_machine_cannot_serve_just_now_is_held_with_its_atte
     pool = WorkerPool(job_queue, concurrency=1, poll_interval=0.01)
     await pool.start()
     try:
-        deadline = time.monotonic() + 10.0
+        deadline = time.monotonic() + EVENTUALLY_SECONDS
         while time.monotonic() < deadline:
             job = await job_queue.get(job_id)
             assert job is not None
@@ -1578,7 +1578,7 @@ async def test_each_job_ends_with_one_line_saying_what_became_of_it_and_where_it
     pool = WorkerPool(job_queue, concurrency=1, poll_interval=0.01, limits={"sum_ok": 2})
     await pool.start()
     try:
-        deadline = time.monotonic() + 10
+        deadline = time.monotonic() + EVENTUALLY_SECONDS
         while len(summaries) < 5:
             assert time.monotonic() < deadline, f"only {summaries}"
             await asyncio.sleep(0.01)
@@ -1632,9 +1632,9 @@ async def test_a_job_taken_away_mid_run_still_ends_with_its_line(
     pool = WorkerPool(job_queue, concurrency=1, poll_interval=0.01, heartbeat_interval=0.02)
     await pool.start()
     try:
-        await asyncio.wait_for(started.wait(), 5)
+        await asyncio.wait_for(started.wait(), EVENTUALLY_SECONDS)
         await job_queue.cancel(job_id)
-        deadline = time.monotonic() + 10
+        deadline = time.monotonic() + EVENTUALLY_SECONDS
         while not summaries:
             assert time.monotonic() < deadline
             await asyncio.sleep(0.01)
@@ -1666,12 +1666,12 @@ async def test_the_pool_says_its_minute_and_each_job_s_line_counts_the_files_it_
     with capture_logs() as logs:
         await pool.start()
         try:
-            deadline = time.monotonic() + 10
+            deadline = time.monotonic() + EVENTUALLY_SECONDS
             while not summaries:
                 assert time.monotonic() < deadline
                 await asyncio.sleep(0.01)
             pool.minute._since -= 120
-            await asyncio.sleep(0.05)
+            await wait_until(lambda: any(one["event"] == "jobs.minute" for one in logs))
         finally:
             await pool.stop()
     assert summaries[0]["opens"] == 1 and "step_wait_ms" in summaries[0]
@@ -1702,11 +1702,11 @@ async def test_one_job_arriving_wakes_one_idle_worker_and_a_wake_is_kept_for_one
 
     waking = Waking()
     stop = asyncio.Event()
-    idle = [asyncio.create_task(waking.idle((stop,), 5.0)) for _ in range(3)]
+    idle = [asyncio.create_task(waking.idle((stop,), HELD_SECONDS)) for _ in range(3)]
     await asyncio.sleep(0)
     assert waking.idle_workers == 3
     waking.work_arrived()
-    await asyncio.sleep(0.01)
+    await wait_until(lambda: any(task.done() for task in idle))
     assert sum(task.done() for task in idle) == 1
     waking.wake_all()
     await asyncio.gather(*idle)
@@ -1717,9 +1717,12 @@ async def test_one_job_arriving_wakes_one_idle_worker_and_a_wake_is_kept_for_one
         waking.work_arrived()
     kept = 0
     while True:
-        try:
-            await asyncio.wait_for(waking.idle((stop,), 5.0), 0.05)
-        except TimeoutError:
+        waiting = asyncio.create_task(waking.idle((stop,), HELD_SECONDS))
+        # A wake that was kept ends the wait in a few turns of the loop; none is due after that.
+        for _ in range(50):
+            await asyncio.sleep(0)
+        if not waiting.done():
+            waiting.cancel()
             break
         kept += 1
     assert kept == WAKES_KEPT
@@ -1768,16 +1771,12 @@ async def test_a_retime_has_an_idle_worker_measure_its_wait_again_and_claim_noth
     pool = WorkerPool(job_queue, concurrency=1, poll_interval=60.0, watchdog=False)
     await pool.start()
     try:
-        for _ in range(100):
-            if pool._waking.idle_workers:
-                break
-            await asyncio.sleep(0.01)
+        await until(lambda: pool._waking.idle_workers, "an idle worker")
         before = (len(asked), len(claims))
         pool._waking.retime()
-        for _ in range(100):
-            if len(asked) > before[0] and pool._waking.idle_workers:
-                break
-            await asyncio.sleep(0.01)
+        await until(
+            lambda: len(asked) > before[0] and pool._waking.idle_workers, "the wait measured again"
+        )
         assert len(asked) == before[0] + 1
         assert len(claims) == before[1], "a retime claimed"
     finally:
@@ -1828,11 +1827,11 @@ async def test_a_stop_hands_a_paged_job_back_between_its_pages_and_the_next_star
     # A grace far longer than the test, so only the word ends the job inside it.
     pool = WorkerPool(job_queue, concurrency=1, poll_interval=0.01, shutdown_grace=60)
     await pool.start()
-    await asyncio.wait_for(in_page.wait(), 5)
+    await asyncio.wait_for(in_page.wait(), EVENTUALLY_SECONDS)
     stopping = asyncio.create_task(pool.stop())
     await asyncio.sleep(0.05)
     page_done.set()
-    await asyncio.wait_for(stopping, 5)
+    await asyncio.wait_for(stopping, EVENTUALLY_SECONDS)
 
     assert (kept, told) == ([0], [STOP_TO_HAND_BACK])
     row = await job_queue.get(job_id)

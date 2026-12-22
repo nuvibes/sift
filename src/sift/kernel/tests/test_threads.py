@@ -12,6 +12,7 @@ from concurrent.futures import ThreadPoolExecutor
 import pytest
 
 from sift.kernel import threads
+from sift.testing.eventually import EVENTUALLY_SECONDS, HELD_SECONDS
 
 
 @pytest.fixture(autouse=True)
@@ -58,7 +59,7 @@ async def test_work_already_handed_to_the_old_pool_still_finishes() -> None:
 
     threads.size_shared_pool(40)
 
-    assert in_flight.result(timeout=5) == "finished anyway"
+    assert in_flight.result(timeout=EVENTUALLY_SECONDS) == "finished anyway"
 
 
 async def test_the_loop_uses_the_pool_that_was_sized() -> None:
@@ -142,14 +143,19 @@ async def test_a_serving_read_goes_through_while_the_ordinary_pool_is_full() -> 
     def hold() -> None:
         # Signalled through the loop, which is where the flag is read.
         loop.call_soon_threadsafe(occupied.set)
-        release.wait(timeout=5.0)
+        release.wait(timeout=HELD_SECONDS)
 
     holding = loop.run_in_executor(only_one, hold)
     await occupied.wait()
 
     threads.open_serving_pool()
     try:
-        assert await asyncio.wait_for(threads.on_serving_thread(len, "abc"), timeout=1.0) == 3
+        assert (
+            await asyncio.wait_for(
+                threads.on_serving_thread(len, "abc"), timeout=EVENTUALLY_SECONDS
+            )
+            == 3
+        )
 
         # The control: the ordinary pool is really full.
         with pytest.raises(TimeoutError):

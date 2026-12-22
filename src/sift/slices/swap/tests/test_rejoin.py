@@ -58,6 +58,7 @@ from sift.slices.swap.tests.test_session import (
     _start_host,
     _until,
 )
+from sift.testing.eventually import EVENTUALLY_SECONDS
 from sift.testing.logs import uncached_log
 
 
@@ -103,7 +104,7 @@ async def test_a_cut_says_which_path_cut_it_and_what_that_path_met(
             assert pinging.cancelled() and _now(live, "_ping") is None, "no ping on a closed one"
             assert live.retry_at == _now(live, "cut_at"), "a guest cut off dials from the cut"
             await rig.sessions.end(rig.id)
-            await asyncio.wait_for(waiting, 5)
+            await asyncio.wait_for(waiting, EVENTUALLY_SECONDS)
 
         async with _guest_rig(tmp_path / "closed", run=False) as rig:
             live = rig.live

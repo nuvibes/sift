@@ -4,7 +4,6 @@ proxy, stopped; the refusals a locked key, no sink and a host nobody reaches giv
 
 from __future__ import annotations
 
-import asyncio
 import contextlib
 from collections.abc import AsyncIterator
 from types import SimpleNamespace
@@ -15,6 +14,7 @@ import pytest
 from sift.kernel.tunnels import TunnelError
 from sift.slices.auth import master_key
 from sift.slices.swap.tests.test_router import world  # noqa: F401 (the routes' world)
+from sift.testing.eventually import until
 
 pytestmark = [pytest.mark.integration]
 
@@ -62,12 +62,13 @@ async def test_a_probe_is_hosted_sent_to_read_and_stopped(world: tuple[Any, ...]
     figures = sent.json()
     assert figures["streams"] == 2 and figures["failed"] == 0 and figures["sent"] > 0
     assert figures["rate_bps"] > 0
+
     # The sink reads what the sockets still hold a moment after the send returns.
-    for _ in range(50):
-        read = (await client.get("/api/swap/tunnels/t1/probe")).json()
-        if read["received"] >= figures["sent"]:
-            break
-        await asyncio.sleep(0.1)
+    async def all_read() -> dict[str, Any] | None:
+        said: dict[str, Any] = (await client.get("/api/swap/tunnels/t1/probe")).json()
+        return said if said["received"] >= figures["sent"] else None
+
+    read = await until(all_read, "the sink read everything sent")
     assert read["connections"] == 2 and read["refused"] == 0 and read["received"] == figures["sent"]
     assert (await client.delete("/api/swap/tunnels/t1/probe")).status_code == 204
     assert (await client.get("/api/swap/tunnels/t1/probe")).status_code == 404

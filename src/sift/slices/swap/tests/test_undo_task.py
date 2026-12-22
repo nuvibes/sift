@@ -231,7 +231,15 @@ async def _rows(db: Database) -> Mapping[str, list[tuple[object, ...]]]:
     out: dict[str, list[tuple[object, ...]]] = {}
     for table in ("people", "people_aliases", "sites", "usernames"):
         rows = await db.fetch_all(splice("SELECT * FROM {{TABLE}} ORDER BY 1", TABLE=table), ())
-        out[table] = [tuple(row) for row in rows]
+        # A trigger stamps `edited_at` with the second it ran in, and the two libraries are
+        # filled one after the other: only whether a row was edited is theirs to agree on.
+        out[table] = [
+            tuple(
+                row[column] is not None if column == "edited_at" else row[column]
+                for column in row.keys()  # noqa: SIM118 (a row iterates its values)
+            )
+            for row in rows
+        ]
     return out
 
 

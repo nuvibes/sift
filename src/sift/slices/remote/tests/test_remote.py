@@ -12,13 +12,14 @@ from __future__ import annotations
 
 import asyncio
 import re
+import sys
 import time
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any, cast
 
 import pytest
-from fastapi import FastAPI
+from fastapi import FastAPI, WebSocket
 from fastapi.testclient import TestClient
 
 from sift.kernel.changes import (
@@ -49,7 +50,7 @@ from sift.slices.remote.screens import (
     refusal,
 )
 from sift.testing.auth import establish_session
-from sift.testing.eventually import EVENTUALLY_SECONDS
+from sift.testing.eventually import EVENTUALLY_SECONDS, until_here
 from sift.testing.library import hide_for, seed_asset, seed_root, write_rows
 
 pytestmark = [pytest.mark.integration]
@@ -380,22 +381,37 @@ def test_a_command_rides_the_live_connection_to_the_users_tabs(client: TestClien
 def test_a_command_does_not_wait_for_the_next_beat(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The connection is woken by the command, not found by its next look.
+    """The connection is woken by the command, not found by its next look."""
+    live = sys.modules["sift.slices.live.router"]
+    real = live._rest
+    resting: list[bool] = []
+    ended_by_a_wake: list[bool] = []
 
-    The command is sent a moment after the connection has settled into a rest whose beat is as
-    long as the command lives, so only a wake can send it before the beat ends.
-    """
-    beat = COMMAND_SECONDS - 0.5
-    monkeypatch.setattr(live_tuning, "BEAT_SECONDS", beat)
+    async def rest(websocket: WebSocket, wake: asyncio.Event) -> bool:
+        resting.append(True)
+        going = asyncio.ensure_future(real(websocket, wake))
+        woken = asyncio.ensure_future(wake.wait())
+        try:
+            await asyncio.wait({going, woken}, return_when=asyncio.FIRST_COMPLETED)
+            # A rest a wake ends is over within a few turns of the loop, not when its beat is.
+            for _ in range(50):
+                await asyncio.sleep(0)
+            ended_by_a_wake.append(wake.is_set() and going.done())
+            return bool(await going)
+        finally:
+            going.cancel()
+            woken.cancel()
+
+    monkeypatch.setattr(live, "_rest", rest)
+    # The longest beat a command outlives, so a rest nothing wakes still ends and says so.
+    monkeypatch.setattr(live_tuning, "BEAT_SECONDS", COMMAND_SECONDS - 0.5)
     sign_in(client)
     report(client)
     with client.websocket_connect("/api/live/stream") as socket:
-        time.sleep(BEAT_SECONDS / 10)
-        started = time.monotonic()
+        until_here(lambda: resting, "the connection at rest")
         command(client, "player.playPause", 0)
         socket.receive_json()
-        took = time.monotonic() - started
-    assert took < beat / 2
+        assert ended_by_a_wake[-1], "the command waited for the beat"
 
 
 def test_a_command_is_not_repeated_to_a_connection_that_opens_later(client: TestClient) -> None:

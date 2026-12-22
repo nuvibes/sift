@@ -38,6 +38,7 @@ from sift.slices.semantic.embed import (
     to_unit_length,
 )
 from sift.slices.semantic.prepare import describe, describe_many, picture_input, pictures_input
+from sift.testing.eventually import HELD_SECONDS, until
 
 pytestmark = pytest.mark.unit
 
@@ -366,15 +367,15 @@ async def test_pictures_of_several_files_described_together_go_in_one_run(
 
     def step(*args: Any, **kwargs: Any) -> dict[str, Any]:
         started.set()
-        held.wait(10)
+        held.wait(HELD_SECONDS)
         return plain(*args, **kwargs)
 
     runner.step = step  # type: ignore[method-assign]
     busy = asyncio.create_task(embedder.describe_pictures([picture(9)]))
-    await asyncio.to_thread(started.wait, 10)
+    await until(started.is_set, "the first file's run")
     files = [[picture(1)], [picture(2), picture(3)], [picture(4)]]
     tasks = [asyncio.create_task(embedder.describe_pictures(one)) for one in files]
-    await asyncio.sleep(0.05)
+    await until(lambda: len(embedder._gathered._queue) == 3, "three files waiting")
     held.set()
     await busy
     described = [await task for task in tasks]

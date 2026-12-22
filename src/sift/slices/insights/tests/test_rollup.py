@@ -13,6 +13,7 @@ from sift.kernel.jobs import BACKGROUND_PRIORITY, WAITED_ON_PRIORITY
 from sift.kernel.jobs.queue import JobQueue
 from sift.slices.insights import rollup, store
 from sift.slices.insights.tests.conftest import DAY, World, at
+from sift.testing.eventually import EVENTUALLY_SECONDS
 
 pytestmark = pytest.mark.integration
 
@@ -230,7 +231,7 @@ async def test_a_stop_during_the_pause_ends_the_helper_without_another_piece(
     )
     await asyncio.sleep(0.05)
     stop.set()
-    await asyncio.wait_for(helper, timeout=5)
+    await asyncio.wait_for(helper, timeout=EVENTUALLY_SECONDS)
     assert asked == []
 
 

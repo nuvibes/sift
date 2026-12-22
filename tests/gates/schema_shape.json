@@ -25,7 +25,7 @@
     "messages": 1,
     "ml_tuned": 1,
     "move_rules": 2,
-    "performance": 3,
+    "performance": 4,
     "photo_set_undo": 5,
     "placeless": 1,
     "produced_files": 1,
@@ -452,12 +452,15 @@
     },
     "benchmark_failed": {
       "columns": {
-        "profile": "text primary key",
+        "profile": "text not null",
+        "storage": "text not null",
         "failed": "text not null",
         "folders": "text not null",
         "failed_at": "integer not null"
       },
-      "constraints": [],
+      "constraints": [
+        "primary key ( profile , storage )"
+      ],
       "options": ""
     },
     "browse_grants": {

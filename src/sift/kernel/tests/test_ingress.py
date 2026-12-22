@@ -39,6 +39,7 @@ from sift.kernel.ingress import (
     verify_probed,
 )
 from sift.kernel.log import REDACTED, configure_logging, hashed
+from sift.testing.eventually import EVENTUALLY_SECONDS
 from sift.testing.tools import stand_in_tool
 
 FIXTURES = Path(__file__).parent / "fixtures" / "ingress"
@@ -336,7 +337,7 @@ def test_a_named_pipe_is_refused_without_blocking(tmp_path: Path, settings: Sett
 
     worker = threading.Thread(target=run, daemon=True)
     worker.start()
-    worker.join(timeout=5)
+    worker.join(timeout=EVENTUALLY_SECONDS)
 
     assert not worker.is_alive(), "verify_ingress blocked on a FIFO instead of refusing it"
     assert len(caught) == 1
@@ -602,22 +603,26 @@ def test_the_rejection_log_says_what_was_refused_and_which_file(
 
 
 def test_the_rejection_log_still_loses_the_account_name(
-    incoming: Path, capsys: pytest.CaptureFixture[str], tmp_path: Path
+    incoming: Path,
+    settings: Settings,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Whose machine this is never survives."""
     configure_logging("INFO", redact_personal=True)
-    library = tmp_path / "home" / "kate" / "Videos"
-    library.mkdir(parents=True)
-    settings = Settings(data_dir=tmp_path / "data", cache_dir=tmp_path / "cache")
-
-    bad = copy_fixture("disguised_exe.mp4", library, as_name="cute_puppy.mp4")
+    bad = copy_fixture("disguised_exe.mp4", incoming, as_name="cute_puppy.mp4")
+    # In a home by its own path: the test's folder may be anywhere.
+    homes = Path("C:/Users" if os.name == "nt" else "/home")
+    refused = homes / "kate" / "Videos" / "cute_puppy.mp4"
+    real = ingress.read_ends
+    monkeypatch.setattr(ingress, "read_ends", lambda path: real(bad if path == refused else path))
     with pytest.raises(IngressRejected):
-        verify_ingress(bad, origin=Origin.SCAN, settings=settings)
+        verify_ingress(refused, origin=Origin.SCAN, settings=settings)
 
     record = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
     assert "cute_puppy.mp4" in record["path"]
     assert "Videos" in record["path"]
-    assert "/kate/" not in record["path"]
+    assert "kate" not in record["path"]
     assert REDACTED in record["path"]
 
 

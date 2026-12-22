@@ -1,6 +1,8 @@
 /* The one Recognition layout: Faces, Smart Search, Watermarks and Stash-boxes read the same way. */
 
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { applyStyles, removeStyles } from '$lib/design/testing-styles';
+import recognitionNoteSource from './RecognitionNote.svelte?raw';
 import { createRawSnippet, flushSync, mount, tick, unmount } from 'svelte';
 
 vi.mock('$lib/jobs/tasks.svelte', () => ({
@@ -170,9 +172,7 @@ it('puts the status and what is in flight in one shaded box under the switch', a
 	expect(note?.querySelector('.note')?.classList.contains('caution')).toBe(true);
 
 	// Shaded, and in the rows' measure: the ground is what makes it read as the switch's answer.
-	const { applyStyles, removeStyles } = await import('$lib/design/testing-styles');
-	const { default: source } = await import('./RecognitionNote.svelte?raw');
-	applyStyles(source, note);
+	applyStyles(recognitionNoteSource, note);
 	try {
 		// The declarations that land on the box, read off the rules that match it: the unit
 		// environment resolves no custom property, so the token is read as it is written.

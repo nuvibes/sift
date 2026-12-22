@@ -8,6 +8,7 @@
  */
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import searchSuggestionsSource from '$lib/components/shell/SearchSuggestions.svelte?raw';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { goto } from '$app/navigation';
 import { availability } from '$lib/jobs/semantic-runs.svelte';
@@ -1080,8 +1081,7 @@ describe('the list coming out from under the bar', () => {
 		// The intro itself is not observable here: under jsdom the framework asks the transition for
 		// its shape only when it can animate, which a loaded run never reaches. What holds the list
 		// to the bar's motion is the directive on the element, read from the component itself.
-		const source = await import('$lib/components/shell/SearchSuggestions.svelte?raw');
-		expect(source.default).toMatch(/class="popover" transition:fromBar/);
+		expect(searchSuggestionsSource).toMatch(/class="popover" transition:fromBar/);
 	});
 });
 
@@ -1158,9 +1158,10 @@ describe('the glyph at the head of every row', () => {
 		expect(glyphs).toEqual(['Person', 'Recent search']);
 		const glyph = box.querySelector('[role="option"] [role="img"]') as HTMLElement;
 		glyph.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerType: 'mouse' }));
-		await new Promise((done) => setTimeout(done, 400));
-		flushSync();
-		expect(document.querySelector('[role="tooltip"]')?.textContent?.trim()).toBe('Person');
+		await vi.waitFor(() => {
+			flushSync();
+			expect(document.querySelector('[role="tooltip"]')?.textContent?.trim()).toBe('Person');
+		});
 	});
 });
 

@@ -1,6 +1,7 @@
 /* The signed-out card's words, and where the caution about the one admin account sits. */
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import authCardSource from './AuthCard.svelte?raw';
 import { flushSync, mount, unmount } from 'svelte';
 
 vi.mock('$app/navigation', () => ({ goto: vi.fn(), preloadCode: vi.fn(async () => undefined) }));
@@ -102,11 +103,10 @@ describe('the card follows the button and error rules every form does', () => {
 	});
 
 	it('keeps its words while busy and wears the spinner, rather than swapping in a second label', async () => {
-		const source = (await import('./AuthCard.svelte?raw')).default;
-		expect(source).toMatch(
+		expect(authCardSource).toMatch(
 			/<Button tone="primary" type="submit" full \{busy\}>\{action\}<\/Button>/
 		);
-		expect(source).not.toMatch(/Working/);
+		expect(authCardSource).not.toMatch(/Working/);
 	});
 });
 

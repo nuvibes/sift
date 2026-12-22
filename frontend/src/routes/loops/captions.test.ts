@@ -162,9 +162,8 @@ describe('the Loops wall', () => {
 		expect(box?.getAttribute('aria-label')).toBe('Search loops');
 		box!.value = 'beach';
 		box!.dispatchEvent(new Event('input', { bubbles: true }));
-		await new Promise((done) => setTimeout(done, 260));
+		await vi.waitFor(() => expect(server.asks.at(-1)?.called).toBe('beach'));
 		await settle();
-		expect(server.asks.at(-1)?.called).toBe('beach');
 		expect(screen.textContent).not.toContain('Add loop');
 	});
 
@@ -192,7 +191,7 @@ describe('the Loops wall', () => {
 			const box = screen.querySelector<HTMLInputElement>('input[type="search"]');
 			box!.value = 'zzq';
 			box!.dispatchEvent(new Event('input', { bubbles: true }));
-			await new Promise((done) => setTimeout(done, 260));
+			await vi.waitFor(() => expect(server.asks.at(-1)?.called).toBe('zzq'));
 			await settle();
 			for (let measure = 0; measure < 6; measure += 1) {
 				/* Every watcher on the page hears the change, and a shared one walks the entries

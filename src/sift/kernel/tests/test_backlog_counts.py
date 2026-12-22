@@ -30,6 +30,7 @@ from sift.kernel.content.backlog import Term, Totals
 from sift.kernel.content.identity import RECIPE_VERSIONS
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
+from sift.testing.eventually import EVENTUALLY_SECONDS
 from sift.testing.fixtures import LibraryRoot
 from sift.testing.steps import Counted
 
@@ -208,7 +209,7 @@ async def test_a_kept_count_is_read_while_a_write_holds_the_writer(
     writer = asyncio.create_task(hold())
     await holding.wait()
     try:
-        counted = await asyncio.wait_for(content_store.count_lacking(terms), 2.0)
+        counted = await asyncio.wait_for(content_store.count_lacking(terms), EVENTUALLY_SECONDS)
     finally:
         let_go.set()
         await writer

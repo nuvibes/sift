@@ -35,6 +35,7 @@ from sift.slices import (
     watermarks,
 )
 from sift.slices.media_jobs.jobs import PICTURES
+from sift.testing.eventually import EVENTUALLY_SECONDS
 from sift.wiring import (
     downloads,
     lifespan,
@@ -90,7 +91,7 @@ async def _beat(
 
     await asyncio.wait_for(
         lifespan.keep_the_settings_applied(get_app, cache, stop, backups=5, interval=0.001),  # type: ignore[arg-type]
-        timeout=10,
+        timeout=EVENTUALLY_SECONDS,
     )
 
 
@@ -150,7 +151,7 @@ async def test_the_beat_stops_when_it_is_told_to_and_does_no_further_reading(
 
     await asyncio.wait_for(
         lifespan.keep_the_settings_applied(get_app, cache, stop, interval=10),  # type: ignore[arg-type]
-        timeout=10,
+        timeout=EVENTUALLY_SECONDS,
     )
 
     assert asked == []
@@ -180,7 +181,7 @@ async def test_being_told_to_stop_MID_WAIT_returns_without_one_last_read(
     assert asked == [], "the beat read something before its first interval had passed"
 
     stop.set()
-    await asyncio.wait_for(task, timeout=10)
+    await asyncio.wait_for(task, timeout=EVENTUALLY_SECONDS)
 
     assert asked == []
     assert cache.caps == []

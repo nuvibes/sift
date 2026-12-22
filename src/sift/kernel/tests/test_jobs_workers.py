@@ -44,6 +44,7 @@ from sift.kernel.tests.jobs_helpers import (
     noop_handler,
     wait_for_state,
 )
+from sift.testing.eventually import EVENTUALLY_SECONDS
 
 pytestmark = pytest.mark.usefixtures("clean_handlers")
 
@@ -233,10 +234,10 @@ async def test_a_handler_that_checks_for_cancellation_stops(job_queue: JobQueue)
     pool = WorkerPool(job_queue, concurrency=1, poll_interval=0.01, heartbeat_interval=60)
     await pool.start()
     try:
-        await asyncio.wait_for(running.wait(), timeout=5)
+        await asyncio.wait_for(running.wait(), timeout=EVENTUALLY_SECONDS)
         await job_queue.cancel(job_id)
         carry_on.set()
-        await asyncio.wait_for(stopped.wait(), timeout=5)
+        await asyncio.wait_for(stopped.wait(), timeout=EVENTUALLY_SECONDS)
         await drain(job_queue)
     finally:
         await pool.stop()
@@ -274,9 +275,9 @@ async def test_a_worker_whose_job_is_taken_away_is_stopped_mid_flight(
     pool = WorkerPool(job_queue, concurrency=1, poll_interval=0.01, heartbeat_interval=0.02)
     await pool.start()
     try:
-        await asyncio.wait_for(running.wait(), timeout=5)
+        await asyncio.wait_for(running.wait(), timeout=EVENTUALLY_SECONDS)
         await job_queue.cancel(job_id)  # the job stops being this worker's
-        await asyncio.wait_for(cancelled.wait(), timeout=5)
+        await asyncio.wait_for(cancelled.wait(), timeout=EVENTUALLY_SECONDS)
     finally:
         await pool.stop()
 
@@ -310,7 +311,7 @@ async def test_a_worker_that_loses_a_job_goes_on_to_the_next_one(job_queue: JobQ
     pool = WorkerPool(job_queue, concurrency=1, poll_interval=0.01, heartbeat_interval=0.02)
     await pool.start()
     try:
-        await asyncio.wait_for(running.wait(), timeout=5)
+        await asyncio.wait_for(running.wait(), timeout=EVENTUALLY_SECONDS)
         await job_queue.cancel(doomed)
 
         next_job = await job_queue.enqueue("probe", {"asset_id": "01HQ"})
@@ -382,7 +383,7 @@ async def test_a_handler_that_finishes_a_job_it_has_lost_does_not_write_over_it(
     pool = WorkerPool(job_queue, concurrency=1, poll_interval=0.01, heartbeat_interval=60)
     await pool.start()
     try:
-        await asyncio.wait_for(finishing.wait(), timeout=5)
+        await asyncio.wait_for(finishing.wait(), timeout=EVENTUALLY_SECONDS)
         await job_queue.cancel(job_id)
         may_finish.set()
         await drain(job_queue)
@@ -568,7 +569,7 @@ async def test_the_watchdog_survives_a_sweep_that_fails(job_queue: JobQueue) -> 
     )
     await pool.start()
     try:
-        await asyncio.wait_for(recovered.wait(), timeout=5)
+        await asyncio.wait_for(recovered.wait(), timeout=EVENTUALLY_SECONDS)
     finally:
         await pool.stop()
 
@@ -604,7 +605,7 @@ async def test_a_job_that_will_not_stop_is_handed_back_rather_than_left_running(
         shutdown_grace=0.05,
     )
     await pool.start()
-    await asyncio.wait_for(running.wait(), timeout=5)
+    await asyncio.wait_for(running.wait(), timeout=EVENTUALLY_SECONDS)
     await pool.stop()
 
     job = await job_queue.get(job_id)
@@ -678,7 +679,7 @@ async def test_the_watchdog_runs_inside_the_pool(job_queue: JobQueue) -> None:
     )
     await pool.start()
     try:
-        await asyncio.wait_for(hung.wait(), timeout=5)
+        await asyncio.wait_for(hung.wait(), timeout=EVENTUALLY_SECONDS)
         # One attempt, and it was spent on the run that hung, so the sweep gives up rather than
         # handing a job that hangs workers to the next worker as well.
         job = await wait_for_state(job_queue, job_id, JobState.FAILED)

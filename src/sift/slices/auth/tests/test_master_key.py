@@ -10,7 +10,6 @@ end against a real worker.
 
 from __future__ import annotations
 
-import asyncio
 import base64
 from collections.abc import Callable
 
@@ -31,6 +30,7 @@ from sift.slices.auth.crypto import (
 from sift.slices.auth.service import AuthService
 from sift.slices.auth.tests.conftest import PASSWORD, PASSWORD_TWO
 from sift.testing.auth import user_of_session
+from sift.testing.eventually import until
 
 pytestmark = pytest.mark.integration
 
@@ -216,16 +216,13 @@ async def test_the_pin_does_not_restore_the_key_on_a_cold_session(
 # --- A job waits for a login rather than failing ---------------------------------------------
 
 
-async def _wait_for(queue: JobQueue, job_id: str, state: JobState, *, tries: int = 400) -> None:
-    last: JobState | None = None
-    for _ in range(tries):
+async def _wait_for(queue: JobQueue, job_id: str, state: JobState) -> None:
+    async def reached() -> bool:
         job = await queue.get(job_id)
         assert job is not None
-        last = job.state
-        if last is state:
-            return
-        await asyncio.sleep(0.02)
-    raise AssertionError(f"job did not reach {state} in time; last state was {last}")
+        return job.state is state
+
+    await until(reached, f"the job reached {state}")
 
 
 async def test_a_job_needing_a_login_blocks_then_resumes_when_someone_logs_in(

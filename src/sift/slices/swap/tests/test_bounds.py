@@ -35,6 +35,7 @@ from sift.slices.swap.receiving import _checked_header, _Receiving, swap_growth
 from sift.slices.swap.session import SwapSessions
 from sift.slices.swap.staging import sweep as _sweep
 from sift.slices.swap.transfer import CHUNK_SIZE
+from sift.testing.eventually import EVENTUALLY_SECONDS
 
 _FILE: dict[str, Any] = {"key": "k", "size": 1, "identity": "i", "kind": "video", "title": "t"}
 
@@ -193,7 +194,7 @@ async def test_the_sweep_runs_with_the_restart_and_keeps_what_manifests_name(
     sessions._now = lambda: 0.0
     assert await sessions.settle_after_restart() == []
     assert kept.exists() and not gone.exists()
-    assert await asyncio.wait_for(sessions.sweep_staging(), 5) == 0
+    assert await asyncio.wait_for(sessions.sweep_staging(), EVENTUALLY_SECONDS) == 0
 
 
 @pytest.mark.unit

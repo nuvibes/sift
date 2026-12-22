@@ -14,7 +14,6 @@ import gc
 import json
 import signal
 import threading
-import time
 from collections.abc import AsyncIterator
 from concurrent.futures import ThreadPoolExecutor
 
@@ -35,6 +34,8 @@ from sift.kernel.diagnostics import (
     where_is,
 )
 from sift.kernel.log import configure_logging
+from sift.testing.eventually import EVENTUALLY_SECONDS, HELD_SECONDS, until, until_here
+from sift.testing.recorded_asyncio import RecordedAsyncio
 
 
 class Clock:
@@ -117,13 +118,16 @@ def test_how_long_it_has_been_waiting_is_what_gets_reported() -> None:
     assert watchdog.overdue() == pytest.approx(42.0)
 
 
-async def test_the_running_loop_keeps_the_mark_moving() -> None:
+async def test_the_running_loop_keeps_the_mark_moving(
+    on_time: tuple[Clock, _OnlySleepsTakeTime],
+) -> None:
     """The half that cannot be tested with a fake clock: something has to actually beat."""
-    watchdog = LoopWatchdog(stall_seconds=15.0, beat_seconds=0.001)
+    clock, sleeps = on_time
+    watchdog = LoopWatchdog(stall_seconds=15.0, beat_seconds=0.25, clock=clock)
     watchdog.start()
     try:
-        await asyncio.sleep(0.05)
-        assert watchdog.overdue() < 0.05
+        await until(lambda: len(sleeps.slept) > 3, "a few beats")
+        assert watchdog.overdue() <= 0.25, "the mark is no older than one beat"
     finally:
         await watchdog.stop()
 
@@ -242,17 +246,42 @@ def test_a_wake_up_that_was_early_is_not_negative_lag() -> None:
     assert LoopWatchdog.overshoot(elapsed=0.99, asked=1.0) == 0.0
 
 
-async def test_the_running_heartbeat_measures_its_own_lateness() -> None:
-    """End to end on a real loop: nothing holds it, so the lag stays at jitter rather than at
-    the beat interval, which is what a subtraction with the wrong sign would produce."""
-    watchdog = LoopWatchdog(beat_seconds=0.01, lag_warn_seconds=5.0)
+class _OnlySleepsTakeTime(RecordedAsyncio):
+    """Every sleep moves the clock by what it asked for, and nothing else moves it."""
+
+    def __init__(self, clock: Clock) -> None:
+        super().__init__()
+        self._clock = clock
+
+    async def sleep[T](self, seconds: float, result: T = None) -> T:  # type: ignore[assignment]
+        self.slept.append(seconds)
+        self._clock.now += seconds
+        return await asyncio.sleep(0, result)
+
+
+@pytest.fixture
+def on_time(monkeypatch: pytest.MonkeyPatch) -> tuple[Clock, _OnlySleepsTakeTime]:
+    """A clock on which every sleep of the watches ends exactly when it asked to."""
+    clock = Clock()
+    sleeps = _OnlySleepsTakeTime(clock)
+    monkeypatch.setattr(diagnostics, "asyncio", sleeps)
+    return clock, sleeps
+
+
+async def test_the_running_heartbeat_measures_its_own_lateness(
+    on_time: tuple[Clock, _OnlySleepsTakeTime],
+) -> None:
+    """Every wake-up is on time, so the lag is nothing, not the beat interval, which is what a
+    subtraction with the wrong sign would produce."""
+    clock, sleeps = on_time
+    watchdog = LoopWatchdog(beat_seconds=0.25, lag_warn_seconds=5.0, clock=clock)
     watchdog.start()
     try:
-        await asyncio.sleep(0.1)
+        await until(lambda: len(sleeps.slept) > 3, "a few beats")
     finally:
         await watchdog.stop()
 
-    assert watchdog.worst_lag_seconds < 0.5
+    assert watchdog.worst_lag_seconds == 0.0
     assert watchdog.held_count == 0
 
 
@@ -331,16 +360,19 @@ def test_nothing_is_waiting_when_no_probe_is_in_flight() -> None:
     assert ThreadPoolWatch().waiting_seconds == 0.0
 
 
-async def test_a_pool_with_room_measures_almost_no_wait() -> None:
-    """End to end on a real loop and the real default pool, with nothing else running."""
-    watch = ThreadPoolWatch(probe_seconds=0.01, wait_warn_seconds=5.0)
+async def test_a_pool_with_room_measures_no_wait(
+    on_time: tuple[Clock, _OnlySleepsTakeTime],
+) -> None:
+    """The time between two probes is not a wait for a thread."""
+    clock, sleeps = on_time
+    watch = ThreadPoolWatch(probe_seconds=0.25, wait_warn_seconds=5.0, clock=clock)
     watch.start()
     try:
-        await asyncio.sleep(0.1)
+        await until(lambda: len(sleeps.slept) > 3, "a few probes")
     finally:
         await watch.stop()
 
-    assert watch.worst_wait_seconds < 0.5
+    assert watch.worst_wait_seconds == 0.0
     assert watch.full_count == 0
 
 
@@ -367,7 +399,7 @@ async def test_a_full_pool_is_measured_end_to_end() -> None:
         # Set from the thread by way of the loop: the flag is read on the loop, and a plain
         # threading event polled from here would be this test busy-waiting on its own subject.
         loop.call_soon_threadsafe(occupied.set)
-        release.wait(timeout=5.0)
+        release.wait(timeout=HELD_SECONDS)
 
     holding = loop.run_in_executor(only_one, hold)
     await occupied.wait()
@@ -375,18 +407,18 @@ async def test_a_full_pool_is_measured_end_to_end() -> None:
     watch = ThreadPoolWatch(probe_seconds=0.01, wait_warn_seconds=0.05)
     watch.start()
     try:
-        await asyncio.sleep(0.2)
         # The live reading, and the half that matters while something is wrong: worst-seen cannot
         # say anything yet, because the probe that would tell it is itself stuck in the queue.
-        assert watch.waiting_seconds > 0.0
+        await until(lambda: watch.waiting_seconds > 0.05, "a probe stuck in the queue")
     finally:
         release.set()
         await holding
-        await asyncio.sleep(0.05)
+    try:
+        await until(lambda: watch.full_count, "the stuck probe counted")
+    finally:
         await watch.stop()
 
     assert watch.worst_wait_seconds > 0.05
-    assert watch.full_count >= 1
     assert watch.waiting_seconds == 0.0
 
 
@@ -513,42 +545,67 @@ async def test_the_watching_thread_dumps_when_the_loop_stops_answering(
     # heartbeat resets it. Stepping it once instead leaves a race with the beat.
     watchdog = LoopWatchdog(stall_seconds=0.5, beat_seconds=0.005, clock=Stepping())
     watchdog.start()
+    said: list[str] = []
+
+    def heard() -> bool:
+        said.append(capfd.readouterr().out)
+        return "loop.stalled" in "".join(said)
+
     try:
-        await asyncio.sleep(0.1)
+        await until(heard, "the stall said")
     finally:
         await watchdog.stop()
 
-    assert "loop.stalled" in capfd.readouterr().out
+
+class Watched(LoopWatchdog):
+    """Counts its watching thread's looks and the stacks it has written out."""
+
+    looks = 0
+    dumps = 0
+
+    def look(self) -> None:
+        super().look()
+        self.looks += 1
+
+    def dump(self) -> None:
+        super().dump()
+        self.dumps += 1
+
+    def looked_again(self) -> None:
+        """Wait, holding the loop, for two whole looks from here."""
+        seen = self.looks
+        until_here(lambda: self.looks > seen + 2, "the watching thread looked")
 
 
-def a_request_that_never_yields(seconds: float) -> None:
-    time.sleep(seconds)
+def a_request_that_never_yields(clock: Clock, watchdog: Watched) -> None:
+    clock.now += 0.6
+    until_here(lambda: watchdog.dumps, "the stall written out")
 
 
 async def test_a_stall_line_names_the_loop_s_frame_and_every_thread(
-    capfd: pytest.CaptureFixture[str],
+    capfd: pytest.CaptureFixture[str], on_time: tuple[Clock, _OnlySleepsTakeTime]
 ) -> None:
-    """A real stall, read an hour later from the library's log alone: the loop's own stack down to
+    """A loop really held, read an hour later from the library's log alone: the loop's own stack down to
     the request, and every other thread's, where the fault handler's dump stops at a hundred
     threads and can leave the loop out."""
     configure_logging()
     release = threading.Event()
 
     def a_worker_waiting() -> None:
-        release.wait(5)
+        release.wait(HELD_SECONDS)
 
     worker = threading.Thread(target=a_worker_waiting, daemon=True)
     worker.start()
-    watchdog = LoopWatchdog(stall_seconds=0.3, beat_seconds=0.02, look_seconds=0.01)
+    clock, sleeps = on_time
+    watchdog = Watched(stall_seconds=0.3, beat_seconds=0.02, look_seconds=0.01, clock=clock)
     watchdog.start()
     try:
-        await asyncio.sleep(0.05)
-        a_request_that_never_yields(0.6)
-        await asyncio.sleep(0.05)
+        await until(lambda: sleeps.slept, "the heartbeat under way")
+        a_request_that_never_yields(clock, watchdog)
     finally:
         await watchdog.stop()
         release.set()
-        worker.join(5)
+        worker.join(EVENTUALLY_SECONDS)
 
     written = capfd.readouterr()
     stalled = [json.loads(line) for line in written.out.splitlines() if "loop.stalled" in line]
@@ -568,24 +625,25 @@ def test_alike_threads_are_counted_together_and_the_skipped_left_out() -> None:
     release = threading.Event()
 
     def parked_alike() -> None:
-        parked.wait(5)
-        release.wait(5)
+        parked.wait(EVENTUALLY_SECONDS)
+        release.wait(HELD_SECONDS)
 
     threads = [threading.Thread(target=parked_alike, daemon=True) for _ in range(3)]
     for thread in threads:
         thread.start()
-    parked.wait(5)
+    parked.wait(EVENTUALLY_SECONDS)
     try:
         # Past the barrier each thread still has to reach its wait: read until all three are there.
-        for _ in range(200):
-            stacks = every_stack({threading.get_ident()})
-            if any(one.startswith("3 x ") and "parked_alike" in one for one in stacks):
-                break
-            time.sleep(0.01)
+        def together() -> list[str] | None:
+            seen = every_stack({threading.get_ident()})
+            alike = any(one.startswith("3 x ") and "parked_alike" in one for one in seen)
+            return seen if alike else None
+
+        stacks = until_here(together, "three threads parked alike, read as one")
     finally:
         release.set()
         for thread in threads:
-            thread.join(5)
+            thread.join(EVENTUALLY_SECONDS)
 
     alike = [one for one in stacks if "parked_alike" in one]
     assert len(alike) == 1 and alike[0].startswith("3 x "), stacks
@@ -633,7 +691,7 @@ async def test_a_held_loop_says_so_from_its_own_heartbeat(
     watchdog = LoopWatchdog(stall_seconds=10_000.0, beat_seconds=0.005, clock=Stepping())
     watchdog.start()
     try:
-        await asyncio.sleep(0.05)
+        await until(lambda: watchdog.held_count, "a late beat")
     finally:
         await watchdog.stop()
 
@@ -649,16 +707,16 @@ def test_where_a_thread_is_names_the_function_it_is_in() -> None:
 
     def parked_here() -> None:
         parked.set()
-        release.wait(5)
+        release.wait(HELD_SECONDS)
 
     thread = threading.Thread(target=parked_here, daemon=True)
     thread.start()
-    assert parked.wait(5)
+    assert parked.wait(EVENTUALLY_SECONDS)
     try:
         where = where_is(thread.ident or 0)
     finally:
         release.set()
-        thread.join(5)
+        thread.join(EVENTUALLY_SECONDS)
 
     assert where is not None and where.startswith("kernel/tests/test_diagnostics.py:"), where
     assert "parked_here" in where, where
@@ -670,24 +728,30 @@ def test_a_thread_that_is_not_there_is_nowhere() -> None:
 
 
 async def test_a_held_loop_s_line_says_where_it_was_held(
-    capsys: pytest.CaptureFixture[str],
+    capsys: pytest.CaptureFixture[str], on_time: tuple[Clock, _OnlySleepsTakeTime]
 ) -> None:
     """The heartbeat learns of a hold when it is over, and the loop is somewhere else by then. The
     watching thread reads the loop's stack while the hold is still going, and the line carries it:
     without that a held loop says how long and never what."""
     configure_logging()
-    watchdog = LoopWatchdog(
-        stall_seconds=10_000.0, beat_seconds=0.02, lag_warn_seconds=0.05, look_seconds=0.005
+    clock, sleeps = on_time
+    watchdog = Watched(
+        stall_seconds=10_000.0,
+        beat_seconds=0.02,
+        lag_warn_seconds=0.05,
+        look_seconds=0.005,
+        clock=clock,
     )
 
     def holds_the_loop() -> None:
-        time.sleep(0.4)
+        clock.now += 0.4
+        watchdog.looked_again()
 
     watchdog.start()
     try:
-        await asyncio.sleep(0.05)
+        await until(lambda: sleeps.slept, "the heartbeat under way")
         holds_the_loop()
-        await asyncio.sleep(0.1)
+        await until(lambda: watchdog.held_count, "the hold counted")
     finally:
         await watchdog.stop()
 
@@ -696,7 +760,7 @@ async def test_a_held_loop_s_line_says_where_it_was_held(
 
 
 async def test_a_hold_is_looked_up_once_and_a_loop_on_time_never(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, on_time: tuple[Clock, _OnlySleepsTakeTime]
 ) -> None:
     """One look per hold: the first is where it began, and a look every twentieth of a second for
     as long as it lasted would be a stack read twenty times a second from a thread that exists to
@@ -704,15 +768,16 @@ async def test_a_hold_is_looked_up_once_and_a_loop_on_time_never(
 
     The line itself is made slow to write here. The heartbeat writes it after the hold, and a look
     arriving while it does must find the loop's mark already moved, or the writing of one hold's
-    line is read as a second hold.
-
-    Run on the real clock, with a warning of a whole second: a machine busy with other tests keeps
-    the loop waiting a tenth of one on its own, and that is not the hold this is about."""
+    line is read as a second hold."""
+    clock, sleeps = on_time
     looked: list[int] = []
+    written = [0]
 
     class SlowToWrite:
         def warning(self, *_args: object, **_said: object) -> None:
-            time.sleep(0.5)
+            clock.now += 0.5
+            watchdog.looked_again()
+            written[0] += 1
 
     monkeypatch.setattr("sift.kernel.diagnostics.log", SlowToWrite())
 
@@ -721,24 +786,27 @@ async def test_a_hold_is_looked_up_once_and_a_loop_on_time_never(
         return "somewhere"
 
     def holds_the_loop() -> None:
-        time.sleep(2.5)
+        clock.now += 2.5
+        watchdog.looked_again()
 
-    watchdog = LoopWatchdog(
+    watchdog = Watched(
         stall_seconds=10_000.0,
         beat_seconds=0.02,
         lag_warn_seconds=1.0,
+        lag_report_interval=0.0,
         look_seconds=0.005,
         where=where,
+        clock=clock,
     )
     watchdog.start()
     try:
-        await asyncio.sleep(0.15)
+        await until(lambda: sleeps.slept and watchdog.looks > 3, "a few looks at a loop on time")
         assert looked == [], "a loop that kept its beat was read"
         holds_the_loop()
-        await asyncio.sleep(1.0)
+        await until(lambda: written[0] == 1, "the first hold's line")
         assert looked == [threading.get_ident()], looked
         holds_the_loop()
-        await asyncio.sleep(1.0)
+        await until(lambda: written[0] == 2, "the second hold's line")
         assert len(looked) == 2, looked
     finally:
         await watchdog.stop()
@@ -772,29 +840,36 @@ def test_a_hold_just_over_the_warning_is_named_though_it_ends_between_two_looks(
 
 
 async def test_a_hold_under_the_warning_writes_nothing_and_its_look_is_dropped(
-    capsys: pytest.CaptureFixture[str],
+    capsys: pytest.CaptureFixture[str], on_time: tuple[Clock, _OnlySleepsTakeTime]
 ) -> None:
     """The look at half the warning reads a hold that may never reach it. That hold writes no line,
     and where it was is not carried over to name the next hold that does."""
     configure_logging()
-    watchdog = LoopWatchdog(
-        stall_seconds=10_000.0, beat_seconds=0.02, lag_warn_seconds=0.3, look_seconds=0.005
+    clock, sleeps = on_time
+    watchdog = Watched(
+        stall_seconds=10_000.0,
+        beat_seconds=0.02,
+        lag_warn_seconds=0.3,
+        look_seconds=0.005,
+        clock=clock,
     )
 
     def under_the_warning() -> None:
-        time.sleep(0.2)
+        clock.now += 0.2
+        watchdog.looked_again()
 
     def over_the_warning() -> None:
-        time.sleep(0.5)
+        clock.now += 0.5
+        watchdog.looked_again()
 
     watchdog.start()
     try:
-        await asyncio.sleep(0.05)
+        await until(lambda: sleeps.slept, "the heartbeat under way")
         under_the_warning()
-        await asyncio.sleep(0.05)
+        await until(lambda: watchdog.worst_lag_seconds > 0.1, "the first hold measured")
         assert "loop.held" not in capsys.readouterr().out
         over_the_warning()
-        await asyncio.sleep(0.05)
+        await until(lambda: watchdog.held_count, "the second hold counted")
     finally:
         await watchdog.stop()
 
@@ -829,30 +904,36 @@ def test_a_collection_is_set_beside_the_moments_it_overlapped() -> None:
 
 
 async def test_a_collection_that_overlaps_a_hold_is_said_on_its_line(
-    capsys: pytest.CaptureFixture[str],
+    capsys: pytest.CaptureFixture[str], on_time: tuple[Clock, _OnlySleepsTakeTime]
 ) -> None:
     """A collection holds the interpreter lock, so the watching thread cannot look while it runs and
     the line comes back with nowhere. The line says the collection instead, so an empty place has
     its reason beside it. The interpreter's own collections reach the watchdog while it runs, and
     stop reaching it once it has stopped."""
     configure_logging()
+    clock, sleeps = on_time
     watchdog = LoopWatchdog(
-        stall_seconds=10_000.0, beat_seconds=0.02, lag_warn_seconds=0.1, look_seconds=0.005
+        stall_seconds=10_000.0,
+        beat_seconds=0.02,
+        lag_warn_seconds=0.1,
+        look_seconds=0.005,
+        clock=clock,
     )
 
     def a_long_collection() -> None:
         watchdog.collected("start", {"generation": 2})
-        time.sleep(0.3)
+        clock.now += 0.3
         watchdog.collected("stop", {"generation": 2, "collected": 0, "uncollectable": 0})
 
     watchdog.start()
     try:
-        await asyncio.sleep(0.05)
+        await until(lambda: sleeps.slept, "the heartbeat under way")
         a_long_collection()
-        await asyncio.sleep(0.05)
+        await until(lambda: watchdog.held_count, "the hold counted")
         assert watchdog.collected in gc.callbacks
+        watchdog._collections.clear()
         gc.collect(0)
-        assert watchdog.collection_during(0.0, time.monotonic()) is not None
+        assert watchdog._collections, "the interpreter's own collection was not heard"
     finally:
         await watchdog.stop()
     assert watchdog.collected not in gc.callbacks
@@ -1004,7 +1085,6 @@ async def test_a_borrow_that_waits_is_measured_while_it_is_still_waiting() -> No
     full for twenty minutes shows nothing at all until it clears, because the probe measuring it
     is itself stuck in the queue."""
     let_go = asyncio.Event()
-    watching: list[float] = []
 
     @contextlib.asynccontextmanager
     async def slow() -> AsyncIterator[object]:
@@ -1014,14 +1094,12 @@ async def test_a_borrow_that_waits_is_measured_while_it_is_still_waiting() -> No
     watch = ReadPoolWatch(slow, probe_seconds=0.01, wait_warn_seconds=0.02)
     watch.start()
     try:
-        await asyncio.sleep(0.1)
-        watching.append(watch.waiting_seconds)
+        await until(lambda: watch.waiting_seconds > 0.02, "a probe stuck in the queue reported")
         let_go.set()
-        await asyncio.sleep(0.1)
+        await until(lambda: watch.full_count, "the stuck probe counted")
     finally:
         await watch.stop()
 
-    assert watching[0] > 0.0, "a probe stuck in the queue reported nothing"
     assert watch.worst_wait_seconds > 0.0
     assert watch.full_count >= 1
     assert watch.waiting_seconds == 0.0
@@ -1036,12 +1114,13 @@ async def test_a_closed_database_skips_a_probe_and_the_watch_keeps_watching() ->
     window finds no pool at all, and must not end the watch for the rest of the process and hand
     the error to the shutdown that stopped it."""
     closed = True
-    borrowed = 0
+    refused = borrowed = 0
 
     @contextlib.asynccontextmanager
     async def borrow() -> AsyncIterator[object]:
-        nonlocal borrowed
+        nonlocal borrowed, refused
         if closed:
+            refused += 1
             raise DatabaseError("the database is not open: call connect() first")
         borrowed += 1
         yield object()
@@ -1049,13 +1128,11 @@ async def test_a_closed_database_skips_a_probe_and_the_watch_keeps_watching() ->
     watch = ReadPoolWatch(borrow, probe_seconds=0.01)
     watch.start()
     try:
-        await asyncio.sleep(0.1)
+        await until(lambda: refused, "a probe that found the database closed")
         closed = False
-        await asyncio.sleep(0.1)
+        await until(lambda: borrowed, "a probe after the one refused")
     finally:
         await watch.stop()
-
-    assert borrowed > 0, "the watch stopped at the first probe that found the database closed"
 
 
 # --- a loop that is not held and is still late ---------------------------------------------------
@@ -1109,19 +1186,22 @@ def test_a_queue_that_stays_backlogged_is_counted_but_not_logged_every_time() ->
     assert watch.record(1.0) is True
 
 
-async def test_a_running_backlog_watch_measures_a_real_ready_queue() -> None:
-    """The measurement is the plainest one there is: yield to the loop and subtract. There is
-    nothing in that gap to be slow at, only work queued ahead of it."""
-    watch = LoopBacklogWatch(probe_seconds=0.005, warn_seconds=5.0)
+async def test_a_running_backlog_watch_measures_only_its_yield(
+    on_time: tuple[Clock, _OnlySleepsTakeTime],
+) -> None:
+    """The measurement is the plainest one there is: yield to the loop and subtract. The time
+    between two probes is no part of it."""
+    clock, sleeps = on_time
+    watch = LoopBacklogWatch(probe_seconds=0.25, warn_seconds=5.0, clock=clock)
     watch.start()
     # A second start must not put a second probe on the loop, both reporting into one reading.
     watch.start()
     try:
-        await asyncio.sleep(0.05)
+        await until(lambda: len(sleeps.slept) > 6, "a few probes and their yields")
     finally:
         await watch.stop()
 
-    assert watch.worst_seconds < 1.0
+    assert watch.worst_seconds == 0.0
     assert watch.over_count == 0
 
 
@@ -1136,9 +1216,7 @@ async def test_a_backlogged_loop_says_so(capfd: pytest.CaptureFixture[str]) -> N
     watch = LoopBacklogWatch(probe_seconds=0.005, warn_seconds=0.0)
     watch.start()
     try:
-        for _ in range(50):
-            await asyncio.sleep(0)
-        await asyncio.sleep(0.05)
+        await until(lambda: watch.over_count, "a yield measured")
     finally:
         await watch.stop()
 

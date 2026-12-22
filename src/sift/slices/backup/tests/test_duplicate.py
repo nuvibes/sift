@@ -36,6 +36,7 @@ from sift.slices.backup.libraries import (
 )
 from sift.slices.backup.service import RESTORING, BackupService, Busy
 from sift.slices.backup.unpacking import ROOM_TO_SPARE
+from sift.testing.eventually import EVENTUALLY_SECONDS, HELD_SECONDS
 
 pytestmark = pytest.mark.anyio
 
@@ -266,7 +267,7 @@ async def test_a_walk_that_ends_inside_the_answer_is_still_said_to_be_measuring(
     def ends_the_walk(path: Path) -> int:
         # Read after the folders' figures: the walk is let go and ends before the answer is made.
         released.set()
-        until = time.monotonic() + 10
+        until = time.monotonic() + EVENTUALLY_SECONDS
         while service._sizes.measuring and time.monotonic() < until:
             time.sleep(0.005)
         return sized(path)
@@ -297,7 +298,7 @@ async def test_the_press_answers_while_the_folders_are_still_being_measured(
     walked = sizes._measure
 
     def held_measure(folder: Path, stop: threading.Event) -> tuple[int, int]:
-        released.wait(timeout=5)
+        released.wait(timeout=HELD_SECONDS)
         return walked(folder, stop)
 
     def no_walk(_folder: Path) -> Iterator[tuple[Path, int]]:

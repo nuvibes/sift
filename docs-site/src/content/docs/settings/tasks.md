@@ -103,7 +103,7 @@ Finds new, changed and removed files in your library folders.
 
 ### Describe files for Smart Search
 
-Describes new files, so Smart Search can find them by what they show.
+Describes new files, so Smart Search can find them by what they show. While new models describe your files again, Stop and delete is in [Settings > Smart Search](/settings/semantic).
 
 - **Path**: [Settings > Tasks and Activity > Describe files for Smart Search](/settings/tasks#tasks.smart-search.when)
 - **When it runs**: As files are imported

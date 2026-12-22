@@ -26,6 +26,7 @@ from sift.slices.auth.service import _account, _made_aside
 from sift.slices.auth.tests.conftest import PASSWORD, PASSWORD_TWO
 from sift.slices.auth.tuning import MAX_PIN_ATTEMPTS, MAX_UNLOCK_FAILURES
 from sift.slices.auth.unlocks import VaultUnlockStore
+from sift.testing.eventually import EVENTUALLY_SECONDS
 
 pytestmark = [pytest.mark.integration]
 
@@ -144,7 +145,7 @@ class PausingHasher(Hasher):
         if self.pausing:
             self.pausing = False
             self.judged.set()
-            self.go_on.wait(10)
+            self.go_on.wait(EVENTUALLY_SECONDS)
         return right
 
 
@@ -156,7 +157,7 @@ async def test_a_sign_in_under_way_when_the_password_changes_is_refused(
     admin = await service.create_first_admin("kate", PASSWORD)
     pausing.pausing = True
     under_way = asyncio.ensure_future(service.login("kate", PASSWORD))
-    await asyncio.to_thread(pausing.judged.wait, 10)
+    await asyncio.to_thread(pausing.judged.wait, EVENTUALLY_SECONDS)
     await service.change_password(
         admin.user_id, PASSWORD, PASSWORD_TWO, current_token=admin.session_token
     )
@@ -174,7 +175,7 @@ async def test_a_sign_in_under_way_when_the_user_is_turned_off_is_refused(
     guest = await service.create_guest(Viewer(admin.user_id, Role.ADMIN), "visitor", PASSWORD_TWO)
     pausing.pausing = True
     under_way = asyncio.ensure_future(service.login("visitor", PASSWORD_TWO))
-    await asyncio.to_thread(pausing.judged.wait, 10)
+    await asyncio.to_thread(pausing.judged.wait, EVENTUALLY_SECONDS)
     await service.set_user_disabled(Viewer(admin.user_id, Role.ADMIN), guest.id, True)
     pausing.go_on.set()
     with pytest.raises(InvalidCredentials):
@@ -466,7 +467,7 @@ def test_a_dummy_hash_that_fails_hands_its_failure_to_whoever_waits() -> None:
 
     made = _made_aside(broken)
     with pytest.raises(RuntimeError, match="no memory"):
-        made.result(timeout=5)
+        made.result(timeout=EVENTUALLY_SECONDS)
 
 
 async def test_a_restore_carries_a_sign_in_with_no_code_and_no_session_of_its_own(

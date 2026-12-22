@@ -43,6 +43,7 @@ from sift.slices.organize.rules import RuleStore, Timing
 from sift.slices.organize.service import NotFound, Organizer, OrganizeRefused
 from sift.slices.organize.tests.test_moving_together import _Copies, _held_at
 from sift.testing.fixtures import FakeClock, create_user
+from sift.testing.together import Together
 
 pytestmark = pytest.mark.anyio
 
@@ -292,11 +293,12 @@ async def test_a_folder_changes_location_and_nothing_but_its_location_changes(
     )
     _held_at(monkeypatch, width)
     copies = _Copies(transfer.copy_checked)
+    copies.together = Together(1 if width is None else 2)
     monkeypatch.setattr(transfer, "copy_checked", copies)
 
     await mover.run(await _start(mover, library_store, root, target))  # type: ignore[arg-type]
 
-    assert copies.most == (1 if width is None else 2)
+    assert copies.together.most == (1 if width is None else 2)
     [new] = [one for one in await library_store.roots() if one.id not in {root.id, far.id}]
     assert (new.name, Path(new.abs_path)) == ("italy", target.resolve())
     where = await _where(temp_db)

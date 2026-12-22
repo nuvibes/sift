@@ -58,6 +58,7 @@ from sift.slices.swap.tests.test_session import (
     _until,
 )
 from sift.slices.swap.transfer import CHUNK_SIZE, Prepared
+from sift.testing.eventually import EVENTUALLY_SECONDS, until
 
 pytestmark = pytest.mark.integration
 
@@ -261,7 +262,7 @@ async def _both_ways(
                 await side.sessions.end(side.id)
             if side.task is not None:
                 with suppress(Exception, asyncio.CancelledError):
-                    await asyncio.wait_for(side.task, 5)
+                    await asyncio.wait_for(side.task, EVENTUALLY_SECONDS)
         if proxy.server is not None:
             proxy.server.close()
         await host_db.close()
@@ -751,12 +752,11 @@ async def test_a_host_that_only_receives_offers_nothing_and_takes_the_guests_fil
 
 
 async def _row_once_two_way(side: _Side) -> SessionRow:
-    for _ in range(100):
+    async def two_way() -> SessionRow | None:
         row = await side.row()
-        if row.two_way:
-            return row
-        await asyncio.sleep(0.02)
-    return await side.row()
+        return row if row.two_way else None
+
+    return await until(two_way, "the swap is both ways")
 
 
 @_needs_psk

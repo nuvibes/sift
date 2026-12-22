@@ -41,6 +41,7 @@ from sift.slices.live import MAX_CONNECTIONS_PER_USER
 from sift.slices.live.router import LiveState, _rest, _send, stream_changes
 from sift.slices.live.tuning import BEAT_SECONDS, FULL_AGAIN_SECONDS
 from sift.testing.auth import establish_session
+from sift.testing.eventually import until_here
 from sift.testing.jobs import set_disabled
 
 pytestmark = [pytest.mark.integration]
@@ -285,14 +286,16 @@ async def _a_file_nobody_was_given(database: Database) -> None:
         announce(EVERY_ADMIN, About.JOBS)
 
 
-def _told(socket: Any) -> list[str] | None:
-    """What this connection was sent, or None once two beats have passed with nothing."""
-    until = time.monotonic() + QUIET_SECONDS
-    while not messages_waiting(socket):
-        if time.monotonic() > until:
-            return None
-        time.sleep(0.01)
+def _told(socket: Any) -> list[str]:
+    """What this connection was sent."""
+    until_here(lambda: messages_waiting(socket), "something told")
     return sorted(socket.receive_json()["about"])
+
+
+def _told_nothing(socket: Any) -> bool:
+    """Whether two beats pass with nothing sent."""
+    time.sleep(QUIET_SECONDS)
+    return messages_waiting(socket) == 0
 
 
 def test_each_socket_is_sent_only_what_was_resolved_to_its_user(client: TestClient) -> None:
@@ -318,12 +321,11 @@ def test_each_socket_is_sent_only_what_was_resolved_to_its_user(client: TestClie
             portal.call(_rename_the_tag, database, tag)
             assert _told(to_admin) == ["library"]
             assert _told(to_shown) == ["library"]
-            assert _told(to_other) is None
+            assert _told_nothing(to_other)
 
             portal.call(_a_file_nobody_was_given, database)
             assert _told(to_admin) == ["arrivals", "jobs"]
-            assert _told(to_shown) is None
-            assert _told(to_other) is None
+            assert _told_nothing(to_shown) and _told_nothing(to_other)
 
 
 def test_an_admin_is_told_too(client: TestClient) -> None:
@@ -380,8 +382,7 @@ def test_a_browser_that_missed_something_is_told_to_re_read(client: TestClient) 
     sign_in(client, "guest")
 
     with client.websocket_connect(f"{STREAM}?since=never-this") as socket:
-        time.sleep(QUIET_SECONDS)
-        assert messages_waiting(socket) >= 1, "a browser that missed something was told nothing"
+        until_here(lambda: messages_waiting(socket), "a browser that missed something told")
         assert socket.receive_json()["about"], "it was told to re-read nothing at all"
 
 

@@ -41,6 +41,7 @@ from sift.slices.auth.crypto import derive_csrf_token
 from sift.slices.performance.selftest import Measurement, SelfTest
 from sift.slices.performance.selftest_advice import Recommendation
 from sift.testing.auth import establish_session, signed_in_id
+from sift.testing.eventually import EVENTUALLY_SECONDS
 from sift.testing.outside import from_outside, open_to_outside
 from sift.wiring.lifespan import _quieten_a_reset_at_teardown
 
@@ -769,7 +770,7 @@ def test_an_exit_cut_short_runs_the_exit_work_then_ends_with_its_code(
 
     main.exit_within(0, 86)
     watch = next(one for one in threading.enumerate() if one.name == "exit-watch")
-    watch.join(timeout=10)
+    watch.join(timeout=EVENTUALLY_SECONDS)
 
     assert done == ["exit", "log", 86]
 

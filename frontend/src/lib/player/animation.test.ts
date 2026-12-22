@@ -116,10 +116,11 @@ describe('a browser that can', () => {
 		});
 
 		const made = await driveAnimation('/api/assets/a/stream', canvas);
-		await new Promise((done) => setTimeout(done, 150));
+		await vi.waitFor(() =>
+			expect(closed, 'the GIF never moved past its first frame').toContain('frame 2')
+		);
 		made?.close();
 
-		expect(closed, 'the GIF never moved past its first frame').toContain('frame 2');
 		expect(sized, 'the canvas was sized again for a frame of the same size').toBe(1);
 	});
 

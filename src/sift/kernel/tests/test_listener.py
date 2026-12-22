@@ -11,6 +11,7 @@ import pytest
 import uvicorn
 
 from sift.kernel import listener
+from sift.testing.eventually import until
 
 
 async def _app(scope: dict[str, Any], receive: Any, send: Any) -> None:
@@ -56,11 +57,7 @@ async def test_a_closed_listener_is_opened_again_and_answers(served: Any) -> Non
     assert listener.accept_failed(
         loop, {"message": listener.ACCEPT_FAILED, "exception": OSError(64, "gone")}
     )
-    for _ in range(50):
-        await asyncio.sleep(0.05)
-        if await _answers(port):
-            break
-    assert await _answers(port)
+    await until(lambda: _answers(port), "the port answers again")
     assert len(server.servers) == 2
 
 
@@ -126,11 +123,7 @@ def _free_port() -> int:
 
 
 async def _second_is_open(server: Any) -> None:
-    for _ in range(100):
-        if len(server.servers) > 1:
-            return
-        await asyncio.sleep(0.02)
-    raise AssertionError("the second listener never opened")
+    await until(lambda: len(server.servers) > 1, "the second listener open")
 
 
 @pytest.fixture
@@ -174,10 +167,7 @@ async def test_the_second_listener_is_the_one_opened_again_when_it_is_the_one_cl
     assert not await _answers(second)
 
     assert listener.accept_failed(asyncio.get_running_loop(), failed | {"socket": _Named(second)})
-    for _ in range(50):
-        await asyncio.sleep(0.05)
-        if await _answers(second):
-            break
+    await until(lambda: _answers(second), "the second port answers again")
     assert await _port_seen(second) == second
     listener.rearm(None)
 

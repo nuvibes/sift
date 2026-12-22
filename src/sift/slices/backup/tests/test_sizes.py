@@ -13,6 +13,7 @@ import pytest
 from sift.kernel.db import Database
 from sift.slices.backup import sizes
 from sift.slices.backup.service import BackupService
+from sift.testing.eventually import EVENTUALLY_SECONDS
 from sift.testing.fixtures import FakeClock
 from sift.testing.tools import ON_WINDOWS, junction
 
@@ -49,7 +50,7 @@ async def test_two_asks_while_a_walk_runs_start_one_walk(
     """Every open Backup pane asks as it draws; the folders are walked once, never side by side."""
     first = await backup.contents()
     second = await backup.contents()
-    await asyncio.to_thread(held.started.wait, 30)
+    await asyncio.to_thread(held.started.wait, EVENTUALLY_SECONDS)
     assert [backup.sizes.measuring] == [True]
     assert [one["files"] for one in first] == [None] * 3
     assert [one["files"] for one in second] == [None] * 3
@@ -80,7 +81,7 @@ async def test_an_ask_to_measure_again_during_a_walk_walks_once_more_after_it(
 ) -> None:
     """A backup taken while the folders are walked asks again, so its figures are not the walk's."""
     backup.sizes.ask()
-    await asyncio.to_thread(held.started.wait, 30)
+    await asyncio.to_thread(held.started.wait, EVENTUALLY_SECONDS)
     backup.sizes.ask(again=True)
     held.released.set()
     await backup.sizes.settled()
@@ -92,7 +93,7 @@ async def test_the_library_closing_ends_the_walk(
 ) -> None:
     """Left running, the walk would hold a thread past the close; the close stops it."""
     backup.sizes.ask()
-    await asyncio.to_thread(held.started.wait, 30)
+    await asyncio.to_thread(held.started.wait, EVENTUALLY_SECONDS)
     await prepared_db.close()
     assert held.stopped[0].is_set()
     assert not backup.sizes.measuring
@@ -104,7 +105,7 @@ async def test_a_walk_begun_before_a_restore_goes_round_again(
     backup: BackupService, held: HeldWalk
 ) -> None:
     backup.sizes.ask()
-    await asyncio.to_thread(held.started.wait, 30)
+    await asyncio.to_thread(held.started.wait, EVENTUALLY_SECONDS)
     backup.sizes.forget()
     held.released.set()
     await backup.sizes.settled()

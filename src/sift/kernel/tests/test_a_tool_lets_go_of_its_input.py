@@ -23,6 +23,7 @@ import pytest
 
 from sift.kernel import subprocess
 from sift.kernel.config import vendored_tool
+from sift.testing.eventually import EVENTUALLY_SECONDS, HELD_SECONDS
 
 pytestmark = pytest.mark.integration
 
@@ -169,7 +170,7 @@ async def test_a_decode_cancelled_while_it_starts_lets_go_of_its_input(
     def held(process: std.Popen[bytes], *args: Any) -> None:
         kept.append(process)
         reached.set()
-        let_go.wait(10)
+        let_go.wait(HELD_SECONDS)
         real(process, *args)
 
     monkeypatch.setattr(subprocess, "step_aside", held)
@@ -181,7 +182,7 @@ async def test_a_decode_cancelled_while_it_starts_lets_go_of_its_input(
             priority=subprocess.Priority.BACKGROUND,
         )
     )
-    assert await asyncio.to_thread(reached.wait, 10)
+    assert await asyncio.to_thread(reached.wait, EVENTUALLY_SECONDS)
     running.cancel()
     await asyncio.sleep(0.1)
     let_go.set()

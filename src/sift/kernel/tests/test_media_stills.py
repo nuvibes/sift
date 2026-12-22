@@ -18,6 +18,7 @@ from sift.kernel import media, media_share, media_stills
 from sift.kernel import subprocess as tools
 from sift.kernel.config import Settings
 from sift.kernel.ml import pictures
+from sift.testing.eventually import until
 
 pytestmark = pytest.mark.unit
 
@@ -307,10 +308,7 @@ async def test_a_cancelled_read_ends_its_decoder(tmp_path: Path, settings: Setti
     media_stills.Decoder._hand_over = slow  # type: ignore[method-assign]
     try:
         reading = asyncio.ensure_future(media_stills.open_still(photo, [SQUARE], settings=settings))
-        for _ in range(500):
-            if started:
-                break
-            await asyncio.sleep(0.01)
+        await until(lambda: started, "a photo handed to a decoder")
         reading.cancel()
         with pytest.raises(asyncio.CancelledError):
             await reading
@@ -365,8 +363,7 @@ async def test_the_decoders_number_follows_the_workers_and_idle_ones_end(
     pool.sweep.cancel()
     pool.sweep = None
     pool.give(pool.idle.pop())
-    await asyncio.sleep(0.3)
-    assert pool.idle == [] and pool.running == 0
+    await until(lambda: pool.idle == [] and pool.running == 0, "the idle decoder ended")
 
 
 async def test_a_decoder_that_cannot_start_reads_as_before(
@@ -487,13 +484,11 @@ def _started(monkeypatch: pytest.MonkeyPatch) -> list[Any]:
     return started
 
 
-async def _gone(started: list[Any]) -> bool:
-    """Whether every process started has ended, waiting a moment for an ending in flight."""
-    for _ in range(100):
-        if all(process.poll() is not None for process in started):
-            return True
-        await asyncio.sleep(0.05)
-    return False
+async def _gone(started: list[Any]) -> None:
+    """Wait for every process started to have ended."""
+    await until(
+        lambda: all(process.poll() is not None for process in started), "every decoder ended"
+    )
 
 
 async def test_a_pass_cancelled_part_way_leaves_no_decoder_running(
@@ -513,11 +508,7 @@ async def test_a_pass_cancelled_part_way_leaves_no_decoder_running(
                 await media_stills.open_still(photo, [sizes[round_ % 2]], settings=settings)
 
     passes = [asyncio.ensure_future(one_pass()) for _ in range(6)]
-    for _ in range(500):
-        if len(started) >= 4:
-            break
-        await asyncio.sleep(0.01)
-    await asyncio.sleep(0.1)
+    await until(lambda: len(started) >= 4, "a decoder for each job")
     for running in passes:
         running.cancel()
     await asyncio.gather(*passes, return_exceptions=True)
@@ -526,8 +517,8 @@ async def test_a_pass_cancelled_part_way_leaves_no_decoder_running(
     # The last photo read before the pause leaves its decoder idle, and that one ends too.
     assert await media_stills.open_still(photos[0], [SQUARE], settings=settings) is not None
     assert pool.idle and all(process.poll() is None for process in started[-1:])
-    await asyncio.sleep(0.5)
-    assert await _gone(started) and pool.running == 0 and pool.idle == []
+    await _gone(started)
+    await until(lambda: pool.running == 0 and pool.idle == [], "no decoder kept")
 
 
 async def test_sift_stopping_ends_every_decoder_kept(
@@ -541,7 +532,8 @@ async def test_sift_stopping_ends_every_decoder_kept(
         assert await media_stills.open_still(photo, [ask], settings=settings) is not None
     assert len(started) == 3 and all(process.poll() is None for process in started)
     await media.end_kept_decoders()
-    assert await _gone(started) and media_stills._pool().running == 0
+    await _gone(started)
+    assert media_stills._pool().running == 0
 
 
 async def test_a_stop_before_any_photo_was_read_starts_nothing(

@@ -23,6 +23,7 @@ from sift.kernel import storage_memory
 from sift.kernel.content.mounts import Storage
 from sift.kernel.lanes import StorageLanes, reading, reading_if, storage_for
 from sift.kernel.log import configure_logging
+from sift.testing.eventually import EVENTUALLY_SECONDS, until
 
 NAS = Storage(key="\\\\nas\\photos\\", remote=True)
 DISK = Storage(key="C:\\", remote=False)
@@ -45,14 +46,16 @@ def _known_storages(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
 _inside_now = 0
 
 
-async def _read(lanes: StorageLanes, path: Path, inside: list[int], hold: float = 0.02) -> None:
+async def _read(
+    lanes: StorageLanes, path: Path, inside: list[int], hold: float | asyncio.Event = 0.02
+) -> None:
     """Read for a moment, noting how many readers were inside together, counted here rather than
     read off the lane, because an uncapped lane counts nobody."""
     global _inside_now
     async with lanes.reading(path):
         _inside_now += 1
         inside.append(_inside_now)
-        await asyncio.sleep(hold)
+        await (hold.wait() if isinstance(hold, asyncio.Event) else asyncio.sleep(hold))
         _inside_now -= 1
 
 
@@ -197,7 +200,7 @@ async def test_a_reader_given_up_before_a_place_is_handed_on_is_passed_over() ->
     await asyncio.sleep(0)
     given_up.cancel()
     lane.give_back()
-    await asyncio.wait_for(after, 1)
+    await asyncio.wait_for(after, EVENTUALLY_SECONDS)
     assert lane.active == 1
     lane.give_back()
 
@@ -207,7 +210,7 @@ async def test_a_reader_given_up_before_a_place_is_handed_on_is_passed_over() ->
     await asyncio.sleep(0)
     whole_given_up.cancel()
     lane.give_back_whole()
-    await asyncio.wait_for(whole_after, 1)
+    await asyncio.wait_for(whole_after, EVENTUALLY_SECONDS)
     assert lane.whole == 1
     with pytest.raises(asyncio.CancelledError):
         await given_up
@@ -262,7 +265,7 @@ async def test_a_whole_file_read_leaves_the_others_a_place_on_a_share() -> None:
     first = asyncio.create_task(copy("copy-1"))
     second = asyncio.create_task(copy("copy-2"))
     await asyncio.sleep(0.01)
-    await asyncio.wait_for(block(), 1)
+    await asyncio.wait_for(block(), EVENTUALLY_SECONDS)
 
     assert order == ["copy-1", "block"] and lane.whole == 1
     copies_go.set()
@@ -306,14 +309,14 @@ async def test_a_whole_file_read_waiting_is_let_in_by_a_wider_setting_or_gives_u
     await asyncio.sleep(0)
     lane.give_back_whole()  # handed to the first, which is given up before it runs
     handed.cancel()
-    await asyncio.wait_for(waiting, 1)
+    await asyncio.wait_for(waiting, EVENTUALLY_SECONDS)
     assert handed.cancelled() and lane.whole == 1
 
     later = asyncio.create_task(lane.take_whole())
     await asyncio.sleep(0)
     assert not later.done()
     await lanes.configure(network_reads_at_once=3)
-    await asyncio.wait_for(later, 1)
+    await asyncio.wait_for(later, EVENTUALLY_SECONDS)
     assert lane.whole == 2
 
 
@@ -357,16 +360,16 @@ async def test_two_shares_are_two_lanes() -> None:
 async def test_raising_the_setting_wakes_a_waiting_reader() -> None:
     lanes = StorageLanes(network_reads_at_once=1)
     inside: list[int] = []
+    let_go = asyncio.Event()
     readers = [
-        asyncio.create_task(_read(lanes, Path("/nas") / str(i), inside, hold=0.2)) for i in range(3)
+        asyncio.create_task(_read(lanes, Path("/nas") / str(i), inside, let_go)) for i in range(3)
     ]
-    await asyncio.sleep(0.05)
-    assert lanes.lane_for(Path("/nas/x")).waiting == 2
+    lane = lanes.lane_for(Path("/nas/x"))
+    await until(lambda: lane.waiting == 2, "two readers waiting")
 
     assert await lanes.configure(network_reads_at_once=3) is True
-    await asyncio.sleep(0.05)
-
-    assert lanes.lane_for(Path("/nas/x")).waiting == 0
+    await until(lambda: lane.waiting == 0, "the two let in beside the first")
+    let_go.set()
     await asyncio.gather(*readers)
     assert max(inside) == 3
 
@@ -717,6 +720,8 @@ async def test_a_wait_for_a_place_is_filed_to_the_job_that_waited() -> None:
     async def hold() -> None:
         async with lanes.reading(Path("/nas/a/1")):
             first_in.set()
+            # From when the other read is waiting, so its whole wait is this long.
+            await until(lambda: lanes.lane_for(Path("/nas/a/1")).waiting, "the second waiting")
             await asyncio.sleep(0.2)
 
     cost = JobCost()
@@ -913,6 +918,10 @@ async def test_a_share_somebody_watches_from_gives_its_readers_one_place_of_two_
     said_by = _Said()
     monkeypatch.setattr(lanes_module, "log", said_by)
     monkeypatch.setattr(lanes_module, "VIEWING_LINGERS_SECONDS", 0.05)
+    now = [0.0]
+    monkeypatch.setattr(
+        lanes_module, "time", SimpleNamespace(**{**vars(time), "monotonic": lambda: now[0]})
+    )
     lanes = StorageLanes(network_reads_at_once=2)
     lanes_module.install(lanes)
     lane = lanes.lane_for(Path("/nas/a/x"))
@@ -930,8 +939,10 @@ async def test_a_share_somebody_watches_from_gives_its_readers_one_place_of_two_
     )
     await lane.take(lanes_module.ORDINARY)
     waiter = asyncio.create_task(lane.take(lanes_module.ORDINARY))
-    await asyncio.sleep(0.12)
-    assert waiter.done() and lane.active == 2, "the second place was not handed on when it lapsed"
+    await until(lambda: lane.waiting, "the second reader waiting")
+    now[0] += 0.05
+    await until(waiter.done, "the second place handed on when the giving way lapsed")
+    assert lane.active == 2
     assert lane.places == 2
     lane.give_back()
     lane.give_back()
@@ -973,7 +984,7 @@ async def test_a_stream_asked_for_gives_way_before_it_opens_and_a_later_ask_keep
     now[0] += 3.0
     lapse()
     assert lane.places == 4
-    handed, _ = await asyncio.wait([waiter], timeout=5.0)
+    handed, _ = await asyncio.wait([waiter], timeout=EVENTUALLY_SECONDS)
     assert handed, "the place was not handed on when the later ask lapsed"
     for _ in range(3):
         lane.give_back()
@@ -1031,11 +1042,11 @@ async def test_a_full_slow_lane_never_holds_a_read_on_another_drive() -> None:
             await release.wait()
 
     held = [asyncio.create_task(slow(index)) for index in range(4)]
-    await asyncio.sleep(0.01)
-    began = time.monotonic()
-    async with lanes.reading(Path("/disk/fast")):
-        quick = time.monotonic() - began
-    assert quick < 0.05 and lanes.lane_for(Path("/nas/a/x")).waiting == 3
+    share = lanes.lane_for(Path("/nas/a/x"))
+    await until(lambda: share.waiting == 3, "the share full and waiting")
+    # The share is let go only after this, so a read that waited for it would never get in.
+    async with asyncio.timeout(EVENTUALLY_SECONDS), lanes.reading(Path("/disk/fast")):
+        assert share.waiting == 3
     release.set()
     await asyncio.gather(*held)
 
@@ -1089,7 +1100,7 @@ async def test_a_full_share_turns_a_job_s_first_read_away_and_only_that_one() ->
     await asyncio.sleep(0.01)
     assert order == [str(Path("/disk/first"))] and lane.waiting == 1, "it waits, not gives way"
     lane.give_back()
-    await asyncio.wait_for(after_disk, 5)
+    await asyncio.wait_for(after_disk, EVENTUALLY_SECONDS)
     assert order[-1] == "share"
 
     two = StorageLanes(network_reads_at_once=2)
@@ -1106,13 +1117,13 @@ async def test_a_full_share_turns_a_job_s_first_read_away_and_only_that_one() ->
                     order.append("second on the share")
 
     job = asyncio.create_task(read_the_share_twice())
-    await asyncio.wait_for(inside.wait(), 5)
+    await asyncio.wait_for(inside.wait(), EVENTUALLY_SECONDS)
     await share.take(lanes_module.ORDINARY)
     filled.set()
     await asyncio.sleep(0.01)
     assert not job.done() and share.waiting == 1, "a job past its first read waits its turn"
     share.give_back()
-    await asyncio.wait_for(job, 5)
+    await asyncio.wait_for(job, EVENTUALLY_SECONDS)
     assert order[-1] == "second on the share" and share.active == 0
 
 
@@ -1127,7 +1138,7 @@ async def test_outside_a_job_s_run_a_full_share_is_waited_for_not_given_way() ->
     await asyncio.sleep(0.01)
     assert lane.waiting == 1
     lane.give_back()
-    await asyncio.wait_for(reader, 5)
+    await asyncio.wait_for(reader, EVENTUALLY_SECONDS)
 
 
 async def test_a_full_lane_with_room_again_is_said_to_every_listener_until_one_stops(

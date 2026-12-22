@@ -42,6 +42,7 @@ from sift.slices.swap.tests.test_session import (
     _until,
 )
 from sift.slices.swap.transfer import CHUNK_SIZE
+from sift.testing.eventually import EVENTUALLY_SECONDS, until
 from sift.testing.logs import uncached_log
 
 
@@ -95,7 +96,7 @@ async def test_a_token_nobody_used_before_it_ran_out_ends_the_session_as_expired
     async with _host_rig(tmp_path, run=False, now=lambda: clock[0]) as rig:
         clock[0] = rig.started.token.expires + 1.0
 
-        await asyncio.wait_for(rig.sessions.run(rig.context), 5)  # type: ignore[arg-type]
+        await asyncio.wait_for(rig.sessions.run(rig.context), EVENTUALLY_SECONDS)  # type: ignore[arg-type]
 
         row = await rig.sessions.row(rig.id)
         # Its own reason: nothing was ever connected, so no connection was lost.
@@ -703,7 +704,9 @@ async def test_connections_held_open_without_the_key_are_capped_and_the_guest_st
         first = await rig.join()
         # Long before the lock's own time runs out: they went to make room.
         for reader, _writer in held[:9]:
-            assert await asyncio.wait_for(reader.read(), 2.0) == b"", "the longest waiting go"
+            assert await asyncio.wait_for(reader.read(), EVENTUALLY_SECONDS) == b"", (
+                "the longest waiting go"
+            )
 
         held += await _hold_unlocked(port, cap)
         both_ways = 2 * swap_handshake.STREAMS_CAP
@@ -954,11 +957,7 @@ async def test_a_device_is_remembered_only_once_both_people_said_the_code_matche
         assert await rig.sessions.store.partners() == []
         await control.send({"matched": 1})
         await _until(lambda: rig.live.peer_matched.done())
-        for _ in range(50):
-            kept = await rig.sessions.store.partners()
-            if kept:
-                break
-            await asyncio.sleep(0.05)
+        kept = await until(rig.sessions.store.partners, "the device kept")
         assert [(row["device"], row["name"], row["swaps"]) for row in kept] == [
             (rig.live.peer, None, 1)
         ]
@@ -1168,5 +1167,7 @@ async def test_a_session_ended_before_both_said_the_code_matches_keeps_no_device
         live = rig.live
         await rig.sessions.end(rig.id)
         await rig.ended()
-        await asyncio.wait_for(live._remember_when_matched("a device met by token"), 5)
+        await asyncio.wait_for(
+            live._remember_when_matched("a device met by token"), EVENTUALLY_SECONDS
+        )
         assert await rig.sessions.store.partners() == []

@@ -11,7 +11,8 @@ from typing import Any
 
 import pytest
 
-from sift.slices.swap.probe import SECRET_BYTES, Probes
+from sift.slices.swap.probe import SECONDS_CAP, SECRET_BYTES, Probes
+from sift.testing.eventually import until
 
 
 class _Hosting:
@@ -44,7 +45,7 @@ class _Egress:
 async def test_a_send_through_the_probe_is_counted_by_the_sink() -> None:
     hoster = _Hoster()
     probes = Probes(hoster, _Egress())
-    sink = await probes.host("t1", b"k" * 32, seconds=2)
+    sink = await probes.host("t1", b"k" * 32, seconds=SECONDS_CAP)
     try:
         sent = await probes.send("t1", sink.address, sink.external_port, sink.secret, 1, 2)
         assert sent.streams == 2 and sent.failed == 0 and sent.sent > 0
@@ -61,12 +62,13 @@ async def test_a_send_through_the_probe_is_counted_by_the_sink() -> None:
 @pytest.mark.asyncio
 async def test_a_connection_without_the_secret_is_refused_and_counts_nothing() -> None:
     probes = Probes(_Hoster(), _Egress())
-    sink = await probes.host("t2", b"k" * 32, seconds=2)
+    sink = await probes.host("t2", b"k" * 32, seconds=SECONDS_CAP)
     try:
         sent = await probes.send("t2", sink.address, sink.external_port, bytes(SECRET_BYTES), 1, 1)
-        await asyncio.sleep(0.1)
         reading = probes.reading("t2")
-        assert reading is not None and reading.refused == 1 and reading.received == 0
+        assert reading is not None
+        await until(lambda: reading.refused, "the connection refused")
+        assert reading.refused == 1 and reading.received == 0
         assert sent.streams == 1
     finally:
         await probes.stop("t2")
@@ -82,7 +84,7 @@ async def test_a_sink_closes_itself_when_its_seconds_are_up(
     hoster = _Hoster()
     probes = Probes(hoster, _Egress())
     sink = await probes.host("t3", b"k" * 32, seconds=1)
-    await asyncio.sleep(1.3)
+    await until(lambda: hoster.stopped, "the sink closed itself")
     assert sink.done and hoster.stopped == ["t3"]
     await probes.stop("t3")
 
@@ -106,24 +108,21 @@ class _Proxied(_Egress):
 async def test_a_sink_that_could_not_be_hosted_closes_its_listener() -> None:
     probes = Probes(_Refused(), _Egress())
     with pytest.raises(RuntimeError):
-        await probes.host("t4", b"k" * 32, seconds=2)
+        await probes.host("t4", b"k" * 32, seconds=SECONDS_CAP)
     assert probes.reading("t4") is None
 
 
 @pytest.mark.asyncio
 async def test_a_sink_with_nothing_yet_has_no_rate_and_refuses_a_short_opening() -> None:
     probes = Probes(_Hoster(), _Egress())
-    sink = await probes.host("t5", b"k" * 32, seconds=2)
+    sink = await probes.host("t5", b"k" * 32, seconds=SECONDS_CAP)
     try:
         assert sink.rate_bps is None
         _reader, writer = await asyncio.open_connection("127.0.0.1", sink.external_port)
         writer.write(b"short")
         writer.close()
         await writer.wait_closed()
-        for _ in range(50):
-            if sink.refused:
-                break
-            await asyncio.sleep(0.02)
+        await until(lambda: sink.refused, "the short opening refused")
         assert sink.refused == 1 and sink.connections == 0 and sink.received == 0
     finally:
         await probes.stop("t5")
@@ -132,15 +131,12 @@ async def test_a_sink_with_nothing_yet_has_no_rate_and_refuses_a_short_opening()
 @pytest.mark.asyncio
 async def test_a_sink_that_is_done_stops_counting_a_sender_still_sending() -> None:
     probes = Probes(_Hoster(), _Egress())
-    sink = await probes.host("t6", b"k" * 32, seconds=2)
+    sink = await probes.host("t6", b"k" * 32, seconds=SECONDS_CAP)
     _reader, writer = await asyncio.open_connection("127.0.0.1", sink.external_port)
     try:
         writer.write(sink.secret)
         await writer.drain()
-        for _ in range(50):
-            if sink.connections:
-                break
-            await asyncio.sleep(0.02)
+        await until(lambda: sink.connections, "the sender let in")
         sink.done = True
         writer.write(b"x" * 1024)
         await writer.drain()

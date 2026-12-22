@@ -291,6 +291,11 @@ async function show({ picture = true } = {}): Promise<void> {
 	expect(drawn(), 'no record yet').toBe(true);
 }
 
+/** From here the clock moves only when a test moves it, so two bells are as far apart as it says. */
+function theClockIsTheTests(): void {
+	vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date', 'performance'] });
+}
+
 /** The strip's words, with their counts. */
 function strip(): string[] {
 	return [...host.querySelectorAll('[role="tab"]')].map((one) => one.textContent?.trim() ?? '');
@@ -765,13 +770,14 @@ describe('a write made while the pane is open', () => {
 			if (!pane().textContent?.includes('Added from the library')) throw new Error('not read yet');
 		});
 		const before = served.historyAsks;
+		theClockIsTheTests();
 
 		for (const bell of [libraryChanges, jobChanges, recorded, libraryChanges, jobChanges]) {
 			bell.changed();
 			flushSync();
-			await new Promise((done) => setTimeout(done, 60));
+			await vi.advanceTimersByTimeAsync(60);
 		}
-		await new Promise((done) => setTimeout(done, 600));
+		await vi.advanceTimersByTimeAsync(600);
 
 		expect(served.historyAsks - before).toBe(1);
 	});
@@ -785,14 +791,15 @@ describe('a write made while the pane is open', () => {
 			if (!pane().textContent?.includes('Added from the library')) throw new Error('not read yet');
 		});
 		const before = served.historyAsks;
+		theClockIsTheTests();
 
 		// A bell every 300 ms for 1.8 s: more than the settle apart, so each one alone would be a read.
 		for (let rung = 0; rung < 6; rung += 1) {
 			libraryChanges.changed();
 			flushSync();
-			await new Promise((done) => setTimeout(done, 300));
+			await vi.advanceTimersByTimeAsync(300);
 		}
-		await new Promise((done) => setTimeout(done, 1200));
+		await vi.advanceTimersByTimeAsync(1200);
 
 		// Six bells over three seconds: at most one read a second, never a read each.
 		expect(served.historyAsks - before).toBeGreaterThanOrEqual(1);

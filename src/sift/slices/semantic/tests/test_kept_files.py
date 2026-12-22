@@ -24,6 +24,7 @@ from sift.slices.semantic import store as store_module
 from sift.slices.semantic.kept import Allowance, Rows
 from sift.slices.semantic.kept_files import KeptFiles, kept_for
 from sift.slices.semantic.store import DIMENSION, VectorStore
+from sift.testing.eventually import EVENTUALLY_SECONDS, HELD_SECONDS
 
 pytestmark = pytest.mark.integration
 
@@ -317,7 +318,7 @@ def test_a_reset_never_waits_for_a_ranking_and_a_change_meanwhile_is_kept() -> N
     class Slow(Rows):
         def rank(self, query: Any, want: int, keep: Any = None) -> Any:
             begun.set()
-            release.wait(5)
+            release.wait(HELD_SECONDS)
             return super().rank(query, want, keep)
 
     kept = KeptFiles(Allowance())
@@ -329,12 +330,12 @@ def test_a_reset_never_waits_for_a_ranking_and_a_change_meanwhile_is_kept() -> N
         target=lambda: answer.append(kept._rank(np.array([1.0], np.float32), REVISION, 1, None))
     )
     ranking.start()
-    assert begun.wait(5)
+    assert begun.wait(EVENTUALLY_SECONDS)
     kept.noted("b", REVISION, 2, np.array([1.0], np.float32).tobytes())
     assert list(kept._pending) and ranking.is_alive()
     kept.reset()
     release.set()
-    ranking.join(5)
+    ranking.join(EVENTUALLY_SECONDS)
 
     assert answer == [[("a", 0, 0.0)]]
     assert kept._rank(np.array([1.0], np.float32), REVISION, 1, None) is None

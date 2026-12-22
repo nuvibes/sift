@@ -60,6 +60,7 @@ from sift.kernel.tests.jobs_helpers import (
     WORKER,
     noop_handler,
 )
+from sift.testing.eventually import until
 from sift.testing.fixtures import FakeClock
 
 pytestmark = pytest.mark.usefixtures("clean_handlers")
@@ -1560,10 +1561,7 @@ async def test_a_worker_given_nothing_is_remembered_for_a_while(job_queue: JobQu
     assert not pool.found_nothing_within(60)
     await pool.start()
     try:
-        for _ in range(200):
-            if pool.found_nothing_within(60):
-                break
-            await asyncio.sleep(0.01)
+        await until(lambda: pool.found_nothing_within(60), "a worker given nothing")
     finally:
         await pool.stop()
     assert pool.found_nothing_within(60)

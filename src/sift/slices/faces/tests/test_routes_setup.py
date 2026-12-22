@@ -6,7 +6,6 @@ from __future__ import annotations
 
 import asyncio
 import json
-import time
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -41,6 +40,7 @@ from sift.slices.faces.tests.test_routes import (
     turn_on,
     write,
 )
+from sift.testing.eventually import until_here
 from sift.testing.jobs import pressed_by
 from sift.testing.library import seed_face, seed_grant
 from sift.testing.settings import set_app_setting
@@ -359,12 +359,12 @@ def test_the_settings_route_says_how_many_files_want_a_look_and_why(client: Test
 
 def _counted(client: TestClient, path: str) -> dict[str, object]:
     """The answer once the kept counts its first poll started are built."""
-    for _ in range(200):
+
+    def counted() -> dict[str, object] | None:
         body: dict[str, object] = client.get(path).json()
-        if body["counted"]:
-            return body
-        time.sleep(0.02)
-    raise AssertionError(f"{path} never counted")
+        return body if body["counted"] else None
+
+    return until_here(counted, f"{path} counted")
 
 
 def test_the_settings_route_counts_the_files_not_read_yet_apart(client: TestClient) -> None:

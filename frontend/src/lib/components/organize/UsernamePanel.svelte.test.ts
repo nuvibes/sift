@@ -32,6 +32,9 @@ const EVERYBODY = [
 	{ id: 'p-2', name: 'Neve Arbor' }
 ];
 
+/** What the picker asked the server for, in order. */
+const lookedUp: string[] = [];
+
 /* The server says where a page began (`offset`); a page asked for by offset begins there, so the
    stand-in answers that unless a test's own answer says otherwise. The anchored arrival is
    `UsernamePanel.anchored.test.ts`. */
@@ -49,6 +52,7 @@ vi.mock('$lib/people/usernames.svelte', () => ({
 vi.mock('$lib/people/people.svelte', () => ({
 	people: {
 		choices: async (typed: string) => {
+			lookedUp.push(typed);
 			const needle = (typed ?? '').trim().toLowerCase();
 			const items = EVERYBODY.filter((one) => one.name.toLowerCase().includes(needle));
 			return { items, total: items.length };
@@ -220,7 +224,7 @@ describe('who is this, answered in the people picker', () => {
 		input.value = text;
 		input.dispatchEvent(new Event('input', { bubbles: true }));
 		flushSync();
-		await new Promise((resolve) => setTimeout(resolve, 200));
+		await vi.waitFor(() => expect(lookedUp.at(-1)).toBe(text));
 		await settle();
 	}
 

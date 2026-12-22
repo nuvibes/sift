@@ -44,6 +44,7 @@ from sift.slices.backup.service import (
 )
 from sift.slices.backup.tests.conftest import a_full_path, database_in
 from sift.slices.settings_hub import SettingsService
+from sift.testing.eventually import EVENTUALLY_SECONDS
 from sift.testing.fixtures import Actors, FakeClock
 from sift.testing.tools import POSIX_ONLY
 
@@ -136,7 +137,7 @@ async def test_a_copy_is_one_moment_and_never_holds_the_writer(
     def copied(database: Path, target: Path) -> None:
         in_copy.set()
         # A writer held for the copy never writes here, and the wait runs out.
-        wrote_in_copy.wait(5)
+        wrote_in_copy.wait(EVENTUALLY_SECONDS)
         try:
             real(database, target)
         finally:

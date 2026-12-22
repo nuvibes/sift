@@ -30,6 +30,7 @@ from sift.slices.performance.runner import SELF_TEST_RUNNER
 from sift.slices.performance.selftest import Level, Measurement, SelfTest
 from sift.slices.performance.selftest_advice import Recommendation
 from sift.testing.auth import establish_session
+from sift.testing.eventually import EVENTUALLY_SECONDS
 
 pytestmark = pytest.mark.integration
 
@@ -216,7 +217,7 @@ def test_a_second_request_joins_the_run_rather_than_starting_another(
 
     first = signed_in.post("/api/performance/self-test")
     # Waited for: on a loaded machine the run may not have begun yet.
-    assert started.wait(10), "the first press never started a measurement"
+    assert started.wait(EVENTUALLY_SECONDS), "the first press never started a measurement"
 
     second = signed_in.post("/api/performance/self-test")
 
@@ -282,7 +283,7 @@ def test_a_run_in_flight_shows_its_rungs_apart_from_the_result_it_will_replace(
     portal.call(pressed_answered.set)
 
     part_way: dict[str, Any] | None = None
-    deadline = time.monotonic() + 5
+    deadline = time.monotonic() + EVENTUALLY_SECONDS
     while part_way is None and time.monotonic() < deadline:
         body = dict(signed_in.get("/api/performance/self-test").json())
         if body["progress"] is not None:

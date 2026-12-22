@@ -21,6 +21,7 @@ from sift.kernel.config import get_settings
 from sift.kernel.http import CSRF_HEADER_NAME, SESSION_COOKIE_NAME
 from sift.main import create_app
 from sift.testing.auth import establish_session
+from sift.testing.eventually import until_here
 from sift.testing.library import (
     hide_for,
     seed_asset,
@@ -598,14 +599,14 @@ def test_a_large_selection_is_handed_to_a_task_and_followed_until_it_ends(
     assert answer.status_code == 200, answer.text
     job_id = answer.json()["job_id"]
     assert job_id and answer.json()["changed"] == 0
-    followed: dict[str, object] = {}
-    for _ in range(200):
-        followed = client.post(
+
+    def ended() -> dict[str, object] | None:
+        said: dict[str, object] = client.post(
             "/api/assets/delete/progress", json={"job_id": job_id, "asset_ids": [AN_ASSET]}
         ).json()
-        if followed["state"] in ("done", "failed", "canceled"):
-            break
-        asyncio.run(asyncio.sleep(0.05))
+        return said if said["state"] in ("done", "failed", "canceled") else None
+
+    followed = until_here(ended, "the delete ended")
     assert followed["state"] == "done"
     assert followed["gone"] == [AN_ASSET]
     assert followed["note"] == "Removed 1 file from Sift. It stays on disk."

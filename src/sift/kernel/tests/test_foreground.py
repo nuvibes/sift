@@ -81,8 +81,9 @@ async def test_answering_counts_the_requests_and_never_goes_below_nought() -> No
     assert foreground.answering() == 0
     with foreground.a_requests_statement():
         assert foreground.statements_answering() == 0, "outside a request, nobody's statement"
-    with costing(JobCost()):
-        await asyncio.wait_for(foreground.screens_first(False), 0.05)
+    # It returns on its first step, waiting for nothing.
+    with costing(JobCost()), pytest.raises(StopIteration):
+        foreground.screens_first(False).send(None)
 
 
 @pytest.mark.usefixtures("one_request")

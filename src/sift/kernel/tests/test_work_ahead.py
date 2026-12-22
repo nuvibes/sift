@@ -17,6 +17,7 @@ import pytest
 from sift.kernel.jobs import work_ahead
 from sift.kernel.jobs.queue_rows import FilesToRead
 from sift.kernel.jobs.work_ahead import Counter, Split, WorkAhead
+from sift.testing.eventually import EVENTUALLY_SECONDS
 
 
 async def test_it_reports_what_each_kind_registered() -> None:
@@ -151,7 +152,7 @@ async def test_an_old_answer_is_handed_out_immediately_while_one_count_runs_behi
     counter.gate.clear()
     counter.answer = 5
     for _ in range(3):
-        assert await asyncio.wait_for(ahead.waiting(), 1.0) == {"thumbnail": 7}
+        assert await asyncio.wait_for(ahead.waiting(), EVENTUALLY_SECONDS) == {"thumbnail": 7}
         await _turns()
     assert counter.times == 2, "every read of an old answer started a count of its own"
 
@@ -193,9 +194,9 @@ async def test_a_read_after_a_run_ended_is_handed_the_last_answer_unsettled_and_
     counter.gate.clear()
     counter.answer = 0
     ahead.observe(set(), {"preview": 2})
-    first = await asyncio.wait_for(ahead.counted(), 1.0)
+    first = await asyncio.wait_for(ahead.counted(), EVENTUALLY_SECONDS)
     ahead.observe(set(), {"preview": 2})
-    second = await asyncio.wait_for(ahead.counted(), 1.0)
+    second = await asyncio.wait_for(ahead.counted(), EVENTUALLY_SECONDS)
     assert (first.waiting, first.settled) == ({"preview": 4}, False)
     assert (second.waiting, second.settled) == ({"preview": 4}, False)
     assert told == [], "the page was told to read again before the count landed"
@@ -293,7 +294,7 @@ async def test_a_first_read_that_does_not_wait_is_answered_at_once_and_told_when
     ahead.register("preview", counter.count)
 
     for _ in range(3):
-        first = await asyncio.wait_for(ahead.counted(wait=False), 1.0)
+        first = await asyncio.wait_for(ahead.counted(wait=False), EVENTUALLY_SECONDS)
         assert (first.known, first.settled, first.waiting, first.recount_in) == (
             False,
             False,
@@ -345,7 +346,7 @@ async def test_the_answer_after_each_change_settles_on_what_a_fresh_count_says(
         if ended:
             finished += 1
             ahead.observe(set(), {"preview": finished})
-            handed = await asyncio.wait_for(ahead.counted(), 1.0)
+            handed = await asyncio.wait_for(ahead.counted(), EVENTUALLY_SECONDS)
             assert (handed.waiting, handed.settled) == (before.waiting, False)
         await _turns()
         now, fresh = await ahead.counted(), await library.ahead().counted()

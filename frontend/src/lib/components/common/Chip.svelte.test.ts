@@ -12,6 +12,8 @@
  * can see the row standing level.
  */
 import { readFileSync } from 'node:fs';
+import { applyStyles, removeStyles } from '$lib/design/testing-styles';
+import chipSource from './Chip.svelte?raw';
 import { resolve } from 'node:path';
 import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -59,11 +61,9 @@ function render(props: Record<string, unknown>) {
 
 describe('in a place narrower than its words', () => {
 	it('stays on one line, and only the label gives way', async () => {
-		const { applyStyles, removeStyles } = await import('$lib/design/testing-styles');
-		const { default: source } = await import('./Chip.svelte?raw');
 		const lead = createRawSnippet(() => ({ render: () => '<span class="field">filetype:</span>' }));
 		const chip = render({ lead });
-		applyStyles(source, chip);
+		applyStyles(chipSource, chip);
 		try {
 			const body = chip.querySelector<HTMLElement>('.body')!;
 			expect(getComputedStyle(body).whiteSpace).toBe('nowrap');

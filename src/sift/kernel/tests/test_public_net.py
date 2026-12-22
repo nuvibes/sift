@@ -34,6 +34,7 @@ from sift.kernel.public_net import (
     literal_address,
     refusal_of,
 )
+from sift.testing.eventually import EVENTUALLY_SECONDS
 
 PUBLIC = "93.184.216.34"
 OTHER_PUBLIC = "93.184.216.35"
@@ -183,7 +184,7 @@ def _listening(address: str) -> bool:
 
 def _settled(proxy: ToolProxy, address: str, connections: int) -> public_net.Traffic:
     """The run's traffic once `connections` of its connections have closed and been counted."""
-    deadline = time.monotonic() + 5
+    deadline = time.monotonic() + EVENTUALLY_SECONDS
     while True:
         traffic = proxy.traffic_of(address)
         assert traffic is not None
@@ -528,7 +529,7 @@ class _Upstream:
         back = threading.Thread(target=self._pipe, args=(site, client), daemon=True)
         back.start()
         self._pipe(client, site)
-        back.join(timeout=10)
+        back.join(timeout=EVENTUALLY_SECONDS)
         for end in (client, site):
             end.close()
 

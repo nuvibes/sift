@@ -16,7 +16,7 @@ from structlog.testing import capture_logs
 
 from sift.kernel import file_holders
 from sift.kernel.file_holders import Holder, described, who_holds
-from sift.testing.eventually import EVENTUALLY_SECONDS
+from sift.testing.eventually import EVENTUALLY_SECONDS, until
 
 pytestmark = pytest.mark.unit
 
@@ -93,10 +93,7 @@ async def test_an_answer_slower_than_the_limit_is_unknown(
     finally:
         again.close()
         let_go.set()
-        for _ in range(100):
-            if not file_holders._overdue.is_set():
-                break
-            await asyncio.sleep(0.05)
+        await until(lambda: not file_holders._overdue.is_set(), "the overdue question ended")
 
 
 async def test_a_failure_is_unknown_and_said_once(

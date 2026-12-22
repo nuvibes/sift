@@ -23,6 +23,7 @@ from sift.slices.search.tests.conftest import (
     submit,
     write,
 )
+from sift.testing.eventually import until_here
 
 # --- the application fills its own index --------------------------------------------------------
 #
@@ -76,13 +77,12 @@ def _add(client: TestClient, name: str) -> str:
 def _wait_for(client: TestClient, term: str) -> list[str]:
     """Poll until the term is findable, submitting the search each round, as a retrying person
     does."""
-    for _ in range(150):
+
+    def ids() -> list[str]:
         submit(client, term)
-        ids, _total = found(client, q=term)
-        if ids:
-            return ids
-        time.sleep(0.1)
-    return []
+        return found(client, q=term)[0]
+
+    return until_here(ids, f"{term} is findable")
 
 
 @pytest.mark.indexes_itself

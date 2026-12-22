@@ -19,6 +19,7 @@ import pytest
 
 from sift.kernel.config import Settings
 from sift.main import stop_when_the_parent_lets_go
+from sift.testing.eventually import EVENTUALLY_SECONDS
 
 pytestmark = pytest.mark.integration
 
@@ -41,7 +42,7 @@ class _Stdin:
         return self._read_end
 
 
-def _wait_for_exit(server: _Server, seconds: float = 2.0) -> bool:
+def _wait_for_exit(server: _Server, seconds: float = EVENTUALLY_SECONDS) -> bool:
     deadline = time.monotonic() + seconds
     while time.monotonic() < deadline:
         if server.should_exit:

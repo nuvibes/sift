@@ -39,6 +39,7 @@ from sift.slices.backup.libraries_router import _refusal
 from sift.slices.backup.service import SERVICE as BACKUP
 from sift.slices.backup.service import Busy, NotABackup
 from sift.testing.auth import establish_session
+from sift.testing.eventually import EVENTUALLY_SECONDS, HELD_SECONDS
 
 pytestmark = [pytest.mark.integration]
 
@@ -266,7 +267,7 @@ def test_a_duplicate_is_planned_then_queued_as_a_task(
     walked = sizes._measure
 
     def held_measure(folder: Path, stop: threading.Event) -> tuple[int, int]:
-        released.wait(timeout=5)
+        released.wait(timeout=HELD_SECONDS)
         return walked(folder, stop)
 
     monkeypatch.setattr(sizes, "_measure", held_measure)
@@ -281,7 +282,7 @@ def test_a_duplicate_is_planned_then_queued_as_a_task(
     finally:
         released.set()
 
-    deadline = time.monotonic() + 10
+    deadline = time.monotonic() + EVENTUALLY_SECONDS
     while (answer := app.get(f"{LIBS}/duplicate").json())["measuring"]:
         assert time.monotonic() < deadline, "the walk never finished"
         time.sleep(0.02)

@@ -35,6 +35,7 @@ from sift.slices.organize.moving import (
 )
 from sift.slices.organize.rules import Rule, RuleStore, Timing
 from sift.slices.organize.service import Organizer
+from sift.testing.eventually import EVENTUALLY_SECONDS
 from sift.testing.fixtures import FakeClock
 
 from .conftest import Library
@@ -753,7 +754,7 @@ async def test_the_look_keeps_going_until_told_to_stop_and_outlives_a_failure(
         raise RuntimeError("a database that went away")
 
     monkeypatch.setattr(mover, "look", look)
-    await asyncio.wait_for(mover.keep_going(stop, every=0.01), 5)
+    await asyncio.wait_for(mover.keep_going(stop, every=0.01), EVENTUALLY_SECONDS)
     assert len(looks) == 2
 
 

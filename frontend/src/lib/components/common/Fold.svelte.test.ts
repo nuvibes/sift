@@ -1,5 +1,9 @@
 /* A folded part of a pane says what is behind it, counted, in the one fold shape. */
 import { readFileSync } from 'node:fs';
+import { applyStyles, removeStyles } from '$lib/design/testing-styles';
+import foldSource from './Fold.svelte?raw';
+import sectionHeadingSource from './SectionHeading.svelte?raw';
+import buttonSource from './Button.svelte?raw';
 import { resolve } from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
 import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
@@ -139,8 +143,7 @@ it('keeps the words shape a disclosure the press turns and remembers', () => {
 it('centres a section heading across its row, with its controls at the end, as Collapse stands', async () => {
 	// Layout is not measured here (the browser specs do that): what is held is the one
 	// rule that places it. Two equal outer columns around the heading put its middle on the row's.
-	const source = (await import('./Fold.svelte?raw')).default as string;
-	const rules = source.slice(source.indexOf('<style>'));
+	const rules = foldSource.slice(foldSource.indexOf('<style>'));
 	expect(rules).toMatch(
 		/\.section :global\(\.heading-line\) \{[^}]*grid-template-columns: 1fr auto auto 1fr;/
 	);
@@ -167,12 +170,9 @@ it('centres a section heading across its row, with its controls at the end, as C
  * stylesheets in the document, since the 600 is the band heading's and the 450 is this file's.
  */
 it('draws a section heading at 600, and at 450 only where the caller asks', async () => {
-	const { applyStyles, removeStyles } = await import('$lib/design/testing-styles');
-	const own = (await import('./Fold.svelte?raw')).default as string;
-	const heading = (await import('./SectionHeading.svelte?raw')).default as string;
 	const weightOf = (host: HTMLElement): string => {
-		applyStyles(heading, host.querySelector('.section-heading'));
-		applyStyles(own, host.querySelector('.fold'));
+		applyStyles(sectionHeadingSource, host.querySelector('.section-heading'));
+		applyStyles(foldSource, host.querySelector('.fold'));
 		return getComputedStyle(host.querySelector('.heading-line > h3') as HTMLElement).fontWeight;
 	};
 	try {
@@ -224,23 +224,20 @@ it('is at 450 on every popout section under the picture and on no other fold', (
  * heading's with it or fails.
  */
 it("sets the popout's headings in exactly the Expand control's text", async () => {
-	const own = (await import('./Fold.svelte?raw')).default as string;
-	const button = (await import('./Button.svelte?raw')).default as string;
-	const heading = (await import('./SectionHeading.svelte?raw')).default as string;
 	// Read off the disk: a stylesheet imported by the test runner arrives processed, not as written.
 	const tokens = readFileSync(resolve('src/app.css'), 'utf8');
 
-	const weight = own.match(
+	const weight = foldSource.match(
 		/\.section\.beside-control :global\(\.heading-line > h3\) \{[^}]*font-weight: (\d+);/
 	)?.[1];
 	const token = tokens.match(/--text-body-sm: (\d+) /)?.[1];
 	expect(weight).toBe('450');
 	expect(weight).toBe(token);
 	// The control's face and size, and its ink.
-	expect(button).toMatch(/\.small \{[^}]*font: var\(--text-body-sm\);/);
-	expect(button).toMatch(/\.ghost \{[^}]*color: var\(--sift-ink-2\);/);
+	expect(buttonSource).toMatch(/\.small \{[^}]*font: var\(--text-body-sm\);/);
+	expect(buttonSource).toMatch(/\.ghost \{[^}]*color: var\(--sift-ink-2\);/);
 	// The band heading's, the same pair.
-	expect(heading).toMatch(
+	expect(sectionHeadingSource).toMatch(
 		/\.band h3 \{[^}]*font: var\(--text-body-sm\);[^}]*color: var\(--sift-ink-2\);/
 	);
 });

@@ -1,6 +1,10 @@
 /* One task's row, and the store both of its doors read. */
 
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
+import { applyStyles, removeStyles } from '$lib/design/testing-styles';
+import labelledRowSource from '$lib/components/common/LabelledRow.svelte?raw';
+import taskWhenSource from './TaskWhen.svelte?raw';
+import contextMenuGroupSource from '$lib/components/common/ContextMenuGroup.svelte?raw';
 import { wordsOf } from '$lib/components/common/toast-pieces';
 
 import type { TaskView, TasksView } from '$lib/jobs/tasks.svelte';
@@ -246,13 +250,10 @@ it('is one line: the press on the right with the choice inside it, the facts und
 			task({ last: { ended_at: NOW - 7200, outcome: 'ok', seconds: 3, said: null, report: null } })
 		)
 	);
-	const { applyStyles, removeStyles } = await import('$lib/design/testing-styles');
-	const { default: rowSource } = await import('$lib/components/common/LabelledRow.svelte?raw');
-	const { default: ownSource } = await import('./TaskWhen.svelte?raw');
 	const when = host.querySelector<HTMLElement>('.when');
 	const row = host.querySelector<HTMLElement>('.row');
-	applyStyles(ownSource, when);
-	applyStyles(rowSource, row);
+	applyStyles(taskWhenSource, when);
+	applyStyles(labelledRowSource, row);
 	try {
 		// The facts are the row's foot, a line of its own under both columns at the reading
 		// measure, and nothing of them is in the control.
@@ -577,9 +578,7 @@ it('lays a report out as rows: its sentence, each count, the first names, what c
 	expect(first.textContent).toBe('beach.mp4');
 	expect(first.closest('.target'), 'the name stands on a Tooltip target').not.toBeNull();
 	expect(panel.querySelector('.names li[title]')).toBeNull();
-	const { applyStyles, removeStyles } = await import('$lib/design/testing-styles');
-	const { default: source } = await import('./TaskWhen.svelte?raw');
-	applyStyles(source, first);
+	applyStyles(taskWhenSource, first);
 	expect(getComputedStyle(first).whiteSpace).toBe('nowrap');
 	expect(getComputedStyle(first).textOverflow).toBe('ellipsis');
 	removeStyles();
@@ -676,9 +675,6 @@ it('heads the parts and the folders in its menu, so the two lists read apart', a
 	/* Both lists are ticked rows, so a line alone would leave the parts and the folders reading
 	   as one list. */
 	const { COPY } = await import('./ScheduledTasks.search');
-	const { applyStyles, removeStyles } = await import('$lib/design/testing-styles');
-	const { default: groupSource } =
-		await import('$lib/components/common/ContextMenuGroup.svelte?raw');
 	await draw(
 		list(
 			task({
@@ -692,7 +688,7 @@ it('heads the parts and the folders in its menu, so the two lists read apart', a
 	);
 
 	await openMenu();
-	applyStyles(groupSource);
+	applyStyles(contextMenuGroupSource);
 	const headings = [...document.querySelectorAll<HTMLElement>('[role="menu"] .menu-heading')];
 	expect(headings.map((one) => one.textContent?.trim())).toEqual([
 		COPY.when.whenHeading,

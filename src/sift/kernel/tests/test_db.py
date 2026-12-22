@@ -34,6 +34,7 @@ from sift.kernel.db import (
     register_schema_initializer,
     registered_point_reads,
 )
+from sift.testing.eventually import EVENTUALLY_SECONDS, until
 
 pytestmark = pytest.mark.usefixtures("clean_registry")
 
@@ -964,7 +965,9 @@ async def test_the_lane_does_not_borrow_from_the_pool(tmp_path: Path) -> None:
         async with database.sweep("holding"):
             # One reader in the pool, and the lane is holding a connection. If the lane took the
             # pool's, this waits for ever.
-            answered = await asyncio.wait_for(database.fetch_all("SELECT id FROM marks"), timeout=5)
+            answered = await asyncio.wait_for(
+                database.fetch_all("SELECT id FROM marks"), timeout=EVENTUALLY_SECONDS
+            )
         assert answered == []
     finally:
         await database.close()
@@ -1017,7 +1020,7 @@ async def test_raising_the_worker_count_raises_the_pool(
         assert database.readers > 12, "twelve workers must not be able to take every connection"
         async with contextlib.AsyncExitStack() as held:
             take = [held.enter_async_context(database.read()) for _ in range(database.readers)]
-            borrowed = await asyncio.wait_for(asyncio.gather(*take), timeout=5)
+            borrowed = await asyncio.wait_for(asyncio.gather(*take), timeout=EVENTUALLY_SECONDS)
             assert len({id(one) for one in borrowed}) == readers_for(12), "each one held together"
         idle = [database._read_pool.get_nowait() for _ in range(readers_for(12))]
         database._readers += 1
@@ -1068,7 +1071,7 @@ async def test_a_shrink_waits_for_a_borrowed_connection_rather_than_closing_it(
             shrinking = asyncio.create_task(database.resize_readers(1))
             await asyncio.sleep(0)
             assert not shrinking.done(), "it closed a connection that was being used"
-        assert await asyncio.wait_for(shrinking, timeout=5) is True
+        assert await asyncio.wait_for(shrinking, timeout=EVENTUALLY_SECONDS) is True
         assert database.readers == 1
     finally:
         await database.close()
@@ -1449,11 +1452,9 @@ async def test_a_point_read_runs_on_the_loop_when_the_disk_is_fast_enough(tmp_pa
             await connection.execute("INSERT INTO t VALUES ('a', 1)")
 
         # The write moved the schema, so the inline connection parses it again on a thread first.
-        for _ in range(500):
-            if database._inline(declared) is not None:
-                break
-            await asyncio.sleep(0.01)
-        assert database._inline(declared) is not None, "the inline connection never caught up"
+        await until(
+            lambda: database._inline(declared) is not None, "the inline connection caught up"
+        )
         row = await database.fetch_one(declared, ("a",))
         rows = await database.fetch_all(declared, ("a",))
     finally:

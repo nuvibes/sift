@@ -23,6 +23,7 @@ from sift.kernel.ml.weights import Weight
 from sift.slices.performance import measure_models as mm
 from sift.slices.performance import selftest
 from sift.slices.performance.models import model_views
+from sift.testing.eventually import EVENTUALLY_SECONDS, HELD_SECONDS
 
 
 def a_weight(name: str = "finder", role: str | None = None) -> Weight:
@@ -285,7 +286,7 @@ def test_a_rise_between_the_ends_is_caught_by_the_sampler() -> None:
     watch = mm.MemoryWatch(card=reading)
     watch.EVERY_SECONDS = 0.001
     watch.start()
-    assert sampled.wait(5)
+    assert sampled.wait(EVENTUALLY_SECONDS)
     assert watch.stop() == 400
 
 
@@ -425,11 +426,11 @@ async def test_a_cancel_while_the_model_loads_ends_the_process_once_it_is_up() -
 
     def slow(one: mm.ModelPass) -> Any:
         asked.set()
-        up.wait(10)
+        up.wait(EVENTUALLY_SECONDS)
         return mm._load(one)
 
     loading = asyncio.create_task(mm.loaded(a_pass(stand), slow))
-    await asyncio.to_thread(asked.wait, 10)
+    await asyncio.to_thread(asked.wait, EVENTUALLY_SECONDS)
     loading.cancel()
     await asyncio.sleep(0.05)
     up.set()
@@ -449,11 +450,11 @@ async def test_a_cancel_while_the_models_load_stops_the_loading_watch(tmp_path: 
 
     def slow(one: mm.ModelPass) -> Any:
         loading.set()
-        release.wait(5)
+        release.wait(HELD_SECONDS)
         return mm._load(one)
 
     measuring = asyncio.create_task(_measure(tmp_path, a_pass(), watch=Counting, load=slow))
-    await asyncio.to_thread(loading.wait, 5)
+    await asyncio.to_thread(loading.wait, EVENTUALLY_SECONDS)
     measuring.cancel()
     await asyncio.sleep(0.05)
     release.set()
@@ -481,7 +482,7 @@ async def test_a_width_canceled_mid_run_stops_its_memory_watch(tmp_path: Path) -
         return True
 
     measuring = asyncio.create_task(_measure(tmp_path, a_pass(), watch=Counting, file=file))
-    await asyncio.wait_for(timing.wait(), 5)
+    await asyncio.wait_for(timing.wait(), EVENTUALLY_SECONDS)
     measuring.cancel()
     with pytest.raises(asyncio.CancelledError):
         await measuring

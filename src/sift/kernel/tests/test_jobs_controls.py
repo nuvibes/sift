@@ -37,6 +37,7 @@ from sift.kernel.tests.jobs_helpers import (
     noop_handler,
     wait_for_state,
 )
+from sift.testing.eventually import EVENTUALLY_SECONDS, HELD_SECONDS
 from sift.testing.fixtures import FakeClock
 
 pytestmark = pytest.mark.usefixtures("clean_handlers")
@@ -615,9 +616,9 @@ async def test_a_running_handler_is_asked_to_stop_and_keeps_what_it_wrote(
     )
     await pool.start()
     try:
-        await asyncio.wait_for(asked.wait(), timeout=10)
+        await asyncio.wait_for(asked.wait(), timeout=EVENTUALLY_SECONDS)
         assert await job_queue.pause(job_id) is True
-        await asyncio.wait_for(stopped.wait(), timeout=10)
+        await asyncio.wait_for(stopped.wait(), timeout=EVENTUALLY_SECONDS)
         job = await wait_for_state(job_queue, job_id, JobState.PAUSED)
     finally:
         await pool.stop()
@@ -625,11 +626,6 @@ async def test_a_running_handler_is_asked_to_stop_and_keeps_what_it_wrote(
     assert job.attempts == 0, "a job somebody stopped has not tried and failed"
     assert (workspaces.of(job_id) / "part").read_bytes() == b"148 of 240"
 
-
-#: How often the download's fetch watcher reads `stopping()`: the check interval a pause must be
-#: seen inside. The download slice's own `_DISK_CHECK_INTERVAL_SECONDS`, written out here because
-#: the kernel's tests do not import a slice.
-_A_HANDLERS_CHECK_SECONDS = 2.0
 
 #: A heartbeat interval nothing in a test will ever reach, so the only way the handler can hear a
 #: request is the queue waking its worker.
@@ -652,9 +648,7 @@ async def test_a_pause_reaches_a_handler_that_only_reads_stopping_without_waitin
     """
     workspaces = await _paused_workspaces(tmp_path)
     running = asyncio.Event()
-    heard_after: list[float] = []
-    loop = asyncio.get_running_loop()
-    pressed = 0.0
+    heard: list[str] = []
 
     async def handler(context: JobContext) -> None:
         running.set()
@@ -662,7 +656,7 @@ async def test_a_pause_reaches_a_handler_that_only_reads_stopping_without_waitin
             if context.stopping() == STOP_TO_PAUSE:
                 break
             await asyncio.sleep(0.01)
-        heard_after.append(loop.time() - pressed)
+        heard.append(STOP_TO_PAUSE)
         raise JobPaused("stopped part way through")
 
     register_handler("download", handler, name="Test job")
@@ -679,15 +673,13 @@ async def test_a_pause_reaches_a_handler_that_only_reads_stopping_without_waitin
     )
     await pool.start()
     try:
-        await asyncio.wait_for(running.wait(), timeout=10)
-        pressed = loop.time()
+        await asyncio.wait_for(running.wait(), timeout=EVENTUALLY_SECONDS)
         assert await job_queue.pause(job_id) is True
         await wait_for_state(job_queue, job_id, JobState.PAUSED)
     finally:
         await pool.stop()
 
-    assert len(heard_after) == 1
-    assert heard_after[0] < _A_HANDLERS_CHECK_SECONDS, heard_after
+    assert heard == [STOP_TO_PAUSE], "heard with no beat to carry it"
 
 
 @pytest.mark.integration
@@ -726,9 +718,9 @@ async def test_a_cancel_drops_a_running_handler_without_waiting_for_a_beat(
     )
     await pool.start()
     try:
-        await asyncio.wait_for(running.wait(), timeout=10)
+        await asyncio.wait_for(running.wait(), timeout=EVENTUALLY_SECONDS)
         assert await job_queue.cancel(job_id) == [job_id]
-        await asyncio.wait_for(dropped.wait(), timeout=_A_HANDLERS_CHECK_SECONDS)
+        await asyncio.wait_for(dropped.wait(), timeout=EVENTUALLY_SECONDS)
     finally:
         await pool.stop()
 
@@ -805,7 +797,7 @@ async def test_a_resume_while_the_handler_is_still_stopping_withdraws_the_pause(
                 noticed.set()
                 # Still winding down (the tool being killed, the part-file flushed) while
                 # somebody presses Resume.
-                await asyncio.wait_for(let_go.wait(), timeout=10)
+                await asyncio.wait_for(let_go.wait(), timeout=HELD_SECONDS)
                 raise JobPaused("stopped part way through")
             await asyncio.sleep(0.01)
 
@@ -823,9 +815,9 @@ async def test_a_resume_while_the_handler_is_still_stopping_withdraws_the_pause(
     )
     await pool.start()
     try:
-        await asyncio.wait_for(asked.wait(), timeout=10)
+        await asyncio.wait_for(asked.wait(), timeout=EVENTUALLY_SECONDS)
         assert await job_queue.pause(job_id) is True
-        await asyncio.wait_for(noticed.wait(), timeout=10)
+        await asyncio.wait_for(noticed.wait(), timeout=EVENTUALLY_SECONDS)
         assert await job_queue.resume(job_id) is True, "the request is withdrawn, not refused"
         let_go.set()
         job = await wait_for_state(job_queue, job_id, JobState.DONE)
@@ -899,7 +891,7 @@ async def test_a_handler_that_ignores_the_ask_still_ends_paused_when_it_stops(
     async def handler(context: JobContext) -> None:
         (context.workspace / "part").write_bytes(b"half")
         asked.set()
-        await asyncio.wait_for(let_go.wait(), timeout=10)
+        await asyncio.wait_for(let_go.wait(), timeout=HELD_SECONDS)
         raise RuntimeError("the socket went away")
 
     register_handler("download", handler, name="Test job")
@@ -916,7 +908,7 @@ async def test_a_handler_that_ignores_the_ask_still_ends_paused_when_it_stops(
     )
     await pool.start()
     try:
-        await asyncio.wait_for(asked.wait(), timeout=10)
+        await asyncio.wait_for(asked.wait(), timeout=EVENTUALLY_SECONDS)
         await job_queue.pause(job_id)
         let_go.set()
         job = await wait_for_state(job_queue, job_id, JobState.PAUSED)

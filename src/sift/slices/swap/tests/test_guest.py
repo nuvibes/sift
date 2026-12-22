@@ -53,6 +53,7 @@ from sift.slices.swap.tests.test_session import (
     _until,
 )
 from sift.slices.swap.transfer import CHUNK_SIZE
+from sift.testing.eventually import EVENTUALLY_SECONDS, HELD_SECONDS
 from sift.testing.logs import uncached_log
 
 
@@ -809,7 +810,7 @@ async def test_a_stream_that_finds_the_swap_ended_between_two_files_stops_withou
 
         monkeypatch.setattr(live, "receive", ending)
         _stream, number = await rig.stream()
-        await asyncio.wait_for(live.streams[number], timeout=5)
+        await asyncio.wait_for(live.streams[number], timeout=EVENTUALLY_SECONDS)
         assert live.conns == set()
 
 
@@ -1060,7 +1061,7 @@ async def test_a_file_failed_on_another_stream_while_this_one_wrote_keeps_nothin
     def held(path: Path, index: int, chunk: bytes) -> None:
         if index == 0:
             entered.set()
-            release.wait(5)
+            release.wait(HELD_SECONDS)
         real(path, index, chunk)
 
     monkeypatch.setattr(transfer, "write_chunk", held)
@@ -1068,7 +1069,7 @@ async def test_a_file_failed_on_another_stream_while_this_one_wrote_keeps_nothin
     async with _guest_rig(tmp_path, {"a": data, "b": _ANOTHER}) as rig:
         one, two = await _two_shares(rig, data)
         await one.send_chunk(0, 0, data[:CHUNK_SIZE])
-        assert await asyncio.to_thread(entered.wait, 5)
+        assert await asyncio.to_thread(entered.wait, EVENTUALLY_SECONDS)
 
         two.writer.write(_bad_chunk(0, 1, data[CHUNK_SIZE:]))
         assert await two.read(WITHIN) == {"skip": 0}
@@ -1124,7 +1125,7 @@ async def test_a_chunk_two_streams_wrote_at_the_same_time_is_counted_once(
 
     def held(path: Path, index: int, chunk: bytes) -> None:
         entered.release()
-        release.wait(5)
+        release.wait(HELD_SECONDS)
         real(path, index, chunk)
 
     monkeypatch.setattr(transfer, "write_chunk", held)
@@ -1251,7 +1252,7 @@ async def test_a_stream_that_fails_the_same_way_each_time_waits_longer_and_is_cu
 
         host = asyncio.create_task(answer_every_dial())
         try:
-            await _until(lambda: rig.live.cut_at or dials > 3 * REDIAL_LIMIT, 5)
+            await _until(lambda: rig.live.cut_at or dials > 3 * REDIAL_LIMIT)
         finally:
             host.cancel()
 
@@ -1430,7 +1431,7 @@ async def test_a_landing_cancelled_by_sift_stopping_is_finished_and_counted_neit
         task.cancel()
         await asyncio.sleep(0)
         let_on.set()
-        await asyncio.wait({task}, timeout=5)
+        await asyncio.wait({task}, timeout=EVENTUALLY_SECONDS)
         assert task.cancelled()
         assert added == ["a"]
         assert 0 not in live.done_files and 0 not in live.failed_files

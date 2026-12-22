@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { compile } from 'svelte/compiler';
+import settingsModalSource from '$lib/components/SettingsModal.svelte?raw';
 import { createRawSnippet, flushSync, mount } from 'svelte';
 import DataRow from './DataRow.svelte';
 import { COLUMNS, type Declared } from './DataRows.svelte';
@@ -390,7 +392,6 @@ describe('the actions of a row in a list that declared columns', () => {
 		applyStyles(SOURCE, row);
 		const actions = row.querySelector('.cell.do .actions') as HTMLElement;
 		expect(getComputedStyle(actions).backgroundColor).toBe('var(--actions-ground)');
-		const { compile } = await import('svelte/compiler');
 		const css = compile(SOURCE, { filename: 'DataRow.svelte', css: 'external' })
 			.css!.code.replace(/\/\*[\s\S]*?\*\//g, '')
 			.replace(/\.svelte-[\w-]+/g, '');
@@ -406,7 +407,6 @@ describe('the actions of a row in a list that declared columns', () => {
 	/* A housekeeping row with no action must not draw its ground and fade on hover, over its own
 	   "Yesterday, failed", which is the phrase to press. */
 	it('draws no ground at all where the row has nothing to offer', async () => {
-		const { compile } = await import('svelte/compiler');
 		const css = compile(SOURCE, { filename: 'DataRow.svelte', css: 'external' })
 			.css!.code.replace(/\/\*[\s\S]*?\*\//g, '')
 			.replace(/\.svelte-[\w-]+/g, '');
@@ -435,9 +435,8 @@ describe('the actions of a row in a list that declared columns', () => {
 	});
 
 	it('lays them on the ground of the surface the list stands on', async () => {
-		const sheet = (await import('$lib/components/SettingsModal.svelte?raw')).default;
 		// The settings sheet is drawn on the first surface, not the page's ground.
-		expect(sheet.replace(/\s+/g, ' ')).toMatch(
+		expect(settingsModalSource.replace(/\s+/g, ' ')).toMatch(
 			/background: var\(--sift-surface-1\);[^}]*--data-row-base: var\(--sift-surface-1\);/
 		);
 		expect(SOURCE).toContain('var(--row-solid, var(--data-row-base, var(--sift-bg)))');

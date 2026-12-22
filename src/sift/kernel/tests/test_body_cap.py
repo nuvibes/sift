@@ -20,6 +20,7 @@ from sift.kernel.access import Role, Viewer
 from sift.kernel.body_cap import SIGNED_IN, UPLOADS, BodyCap, upload_of
 from sift.kernel.front_door import FRONT_DOOR, FrontDoor, Guard
 from sift.kernel.wiring import provide
+from sift.testing.eventually import EVENTUALLY_SECONDS
 
 MB = 1024 * 1024
 _PIECE = 64 * 1024
@@ -252,7 +253,7 @@ async def test_a_body_that_stops_arriving_is_ended(monkeypatch: pytest.MonkeyPat
             said.append(message["status"])
 
     scope = {"type": "http", "method": "POST", "path": "/", "headers": [], "query_string": b""}
-    await asyncio.wait_for(BodyCap(app)(scope, receive, send), 5)
+    await asyncio.wait_for(BodyCap(app)(scope, receive, send), EVENTUALLY_SECONDS)
     assert said == [408]
 
 

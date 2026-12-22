@@ -13,6 +13,7 @@ import time
 from collections.abc import Iterator
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
+from typing import Any
 
 import pytest
 
@@ -86,12 +87,36 @@ async def test_the_first_answer_has_its_own_longer_allowance() -> None:
         released.set()
 
 
-async def test_a_slow_read_that_keeps_moving_completes_past_both_allowances() -> None:
+class _PlayedTime:
+    """`time`, its monotonic clock moved only by the read; `looks` counts the waiting side's."""
+
+    def __init__(self) -> None:
+        self.now = 0.0
+        self.looks = 0
+        self._waiting = threading.get_ident()
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(time, name)
+
+    def monotonic(self) -> float:
+        if threading.get_ident() == self._waiting:
+            self.looks += 1
+        return self.now
+
+
+async def test_a_slow_read_that_keeps_moving_completes_past_both_allowances(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    clock = _PlayedTime()
+    monkeypatch.setattr(lanes, "time", clock)
+
     def trickles(moved: lanes.Moved) -> str:
-        ends = time.monotonic() + 3 * (FIRST + GAP)
-        while time.monotonic() < ends:
+        # Past both allowances by its own clock, and until the waiting side has looked past them.
+        looked = clock.looks
+        while clock.now < 3 * (FIRST + GAP) or clock.looks < looked + 4:
+            clock.now += GAP / 4
             moved()
-            time.sleep(GAP / 4)
+            time.sleep(0.001)
         return "read"
 
     assert await lanes.read_moving(HUNG, trickles) == "read"
@@ -196,6 +221,14 @@ async def test_a_real_tool_past_its_limit_is_killed_and_its_storage_held_until_i
     """A Python child sleeping stands in for a tool blocked in a read; with no time allowed for it
     to be gone, the storage is held from its kill until it is reaped."""
     monkeypatch.setattr(lanes, "KILLED_GONE_SECONDS", 0.0)
+    let_it_be_reaped = asyncio.Event()
+    reaped = tools._reaped
+
+    async def later(process: Any) -> None:
+        await let_it_be_reaped.wait()
+        await reaped(process)
+
+    monkeypatch.setattr(tools, "_reaped", later)
     marks: list[dict[str, int]] = []
     lane = _known.lane_for(HUNG)
     with pytest.raises(lanes.StoppedAnswering):
@@ -207,6 +240,8 @@ async def test_a_real_tool_past_its_limit_is_killed_and_its_storage_held_until_i
             finally:
                 marks.append(lanes.stuck())
     assert marks == [{NAS.key: 1}]
+    assert lane.active == 1
+    let_it_be_reaped.set()
     await _until(lambda: not lanes.stuck() and lane.active == 0)
 
 

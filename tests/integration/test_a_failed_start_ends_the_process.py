@@ -20,6 +20,8 @@ from pathlib import Path
 
 import pytest
 
+from sift.testing.eventually import EVENTUALLY_SECONDS
+
 pytestmark = [pytest.mark.integration, pytest.mark.regression]
 
 #: uvicorn's own exit code for a start-up that failed (`uvicorn.config.STARTUP_FAILURE`).
@@ -87,7 +89,7 @@ def test_a_start_that_fails_ends_the_process(tmp_path: Path, where: str) -> None
         code = process.wait(timeout=SECONDS_TO_END)
     except subprocess.TimeoutExpired:
         process.kill()
-        process.wait(timeout=10)
+        process.wait(timeout=EVENTUALLY_SECONDS)
         pytest.fail(
             f"a failed start at {where} did not end the process:\n"
             + said.read_text(encoding="utf-8", errors="replace")

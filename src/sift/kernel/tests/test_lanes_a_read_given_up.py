@@ -4,9 +4,7 @@ blocked thread returns; every other storage reads on."""
 
 from __future__ import annotations
 
-import asyncio
 import threading
-import time
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -14,6 +12,7 @@ import pytest
 
 from sift.kernel import lanes, storage_memory
 from sift.kernel.content.mounts import Storage
+from sift.testing.eventually import HELD_SECONDS, until
 
 NAS = Storage(key="\\\\nas\\photos\\", remote=True)
 DISK = Storage(key="C:\\", remote=False)
@@ -40,22 +39,19 @@ async def test_a_read_given_up_holds_its_storage_until_it_returns(
     hung = Path("/nas/day/one.png")
     try:
         with pytest.raises(lanes.StoppedAnswering):
-            await lanes.read(hung, lambda: released.wait(5.0))
+            await lanes.read(hung, lambda: released.wait(HELD_SECONDS))
         lane = _known.lane_for(hung)
         assert lane.active == 1, "the blocked thread keeps its place"
 
-        began = time.monotonic()
+        asked: list[str] = []
+        refused = lanes.read(Path("/nas/day/two.png"), lambda: asked.append("two"))
         with pytest.raises(lanes.StoppedAnswering):
-            await lanes.read(Path("/nas/day/two.png"), lambda: "read")
-        assert time.monotonic() - began < 0.1, "refused at once, not after another wait"
+            refused.send(None)
+        assert asked == [], "refused on its first step, with nothing asked and nothing waited for"
 
         assert await lanes.read(Path("/disk/day/one.png"), lambda: "read") == "read"
     finally:
         released.set()
 
-    for _ in range(100):
-        if lane.active == 0:
-            break
-        await asyncio.sleep(0.01)
-    assert lane.active == 0
+    await until(lambda: lane.active == 0, "the blocked thread gave its place back")
     assert await lanes.read(Path("/nas/day/two.png"), lambda: "read") == "read"

@@ -31,6 +31,7 @@ from sift.kernel.wiring import QUEUE, part_of_app
 from sift.main import create_app
 from sift.slices.tidy.jobs import TIDY_SURVEY
 from sift.testing.auth import establish_session
+from sift.testing.eventually import EVENTUALLY_SECONDS
 from sift.testing.jobs import pressed_by
 
 pytestmark = pytest.mark.integration
@@ -544,7 +545,7 @@ def test_files_no_longer_on_disk_are_cleared_by_a_task(client: TestClient, tmp_p
     assert answer["queued"] is True
     assert answer["removed"] == 0
 
-    deadline = time.monotonic() + 20
+    deadline = time.monotonic() + EVENTUALLY_SECONDS
     while True:
         payload = client.get("/api/tidy").json()
         row = next(one for one in payload["leftovers"] if one["name"] == "gone-files")

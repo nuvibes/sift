@@ -1692,7 +1692,7 @@ async def test_the_quiet_moment_is_looked_for_on_a_clock_and_a_failed_look_is_no
         stop.set()
 
     monkeypatch.setattr(quiet, "look", looking)
-    await asyncio.wait_for(quiet.keep_looking(stop, every=0.01), 5)
+    await asyncio.wait_for(quiet.keep_looking(stop, every=0.01), EVENTUALLY_SECONDS)
 
     assert len(looks) == 2 and await _waiting(job_queue, BENCHMARK) == 1
 

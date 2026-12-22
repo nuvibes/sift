@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import libraryScreenSource from './LibraryScreen.svelte?raw';
 import { Selection } from '$lib/components/common/selection.svelte';
 import { TileGesture } from '$lib/components/common/tile-gesture.svelte';
 import { keystrokeIsUnanswered } from '$lib/shell/layers';
@@ -93,8 +94,7 @@ describe('a Shift press in the list', () => {
 
 describe('the Folders screen', () => {
 	it('hears the pick keys on the document, ahead of the window Settings listens on', async () => {
-		const source = (await import('./LibraryScreen.svelte?raw')).default;
-		expect(source).toContain('<svelte:document onkeydown={letGo} />');
-		expect(source).not.toMatch(/<svelte:window onkeydown=\{letGo\}/);
+		expect(libraryScreenSource).toContain('<svelte:document onkeydown={letGo} />');
+		expect(libraryScreenSource).not.toMatch(/<svelte:window onkeydown=\{letGo\}/);
 	});
 });

@@ -18,7 +18,7 @@ from typing import Any
 import pytest
 from watchdog.events import FileSystemEventHandler
 
-from sift.testing.eventually import EVENTUALLY_SECONDS
+from sift.testing.eventually import EVENTUALLY_SECONDS, until_here
 
 pytestmark = pytest.mark.skipif(
     sys.platform != "win32", reason="ReadDirectoryChangesW is Windows' own notification mechanism"
@@ -48,7 +48,7 @@ def _watching(where: Path) -> tuple[SafeWindowsApiObserver, _Collect]:
     return observer, heard
 
 
-def _stopped_within(observer: SafeWindowsApiObserver, seconds: float = 5.0) -> float:
+def _stopped_within(observer: SafeWindowsApiObserver, seconds: float = EVENTUALLY_SECONDS) -> float:
     """Stop it on a thread of its own and give up waiting rather than hanging: `Observer.stop()`
     joins with no timeout. The daemon thread is not joined, and the thread count catches a stop
     that never returned."""
@@ -74,12 +74,12 @@ def test_a_file_that_appears_is_reported(tmp_path: Path) -> None:
     try:
         time.sleep(0.5)
         (tmp_path / "arrived.mp4").write_bytes(b"x" * 1024)
-        deadline = time.monotonic() + 5
+        deadline = time.monotonic() + EVENTUALLY_SECONDS
         while time.monotonic() < deadline and not heard.seen:
             time.sleep(0.05)
     finally:
         _stopped_within(observer)
-        observer.join(5)
+        observer.join(EVENTUALLY_SECONDS)
 
     assert any("arrived.mp4" in path for _, path in heard.seen), heard.seen
 
@@ -120,7 +120,7 @@ def test_a_file_that_is_only_read_is_not_reported(tmp_path: Path) -> None:
         _move_the_access_time(read, stat.st_atime_ns + 3_600_000_000_000)
         read.read_bytes()
         (tmp_path / "arrived.mp4").write_bytes(b"x" * 1024)
-        deadline = time.monotonic() + 5
+        deadline = time.monotonic() + EVENTUALLY_SECONDS
         while time.monotonic() < deadline and not any(
             "arrived.mp4" in path for _, path in heard.seen
         ):
@@ -128,7 +128,7 @@ def test_a_file_that_is_only_read_is_not_reported(tmp_path: Path) -> None:
         time.sleep(0.3)
     finally:
         _stopped_within(observer)
-        observer.join(5)
+        observer.join(EVENTUALLY_SECONDS)
 
     assert any("arrived.mp4" in path for _, path in heard.seen), heard.seen
     assert not any("only-read.mp4" in path for _, path in heard.seen), heard.seen
@@ -156,12 +156,11 @@ def test_starting_and_stopping_many_times_over_does_not_take_the_process_down(
         observer, _ = _watching(tmp_path)
         (tmp_path / f"{round_number}.mp4").write_bytes(b"x" * 256)
         _stopped_within(observer)
-        observer.join(5)
+        observer.join(EVENTUALLY_SECONDS)
         assert not observer.is_alive(), f"round {round_number} never let go"
 
     # A little slack for a pytest plugin's own thread.
-    time.sleep(0.5)
-    assert threading.active_count() <= before + 2
+    until_here(lambda: threading.active_count() <= before + 2, "every watch's threads gone")
 
 
 def test_a_watch_on_a_folder_that_goes_away_stops_rather_than_spinning(tmp_path: Path) -> None:

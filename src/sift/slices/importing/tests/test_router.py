@@ -78,6 +78,7 @@ from sift.slices.importing.tests.test_policy import (
     policy_over,
 )
 from sift.testing.auth import establish_session
+from sift.testing.eventually import EVENTUALLY_SECONDS
 from sift.testing.fixtures import LibraryRoot
 
 pytestmark = pytest.mark.anyio
@@ -1446,7 +1447,7 @@ async def test_a_press_reads_no_file_and_never_waits_for_a_count_not_kept_yet(
             viewer=PRESSER,
         )
 
-    started = await asyncio.wait_for(asyncio.ensure_future(pressed()), timeout=10)
+    started = await asyncio.wait_for(asyncio.ensure_future(pressed()), timeout=EVENTUALLY_SECONDS)
     assert started.queued is True  # type: ignore[attr-defined]
     over_files = [sql for sql in seen if re.search(r"\b(FROM|JOIN)\s+assets\b", sql)]
     pressing[0] = False

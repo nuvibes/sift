@@ -12,6 +12,7 @@ import threading
 import pytest
 
 from sift.slices import auth
+from sift.testing.eventually import EVENTUALLY_SECONDS, HELD_SECONDS
 from sift.wiring import lifespan, sign_in
 
 _PARAMS = auth.resolve_argon2_params(8 << 30)
@@ -27,13 +28,13 @@ def test_the_decoy_is_begun_on_a_thread_when_the_hasher_is_made(
     def held(self: auth.Hasher) -> str:
         made_on.append(threading.get_ident())
         begun.set()
-        assert release.wait(10)
+        assert release.wait(HELD_SECONDS)
         return "decoy"
 
     monkeypatch.setattr(auth.Hasher, "dummy_hash", held)
     hasher = sign_in.DecoyAhead(_PARAMS)
     # Nobody has asked for it yet, and it is already being made.
-    assert begun.wait(10)
+    assert begun.wait(EVENTUALLY_SECONDS)
     assert made_on != [threading.get_ident()]
     release.set()
     assert hasher.dummy_hash() == "decoy"

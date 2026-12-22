@@ -465,9 +465,8 @@ describe("the drawer's Clip", () => {
 describe("the cell's timer", () => {
 	/* Zero is a word, as the same setting reads under Playback, and needs no line explaining it. */
 	it('calls zero No timer, with no hint under the box', async () => {
-		const source = (await import('./CellControls.svelte?raw')).default;
-		expect(source).toMatch(/unit="sec"\s+automatic="No timer"/);
-		expect(source).not.toMatch(/zero waits for the file to end/);
+		expect(cellControlsSource).toMatch(/unit="sec"\s+automatic="No timer"/);
+		expect(cellControlsSource).not.toMatch(/zero waits for the file to end/);
 	});
 });
 

@@ -43,6 +43,7 @@ from sift.slices.tasks import (
 )
 from sift.slices.tasks.power import ES_CONTINUOUS, ES_SYSTEM_REQUIRED
 from sift.slices.tasks.service import LastRun, TaskState
+from sift.testing.eventually import EVENTUALLY_SECONDS
 from sift.wiring.tasks import IDENTIFY_PRODUCTS, TASK_ORDER, rows_products
 
 pytestmark = [pytest.mark.anyio, pytest.mark.usefixtures("clean_handlers")]
@@ -692,7 +693,7 @@ async def test_the_watch_looks_again_until_stopped_and_then_withdraws_the_reques
 
     night.keep_awake_once = counted  # type: ignore[method-assign]
 
-    await asyncio.wait_for(night.keep_awake(stop), timeout=10)
+    await asyncio.wait_for(night.keep_awake(stop), timeout=EVENTUALLY_SECONDS)
 
     assert looks == 3
     assert calls.flags == [ES_CONTINUOUS | ES_SYSTEM_REQUIRED, ES_CONTINUOUS]

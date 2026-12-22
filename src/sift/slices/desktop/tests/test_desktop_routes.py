@@ -25,6 +25,7 @@ from sift.kernel.http import CSRF_HEADER_NAME, SESSION_COOKIE_NAME
 from sift.main import create_app
 from sift.slices.desktop import firewall_kept
 from sift.testing.auth import establish_session
+from sift.testing.eventually import EVENTUALLY_SECONDS
 
 pytestmark = pytest.mark.integration
 
@@ -241,7 +242,7 @@ def test_an_answer_a_minute_old_is_given_and_the_app_asked_again_behind_it(
     shell[0].firewall = {"state": "open", "networks": ["Private"], "scope": "private"}
 
     assert client.get("/api/desktop/firewall").json()["state"] == "closed"
-    deadline = time.monotonic() + 5
+    deadline = time.monotonic() + EVENTUALLY_SECONDS
     while client.get("/api/desktop/firewall").json()["state"] != "open":
         assert time.monotonic() < deadline
         time.sleep(0.02)
@@ -255,7 +256,7 @@ def test_a_re_read_the_app_does_not_answer_leaves_its_last_answer_standing(
     monkeypatch.setattr(firewall_kept, "FRESH_SECONDS", 0.0)
     shell[0].garbled = True
 
-    deadline = time.monotonic() + 5
+    deadline = time.monotonic() + EVENTUALLY_SECONDS
     while _firewall_reads(shell[0]) < 3:
         assert client.get("/api/desktop/firewall").json()["state"] == "closed"
         assert time.monotonic() < deadline

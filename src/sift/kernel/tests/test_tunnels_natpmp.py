@@ -18,6 +18,7 @@ from structlog.testing import capture_logs
 
 from sift.kernel.tunnels import natpmp
 from sift.kernel.tunnels.natpmp import Mapped, NatPmp, NatPmpError, Renewal
+from sift.testing.eventually import EVENTUALLY_SECONDS
 
 #: The provider's address in the fake's replies: a documentation address, never a real one.
 _PUBLIC = "198.51.100.20"
@@ -255,7 +256,7 @@ async def test_a_mapping_is_renewed_every_45_seconds_asking_to_keep_its_port(
         sleep=told.sleeper(2),
     )
     renewal.start()
-    await asyncio.wait_for(told.done.wait(), 5)
+    await asyncio.wait_for(told.done.wait(), EVENTUALLY_SECONDS)
     await renewal.stop()
 
     assert told.slept[:2] == [45.0, 45.0]
@@ -284,7 +285,7 @@ async def test_a_provider_that_moves_the_port_at_a_renewal_is_passed_on(
         sleep=told.sleeper(1),
     )
     renewal.start()
-    await asyncio.wait_for(told.done.wait(), 5)
+    await asyncio.wait_for(told.done.wait(), EVENTUALLY_SECONDS)
     await renewal.stop()
 
     assert [one.external_port for one in told.moved] == [62000]
@@ -308,7 +309,7 @@ async def test_a_failed_renewal_is_passed_on_and_the_renewing_stops(
         sleep=told.sleeper(5),
     )
     renewal.start()
-    await asyncio.wait_for(told.done.wait(), 5)
+    await asyncio.wait_for(told.done.wait(), EVENTUALLY_SECONDS)
 
     assert len(told.failed) == 1
     assert told.slept == [45.0], "it went on renewing after the provider stopped answering"
@@ -562,7 +563,7 @@ async def test_every_renewal_writes_its_own_line_marked_as_one(
     )
     with capture_logs() as logs:
         renewal.start()
-        await asyncio.wait_for(told.done.wait(), 5)
+        await asyncio.wait_for(told.done.wait(), EVENTUALLY_SECONDS)
         await renewal.stop()
 
     lines = _port_lines(logs)

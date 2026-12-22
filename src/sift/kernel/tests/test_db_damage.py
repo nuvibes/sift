@@ -16,6 +16,7 @@ from sift.kernel.db import Database, SqliteCapabilities, keep_the_log_folded
 from sift.kernel.db_damage import DamageWatch, LibraryDamaged, QuickCheck, is_damage
 from sift.kernel.db_repair_run import RepairRefused, RepairRun
 from sift.kernel.jobs import JobQueue
+from sift.testing.eventually import EVENTUALLY_SECONDS
 from sift.testing.fixtures import FakeClock
 
 pytestmark = pytest.mark.usefixtures("clean_registry")
@@ -162,7 +163,7 @@ async def test_a_failing_check_still_lets_the_start_go_on(
     database = Database(tmp_path / "f.sqlite3")
     await database.connect()
     try:
-        await asyncio.wait_for(database.checked(), timeout=10)
+        await asyncio.wait_for(database.checked(), timeout=EVENTUALLY_SECONDS)
         await database.execute("CREATE TABLE t (id INTEGER PRIMARY KEY)")
     finally:
         await database.close()
@@ -214,7 +215,7 @@ async def test_the_daily_check_asks_quiet_hours_and_holds_the_log_unless_overdue
     database.declare_quiet_hours(quiet_open)
     await database.connect()
     try:
-        await asyncio.wait_for(done.wait(), timeout=10)
+        await asyncio.wait_for(done.wait(), timeout=EVENTUALLY_SECONDS)
     finally:
         await database.close()
     cap = db_damage.CHECK_LOG_CAP_BYTES
@@ -252,7 +253,10 @@ async def test_a_check_gives_way_once_the_log_passes_its_cap(
             loop.call_soon_threadsafe(gave_way.set)
 
         monkeypatch.setattr(database._check, "give_way", give_way)
-        assert await asyncio.wait_for(database._check_now("quiet", cap=1), timeout=10) is False
+        assert (
+            await asyncio.wait_for(database._check_now("quiet", cap=1), timeout=EVENTUALLY_SECONDS)
+            is False
+        )
         assert gave_way.is_set()
     finally:
         await database.close()
@@ -304,7 +308,7 @@ async def test_damage_found_at_open_stops_writing_and_the_queue(damaged: Path) -
     database = Database(damaged)
     await database.connect()
     try:
-        await asyncio.wait_for(database.checked(), timeout=10)
+        await asyncio.wait_for(database.checked(), timeout=EVENTUALLY_SECONDS)
         assert database.damage.writing_stopped
         with pytest.raises(LibraryDamaged):
             await database.execute("INSERT INTO t (name) VALUES ('more')")
@@ -433,7 +437,7 @@ async def test_a_schema_step_waits_for_the_check(
         assert not stepping.done(), "the steps finished before the check answered"
         assert versions() == 0, "a step was committed before the check answered"
         answered.set()
-        await asyncio.wait_for(stepping, timeout=10)
+        await asyncio.wait_for(stepping, timeout=EVENTUALLY_SECONDS)
         assert versions() > 0
     finally:
         await database.close()
@@ -464,7 +468,7 @@ async def test_nothing_is_claimed_before_the_check_answers(
         await asyncio.sleep(0.05)
         assert not claiming.done(), "a claim went ahead of the check"
         answered.set()
-        assert await asyncio.wait_for(claiming, timeout=10) is None
+        assert await asyncio.wait_for(claiming, timeout=EVENTUALLY_SECONDS) is None
     finally:
         await database.close()
 
@@ -721,7 +725,7 @@ async def test_a_repair_is_refused_with_nothing_damaged_or_no_room(damaged: Path
 async def test_a_repair_in_flight_says_its_step_and_the_time_left(damaged: Path) -> None:
     database = Database(damaged)
     await database.connect()
-    await asyncio.wait_for(database.checked(), timeout=10)
+    await asyncio.wait_for(database.checked(), timeout=EVENTUALLY_SECONDS)
     stopped: list[bool] = []
     restarted: list[bool] = []
 
@@ -757,7 +761,7 @@ async def test_a_repair_that_fails_leaves_the_library_refusing_writes(
     )
     database = Database(damaged)
     await database.connect()
-    await asyncio.wait_for(database.checked(), timeout=10)
+    await asyncio.wait_for(database.checked(), timeout=EVENTUALLY_SECONDS)
     before = damaged.read_bytes()
     run = RepairRun(database, restart=lambda: False)
     await run.wait()

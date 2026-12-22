@@ -22,6 +22,7 @@ from sift.slices.performance.measure_models import ModelCurve, ModelLevel
 from sift.slices.performance.selftest import StorageCurve, StorageLevel
 from sift.slices.performance.selftest_advice import Recommendation
 from sift.slices.performance.tests.test_measure_models import Stand, a_pass
+from sift.testing.eventually import EVENTUALLY_SECONDS, HELD_SECONDS
 
 
 def advice(tasks: int = 8, previews: int = 4, **more: int) -> list[Recommendation]:
@@ -360,7 +361,7 @@ async def test_a_run_canceled_while_its_models_load_ends_the_ones_already_up(
 
     def slow() -> Stand:
         loading.set()
-        release.wait(5)
+        release.wait(HELD_SECONDS)
         return later
 
     plan = mt.Plan(tasks=3, previews=1, on_card=False, widths=(("Faces", 1), ("Later", 1)))
@@ -368,7 +369,7 @@ async def test_a_run_canceled_while_its_models_load_ends_the_ones_already_up(
     passes = [a_pass(stand), replace(a_pass(), name="Later", runner=slow)]
     quiet = mt.Readings(worst_lag=lambda: 0.0, worst_wait=lambda: 0.0)
     running = asyncio.create_task(mt.run(plan, machine, passes=passes, to_read=[], readings=quiet))
-    await asyncio.to_thread(loading.wait, 5)
+    await asyncio.to_thread(loading.wait, EVENTUALLY_SECONDS)
     running.cancel()
     await asyncio.sleep(0.05)
     release.set()
@@ -399,7 +400,7 @@ async def test_a_canceled_combined_run_ends_every_slot_at_once() -> None:
     measuring = asyncio.create_task(
         mt.measure(mt.Plan(tasks=3, previews=0, on_card=False), work, readings=readings([0.0]))
     )
-    await asyncio.wait_for(work.all_going.wait(), 5)
+    await asyncio.wait_for(work.all_going.wait(), EVENTUALLY_SECONDS)
     measuring.cancel()
     with pytest.raises(asyncio.CancelledError):
         await measuring
@@ -515,7 +516,7 @@ async def test_a_mix_stopped_part_way_ends_every_slot_and_the_watch() -> None:
             return super().stop()
 
     async def sleep(_seconds: float) -> None:
-        await asyncio.wait_for(work.all_going.wait(), 5)
+        await asyncio.wait_for(work.all_going.wait(), EVENTUALLY_SECONDS)
         raise asyncio.CancelledError
 
     quiet = mt.Readings(worst_lag=lambda: 0.0, worst_wait=lambda: 0.0)

@@ -23,6 +23,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import NameOID
 
 from sift.slices.swap import lock
+from sift.testing.eventually import EVENTUALLY_SECONDS, until
 
 pytestmark = [
     pytest.mark.integration,
@@ -33,7 +34,7 @@ _KEY = b"\x11" * 32
 
 
 @asynccontextmanager
-async def _host(seconds: float = 2.0) -> AsyncIterator[tuple[int, list[str]]]:
+async def _host(seconds: float = EVENTUALLY_SECONDS) -> AsyncIterator[tuple[int, list[str]]]:
     """A loopback listener that locks each connection and echoes four bytes back."""
     said: list[str] = []
 
@@ -59,10 +60,7 @@ async def _host(seconds: float = 2.0) -> AsyncIterator[tuple[int, list[str]]]:
 
 
 async def _settled(said: list[str]) -> None:
-    for _ in range(100):
-        if said:
-            return
-        await asyncio.sleep(0.02)
+    await until(lambda: said, "the host said how the lock went")
 
 
 async def test_the_right_key_locks_with_tls_1_3() -> None:

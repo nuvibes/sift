@@ -218,12 +218,13 @@ async def test_a_write_block_files_its_wait_for_the_writer_to_the_job_it_ran_for
     monkeypatch.setattr(db_writer, "WRITE_HELD_BUDGET_MS", 100)
     database = Database(tmp_path / "waited.sqlite3")
     await database.connect()
-    holding = asyncio.Event()
+    holding, asking = asyncio.Event(), asyncio.Event()
 
     async def hold() -> None:
         async with database.write() as connection:
             await connection.execute("CREATE TABLE waited (n INTEGER)")
             holding.set()
+            await asking.wait()
             await asyncio.sleep(0.3)
 
     cost = JobCost()
@@ -231,6 +232,7 @@ async def test_a_write_block_files_its_wait_for_the_writer_to_the_job_it_ran_for
         holder = asyncio.create_task(hold())
         await holding.wait()
         with costing(cost):
+            asking.set()
             async with database.write() as connection:
                 await connection.execute("INSERT INTO waited VALUES (1)")
             # Behind nobody: under the budget, so not said again.

@@ -30,6 +30,7 @@ from sift.slices.dedup.matcher import VIDEO_HEX, Matcher, Pair, _parsed
 from sift.slices.dedup.service import DedupService
 from sift.slices.dedup.tests.conftest import Library
 from sift.slices.dedup.tests.test_dedup import dials
+from sift.testing.eventually import EVENTUALLY_SECONDS, until
 
 pytestmark = pytest.mark.integration
 
@@ -504,9 +505,8 @@ class _Handed(DuplicateReads):
 async def test_the_comparison_leaves_the_event_loop(
     temp_db: Database, recorder: Any, clock: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The comparison runs off the event loop: a watcher task wakes many times during the scan.
-    A thousand videos spread over the 64-bit space, so nothing is filed, and a comparison made to
-    block for a while, since the real one is over too soon for a count of wake-ups to mean much."""
+    """The comparison runs off the event loop: it is held until the loop has turned beside it.
+    A thousand videos spread over the 64-bit space, so nothing is filed."""
     await temp_db.initialize_schema()
     rng = random.Random(7)
     rows = [
@@ -523,32 +523,21 @@ async def test_the_comparison_leaves_the_event_loop(
     service = DedupService(temp_db, _Handed(temp_db, rows), recorder, clock=clock.now)
     find = Matcher.find
 
-    def blocking(matcher: Matcher, fingerprints: Any) -> Any:
-        time.sleep(0.2)
+    comparing, turned = threading.Event(), threading.Event()
+
+    def held(matcher: Matcher, fingerprints: Any) -> Any:
+        comparing.set()
+        # Only a turn of the loop from here sets it, so a comparison on the loop would never see one.
+        assert turned.wait(EVENTUALLY_SECONDS), "the loop never turned while files were compared"
         return find(matcher, fingerprints)
 
-    monkeypatch.setattr(Matcher, "find", blocking)
+    monkeypatch.setattr(Matcher, "find", held)
 
-    woken = 0
+    scan = asyncio.create_task(service.scan())
+    await until(comparing.is_set, "the comparison began")
+    turned.set()
 
-    async def probe() -> None:
-        nonlocal woken
-        while True:
-            await asyncio.sleep(0.005)
-            woken += 1
-
-    watching = asyncio.create_task(probe())
-    # One turn, so the watcher is actually waiting before the fold starts rather than starting after
-    # it has finished, which would count its wake-ups and prove nothing about the fold at all.
-    await asyncio.sleep(0)
-    began = time.perf_counter()
-    filed = await service.scan()
-    took = time.perf_counter() - began
-    watching.cancel()
-
-    assert filed == 0
-    assert took > 0.1, "the fold has to last long enough for a count of wake-ups to mean anything"
-    assert woken >= 3
+    assert await scan == 0
 
 
 async def test_the_cluster_fold_leaves_the_event_loop(

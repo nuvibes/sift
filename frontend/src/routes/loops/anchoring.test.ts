@@ -174,8 +174,8 @@ describe('the Loops search box keeps its words in the address', () => {
 		if (!input) return;
 		input.value = 'dusk';
 		input.dispatchEvent(new Event('input', { bubbles: true }));
-		await new Promise((done) => setTimeout(done, 300));
-
-		expect(vi.mocked(goto).mock.calls.at(-1)?.[0]).toBe('/loops?called=dusk');
+		await vi.waitFor(() =>
+			expect(vi.mocked(goto).mock.calls.at(-1)?.[0]).toBe('/loops?called=dusk')
+		);
 	});
 });

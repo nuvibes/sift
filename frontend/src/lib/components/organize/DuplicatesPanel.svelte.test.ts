@@ -21,6 +21,8 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { applyStyles, removeStyles } from '$lib/design/testing-styles';
+import duplicatesPanelSource from './DuplicatesPanel.svelte?raw';
 import { flushSync, mount, unmount } from 'svelte';
 import { BLANK_PICTURE } from '$lib/people/faces.svelte';
 import type { Group, GroupFile, Outcome } from '$lib/settings-ui/maintenance-state.svelte';
@@ -765,12 +767,10 @@ describe('the tiles of one group', () => {
 		const shown = draw((one) => {
 			one.groups = [group()];
 		});
-		const source = (await import('./DuplicatesPanel.svelte?raw')).default;
-		const { applyStyles, removeStyles } = await import('$lib/design/testing-styles');
 		const press = shown.querySelector('.file > .choose') as HTMLElement;
 		expect(press.textContent).toContain('Keep this instead');
 		const kept = shown.querySelector('.kept') as HTMLElement;
-		applyStyles(source, press.closest('.file'));
+		applyStyles(duplicatesPanelSource, press.closest('.file'));
 		expect(getComputedStyle(press).marginBlockStart).toBe('auto');
 		expect(getComputedStyle(kept).marginBlockStart).toBe('auto');
 		// The keeping mark is a control's height, so its words share the keep press's line.
@@ -786,10 +786,8 @@ describe('the tiles of one group', () => {
 		const shown = draw((one) => {
 			one.groups = [group({ files: eight, keeper: 'asset-0' })];
 		});
-		const source = (await import('./DuplicatesPanel.svelte?raw')).default;
-		const { applyStyles, removeStyles } = await import('$lib/design/testing-styles');
 		const files = shown.querySelector('.files') as HTMLElement;
-		applyStyles(source, files);
+		applyStyles(duplicatesPanelSource, files);
 		expect(files.querySelectorAll('.file')).toHaveLength(8);
 		expect(files.style.getPropertyValue('--cards')).toBe('8');
 		const style = getComputedStyle(files);

@@ -34,6 +34,8 @@ from sift.slices.library_roots.tests.test_jobs import (
     Context,
     assets_in,
 )
+from sift.testing.eventually import EVENTUALLY_SECONDS
+from sift.testing.together import Together
 
 # --- the walk --------------------------------------------------------------------------------
 
@@ -209,18 +211,13 @@ def test_listings_overlap_up_to_the_storages_width(
         (tmp_path / f"d{n}").mkdir()
         (tmp_path / f"d{n}" / "clip.mp4").write_bytes(b"x")
     real = os.scandir
-    lock = threading.Lock()
-    now = most = 0
+    listings = Together(3)
 
     def slow(path: Any) -> Any:
-        nonlocal now, most
-        with lock:
-            now += 1
-            most = max(most, now)
-        time.sleep(0.05)
-        with lock:
-            now -= 1
-        return real(path)
+        if Path(path) == tmp_path:
+            return real(path)  # the start is listed alone, before there is anything beside it
+        with listings.on_a_thread():
+            return real(path)
 
     monkeypatch.setattr(walking, "_LISTER", walking._scanned)  # the stub below is os.scandir
     monkeypatch.setattr(os, "scandir", slow)
@@ -230,7 +227,7 @@ def test_listings_overlap_up_to_the_storages_width(
     walk = walking.walk_media(tmp_path)
 
     assert len(walk.files) == 8
-    assert most == 3, "as many listings together as the storage reads, and no more"
+    assert listings.most == 3, "as many listings together as the storage reads, and no more"
     assert threading.active_count() == before, "no thread outlives the walk"
 
 
@@ -244,7 +241,9 @@ def test_a_listing_that_fails_outright_stops_the_walk_and_its_threads(
 
     def broken(path: Any) -> Any:
         if Path(path).name == "d2":
-            assert listing.wait(5), "another folder is being listed when this one fails"
+            assert listing.wait(EVENTUALLY_SECONDS), (
+                "another folder is being listed when this one fails"
+            )
             raise RuntimeError("not an OSError")
         if Path(path).name == "d1":
             listing.set()

@@ -33,6 +33,7 @@ from sift.slices.backup.packing import (
 )
 from sift.slices.backup.service import BACKING_UP, BUSY, FOLDER_KEY, BackupService, Busy
 from sift.slices.settings_hub import SettingsService
+from sift.testing.eventually import EVENTUALLY_SECONDS, HELD_SECONDS
 from sift.testing.fixtures import Actors, FakeClock
 
 pytestmark = pytest.mark.anyio
@@ -143,7 +144,7 @@ async def test_progress_is_told_as_the_share_of_bytes_packed() -> None:
             step.clear()
             # Bounded, so a report that never comes fails the test rather than hanging it.
             with contextlib.suppress(TimeoutError):
-                await asyncio.wait_for(step.wait(), timeout=2)
+                await asyncio.wait_for(step.wait(), timeout=EVENTUALLY_SECONDS)
 
     async def report(fraction: float) -> None:
         told.append(fraction)
@@ -192,12 +193,14 @@ async def test_the_press_answers_while_the_archive_writer_is_held(
 
     def held_pack(*args: Any) -> None:
         entered.set()
-        held.wait(timeout=10)
+        held.wait(timeout=HELD_SECONDS)
         real(*args)
 
     monkeypatch.setattr(backup_service, "_pack", held_pack)
 
-    job_id = await asyncio.wait_for(ask_to_save(backup, queue, actors.admin), timeout=5)
+    job_id = await asyncio.wait_for(
+        ask_to_save(backup, queue, actors.admin), timeout=EVENTUALLY_SECONDS
+    )
     assert not entered.is_set(), "the press wrote nothing itself"
     job = await queue.get(job_id)
     assert job is not None
@@ -205,9 +208,11 @@ async def test_the_press_answers_while_the_archive_writer_is_held(
 
     run = asyncio.ensure_future(run_backup(Pressed(actors.admin.id), service=backup, queue=queue))  # type: ignore[arg-type]
     try:
-        await asyncio.to_thread(entered.wait, 5)
+        await asyncio.to_thread(entered.wait, EVENTUALLY_SECONDS)
         with pytest.raises(Busy) as refused:
-            await asyncio.wait_for(ask_to_save(backup, queue, actors.admin), timeout=5)
+            await asyncio.wait_for(
+                ask_to_save(backup, queue, actors.admin), timeout=EVENTUALLY_SECONDS
+            )
         assert str(refused.value) == BUSY[BACKING_UP]
     finally:
         held.set()
@@ -277,7 +282,7 @@ async def test_sift_closing_mid_archive_stops_the_writer_and_leaves_nothing(
 
     monkeypatch.setattr(Packing, "step", slow_step)
     run = asyncio.ensure_future(backup.run_scheduled(pressed=True))
-    await asyncio.to_thread(entered.wait, 5)
+    await asyncio.to_thread(entered.wait, EVENTUALLY_SECONDS)
     run.cancel()
 
     with pytest.raises(asyncio.CancelledError):

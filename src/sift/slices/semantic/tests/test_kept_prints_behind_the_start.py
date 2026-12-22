@@ -21,6 +21,7 @@ from sift.slices.semantic import kept_prints
 from sift.slices.semantic.kept import Allowance
 from sift.slices.semantic.kept_files import prints_kept_for
 from sift.testing.authz import booted
+from sift.testing.eventually import EVENTUALLY_SECONDS
 
 pytestmark = pytest.mark.integration
 
@@ -86,7 +87,7 @@ async def test_a_stop_during_the_build_ends_it_within_the_exits_allowance(
     monkeypatch.setattr(kept_prints, "BUILD_LOOKS_EVERY", 1)
     kept = kept_prints.KeptPrints(Allowance())
     kept.start(temp_db)
-    await asyncio.to_thread(building.wait, 10)
+    await asyncio.to_thread(building.wait, EVENTUALLY_SECONDS)
 
     stopped = time.monotonic()
     await temp_db.close()

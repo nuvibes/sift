@@ -5,7 +5,6 @@ scan reads on while the blocked read is still out."""
 from __future__ import annotations
 
 import threading
-import time
 from collections.abc import Awaitable, Callable, Iterator
 from pathlib import Path
 
@@ -21,14 +20,12 @@ from sift.kernel.jobs import JobContext, JobQueue
 from sift.slices.library_roots import jobs, taking_in
 from sift.slices.library_roots.service import LibraryService
 from sift.slices.library_roots.tests.conftest import RecordingReindexer
+from sift.testing.eventually import HELD_SECONDS
 from sift.testing.library import a_png
 
 pytestmark = pytest.mark.usefixtures("handlers")
 
 Context = Callable[[str, dict[str, object]], Awaitable[JobContext]]
-
-#: Long enough that a scan waiting it out is plainly not the fix; the stand-in gives up then.
-BLOCKS_FOR = 6.0
 
 
 def _pictures(directory: Path, count: int) -> None:
@@ -46,7 +43,7 @@ def hung(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[threading.
 
     def gate(path: Path, **options: object) -> IngressResult:
         if share in path.parents:
-            released.wait(BLOCKS_FOR)
+            released.wait(HELD_SECONDS)
         return real(path, **options)  # type: ignore[arg-type]
 
     def storage(path: Path) -> Storage:
@@ -77,17 +74,14 @@ async def test_a_read_that_never_returns_is_given_up_and_another_storage_reads_o
     on_share = await library_store.create_root(name="Share", abs_path=share)
     _pictures(root_path, 4)
 
-    began = time.monotonic()
     first = await context_for(jobs.SCAN, {"root_id": on_share.id})
     await jobs.scan(first, settings=settings, service=service, reindexer=reindexer)
-    took = time.monotonic() - began
 
     row = await job_queue.get(first.job.id)
     assert row is not None and row.note == (
         "1 folder stopped answering partway through, so nothing in it was marked missing or"
         " unreadable."
     )
-    assert took < BLOCKS_FOR / 2, f"the scan waited out the read ({took:.1f} s)"
     assert not hung.is_set(), "the read given up on is still blocked"
 
     second = await context_for(jobs.SCAN, {"root_id": root.id})

@@ -17,6 +17,7 @@ from sift.kernel.db import Connection, Database, register_schema_initializer
 from sift.kernel.db_boot import checking_after_update
 from sift.kernel.db_damage import DamageWatch, LibraryDamaged, QuickCheck
 from sift.kernel.tests.test_db_damage import _damage_an_index_page
+from sift.testing.eventually import EVENTUALLY_SECONDS
 
 pytestmark = [pytest.mark.integration, pytest.mark.usefixtures("clean_registry")]
 
@@ -114,11 +115,11 @@ async def test_the_steps_wait_for_the_check_with_the_writer_free(
         await asyncio.sleep(0.2)
         assert not stepped.is_set(), "a step began before the check answered"
         assert checking_after_update()
-        async with asyncio.timeout(2):
+        async with asyncio.timeout(EVENTUALLY_SECONDS):
             async with database.write() as connection:
                 await connection.execute("INSERT INTO u (name) VALUES ('beside the check')")
         answered.set()
-        await asyncio.wait_for(starting, timeout=10)
+        await asyncio.wait_for(starting, timeout=EVENTUALLY_SECONDS)
         assert _stepped(path) == (2, True, 1)
         assert not checking_after_update()
     finally:
@@ -137,7 +138,7 @@ async def test_damage_anywhere_rolls_every_step_back(
         await asyncio.sleep(0.2)
         answered.set()
         with pytest.raises(LibraryDamaged):
-            await asyncio.wait_for(starting, timeout=10)
+            await asyncio.wait_for(starting, timeout=EVENTUALLY_SECONDS)
         assert database.damage.writing_stopped
         assert not stepped.is_set(), "a step began in a damaged file"
     finally:

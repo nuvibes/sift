@@ -28,6 +28,7 @@ from sift.kernel.jobs import (
     register_handler,
     waits_for_password,
 )
+from sift.testing.eventually import EVENTUALLY_SECONDS
 
 pytestmark = pytest.mark.usefixtures("clean_handlers")
 
@@ -46,7 +47,7 @@ async def told(temp_db: Database) -> AsyncIterator[ChangeBus]:
 
 async def _settle(queue: JobQueue) -> None:
     """Wait until nothing is queued or running."""
-    deadline = time.monotonic() + 10.0
+    deadline = time.monotonic() + EVENTUALLY_SECONDS
     while time.monotonic() < deadline:
         counts = await queue.counts()
         if not counts.get("queued") and not counts.get("running"):

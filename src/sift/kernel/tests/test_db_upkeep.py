@@ -6,8 +6,8 @@ from __future__ import annotations
 import asyncio
 import contextvars
 import sqlite3  # nosemgrep: sift-no-database-driver-outside-kernel
-import time
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -19,6 +19,7 @@ from sift.kernel.db import (
     keep_the_log_folded,
     keep_the_statistics_current,
 )
+from sift.testing.eventually import EVENTUALLY_SECONDS, until
 
 pytestmark = pytest.mark.usefixtures("clean_registry")
 
@@ -84,7 +85,7 @@ async def test_the_keeper_stops_when_it_is_told_to(tmp_path: Path) -> None:
         keeper = asyncio.create_task(keep_the_log_folded(database, stop, interval=0.01))
         await asyncio.sleep(0.05)
         stop.set()
-        await asyncio.wait_for(keeper, timeout=1.0)
+        await asyncio.wait_for(keeper, timeout=EVENTUALLY_SECONDS)
     finally:
         await database.close()
 
@@ -113,11 +114,11 @@ async def test_a_failed_fold_does_not_take_the_keeper_down(
         keeper = asyncio.create_task(keep_the_log_folded(database, stop, interval=0.005))
         # Waited FOR rather than slept THROUGH. A fixed sleep makes this a test of how fast the
         # machine happens to be, which is a test that passes here and fails in a full run.
-        await asyncio.wait_for(tried_again.wait(), timeout=5.0)
+        await asyncio.wait_for(tried_again.wait(), timeout=EVENTUALLY_SECONDS)
 
         assert calls >= 2, "it kept going after the first failure"
         stop.set()
-        await asyncio.wait_for(keeper, timeout=1.0)
+        await asyncio.wait_for(keeper, timeout=EVENTUALLY_SECONDS)
     finally:
         await database.close()
 
@@ -146,9 +147,11 @@ async def test_the_keeper_says_so_when_it_reclaims_something_worth_saying(
     stop = asyncio.Event()
     try:
         keeper = asyncio.create_task(keep_the_log_folded(database, stop, interval=0.005))
-        await asyncio.sleep(0.05)
+        await until(
+            lambda: any(event == "db.log_folded" for event, _ in said_lines), "the reclaim said"
+        )
         stop.set()
-        await asyncio.wait_for(keeper, timeout=1.0)
+        await asyncio.wait_for(keeper, timeout=EVENTUALLY_SECONDS)
     finally:
         await database.close()
 
@@ -177,7 +180,7 @@ async def test_a_reclaim_too_small_to_be_worth_saying_is_not_said(
         keeper = asyncio.create_task(keep_the_log_folded(database, stop, interval=0.005))
         await asyncio.sleep(0.05)
         stop.set()
-        await asyncio.wait_for(keeper, timeout=1.0)
+        await asyncio.wait_for(keeper, timeout=EVENTUALLY_SECONDS)
     finally:
         await database.close()
 
@@ -204,9 +207,11 @@ async def test_a_log_that_could_not_be_started_over_is_a_quiet_line_and_not_a_fa
     stop = asyncio.Event()
     try:
         keeper = asyncio.create_task(keep_the_log_folded(database, stop, interval=0.005))
-        await asyncio.sleep(0.05)
+        await until(
+            lambda: any(event == "db.log_busy" for event, _ in said_lines), "the busy log said"
+        )
         stop.set()
-        await asyncio.wait_for(keeper, timeout=1.0)
+        await asyncio.wait_for(keeper, timeout=EVENTUALLY_SECONDS)
     finally:
         await database.close()
 
@@ -232,7 +237,9 @@ async def test_a_keeper_told_to_stop_before_it_starts_does_nothing_at_all(
     stop = asyncio.Event()
     stop.set()
     try:
-        await asyncio.wait_for(keep_the_log_folded(database, stop, interval=0.005), timeout=1.0)
+        await asyncio.wait_for(
+            keep_the_log_folded(database, stop, interval=0.005), timeout=EVENTUALLY_SECONDS
+        )
     finally:
         await database.close()
 
@@ -306,7 +313,7 @@ async def test_the_statistics_keeper_stops_when_it_is_told_to(tmp_path: Path) ->
         keeper = asyncio.create_task(keep_the_statistics_current(database, stop, interval=0.01))
         await asyncio.sleep(0.05)
         stop.set()
-        await asyncio.wait_for(keeper, timeout=1.0)
+        await asyncio.wait_for(keeper, timeout=EVENTUALLY_SECONDS)
     finally:
         await database.close()
 
@@ -333,10 +340,10 @@ async def test_a_failed_refresh_does_not_take_the_statistics_keeper_down(
     try:
         keeper = asyncio.create_task(keep_the_statistics_current(database, stop, interval=0.005))
         # Waited FOR rather than slept THROUGH, so this is not a test of how fast the machine is.
-        await asyncio.wait_for(tried_again.wait(), timeout=5.0)
+        await asyncio.wait_for(tried_again.wait(), timeout=EVENTUALLY_SECONDS)
         assert calls >= 2, "it kept going after the first failure"
         stop.set()
-        await asyncio.wait_for(keeper, timeout=1.0)
+        await asyncio.wait_for(keeper, timeout=EVENTUALLY_SECONDS)
     finally:
         await database.close()
 
@@ -349,7 +356,7 @@ async def test_a_keeper_told_to_stop_before_it_starts_does_nothing(tmp_path: Pat
     # Never connected: a keeper that touched the database here would raise, not return.
     await asyncio.wait_for(
         keep_the_statistics_current(Database(tmp_path / "never.sqlite3"), stop, interval=0.01),
-        timeout=1.0,
+        timeout=EVENTUALLY_SECONDS,
     )
 
 
@@ -424,11 +431,11 @@ async def test_the_keeper_copies_a_grown_log_and_folds_only_while_the_writer_is_
             keeper = asyncio.create_task(
                 keep_the_log_folded(database, stop, interval=0.005, look=0.005, copy_at=5)
             )
-            await asyncio.wait_for(copied.wait(), timeout=5.0)
+            await asyncio.wait_for(copied.wait(), timeout=EVENTUALLY_SECONDS)
             assert folds == 0, "no fold while the writer is held"
-        await asyncio.wait_for(folded.wait(), timeout=5.0)
+        await asyncio.wait_for(folded.wait(), timeout=EVENTUALLY_SECONDS)
         stop.set()
-        await asyncio.wait_for(keeper, timeout=1.0)
+        await asyncio.wait_for(keeper, timeout=EVENTUALLY_SECONDS)
     finally:
         await database.close()
 
@@ -448,7 +455,7 @@ async def test_the_copy_waits_its_turn_behind_a_write(tmp_path: Path) -> None:
             )
             await asyncio.sleep(0.05)
             assert not copying.done(), "it copied while a write was open"
-        copied_back = await asyncio.wait_for(copying, timeout=5.0)
+        copied_back = await asyncio.wait_for(copying, timeout=EVENTUALLY_SECONDS)
         assert copied_back is not None
         pages, copied = copied_back
         assert pages == copied > 0
@@ -486,11 +493,7 @@ async def test_a_checkpoint_is_never_started_while_a_write_waits(tmp_path: Path)
             await asyncio.sleep(0.1)
             assert started == [], "a checkpoint began while a write was held"
             assert await database.copy_the_log_back(between_writes=True) is None
-        for _ in range(500):
-            if started:
-                break
-            await asyncio.sleep(0.02)
-        assert started, "and one is taken once the writes let it"
+        await until(lambda: started, "a checkpoint once the writes let it")
         stop.set()
         await keeper
     finally:
@@ -519,12 +522,10 @@ async def test_a_closed_database_is_whole_in_its_own_file(tmp_path: Path) -> Non
         connection.close()
 
 
-#: How long a statement waits on a busy file: a fold that waited for a reader takes all of it.
-_BUSY_SECONDS = int(db_upkeep._BUSY_TIMEOUT.rpartition("=")[2]) / 1000
-
-
 @pytest.mark.unit
-async def test_a_fold_never_holds_the_writer_waiting_for_a_reader(tmp_path: Path) -> None:
+async def test_a_fold_never_holds_the_writer_waiting_for_a_reader(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """Starting the log over needs every reader on the newest picture; one on an older picture
     turns the fold away immediately rather than keep every write waiting behind it."""
     database = Database(tmp_path / "held.sqlite3")
@@ -538,10 +539,22 @@ async def test_a_fold_never_holds_the_writer_waiting_for_a_reader(tmp_path: Path
         reader.execute("SELECT count(*) FROM wide").fetchall()
         for _ in range(20):
             await database.execute("INSERT INTO wide (blob) VALUES (?)", ("y" * 4000,))
-        began = time.monotonic()
+        writer = database._require_writer()
+        execute = writer.execute
+        asked: list[str] = []
+
+        def heard(statement: str, *values: Any) -> Any:
+            asked.append(statement)
+            return execute(statement, *values)
+
+        monkeypatch.setattr(writer, "execute", heard)
         folded, remaining = await database.fold_the_log_back()
-        # A wait for the reader, who never lets go here, would last the file's whole busy wait.
-        assert time.monotonic() - began < _BUSY_SECONDS, "the writer waited for the reader"
+        # The file's wait for a lock is nothing while the log is started over, and put back after.
+        assert asked[-3:] == [
+            "PRAGMA busy_timeout=0",
+            "PRAGMA wal_checkpoint(TRUNCATE)",
+            db_upkeep._BUSY_TIMEOUT,
+        ]
         assert not folded and remaining > 0
     finally:
         reader.close()

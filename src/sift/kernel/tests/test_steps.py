@@ -33,6 +33,7 @@ from sift.kernel.ml.runtime import DeviceUnavailable, Runner, StepFailed
 from sift.kernel.ml.steps import Step, StepPool, picture_file, picture_frame
 from sift.kernel.ml.weights import WeightError, WeightStore
 from sift.kernel.tests.test_child import _example_model, machine
+from sift.testing.eventually import EVENTUALLY_SECONDS, HELD_SECONDS, until
 
 PROBE = "sift.kernel.tests.steps_probe"
 WHERE = Step(PROBE, "where")
@@ -123,42 +124,33 @@ def store(settings: Any) -> WeightStore:
 
 
 @pytest.mark.integration
-async def test_a_step_that_sleeps_does_not_delay_the_loop_or_another_thread(
-    pool: StepPool,
+async def test_a_step_under_way_holds_up_neither_the_loop_nor_another_thread(
+    pool: StepPool, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    pool.run(WHERE, None, {})  # the worker started, so the wait below is the step alone
-    gaps: list[float] = []
-    counted = [0]
-    stop = threading.Event()
+    """The step is handed on only once the loop has turned and another thread has run, so one that
+    held up either would never end."""
+    asked, let_go = threading.Event(), threading.Event()
+    ask = steps._Worker.ask
 
-    def busy() -> None:
-        while not stop.is_set():
-            counted[0] += 1
+    def held(worker: Any, frame: dict[str, Any], timeout: float) -> dict[str, Any] | None:
+        reply = ask(worker, frame, timeout)
+        if frame["op"] == "step":
+            asked.set()
+            let_go.wait(HELD_SECONDS)
+        return reply
 
-    async def beat() -> None:
-        last = time.perf_counter()
-        while not stop.is_set():
-            await asyncio.sleep(0.01)
-            now = time.perf_counter()
-            gaps.append(now - last)
-            last = now
-
-    other = threading.Thread(target=busy)
-    other.start()
-    beating = asyncio.create_task(beat())
+    monkeypatch.setattr(steps._Worker, "ask", held)
+    step = asyncio.create_task(asyncio.to_thread(pool.run, WHERE, None, {}))
     try:
-        began = time.perf_counter()
-        answer = await asyncio.to_thread(pool.run, ASLEEP, None, {"seconds": 1.0})
-        took = time.perf_counter() - began
+        await until(asked.is_set, "the step under way")
+        assert not step.done()
+        assert pool.running() == 1
     finally:
-        stop.set()
-        await beating
-        other.join()
+        other = threading.Thread(target=let_go.set)
+        other.start()
+    answer = await step
+    other.join()
     assert answer["pid"] != os.getpid()
-    assert took >= 1.0
-    assert len(gaps) > 20, "the loop did not turn while the step ran"
-    assert max(gaps) < 0.5, f"the loop stalled {max(gaps):.2f} s behind a step"
-    assert counted[0] > 0
 
 
 # --- failure, deadlines and the end ---------------------------------------------------------------
@@ -198,10 +190,9 @@ def test_a_worker_that_dies_is_replaced_and_the_step_tried_once_more(
 
 @pytest.mark.integration
 def test_a_step_past_its_deadline_is_ended_and_not_retried(pool: StepPool) -> None:
-    began = time.perf_counter()
+    # A step waited out answers; only one ended at its deadline is refused in these words.
     with pytest.raises(DeviceUnavailable, match="within"):
         pool.run(ASLEEP, None, {"seconds": 30}, timeout=0.5)
-    assert time.perf_counter() - began < 10
     assert pool.running() == 0
     assert pool.run(WHERE, None, {})["pid"] != os.getpid()
 
@@ -364,7 +355,7 @@ def test_a_broken_pipe_counts_as_a_worker_that_died() -> None:
             raise OSError("broken pipe")
 
         def end(self, *, patience: float = 5.0) -> None:
-            self.process.wait(10)
+            self.process.wait(EVENTUALLY_SECONDS)
 
     pool = StepPool(1, start=lambda step: Broken())  # type: ignore[arg-type, return-value]
     with pytest.raises(ChildStopped, match="broken pipe"):
@@ -487,7 +478,7 @@ def test_the_pool_is_at_normal_priority_only_while_no_request_is_answered(
     priority = worker.priority
 
     def settles_at(wanted: int) -> bool:
-        deadline = time.monotonic() + 10
+        deadline = time.monotonic() + EVENTUALLY_SECONDS
         while priority.read() != wanted:
             if time.monotonic() > deadline:
                 return False

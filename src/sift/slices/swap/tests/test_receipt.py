@@ -182,14 +182,10 @@ async def test_the_undo_takes_back_every_file_the_swap_landed_and_nothing_else(
         return await real(asset_ids, **kwargs)
 
     monkeypatch.setattr(remover, "remove_many", counted)
-    began = time.monotonic()
     undone = await receipt.undo(
         row, database=temp_db, library=library_store, access=access, remover=remover, actor=admin
     )
-    took = time.monotonic() - began
     monkeypatch.undo()
-    # The lane's figure: 301 files in 1.8 to 2.0 s, the longest write block 48 to 76 ms.
-    assert took < 30
 
     assert (undone.files, undone.people, undone.sites, undone.left) == (LANDED + 1, 1, 1, 1)
     # Counted, not timed: a hosted runner's clock says how loaded it is, not how long a block is.

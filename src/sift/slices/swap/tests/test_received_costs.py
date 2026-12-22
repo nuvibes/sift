@@ -25,6 +25,7 @@ from sift.slices.swap.receiving import _Receiving
 from sift.slices.swap.session import SwapSessions
 from sift.slices.swap.tests.test_session import VIEWER, _database, _sessions
 from sift.slices.swap.transfer import CHUNK_SIZE
+from sift.testing.eventually import EVENTUALLY_SECONDS
 
 _SESSION = "01HRECEIVINGCOSTS00000001"
 
@@ -267,7 +268,7 @@ async def test_a_received_file_is_read_once_for_its_digest_and_landed_without_an
         try:
             with pytest.raises(asyncio.IncompleteReadError):
                 await side.receive(_Conn(frames))  # type: ignore[arg-type]
-            await asyncio.wait_for(side.landing.join(), 5)
+            await asyncio.wait_for(side.landing.join(), EVENTUALLY_SECONDS)
         finally:
             landing.cancel()
 

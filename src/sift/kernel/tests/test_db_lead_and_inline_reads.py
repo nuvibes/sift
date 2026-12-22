@@ -26,6 +26,7 @@ from sift.kernel.db import (
     register_schema_initializer,
 )
 from sift.kernel.tests.test_db import _initializer
+from sift.testing.eventually import HELD_SECONDS
 from sift.testing.logs import uncached_log
 
 pytestmark = pytest.mark.usefixtures("clean_registry")
@@ -100,7 +101,7 @@ async def test_closing_waits_for_a_parse_in_flight(
     let_go = threading.Event()
 
     def held(connection: sqlite3.Connection) -> int:
-        let_go.wait(5)
+        let_go.wait(HELD_SECONDS)
         return real(connection)
 
     async with database.write() as connection:

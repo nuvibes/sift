@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import recognitionStrengthSource from './RecognitionStrength.svelte?raw';
 import { resolve } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -116,8 +117,9 @@ describe('how reliably one person can be recognized', () => {
 		await draw(strength({ verdict: 'good', rate: 0.84, floor: 3 } as never));
 
 		expect(host.textContent).not.toContain('Drawn once Sift has');
-		const said = (await import('./RecognitionStrength.svelte?raw')).default as string;
-		expect(said).toContain('<Hint heading={MEANS} sentence={rateSaid(strength)}');
+		expect(recognitionStrengthSource).toContain(
+			'<Hint heading={MEANS} sentence={rateSaid(strength)}'
+		);
 	});
 
 	it('says the verdict in words, at every boundary the server bands on', async () => {

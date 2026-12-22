@@ -22,6 +22,7 @@ from sift.slices.semantic import settings as semantic_settings
 from sift.slices.semantic.jobs import SEMANTIC_FETCH_MODELS
 from sift.slices.semantic.service import Readiness, SemanticService
 from sift.testing.auth import establish_session
+from sift.testing.eventually import EVENTUALLY_SECONDS, HELD_SECONDS
 from sift.testing.jobs import pressed_by
 from sift.testing.library import seed_asset, seed_root
 from sift.testing.settings import set_app_setting
@@ -333,7 +334,7 @@ def test_asking_for_the_word_model_answers_while_it_is_still_loading(
     class Held:
         async def load_words(self) -> None:
             started.set()
-            await asyncio.to_thread(held.wait, 5)
+            await asyncio.to_thread(held.wait, HELD_SECONDS)
             finished.set()
 
     embedder = Held()
@@ -351,7 +352,7 @@ def test_asking_for_the_word_model_answers_while_it_is_still_loading(
         answer = client.post("/api/semantic/prepare")
         assert answer.status_code == 204
         assert not finished.is_set()
-        assert started.wait(5)
+        assert started.wait(EVENTUALLY_SECONDS)
     finally:
         held.set()
 

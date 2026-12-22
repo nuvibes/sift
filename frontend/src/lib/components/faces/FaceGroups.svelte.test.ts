@@ -60,6 +60,8 @@ vi.mock('$lib/people/faces.svelte', () => ({
 /* Invented for this file. Nobody real, which is the rule for a fixture in this repo. */
 const EVERYBODY = [{ id: 'person-1', name: 'Ada Lovelace' }];
 const madePerson = vi.fn(async (name: string) => ({ id: 'person-new', name }));
+/** What the picker asked the server for, in order. */
+const lookedUp: string[] = [];
 
 vi.mock('$lib/people/people.svelte', () => ({
 	people: {
@@ -72,6 +74,7 @@ vi.mock('$lib/people/people.svelte', () => ({
 		   not fit: the server's own answer, because the wall's cached page is not what a name is
 		   looked up in. */
 		choices: async (typed: string) => {
+			lookedUp.push(typed);
 			const needle = (typed ?? '').trim().toLowerCase();
 			const items = EVERYBODY.filter((one) => one.name.toLowerCase().includes(needle));
 			return { items, total: items.length };
@@ -223,7 +226,7 @@ describe('naming a pile', () => {
 		flushSync();
 	}
 
-	/** Type into the picker's box and wait out its debounce. */
+	/** Type into the picker's box and wait for it to ask, which is after its debounce. */
 	async function type(text: string): Promise<void> {
 		const input = document.querySelector('.pick input');
 		if (!(input instanceof HTMLInputElement)) throw new Error('there is no box to narrow with');
@@ -231,7 +234,7 @@ describe('naming a pile', () => {
 		input.value = text;
 		input.dispatchEvent(new Event('input', { bubbles: true }));
 		flushSync();
-		await new Promise((resolve) => setTimeout(resolve, 200));
+		await vi.waitFor(() => expect(lookedUp.at(-1)).toBe(text));
 		for (let turn = 0; turn < 4; turn += 1) await tick();
 		flushSync();
 	}

@@ -10,7 +10,6 @@ Two folders of one temporary disk, told apart by answering the "same disk?" ques
 from __future__ import annotations
 
 import threading
-import time
 from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
@@ -30,6 +29,7 @@ from sift.slices.organize.flight import Pace
 from sift.slices.organize.moving import Mover, register_mover
 from sift.slices.organize.service import Organizer
 from sift.slices.organize.transfer import Transferer
+from sift.testing.together import Together
 
 from .conftest import CORPUS, Library
 from .test_moving import _folder, _mover, _Owed, _rule, _Task
@@ -70,24 +70,15 @@ def _held_at(monkeypatch: pytest.MonkeyPatch, width: int | None) -> None:
 
 
 class _Copies:
-    """Every copy made, each held a moment, and how many were under way at once."""
+    """Every copy made, each held until as many as a test expects are under way together."""
 
     def __init__(self, real: Callable[[Path, Path], tuple[int, str]]) -> None:
         self._real = real
-        self._lock = threading.Lock()
-        self.now = 0
-        self.most = 0
+        self.together = Together(1)
 
     def __call__(self, source: Path, staging: Path) -> tuple[int, str]:
-        with self._lock:
-            self.now += 1
-            self.most = max(self.most, self.now)
-        try:
-            time.sleep(0.05)
+        with self.together.on_a_thread():
             return self._real(source, staging)
-        finally:
-            with self._lock:
-                self.now -= 1
 
 
 @pytest.fixture
@@ -128,6 +119,7 @@ async def test_a_rules_small_files_go_together_oldest_first(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     _held_at(monkeypatch, 4)
+    copies.together = Together(4)
     names = [f"clip{number}.mp4" for number in range(8)]
     ids = await _unique(content_store, settings, managed, names)
     # Arrived in the reverse of their names' order: that is the order they start in.
@@ -150,7 +142,7 @@ async def test_a_rules_small_files_go_together_oldest_first(
     await mover.run(task)  # type: ignore[arg-type]
 
     assert started == list(reversed(ids))
-    assert copies.most == 4
+    assert copies.together.most == 4
     assert _names(second_managed.path) == names and _names(managed.path) == []
     assert task.reported == sorted(task.reported) and task.reported[-1] == 1.0
     assert task.notes[-1].startswith("Moved 8 files")
@@ -173,7 +165,7 @@ async def test_a_storage_new_to_moves_starts_at_one_file_at_a_time(
 
     await mover.run(_Task({"rule_id": rule.id}))  # type: ignore[arg-type]
 
-    assert copies.most == 1
+    assert copies.together.most == 1
     assert _names(second_managed.path) == ["a.mp4", "b.mp4", "c.mp4"]
 
 
@@ -188,6 +180,7 @@ async def test_files_in_flight_together_never_ask_for_more_room_than_the_target_
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     _held_at(monkeypatch, 4)
+    copies.together = Together(2)
     await _unique(content_store, settings, managed, ["a.mp4", "b.mp4", "c.mp4", "d.mp4"])
     size = (managed.path / "a.mp4").stat().st_size
     # Room for two of them and a half, however many are asked about at once.
@@ -196,7 +189,7 @@ async def test_files_in_flight_together_never_ask_for_more_room_than_the_target_
 
     await mover.run(_Task({"rule_id": rule.id}))  # type: ignore[arg-type]
 
-    assert copies.most == 2
+    assert copies.together.most == 2
     assert _names(second_managed.path) == ["a.mp4", "b.mp4", "c.mp4", "d.mp4"]
 
 
@@ -213,6 +206,7 @@ async def test_a_pressed_move_to_another_disk_copies_small_files_together(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     _held_at(monkeypatch, 3)
+    copies.together = Together(3)
     names = ["a.mp4", "b.mp4", "c.mp4", "d.mp4", "e.mp4"]
     ids = await _unique(content_store, settings, managed, names)
     assets = [(await content_store.location(one)).asset_id for one in ids]  # type: ignore[union-attr]
@@ -221,7 +215,7 @@ async def test_a_pressed_move_to_another_disk_copies_small_files_together(
 
     await mover.run(task)  # type: ignore[arg-type]
 
-    assert copies.most == 3
+    assert copies.together.most == 3
     assert _names(second_managed.path) == names
     assert task.reported == sorted(task.reported) and task.reported[-1] == 1.0
     for asset in assets:

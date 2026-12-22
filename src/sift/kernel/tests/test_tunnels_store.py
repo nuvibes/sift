@@ -31,6 +31,7 @@ from sift.kernel.tunnels.store import (
     TunnelHosting,
     TunnelStore,
 )
+from sift.testing.eventually import EVENTUALLY_SECONDS, until
 
 _CONFIG = "[Interface]\nPrivateKey = x\n\n[Peer]\nPublicKey = y\n"
 
@@ -600,13 +601,9 @@ def _renewing_without_the_wait(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(store_module, "Renewal", functools.partial(Renewal, sleep=no_wait))
 
 
-async def _until(condition: Any, tries: int = 500) -> None:
-    """Wait for what a background renewal does, a hundredth of a second at a time, up to five."""
-    for _ in range(tries):
-        if condition():
-            return
-        await asyncio.sleep(0.01)
-    raise AssertionError("it never happened")
+async def _until(condition: Any) -> None:
+    """Wait for what a background renewal does."""
+    await until(condition, "what the renewal does")
 
 
 @pytest.fixture
@@ -902,7 +899,7 @@ async def test_a_download_asking_for_the_tunnel_mid_restart_waits_for_it(
 
     starts.gate.set()
     await hosting
-    await asyncio.wait_for(asking, 5)
+    await asyncio.wait_for(asking, EVENTUALLY_SECONDS)
     starts.gate = None
     await store.stop_hosting(running)
 

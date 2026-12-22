@@ -17,6 +17,7 @@ from sift.slices.semantic import settings as semantic_settings
 from sift.slices.semantic.records import Records
 from sift.slices.semantic.service import SemanticService
 from sift.slices.semantic.store import VectorStore
+from sift.testing.eventually import EVENTUALLY_SECONDS
 
 pytestmark = pytest.mark.integration
 
@@ -105,7 +106,7 @@ async def test_the_ask_returns_while_the_load_is_still_held(wired: Any) -> None:
     service, _preferences, embedder = wired
 
     service.prepare_words()
-    await asyncio.wait_for(embedder.started.wait(), 5)
+    await asyncio.wait_for(embedder.started.wait(), EVENTUALLY_SECONDS)
 
     assert embedder.loads == 1
     preparing = service._preparing
@@ -163,7 +164,7 @@ async def test_a_load_under_way_is_stopped_when_the_database_closes(
     service, _preferences, embedder = wired
 
     service.prepare_words()
-    await asyncio.wait_for(embedder.started.wait(), 5)
+    await asyncio.wait_for(embedder.started.wait(), EVENTUALLY_SECONDS)
     preparing = service._preparing
     await temp_db.close()
 

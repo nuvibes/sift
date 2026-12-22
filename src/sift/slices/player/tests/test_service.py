@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import asyncio
-import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -18,10 +17,11 @@ from fastapi.testclient import TestClient
 from sift.kernel.content.user_state import HEAT_BUCKETS
 from sift.kernel.hardware import HardwareReport
 from sift.kernel.http import CSRF_HEADER_NAME
-from sift.kernel.jobs import JobState
+from sift.kernel.jobs import JobContext, JobState, worker_pool
 from sift.kernel.media import Accelerator, Encoder, choose_encoder
 from sift.kernel.wiring import HARDWARE, part_of_app
 from sift.slices.player import policy, tuning
+from sift.slices.player import service as service_module
 from sift.slices.player.jobs import job_limits
 from sift.slices.player.service import (
     TRANSCODE,
@@ -43,6 +43,7 @@ from sift.slices.player.tests.conftest import (
     sign_in,
     write,
 )
+from sift.testing.eventually import EVENTUALLY_SECONDS
 
 pytestmark = [pytest.mark.integration]
 
@@ -671,7 +672,7 @@ def test_no_height_is_written_when_the_picture_is_kept() -> None:
 
 
 def test_no_more_transcodes_run_at_the_same_time_than_this_machine_allows(
-    client: TestClient, app: FastAPI, library: Library
+    client: TestClient, app: FastAPI, library: Library, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The queue enforces this machine's transcode cap (one on a processor, three on a card), asked
     of the application rather than written here, with requests issued from several threads at
@@ -679,47 +680,44 @@ def test_no_more_transcodes_run_at_the_same_time_than_this_machine_allows(
     sign_in(client)
     asset_id = library.id_of("hevc")
     path = db_path(client)
+    running = peak = 0
+    plain = worker_pool._HANDLERS[TRANSCODE]
 
-    peak = 0
-    seen_running = False
-    done = threading.Event()
+    def asked_for() -> int:
+        return int(read(path, "SELECT COUNT(*) AS n FROM jobs WHERE type = 'transcode'")[0]["n"])
 
-    def watch() -> None:
-        nonlocal peak, seen_running
-        while not done.is_set():
-            rows = read(
-                path,
-                "SELECT COUNT(*) AS running FROM jobs "
-                "WHERE type = 'transcode' AND state = 'running'",
-            )
-            running = int(rows[0]["running"])
-            peak = max(peak, running)
-            if running:
-                seen_running = True
-            time.sleep(0.005)
+    async def counted(context: JobContext) -> None:
+        nonlocal running, peak
+        running += 1
+        peak = max(peak, running)
+        try:
+            # Held until all five are asked for, so nothing but the cap keeps the others out.
+            while await asyncio.to_thread(asked_for) < 5:
+                assert time.monotonic() < gives_up, "all five segments were never asked for"
+                await asyncio.sleep(0.01)
+            await plain(context)
+        finally:
+            running -= 1
 
-    watcher = threading.Thread(target=watch, daemon=True)
-    watcher.start()
-
+    monkeypatch.setitem(worker_pool._HANDLERS, TRANSCODE, counted)
+    # One person's own share would hold the asks to the same number before the queue saw them.
+    monkeypatch.setattr(service_module, "segments_at_once", lambda _encoder: 5)
+    gives_up = time.monotonic() + EVENTUALLY_SECONDS
     # Every segment asked for in one go, which is what a player reading ahead actually does.
-    try:
-        with ThreadPoolExecutor(max_workers=5) as pool:
-            responses = list(
-                pool.map(
-                    lambda index: client.get(
-                        f"/api/assets/{asset_id}/hls/{index}{tuning.SEGMENT_SUFFIX}"
-                    ),
-                    range(5),
-                )
+    with ThreadPoolExecutor(max_workers=5) as pool:
+        responses = list(
+            pool.map(
+                lambda index: client.get(
+                    f"/api/assets/{asset_id}/hls/{index}{tuning.SEGMENT_SUFFIX}"
+                ),
+                range(5),
             )
-    finally:
-        done.set()
-        watcher.join(timeout=5)
+        )
 
     cap = job_limits(choose_encoder(part_of_app(app, HARDWARE)))[TRANSCODE]
 
     assert all(response.status_code == 200 for response in responses)
-    assert seen_running, "the watcher never observed a transcode, so it proved nothing"
+    assert peak, "no transcode ran, so it proved nothing"
     # Five were asked for together, so a cap that binds at all has to show up as fewer than five.
     assert cap < 5, "the cap no longer binds against this test's demand; raise the demand"
     assert peak <= cap, f"{peak} transcodes ran together; the per-type cap of {cap} is not holding"

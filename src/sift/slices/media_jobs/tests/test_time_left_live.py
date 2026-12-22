@@ -25,6 +25,7 @@ from sift.kernel.jobs.ledger import Ledger
 from sift.kernel.jobs.work_ahead import WorkAhead
 from sift.main import create_app
 from sift.slices.media_jobs import pooled
+from sift.testing.eventually import EVENTUALLY_SECONDS, until
 
 #: The module, not the package's route table of the same name.
 router = importlib.import_module("sift.slices.media_jobs.router")
@@ -41,12 +42,9 @@ class _Book:
 
 
 async def _until(check: Any, stop: asyncio.Event, task: asyncio.Task[None]) -> None:
-    for _ in range(500):
-        if check():
-            break
-        await asyncio.sleep(0.01)
+    await until(check)
     stop.set()
-    await asyncio.wait_for(task, 5.0)
+    await asyncio.wait_for(task, EVENTUALLY_SECONDS)
 
 
 async def test_the_rows_are_said_only_while_a_run_lives_and_no_screen_has(
@@ -90,7 +88,7 @@ async def test_a_stop_ends_the_clock_while_it_waits() -> None:
     )
     await asyncio.sleep(0)
     stop.set()
-    await asyncio.wait_for(task, 5.0)
+    await asyncio.wait_for(task, EVENTUALLY_SECONDS)
 
 
 async def test_the_rows_are_read_as_the_page_reads_them(

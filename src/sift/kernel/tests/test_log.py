@@ -30,6 +30,7 @@ from sift.kernel.log import (
     timing_hook,
     user_safe_message,
 )
+from sift.testing.eventually import HELD_SECONDS
 
 pytestmark = pytest.mark.unit
 
@@ -1729,7 +1730,7 @@ def test_a_line_is_logged_at_once_while_its_file_cannot_be_written(tmp_path: Pat
         write = writer.emit
 
         def stalled(record: logging.LogRecord) -> None:
-            held.wait(5)
+            held.wait(HELD_SECONDS)
             write(record)
             written.set()
 

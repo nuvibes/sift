@@ -21,7 +21,8 @@ vi.mock('$lib/api/client', () => ({
 }));
 
 const mocked = vi.mocked(api);
-const SELECTED = 1000;
+/** More than a page of the wall, so the re-reads reach files it had not drawn. */
+const SELECTED = 300;
 
 /** The library as the server holds it: one file goes per tick of the task. */
 function library(ids: string[]) {

@@ -4,7 +4,6 @@ scopes of a Yes and a No, merging and splitting, and the group a face is waiting
 
 from __future__ import annotations
 
-import time
 from dataclasses import replace
 from pathlib import Path
 from typing import cast
@@ -38,6 +37,7 @@ from sift.slices.faces.tests.test_routes import (
     write,
 )
 from sift.slices.faces.weights import pairing
+from sift.testing.eventually import until_here
 from sift.testing.library import seed_face
 from sift.testing.settings import set_app_setting
 
@@ -1525,14 +1525,14 @@ def test_the_starter_press_says_its_count_first_and_refuses_to_do_nothing(
 
 
 def _until_done(client: TestClient, job_type: str) -> None:
-    """Wait for every task of this type to finish, as the queue reports it; bounded."""
-    for _turn in range(400):
+    """Wait for every task of this type to finish, as the queue reports it."""
+
+    def states() -> set[str] | None:
         jobs = client.get("/api/jobs", params={"type": job_type, "limit": 20}).json()["jobs"]
-        if jobs and all(one["state"] in {"done", "failed", "canceled"} for one in jobs):
-            assert {one["state"] for one in jobs} == {"done"}
-            return
-        time.sleep(0.025)
-    raise AssertionError(f"{job_type} did not finish")
+        found = {str(one["state"]) for one in jobs}
+        return found if found <= {"done", "failed", "canceled"} else None
+
+    assert until_here(states, f"{job_type} finished") == {"done"}
 
 
 class _Agreeing:

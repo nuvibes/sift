@@ -50,6 +50,7 @@ from sift.slices.performance.selftest import Measurement
 from sift.slices.performance.selftest_advice import Recommendation
 from sift.slices.performance.tests.test_runner import a_machine, a_measurement, a_runner, a_store
 from sift.slices.settings_hub.service import SettingsService
+from sift.testing.eventually import EVENTUALLY_SECONDS
 
 pytestmark = pytest.mark.integration
 
@@ -115,7 +116,7 @@ async def _done(_context: JobContext) -> None:
     return None
 
 
-async def _until(check: Callable[[], bool], seconds: float = 10) -> None:
+async def _until(check: Callable[[], bool], seconds: float = EVENTUALLY_SECONDS) -> None:
     deadline = time.monotonic() + seconds
     while not check():
         assert time.monotonic() < deadline, "the condition never became true"
@@ -181,7 +182,7 @@ async def test_work_a_benchmark_holds_back_is_paused_says_so_and_its_wait_is_not
         bench = await ask_for_run(job_queue, requested_by="admin-1")
         assert bench is not None
         pictures.go.set()
-        await asyncio.wait_for(holds.measuring.wait(), 10)
+        await asyncio.wait_for(holds.measuring.wait(), EVENTUALLY_SECONDS)
         pictures.go.clear()
 
         held = await _states(job_queue)
@@ -207,7 +208,7 @@ async def test_work_a_benchmark_holds_back_is_paused_says_so_and_its_wait_is_not
         async def all_done() -> bool:
             return (await _states(job_queue)).get(JobState.DONE.value) == 25
 
-        deadline = time.monotonic() + 10
+        deadline = time.monotonic() + EVENTUALLY_SECONDS
         while not await all_done():
             assert time.monotonic() < deadline
             await asyncio.sleep(0.02)
@@ -531,7 +532,7 @@ async def test_a_press_waits_for_one_look_not_for_the_full_run_sift_started(
     await pool.start()
     looking = asyncio.create_task(quiet.keep_looking(stop, every=0.05))
     try:
-        await asyncio.wait_for(holds.measuring.wait(), 10)
+        await asyncio.wait_for(holds.measuring.wait(), EVENTUALLY_SECONDS)
         asked = time.monotonic()
         await job_queue.enqueue(WORK, requested_by="admin-1")
         await _until(lambda: bool(pressed))

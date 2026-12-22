@@ -16,6 +16,7 @@ import pytest
 
 from sift.kernel.ml.gather import GROUP, Gatherer
 from sift.kernel.ml.runtime import DeviceUnavailable, OutOfMemory
+from sift.testing.eventually import EVENTUALLY_SECONDS, HELD_SECONDS
 
 
 class Model:
@@ -32,7 +33,7 @@ class Model:
     def run(self, pictures: list[Any]) -> list[Any]:
         self.runs.append(list(pictures))
         self.started.set()
-        self.release.wait(10)
+        self.release.wait(HELD_SECONDS)
         if any(picture == "bad" for picture in pictures):
             raise ValueError("a picture for this model has to be in colour")
         if any(picture == "lost" for picture in pictures):
@@ -43,7 +44,7 @@ class Model:
 async def _busy(model: Model, gatherer: Gatherer) -> asyncio.Task[list[Any]]:
     """The model held on a first file's run, so what comes next queues."""
     first = asyncio.create_task(gatherer.ask(["first"]))
-    await asyncio.to_thread(model.started.wait, 10)
+    await asyncio.to_thread(model.started.wait, EVENTUALLY_SECONDS)
     return first
 
 
@@ -167,7 +168,7 @@ class Cramped(Model):
         if len(pictures) > self.room:
             self.runs.append(list(pictures))
             self.started.set()
-            self.release.wait(10)
+            self.release.wait(HELD_SECONDS)
             raise OutOfMemory(f"no memory for {len(pictures)} rows")
         return super().run(pictures)
 
@@ -216,7 +217,7 @@ async def test_a_file_stopped_while_its_run_is_under_way_is_answered_nothing() -
     model = Model(hold_first=True)
     gatherer = Gatherer(model.run, lambda: model.size)
     alone = asyncio.create_task(gatherer.ask(["first"]))
-    await asyncio.to_thread(model.started.wait, 10)
+    await asyncio.to_thread(model.started.wait, EVENTUALLY_SECONDS)
     alone.cancel()
     await asyncio.sleep(0)
     model.release.set()
@@ -232,7 +233,7 @@ async def test_a_file_stopped_while_its_run_fails_is_left_alone() -> None:
     model = Model(hold_first=True)
     gatherer = Gatherer(model.run, lambda: model.size)
     alone = asyncio.create_task(gatherer.ask(["lost"]))
-    await asyncio.to_thread(model.started.wait, 10)
+    await asyncio.to_thread(model.started.wait, EVENTUALLY_SECONDS)
     alone.cancel()
     await asyncio.sleep(0)
     model.release.set()
@@ -248,7 +249,7 @@ async def test_a_file_stopped_while_its_group_is_read_takes_no_answer_from_it() 
     gatherer = Gatherer(model.run, lambda: model.size)
     stopped = asyncio.create_task(gatherer.ask(["a"]))
     kept = asyncio.create_task(gatherer.ask(["b"]))
-    await asyncio.to_thread(model.started.wait, 10)
+    await asyncio.to_thread(model.started.wait, EVENTUALLY_SECONDS)
     stopped.cancel()
     await asyncio.sleep(0)
     model.release.set()
@@ -269,7 +270,7 @@ class HeldApart(Model):
     def run(self, pictures: list[Any]) -> list[Any]:
         if len(self.runs) == 1:
             self.reading_apart.set()
-            self.apart.wait(10)
+            self.apart.wait(EVENTUALLY_SECONDS)
         return super().run(pictures)
 
 
@@ -278,7 +279,7 @@ async def test_a_file_stopped_while_its_failed_group_is_read_apart_is_not_read()
     gatherer = Gatherer(model.run, lambda: model.size)
     kept = asyncio.create_task(gatherer.ask(["p"]))
     stopped = asyncio.create_task(gatherer.ask(["bad"]))
-    await asyncio.to_thread(model.reading_apart.wait, 10)
+    await asyncio.to_thread(model.reading_apart.wait, EVENTUALLY_SECONDS)
     stopped.cancel()
     await asyncio.sleep(0)
     model.apart.set()

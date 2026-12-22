@@ -31,7 +31,7 @@ from sift.slices.library_roots import jobs
 from sift.slices.library_roots import watcher as watcher_module
 from sift.slices.library_roots.tests.conftest import VIDEO_SECONDS, WINDOWS_ONLY, draw
 from sift.slices.library_roots.watcher import LibraryWatcher
-from sift.testing.eventually import EVENTUALLY_SECONDS
+from sift.testing.eventually import EVENTUALLY_SECONDS, HELD_SECONDS
 
 #: Long enough for inotify to deliver and the loop to tick.
 QUIET = 0.3
@@ -614,7 +614,7 @@ async def test_waiting_on_a_watcher_that_was_never_started_returns_immediately(
     watcher: LibraryWatcher,
 ) -> None:
     """`watching()` before `start` returns immediately: nothing is attaching."""
-    await asyncio.wait_for(watcher.watching(), timeout=1)
+    await asyncio.wait_for(watcher.watching(), timeout=EVENTUALLY_SECONDS)
 
 
 # --- the poller pacing itself against what a walk actually costs -------------------------------
@@ -1211,7 +1211,7 @@ async def test_a_watch_that_ended_is_attached_again_on_the_third_try_and_catches
     try:
         await asyncio.to_thread(watching._ended, root.id, dead, loop)
         await settle(0.05)
-        await asyncio.wait_for(watching._reattaching[root.id], 5)
+        await asyncio.wait_for(watching._reattaching[root.id], EVENTUALLY_SECONDS)
 
         assert attempts == [root.id] * 3
         assert watching._watches[root.id] is fresh
@@ -1275,7 +1275,7 @@ async def test_a_root_removed_while_its_watch_was_away_ends_the_re_attach_quietl
     monkeypatch.setattr(library_store, "get_root", removed)
     monkeypatch.setattr(watching, "_observe", observe)
 
-    await asyncio.wait_for(watching._reattach(root.id), 5)
+    await asyncio.wait_for(watching._reattach(root.id), EVENTUALLY_SECONDS)
 
     assert root.id not in watching._watches
     assert (await job_queue.list(job_type=jobs.RECONCILE, limit=10)).jobs == []
@@ -1301,18 +1301,18 @@ async def test_a_watch_that_attaches_as_the_re_attach_is_cancelled_is_let_go_of(
 
     def observe(_root: Root, _loop: object) -> object:
         asked.set()
-        answer.wait(5)
+        answer.wait(HELD_SECONDS)
         return (_Held(), late) if attached else None
 
     monkeypatch.setattr(watching, "_observe", observe)
     task = asyncio.create_task(watching._reattach(root.id))
-    await asyncio.to_thread(asked.wait, 5)
+    await asyncio.to_thread(asked.wait, EVENTUALLY_SECONDS)
 
     task.cancel()
     await asyncio.sleep(0.05)
     answer.set()
     with pytest.raises(asyncio.CancelledError):
-        await asyncio.wait_for(task, 5)
+        await asyncio.wait_for(task, EVENTUALLY_SECONDS)
 
     assert late.live is not attached, "the watch that attached late was left running"
     assert root.id not in watching._watches

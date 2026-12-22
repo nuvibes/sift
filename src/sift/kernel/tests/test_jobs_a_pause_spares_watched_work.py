@@ -12,6 +12,7 @@ from sift.kernel.jobs import JobQueue, JobState, WorkerPool, register_handler
 from sift.kernel.jobs.holding import Pause
 from sift.kernel.jobs.registry import watched_job_types
 from sift.kernel.tests.jobs_helpers import Recorder, drain, wait_for_state
+from sift.testing.eventually import EVENTUALLY_SECONDS
 
 pytestmark = pytest.mark.usefixtures("clean_handlers")
 
@@ -79,7 +80,7 @@ async def test_watched_work_is_taken_while_every_worker_is_busy(job_queue: JobQu
     pool = WorkerPool(job_queue, concurrency=1, poll_interval=0.01)
     await pool.start()
     try:
-        await asyncio.wait_for(began.wait(), 5)
+        await asyncio.wait_for(began.wait(), EVENTUALLY_SECONDS)
         # Older than the watched work, and still not what the kept worker takes.
         other = await job_queue.enqueue("plain_kind", {"n": 2})
         waiting = await job_queue.enqueue("watched_kind", {})

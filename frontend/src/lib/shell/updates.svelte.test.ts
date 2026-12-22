@@ -276,11 +276,38 @@ describe('the release notes', () => {
 	});
 
 	/* A release body is not signed. Text built to make a naive reader search the rest of the line
-	   for every marker stays a single pass. */
-	it('reads a body full of unclosed markers quickly', () => {
-		const hostile = '** [x]( ` '.repeat(2000);
-		const started = performance.now();
-		notesBlocks(hostile, PAGE);
-		expect(performance.now() - started).toBeLessThan(500);
+	   for every marker stays a single pass: twice the text walks about twice the characters. */
+	it.each(['** [x]( ` ', '[', 'a ** '])('reads a body full of %s in one pass', (marker) => {
+		const walkedBy = (hostile: string): number => {
+			let walked = 0;
+			const { indexOf, slice } = String.prototype;
+			vi.spyOn(String.prototype, 'indexOf').mockImplementation(function (
+				this: string,
+				wanted: string,
+				from = 0
+			) {
+				const found = indexOf.call(this, wanted, from);
+				walked += (found === -1 ? this.length : found) - from;
+				return found;
+			});
+			vi.spyOn(String.prototype, 'slice').mockImplementation(function (
+				this: string,
+				from?: number,
+				to?: number
+			) {
+				const cut = slice.call(this, from, to);
+				walked += cut.length;
+				return cut;
+			});
+			try {
+				notesBlocks(hostile, PAGE);
+			} finally {
+				vi.restoreAllMocks();
+			}
+			return walked;
+		};
+		// Both far past the bounded window a link is read in, so neither is short for that reason.
+		const times = Math.ceil(20_000 / marker.length);
+		expect(walkedBy(marker.repeat(times * 2))).toBeLessThan(walkedBy(marker.repeat(times)) * 2.3);
 	});
 });

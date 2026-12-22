@@ -1,21 +1,33 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A module's logger, fresh, so a capture in a test sees what it writes.
+"""A capture in a test sees every line written, whichever tests ran before it.
 
 Sift caches a logger's processors on its first use (`kernel.log`), and `structlog`'s
-`capture_logs` swaps the processors of loggers not yet used. A module whose logger an earlier
-test already used writes past the capture: a test asserting on its lines reads an empty list, and
-one asserting on their absence passes on nothing. Both depend on test order, so they show in a
-whole-suite run and in neither file alone. The capture is given a logger that has not been used
-yet.
+`capture_logs` swaps the ones configured now. After a second configuration a logger used before
+it writes past the capture: a test asserting on its lines reads an empty list, and one asserting
+on their absence passes on nothing. So no logger is cached while the suite runs.
 """
 
 from __future__ import annotations
 
 from types import ModuleType
+from typing import Any
 
 import pytest
+import structlog
 
 from sift.kernel.log import get_logger
+
+_configure = structlog.configure
+
+
+def _uncached(*args: Any, **kwargs: Any) -> None:
+    _configure(*args, **{**kwargs, "cache_logger_on_first_use": False})
+
+
+def no_logger_is_cached() -> None:
+    """Have every configuration of the log in this process leave its loggers uncached, so each
+    line asks for the processors in place as it is written."""
+    structlog.configure = _uncached
 
 
 def uncached_log(monkeypatch: pytest.MonkeyPatch, module: ModuleType) -> None:

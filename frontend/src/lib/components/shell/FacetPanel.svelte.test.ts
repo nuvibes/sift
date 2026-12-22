@@ -414,6 +414,9 @@ describe('a column that admits it is hiding values', () => {
 describe('the Folder column box, which asks the server', () => {
 	/* The list holds the folders with files of their own; a folder holding only folders is in no
 	   list the browser has, so typing must ask the server over every folder. */
+	/** The broad text's answer, out until a test lets it land. */
+	let answerTheBroadText = () => {};
+
 	async function drawFolders() {
 		const { api } = await import('$lib/api/client');
 		vi.mocked(api.get).mockImplementation(
@@ -422,8 +425,7 @@ describe('the Folder column box, which asks the server', () => {
 				asked.push(options?.query?.match === undefined ? facet : `${facet}~${options.query.match}`);
 				routes.push(path);
 				if (options?.query?.match === 'b') {
-					/* A broad text answered slowly, after a narrower one typed since. */
-					await new Promise((done) => setTimeout(done, 300));
+					await new Promise<void>((done) => (answerTheBroadText = done));
 					return { facet, values: [{ value: 'Stale', count: 1 }] };
 				}
 				if (options?.query?.match !== undefined) {
@@ -444,6 +446,14 @@ describe('the Folder column box, which asks the server', () => {
 		);
 	}
 
+	/** The rows by name, once they are `expected`. */
+	async function until(expected: string[]) {
+		await vi.waitFor(() => {
+			flushSync();
+			expect(rows().map((one) => one.replace(/[\d,]+$/, '').trim())).toEqual(expected);
+		});
+	}
+
 	it('offers its box however short its list, and finds what the list does not hold', async () => {
 		await drawFolders();
 		const box = host?.querySelector('.column input.narrow') as HTMLInputElement | null;
@@ -455,11 +465,9 @@ describe('the Folder column box, which asks the server', () => {
 		/* Until the answer lands, the list held is filtered here. */
 		expect(rows().map((one) => one.replace(/[\d,]+$/, '').trim())).toEqual(['bunny hill']);
 
-		await new Promise((done) => setTimeout(done, 200));
-		flushSync();
+		await until(['Bunnies']);
 		expect(asked).toContain('in~bunn');
 		expect(routes).toContain('/assets/facets');
-		expect(rows().map((one) => one.replace(/[\d,]+$/, '').trim())).toEqual(['Bunnies']);
 	});
 
 	it('keeps what it found on screen while a pick, or one more letter, asks again', async () => {
@@ -472,17 +480,16 @@ describe('the Folder column box, which asks the server', () => {
 			flushSync();
 		};
 		type('bunn');
-		await new Promise((done) => setTimeout(done, 200));
-		flushSync();
-		expect(names()).toEqual(['Bunnies']);
+		await until(['Bunnies']);
 
 		/* The library moved, which asks again just as a pick does. */
 		libraryChanges.generation += 1;
 		flushSync();
 		expect(names(), 'the list emptied while it was asked again').toEqual(['Bunnies']);
-		await new Promise((done) => setTimeout(done, 200));
-		flushSync();
-		expect(asked.filter((one) => one === 'in~bunn')).toHaveLength(2);
+		await vi.waitFor(() => {
+			flushSync();
+			expect(asked.filter((one) => one === 'in~bunn')).toHaveLength(2);
+		});
 
 		type('bunni');
 		expect(names(), 'one more letter lost what was found').toEqual(['Bunnies']);
@@ -494,8 +501,7 @@ describe('the Folder column box, which asks the server', () => {
 		box.value = 'bunn';
 		box.dispatchEvent(new Event('input', { bubbles: true }));
 		flushSync();
-		await new Promise((done) => setTimeout(done, 200));
-		flushSync();
+		await until(['Bunnies']);
 		vault.generation += 1;
 		flushSync();
 		expect(rows().some((one) => one.startsWith('Bunnies'))).toBe(false);
@@ -504,14 +510,16 @@ describe('the Folder column box, which asks the server', () => {
 	it('asks once for the last text typed, not once per key', async () => {
 		await drawFolders();
 		const box = host?.querySelector('.column input.narrow') as HTMLInputElement;
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date', 'performance'] });
 		/* Keys a little apart, as a person types them. */
 		for (const text of ['b', 'bu', 'bun']) {
 			box.value = text;
 			box.dispatchEvent(new Event('input', { bubbles: true }));
 			flushSync();
-			await new Promise((done) => setTimeout(done, 50));
+			await vi.advanceTimersByTimeAsync(50);
 		}
-		await new Promise((done) => setTimeout(done, 200));
+		await vi.advanceTimersByTimeAsync(200);
+		vi.useRealTimers();
 		expect(asked.filter((one) => one.startsWith('in~'))).toEqual(['in~bun']);
 	});
 
@@ -524,9 +532,11 @@ describe('the Folder column box, which asks the server', () => {
 			flushSync();
 		};
 		type('b');
-		await new Promise((done) => setTimeout(done, 200));
+		await vi.waitFor(() => expect(asked).toContain('in~b'));
 		type('bun');
-		await new Promise((done) => setTimeout(done, 500));
+		await until(['Bunnies']);
+		answerTheBroadText();
+		await new Promise((done) => setTimeout(done, 0));
 		flushSync();
 		expect(asked.filter((one) => one.startsWith('in~'))).toEqual(['in~b', 'in~bun']);
 		expect(rows().map((one) => one.replace(/[\d,]+$/, '').trim())).toEqual(['Bunnies']);
@@ -579,8 +589,11 @@ describe('the People and Photo Sets boxes, which ask the server too', () => {
 		box!.value = text;
 		box!.dispatchEvent(new Event('input', { bubbles: true }));
 		flushSync();
-		await new Promise((done) => setTimeout(done, 200));
-		flushSync();
+		const held = rows();
+		await vi.waitFor(() => {
+			flushSync();
+			expect(rows(), 'the answer is not drawn').not.toEqual(held);
+		});
 	}
 
 	it('finds a person the list does not hold, by name', async () => {

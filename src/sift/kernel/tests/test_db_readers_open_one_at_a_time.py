@@ -12,6 +12,7 @@ import aiosqlite  # nosemgrep: sift-no-database-driver-outside-kernel
 import pytest
 
 from sift.kernel.db import DEFAULT_READERS, Database
+from sift.testing.eventually import EVENTUALLY_SECONDS
 
 
 class _CountedOpens:
@@ -48,7 +49,7 @@ async def test_many_borrowers_together_open_new_readers_one_at_a_time(
         monkeypatch.setattr(database, "_open", opens)
         async with contextlib.AsyncExitStack() as held:
             take = [held.enter_async_context(database.read()) for _ in range(database.readers)]
-            borrowed = await asyncio.wait_for(asyncio.gather(*take), timeout=10)
+            borrowed = await asyncio.wait_for(asyncio.gather(*take), timeout=EVENTUALLY_SECONDS)
             assert len({id(one) for one in borrowed}) == database.readers
         assert opens.count == 8
         assert opens.most == 1, "new read connections must open one at a time"
@@ -77,7 +78,7 @@ async def test_a_borrower_waiting_its_turn_takes_a_connection_given_back(
                 assert opens.running == 1
             # Every connection the boot opened is given back while the second borrower waits.
             opens.gate.set()
-            await asyncio.wait_for(asyncio.gather(first, waiting), timeout=10)
+            await asyncio.wait_for(asyncio.gather(first, waiting), timeout=EVENTUALLY_SECONDS)
         assert opens.count == 1, "the waiting borrower took a pooled connection, not a new one"
     finally:
         await database.close()

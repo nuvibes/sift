@@ -48,6 +48,7 @@ from sift.slices.swap.tests.test_session import (
     _until,
 )
 from sift.slices.swap.transfer import CHUNK_SIZE
+from sift.testing.eventually import EVENTUALLY_SECONDS
 
 # --- the host: the same guest again ---------------------------------------------------------------
 
@@ -183,7 +184,7 @@ async def test_rejoin_a_cut_off_guest_dials_again_says_its_answer_again_and_take
         row = await _cut_row(rig.sessions, rig.id)
         assert (row.state, row.live) == ("transferring", True)
         await _until(lambda: rig.context.notes[-1:] == [swap.CUT_OFF_NOTE])
-        await _until(lambda: all(task.done() for task in live.streams.values()), 3)
+        await _until(lambda: all(task.done() for task in live.streams.values()))
 
         # A Join with the same token is the same session, and dials immediately.
         same = await rig.sessions.join(
@@ -788,7 +789,7 @@ async def test_a_message_sent_while_cut_off_waits_for_the_join_or_is_dropped_by_
         joined = _Said()
         await live.resume(joined)  # type: ignore[arg-type]
 
-        assert await asyncio.wait_for(waiting, 5) is True
+        assert await asyncio.wait_for(waiting, EVENTUALLY_SECONDS) is True
         assert {"diff": 1} in joined.sent
 
         live.control = None
@@ -796,7 +797,7 @@ async def test_a_message_sent_while_cut_off_waits_for_the_join_or_is_dropped_by_
         dropped = asyncio.create_task(live.send_control({"diff": 2}))
         await asyncio.sleep(0.05)
         await rig.sessions.end(rig.id)
-        assert await asyncio.wait_for(dropped, 5) is False
+        assert await asyncio.wait_for(dropped, EVENTUALLY_SECONDS) is False
         assert {"diff": 2} not in joined.sent
         live.control = joined  # type: ignore[assignment]
         assert await live.send_control({"diff": 3}) is False, "nothing is sent once it has ended"
@@ -816,7 +817,7 @@ async def test_a_send_the_tunnel_failed_cuts_the_session_off_unless_it_was_joine
         assert not waiting.done()
         joined = _Said()
         await live.resume(joined)  # type: ignore[arg-type]
-        assert await asyncio.wait_for(waiting, 5) is True
+        assert await asyncio.wait_for(waiting, EVENTUALLY_SECONDS) is True
         assert {"diff": 1} in joined.sent
 
         newer = _Said()

@@ -1,6 +1,8 @@
 /* The batch rename sheet: it shows the server's plan before anything moves, asks again when the
  * words or the clash rule change, and renames only on the press, with one Undo for the batch. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { applyStyles, removeStyles } from '$lib/design/testing-styles';
+import batchRenameSource from './BatchRename.svelte?raw';
 import { flushSync, mount } from 'svelte';
 import { reactiveProps } from '$lib/design/testing.svelte';
 import BatchRename from './BatchRename.svelte';
@@ -155,10 +157,8 @@ describe('the words follow the count', () => {
 	/* "Press a word..." must not sit against the first chip with no gap. */
 	it('stands the words off the help above them by the field gap', async () => {
 		await render();
-		const source = (await import('./BatchRename.svelte?raw')).default;
-		const { applyStyles, removeStyles } = await import('$lib/design/testing-styles');
 		const words = document.querySelector('.words') as HTMLElement;
-		applyStyles(source, words);
+		applyStyles(batchRenameSource, words);
 		expect(getComputedStyle(words).getPropertyValue('margin-block-start')).toBe('var(--space-2)');
 		removeStyles();
 	});

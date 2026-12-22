@@ -20,6 +20,8 @@ from pathlib import Path
 
 import pytest
 
+from sift.testing.eventually import EVENTUALLY_SECONDS
+
 pytestmark = [pytest.mark.integration, pytest.mark.regression]
 
 
@@ -80,4 +82,4 @@ def test_the_module_starts_as_a_process_and_answers(tmp_path: Path) -> None:
             process.wait(timeout=30)
         except subprocess.TimeoutExpired:
             process.kill()
-            process.wait(timeout=10)
+            process.wait(timeout=EVENTUALLY_SECONDS)

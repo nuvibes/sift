@@ -49,6 +49,7 @@ from sift.slices.swap.session import (
 from sift.slices.swap.store import SessionRow, SessionStore
 from sift.slices.swap.token import parse
 from sift.slices.swap.transfer import CHUNK_SIZE, Prepared
+from sift.testing.eventually import EVENTUALLY_SECONDS
 
 _MASTER = b"\x07" * 32
 _ADDRESS, _PORT = "8.8.4.4", 40000
@@ -203,7 +204,7 @@ async def test_a_side_says_busy_while_it_lands_and_the_other_counts_it() -> None
     pinger.ping_frame = lambda: _Live.ping_frame(pinger)
     pinger.receiving_half = lambda: None
     task = asyncio.create_task(_Live.ping(pinger, SimpleNamespace(send=send)))  # type: ignore[arg-type]
-    await asyncio.wait_for(two.wait(), 5)
+    await asyncio.wait_for(two.wait(), EVENTUALLY_SECONDS)
     task.cancel()
     with suppress(asyncio.CancelledError):
         await task
@@ -287,7 +288,7 @@ async def test_this_sides_own_landing_is_work_and_never_its_idle() -> None:
     assert ended == [], "twelve seconds of landing, idle limit five"
     landing[0] = False
     now[0] += 6.0
-    await asyncio.wait_for(task, 2)
+    await asyncio.wait_for(task, EVENTUALLY_SECONDS)
     assert ended == [swap.LOST]
 
 
@@ -486,7 +487,7 @@ def _sessions(database: Database, root: Path, **kwargs: Any) -> SwapSessions:
 WITHIN = 15.0
 
 
-async def _until(check: Callable[[], object], seconds: float = 10.0) -> None:
+async def _until(check: Callable[[], object], seconds: float = EVENTUALLY_SECONDS) -> None:
     loop = asyncio.get_running_loop()
     began = loop.time()
     while not check():
@@ -563,7 +564,7 @@ async def test_one_hello_one_code_and_they_dont_match_ends_it(tmp_path: Path) ->
 
         await host.answer_code(started.session_id, False)
         assert (await _read_until(conn, "end"))["end"] == "refused"
-        await asyncio.wait_for(task, 5)
+        await asyncio.wait_for(task, EVENTUALLY_SECONDS)
         row = await host.row(started.session_id)
         assert row is not None and (row.state, row.end_reason) == ("ended", "refused")
         assert hoster.stopped == ["tunnel-host"]
@@ -603,12 +604,12 @@ async def test_a_silent_guest_cuts_the_session_off_until_the_token_runs_out(
         loop = asyncio.get_running_loop()
         began = loop.time()
         # And now nothing: no ping, no answer, the connection left open.
-        await _until(lambda: (live := host.live(started.session_id)) and live.cut_at, 5)
+        await _until(lambda: (live := host.live(started.session_id)) and live.cut_at)
         # Not before the watchdog's silence; nothing else can cut it, so no later bound.
         assert loop.time() - began >= 0.5
         # The cut is decided in memory first and written after, and the note is said once the row
         # holds it: the row is read after the note, never between the two.
-        await _until(lambda: swap.CUT_OFF_NOTE in context.notes, 5)
+        await _until(lambda: swap.CUT_OFF_NOTE in context.notes)
         row = await host.row(started.session_id)
         assert row is not None and row.live and row.state == "connected"
         assert row.cut_off_at is not None
@@ -617,7 +618,7 @@ async def test_a_silent_guest_cuts_the_session_off_until_the_token_runs_out(
         assert context.notes[-1] == swap.CUT_OFF_NOTE
 
         clock[0] = started.token.expires + 1
-        await asyncio.wait_for(task, 5)
+        await asyncio.wait_for(task, EVENTUALLY_SECONDS)
         row = await host.row(started.session_id)
         assert row is not None and (row.state, row.end_reason) == ("failed", "lost")
         assert hoster.stopped == ["tunnel-host"]
@@ -1280,7 +1281,7 @@ async def test_a_task_cancelled_on_activity_ends_the_session_as_this_sides_doing
 
         monkeypatch.setattr(live, "drive", drive)
         task = asyncio.create_task(sessions.run(_Context(started.session_id, tmp_path / "ws")))  # type: ignore[arg-type]
-        await asyncio.wait_for(driving.wait(), 5)
+        await asyncio.wait_for(driving.wait(), EVENTUALLY_SECONDS)
 
         task.cancel()
         with pytest.raises(asyncio.CancelledError):
@@ -1600,12 +1601,12 @@ class _HostRig:
         """The guest's done, and the row the host writes for it."""
         assert self.control is not None and self.task is not None
         await self.control.send({"done": {"received": 0}})
-        await asyncio.wait_for(self.task, 10)
+        await asyncio.wait_for(self.task, EVENTUALLY_SECONDS)
         return await _ended_row(self.sessions, self.id)
 
     async def ended(self) -> SessionRow:
         assert self.task is not None
-        await asyncio.wait_for(self.task, 10)
+        await asyncio.wait_for(self.task, EVENTUALLY_SECONDS)
         return await _ended_row(self.sessions, self.id)
 
 
@@ -1657,7 +1658,7 @@ async def _host_rig(
                 await sessions.end(rig.id)
             if rig.task is not None:
                 with suppress(Exception, asyncio.CancelledError):
-                    await asyncio.wait_for(rig.task, 5)
+                    await asyncio.wait_for(rig.task, EVENTUALLY_SECONDS)
             if rig.pinger is not None:
                 rig.pinger.cancel()
             for conn in rig.opened:
@@ -1720,7 +1721,7 @@ class _GuestRig:
         return transfer.staged_path(self.sessions.staging, self.id, key)
 
     async def conn(self) -> Conn:
-        return await asyncio.wait_for(self.accepted.get(), 5)
+        return await asyncio.wait_for(self.accepted.get(), EVENTUALLY_SECONDS)
 
     async def answer_joining(
         self, conn: Conn, *, device: Device | None = None, **says: int
@@ -1785,7 +1786,7 @@ class _GuestRig:
 
     async def ended(self) -> SessionRow:
         assert self.task is not None
-        await asyncio.wait_for(self.task, 15)
+        await asyncio.wait_for(self.task, EVENTUALLY_SECONDS)
         return await _ended_row(self.sessions, self.id)
 
 
@@ -1902,7 +1903,7 @@ async def _guest_rig(
                 await sessions.end(rig.id)
             if rig.task is not None:
                 with suppress(Exception, asyncio.CancelledError):
-                    await asyncio.wait_for(rig.task, 5)
+                    await asyncio.wait_for(rig.task, EVENTUALLY_SECONDS)
             if rig.pinger is not None:
                 rig.pinger.cancel()
         closing.set()

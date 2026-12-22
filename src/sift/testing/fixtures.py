@@ -29,6 +29,7 @@ from sift.kernel.ids import new_id
 from sift.kernel.jobs import JobQueue, worker_pool
 from sift.kernel.sorting import sort_key
 from sift.testing.library import hidden_row
+from sift.testing.logs import no_logger_is_cached
 from sift.testing.threads_left import described, threads_holding_the_exit
 
 if TYPE_CHECKING:
@@ -62,7 +63,9 @@ class _LoggerRegistry(dict[str, _Named]):
 
 
 def pytest_configure() -> None:
-    """Give the test process a logger registry that can be walked while it grows."""
+    """Give the test process a logger registry that can be walked while it grows, and loggers a
+    capture always hears."""
+    no_logger_is_cached()
     with _LOGGING_LOCK:
         manager = logging.Logger.manager
         if not isinstance(manager.loggerDict, _LoggerRegistry):

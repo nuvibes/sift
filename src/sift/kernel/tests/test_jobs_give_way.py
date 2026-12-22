@@ -28,7 +28,7 @@ from sift.kernel.jobs import (
 from sift.kernel.jobs.queue_claim import _CLAIM, claim_parameters
 from sift.kernel.lanes import GaveWay, StorageLanes
 from sift.kernel.tests.jobs_helpers import WORKER, noop_handler, wait_for_state
-from sift.testing.eventually import EVENTUALLY_SECONDS
+from sift.testing.eventually import EVENTUALLY_SECONDS, until
 
 pytestmark = pytest.mark.usefixtures("clean_handlers")
 
@@ -54,18 +54,19 @@ async def test_a_fast_drive_s_work_finishes_while_a_slow_share_s_lane_is_full(
 ) -> None:
     """Ten jobs on the share queued first, then six on the drive, four workers. Without giving
     way, three workers wait in the share's lane and the drive's jobs wait behind every share job
-    but the last three; with it, the drive's finish while nearly all the share's still wait. The
+    but the last three; with it, the drive's finish while the share's first is still read. The
     share's then run oldest first after whichever of the first four won the place, each woken by the place the last one left, with no poll."""
     finished: list[tuple[str, str]] = []
+    drive_is_done = asyncio.Event()
 
     async def slow(context: JobContext) -> None:
         async with lanes_module.reading(Path("/nas/slow") / str(context.payload["n"])):
-            await asyncio.sleep(0.15)
+            await drive_is_done.wait()
         finished.append(("slow", context.job.id))
 
     async def fast(context: JobContext) -> None:
         async with lanes_module.reading(Path("/disk") / str(context.payload["n"])):
-            await asyncio.sleep(0.01)
+            pass
         finished.append(("fast", context.job.id))
 
     register_handler("slow_read", slow, name="Reading from the share")
@@ -85,12 +86,11 @@ async def test_a_fast_drive_s_work_finishes_while_a_slow_share_s_lane_is_full(
     pool = WorkerPool(job_queue, concurrency=4, poll_interval=60.0, watchdog=False)
     await pool.start()
     try:
-        began = time.monotonic()
-        while sum(kind == "fast" for kind, _ in finished) < len(fast_ids):
-            assert time.monotonic() - began < EVENTUALLY_SECONDS, finished
-            await asyncio.sleep(0.01)
-        slow_done = sum(kind == "slow" for kind, _ in finished)
-        assert slow_done <= 2, f"{slow_done} share jobs ended before the drive's six"
+        await until(
+            lambda: sum(kind == "fast" for kind, _ in finished) == len(fast_ids),
+            "the drive's six done while the share's first was held",
+        )
+        drive_is_done.set()
         for job_id in slow_ids:
             await wait_for_state(job_queue, job_id, JobState.DONE)
     finally:
