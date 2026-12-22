@@ -3,7 +3,7 @@
 in its write, and moves their counts in pages: the write reads no member and decides no row, no
 User's rows differ after it or after any page, and after the last page, a write to a waiting file,
 a move put back, another move, a thing going, or a stop and a start, the stored answers are whole.
-A move a grant or a hide can be changed by is decided in its write, as before."""
+A move a grant or a hide tells a User of takes that User's rows of the files in its write."""
 
 from __future__ import annotations
 
@@ -683,7 +683,7 @@ async def test_the_folder_columns_check_waits_for_a_waiting_move(
 
 
 @pytest.mark.parametrize("told", ["grant", "hide"])
-async def test_a_move_a_guest_is_told_of_is_decided_in_its_write(
+async def test_a_move_a_guest_is_told_of_takes_their_rows_and_files_them_again(
     library: Library, told: str
 ) -> None:
     lib, database = library
@@ -699,12 +699,13 @@ async def test_a_move_a_guest_is_told_of_is_decided_in_its_write(
     await _to_the_end(database)
     before = await _shown(database)
     await database.execute(_MOVE_USERNAME, (there, username))
-    assert await _waiting(database) == set()
-    assert not {what for what, *_ in await _differences(database)} & _ROWS
-    moved = {asset for user, asset, _held in before ^ await _shown(database) if user == guest}
-    assert moved and moved <= files
+    await _recorded(database, files)
+    assert not files & {asset for user, asset, _held in await _shown(database) if user == guest}
+    assert "extra" not in {what for what, *_ in await _differences(database)}
     await _to_the_end(database)
     assert await _differences(database) == []
+    moved = {asset for user, asset, _held in before ^ await _shown(database) if user == guest}
+    assert moved and moved <= files
 
 
 async def test_a_stop_between_pages_is_paged_after_the_start_and_ends_exact(

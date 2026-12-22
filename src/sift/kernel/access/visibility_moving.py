@@ -1,13 +1,15 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A move of many files that can change nobody's answer (a Username given another Site, a Site
-given or losing its parent, a folder given another parent) writes which files moved and the fact
-as it was, and returns; their counts move behind it a page at a time.
+"""A move of many files (a Username given another Site, a Site given or losing its parent, a
+folder given another parent, a person given another nationality) writes which files moved and the
+fact as it was, and returns; their counts move behind it a page at a time.
 
 While a file waits, whatever reads its members as the counts hold them reads them through the fact
 as it was first, so a write to the file meanwhile counts the move once. One move waits at a time:
 a move put back leaves waiting the files the first one had counted; any other move, and a Site,
-Username or folder going, first reads what the waiting one left. A move that can change an answer
-(a grant or a hide on a Site or folder the files enter or leave) is decided in its write.
+Username or folder going, first reads what the waiting one left. Where a grant or a hide names a
+Site or folder the files enter or leave, its Users' rows of the files are taken in the write, their
+counts refilled and the files filed again for them (`visibility_deferred`): less until the last
+page, never more.
 """
 
 from __future__ import annotations
@@ -19,12 +21,14 @@ from typing import TYPE_CHECKING
 
 from sift.kernel.access import visibility_tables as vt
 from sift.kernel.access.sites import FILES_SITES_REACH
+from sift.kernel.access.visibility_deferred import GLOBAL
 
 if TYPE_CHECKING:
     from sift.kernel.access.visibility_kinds import Counted
     from sift.kernel.db import Connection
 
-#: The fact the waiting move changed: the Username's Site, the Site's parent or the folder's.
+#: The fact the waiting move changed: the Username's Site, the Site's parent, the folder's or
+#: the person's nationality.
 CREATE_MOVE = """
 CREATE TABLE IF NOT EXISTS visibility_move (
   kind      TEXT NOT NULL PRIMARY KEY,
@@ -73,7 +77,7 @@ CLEARED = (
     "DELETE FROM visibility_was_ancestry",
 )
 
-USERNAME, SITE, FOLDER = "username", "site", "folder"
+USERNAME, SITE, FOLDER, PERSON = "username", "site", "folder", "person"
 
 #: The step that reads the listed files as the counts hold them, and its kinds under one thing.
 WAS, WAS_THINGS = "was", "was_things"
@@ -87,6 +91,7 @@ _THEN = (
 _AS_IT_WAS = {
     "usernames": vt._filled(_THEN, KIND=USERNAME, COLUMN="site_id", TABLE="usernames"),
     "sites": vt._filled(_THEN, KIND=SITE, COLUMN="parent_id", TABLE="sites"),
+    "people": vt._filled(_THEN, KIND=PERSON, COLUMN="country", TABLE="people"),
     "folder_ancestry": "visibility_was_ancestry",
 }
 _MOVED_TABLE = re.compile(r"\b(" + "|".join(_AS_IT_WAS) + r")\b")
@@ -199,7 +204,12 @@ def was_body(read: Sequence[str]) -> list[str]:
 
 #: The step each move's trigger calls first, a view of its own: the thing, the value it had and
 #: has, and whether it kept its root (a folder; always so of the others).
-MOVED = {USERNAME: "moved_username", SITE: "moved_site", FOLDER: "moved_folder"}
+MOVED = {
+    USERNAME: "moved_username",
+    SITE: "moved_site",
+    FOLDER: "moved_folder",
+    PERSON: "moved_person",
+}
 CREATE_STEP = (
     "CREATE VIEW IF NOT EXISTS visibility_step_<<STEP>> (id, was, now, kept)"
     " AS SELECT NULL, NULL, NULL, NULL WHERE 0"
@@ -208,8 +218,8 @@ _CALL = (
     "INSERT INTO visibility_step_<<STEP>> (id, was, now, kept)"
     " VALUES (NEW.id, OLD.<<COLUMN>>, NEW.<<COLUMN>>, <<KEPT>>)"
 )
-_COLUMN = {USERNAME: "site_id", SITE: "parent_id", FOLDER: "parent_id"}
-_KEPT = {USERNAME: "1", SITE: "1", FOLDER: "OLD.root_id IS NEW.root_id"}
+_COLUMN = {USERNAME: "site_id", SITE: "parent_id", FOLDER: "parent_id", PERSON: "country"}
+_KEPT = {USERNAME: "1", SITE: "1", FOLDER: "OLD.root_id IS NEW.root_id", PERSON: "1"}
 
 
 def call(kind: str) -> str:
@@ -248,6 +258,21 @@ _MOVE = (
     "DELETE FROM visibility_move_ancestry WHERE EXISTS (<<THIS>> AND was IS <<NOW>>)",
     "UPDATE visibility_move SET was = <<WAS>>"
     " WHERE kind = '<<KIND>>' AND object_id = NEW.id AND was IS <<NOW>>",
+    # Whoever a grant or a hide tells of it: the files filed again for them, their counts
+    # refilled and their rows of the files taken, as a large narrowing's are. The filing names
+    # them to the two statements after it, so who is told is read once.
+    "INSERT INTO visibility_filing (user_id, object_type, object_id)"
+    " SELECT user_id, <<FILED>>, <<UNDER>> FROM (<<TOLD>>) WHERE EXISTS (<<THIS>>)"
+    " ON CONFLICT DO UPDATE SET after = ''",
+    "INSERT INTO visibility_step_refill (user_id) SELECT user_id FROM (<<FILING>>)"
+    " WHERE EXISTS (<<THIS>>)",
+    "DELETE FROM viewer_assets WHERE user_id IN (SELECT user_id FROM (<<FILING>>))"
+    " AND asset_id IN (SELECT asset_id FROM (<<FILES>>)) AND EXISTS (<<THIS>>)",
+)
+# The Users a filing of the move's files has not yet begun for.
+_FILING = (
+    "SELECT user_id FROM visibility_filing"
+    " WHERE object_type = <<FILED>> AND object_id = <<UNDER>> AND after = ''"
 )
 
 # A Site and every Site above it, walked up from that one Site.
@@ -261,28 +286,28 @@ _EITHER_NOT_BOTH = (
     "SELECT id FROM (<<ONE>>) WHERE id NOT IN (<<OTHER>>)"
     " UNION SELECT id FROM (<<OTHER>>) WHERE id NOT IN (<<ONE>>)"
 )
-# Whether a change of the things in `<<THINGS>>` can move an answer: a grant on one, or one hidden.
-_AFFECTED = (
-    "(EXISTS (SELECT 1 FROM acl_grants"
-    " WHERE object_type = '<<KIND>>' AND object_id IN (<<THINGS>>))"
-    " OR EXISTS (SELECT 1 FROM <<STATE>> WHERE hidden = 1 AND <<COLUMN>> IN (<<THINGS>>)))"
+# Whose answers a change of the things in `<<THINGS>>` can move: a grant on one, or one hidden.
+_TOLD = (
+    "SELECT subject_user_id AS user_id FROM acl_grants"
+    " WHERE object_type = '<<KIND>>' AND object_id IN (<<THINGS>>)"
+    " UNION SELECT user_id FROM <<STATE>> WHERE hidden = 1 AND <<COLUMN>> IN (<<THINGS>>)"
 )
 _SITE_THERE = "(<<ID>> IS NULL OR EXISTS (SELECT 1 FROM sites WHERE id = <<ID>>))"
 # The old parent there, and the new one not within the Site itself.
 _SITE_SIMPLE = "<<THERE>> AND NOT EXISTS (SELECT 1 FROM (<<ABOVE>>) c WHERE c.id = NEW.id)"
 
 
-def _sites_untold(old: str, new: str) -> str:
-    """No grant and no hide names a Site the files enter or leave."""
+def _sites_told(old: str, new: str) -> str:
+    """Whoever a grant or a hide names a Site the files enter or leave for."""
     things = vt._filled(
         _EITHER_NOT_BOTH, ONE=vt._filled(_ABOVE, SITE=old), OTHER=vt._filled(_ABOVE, SITE=new)
     )
-    return "NOT " + vt._filled(
-        _AFFECTED, KIND="site", THINGS=things, STATE="site_user_state", COLUMN="site_id"
-    )
+    return vt._filled(_TOLD, KIND="site", THINGS=things, STATE="site_user_state", COLUMN="site_id")
 
 
-def _move(kind: str, files: str, quiet: str) -> list[str]:
+def _move(kind: str, files: str, quiet: str, told: str, filed: tuple[str, str]) -> list[str]:
+    """A move's statements: `told` reads whose answers it can change, `filed` the kind and the
+    thing their files are filed again under, both trigger expressions."""
     from sift.kernel.access.visibility_settled import OWED_FROM
 
     was, now = "NEW.was", "NEW.now"
@@ -295,6 +320,10 @@ def _move(kind: str, files: str, quiet: str) -> list[str]:
             THIS=_THIS,
             MANY=many,
             QUIET=quiet,
+            TOLD=told,
+            FILING=_FILING,
+            FILED=filed[0],
+            UNDER=filed[1],
             FILES=files,
             WAS=was,
             NOW=now,
@@ -309,13 +338,20 @@ def recorded(kind: str) -> str:
     return vt._filled(RECORDED, KIND=kind)
 
 
+# A filing under the Site a Username now has, or of every file where it has none.
+_UNDER_ITS_SITE = (
+    "CASE WHEN NEW.now IS NULL THEN '" + GLOBAL + "' ELSE 'site' END",
+    "COALESCE(NEW.now, '')",
+)
+
+
 def username_moved() -> list[str]:
-    """Before a Username's files are staged: many, both Sites there and no answer to change, the
-    move is recorded."""
+    """Before a Username's files are staged: many and both Sites there, the move is recorded.
+    Its files are filed again under the Site it now has; with none, every file of whoever is told."""
     there = " AND ".join(vt._filled(_SITE_THERE, ID=one) for one in ("NEW.was", "NEW.now"))
-    quiet = there + " AND " + _sites_untold("NEW.was", "NEW.now")
+    told = _sites_told("NEW.was", "NEW.now")
     files = "SELECT asset_id FROM asset_usernames WHERE username_id = NEW.id"
-    return _move(USERNAME, files, quiet)
+    return _move(USERNAME, files, there, told, _UNDER_ITS_SITE)
 
 
 def site_moved() -> list[str]:
@@ -325,8 +361,9 @@ def site_moved() -> list[str]:
         THERE=vt._filled(_SITE_THERE, ID="NEW.was"),
         ABOVE=vt._filled(_ABOVE, SITE="NEW.now"),
     )
-    quiet = simple + " AND " + _sites_untold("NEW.was", "NEW.now")
-    return _move(SITE, FILES_SITES_REACH.format(ancestors="= NEW.id"), quiet)
+    told = _sites_told("NEW.was", "NEW.now")
+    files = FILES_SITES_REACH.format(ancestors="= NEW.id")
+    return _move(SITE, files, simple, told, ("'site'", "NEW.id"))
 
 
 # A folder moved within its root to a parent the walk reaches and outside its own subtree; read
@@ -357,11 +394,21 @@ _SUBTREE_THEN = (
 def folder_moved() -> list[str]:
     """The same of a folder given another parent, its subtree's ancestry kept as it was."""
     things = vt._filled(_EITHER_NOT_BOTH, ONE=_ABOVE_THEN, OTHER=_ABOVE_NOW)
-    untold = "NOT " + vt._filled(
-        _AFFECTED, KIND="folder", THINGS=things, STATE="folder_user_state", COLUMN="folder_id"
+    told = vt._filled(
+        _TOLD, KIND="folder", THINGS=things, STATE="folder_user_state", COLUMN="folder_id"
     )
-    made = _move(FOLDER, _FILES_UNDER, _FOLDER_SIMPLE + " AND " + untold)
+    made = _move(FOLDER, _FILES_UNDER, _FOLDER_SIMPLE, told, ("'folder'", "NEW.id"))
     return [*made, vt._filled(_SUBTREE_THEN, RECORDED=recorded(FOLDER))]
+
+
+# A nationality decides no answer: nobody is told.
+_NOBODY = "SELECT NULL AS user_id WHERE 0"
+
+
+def person_moved() -> list[str]:
+    """The same of a person given another nationality, which changes nobody's answer."""
+    files = "SELECT asset_id FROM asset_people WHERE person_id = NEW.id"
+    return _move(PERSON, files, "1", _NOBODY, ("'person'", "NEW.id"))
 
 
 def steps() -> list[tuple[str, list[str]]]:
@@ -370,6 +417,7 @@ def steps() -> list[tuple[str, list[str]]]:
         (MOVED[USERNAME], username_moved()),
         (MOVED[SITE], site_moved()),
         (MOVED[FOLDER], folder_moved()),
+        (MOVED[PERSON], person_moved()),
     ]
 
 

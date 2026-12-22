@@ -436,12 +436,14 @@ _PERSON_KEYS: tuple[tuple[str, ...], ...] = (("id",),)
 def _people(halves: _Recompute) -> _Named:
     """A person's nationality changing, and a person going: a stored count reads the column, so
     the take runs while the old value is there, and before a delete's cascade reads it gone."""
+    before, after = halves.split(_EVERY_USER_FILES_OF_PERSON.format(person="NEW.id"))
     return [
         *_pair(
             "vis_people_country",
             "UPDATE OF country",
             "people",
-            *halves.split(_EVERY_USER_FILES_OF_PERSON.format(person="NEW.id")),
+            _moving(halves, before, visibility_moving.PERSON),
+            after,
             when=_changed(["country"])
             + " AND "
             + _not_already_held("people", _PERSON_KEYS, updating=True),

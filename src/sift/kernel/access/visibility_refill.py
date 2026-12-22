@@ -21,6 +21,7 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 from sift.kernel.access import visibility_deferred as vd
+from sift.kernel.access import visibility_moving as vm
 from sift.kernel.access import visibility_settled as vs
 from sift.kernel.audience import Audience
 from sift.kernel.db import Connection, after_commit, before_commit
@@ -170,6 +171,17 @@ async def next_page(database: Database, paced: Paced | None = None) -> bool:
     if paced is not None:
         paced.held(paced.refill if user is not None else paced.fold, began)
     return user is not None or bool(moved)
+
+
+async def until_no_move_waits(database: Database) -> None:
+    """The pages run here until no move waits. For a task of many writes whose next one would
+    read every waiting file in its own write: another move, or the Site or folder a move left
+    going."""
+    paced = PACED()
+    while await database.fetch_one(vm.ANY_WAITING) is not None:
+        # A move with no file left is let go by its page, so this ends.
+        await next_page(database, paced)
+        await asyncio.sleep(paced.pause)
 
 
 #: Off in a test that drives the pages itself, one at a time.

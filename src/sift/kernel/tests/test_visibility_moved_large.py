@@ -19,7 +19,9 @@ from sift.kernel.access import (
     visibility_settled,
 )
 from sift.kernel.db import Database
+from sift.kernel.db_writer import PagePacer
 from sift.kernel.ids import new_id
+from sift.kernel.tests.test_visibility_refill import _over
 from sift.testing.fixture_library import FixtureLibrary, fixture_library
 from sift.testing.fixtures import World
 
@@ -72,10 +74,11 @@ async def _owed_of(database: Database, files: set[str]) -> int:
 
 
 async def _lost_in_the_write(database: Database, guest: str, lost: set[str]) -> None:
-    """What a guest lost is counted in the write that took it, so no count of theirs reads above
-    their rows; whatever else the write owed ends exact."""
+    """What a guest lost is taken in the write that moved it and their counts dropped with it, so
+    no count of theirs reads above their rows; the pages behind it end exact."""
     assert await _owed_of(database, lost) == 0
     assert await _shown(database, guest, lost) == set()
+    assert await _over(database, guest) == []
     await _paged(database, guest, lost)
 
 
@@ -101,16 +104,19 @@ async def _fold_to_the_end(database: Database) -> None:
         pass
 
 
-async def _paged(database: Database, guest: str, lost: set[str]) -> int:
-    """Folds of a few files, each its own write; after each, every row is a fresh one and the guest
-    is shown none of `lost`. The pages taken."""
-    pages = 0
+async def _paged(database: Database, guest: str, lost: set[str], *, told: bool = False) -> int:
+    """Pages of a few files, each its own write; after each, no row is one a fresh answer lacks
+    and the guest is shown none of `lost`. The pages taken."""
+    pages, paced = 0, visibility_refill.Paced()
+    for name in ("filing", "refill", "fold"):
+        setattr(paced, name, PagePacer(40, most=40, least=40))
     while True:
-        assert not {what for what, *_ in await _differences(database)} & _ROWS
+        # A guest a move took files from has them filed again by the pages: fewer rows meanwhile.
+        wrong = {"extra"} if guest or told else _ROWS
+        assert not {what for what, *_ in await _differences(database)} & wrong
         assert await _shown(database, guest, lost) == set()
-        async with database.write() as connection:
-            if not await visibility_settled.fold_owed(connection, 40):
-                break
+        if not await visibility_refill.next_page(database, paced):
+            break
         pages += 1
     assert await _differences(database) == []
     return pages
@@ -202,10 +208,10 @@ async def test_a_username_given_another_site_owes_its_counts_and_shows_the_old_s
     )
     assert other is not None
     move = "UPDATE usernames SET site_id = ? WHERE id = ?"
-    # Nobody loses a file: the counts are owed and follow in pages.
+    # Nobody loses a file in the end: whoever the old Site is shared with has them filed again.
     await database.execute(move, (str(other["id"]), username))
     assert await _owed(database) >= len(files)
-    assert await _paged(database, "", set()) > 1
+    assert await _paged(database, "", set(), told=True) > 1
     await database.execute(move, (site, username))
     await _fold_to_the_end(database)
     guest = await _guest(database, "site", site)

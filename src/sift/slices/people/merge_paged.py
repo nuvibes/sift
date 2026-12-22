@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import time
 
-from sift.kernel.access import ObjectType, Repository, merge_pages, merging
+from sift.kernel.access import ObjectType, Repository, merge_pages, merging, visibility_refill
 from sift.kernel.access.merge_pages import Moved, Paged, paced
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, announce, telling, who_may_see_this_thing
@@ -152,11 +152,14 @@ async def _site_pages(
         # A twin's files are not counted on the bar, which counts usernames.
         await paced(pacer, filings, nothing)
 
-    async def usernames(size: int) -> int:
-        return await _some_usernames(database, losing=losing, keeping=keeping, size=size)
+    async def usernames(_size: int) -> int:
+        # One move waits at a time: a second username moved while the first's files are still
+        # being settled is decided whole in its own write.
+        await visibility_refill.until_no_move_waits(database)
+        return await _some_usernames(database, losing=losing, keeping=keeping, size=1)
 
-    # A username moves with all its files, so these pages start at one and grow from there.
-    await paced(PagePacer(1, most=PAGE_MOST), usernames, moved)
+    # A username moves with all its files, so each is a write of its own.
+    await paced(PagePacer(1, most=1), usernames, moved)
 
 
 async def _finish(database: Database, kind: str, one: merging.Going, *, keeping: str) -> None:
@@ -191,6 +194,8 @@ async def carry_out(
     pages = _person_pages if kind == PERSON else _site_pages
     for one in going:
         await pages(database, pacer, losing=one.id, keeping=keeping, moved=moved)
+        # The row going is what a waiting move's files are read through: its pages end first.
+        await visibility_refill.until_no_move_waits(database)
         # While the mark stands, so a stop here is taken up again; it only removes access.
         await access.forget_object(_GRANTED_AS[kind], one.id)
         await _finish(database, kind, one, keeping=keeping)

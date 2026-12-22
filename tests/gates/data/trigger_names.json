@@ -231,6 +231,7 @@
     "vis_recompute_was_things",
     "vis_recompute_moved_username",
     "vis_recompute_moved_site",
-    "vis_recompute_moved_folder"
+    "vis_recompute_moved_folder",
+    "vis_recompute_moved_person"
   ]
 }

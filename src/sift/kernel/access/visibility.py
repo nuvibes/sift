@@ -124,7 +124,7 @@ log = get_logger(__name__)
 
 
 COMPONENT = "visibility"
-VERSION = 37
+VERSION = 38
 
 
 def register_counted(new: Counted, *, component: str) -> None:
@@ -576,7 +576,17 @@ def _steps() -> tuple[tuple[int, int, _Step], ...]:
         (34, 35, _alone(owe_large_moves)),
         (35, 36, _alone(fold_on_the_key)),
         (36, 37, _alone(record_quiet_moves)),
+        (37, 38, _alone(record_told_moves)),
     )
+
+
+async def record_told_moves(connection: Connection) -> None:
+    """The version 38 step, safe to run again: the triggers rewritten so a move of many files a
+    grant or a hide tells a User of is recorded too, and a person's nationality changing is one.
+    The rules are the same, so nothing stored is read or moved."""
+    await _drop_triggers(connection)
+    await _create_triggers(connection)
+    log.info("visibility.told_moves_recorded")
 
 
 async def record_quiet_moves(connection: Connection) -> None:
