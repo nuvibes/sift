@@ -594,7 +594,7 @@
 {/snippet}
 
 {#snippet cellWhen()}
-	<span class="when">
+	<span class="when" data-live>
 		{#if when && whenAt !== null}
 			<Tooltip label={exactly(whenAt)}><span class="second">{when}</span></Tooltip>
 		{:else if when}

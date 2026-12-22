@@ -395,6 +395,7 @@ it('runs from the main half, writes the When from the chevron, and moves the tic
 	   the chooser makes. */
 	await draw(list(task()));
 	// At rest the row still says when it runs: the first fact, in the words the menu ticks.
+	expect(host.querySelector('.facts')?.hasAttribute('data-live')).toBe(true);
 	expect(host.querySelector('.facts [data-fact="when"]')?.textContent).toBe(
 		'During quiet hours (11 PM to 7 AM)'
 	);

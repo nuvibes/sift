@@ -253,7 +253,7 @@
 
 {#snippet facts()}
 	{#if row}
-		<p class="facts">
+		<p class="facts" data-live>
 			{#if folded && chosen}
 				<span data-fact="when">{chosen}</span>
 			{/if}

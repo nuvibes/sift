@@ -104,7 +104,7 @@
 </script>
 
 {#snippet quietState()}
-	<span>
+	<span data-live="sometimes">
 		{quietNow ?? ''}
 		{#if taskList.view?.awake_now}{COPY.quiet.awakeNow}{/if}
 	</span>

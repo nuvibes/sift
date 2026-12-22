@@ -459,7 +459,7 @@
 	</div>
 	<!-- The tabs count tasks; one task can fold thousands of steps, so the work behind them is said. -->
 	{#if glance}
-		<div class="folding" data-glance>
+		<div class="folding" data-glance data-live="sometimes">
 			<Note>
 				{glance}
 				{#if failedTasks > 0}<Button tone="link" onclick={showFailed}>
@@ -468,10 +468,12 @@
 			</Note>
 		</div>
 	{/if}
-	{#if queue.paused}<div class="stepping-back"><Note>{COPY.pausedAll}</Note></div>{/if}
+	{#if queue.paused}<div class="stepping-back" data-live="sometimes">
+			<Note>{COPY.pausedAll}</Note>
+		</div>{/if}
 	<!-- Under the running count, in eco mode or turbo mode: the sidebar leaf's words. -->
 	{#if eco !== null}
-		<div class="stepping-back"><Note>{COPY.steppingBack(eco)}</Note></div>
+		<div class="stepping-back" data-live="sometimes"><Note>{COPY.steppingBack(eco)}</Note></div>
 	{/if}
 
 	<Fold

@@ -30,3 +30,13 @@ it('brings the failed list into view only once it has landed and drawn', () => {
 	expect(drawn).toBeGreaterThan(landed);
 	expect(scrolled).toBeGreaterThan(drawn);
 });
+
+/* What moves by itself is marked, so the visual comparison covers it and holds its room. */
+it.each(['pass-count', 'pass-last', 'pass-eta', 'pass-pace', 'now-cell'])(
+	'marks every %s as live',
+	(name) => {
+		const drawn = [...summary.matchAll(new RegExp(`<span class="${name}"([^>]*)>`, 'g'))];
+		expect(drawn.length).toBeGreaterThan(0);
+		expect(drawn.filter((one) => !one[1].includes('data-live'))).toEqual([]);
+	}
+);

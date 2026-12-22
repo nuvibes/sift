@@ -23,27 +23,29 @@
 </script>
 
 {#if recap}
-	<Panel tone="raised" inset="sm" label="{recap.title}, ready to read">
-		<div class="announcement">
-			<a class="open" href="/insights/recaps/{encodeURIComponent(recap.id)}">
-				<span class="words">
-					{recap.title}
-					<span class="ready">&middot; Ready to read</span>
-				</span>
-				{#if recap.span}
-					<span class="span">{recap.span}</span>
-				{/if}
-			</a>
-			<Tooltip label="Close">
-				<Button
-					tone="ghost"
-					icon="close"
-					aria-label="Close"
-					onclick={() => void recapShelf.dismiss(recap.id)}
-				/>
-			</Tooltip>
-		</div>
-	</Panel>
+	<div data-live="sometimes">
+		<Panel tone="raised" inset="sm" label="{recap.title}, ready to read">
+			<div class="announcement">
+				<a class="open" href="/insights/recaps/{encodeURIComponent(recap.id)}">
+					<span class="words">
+						{recap.title}
+						<span class="ready">&middot; Ready to read</span>
+					</span>
+					{#if recap.span}
+						<span class="span">{recap.span}</span>
+					{/if}
+				</a>
+				<Tooltip label="Close">
+					<Button
+						tone="ghost"
+						icon="close"
+						aria-label="Close"
+						onclick={() => void recapShelf.dismiss(recap.id)}
+					/>
+				</Tooltip>
+			</div>
+		</Panel>
+	</div>
 {/if}
 
 <style>

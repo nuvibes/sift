@@ -51,7 +51,7 @@
 		</Empty>
 	{/if}
 {:else if shown.length > 0}
-	<ul class="heads">
+	<ul class="heads" data-live>
 		{#each shown as head (head.id)}
 			<li>
 				<a class="head" href="/insights/recaps/{encodeURIComponent(head.id)}">
@@ -65,7 +65,7 @@
 		{/each}
 	</ul>
 	{#if more > 0}
-		<a class="every" href="/insights/recaps">All {recapShelf.recaps.length} recaps</a>
+		<a class="every" href="/insights/recaps" data-live>All {recapShelf.recaps.length} recaps</a>
 	{/if}
 {/if}
 

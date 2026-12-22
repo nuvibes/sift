@@ -46,7 +46,7 @@
 <Progress.Root {value} {max} aria-label={label}>
 	{#snippet child({ props })}
 		<!-- Rendered here rather than by the library, so this file's own rule reaches it. -->
-		<div {...props} class="track" class:paused>
+		<div {...props} class="track" class:paused data-live>
 			<div
 				class="fill"
 				class:back

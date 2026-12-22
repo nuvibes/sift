@@ -177,7 +177,7 @@
 						value={line.part.progress}
 						label={`${line.part.label} \u2014 ${line.part.count}`}
 					/>{/snippet}
-				{#snippet partCount()}<span class="pass-count">{line.part.count}</span>{/snippet}
+				{#snippet partCount()}<span class="pass-count" data-live>{line.part.count}</span>{/snippet}
 			{:else}
 				{@const one = line.kind === 'pass' ? line.pass : line.chore}
 				<DataRow
@@ -209,7 +209,9 @@
 				<!-- What sets the pace, on a line of the row's own under its cells: a sentence
 				     that names a share is never squeezed into the Time left column. -->
 				{#snippet paceLine()}
-					{#if line.kind === 'pass'}<span class="pass-pace">{line.pass.pace}</span>{/if}
+					{#if line.kind === 'pass'}<span class="pass-pace" data-live="sometimes">
+							{line.pass.pace}
+						</span>{/if}
 				{/snippet}
 				<!-- Run now, the task's own press; on a pass its pause and cancel after it. -->
 				{#snippet lineActions()}
@@ -262,7 +264,7 @@
 				<!-- On the app's tooltip as well, as a column can cut the pill's words short; a failed
 			     pass's hover says why, and pressed it opens the failed ones below. -->
 				{#snippet nowWord()}
-					<span class="now-cell">
+					<span class="now-cell" data-live>
 						{#if line.kind === 'pass' && line.pass.why}
 							<Hint heading={one.now} sentence={COPY.failedWhy(line.pass.why)} shrinks>
 								<Button tone="quiet" onclick={showFailed}>
@@ -302,9 +304,11 @@
 			     switched on. -->
 				{#snippet timeLeft()}
 					{#if line.kind === 'pass' && line.pass.settingLink}
-						<span class="pass-eta"><SettingLink section="importing">{one.when}</SettingLink></span>
+						<span class="pass-eta" data-live>
+							<SettingLink section="importing">{one.when}</SettingLink>
+						</span>
 					{:else}
-						<span class="pass-eta">{one.when}</span>
+						<span class="pass-eta" data-live>{one.when}</span>
 					{/if}
 				{/snippet}
 				<!-- DONE OVER WHAT WANTS DOING, both counted from the library, so the bar is defined
@@ -319,7 +323,7 @@
 				{/snippet}
 				{#snippet passCount()}
 					{#if line.kind === 'pass' && (line.pass.parts.length === 0 || line.pass.moving)}
-						<span class="pass-count">{line.pass.done}</span>
+						<span class="pass-count" data-live>{line.pass.done}</span>
 					{/if}
 				{/snippet}
 				<!-- No bar for a chore: nothing counts the files that want a duplicate sweep, so the
@@ -328,14 +332,16 @@
 			     the list below, where its row carries the whole of what went wrong. -->
 				{#snippet lastRun()}
 					{#if line.kind === 'chore' && line.chore.why}
-						<span class="pass-last">
+						<span class="pass-last" data-live>
 							<Hint heading={COPY.failed} sentence={COPY.failedWhy(line.chore.why)}>
 								<Button tone="link" class="failed-run" onclick={showFailed}>
 									{line.chore.last}
 								</Button>
 							</Hint>
 						</span>
-					{:else if line.kind === 'chore'}<span class="pass-last">{line.chore.last}</span>{/if}
+					{:else if line.kind === 'chore'}<span class="pass-last" data-live>
+							{line.chore.last}
+						</span>{/if}
 				{/snippet}
 			{/if}
 		{/snippet}
