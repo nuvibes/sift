@@ -16,6 +16,8 @@
 </script>
 
 {#if copies.length > 1}
+	<!-- The group carries the same words for a screen reader, so this one is for the eye. -->
+	<p class="question" aria-hidden="true">{label}</p>
 	<ChoiceGroup {label} layout="column" value={value ?? ''} onchange={(next) => (value = next)}>
 		{#each copies as copy (copy.location_id)}
 			{@const parts = partsOf(copy.path)}
@@ -23,3 +25,11 @@
 		{/each}
 	</ChoiceGroup>
 {/if}
+
+<style>
+	.question {
+		margin: 0 0 var(--space-2);
+		font: var(--text-label);
+		color: var(--sift-ink-2);
+	}
+</style>

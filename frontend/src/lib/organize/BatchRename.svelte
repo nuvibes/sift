@@ -215,7 +215,9 @@
 				const first = plan?.rows.find((row) => row.asset_id === done.first?.asset_id);
 				toasts.show([...renamedSaid(done, first?.before ?? ''), ...after(kept)], {
 					tone: 'success',
-					action: receipt ? { label: 'Undo', run: () => void undo(receipt) } : undefined
+					action: receipt
+						? { label: 'Undo', run: () => void undo(receipt, putBack(done.renamed, first?.before)) }
+						: undefined
 				});
 			} else {
 				toasts.show(kept.length > 0 ? kept : 'No file got a new name', { tone: 'error' });
@@ -233,12 +235,16 @@
 	/** A second sentence, after the first one's full stop, where there is one. */
 	const after = (said: ToastPiece[]) => (said.length > 0 ? [{ text: '. ' }, ...said] : []);
 
-	async function undo(receiptId: string) {
+	/** What Undo says when every name went back: one file by its name, several as a whole. */
+	const putBack = (renamed: number, before: string | undefined) =>
+		renamed === 1 && before ? `Restored the name ${before}` : 'Restored every name';
+
+	async function undo(receiptId: string, whole: string) {
 		try {
 			/* Through the record's own Undo, and said from its counts: a batch where some files
 			   were renamed again since goes back only in part, and says how many. */
 			const put = await undoDecision(receiptId);
-			toasts.show(undoneLine(put, 'Restored every name', 'There was nothing left to undo'));
+			toasts.show(undoneLine(put, whole, 'There was nothing left to undo'));
 			if (put.undone) ondone?.();
 		} catch (failure) {
 			toasts.show(said(failure, "Sift couldn't undo that change"), { tone: 'error' });

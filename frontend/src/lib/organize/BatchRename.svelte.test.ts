@@ -299,6 +299,13 @@ describe('what is said after', () => {
 		expect(calls.toast.mock.calls[0][0].at(-1)).toMatchObject({ kind: 'asset', id: 'a1' });
 	});
 
+	it('names the one file whose name its Undo put back', async () => {
+		await said({});
+		calls.toast.mock.calls[0][1].action.run();
+		await vi.advanceTimersByTimeAsync(0);
+		expect(calls.toast.mock.calls.at(-1)?.[0]).toBe('Restored the name one.mp4');
+	});
+
 	it('names the file a batch left alone, and why', async () => {
 		expect(await said({ renamed: 2, kept: kept('x') })).toBe(
 			`Renamed 2 files. x.mp4 kept its name. ${WHY}`
