@@ -718,7 +718,9 @@ This reference lists every route Sift answers, grouped by what it's about. The f
 - `POST /api/swap/sessions/{session_id}/code`: Answer Code
 - `POST /api/swap/sessions/{session_id}/end`: End Swap
 - `GET /api/swap/sessions/{session_id}/groups/{key}/files`: Group Files
+- `GET /api/swap/sessions/{session_id}/refused-files`: Refused Files
 - `POST /api/swap/sessions/{session_id}/retry`: Retry Swap
+- `GET /api/swap/sessions/{session_id}/shared-files`: Shared Files
 - `POST /api/swap/sessions/{session_id}/take`: Take Offer
 - `POST /api/swap/sessions/{session_id}/weigh`: Weigh Answer
 - `POST /api/swap/start`: Start Swap
@@ -729,6 +731,7 @@ This reference lists every route Sift answers, grouped by what it's about. The f
 - `DELETE /api/swap/tunnels/{tunnel_id}/probe`: Stop Probe
 - `POST /api/swap/tunnels/{tunnel_id}/probe/send`: Send Probe
 - `POST /api/swap/weigh`: Weigh Picks
+- `POST /api/swap/weigh/left-out`: Left Out Of Picks
 
 ## Tags
 

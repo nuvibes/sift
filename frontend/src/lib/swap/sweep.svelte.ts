@@ -9,7 +9,7 @@
 
 import { Selection } from '$lib/components/common/selection.svelte';
 import { TILE_ID, TileGesture } from '$lib/components/common/tile-gesture.svelte';
-import { swapMode, type SwapKind } from './mode.svelte';
+import { swapMode, type SwapKind, type SwapPick } from './mode.svelte';
 
 export interface SwapRow {
 	id: string;
@@ -70,15 +70,15 @@ export class SwapSelection extends Selection {
 		return moved;
 	}
 
-	/** Rows picked on the wall, added to the swap; nothing it already holds is taken out. */
-	/** How many of them the swap had no room for. */
-	adopt(ids: readonly string[]): number {
+	/** Rows picked on the wall, added to the swap; nothing it already holds is taken out. The ones
+	 *  it had no room for come back. */
+	adopt(ids: readonly string[]): SwapPick[] {
 		this.takeUp();
 		this.hold([...this.ids, ...ids]);
 		return this.#mirror();
 	}
 
-	#mirror(): number {
+	#mirror(): SwapPick[] {
 		const wanted = new Map<string, SwapRow & { picked: boolean }>();
 		for (const row of this.#rows()) {
 			if (row.concealed || row.refused) continue;
@@ -88,7 +88,7 @@ export class SwapSelection extends Selection {
 			wanted.set(key, { ...row, picked });
 		}
 		// In two steps, not a row at a time: a pick of a thousand is one write, not a thousand.
-		const taken: Parameters<typeof swapMode.takeMany>[0][number][] = [];
+		const taken: SwapPick[] = [];
 		const dropped: { kind: SwapKind; id: string }[] = [];
 		for (const row of wanted.values()) {
 			const kind = row.kind ?? 'asset';

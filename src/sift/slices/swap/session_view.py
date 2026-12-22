@@ -4,12 +4,21 @@ direction's files are added."""
 
 from __future__ import annotations
 
+from itertools import islice
 from typing import cast
 
+from sift.slices.swap.diff import shared_files
 from sift.slices.swap.guest import GuestSession
 from sift.slices.swap.host import HostSession
 from sift.slices.swap.live import _Live
-from sift.slices.swap.models import MAX_REFUSED_NAMED, CrossingNow, ManifestGroup, RefusedFile
+from sift.slices.swap.models import (
+    MAX_REFUSED_NAMED,
+    CrossingNow,
+    ManifestGroup,
+    RefusedFile,
+    RefusedFiles,
+    SharedFiles,
+)
 from sift.slices.swap.receiving import _Receiving
 from sift.slices.swap.sending import _Sending
 from sift.slices.swap.session_extras import LiveExtras, receiving_extras, sending_extras
@@ -36,10 +45,7 @@ def extras_of(live: _Live) -> LiveExtras:
     kept_files = kept_bytes = 0
     if receiving is not None and receiving.offer is not None:
         files = receiving.offer.files
-        refused = tuple(
-            RefusedFile(title=files[index].title, reason=why)
-            for index, why in list(receiving.refusals.items())[:MAX_REFUSED_NAMED]
-        )
+        refused = tuple(refused_page(live, offset=0, limit=MAX_REFUSED_NAMED).files)
         kept_files = len(receiving.done_files)
         kept_bytes = sum(files[index].size for index in receiving.done_files)
     if isinstance(live, GuestSession):
@@ -61,6 +67,29 @@ def extras_of(live: _Live) -> LiveExtras:
         kept_bytes=kept_bytes,
         retry_at=live.retry_at if live.cut_at is not None else None,
     )
+
+
+def refused_page(live: _Live | None, *, offset: int, limit: int) -> RefusedFiles:
+    """The files that came and were not let in, in the order they were refused, which is the order
+    the session keeps them in: a page read while more are refused moves nothing before it."""
+    receiving = None if live is None else live.receiving_half()
+    if receiving is None or receiving.offer is None:
+        return RefusedFiles()
+    files = receiving.offer.files
+    page = islice(receiving.refusals.items(), offset, offset + limit)
+    return RefusedFiles(
+        files=[RefusedFile(title=files[index].title, reason=why) for index, why in page],
+        total=len(receiving.refusals),
+    )
+
+
+def shared_page(live: _Live | None, *, offset: int, limit: int) -> SharedFiles:
+    """The offered files under more than one offered person, as the offer screen counts them."""
+    receiving = None if live is None else live.receiving_half()
+    if receiving is None or receiving.offer is None or receiving.screen is None:
+        return SharedFiles()
+    found = shared_files(receiving.offer, {one.key for one in receiving.screen.held})
+    return SharedFiles(files=found[offset : offset + limit], total=len(found))
 
 
 def added_of(flow: object) -> tuple[int | None, bool]:

@@ -31,7 +31,9 @@ const api = vi.hoisted(() => ({
 	swapTunnels: vi.fn(),
 	resetDevice: vi.fn(),
 	weighPicks: vi.fn(),
-	weighAnswer: vi.fn()
+	weighAnswer: vi.fn(),
+	sharedFiles: vi.fn(),
+	leftOutFiles: vi.fn()
 }));
 
 vi.mock('./swap', async (real) => ({
@@ -40,7 +42,9 @@ vi.mock('./swap', async (real) => ({
 	swapTunnels: () => api.swapTunnels(),
 	resetDevice: () => api.resetDevice(),
 	weighPicks: (chosen: unknown) => api.weighPicks(chosen),
-	weighAnswer: (id: string, skipped: number[]) => api.weighAnswer(id, skipped)
+	weighAnswer: (id: string, skipped: number[]) => api.weighAnswer(id, skipped),
+	sharedFiles: (id: string, offset: number) => api.sharedFiles(id, offset),
+	leftOutFiles: (chosen: unknown, offset: number) => api.leftOutFiles(chosen, offset)
 }));
 
 const SENTENCE = "This token holds your VPN's address, not your home's, and it works once.";
@@ -65,6 +69,8 @@ function draw<P extends Record<string, unknown>>(component: unknown, props: P): 
 	flushSync();
 	return host;
 }
+
+const words = (at: HTMLElement) => at.textContent?.replace(/\s+/g, ' ') ?? '';
 
 function press(where: HTMLElement, words: string, nth = 0): void {
 	const buttons = [...where.querySelectorAll('button')].filter(
@@ -105,6 +111,7 @@ function screen(over: Partial<Screen> = {}): Screen {
 		files: 70,
 		bytes: 11_000_000_000,
 		shared: 0,
+		shared_file: null,
 		unfiled_files: 0,
 		unfiled_bytes: 0,
 		held: [],
@@ -164,13 +171,50 @@ describe('the offer', () => {
 		expect(where.textContent).toContain('Ava Example: 38 files, 6.0 GB');
 		expect(where.textContent).toContain('New to your library');
 		expect(where.textContent).toContain('Matches your Bea Sample, by stash-box id');
-		expect(where.textContent).toContain('212 files appear under two of these people.');
+		expect(words(where)).toContain('212 files appear under two or more of these people.');
 		press(where, 'Skip', 1);
 		press(where, 'Take what you chose');
 		press(where, 'Take', 1);
 		press(where, 'Take what you chose');
 		expect(taken).toEqual([[1], []]);
 		expect(where.textContent).not.toMatch(ADDRESS);
+	});
+
+	it('names the one file under two of the people, and who', () => {
+		const where = draw(OfferScreen, {
+			screen: screen({
+				shared: 1,
+				shared_file: { key: 'k1', title: 'Ava Example, clip 3 of 38', people: [0, 1] }
+			}),
+			ontake: () => undefined
+		});
+		expect(words(where)).toContain(
+			'Ava Example, clip 3 of 38 appears under Ava Example and Bea Sample.'
+		);
+		expect(where.textContent).not.toContain('Show which');
+	});
+
+	it('opens the files under two or more people, each with who, and reads none before the press', async () => {
+		api.weighAnswer.mockResolvedValue({ files: 70, bytes: 1 });
+		api.sharedFiles.mockResolvedValue({
+			files: [
+				{ key: 'k1', title: 'clip 1', people: [0, 1] },
+				{ key: 'k2', title: 'clip 2', people: [1, 0] }
+			],
+			total: 2
+		});
+		const where = draw(OfferScreen, {
+			screen: screen({ shared: 2 }),
+			sessionId: 'S1',
+			ontake: () => undefined
+		});
+		expect(api.sharedFiles).not.toHaveBeenCalled();
+		press(where, 'Show which');
+		await vi.waitFor(() => {
+			flushSync();
+			expect(words(where)).toContain('clip 2 appears under Bea Sample and Ava Example.');
+		});
+		expect(api.sharedFiles).toHaveBeenCalledWith('S1', 0);
 	});
 
 	it('says a person offered for their facial fingerprints alone brings those and no files', () => {
@@ -313,6 +357,49 @@ describe('what a swap carries, as a size', () => {
 		} finally {
 			vi.useRealTimers();
 		}
+	});
+
+	it('opens the files a mark elsewhere keeps out, each by name with what keeps it out', async () => {
+		vi.useFakeTimers();
+		try {
+			api.swapTunnels.mockResolvedValue([]);
+			api.weighPicks.mockResolvedValue({ files: 3, bytes: 6, left_out: [], left_out_other: 2 });
+			const by = [{ kind: 'person', id: 'p2', name: 'Bea Sample', mark: 'local' }];
+			api.leftOutFiles.mockResolvedValue({
+				files: [
+					{ id: 'a1', name: 'harbor-walk.mp4', mark: null, by },
+					{ id: null, name: null, mark: 'swap', by: [] }
+				],
+				total: 2
+			});
+			const chosen = [{ kind: 'tag', id: 't1' }];
+			const where = draw(SwapLaunch, { chosen, onstarted: () => {} });
+			await vi.advanceTimersByTimeAsync(300);
+			flushSync();
+			expect(words(where)).toContain("2 files aren't offered, because the files or something");
+			expect(api.leftOutFiles).not.toHaveBeenCalled();
+			press(where, 'Show which');
+			await vi.advanceTimersByTimeAsync(0);
+			flushSync();
+			expect(api.leftOutFiles).toHaveBeenCalledWith(chosen, 0);
+			expect(words(where)).toMatch(
+				/harbor-walk\.mp4 isn't offered, because the file is filed under Bea Sample ?, who is kept local\./
+			);
+			expect(words(where)).toContain(
+				"A file isn't offered, because the file is kept out of swaps."
+			);
+			expect(where.querySelector('a[href="/asset/a1"]')).not.toBeNull();
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it('says what sharing stash-box ids is for, under the tick', () => {
+		api.swapTunnels.mockResolvedValue([]);
+		const where = draw(SwapLaunch, { chosen: [], onstarted: () => {} });
+		expect(words(where)).toContain(
+			"Tick to send each person's stash-box ids, so the other person's Sift can match people by id"
+		);
 	});
 
 	it('Send and receive asks where what comes back lands before it starts', async () => {

@@ -293,6 +293,21 @@ class HeldFile(Wire):
     reason: HeldReason
 
 
+class SharedFile(Wire):
+    """An offered file under more than one offered person, and which, by their place in the offer."""
+
+    key: str
+    title: str
+    people: list[int]
+
+
+class SharedFiles(Wire):
+    """A page of the offered files under more than one offered person."""
+
+    files: list[SharedFile] = Field(default=[])
+    total: int = 0
+
+
 class PersonRow(Wire):
     """One offered person on the guest's screen: what taking them would bring, and who they are."""
 
@@ -394,6 +409,8 @@ class OfferScreen(Wire):
     files: int = 0
     bytes: int = 0
     shared: int = 0
+    #: The one file of `shared`, where it is one; more are a page each on request.
+    shared_file: SharedFile | None = None
     unfiled_files: int = 0
     unfiled_bytes: int = 0
     held: list[HeldFile] = Field(default=[])
@@ -513,6 +530,13 @@ class RefusedFile(Wire):
     reason: RefusedWhy
 
 
+class RefusedFiles(Wire):
+    """A page of the files that came and were not let in, in the order they were refused."""
+
+    files: list[RefusedFile] = Field(default=[])
+    total: int = 0
+
+
 class SwapSession(Wire):
     """One session as the swap screen draws it: its state, the code, the counts, the rate."""
 
@@ -582,6 +606,33 @@ class WeighSwap(Wire):
     chosen: list[Chosen] = Field(default=[], max_length=MAX_CHOSEN)
 
 
+class RefusedBy(Wire):
+    """Something that keeps a file or a folder out of swaps. One the viewer may not see is its
+    kind alone, with no id and no name."""
+
+    kind: Literal["folder", "person", "site", "tag"]
+    id: str | None
+    name: str | None
+    mark: Literal["local", "swap"]
+
+
+class KeptOutFile(Wire):
+    """A file a mark keeps out of the offer: its own mark, and what above it carries one. A file
+    the viewer may not see has no id and no name."""
+
+    id: str | None
+    name: str | None
+    mark: Literal["local", "swap"] | None = None
+    by: list[RefusedBy] = Field(default=[])
+
+
+class KeptOutFiles(Wire):
+    """A page of the files marks elsewhere keep out of the offer, and how many there are."""
+
+    files: list[KeptOutFile] = Field(default=[])
+    total: int = 0
+
+
 class LeftOut(Wire):
     """A pick that wears a mark on its own row, and how many of its files the mark keeps back."""
 
@@ -622,6 +673,8 @@ class SwapWeight(Wire):
     bytes: int = 0
     left_out: list[LeftOut] = Field(default=[])
     left_out_other: int = 0
+    #: The one file of `left_out_other`, where it is one; more are a page each on request.
+    left_out_file: KeptOutFile | None = None
     groups: list[ManifestGroup] = Field(default=[])
     learns: Learns | None = None
     room: SwapRoom | None = None
@@ -732,15 +785,6 @@ class KeepFromSwaps(Wire):
     """Put "Do not swap" on a thing, or take it off."""
 
     kept_out: bool
-
-
-class RefusedBy(Wire):
-    """Something that keeps a file out of swaps, named as the viewer may see it."""
-
-    kind: Literal["folder", "person", "site", "tag"]
-    id: str
-    name: str
-    mark: Literal["local", "swap"]
 
 
 class SwapRefusal(Wire):

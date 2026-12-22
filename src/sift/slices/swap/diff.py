@@ -90,7 +90,7 @@ every offered person it is under was skipped.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Container, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from functools import cache
 from itertools import combinations
@@ -116,6 +116,7 @@ from sift.slices.swap.models import (
     OfferedPerson,
     OfferScreen,
     PersonRow,
+    SharedFile,
 )
 
 #: Up to this many offered people, the screen gives each a row; above it, the whole offer in one go.
@@ -452,6 +453,16 @@ async def _decide(
     return PersonMatch(person_id=person_id, name=seen.name, by=by)
 
 
+def shared_files(offer: Offer, already: Container[str]) -> list[SharedFile]:
+    """The offered files not already here that are under more than one offered person, in the
+    offer's order: what the people's rows each count, and the offer counts once."""
+    return [
+        SharedFile(key=one.key, title=one.title, people=sorted(set(one.people)))
+        for one in offer.files
+        if one.key not in already and len(set(one.people)) > 1
+    ]
+
+
 def screen(offer: Offer, assessment: Assessment, matches: Mapping[int, PersonMatch]) -> OfferScreen:
     """What the guest's offer screen draws: a row per person up to ten, the whole offer above."""
     wanted_keys = set(assessment.wanted)
@@ -459,7 +470,7 @@ def screen(offer: Offer, assessment: Assessment, matches: Mapping[int, PersonMat
     per_files: list[int] = [0] * len(offer.people)
     per_bytes: list[int] = [0] * len(offer.people)
     per_held: list[int] = [0] * len(offer.people)
-    total_files = total_bytes = shared = unfiled_files = unfiled_bytes = 0
+    total_files = total_bytes = unfiled_files = unfiled_bytes = 0
     for one in offer.files:
         people = set(one.people)
         if one.key not in wanted_keys:
@@ -468,8 +479,6 @@ def screen(offer: Offer, assessment: Assessment, matches: Mapping[int, PersonMat
             continue
         total_files += 1
         total_bytes += one.size
-        if len(people) >= 2:
-            shared += 1
         if not people:
             unfiled_files += 1
             unfiled_bytes += one.size
@@ -492,6 +501,7 @@ def screen(offer: Offer, assessment: Assessment, matches: Mapping[int, PersonMat
                 matched_by=match.by,
             )
         )
+    under_two = shared_files(offer, assessment.already)
     held = [
         HeldFile(key=one.key, title=one.title, reason=assessment.already[one.key].reason)
         for one in offer.files
@@ -507,7 +517,8 @@ def screen(offer: Offer, assessment: Assessment, matches: Mapping[int, PersonMat
         offered_bytes=sum(one.size for one in offer.files),
         files=total_files,
         bytes=total_bytes,
-        shared=shared,
+        shared=len(under_two),
+        shared_file=under_two[0] if len(under_two) == 1 else None,
         unfiled_files=unfiled_files,
         unfiled_bytes=unfiled_bytes,
         held=held,

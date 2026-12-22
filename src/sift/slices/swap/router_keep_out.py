@@ -14,7 +14,7 @@ from sift.kernel.access.catalog import refused_here
 from sift.kernel.db import Database
 from sift.slices.auth import csrf_protect, require_admin
 from sift.slices.swap import refusal
-from sift.slices.swap.models import KeepFromSwaps, RefusedBy, SwapRefusal
+from sift.slices.swap.models import KeepFromSwaps, SwapRefusal
 
 router = APIRouter()
 
@@ -37,12 +37,9 @@ async def _refusal_view(
         id=local_id,
         kept_out_here=here,
         kept_out=out,
-        why=why,
+        why=why or ("" if here else refusal.why_by(by)),
         kept_local_here=await refused_here(database, "enrich", kind, local_id),
-        by=[
-            RefusedBy(kind=above, id=one, name=name, mark="local" if local else "swap")
-            for above, one, name, local in by
-        ],
+        by=by,
     )
 
 

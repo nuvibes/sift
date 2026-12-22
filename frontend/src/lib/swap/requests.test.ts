@@ -81,7 +81,10 @@ describe('Ask for a swap', () => {
 	it('asks in two sentences at most, and counts the files', () => {
 		expect(REQUEST_WORDS.askWhat.split(/(?<=\.)\s/)).toHaveLength(2);
 		expect(REQUEST_WORDS.askTitle(1)).toBe('Ask for this file in a swap?');
-		expect(REQUEST_WORDS.askTitle(1200)).toBe('Ask for 1,200 files in a swap?');
+		expect(REQUEST_WORDS.askTitle(1, 'harbor-walk.mp4')).toBe(
+			'Ask for the file "harbor-walk.mp4" in a swap?'
+		);
+		expect(REQUEST_WORDS.askTitle(1200, 'harbor-walk.mp4')).toBe('Ask for 1,200 files in a swap?');
 	});
 
 	it('says every state, and never that a request with nothing left was declined', () => {

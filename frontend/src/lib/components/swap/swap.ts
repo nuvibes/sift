@@ -10,7 +10,16 @@ import { filesSaid } from '$lib/entity/entity-counts';
 import { size } from '$lib/library/facts';
 import { NOT_ENOUGH_TO_SAY, exactly, sayWindow } from '$lib/shell/when';
 import { COPY as SITES } from '$lib/settings-ui/Sites.search';
-import type { GroupFiles, TokenRead } from './wire';
+import { thing, type ToastWords } from '$lib/components/common/toast-pieces';
+import { leftOutPieces, namedFile } from './left-out';
+import type {
+	GroupFiles,
+	KeptOutFile,
+	KeptOutFiles,
+	RefusedFiles,
+	SharedFiles,
+	TokenRead
+} from './wire';
 
 /* `added_files`: of the files sent, how many the side receiving them has added; null where it
    has said no count (an older Sift). `done` only once every one is added. */
@@ -141,6 +150,31 @@ export function groupFiles(
 
 /** How many files a group's page asks for. */
 export const GROUP_PAGE = 100;
+
+/** A page of the offered files under more than one of the people offered. */
+export function sharedFiles(id: string, offset = 0): Promise<SharedFiles> {
+	return api.get<SharedFiles>(`/swap/sessions/${encodeURIComponent(id)}/shared-files`, {
+		query: { offset, limit: GROUP_PAGE }
+	});
+}
+
+/** A page of the files that couldn't be imported, past the ones the session itself names. */
+export function refusedFiles(id: string, offset = 0): Promise<RefusedFiles> {
+	return api.get<RefusedFiles>(`/swap/sessions/${encodeURIComponent(id)}/refused-files`, {
+		query: { offset, limit: GROUP_PAGE }
+	});
+}
+
+/** A page of the files the picks leave out by a mark on something else (`left_out_other`). */
+export function leftOutFiles(chosen: Chosen[], offset = 0): Promise<KeptOutFiles> {
+	return api.post<KeptOutFiles>('/swap/weigh/left-out', {
+		body: { chosen },
+		query: { offset, limit: GROUP_PAGE }
+	});
+}
+
+/** A page of a count's files that could not be read. */
+export const LIST_UNREAD = "The list couldn't be loaded. Try again.";
 
 /** Who a pasted token is from and how long it is good for, read without dialling. */
 export function readToken(token: string): Promise<TokenRead> {
@@ -556,22 +590,30 @@ export function landingWords(
 
 export type LeftOut = components['schemas']['LeftOut'];
 
-/** One sentence a line, by name where one thing explains it; one file is "it", never "1 file". */
-export function leftOutWords(named: readonly LeftOut[], other: number): string[] {
-	const lines = named.map((one) => {
-		const mark = one.mark === 'local' ? 'is kept local' : 'is kept out of swaps';
-		if (one.kind === 'asset') return `${one.name} ${mark}, so it isn't offered.`;
-		return `${one.name} ${mark}: ${filesSaid(one.files)} ${one.files === 1 ? "isn't" : "aren't"} offered.`;
+/** One sentence a line, each thing in it by name; many files are counted, and `leftOutFiles` lists
+ *  them. `one` is the only other file, as the server names it. */
+export function leftOutWords(
+	named: readonly LeftOut[],
+	other: number,
+	one: KeptOutFile | null = null
+): ToastWords[] {
+	const lines: ToastWords[] = named.map((pick) => {
+		const link = thing(pick.kind, pick.id, pick.name);
+		if (pick.kind === 'asset') return [...leftOutPieces(link, { mark: pick.mark, by: [] }), '.'];
+		const mark = pick.mark === 'local' ? 'is kept local' : 'is kept out of swaps';
+		const files = `${filesSaid(pick.files)} ${pick.files === 1 ? "isn't" : "aren't"} offered.`;
+		return [link, ` ${mark}: ${files}`];
 	});
 	if (other === 1) {
-		const lead = named.length > 0 ? 'One more file' : 'One file';
-		lines.push(
-			`${lead} isn't offered, because the file or something it's filed under is kept local or kept out of swaps.`
-		);
+		const unnamed = named.length > 0 ? 'One more file' : 'One file';
+		lines.push([
+			...(one ? leftOutPieces(namedFile(one, unnamed), one) : leftOutPieces(unnamed, { by: [] })),
+			'.'
+		]);
 	} else if (other > 1) {
 		const lead = named.length > 0 ? `Another ${filesSaid(other)}` : filesSaid(other);
 		lines.push(
-			`${lead} aren't offered, because the files or something they're filed under is kept local or kept out of swaps.`
+			`${lead} aren't offered, because the files or something the files are filed under is kept local or kept out of swaps.`
 		);
 	}
 	return lines;

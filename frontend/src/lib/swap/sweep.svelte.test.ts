@@ -140,12 +140,12 @@ describe('files picked on the wall, handed to the swap', () => {
 		}));
 		const picks = new SwapSelection(() => [...ROWS, ...beyond]);
 
-		expect(picks.adopt(beyond.map((row) => row.id))).toBe(0);
+		expect(picks.adopt(beyond.map((row) => row.id))).toEqual([]);
 
 		expect(swapMode.picks).toHaveLength(600);
 	});
 
-	it('says how many it could not take once the swap is full', () => {
+	it('says which it could not take once the swap is full', () => {
 		const many = Array.from({ length: MOST_PICKS + 7 }, (_, at) => ({
 			id: `m${at}`,
 			file: `mf${at}`,
@@ -154,7 +154,9 @@ describe('files picked on the wall, handed to the swap', () => {
 		}));
 		const picks = new SwapSelection(() => many);
 
-		expect(picks.adopt(many.map((row) => row.id))).toBe(7);
+		expect(picks.adopt(many.map((row) => row.id))).toEqual(
+			many.slice(MOST_PICKS).map((row) => ({ kind: 'asset', id: row.file, name: row.name }))
+		);
 		expect(swapMode.picks).toHaveLength(MOST_PICKS);
 	});
 

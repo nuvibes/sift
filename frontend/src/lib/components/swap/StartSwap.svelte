@@ -54,7 +54,6 @@
 	import { onMount, untrack } from 'svelte';
 	import {
 		Button,
-		Checkbox,
 		Chip,
 		ChipRow,
 		Panel,
@@ -75,6 +74,7 @@
 	import { knownPeople } from '$lib/people/faces.svelte';
 	import type { IconName } from '$lib/design/icons';
 	import SendingWeight from './SendingWeight.svelte';
+	import ShareBoxes from './ShareBoxes.svelte';
 	import SwapLaunch from './SwapLaunch.svelte';
 	import { ChoiceCard, ChoiceGroup } from '$lib/components/common';
 	import { forWords, TOKEN_STILL_NEEDED } from './swap';
@@ -312,14 +312,7 @@
 				: 'You each send files in an exchange. Choose what to send, then compare the code.'}
 		</p>
 		{@render pickers()}
-		<span class="ticked">
-			<Checkbox
-				state={shareBoxes ? 'on' : 'off'}
-				label="Share stash-box ids"
-				onchange={(next) => (shareBoxes = next === 'on')}
-			/>
-			<span>Share stash-box ids</span>
-		</span>
+		<ShareBoxes bind:on={shareBoxes} />
 		<SendingWeight chosen={picks} />
 	</Panel>
 {:else}
@@ -379,11 +372,5 @@
 	.named {
 		font: var(--text-label);
 		color: var(--sift-ink-2);
-	}
-
-	.ticked {
-		display: flex;
-		align-items: center;
-		gap: var(--space-2);
 	}
 </style>

@@ -12,7 +12,7 @@ from typing import Any
 
 import pytest
 
-from sift.slices.swap import receipt
+from sift.slices.swap import receipt, session_view
 from sift.slices.swap.ingest import DIGEST, STRIP, Landed, Refused
 from sift.slices.swap.models import Diff, Offer, OfferedFile, OfferedPerson, OfferedSite
 from sift.slices.swap.receiving import _refused_why
@@ -133,6 +133,10 @@ async def test_the_guest_manifest_fills_in_and_its_receipt_is_kept(tmp_path: Any
         assert refused is not None
         assert [(one.title, one.reason) for one in refused.refused] == [("c", "strip")]
         assert refused.refused_count == 1
+        live = rig_live(rig)
+        named = session_view.refused_page(live, offset=0, limit=5)
+        assert ([one.title for one in named.files], named.total) == (["c"], 1)
+        assert session_view.refused_page(live, offset=1, limit=5).files == []
         await _send_whole(stream, 1, FILES["b"])
         await rig.ended()
 

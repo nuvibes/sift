@@ -183,6 +183,7 @@ from sift.slices.swap.ports import (
     Jobs,
     Land,
     LandFingerprints,
+    LeftOutPage,
     MakeOffer,
     PathOf,
     Prepare,
@@ -324,6 +325,7 @@ class SwapSessions(GuestTunnelMixin):
         server_of: ServerOf | None = None,
         path_of: PathOf | None = None,
         weigh: Weigh | None = None,
+        left_out_files: LeftOutPage | None = None,
         workdir: Callable[[str], Path] | None = None,
         clock: Callable[[], float] = time.monotonic,
         now: Callable[[], float] = time.time,
@@ -357,6 +359,7 @@ class SwapSessions(GuestTunnelMixin):
         self.server_of: ServerOf = server_of or _no_server
         self.path_of: PathOf = path_of or _not_wired("the host's files")
         self.weigh: Weigh = weigh or _not_wired("the weighing")
+        self.left_out_files: LeftOutPage = left_out_files or _not_wired("the files left out")
         self._workdir = workdir
         self.clock = clock
         self._now = now

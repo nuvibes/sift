@@ -24,6 +24,8 @@ export type NamedThing = AskedThing & { name: string };
 
 interface Asking {
 	files: string[];
+	/** Each file's name, in the same order; null where there is none to show here. */
+	names: readonly (string | null)[];
 	things: NamedThing[];
 	/** After the request is sent: a wall lets its picks go. */
 	done?: () => void;
@@ -31,24 +33,24 @@ interface Asking {
 
 class SwapAsk {
 	open = $state(false);
-	asking = $state<Asking>({ files: [], things: [] });
+	asking = $state<Asking>({ files: [], names: [], things: [] });
 
-	files(ids: string[], done?: () => void): void {
+	files(ids: string[], nameOf: (id: string) => string | null, done?: () => void): void {
 		if (ids.length === 0) return;
-		this.asking = { files: ids, things: [], done };
+		this.asking = { files: ids, names: ids.map(nameOf), things: [], done };
 		this.open = true;
 	}
 
 	/** Things of one kind: a menu acts on one kind at a time. */
 	things(things: NamedThing[], done?: () => void): void {
 		if (things.length === 0) return;
-		this.asking = { files: [], things, done };
+		this.asking = { files: [], names: [], things, done };
 		this.open = true;
 	}
 
 	get title(): string {
-		const { files, things } = this.asking;
-		if (things.length === 0) return REQUEST_WORDS.askTitle(files.length);
+		const { files, names, things } = this.asking;
+		if (things.length === 0) return REQUEST_WORDS.askTitle(files.length, names[0]);
 		return REQUEST_WORDS.askThingsTitle(
 			things[0].kind,
 			things.map((thing) => thing.name)

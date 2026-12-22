@@ -13403,6 +13403,88 @@
         "title": "KeptNameOut",
         "type": "object"
       },
+      "KeptOutFile": {
+        "description": "A file a mark keeps out of the offer: its own mark, and what above it carries one. A file\nthe viewer may not see has no id and no name.",
+        "properties": {
+          "by": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/RefusedBy"
+            },
+            "title": "By",
+            "type": "array"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "mark": {
+            "anyOf": [
+              {
+                "enum": [
+                  "local",
+                  "swap"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mark"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "mark",
+          "by"
+        ],
+        "title": "KeptOutFile",
+        "type": "object"
+      },
+      "KeptOutFiles": {
+        "description": "A page of the files marks elsewhere keep out of the offer, and how many there are.",
+        "properties": {
+          "files": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/KeptOutFile"
+            },
+            "title": "Files",
+            "type": "array"
+          },
+          "total": {
+            "default": 0,
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "files",
+          "total"
+        ],
+        "title": "KeptOutFiles",
+        "type": "object"
+      },
       "KeptRecording": {
         "properties": {
           "headline": {
@@ -18705,6 +18787,16 @@
             "title": "Shared",
             "type": "integer"
           },
+          "shared_file": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SharedFile"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "unfiled_bytes": {
             "default": 0,
             "title": "Unfiled Bytes",
@@ -18725,6 +18817,7 @@
           "files",
           "bytes",
           "shared",
+          "shared_file",
           "unfiled_files",
           "unfiled_bytes",
           "held"
@@ -23737,11 +23830,18 @@
         "type": "object"
       },
       "RefusedBy": {
-        "description": "Something that keeps a file out of swaps, named as the viewer may see it.",
+        "description": "Something that keeps a file or a folder out of swaps. One the viewer may not see is its\nkind alone, with no id and no name.",
         "properties": {
           "id": {
-            "title": "Id",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
           },
           "kind": {
             "enum": [
@@ -23762,8 +23862,15 @@
             "type": "string"
           },
           "name": {
-            "title": "Name",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
           }
         },
         "required": [
@@ -23797,6 +23904,30 @@
           "reason"
         ],
         "title": "RefusedFile",
+        "type": "object"
+      },
+      "RefusedFiles": {
+        "description": "A page of the files that came and were not let in, in the order they were refused.",
+        "properties": {
+          "files": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/RefusedFile"
+            },
+            "title": "Files",
+            "type": "array"
+          },
+          "total": {
+            "default": 0,
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "files",
+          "total"
+        ],
+        "title": "RefusedFiles",
         "type": "object"
       },
       "RefusedLink": {
@@ -28058,6 +28189,57 @@
         "title": "ShareableUserResponse",
         "type": "object"
       },
+      "SharedFile": {
+        "description": "An offered file under more than one offered person, and which, by their place in the offer.",
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "people": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "People",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "title",
+          "people"
+        ],
+        "title": "SharedFile",
+        "type": "object"
+      },
+      "SharedFiles": {
+        "description": "A page of the offered files under more than one offered person.",
+        "properties": {
+          "files": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/SharedFile"
+            },
+            "title": "Files",
+            "type": "array"
+          },
+          "total": {
+            "default": 0,
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "files",
+          "total"
+        ],
+        "title": "SharedFiles",
+        "type": "object"
+      },
       "SharingChange": {
         "description": "Offer the library to the network from the computer running Sift, or stop.",
         "properties": {
@@ -32131,6 +32313,16 @@
             "title": "Left Out",
             "type": "array"
           },
+          "left_out_file": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/KeptOutFile"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "left_out_other": {
             "default": 0,
             "title": "Left Out Other",
@@ -32152,6 +32344,7 @@
           "bytes",
           "left_out",
           "left_out_other",
+          "left_out_file",
           "groups",
           "learns",
           "room"
@@ -66390,6 +66583,72 @@
         ]
       }
     },
+    "/api/swap/sessions/{session_id}/refused-files": {
+      "get": {
+        "description": "A page of the files that couldn't be imported, with why, past the ones the session names.",
+        "operationId": "refused_files_api_swap_sessions__session_id__refused_files_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefusedFiles"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Refused Files",
+        "tags": [
+          "swap"
+        ]
+      }
+    },
     "/api/swap/sessions/{session_id}/retry": {
       "post": {
         "description": "Try now: the guest of a swap a tunnel cut off dials again immediately.",
@@ -66428,6 +66687,72 @@
           }
         },
         "summary": "Retry Swap",
+        "tags": [
+          "swap"
+        ]
+      }
+    },
+    "/api/swap/sessions/{session_id}/shared-files": {
+      "get": {
+        "description": "A page of the offered files under more than one offered person, in the offer's order.",
+        "operationId": "shared_files_api_swap_sessions__session_id__shared_files_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharedFiles"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Shared Files",
         "tags": [
           "swap"
         ]
@@ -66869,6 +67194,73 @@
           }
         },
         "summary": "Weigh Picks",
+        "tags": [
+          "swap"
+        ]
+      }
+    },
+    "/api/swap/weigh/left-out": {
+      "post": {
+        "description": "A page of the files the picks leave out by a mark on something else, each by name with what\nkeeps it out: what the count under the figure opens. A POST for the reason `weigh_picks` is.",
+        "operationId": "left_out_of_picks_api_swap_weigh_left_out_post",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WeighSwap"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeptOutFiles"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Left Out Of Picks",
         "tags": [
           "swap"
         ]

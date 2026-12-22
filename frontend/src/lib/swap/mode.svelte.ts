@@ -16,6 +16,7 @@
  */
 
 import { counted } from '$lib/entity/entity-counts';
+import { allNamed, thing, type ToastWords } from '$lib/components/common/toast-pieces';
 import type { components } from '$lib/api/schema';
 import type { Chosen } from '$lib/components/swap/swap';
 
@@ -24,7 +25,7 @@ export type SwapKind = Exclude<Chosen['kind'], 'filter'>;
 
 /** One pick, in the server's own shape for a chosen thing, narrowed to what a pick can be and
  *  always named: what the drawer calls it. */
-type SwapPick = Omit<components['schemas']['Chosen'], 'kind' | 'name'> & {
+export type SwapPick = Omit<components['schemas']['Chosen'], 'kind' | 'name'> & {
 	kind: SwapKind;
 	name: string;
 };
@@ -35,12 +36,17 @@ export const MOST_PICKS = 1000;
 
 const keyOf = (kind: SwapKind, id: string) => `${kind}:${id}`;
 
-/** What is said when a pick of many found the swap full. */
-export function swapIsFull(left: number): string {
-	const most = counted(MOST_PICKS);
-	return left === 1
-		? `A swap offers at most ${most} things, so one file wasn't picked.`
-		: `A swap offers at most ${most} things, so ${counted(left)} files weren't picked.`;
+/** How many of the things left out a press on the toast names, before it counts the rest. */
+const MOST_OPENED = 20;
+
+/** What is said when a pick of many found the swap full: what was left out, by name. */
+export function swapIsFull(left: readonly SwapPick[]): ToastWords {
+	const named = left.map((one) => thing(one.kind, one.id, one.name || 'a file'));
+	return [
+		`A swap offers at most ${counted(MOST_PICKS)} things, so `,
+		...allNamed(named, MOST_OPENED),
+		left.length === 1 ? " wasn't picked." : " weren't picked."
+	];
 }
 
 /** Where the mode waits across a full page load, in this tab only. */
@@ -163,15 +169,15 @@ class SwapMode {
 		this.#keep();
 	}
 
-	/** Pick many in one step, those already held left as they are. How many the ceiling refused. */
-	takeMany(picks: readonly SwapPick[]): number {
+	/** Pick many in one step, those already held left as they are. The ones the ceiling refused. */
+	takeMany(picks: readonly SwapPick[]): SwapPick[] {
 		const fresh = picks.filter((one) => !this.has(one.kind, one.id));
 		const room = Math.max(0, MOST_PICKS - this.picks.length);
 		if (fresh.length > 0 && room > 0) {
 			this.picks = [...this.picks, ...fresh.slice(0, room)];
 			this.#keep();
 		}
-		return Math.max(0, fresh.length - room);
+		return fresh.slice(room);
 	}
 
 	/** Put many back in one step. */

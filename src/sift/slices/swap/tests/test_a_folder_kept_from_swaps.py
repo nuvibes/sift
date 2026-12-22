@@ -6,6 +6,7 @@ it among what is left out."""
 from __future__ import annotations
 
 from collections.abc import AsyncIterator
+from dataclasses import replace
 
 import httpx
 import pytest
@@ -14,12 +15,13 @@ from fastapi import FastAPI
 import sift.slices.workbench.schema  # noqa: F401 (the ledger the mark is recorded in)
 from sift.kernel import wiring
 from sift.kernel.access import Repository, Role
+from sift.kernel.access.viewer import Concealment
 from sift.kernel.db import Database
 from sift.slices.auth import csrf_protect, require_admin
 from sift.slices.swap import refusal
 from sift.slices.swap.router import router
 from sift.slices.swap.tests.test_offer import Library, _NoFilters, library  # noqa: F401
-from sift.testing.fixtures import create_user
+from sift.testing.fixtures import create_user, hide
 
 pytestmark = pytest.mark.unit
 
@@ -79,8 +81,12 @@ async def test_a_folder_is_kept_out_of_swaps_and_its_files_say_which_folder(
     assert (inside["kept_out_here"], inside["kept_out"], inside["why"]) == (
         False,
         True,
-        refusal.BY_A_FOLDER_ABOVE,
+        "Kept out by the folder Beach days",
     )
+    assert inside["by"] == [
+        {"kind": "folder", "id": "f-beach", "name": "Beach days", "mark": "swap"}
+    ]
+    assert put.json()["why"] == "", "its own switch says why by itself"
     shore = (await client.get("/api/swap/keep-out/asset/a-shore")).json()
     assert shore["kept_out"]
     assert shore["by"] == [
@@ -98,6 +104,27 @@ async def test_a_folder_is_kept_out_of_swaps_and_its_files_say_which_folder(
         ("allowed_in_swaps", "folder", "Beach days"),
     ]
     assert (await client.get("/api/swap/keep-out/folder/nowhere")).status_code == 404
+
+
+async def test_a_folder_in_hidden_is_named_only_while_hidden_is_unlocked(
+    temp_db: Database, access: Repository
+) -> None:
+    await _beach_days(temp_db)
+    admin = await create_user(temp_db, Role.ADMIN)
+    await temp_db.execute("UPDATE folders SET keep_from_swaps = 1 WHERE id = 'f-beach'")
+    await hide(temp_db, "folder", "f-beach", admin.id)
+    # Left out of every wall, or drawn there as a locked tile: no name either way.
+    for reader in (admin, replace(admin, concealment=Concealment.PLACEHOLDER)):
+        (locked,) = await refusal.refused_by(access, temp_db, reader, "asset", "a-shore")
+        assert (locked.kind, locked.id, locked.name) == ("folder", None, None)
+    # Its own mark is not a folder above it.
+    assert await refusal.refused_by(access, temp_db, admin, "folder", "f-beach") == []
+    opened = await access.load_viewer(admin.id, show_hidden=True)
+    assert opened is not None
+    asked: tuple[tuple[refusal.Kind, str], ...] = (("asset", "a-shore"), ("folder", "f-morning"))
+    for kind, one in asked:
+        (seen,) = await refusal.refused_by(access, temp_db, opened, kind, one)
+        assert (seen.id, seen.name) == ("f-beach", "Beach days")
 
 
 async def test_the_swap_chooser_leaves_a_marked_folders_files_out_and_counts_them(

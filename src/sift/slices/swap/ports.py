@@ -13,7 +13,7 @@ from typing import Any, Protocol, runtime_checkable
 from sift.kernel.access import Viewer
 from sift.kernel.tunnels import TunnelError
 from sift.slices.swap.handshake import EXIT_WAIT_SECONDS
-from sift.slices.swap.models import Chosen, Diff, Offer, OfferScreen
+from sift.slices.swap.models import Chosen, Diff, KeptOutFiles, Offer, OfferScreen
 from sift.slices.swap.transfer import Prepared
 from sift.slices.swap.weight import Weight
 
@@ -99,6 +99,7 @@ PathOf = Callable[[Viewer, str], Awaitable[Path | None]]
 Prepare = Callable[[Path, Path], Awaitable[Prepared]]
 #: What the picks would offer and leave out, read with the vault shut (`weight.weigh`).
 Weigh = Callable[[Viewer, Sequence[Chosen]], Awaitable[Weight]]
+LeftOutPage = Callable[..., Awaitable[KeptOutFiles]]
 #: The tunnel chosen last for joining a swap (the `swap.guest_tunnel` setting), or None.
 ReadRoute = Callable[[], Awaitable[str | None]]
 #: The guest's landing of people offered for their facial fingerprints alone (bound at boot).

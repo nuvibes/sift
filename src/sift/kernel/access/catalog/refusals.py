@@ -411,6 +411,76 @@ async def refusers_of_file(database: Database, asset_id: str) -> list[Refuser]:
     ]
 
 
+#: `_REFUSERS_OF_FILE` over a page of files, with each file's own mark as a row of kind `asset`.
+_REFUSERS_AMONG = (
+    "SELECT id AS asset_id, 'asset' AS kind, id AS id, keep_local AS keep_local FROM assets"
+    " WHERE id IN (SELECT value FROM json_each(:ids)) AND (keep_local = 1 OR keep_from_swaps = 1)"
+    " UNION SELECT ap.asset_id, 'person', p.id, p.keep_local FROM asset_people ap"
+    " JOIN people p ON p.id = ap.person_id"
+    " WHERE ap.asset_id IN (SELECT value FROM json_each(:ids))"
+    " AND (p.keep_local = 1 OR p.keep_from_swaps = 1)"
+    " UNION SELECT atg.asset_id, 'tag', t.id, t.keep_local FROM asset_tags atg"
+    " JOIN tags t ON t.id = atg.tag_id"
+    " WHERE atg.asset_id IN (SELECT value FROM json_each(:ids))"
+    " AND (t.keep_local = 1 OR t.keep_from_swaps = 1)"
+    " UNION SELECT aa.asset_id, 'site', pl.id, pl.keep_local FROM asset_usernames aa"
+    " JOIN usernames ac ON ac.id = aa.username_id"
+    " JOIN ("
+    "WITH RECURSIVE reach_up(site_id, ancestor_id) AS ("
+    "SELECT id, id FROM sites"
+    " UNION SELECT r.site_id, p.parent_id FROM reach_up r"
+    " JOIN sites p ON p.id = r.ancestor_id WHERE p.parent_id IS NOT NULL)"
+    " SELECT site_id, ancestor_id FROM reach_up"
+    ") reach ON reach.site_id = ac.site_id"
+    " JOIN sites pl ON pl.id = reach.ancestor_id"
+    " WHERE aa.asset_id IN (SELECT value FROM json_each(:ids))"
+    " AND (pl.keep_local = 1 OR pl.keep_from_swaps = 1)"
+    " UNION SELECT fl.asset_id, 'folder', kf.id, kf.keep_local FROM asset_locations fl"
+    " JOIN folder_ancestry fan ON fan.folder_id = fl.folder_id"
+    " JOIN folders kf ON kf.id = fan.ancestor_id"
+    " WHERE fl.asset_id IN (SELECT value FROM json_each(:ids))"
+    " AND (kf.keep_local = 1 OR kf.keep_from_swaps = 1)"
+    " ORDER BY 1, 2, 3"
+)
+
+
+async def refusers_among(database: Database, asset_ids: Sequence[str]) -> dict[str, list[Refuser]]:
+    """What keeps each of a page of files out of swaps, by file: `refusers_of_file`'s list, after
+    the file itself where it wears a mark of its own. A file nothing keeps out is absent."""
+    if not asset_ids:
+        return {}
+    rows = await database.fetch_all(
+        _REFUSERS_AMONG, {"ids": json.dumps(list(dict.fromkeys(asset_ids)))}
+    )
+    found: dict[str, list[Refuser]] = {}
+    for row in rows:
+        found.setdefault(str(row["asset_id"]), []).append(
+            Refuser(kind=str(row["kind"]), id=str(row["id"]), kept_local=bool(row["keep_local"]))
+        )
+    return found
+
+
+#: Which folders above this one keep it out of swaps, the nearest first.
+_REFUSERS_OF_FOLDER = point_read(
+    "catalog.refusers_of_folder",
+    "SELECT f.id AS id, f.keep_local AS keep_local FROM folder_ancestry an"
+    " JOIN folders f ON f.id = an.ancestor_id"
+    " WHERE an.folder_id = ? AND an.depth > 0 AND (f.keep_local = 1 OR f.keep_from_swaps = 1)"
+    " ORDER BY an.depth",
+)
+
+
+async def refusers_of_folder(database: Database, folder_id: str) -> list[Refuser]:
+    """Every folder this one is inside that keeps it out of swaps, the nearest first."""
+    if not folder_id:
+        return []
+    rows = await database.fetch_all(_REFUSERS_OF_FOLDER, (folder_id,))
+    return [
+        Refuser(kind="folder", id=str(row["id"]), kept_local=bool(row["keep_local"]))
+        for row in rows
+    ]
+
+
 #: THE FOLDERS THAT CARRY A MARK ON THEIR OWN ROW, with which: what a folder row wears. Each arm
 #: starts from a partial index, so a library with no marked folder reads nothing.
 _MARKED_FOLDERS = (

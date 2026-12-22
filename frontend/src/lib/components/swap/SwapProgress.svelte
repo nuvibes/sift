@@ -52,6 +52,7 @@
 		ShowMore
 	} from '$lib/components/common';
 	import { counted } from '$lib/entity/entity-counts';
+	import { toasts } from '$lib/shell/toasts.svelte';
 	import { elapsedWords, joined, rateWords, refusedWords } from './manifest';
 	import SwapManifest from './SwapManifest.svelte';
 	import { LABELS } from '$lib/components/common/Badge.svelte';
@@ -60,13 +61,16 @@
 		ADDING_RECEIVED,
 		addingWords,
 		isExchange,
+		LIST_UNREAD,
 		receivedWords,
+		refusedFiles,
 		sentWords,
 		timeLeft,
 		timeLeftBothWays,
 		type SwapDirection,
 		type SwapSession
 	} from './swap';
+	import type { RefusedFile } from './wire';
 
 	interface Props {
 		session: SwapSession;
@@ -89,9 +93,20 @@
 			elapsedWords(session.moving_since, now)
 		)
 	);
-	const refused = $derived(session.refused ?? []);
+	/* The session names a first page of them; the rest is read as "Show N more" reaches it. */
+	let further = $state<RefusedFile[]>([]);
+	const refused = $derived([...(session.refused ?? []), ...further]);
 	const refusedCount = $derived(session.refused_count ?? refused.length);
-	const refusedSteps = new FirstFew(() => refused.length);
+	const refusedSteps = new FirstFew(() => refusedCount, {
+		held: () => refused.length,
+		fetch: async () => {
+			try {
+				further = [...further, ...(await refusedFiles(session.id, refused.length)).files];
+			} catch {
+				toasts.show(LIST_UNREAD, { tone: 'error' });
+			}
+		}
+	});
 	const refusedSummary = $derived(
 		refusedCount === 1
 			? "1 file couldn't be imported"
@@ -214,13 +229,6 @@
 			{/each}
 		</ul>
 		<ShowMore of={refusedSteps} noun="files" />
-		{#if refusedCount > refused.length && refusedSteps.shown === refused.length}
-			<p class="why">
-				And {counted(refusedCount - refused.length)} more {refusedCount - refused.length === 1
-					? 'file'
-					: 'files'}.
-			</p>
-		{/if}
 	{/if}
 	{#if session.ending}
 		<Empty busy scope="block">{ADDING_RECEIVED}</Empty>

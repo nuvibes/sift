@@ -9,6 +9,7 @@ import { setKeptLocal } from '$lib/entity/enrichment.svelte';
 import { toasts } from '$lib/shell/toasts.svelte';
 import { thing, type ToastPiece, type ToastWords } from '$lib/components/common/toast-pieces';
 import { keptFromSwaps, setKeptFromSwaps, type RefusalSubject } from '$lib/components/swap/swap';
+import { leftOutPieces } from '$lib/components/swap/left-out';
 import type { PickChoice } from '$lib/components/common/verbs';
 
 /** Which mark keeps a thing back: Kept local, or "Don't swap". */
@@ -90,37 +91,24 @@ export function sayRefused(
 	});
 }
 
-/** A press on a refused file: its own mark, or a link to what above it keeps it out. */
-export async function sayFileRefused(id: string): Promise<void> {
+/** A press on a refused file: its own mark, or a link to what above it keeps it out. `name` is null
+ *  where the file is a locked tile, which has no name here. */
+export async function sayFileRefused(id: string, name: string | null): Promise<void> {
+	const file = name ? thing('asset', id, name) : 'This file';
 	let state: Awaited<ReturnType<typeof keptFromSwaps>>;
 	try {
 		state = await keptFromSwaps('asset', id);
 	} catch {
-		toasts.show("This file isn't offered in a swap", { icon: REFUSED_ICON });
+		toasts.show(leftOutPieces(file, { by: [] }), { icon: REFUSED_ICON });
 		return;
 	}
 	const local = state.kept_local_here;
-	if (local || state.kept_out_here) {
-		const mark: RefusedMark = local ? 'local' : 'swap';
-		const { words, change } = refusedWords('This file', mark);
-		toasts.show(words, {
-			icon: REFUSED_ICON,
-			action: { label: change, run: () => void letGo('asset', id, 'This file', mark) }
-		});
-		return;
-	}
-	const first = state.by[0];
-	if (!first) {
-		toasts.show(
-			"This file isn't offered, because something it's filed under is kept out of swaps",
-			{ icon: REFUSED_ICON }
-		);
-		return;
-	}
-	// The name ends the sentence as a link to its page, where its own menu holds the switch.
-	const lead =
-		first.mark === 'local'
-			? "This file is kept local because it's filed under "
-			: "This file is kept out of swaps because it's filed under ";
-	toasts.show([lead, thing(first.kind, first.id, first.name)], { icon: REFUSED_ICON });
+	const own: RefusedMark | null = local ? 'local' : state.kept_out_here ? 'swap' : null;
+	const words = leftOutPieces(file, { mark: own, by: state.by });
+	// A mark above the file is taken off on the page the sentence links to, not from here.
+	const change = local ? 'Allow enrichment' : 'Allow swapping';
+	toasts.show(words, {
+		icon: REFUSED_ICON,
+		...(own ? { action: { label: change, run: () => void letGo('asset', id, file, own) } } : {})
+	});
 }

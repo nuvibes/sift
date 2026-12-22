@@ -22,6 +22,7 @@
 		joined,
 		throughWords
 	} from './manifest';
+	import SharedUnderTwo from './SharedUnderTwo.svelte';
 	import SwapManifest from './SwapManifest.svelte';
 	import { roomWords, swapTunnels, weighAnswer, type SwapWeight } from './swap';
 	import type { ManifestGroup, Session, Tunnel } from './wire';
@@ -41,6 +42,14 @@
 	let { session, busy = false, ontake }: Props = $props();
 
 	const groups = $derived<ManifestGroup[]>(session.manifest ?? []);
+	/* The offer's people by their place in it, for the files counted under two of them. */
+	const people = $derived(
+		new Map(
+			groups
+				.filter((one) => one.kind === 'person' && one.index !== null)
+				.map((one) => [one.index as number, one.name] as const)
+		)
+	);
 	const choose = {
 		skipped: new SvelteSet<string>(),
 		unticked: new SvelteSet<string>(),
@@ -132,6 +141,9 @@
 <Panel label={from ? `What ${from} offered` : 'What the other person offered'}>
 	<p class="lede">{lede}</p>
 	<SwapManifest {groups} label="What the other person offered" sessionId={session.id} {choose} />
+	{#if session.offer}
+		<SharedUnderTwo screen={session.offer} sessionId={session.id} {people} />
+	{/if}
 	{#if held}<p class="note">{held} {HELD_SEEN}</p>{/if}
 	<p class="bringing">
 		{bringing.files > 0

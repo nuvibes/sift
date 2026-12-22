@@ -81,6 +81,20 @@ describe('what a swap brought, on the person page', () => {
 		);
 	});
 
+	it('opens the devices past the ones it names', async () => {
+		read.mockResolvedValue({
+			waiting: 2,
+			added: 0,
+			devices: ['a1', 'b2', 'c3', 'd4'].map((device) => ({ device, name: null }))
+		});
+		await draw();
+		const said = () => host.querySelector('.number')?.textContent?.replace(/\s+/g, ' ').trim();
+		expect(said()).toContain('from swaps with A1, B2 and 2 more devices');
+		host.querySelector<HTMLElement>('.number button')?.click();
+		flushSync();
+		expect(said()).toContain('from swaps with A1, B2, C3 and D4');
+	});
+
 	it('adds on the press, says so, and the offer goes once nothing is left', async () => {
 		read
 			.mockResolvedValueOnce({ waiting: 1, added: 0, devices: [] })

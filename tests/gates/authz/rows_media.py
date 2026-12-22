@@ -245,6 +245,12 @@ ROWS: dict[tuple[str, str], Case] = {
     ("GET", "/api/swap/sessions/{session_id}/groups/{key}/files"): Case(
         Policy.ADMIN, params={"session_id": "no-such-swap", "key": "loose"}, answers_anyway=404
     ),
+    ("GET", "/api/swap/sessions/{session_id}/shared-files"): Case(
+        Policy.ADMIN, params={"session_id": "no-such-swap"}, answers_anyway=404
+    ),
+    ("GET", "/api/swap/sessions/{session_id}/refused-files"): Case(
+        Policy.ADMIN, params={"session_id": "no-such-swap"}, answers_anyway=404
+    ),
     ("POST", "/api/swap/token/read"): Case(
         Policy.ADMIN, body={"token": "not-a-token"}, answers_anyway=409
     ),
@@ -258,6 +264,7 @@ ROWS: dict[tuple[str, str], Case] = {
         Policy.ADMIN, params={"session_id": "no-such-swap"}, destructive=True, answers_anyway=404
     ),
     ("POST", "/api/swap/weigh"): Case(Policy.ADMIN, body={"chosen": []}),
+    ("POST", "/api/swap/weigh/left-out"): Case(Policy.ADMIN, body={"chosen": []}),
     ("GET", "/api/swap/tunnels"): Case(Policy.ADMIN),
     ("POST", "/api/swap/tunnels/{tunnel_id}/probe"): Case(
         Policy.ADMIN,

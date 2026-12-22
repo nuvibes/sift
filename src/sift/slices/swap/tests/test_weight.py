@@ -10,18 +10,26 @@ counted.
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Any
 
 import pytest
+from fastapi import HTTPException
 
 from sift.kernel.access import Role, Viewer
-from sift.kernel.access.catalog import refused_for_swaps_among, refusers_of_file
+from sift.kernel.access.catalog import (
+    refused_for_swaps_among,
+    refusers_among,
+    refusers_of_file,
+    refusers_of_folder,
+)
+from sift.kernel.access.viewer import Concealment
 from sift.slices.swap import refusal
-from sift.slices.swap.models import Chosen, Offer, WeighSwap
-from sift.slices.swap.router import weigh_picks
+from sift.slices.swap.models import Chosen, KeptOutFile, KeptOutFiles, Offer, RefusedBy, WeighSwap
+from sift.slices.swap.router import left_out_of_picks, weigh_picks
 from sift.slices.swap.router_keep_out import kept_from_swaps
 from sift.slices.swap.tests.test_offer import Library, _NoFilters, library  # noqa: F401
-from sift.slices.swap.weight import LeftOutBy, Weight, left_out, weigh
+from sift.slices.swap.weight import LeftOutBy, Weight, left_out, left_out_files, weigh
 from sift.testing.fixtures import hide
 
 pytestmark = pytest.mark.unit
@@ -204,7 +212,106 @@ async def test_what_keeps_a_file_out_is_never_named_to_a_reader_who_cannot_see_i
     await library.db.execute("UPDATE people SET keep_from_swaps = 1 WHERE id = ?", (ids["person"],))
     await hide(library.db, "person", ids["person"], library.admin.id)
     named = await refusal.refused_by(library.access, library.db, library.admin, "asset", ids["p1"])
-    assert named == []
+    assert named == [RefusedBy(kind="person", id=None, name=None, mark="swap")]
+    assert refusal.why_by(named) == "Kept out by a person"
+    opened = await library.access.load_viewer(library.admin.id, show_hidden=True)
+    assert opened is not None
+    (seen,) = await refusal.refused_by(library.access, library.db, opened, "asset", ids["p1"])
+    assert (seen.id, seen.name) == (ids["person"], "Juno Pellerin")
+
+
+async def test_a_page_of_files_says_what_keeps_each_out_as_one_file_asked_alone_does(
+    library: Library,  # noqa: F811
+) -> None:
+    """One rule read two ways: a page's answer is each file's own answer, after its own mark."""
+    ids = library.ids
+    await library.db.execute("UPDATE people SET keep_from_swaps = 1 WHERE id = ?", (ids["person"],))
+    await library.db.execute(
+        "INSERT INTO sites (id, name, name_sort, created_at, keep_local)"
+        " VALUES ('above', 'Cedar Vale', 'c', 0, 1)"
+    )
+    await library.db.execute("UPDATE sites SET parent_id = 'above' WHERE id = ?", (ids["site"],))
+    await library.db.execute("UPDATE folders SET keep_local = 1 WHERE id = 'f1'")
+    page = [ids[name] for name in ("p1", "s1", "t1", "local", "local_tag")]
+    among = await refusers_among(library.db, page)
+    for one in page:
+        above = [found for found in among[one] if found.kind != "asset"]
+        assert above == await refusers_of_file(library.db, one), library.name_of(one)
+    assert {found.kind for found in among[ids["p1"]]} == {"person", "site", "folder"}
+    own = [found for found in among[ids["local"]] if found.kind == "asset"]
+    assert [found.kept_local for found in own] == [True]
+    assert [found for found in among[ids["p1"]] if found.kind == "asset"] == []
+    assert await refusers_among(library.db, []) == {}
+    assert await refusers_of_folder(library.db, "") == []
+
+
+async def test_the_files_left_out_are_named_with_what_keeps_each_out(
+    library: Library,  # noqa: F811
+) -> None:
+    ids = library.ids
+    reads = (library.access, library.db, _NoFilters(), library.admin)
+    person = [Chosen(kind="person", id=ids["person"])]
+    local = KeptOutFile(id=ids["local"], name=f"{ids['local']}.mp4", mark="local", by=[])
+    tagged = KeptOutFile(
+        id=ids["local_tag"],
+        name=f"{ids['local_tag']}.mp4",
+        by=[RefusedBy(kind="tag", id=ids["kept_tag"], name="private", mark="local")],
+    )
+    both = await left_out_files(*reads, person, offset=0, limit=50)
+    assert both.total == 2
+    assert sorted(both.files, key=lambda one: one.mark or "") == [tagged, local]
+    second = await left_out_files(*reads, person, offset=1, limit=1)
+    assert (second.files, second.total) == (both.files[1:], 2)
+    past = await left_out_files(*reads, person, offset=2, limit=50)
+    assert (past.files, past.total) == ([], 2)
+    # Two are counted; one is named on the figure itself.
+    assert (await weigh(*reads, person)).left_out_file is None
+    await library.db.execute("UPDATE assets SET keep_local = 0 WHERE id = ?", (ids["local"],))
+    weight = await weigh(*reads, person)
+    assert (weight.left_out_other, weight.left_out_file) == (1, tagged)
+
+
+async def test_a_left_out_file_or_what_keeps_it_out_in_locked_hidden_has_no_name(
+    library: Library,  # noqa: F811
+) -> None:
+    """A swap reads with Hidden open, and its screen may be read with Hidden locked."""
+    ids = library.ids
+    # Before the hide: the person's own files are what a mark above keeps back.
+    await library.db.execute("UPDATE assets SET keep_local = 0 WHERE id = ?", (ids["local"],))
+    await hide(library.db, "asset", ids["local_tag"], library.admin.id)
+    await hide(library.db, "tag", ids["kept_tag"], library.admin.id)
+    person = [Chosen(kind="person", id=ids["person"])]
+    nameless = KeptOutFile(
+        id=None, name=None, by=[RefusedBy(kind="tag", id=None, name=None, mark="local")]
+    )
+    # Left out of every wall, or drawn there as a locked tile: no name either way.
+    for reader in (library.admin, replace(library.admin, concealment=Concealment.PLACEHOLDER)):
+        locked = await weigh(library.access, library.db, _NoFilters(), reader, person)
+        assert (locked.left_out_other, locked.left_out_file) == (1, nameless)
+    opened = await library.access.load_viewer(library.admin.id, show_hidden=True)
+    assert opened is not None
+    unlocked = await weigh(library.access, library.db, _NoFilters(), opened, person)
+    assert unlocked.left_out_file is not None
+    assert unlocked.left_out_file.name == f"{ids['local_tag']}.mp4"
+    assert [one.name for one in unlocked.left_out_file.by] == ["private"]
+
+
+async def test_the_route_reads_a_page_of_the_files_left_out(library: Library) -> None:  # noqa: F811
+    asked: list[Any] = []
+
+    class _Sessions:
+        async def left_out_files(self, viewer: Any, chosen: Any, **page: int) -> KeptOutFiles:
+            asked.append((viewer, [one.id for one in chosen], page))
+            return KeptOutFiles(total=7)
+
+    body = WeighSwap(chosen=[Chosen(kind="person", id="p")])
+    answer = await left_out_of_picks(body, _Sessions(), library.admin, 5, 20)  # type: ignore[arg-type]
+    assert answer.total == 7
+    assert asked == [(library.admin, ["p"], {"offset": 5, "limit": 20})]
+    two = WeighSwap(chosen=[Chosen(kind="filter", id="a"), Chosen(kind="filter", id="b")])
+    with pytest.raises(HTTPException) as refused:
+        await left_out_of_picks(two, _Sessions(), library.admin, 0, 20)  # type: ignore[arg-type]
+    assert refused.value.status_code == 422
 
 
 async def test_a_pick_that_is_gone_is_neither_named_nor_counted(library: Library) -> None:  # noqa: F811

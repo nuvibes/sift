@@ -23,6 +23,7 @@ from sift.kernel.db import Database
 from sift.kernel.ids import new_id
 from sift.slices.auth import csrf_protect, require_admin
 from sift.slices.swap import refusal
+from sift.slices.swap.models import RefusedBy
 from sift.slices.swap.router import router
 from sift.testing.fixtures import create_user, hide
 
@@ -50,6 +51,7 @@ async def _file_under_a_person(db: Database) -> tuple[str, str]:
 async def test_the_whole_rule_takes_in_the_filing_and_do_not_enrich(
     temp_db: Database, access: Repository
 ) -> None:
+    admin = await create_user(temp_db, Role.ADMIN)
     person, asset = await _file_under_a_person(temp_db)
     assert not await refused_over(temp_db, "swap", "asset", asset)
 
@@ -58,7 +60,9 @@ async def test_the_whole_rule_takes_in_the_filing_and_do_not_enrich(
     assert not await refused_here(temp_db, "swap", "asset", asset), "the file's own switch is off"
     # The swap purpose leaves the stash-box lookups alone.
     assert not await refused_over(temp_db, "enrich", "asset", asset)
-    assert await refusal.state_of(temp_db, "asset", asset) == (False, True, refusal.BY_FILING)
+    assert await refusal.state_of(temp_db, "asset", asset) == (False, True, "")
+    by = await refusal.refused_by(access, temp_db, admin, "asset", asset)
+    assert refusal.why_by(by) == "Kept out by Orla Tennant"
 
     await temp_db.execute(
         "UPDATE people SET keep_from_swaps = 0, keep_local = 1 WHERE id = ?", (person,)
@@ -114,6 +118,18 @@ async def test_every_file_a_swap_must_not_offer_is_read_through_each_thing_it_is
     assert await files_kept_from_swaps(temp_db) == {own, by_person, by_tag, by_site}
     assert not await refused_over(temp_db, "swap", "person", "")
     assert not await refused_over(temp_db, "swap", "collection", person)
+
+
+def test_what_keeps_a_thing_out_is_named_and_one_not_seen_is_said_by_its_kind() -> None:
+    orla = RefusedBy(kind="person", id="p1", name="Orla Tennant", mark="swap")
+    beach = RefusedBy(kind="tag", id="t1", name="beach", mark="local")
+    unseen = RefusedBy(kind="folder", id=None, name=None, mark="swap")
+    assert refusal.why_by([]) == ""
+    assert refusal.why_by([orla]) == "Kept out by Orla Tennant"
+    assert refusal.why_by([beach]) == "Kept out by the tag beach"
+    assert refusal.why_by([unseen]) == "Kept out by a folder"
+    assert refusal.why_by([orla, beach]) == "Kept out by Orla Tennant and the tag beach"
+    assert refusal.why_by([orla, beach, unseen]) == "Kept out by Orla Tennant and 2 more things"
 
 
 async def test_a_press_is_recorded_once_and_only_when_it_changes_something(

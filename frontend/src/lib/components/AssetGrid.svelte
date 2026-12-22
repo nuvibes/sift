@@ -269,7 +269,7 @@
 		untrack(() => {
 			const left = swapPicks.adopt(selection.ordered(grid.items.map((each) => each.id)));
 			selection.clear();
-			if (left > 0) toasts.show(swapIsFull(left), { tone: 'error' });
+			if (left.length > 0) toasts.show(swapIsFull(left), { tone: 'error' });
 		});
 	});
 
@@ -296,7 +296,7 @@
 		if (refusedInSwaps(item)) {
 			event.preventDefault();
 			event.stopPropagation();
-			void sayFileRefused(fileOf(item));
+			void sayFileRefused(fileOf(item), item.concealed ? null : item.original_filename);
 			return;
 		}
 		swapGesture.clicked(item.id, event);

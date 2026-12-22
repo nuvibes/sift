@@ -140,7 +140,8 @@ const kindOf = (asked: Asked) =>
 
 export const REQUEST_WORDS = {
 	act: 'Ask for a swap',
-	askTitle: (n: number) => `Ask for ${n === 1 ? 'this file' : files(n)} in a swap?`,
+	askTitle: (n: number, name: string | null = null) =>
+		`Ask for ${n > 1 ? files(n) : name ? `the file "${name}"` : 'this file'} in a swap?`,
 	askWhat:
 		'Ask the admin to send these files to your own Sift. After your request is approved, join the swap with the token shown under Requests.',
 	/** One thing by its kind and name, or several of one kind counted. */

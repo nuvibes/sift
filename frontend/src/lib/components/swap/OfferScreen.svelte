@@ -52,6 +52,7 @@
 		type PersonRow,
 		type SwapWeight
 	} from './swap';
+	import SharedUnderTwo from './SharedUnderTwo.svelte';
 	import { HELD_SEEN, heldFileWords, heldWords } from './manifest';
 	import { GREYED } from '$lib/tips/greyed';
 	import { sentenceOf } from '$lib/tips/hints';
@@ -150,12 +151,6 @@
 		return `Matches your ${row.match_name}`;
 	}
 
-	const sharedWords = $derived(
-		screen.shared === 1
-			? '1 file appears under two of these people.'
-			: `${screen.shared.toLocaleString()} files appear under two of these people.`
-	);
-
 	const whyHeld = (reason: string) =>
 		reason === 'same' ? 'You already have this file' : 'You have a file that looks the same';
 	const same = $derived(screen.held.filter((one) => one.reason === 'same').length);
@@ -190,9 +185,7 @@
 		{/each}
 	</ul>
 
-	{#if screen.shared > 0}
-		<p class="note">{sharedWords}</p>
-	{/if}
+	<SharedUnderTwo {screen} {sessionId} />
 	{#if screen.unfiled_files > 0}
 		<p class="note">
 			The offer also holds {filesAndSize(screen.unfiled_files, screen.unfiled_bytes)} with none of these

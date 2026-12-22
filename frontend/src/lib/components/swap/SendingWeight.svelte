@@ -8,8 +8,12 @@
 	 */
 	import { kindsWords, LEARNS_SENTENCE, learnsCounts, joined, throughWords } from './manifest';
 	import SwapManifest from './SwapManifest.svelte';
-	import { leftOutWords, sendingWords, weighPicks, type Chosen } from './swap';
-	import type { Weight } from './wire';
+	import { HistorySentence } from '$lib/components/common';
+	import { pieceOf } from '$lib/components/common/toast-pieces';
+	import { leftOutPieces, namedFile } from './left-out';
+	import ShowWhich from './ShowWhich.svelte';
+	import { leftOutFiles, leftOutWords, sendingWords, weighPicks, type Chosen } from './swap';
+	import type { KeptOutFile, Weight } from './wire';
 
 	interface Props {
 		chosen: Chosen[];
@@ -59,8 +63,12 @@
 	/* With the Manifest, a kept-out row says its own reason; only the files under nothing listed are
 	   said here. */
 	const leftOut = $derived(
-		shown ? leftOutWords(groups ? [] : shown.left_out, shown.left_out_other) : []
+		shown
+			? leftOutWords(groups ? [] : shown.left_out, shown.left_out_other, shown.left_out_file)
+			: []
 	);
+	const runs = (words: (typeof leftOut)[number]) =>
+		(typeof words === 'string' ? [words] : words).map(pieceOf);
 	const counts = $derived(groups ? learnsCounts(shown?.learns) : null);
 </script>
 
@@ -71,9 +79,18 @@
 	{#if kinds}<p class="left-out">{kinds}</p>{/if}
 	<SwapManifest {groups} label="What you are offering" />
 {/if}
-{#each leftOut as line (line)}
-	<p class="left-out">{line}</p>
-{/each}
+{#key shown}
+	{#each leftOut as line, at (at)}
+		<p class="left-out"><HistorySentence pieces={runs(line)} /></p>
+	{/each}
+	{#if shown && shown.left_out_other > 1}
+		<ShowWhich total={shown.left_out_other} read={(offset) => leftOutFiles(chosen, offset)}>
+			{#snippet row(file: KeptOutFile)}
+				<HistorySentence pieces={runs([...leftOutPieces(namedFile(file), file), '.'])} />
+			{/snippet}
+		</ShowWhich>
+	{/if}
+{/key}
 {#if groups}
 	<p class="weight">{LEARNS_SENTENCE}</p>
 	{#if counts}<p class="left-out">{counts}</p>{/if}

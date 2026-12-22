@@ -44,6 +44,7 @@ from sift.slices.swap import (
     router_keep_out,
     router_probe,
     router_requests,
+    session_view,
     undo_plan,
     undo_task,
 )
@@ -52,6 +53,7 @@ from sift.slices.swap.models import (
     CodeAnswer,
     GroupFiles,
     JoinSwap,
+    KeptOutFiles,
     LeftOut,
     LiveState,
     PartnerName,
@@ -59,9 +61,11 @@ from sift.slices.swap.models import (
     PastSwaps,
     ReadToken,
     ReceiptFolder,
+    RefusedFiles,
     RunningSwap,
     RunningSwaps,
     SessionState,
+    SharedFiles,
     StartSwap,
     SwapAgain,
     SwapDevice,
@@ -530,9 +534,27 @@ async def weigh_picks(
             for one in weight.left_out
         ],
         left_out_other=weight.left_out_other,
+        left_out_file=weight.left_out_file,
         groups=list(weight.groups),
         learns=weight.learns,
     )
+
+
+@router.post("/swap/weigh/left-out", dependencies=[Depends(csrf_protect)])
+async def left_out_of_picks(
+    body: WeighSwap,
+    sessions: Annotated[SwapSessions, Depends(_sessions)],
+    viewer: Annotated[Viewer, Depends(require_admin)],
+    offset: Annotated[int, Query(ge=0)] = 0,
+    limit: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = 50,
+) -> KeptOutFiles:
+    """A page of the files the picks leave out by a mark on something else, each by name with what
+    keeps it out: what the count under the figure opens. A POST for the reason `weigh_picks` is."""
+    try:
+        chosen = chosen_list([one.model_dump() for one in body.chosen])
+    except ValueError as error:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(error)) from None
+    return await sessions.left_out_files(viewer, chosen, offset=offset, limit=limit)
 
 
 @router.get("/swap/tunnels")
@@ -675,6 +697,34 @@ async def group_files(
     except KeyError:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "That group isn't in the offer.") from None
     return GroupFiles(files=files, total=total)
+
+
+@router.get("/swap/sessions/{session_id}/shared-files")
+async def shared_files(
+    session_id: str,
+    sessions: Annotated[SwapSessions, Depends(_sessions)],
+    viewer: Annotated[Viewer, Depends(require_admin)],
+    offset: Annotated[int, Query(ge=0)] = 0,
+    limit: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = 50,
+) -> SharedFiles:
+    """A page of the offered files under more than one offered person, in the offer's order."""
+    if await sessions.row(session_id) is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Sift couldn't find that swap.")
+    return session_view.shared_page(sessions.live(session_id), offset=offset, limit=limit)
+
+
+@router.get("/swap/sessions/{session_id}/refused-files")
+async def refused_files(
+    session_id: str,
+    sessions: Annotated[SwapSessions, Depends(_sessions)],
+    viewer: Annotated[Viewer, Depends(require_admin)],
+    offset: Annotated[int, Query(ge=0)] = 0,
+    limit: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = 50,
+) -> RefusedFiles:
+    """A page of the files that couldn't be imported, with why, past the ones the session names."""
+    if await sessions.row(session_id) is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Sift couldn't find that swap.")
+    return session_view.refused_page(sessions.live(session_id), offset=offset, limit=limit)
 
 
 @router.post("/swap/token/read", dependencies=[Depends(csrf_protect)])

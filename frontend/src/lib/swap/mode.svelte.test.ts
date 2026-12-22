@@ -4,6 +4,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { pieceOf, wordsOf } from '$lib/components/common/toast-pieces';
 import { KEPT_AS, MOST_PICKS, swapIsFull, swapMode } from './mode.svelte';
 
 afterEach(() => {
@@ -46,7 +47,7 @@ describe('swapMode', () => {
 			id: `a${at}`,
 			name: `file ${at}`
 		}));
-		expect(swapMode.takeMany(full)).toBe(0);
+		expect(swapMode.takeMany(full)).toEqual([]);
 		expect(swapMode.toggle({ kind: 'asset', id: 'one-more', name: 'one more' })).toBe(false);
 		expect(swapMode.picks).toHaveLength(MOST_PICKS);
 	});
@@ -55,24 +56,36 @@ describe('swapMode', () => {
 		expect(MOST_PICKS).toBe(1000);
 	});
 
-	it('takes many picks in one step, and says how many were past the ceiling', () => {
+	it('takes many picks in one step, and gives back the ones past the ceiling', () => {
 		swapMode.enter();
 		const many = Array.from({ length: MOST_PICKS + 3 }, (_, at) => ({
 			kind: 'asset' as const,
 			id: `a${at}`,
 			name: `file ${at}`
 		}));
-		expect(swapMode.takeMany(many)).toBe(3);
+		expect(swapMode.takeMany(many)).toEqual(many.slice(MOST_PICKS));
 		expect(swapMode.picks).toHaveLength(MOST_PICKS);
 		// Held already: nothing new, nothing refused.
-		expect(swapMode.takeMany(many.slice(0, 5))).toBe(0);
+		expect(swapMode.takeMany(many.slice(0, 5))).toEqual([]);
 	});
 
-	it('says how many files a full swap left out', () => {
-		expect(swapIsFull(1)).toBe("A swap offers at most 1,000 things, so one file wasn't picked.");
-		expect(swapIsFull(1200)).toBe(
-			"A swap offers at most 1,000 things, so 1,200 files weren't picked."
+	it('names what a full swap left out, and a press names more of many', () => {
+		const left = Array.from({ length: 1200 }, (_, at) => ({
+			kind: 'asset' as const,
+			id: `a${at}`,
+			name: `clip-${at}.mp4`
+		}));
+		const one = swapIsFull(left.slice(0, 1));
+		expect(wordsOf(one)).toBe("A swap offers at most 1,000 things, so clip-0.mp4 wasn't picked.");
+		expect(one[1]).toMatchObject({ kind: 'asset', id: 'a0' });
+		expect(wordsOf(swapIsFull(left.slice(0, 2)))).toContain(
+			"so clip-0.mp4 and clip-1.mp4 weren't picked."
 		);
+		const many = swapIsFull(left);
+		expect(wordsOf(many)).toContain("so clip-0.mp4 and 1,199 more weren't picked.");
+		const { rest } = pieceOf(many[2]);
+		expect(rest.filter((run) => run.kind === 'asset')).toHaveLength(20);
+		expect(rest.at(-1)?.text).toBe('1,179 more');
 	});
 
 	it('keeps a picked folder across a full page load', async () => {

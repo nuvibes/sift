@@ -21,10 +21,11 @@
 	 * for, and whether what is taken fits is weighed on this side once their offer is answered.
 	 */
 	import { ApiError } from '$lib/api/client';
-	import { Button, Checkbox, Problem, Select, Hint } from '$lib/components/common';
+	import { Button, Problem, Select, Hint } from '$lib/components/common';
 	import { Destinations } from '$lib/library/destinations.svelte';
 	import { openSettings } from '$lib/settings-ui/settings-view';
 	import SendingWeight from './SendingWeight.svelte';
+	import ShareBoxes from './ShareBoxes.svelte';
 	import SwapTunnelChooser from './SwapTunnelChooser.svelte';
 	import {
 		landingWords,
@@ -135,14 +136,7 @@
 		{/if}
 	{/if}
 	{#if !receives}
-		<span class="ticked">
-			<Checkbox
-				state={shareBoxes ? 'on' : 'off'}
-				label="Share stash-box ids"
-				onchange={(next) => (shareBoxes = next === 'on')}
-			/>
-			<span>Share stash-box ids</span>
-		</span>
+		<ShareBoxes bind:on={shareBoxes} />
 	{/if}
 
 	{#if tunnels !== null && tunnels.length === 0}
@@ -192,12 +186,6 @@
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-3);
-	}
-
-	.ticked {
-		display: flex;
-		align-items: center;
-		gap: var(--space-2);
 	}
 
 	.note {

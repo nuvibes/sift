@@ -3,27 +3,30 @@
 
 from __future__ import annotations
 
-from typing import Literal
+from collections.abc import Iterable, Mapping, Sequence
+from typing import Literal, cast
 
 from sift.kernel.access import Repository, Viewer
 from sift.kernel.access.catalog import (
+    Refuser,
     refused_here,
     refused_over,
     refusers_of_file,
+    refusers_of_folder,
     set_refused_on,
 )
+from sift.kernel.access.sentences_things import KIND_BEFORE, KIND_WORDS
 from sift.kernel.changes import About, announce_now, who_may_see_this_thing
 from sift.kernel.db import Database
 from sift.kernel.ledger import Actor, record_event
 from sift.kernel.vocabulary import Subject as DecisionSubject
+from sift.slices.swap.models import RefusedBy
+from sift.slices.swap.request_things import Key, seen_things
 
 Kind = Literal["asset", "person", "site", "tag", "folder"]
 KINDS: tuple[Kind, ...] = ("asset", "person", "site", "tag", "folder")
-Above = Literal["folder", "person", "site", "tag"]
 
 BY_ENRICHMENT = "Kept out by Don't enrich, which keeps its details on the computer running Sift"
-BY_FILING = "Kept out by something it's filed under"
-BY_A_FOLDER_ABOVE = "Kept out by a folder it's inside"
 
 
 async def name_for(access: Repository, viewer: Viewer, kind: Kind, local_id: str) -> str | None:
@@ -50,33 +53,80 @@ async def name_for(access: Repository, viewer: Viewer, kind: Kind, local_id: str
 
 
 async def state_of(database: Database, kind: Kind, local_id: str) -> tuple[bool, bool, str]:
-    """(its own switch, whether it is out of swaps at all, and why when not by that switch)."""
+    """(its own switch, whether it is out of swaps at all, and why where Don't enrich on the thing
+    itself keeps it out). What above it does is `refused_by`'s, which `why_by` says."""
     here = await refused_here(database, "swap", kind, local_id)
     if here:
         return True, True, ""
     if await refused_here(database, "enrich", kind, local_id):
         return False, True, BY_ENRICHMENT
     if await refused_over(database, "swap", kind, local_id):
-        return False, True, BY_A_FOLDER_ABOVE if kind == "folder" else BY_FILING
+        return False, True, ""
     return False, False, ""
 
 
-_ABOVE: dict[str, Above] = {"folder": "folder", "person": "person", "site": "site", "tag": "tag"}
+async def names_seen(
+    access: Repository, viewer: Viewer, found: Sequence[Refuser]
+) -> Mapping[Key, str]:
+    """The names of these this viewer may be told: `told` says the rest by their kind."""
+    things = await seen_things(
+        access, viewer, ((one.kind, one.id) for one in found if one.kind != "folder")
+    )
+    folders = await access.visible_folders_of(
+        viewer, [one.id for one in found if one.kind == "folder"]
+    )
+    return {key: one.name for key, one in things.items()} | {
+        ("folder", key): one.name
+        for key, one in folders.items()
+        if viewer.show_hidden or not one.concealed
+    }
+
+
+def told(found: Iterable[Refuser], names: Mapping[Key, str]) -> list[RefusedBy]:
+    """What keeps a thing out, each by name, or by its kind alone where the viewer may not see it
+    (their Hidden is locked, say)."""
+    said: list[RefusedBy] = []
+    for one in found:
+        name = names.get((one.kind, one.id)) or None
+        said.append(
+            RefusedBy(
+                kind=cast(Literal["folder", "person", "site", "tag"], one.kind),
+                id=one.id if name else None,
+                name=name,
+                mark="local" if one.kept_local else "swap",
+            )
+        )
+    return said
 
 
 async def refused_by(
     access: Repository, database: Database, viewer: Viewer, kind: Kind, local_id: str
-) -> list[tuple[Above, str, str, bool]]:
-    """What a file is filed under that keeps it out of swaps, as this viewer may be told it."""
-    if kind != "asset":
+) -> list[RefusedBy]:
+    """What a file is filed under, or a folder is inside, that keeps it out of swaps, as this
+    viewer may be told it."""
+    if kind == "asset":
+        found = await refusers_of_file(database, local_id)
+    elif kind == "folder":
+        found = await refusers_of_folder(database, local_id)
+    else:
         return []
-    named: list[tuple[Above, str, str, bool]] = []
-    for one in await refusers_of_file(database, local_id):
-        above = _ABOVE.get(one.kind, "site")
-        name = await name_for(access, viewer, above, one.id)
-        if name:
-            named.append((above, one.id, name, one.kept_local))
-    return named
+    return told(found, await names_seen(access, viewer, found))
+
+
+def _said(one: RefusedBy) -> str:
+    if one.name is None:
+        return f"a {KIND_WORDS[one.kind][0]}"
+    return one.name if one.kind == "person" else f"{KIND_BEFORE[one.kind]}{one.name}"
+
+
+def why_by(by: Sequence[RefusedBy]) -> str:
+    """ "Kept out by the folder Beach days": two are both named, and of more the first is."""
+    if not by:
+        return ""
+    if len(by) == 2:
+        return f"Kept out by {_said(by[0])} and {_said(by[1])}"
+    more = f" and {len(by) - 1} more things" if len(by) > 2 else ""
+    return f"Kept out by {_said(by[0])}{more}"
 
 
 async def set_kept_from_swaps(

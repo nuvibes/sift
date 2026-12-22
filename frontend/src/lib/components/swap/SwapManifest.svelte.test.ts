@@ -15,6 +15,7 @@ import type { ManifestFile, ManifestGroup, Session } from './wire';
 
 const api = vi.hoisted(() => ({
 	groupFiles: vi.fn(),
+	refusedFiles: vi.fn(),
 	weighAnswer: vi.fn(),
 	swapTunnels: vi.fn()
 }));
@@ -22,6 +23,7 @@ const api = vi.hoisted(() => ({
 vi.mock('./swap', async (real) => ({
 	...(await real<typeof import('./swap')>()),
 	groupFiles: (...args: unknown[]) => api.groupFiles(...args),
+	refusedFiles: (...args: unknown[]) => api.refusedFiles(...args),
 	weighAnswer: (...args: unknown[]) => api.weighAnswer(...args),
 	swapTunnels: () => api.swapTunnels()
 }));
@@ -246,6 +248,7 @@ describe('the offer as the Manifest', () => {
 					files: 1066,
 					bytes: 29_600_000_000,
 					shared: 0,
+					shared_file: null,
 					unfiled_files: 0,
 					unfiled_bytes: 0,
 					held: []
@@ -281,6 +284,37 @@ describe('the offer as the Manifest', () => {
 		expect(words(at)).toContain('Take 612 files');
 		[...at.querySelectorAll('button')].find((one) => words(one) === 'Take 612 files')?.click();
 		expect(ontake).toHaveBeenCalledWith([1], [], ['site:0'], []);
+	});
+
+	it('names the one file counted under two of the people, by the names its groups carry', () => {
+		api.swapTunnels.mockResolvedValue([]);
+		api.weighAnswer.mockResolvedValue({ files: 3, bytes: 9, left_out: [], left_out_other: 0 });
+		const at = draw(ManifestOffer, {
+			session: session({
+				state: 'offered',
+				offer: {
+					layout: 'rows',
+					rows: [],
+					everyone: [],
+					offered_files: 3,
+					offered_bytes: 9,
+					files: 3,
+					bytes: 9,
+					shared: 1,
+					shared_file: { key: 'k1', title: 'clip 3 of 38', people: [0, 1] },
+					unfiled_files: 0,
+					unfiled_bytes: 0,
+					held: []
+				},
+				manifest: [
+					group({ have: 0, to_take: 2 }),
+					group({ key: 'person:1', index: 1, name: 'Bryn Calloway', have: 0, to_take: 2 })
+				]
+			}),
+			ontake: vi.fn()
+		});
+		const first = group({}).name;
+		expect(words(at)).toContain(`clip 3 of 38 appears under ${first} and Bryn Calloway.`);
 	});
 
 	it('says the room for what Take would bring, and turns Take off when it does not fit', async () => {
@@ -341,12 +375,25 @@ describe('the transfer', () => {
 		expect(words(at)).toContain('Ava Example');
 	});
 
-	it('says how many refused files the list leaves out, one of them as one', () => {
-		const refused = [{ title: 'clip 9.mp4', reason: 'bytes' as const }];
-		const sentence = (refused_count: number) =>
-			words(draw(SwapProgress, { session: session({ refused, refused_count }), onend: () => {} }));
-		expect(sentence(2)).toContain('And 1 more file.');
-		expect(sentence(4)).toContain('And 3 more files.');
+	it('opens every refused file past the ones the session names, read from the swap', async () => {
+		const named = (from: number, count: number) =>
+			Array.from({ length: count }, (_, n) => ({
+				title: `clip ${from + n}.mp4`,
+				reason: 'bytes' as const
+			}));
+		api.refusedFiles.mockResolvedValue({ files: named(5, 2), total: 7 });
+		const at = draw(SwapProgress, {
+			session: session({ refused: named(0, 5), refused_count: 7 }),
+			onend: () => {}
+		});
+		const more = [...at.querySelectorAll('button')].find((one) => words(one) === 'Show 2 more')!;
+		more.click();
+		await vi.waitFor(() => {
+			flushSync();
+			expect(at.querySelectorAll('ul.refused li')).toHaveLength(7);
+		});
+		expect(api.refusedFiles).toHaveBeenCalledWith('S1', 5);
+		expect(words(at)).toContain('clip 6.mp4');
 	});
 
 	it('names a first five refused files, and five more a press', () => {

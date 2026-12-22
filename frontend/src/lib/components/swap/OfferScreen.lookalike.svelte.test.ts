@@ -32,6 +32,7 @@ const SCREEN: Screen = {
 	files: 1,
 	bytes: 1000,
 	shared: 0,
+	shared_file: null,
 	unfiled_files: 1,
 	unfiled_bytes: 1000,
 	held: [

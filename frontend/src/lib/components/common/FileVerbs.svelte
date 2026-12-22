@@ -613,7 +613,11 @@
 		share: (ids: string[]) => askToShare(ids),
 		ask: (ids: string[]) => {
 			/* A guest's request, asked once by the app's one question (`swapAsk`). */
-			swapAsk.files(ids, () => around.selection.clear());
+			swapAsk.files(
+				ids,
+				(id) => nameOfOne([id]),
+				() => around.selection.clear()
+			);
 		},
 		hide: (ids: string[]) => void actions.hide(ids, !unhides(ids)),
 		unlock: () => vaultPrompt.ask(),

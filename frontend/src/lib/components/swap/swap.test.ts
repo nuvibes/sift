@@ -7,6 +7,7 @@
 
 import { describe, expect, it, vi } from 'vitest';
 import { NOT_ENOUGH_TO_SAY } from '$lib/shell/when';
+import { wordsOf } from '$lib/components/common/toast-pieces';
 import { AGAIN, DIRECTION, SESSION } from './samples';
 
 const posted = vi.hoisted(() => [] as { path: string; body: unknown }[]);
@@ -56,6 +57,7 @@ const OFFER = {
 	files: 3,
 	bytes: 30,
 	shared: 0,
+	shared_file: null,
 	unfiled_files: 0,
 	unfiled_bytes: 0,
 	held: []
@@ -383,21 +385,30 @@ describe('what the receiver and the picks say', () => {
 			mark: 'local' as const,
 			files: 1200
 		};
-		expect(leftOutWords([ava], 0)).toEqual([
-			"Ava Example is kept local: 1,200 files aren't offered."
-		]);
+		const said = (...asked: Parameters<typeof leftOutWords>) => leftOutWords(...asked).map(wordsOf);
+		expect(said([ava], 0)).toEqual(["Ava Example is kept local: 1,200 files aren't offered."]);
 		const one = { ...ava, kind: 'asset' as const, name: 'holiday.mp4', mark: 'swap' as const };
-		expect(leftOutWords([one], 1)).toEqual([
-			"holiday.mp4 is kept out of swaps, so it isn't offered.",
-			"One more file isn't offered, because the file or something it's filed under is kept local or kept out of swaps."
+		const beach = {
+			id: 'b',
+			name: 'beach.mp4',
+			mark: null,
+			by: [{ kind: 'tag' as const, id: 't', name: 'private', mark: 'local' as const }]
+		};
+		expect(said([one], 1, beach)).toEqual([
+			"holiday.mp4 isn't offered, because the file is kept out of swaps.",
+			"beach.mp4 isn't offered, because the file is filed under the tag private, which is kept local."
 		]);
-		expect(leftOutWords([], 3)).toEqual([
-			"3 files aren't offered, because the files or something they're filed under is kept local or kept out of swaps."
-		]);
-		expect(leftOutWords([ava], 2)[1]).toBe(
-			"Another 2 files aren't offered, because the files or something they're filed under is kept local or kept out of swaps."
+		// One in locked Hidden has no name to say.
+		expect(said([one], 1, { ...beach, id: null, name: null })[1]).toMatch(
+			/^One more file isn't offered, because the file is filed under/
 		);
-		expect(leftOutWords([], 0)).toEqual([]);
+		expect(said([], 3)).toEqual([
+			"3 files aren't offered, because the files or something the files are filed under is kept local or kept out of swaps."
+		]);
+		expect(said([ava], 2)[1]).toBe(
+			"Another 2 files aren't offered, because the files or something the files are filed under is kept local or kept out of swaps."
+		);
+		expect(said([], 0)).toEqual([]);
 	});
 });
 

@@ -11,6 +11,8 @@ from __future__ import annotations
 import random
 from collections.abc import Sequence
 from dataclasses import dataclass
+from types import SimpleNamespace
+from typing import Any
 
 import pytest
 
@@ -23,6 +25,7 @@ from sift.slices.dedup.matcher import DEFAULT_ACCURACY, DEFAULT_MAX_DURATION_GAP
 from sift.slices.dedup.service import _filter_params
 from sift.slices.swap.diff import (
     Already,
+    Assessment,
     Held,
     NearRule,
     PersonMatch,
@@ -35,7 +38,15 @@ from sift.slices.swap.diff import (
     screen,
     wanted,
 )
-from sift.slices.swap.models import Diff, Offer, OfferedFaces, OfferedFile, OfferedPerson
+from sift.slices.swap.models import (
+    Diff,
+    Offer,
+    OfferedFaces,
+    OfferedFile,
+    OfferedPerson,
+    SharedFile,
+)
+from sift.slices.swap.session_view import shared_page
 from sift.testing.fixtures import create_user
 
 pytestmark = pytest.mark.unit
@@ -261,7 +272,34 @@ def test_a_file_under_two_people_counts_under_both_and_once_in_the_total() -> No
     assert [(row.files, row.bytes) for row in drawn.rows] == [(2, 15), (1, 10)]
     assert drawn.files == 3 and drawn.bytes == 18
     assert drawn.shared == 1
+    assert drawn.shared_file == SharedFile(key="both", title="Clip both", people=[0, 1])
     assert (drawn.unfiled_files, drawn.unfiled_bytes) == (1, 3)
+
+
+def test_the_files_under_two_people_are_read_a_page_at_a_time() -> None:
+    """More than one is counted, and the pages list each with who it is under: none already here."""
+    offer = _offer(
+        _person_file("a", [2, 0]),
+        _person_file("b", [1]),
+        _person_file("c", [0, 1, 2]),
+        _person_file("here", [0, 1]).model_copy(update={"identity": "same"}),
+        people=3,
+    )
+    here = {"here": Already(reason="same", asset_id="x")}
+    judged = Assessment(wanted=("a", "b", "c"), already=here)
+    drawn = screen(offer, judged, {})
+    assert (drawn.shared, drawn.shared_file) == (2, None)
+
+    receiving = SimpleNamespace(offer=offer, screen=drawn)
+    live: Any = SimpleNamespace(receiving_half=lambda: receiving)
+    page = shared_page(live, offset=0, limit=1)
+    assert ([(one.title, one.people) for one in page.files], page.total) == (
+        [("Clip a", [0, 2])],
+        2,
+    )
+    rest = shared_page(live, offset=1, limit=50)
+    assert [(one.key, one.people) for one in rest.files] == [("c", [0, 1, 2])]
+    assert shared_page(None, offset=0, limit=50).total == 0
 
 
 def test_a_row_says_how_many_confirmed_faces_the_host_has_where_it_said() -> None:

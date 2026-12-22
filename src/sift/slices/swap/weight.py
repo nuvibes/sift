@@ -8,13 +8,21 @@ from dataclasses import dataclass, replace
 from typing import Literal, cast
 
 from sift.kernel.access import AnyOf, AssetFilter, Not, Repository, Viewer, Where
-from sift.kernel.access.catalog import refused_here
+from sift.kernel.access.catalog import Refuser, refused_here, refusers_among
 from sift.kernel.db import Database
 from sift.kernel.paging import MAX_PAGE_SIZE
 from sift.kernel.seams import SavedFilterSeam
 from sift.slices.swap import offer, refusal
 from sift.slices.swap.manifest import Progress, grouping, manifest_of
-from sift.slices.swap.models import Chosen, GroupKind, Learns, ManifestGroup, Offer
+from sift.slices.swap.models import (
+    Chosen,
+    GroupKind,
+    KeptOutFile,
+    KeptOutFiles,
+    Learns,
+    ManifestGroup,
+    Offer,
+)
 
 Mark = Literal["local", "swap"]
 
@@ -43,6 +51,8 @@ class Weight:
     bytes: int = 0
     left_out: tuple[LeftOutBy, ...] = ()
     left_out_other: int = 0
+    #: The one file of `left_out_other`, where it is one, as the viewer may be told it.
+    left_out_file: KeptOutFile | None = None
     #: The manifest of what Start would offer, and what the other side would learn from it.
     groups: tuple[ManifestGroup, ...] = ()
     learns: Learns | None = None
@@ -83,10 +93,22 @@ async def left_out(
     viewer: Viewer,
     chosen: Sequence[Chosen],
 ) -> tuple[tuple[LeftOutBy, ...], int]:
-    """The picks that carry a mark with what each keeps back, and what other marks keep out."""
+    """The picks that carry a mark with what each keeps back, and how many files other marks keep
+    out."""
+    named, others = await _left_out(access, database, search, viewer, chosen)
+    return named, len(others)
+
+
+async def _left_out(
+    access: Repository,
+    database: Database,
+    search: SavedFilterSeam,
+    viewer: Viewer,
+    chosen: Sequence[Chosen],
+) -> tuple[tuple[LeftOutBy, ...], set[str]]:
     reader = await offer.swap_reader(access, viewer)
     if reader is None:
-        return (), 0
+        return (), set()
     named: list[LeftOutBy] = []
     seen: set[tuple[str, str]] = set()
     for one in chosen:
@@ -118,7 +140,63 @@ async def left_out(
                 folder_scope=narrowing.folder_scope + known.folder_scope,
             )
         others |= await _ids(access, reader, refused)
-    return tuple(named), len(others)
+    return tuple(named), others
+
+
+async def _told(
+    access: Repository, database: Database, viewer: Viewer, asset_ids: Sequence[str]
+) -> list[KeptOutFile]:
+    """These files by name with what keeps each out, as this VIEWER may be told it and not as the
+    swap reads: with their Hidden locked, a file or a thing in it is said by its kind alone."""
+    refusers = await refusers_among(database, asset_ids)
+    above = {
+        asset_id: [one for one in found if one.kind != "asset"]
+        for asset_id, found in refusers.items()
+    }
+    names = await refusal.names_seen(
+        access, viewer, list(dict.fromkeys(one for found in above.values() for one in found))
+    )
+    views = await access.assets_of(viewer, asset_ids)
+    on_disk = await access.names_on_disk(viewer, asset_ids)
+    said: list[KeptOutFile] = []
+    for asset_id in asset_ids:
+        view = views.get(asset_id)
+        locked = view is None or (view.concealed and not viewer.show_hidden)
+        shown = None if view is None or locked else view.asset
+        said.append(
+            KeptOutFile(
+                id=None if shown is None else asset_id,
+                name=None
+                if shown is None
+                else shown.title or on_disk.get(asset_id) or shown.original_filename,
+                mark=_own(refusers.get(asset_id, [])),
+                by=refusal.told(above.get(asset_id, []), names),
+            )
+        )
+    return said
+
+
+def _own(found: Sequence[Refuser]) -> Mark | None:
+    own = next((one for one in found if one.kind == "asset"), None)
+    return None if own is None else "local" if own.kept_local else "swap"
+
+
+async def left_out_files(
+    access: Repository,
+    database: Database,
+    search: SavedFilterSeam,
+    viewer: Viewer,
+    chosen: Sequence[Chosen],
+    *,
+    offset: int,
+    limit: int,
+) -> KeptOutFiles:
+    """A page of the files `Weight.left_out_other` counts, in the order they were added."""
+    _named, others = await _left_out(access, database, search, viewer, chosen)
+    page = sorted(others)[offset : offset + limit]
+    return KeptOutFiles(
+        files=await _told(access, database, viewer, page) if page else [], total=len(others)
+    )
 
 
 #: A left-out pick's row, by the kind of thing it is; a file or a folder is among the loose files.
@@ -210,7 +288,8 @@ async def weigh(
     selection = await offer.files_of(access, database, search, viewer, chosen)
     people = await offer.people_of(database, selection, faces=faces)
     offered = offer.build(selection, people)
-    named, other = await left_out(access, database, search, viewer, chosen)
+    named, others = await _left_out(access, database, search, viewer, chosen)
+    one = await _told(access, database, viewer, list(others)) if len(others) == 1 else []
     groups = [
         *manifest_of(offered, grouping(offered), Progress(), held=None),
         *await _picked(access, viewer, chosen, offered),
@@ -220,7 +299,8 @@ async def weigh(
         files=len(offered.files),
         bytes=sum(one.size for one in offered.files),
         left_out=named,
-        left_out_other=other,
+        left_out_other=len(others),
+        left_out_file=one[0] if one else None,
         groups=tuple(groups),
         learns=learns_of(offered),
     )

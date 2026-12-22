@@ -156,6 +156,9 @@ async def build_swap(
         weigh=partial(
             swap_weight.weigh, store.access, store.database, search_service, faces=face_descriptions
         ),
+        left_out_files=partial(
+            swap_weight.left_out_files, store.access, store.database, search_service
+        ),
     )
     await sessions.settle_after_restart()
     swap.register_handlers(sessions)

@@ -11134,6 +11134,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/swap/sessions/{session_id}/refused-files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Refused Files
+         * @description A page of the files that couldn't be imported, with why, past the ones the session names.
+         */
+        get: operations["refused_files_api_swap_sessions__session_id__refused_files_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/swap/sessions/{session_id}/retry": {
         parameters: {
             query?: never;
@@ -11148,6 +11168,26 @@ export interface paths {
          * @description Try now: the guest of a swap a tunnel cut off dials again immediately.
          */
         post: operations["retry_swap_api_swap_sessions__session_id__retry_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/swap/sessions/{session_id}/shared-files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Shared Files
+         * @description A page of the offered files under more than one offered person, in the offer's order.
+         */
+        get: operations["shared_files_api_swap_sessions__session_id__shared_files_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -11319,6 +11359,27 @@ export interface paths {
          *     because the picks are a body (up to `MAX_CHOSEN` of them); it changes nothing.
          */
         post: operations["weigh_picks_api_swap_weigh_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/swap/weigh/left-out": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Left Out Of Picks
+         * @description A page of the files the picks leave out by a mark on something else, each by name with what
+         *     keeps it out: what the count under the figure opens. A POST for the reason `weigh_picks` is.
+         */
+        post: operations["left_out_of_picks_api_swap_weigh_left_out_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -17913,6 +17974,40 @@ export interface components {
             /** Value */
             value: string;
         };
+        /**
+         * KeptOutFile
+         * @description A file a mark keeps out of the offer: its own mark, and what above it carries one. A file
+         *     the viewer may not see has no id and no name.
+         */
+        KeptOutFile: {
+            /**
+             * By
+             * @default []
+             */
+            by: components["schemas"]["RefusedBy"][];
+            /** Id */
+            id: string | null;
+            /** Mark */
+            mark: ("local" | "swap") | null;
+            /** Name */
+            name: string | null;
+        };
+        /**
+         * KeptOutFiles
+         * @description A page of the files marks elsewhere keep out of the offer, and how many there are.
+         */
+        KeptOutFiles: {
+            /**
+             * Files
+             * @default []
+             */
+            files: components["schemas"]["KeptOutFile"][];
+            /**
+             * Total
+             * @default 0
+             */
+            total: number;
+        };
         /** KeptRecording */
         KeptRecording: {
             /** Headline */
@@ -20263,6 +20358,7 @@ export interface components {
              * @default 0
              */
             shared: number;
+            shared_file: components["schemas"]["SharedFile"] | null;
             /**
              * Unfiled Bytes
              * @default 0
@@ -22416,11 +22512,12 @@ export interface components {
         };
         /**
          * RefusedBy
-         * @description Something that keeps a file out of swaps, named as the viewer may see it.
+         * @description Something that keeps a file or a folder out of swaps. One the viewer may not see is its
+         *     kind alone, with no id and no name.
          */
         RefusedBy: {
             /** Id */
-            id: string;
+            id: string | null;
             /**
              * Kind
              * @enum {string}
@@ -22432,7 +22529,7 @@ export interface components {
              */
             mark: "local" | "swap";
             /** Name */
-            name: string;
+            name: string | null;
         };
         /**
          * RefusedFile
@@ -22447,6 +22544,22 @@ export interface components {
             reason: "bytes" | "strip" | "landing";
             /** Title */
             title: string;
+        };
+        /**
+         * RefusedFiles
+         * @description A page of the files that came and were not let in, in the order they were refused.
+         */
+        RefusedFiles: {
+            /**
+             * Files
+             * @default []
+             */
+            files: components["schemas"]["RefusedFile"][];
+            /**
+             * Total
+             * @default 0
+             */
+            total: number;
         };
         /**
          * RefusedLink
@@ -24213,6 +24326,34 @@ export interface components {
             username: string;
         };
         /**
+         * SharedFile
+         * @description An offered file under more than one offered person, and which, by their place in the offer.
+         */
+        SharedFile: {
+            /** Key */
+            key: string;
+            /** People */
+            people: number[];
+            /** Title */
+            title: string;
+        };
+        /**
+         * SharedFiles
+         * @description A page of the offered files under more than one offered person.
+         */
+        SharedFiles: {
+            /**
+             * Files
+             * @default []
+             */
+            files: components["schemas"]["SharedFile"][];
+            /**
+             * Total
+             * @default 0
+             */
+            total: number;
+        };
+        /**
          * SharingChange
          * @description Offer the library to the network from the computer running Sift, or stop.
          */
@@ -25842,6 +25983,7 @@ export interface components {
              * @default []
              */
             left_out: components["schemas"]["LeftOut"][];
+            left_out_file: components["schemas"]["KeptOutFile"] | null;
             /**
              * Left Out Other
              * @default 0
@@ -45575,6 +45717,40 @@ export interface operations {
             };
         };
     };
+    refused_files_api_swap_sessions__session_id__refused_files_get: {
+        parameters: {
+            query?: {
+                offset?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefusedFiles"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     retry_swap_api_swap_sessions__session_id__retry_post: {
         parameters: {
             query?: never;
@@ -45593,6 +45769,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SwapSession"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    shared_files_api_swap_sessions__session_id__shared_files_get: {
+        parameters: {
+            query?: {
+                offset?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedFiles"];
                 };
             };
             /** @description Validation Error */
@@ -45912,6 +46122,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SwapWeight"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    left_out_of_picks_api_swap_weigh_left_out_post: {
+        parameters: {
+            query?: {
+                offset?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WeighSwap"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KeptOutFiles"];
                 };
             };
             /** @description Validation Error */

@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { api } from '$lib/api/client';
-import { wordsOf, type ToastWords } from '$lib/components/common/toast-pieces';
+import { wordsOf, type ToastPiece, type ToastWords } from '$lib/components/common/toast-pieces';
 import type { PickChoice } from '$lib/components/common/verbs';
 import { toasts } from '$lib/shell/toasts.svelte';
 import { refusedChoice, refusedMark, sayFileRefused, sayRefused } from '$lib/swap/refused';
@@ -92,35 +92,44 @@ describe('a press on a refused person', () => {
 describe('a press on a refused file', () => {
 	it("offers the file's own switch where the mark is its own", async () => {
 		standing({ kept_out_here: true });
-		await sayFileRefused('f1');
-		expect(wordsOf(said[0].words)).toBe("This file is kept out of swaps, so it isn't offered");
+		await sayFileRefused('f1', 'harbor-walk.mp4');
+		expect(wordsOf(said[0].words)).toBe(
+			"harbor-walk.mp4 isn't offered, because the file is kept out of swaps"
+		);
+		expect(said[0].words[0]).toMatchObject({ kind: 'asset', id: 'f1' });
 		said[0].options.action?.run();
 		await vi.waitFor(() => expect(said).toHaveLength(2));
 		expect(api.put).toHaveBeenCalledWith('/swap/keep-out/asset/f1', { body: { kept_out: false } });
+		expect(wordsOf(said[1].words)).toBe('harbor-walk.mp4 can be offered in swaps again');
 	});
 
 	it.each([
-		['local', "This file is kept local because it's filed under Ada Byron"],
-		['swap', "This file is kept out of swaps because it's filed under Ada Byron"]
+		['local', 'kept local'],
+		['swap', 'kept out of swaps']
 	])('leads to what keeps it back when that is a %s mark above it', async (mark, words) => {
 		standing({ by: [{ mark, kind: 'person', id: 'p1', name: 'Ada Byron' }] });
-		await sayFileRefused('f1');
-		expect(wordsOf(said[0].words)).toBe(words);
-		expect(said[0].words[1]).toMatchObject({ kind: 'person', id: 'p1' });
+		await sayFileRefused('f1', 'harbor-walk.mp4');
+		expect(wordsOf(said[0].words)).toBe(
+			`harbor-walk.mp4 isn't offered, because the file is filed under Ada Byron, who is ${words}`
+		);
+		expect((said[0].words as ToastPiece[]).find((run) => run.id === 'p1')).toMatchObject({
+			kind: 'person',
+			id: 'p1'
+		});
 		expect(said[0].options.action).toBeUndefined();
 	});
 
-	it('says as much as it knows when what keeps it back has no name here', async () => {
-		standing({});
-		await sayFileRefused('f1');
-		expect(said[0].words).toBe(
-			"This file isn't offered, because something it's filed under is kept out of swaps"
+	it('says the kind of what keeps it back where that has no name here, and a locked tile', async () => {
+		standing({ by: [{ mark: 'swap', kind: 'folder', id: null, name: null }] });
+		await sayFileRefused('f1', null);
+		expect(wordsOf(said[0].words)).toBe(
+			"This file isn't offered, because the file is in a folder, which is kept out of swaps"
 		);
 	});
 
 	it('says only that it is not offered when it could not be asked', async () => {
 		vi.mocked(api.get).mockRejectedValue(new Error('no'));
-		await sayFileRefused('f1');
-		expect(said[0].words).toBe("This file isn't offered in a swap");
+		await sayFileRefused('f1', 'harbor-walk.mp4');
+		expect(wordsOf(said[0].words)).toBe("harbor-walk.mp4 isn't offered in a swap");
 	});
 });

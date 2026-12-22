@@ -13,14 +13,14 @@
 	 * Draws nothing when nothing is waiting, which is the ordinary case, and for anybody but an
 	 * admin: the routes are an admin's, like every swap route.
 	 */
-	import { Button } from '$lib/components/common';
+	import { Button, HistorySentence } from '$lib/components/common';
 	import { addHeldFaces, heldFaces, type HeldFaces } from '$lib/components/swap/swap';
 	import { fromWords } from './held-from';
 	import { primedOr, readingAbout } from '$lib/entity/subject.svelte';
 	import { counted } from '$lib/entity/entity-counts';
 	import { session } from '$lib/shell/session.svelte';
 	import { toasts } from '$lib/shell/toasts.svelte';
-	import { thing } from '$lib/components/common/toast-pieces';
+	import { pieceOf, thing } from '$lib/components/common/toast-pieces';
 
 	interface Props {
 		personId: string;
@@ -44,8 +44,8 @@
 	);
 
 	const waiting = $derived(held.value.waiting);
-	/* Which device they came from, by the name given it here: a few are named, the rest
-	   counted, and faces from a swap History no longer has say what they always said. */
+	/* Which device they came from, by the name given it here: a few are named, the rest counted
+	   and a press away, and faces from a swap History no longer has say what they always said. */
 	const whence = $derived(fromWords(held.value.devices ?? []));
 	const first = $derived(name.trim().split(/\s+/)[0] || 'this person');
 	const said = $derived(
@@ -76,7 +76,7 @@
 {#if waiting > 0}
 	<div class="asks">
 		<div class="row">
-			<span class="number">{said} {whence}</span>
+			<span class="number">{said} <HistorySentence pieces={whence.map(pieceOf)} /></span>
 			<Button
 				tone="secondary"
 				icon="add"
