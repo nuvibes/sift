@@ -11177,6 +11177,13 @@
             "title": "Refused",
             "type": "integer"
           },
+          "refused_files": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Refused Files",
+            "type": "array"
+          },
           "removed": {
             "description": "Files deleted from the disk.",
             "title": "Removed",
@@ -11197,6 +11204,7 @@
           "settled",
           "removed",
           "refused",
+          "refused_files",
           "unknown",
           "decision_ids"
         ],
@@ -23245,6 +23253,7 @@
             "items": {
               "$ref": "#/components/schemas/ReleaseOne"
             },
+            "maxItems": 1000,
             "title": "Releases",
             "type": "array"
           }
@@ -23295,6 +23304,13 @@
             "title": "Refused",
             "type": "integer"
           },
+          "refused_copies": {
+            "items": {
+              "$ref": "#/components/schemas/ReleaseOne"
+            },
+            "title": "Refused Copies",
+            "type": "array"
+          },
           "released": {
             "title": "Released",
             "type": "integer"
@@ -23302,7 +23318,8 @@
         },
         "required": [
           "released",
-          "refused"
+          "refused",
+          "refused_copies"
         ],
         "title": "Released",
         "type": "object"
@@ -55059,7 +55076,7 @@
     },
     "/api/reclaim/release-many": {
       "post": {
-        "description": "Let go of a page of copies; a refusal counts rather than stopping the page.",
+        "description": "Let go of a page of copies; a refusal is listed rather than stopping the page.",
         "operationId": "release_many_api_reclaim_release_many_post",
         "requestBody": {
           "content": {

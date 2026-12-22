@@ -10,8 +10,9 @@ from __future__ import annotations
 
 import json
 
-from sift.kernel.workbench import DOER, Named, Recorded
-from sift.slices.dedup.queue import ReclaimQueue
+from sift.kernel.vocabulary import Subject
+from sift.kernel.workbench import DOER, Named, Recorded, Worded
+from sift.slices.dedup.queue import DedupQueue, ReclaimQueue
 
 
 def _worded(payload: object, detail: str = ""):  # type: ignore[no-untyped-def]
@@ -36,3 +37,90 @@ def test_a_record_this_version_cannot_read_keeps_its_stored_words() -> None:
     )
     assert ReclaimQueue.worded(ReclaimQueue.__new__(ReclaimQueue), unreadable) is None
     assert _worded(["01A"]) is None
+
+
+def _group(
+    payload: object, names: dict[str, str | None], detail: str = "", run: int = 1
+) -> Worded | None:
+    recorded = Recorded(
+        id="01R",
+        queue="duplicates",
+        payload=json.dumps(payload),
+        title="",
+        detail=detail,
+        decided_at=0,
+        run=run,
+        subjects=tuple(Subject(kind="asset", id=one, name=name) for one, name in names.items()),
+    )
+    return DedupQueue.worded(DedupQueue.__new__(DedupQueue), recorded)
+
+
+def _file(one: str, name: str | None = None) -> Named:
+    return Named(kind="asset", id=one, recorded=name)
+
+
+def test_a_file_the_disk_kept_is_named_on_the_line_with_the_way_to_it() -> None:
+    """A receipt that says only how many stayed leaves nobody able to find them."""
+    names: dict[str, str | None] = {"01A": "dunes.mp4", "01B": "dunes-copy.mp4", "01C": "dunes.mkv"}
+    said = _group({"group": ["01A", "01B", "01C"], "kept": "01A", "removed": ["01B"]}, names)
+    assert said is not None
+    assert said.said == (
+        "Kept ",
+        _file("01A", "dunes.mp4"),
+        ", deleted ",
+        "dunes-copy.mp4",
+        ", and couldn't delete ",
+        _file("01C", "dunes.mkv"),
+    )
+    assert said.more == (
+        "Of 3 files that look alike, one was kept and 1 was deleted from your disk. "
+        "Deleting can't be undone.",
+    )
+
+
+def test_every_file_the_disk_kept_is_named_however_many() -> None:
+    ids = [f"01{at}" for at in range(7)]
+    said = _group({"group": ids, "kept": ids[0], "removed": [ids[1]]}, dict.fromkeys(ids))
+    assert said is not None
+    assert [one.id for one in said.said if isinstance(one, Named)] == [ids[0], *ids[2:]]
+    assert "a file" in said.said, "a deleted file with no name recorded is said by its kind"
+
+
+def test_a_group_nothing_stayed_behind_in_reads_as_it_did() -> None:
+    ids = ["01A", "01B", "01C", "01D", "01E", "01F"]
+    names: dict[str, str | None] = {one: f"{one}.mp4" for one in ids}
+    said = _group({"group": ids, "kept": "01A", "removed": ids[1:]}, names)
+    assert said is not None
+    assert said.said == (
+        "Kept ",
+        _file("01A", "01A.mp4"),
+        ", deleted ",
+        "01B.mp4",
+        ", ",
+        "01C.mp4",
+        ", ",
+        "01D.mp4",
+        " and ",
+        "2 more",
+    )
+
+
+def test_a_group_kept_whole_links_its_files_and_keeps_its_promise_under_the_line() -> None:
+    names: dict[str, str | None] = {"01A": "a.mp4", "01B": "b.mp4"}
+    payload = {"group": ["01A", "01B"], "kept": None, "removed": []}
+    said = _group(payload, names, "Both were kept.")
+    assert said is not None
+    assert said.said == (
+        "Kept ",
+        _file("01A", "a.mp4"),
+        " and ",
+        _file("01B", "b.mp4"),
+        " as separate files",
+    )
+    assert said.more == ("Both were kept.",)
+
+
+def test_a_receipt_that_names_no_group_or_stands_for_several_keeps_its_stored_title() -> None:
+    assert _group({"candidate_id": "01P", "removed": None}, {}) is None
+    both = {"group": ["01A", "01B"], "kept": None, "removed": []}
+    assert _group(both, {}, run=2) is None

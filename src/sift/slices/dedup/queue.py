@@ -4,7 +4,7 @@ service."""
 
 from __future__ import annotations
 
-from collections.abc import Container, Sequence
+from collections.abc import Container, Mapping, Sequence
 from typing import Any
 
 from sift.kernel.access import Repository, Viewer
@@ -15,6 +15,7 @@ from sift.kernel.workbench import (
     DOER,
     Band,
     Named,
+    Piece,
     Preview,
     Recorded,
     Summary,
@@ -24,9 +25,11 @@ from sift.kernel.workbench import (
 from sift.slices.dedup.grouping import Group
 from sift.slices.dedup.service import (
     CARRY_QUEUE,
+    NAMED_IN_A_TITLE,
     RECLAIM_QUEUE,
     WORKBENCH_QUEUE,
     DedupService,
+    deleted_from_group,
     read_dials,
 )
 
@@ -150,6 +153,28 @@ class DedupQueue:
             return False
         return await self._service.unsettle(candidate_id)
 
+    def worded(self, recorded: Recorded) -> Worded | None:
+        """This decision's line, each file still here a way to it, the ones the disk kept too."""
+        held = recorded.held()
+        group, removed = _ids(held, "group"), _ids(held, "removed")
+        if not group or recorded.run > 1:
+            return None
+        names = {one.id: one.name for one in recorded.subjects if one.kind == ASSET}
+        if not removed:
+            return Worded(
+                said=("Kept ", *_files_said(group, names), " as separate files"),
+                more=(recorded.detail,) if recorded.detail else (),
+            )
+        kept = _field(held, "kept")
+        said: list[Piece] = ["Kept ", *_files_said((kept,) if kept else (), names)]
+        # A deleted file is only its name: the line says where it went.
+        gone = _files_said(removed, names, gone=True)
+        said += [", deleted ", *gone]
+        refused = tuple(one for one in group if one != kept and one not in removed)
+        if refused:
+            said += [", and couldn't delete ", *_files_said(refused, names, most=len(refused))]
+        return Worded(said=tuple(said), more=(deleted_from_group(len(group), len(removed)),))
+
     async def _pictures(
         self,
         viewer: Viewer,
@@ -163,6 +188,28 @@ class DedupQueue:
             for one in asset_ids
             if one in allowed
         )
+
+
+def _files_said(
+    ids: Sequence[str],
+    names: Mapping[str, str | None],
+    *,
+    gone: bool = False,
+    most: int = NAMED_IN_A_TITLE,
+) -> list[Piece]:
+    """Files as a line says them, "a, b and c", past `most` "a, b, c and 2 more"."""
+    each: list[Piece] = [
+        (names.get(one) or "a file") if gone else Named(kind=ASSET, id=one, recorded=names.get(one))
+        for one in ids[:most]
+    ]
+    if len(ids) > most:
+        each.append(f"{len(ids) - most} more")
+    said: list[Piece] = []
+    for at, one in enumerate(each):
+        if at:
+            said.append(" and " if at == len(each) - 1 else ", ")
+        said.append(one)
+    return said or ["one file"]
 
 
 def _closest(groups: Sequence[Group]) -> list[Group]:

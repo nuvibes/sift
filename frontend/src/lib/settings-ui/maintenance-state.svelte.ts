@@ -5,11 +5,15 @@ import { UNREACHABLE } from '$lib/shell/unreachable';
 import * as facts from '$lib/library/facts';
 import type { components } from '$lib/api/schema';
 import { taskList } from '$lib/jobs/tasks.svelte';
+import { vault } from '$lib/shell/vault.svelte';
 import { asked, type PageAsk } from '$lib/grid/anchor';
 import type { CardPaging } from '$lib/grid/cards.svelte';
 
 /** The duplicate sweep, as Tasks names it. */
 const DUPLICATES_TASK = 'duplicates';
+
+/** What a file that can't be compared lacks, as the Files wall's filter names it. */
+export const UNCOMPARED = 'fingerprints';
 
 export type Copy = components['schemas']['CopyView'];
 
@@ -88,6 +92,8 @@ export interface Outcome {
 	settled: number;
 	removed: number;
 	refused: number;
+	/** The files the disk kept, by id, each once. */
+	refusedFiles: string[];
 	/** Groups the server would not act on: a dial moved, or another window settled them first. */
 	unknown: number;
 	/** The decision a "Keep all" wrote, which its Undo names; null for a delete. */
@@ -95,7 +101,14 @@ export interface Outcome {
 	problem?: string;
 }
 
-const NOTHING_DONE: Outcome = { settled: 0, removed: 0, refused: 0, unknown: 0, decision: null };
+const NOTHING_DONE: Outcome = {
+	settled: 0,
+	removed: 0,
+	refused: 0,
+	refusedFiles: [],
+	unknown: 0,
+	decision: null
+};
 
 /* The only stable name a group has, and the METHOD is half of it. */
 export function keyOf(group: Group): string {
@@ -128,6 +141,12 @@ export class Maintenance {
 	carry = $state<{ groups: number; files: number }>({ groups: 0, files: 0 });
 	/* The numbers that make an empty queue readable. */
 	summary = $state<QueueSummary>({ ...NOTHING_KNOWN });
+	/** The one file that can't be compared, by name, where there is one and it may be named. */
+	get uncompared(): { id: string; name: string } | null {
+		// Locking Hidden may now conceal it, whether or not the next read answers.
+		return this.#uncompared?.readAt === vault.generation ? this.#uncompared : null;
+	}
+	#uncompared = $state.raw<{ id: string; name: string; readAt: number } | null>(null);
 	/** True once a read has *succeeded*. An attempt that failed leaves this false on purpose. */
 	loaded = $state(false);
 	loading = $state(false);
@@ -146,7 +165,10 @@ export class Maintenance {
 				(queue) => ({ rows: queue.groups, total: queue.total ?? 0, offset: queue.offset ?? 0 })
 			);
 			if (page === null) return false;
-			if (page.answer) this.#takeGroups(page.answer);
+			if (page.answer) {
+				this.#takeGroups(page.answer);
+				void this.#nameUncompared();
+			}
 			// In the same synchronous turn as the rows. See `CardPaging.land`.
 			paging.land(page.offset);
 			return true;
@@ -215,6 +237,26 @@ export class Maintenance {
 		return await api.get<components['schemas']['GroupList']>('/dedup/groups', {
 			query: { ...asked(query), needs_you: String(needsYou) }
 		});
+	}
+
+	/* One is said by its name, which the count does not carry; the wall's own filter answers it. A
+	   file Hidden conceals has no name to say, and a failed read leaves the count. */
+	async #nameUncompared(): Promise<void> {
+		this.#uncompared = null;
+		const { summary } = this;
+		const readAt = vault.generation;
+		if (summary.cannotFingerprint !== 1) return;
+		try {
+			const { items } = await api.get<components['schemas']['AssetPageResponse']>('/assets', {
+				query: { left_out: UNCOMPARED, limit: 1 }
+			});
+			const [one] = items;
+			// A newer read of the queue names its own.
+			if (this.summary !== summary || !one?.original_filename) return;
+			this.#uncompared = { id: one.id, name: one.original_filename, readAt };
+		} catch {
+			// The sentence stands without the name.
+		}
 	}
 
 	#takeGroups(queue: components['schemas']['GroupList']): void {
@@ -341,6 +383,7 @@ export class Maintenance {
 				settled: answer.settled ?? 0,
 				removed: answer.removed ?? 0,
 				refused: answer.refused ?? 0,
+				refusedFiles: answer.refused_files ?? [],
 				unknown: answer.unknown ?? 0,
 				decision: answer.decision_ids?.[0] ?? null
 			};
@@ -378,8 +421,8 @@ export class Maintenance {
 	 * near-duplicate queue has one. */
 	async releaseMany(
 		releases: { asset_id: string; location_id: string }[]
-	): Promise<{ released: number; refused: number } | string> {
-		if (releases.length === 0) return { released: 0, refused: 0 };
+	): Promise<components['schemas']['Released'] | string> {
+		if (releases.length === 0) return { released: 0, refused: 0, refused_copies: [] };
 		this.busy = true;
 		try {
 			const done = await api.post<components['schemas']['Released']>('/reclaim/release-many', {

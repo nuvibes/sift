@@ -29,6 +29,10 @@
 	import { chainHref } from '$lib/organize/addresses';
 	import { openAsset } from '$lib/player/asset-view';
 	import Thumb from '$lib/components/organize/Thumb.svelte';
+	import NotDeletedList from '$lib/components/organize/NotDeletedList.svelte';
+	import AssetLink from '$lib/components/common/AssetLink.svelte';
+	import { NotDeleted } from '$lib/organize/not-deleted.svelte';
+	import { leftOutWall } from '$lib/library/left-out';
 	import { anchorIn, rememberAnchor } from '$lib/grid/anchor';
 	import { CardPaging, scrollParent } from '$lib/grid/cards.svelte';
 	import { libraryChanges, settingChanges, whenChanged } from '$lib/library/changes.svelte';
@@ -41,6 +45,7 @@
 	import { saveSettings, refusalOf } from '$lib/settings-ui/settings';
 	import {
 		Maintenance,
+		UNCOMPARED,
 		describeCloseness,
 		keyOf,
 		formatBytes,
@@ -68,6 +73,7 @@
 	const GAP_SETTING = 'dedup.max_duration_gap_seconds';
 
 	let problem = $state<string | undefined>(undefined);
+	const stayed = new NotDeleted();
 
 	/* The server's page size: a group's height varies, so there is no row to measure. */
 	const PAGE = 24;
@@ -240,7 +246,13 @@
 			marked.flatMap((group) => group.files.filter((one) => one.id === view.keeperOf(group)))
 		);
 		const outcome = await view.confirmMarked(marked);
-		problem = outcome.problem ?? refusedMessage(outcome.refused, outcome.unknown);
+		problem = outcome.problem ?? movedMessage(outcome.unknown);
+		const refused = new Set(outcome.refusedFiles);
+		stayed.keep(
+			going
+				.filter((one) => refused.has(one.id))
+				.map((one) => ({ id: one.id, name: nameOf(one), where: one.where }))
+		);
 		if (outcome.removed > 0)
 			toasts.show(deletedSaid(outcome.removed, kept, going), { tone: 'success' });
 		/* From the front: every group on the page has left it. */
@@ -255,7 +267,8 @@
 		const alone = was > 0 && view.groups.length === 1;
 		const narrowed = needsYou;
 		const outcome = await view.dismissGroup(dismissing);
-		problem = outcome.problem ?? refusedMessage(outcome.refused, outcome.unknown);
+		stayed.forget();
+		problem = outcome.problem ?? movedMessage(outcome.unknown);
 		if (outcome.settled > 0) {
 			const said = ['Kept ', ...linked(files), ". Sift won't suggest them as duplicates again."];
 			decided(said, outcome.decision, {
@@ -289,22 +302,12 @@
 		);
 	}
 
-	/** What to say when the disk kept a file or a group had moved: not silence. */
-	function refusedMessage(refused: number, unknown: number): string | undefined {
-		const parts: string[] = [];
-		if (refused > 0) {
-			parts.push(
-				`${counted(refused)} ${refused === 1 ? 'file' : 'files'} couldn't be deleted. The folder may be read-only.`
-			);
-		}
-		if (unknown > 0) {
-			parts.push(
-				unknown === 1
-					? '1 group had already changed and was left alone.'
-					: `${counted(unknown)} groups had already changed and were left alone.`
-			);
-		}
-		return parts.length > 0 ? parts.join(' ') : undefined;
+	/** What to say when a group had moved: not silence. */
+	function movedMessage(unknown: number): string | undefined {
+		if (unknown === 0) return undefined;
+		return unknown === 1
+			? '1 group had already changed and was left alone.'
+			: `${counted(unknown)} groups had already changed and were left alone.`;
 	}
 
 	/** How many pairs the closeness setting is holding back, if any. */
@@ -350,6 +353,7 @@
 
 <section bind:this={panel}>
 	<Problem message={problem ?? view.problem} />
+	<NotDeletedList files={stayed.files} noun="files" why="The folder may be read-only." />
 
 	<!-- The bar over the list: the rule, the queue and the one press that settles this page. -->
 	<PanelBar>
@@ -450,9 +454,19 @@
 
 		{#if view.summary.cannotFingerprint > 0}
 			<Note tone="caution">
-				<strong class="data">{counted(view.summary.cannotFingerprint)}</strong>
-				{view.summary.cannotFingerprint === 1 ? "file can't" : "files can't"} be compared. Sift couldn't
-				read
+				{#if view.uncompared}
+					<AssetLink id={view.uncompared.id}>{view.uncompared.name}</AssetLink>
+					can't
+				{:else if view.summary.cannotFingerprint > 1}
+					<!-- The count opens the wall, which says under each why it was left out. -->
+					<a href={leftOutWall(UNCOMPARED)}>
+						<strong class="data">{counted(view.summary.cannotFingerprint)}</strong> files
+					</a>
+					can't
+				{:else}
+					<strong class="data">1</strong> file can't
+				{/if}
+				be compared. Sift couldn't read
 				{view.summary.cannotFingerprint === 1 ? 'its frames' : 'their frames'}, so
 				{view.summary.cannotFingerprint === 1 ? 'it has' : 'they have'} no fingerprint.
 			</Note>

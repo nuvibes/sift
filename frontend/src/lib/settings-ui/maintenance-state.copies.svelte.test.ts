@@ -4,8 +4,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { api, ApiError } from '$lib/api/client';
+import { CardPaging } from '$lib/grid/cards.svelte';
 import { taskList } from '$lib/jobs/tasks.svelte';
 import { UNREACHABLE } from '$lib/shell/unreachable';
+import { vault } from '$lib/shell/vault.svelte';
 import { Maintenance, type Redundancy } from './maintenance-state.svelte';
 
 const file = (sizes: (number | null)[]): Redundancy =>
@@ -40,13 +42,53 @@ describe('which copy is kept', () => {
 	});
 });
 
+describe('the one file that cannot be compared', () => {
+	const paging = () => new CardPaging(24);
+	const read = async (count: number, item: object | null) => {
+		vi.mocked(api.get).mockImplementation((async (path: string) => {
+			if (path === '/dedup/groups') return { groups: [], total: 0, cannot_fingerprint: count };
+			if (item === null) throw refuse();
+			return { items: [item], total: 1 };
+		}) as never);
+		const view = new Maintenance();
+		await view.fillGroups(paging(), false);
+		await Promise.resolve();
+		await Promise.resolve();
+		return view;
+	};
+
+	it('is read by its name where there is one, and never where there are more', async () => {
+		const one = await read(1, { id: 'f1', original_filename: 'dunes.mp4' });
+		expect(one.uncompared).toMatchObject({ id: 'f1', name: 'dunes.mp4' });
+		expect(api.get).toHaveBeenCalledWith('/assets', {
+			query: { left_out: 'fingerprints', limit: 1 }
+		});
+
+		vi.mocked(api.get).mockClear();
+		expect((await read(2, { id: 'f1', original_filename: 'dunes.mp4' })).uncompared).toBeNull();
+		expect(api.get).toHaveBeenCalledTimes(1);
+	});
+
+	it('loses its name the moment Hidden is locked, before any read answers', async () => {
+		const one = await read(1, { id: 'f1', original_filename: 'dunes.mp4' });
+		vault.generation += 1;
+		expect(one.uncompared).toBeNull();
+	});
+
+	it('has no name while Hidden conceals it, or when the read failed', async () => {
+		expect((await read(1, { id: 'f1', concealed: true })).uncompared).toBeNull();
+		const failed = await read(1, null);
+		expect([failed.uncompared, failed.problem]).toEqual([null, null]);
+	});
+});
+
 describe('letting copies go', () => {
 	const RELEASES = [{ asset_id: 'f1', location_id: 'l1' }];
 
 	it('sends the page in one press, and nothing for an empty one', async () => {
 		vi.mocked(api.post).mockResolvedValue({ released: 1, refused: 0 } as never);
 		const view = new Maintenance();
-		expect(await view.releaseMany([])).toEqual({ released: 0, refused: 0 });
+		expect(await view.releaseMany([])).toEqual({ released: 0, refused: 0, refused_copies: [] });
 		expect(api.post).not.toHaveBeenCalled();
 
 		expect(await view.releaseMany(RELEASES)).toEqual({ released: 1, refused: 0 });

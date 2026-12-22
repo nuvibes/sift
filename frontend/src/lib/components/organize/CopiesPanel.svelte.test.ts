@@ -11,7 +11,7 @@
  * the screen.
  */
 
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { applyStyles, removeStyles } from '$lib/design/testing-styles';
 import copiesPanelSource from './CopiesPanel.svelte?raw';
 import { flushSync, mount, unmount } from 'svelte';
@@ -21,7 +21,11 @@ import { toasts } from '$lib/shell/toasts.svelte';
 const shared = vi.hoisted(() => ({
 	fillReclaim: vi.fn(async (_paging: unknown) => false),
 	release: vi.fn(async () => undefined),
-	releaseMany: vi.fn(async () => ({ released: 0, refused: 0 })),
+	releaseMany: vi.fn(async (_going: unknown) => ({
+		released: 0,
+		refused: 0,
+		refused_copies: [] as { asset_id: string; location_id: string }[]
+	})),
 	openAsset: vi.fn(),
 	built: [] as unknown[],
 	arrange: (_one: unknown) => {}
@@ -278,4 +282,57 @@ it.each([
 	await vi.waitFor(() => expect(toasts.items).toHaveLength(1));
 	expect(toasts.items[0].message).toBe(said);
 	expect(toasts.items[0].pieces.find((one) => one.kind === 'asset')?.id).toBe('asset-a');
+});
+
+describe('a page whose copies did not all go', () => {
+	const pages = [asset(), asset({ asset_id: 'asset-b', copies: [copy('b1', 9), copy('b2', 8)] })];
+
+	async function deletePage(refused: { asset_id: string; location_id: string }[]): Promise<void> {
+		toasts.clear();
+		draw((one) => {
+			one.redundancies = pages;
+			one.totalRedundant = 2;
+			one.loaded = true;
+		});
+		shared.releaseMany.mockResolvedValueOnce({
+			released: 2 - refused.length,
+			refused: refused.length,
+			refused_copies: refused
+		});
+		const button = (words: string) =>
+			[...document.querySelectorAll<HTMLButtonElement>('button')].find((one) =>
+				one.textContent?.includes(words)
+			);
+		button('Delete the 2 extra copies')?.click();
+		flushSync();
+		button('Delete 2 copies')?.click();
+		await vi.waitFor(() => expect(host.querySelector('[role="alert"]')).not.toBeNull());
+	}
+	const alert = () =>
+		host.querySelector('[role="alert"]')?.textContent?.replace(/\s+/g, ' ').trim();
+
+	it('names the one copy still there by its path, and says how many went', async () => {
+		await deletePage([{ asset_id: 'asset-b', location_id: 'b2' }]);
+		expect(alert()).toBe("Sift couldn't delete Videos/b2.mp4.");
+		expect(host.querySelector('[role="alert"] a')?.getAttribute('href')).toBe('/asset/asset-b');
+		expect(toasts.items.map((one) => one.message)).toEqual(['1 copy deleted']);
+	});
+
+	it('counts several, and opens onto each of them', async () => {
+		await deletePage([
+			{ asset_id: 'asset-a', location_id: 'there' },
+			{ asset_id: 'asset-b', location_id: 'b2' }
+		]);
+		expect(alert()).toBe("2 copies couldn't be deleted. Show which");
+		expect(toasts.items).toEqual([]);
+		const which = host.querySelector<HTMLButtonElement>('[role="alert"] button');
+		expect(which?.getAttribute('aria-expanded')).toBe('false');
+		which?.click();
+		flushSync();
+		expect(which?.getAttribute('aria-expanded')).toBe('true');
+		expect([...host.querySelectorAll('.stayed a')].map((one) => one.textContent?.trim())).toEqual([
+			'Videos/there.mp4',
+			'Videos/b2.mp4'
+		]);
+	});
 });

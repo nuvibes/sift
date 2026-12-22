@@ -21,6 +21,7 @@ from sift.slices.dedup.matcher import (
 )
 from sift.slices.dedup.service import (
     DEFAULT_RULE,
+    DedupError,
     DedupService,
     Dials,
     NotAllowed,
@@ -451,6 +452,57 @@ async def test_a_refused_removal_leaves_the_group_in_the_queue(
     assert done.refused == (group.ids[1],), "and the press says which file the disk kept"
     assert (await service.get(candidate_id)).status == "pending", "the pair is still a question"
     assert await service.groups(dials()) != [], "and it is still in the queue"
+
+
+class _KeepsOne(_Refuses):
+    """A remover whose disk keeps one file and lets the rest go."""
+
+    def __init__(self, stays: str) -> None:
+        super().__init__(DedupError("That folder is read-only."))
+        self._stays = stays
+
+    async def remove(self, asset_id: str, **kwargs: object) -> None:
+        if asset_id == self._stays:
+            await super().remove(asset_id, **kwargs)
+
+
+async def test_the_receipt_names_the_file_the_disk_kept(
+    temp_db: Database, reads: DuplicateReads, managed: Library, add_file: Any
+) -> None:
+    """In the stored words, and on the History line as the way to it."""
+    from sift.kernel.access.worded import worded_or_stored
+    from sift.kernel.workbench import Workbench
+    from sift.slices.dedup.queue import DedupQueue
+    from sift.slices.workbench.store import Store
+
+    await temp_db.initialize_schema()
+    stored: dict[str, str] = {}
+    for name, source, value in (
+        ("one.jpg", "accepted.jpg", _PHASH),
+        ("two.png", "accepted.png", _NEAR),
+        ("three.webp", "accepted.webp", "0f0f0f0f0f0f0f0d"),
+    ):
+        added = await add_file(managed, name, source)
+        await set_fingerprint(temp_db, added.asset.id, value)
+        stored[added.asset.id] = name
+    keep, stays, goes = stored
+    receipts = Store(temp_db)
+    service = DedupService(temp_db, reads, _KeepsOne(stays), recorder=receipts)
+    await service.scan()
+    (group,) = await service.groups(dials())
+
+    admin = await _an_admin(temp_db)
+    await service.settle_group(group, keep=keep, actor=admin)
+
+    ((written, *_), _total) = await receipts.recent(limit=1, offset=0)
+    assert written.detail.endswith(f"Sift couldn't delete {stored[stays]}, which is still here.")
+    bench = Workbench()
+    bench.register(DedupQueue.__new__(DedupQueue))
+    line = (await worded_or_stored(temp_db, bench, admin, [(written, 1)]))[written.id]
+    assert line.said == (
+        f"Kept {stored[keep]}, deleted {stored[goes]}, and couldn't delete {stored[stays]}"
+    )
+    assert [one.id for one in line.pieces if one.kind == "asset"] == [keep, stays]
 
 
 # --- the promise ------------------------------------------------------------------------------

@@ -250,7 +250,7 @@ SELECT COUNT(*) AS back
 #: the kernel's `names_now`.
 
 #: How many files a receipt's title names before it counts the rest.
-_NAMED_IN_A_TITLE = 3
+NAMED_IN_A_TITLE = 3
 
 _UNDISMISS_GROUP = """
 UPDATE dedup_candidates
@@ -632,23 +632,17 @@ class DedupService(CarryingMixin):
             title = f"Kept {_named(ids, called)} as separate files"
             detail = f"All {files} were kept, and Sift won't suggest them as duplicates again."
         else:
-            gone = len(removed)
             left = ""
             if refused:
                 left = (
-                    " 1 copy couldn't be deleted and is still here."
-                    if len(refused) == 1
-                    else f" {len(refused)} copies couldn't be deleted and are still here."
+                    f" Sift couldn't delete {_named(refused, called)}, which"
+                    f" {'is' if len(refused) == 1 else 'are'} still here."
                 )
             title = (
                 f"Kept {_named((kept,) if kept else (), called) or 'one file'},"
                 f" deleted {_named(removed, called)}"
             )
-            detail = (
-                f"Of {files} that look alike, one was kept and {gone} "
-                f"{'was' if gone == 1 else 'were'} deleted from your disk. "
-                f"Deleting can't be undone.{left}"
-            )
+            detail = f"{deleted_from_group(len(ids), len(removed))}{left}"
         return await self._recorder.record_on(
             connection,
             queue=WORKBENCH_QUEUE,
@@ -755,12 +749,20 @@ def _candidate_from_row(row: Row) -> Candidate:
 SERVICE: Part[DedupService] = Part("dedup")
 
 
+def deleted_from_group(files: int, gone: int) -> str:
+    """What deleting `gone` of a group's files left true, said under the line that names them."""
+    return (
+        f"Of {files} files that look alike, one was kept and {gone} "
+        f"{'was' if gone == 1 else 'were'} deleted from your disk. Deleting can't be undone."
+    )
+
+
 def _named(ids: Sequence[str], names: Mapping[str, str]) -> str:
     """Files as a title says them: "a.mp4", "a.mp4 and b.mp4", "a.mp4, b.mp4, c.mp4 and 2 more"."""
     said = [names.get(one, "a file") for one in ids]
-    if len(said) > _NAMED_IN_A_TITLE:
-        rest = len(said) - _NAMED_IN_A_TITLE
-        said = [*said[:_NAMED_IN_A_TITLE], f"{rest} more"]
+    if len(said) > NAMED_IN_A_TITLE:
+        rest = len(said) - NAMED_IN_A_TITLE
+        said = [*said[:NAMED_IN_A_TITLE], f"{rest} more"]
     if len(said) < 2:
         return "".join(said)
     return f"{', '.join(said[:-1])} and {said[-1]}"

@@ -304,7 +304,10 @@ describe('marking a keeper, and pressing a page', () => {
 		   twenty-four requests would leave a half-settled page behind if the connection dropped
 		   in the middle. */
 		answers(
-			{ ok: true, body: { settled: 1, removed: 1, refused: 0, unknown: 0 } },
+			{
+				ok: true,
+				body: { settled: 1, removed: 1, refused: 1, refused_files: ['asset-b'], unknown: 0 }
+			},
 			{
 				ok: true,
 				body: queue({ groups: [], total: 0 })
@@ -315,7 +318,14 @@ describe('marking a keeper, and pressing a page', () => {
 
 		const outcome = await view.confirmMarked(view.marked);
 
-		expect(outcome).toEqual({ settled: 1, removed: 1, refused: 0, unknown: 0, decision: null });
+		expect(outcome).toEqual({
+			settled: 1,
+			removed: 1,
+			refused: 1,
+			refusedFiles: ['asset-b'],
+			unknown: 0,
+			decision: null
+		});
 		const [url, options] = fetchMock.mock.calls[0];
 		expect(String(url)).toContain('/dedup/groups/confirm');
 		expect(JSON.parse(options.body)).toEqual({
@@ -367,6 +377,7 @@ describe('marking a keeper, and pressing a page', () => {
 			settled: 0,
 			removed: 0,
 			refused: 0,
+			refusedFiles: [],
 			unknown: 0,
 			decision: null
 		});

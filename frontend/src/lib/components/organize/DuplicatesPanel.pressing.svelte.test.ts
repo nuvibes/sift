@@ -29,6 +29,7 @@ vi.mock('$lib/player/asset-view', async (original) => ({
 import { api, ApiError } from '$lib/api/client';
 import { answered } from '$lib/organize/organize.svelte';
 import { toasts } from '$lib/shell/toasts.svelte';
+import { vault } from '$lib/shell/vault.svelte';
 import { words } from '$lib/design/testing.svelte';
 import { taskList } from '$lib/jobs/tasks.svelte';
 import { formatBytes } from '$lib/settings-ui/maintenance-state.svelte';
@@ -152,18 +153,45 @@ describe('confirming the page', () => {
 	});
 
 	it('says which files the disk kept and which groups had moved', async () => {
-		answer = { settled: 1, removed: 0, refused: 2, unknown: 1 };
+		answer = {
+			settled: 1,
+			removed: 0,
+			refused: 2,
+			refused_files: ['a-copy', 'b-copy'],
+			unknown: 1
+		};
 		await draw();
 		await press('Delete other copies on this page');
 		await press('Delete other copies', dialog());
 		expect(words(host)).toContain("2 files couldn't be deleted. The folder may be read-only.");
 		expect(words(host)).toContain('1 group had already changed and was left alone.');
 		expect(toasts.items).toEqual([]);
+		const stayed = () =>
+			[...host.querySelectorAll('.stayed a')].map((one) => [one.getAttribute('href'), words(one)]);
+		expect(stayed()).toEqual([]);
+		await press('Show which');
+		expect(stayed()).toEqual([
+			['/asset/a-copy', 'a-copy.mp4'],
+			['/asset/b-copy', 'b-copy.mp4']
+		]);
+	});
+
+	it('names the one file the disk kept, until Hidden is locked or the next press', async () => {
+		answer = { settled: 2, removed: 1, refused: 1, refused_files: ['b-copy'], unknown: 0 };
+		await draw();
+		await press('Delete other copies on this page');
+		await press('Delete other copies', dialog());
+		const alert = () => host.querySelector('[role="alert"]');
+		expect(words(alert()!)).toBe("Sift couldn't delete b-copy.mp4. The folder may be read-only.");
+		expect(alert()!.querySelector('a')?.getAttribute('href')).toBe('/asset/b-copy');
+		vault.generation += 1;
+		await settle();
+		expect(alert()).toBeNull();
 	});
 
 	it('says which files it kept and how many it deleted', async () => {
 		await draw();
-		await press('Confirm this page');
+		await press('Delete other copies on this page');
 		await press('Delete other copies', dialog());
 		const [toast] = toasts.items;
 		expect(toast.message).toBe(
@@ -180,7 +208,7 @@ describe('confirming the page', () => {
 		queue.groups = [group('a')];
 		answer = { settled: 1, removed: 1, refused: 0, unknown: 0 };
 		await draw();
-		await press('Confirm this page');
+		await press('Delete other copies on this page');
 		await press('Delete other copies', dialog());
 		expect(toasts.items[0].message).toBe(
 			'Kept a.mp4, and permanently deleted a-copy.mp4 from your disk'
@@ -190,7 +218,7 @@ describe('confirming the page', () => {
 	it('says how many of them went when some did not', async () => {
 		answer = { settled: 1, removed: 1, refused: 1, unknown: 0 };
 		await draw();
-		await press('Confirm this page');
+		await press('Delete other copies on this page');
 		await press('Delete other copies', dialog());
 		expect(toasts.items[0].message).toBe('Permanently deleted 1 of 2 files from your disk');
 	});

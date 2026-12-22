@@ -7650,7 +7650,7 @@ export interface paths {
         put?: never;
         /**
          * Release Many
-         * @description Let go of a page of copies; a refusal counts rather than stopping the page.
+         * @description Let go of a page of copies; a refusal is listed rather than stopping the page.
          */
         post: operations["release_many_api_reclaim_release_many_post"];
         delete?: never;
@@ -16772,6 +16772,8 @@ export interface components {
              * @description Files the disk would not let go of. Still in the queue.
              */
             refused: number;
+            /** Refused Files */
+            refused_files: string[];
             /**
              * Removed
              * @description Files deleted from the disk.
@@ -22051,6 +22053,8 @@ export interface components {
         Released: {
             /** Refused */
             refused: number;
+            /** Refused Copies */
+            refused_copies: components["schemas"]["ReleaseOne"][];
             /** Released */
             released: number;
         };

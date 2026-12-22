@@ -33,6 +33,7 @@ from sift.slices.dedup.models import (
     RedundancyView,
     Released,
     ReleaseMany,
+    ReleaseOne,
     ReleaseRequest,
 )
 from sift.slices.dedup.service import (
@@ -273,6 +274,7 @@ async def confirm_groups(
     acting, unknown = await _acting_on(request, admin, dials, body)
 
     settled = removed = refused = 0
+    stayed: dict[str, None] = {}
     for group, keep in acting:
         if keep is None or keep not in group.ids:
             # No keeper in the group: acting would delete every file.
@@ -285,7 +287,15 @@ async def confirm_groups(
         settled += 1
         removed += len(done.removed)
         refused += len(done.refused)
-    return GroupSettleResult(settled=settled, removed=removed, refused=refused, unknown=unknown)
+        # A GIF is grouped twice, so the disk can refuse one file twice.
+        stayed |= dict.fromkeys(done.refused)
+    return GroupSettleResult(
+        settled=settled,
+        removed=removed,
+        refused=refused,
+        refused_files=list(stayed),
+        unknown=unknown,
+    )
 
 
 @router.post(
@@ -376,17 +386,17 @@ async def release_many(
     admin: Annotated[Viewer, Depends(require_admin)],
     _csrf: Annotated[None, Depends(csrf_protect)],
 ) -> Released:
-    """Let go of a page of copies; a refusal counts rather than stopping the page."""
+    """Let go of a page of copies; a refusal is listed rather than stopping the page."""
     service = _service(request)
     released = 0
-    refused = 0
-    for one in body.releases[:RECLAIM_PAGE]:
+    refused: list[ReleaseOne] = []
+    for one in body.releases:
         try:
             await service.release(one.asset_id, one.location_id, actor=admin)
             released += 1
         except DedupError:
-            refused += 1
-    return Released(released=released, refused=refused)
+            refused.append(one)
+    return Released(released=released, refused=len(refused), refused_copies=refused)
 
 
 @router.post("/reclaim/{asset_id}/release", status_code=status.HTTP_204_NO_CONTENT)

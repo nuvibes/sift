@@ -168,6 +168,8 @@ class GroupSettleResult(Wire):
     settled: int = Field(description="Groups that were acted on.")
     removed: int = Field(description="Files deleted from the disk.")
     refused: int = Field(description="Files the disk would not let go of. Still in the queue.")
+    #: Those files by id, each once: only files of the groups the press sent.
+    refused_files: list[str] = Field(default_factory=list)
     #: Not one of the server's groups any more, or holding a hidden file.
     unknown: int = 0
     #: The decision written for each group kept whole, which an undo names. Empty for a delete.
@@ -230,10 +232,15 @@ class ReleaseOne(Wire):
     location_id: str
 
 
+#: The most copies one press lets go of. A page is a few files, each with a few extra copies;
+#: more than this is refused whole, never cut short.
+MOST_RELEASES = 1000
+
+
 class ReleaseMany(Wire):
     """Let go of these copies in one press, as `ReleaseRequest` does for one."""
 
-    releases: list[ReleaseOne]
+    releases: list[ReleaseOne] = Field(max_length=MOST_RELEASES)
 
 
 class Released(Wire):
@@ -241,6 +248,8 @@ class Released(Wire):
 
     released: int
     refused: int
+    #: The copies still there, as they were sent, so the screen names them.
+    refused_copies: list[ReleaseOne] = Field(default_factory=list)
 
 
 class CarryResult(Wire):

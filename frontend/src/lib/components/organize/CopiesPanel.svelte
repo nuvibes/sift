@@ -23,6 +23,8 @@
 	import FileName from '$lib/components/organize/FileName.svelte';
 	import { openAsset } from '$lib/player/asset-view';
 	import Thumb from '$lib/components/organize/Thumb.svelte';
+	import NotDeletedList from '$lib/components/organize/NotDeletedList.svelte';
+	import { NotDeleted } from '$lib/organize/not-deleted.svelte';
 
 	import { anchorIn, rememberAnchor } from '$lib/grid/anchor';
 	import { CardPaging } from '$lib/grid/cards.svelte';
@@ -42,6 +44,7 @@
 	const view = new Maintenance();
 
 	let problem = $state<string | undefined>(undefined);
+	const stayed = new NotDeleted();
 	let releasing = $state<{ asset: Redundancy; copy: Copy } | null>(null);
 	let releaseOpen = $state(false);
 
@@ -112,6 +115,7 @@
 	async function doRelease() {
 		if (!releasing) return;
 		const { asset, copy } = releasing;
+		stayed.forget();
 		problem = await view.release(asset.asset_id, copy.location_id);
 		if (problem === undefined) {
 			toasts.show(releasedSaid(asset, copy), { tone: 'success' });
@@ -147,8 +151,10 @@
 	}
 
 	async function releasePage() {
+		const going = pageGoing;
+		stayed.forget();
 		const done = await view.releaseMany(
-			pageGoing.map(({ asset_id, location_id }) => ({ asset_id, location_id }))
+			going.map(({ asset_id, location_id }) => ({ asset_id, location_id }))
 		);
 		if (typeof done === 'string') {
 			problem = done;
@@ -157,12 +163,14 @@
 		// The same page read back: what was on it moved on, and what followed has closed up.
 		await load();
 		problem = undefined;
-		toasts.show(
-			done.refused === 0
-				? `${copiesSaid(done.released)} deleted`
-				: `${copiesSaid(done.released)} deleted. ${copiesSaid(done.refused)} couldn't be deleted.`,
-			{ tone: done.refused === 0 ? 'success' : undefined }
+		const kept = new Set(done.refused_copies.map((one) => one.location_id));
+		/* By the whole path, which tells two copies of one file apart. */
+		stayed.keep(
+			going
+				.filter((one) => kept.has(one.location_id))
+				.map(({ asset_id, copy }) => ({ id: asset_id, name: copy.path ?? copy.filename }))
 		);
+		if (done.released > 0) toasts.show(`${copiesSaid(done.released)} deleted`, { tone: 'success' });
 	}
 
 	/** The line over each card, the near-duplicate queue's sentence. */
@@ -184,6 +192,7 @@
 
 <section>
 	<Problem message={problem ?? view.problem} />
+	<NotDeletedList files={stayed.files} noun="copies" />
 	<ExtraCopiesBar />
 
 	{#if view.loading && !view.loaded}

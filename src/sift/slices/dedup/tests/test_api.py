@@ -462,6 +462,7 @@ def test_a_group_holding_a_placeholder_cannot_be_settled_either(client: TestClie
         "settled": 0,
         "removed": 0,
         "refused": 0,
+        "refused_files": [],
         "unknown": 1,
         "decision_ids": [],
     }
@@ -774,6 +775,7 @@ def test_dismissing_a_group_takes_it_out_of_the_queue_for_good(client: TestClien
         "settled": 1,
         "removed": 0,
         "refused": 0,
+        "refused_files": [],
         "unknown": 0,
         "decision_ids": [decision_id],
     }
@@ -833,6 +835,7 @@ def test_a_set_of_files_that_is_not_one_of_the_servers_own_groups_is_never_acted
         "settled": 0,
         "removed": 0,
         "refused": 0,
+        "refused_files": [],
         "unknown": 1,
         "decision_ids": [],
     }
@@ -886,6 +889,7 @@ def test_confirming_a_real_group_settles_it_and_says_what_went(client: TestClien
     # and a refusal is COUNTED rather than fatal, which is the other half worth pinning: one file
     # that cannot be removed must not abandon the rest of the request.
     assert (body["removed"], body["refused"]) == (0, 1)
+    assert body["refused_files"] == [second], "and by id, so the screen can name it"
     assert second != first
 
 
@@ -1117,7 +1121,7 @@ def test_a_page_of_copies_is_let_go_of_in_one_press(client: TestClient) -> None:
     )
 
     assert response.status_code == 200, response.text
-    assert response.json() == {"released": len(going), "refused": 0}
+    assert response.json() == {"released": len(going), "refused": 0, "refused_copies": []}
     # And the file is down to one place, which is what the screen said it would do.
     assert client.get("/api/reclaim").json()["assets"] == []
 
@@ -1142,7 +1146,29 @@ def test_a_copy_that_cannot_go_is_counted_rather_than_stopping_the_page(
         },
     )
 
-    assert response.json() == {"released": 1, "refused": 1}
+    assert response.json() == {
+        "released": 1,
+        "refused": 1,
+        "refused_copies": [{"asset_id": asset_id, "location_id": NEVER_EXISTED}],
+    }
+
+
+def test_every_copy_sent_is_answered_for_however_many_a_page_holds(client: TestClient) -> None:
+    """A page is 24 files and a file can have several extra copies: none is dropped unsaid."""
+    asset_id = seed_exact_duplicate_on_disk(client)
+    sign_in(client, "admin")
+    sent = [{"asset_id": asset_id, "location_id": f"{NEVER_EXISTED}-{n}"} for n in range(30)]
+
+    answer = client.post("/api/reclaim/release-many", json={"releases": sent})
+
+    assert (answer.json()["released"], answer.json()["refused"]) == (0, 30)
+
+
+def test_more_copies_than_one_press_takes_are_refused_whole(client: TestClient) -> None:
+    sign_in(client, "admin")
+    sent = [{"asset_id": "a", "location_id": f"l-{n}"} for n in range(1001)]
+
+    assert client.post("/api/reclaim/release-many", json={"releases": sent}).status_code == 422
 
 
 def test_letting_a_page_of_copies_go_is_refused_for_a_guest(client: TestClient) -> None:

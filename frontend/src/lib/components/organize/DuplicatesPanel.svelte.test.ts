@@ -35,7 +35,14 @@ import type { Group, GroupFile, Outcome } from '$lib/settings-ui/maintenance-sta
  * object the markup is reading.
  */
 const shared = vi.hoisted(() => {
-	const nothing: Outcome = { settled: 0, removed: 0, refused: 0, unknown: 0, decision: null };
+	const nothing: Outcome = {
+		settled: 0,
+		removed: 0,
+		refused: 0,
+		refusedFiles: [],
+		unknown: 0,
+		decision: null
+	};
 	const confirmMarked = vi.fn(async (_groups: Group[]) => nothing);
 	const dismissGroup = vi.fn(async (_group: Group) => nothing);
 	/* Reads nothing, so no page lands: false, which is what the panel reads as "nothing to write
@@ -72,6 +79,7 @@ const shared = vi.hoisted(() => {
 			maxDurationGapLimit: 3600,
 			maxDurationGapWord: 'No limit' as string | null
 		};
+		uncompared: { id: string; name: string } | null = null;
 		loaded = true;
 		loading = false;
 		problem: string | null = null;
@@ -294,6 +302,23 @@ describe('what an empty list means', () => {
 		expect(shown.textContent).toContain('5');
 		expect(shown.textContent).toContain("files can't");
 		expect(shown.textContent).toContain('no fingerprint.');
+		const which = [...shown.querySelectorAll('a')].find((one) =>
+			/^5\s+files$/.test(one.textContent?.trim() ?? '')
+		);
+		expect(which?.getAttribute('href')).toBe('/browse?left_out=fingerprints');
+	});
+
+	it('names the one file that can never be compared, as the way to it', () => {
+		const shown = draw((one) => {
+			one.summary.cannotFingerprint = 1;
+			one.uncompared = { id: 'f1', name: 'dunes.mp4' };
+		});
+
+		expect(shown.textContent?.replace(/\s+/g, ' ')).toContain(
+			"dunes.mp4 can't be compared. Sift couldn't read its frames, so it has no fingerprint."
+		);
+		expect(shown.querySelector('a[href="/asset/f1"]')).not.toBeNull();
+		expect(shown.textContent).not.toContain('Show which');
 	});
 
 	it('reads one such file as singular rather than as "1 files cannot"', () => {

@@ -32,6 +32,8 @@ export const ASSEMBLED = {
 		"the confirm's consequence, judged where each ConfirmDialog is written",
 	'lib/components/common/HistoryList.svelte  Empty children':
 		"the list's empty sentence, handed in by its caller",
+	'lib/components/organize/NotDeletedList.svelte  Problem message="{counted(files.length)} {noun} couldn\'t be deleted.{because}"':
+		'the reason is one sentence handed in by each panel, or nothing',
 	'lib/components/common/PickDialog.svelte  Modal description={subject}':
 		'the name of what is being picked for, handed in by the caller',
 	'lib/components/entity/EntityGrid.svelte  Empty children':
