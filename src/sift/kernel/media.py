@@ -546,6 +546,9 @@ async def _raw_chunk(
         try:
             async with lanes.reading(source):
                 raw = await subprocess.capture(argv, time_limit=time_limit, priority=priority)
+        except subprocess.ToolIsALauncher:
+            # The tool, not this file: no moment of any file can be read until it is changed.
+            raise
         except subprocess.SubprocessError as error:
             log.info("media.moments.stream_refused", source=str(source), detail=str(error))
         else:
@@ -571,6 +574,8 @@ async def _raw_chunk(
         try:
             async with lanes.reading(source):
                 raw = await subprocess.capture(argv, time_limit=time_limit, priority=priority)
+        except subprocess.ToolIsALauncher:
+            raise
         except subprocess.SubprocessError as error:
             log.info(
                 "media.moments.moment_refused",

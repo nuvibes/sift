@@ -58,11 +58,20 @@ def is_disk_full(error: BaseException) -> bool:
 
 
 def cannot_change(error: BaseException) -> bool:
-    """Whether no retry can change this failure: a decoder said the bytes themselves are broken."""
+    """Whether no retry can change this failure: a decoder said the bytes themselves are broken,
+    or the tool itself cannot be run."""
     # Here, not at the top: the media module is heavy and the queue never needs it otherwise.
     from sift.kernel.media import is_broken_data
 
-    return is_broken_data(str(error))
+    return is_broken_data(str(error)) or written_for_a_person(error)
+
+
+def written_for_a_person(error: BaseException) -> bool:
+    """Whether this failure is already a sentence for a person: a media tool refused as a
+    launcher, which fails the same way until somebody changes the tool."""
+    from sift.kernel.subprocess import says_launcher
+
+    return says_launcher(error)
 
 
 def is_database_busy(error: BaseException) -> bool:

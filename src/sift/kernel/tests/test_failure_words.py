@@ -189,6 +189,20 @@ def test_how_a_failure_is_stored_tells_a_handler_s_sentence_from_an_exception() 
     assert in_plain_words(stored(RuntimeError("the handler broke"))) == OTHERWISE
 
 
+def test_a_tool_refused_as_a_launcher_is_said_whole_and_never_retried() -> None:
+    """Whatever error a feature wrapped it in, the row says the sentence and no retry is spent."""
+    from sift.kernel import media, subprocess
+    from sift.kernel.jobs.job_line import stored
+    from sift.kernel.jobs.retrying import cannot_change
+
+    refused = subprocess._launcher("ffmpeg")
+    wrapped = media.FFmpegError(str(refused))
+    for error in (refused, wrapped):
+        assert cannot_change(error)
+        assert in_plain_words(stored(error)) == str(refused)
+    assert not cannot_change(media.FFmpegError("the handler broke"))
+
+
 def test_no_plain_words_carry_a_tool_name_an_address_or_a_bracket() -> None:
     for words in [*(one.words for one in KINDS), OTHERWISE]:
         assert words.endswith(".")

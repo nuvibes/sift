@@ -98,3 +98,27 @@ async def test_only_whole_asks_are_prepared_and_a_refusal_is_said(
         await media_seek.seek_once(
             clip, [whole], workspace=tmp_path, settings=settings, time_limit=60
         )
+
+
+@pytest.mark.parametrize("moments", [(1.0, 2.0), (1.0,)])
+async def test_a_tool_refused_as_a_launcher_is_not_a_moment_that_went_missing(
+    tmp_path: Path, settings: Settings, monkeypatch: pytest.MonkeyPatch, moments: tuple[float, ...]
+) -> None:
+    """Any other refusal leaves a moment empty; this one is the tool's, so it reaches the task."""
+    refused = tools._launcher("ffmpeg")
+
+    async def capture(*_: Any, **__: Any) -> bytes:
+        raise refused
+
+    monkeypatch.setattr(tools, "capture", capture)
+    ask = _ask("scale=16:16", 16, *moments)
+    with pytest.raises(tools.ToolIsALauncher):
+        await media.raw_moments(
+            tmp_path / "clip.mp4",
+            ask.moments,
+            filters=ask.filters,
+            pixel_format="rgb24",
+            frame_bytes=ask.frame_bytes,
+            settings=settings,
+            time_limit=60,
+        )
