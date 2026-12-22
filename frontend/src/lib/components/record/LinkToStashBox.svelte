@@ -20,7 +20,8 @@
 		Problem,
 		ShowMore,
 		TextInput,
-		type CheckState
+		type CheckState,
+		Hint
 	} from '$lib/components/common';
 	import RecordValue from '$lib/components/record/RecordValue.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
@@ -43,6 +44,7 @@
 		type BoxAnswer,
 		type FoundRecord
 	} from '$lib/settings-ui/stash-boxes.svelte';
+	import { GREYED, momentary } from '$lib/tips/greyed';
 
 	interface Props {
 		open?: boolean;
@@ -324,7 +326,7 @@
 								type="button"
 								tone="ghost"
 								icon="close"
-								disabled={busy === one.box_id}
+								disabled={momentary(busy === one.box_id)}
 								onclick={() => forget(one.box_id)}
 							>
 								Remove
@@ -526,10 +528,18 @@
 
 		<div class="buttons">
 			{#if chosen}
-				<Button type="button" onclick={() => (chosen = null)} disabled={saving}>Back</Button>
-				<Button type="button" tone="primary" busy={saving} disabled={!anyTicked} onclick={apply}>
-					Take what is ticked
+				<Button type="button" onclick={() => (chosen = null)} disabled={momentary(saving)}>
+					Back
 				</Button>
+				<Hint
+					onlyWhy
+					heading="Take what is ticked"
+					sentence={anyTicked ? '' : GREYED.nothingTicked}
+				>
+					<Button type="button" tone="primary" busy={saving} disabled={!anyTicked} onclick={apply}>
+						Take what is ticked
+					</Button>
+				</Hint>
 			{:else}
 				<Button type="button" onclick={() => (open = false)}>Close</Button>
 			{/if}

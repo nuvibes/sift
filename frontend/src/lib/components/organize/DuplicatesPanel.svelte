@@ -12,7 +12,8 @@
 		Pressable,
 		Problem,
 		Select,
-		Skeleton
+		Skeleton,
+		Hint
 	} from '$lib/components/common';
 	import NumberInput from '$lib/components/common/NumberInput.svelte';
 	import type { OnPaging } from '$lib/components/common/Pager.svelte';
@@ -45,6 +46,7 @@
 		type Group,
 		type GroupFile
 	} from '$lib/settings-ui/maintenance-state.svelte';
+	import { GREYED, momentary } from '$lib/tips/greyed';
 
 	const view = new Maintenance();
 
@@ -256,6 +258,10 @@
 		view.summary.levels.map((one) => ({ value: one.key, label: one.label }))
 	);
 
+	/* The choices come with the first read of the groups, so neither dial is ready before it. */
+	const keepUnread = $derived(chooser.length === 0);
+	const alikeUnread = $derived(closeness.length === 0);
+
 	/* The sentence over the list carries the counts; the buttons are verbs with none. */
 	const standing = $derived.by(() => {
 		if (!view.loaded) return '';
@@ -297,7 +303,7 @@
 					value={view.summary.rule}
 					options={chooser}
 					label="Which copy to keep"
-					disabled={view.busy || chooser.length === 0}
+					disabled={momentary(view.busy || keepUnread)}
 					onValueChange={(one) => moveDial(KEEP_SETTING, one)}
 				/>
 			</div>
@@ -307,7 +313,7 @@
 					value={view.summary.level}
 					options={closeness}
 					label="How similar duplicates must be"
-					disabled={view.busy || closeness.length === 0}
+					disabled={momentary(view.busy || alikeUnread)}
 					onValueChange={(one) => moveDial(LEVEL_SETTING, one)}
 				/>
 			</div>
@@ -321,7 +327,7 @@
 					unit="sec"
 					automatic={view.summary.maxDurationGapWord ?? undefined}
 					label="Largest difference in length"
-					disabled={view.busy}
+					disabled={momentary(view.busy)}
 					onchange={(seconds) => moveDial(GAP_SETTING, seconds)}
 				/>
 			</div>
@@ -333,7 +339,7 @@
 		<div class="presses">
 			{#if view.summary.needsYou > 0}
 				<!-- A filter, not a second screen; the words say which of the two it shows. -->
-				<Button disabled={view.busy} onclick={() => narrowTo(!needsYou)}>
+				<Button disabled={momentary(view.busy)} onclick={() => narrowTo(!needsYou)}>
 					{needsYou ? 'Show all groups' : 'Show the ones that need you'}
 				</Button>
 			{/if}
@@ -342,14 +348,27 @@
 				Identical copies where one carries a person or a Site; the count is the whole
 				library's.
 				-->
-				<Button icon="content_copy" disabled={view.busy} onclick={() => (carryOpen = true)}>
+				<Button
+					icon="content_copy"
+					disabled={momentary(view.busy)}
+					onclick={() => (carryOpen = true)}
+				>
 					Copy details
 				</Button>
 			{/if}
 			<!-- How many groups the press is about is said in the question it asks first. -->
-			<Button disabled={view.busy || view.marked.length === 0} onclick={() => (confirmOpen = true)}>
-				Confirm this page
-			</Button>
+			<Hint
+				onlyWhy
+				heading="Confirm this page"
+				sentence={view.marked.length > 0 ? '' : GREYED.noGroups}
+			>
+				<Button
+					disabled={view.busy || view.marked.length === 0}
+					onclick={() => (confirmOpen = true)}
+				>
+					Confirm this page
+				</Button>
+			</Hint>
 		</div>
 	</PanelBar>
 
@@ -415,7 +434,7 @@
 				<Button
 					tone="ghost"
 					icon="search"
-					disabled={view.busy}
+					disabled={momentary(view.busy)}
 					onclick={async () => (problem = await view.scanNow())}
 				>
 					Run the comparison now
@@ -452,25 +471,33 @@
 						<div class="files" style:--cards={Math.min(group.files.length, group.too_big ? 6 : 8)}>
 							{#each group.files.slice(0, group.too_big ? 6 : 8) as file (file.id)}
 								<div class="file" class:keeping={file.id === keep}>
-									<Pressable
-										class="preview"
-										feedback="none"
-										radius="sm"
-										onclick={() => look(group, file)}
-										disabled={file.concealed}
-										aria-label="Open {nameOf(file)}"
+									<Hint
+										onlyWhy
+										heading={nameOf(file)}
+										sentence={file.concealed ? GREYED.fileHidden : ''}
+										stretch
+										shrinks
 									>
-										<!--
+										<Pressable
+											class="preview"
+											feedback="none"
+											radius="sm"
+											onclick={() => look(group, file)}
+											disabled={file.concealed}
+											aria-label="Open {nameOf(file)}"
+										>
+											<!--
 										`Thumb`, which leaves the ground for a missing still.
 										-->
-										<Thumb
-											kind="asset"
-											id={file.id}
-											art={file.art}
-											concealed={file.concealed}
-											fit="whole"
-										/>
-									</Pressable>
+											<Thumb
+												kind="asset"
+												id={file.id}
+												art={file.art}
+												concealed={file.concealed}
+												fit="whole"
+											/>
+										</Pressable>
+									</Hint>
 
 									{#if file.concealed}
 										<p class="unknown">Hidden. Unlock the vault to see this file.</p>
@@ -498,14 +525,22 @@
 										The override writes nothing: mark a different file and
 										confirm the page.
 										-->
-										<Button
-											tone="ghost"
-											disabled={view.busy || file.concealed}
-											aria-label="Keep {nameOf(file)} instead"
-											onclick={() => view.choose(group, file.id)}
-										>
-											Keep this instead
-										</Button>
+										<div class="choose">
+											<Hint
+												onlyWhy
+												heading="Keep this instead"
+												sentence={file.concealed ? GREYED.fileHidden : ''}
+											>
+												<Button
+													tone="ghost"
+													disabled={view.busy || file.concealed}
+													aria-label="Keep {nameOf(file)} instead"
+													onclick={() => view.choose(group, file.id)}
+												>
+													Keep this instead
+												</Button>
+											</Hint>
+										</div>
 									{/if}
 								</div>
 							{/each}
@@ -527,7 +562,7 @@
 							<footer>
 								<Button
 									tone="ghost"
-									disabled={view.busy}
+									disabled={momentary(view.busy)}
 									onclick={() => {
 										dismissing = group;
 										dismissOpen = true;
@@ -757,8 +792,17 @@
 	}
 
 	/* The presses of a group on one line at the tiles' foot. */
-	.file > :global(.btn),
+	.choose {
+		display: flex;
+	}
+
+	.choose,
 	.kept {
 		margin-block-start: auto;
+	}
+
+	/* The tile's width inside its Hint. */
+	.file :global(.preview) {
+		inline-size: 100%;
 	}
 </style>

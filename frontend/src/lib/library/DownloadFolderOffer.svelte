@@ -9,6 +9,7 @@
 	import { thing } from '$lib/components/common/toast-pieces';
 	import type { Library, Root } from './library.svelte';
 	import type { components } from '$lib/api/schema';
+	import { momentary } from '$lib/tips/greyed';
 
 	type SiteOptions = components['schemas']['SiteOptionsResponse'];
 	type FolderView = components['schemas']['FolderView'];
@@ -122,11 +123,16 @@
 		</p>
 		<Problem message={problem} />
 		<div class="answers">
-			<Button tone="primary" icon="create_new_folder" disabled={busy} onclick={() => void use()}>
+			<Button
+				tone="primary"
+				icon="create_new_folder"
+				disabled={momentary(busy)}
+				onclick={() => void use()}
+			>
 				Create this folder
 			</Button>
-			<Button disabled={busy} onclick={change}>Choose another</Button>
-			<Button disabled={busy} onclick={skip}>Skip</Button>
+			<Button disabled={momentary(busy)} onclick={change}>Choose another</Button>
+			<Button disabled={momentary(busy)} onclick={skip}>Skip</Button>
 		</div>
 	</Panel>
 {/if}

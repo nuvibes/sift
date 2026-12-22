@@ -25,6 +25,7 @@
 	import { page } from '$app/state';
 	import type { components } from '$lib/api/schema';
 	import { LOOP_WORDS, WallWords, wordsIn } from '$lib/components/shell/wall-words';
+	import { momentary } from '$lib/tips/greyed';
 
 	/* Whether the bar is filtering this wall, which decides what an empty one says. */
 	const FILTERING: ReadonlySet<string> = new Set<string>(['q', ...FIELDS]);
@@ -217,7 +218,7 @@
 						/>
 					{/snippet}
 				</Field>
-				<Button type="submit" tone="primary" icon="save" disabled={busy}>Save</Button>
+				<Button type="submit" tone="primary" icon="save" disabled={momentary(busy)}>Save</Button>
 				<Button onclick={() => (naming = null)}>Cancel</Button>
 			</form>
 		{/if}

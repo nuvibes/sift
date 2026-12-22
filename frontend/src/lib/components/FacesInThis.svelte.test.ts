@@ -451,9 +451,9 @@ describe('the cards on the strip', () => {
 			?.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerType: 'mouse' }));
 		await new Promise((done) => setTimeout(done, 400));
 		flushSync();
-		expect(document.querySelector('[role="tooltip"]')?.textContent?.trim()).toBe(
-			'Turned away from the camera'
-		);
+		const hint = document.querySelector('[role="tooltip"]');
+		expect(hint?.querySelector('.heading')?.textContent).toBe('Show the face group');
+		expect(hint?.textContent).toContain('Turned away from the camera.');
 	});
 
 	it('says why a press cannot act, in its tooltip', async () => {
@@ -464,8 +464,8 @@ describe('the cards on the strip', () => {
 			?.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerType: 'mouse' }));
 		await new Promise((done) => setTimeout(done, 400));
 		flushSync();
-		expect(document.querySelector('[role="tooltip"]')?.textContent?.trim()).toBe(
-			'Not grouped yet \u2014 the next Identify run puts it in a group'
+		expect(document.querySelector('[role="tooltip"]')?.textContent).toContain(
+			'Not grouped yet \u2014 the next Identify run puts it in a group.'
 		);
 	});
 

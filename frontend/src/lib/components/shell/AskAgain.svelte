@@ -14,9 +14,10 @@
 	 * it is accepted.
 	 */
 	import { onMount } from 'svelte';
-	import { Button, Field, Modal, PasswordInput } from '$lib/components/common';
+	import { Button, Field, Modal, PasswordInput, Hint } from '$lib/components/common';
 	import { api, ApiError, onPasswordAsked } from '$lib/api/client';
 	import { askAgain } from '$lib/shell/ask-again.svelte';
+	import { GREYED } from '$lib/tips/greyed';
 
 	let password = $state('');
 	let error = $state<string | undefined>(undefined);
@@ -87,9 +88,11 @@
 			<div class="buttons">
 				<!-- `type="button"`, or Enter in the field would press Cancel, the form's first button. -->
 				<Cancel type="button" class="cancel">Cancel</Cancel>
-				<Button tone="primary" type="submit" busy={working} disabled={password === ''}>
-					Continue
-				</Button>
+				<Hint onlyWhy heading="Continue" sentence={password ? '' : GREYED.noPassword}>
+					<Button tone="primary" type="submit" busy={working} disabled={password === ''}>
+						Continue
+					</Button>
+				</Hint>
 			</div>
 		</form>
 	{/snippet}

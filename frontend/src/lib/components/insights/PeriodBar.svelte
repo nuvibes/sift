@@ -7,7 +7,7 @@
 	import type { Snippet } from 'svelte';
 	import { goto } from '$app/navigation';
 
-	import { Button, Tooltip } from '$lib/components/common';
+	import { Button, Tooltip, Hint } from '$lib/components/common';
 	import Tabs from '$lib/components/common/Tabs.svelte';
 	import {
 		addressOf,
@@ -18,6 +18,7 @@
 	} from '$lib/components/insights/period';
 	import { INSIGHTS_WORDS } from '$lib/components/insights/words';
 	import { calendarDay } from '$lib/shell/when';
+	import { GREYED, momentary } from '$lib/tips/greyed';
 
 	interface Props {
 		place: Place;
@@ -58,12 +59,15 @@
 					icon="chevron_left"
 					tone="ghost"
 					aria-label={INSIGHTS_WORDS.earlier}
-					disabled={steps.earlier === null}
+					disabled={momentary(steps.earlier === null)}
 					onclick={() => go(steps.earlier)}
 				/>
 			</Tooltip>
 			<span class="days" class:stale={loading} aria-live="polite">{days}</span>
-			<Tooltip label={INSIGHTS_WORDS.later}>
+			<Hint
+				heading={INSIGHTS_WORDS.later}
+				sentence={answer?.today_is_live && !loading ? GREYED.reachesToday : ''}
+			>
 				<Button
 					icon="chevron_right"
 					tone="ghost"
@@ -71,7 +75,7 @@
 					disabled={steps.later === null}
 					onclick={() => go(steps.later)}
 				/>
-			</Tooltip>
+			</Hint>
 		</div>
 	{:else if days}
 		<span class="days">{days}</span>

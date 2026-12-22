@@ -13,6 +13,7 @@
 	import { labelFor } from './sections';
 	import ActionRow from './ActionRow.svelte';
 	import { toasts } from '$lib/shell/toasts.svelte';
+	import { GREYED } from '$lib/tips/greyed';
 
 	/* One reader, shared with Unlock: the AcoustID key is sealed like a stash-box's key and
 	   locked by the same restart, so unlocking re-reads it. */
@@ -77,6 +78,11 @@
 					help={COPY.again.help(again, againAfter)}
 					action={COPY.again.action}
 					disabled={again === 0 || !lookup.state?.ready}
+					why={lookup.state && !lookup.state.ready
+						? GREYED.acoustidOff
+						: again === 0
+							? GREYED.nothingToAsk
+							: ''}
 					busy={lookup.asking}
 					onclick={() => void askAgain()}
 				>

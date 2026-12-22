@@ -12,7 +12,7 @@
 	 */
 	import ScrubPreview from './ScrubPreview.svelte';
 	import ReplayCurve from './ReplayCurve.svelte';
-	import { Slider } from '$lib/components/common';
+	import { Hint, Slider } from '$lib/components/common';
 	import { alongTrack, fractionAt, thumbWidth } from '$lib/components/common/slider';
 	import { SKIP_SECONDS } from '$lib/player/skip';
 	import { clock } from '$lib/shell/duration';
@@ -31,6 +31,8 @@
 		label?: string;
 		/** A picture has no playhead: the timeline is kept, dimmed, so the row keeps its shape. */
 		disabled?: boolean;
+		/** Why it is dimmed, one sentence; empty while it is not. */
+		why?: string;
 		/** Handed in, not fetched: one request per cell would be wasted on a wall. */
 		replays?: readonly number[] | null;
 	}
@@ -46,6 +48,7 @@
 		onmark,
 		label = 'Position',
 		disabled = false,
+		why = '',
 		replays = null
 	}: Props = $props();
 
@@ -189,16 +192,18 @@
 		<ReplayCurve heat={replays} showing={attended} />
 	{/if}
 
-	<Slider
-		{label}
-		{disabled}
-		min={0}
-		max={span}
-		step={STEP}
-		value={onTheTrack}
-		valueText={clock(position)}
-		oninput={(seconds) => onseek(Math.min(seconds, duration))}
-	/>
+	<Hint onlyWhy heading={label} sentence={why} stretch>
+		<Slider
+			{label}
+			{disabled}
+			min={0}
+			max={span}
+			step={STEP}
+			value={onTheTrack}
+			valueText={clock(position)}
+			oninput={(seconds) => onseek(Math.min(seconds, duration))}
+		/>
+	</Hint>
 
 	{#if strip && sheetUrl && previewAt !== null}
 		<ScrubPreview

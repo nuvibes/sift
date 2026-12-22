@@ -12,6 +12,7 @@
 	import { session } from '$lib/shell/session.svelte';
 	import { askRepair, IDLE, repairState, type Repair } from '$lib/shell/repair';
 	import { NOT_ENOUGH_TO_SAY, sayWindow } from '$lib/shell/when';
+	import { momentary } from '$lib/tips/greyed';
 
 	const SAID = {
 		damaged:
@@ -93,7 +94,7 @@
 		{refused ?? (session.isAdmin ? '' : SAID.askAdmin)}
 		{#snippet action()}
 			{#if session.isAdmin}
-				<Button onclick={press} disabled={pressing}>{SAID.press}</Button>
+				<Button onclick={press} disabled={momentary(pressing)}>{SAID.press}</Button>
 			{/if}
 		{/snippet}
 	</ShellBanner>

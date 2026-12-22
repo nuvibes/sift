@@ -9,6 +9,7 @@
 	import { followSwitch } from './follow-switch';
 	import { NETWORK_SHARING } from './NetworkSharing.search';
 	import { COPY } from './General.search';
+	import { momentary } from '$lib/tips/greyed';
 
 	type Sharing = components['schemas']['ShellSharing'];
 
@@ -79,7 +80,7 @@
 	<Switch
 		label={NETWORK_SHARING.name}
 		{checked}
-		disabled={working !== null}
+		disabled={momentary(working !== null)}
 		onCheckedChange={flip}
 	/>
 </LabelledRow>

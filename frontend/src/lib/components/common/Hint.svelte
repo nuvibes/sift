@@ -6,7 +6,7 @@
 		category: 'primitive',
 		role: 'what a control is or why it is greyed: a heading and one sentence, on hover and on focus',
 		basis: 'composes:Tooltip',
-		states: ['closed', 'open', 'on a grayed control']
+		states: ['closed', 'open', 'on a grayed control', 'only its reason']
 	} satisfies DesignEntry;
 </script>
 
@@ -28,6 +28,8 @@
 		heading: string;
 		/** One sentence: what the thing is, or why it is greyed. */
 		sentence?: string;
+		/** Say nothing without a sentence, for a control whose own words are on screen. */
+		onlyWhy?: boolean;
 		/** The sentence where the server sends it as pieces, drawn with nothing pressable. */
 		rich?: Snippet;
 		placement?: TipSide;
@@ -48,6 +50,7 @@
 	let {
 		heading,
 		sentence = '',
+		onlyWhy = false,
 		rich,
 		placement = 'top',
 		tone,
@@ -63,7 +66,7 @@
 </script>
 
 <Tooltip
-	label={explains ? sentence : heading}
+	label={explains ? sentence : onlyWhy ? '' : heading}
 	heading={explains ? heading : undefined}
 	{tone}
 	{placement}

@@ -8,6 +8,7 @@
 	import Icon from '$lib/components/Icon.svelte';
 	import { Avatar, Pressable } from '$lib/components/common';
 	import type { IconName } from '$lib/design/icons';
+	import { momentary } from '$lib/tips/greyed';
 
 	interface Props {
 		name: string;
@@ -73,7 +74,7 @@
 			radius="full"
 			class="remove-cover"
 			onclick={onremove}
-			disabled={removing}
+			disabled={momentary(removing)}
 			aria-label="Remove the cover"
 		>
 			<Icon name="delete" size={20} />

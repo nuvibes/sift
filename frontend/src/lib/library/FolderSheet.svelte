@@ -11,11 +11,12 @@
 	/* The one sheet that chooses a folder, so no place asks for a path to be typed: the folders
 	   Sift has, the drives of the computer running it, and in the app that computer's own dialog. */
 	import type { Snippet } from 'svelte';
-	import { Button, Problem } from '$lib/components/common';
+	import { Button, Problem, Hint } from '$lib/components/common';
 	import Modal from '$lib/components/common/Modal.svelte';
 	import FolderPicker from './FolderPicker.svelte';
 	import { Picker, type Scope } from './picker.svelte';
 	import type { IconName } from '$lib/design/icons';
+	import { GREYED } from '$lib/tips/greyed';
 
 	interface Props {
 		open?: boolean;
@@ -96,15 +97,21 @@
 		</div>
 		<div class="dialog-actions">
 			<Button onclick={() => (open = false)}>Cancel</Button>
-			<Button
-				type="submit"
-				tone="primary"
-				{icon}
-				{busy}
-				disabled={busy || picker.loading || picker.target === null}
+			<Hint
+				onlyWhy
+				heading={use}
+				sentence={picker.target !== null || picker.loading ? '' : GREYED.noFolder}
 			>
-				{use}
-			</Button>
+				<Button
+					type="submit"
+					tone="primary"
+					{icon}
+					{busy}
+					disabled={busy || picker.loading || picker.target === null}
+				>
+					{use}
+				</Button>
+			</Hint>
 		</div>
 	</form>
 </Modal>

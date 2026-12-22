@@ -1,12 +1,13 @@
 <script lang="ts">
 	/* Adding a folder to the library: the button, and the dialog behind it. */
-	import { Button, Problem, Scroller } from '$lib/components/common';
+	import { Button, Problem, Scroller, Hint } from '$lib/components/common';
 	import Modal from '$lib/components/common/Modal.svelte';
 	import FolderPicker from '$lib/library/FolderPicker.svelte';
 	import type { Library } from '$lib/library/library.svelte';
 	import type { Picker } from '$lib/library/picker.svelte';
 	import type { Grants } from '$lib/library/grants-state.svelte';
 	import LabelledRow from '$lib/components/common/LabelledRow.svelte';
+	import { GREYED } from '$lib/tips/greyed';
 
 	/* `offer` is where it stands. In Settings it is one row of a pane: the name and its sentence
 	 * on the left, the button at the far edge. */
@@ -126,14 +127,20 @@
 
 		<div class="dialog-actions">
 			<Button onclick={() => (addOpen = false)}>Cancel</Button>
-			<Button
-				type="submit"
-				tone="primary"
-				icon="add"
-				disabled={library.busy || picker.loading || !picker.target}
+			<Hint
+				onlyWhy
+				heading="Add folder"
+				sentence={picker.target || picker.loading ? '' : GREYED.noFolder}
 			>
-				Add folder
-			</Button>
+				<Button
+					type="submit"
+					tone="primary"
+					icon="add"
+					disabled={library.busy || picker.loading || !picker.target}
+				>
+					Add folder
+				</Button>
+			</Hint>
 		</div>
 	</form>
 </Modal>

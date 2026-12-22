@@ -11,7 +11,8 @@
 		Scroller,
 		SectionHeading,
 		Select,
-		Spinner
+		Spinner,
+		Hint
 	} from '$lib/components/common';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import { api, ApiError } from '$lib/api/client';
@@ -30,6 +31,7 @@
 		readServerDesktop,
 		type ServerDesktop
 	} from '$lib/desktop/server-shell';
+	import { GREYED, momentary } from '$lib/tips/greyed';
 
 	type LogPage = components['schemas']['LogPage'];
 	type LogRecord = components['schemas']['LogLine'];
@@ -287,17 +289,24 @@
 				/>
 			</div>
 		</div>
-		<Button tone="secondary" icon="cached" onclick={() => narrowAgain(true)} disabled={loading}>
-			{COPY.refresh}
-		</Button>
 		<Button
 			tone="secondary"
-			icon="content_copy"
-			onclick={() => void copyShown()}
-			disabled={lines.length === 0}
+			icon="cached"
+			onclick={() => narrowAgain(true)}
+			disabled={momentary(loading)}
 		>
-			{copied ? COPY.copied : COPY.copy}
+			{COPY.refresh}
 		</Button>
+		<Hint onlyWhy heading={COPY.copy} sentence={lines.length > 0 ? '' : GREYED.noLines}>
+			<Button
+				tone="secondary"
+				icon="content_copy"
+				onclick={() => void copyShown()}
+				disabled={lines.length === 0}
+			>
+				{copied ? COPY.copied : COPY.copy}
+			</Button>
+		</Hint>
 		<!-- The button and the line under it are one control: the line says what the file is. -->
 		<div class="download">
 			<Button tone="secondary" icon="download" onclick={() => void download()} busy={downloading}>

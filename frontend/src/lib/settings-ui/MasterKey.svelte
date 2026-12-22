@@ -1,12 +1,13 @@
 <script lang="ts">
 	/* A new key for the saved cookies, keys and tunnels: the password, then one press. */
 	/* LIVE: nothing moves it (only this form changes the key) */
-	import { Button, FormCard, PasswordInput } from '$lib/components/common';
+	import { Button, FormCard, PasswordInput, Hint } from '$lib/components/common';
 	import { api, ApiError } from '$lib/api/client';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import FieldRow from './FieldRow.svelte';
 	import SettingGroup from './SettingGroup.svelte';
 	import { KEY } from './Privacy.search';
+	import { GREYED } from '$lib/tips/greyed';
 
 	let password = $state('');
 	let working = $state(false);
@@ -43,7 +44,11 @@
 				/>
 			{/snippet}
 			{#snippet press()}
-				<Button type="submit" tone="ghost" busy={working} disabled={!password}>{KEY.action}</Button>
+				<Hint onlyWhy heading={KEY.action} sentence={password ? '' : GREYED.noPassword}>
+					<Button type="submit" tone="ghost" busy={working} disabled={!password}>
+						{KEY.action}
+					</Button>
+				</Hint>
 			{/snippet}
 		</FieldRow>
 	</FormCard>

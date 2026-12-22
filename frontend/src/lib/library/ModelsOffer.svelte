@@ -9,6 +9,7 @@
 	import { session } from '$lib/shell/session.svelte';
 	import { modelsWatch } from '$lib/jobs/models-all.svelte';
 	import type { ModelsOfferView as Offer } from './models-offer';
+	import { momentary } from '$lib/tips/greyed';
 
 	/** The server's key for the answer to the suggestion. */
 	const SUGGEST_KEY = 'performance.suggest_models';
@@ -163,11 +164,16 @@
 
 		{#if !running}
 			<div class="answers">
-				<Button tone="primary" icon="download" disabled={busy} onclick={() => void press()}>
+				<Button
+					tone="primary"
+					icon="download"
+					disabled={momentary(busy)}
+					onclick={() => void press()}
+				>
 					{failed ? 'Try again' : 'Download the models'}
 				</Button>
 				{#if placed === 'browse'}
-					<Button disabled={busy} onclick={() => void later()}>Not now</Button>
+					<Button disabled={momentary(busy)} onclick={() => void later()}>Not now</Button>
 				{/if}
 			</div>
 		{/if}

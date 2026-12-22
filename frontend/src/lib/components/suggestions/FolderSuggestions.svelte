@@ -8,7 +8,8 @@
 		Pressable,
 		Problem,
 		Skeleton,
-		SuggestInput
+		SuggestInput,
+		Hint
 	} from '$lib/components/common';
 	/*
 	 * The folders Sift thinks it can name, one question each, in `DecisionCard`'s shape: yes does
@@ -48,6 +49,7 @@
 		suggestions,
 		type Proposal
 	} from '$lib/search/suggestions.svelte';
+	import { GREYED } from '$lib/tips/greyed';
 
 	let rows = $state<Proposal[]>([]);
 	let loading = $state(true);
@@ -473,14 +475,16 @@
 											/>
 										{/snippet}
 									</Field>
-									<Button
-										tone="primary"
-										icon="save"
-										disabled={busy.has(row.id) || corrected.trim().length === 0}
-										onclick={() => actually(row)}
-									>
-										Save
-									</Button>
+									<Hint onlyWhy heading="Save" sentence={corrected.trim() ? '' : GREYED.noName}>
+										<Button
+											tone="primary"
+											icon="save"
+											disabled={busy.has(row.id) || corrected.trim().length === 0}
+											onclick={() => actually(row)}
+										>
+											Save
+										</Button>
+									</Hint>
 								</div>
 							{/if}
 						{/snippet}

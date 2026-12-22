@@ -35,6 +35,7 @@
 		type ToCheckItem,
 		type ToCheckKind
 	} from '$lib/people/faces.svelte';
+	import { momentary } from '$lib/tips/greyed';
 
 	/** The tiers this tab draws, in the server's order. */
 	const TIERS: readonly ToCheckKind[] = ['person', 'may_be'];
@@ -293,7 +294,7 @@
 									]}
 									about={person.person_name ?? ''}
 									busy={busy === key(person)}
-									disabled={busy !== null}
+									disabled={momentary(busy !== null)}
 								/>
 							{/snippet}
 						</DecisionCard>

@@ -9,7 +9,8 @@
 		Note,
 		Problem,
 		ProgressBar,
-		Select
+		Select,
+		Hint
 	} from '$lib/components/common';
 	import Modal from '$lib/components/common/Modal.svelte';
 	import PathText from '$lib/components/PathText.svelte';
@@ -18,6 +19,7 @@
 	import { libraryChanges } from '$lib/library/changes.svelte';
 	import { COPY } from '$lib/settings-ui/Library.search';
 	import { ChangeLocation, startsOf, type FolderCheck } from './change-location.svelte';
+	import { GREYED, momentary } from '$lib/tips/greyed';
 
 	interface Props {
 		open?: boolean;
@@ -73,6 +75,15 @@
 			tone: 'success'
 		});
 	}
+	/* Why Change is greyed: the first thing still to do. */
+	const whyNotYet = $derived.by(() => {
+		if (moving.ready) return '';
+		if (running) return GREYED.checkRunning;
+		if (moving.chosen.length === 0) return GREYED.nothingTicked;
+		if (moving.check?.state !== 'done') return GREYED.checkFirst;
+		if (moving.chosen.some((id) => resultOf(id)?.verdict === 'refused')) return GREYED.oneRefused;
+		return moving.someMissing ? GREYED.agreeToMissing : GREYED.checkFirst;
+	});
 </script>
 
 <Modal bind:open title={COPY.name} description={COPY.lede} sheetClass="change-location">
@@ -82,7 +93,7 @@
 				<Note>
 					{COPY.last(moving.last.root_ids.length, moving.last.from_start, moving.last.to_start)}
 				</Note>
-				<Button icon="undo" disabled={moving.busy} onclick={() => void moving.undo()}>
+				<Button icon="undo" disabled={momentary(moving.busy)} onclick={() => void moving.undo()}>
 					{COPY.undo}
 				</Button>
 			</div>
@@ -125,12 +136,22 @@
 			</Field>
 			<div class="buttons">
 				<Cancel type="button" class="cancel">{COPY.close}</Cancel>
-				<Button
-					type="submit"
-					disabled={moving.busy || running || !moving.oldStart.trim() || !moving.newStart.trim()}
+				<Hint
+					onlyWhy
+					heading={COPY.find}
+					sentence={running
+						? GREYED.checkRunning
+						: moving.oldStart.trim() && moving.newStart.trim()
+							? ''
+							: GREYED.noPlaces}
 				>
-					{COPY.find}
-				</Button>
+					<Button
+						type="submit"
+						disabled={moving.busy || running || !moving.oldStart.trim() || !moving.newStart.trim()}
+					>
+						{COPY.find}
+					</Button>
+				</Hint>
 			</div>
 		</form>
 
@@ -146,12 +167,22 @@
 					{#each moving.planned as folder (folder.root_id)}
 						{@const result = resultOf(folder.root_id)}
 						<li class="relocate-folder">
-							<Checkbox
-								label={folder.name}
-								state={moving.chosen.includes(folder.root_id) ? 'on' : 'off'}
-								disabled={running || result?.verdict === 'refused'}
-								onchange={(next) => moving.toggle(folder.root_id, next === 'on')}
-							/>
+							<Hint
+								onlyWhy
+								heading={folder.name}
+								sentence={running
+									? GREYED.checkRunning
+									: result?.verdict === 'refused'
+										? GREYED.folderRefused
+										: ''}
+							>
+								<Checkbox
+									label={folder.name}
+									state={moving.chosen.includes(folder.root_id) ? 'on' : 'off'}
+									disabled={running || result?.verdict === 'refused'}
+									onchange={(next) => moving.toggle(folder.root_id, next === 'on')}
+								/>
+							</Hint>
 							<div class="words">
 								<span class="name">{folder.name}</span>
 								<span class="path">{folder.path}</span>
@@ -190,21 +221,29 @@
 					{#if running}
 						<Button onclick={() => void moving.cancelCheck()}>{COPY.cancel}</Button>
 					{:else}
-						<Button
-							disabled={moving.busy || moving.chosen.length === 0}
-							onclick={() => void moving.startCheck()}
+						<Hint
+							onlyWhy
+							heading={COPY.check}
+							sentence={moving.chosen.length > 0 ? '' : GREYED.nothingTicked}
 						>
-							{COPY.check}
-						</Button>
+							<Button
+								disabled={moving.busy || moving.chosen.length === 0}
+								onclick={() => void moving.startCheck()}
+							>
+								{COPY.check}
+							</Button>
+						</Hint>
 					{/if}
-					<Button
-						tone="primary"
-						icon="drive_file_move"
-						disabled={moving.busy || !moving.ready}
-						onclick={() => void change()}
-					>
-						{COPY.change}
-					</Button>
+					<Hint onlyWhy heading={COPY.change} sentence={whyNotYet}>
+						<Button
+							tone="primary"
+							icon="drive_file_move"
+							disabled={moving.busy || !moving.ready}
+							onclick={() => void change()}
+						>
+							{COPY.change}
+						</Button>
+					</Hint>
 				</div>
 			{/if}
 		{/if}

@@ -25,11 +25,13 @@
 		PasswordInput,
 		PasswordStrength,
 		Problem,
-		Spinner
+		Spinner,
+		Hint
 	} from '$lib/components/common';
 	import { api, ApiError } from '$lib/api/client';
 	import type { InviteLook } from '$lib/api/door';
 	import { session, type Viewer } from '$lib/shell/session.svelte';
+	import { GREYED } from '$lib/tips/greyed';
 
 	const LANDING = '/browse';
 
@@ -139,9 +141,16 @@
 
 		<Problem message={error} />
 
-		<Button tone="primary" type="submit" full {busy} disabled={!password || !confirmation}>
-			Choose password and sign in
-		</Button>
+		<Hint
+			onlyWhy
+			heading="Choose password and sign in"
+			sentence={password && confirmation ? '' : GREYED.emptyBoxes}
+			stretch
+		>
+			<Button tone="primary" type="submit" full {busy} disabled={!password || !confirmation}>
+				Choose password and sign in
+			</Button>
+		</Hint>
 		{#if session.viewer}
 			<Button tone="ghost" full onclick={() => void goto(LANDING)}>
 				Continue as {session.viewer.username}

@@ -35,6 +35,7 @@
 	import FieldRow from './FieldRow.svelte';
 	import SettingGroup from './SettingGroup.svelte';
 	import { COPY as PANE } from './Swaps.search';
+	import { momentary } from '$lib/tips/greyed';
 
 	const COPY = PANE.partners;
 
@@ -109,7 +110,7 @@
 			<Button onclick={() => void goto(`/swap?${new URLSearchParams({ again: partner.device })}`)}>
 				{COPY.again}
 			</Button>
-			<MenuButton label={COPY.more} disabled={busy}>
+			<MenuButton label={COPY.more} disabled={momentary(busy)}>
 				<ContextMenuItem label={COPY.rename} onselect={() => startRenaming(partner)} />
 				<ContextMenuItem
 					label={COPY.forget.press}

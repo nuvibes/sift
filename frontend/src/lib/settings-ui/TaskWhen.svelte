@@ -24,6 +24,7 @@
 	import { sayDuration } from '$lib/shell/duration';
 	import { COPY } from './ScheduledTasks.search';
 	import { REGISTRY_HOME, labelFor } from './sections';
+	import { GREYED } from '$lib/tips/greyed';
 
 	interface Props {
 		/** The task's id, as `/api/tasks` names it: `scan`, `faces`, `smart-search`, `backup`. */
@@ -183,6 +184,7 @@
 						label={one.label}
 						checked={one.value === row.when}
 						disabled={one.disabled}
+						why={one.disabled ? GREYED.mixedAnswers : ''}
 						onselect={() => void choose(one.value)}
 					/>
 				{/each}
@@ -199,6 +201,7 @@
 					label={COPY.when.runTicked}
 					icon="play_arrow"
 					disabled={!anyTicked}
+					why={anyTicked ? '' : GREYED.nothingTicked}
 					onselect={() => void pressTask(task, 'now', only())}
 				/>
 			{/if}

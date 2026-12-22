@@ -7,6 +7,7 @@
 	import type { components } from '$lib/api/schema';
 	import { lines, type BulkPreview } from './queue.svelte';
 	import DownloadChoices from './DownloadChoices.svelte';
+	import { momentary } from '$lib/tips/greyed';
 
 	type SupportedSite = components['schemas']['SupportedSite'];
 
@@ -154,7 +155,7 @@
 					icon="download"
 					class="send"
 					full={narrow}
-					disabled={busy}
+					disabled={momentary(busy)}
 				>
 					{label}
 				</Button>
@@ -186,8 +187,12 @@
 			{#if found.truncated}Up to {found.limit} at a time.{/if}
 		</p>
 		<div class="answers">
-			<Button tone="primary" icon="download" disabled={busy} onclick={onall}>Download all</Button>
-			<Button icon="download" disabled={busy} onclick={onjustone}>Download only this one</Button>
+			<Button tone="primary" icon="download" disabled={momentary(busy)} onclick={onall}>
+				Download all
+			</Button>
+			<Button icon="download" disabled={momentary(busy)} onclick={onjustone}>
+				Download only this one
+			</Button>
 		</div>
 	</div>
 {/if}

@@ -8,6 +8,7 @@
 	import SettingGroup from './SettingGroup.svelte';
 	import { COPY } from './GraphicsCard.search';
 	import type { GraphicsCardState } from './graphics-card-state.svelte';
+	import { momentary } from '$lib/tips/greyed';
 
 	/* The reading, shared with the danger row at the foot of the pane (`GraphicsCardRemove`):
 	   the way out of a pane is its last group, so deleting the support is drawn there, not here. */
@@ -77,7 +78,7 @@
 			help={COPY.test.help}
 			action={card.testing ? COPY.test.testing : COPY.test.action}
 			icon="readiness_score"
-			disabled={card.testing}
+			disabled={momentary(card.testing)}
 			note={card.tested ? (card.tested.works ? COPY.test.passed : COPY.test.refused) : undefined}
 			onclick={() => void card.test()}
 		/>

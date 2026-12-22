@@ -11,7 +11,8 @@
 		Problem,
 		ShowMore,
 		Switch,
-		TextInput
+		TextInput,
+		Hint
 	} from '$lib/components/common';
 	import LabelledRow from '$lib/components/common/LabelledRow.svelte';
 	import Modal from '$lib/components/common/Modal.svelte';
@@ -30,6 +31,7 @@
 	import { COPY as PANE } from './Backup.search';
 	import { followSwitch } from './follow-switch';
 	import { serverBootId } from '$lib/shell/health';
+	import { GREYED, momentary } from '$lib/tips/greyed';
 
 	const COPY = PANE.switcher.stash;
 
@@ -400,22 +402,30 @@
 		<span class="chosen" id="stash-path">
 			{#if path}<PathText {path} />{:else}{COPY.nothingChosen}{/if}
 		</span>
-		<Button
-			tone="secondary"
-			icon="folder"
-			onclick={() => void choose()}
-			disabled={reading || importing.running}
+		<Hint onlyWhy heading={COPY.choose} sentence={importing.running ? GREYED.importRunning : ''}>
+			<Button
+				tone="secondary"
+				icon="folder"
+				onclick={() => void choose()}
+				disabled={reading || importing.running}
+			>
+				{COPY.choose}
+			</Button>
+		</Hint>
+		<Hint
+			onlyWhy
+			heading={COPY.read}
+			sentence={importing.running ? GREYED.importRunning : path.trim() ? '' : GREYED.noFile}
 		>
-			{COPY.choose}
-		</Button>
-		<Button
-			icon="find_in_page"
-			onclick={() => void readIt()}
-			disabled={reading || path.trim() === '' || importing.running}
-			aria-busy={reading}
-		>
-			{COPY.read}
-		</Button>
+			<Button
+				icon="find_in_page"
+				onclick={() => void readIt()}
+				disabled={reading || path.trim() === '' || importing.running}
+				aria-busy={reading}
+			>
+				{COPY.read}
+			</Button>
+		</Hint>
 	</LabelledRow>
 
 	<Problem message={problem} />
@@ -518,7 +528,7 @@
 						kinds(n('people_with_a_picture'), n('sites_with_a_picture'), n('tags_with_a_picture'))
 					)}
 				>
-					<Switch label={MORE.pictures} bind:checked={pictures} disabled={creating} />
+					<Switch label={MORE.pictures} bind:checked={pictures} disabled={momentary(creating)} />
 				</LabelledRow>
 				{#if pictures && read.blobs}
 					<LabelledRow label={MORE.blobs} help={MORE.blobsHelp} wide besideField>
@@ -529,7 +539,7 @@
 							tone="secondary"
 							icon="folder"
 							onclick={() => void chooseBlobs()}
-							disabled={creating}
+							disabled={momentary(creating)}
 						>
 							{COPY.choose}
 						</Button>
@@ -545,17 +555,19 @@
 						class="stash-new-name"
 						bind:value={newName}
 						maxlength={64}
-						disabled={creating}
+						disabled={momentary(creating)}
 					/>
-					<Button
-						icon="add"
-						onclick={() => void bringIntoNew()}
-						disabled={creating || newName.trim() === ''}
-						aria-busy={creating}
-					>
-						{COPY.create}
-					</Button>
-					<Button tone="ghost" disabled={creating} onclick={() => (naming = false)}>
+					<Hint onlyWhy heading={COPY.create} sentence={newName.trim() ? '' : GREYED.noName}>
+						<Button
+							icon="add"
+							onclick={() => void bringIntoNew()}
+							disabled={creating || newName.trim() === ''}
+							aria-busy={creating}
+						>
+							{COPY.create}
+						</Button>
+					</Hint>
+					<Button tone="ghost" disabled={momentary(creating)} onclick={() => (naming = false)}>
 						{COPY.cancel}
 					</Button>
 				</div>

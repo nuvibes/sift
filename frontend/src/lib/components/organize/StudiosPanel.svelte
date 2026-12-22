@@ -21,6 +21,7 @@
 	import { undo, undoneLine } from '$lib/organize/organize.svelte';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import { thing } from '$lib/components/common/toast-pieces';
+	import { momentary } from '$lib/tips/greyed';
 
 	type StudioQuestion = components['schemas']['StudioQuestionView'];
 	/* One page holds every question there is, so where it starts is not read. */
@@ -128,7 +129,7 @@
 								]}
 								about={one.name}
 								busy={busy === one.id}
-								disabled={busy !== null && busy !== one.id}
+								disabled={momentary(busy !== null && busy !== one.id)}
 							/>
 						{/snippet}
 					</DecisionCard>

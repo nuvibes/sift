@@ -52,6 +52,7 @@
 		type GroupGrant,
 		type GuestGroup
 	} from '$lib/library/guest-groups';
+	import { momentary } from '$lib/tips/greyed';
 
 	interface Props {
 		open?: boolean;
@@ -438,7 +439,7 @@
 						<!-- On each line: unhiding the folder is not unhiding the file. -->
 						<Button
 							icon="visibility"
-							disabled={unhiding !== null}
+							disabled={momentary(unhiding !== null)}
 							onclick={() => void takeOut(source)}
 						>
 							Unhide
@@ -571,7 +572,7 @@
 									class="choice {reachedShare ? 'reached' : ''} {beatenShare ? 'beaten' : ''}"
 									icon="group"
 									pressed={shared && !beatenShare}
-									disabled={saving}
+									disabled={momentary(saving)}
 									onclick={() => choose(user, 'shared')}
 								>
 									Share
@@ -582,7 +583,7 @@
 										: ''}"
 									icon="block"
 									pressed={restricted && !beatenRestrict}
-									disabled={saving}
+									disabled={momentary(saving)}
 									onclick={() => choose(user, 'restricted')}
 								>
 									Restrict
@@ -623,7 +624,7 @@
 			<Button tone="primary" onclick={cancel}>Close</Button>
 		{:else}
 			<Button onclick={cancel}>Cancel</Button>
-			<Button tone="primary" disabled={saving || loading} onclick={() => void apply()}>
+			<Button tone="primary" disabled={momentary(saving || loading)} onclick={() => void apply()}>
 				Apply{changes > 0 ? ` (${changes})` : ''}
 			</Button>
 		{/if}

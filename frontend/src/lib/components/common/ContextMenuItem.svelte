@@ -20,6 +20,7 @@
 	 */
 	import type { Snippet } from 'svelte';
 	import { ContextMenu } from 'bits-ui';
+	import Hint from './Hint.svelte';
 	import Scroller from './Scroller.svelte';
 	import { theMenu } from './menu-portal';
 	import { givesWayToARestingPointer } from './menu-resting.svelte';
@@ -35,6 +36,8 @@
 		filled?: boolean;
 		destructive?: boolean;
 		disabled?: boolean;
+		/** Why it is greyed, one sentence, in a Hint; empty while it is not. */
+		why?: string;
 		/** A row whose press flips a state: a checkbox row, its tick the state. */
 		checked?: boolean;
 		/** With `checked`: one choice of several, so picking closes the menu (`menuitemradio`). */
@@ -67,6 +70,7 @@
 		filled = false,
 		destructive = false,
 		disabled = false,
+		why,
 		fit = false,
 		checked,
 		oneOf = false,
@@ -92,99 +96,111 @@
 	});
 </script>
 
-{#if children}
-	<ContextMenu.Sub bind:open={subOpen}>
-		<ContextMenu.SubTrigger class="item" {disabled} bind:ref={subTrigger}>
-			{#if icon}<Icon name={icon} {filled} />{/if}
-			<span class="said">
-				<span>{label}</span>
-				{#if note}<span class="note">{note}</span>{/if}
-			</span>
-			<span class="arrow"><Icon name="chevron_right" size={16} /></span>
-		</ContextMenu.SubTrigger>
-		<!-- Portalled, or the menu's scrolling region would clip the flyout (menu-portal.ts). -->
+{#if why !== undefined}
+	<Hint onlyWhy heading={label} sentence={why} stretch>{@render row()}</Hint>
+{:else}
+	{@render row()}
+{/if}
 
-		<ContextMenu.Portal to={menu.where() ?? undefined}>
-			{#if phoneWidth.yes}
-				<!-- At a phone's width its rows are a sheet over the sheet, put back by a stroke down its head.
-				DRESSED BY: .menu-sheet (ContextMenu styles the sheet every menu is at a phone width)
-				DRESSED BY: .menu-sheet-head (ContextMenu styles the sheet's head beside the sheet) -->
-				<ContextMenu.SubContentStatic class="ui-menu menu-sheet">
-					<p
-						class="menu-sheet-head"
-						aria-hidden="true"
-						{@attach strokes(() => ({ live: subOpen, on: { down: () => (subOpen = false) } }))}
-					>
-						{label}
-					</p>
-					<Scroller arrows>
-						{@render children()}
-					</Scroller>
-				</ContextMenu.SubContentStatic>
-			{:else}
-				<ContextMenu.SubContent class="ui-menu {fit ? 'fits' : ''}">
-					<!-- The rows scroll on the menu's ceiling. -->
-					<Scroller arrows>
-						{@render children()}
-					</Scroller>
-				</ContextMenu.SubContent>
-			{/if}
-		</ContextMenu.Portal>
-	</ContextMenu.Sub>
-{:else if checked !== undefined && oneOf}
-	<!-- One choice of several: the menu closes on the pick. -->
-	<ContextMenu.CheckboxItem {disabled} {checked} onSelect={() => onselect?.()}>
-		{#snippet child({ props })}
-			<div {...props} role="menuitemradio" class="item {destructive ? 'destructive' : ''}">
-				<span class="tick" class:unpicked={!checked}><Icon name="check" {filled} /></span>
-				<span>{label}</span>
-			</div>
-		{/snippet}
-	</ContextMenu.CheckboxItem>
-{:else if checked !== undefined}
-	<!-- A checkbox row: refusing the select keeps the menu open and the state the caller's. -->
-	<ContextMenu.CheckboxItem
-		class="item {destructive ? 'destructive' : ''}"
-		{disabled}
-		{checked}
-		onSelect={(event: Event) => {
-			event.preventDefault();
-			onselect?.();
-		}}
-	>
-		<Icon name={checked ? 'check_box' : 'check_box_outline_blank'} {filled} />
-		<span>{label}</span>
-	</ContextMenu.CheckboxItem>
-{:else if href !== undefined}
-	<!-- The library's row, drawn as a link. -->
-	<ContextMenu.Item {disabled} onSelect={onselect}>
-		{#snippet child({ props })}
-			<a
-				{...props}
-				class="item link {destructive ? 'destructive' : ''}"
-				{href}
-				onclick={(event: MouseEvent) => {
-					(props.onclick as ((event: MouseEvent) => void) | undefined)?.(event);
-					onfollow?.(event);
-				}}
-			>
+{#snippet row()}
+	{#if children}
+		<ContextMenu.Sub bind:open={subOpen}>
+			<ContextMenu.SubTrigger class="item" {disabled} bind:ref={subTrigger}>
 				{#if icon}<Icon name={icon} {filled} />{/if}
 				<span class="said">
 					<span>{label}</span>
 					{#if note}<span class="note">{note}</span>{/if}
 				</span>
-			</a>
-		{/snippet}
-	</ContextMenu.Item>
-{:else}
-	<ContextMenu.Item class="item {destructive ? 'destructive' : ''}" {disabled} onSelect={onselect}>
-		{#if icon}<Icon name={icon} {filled} />{/if}
-		<span class="said">
+				<span class="arrow"><Icon name="chevron_right" size={16} /></span>
+			</ContextMenu.SubTrigger>
+			<!-- Portalled, or the menu's scrolling region would clip the flyout (menu-portal.ts). -->
+
+			<ContextMenu.Portal to={menu.where() ?? undefined}>
+				{#if phoneWidth.yes}
+					<!-- At a phone's width its rows are a sheet over the sheet, put back by a stroke down its head.
+				DRESSED BY: .menu-sheet (ContextMenu styles the sheet every menu is at a phone width)
+				DRESSED BY: .menu-sheet-head (ContextMenu styles the sheet's head beside the sheet) -->
+					<ContextMenu.SubContentStatic class="ui-menu menu-sheet">
+						<p
+							class="menu-sheet-head"
+							aria-hidden="true"
+							{@attach strokes(() => ({ live: subOpen, on: { down: () => (subOpen = false) } }))}
+						>
+							{label}
+						</p>
+						<Scroller arrows>
+							{@render children()}
+						</Scroller>
+					</ContextMenu.SubContentStatic>
+				{:else}
+					<ContextMenu.SubContent class="ui-menu {fit ? 'fits' : ''}">
+						<!-- The rows scroll on the menu's ceiling. -->
+						<Scroller arrows>
+							{@render children()}
+						</Scroller>
+					</ContextMenu.SubContent>
+				{/if}
+			</ContextMenu.Portal>
+		</ContextMenu.Sub>
+	{:else if checked !== undefined && oneOf}
+		<!-- One choice of several: the menu closes on the pick. -->
+		<ContextMenu.CheckboxItem {disabled} {checked} onSelect={() => onselect?.()}>
+			{#snippet child({ props })}
+				<div {...props} role="menuitemradio" class="item {destructive ? 'destructive' : ''}">
+					<span class="tick" class:unpicked={!checked}><Icon name="check" {filled} /></span>
+					<span>{label}</span>
+				</div>
+			{/snippet}
+		</ContextMenu.CheckboxItem>
+	{:else if checked !== undefined}
+		<!-- A checkbox row: refusing the select keeps the menu open and the state the caller's. -->
+		<ContextMenu.CheckboxItem
+			class="item {destructive ? 'destructive' : ''} {why === undefined ? '' : 'explained'}"
+			{disabled}
+			{checked}
+			onSelect={(event: Event) => {
+				event.preventDefault();
+				onselect?.();
+			}}
+		>
+			<Icon name={checked ? 'check_box' : 'check_box_outline_blank'} {filled} />
 			<span>{label}</span>
-			{#if note}<span class="note">{note}</span>{/if}
-		</span>
-	</ContextMenu.Item>
-{/if}
+		</ContextMenu.CheckboxItem>
+	{:else if href !== undefined}
+		<!-- The library's row, drawn as a link. -->
+		<ContextMenu.Item {disabled} onSelect={onselect}>
+			{#snippet child({ props })}
+				<a
+					{...props}
+					class="item link {destructive ? 'destructive' : ''}"
+					{href}
+					onclick={(event: MouseEvent) => {
+						(props.onclick as ((event: MouseEvent) => void) | undefined)?.(event);
+						onfollow?.(event);
+					}}
+				>
+					{#if icon}<Icon name={icon} {filled} />{/if}
+					<span class="said">
+						<span>{label}</span>
+						{#if note}<span class="note">{note}</span>{/if}
+					</span>
+				</a>
+			{/snippet}
+		</ContextMenu.Item>
+	{:else}
+		<ContextMenu.Item
+			class="item {destructive ? 'destructive' : ''} {why === undefined ? '' : 'explained'}"
+			{disabled}
+			onSelect={onselect}
+		>
+			{#if icon}<Icon name={icon} {filled} />{/if}
+			<span class="said">
+				<span>{label}</span>
+				{#if note}<span class="note">{note}</span>{/if}
+			</span>
+		</ContextMenu.Item>
+	{/if}
+{/snippet}
 
 <style>
 	/*
@@ -226,6 +242,11 @@
 	/* A flyout as wide as its rows. See `fit`. */
 	:global(.ui-menu.fits) {
 		min-inline-size: 0;
+	}
+
+	/* As wide as the menu inside its Hint. */
+	:global(.ui-menu .item.explained) {
+		inline-size: 100%;
 	}
 
 	/* The one disabled strength; a row has no pressed state. */

@@ -35,7 +35,15 @@
 	 * (`weighAnswer`), since which files a skip drops is the server's rule and not this screen's.
 	 */
 	import { SvelteSet } from 'svelte/reactivity';
-	import { Button, Checkbox, FirstFew, NarrowBox, Panel, ShowMore } from '$lib/components/common';
+	import {
+		Button,
+		Checkbox,
+		FirstFew,
+		NarrowBox,
+		Panel,
+		ShowMore,
+		Hint
+	} from '$lib/components/common';
 	import {
 		filesAndSize,
 		roomWords,
@@ -44,7 +52,9 @@
 		type PersonRow,
 		type SwapWeight
 	} from './swap';
-	import { HELD_SEEN, heldWords } from './manifest';
+	import { HELD_SEEN, heldFileWords, heldWords } from './manifest';
+	import { GREYED } from '$lib/tips/greyed';
+	import { sentenceOf } from '$lib/tips/hints';
 
 	interface Props {
 		screen: OfferScreen;
@@ -231,7 +241,9 @@
 				{#each heldSteps.of(screen.held) as file (file.key)}
 					<li class="ticked">
 						{#if file.reason === 'same'}
-							<Checkbox state="off" disabled label="{file.title}, not taken" />
+							<Hint onlyWhy heading={file.title} sentence={sentenceOf(heldFileWords('same') ?? '')}>
+								<Checkbox state="off" disabled label="{file.title}, not taken" />
+							</Hint>
 						{:else}
 							<Checkbox
 								state={ticked.has(file.key) ? 'on' : 'off'}
@@ -254,20 +266,22 @@
 	{#if room}<p class="note" class:short>{roomWords(room)}</p>{/if}
 
 	<div class="finish">
-		<Button
-			tone="primary"
-			{busy}
-			disabled={short}
-			onclick={() =>
-				ontake(
-					[...skipped].sort((a, b) => a - b),
-					[],
-					[],
-					[...ticked].sort()
-				)}
-		>
-			Take these
-		</Button>
+		<Hint onlyWhy heading="Take these" sentence={short ? GREYED.noRoom : ''}>
+			<Button
+				tone="primary"
+				{busy}
+				disabled={short}
+				onclick={() =>
+					ontake(
+						[...skipped].sort((a, b) => a - b),
+						[],
+						[],
+						[...ticked].sort()
+					)}
+			>
+				Take these
+			</Button>
+		</Hint>
 	</div>
 </Panel>
 

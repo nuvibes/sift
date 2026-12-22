@@ -34,6 +34,7 @@
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import { thing } from '$lib/components/common/toast-pieces';
 	import { filedWithoutAsking, takeBackFolder, type Filed } from '$lib/search/suggestions.svelte';
+	import { momentary } from '$lib/tips/greyed';
 
 	let filed = $state<Filed[]>([]);
 	/** The row whose Undo is on its way, by folder and person. One at a time. */
@@ -214,7 +215,7 @@
 											icon="undo"
 											tone="ghost"
 											busy={taking === `${one.folder_id}:${one.person_id}`}
-											disabled={taking !== null}
+											disabled={momentary(taking !== null)}
 											aria-label={`Undo adding ${one.path || one.folder} to ${person.person}`}
 											onclick={() => void takeBack(one, person.person)}
 										>

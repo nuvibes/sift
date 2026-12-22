@@ -92,6 +92,7 @@
 		type ReferenceStrengths,
 		type Sighting
 	} from '$lib/people/faces.svelte';
+	import { GREYED, momentary } from '$lib/tips/greyed';
 
 	const pileId = $derived(page.params.id ?? '');
 
@@ -534,7 +535,7 @@
 					<Button
 						tone="primary"
 						icon="add"
-						disabled={busy}
+						disabled={momentary(busy)}
 						onclick={() => void makeFromFingerprints(asked)}
 					>
 						Create a person
@@ -550,6 +551,7 @@
 					icon="person_add"
 					trailingLabel="More for the faces here"
 					disabled={busy || faces.length === 0}
+					why={{ heading: 'Add as person', sentence: total === 0 ? GREYED.noFaces : '' }}
 					onclick={nameThese}
 				>
 					Add as person
@@ -559,7 +561,9 @@
 				</SplitButton>
 			{:else if status === 'ignored'}
 				<!-- A discarded group's way back, as its card on the wall. -->
-				<Button icon="history" disabled={busy} onclick={() => void bringBack()}>Restore</Button>
+				<Button icon="history" disabled={momentary(busy)} onclick={() => void bringBack()}>
+					Restore
+				</Button>
 			{/if}
 		</div>
 
@@ -620,7 +624,7 @@
 				words="Name"
 				side="top"
 				bind:open={naming}
-				disabled={busy}
+				disabled={momentary(busy)}
 				scrolls={false}
 			>
 				<PickMenu

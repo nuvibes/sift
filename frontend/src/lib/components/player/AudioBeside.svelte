@@ -6,7 +6,7 @@
 	 */
 	import { onMount } from 'svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
-	import { Button } from '$lib/components/common';
+	import { Button, Hint } from '$lib/components/common';
 	import { mini } from '$lib/player/mini.svelte';
 	import { ACTS } from '$lib/player/acts';
 	import { beside, endAt } from '$lib/theater/beside.svelte';
@@ -18,6 +18,7 @@
 	} from '$lib/shell/interface-state.svelte';
 	import type Player from './Player.svelte';
 	import Transport, { NOTHING_AFTER, NOTHING_BEFORE } from './Transport.svelte';
+	import { sentenceOf } from '$lib/tips/hints';
 
 	interface Props {
 		concealed: boolean;
@@ -128,7 +129,11 @@
 		/>
 	</div>
 	<div class="beside-ends">
-		<Tooltip label={muteWords} placement="top">
+		<Hint
+			heading={muted ? ACTS.unmute : ACTS.mute}
+			sentence={concealed ? sentenceOf(HIDDEN_REASON) : ''}
+			placement="top"
+		>
 			<Button
 				tone="ghost"
 				icon={muted ? 'volume_off' : 'volume_up'}
@@ -136,7 +141,7 @@
 				disabled={!player}
 				onclick={() => player?.toggleSound()}
 			/>
-		</Tooltip>
+		</Hint>
 		{#if !tight}
 			<Tooltip label={ACTS.miniPlayer} placement="top">
 				<Button

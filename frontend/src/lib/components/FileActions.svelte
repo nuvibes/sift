@@ -31,9 +31,10 @@
 	import { ApiError } from '$lib/api/client';
 	import { libraryChanges, WalkingPace, whenChanged } from '$lib/library/changes.svelte';
 	import { toasts } from '$lib/shell/toasts.svelte';
-	import { Button, Field, Modal, TextInput } from '$lib/components/common';
+	import { Button, Field, Modal, TextInput, Hint } from '$lib/components/common';
 	import CopiesChoice from '$lib/components/CopiesChoice.svelte';
 	import { partsOf } from '$lib/organize/copies';
+	import { GREYED, momentary } from '$lib/tips/greyed';
 
 	interface Props {
 		id: string;
@@ -196,7 +197,7 @@
 					bind:value={typed}
 					{describedBy}
 					{invalid}
-					disabled={busy}
+					disabled={momentary(busy)}
 					spellcheck="false"
 					autocomplete="off"
 					autofocus
@@ -207,16 +208,20 @@
 
 	{#snippet footer()}
 		<div class="buttons">
-			<Button type="button" onclick={() => (renaming = false)} disabled={busy}>Cancel</Button>
-			<Button
-				type="submit"
-				form="rename-file"
-				tone="primary"
-				icon="save"
-				disabled={busy || !typed.trim()}
-			>
-				Save
+			<Button type="button" onclick={() => (renaming = false)} disabled={momentary(busy)}>
+				Cancel
 			</Button>
+			<Hint onlyWhy heading="Save" sentence={typed.trim() ? '' : GREYED.noName}>
+				<Button
+					type="submit"
+					form="rename-file"
+					tone="primary"
+					icon="save"
+					disabled={busy || !typed.trim()}
+				>
+					Save
+				</Button>
+			</Hint>
 		</div>
 	{/snippet}
 </Modal>

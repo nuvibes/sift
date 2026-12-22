@@ -5,6 +5,7 @@
 	import Scroller from '$lib/components/common/Scroller.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import { PICK_A_FOLDER, chosenSays, type Entry, type Picker } from './picker.svelte';
+	import { momentary } from '$lib/tips/greyed';
 
 	/* Choosing a folder, or a file in one, by clicking it. A breadcrumb over a list, rather than a
 	 * tree that opens in place. Every chooser of a place on the server is this one. */
@@ -108,7 +109,7 @@
 					tone="ghost"
 					class="crumb"
 					aria-current={index === picker.breadcrumb.length - 1 ? 'true' : undefined}
-					disabled={picker.loading}
+					disabled={momentary(picker.loading)}
 					onclick={() => picker.open(crumb.path)}
 				>
 					{crumb.name}
@@ -133,7 +134,7 @@
 							class="entry up"
 							feedback="wash"
 							radius="sm"
-							disabled={picker.loading}
+							disabled={momentary(picker.loading)}
 							onclick={() => picker.up()}
 						>
 							<Icon name="arrow_back" />
@@ -149,7 +150,7 @@
 							<span class="tick">
 								<Checkbox
 									state={picker.isChosen(entry.path) ? 'on' : 'off'}
-									disabled={picker.loading}
+									disabled={momentary(picker.loading)}
 									onchange={() => picker.choose(entry)}
 									label="Add {entry.name}"
 								/>
@@ -160,7 +161,7 @@
 							feedback="wash"
 							radius="sm"
 							picked={picker.highlighted?.path === entry.path}
-							disabled={picker.loading}
+							disabled={momentary(picker.loading)}
 							onclick={() => press(entry)}
 							ondblclick={() => enter(entry)}
 						>
@@ -172,7 +173,7 @@
 								tone="ghost"
 								icon="chevron_right"
 								aria-label="Open {entry.name}"
-								disabled={picker.loading}
+								disabled={momentary(picker.loading)}
 								onclick={() => enter(entry)}
 							/>
 						</Tooltip>
@@ -187,7 +188,7 @@
 							feedback="wash"
 							radius="sm"
 							picked={picker.file?.path === entry.path}
-							disabled={picker.loading}
+							disabled={momentary(picker.loading)}
 							onclick={() => picker.pick(entry)}
 						>
 							<!-- Wrapped, so the folder's yellow stays the folders'. -->

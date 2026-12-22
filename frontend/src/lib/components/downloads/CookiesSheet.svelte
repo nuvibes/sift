@@ -30,7 +30,8 @@
 		Popover,
 		Problem,
 		Select,
-		TextArea
+		TextArea,
+		Hint
 	} from '$lib/components/common';
 	import MenuButton from '$lib/components/common/MenuButton.svelte';
 	import SectionHeading from '$lib/components/common/SectionHeading.svelte';
@@ -51,6 +52,7 @@
 		type CookieRow,
 		type CookiesRead
 	} from './cookies';
+	import { GREYED, momentary } from '$lib/tips/greyed';
 
 	interface Props {
 		open?: boolean;
@@ -345,7 +347,7 @@
 								{:else}
 									<Button
 										tone="ghost"
-										disabled={cookies.busy}
+										disabled={momentary(cookies.busy)}
 										onclick={() => void check(entry.row)}
 										aria-label="Test the {entry.name} cookies"
 									>
@@ -486,14 +488,20 @@
 			     add step on top) and Cancel takes the top one off; Done, on the list, is what
 			     leaves. -->
 			<Button tone="secondary" onclick={back}>Cancel</Button>
-			<Button
-				tone="primary"
-				icon="save"
-				disabled={saving || cookies.busy || read === null || !readIsGood(read)}
-				onclick={() => void save()}
+			<Hint
+				onlyWhy
+				heading={retry ? 'Save and try the download again' : 'Save cookies'}
+				sentence={read === null ? GREYED.noCookies : readIsGood(read) ? '' : GREYED.badCookies}
 			>
-				{retry ? 'Save and try the download again' : 'Save cookies'}
-			</Button>
+				<Button
+					tone="primary"
+					icon="save"
+					disabled={saving || cookies.busy || read === null || !readIsGood(read)}
+					onclick={() => void save()}
+				>
+					{retry ? 'Save and try the download again' : 'Save cookies'}
+				</Button>
+			</Hint>
 		{/if}
 	{/snippet}
 </Modal>

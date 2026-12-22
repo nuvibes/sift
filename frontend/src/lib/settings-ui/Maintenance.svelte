@@ -22,6 +22,7 @@
 	import { SettingsPanel } from './panel.svelte';
 	import { COPY } from './Maintenance.search';
 	import { drawnOn, explainAbsentRows } from '$lib/settings-ui/settings-anchor.svelte';
+	import { GREYED, momentary } from '$lib/tips/greyed';
 
 	const tidy = new Tidy();
 
@@ -118,6 +119,13 @@
 			: figure;
 	}
 
+	/* Why a row's Delete is greyed. */
+	function whyNoDelete(one: Leftovers): string {
+		if (one.running) return GREYED.deleteRunning;
+		if (one.count === 0) return GREYED.nothingToDelete;
+		return one.count === null || one.stale ? GREYED.countFirst : '';
+	}
+
 	let rebuildOpen = $state(false);
 	let restyleOpen = $state(false);
 
@@ -170,7 +178,7 @@
 					: COPY.optimize.nothingFreed(formatBytes(tidy.optimized.now))
 				: undefined}
 			action={COPY.optimize.action}
-			disabled={tidy.busy}
+			disabled={momentary(tidy.busy)}
 			onclick={doOptimize}
 		>
 			<MoreAbout text={COPY.optimize.more} />
@@ -183,6 +191,7 @@
 			note={rebuildStanding}
 			action={COPY.rebuild.action}
 			disabled={tidy.busy || tidy.rebuildable === null || tidy.rebuildable === 0}
+			why={tidy.rebuildable === 0 ? GREYED.nothingToGenerate : ''}
 			onclick={() => (rebuildOpen = true)}
 		>
 			<MoreAbout text={COPY.rebuild.more} />
@@ -194,6 +203,7 @@
 			note={restyleStanding}
 			action={COPY.restyle.action}
 			disabled={tidy.busy || !tidy.restyleable}
+			why={tidy.restyleable === 0 ? GREYED.nothingToGenerate : ''}
 			onclick={() => (restyleOpen = true)}
 		>
 			<MoreAbout text={COPY.restyle.more} />
@@ -213,6 +223,7 @@
 			action={COPY.survey.action}
 			icon="search"
 			disabled={tidy.surveying}
+			why={tidy.surveying ? GREYED.countRunning : ''}
 			onclick={doSurvey}
 		>
 			{surveyStanding}
@@ -254,6 +265,7 @@
 					actionLabel={COPY.deleteWhat(one.title)}
 					destructive
 					disabled={tidy.busy || one.running || !one.count || one.stale}
+					why={whyNoDelete(one)}
 					onclick={() => askToTidy(one)}
 				>
 					{#if run && !isFinished(run.state)}

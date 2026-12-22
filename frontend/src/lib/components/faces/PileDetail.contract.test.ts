@@ -43,6 +43,6 @@ describe('a discarded group has its own way back out', () => {
 		const discarded = bar.slice(bar.indexOf("{:else if status === 'ignored'}"));
 		expect(bar, 'no branch for a discarded group').toContain("{:else if status === 'ignored'}");
 		expect(discarded).toContain('onclick={() => void bringBack()}');
-		expect(discarded).toContain('>Restore</Button>');
+		expect(discarded).toMatch(/>\s*Restore\s*<\/Button>/);
 	});
 });

@@ -23,6 +23,7 @@
 	import SettingGroup from './SettingGroup.svelte';
 	import SettingRow from './SettingRow.svelte';
 	import type { SettingsPanel } from './panel.svelte';
+	import { needsSetting } from '$lib/tips/greyed';
 
 	interface Props {
 		panel: SettingsPanel;
@@ -39,6 +40,13 @@
 		return on !== undefined && panel.value(on) !== true;
 	}
 
+	/** The setting to turn on first, by its name on screen; undefined where the row waits on none. */
+	function whyGreyed(block: SettingBlock, key: string): string | undefined {
+		const on = block.dependsOn?.[key];
+		if (on === undefined || !dependencyUnmet(block.dependsOn, key)) return undefined;
+		return needsSetting(panel.pick(on)[0]?.label ?? on);
+	}
+
 	const drawn = $derived(
 		blocks
 			.map((block) => ({ ...block, entries: panel.pick(...block.keys) }))
@@ -52,6 +60,7 @@
 			<SettingRow
 				{entry}
 				disabled={disabled || dependencyUnmet(block.dependsOn, entry.key)}
+				why={whyGreyed(block, entry.key)}
 				value={panel.value(entry.key)}
 				showHelp={!block.help}
 				preview={block.pictures?.[entry.key]}

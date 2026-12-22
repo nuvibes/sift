@@ -17,7 +17,8 @@
 		Switch,
 		TextArea,
 		TextInput,
-		Tooltip
+		Tooltip,
+		Hint
 	} from '$lib/components/common';
 	import Icon from '$lib/components/Icon.svelte';
 	import { toasts } from '$lib/shell/toasts.svelte';
@@ -26,6 +27,7 @@
 	import FieldRow from './FieldRow.svelte';
 	import { Tunnels, addressOf, addressPhrase, type Tunnel } from './tunnels-state.svelte';
 	import { COPY as PANE } from './Sites.search';
+	import { GREYED, momentary } from '$lib/tips/greyed';
 
 	const COPY = PANE.tunnels;
 
@@ -184,19 +186,25 @@
 							<!-- Shown as off and not touchable while locked, and the stored setting is left
 						     alone: what was switched on starts again by itself the moment the key is
 						     back, so turning it off here to look tidy would quietly stop that. -->
-							<Switch
-								checked={item.enabled && !session.secretsLocked}
-								disabled={tunnels.busy || session.secretsLocked}
-								label={COPY.use(item.name)}
-								onCheckedChange={(on: boolean) => void toggle(item, on)}
-							/>
+							<Hint
+								onlyWhy
+								heading={item.name}
+								sentence={session.secretsLocked ? GREYED.secretsLocked : ''}
+							>
+								<Switch
+									checked={item.enabled && !session.secretsLocked}
+									disabled={tunnels.busy || session.secretsLocked}
+									label={COPY.use(item.name)}
+									onCheckedChange={(on: boolean) => void toggle(item, on)}
+								/>
+							</Hint>
 						{/snippet}
 						{#snippet actions()}
 							<ChooseFile
 								tone="ghost"
 								icon="upload"
 								accept=".conf,text/plain"
-								disabled={tunnels.busy}
+								disabled={momentary(tunnels.busy)}
 								label={COPY.replaceFor(item.name)}
 								onchoose={(file: File) => void replace(item, [file] as unknown as FileList)}
 							>
@@ -206,7 +214,7 @@
 								<Button
 									tone="ghost"
 									icon="delete"
-									disabled={tunnels.busy}
+									disabled={momentary(tunnels.busy)}
 									onclick={() => {
 										deleting = item;
 										deleteOpen = true;
@@ -293,13 +301,23 @@
 				</div>
 			{/snippet}
 			{#snippet press()}
-				<Button
-					type="submit"
-					icon="upload"
-					disabled={!sendable || importing || tunnels.busy || session.secretsLocked}
+				<Hint
+					onlyWhy
+					heading={COPY.importButton}
+					sentence={session.secretsLocked
+						? GREYED.secretsLocked
+						: sendable
+							? ''
+							: GREYED.emptyBoxes}
 				>
-					{COPY.importButton}
-				</Button>
+					<Button
+						type="submit"
+						icon="upload"
+						disabled={!sendable || importing || tunnels.busy || session.secretsLocked}
+					>
+						{COPY.importButton}
+					</Button>
+				</Hint>
 			{/snippet}
 			{#snippet under()}
 				{#if session.secretsLocked}

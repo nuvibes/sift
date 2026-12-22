@@ -17,6 +17,7 @@
 	import { saveDownloadFolder } from '$lib/library/destinations.svelte';
 	import { disambiguate } from '$lib/library/folder-names';
 	import type { components } from '$lib/api/schema';
+	import { momentary } from '$lib/tips/greyed';
 
 	type SiteOption = components['schemas']['SiteOptionItem'];
 	type SiteOptions = components['schemas']['SiteOptionsResponse'];
@@ -249,11 +250,11 @@
 					label={COPY.defaultFolder}
 					value={destination}
 					options={destinations({ label: COPY.notSet })}
-					disabled={choosing}
+					disabled={momentary(choosing)}
 					onValueChange={(chosen: string) => void chooseDefault(chosen)}
 				/>
 			{/if}
-			<Button disabled={choosing} icon="folder" onclick={() => void sheet?.show()}>
+			<Button disabled={momentary(choosing)} icon="folder" onclick={() => void sheet?.show()}>
 				{COPY.choose}
 			</Button>
 		</div>

@@ -48,6 +48,7 @@
 	];
 	import { session } from '$lib/shell/session.svelte';
 	import { explainAbsentRows } from '$lib/settings-ui/settings-anchor.svelte';
+	import { GREYED } from '$lib/tips/greyed';
 
 	/* The custom accent's colour has no row of its own: Custom, among the accents, opens its
 	   picker. */
@@ -360,6 +361,7 @@
 			action="Reset"
 			actionLabel="Reset the sidebar"
 			disabled={!arranged}
+			why={arranged ? '' : GREYED.sidebarAsStarted}
 			onclick={() => rail.reset()}
 		/>
 	</section>

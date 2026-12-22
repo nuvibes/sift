@@ -27,7 +27,7 @@
 	import Modal from '$lib/components/common/Modal.svelte';
 	import CreatesList from '$lib/components/organize/CreatesList.svelte';
 	import MatchRow from '$lib/components/organize/MatchRow.svelte';
-	import { Button, Empty, Problem, SettingLink } from '$lib/components/common';
+	import { Button, Empty, Problem, SettingLink, Hint } from '$lib/components/common';
 	import {
 		answeredFor,
 		apply,
@@ -47,6 +47,7 @@
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import { StashBoxes } from '$lib/settings-ui/stash-boxes.svelte';
 	import { exactly } from '$lib/shell/when';
+	import { GREYED } from '$lib/tips/greyed';
 
 	interface Props {
 		open?: boolean;
@@ -406,9 +407,16 @@
 				</p>
 				<div class="answers">
 					<Button tone="ghost" icon="remove" {busy} onclick={() => void decline()}>Discard</Button>
-					<Button tone="primary" {busy} disabled={chosen.length === 0} onclick={() => void agree()}>
-						Apply
-					</Button>
+					<Hint onlyWhy heading="Apply" sentence={chosen.length > 0 ? '' : GREYED.nothingSelected}>
+						<Button
+							tone="primary"
+							{busy}
+							disabled={chosen.length === 0}
+							onclick={() => void agree()}
+						>
+							Apply
+						</Button>
+					</Hint>
 				</div>
 			</div>
 		{:else if settled.length > 0 && !blocked}

@@ -2,7 +2,7 @@
 	/* Move finished files: each folder's rule for where its files go once Sift has finished with
 	   them, a press to move them now, and the sheet that sets one with the folder picker. */
 	import { onMount } from 'svelte';
-	import { Button, Field, MoreAbout, Problem, Select, Switch } from '$lib/components/common';
+	import { Button, Field, MoreAbout, Problem, Select, Switch, Hint } from '$lib/components/common';
 	import LabelledRow from '$lib/components/common/LabelledRow.svelte';
 	import Modal from '$lib/components/common/Modal.svelte';
 	import FolderPicker from '$lib/library/FolderPicker.svelte';
@@ -11,6 +11,7 @@
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import { settingChanges, whenChanged } from '$lib/library/changes.svelte';
 	import { MOVE_COPY, MoveRules, ruleHelp, type Timing } from './move-rules.svelte';
+	import { GREYED } from '$lib/tips/greyed';
 
 	const rules = new MoveRules();
 	const picker = new Picker();
@@ -149,27 +150,37 @@
 			{#if step === 'to'}
 				<Button tone="quiet" onclick={() => (step = 'from')}>{MOVE_COPY.back}</Button>
 				{#if rules.targetOutside}
-					<Button
-						tone="secondary"
-						icon="create_new_folder"
-						disabled={rules.busy || !picker.target}
-						onclick={() => void addTarget()}
+					<Hint
+						onlyWhy
+						heading={MOVE_COPY.addTarget}
+						sentence={picker.target ? '' : GREYED.noFolder}
 					>
-						{MOVE_COPY.addTarget}
-					</Button>
+						<Button
+							tone="secondary"
+							icon="create_new_folder"
+							disabled={rules.busy || !picker.target}
+							onclick={() => void addTarget()}
+						>
+							{MOVE_COPY.addTarget}
+						</Button>
+					</Hint>
 				{/if}
-				<Button
-					disabled={rules.busy || !picker.target}
-					busy={rules.busy}
-					onclick={() => void save()}
-				>
-					{MOVE_COPY.save}
-				</Button>
+				<Hint onlyWhy heading={MOVE_COPY.save} sentence={picker.target ? '' : GREYED.noFolder}>
+					<Button
+						disabled={rules.busy || !picker.target}
+						busy={rules.busy}
+						onclick={() => void save()}
+					>
+						{MOVE_COPY.save}
+					</Button>
+				</Hint>
 			{:else}
 				<Cancel class="cancel">Cancel</Cancel>
-				<Button disabled={!picker.target} onclick={() => void next()}>
-					{MOVE_COPY.next}
-				</Button>
+				<Hint onlyWhy heading={MOVE_COPY.next} sentence={picker.target ? '' : GREYED.noFolder}>
+					<Button disabled={!picker.target} onclick={() => void next()}>
+						{MOVE_COPY.next}
+					</Button>
+				</Hint>
 			{/if}
 		</div>
 	{/snippet}

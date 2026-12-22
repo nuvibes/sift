@@ -6,9 +6,10 @@
 	/* The password field that unlocks the saved keys, cookies and tunnels, wherever it is
 	 * offered. */
 	import { onMount, type Snippet } from 'svelte';
-	import { Button, FormCard, PasswordInput } from '$lib/components/common';
+	import { Button, FormCard, PasswordInput, Hint } from '$lib/components/common';
 	import FieldRow from './FieldRow.svelte';
 	import { REFUSED, unlock } from '$lib/shell/unlock.svelte';
+	import { GREYED } from '$lib/tips/greyed';
 
 	interface Props {
 		/** A settings pane's labelled row, or the box and its press on one line. */
@@ -78,7 +79,9 @@
 				/>
 			{/snippet}
 			{#snippet press()}
-				<Button type="submit" disabled={busy || !password}>Unlock</Button>
+				<Hint onlyWhy heading="Unlock" sentence={password ? '' : GREYED.noPassword}>
+					<Button type="submit" disabled={busy || !password}>Unlock</Button>
+				</Hint>
 			{/snippet}
 		</FieldRow>
 	</FormCard>
@@ -95,7 +98,9 @@
 			/>
 		</span>
 		<span class="presses">
-			<Button tone="primary" type="submit" disabled={busy || !password}>Unlock</Button>
+			<Hint onlyWhy heading="Unlock" sentence={password ? '' : GREYED.noPassword}>
+				<Button tone="primary" type="submit" disabled={busy || !password}>Unlock</Button>
+			</Hint>
 			{#if beside}{@render beside()}{/if}
 		</span>
 		<!-- Announced when it appears, because the person who needs it may have already moved on. -->

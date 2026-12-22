@@ -16,6 +16,7 @@
 		type FieldDescription,
 		type RecordSubject
 	} from '$lib/entity/records.svelte';
+	import { momentary } from '$lib/tips/greyed';
 
 	interface Props {
 		subject: RecordSubject;
@@ -136,7 +137,7 @@
 
 	<!-- One Save and one Cancel for the record, Cancel then Save at the end, as at the top. -->
 	<div class="close">
-		<Button type="button" onclick={oncancel} disabled={busy}>Cancel</Button>
+		<Button type="button" onclick={oncancel} disabled={momentary(busy)}>Cancel</Button>
 		<Button type="submit" tone="primary" icon="save" {busy}>Save</Button>
 	</div>
 </form>

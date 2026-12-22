@@ -12,7 +12,7 @@
 	 */
 	import { onMount } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
-	import { Button, Panel } from '$lib/components/common';
+	import { Button, Panel, Hint } from '$lib/components/common';
 	import { counted } from '$lib/entity/entity-counts';
 	import {
 		deviceWords,
@@ -25,6 +25,7 @@
 	import SwapManifest from './SwapManifest.svelte';
 	import { roomWords, swapTunnels, weighAnswer, type SwapWeight } from './swap';
 	import type { ManifestGroup, Session, Tunnel } from './wire';
+	import { GREYED, momentary } from '$lib/tips/greyed';
 
 	interface Props {
 		session: Session;
@@ -139,14 +140,20 @@
 	</p>
 	{#if room && bringing.files > 0}<p class="note" class:short>{roomWords(room)}</p>{/if}
 	<div class="finish">
-		<Button tone="quiet" disabled={busy} onclick={skipAll}>Skip all</Button>
-		<Button tone="primary" {busy} disabled={bringing.files === 0 || short} onclick={take}>
-			{bringing.files === 0
-				? 'Take these'
-				: bringing.files === 1
-					? 'Take 1 file'
-					: `Take ${counted(bringing.files)} files`}
-		</Button>
+		<Button tone="quiet" disabled={momentary(busy)} onclick={skipAll}>Skip all</Button>
+		<Hint
+			onlyWhy
+			heading="Take these"
+			sentence={bringing.files === 0 ? GREYED.nothingTicked : short ? GREYED.noRoom : ''}
+		>
+			<Button tone="primary" {busy} disabled={bringing.files === 0 || short} onclick={take}>
+				{bringing.files === 0
+					? 'Take these'
+					: bringing.files === 1
+						? 'Take 1 file'
+						: `Take ${counted(bringing.files)} files`}
+			</Button>
+		</Hint>
 	</div>
 </Panel>
 

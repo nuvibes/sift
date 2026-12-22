@@ -7,6 +7,7 @@
 	import { decided } from '$lib/organize/organize.svelte';
 	import { installedPacks, removePack, type InstalledPack } from '$lib/people/fingerprint-packs';
 	import { COPY } from './Faces.search';
+	import { momentary } from '$lib/tips/greyed';
 
 	interface Props {
 		/** Bumped by the pane after an import, so the list is read again. */
@@ -75,7 +76,7 @@
 					<Button
 						tone="ghost"
 						busy={busy === file.id}
-						disabled={busy !== null}
+						disabled={momentary(busy !== null)}
 						onclick={() => {
 							removing = file;
 							removeOpen = true;

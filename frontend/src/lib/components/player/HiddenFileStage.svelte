@@ -1,9 +1,11 @@
 <script lang="ts">
-	import { Button, Empty, Separator, Tooltip } from '$lib/components/common';
+	import { Button, Empty, Separator, Hint } from '$lib/components/common';
 	import PlayerBar from './PlayerBar.svelte';
 	import { run } from '$lib/player/run.svelte';
 	import { dwell } from '$lib/player/dwell.svelte';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
+	import { ACTS } from '$lib/player/acts';
+	import { sentenceOf } from '$lib/tips/hints';
 
 	interface Props {
 		onnext?: () => void;
@@ -19,16 +21,16 @@
 {#snippet hiddenTrailing()}
 	<Separator vertical />
 	{#if !phoneWidth.yes}
-		<Tooltip label={HIDDEN}>
+		<Hint heading={ACTS.audioPlayer} sentence={sentenceOf(HIDDEN)}>
 			<Button tone="ghost" icon="cadence" aria-label={HIDDEN} disabled />
-		</Tooltip>
+		</Hint>
 	{/if}
-	<Tooltip label={HIDDEN}>
+	<Hint heading={ACTS.miniPlayer} sentence={sentenceOf(HIDDEN)}>
 		<Button tone="ghost" icon="picture_in_picture" aria-label={HIDDEN} disabled />
-	</Tooltip>
-	<Tooltip label={HIDDEN}>
+	</Hint>
+	<Hint heading={ACTS.fullScreen} sentence={sentenceOf(HIDDEN)}>
 		<Button tone="ghost" icon="fullscreen" aria-label={HIDDEN} disabled />
-	</Tooltip>
+	</Hint>
 {/snippet}
 <!-- A hidden file keeps the dialog's shape and the whole bar, every control dimmed but the
      steps through the run. -->
@@ -40,6 +42,7 @@
 	duration={0}
 	onseek={() => {}}
 	seekable={false}
+	seekWhy={sentenceOf(HIDDEN)}
 	sound={false}
 	soundWhy={HIDDEN}
 	playing={false}

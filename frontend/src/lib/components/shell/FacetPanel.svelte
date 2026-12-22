@@ -15,7 +15,8 @@
 		NarrowBox,
 		Pressable,
 		Select,
-		ShowMore
+		ShowMore,
+		Hint
 	} from '$lib/components/common';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import Checkbox, { type CheckState } from '$lib/components/common/Checkbox.svelte';
@@ -50,6 +51,7 @@
 	import { PRESENCE_COLUMNS } from './filter-bar.svelte';
 	import { cardsSaid, greyedOn } from './filter-types';
 	import { session } from '$lib/shell/session.svelte';
+	import { GREYED } from '$lib/tips/greyed';
 
 	interface Props {
 		/** Which noun is on the wall, deciding the columns; files unless said otherwise. */
@@ -419,7 +421,7 @@
 		<!-- What the columns are ABOUT, on a row of its own above them. -->
 		<div class="head">{@render head()}</div>
 	{/if}
-	<Tooltip label="Earlier filters">
+	<Hint heading="Earlier filters" sentence={from === 0 ? GREYED.firstFilters : ''}>
 		<Button
 			tone="ghost"
 			icon="chevron_left"
@@ -427,7 +429,7 @@
 			disabled={from === 0}
 			onclick={() => pageBy(-COLUMNS)}
 		/>
-	</Tooltip>
+	</Hint>
 
 	<!-- The whole block of columns spreads `pointing`, so crossing a gap does not blink the wash. -->
 	<div {...pointing} class="columns">
@@ -508,7 +510,10 @@
 		{/each}
 	</div>
 
-	<Tooltip label="Further filters">
+	<Hint
+		heading="Further filters"
+		sentence={from >= ORDER.length - COLUMNS ? GREYED.lastFilters : ''}
+	>
 		<Button
 			tone="ghost"
 			icon="chevron_right"
@@ -516,7 +521,7 @@
 			disabled={from >= ORDER.length - COLUMNS}
 			onclick={() => pageBy(COLUMNS)}
 		/>
-	</Tooltip>
+	</Hint>
 
 	<!-- Under the columns, inside the same panel (`SavedFilters`); nothing when the host offers none. -->
 	{#if foot}

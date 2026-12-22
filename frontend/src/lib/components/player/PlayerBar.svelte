@@ -6,7 +6,6 @@
 	 * The bar along the bottom of a picture, for the player and every cell: scrub line on top, then
 	 * the row; every press always drawn, dimmed when it cannot act.
 	 */
-	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import Hint from '$lib/components/common/Hint.svelte';
 	import { MORE_CONTROLS, sentenceOf } from '$lib/tips/hints';
 	import type { Snippet } from 'svelte';
@@ -22,6 +21,7 @@
 	import { finger } from './finger.svelte';
 	import type { SpriteSheet } from '$lib/player/trickplay';
 	import { ACTS, keyOf, type Keyboard } from '$lib/player/acts';
+	import { GREYED } from '$lib/tips/greyed';
 
 	interface Props {
 		/* --- the scrubber */
@@ -40,6 +40,8 @@
 		 * playing.
 		 */
 		seekable?: boolean;
+		/** Why the timeline is dimmed, one sentence; a picture's by default. */
+		seekWhy?: string;
 		sound?: boolean;
 		soundWhy?: string;
 
@@ -101,6 +103,7 @@
 		onmark,
 		scrubberLabel = 'Position',
 		seekable = true,
+		seekWhy = GREYED.pictureStands,
 		sound = true,
 		soundWhy = 'No sound in this',
 		playing,
@@ -319,6 +322,7 @@
 		{onseek}
 		{onmark}
 		disabled={!seekable}
+		why={seekable ? '' : seekWhy}
 		label={scrubberLabel}
 		timed={!compact && timed}
 		keepRoom={!compact && variant === 'theater'}
@@ -394,15 +398,17 @@
 					<!-- Hover and focus both. -->
 					<div class="level-pop">
 						<span class="reading" aria-hidden="true">{volume}%</span>
-						<Slider
-							class="level"
-							vertical
-							label="Volume"
-							valueText="{volume}%"
-							value={volume}
-							disabled={!sound}
-							oninput={onvolume}
-						/>
+						<Hint onlyWhy heading="Volume" sentence={sound ? '' : sentenceOf(soundWhy)}>
+							<Slider
+								class="level"
+								vertical
+								label="Volume"
+								valueText="{volume}%"
+								value={volume}
+								disabled={!sound}
+								oninput={onvolume}
+							/>
+						</Hint>
 					</div>
 				</div>
 			{/if}

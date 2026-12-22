@@ -38,7 +38,8 @@
 		MenuButton,
 		Modal,
 		PickMenu,
-		TextInput
+		TextInput,
+		Hint
 	} from '$lib/components/common';
 	import { askPeople, makePerson } from '$lib/people/people-picker';
 	import { usernames as writes, type Username } from '$lib/people/usernames.svelte';
@@ -48,6 +49,7 @@
 	import { session } from '$lib/shell/session.svelte';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import { thing } from '$lib/components/common/toast-pieces';
+	import { GREYED, momentary } from '$lib/tips/greyed';
 
 	interface Props {
 		/** The usernames to draw, already filtered to one Site and one person by the caller. */
@@ -329,7 +331,11 @@
 				{#if session.isAdmin}
 					<div class="line-actions">
 						<!-- The picker "Who is this?" opens on Usernames Waiting: one act, one picker. -->
-						<MenuButton label="Who is {shownAs(open)}?" disabled={choosing} scrolls={false}>
+						<MenuButton
+							label="Who is {shownAs(open)}?"
+							disabled={momentary(choosing)}
+							scrolls={false}
+						>
 							{#snippet trigger({ props })}
 								<Button {...props} tone="secondary" busy={choosing} type="button">
 									{open?.person_id ? 'Choose another person' : 'Choose a person'}
@@ -390,15 +396,17 @@
 							{#if editingId}
 								<Button tone="ghost" onclick={() => (editingId = false)}>Cancel</Button>
 							{/if}
-							<Button
-								type="submit"
-								tone="secondary"
-								icon="save"
-								busy={savingId}
-								disabled={!typedId.trim()}
-							>
-								Save ID
-							</Button>
+							<Hint onlyWhy heading="Save ID" sentence={typedId.trim() ? '' : GREYED.noId}>
+								<Button
+									type="submit"
+									tone="secondary"
+									icon="save"
+									busy={savingId}
+									disabled={!typedId.trim()}
+								>
+									Save ID
+								</Button>
+							</Hint>
 						</div>
 					</form>
 				{/if}

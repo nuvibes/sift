@@ -58,6 +58,7 @@
 	import { session } from '$lib/shell/session.svelte';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import EntityDropZone from '$lib/components/entity/EntityDropZone.svelte';
+	import { GREYED } from '$lib/tips/greyed';
 
 	const tagId = $derived(page.params.id ?? '');
 	/* History has no wall behind it, so it is kept out of `tabsFor`. */
@@ -539,6 +540,7 @@
 										: 'Choose as the cover'}
 									icon="star"
 									disabled={tag?.cover_asset_id === item.id}
+									why={tag?.cover_asset_id === item.id ? GREYED.chosenPicture : ''}
 									onselect={() => void makeCover(item.id)}
 								/>
 							{/if}

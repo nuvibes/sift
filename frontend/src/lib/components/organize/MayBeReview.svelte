@@ -47,6 +47,7 @@
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import { reloadOnLibraryChange } from '$lib/library/changes.svelte';
 	import { thing } from '$lib/components/common/toast-pieces';
+	import { momentary } from '$lib/tips/greyed';
 
 	/** The tab the card is on, which this page belongs to for its trail. */
 	const FROM = 'faces';
@@ -247,7 +248,7 @@
 								icon="close"
 								aria-label={`No, this face isn't ${who}`}
 								busy={busy === face.track_id}
-								disabled={busy !== null}
+								disabled={momentary(busy !== null)}
 								onclick={() => void refuse(face)}
 							/>
 						</Tooltip>
@@ -257,7 +258,7 @@
 								icon="check"
 								aria-label={`Yes, this face is ${who}`}
 								busy={busy === face.track_id}
-								disabled={busy !== null}
+								disabled={momentary(busy !== null)}
 								onclick={() => void agree([face.track_id], face.track_id)}
 							/>
 						</Tooltip>
@@ -286,7 +287,7 @@
 		rest={[{ label: 'No, none of this group', icon: 'close', run: () => void refuseAll() }]}
 		about={name ?? 'this group'}
 		busy={busy === 'page'}
-		disabled={busy !== null}
+		disabled={momentary(busy !== null)}
 	/>
 {/snippet}
 

@@ -28,6 +28,7 @@
 	import { answered } from '$lib/organize/organize.svelte';
 	import { formatBytes } from '$lib/settings-ui/maintenance-state.svelte';
 	import { Refused, aboutQuarantined, type Quarantined } from '$lib/settings-ui/refused.svelte';
+	import { momentary } from '$lib/tips/greyed';
 
 	const refused = new Refused();
 
@@ -92,7 +93,7 @@
 						<Button
 							tone="danger-quiet"
 							icon="delete"
-							disabled={refused.busy}
+							disabled={momentary(refused.busy)}
 							onclick={() => askToDiscard(one)}
 							aria-label="Delete {one.original_name} permanently"
 						>

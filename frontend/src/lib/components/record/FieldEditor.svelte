@@ -15,7 +15,8 @@
 		TagChip,
 		TextArea,
 		TextInput,
-		Tooltip
+		Tooltip,
+		Hint
 	} from '$lib/components/common';
 	import { appearance } from '$lib/theme/appearance.svelte';
 	import { COUNTRIES, COUNTRY_CODES } from '$lib/people/countries';
@@ -29,6 +30,7 @@
 
 	const unmarked = new SvelteSet<string>();
 	import { tags as tagStore } from '$lib/entity/tags.svelte';
+	import { GREYED } from '$lib/tips/greyed';
 
 	interface Props {
 		field: FieldDescription;
@@ -201,7 +203,7 @@
 						oninput={(event) => edit(at, event.currentTarget.value)}
 					/>
 					{#if ordered}
-						<Tooltip label="Move up">
+						<Hint heading="Move up" sentence={at === 0 ? GREYED.isFirst : ''}>
 							<Button
 								icon="arrow_upward"
 								tone="ghost"
@@ -210,8 +212,8 @@
 								disabled={at === 0}
 								onclick={() => move(at, -1)}
 							/>
-						</Tooltip>
-						<Tooltip label="Move down">
+						</Hint>
+						<Hint heading="Move down" sentence={at === list.length - 1 ? GREYED.isLast : ''}>
 							<Button
 								icon="arrow_downward"
 								tone="ghost"
@@ -220,7 +222,7 @@
 								disabled={at === list.length - 1}
 								onclick={() => move(at, 1)}
 							/>
-						</Tooltip>
+						</Hint>
 					{/if}
 					<Tooltip label="Remove {entry}">
 						<Button

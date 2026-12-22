@@ -46,6 +46,7 @@
 	import Thumb from '$lib/components/organize/Thumb.svelte';
 	import Pager from '$lib/components/common/Pager.svelte';
 	import { COPY } from './Ledger.search';
+	import { momentary } from '$lib/tips/greyed';
 
 	/* The line, what can be done about it, and its moment, each in a column of its own. */
 	const HISTORY_COLUMNS: readonly Column[] = [
@@ -527,11 +528,19 @@
 						</Button>
 					{/if}
 					{#if canUndo(one)}
-						<Button icon="undo" disabled={undoing !== null} onclick={() => void undo(one)}>
+						<Button
+							icon="undo"
+							disabled={momentary(undoing !== null)}
+							onclick={() => void undo(one)}
+						>
 							{undoing === one.id ? COPY.undoing : COPY.undo}
 						</Button>
 					{:else if canUndoAll(one)}
-						<Button icon="undo" disabled={undoing !== null} onclick={() => askToUndoEvery(one)}>
+						<Button
+							icon="undo"
+							disabled={momentary(undoing !== null)}
+							onclick={() => askToUndoEvery(one)}
+						>
 							{undoing === one.id ? COPY.undoing : COPY.undoAll}
 						</Button>
 					{/if}

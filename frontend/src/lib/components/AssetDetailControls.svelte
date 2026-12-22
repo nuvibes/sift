@@ -11,6 +11,7 @@
 	} from '$lib/components/common';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import { judge, tally, type Subject } from '$lib/library/judgement.svelte';
+	import { GREYED } from '$lib/tips/greyed';
 
 	/* `Subject` plus the tally, which is written as an ACT (`tally`). */
 	type Props = Subject & { oCount?: number };
@@ -39,6 +40,7 @@
 				label="One fewer"
 				icon="do_not_disturb_on"
 				disabled={counted.count === 0}
+				why={counted.count === 0 ? GREYED.counterAtZero : ''}
 				onselect={counted.less}
 			/>
 		</ContextMenuGroup>
@@ -47,6 +49,7 @@
 				label="Start again"
 				icon="restore_from_trash"
 				disabled={counted.count === 0}
+				why={counted.count === 0 ? GREYED.counterAtZero : ''}
 				onselect={counted.clear}
 			/>
 		</ContextMenuGroup>

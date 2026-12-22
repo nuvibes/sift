@@ -2,7 +2,7 @@
 	/* Playback: what happens when you open a video, and what this device will do to make it
 	 * play, and, as a group of its own, what a Theater wall starts as. */
 	import { onMount } from 'svelte';
-	import { LabelledRow, Problem, Select, Skeleton, Switch } from '$lib/components/common';
+	import { LabelledRow, Problem, Select, Skeleton, Switch, Hint } from '$lib/components/common';
 	import { Destinations } from '$lib/library/destinations.svelte';
 	import { session } from '$lib/shell/session.svelte';
 	import {
@@ -20,6 +20,7 @@
 	import { bridge } from '$lib/bridge';
 	import { screenOffer } from '$lib/remote/offer.svelte';
 	import { explainAbsentRows, hiddenBy } from '$lib/settings-ui/settings-anchor.svelte';
+	import { GREYED } from '$lib/tips/greyed';
 
 	const panel = new SettingsPanel();
 
@@ -165,13 +166,19 @@
 			helpId="playback-remote-this-browser-help"
 			disclosure={inTheApp ? COPY.thisBrowser.moreApp : COPY.thisBrowser.more}
 		>
-			<Switch
-				label={COPY.thisBrowser.name}
-				describedBy="playback-remote-this-browser-help"
-				checked={inTheApp || screenOffer.thisBrowser}
-				disabled={inTheApp}
-				onCheckedChange={(on) => screenOffer.setThisBrowser(on)}
-			/>
+			<Hint
+				onlyWhy
+				heading={COPY.thisBrowser.name}
+				sentence={inTheApp ? GREYED.alwaysInTheApp : ''}
+			>
+				<Switch
+					label={COPY.thisBrowser.name}
+					describedBy="playback-remote-this-browser-help"
+					checked={inTheApp || screenOffer.thisBrowser}
+					disabled={inTheApp}
+					onCheckedChange={(on) => screenOffer.setThisBrowser(on)}
+				/>
+			</Hint>
 		</LabelledRow>
 	</SettingGroup>
 

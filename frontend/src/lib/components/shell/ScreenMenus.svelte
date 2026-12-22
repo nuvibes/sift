@@ -196,7 +196,7 @@
 	</Hint>
 
 	<!-- The order as `Select` in its icon form; it keeps focus on its trigger during the dwell. -->
-	<Tooltip label={sortable ? 'Sort by' : noOrders} placement={labelSide}>
+	<Hint heading="Sort by" sentence={sortable ? '' : sentenceOf(noOrders)} placement={labelSide}>
 		<span
 			class="order"
 			onmousemove={() => sortable && openAfterDwell(SORT_MENU)}
@@ -233,7 +233,7 @@
 				{/snippet}
 			</Select>
 		</span>
-	</Tooltip>
+	</Hint>
 
 	<!-- The screen's own menus, drawn as the order is (`isAMenu` reads this list), then panels. -->
 	{#each tools.menus ?? [] as menu (menu.id)}

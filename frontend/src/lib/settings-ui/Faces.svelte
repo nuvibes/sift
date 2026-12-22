@@ -41,6 +41,7 @@
 	import { modelFetch } from '$lib/people/faces-runs.svelte';
 	import { faceRemoval } from '$lib/jobs/watch-removal.svelte';
 	import { toasts } from '$lib/shell/toasts.svelte';
+	import { GREYED } from '$lib/tips/greyed';
 
 	/* Which settings this screen draws, by key, in order: each is worded by its declaration. */
 	interface Field {
@@ -305,6 +306,7 @@
 				help={COPY.rescan.help}
 				action={COPY.rescan.action}
 				disabled={sweep.jobId !== null}
+				why={sweep.jobId === null ? '' : GREYED.scanRunning}
 				onclick={() => void scanEverything(true)}
 			>
 				<MoreAbout text={COPY.rescan.more} />

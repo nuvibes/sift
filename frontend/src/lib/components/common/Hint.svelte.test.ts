@@ -1,7 +1,8 @@
 import { flushSync, mount, unmount } from 'svelte';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import HintProbe from './HintProbe.test.svelte';
+import OnlyWhyProbe from './OnlyWhyProbe.test.svelte';
 
 let host: HTMLElement | undefined;
 let mounted: Record<string, unknown> | undefined;
@@ -52,4 +53,49 @@ it('leaves on Escape', async () => {
 	window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
 	flushSync();
 	expect(document.querySelector('[role="tooltip"]')).toBeNull();
+});
+
+describe('a Hint that speaks only its reason', () => {
+	function probe(): { target: HTMLElement; box: HTMLInputElement } {
+		host = document.createElement('div');
+		document.body.append(host);
+		mounted = mount(OnlyWhyProbe, { target: host }) as Record<string, unknown>;
+		flushSync();
+		return { target: host.querySelector('.target')!, box: host.querySelector('input')! };
+	}
+
+	function hover() {
+		vi.useFakeTimers();
+		host?.querySelector('.wrap')?.dispatchEvent(new PointerEvent('pointermove', { bubbles: true }));
+		vi.runAllTimers();
+		vi.useRealTimers();
+		flushSync();
+	}
+
+	it('says it while there is one', () => {
+		const { target } = probe();
+		hover();
+		const bubble = document.querySelector('[role="tooltip"]');
+		expect(bubble?.querySelector('.heading')?.textContent).toBe('Save');
+		expect(bubble?.textContent).toContain('Enter a name first.');
+		expect(target.getAttribute('aria-describedby')).toBe(bubble?.id);
+	});
+
+	it('opens nothing without one, leaves the press in place, and lets Escape through', () => {
+		const { target, box } = probe();
+		const press = target.querySelector('button');
+		box.value = 'Beach';
+		box.dispatchEvent(new Event('input', { bubbles: true }));
+		flushSync();
+		hover();
+		expect(document.querySelector('[role="tooltip"]')).toBeNull();
+		expect(target.hasAttribute('aria-describedby')).toBe(false);
+		expect(target.querySelector('button')).toBe(press);
+
+		const reached = vi.fn();
+		document.addEventListener('keydown', reached);
+		press?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+		document.removeEventListener('keydown', reached);
+		expect(reached).toHaveBeenCalledOnce();
+	});
 });

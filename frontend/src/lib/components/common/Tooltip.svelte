@@ -35,7 +35,7 @@
 	import { placeTip, windowRoom, type TipSide } from './tip-place';
 
 	interface Props {
-		/** The words, a few. Empty only when `detail` is the whole bubble. */
+		/** The words, a few. Empty with no `detail`, no bubble opens. */
 		label: string;
 		/** A first word in its own colour ("Shared"); a prop, never markup in the label. */
 		lead?: string;
@@ -91,6 +91,8 @@
 	});
 
 	let open = $state(false);
+	/* Escape is this bubble's only while there is one, so a sheet around it still closes. */
+	const shown = $derived(open && (label !== '' || detail !== undefined));
 	let id = $props.id();
 
 	// Rendered into body so no scroller clips it, and placed from the control's rectangle.
@@ -127,7 +129,7 @@
 
 	// Kept in step with any scroll (capture phase) or resize while open.
 	$effect(() => {
-		if (!open) {
+		if (!shown) {
 			placed = false;
 			return;
 		}
@@ -223,7 +225,7 @@
 			return;
 		}
 		// Escape closes it without moving focus.
-		if (event.key === 'Escape' && open) {
+		if (event.key === 'Escape' && shown) {
 			event.stopPropagation();
 			hide();
 		}
@@ -247,11 +249,11 @@
 	onpointerdowncapture={onPress}
 	onclickcapture={onPress}
 >
-	<span class="target" aria-describedby={open ? id : undefined}>
+	<span class="target" aria-describedby={shown ? id : undefined}>
 		{@render children()}
 	</span>
 
-	{#if open}
+	{#if shown}
 		<span
 			{id}
 			use:portal

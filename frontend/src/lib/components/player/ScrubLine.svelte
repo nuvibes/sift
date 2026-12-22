@@ -19,6 +19,8 @@
 		onmark?: (which: 'a' | 'b', seconds: number) => void;
 		label?: string;
 		disabled?: boolean;
+		/** Why it is greyed, one sentence; empty while it is not. */
+		why?: string;
 		/** Whether there is a clock worth reading: a picture has no playhead and no length. */
 		timed?: boolean;
 		/** Keep the clocks' room with no clock in it, so Theater's bar keeps its width. */
@@ -39,6 +41,7 @@
 		onmark,
 		label = 'Position',
 		disabled = false,
+		why = '',
 		timed = true,
 		keepRoom = false,
 		keepHeight = false
@@ -64,6 +67,7 @@
 		{onseek}
 		{onmark}
 		{disabled}
+		{why}
 		{label}
 	/>
 	{#if clocks}

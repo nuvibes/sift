@@ -13,6 +13,8 @@
 		/** Red in the menu: the answer destroys something. */
 		destructive?: boolean;
 		disabled?: boolean;
+		/** Why it is greyed, one sentence. */
+		why?: string;
 	}
 
 	/** An affirmative that opens a chooser first ("Add as person"). */
@@ -20,6 +22,8 @@
 		label: string;
 		icon?: IconName;
 		disabled?: boolean;
+		/** Why it is greyed, one sentence. */
+		why?: string;
 		/** What the button opens: a picker, or rows. */
 		menu: Snippet;
 		/** What the opened menu is called, for anybody who cannot see it. */
@@ -39,6 +43,7 @@
 		Button,
 		ContextMenuGroup,
 		ContextMenuItem,
+		Hint,
 		MenuButton,
 		SplitButton
 	} from '$lib/components/common';
@@ -61,6 +66,7 @@
 	/* The two kinds of affirmative, told apart once so each branch below reads its own. */
 	const door = $derived('menu' in yes ? yes : null);
 	const act = $derived('menu' in yes ? null : yes);
+	const whyGreyed = $derived(yes.disabled ? (yes.why ?? '') : '');
 </script>
 
 <!-- The other answers in parts: decided here, then those that go somewhere, then destructive. -->
@@ -78,6 +84,7 @@
 						filled={one.filled}
 						destructive={one.destructive}
 						disabled={disabled || one.disabled}
+						why={one.disabled ? one.why : undefined}
 						onselect={one.run}
 					/>
 				{/each}
@@ -88,23 +95,26 @@
 
 <div class="answers">
 	{#if door && rest.length === 0}
-		<MenuButton
-			label={door.menuLabel}
-			disabled={disabled || busy || door.disabled}
-			scrolls={door.scrolls ?? true}
-		>
-			{#snippet trigger({ props })}
-				<Button {...props} tone="primary" icon={door.icon} type="button">
-					{busy ? ANSWERING : door.label}
-				</Button>
-			{/snippet}
-			{@render door.menu()}
-		</MenuButton>
+		<Hint onlyWhy heading={door.label} sentence={whyGreyed}>
+			<MenuButton
+				label={door.menuLabel}
+				disabled={disabled || busy || door.disabled}
+				scrolls={door.scrolls ?? true}
+			>
+				{#snippet trigger({ props })}
+					<Button {...props} tone="primary" icon={door.icon} type="button">
+						{busy ? ANSWERING : door.label}
+					</Button>
+				{/snippet}
+				{@render door.menu()}
+			</MenuButton>
+		</Hint>
 	{:else if door}
 		<SplitButton
 			tone="primary"
 			icon={door.icon}
 			disabled={disabled || busy || door.disabled}
+			why={{ heading: door.label, sentence: whyGreyed }}
 			trailingLabel={`More for ${about}`}
 			leadMenu={door.menu}
 			leadMenuLabel={door.menuLabel}
@@ -114,20 +124,23 @@
 			{busy ? ANSWERING : door.label}
 		</SplitButton>
 	{:else if act && rest.length === 0}
-		<Button
-			tone="primary"
-			icon={act.icon}
-			{busy}
-			disabled={disabled || act.disabled}
-			onclick={act.run}
-		>
-			{act.label}
-		</Button>
+		<Hint onlyWhy heading={act.label} sentence={whyGreyed}>
+			<Button
+				tone="primary"
+				icon={act.icon}
+				{busy}
+				disabled={disabled || act.disabled}
+				onclick={act.run}
+			>
+				{act.label}
+			</Button>
+		</Hint>
 	{:else if act}
 		<SplitButton
 			tone="primary"
 			icon={act.icon}
 			disabled={disabled || busy || act.disabled}
+			why={{ heading: act.label, sentence: whyGreyed }}
 			trailingLabel={`More for ${about}`}
 			onclick={act.run}
 			menu={others}

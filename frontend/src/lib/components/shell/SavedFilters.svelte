@@ -22,6 +22,7 @@
 	import SavedFilterButton from './SavedFilterButton.svelte';
 	import { partsOf, written } from '$lib/search/query-parts';
 	import { ChipOrder } from './filter-bar.svelte';
+	import { momentary } from '$lib/tips/greyed';
 
 	interface Props {
 		/** Which wall these belong to: a kept filter is spelled in its wall's own vocabulary. */
@@ -258,7 +259,7 @@
 
 			<!-- Cancel is closed off during the write, which would leave what is kept unknown. -->
 			<div class="decide">
-				<Button tone="ghost" disabled={saving} onclick={stopEditing}>Cancel</Button>
+				<Button tone="ghost" disabled={momentary(saving)} onclick={stopEditing}>Cancel</Button>
 				<Button icon="save" busy={saving} onclick={() => void saveEdit()}>Save</Button>
 			</div>
 		</div>

@@ -7,7 +7,8 @@
 		Empty,
 		Pressable,
 		Problem,
-		Skeleton
+		Skeleton,
+		Hint
 	} from '$lib/components/common';
 	import PanelBar from '$lib/components/organize/PanelBar.svelte';
 	import ExtraCopiesBar from '$lib/components/organize/ExtraCopiesBar.svelte';
@@ -35,6 +36,7 @@
 		type Redundancy
 	} from '$lib/settings-ui/maintenance-state.svelte';
 	import { counted } from '$lib/entity/entity-counts';
+	import { GREYED, momentary } from '$lib/tips/greyed';
 
 	const view = new Maintenance();
 
@@ -177,14 +179,20 @@
 		<!-- The near-duplicate queue's strip. -->
 		<PanelBar>
 			<p class="total">{standing}</p>
-			<Button
-				tone="primary"
-				icon="delete"
-				disabled={view.busy || pageGoing.length === 0}
-				onclick={() => (pageOpen = true)}
+			<Hint
+				onlyWhy
+				heading="Extra copies on this page"
+				sentence={pageGoing.length > 0 ? '' : GREYED.noExtraCopies}
 			>
-				Delete the {pageGoing.length} extra {pageGoing.length === 1 ? 'copy' : 'copies'} on this page
-			</Button>
+				<Button
+					tone="primary"
+					icon="delete"
+					disabled={view.busy || pageGoing.length === 0}
+					onclick={() => (pageOpen = true)}
+				>
+					Delete the {pageGoing.length} extra {pageGoing.length === 1 ? 'copy' : 'copies'} on this page
+				</Button>
+			</Hint>
 		</PanelBar>
 
 		<ul class="groups">
@@ -238,20 +246,26 @@
 
 										<Button
 											tone="ghost"
-											disabled={view.busy}
+											disabled={momentary(view.busy)}
 											aria-label="Keep {copy.filename} instead"
 											onclick={() => view.chooseCopy(asset, copy.location_id)}
 										>
 											Keep this instead
 										</Button>
-										<Button
-											tone="ghost"
-											icon="delete"
-											onclick={() => askToRelease(asset, copy)}
-											disabled={view.busy || asset.copies.length < 2}
+										<Hint
+											onlyWhy
+											heading="Delete this copy"
+											sentence={asset.copies.length > 1 ? '' : GREYED.onlyCopy}
 										>
-											Delete this copy
-										</Button>
+											<Button
+												tone="ghost"
+												icon="delete"
+												onclick={() => askToRelease(asset, copy)}
+												disabled={view.busy || asset.copies.length < 2}
+											>
+												Delete this copy
+											</Button>
+										</Hint>
 									</div>
 								{/if}
 							</div>

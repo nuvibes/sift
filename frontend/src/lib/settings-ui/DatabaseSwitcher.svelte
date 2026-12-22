@@ -14,7 +14,8 @@
 		Problem,
 		SectionHeading,
 		Switch,
-		TextInput
+		TextInput,
+		Hint
 	} from '$lib/components/common';
 	import LabelledRow from '$lib/components/common/LabelledRow.svelte';
 	import PathText from '$lib/components/PathText.svelte';
@@ -46,6 +47,8 @@
 		type ServerDesktop
 	} from '$lib/desktop/server-shell';
 	import { COPY as PANE } from './Backup.search';
+	import { GREYED, momentary } from '$lib/tips/greyed';
+	import { sentenceOf } from '$lib/tips/hints';
 
 	const COPY = PANE.switcher;
 
@@ -150,6 +153,7 @@
 	);
 
 	const canSwitch = $derived(server?.can_switch ?? false);
+	const whyNoSwitch = $derived(server !== null && !canSwitch ? GREYED.startedByHand : '');
 
 	/** The short word beside a library that cannot simply be opened. */
 	function markFor(one: ServerLibrary): string | undefined {
@@ -512,6 +516,7 @@
 				icon="folder"
 				busy={busy === one.id}
 				disabled={busy !== null || !canSwitch}
+				why={one.current ? GREYED.isOpenLibrary : whyNoSwitch}
 				actDisabled={!openable(one)}
 				onclick={() => open(one)}
 				trailingIcon="expand_more"
@@ -523,7 +528,9 @@
 				<div class="ask" role="group" aria-label={COPY.upgradeAsk(one.name)}>
 					<p class="note">{COPY.upgradeSays(one.name)}</p>
 					<div class="buttons">
-						<Button onclick={() => open(one)} disabled={busy !== null}>{COPY.upgrade}</Button>
+						<Button onclick={() => open(one)} disabled={momentary(busy !== null)}>
+							{COPY.upgrade}
+						</Button>
 						<Button tone="ghost" onclick={() => (upgrading = null)}>{COPY.cancel}</Button>
 					</div>
 				</div>
@@ -540,7 +547,7 @@
 					action={COPY.open}
 					icon="folder"
 					busy={busy === one.dataDir}
-					disabled={busy !== null}
+					disabled={momentary(busy !== null)}
 					trailingIcon="close"
 					trailingLabel={COPY.forget}
 					ontrailing={() => void forget(one.dataDir)}
@@ -554,7 +561,7 @@
 					action={COPY.open}
 					icon="folder"
 					busy={busy === one.dataDir}
-					disabled={busy !== null}
+					disabled={momentary(busy !== null)}
 					onclick={() => void openRemembered(one.dataDir, one.name)}
 					children={where}
 				/>
@@ -581,21 +588,29 @@
 		<LabelledRow id="general.new_library" help={COPY.createdHelp} foot={createdIn} wide besideField>
 			<!-- DRESSED BY: .name (LabelledRow styles the label snippet its caller writes) -->
 			{#snippet name()}<label class="name" for="switcher-new-name">{COPY.newLabel}</label>{/snippet}
-			<TextInput
-				id="switcher-new-name"
-				bind:value={newName}
-				maxlength={64}
-				placeholder={COPY.newPlaceholder}
-				disabled={busy !== null || !canSwitch}
-				onkeydown={onEnter(make, () => busy === null && canSwitch && newName.trim() !== '')}
-			/>
-			<Button
-				icon="add"
-				onclick={make}
-				disabled={busy !== null || !canSwitch || newName.trim() === ''}
+			<Hint onlyWhy heading={COPY.newLabel} sentence={whyNoSwitch} stretch shrinks>
+				<TextInput
+					id="switcher-new-name"
+					bind:value={newName}
+					maxlength={64}
+					placeholder={COPY.newPlaceholder}
+					disabled={busy !== null || !canSwitch}
+					onkeydown={onEnter(make, () => busy === null && canSwitch && newName.trim() !== '')}
+				/>
+			</Hint>
+			<Hint
+				onlyWhy
+				heading={COPY.create}
+				sentence={whyNoSwitch || (newName.trim() ? '' : GREYED.noName)}
 			>
-				{COPY.create}
-			</Button>
+				<Button
+					icon="add"
+					onclick={make}
+					disabled={busy !== null || !canSwitch || newName.trim() === ''}
+				>
+					{COPY.create}
+				</Button>
+			</Hint>
 		</LabelledRow>
 		<FolderChoice
 			entry={{
@@ -623,6 +638,7 @@
 			action={DUPLICATE.begin}
 			icon="content_copy"
 			disabled={busy !== null || duplicating || copying.running}
+			why={copying.running ? GREYED.duplicateRunning : duplicating ? GREYED.duplicateOpen : ''}
 			onclick={() => void openDuplicate()}
 			children={copying.running ? copyState : lastCopy && !copying.outcome ? copyLast : undefined}
 		/>
@@ -634,7 +650,7 @@
 					id="switcher-duplicate-name"
 					bind:value={copyName}
 					maxlength={64}
-					disabled={copyStarting}
+					disabled={momentary(copyStarting)}
 					onkeydown={onEnter(
 						() => void duplicate(),
 						() => !copyStarting && copyName.trim() !== '' && plan?.refusal == null
@@ -646,7 +662,7 @@
 						<Switch
 							label={DUPLICATE.pictures}
 							bind:checked={copyPictures}
-							disabled={copyStarting}
+							disabled={momentary(copyStarting)}
 						/>
 					</LabelledRow>
 				</div>
@@ -655,13 +671,23 @@
 					<p class="note">{DUPLICATE.room(size(plan.free_bytes) ?? '')}</p>
 				{/if}
 				<div class="buttons">
-					<Button
-						icon="content_copy"
-						onclick={() => void duplicate()}
-						disabled={copyStarting || copyName.trim() === '' || plan?.refusal != null}
+					<Hint
+						onlyWhy
+						heading={DUPLICATE.start}
+						sentence={copyName.trim()
+							? plan?.refusal
+								? sentenceOf(plan.refusal)
+								: ''
+							: GREYED.noName}
 					>
-						{DUPLICATE.start}
-					</Button>
+						<Button
+							icon="content_copy"
+							onclick={() => void duplicate()}
+							disabled={copyStarting || copyName.trim() === '' || plan?.refusal != null}
+						>
+							{DUPLICATE.start}
+						</Button>
+					</Hint>
 					<Button tone="ghost" onclick={() => (duplicating = false)}>{DUPLICATE.cancel}</Button>
 				</div>
 			{/if}
@@ -686,19 +712,21 @@
 			label={COPY.importFile}
 			help={COPY.chooseSays}
 			action={COPY.chooseFile}
-			disabled={busy !== null}
+			disabled={momentary(busy !== null)}
 			onclick={() => void choose()}
 		/>
 	{:else if server !== null}
 		<LabelledRow id="backup.import" label={COPY.importFile} help={COPY.importSays}>
-			<ChooseFile
-				accept=".zip,.sqlite3"
-				disabled={busy !== null || !canSwitch}
-				label={COPY.importFile}
-				onchoose={pickImport}
-			>
-				{COPY.importChoose}
-			</ChooseFile>
+			<Hint onlyWhy heading={COPY.importFile} sentence={whyNoSwitch}>
+				<ChooseFile
+					accept=".zip,.sqlite3"
+					disabled={busy !== null || !canSwitch}
+					label={COPY.importFile}
+					onchoose={pickImport}
+				>
+					{COPY.importChoose}
+				</ChooseFile>
+			</Hint>
 		</LabelledRow>
 		{#if fromAfar}
 			<p class="note">{COPY.pickThere(desk?.machine ?? null)}</p>
@@ -711,19 +739,25 @@
 						id="switcher-import-name"
 						bind:value={importName}
 						maxlength={64}
-						disabled={busy !== null}
+						disabled={momentary(busy !== null)}
 						onkeydown={onEnter(
 							importNow,
 							() => busy === null && canSwitch && importName.trim() !== ''
 						)}
 					/>
-					<Button
-						icon="upload"
-						onclick={importNow}
-						disabled={busy !== null || !canSwitch || importName.trim() === ''}
+					<Hint
+						onlyWhy
+						heading={COPY.importOpen}
+						sentence={whyNoSwitch || (importName.trim() ? '' : GREYED.noName)}
 					>
-						{COPY.importOpen}
-					</Button>
+						<Button
+							icon="upload"
+							onclick={importNow}
+							disabled={busy !== null || !canSwitch || importName.trim() === ''}
+						>
+							{COPY.importOpen}
+						</Button>
+					</Hint>
 				</div>
 			</div>
 		{/if}
@@ -750,7 +784,7 @@
 				id="switcher-delete-name"
 				bind:value={typedName}
 				maxlength={64}
-				disabled={busy !== null}
+				disabled={momentary(busy !== null)}
 			/>
 		{/snippet}
 	</ConfirmDialog>

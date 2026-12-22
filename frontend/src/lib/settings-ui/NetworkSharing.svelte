@@ -12,6 +12,7 @@
 	import FactRow from './FactRow.svelte';
 	import SettingGroup from './SettingGroup.svelte';
 	import { NETWORK_SHARING } from './NetworkSharing.search';
+	import { momentary } from '$lib/tips/greyed';
 
 	interface Props {
 		/** Continue the group above (Reaching Sift) rather than stand under a heading of its own. */
@@ -139,7 +140,7 @@
 				disclosure={NETWORK_SHARING.rowMore}
 			>
 				<Switch
-					disabled={sharingBusy}
+					disabled={momentary(sharingBusy)}
 					label={NETWORK_SHARING.name}
 					bind:checked={() => shared?.enabled ?? false, (next: boolean) => void setShared(next)}
 				/>
@@ -196,7 +197,7 @@
 					lets any device on the same network try to reach it.
 				</p>
 				<div class="firewall">
-					<Button onclick={() => void openFirewall('any')} disabled={openingFirewall}>
+					<Button onclick={() => void openFirewall('any')} disabled={momentary(openingFirewall)}>
 						{openingFirewall ? 'Waiting\u2026' : 'Open port on public networks'}
 					</Button>
 				</div>
@@ -217,7 +218,7 @@
 				</p>
 				{#if firewall.state === 'closed'}
 					<div class="firewall">
-						<Button onclick={() => void openFirewall()} disabled={openingFirewall}>
+						<Button onclick={() => void openFirewall()} disabled={momentary(openingFirewall)}>
 							{openingFirewall ? 'Waiting\u2026' : 'Open the firewall port'}
 						</Button>
 						<p class="note small">

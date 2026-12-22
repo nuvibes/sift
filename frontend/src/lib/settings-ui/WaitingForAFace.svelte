@@ -8,7 +8,8 @@
 		Empty,
 		FirstFew,
 		NarrowBox,
-		ShowMore
+		ShowMore,
+		Hint
 	} from '$lib/components/common';
 	import { ApiError } from '$lib/api/client';
 	import { toasts } from '$lib/shell/toasts.svelte';
@@ -21,6 +22,7 @@
 	} from '$lib/people/fingerprint-offers';
 	import SettingGroup from './SettingGroup.svelte';
 	import { COPY } from './Faces.search';
+	import { GREYED, momentary } from '$lib/tips/greyed';
 
 	interface Props {
 		/** Recognition is on: creating a person needs it, removing does not. */
@@ -130,7 +132,7 @@
 						<span class="presses">
 							<Button
 								tone="ghost"
-								disabled={busy !== null}
+								disabled={momentary(busy !== null)}
 								onclick={() => {
 									removing = { id: entry.entry_id, name: entry.name };
 									removeOpen = true;
@@ -138,13 +140,15 @@
 							>
 								{COPY.waiting.remove}
 							</Button>
-							<Button
-								busy={busy === entry.entry_id}
-								disabled={busy !== null || !enabled}
-								onclick={() => void create(entry.entry_id, entry.name)}
-							>
-								{COPY.waiting.create}
-							</Button>
+							<Hint onlyWhy heading={COPY.waiting.create} sentence={enabled ? '' : GREYED.facesOff}>
+								<Button
+									busy={busy === entry.entry_id}
+									disabled={busy !== null || !enabled}
+									onclick={() => void create(entry.entry_id, entry.name)}
+								>
+									{COPY.waiting.create}
+								</Button>
+							</Hint>
 						</span>
 					</li>
 				{/each}

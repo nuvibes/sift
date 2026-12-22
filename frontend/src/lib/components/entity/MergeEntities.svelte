@@ -15,7 +15,8 @@
 		Modal,
 		NarrowBox,
 		Problem,
-		ShowMore
+		ShowMore,
+		Hint
 	} from '$lib/components/common';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import {
@@ -32,6 +33,7 @@
 	import { siteRow } from '$lib/entity/site-row';
 	import { glyphOf, pickRow } from '$lib/entity/entity-picture';
 	import { songs as songStore, type Song } from '$lib/entity/songs.svelte';
+	import { GREYED } from '$lib/tips/greyed';
 
 	/** Every word that differs between the kinds, fixed here rather than by the caller. */
 	const WORDS: Record<MergeableKind, { one: string; many: string; find: string }> = {
@@ -600,14 +602,16 @@ merge runs. -->
 	{#snippet footer({ Cancel })}
 		<div class="buttons">
 			<Cancel class="cancel">Cancel</Cancel>
-			<Button
-				tone="danger"
-				disabled={into === null || weighed === null}
-				busy={busy && weighed !== null}
-				onclick={() => void go()}
-			>
-				{into === null ? 'Merge' : `Merge into ${into.name}`}
-			</Button>
+			<Hint onlyWhy heading="Merge" sentence={into ? '' : GREYED.noKeeper}>
+				<Button
+					tone="danger"
+					disabled={into === null || weighed === null}
+					busy={busy && weighed !== null}
+					onclick={() => void go()}
+				>
+					{into === null ? 'Merge' : `Merge into ${into.name}`}
+				</Button>
+			</Hint>
 		</div>
 	{/snippet}
 </Modal>

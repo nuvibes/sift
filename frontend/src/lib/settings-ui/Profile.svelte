@@ -9,7 +9,8 @@
 		PasswordInput,
 		PasswordStrength,
 		PinBox,
-		TextInput
+		TextInput,
+		Hint
 	} from '$lib/components/common';
 	import { PIN_DIGITS } from '$lib/components/common/PinBox.svelte';
 	import { api, ApiError } from '$lib/api/client';
@@ -26,6 +27,7 @@
 	import { mayChangeSignIn } from '$lib/api/door';
 	import SignInCodes from './SignInCodes.svelte';
 	import SignedInDevices from './SignedInDevices.svelte';
+	import { GREYED } from '$lib/tips/greyed';
 
 	let oldPassword = $state('');
 	let newPassword = $state('');
@@ -176,9 +178,19 @@
 					/>
 				{/snippet}
 				{#snippet press()}
-					<Button type="submit" icon="edit_square" busy={renaming} disabled={!nameChanged}>
-						Rename
-					</Button>
+					<Hint
+						onlyWhy
+						heading="Rename"
+						sentence={newName.trim() === ''
+							? GREYED.noUsername
+							: nameChanged
+								? ''
+								: GREYED.sameUsername}
+					>
+						<Button type="submit" icon="edit_square" busy={renaming} disabled={!nameChanged}>
+							Rename
+						</Button>
+					</Hint>
 				{/snippet}
 			</FieldRow>
 		</FormCard>
@@ -217,9 +229,11 @@
 					<PasswordInput {id} {describedBy} bind:value={confirmation} />
 				{/snippet}
 				{#snippet press()}
-					<Button type="submit" tone="primary" icon="save" {busy} disabled={!passwordReady}>
-						Save password
-					</Button>
+					<Hint onlyWhy heading="Save password" sentence={passwordReady ? '' : GREYED.emptyBoxes}>
+						<Button type="submit" tone="primary" icon="save" {busy} disabled={!passwordReady}>
+							Save password
+						</Button>
+					</Hint>
 				{/snippet}
 			</FieldRow>
 		</FormCard>
@@ -256,14 +270,24 @@
 					<PinBox {id} {describedBy} {invalid} bind:value={newPin} />
 				{/snippet}
 				{#snippet press()}
-					<Button
-						type="submit"
-						tone="primary"
-						icon={vault.pinSet ? 'save' : 'add'}
-						disabled={savingPin || !pinPassword || newPin.length !== PIN_DIGITS}
+					<Hint
+						onlyWhy
+						heading={vault.pinSet ? 'Save PIN' : 'Create PIN'}
+						sentence={pinPassword === ''
+							? GREYED.noPassword
+							: newPin.length === PIN_DIGITS
+								? ''
+								: GREYED.shortPin}
 					>
-						{savingPin ? 'Saving\u2026' : vault.pinSet ? 'Save PIN' : 'Create PIN'}
-					</Button>
+						<Button
+							type="submit"
+							tone="primary"
+							icon={vault.pinSet ? 'save' : 'add'}
+							disabled={savingPin || !pinPassword || newPin.length !== PIN_DIGITS}
+						>
+							{savingPin ? 'Saving\u2026' : vault.pinSet ? 'Save PIN' : 'Create PIN'}
+						</Button>
+					</Hint>
 				{/snippet}
 			</FieldRow>
 		</FormCard>

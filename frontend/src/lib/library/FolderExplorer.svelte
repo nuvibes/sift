@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Button, Empty, Pressable, Skeleton, TextInput } from '$lib/components/common';
+	import { Button, Empty, Pressable, Skeleton, TextInput, Hint } from '$lib/components/common';
 	import Scroller from '$lib/components/common/Scroller.svelte';
 	/* The file explorer: Browse, taken out of tiles and into folders. */
 	import { onMount, untrack } from 'svelte';
@@ -48,6 +48,7 @@
 	import { filesUnder, namingFolder, overFolder } from '$lib/library/folder-add-to';
 	import type { Folder } from '$lib/library/tree';
 	import type { components } from '$lib/api/schema';
+	import { GREYED } from '$lib/tips/greyed';
 
 	/** The three ways of looking at a folder's folders: `list`, one name per line; `columns`,
 	 * flowed down then across, using a wide window; `thumbs`, a picture each, when the name is
@@ -773,14 +774,20 @@
 		</Field>
 		<div class="buttons">
 			<Button onclick={() => (asking = null)}>Cancel</Button>
-			<Button
-				type="submit"
-				tone="primary"
-				icon={asking === 'rename' ? 'edit_square' : 'create_new_folder'}
-				disabled={library.busy || typed.trim().length === 0}
+			<Hint
+				onlyWhy
+				heading={asking === 'rename' ? 'Rename' : 'Create'}
+				sentence={typed.trim() ? '' : GREYED.noName}
 			>
-				{asking === 'rename' ? 'Rename' : 'Create'}
-			</Button>
+				<Button
+					type="submit"
+					tone="primary"
+					icon={asking === 'rename' ? 'edit_square' : 'create_new_folder'}
+					disabled={library.busy || typed.trim().length === 0}
+				>
+					{asking === 'rename' ? 'Rename' : 'Create'}
+				</Button>
+			</Hint>
 		</div>
 	</form>
 </Modal>

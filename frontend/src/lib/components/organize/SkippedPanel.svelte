@@ -35,6 +35,7 @@
 	import { answered } from '$lib/organize/organize.svelte';
 	import { formatBytes } from '$lib/settings-ui/maintenance-state.svelte';
 	import { Refused, explain, type Skipped } from '$lib/settings-ui/refused.svelte';
+	import { momentary } from '$lib/tips/greyed';
 
 	const refused = new Refused();
 
@@ -144,7 +145,7 @@
 						{#snippet actions()}
 							<Button
 								tone="ghost"
-								disabled={refused.busy}
+								disabled={momentary(refused.busy)}
 								onclick={() => letThrough(root.root_id, one)}
 								aria-label="Try again with {one.rel_path} in the next scan"
 							>
@@ -169,7 +170,11 @@
 	onclear={letGo}
 >
 	{#snippet actions()}
-		<Button tone="primary" disabled={refused.busy} onclick={() => void bringBackPicked()}>
+		<Button
+			tone="primary"
+			disabled={momentary(refused.busy)}
+			onclick={() => void bringBackPicked()}
+		>
 			Try again
 		</Button>
 	{/snippet}

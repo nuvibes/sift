@@ -9,13 +9,14 @@
 	 * Saving the wall on screen as a Saved Layout, or over one: the name, then everything loading it
 	 * will give back, and what it will not. Held by the screen, since the panel shuts under it.
 	 */
-	import { Button, Modal, TextInput } from '$lib/components/common';
+	import { Button, Modal, TextInput, Hint } from '$lib/components/common';
 	import Field from '$lib/components/common/Field.svelte';
 	import LayoutSnapshot from './LayoutSnapshot.svelte';
 	import { presets, NameTaken } from '$lib/theater/presets.svelte';
 	import { showing } from '$lib/theater/wall.svelte';
 	import { stage } from '$lib/components/shell/stage.svelte';
 	import { toasts } from '$lib/shell/toasts.svelte';
+	import { GREYED, momentary } from '$lib/tips/greyed';
 
 	const over = $derived(presets.asking?.over ?? null);
 	const wall = $derived(showing.wall?.preset ?? null);
@@ -97,19 +98,25 @@
 	</form>
 	{#snippet footer()}
 		<div class="decide">
-			<Button type="button" onclick={() => (presets.asking = null)} disabled={keeping}>
+			<Button type="button" onclick={() => (presets.asking = null)} disabled={momentary(keeping)}>
 				Cancel
 			</Button>
-			<Button
-				type="submit"
-				form="save-layout"
-				tone="primary"
-				icon="save"
-				busy={keeping}
-				disabled={!name.trim() || wall === null}
+			<Hint
+				onlyWhy
+				heading="Save"
+				sentence={wall === null ? GREYED.noWall : name.trim() ? '' : GREYED.noName}
 			>
-				Save
-			</Button>
+				<Button
+					type="submit"
+					form="save-layout"
+					tone="primary"
+					icon="save"
+					busy={keeping}
+					disabled={!name.trim() || wall === null}
+				>
+					Save
+				</Button>
+			</Hint>
 		</div>
 	{/snippet}
 </Modal>

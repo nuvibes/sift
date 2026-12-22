@@ -32,11 +32,13 @@
 	 *
 	 * WHY NOT BITS-UI: the box is `Checkbox`, which is theirs, and the press is `Pressable`. There
 	 * is no primitive for a list of toggles; this is those two, in a list.
-	 */ import { Button, Checkbox, Pressable } from '$lib/components/common';
+	 */
+	import { Button, Checkbox, Pressable, Hint } from '$lib/components/common';
 	import Icon from '$lib/components/Icon.svelte';
 	import type { IconName } from '$lib/design/icons';
 	import { rowKey, type Missing } from '$lib/entity/tagger.svelte';
 	import { counted } from '$lib/entity/entity-counts';
+	import { GREYED } from '$lib/tips/greyed';
 
 	interface Props {
 		/** Every row this press would have to invent, already deduplicated and sorted. */
@@ -99,17 +101,30 @@
 	</p>
 
 	<div class="both">
-		<Button
-			type="button"
-			tone="ghost"
-			disabled={chosen.length === names.length}
-			onclick={() => (chosen = [...names])}
+		<Hint
+			onlyWhy
+			heading="Select all"
+			sentence={chosen.length === names.length ? GREYED.allSelected : ''}
 		>
-			Select all
-		</Button>
-		<Button type="button" tone="ghost" disabled={chosen.length === 0} onclick={() => (chosen = [])}>
-			Clear
-		</Button>
+			<Button
+				type="button"
+				tone="ghost"
+				disabled={chosen.length === names.length}
+				onclick={() => (chosen = [...names])}
+			>
+				Select all
+			</Button>
+		</Hint>
+		<Hint onlyWhy heading="Clear" sentence={chosen.length > 0 ? '' : GREYED.nothingSelected}>
+			<Button
+				type="button"
+				tone="ghost"
+				disabled={chosen.length === 0}
+				onclick={() => (chosen = [])}
+			>
+				Clear
+			</Button>
+		</Hint>
 		<span class="tally">{chosen.length} of {names.length} would be created</span>
 	</div>
 

@@ -2,6 +2,7 @@
 	/* DRESSED BY: .name (LabelledRow styles the label snippet its caller writes). The weight and the
 	   ink that separate a row's name from its help are the row component's, for every caller. */
 
+	import Hint from '$lib/components/common/Hint.svelte';
 	import LabelledRow from '$lib/components/common/LabelledRow.svelte';
 	/* One setting, one row: its name on the left, its control on the right, on the same line. */
 	import {
@@ -24,6 +25,8 @@
 		value: unknown;
 		onchange: (value: unknown) => void;
 		disabled?: boolean;
+		/** Why it is greyed, one sentence. */
+		why?: string;
 		/** Off for a row inside a table that carries one sentence of help above all of them. */
 		showHelp?: boolean;
 		/** Off where "more about this" is not what the screen is for. */
@@ -39,6 +42,7 @@
 		value,
 		onchange,
 		disabled = false,
+		why,
 		showHelp = true,
 		showDisclosure = true,
 		preview,
@@ -102,6 +106,16 @@
 <!-- The row's address is the setting's own key, so a link anywhere in the app can name the setting
      it is talking about rather than the section it is somewhere inside. -->
 <LabelledRow id={entry.key} {help} {helpId} {disclosure} inert={disabled} name={rowName}>
+	{#if why}
+		<Hint onlyWhy heading={entry.label ?? entry.key} sentence={why} stretch={kind === 'slider'}>
+			{@render control()}
+		</Hint>
+	{:else}
+		{@render control()}
+	{/if}
+</LabelledRow>
+
+{#snippet control()}
 	{#if kind === 'menu'}
 		<div class="chooser">
 			<Select
@@ -190,7 +204,7 @@
 			     would make a number a switch that could only fail. -->
 		<span class="unknown">Not shown — this setting has no control yet</span>
 	{/if}
-</LabelledRow>
+{/snippet}
 
 <style>
 	/* A row that hangs off a setting that is switched off. */

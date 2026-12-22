@@ -14,7 +14,7 @@
 	/* WHY NOT BITS-UI: not a control. It is a form on the one dialog (`Modal`, which is bits-ui),
 	   built from the shared field, box, chip and select. */
 	/* Renaming a batch of files from one template. */
-	import { Button, Chip, Field, Modal, Select, TextInput } from '$lib/components/common';
+	import { Button, Chip, Field, Modal, Select, TextInput, Hint } from '$lib/components/common';
 	import Icon from '$lib/components/Icon.svelte';
 	import { ApiError } from '$lib/api/client';
 	import { toasts } from '$lib/shell/toasts.svelte';
@@ -36,6 +36,8 @@
 		type OnClash,
 		type RenamePreview
 	} from './batch-rename';
+	import { GREYED, momentary } from '$lib/tips/greyed';
+	import { sentenceOf } from '$lib/tips/hints';
 
 	interface Props {
 		open?: boolean;
@@ -222,7 +224,7 @@
 					bind:element={box}
 					{describedBy}
 					{invalid}
-					disabled={busy}
+					disabled={momentary(busy)}
 					spellcheck="false"
 					autocomplete="off"
 					autofocus
@@ -287,10 +289,24 @@
 
 	{#snippet footer()}
 		<div class="buttons">
-			<Button type="button" onclick={() => (open = false)} disabled={busy}>Cancel</Button>
-			<Button type="submit" form="batch-rename" tone="primary" icon="edit_square" disabled={!ready}>
-				{plan && plan.renaming > 0 ? `Rename ${filesSaid(plan.renaming)}` : 'Rename'}
+			<Button type="button" onclick={() => (open = false)} disabled={momentary(busy)}>
+				Cancel
 			</Button>
+			<Hint
+				onlyWhy
+				heading="Rename"
+				sentence={problem ? sentenceOf(problem) : plan?.renaming === 0 ? GREYED.noNewNames : ''}
+			>
+				<Button
+					type="submit"
+					form="batch-rename"
+					tone="primary"
+					icon="edit_square"
+					disabled={!ready}
+				>
+					{plan && plan.renaming > 0 ? `Rename ${filesSaid(plan.renaming)}` : 'Rename'}
+				</Button>
+			</Hint>
 		</div>
 	{/snippet}
 </Modal>

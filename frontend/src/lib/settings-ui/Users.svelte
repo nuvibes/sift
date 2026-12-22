@@ -18,7 +18,8 @@
 		PasswordStrength,
 		MoreAbout,
 		Problem,
-		TextInput
+		TextInput,
+		Hint
 	} from '$lib/components/common';
 	import ActionRow from './ActionRow.svelte';
 	import FieldRow from './FieldRow.svelte';
@@ -38,6 +39,7 @@
 	import type { Invite } from '$lib/api/door';
 	import { fetchSettingValues } from './settings';
 	import { inviteLink, PUBLIC_ADDRESS_KEY, type InviteLink } from './invite-link';
+	import { GREYED, momentary } from '$lib/tips/greyed';
 
 	/* `invite_ends_at` as the server sends it, until the generated types carry it. */
 	type User = components['schemas']['UserResponse'] & { invite_ends_at?: number | null };
@@ -420,16 +422,28 @@
 						<PasswordInput {id} {describedBy} bind:value={newPasswordAgain} />
 					{/snippet}
 					{#snippet press()}
-						<Button
-							type="submit"
-							icon="add"
-							disabled={creating ||
-								!newUsername ||
-								!assess(newPassword).acceptable ||
-								!newPasswordAgain}
+						<Hint
+							onlyWhy
+							heading="Create guest"
+							sentence={!newUsername
+								? GREYED.noUsername
+								: !assess(newPassword).acceptable
+									? GREYED.weakPassword
+									: newPasswordAgain
+										? ''
+										: GREYED.emptyBoxes}
 						>
-							{creating ? 'Creating\u2026' : 'Create guest'}
-						</Button>
+							<Button
+								type="submit"
+								icon="add"
+								disabled={creating ||
+									!newUsername ||
+									!assess(newPassword).acceptable ||
+									!newPasswordAgain}
+							>
+								{creating ? 'Creating\u2026' : 'Create guest'}
+							</Button>
+						</Hint>
 					{/snippet}
 				</FieldRow>
 			</FormCard>
@@ -485,7 +499,7 @@
 									{#if user.invite_ends_at}
 										<Button
 											tone="ghost"
-											disabled={busy === user.id}
+											disabled={momentary(busy === user.id)}
 											aria-label="Cancel the invite link for {user.username}"
 											onclick={() => void cancelInvite(user)}
 										>
@@ -549,7 +563,9 @@
 						{/snippet}
 						{#snippet press()}
 							<Button tone="ghost" onclick={() => (renaming = null)}>Cancel</Button>
-							<Button type="submit" icon="edit_square" disabled={!newName}>Rename</Button>
+							<Hint onlyWhy heading="Rename" sentence={newName ? '' : GREYED.noUsername}>
+								<Button type="submit" icon="edit_square" disabled={!newName}>Rename</Button>
+							</Hint>
 						{/snippet}
 					</FieldRow>
 				</FormCard>
@@ -585,9 +601,15 @@
 							>
 								Cancel
 							</Button>
-							<Button type="submit" disabled={!resetPassword || !resetPasswordAgain}>
-								Reset password
-							</Button>
+							<Hint
+								onlyWhy
+								heading="Reset password"
+								sentence={resetPassword && resetPasswordAgain ? '' : GREYED.emptyBoxes}
+							>
+								<Button type="submit" disabled={!resetPassword || !resetPasswordAgain}>
+									Reset password
+								</Button>
+							</Hint>
 						{/snippet}
 					</FieldRow>
 				</FormCard>

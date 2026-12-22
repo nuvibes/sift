@@ -62,6 +62,7 @@
 		type RunWrite,
 		type Sighting
 	} from '$lib/people/faces.svelte';
+	import { GREYED } from '$lib/tips/greyed';
 
 	const personId = $derived(page.params.id ?? '');
 
@@ -742,6 +743,7 @@
 		tone="primary"
 		icon="check"
 		disabled={bulking || leadCount === 0}
+		why={{ heading: 'Yes', sentence: onThisTab === 0 ? GREYED.noFaces : '' }}
 		trailingLabel="More for the faces here"
 		onclick={() => press(true, leadScope)}
 	>

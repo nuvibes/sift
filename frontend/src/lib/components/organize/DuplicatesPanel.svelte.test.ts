@@ -767,9 +767,8 @@ describe('the tiles of one group', () => {
 		});
 		const source = (await import('./DuplicatesPanel.svelte?raw')).default;
 		const { applyStyles, removeStyles } = await import('$lib/design/testing-styles');
-		const press = [...shown.querySelectorAll<HTMLElement>('.file > button')].find((one) =>
-			one.textContent?.includes('Keep this instead')
-		) as HTMLElement;
+		const press = shown.querySelector('.file > .choose') as HTMLElement;
+		expect(press.textContent).toContain('Keep this instead');
 		const kept = shown.querySelector('.kept') as HTMLElement;
 		applyStyles(source, press.closest('.file'));
 		expect(getComputedStyle(press).marginBlockStart).toBe('auto');

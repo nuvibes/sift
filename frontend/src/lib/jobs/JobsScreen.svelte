@@ -51,6 +51,7 @@
 	import ActivitySummary from './ActivitySummary.svelte';
 	import JobRow from './JobRow.svelte';
 	import { consequenceFor, subjectOf } from './row-words';
+	import { momentary } from '$lib/tips/greyed';
 
 	/* Settings > Tasks and Activity: when each task runs, what Sift is doing, what happened and
 	 * what the program wrote down. */
@@ -519,7 +520,7 @@
 							<ContextMenuItem
 								label="Cancel the {pile(outstanding, listedOutstanding, 'queued')}"
 								icon="close"
-								disabled={cancelingAll}
+								disabled={momentary(cancelingAll)}
 								onselect={() => (cancelAllOpen = true)}
 							/>
 						{/if}
@@ -527,7 +528,7 @@
 							<ContextMenuItem
 								label="Resume the {pile(canceled, shownCounts.canceled, 'canceled')}"
 								icon="play_arrow"
-								disabled={startingCanceled}
+								disabled={momentary(startingCanceled)}
 								onselect={() => (startCanceledOpen = true)}
 							/>
 						{/if}
@@ -535,7 +536,7 @@
 							<ContextMenuItem
 								label="Try again ({pile(failures, shownCounts.failed, 'failed')})"
 								icon="sync"
-								disabled={retryingAll}
+								disabled={momentary(retryingAll)}
 								onselect={doRetryAll}
 							/>
 						{/if}
@@ -556,7 +557,7 @@
 								label="Clear the {pile(canceled, shownCounts.canceled, 'canceled')}"
 								icon="delete"
 								destructive
-								disabled={clearingCanceled}
+								disabled={momentary(clearingCanceled)}
 								onselect={() => (clearCanceledOpen = true)}
 							/>
 						{/if}
@@ -565,7 +566,7 @@
 								label="Clear the {pile(failures, shownCounts.failed, 'failed')}"
 								icon="delete"
 								destructive
-								disabled={clearingAll}
+								disabled={momentary(clearingAll)}
 								onselect={doClearAll}
 							/>
 						{/if}

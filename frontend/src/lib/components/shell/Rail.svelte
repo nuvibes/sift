@@ -32,6 +32,7 @@
 		leafDimmed,
 		pressTurboMode
 	} from './turbo-mode';
+	import { GREYED } from '$lib/tips/greyed';
 
 	/* Watched in script, not a media query: the markup changes too (the mark for the wordmark). */
 	const NARROW_RAIL = '(min-width: 768px) and (max-width: 1023px)';
@@ -474,6 +475,7 @@
 						label="Hide"
 						icon="visibility_off"
 						disabled={item.fixed}
+						why={item.fixed ? GREYED.settingsStays : ''}
 						onselect={() => void rearrange(() => rail.hide(item.id))}
 					/>
 				</ContextMenuGroup>

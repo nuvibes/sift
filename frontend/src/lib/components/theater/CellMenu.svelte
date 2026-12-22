@@ -16,6 +16,7 @@
 	import type { Cell } from '$lib/theater/cell.svelte';
 	import type { OpinionPatch } from '$lib/library/changes.svelte';
 	import type { Wall } from '$lib/theater/wall.svelte';
+	import { NOTHING_BEFORE } from '$lib/components/player/Transport.svelte';
 	import { ACTS } from '$lib/player/acts';
 	import { loopModeIcon, loopModeLabel, nextLoopMode } from '$lib/player/loop-modes';
 	import { MEDIA_KINDS } from '$lib/theater/cell.svelte';
@@ -31,6 +32,8 @@
 		takeShot,
 		type Shot
 	} from '$lib/player/snapshot';
+	import { GREYED } from '$lib/tips/greyed';
+	import { sentenceOf } from '$lib/tips/hints';
 
 	interface Props {
 		wall: Wall;
@@ -193,6 +196,7 @@
 		label={ACTS.previous}
 		icon="skip_previous"
 		disabled={!cell.hasBack}
+		why={cell.hasBack ? '' : sentenceOf(NOTHING_BEFORE)}
 		onselect={() => void cell.back()}
 	/>
 	<ContextMenuItem label={ACTS.next} icon="skip_next" onselect={() => void cell.advance()} />
@@ -278,6 +282,7 @@
 					label="Copy filename"
 					icon="content_copy"
 					disabled={filename === ''}
+					why={filename === '' ? GREYED.noFilename : ''}
 					onselect={() => void copyFilename(filename)}
 				/>
 				{#if rating}
@@ -297,6 +302,7 @@
 		label="Add a cell"
 		icon="add"
 		disabled={!wall.canGrow}
+		why={wall.canGrow ? '' : GREYED.largestWall}
 		onselect={() => wall.spawn()}
 	/>
 
@@ -304,6 +310,7 @@
 		label="Duplicate cell"
 		icon="file_copy"
 		disabled={!wall.canGrow}
+		why={wall.canGrow ? '' : GREYED.largestWall}
 		onselect={() => wall.duplicate(index)}
 	/>
 
@@ -311,6 +318,7 @@
 		label="Remove this feed"
 		icon="close"
 		disabled={!wall.canShrink}
+		why={wall.canShrink ? '' : GREYED.onlyFeed}
 		onselect={() => wall.remove(index)}
 	/>
 </ContextMenuGroup>

@@ -10,7 +10,8 @@
 		Modal,
 		Pressable,
 		Problem,
-		Slider
+		Slider,
+		Hint
 	} from '$lib/components/common';
 	import { api, ApiError } from '$lib/api/client';
 	import { spriteUrl, thumbUrl } from '$lib/entity/art';
@@ -19,6 +20,7 @@
 	import { frameAt, frameBox, usable, type SpriteSheet } from '$lib/player/trickplay';
 	import { clock } from '$lib/edit/edit.svelte';
 	import type { components } from '$lib/api/schema';
+	import { GREYED, momentary } from '$lib/tips/greyed';
 
 	interface Props {
 		open?: boolean;
@@ -312,19 +314,26 @@
 						Pressable, not a bare button; the picture is a span this file styles.
 						-->
 
-						<Pressable
-							feedback="lift"
-							radius="md"
-							class="frame"
-							picked={one.id === current}
-							disabled={one.id === current || saving === one.id}
-							onclick={() => void press(one)}
-							aria-label={one.id === current ? 'This is the picture' : 'Use this as the picture'}
+						<Hint
+							onlyWhy
+							heading="This is the picture"
+							sentence={one.id === current ? GREYED.chosenPicture : ''}
+							stretch
 						>
-							<span class="shot">
-								<img src="/api/assets/{encodeURIComponent(one.id)}/thumb" alt="" loading="lazy" />
-							</span>
-						</Pressable>
+							<Pressable
+								feedback="lift"
+								radius="md"
+								class="frame"
+								picked={one.id === current}
+								disabled={one.id === current || saving === one.id}
+								onclick={() => void press(one)}
+								aria-label={one.id === current ? 'This is the picture' : 'Use this as the picture'}
+							>
+								<span class="shot">
+									<img src="/api/assets/{encodeURIComponent(one.id)}/thumb" alt="" loading="lazy" />
+								</span>
+							</Pressable>
+						</Hint>
 					</li>
 				{/each}
 			</ul>
@@ -340,7 +349,7 @@
 				<Button
 					type="button"
 					tone="primary"
-					disabled={saving !== ''}
+					disabled={momentary(saving !== '')}
 					onclick={() => void choose(chosen.id, chosen.atMs, chosenFrame())}
 				>
 					Choose this picture
@@ -359,7 +368,7 @@
 				<Button
 					type="button"
 					tone="primary"
-					disabled={saving !== ''}
+					disabled={momentary(saving !== '')}
 					onclick={() => fitClip(clip, moved ? atMs : null)}
 				>
 					Choose this frame
@@ -370,7 +379,7 @@
 					<ChooseFile
 						accept="image/*"
 						icon="upload"
-						disabled={saving !== ''}
+						disabled={momentary(saving !== '')}
 						busy={saving === 'upload'}
 						label="Choose a picture for {name}"
 						onchoose={(file) => void upload(file)}

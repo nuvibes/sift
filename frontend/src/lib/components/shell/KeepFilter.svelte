@@ -5,12 +5,13 @@
 	 * names it. The kept filters are listed at the foot of the Filter panel.
 	 */
 	import type { Snippet } from 'svelte';
-	import { Button, Modal, TextInput } from '$lib/components/common';
+	import { Button, Modal, TextInput, Hint } from '$lib/components/common';
 	import Field from '$lib/components/common/Field.svelte';
 	import { savedSearches } from '$lib/search/saved-searches.svelte';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import type { Subject } from './facet-labels';
 	import { stage } from './stage.svelte';
+	import { GREYED, momentary } from '$lib/tips/greyed';
 
 	interface Props {
 		open: boolean;
@@ -74,17 +75,21 @@
 	</form>
 	{#snippet footer()}
 		<div class="decide">
-			<Button type="button" onclick={() => (open = false)} disabled={keeping}>Cancel</Button>
-			<Button
-				type="submit"
-				form="keep-filter"
-				tone="primary"
-				icon="save"
-				busy={keeping}
-				disabled={!name.trim()}
-			>
-				Save
+			<Button type="button" onclick={() => (open = false)} disabled={momentary(keeping)}>
+				Cancel
 			</Button>
+			<Hint onlyWhy heading="Save" sentence={name.trim() ? '' : GREYED.noName}>
+				<Button
+					type="submit"
+					form="keep-filter"
+					tone="primary"
+					icon="save"
+					busy={keeping}
+					disabled={!name.trim()}
+				>
+					Save
+				</Button>
+			</Hint>
 		</div>
 	{/snippet}
 </Modal>

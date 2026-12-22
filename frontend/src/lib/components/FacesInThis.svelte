@@ -10,7 +10,8 @@
 		Pressable,
 		type Choice,
 		Scroller,
-		Tooltip
+		Tooltip,
+		Hint
 	} from '$lib/components/common';
 	import Icon from '$lib/components/Icon.svelte';
 	import type { Verb } from '$lib/components/common/verbs';
@@ -47,6 +48,7 @@
 		recallInterfaceState,
 		skipFaceRemovalConfirm
 	} from '$lib/shell/interface-state.svelte';
+	import { sentenceOf } from '$lib/tips/hints';
 
 	interface Props {
 		id: string;
@@ -380,7 +382,11 @@ Turned away: matched, but never grouped or a reference; a mark, so the card keep
 
 {#snippet verbButton(face: Sighting, verb: Verb)}
 	<!-- A face card's own presses, on a card that is itself small: the small ones. -->
-	<Tooltip label={verb.why ?? oneFaceSays(verb.id) ?? verb.label} placement="top">
+	<Hint
+		heading={verb.why ? verb.label : (oneFaceSays(verb.id) ?? verb.label)}
+		sentence={verb.why ? sentenceOf(verb.why) : ''}
+		placement="top"
+	>
 		<PressSize size="small">
 			<Button
 				tone={verb.destructive ? 'danger-ghost' : 'ghost'}
@@ -391,7 +397,7 @@ Turned away: matched, but never grouped or a reference; a mark, so the card keep
 				onclick={() => verb.run?.([face.track_id])}
 			/>
 		</PressSize>
-	</Tooltip>
+	</Hint>
 {/snippet}
 
 {#snippet crop(face: Sighting)}

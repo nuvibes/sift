@@ -9,7 +9,8 @@
 		ContextMenuItem,
 		LabelledRow,
 		MenuButton,
-		Problem
+		Problem,
+		Hint
 	} from '$lib/components/common';
 	import { copyText } from '$lib/shell/clipboard';
 	import { settingChanges, whenChanged } from '$lib/library/changes.svelte';
@@ -17,6 +18,7 @@
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import { inFours, resetDevice, swapDevice, type SwapDevice } from '$lib/components/swap/swap';
 	import { COPY as PANE } from './Swaps.search';
+	import { GREYED } from '$lib/tips/greyed';
 
 	const COPY = PANE.deviceId;
 
@@ -68,9 +70,15 @@
 		{/if}
 		<!-- A reset is rare and changes what every later swap is told, so it waits behind the
 		     three dots and a confirm rather than sitting beside Copy. -->
-		<MenuButton label={COPY.more} disabled={!shown || busy}>
-			<ContextMenuItem label={COPY.reset.press} onselect={() => (confirming = true)} />
-		</MenuButton>
+		<Hint
+			onlyWhy
+			heading={COPY.more}
+			sentence={shown || !device ? '' : device.locked ? GREYED.secretsLocked : COPY.notYet}
+		>
+			<MenuButton label={COPY.more} disabled={!shown || busy}>
+				<ContextMenuItem label={COPY.reset.press} onselect={() => (confirming = true)} />
+			</MenuButton>
+		</Hint>
 	</LabelledRow>
 
 	<Problem message={problem} />

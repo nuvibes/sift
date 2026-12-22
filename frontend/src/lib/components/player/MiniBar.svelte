@@ -7,7 +7,7 @@
 	import { untrack } from 'svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import Separator from '$lib/components/common/Separator.svelte';
-	import { Button, Slider } from '$lib/components/common';
+	import { Button, Slider, Hint } from '$lib/components/common';
 	import { loudness } from '$lib/player/loudness.svelte';
 	import { run } from '$lib/player/run.svelte';
 	import { toggleShuffle } from '$lib/player/asset-view';
@@ -22,6 +22,8 @@
 	import type Player from './Player.svelte';
 	import ScrubLine from './ScrubLine.svelte';
 	import Transport, { NOTHING_AFTER, NOTHING_BEFORE } from './Transport.svelte';
+	import { GREYED } from '$lib/tips/greyed';
+	import { sentenceOf } from '$lib/tips/hints';
 
 	interface Props {
 		asset: NonNullable<typeof mini.asset>;
@@ -101,6 +103,7 @@
 		sheet={asset.sprite}
 		sheetUrl={spriteUrl({ id: asset.id, art: asset.art })}
 		disabled={concealed || showsPicture}
+		why={concealed ? sentenceOf(HIDDEN_REASON) : showsPicture ? GREYED.pictureStands : ''}
 		onseek={(seconds) => player?.goTo(seconds)}
 		{timed}
 		keepHeight
@@ -146,8 +149,9 @@
 		{@const muted = player?.isMuted() ?? false}
 		{@const muteWords = concealed ? HIDDEN_REASON : muted ? ACTS.unmute : ACTS.mute}
 		<div class="volume" role="group" aria-label="Volume">
-			<Tooltip
-				label={muteWords}
+			<Hint
+				heading={muted ? ACTS.unmute : ACTS.mute}
+				sentence={concealed ? sentenceOf(HIDDEN_REASON) : ''}
 				shortcut={player ? keyOf(muted ? 'unmute' : 'mute', 'mini') : undefined}
 			>
 				<Button
@@ -157,15 +161,17 @@
 					disabled={!player}
 					onclick={() => player?.toggleSound()}
 				/>
-			</Tooltip>
-			<Slider
-				class="bar-level"
-				label="Volume"
-				valueText="{loudness.level}%"
-				value={loudness.level}
-				disabled={!player}
-				oninput={(level: number) => loudness.set(level)}
-			/>
+			</Hint>
+			<Hint onlyWhy heading="Volume" sentence={concealed ? sentenceOf(HIDDEN_REASON) : ''}>
+				<Slider
+					class="bar-level"
+					label="Volume"
+					valueText="{loudness.level}%"
+					value={loudness.level}
+					disabled={!player}
+					oninput={(level: number) => loudness.set(level)}
+				/>
+			</Hint>
 		</div>
 		<Separator vertical />
 	{/if}

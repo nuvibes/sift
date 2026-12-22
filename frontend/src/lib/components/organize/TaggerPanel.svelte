@@ -21,7 +21,7 @@
 	 * enrichment switch and its "Ask about new files" sub-switch). A whole-library ask is pressed
 	 * from Settings > Stash-boxes or the Activity screen.
 	 */
-	import { Button, Empty, Problem, SettingLink, Skeleton } from '$lib/components/common';
+	import { Button, Empty, Problem, SettingLink, Skeleton, Hint } from '$lib/components/common';
 	import CreatesList from '$lib/components/organize/CreatesList.svelte';
 	import MatchRow from '$lib/components/organize/MatchRow.svelte';
 	import { answered } from '$lib/organize/organize.svelte';
@@ -49,6 +49,7 @@
 	import type { OnTools } from '$lib/components/organize/OrganizeHeader.svelte';
 	import type { OnPaging } from '$lib/components/common/Pager.svelte';
 	import type { MatchState } from '$lib/entity/tagger.svelte';
+	import { GREYED } from '$lib/tips/greyed';
 
 	/** Where the state pair goes: the far end of the tab line, drawn by the route. See `OnTools`. */
 	let { onpaging, ontools }: { onpaging?: OnPaging; ontools?: OnTools } = $props();
@@ -326,24 +327,32 @@
 				</p>
 
 				<div class="verbs">
-					<Button
-						type="button"
-						tone="primary"
-						{busy}
-						disabled={chosen.length === 0}
-						onclick={confirm}
+					<Hint onlyWhy heading="Apply" sentence={chosen.length > 0 ? '' : GREYED.nothingSelected}>
+						<Button
+							type="button"
+							tone="primary"
+							{busy}
+							disabled={chosen.length === 0}
+							onclick={confirm}
+						>
+							Apply to {chosen.length}
+							{chosen.length === 1 ? 'file' : 'files'}
+						</Button>
+					</Hint>
+					<Hint
+						onlyWhy
+						heading="Discard"
+						sentence={chosen.length > 0 ? '' : GREYED.nothingSelected}
 					>
-						Apply to {chosen.length}
-						{chosen.length === 1 ? 'file' : 'files'}
-					</Button>
-					<Button
-						type="button"
-						tone="quiet"
-						disabled={busy || chosen.length === 0}
-						onclick={decline}
-					>
-						Discard
-					</Button>
+						<Button
+							type="button"
+							tone="quiet"
+							disabled={busy || chosen.length === 0}
+							onclick={decline}
+						>
+							Discard
+						</Button>
+					</Hint>
 				</div>
 			</footer>
 		{/if}

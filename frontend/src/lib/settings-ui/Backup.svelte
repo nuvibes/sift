@@ -9,7 +9,8 @@
 		MoreAbout,
 		Problem,
 		SectionHeading,
-		Skeleton
+		Skeleton,
+		Hint
 	} from '$lib/components/common';
 	import ActionRow from './ActionRow.svelte';
 	import { SAVING, backup } from './backup-state.svelte';
@@ -31,6 +32,7 @@
 	import { explainAbsentRows, hiddenByTaskWhen } from '$lib/settings-ui/settings-anchor.svelte';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import { sayWaiting } from '$lib/jobs/watch-download.svelte';
+	import { GREYED, momentary } from '$lib/tips/greyed';
 
 	/* The backup task, as its row on Tasks says its last run, so a reload still says it. */
 	const BACKUP_TASK = 'backup';
@@ -42,6 +44,15 @@
 	const taskSaving = $derived(taskList.row(BACKUP_TASK)?.running === true);
 	const saving = $derived(view.exporting || view.working === SAVING || taskSaving);
 	const held = $derived(view.busy || view.working !== null || taskSaving);
+	const whyHeld = $derived(
+		saving
+			? GREYED.backupRunning
+			: view.working === 'restore'
+				? GREYED.restoreRunning
+				: view.working === null
+					? ''
+					: GREYED.librariesBusy
+	);
 
 	/* The backups no rule keeps are listed only while there are any. */
 	const NONE_UNMARKED = "Every backup in the folder is one a rule keeps, so there's none to list.";
@@ -196,6 +207,7 @@
 			icon="save"
 			busy={saving}
 			disabled={held}
+			why={whyHeld}
 			onclick={() => void view.exportNow()}
 		/>
 		{#if view.saving.running}
@@ -237,7 +249,7 @@
 				<SettingRow
 					entry={detected}
 					value={declarations.value(INCLUDE_DETECTED_KEY)}
-					disabled={view.busy}
+					disabled={momentary(view.busy)}
 					onchange={(next: unknown) => void setIncludeDetected(next)}
 				/>
 			{/if}
@@ -275,7 +287,7 @@
 					<SettingRow
 						{entry}
 						value={view.pending?.[field] ?? view[field]}
-						disabled={view.busy}
+						disabled={momentary(view.busy)}
 						onchange={(next: unknown) => void view.changeFigure(field, Number(next))}
 					/>
 				{/if}
@@ -354,7 +366,7 @@
 						actionLabel={COPY.unmarked.actionLabel(day)}
 						destructive
 						busy={view.busy && deleting?.name === one.name}
-						disabled={view.busy}
+						disabled={momentary(view.busy)}
 						onclick={() => askToDelete(one)}
 					/>
 				{/each}
@@ -366,14 +378,16 @@
 	<SectionHeading id="backup.restore">{COPY.restore.name}</SectionHeading>
 	<SettingGroup>
 		<LabelledRow label={COPY.restore.row} help={COPY.restore.help}>
-			<ChooseFile
-				accept=".zip,.sqlite3"
-				disabled={held}
-				label={COPY.restore.choose}
-				onchoose={pickFile}
-			>
-				{COPY.restore.choose}
-			</ChooseFile>
+			<Hint onlyWhy heading={COPY.restore.choose} sentence={whyHeld}>
+				<ChooseFile
+					accept=".zip,.sqlite3"
+					disabled={held}
+					label={COPY.restore.choose}
+					onchoose={pickFile}
+				>
+					{COPY.restore.choose}
+				</ChooseFile>
+			</Hint>
 		</LabelledRow>
 	</SettingGroup>
 

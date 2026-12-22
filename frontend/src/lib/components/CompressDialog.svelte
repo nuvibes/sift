@@ -52,6 +52,7 @@
 	} from '$lib/library/compress.svelte';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import { libraryChanges, whenChanged } from '$lib/library/changes.svelte';
+	import { momentary } from '$lib/tips/greyed';
 
 	interface Props {
 		open?: boolean;
@@ -296,7 +297,7 @@
 
 			{#if assetIds.length === 1 && !asking && answer && willRun > 0}
 				<div class="sample">
-					<Button onclick={() => void showASample()} disabled={sampling}>
+					<Button onclick={() => void showASample()} disabled={momentary(sampling)}>
 						{sampling ? 'Encoding\u2026' : 'Show me a few seconds'}
 					</Button>
 					{#if sampleAt}

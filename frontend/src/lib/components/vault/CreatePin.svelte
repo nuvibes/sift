@@ -18,11 +18,12 @@
 	 * Their password as well as the PIN, because the server asks for it: a screen left signed in must
 	 * not be enough to plant a PIN and take Hidden over.
 	 */
-	import { Button, Field, PinBox, TextInput } from '$lib/components/common';
+	import { Button, Field, PinBox, TextInput, Hint } from '$lib/components/common';
 	import { PIN_DIGITS } from '$lib/components/common/PinBox.svelte';
 	import Modal from '$lib/components/common/Modal.svelte';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import { vault, vaultPrompt } from '$lib/shell/vault.svelte';
+	import { GREYED, momentary } from '$lib/tips/greyed';
 
 	let password = $state('');
 	let pin = $state('');
@@ -96,14 +97,14 @@
 						type="password"
 						autocomplete="current-password"
 						bind:value={password}
-						disabled={working}
+						disabled={momentary(working)}
 					/>
 				{/snippet}
 			</Field>
 
 			<Field label="New PIN" help="Six digits.">
 				{#snippet control({ id, describedBy, invalid })}
-					<PinBox {id} {describedBy} {invalid} bind:value={pin} disabled={working} />
+					<PinBox {id} {describedBy} {invalid} bind:value={pin} disabled={momentary(working)} />
 				{/snippet}
 			</Field>
 
@@ -114,9 +115,15 @@
 			<div class="buttons">
 				<!-- `type="button"`: the first button in a form with no type is what Enter presses. -->
 				<Cancel type="button" class="cancel">{why === 'longer' ? 'Not now' : 'Cancel'}</Cancel>
-				<Button tone="primary" type="submit" icon="save" disabled={working || !complete}>
-					{working ? 'Saving\u2026' : 'Save PIN'}
-				</Button>
+				<Hint
+					onlyWhy
+					heading="Save PIN"
+					sentence={password === '' ? GREYED.noPassword : complete ? '' : GREYED.shortPin}
+				>
+					<Button tone="primary" type="submit" icon="save" disabled={working || !complete}>
+						{working ? 'Saving\u2026' : 'Save PIN'}
+					</Button>
+				</Hint>
 			</div>
 		</form>
 	{/snippet}

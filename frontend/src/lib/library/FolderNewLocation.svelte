@@ -22,13 +22,14 @@
 <script lang="ts">
 	/* Change location for a folder inside a library folder: it becomes a library folder of its
 	   own at the new place, its files moved there by a task. Nothing else about it changes. */
-	import { Button, Field, Problem } from '$lib/components/common';
+	import { Button, Field, Problem, Hint } from '$lib/components/common';
 	import Modal from '$lib/components/common/Modal.svelte';
 	import MoreAbout from '$lib/components/common/MoreAbout.svelte';
 	import { api, ApiError } from '$lib/api/client';
 	import PathText from '$lib/components/PathText.svelte';
 	import FolderSheet from './FolderSheet.svelte';
 	import { toasts } from '$lib/shell/toasts.svelte';
+	import { GREYED } from '$lib/tips/greyed';
 
 	interface Props {
 		open?: boolean;
@@ -111,9 +112,11 @@
 			<MoreAbout text={NEW_LOCATION_COPY.more} />
 			<div class="buttons">
 				<Cancel type="button" class="cancel">{NEW_LOCATION_COPY.cancel}</Cancel>
-				<Button type="submit" disabled={busy || !place.trim()}>
-					{NEW_LOCATION_COPY.go}
-				</Button>
+				<Hint onlyWhy heading={NEW_LOCATION_COPY.go} sentence={place.trim() ? '' : GREYED.noFolder}>
+					<Button type="submit" disabled={busy || !place.trim()}>
+						{NEW_LOCATION_COPY.go}
+					</Button>
+				</Hint>
 			</div>
 		</form>
 	{/snippet}

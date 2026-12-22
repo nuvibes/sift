@@ -62,6 +62,7 @@
 		type PileStatus,
 		type ReferenceStrengths
 	} from '$lib/people/faces.svelte';
+	import { momentary } from '$lib/tips/greyed';
 
 	interface Props {
 		status: PileStatus;
@@ -516,7 +517,7 @@
 								...rarer(group)
 							]}
 							about="this group"
-							disabled={busy}
+							disabled={momentary(busy)}
 						/>
 					{:else if status === 'open'}
 						<Answers
@@ -529,13 +530,13 @@
 							}}
 							rest={rarer(group)}
 							about="this group"
-							disabled={busy}
+							disabled={momentary(busy)}
 						/>
 					{:else}
 						<Answers
 							yes={{ label: 'Restore', icon: 'history', run: () => void bringBack(group) }}
 							about="this group"
-							disabled={busy}
+							disabled={momentary(busy)}
 						/>
 					{/if}
 				{/snippet}

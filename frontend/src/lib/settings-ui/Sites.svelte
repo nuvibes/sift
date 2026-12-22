@@ -13,6 +13,7 @@
 	import UnlockSecrets from './UnlockSecrets.svelte';
 	import PaneLede from './PaneLede.svelte';
 	import { COPY } from './Sites.search';
+	import { GREYED } from '$lib/tips/greyed';
 
 	/* Settings > Sites and Tunnels: how Sift reaches a Site, and whose cookies it holds for one. */
 
@@ -46,6 +47,7 @@
 		action={COPY.cookies.edit}
 		icon="edit"
 		disabled={session.secretsLocked}
+		why={session.secretsLocked ? GREYED.secretsLocked : ''}
 		onclick={() => (sheetOpen = true)}
 	/>
 </SettingGroup>

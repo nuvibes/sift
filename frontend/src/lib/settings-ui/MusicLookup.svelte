@@ -8,7 +8,8 @@
 		Problem,
 		Select,
 		Skeleton,
-		TextInput
+		TextInput,
+		Hint
 	} from '$lib/components/common';
 	import LabelledRow from '$lib/components/common/LabelledRow.svelte';
 	import FieldRow from './FieldRow.svelte';
@@ -25,6 +26,7 @@
 	import { COPY as SITES } from './Sites.search';
 	import { DIRECT, Tunnels } from './tunnels-state.svelte';
 	import { COPY, LOOKUP_KEY, LOOKUP_ROUTE_KEY, MusicLookup } from './music-lookup.svelte';
+	import { GREYED } from '$lib/tips/greyed';
 
 	/* Handed in rather than made here, so the Unlock panel at the top of the section can re-read
 	   it: unlocking is what turns Key locked back into Key saved. */
@@ -135,15 +137,17 @@
 						<TextInput {id} {describedBy} type="password" autocomplete="off" bind:value={typed} />
 					{/snippet}
 					{#snippet press()}
-						<Button
-							type="submit"
-							tone="primary"
-							icon="save"
-							busy={lookup.busy}
-							disabled={!typed.trim()}
-						>
-							{COPY.key.save}
-						</Button>
+						<Hint onlyWhy heading={COPY.key.save} sentence={typed.trim() ? '' : GREYED.noKey}>
+							<Button
+								type="submit"
+								tone="primary"
+								icon="save"
+								busy={lookup.busy}
+								disabled={!typed.trim()}
+							>
+								{COPY.key.save}
+							</Button>
+						</Hint>
 					{/snippet}
 				</FieldRow>
 			</FormCard>

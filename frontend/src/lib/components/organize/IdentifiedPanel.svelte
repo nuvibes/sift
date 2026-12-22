@@ -55,6 +55,7 @@
 		type ReferenceStrengths,
 		type StartersShow
 	} from '$lib/people/faces.svelte';
+	import { momentary } from '$lib/tips/greyed';
 
 	/* No filter by how a face was named; `?show=` is left for the person's screen. `?starters=`
 	   lives in the address, so it survives a refresh and Back. */
@@ -446,7 +447,7 @@
 								<SplitButton
 									tone="primary"
 									icon="check"
-									disabled={busy !== null}
+									disabled={momentary(busy !== null)}
 									trailingLabel={`More for ${person.person_name ?? 'them'}`}
 									onclick={() =>
 										leadsWithWaiting ? void agree(person) : void agreeToMatches(person)}
@@ -498,7 +499,7 @@ no one screen to open. -->
 
 <ActionBar count={picked.length} noun="person" plural="people" onclear={() => selection.clear()}>
 	{#snippet actions()}
-		<Button tone="primary" disabled={busy !== null} onclick={() => void agreeToPicked()}>
+		<Button tone="primary" disabled={momentary(busy !== null)} onclick={() => void agreeToPicked()}>
 			<Icon name="check" size={16} />
 			<!-- The same shape as the lead on a card: one word and the number it settles. -->
 			{busy === 'selection' ? 'Answering\u2026' : `Yes (${waitingPicked.toLocaleString()})`}

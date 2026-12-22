@@ -51,6 +51,7 @@
 		type FiledFromName,
 		type FilenameGroup
 	} from '$lib/search/suggestions.svelte';
+	import { momentary } from '$lib/tips/greyed';
 
 	/** How many usernames one page holds: a screenful of rows. */
 	const PER_PAGE = 24;
@@ -274,7 +275,7 @@
 														icon="undo"
 														tone="ghost"
 														busy={undoing === one.asset_id}
-														disabled={undoing !== null}
+														disabled={momentary(undoing !== null)}
 														aria-label={`Undo adding ${one.filename} to ${nameOf(group)}`}
 														onclick={() => void takeBack(one, group)}
 													>
@@ -327,7 +328,7 @@
 							]}
 							about={nameOf(group)}
 							busy={declining === group.username_id}
-							disabled={declining !== null || undoing !== null}
+							disabled={momentary(declining !== null || undoing !== null)}
 						/>
 					{/snippet}
 				{/snippet}

@@ -38,6 +38,7 @@
 	import { leftOut } from '$lib/jobs/left-out.svelte';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import { COPY } from './Importing.search';
+	import { momentary } from '$lib/tips/greyed';
 
 	/* What is in a hover clip. Owned by the server's performance module, a question about the
 	   way in. */
@@ -282,7 +283,11 @@
 			</span>
 			{words.slice(0, lastBreak + 1)}<span class="with-press">
 				{words.slice(lastBreak + 1)}
-				<Button tone="link" disabled={retrying !== null} onclick={() => void retry(row.key)}>
+				<Button
+					tone="link"
+					disabled={momentary(retrying !== null)}
+					onclick={() => void retry(row.key)}
+				>
 					{retrying === row.key ? COPY.tryingAgain : COPY.tryAgain}
 				</Button>
 			</span>

@@ -1,7 +1,7 @@
 <script lang="ts">
 	/* A row that does something, rather than one that holds a value. */
 	import type { Snippet } from 'svelte';
-	import { Button, SplitButton } from '$lib/components/common';
+	import { Button, Hint, SplitButton } from '$lib/components/common';
 	import { actGlyph } from '$lib/design/button-glyphs';
 	import type { IconName } from '$lib/design/icons';
 	import PathCopy from './PathCopy.svelte';
@@ -16,6 +16,8 @@
 		actionLabel?: string;
 		onclick: () => void;
 		disabled?: boolean;
+		/** Why it is greyed, one sentence; empty while it is not. */
+		why?: string;
 		/** Marks a button that removes something. */
 		destructive?: boolean;
 		busy?: boolean;
@@ -49,6 +51,7 @@
 		actionLabel,
 		onclick,
 		disabled = false,
+		why = '',
 		destructive = false,
 		busy = false,
 		icon,
@@ -91,6 +94,7 @@
 							icon={glyph}
 							disabled={disabled || busy}
 							leadDisabled={actDisabled}
+							why={{ heading: action, sentence: why }}
 							{busy}
 							{onclick}
 							{trailingIcon}
@@ -101,16 +105,18 @@
 							{action}
 						</SplitButton>
 					{:else}
-						<Button
-							tone={destructive ? 'danger-quiet' : 'secondary'}
-							icon={glyph}
-							disabled={disabled || busy}
-							{busy}
-							aria-label={actionLabel}
-							{onclick}
-						>
-							{action}
-						</Button>
+						<Hint onlyWhy heading={action} sentence={why}>
+							<Button
+								tone={destructive ? 'danger-quiet' : 'secondary'}
+								icon={glyph}
+								disabled={disabled || busy}
+								{busy}
+								aria-label={actionLabel}
+								{onclick}
+							>
+								{action}
+							</Button>
+						</Hint>
 					{/if}
 				</div>{/if}
 		</div>{/if}

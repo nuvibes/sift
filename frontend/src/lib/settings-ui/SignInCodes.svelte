@@ -8,7 +8,8 @@
 		Note,
 		PasswordInput,
 		Problem,
-		TextInput
+		TextInput,
+		Hint
 	} from '$lib/components/common';
 	import { api, ApiError } from '$lib/api/client';
 	import type { BackupCodes, CodeOffer, CodesState } from '$lib/api/door';
@@ -21,6 +22,7 @@
 	import QrCode from './QrCode.svelte';
 	import SettingGroup from './SettingGroup.svelte';
 	import { CODES } from './Profile.search';
+	import { GREYED } from '$lib/tips/greyed';
 
 	/* Fewer backup codes than this left, and the row says so. */
 	const FEW_LEFT = 2;
@@ -179,7 +181,9 @@
 					/>
 				{/snippet}
 				{#snippet press()}
-					<Button type="submit" tone="ghost" busy={working} disabled={!password}>Turn off</Button>
+					<Hint onlyWhy heading="Turn off" sentence={password ? '' : GREYED.noPassword}>
+						<Button type="submit" tone="ghost" busy={working} disabled={!password}>Turn off</Button>
+					</Hint>
 				{/snippet}
 			</FieldRow>
 		</FormCard>
@@ -219,7 +223,9 @@
 				{/snippet}
 				{#snippet press()}
 					<Button tone="ghost" onclick={cancel}>Cancel</Button>
-					<Button type="submit" busy={working} disabled={!code.trim()}>Turn on</Button>
+					<Hint onlyWhy heading="Turn on" sentence={code.trim() ? '' : GREYED.noCode}>
+						<Button type="submit" busy={working} disabled={!code.trim()}>Turn on</Button>
+					</Hint>
 				{/snippet}
 			</FieldRow>
 		</FormCard>
@@ -236,7 +242,9 @@
 					/>
 				{/snippet}
 				{#snippet press()}
-					<Button type="submit" busy={working} disabled={!password}>Continue</Button>
+					<Hint onlyWhy heading="Continue" sentence={password ? '' : GREYED.noPassword}>
+						<Button type="submit" busy={working} disabled={!password}>Continue</Button>
+					</Hint>
 				{/snippet}
 			</FieldRow>
 		</FormCard>

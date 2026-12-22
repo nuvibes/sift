@@ -75,6 +75,7 @@
 	} from '$lib/organize/disagreements';
 	import { answered, decided } from '$lib/organize/organize.svelte';
 	import { toasts } from '$lib/shell/toasts.svelte';
+	import { GREYED, momentary } from '$lib/tips/greyed';
 
 	/** Where the pager goes: the frame's foot, drawn by the route. See `PagerProps`. */
 	let { onpaging }: { onpaging?: OnPaging } = $props();
@@ -322,7 +323,7 @@
 									icon="close"
 									aria-label={`No, take ${name} off this file`}
 									busy={busy === item.id}
-									disabled={busy !== null}
+									disabled={momentary(busy !== null)}
 									onclick={() => void answer(false, 'picked', [item.id], item.id)}
 								/>
 							</Tooltip>
@@ -332,7 +333,7 @@
 									icon="check"
 									aria-label={`Yes, this face is ${name}`}
 									busy={busy === item.id}
-									disabled={busy !== null}
+									disabled={momentary(busy !== null)}
 									onclick={() => void answer(true, 'picked', [item.id], item.id)}
 								/>
 							</Tooltip>
@@ -350,31 +351,35 @@
 			label: yesWords,
 			icon: 'check',
 			run: () => void answer(true, askedScope, answering, 'page'),
-			disabled: answering.length === 0
+			disabled: answering.length === 0,
+			why: total === 0 ? GREYED.noFaces : ''
 		}}
 		rest={[
 			{
 				label: noWords,
 				icon: 'close',
 				run: () => void answer(false, askedScope, answering, 'page'),
-				disabled: answering.length === 0
+				disabled: answering.length === 0,
+				why: total === 0 ? GREYED.noFaces : ''
 			},
 			{
 				label: `Yes, all ${counted(total)} are ${name}`,
 				icon: 'check',
 				run: () => askAll(true),
-				disabled: total === 0
+				disabled: total === 0,
+				why: GREYED.noFaces
 			},
 			{
 				label: `No, take ${name} off all ${counted(total)} files`,
 				icon: 'close',
 				run: () => askAll(false),
-				disabled: total === 0
+				disabled: total === 0,
+				why: GREYED.noFaces
 			}
 		]}
 		about={name}
 		busy={busy === 'page' || busy === 'all'}
-		disabled={busy !== null}
+		disabled={momentary(busy !== null)}
 	/>
 {/snippet}
 

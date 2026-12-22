@@ -41,6 +41,7 @@
 	import FingerprintSubscriptions from './FingerprintSubscriptions.svelte';
 	import ExportPeopleSheet from './ExportPeopleSheet.svelte';
 	import { stampForAFileName } from '$lib/shell/when';
+	import { GREYED } from '$lib/tips/greyed';
 
 	let {
 		enabled,
@@ -307,6 +308,7 @@
 			action={COPY.starters.action}
 			busy={startingStarters}
 			disabled={starterPeople === 0}
+			why={starterPeople === 0 ? COPY.starters.none : ''}
 			onclick={() => void addStarters()}
 		>
 			{#if starterPeople > 0}<MoreAbout text={COPY.starters.more} />{/if}
@@ -407,6 +409,7 @@
 		action={COPY.pack.exportAction}
 		icon="download"
 		disabled={!enabled || !exportable}
+		why={enabled ? (knownList.loaded && !exportable ? GREYED.noOneToExport : '') : GREYED.facesOff}
 		onclick={() => void sendOutPack()}
 		trailingIcon="checklist"
 		trailingLabel={COPY.pack.choose}

@@ -13,7 +13,8 @@
 		SectionHeading,
 		Select,
 		Switch,
-		TextInput
+		TextInput,
+		Hint
 	} from '$lib/components/common';
 	import LabelledRow from '$lib/components/common/LabelledRow.svelte';
 	import FieldRow from './FieldRow.svelte';
@@ -21,6 +22,7 @@
 	import { DIRECT, Tunnels } from './tunnels-state.svelte';
 	import { STASH_BOX_KEYS } from './StashBoxes.search';
 	import type { Verb } from '$lib/components/common/verbs';
+	import { GREYED } from '$lib/tips/greyed';
 
 	/* The stash-boxes, on the Stash-boxes section. A stash-box is a shared database of who is in
 	 * what: StashDB, FansDB, PMVStash. */
@@ -252,9 +254,11 @@
 									/>
 								{/snippet}
 								{#snippet press()}
-									<Button type="submit" tone="primary" icon="save" disabled={!replacement.trim()}>
-										Save
-									</Button>
+									<Hint onlyWhy heading="Save" sentence={replacement.trim() ? '' : GREYED.noKey}>
+										<Button type="submit" tone="primary" icon="save" disabled={!replacement.trim()}>
+											Save
+										</Button>
+									</Hint>
 								{/snippet}
 							</FieldRow>
 						</FormCard>
@@ -322,14 +326,20 @@
 				<TextInput {id} {describedBy} type="password" autocomplete="off" bind:value={key} />
 			{/snippet}
 			{#snippet press()}
-				<Button
-					type="submit"
-					icon="add"
-					busy={boxes.busy}
-					disabled={!name.trim() || !endpoint.trim()}
+				<Hint
+					onlyWhy
+					heading="Add stash-box"
+					sentence={name.trim() && endpoint.trim() ? '' : GREYED.noNameOrAddress}
 				>
-					Add stash-box
-				</Button>
+					<Button
+						type="submit"
+						icon="add"
+						busy={boxes.busy}
+						disabled={!name.trim() || !endpoint.trim()}
+					>
+						Add stash-box
+					</Button>
+				</Hint>
 			{/snippet}
 		</FieldRow>
 
@@ -350,7 +360,9 @@
 				<TextInput {id} {describedBy} autocomplete="off" bind:value={term} />
 			{/snippet}
 			{#snippet press()}
-				<Button type="submit" icon="search" busy={looking} disabled={!term.trim()}>Search</Button>
+				<Hint onlyWhy heading="Search" sentence={term.trim() ? '' : GREYED.noName}>
+					<Button type="submit" icon="search" busy={looking} disabled={!term.trim()}>Search</Button>
+				</Hint>
 			{/snippet}
 		</FieldRow>
 	</FormCard>

@@ -14,6 +14,7 @@
 		TextInput,
 		Tooltip
 	} from '$lib/components/common';
+	import { momentary } from '$lib/tips/greyed';
 
 	let address = $state('');
 	let error = $state<string | null>(null);
@@ -106,7 +107,7 @@
 		     know the form came back with something to say. -->
 		<Problem message={error} />
 
-		<Button tone="primary" type="submit" disabled={busy}>
+		<Button tone="primary" type="submit" disabled={momentary(busy)}>
 			{busy ? 'Connecting\u2026' : 'Connect'}
 		</Button>
 

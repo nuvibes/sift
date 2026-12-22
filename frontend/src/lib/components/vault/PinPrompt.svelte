@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Button, PinBox } from '$lib/components/common';
+	import { Button, PinBox, Hint } from '$lib/components/common';
 	/*
 	 * NOT ON THE GALLERY: one of these exists, in the layout, for the whole application, for the
 	 * same reason as the app's one toast host and its settings panel. The layout owns it so any
@@ -16,6 +16,7 @@
 	import CreatePin from './CreatePin.svelte';
 	import { motion } from '$lib/shell/motion.svelte';
 	import { vault, type UnlockFailure } from '$lib/shell/vault.svelte';
+	import { GREYED, momentary } from '$lib/tips/greyed';
 
 	interface Props {
 		open?: boolean;
@@ -123,7 +124,7 @@
 				label="PIN"
 				invalid={Boolean(error)}
 				bind:value={pin}
-				disabled={working}
+				disabled={momentary(working)}
 			/>
 
 			<!-- Announced as it appears: a form-field error, not the shared `Problem`. -->
@@ -136,9 +137,11 @@
 				`type="button"`, or Enter in the field would press Cancel, the form's first button.
 				-->
 				<Cancel type="button" class="cancel">Cancel</Cancel>
-				<Button tone="primary" type="submit" disabled={working || pin.length === 0}>
-					{working ? 'Checking\u2026' : 'Show'}
-				</Button>
+				<Hint onlyWhy heading="Show" sentence={pin.length > 0 ? '' : GREYED.noPin}>
+					<Button tone="primary" type="submit" disabled={working || pin.length === 0}>
+						{working ? 'Checking\u2026' : 'Show'}
+					</Button>
+				</Hint>
 			</div>
 		</form>
 	{/snippet}

@@ -20,6 +20,7 @@
 	import { askPeople, makePerson } from '$lib/people/people-picker';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import { thing } from '$lib/components/common/toast-pieces';
+	import { momentary } from '$lib/tips/greyed';
 
 	interface Props {
 		one: Username;
@@ -81,7 +82,7 @@
 			     A button and not a link for the files: Sift's buttons are never links. -->
 			<div class="answers">
 				<Button tone="ghost" onclick={() => void goto(filesOf(one))}>Open the files</Button>
-				<MenuButton label="Choose who {shownAs(one)} is" disabled={busy} scrolls={false}>
+				<MenuButton label="Choose who {shownAs(one)} is" disabled={momentary(busy)} scrolls={false}>
 					{#snippet trigger({ props })}
 						<Button {...props} tone="primary" {busy} type="button">Choose person</Button>
 					{/snippet}

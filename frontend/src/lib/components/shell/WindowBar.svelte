@@ -14,6 +14,8 @@
 	import { session } from '$lib/shell/session.svelte';
 	import { updates } from '$lib/shell/updates.svelte';
 	import { rail } from './rail-state.svelte';
+	import Hint from '$lib/components/common/Hint.svelte';
+	import { GREYED } from '$lib/tips/greyed';
 
 	/* Back and forward for the desktop app, which has no browser to carry them. */
 	let { arrows = false }: { arrows?: boolean } = $props();
@@ -55,7 +57,7 @@
 	{#if arrows && inTheApp}
 		<!-- A real control group: the strip is a drag region, so this corner is held out of it. -->
 		<div class="arrows" class:tight={rail.iconsOnly} role="group" aria-label="Back and forward">
-			<Tooltip label="Back" placement="bottom">
+			<Hint heading="Back" sentence={canGoBack ? '' : GREYED.noPageBack} placement="bottom">
 				<Button
 					tone="ghost"
 					icon="arrow_back"
@@ -63,8 +65,12 @@
 					disabled={!canGoBack}
 					onclick={() => history.back()}
 				/>
-			</Tooltip>
-			<Tooltip label="Forward" placement="bottom">
+			</Hint>
+			<Hint
+				heading="Forward"
+				sentence={canGoForward ? '' : GREYED.noPageForward}
+				placement="bottom"
+			>
 				<Button
 					tone="ghost"
 					icon="arrow_forward"
@@ -72,7 +78,7 @@
 					disabled={!canGoForward}
 					onclick={() => history.forward()}
 				/>
-			</Tooltip>
+			</Hint>
 		</div>
 	{/if}
 	<span class="lockup" aria-hidden="true"><Logo variant="lockup" height={16} /></span>

@@ -39,6 +39,7 @@
 	import { screenBar } from '$lib/components/shell/screen-bar.svelte';
 	import { FOLDER_ORDERS, FOLDERS_DEFAULT_SORT } from '$lib/grid/sort-state.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
+	import { momentary } from '$lib/tips/greyed';
 
 	/* The explorer, as a MODE of this screen rather than a sheet over it. */
 	const EXPLORER = 'folders';
@@ -410,7 +411,7 @@
 		<SplitButton
 			tone="primary"
 			icon="play_arrow"
-			disabled={scanning}
+			disabled={momentary(scanning)}
 			aria-busy={scanning}
 			onclick={() => void scanEverything('now')}
 			trailingIcon="schedule"

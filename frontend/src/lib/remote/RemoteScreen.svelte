@@ -99,6 +99,7 @@
 	import { remoteList } from './screens.svelte';
 	import { sentenceOf } from '$lib/tips/hints';
 	import type { ScreenOut } from './wire';
+	import { GREYED } from '$lib/tips/greyed';
 
 	onMount(() => remoteList.watch());
 
@@ -281,7 +282,7 @@
 				{#if offers.has(seekVerb) && screen.length !== null}
 					<!-- Dimmed under Every cell, never taken away: the row keeps its place under a thumb,
 					     and the line under it says why in place of one cell's times. -->
-					<Tooltip label={scrubbable ? COPY.position : COPY.positionOfEvery} stretch>
+					<Hint heading={COPY.position} sentence={scrubbable ? '' : COPY.positionOfEvery} stretch>
 						<div class="band grow">
 							<Slider
 								class="track"
@@ -296,7 +297,7 @@
 								onchange={(value) => seek(value, true)}
 							/>
 						</div>
-					</Tooltip>
+					</Hint>
 				{/if}
 				{#if screen.length !== null && !scrubbable}
 					<p class="times why">{COPY.positionOfEvery}</p>
@@ -401,9 +402,9 @@
 							/>
 						</Tooltip>
 					{/if}
-					<Tooltip label={COPY.fillAtTheDesk}>
+					<Hint heading={COPY.fill} sentence={sentenceOf(COPY.fillAtTheDesk)}>
 						<Button tone="ghost" icon="fullscreen" aria-label={COPY.fill} disabled />
-					</Tooltip>
+					</Hint>
 				</div>
 
 				{#if !wall && (offers.has('player.favorite') || offers.has('player.count'))}
@@ -474,7 +475,12 @@
 						{#snippet presetRows()}
 							<ContextMenuGroup>
 								{#if presets.length === 0}
-									<ContextMenuItem label={COPY.noPresets} disabled onselect={() => {}} />
+									<ContextMenuItem
+										label={COPY.noPresets}
+										disabled
+										why={GREYED.noSavedLayouts}
+										onselect={() => {}}
+									/>
 								{/if}
 								{#each presets as name, at (at)}
 									<ContextMenuItem label={name} onselect={() => send('theater.preset', at)} />

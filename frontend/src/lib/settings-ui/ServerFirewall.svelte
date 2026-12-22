@@ -9,6 +9,7 @@
 	} from '$lib/desktop/server-shell';
 	import FactRow from './FactRow.svelte';
 	import { COPY } from './General.search';
+	import { momentary } from '$lib/tips/greyed';
 
 	let { machine, port }: { machine: string | null; port: number } = $props();
 
@@ -47,7 +48,7 @@
 <FactRow label={WORDS.label} {fact} />
 {#if firewall?.state === 'closed'}
 	<div class="firewall">
-		<Button onclick={() => void open()} disabled={opening}>
+		<Button onclick={() => void open()} disabled={momentary(opening)}>
 			{opening ? WORDS.waiting(machine) : WORDS.action}
 		</Button>
 		<Note>{WORDS.approveThere}</Note>

@@ -10,6 +10,7 @@
 	import { Checkbox, Pressable, Tooltip } from '$lib/components/common';
 	import { counted } from '$lib/entity/entity-counts';
 	import { CROPS_ON_A_CARD, type MayBeGroup, type ToCheckItem } from '$lib/people/faces.svelte';
+	import { GREYED, momentary } from '$lib/tips/greyed';
 
 	interface Props {
 		/** The `may_be` card: the person is its id and name, the groups are `groups`. */
@@ -180,7 +181,7 @@
 					feedback="wash"
 					radius="md"
 					aria-pressed={chosen(group)}
-					disabled={busy}
+					disabled={momentary(busy)}
 					onclick={() => toggle(group)}
 				>
 					<Checkbox state={chosen(group) ? 'on' : 'off'} mark />
@@ -201,7 +202,13 @@
 	{#snippet answers()}
 		<div class="answer-line">
 			<Answers
-				yes={{ label: 'Yes', icon: 'check', run: yes, disabled: ticked.length === 0 }}
+				yes={{
+					label: 'Yes',
+					icon: 'check',
+					run: yes,
+					disabled: ticked.length === 0,
+					why: GREYED.nothingSelected
+				}}
 				rest={[
 					{
 						label: 'No',
@@ -216,7 +223,7 @@
 				]}
 				about={name}
 				busy={answering}
-				disabled={busy}
+				disabled={momentary(busy)}
 			/>
 			{#if unseen > 0}
 				<a class="unseen" href={herInput}>and {unseen.toLocaleString()} more</a>

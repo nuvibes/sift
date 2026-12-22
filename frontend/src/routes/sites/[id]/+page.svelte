@@ -81,6 +81,7 @@
 	import { session } from '$lib/shell/session.svelte';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import EntityDropZone from '$lib/components/entity/EntityDropZone.svelte';
+	import { GREYED } from '$lib/tips/greyed';
 
 	const siteId = $derived(page.params.id ?? '');
 	/* Fetched BY ID, never read out of a wall's page: a wall is one capped page in a chosen
@@ -652,6 +653,7 @@
 										: 'Choose as the cover'}
 									icon="star"
 									disabled={site?.cover_asset_id === item.id}
+									why={site?.cover_asset_id === item.id ? GREYED.chosenPicture : ''}
 									onselect={() => void makeCover(item.id)}
 								/>
 							{/if}

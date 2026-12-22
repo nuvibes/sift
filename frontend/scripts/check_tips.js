@@ -2,7 +2,8 @@
 // and a Hint on one control, a Label given a `heading` (a Hint built by hand), and a bare `title`
 // that `check_no_native_chrome.js` cannot see: `{title}` on an element, or `title` given to a
 // component that spreads it onto one. Not counted: the primitives, a control handing on its own
-// `disabled` (its caller says why), and `fieldset` and `option`.
+// `disabled` (its caller says why), one greyed only while a press is answered (`momentary` in
+// `lib/tips/greyed.ts`, or its own spinner), and `fieldset` and `option`.
 
 import { readFile } from 'node:fs/promises';
 
@@ -14,6 +15,7 @@ import {
 	headingOnALabel,
 	labelAndHint,
 	passesTitleOn,
+	sayTheirWhy,
 	titleThroughAComponent
 } from './lib/tips.js';
 
@@ -30,6 +32,10 @@ const leaky = new Set(
 	[...files].filter(([, code]) => passesTitleOn(code)).map(([path]) => basename(path, '.svelte'))
 );
 
+const saying = sayTheirWhy(
+	new Map([...files].map(([path, code]) => [basename(path, '.svelte'), code]))
+);
+
 for (const [path, code] of files) {
 	const where = fromSource(path);
 	if (/\.test\.svelte$/.test(where)) continue;
@@ -37,7 +43,7 @@ for (const [path, code] of files) {
 		refused.push(`${where}:${line}  a bare title on <${name}>, the browser's tooltip: use Tooltip`);
 	}
 	if (SKIPPED.some((one) => where.startsWith(one))) continue;
-	for (const line of greyedWithoutAHint(code)) greyed.push(`${where}:${line}`);
+	for (const line of greyedWithoutAHint(code, saying)) greyed.push(`${where}:${line}`);
 	for (const line of labelAndHint(code))
 		refused.push(`${where}:${line}  a Label and a Hint on one control`);
 	for (const line of headingOnALabel(code))
@@ -47,7 +53,8 @@ for (const [path, code] of files) {
 const complaints = [...refused];
 const fell = await ratchet('tips', 'greyedWithoutAHint', greyed.length, {
 	what: 'greyed controls with no Hint saying why',
-	instead: 'Wrap the control in a Hint whose sentence is the reason the code greys it.',
+	instead:
+		'Wrap the control in a Hint whose sentence is the reason the code greys it (GREYED), or name a press in flight: disabled={momentary(saving)}.',
 	offenders: greyed
 });
 if (fell) complaints.push(fell);

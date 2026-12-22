@@ -12,6 +12,7 @@
 	import RecordForm from '$lib/components/record/RecordForm.svelte';
 	import { ApiError } from '$lib/api/client';
 	import { SaveRefused, type RecordSubject } from '$lib/entity/records.svelte';
+	import { momentary } from '$lib/tips/greyed';
 
 	interface Props {
 		/** Which record to draw; absent for a collection, whose whole surface is its name. */
@@ -155,7 +156,9 @@
 				<Problem message={problem} />
 				<!-- On the right, in the header's order. -->
 				<div class="close">
-					<Button type="button" onclick={() => oncancel()} disabled={busy}>Cancel</Button>
+					<Button type="button" onclick={() => oncancel()} disabled={momentary(busy)}>
+						Cancel
+					</Button>
 					<Button type="submit" tone="primary" icon="save" {busy}>Save</Button>
 				</div>
 			</form>

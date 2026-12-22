@@ -82,6 +82,7 @@
 	import { vault } from '$lib/shell/vault.svelte';
 	import type { components } from '$lib/api/schema';
 	import EntityDropZone from '$lib/components/entity/EntityDropZone.svelte';
+	import { GREYED } from '$lib/tips/greyed';
 
 	const personId = $derived(page.params.id ?? '');
 
@@ -818,6 +819,7 @@
 										: 'Choose as the cover'}
 									icon="star"
 									disabled={person?.cover_asset_id === item.id}
+									why={person?.cover_asset_id === item.id ? GREYED.chosenPicture : ''}
 									onselect={() => void makeCover(item.id)}
 								/>
 							{/if}

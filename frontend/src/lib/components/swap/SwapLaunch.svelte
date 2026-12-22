@@ -21,7 +21,7 @@
 	 * for, and whether what is taken fits is weighed on this side once their offer is answered.
 	 */
 	import { ApiError } from '$lib/api/client';
-	import { Button, Checkbox, Problem, Select } from '$lib/components/common';
+	import { Button, Checkbox, Problem, Select, Hint } from '$lib/components/common';
 	import { Destinations } from '$lib/library/destinations.svelte';
 	import { openSettings } from '$lib/settings-ui/settings-view';
 	import SendingWeight from './SendingWeight.svelte';
@@ -172,15 +172,17 @@
 	<Problem message={problem} />
 
 	<div class="finish">
-		<Button
-			tone="primary"
-			data-tip="swap-start"
-			{busy}
-			disabled={blocked !== null}
-			onclick={() => void start()}
-		>
-			Start
-		</Button>
+		<Hint onlyWhy heading="Start" sentence={blocked ?? ''}>
+			<Button
+				tone="primary"
+				data-tip="swap-start"
+				{busy}
+				disabled={blocked !== null}
+				onclick={() => void start()}
+			>
+				Start
+			</Button>
+		</Hint>
 	</div>
 </div>
 

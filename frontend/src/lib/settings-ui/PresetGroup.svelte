@@ -5,6 +5,7 @@
 	import { Button, Select, Switch } from '$lib/components/common';
 	import SettingGroup from './SettingGroup.svelte';
 	import { drilldown } from './drilldown.svelte';
+	import { momentary } from '$lib/tips/greyed';
 
 	/** The reading shown when the children disagree. Never a value anything can be set to. */
 	const MIXED = '__mixed__';
@@ -100,7 +101,7 @@
 			<Switch
 				checked={on ?? false}
 				{label}
-				disabled={disabled || on === null}
+				disabled={disabled || momentary(on === null)}
 				onCheckedChange={(next) => onswitch?.(next)}
 			/>
 		{:else}

@@ -44,6 +44,7 @@
 	import Copyable from '$lib/components/record/Copyable.svelte';
 	import { pressTask } from '$lib/jobs/tasks.svelte';
 	import { jobChanges, whenChanged } from '$lib/library/changes.svelte';
+	import { momentary } from '$lib/tips/greyed';
 
 	/* WHEN Sift reads the public release page is the update check task's When, a background task
 	   nobody needs to set, so it is drawn on no pane. */
@@ -300,7 +301,12 @@
 				help={checksOnItsOwn ? COPY.checking.on : COPY.checking.off}
 				besideField
 			>
-				<Button tone="secondary" icon="sync" disabled={checking} onclick={() => void checkNow()}>
+				<Button
+					tone="secondary"
+					icon="sync"
+					disabled={momentary(checking)}
+					onclick={() => void checkNow()}
+				>
 					{COPY.checking.now}
 				</Button>
 				<Switch
@@ -357,7 +363,7 @@
 				<!-- The application form. One button, and it still does not update itself: it downloads,
 				     checks the download really is Sift's, and opens the installer for you to agree to. -->
 				<p>{COPY.app}</p>
-				<Button tone="primary" icon="download" onclick={install} disabled={installing}>
+				<Button tone="primary" icon="download" onclick={install} disabled={momentary(installing)}>
 					{installing ? COPY.downloading : COPY.downloadInstall(current.latest_version ?? '')}
 				</Button>
 				<p class="quiet small">
@@ -372,7 +378,7 @@
 					tone="primary"
 					icon="download"
 					onclick={() => (askingThere = true)}
-					disabled={installingThere !== null}
+					disabled={momentary(installingThere !== null)}
 				>
 					{installingThere === 'checking'
 						? COPY.there.checking

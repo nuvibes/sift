@@ -32,7 +32,8 @@
 		Problem,
 		Selection,
 		SettingLink,
-		Skeleton
+		Skeleton,
+		Hint
 	} from '$lib/components/common';
 	import DeleteDialog, { type DeleteMode } from '$lib/components/DeleteDialog.svelte';
 	import { AssetActions, type Actionable } from '$lib/grid/actions.svelte';
@@ -51,6 +52,7 @@
 		type Group,
 		type GroupFile
 	} from '$lib/settings-ui/maintenance-state.svelte';
+	import { GREYED } from '$lib/tips/greyed';
 
 	/** The address carries `method:first`, which is `keyOf` on the queue. */
 	const key = $derived(page.params.id ?? '');
@@ -143,21 +145,29 @@
 		<ul class="files">
 			{#each chain.files as file (file.id)}
 				<li class="file">
-					<Pressable
-						class="preview"
-						feedback="none"
-						radius="sm"
-						onclick={() => look(chain, file)}
-						disabled={file.concealed}
-						aria-label="Open {nameOf(file)}"
+					<Hint
+						onlyWhy
+						heading={nameOf(file)}
+						sentence={file.concealed ? GREYED.fileHidden : ''}
+						stretch
+						shrinks
 					>
-						<img
-							src={near.has(file.id) ? thumbUrl(file) : undefined}
-							alt=""
-							decoding="async"
-							{@attach whenNear(() => near.add(file.id))}
-						/>
-					</Pressable>
+						<Pressable
+							class="preview"
+							feedback="none"
+							radius="sm"
+							onclick={() => look(chain, file)}
+							disabled={file.concealed}
+							aria-label="Open {nameOf(file)}"
+						>
+							<img
+								src={near.has(file.id) ? thumbUrl(file) : undefined}
+								alt=""
+								decoding="async"
+								{@attach whenNear(() => near.add(file.id))}
+							/>
+						</Pressable>
+					</Hint>
 					{#if file.concealed}
 						<p class="unknown">Hidden. Unlock the vault to see this file.</p>
 					{:else}
@@ -223,6 +233,11 @@
 		flex-direction: column;
 		gap: var(--space-1);
 		min-inline-size: 0;
+	}
+
+	/* The tile's width inside its Hint. */
+	.file :global(.preview) {
+		inline-size: 100%;
 	}
 
 	.file :global(.preview img) {

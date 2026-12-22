@@ -10,6 +10,7 @@
 	import type { Snippet } from 'svelte';
 	import { Button, Panel } from '$lib/components/common';
 	import { deviceWords } from './manifest';
+	import { momentary } from '$lib/tips/greyed';
 
 	interface Props {
 		code: string;
@@ -52,8 +53,12 @@
 	</p>
 	{@render children?.()}
 	<div class="answers">
-		<Button tone="quiet" disabled={busy} onclick={() => onanswer(false)}>They don't match</Button>
-		<Button tone="primary" disabled={busy} onclick={() => onanswer(true)}>They match</Button>
+		<Button tone="quiet" disabled={momentary(busy)} onclick={() => onanswer(false)}>
+			They don't match
+		</Button>
+		<Button tone="primary" disabled={momentary(busy)} onclick={() => onanswer(true)}>
+			They match
+		</Button>
 	</div>
 </Panel>
 

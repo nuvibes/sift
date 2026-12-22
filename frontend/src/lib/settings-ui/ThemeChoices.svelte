@@ -49,6 +49,7 @@
 		type Pairing
 	} from '$lib/theme/theme.svelte';
 	import { wornDifferently } from '$lib/theme/accent';
+	import { GREYED } from '$lib/tips/greyed';
 
 	/* THE HEADINGS ARE NOT OPTIONAL. */
 
@@ -351,12 +352,14 @@
 				label="Move left"
 				icon="arrow_back"
 				disabled={index === 0}
+				why={index === 0 ? GREYED.isFirst : ''}
 				onselect={() => move(colour, -1)}
 			/>
 			<ContextMenuItem
 				label="Move right"
 				icon="arrow_forward"
 				disabled={index === keptColours.length - 1}
+				why={index === keptColours.length - 1 ? GREYED.isLast : ''}
 				onselect={() => move(colour, 1)}
 			/>
 		</ContextMenuGroup>

@@ -5,6 +5,7 @@
 
 	import { BackButton, Button, DoorCard, Note, Problem } from '$lib/components/common';
 	import { bridge, type SetupStep } from '$lib/bridge';
+	import { momentary } from '$lib/tips/greyed';
 
 	const inTheApp = bridge.canSetUp();
 
@@ -102,7 +103,7 @@
 		<Button
 			tone="primary"
 			busy={pressed === 'keep'}
-			disabled={busy || suggested === null}
+			disabled={momentary(busy || suggested === null)}
 			onclick={() => void settle(false)}
 		>
 			{suggested?.existing ? 'Keep this library' : 'Choose this folder'}
@@ -110,7 +111,7 @@
 		<Button
 			tone="ghost"
 			busy={pressed === 'pick'}
-			disabled={busy}
+			disabled={momentary(busy)}
 			onclick={() => void settle(true)}
 		>
 			Choose a different folder

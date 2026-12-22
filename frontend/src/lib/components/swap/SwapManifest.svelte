@@ -21,7 +21,8 @@
 		FirstFew,
 		Modal,
 		ShowMore,
-		type BadgeState
+		type BadgeState,
+		Hint
 	} from '$lib/components/common';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import Icon from '$lib/components/Icon.svelte';
@@ -46,6 +47,8 @@
 	} from './manifest';
 	import { GROUP_PAGE, groupFiles } from './swap';
 	import type { Crossing, ManifestFile, ManifestGroup } from './wire';
+	import { GREYED } from '$lib/tips/greyed';
+	import { sentenceOf } from '$lib/tips/hints';
 
 	interface Props {
 		groups: readonly ManifestGroup[];
@@ -189,6 +192,13 @@
 		{ id: 'what', width: 'minmax(0, 1fr)' },
 		{ id: 'state', width: '7rem', align: 'end' as const }
 	];
+	/** Why a file's box is greyed: the library has it, or its group is left out. */
+	function whyNotTaken(group: ManifestGroup, file: ManifestFile): string {
+		const has = file.held === 'same' || (file.held === 'look' && !choose?.ticked);
+		const words = has ? heldFileWords(file.held) : null;
+		if (words) return sentenceOf(words);
+		return choose?.skipped.has(group.key) ? GREYED.groupLeftOut : '';
+	}
 </script>
 
 {#snippet picture(group: ManifestGroup)}
@@ -206,14 +216,16 @@
 
 {#snippet fileTick(group: ManifestGroup, file: ManifestFile)}
 	{#if choose}
-		<Checkbox
-			state={fileOn(group, file) ? 'on' : 'off'}
-			disabled={file.held === 'same' ||
-				(file.held === 'look' && !choose.ticked) ||
-				choose.skipped.has(group.key)}
-			label="Take {file.title}"
-			onchange={(next) => tickFile(file, next === 'on')}
-		/>
+		<Hint onlyWhy heading={file.title} sentence={whyNotTaken(group, file)}>
+			<Checkbox
+				state={fileOn(group, file) ? 'on' : 'off'}
+				disabled={file.held === 'same' ||
+					(file.held === 'look' && !choose.ticked) ||
+					choose.skipped.has(group.key)}
+				label="Take {file.title}"
+				onchange={(next) => tickFile(file, next === 'on')}
+			/>
+		</Hint>
 	{/if}
 {/snippet}
 

@@ -40,6 +40,7 @@
 	import PerformanceDrives from './PerformanceDrives.svelte';
 	import PerformanceMeasured from './PerformanceMeasured.svelte';
 	import Readings, { type Reading } from './Readings.svelte';
+	import { momentary } from '$lib/tips/greyed';
 
 	/* The graphics card, read once for the block that describes it and the row that deletes it. */
 	const gpu = new GraphicsCardState();
@@ -398,7 +399,7 @@
 							icon="play_arrow"
 							onclick={measure}
 							busy={selfTest.running || testing}
-							disabled={applying || selfTest.running || testing}
+							disabled={momentary(applying || selfTest.running || testing)}
 						>
 							{selfTest.finished || selfTest.measured ? COPY.measure.again : COPY.measure.run}
 						</Button>
@@ -471,7 +472,7 @@
 							<Button
 								tone="primary"
 								onclick={() => applyAll(selfTest?.recommendations ?? [])}
-								disabled={applying}
+								disabled={momentary(applying)}
 							>
 								{applying ? COPY.measure.applying : COPY.measure.apply(changes.length)}
 							</Button>

@@ -19,6 +19,7 @@
 	import type { HTMLButtonAttributes } from 'svelte/elements';
 
 	import Button, { type ButtonTone } from '$lib/components/common/Button.svelte';
+	import Hint from '$lib/components/common/Hint.svelte';
 	import MenuButton from '$lib/components/common/MenuButton.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import type { IconName } from '$lib/design/icons';
@@ -42,6 +43,8 @@
 		trailingLabel: string;
 		/** The trailing half was pressed. Unused when the half is a door. See `menu`. */
 		ontrailing?: () => void;
+		/** Why the main half is greyed: its name and one sentence, empty while it is not. */
+		why?: { heading: string; sentence: string };
 		/** The main half alone cannot be pressed, while the trailing menu still opens. */
 		leadDisabled?: boolean;
 		/** Rows behind the trailing half, which then opens a menu instead of `ontrailing`. */
@@ -76,6 +79,7 @@
 		trailingDisabled = false,
 		full = false,
 		leadDisabled = false,
+		why,
 		busy = false,
 		...rest
 	}: Props = $props();
@@ -93,7 +97,7 @@
 	<!-- The caller's props go to the main half, unless it is a door; each half has its own hook,
 	since the tooltip wrapping the trailing one defeats :first-child. -->
 
-	<span class="half lead">
+	{#snippet lead()}
 		{#if leadMenu}
 			<!--
 			The door on the worded half; the caller's `onclick` is not wired: one press, one act.
@@ -121,6 +125,15 @@
 			>
 				{#if children}{@render children()}{/if}
 			</Button>
+		{/if}
+	{/snippet}
+	<span class="half lead">
+		{#if why}
+			<Hint onlyWhy heading={why.heading} sentence={why.sentence} stretch={full} shrinks>
+				{@render lead()}
+			</Hint>
+		{:else}
+			{@render lead()}
 		{/if}
 	</span>
 	<!-- The app's tooltip, never a `title`. -->

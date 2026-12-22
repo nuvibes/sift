@@ -68,7 +68,7 @@
 		Problem,
 		ProgressBar,
 		Skeleton,
-		Tooltip
+		Hint
 	} from '$lib/components/common';
 	import { thing } from '$lib/components/common/toast-pieces';
 	import {
@@ -101,6 +101,7 @@
 	import { reloadOnLibraryChange } from '$lib/library/changes.svelte';
 	import { readRecap, type Recap } from '$lib/library/recaps.svelte';
 	import { clock } from '$lib/shell/clock.svelte';
+	import { GREYED, momentary } from '$lib/tips/greyed';
 
 	/** The way to the same period on Insights, by the kind of period the recap is of. */
 	const SEE_IT: Record<string, string> = {
@@ -528,7 +529,7 @@
 					{/each}
 				</ol>
 				<div class="controls" bind:this={controls}>
-					<Tooltip label={INSIGHTS_WORDS.earlier}>
+					<Hint heading={INSIGHTS_WORDS.earlier} sentence={at === 0 ? GREYED.firstCard : ''}>
 						<Button
 							icon="chevron_left"
 							tone="ghost"
@@ -536,13 +537,23 @@
 							disabled={at === 0}
 							onclick={() => turn(-1)}
 						/>
-					</Tooltip>
-					<Tooltip label="Remove people and files this card names from this recap">
+					</Hint>
+					<Hint
+						heading={namedOn(at).length === 0
+							? 'Leave out'
+							: 'Remove people and files this card names from this recap'}
+						sentence={namedOn(at).length === 0 ? GREYED.noNamesOnCard : ''}
+					>
 						<Button tone="ghost" disabled={namedOn(at).length === 0 || taking} onclick={openLeave}>
 							Leave out
 						</Button>
-					</Tooltip>
-					<Tooltip label="A picture of this card, where your screenshots go">
+					</Hint>
+					<Hint
+						heading={savable(recap.cards[at])
+							? 'A picture of this card, where your screenshots go'
+							: 'Save as picture'}
+						sentence={savable(recap.cards[at]) ? '' : GREYED.cardNotSaved}
+					>
 						<Button
 							icon="save"
 							tone="ghost"
@@ -551,8 +562,11 @@
 						>
 							Save as picture
 						</Button>
-					</Tooltip>
-					<Tooltip label={INSIGHTS_WORDS.later}>
+					</Hint>
+					<Hint
+						heading={INSIGHTS_WORDS.later}
+						sentence={at === recap.cards.length - 1 ? GREYED.lastCard : ''}
+					>
 						<Button
 							icon="chevron_right"
 							tone="ghost"
@@ -560,42 +574,64 @@
 							disabled={at === recap.cards.length - 1}
 							onclick={() => turn(1)}
 						/>
-					</Tooltip>
+					</Hint>
 				</div>
 				<div class="deck-saves">
-					<Checkbox
-						state={savable(recap.cards[at]) && !untick.has(at) ? 'on' : 'off'}
-						disabled={!savable(recap.cards[at])}
-						label="This card in the set"
-						onchange={(next) => pick(at, next === 'on')}
-					/>
+					<Hint
+						onlyWhy
+						heading="This card in the set"
+						sentence={savable(recap.cards[at]) ? '' : GREYED.cardNotSaved}
+					>
+						<Checkbox
+							state={savable(recap.cards[at]) && !untick.has(at) ? 'on' : 'off'}
+							disabled={!savable(recap.cards[at])}
+							label="This card in the set"
+							onchange={(next) => pick(at, next === 'on')}
+						/>
+					</Hint>
 					<span class="pick" aria-hidden="true">This card in the set</span>
 					<Checkbox
 						state={square ? 'on' : 'off'}
-						disabled={taking || filming !== null}
+						disabled={momentary(taking || filming !== null)}
 						label="Square pictures"
 						onchange={(next) => (square = next === 'on')}
 					/>
 					<span class="pick" aria-hidden="true">Square pictures</span>
-					<Button
-						icon="photo_library"
-						tone="ghost"
-						disabled={picked.length === 0 || taking || filming !== null}
-						onclick={() => void takeAll()}
+					<Hint
+						onlyWhy
+						heading="Save as pictures"
+						sentence={savables.length === 0
+							? GREYED.noCardsToSave
+							: picked.length === 0
+								? GREYED.nothingTicked
+								: ''}
 					>
-						{picked.length === savables.length
-							? 'Save all as pictures'
-							: `Save ${picked.length} as pictures`}
-					</Button>
-					{#if filmed(recap.period)}
 						<Button
-							icon="save"
+							icon="photo_library"
 							tone="ghost"
-							disabled={savables.length === 0 || taking || filming !== null}
-							onclick={() => void film()}
+							disabled={picked.length === 0 || taking || filming !== null}
+							onclick={() => void takeAll()}
 						>
-							Save as video
+							{picked.length === savables.length
+								? 'Save all as pictures'
+								: `Save ${picked.length} as pictures`}
 						</Button>
+					</Hint>
+					{#if filmed(recap.period)}
+						<Hint
+							onlyWhy
+							heading="Save as video"
+							sentence={savables.length > 0 ? '' : GREYED.noCardsToSave}
+						>
+							<Button
+								icon="save"
+								tone="ghost"
+								disabled={savables.length === 0 || taking || filming !== null}
+								onclick={() => void film()}
+							>
+								Save as video
+							</Button>
+						</Hint>
 					{/if}
 					{#if keeps}
 						<Button icon="bookmark_add" tone="ghost" onclick={() => void openKeep()}>
@@ -678,9 +714,11 @@
 					</ul>
 				{/snippet}
 				{#snippet footer()}
-					<Button disabled={keepTicks.size === 0 || keeping} onclick={() => void keep()}>
-						Keep
-					</Button>
+					<Hint onlyWhy heading="Keep" sentence={keepTicks.size > 0 ? '' : GREYED.nothingTicked}>
+						<Button disabled={keepTicks.size === 0 || keeping} onclick={() => void keep()}>
+							Keep
+						</Button>
+					</Hint>
 				{/snippet}
 			</Modal>
 
