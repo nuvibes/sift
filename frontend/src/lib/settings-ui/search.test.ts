@@ -92,10 +92,13 @@ describe('what matches', () => {
 
 	it('puts a name match above a help match', () => {
 		/* "dark" is in Theme's HELP and in nothing else's name. */
-		const withBoth = indexOf([
-			...REGISTRY,
-			{ name: 'Appearance', settings: [{ key: 'a.dark', value: 1, label: 'Dark mode' }] }
-		]);
+		const withBoth = indexOf(
+			[
+				...REGISTRY,
+				{ name: 'Appearance', settings: [{ key: 'a.dark', value: 1, label: 'Dark mode' }] }
+			],
+			true
+		);
 
 		expect(matching(withBoth, 'dark').map((one) => one.name)).toEqual(['Dark mode', 'Theme']);
 	});
