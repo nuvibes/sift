@@ -24,6 +24,9 @@ export const OWNED: Readonly<Record<string, Landing>> = {
 	/* The key an older address of "How long tasks take" carries. An address never stops working. */
 	'performance.scan_history': { tab: 'history', verb: 'ran' },
 	'activity.log': { tab: 'log' },
+	/* The recorder and its verdict, drawn first on the Log tab. */
+	'activity.recorder': { tab: 'log' },
+	'activity.recorder.verdict': { tab: 'log' },
 	/* The settings the Log tab draws. */
 	'logs.detail': { tab: 'log' },
 	'logs.keep_mb': { tab: 'log' },

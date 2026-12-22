@@ -16,13 +16,13 @@ vi.mock('$lib/settings-ui/settings-view', () => ({
 }));
 vi.mock('$lib/shell/toasts.svelte', () => ({ toasts: { show: went.said } }));
 
-import { COPY, SEARCHABLE } from '$lib/settings-ui/Recorder.search';
+import { COPY, SEARCHABLE, VERDICT_KEY as key } from '$lib/settings-ui/Recorder.search';
 import RecordingMark from './RecordingMark.svelte';
 import { recorder, type Recording } from './recording.svelte';
 
 let host: HTMLElement;
 let drawn: ReturnType<typeof mount> | null = null;
-const [{ section, key, show }] = SEARCHABLE;
+const [{ section, show }] = SEARCHABLE;
 
 function press(after: () => void): Promise<void> {
 	vi.spyOn(recorder, 'resume').mockResolvedValue(undefined);

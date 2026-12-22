@@ -51,6 +51,19 @@ describe('The tabs of Tasks and Activity by address', () => {
 		for (const key of keys) expect(OWNED[key]?.tab, key).toBe('log');
 	});
 
+	it('owns what a search finds on the Log tab, and the group ids its panes draw', async () => {
+		/* A search result or a door carries one of these keys; unowned, it opened Tasks, where the
+		   row is not. */
+		const found = [
+			...(await import('$lib/settings-ui/Recorder.search')).SEARCHABLE,
+			...(await import('$lib/settings-ui/Logs.search')).SEARCHABLE
+		].filter((one) => one.show === 'log');
+		expect(found.length).toBeGreaterThan(1);
+		for (const one of found) expect(OWNED[one.key!]?.tab, one.key).toBe('log');
+		const { VERDICT_KEY } = await import('$lib/settings-ui/Recorder.search');
+		expect(landingFor('', `#${VERDICT_KEY}`).tab).toBe('log');
+	});
+
 	it('leaves a key it does not own, and a tab it does not have, to Tasks', () => {
 		expect(landingFor('', '#tasks.scan.when')).toEqual({ tab: 'tasks' });
 		expect(Object.keys(OWNED)).not.toContain('tasks.scan.when');

@@ -56,6 +56,9 @@ export const COPY = {
 	cannotSave: "Couldn't save the recording. Try again."
 } as const;
 
+/** Where the verdict is drawn: what Stop in the top bar opens. */
+export const VERDICT_KEY = 'activity.recorder.verdict';
+
 export const SEARCHABLE: Searchable[] = [
 	{
 		name: COPY.heading,

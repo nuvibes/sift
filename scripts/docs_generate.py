@@ -215,7 +215,7 @@ def _row(index: Index, pane: Any, key: str, setting: Any) -> list[str]:
 
 
 def _panes_linked(index: Index, words: str) -> str:
-    """A sentence of the app's that names a pane as `Settings > Its Name`, with that path a link."""
+    """A sentence of the app that names a pane after `Settings >`, with that path made a link."""
 
     def linked(found: re.Match[str]) -> str:
         label = found.group(0).split(">", 1)[1].strip()

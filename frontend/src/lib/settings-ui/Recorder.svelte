@@ -21,7 +21,7 @@
 	import { onRecord } from '$lib/shell/when';
 	import { recorder, type Recording } from '$lib/diagnosis/recording.svelte';
 	import SettingGroup from './SettingGroup.svelte';
-	import { COPY } from './Recorder.search';
+	import { COPY, VERDICT_KEY } from './Recorder.search';
 
 	/* At most this many bars in the load chart: a five-minute recording is sampled every second. */
 	const MOST_BARS = 60;
@@ -131,7 +131,7 @@
 	</SettingGroup>
 
 	{#if shown}
-		<SettingGroup id="activity.recorder.verdict" heading={COPY.verdict}>
+		<SettingGroup id={VERDICT_KEY} heading={COPY.verdict}>
 			<div class="verdict">
 				{#each shown.findings as finding (finding.name)}
 					<Panel inset="md" corner="lg">
