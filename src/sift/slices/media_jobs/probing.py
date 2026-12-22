@@ -3,11 +3,14 @@
 
 from __future__ import annotations
 
+import asyncio
+import struct
+import tempfile
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
-from sift.kernel import heif, lanes, media
+from sift.kernel import heif, lanes, media, mp4
 from sift.kernel.config import Settings
 from sift.kernel.content import (
     Asset,
@@ -218,15 +221,35 @@ async def _interleave_gap(source: Source, asset_id: str) -> int | None:
     """How far this file stores its audio from the video for the same moment, or None for a still.
 
     A large distance makes a browser thrash after a seek, and the file needs a re-muxed copy. It
-    reads the file's index rather than its media: tens of milliseconds against the decode.
+    reads the file's index rather than its media: tens of milliseconds against the decode. Only the
+    index's own read is in the storage's lane: the walk of it, and the wait for a preparation
+    process to do it, hold no place there.
     """
     if source.asset.media_type in (_IMAGE, _GIF):
         return None
     with timing_hook("probe.interleave", asset_id=asset_id):
-        answer = await lanes.read(
-            source.path, lambda: steps.POOL.run(WORST_GAP, None, {"path": str(source.path)})
-        )
-    return None if answer["gap"] is None else int(answer["gap"])
+        index = await lanes.read(source.path, lambda: _index_of(source.path))
+        return None if index is None else await asyncio.to_thread(_walked, index)
+
+
+def _index_of(path: Path) -> bytes | None:
+    """The file's index, whole, or None where it has none that can be read; blocking."""
+    try:
+        found = mp4.index_box(path, path.stat().st_size)
+    except (mp4.Malformed, OSError, struct.error, ValueError):
+        log.debug("interleave.unreadable", path=str(path))
+        return None
+    return None if found is None else found[0]
+
+
+def _walked(index: bytes) -> int | None:
+    """The worst gap a preparation process finds in `index`, handed over as a scratch file that
+    holds nothing else, which reads as the file it came from does; blocking."""
+    with tempfile.TemporaryDirectory(prefix="sift-index-") as scratch:
+        held = Path(scratch) / "index"
+        held.write_bytes(index)
+        gap = steps.POOL.run(WORST_GAP, None, {"path": str(held)})["gap"]
+    return None if gap is None else int(gap)
 
 
 async def _record_reading(

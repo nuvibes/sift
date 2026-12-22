@@ -17,9 +17,9 @@ from sift.kernel.access.constraints import NO_FILTER
 from sift.kernel.access.repository.read_files import FileReads
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
-from sift.kernel.tests.test_access_absent_columns_locked import _Stepped
 from sift.kernel.tests.test_access_marked_columns import _library
 from sift.testing.fixtures import Actors
+from sift.testing.steps import Counted
 
 pytestmark = pytest.mark.integration
 
@@ -71,7 +71,7 @@ async def _skewed(temp_db: Database) -> None:
 
 
 def _steps(path: Path, actors: Actors) -> tuple[int, Any]:
-    stepped = _Stepped(path)
+    stepped = Counted(path)
     try:
         answer = asyncio.run(
             FileReads(cast(Any, stepped), cast(Any, None)).facet_columns(

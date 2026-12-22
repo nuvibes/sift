@@ -9,6 +9,9 @@ from __future__ import annotations
 
 import ast
 import importlib
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from contextvars import ContextVar
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -16,7 +19,7 @@ from typing import Any
 import numpy as np
 import pytest
 
-from sift.kernel import mp4
+from sift.kernel import lanes, mp4
 from sift.kernel.content import perceptual
 from sift.kernel.ml import steps
 from sift.slices.media_jobs import fingerprints, probing
@@ -234,9 +237,68 @@ async def test_the_index_walk_is_asked_of_the_pool(
 ) -> None:
     pool = Asked({probing.WORST_GAP.name: {"gap": 4000}})
     monkeypatch.setattr(steps, "POOL", pool)
-    source: Any = SimpleNamespace(asset=SimpleNamespace(media_type="video"), path=tmp_path / "v")
+    video = _with_an_index(tmp_path)
+    source: Any = SimpleNamespace(asset=SimpleNamespace(media_type="video"), path=video)
 
     assert await probing._interleave_gap(source, "a") == 4000
-    assert pool.asked == [(probing.WORST_GAP.name, None, {"path": str(tmp_path / "v")})]
+    ((name, picture, params),) = pool.asked
+    assert (name, picture) == (probing.WORST_GAP.name, None)
+    assert Path(params["path"]) != video and not Path(params["path"]).exists()
     pool.answers[probing.WORST_GAP.name] = {"gap": None}
     assert await probing._interleave_gap(source, "a") is None
+
+    # A file with no index to walk asks nothing.
+    pool.asked.clear()
+    for unread in (b"\x00", b"\x00\x00\x00\x08free"):
+        video.write_bytes(unread)
+        assert await probing._interleave_gap(source, "a") is None
+    video.unlink()
+    assert await probing._interleave_gap(source, "a") is None
+    assert pool.asked == []
+
+
+INDEX = b"\x00\x00\x00\x10moov\x00\x00\x00\x08free"
+
+
+def _with_an_index(folder: Path) -> Path:
+    """A file whose index sits after its media, as most are written."""
+    video = folder / "v.mp4"
+    video.write_bytes(b"\x00\x00\x00\x0cmdatabcd" + INDEX)
+    return video
+
+
+async def test_the_index_walk_holds_no_place_in_the_storages_lane(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The file is read in the lane and walked outside it: a preparation process slow to start
+    would otherwise keep a reader of the share waiting, and be called a share gone quiet."""
+    here: ContextVar[bool] = ContextVar("here", default=False)
+    in_the_lane: dict[str, bool] = {}
+    real = mp4.index_box
+
+    @asynccontextmanager
+    async def reading(path: Path) -> AsyncIterator[None]:
+        token = here.set(True)
+        try:
+            yield
+        finally:
+            here.reset(token)
+
+    def read(path: Path, size: int) -> tuple[bytes, mp4.Box] | None:
+        in_the_lane["read"] = here.get()
+        return real(path, size)
+
+    class Pool:
+        def run(self, _step: steps.Step, _picture: steps.Picture, params: Any) -> Any:
+            in_the_lane["walked"] = here.get()
+            return {"gap": len(Path(params["path"]).read_bytes())}
+
+    monkeypatch.setattr(lanes, "reading", reading)
+    monkeypatch.setattr(mp4, "index_box", read)
+    monkeypatch.setattr(steps, "POOL", Pool())
+    source: Any = SimpleNamespace(
+        asset=SimpleNamespace(media_type="video"), path=_with_an_index(tmp_path)
+    )
+
+    assert await probing._interleave_gap(source, "a") == len(INDEX)
+    assert in_the_lane == {"read": True, "walked": False}

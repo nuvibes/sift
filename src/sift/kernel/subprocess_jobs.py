@@ -3,10 +3,12 @@
 
 from __future__ import annotations
 
+import contextlib
 import subprocess
 import sys
 import threading
 import weakref
+from collections.abc import Callable, Iterator
 from functools import cache
 from typing import Any
 
@@ -24,6 +26,8 @@ _EXTENDED_LIMIT_INFORMATION = 9
 _ASSOCIATE_COMPLETION_PORT = 7
 #: The message a job posts when something in it asked for more than the job's memory limit.
 _MESSAGE_JOB_MEMORY_LIMIT = 10
+#: The message a job posts when it refused a process because it already held its most.
+_MESSAGE_PROCESS_LIMIT = 3
 #: The exit status a tool stopped for memory is given: Windows' own "not enough memory".
 _NO_MEMORY_STATUS = 0xC0000017
 
@@ -95,6 +99,17 @@ def _over_memory(argv: list[str]) -> str:
     return f"{argv[0]!r} needed more memory than a background tool may use and was stopped"
 
 
+@cache
+def _port_tie() -> Any:
+    """`JOBOBJECT_ASSOCIATE_COMPLETION_PORT`."""
+    import ctypes
+
+    class Associate(ctypes.Structure):
+        _fields_ = (("CompletionKey", ctypes.c_void_p), ("CompletionPort", ctypes.c_void_p))
+
+    return Associate
+
+
 class _MemoryWatch:
     """One completion port every memory-limited job reports to, and one thread reading it.
 
@@ -114,9 +129,6 @@ class _MemoryWatch:
         """Have the job report a breach here. The number to forget it by, or None if it cannot."""
         import ctypes
 
-        class Associate(ctypes.Structure):
-            _fields_ = (("CompletionKey", ctypes.c_void_p), ("CompletionPort", ctypes.c_void_p))
-
         with self._lock:
             if self._port is None:
                 invalid = ctypes.c_void_p(-1).value
@@ -127,7 +139,7 @@ class _MemoryWatch:
                 threading.Thread(target=self._listen, name="sift-tool-memory", daemon=True).start()
             self._next += 1
             key = self._next
-            tie = Associate(key, self._port)
+            tie = _port_tie()(key, self._port)
             if not self._api.SetInformationJobObject(
                 job, _ASSOCIATE_COMPLETION_PORT, ctypes.byref(tie), ctypes.sizeof(tie)
             ):
@@ -170,6 +182,50 @@ class _MemoryWatch:
                 if process is not None:
                     _OVER_MEMORY.add(process)
                 self._api.TerminateJobObject(job, _NO_MEMORY_STATUS)
+
+
+def _refused_another(api: Any, port: int) -> bool:
+    """Whether a job reporting to `port` has refused a process, of the messages there now."""
+    import ctypes
+    from ctypes import wintypes
+
+    message, key, detail = wintypes.DWORD(), ctypes.c_size_t(), ctypes.c_void_p()
+    into = (ctypes.byref(message), ctypes.byref(key), ctypes.byref(detail))
+    while api.GetQueuedCompletionStatus(port, *into, 0):
+        if message.value == _MESSAGE_PROCESS_LIMIT:
+            return True
+    return False
+
+
+@contextlib.contextmanager
+def _held_to(handle: int, processes: int | None) -> Iterator[Callable[[], bool]]:
+    """The paused process behind `handle` held in a job of at most `processes`, ended with the
+    block; yields whether the job has refused it another. A job Windows will not make holds
+    nothing, as for a tool's own."""
+    import ctypes
+
+    api = _job_api()
+    job = api.CreateJobObjectW(None, None)
+    port = api.CreateIoCompletionPort(ctypes.c_void_p(-1).value, None, 0, 1)
+    try:
+        limits = _kill_on_close_limits(None, processes)
+        tie = _port_tie()(1, port)
+        held = (
+            job
+            and port
+            and api.SetInformationJobObject(
+                job, _ASSOCIATE_COMPLETION_PORT, ctypes.byref(tie), ctypes.sizeof(tie)
+            )
+            and api.SetInformationJobObject(
+                job, _EXTENDED_LIMIT_INFORMATION, ctypes.byref(limits), ctypes.sizeof(limits)
+            )
+            and api.AssignProcessToJobObject(job, handle)
+        )
+        yield lambda: bool(held) and _refused_another(api, port)
+    finally:
+        for one in (job, port):
+            if one:
+                api.CloseHandle(one)
 
 
 #: The information class for a job's processor rate.

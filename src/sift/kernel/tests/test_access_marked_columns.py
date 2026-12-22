@@ -20,8 +20,8 @@ from sift.kernel.access.repository.read_files import FileReads
 from sift.kernel.access.viewer import Concealment
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
-from sift.kernel.tests.test_access_absent_columns_locked import _Stepped
 from sift.testing.fixtures import Actors, hide
+from sift.testing.steps import Counted
 
 pytestmark = pytest.mark.integration
 
@@ -160,7 +160,7 @@ async def test_a_question_that_narrows_groups_every_file_it_keeps(
 
 
 def _panel_steps(path: Path, viewer: Viewer) -> int:
-    stepped = _Stepped(path)
+    stepped = Counted(path)
     try:
         asyncio.run(
             FileReads(cast(Any, stepped), cast(Any, None)).facet_columns(
@@ -176,7 +176,7 @@ def _panel_steps(path: Path, viewer: Viewer) -> int:
 async def test_the_marked_columns_cost_the_marks_not_the_library(
     actors: Actors, temp_db: Database, tmp_path: Path, concealment: Concealment
 ) -> None:
-    """Four times the unmarked files cost the four columns almost nothing more."""
+    """Each unmarked file added costs the four columns a few steps, not a read of it."""
     ids = await _library(temp_db, actors, plain=100)
     await hide(temp_db, "tag", ids["tag"], actors.admin.id)
     viewer = replace(actors.admin, concealment=concealment)
@@ -184,4 +184,5 @@ async def test_the_marked_columns_cost_the_marks_not_the_library(
     small = await asyncio.to_thread(_panel_steps, path, viewer)
     await _library(temp_db, actors, plain=400, tag="more")
     large = await asyncio.to_thread(_panel_steps, path, viewer)
-    assert large < 1.5 * small, f"{small} steps with 112 files, {large} with 524"
+    # Counted without the schema read, which once padded both sides of a ratio here.
+    assert (large - small) / 412 < 6, f"{small} steps with 112 files, {large} with 524"

@@ -5,21 +5,24 @@ Windows runs confined: low integrity, writing only the files it was asked to wri
 from __future__ import annotations
 
 import re
+import shutil
 import socket
 import subprocess as std
 import sys
 import threading
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from pathlib import Path
 from typing import ClassVar
 
 import pytest
 
-from sift.kernel import heif
+from sift.kernel import config, heif, log
 from sift.kernel import subprocess as sp
 from sift.kernel import subprocess_confine as confine
+from sift.kernel import subprocess_jobs as jobs
 from sift.kernel import subprocess_policy as policy
 from sift.kernel.config import vendored_tool
+from sift.kernel.jobs.failure_words import in_one_line, in_plain_words
 
 pytestmark = pytest.mark.unit
 
@@ -292,6 +295,134 @@ async def test_a_confined_child_cannot_start_another(tmp_path: Path) -> None:
     assert done.returncode != 0
 
 
+# --- a launcher in front of the real tool --------------------------------------------------------
+
+
+def _launcher(folder: Path, name: str = "ffmpeg") -> str:
+    """A real launcher under a tool's name: Python's own for a virtual environment, which starts
+    the interpreter as its child. That answers `-h...` with its help and a clean exit."""
+    folder.mkdir(exist_ok=True)
+    base = Path(sys.base_prefix)
+    shutil.copy(base / "Lib" / "venv" / "scripts" / "nt" / "venvlauncher.exe", folder / "x")
+    (folder / "x").rename(folder / f"{name}.exe")
+    (folder / "pyvenv.cfg").write_text(f"home = {base}\n", encoding="utf-8")
+    return str(folder / f"{name}.exe")
+
+
+@pytest.fixture
+def said(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, dict[str, object]]]:
+    """What the launch point logs, by event."""
+    events: list[tuple[str, dict[str, object]]] = []
+
+    class Log:
+        def warning(self, event: str, **fields: object) -> None:
+            events.append((event, fields))
+
+        error = warning
+
+    monkeypatch.setattr(log, "get_logger", lambda *_: Log())
+    return events
+
+
+@on_windows
+@pytest.mark.parametrize("held", [True, False], ids=["the token", "no token"])
+async def test_a_launcher_is_refused_in_words_and_logged_once(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    fresh: confine._State,
+    said: list[tuple[str, dict[str, object]]],
+    held: bool,
+) -> None:
+    fresh.refused = not held
+    stub = _launcher(tmp_path / "somebody")
+    proven: list[object] = []
+    real = confine._prove
+
+    def counted(proof: Sequence[str], processes: int | None, token: int | None) -> confine.Proof:
+        proven.append(proof)
+        return real(proof, processes, token)
+
+    monkeypatch.setattr(confine, "_prove", counted)
+    out = tmp_path / "out.jpg"
+    command = [stub, "-i", "a.mp4", str(out)]
+
+    for _ in range(2):
+        with pytest.raises(sp.ToolIsALauncher) as refused:
+            await sp.run(command, time_limit=60)
+    with pytest.raises(sp.ToolIsALauncher):
+        await sp.capture(command, time_limit=60)
+    with pytest.raises(sp.ToolIsALauncher):
+        async for _piece in sp.stream(command, frame_bytes=1, time_limit=60):
+            pass
+    with pytest.raises(sp.ToolIsALauncher):
+        await sp.refuse_launchers(stub)
+
+    assert "launcher that starts another program" in str(refused.value)
+    assert "SIFT_FFMPEG_PATH" in str(refused.value)
+    assert len(proven) == 1, "a launcher was tried again"
+    assert said == [
+        ("subprocess.tool_is_a_launcher", {"program": "ffmpeg.exe", "found": "setting"})
+    ]
+    assert "somebody" not in str(refused.value)
+    assert not out.exists()
+    assert confine.readings() == {"lost": 0, "by_why": {}}
+
+
+@on_windows
+def test_a_launcher_may_start_its_program_where_the_job_allows_two(
+    tmp_path: Path, fresh: object
+) -> None:
+    proof = (_launcher(tmp_path / "x"), "-h")
+    held = confine.token()
+    assert confine._prove(proof, 1, held) is confine.Proof.LAUNCHER
+    assert confine._prove(proof, 2, held) is confine.Proof.CONFINED
+    assert confine._prove((proof[0], "--no-such-option"), 2, held) is confine.Proof.ORDINARY
+
+
+@on_windows
+@with_vendored
+async def test_the_shipped_tools_pass_their_proof(fresh: confine._State) -> None:
+    await sp.refuse_launchers(FFMPEG, FFPROBE)
+    assert set(fresh.proven.values()) == {confine.Proof.CONFINED}
+
+
+@pytest.mark.parametrize(
+    ("named", "says"),
+    [
+        ("ffmpeg", "Put the real ffmpeg.exe in Sift's own vendor\\bin folder"),
+        (r"C:\tools\ffprobe.exe", "Put the real ffprobe.exe where SIFT_FFPROBE_PATH says"),
+    ],
+)
+def test_a_launchers_words_say_where_the_real_one_goes(named: str, says: str) -> None:
+    words = str(sp._launcher(named))
+    assert says in words and "tools" not in words.split(". ", 1)[1].split("Put")[1]
+    # A row's one line shows it whole.
+    assert in_one_line(words) == words == in_plain_words(words)
+    assert "Put" not in str(sp._launcher("python"))
+
+
+@pytest.mark.parametrize(
+    ("named", "found"),
+    [("ffmpeg", "path"), ("C:/pack/vendor/bin/ffmpeg.exe", "shipped"), ("C:/x/ffmpeg", "setting")],
+)
+def test_the_log_says_where_a_launcher_was_found_never_its_folder(
+    monkeypatch: pytest.MonkeyPatch,
+    said: list[tuple[str, dict[str, object]]],
+    named: str,
+    found: str,
+) -> None:
+    monkeypatch.setattr(config, "vendor_folder", lambda: Path("C:/pack/vendor/bin"))
+    confine._say_launcher(named)
+    assert said == [
+        ("subprocess.tool_is_a_launcher", {"program": Path(named).name, "found": found})
+    ]
+
+
+def test_no_tool_is_a_launcher_off_windows(monkeypatch: pytest.MonkeyPatch, fresh: object) -> None:
+    monkeypatch.setattr(confine, "_api", lambda: None)
+    confine.refuse_launcher("ffmpeg")
+
+
 def test_a_share_is_known_as_one() -> None:
     assert confine.is_remote(Path(r"\\server\share\a.mp4"))
     assert not confine.is_remote(Path("relative.mp4"))
@@ -412,14 +543,15 @@ def test_a_program_that_fails_its_proof_starts_unconfined_said_once(
 ) -> None:
     proofs: list[object] = []
 
-    def refuse(proof: object) -> bool:
-        proofs.append(proof)
-        return False
+    def refuse(proof: object, processes: object, held: object) -> confine.Proof:
+        proofs.append(held)
+        return confine.Proof.ORDINARY
 
     monkeypatch.setattr(confine, "_prove", refuse)
     assert not confine.available(("tool", "-version"))
     assert not confine.available(("TOOL", "-version"))
-    assert len(proofs) == 1
+    # With the token, then with Sift's own rights; the second start asks nothing.
+    assert len(proofs) == 2 and proofs[1] is None
     assert "subprocess.confinement_refused" in fresh.logged
 
 
@@ -427,19 +559,17 @@ def test_a_program_that_fails_its_proof_starts_unconfined_said_once(
 def test_a_proof_that_cannot_run_or_hangs_fails(
     monkeypatch: pytest.MonkeyPatch, fresh: object
 ) -> None:
-    monkeypatch.setattr(confine, "token", lambda: None)
-    assert not confine._prove(("tool",))
-    monkeypatch.setattr(confine, "token", lambda: 1)
-
     def refuse(*_args: object) -> object:
         raise OSError("refused")
 
     monkeypatch.setattr(confine, "_start_as", refuse)
-    assert not confine._prove(("tool",))
+    assert confine._prove(("tool",), 1, 1) is confine.Proof.ORDINARY
     monkeypatch.setattr(confine, "_start_as", lambda *_args: (1, 2, 3, 4))
+    monkeypatch.setattr(confine, "_process_api", _Calls)
+    monkeypatch.setattr(jobs, "_job_api", lambda: _Calls(CreateJobObjectW=0))
     hangs = _Calls(WaitForSingleObject=confine._WAIT_TIMEOUT)
     _stand_in(monkeypatch, hangs, _Calls())
-    assert not confine._prove(("tool",))
+    assert confine._prove(("tool",), 1, 1) is confine.Proof.ORDINARY
     assert "TerminateProcess" in hangs.called
 
 
@@ -480,7 +610,7 @@ def test_outputs_open_only_where_they_can(monkeypatch: pytest.MonkeyPatch, tmp_p
 def test_the_runner_keeps_the_ordinary_token_for_an_output_on_a_share(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(confine, "available", lambda proof=(): True)
+    monkeypatch.setattr(confine, "available", lambda *_: True)
     monkeypatch.setattr(confine, "is_remote", lambda path: True)
     chosen, confining, opened = confine.prepare(["ffmpeg", "-i", "a", r"\\nas\share\b.jpg"])
     assert not confining and opened is None and chosen.confined
@@ -492,10 +622,10 @@ def test_a_run_that_lost_its_confinement_is_counted_for_the_health_answer(
     monkeypatch.setattr(confine, "_api", lambda: (_Calls(), _Calls()))
     assert confine.readings() == {"lost": 0, "by_why": {}}
 
-    monkeypatch.setattr(confine, "available", lambda proof=(): True)
+    monkeypatch.setattr(confine, "available", lambda *_: True)
     monkeypatch.setattr(confine, "is_remote", lambda path: True)
     confine.prepare(["ffmpeg", "-i", "a", r"\\nas\share\b.jpg"])
-    monkeypatch.setattr(confine, "available", lambda proof=(): False)
+    monkeypatch.setattr(confine, "available", lambda *_: False)
     confine.prepare([r"C:\Sift\bin\ffprobe.exe", "a"])
     fresh.refused = True
     confine.prepare(["ffmpeg", "-i", "a", "b.jpg"])
@@ -618,7 +748,7 @@ def test_where_no_folder_can_be_staged_the_run_is_as_before_and_counted(
     def refused(**_kwargs: object) -> str:
         raise PermissionError("no")
 
-    monkeypatch.setattr(confine, "available", lambda proof=(): True)
+    monkeypatch.setattr(confine, "available", lambda *_: True)
     monkeypatch.setattr(tempfile, "mkdtemp", refused)
     out = modify_only / "a.jpg"
     chosen, confining, opened = confine.prepare(["ffmpeg", "-i", "a", str(out)])
@@ -631,7 +761,7 @@ def test_where_no_folder_can_be_staged_the_run_is_as_before_and_counted(
 def test_an_output_the_arguments_do_not_name_is_not_staged(
     monkeypatch: pytest.MonkeyPatch, modify_only: Path, fresh: confine._State
 ) -> None:
-    monkeypatch.setattr(confine, "available", lambda proof=(): True)
+    monkeypatch.setattr(confine, "available", lambda *_: True)
     out = modify_only / "b.jpg"
     frames = modify_only / "f-%02d.png"
     _, confining, opened = confine.prepare(

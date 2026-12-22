@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
 from functools import partial
+from typing import Any
 
 from sift.kernel import media_sources
 from sift.kernel.config import Settings
@@ -48,7 +49,7 @@ from sift.slices.media_jobs.job_types import (
 from sift.slices.media_jobs.previews import preview, rebuild_previews
 from sift.slices.media_jobs.probing import keep_probes, probe, read_unread
 from sift.slices.media_jobs.repairs import drop_unplayed_copies, remux
-from sift.slices.media_jobs.shared import recording_verdicts
+from sift.slices.media_jobs.shared import recording_verdicts, with_tools_that_run
 from sift.slices.media_jobs.sprites import ReadRatesFor, sprite
 from sift.slices.media_jobs.thumbnails import loop_thumbnail, rebuild_thumbnails, thumbnail
 
@@ -81,6 +82,9 @@ _BY_ITSELF = frozenset(
 #: copy of the file that nothing on screen waits for. See `_TRAILS`.
 _TRAILING = frozenset({REMUX})
 
+#: The work that starts neither ffmpeg nor ffprobe, so it runs without them.
+_WITHOUT_TOOLS = frozenset({REIDENTIFY, RECLASSIFY})
+
 #: What one file of each counted kind is called under its bar on the Activity screen (see
 #: `register_handler`'s `counts`).
 _COUNTED: dict[str, str] = {
@@ -91,6 +95,27 @@ _COUNTED: dict[str, str] = {
     FINGERPRINT_FOR_STASH_BOXES: "files fingerprinted",
     FINGERPRINT_FILE: "files fingerprinted",
 }
+
+
+#: The work bound to the settings and the hardware report alone: its type, handler, name on
+#: Tasks and family.
+_THE_REST: tuple[tuple[str, Any, str, Family], ...] = (
+    (THUMBNAIL, thumbnail, "Generating thumbnail", Family.GENERATE),
+    (LOOP_THUMBNAIL, loop_thumbnail, "Generating a still for a loop", Family.GENERATE),
+    (SPRITE, sprite, "Generating scrubbing previews", Family.GENERATE),
+    (REMUX, remux, "Repackaging a video so it skips smoothly", Family.GENERATE),
+    (
+        FINGERPRINT_FOR_STASH_BOXES,
+        fingerprint_stash_box,
+        "Fingerprinting for duplicates",
+        Family.FINGERPRINT,
+    ),
+    (REBUILD_THUMBNAILS, rebuild_thumbnails, "Rebuilding thumbnails", Family.GENERATE),
+    (REIDENTIFY, reidentify, "Re-identifying files", Family.OTHER),
+    (READ_UNREAD, read_unread, "Reading files that were never read", Family.SCAN),
+    (KEEP_PROBES, keep_probes, "Keeping file details", Family.OTHER),
+    (RECLASSIFY, reclassify, "Reclassifying files", Family.OTHER),
+)
 
 
 def register_handlers(
@@ -128,18 +153,47 @@ def register_handlers(
         follow_on_payloads=follow_on_payloads,
         settles_into=settles_into,
     )
+    _register_previews(
+        settings=settings,
+        hardware=hardware,
+        chosen_shape=chosen_shape,
+        accelerator=accelerator,
+        fingerprints_settle_into=fingerprints_settle_into,
+    )
+    _register_the_rest(
+        settings=settings,
+        hardware=hardware,
+        fingerprints_settle_into=fingerprints_settle_into,
+        should_generate=should_generate,
+        read_rates=read_rates,
+    )
+    _register_upkeep()
+
+
+def _register_previews(
+    *,
+    settings: Settings,
+    hardware: HardwareReport,
+    chosen_shape: ChosenShape | None,
+    accelerator: Accelerator | None,
+    fingerprints_settle_into: SettlingJobs,
+) -> None:
+    """The hover preview, its rebuild, and a new file's fingerprints."""
     # Each picture is refused under its own verdict; the other two are wrapped by the table below.
     register_handler(
         PREVIEW,
-        recording_verdicts(
-            partial(
-                preview,
-                settings=settings,
-                hardware=hardware,
-                chosen_shape=chosen_shape,
-                accelerator=accelerator,
+        with_tools_that_run(
+            recording_verdicts(
+                partial(
+                    preview,
+                    settings=settings,
+                    hardware=hardware,
+                    chosen_shape=chosen_shape,
+                    accelerator=accelerator,
+                ),
+                VerdictProduct.PREVIEWS,
             ),
-            VerdictProduct.PREVIEWS,
+            settings=settings,
         ),
         name="Generating preview",
         family=Family.GENERATE,
@@ -149,7 +203,10 @@ def register_handlers(
     )
     register_handler(
         FINGERPRINT_FILE,
-        partial(fingerprint_arrival, settings=settings, settles_into=fingerprints_settle_into),
+        with_tools_that_run(
+            partial(fingerprint_arrival, settings=settings, settles_into=fingerprints_settle_into),
+            settings=settings,
+        ),
         name="Fingerprinting file",
         # The product's own family (`PRODUCT_FAMILIES`), which is also where a pressed Generate
         # counts this work, so one fingerprint sits on one row however it was asked for.
@@ -160,18 +217,15 @@ def register_handlers(
     )
     register_handler(
         REBUILD_PREVIEWS,
-        partial(rebuild_previews, settings=settings, hardware=hardware, chosen_shape=chosen_shape),
+        with_tools_that_run(
+            partial(
+                rebuild_previews, settings=settings, hardware=hardware, chosen_shape=chosen_shape
+            ),
+            settings=settings,
+        ),
         name="Recreating hover previews",
         family=Family.GENERATE,
     )
-    _register_the_rest(
-        settings=settings,
-        hardware=hardware,
-        fingerprints_settle_into=fingerprints_settle_into,
-        should_generate=should_generate,
-        read_rates=read_rates,
-    )
-    _register_upkeep()
 
 
 def _register_upkeep() -> None:
@@ -197,17 +251,20 @@ def _register_probing(
     # Probing's verdict is the read itself, wrapped here because the table below does not hold it.
     register_handler(
         PROBE,
-        recording_verdicts(
-            partial(
-                probe,
-                settings=settings,
-                hardware=hardware,
-                should_generate=should_generate,
-                follow_on=follow_on,
-                follow_on_payloads=follow_on_payloads,
-                settles_into=settles_into,
+        with_tools_that_run(
+            recording_verdicts(
+                partial(
+                    probe,
+                    settings=settings,
+                    hardware=hardware,
+                    should_generate=should_generate,
+                    follow_on=follow_on,
+                    follow_on_payloads=follow_on_payloads,
+                    settles_into=settles_into,
+                ),
+                VerdictProduct.PROBE,
             ),
-            VerdictProduct.PROBE,
+            settings=settings,
         ),
         name="Probing file",
         family=Family.SCAN,
@@ -225,23 +282,7 @@ def _register_the_rest(
     read_rates: ReadRatesFor | None = None,
 ) -> None:
     """The handlers bound to the settings and the hardware report alone."""
-    for job_type, handler, name, family in (
-        (THUMBNAIL, thumbnail, "Generating thumbnail", Family.GENERATE),
-        (LOOP_THUMBNAIL, loop_thumbnail, "Generating a still for a loop", Family.GENERATE),
-        (SPRITE, sprite, "Generating scrubbing previews", Family.GENERATE),
-        (REMUX, remux, "Repackaging a video so it skips smoothly", Family.GENERATE),
-        (
-            FINGERPRINT_FOR_STASH_BOXES,
-            fingerprint_stash_box,
-            "Fingerprinting for duplicates",
-            Family.FINGERPRINT,
-        ),
-        (REBUILD_THUMBNAILS, rebuild_thumbnails, "Rebuilding thumbnails", Family.GENERATE),
-        (REIDENTIFY, reidentify, "Re-identifying files", Family.OTHER),
-        (READ_UNREAD, read_unread, "Reading files that were never read", Family.SCAN),
-        (KEEP_PROBES, keep_probes, "Keeping file details", Family.OTHER),
-        (RECLASSIFY, reclassify, "Reclassifying files", Family.OTHER),
-    ):
+    for job_type, handler, name, family in _THE_REST:
         bound: Callable[[JobContext], Awaitable[None]] = partial(
             handler, settings=settings, hardware=hardware
         )
@@ -281,6 +322,8 @@ def _register_the_rest(
                 ),
                 VerdictProduct.SPRITES,
             )
+        if job_type not in _WITHOUT_TOOLS:
+            bound = with_tools_that_run(bound, settings=settings)
         register_handler(
             job_type,
             bound,

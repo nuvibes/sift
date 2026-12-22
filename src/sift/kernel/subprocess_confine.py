@@ -10,7 +10,8 @@ and is made from Sift's own, so no right to assign tokens is needed, elevated or
 `CreateProcess` call the standard library makes is answered by `CreateProcessAsUserW` with the same
 arguments and the confined token; every other process start is untouched. Where the token cannot be
 made, or a confined start of a program fails its proof, the program starts as before and this is
-logged once.
+logged once. The proof runs under the job's own limit of processes, and a program that fails it by
+starting another (a launcher in front of the real tool) is refused: it would fail every time.
 """
 
 from __future__ import annotations
@@ -25,11 +26,14 @@ import weakref
 from collections.abc import Iterator, Mapping, Sequence
 from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
+from enum import Enum
 from functools import cache
 from pathlib import Path
 from typing import Any
 
+from sift.kernel.subprocess_jobs import _held_to
 from sift.kernel.subprocess_policy import FFMPEG, Plan, decoder, plan, tool_environment
+from sift.kernel.subprocess_priority import _process_api
 
 #: Whether a process started here, now, on this thread or task, is to be confined.
 _CONFINING: ContextVar[bool] = ContextVar("sift_tool_confined", default=False)
@@ -67,13 +71,30 @@ _DRIVE_REMOTE = 4
 #: How long a proof start may take before it is judged to have failed.
 PROOF_SECONDS = 10.0
 
+#: `CREATE_NO_WINDOW` and `CREATE_SUSPENDED`: a proof waits for its job before it runs.
+_PROOF_FLAGS = 0x08000000 | 0x4
+
+
+class Proof(Enum):
+    """What a program's proof said of how it can be started."""
+
+    CONFINED = "confined"
+    #: It starts, but not with the confined token.
+    ORDINARY = "ordinary"
+    #: It starts another process, which its job refuses.
+    LAUNCHER = "launcher"
+
+
+class StartsAnother(Exception):
+    """The program `args[0]` is a launcher, which a job of one process cannot run."""
+
 
 @dataclass(slots=True)
 class _State:
     lock: threading.Lock = field(default_factory=threading.Lock)
     token: int | None = None
     refused: bool = False
-    proven: dict[str, bool] = field(default_factory=dict)
+    proven: dict[str, Proof] = field(default_factory=dict)
     installed: bool = False
     logged: set[str] = field(default_factory=set)
     #: Runs that were to start confined and started ordinary, by why: since this start.
@@ -371,59 +392,110 @@ def _install() -> bool:
     return True
 
 
-def _proven(proof: Sequence[str]) -> bool:
-    """Whether `proof` runs confined to a clean exit, asked once per program; True with no proof."""
+def _proven(proof: Sequence[str], processes: int | None = None) -> Proof:
+    """How the program `proof` starts can be started, with its job held to `processes`; asked once
+    per program and said once where it is not confined. Confined with no proof."""
     if not proof:
-        return True
+        return Proof.CONFINED
     key = os.path.normcase(proof[0])
     with _STATE.lock:
         known = _STATE.proven.get(key)
     if known is not None:
         return known
-    works = _prove(proof)
+    found = _judged(proof, processes)
     with _STATE.lock:
-        _STATE.proven[key] = works
-    if not works:
+        # Two starts together may each run the proof: the first in answers for both.
+        first = key not in _STATE.proven
+        found = _STATE.proven.setdefault(key, found)
+    if first and found is Proof.LAUNCHER:
+        _say_launcher(proof[0])
+    elif found is Proof.ORDINARY and token() is not None:
         log_once("subprocess.confinement_refused", program=Path(proof[0]).name)
-    return works
+    return found
 
 
-def _prove(proof: Sequence[str]) -> bool:
+def _judged(proof: Sequence[str], processes: int | None) -> Proof:
+    """The proof run confined, then with Sift's own rights if that failed for another reason."""
+    held = token()
+    if held is not None:
+        confined = _prove(proof, processes, held)
+        if confined is not Proof.ORDINARY:
+            return confined
+    ordinary = _prove(proof, processes, None)
+    return Proof.LAUNCHER if ordinary is Proof.LAUNCHER else Proof.ORDINARY
+
+
+def _say_launcher(named: str) -> None:
+    # Here, not at the top: this module is loaded by bare interpreters with no logging installed.
+    from sift.kernel.config import vendor_folder
+    from sift.kernel.log import get_logger
+
+    program = Path(named)
+    if program.parent == Path():
+        found = "path"
+    else:
+        found = "shipped" if program.parent == vendor_folder() else "setting"
+    get_logger(__name__).error("subprocess.tool_is_a_launcher", program=program.name, found=found)
+
+
+def _prove(proof: Sequence[str], processes: int | None, held: int | None) -> Proof:
+    """`proof` run once with the token `held`, or Sift's own, in a job of `processes`; `ORDINARY`
+    for any end but a clean one or a launcher's."""
     import ctypes
     from ctypes import wintypes as w
 
-    held = token()
-    if held is None:
-        return False
     kernel32, _adv = _api()
+    line = subprocess.list2cmdline(proof)
+    env = tool_environment()
     try:
-        process, thread, _pid, _tid = _start_as(
-            held,
-            0,
-            None,
-            subprocess.list2cmdline(proof),
-            0x08000000,
-            tool_environment(),
-            None,
-            None,
-        )
+        if held is not None:
+            started = _start_as(held, 0, None, line, _PROOF_FLAGS, env, None, None)
+        else:
+            started = subprocess._winapi.CreateProcess(  # type: ignore[attr-defined, unused-ignore]
+                None,
+                line,
+                None,
+                None,
+                0,
+                _PROOF_FLAGS,
+                env,
+                None,
+                subprocess.STARTUPINFO(),  # type: ignore[attr-defined, unused-ignore]
+            )
     except OSError:
-        return False
+        return Proof.ORDINARY
+    process, thread = started[:2]
     try:
-        if kernel32.WaitForSingleObject(process, int(PROOF_SECONDS * 1000)) == _WAIT_TIMEOUT:
-            kernel32.TerminateProcess(process, 1)
-            return False
-        code = w.DWORD()
-        kernel32.GetExitCodeProcess(process, ctypes.byref(code))
-        return code.value == 0
+        with _held_to(process, processes) as refused_another:
+            _process_api().NtResumeProcess(process)
+            if kernel32.WaitForSingleObject(process, int(PROOF_SECONDS * 1000)) == _WAIT_TIMEOUT:
+                kernel32.TerminateProcess(process, 1)
+                return Proof.ORDINARY
+            code = w.DWORD()
+            kernel32.GetExitCodeProcess(process, ctypes.byref(code))
+            if code.value == 0:
+                return Proof.CONFINED
+            return Proof.LAUNCHER if refused_another() else Proof.ORDINARY
     finally:
         kernel32.CloseHandle(process)
         kernel32.CloseHandle(thread)
 
 
-def available(proof: Sequence[str] = ()) -> bool:
-    """Whether a confined start can be made here, for the program `proof` starts."""
-    return _install() and token() is not None and _proven(proof)
+def available(proof: Sequence[str] = (), processes: int | None = None) -> bool:
+    """Whether a confined start can be made here, for the program `proof` starts in a job of
+    `processes`; `StartsAnother` for one no job of that size can run."""
+    if not _install():
+        return False
+    found = _proven(proof, processes)
+    if found is Proof.LAUNCHER:
+        raise StartsAnother(proof[0])
+    return found is Proof.CONFINED and token() is not None
+
+
+def refuse_launcher(program: str) -> None:
+    """`StartsAnother` for a tool a job of its own cannot run; asked once per program."""
+    chosen = plan([program])
+    available(chosen.proof, chosen.processes)
 
 
 @contextlib.contextmanager
@@ -698,11 +770,11 @@ def prepare(
     writes: Sequence[Path] = (),
 ) -> tuple[Plan, bool, Opened | None]:
     """The plan for `argv`, whether it starts confined, and the outputs opened to it. On a thread:
-    the first confined start of a program proves it can start so."""
+    the first confined start of a program proves it can start so; `StartsAnother` where it cannot."""
     chosen = plan(argv, extra_env=extra_env, confined=confined, writes=writes)
     if not chosen.confined:
         return chosen, False, None
-    if not available(chosen.proof):
+    if not available(chosen.proof, chosen.processes):
         _lost(chosen)
         return chosen, False, None
     if any(is_remote(one) for one in chosen.writes):
@@ -815,6 +887,8 @@ __all__ = [
     "UNINHERITED",
     "UNLABELLED",
     "Opened",
+    "Proof",
+    "StartsAnother",
     "available",
     "close_outputs",
     "confining",
@@ -827,6 +901,7 @@ __all__ = [
     "prepare",
     "process_limit",
     "readings",
+    "refuse_launcher",
     "released",
     "set_label",
     "token",

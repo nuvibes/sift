@@ -8,7 +8,8 @@ import shutil
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 
-from sift.kernel import media
+from sift.kernel import media, subprocess
+from sift.kernel.config import Settings
 from sift.kernel.content import Asset, DerivativeKind, VerdictProduct
 from sift.kernel.content.identity import made_for
 from sift.kernel.ingress import TRANSIENT_REASONS, Reason
@@ -36,6 +37,22 @@ class Unusable(JobFailedPermanently):
     def transient(self) -> bool:
         """About a moment (a share away) rather than the bytes; the next scan clears it."""
         return self.reason is not None and self.reason in TRANSIENT_REASONS
+
+
+def with_tools_that_run(
+    handler: Callable[[JobContext], Awaitable[None]], *, settings: Settings
+) -> Callable[[JobContext], Awaitable[None]]:
+    """The handler, failed before it starts, in words, where the ffmpeg or ffprobe Sift found is a
+    launcher it cannot run. Asked first, so no file is marked unreadable for its tool's fault."""
+
+    async def wrapped(context: JobContext) -> None:
+        try:
+            await subprocess.refuse_launchers(settings.ffmpeg_path, settings.ffprobe_path)
+        except subprocess.ToolIsALauncher as refused:
+            raise JobFailedPermanently(str(refused)) from refused
+        await handler(context)
+
+    return wrapped
 
 
 def recording_verdicts(

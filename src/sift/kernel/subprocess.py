@@ -40,6 +40,7 @@ from sift.kernel.subprocess_jobs import (
     _over_memory,
     _set_rate,
 )
+from sift.kernel.subprocess_policy import FFMPEG, FFPROBE, LIBWEBP, Plan, program
 from sift.kernel.subprocess_priority import (
     IO_PRIORITY_VERY_LOW as IO_PRIORITY_VERY_LOW,
 )
@@ -91,6 +92,59 @@ class TookTooLong(SubprocessError):
 
 class OutputTooLong(SubprocessError):
     """A tool's answer ran past what Sift keeps of one, so only part of it was read."""
+
+
+class ToolIsALauncher(SubprocessError):
+    """The tool Sift found starts another program, which a job of its own refuses; worded for a
+    person, since every start of it fails until they change it."""
+
+
+#: The tools whose path a setting names (`SIFT_FFMPEG_PATH`).
+_NAMED_TOOLS = frozenset({FFMPEG, FFPROBE, *LIBWEBP})
+
+
+def _launcher(named: str) -> ToolIsALauncher:
+    name = program([named])
+    said = (
+        f"Sift can't run the {name} you have installed. It's a launcher that starts another "
+        "program, and Sift doesn't let a media tool start one."
+    )
+    if name in _NAMED_TOOLS:
+        # A path given in a setting wins over the folder of Sift's own tools.
+        place = (
+            "in Sift's own vendor\\bin folder"
+            if Path(named).parent == Path()
+            else f"where SIFT_{name.upper()}_PATH says"
+        )
+        said += f" Put the real {name}.exe {place}, then restart Sift."
+    return ToolIsALauncher(said)
+
+
+async def refuse_launchers(*programs: str) -> None:
+    """`ToolIsALauncher` for the first of these tools no start of Sift's can run. Proven once per
+    program, so asking before each job costs a lookup."""
+
+    def ask() -> None:
+        for one in programs:
+            try:
+                confine.refuse_launcher(one)
+            except confine.StartsAnother as refused:
+                raise _launcher(one) from refused
+
+    await asyncio.to_thread(ask)
+
+
+def _prepared(
+    argv: list[str],
+    extra_env: Mapping[str, str] | None = None,
+    confined: bool | None = None,
+    writes: Sequence[Path] = (),
+) -> tuple[Plan, bool, confine.Opened | None]:
+    """`subprocess_confine.prepare`, a launcher refused in words."""
+    try:
+        return confine.prepare(argv, extra_env, confined, writes)
+    except confine.StartsAnother as refused:
+        raise _launcher(argv[0]) from refused
 
 
 def said_tail(stderr: bytes | None) -> str:
@@ -260,7 +314,7 @@ def _start(
     writes: Sequence[Path],
 ) -> subprocess.Popen[bytes]:
     """Start the tool as `subprocess_confine.prepare` plans it; not yet in its job."""
-    chosen, confining, opened = confine.prepare(argv, extra_env, confined, writes)
+    chosen, confining, opened = _prepared(argv, extra_env, confined, writes)
     with confine.launching(opened), confine.confining(confining):
         process = subprocess.Popen(  # noqa: S603 (a list, never a shell; see the module header)
             [*launch_prefix(priority), *chosen.argv],
@@ -710,7 +764,7 @@ async def _launch_streaming(
 ) -> tuple[asyncio.subprocess.Process, subprocess.Popen[bytes] | None]:
     """Start a streamed tool on the loop, contained like the others, and the `Popen` behind it."""
     paused = _paused_start()
-    chosen, confining, opened = await asyncio.to_thread(confine.prepare, argv)
+    chosen, confining, opened = await asyncio.to_thread(_prepared, argv)
     try:
         with confine.launching(opened), confine.confining(confining):
             process = await asyncio.create_subprocess_exec(
@@ -801,6 +855,7 @@ __all__ = [
     "SubprocessResult",
     "TookTooLong",
     "ToolFailed",
+    "ToolIsALauncher",
     "_capture_once",
     "_job_api",
     "background_memory_limit",
@@ -815,6 +870,7 @@ __all__ = [
     "planned_memory",
     "read_disk_and_memory",
     "read_peak",
+    "refuse_launchers",
     "run",
     "said_tail",
     "set_machine_memory",
