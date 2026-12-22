@@ -36,14 +36,24 @@ class Failures:
     each: tuple[Failure, ...] = ()
 
 
-def failed_said(failed: Failures) -> Line:
-    """ "6 failed", or the one file that did, by name; nothing where nothing did."""
+@dataclass(frozen=True, slots=True)
+class RunFiles:
+    """What one run's line may name for its reader: what failed, and the one file it was about."""
+
+    failed: Failures | None = None
+    only: Piece | None = None
+
+
+def failed_said(failed: Failures, only: Piece | None = None) -> Line:
+    """ "6 failed", or the one file that did, by name, unless the line has named it already as
+    the `only` file of its run; nothing where nothing did."""
     total = failed.total
     files = [one for each in failed.each for one in each.files]
     if total < 1:
         return ()
     if total == 1 and len(files) == 1:
-        return said(files[0], " failed")
+        named = only is not None and only.id == files[0].id
+        return said("failed") if named else said(files[0], " failed")
     return said(f"{many(total)} failed")
 
 

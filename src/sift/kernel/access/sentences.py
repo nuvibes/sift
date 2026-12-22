@@ -64,7 +64,7 @@ from sift.kernel.access.sentences_edited import (
     passes_of,
     setting_changed,
 )
-from sift.kernel.access.sentences_failed import Failure, Failures, failures_in
+from sift.kernel.access.sentences_failed import Failure, Failures, RunFiles, failures_in
 from sift.kernel.access.sentences_feed import (
     FEED,
     MACHINE_ACTS,
@@ -98,6 +98,7 @@ from sift.kernel.access.sentences_file import (
     moved,
     moved_into,
     named_sentence,
+    names_before,
     open_on,
     recognized,
     recognized_face,
@@ -367,6 +368,7 @@ __all__ = [
     "Part",
     "Piece",
     "Refusals",
+    "RunFiles",
     "Said",
     "_edited_line",
     "_filled_in",
@@ -463,6 +465,7 @@ __all__ = [
     "name_of",
     "named_on",
     "named_sentence",
+    "names_before",
     "nothing_to_fingerprint",
     "number_changed",
     "open_on",

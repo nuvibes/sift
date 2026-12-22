@@ -29,7 +29,7 @@ from sift.kernel.http import CSRF_HEADER_NAME, SESSION_COOKIE_NAME
 from sift.kernel.ids import new_id
 from sift.kernel.settings_registry import registered_settings
 from sift.main import create_app
-from sift.testing.auth import establish_session, hide_for_caller
+from sift.testing.auth import TEST_PIN, establish_session, give_pin, hide_for_caller
 from sift.testing.library import seed_folder, seed_person, seed_root, seed_site, seed_username
 
 pytestmark = pytest.mark.integration
@@ -1134,7 +1134,7 @@ def test_a_count_of_failures_opens_to_each_file_and_why(client: TestClient) -> N
                 "total": 5,
                 "files": [
                     {"why": "It couldn't be read.", "n": 3, "files": files},
-                    {"why": "It wasn't there.", "n": 1, "files": [[NEVER_THERE, "gone.mp4"]]},
+                    {"why": "It wasn't there.", "n": 1, "files": [[NEVER_THERE, "gone.mp4", []]]},
                 ],
                 "others": [{"why": "The disk ran out of room.", "n": 1}],
             },
@@ -1190,3 +1190,168 @@ def test_a_run_with_no_reason_on_record_says_so(client: TestClient) -> None:
     assert [group["words"] for group in line["detail"]] == [
         "Sift recorded this run before it kept why its files failed."
     ]
+
+
+# --- the one file a line is about -------------------------------------------------------------
+
+
+def seed_run_over_one(client: TestClient, asset_id: str, name: str, **more: Any) -> None:
+    seed_run(client, {"files": 1, "only": [asset_id, name], **more})
+
+
+def test_a_run_over_one_file_names_it(client: TestClient) -> None:
+    sign_in(client, "admin")
+    beach = seed_named_file(client, "beach.mp4")
+    seed_run_over_one(client, beach, "beach.mp4", new=1)
+
+    line, what = ran_line(client)
+
+    assert what == "Sift ran Generate in 2 min: beach.mp4, new"
+    assert ("asset", beach) in [(piece["kind"], piece["id"]) for piece in line["pieces"]]
+
+
+def test_a_run_over_one_file_that_failed_names_it_once(client: TestClient) -> None:
+    sign_in(client, "admin")
+    beach = seed_named_file(client, "beach.mp4")
+    why = {"why": "It couldn't be read.", "n": 1, "files": [[beach, "beach.mp4"]]}
+    seed_run_over_one(client, beach, "beach.mp4", failed={"total": 1, "files": [why], "others": []})
+
+    line, what = ran_line(client)
+
+    assert what == "Sift ran Generate in 2 min: beach.mp4, failed"
+    assert [group["words"] for group in line["detail"]] == ["It couldn't be read."]
+
+
+def test_a_run_over_a_hidden_file_is_counted_and_never_names_it(client: TestClient) -> None:
+    sign_in(client, "admin")
+    hidden = seed_named_file(client, "sealed.mp4")
+    hide_for_caller(client, "asset", hidden)
+    seed_run_over_one(client, hidden, "sealed.mp4", new=1)
+
+    line, what = ran_line(client)
+
+    assert what == "Sift ran Generate in 2 min: 1 file, 1 new"
+    assert "sealed" not in json.dumps(line) and hidden not in json.dumps(line)
+
+
+def test_a_run_over_a_file_deleted_since_is_counted(client: TestClient) -> None:
+    """Whether it was hidden went with it, so its name is not said."""
+    sign_in(client, "admin")
+    seed_run_over_one(client, NEVER_THERE, "gone.mp4")
+
+    line, what = ran_line(client)
+
+    assert what == "Sift ran Generate in 2 min: 1 file"
+    assert "gone.mp4" not in json.dumps(line)
+
+
+def seed_gone_failure(client: TestClient, hidden_for: list[str] | None) -> None:
+    """A run that failed on one file deleted since, kept with whose Hidden it was in."""
+    kept: list[object] = [NEVER_THERE, "gone.mp4"]
+    if hidden_for is not None:
+        kept.append(hidden_for)
+    why = {"why": "It wasn't there.", "n": 1, "files": [kept]}
+    seed_run(client, {"files": 3, "failed": {"total": 1, "files": [why], "others": []}})
+
+
+def test_a_deleted_file_that_was_hidden_is_not_named_while_hidden_is_locked(
+    client: TestClient,
+) -> None:
+    admin = sign_in(client, "admin")
+    seed_gone_failure(client, [admin])
+
+    line, what = ran_line(client)
+
+    assert what == "Sift ran Generate in 2 min: 3 files"
+    assert "gone.mp4" not in json.dumps(line)
+
+
+def test_a_deleted_file_hidden_for_someone_else_is_named(client: TestClient) -> None:
+    sign_in(client, "admin")
+    seed_gone_failure(client, ["another-admin"])
+
+    line, _what = ran_line(client)
+
+    assert line["detail"][0]["entries"][0]["name"] == "gone.mp4 (since deleted)"
+
+
+def test_a_deleted_file_kept_before_hidden_was_recorded_is_not_named(client: TestClient) -> None:
+    sign_in(client, "admin")
+    seed_gone_failure(client, None)
+
+    line, _what = ran_line(client)
+
+    assert "gone.mp4" not in json.dumps(line)
+
+
+def test_a_deleted_file_that_was_hidden_is_named_once_hidden_is_unlocked(
+    client: TestClient,
+) -> None:
+    admin = sign_in(client, "admin")
+    give_pin(db_path(client), admin)
+    assert client.post("/api/vault/unlock", json={"pin": TEST_PIN}).status_code == 200
+    seed_gone_failure(client, [admin])
+
+    line, _what = ran_line(client)
+
+    assert line["detail"][0]["entries"][0]["name"] == "gone.mp4 (since deleted)"
+
+
+def seed_rename(client: TestClient, admin: str, files: dict[str, tuple[str, str]]) -> None:
+    """A batch rename's receipt: each file's id with its old name and its new one."""
+    seed_event(
+        client,
+        queue="batch-rename",
+        verb="renamed",
+        actor_kind="user",
+        actor_id=admin,
+        user_id=admin,
+        title="Renamed",
+        payload=json.dumps(
+            {"moves": [f"m-{one}" for one in files], "was": {k: v[0] for k, v in files.items()}}
+        ),
+        subjects=tuple(("asset", key, new) for key, (_old, new) in files.items()),
+    )
+
+
+def test_a_rename_of_one_file_says_both_names_and_links_it(client: TestClient) -> None:
+    admin = sign_in(client, "admin")
+    # Titled since: the line still says the name the rename gave.
+    beach = seed_named_file(client, "beach.mp4")
+    write(db_path(client), [("UPDATE assets SET title = 'Dusk' WHERE id = ?", (beach,))])
+    seed_rename(client, admin, {beach: ("IMG_1.mp4", "beach.mp4")})
+
+    (line,) = [one for one in ledger(client)["items"] if one["verb"] == "renamed"]
+
+    assert "".join(one["text"] for one in line["pieces"]) == "You renamed IMG_1.mp4 to beach.mp4"
+    assert [(one["id"], one["text"]) for one in line["pieces"] if one["kind"]] == [
+        (beach, "beach.mp4")
+    ]
+    assert line["detail"] == []
+
+
+def test_a_rename_of_several_opens_to_each_by_both_names(client: TestClient) -> None:
+    admin = sign_in(client, "admin")
+    beach, dune = (seed_named_file(client, one) for one in ("beach.mp4", "dune.mp4"))
+    seed_rename(client, admin, {beach: ("IMG_1.mp4", "beach.mp4"), dune: ("IMG_2.mp4", "dune.mp4")})
+
+    (line,) = [one for one in ledger(client)["items"] if one["verb"] == "renamed"]
+
+    assert "".join(one["text"] for one in line["pieces"]) == "You renamed 2 files together"
+    (group,) = line["detail"]
+    assert group["words"] == "2 files"
+    assert {one["id"]: one["name"] for one in group["entries"]} == {
+        beach: "IMG_1.mp4 to beach.mp4",
+        dune: "IMG_2.mp4 to dune.mp4",
+    }
+
+
+def test_a_rename_of_a_hidden_file_is_on_no_line(client: TestClient) -> None:
+    admin = sign_in(client, "admin")
+    hidden = seed_named_file(client, "sealed.mp4")
+    hide_for_caller(client, "asset", hidden)
+    seed_rename(client, admin, {hidden: ("IMG_1.mp4", "sealed.mp4")})
+
+    said = json.dumps(ledger(client))
+
+    assert "sealed" not in said and "IMG_1" not in said

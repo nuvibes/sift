@@ -507,12 +507,21 @@ async def _pane_of(
     )
 
 
+def _said_by_its_move(row: Row, moves: Sequence[Row]) -> bool:
+    """Whether a receipt is a rename of this one file, which its move says with both names."""
+    if row["verb"] != "renamed":
+        return False
+    made = say.payload_of(row["payload"]).get("moves")
+    return isinstance(made, list) and len(made) == 1 and made[0] in {one["id"] for one in moves}
+
+
 async def _arrival_events(
     pane: _Pane, added: Row, *, final_queues: Sequence[str], bench: Workbench | None
 ) -> list[Event]:
     """The line the file arrived with, its moves, and every decision taken over it."""
     database, viewer, asset_id, here = pane.database, pane.viewer, pane.asset_id, pane.here
-    arrival_folder, moves, decided, who = pane.arrival_folder, pane.moves, pane.decided, pane.who
+    arrival_folder, moves, who = pane.arrival_folder, pane.moves, pane.who
+    decided = [one for one in pane.decided if not _said_by_its_move(one, moves)]
     # Named where there is a name: a file Sift downloaded itself arrived under no folder. Where the
     # ledger says which task brought it in, the line says that instead (a swap names the device it
     # came from); the `added` event itself is never drawn (see `_drawn_elsewhere`).

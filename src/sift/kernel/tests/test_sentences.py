@@ -289,6 +289,8 @@ _NOT_A_LINE = frozenset(
         "with_its_kind",
         # What a run kept of its failures, read for the line (`test_ledger_route.py`).
         "failures_in",
+        # The old names a batch rename kept, read for its line there too.
+        "names_before",
         # Words the lines above are filled with.
         "this_one",
         "undid_answers",

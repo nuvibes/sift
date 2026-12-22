@@ -289,9 +289,11 @@ def _ran_line(
     run: Line,
     payload: Mapping[str, object],
     failed: Line = (),
+    only: Piece | None = None,
 ) -> Line:
     """A long task that finished, with what the run recorded (`jobs.ledger._finish`): how long it
     took, how many files it went through, how many of them were new (a scan) and what `failed`. "Sift ran Scan in 42 s: 1,203 files, 12 new, 3 failed". "Sift ran Scan" alone says nothing a reader could use.
+    A run over one file names it (`only`): "You ran Scan in 20 s: beach.mp4, new".
     A run somebody stopped says it ended early rather than guessing why. A dry run says what it
     found, which is the only thing it did: "You did a dry run in 3 s: Look up new files on
     stash-boxes would ask StashDB about 40 files. Nothing was changed."
@@ -303,13 +305,14 @@ def _ran_line(
         return said(by, " did a dry run", took, ": ", reported)
     extent: list[Line] = []
     if file_count := _count_in(payload, "files"):
-        extent.append(said(files(file_count)))
+        extent.append(said(only or files(file_count)))
     # A scan's new files (`jobs.ledger._finish`): the figure its line is read for. "none new" is
     # said too, because a scan that found nothing new is an answer; a run recorded before this was
     # kept carries no figure and says nothing about it.
     arrived = _count_in(payload, "new")
     if arrived is not None and file_count:
-        extent.append(said(f"{many(arrived)} new" if arrived else "none new"))
+        count = f"{many(arrived)} new" if arrived else "none new"
+        extent.append(said(count if only is None else "new" if arrived else "not new"))
     if failed:
         extent.append(failed)
     listed_now: Line = ()

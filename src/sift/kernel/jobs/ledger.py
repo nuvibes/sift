@@ -269,6 +269,7 @@ class Ledger(RunReads, RowsSaid, Estimates):
             said = noted
         if said is not None:
             run.ended_with[said] = run.ended_with.get(said, 0) + 1
+        run.only.add(asset_id, units)
         kind = media_type or "unknown"
         counted = run.files.setdefault(kind, FileCount())
         counted.n += max(0, units)
@@ -500,6 +501,7 @@ class Ledger(RunReads, RowsSaid, Estimates):
                             "jobs_done": run.jobs_done,
                             "jobs_failed": run.jobs_failed,
                             "failed": await run.failures.kept(connection),
+                            **await run.only.kept(connection),
                             "files": run.files_total,
                             "bytes": run.bytes_total,
                             # How many of them were new to the library: a scan's, the one pass

@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
+from dataclasses import replace
 
 from sift.kernel.access.sentences_downloads import A_FILE, download_line
 from sift.kernel.access.sentences_edited import (
@@ -13,7 +14,7 @@ from sift.kernel.access.sentences_edited import (
     passes_of,
     setting_changed,
 )
-from sift.kernel.access.sentences_failed import Failures, failed_groups, failed_said
+from sift.kernel.access.sentences_failed import Failures, RunFiles, failed_groups, failed_said
 from sift.kernel.access.sentences_feed import (
     FEED,
     MACHINE_ACTS,
@@ -22,7 +23,7 @@ from sift.kernel.access.sentences_feed import (
     _with_task,
     machine_line,
 )
-from sift.kernel.access.sentences_file import recognized_face
+from sift.kernel.access.sentences_file import names_before, recognized_face
 from sift.kernel.access.sentences_folded import subject_line_of
 from sift.kernel.access.sentences_gone import deleted_here, deleted_on, deleted_where
 from sift.kernel.access.sentences_ledger import (
@@ -66,10 +67,12 @@ from sift.kernel.access.sentences_swaps import (
     swap_undone,
 )
 from sift.kernel.access.sentences_things import (
+    group_of,
     grouped,
     same_slot,
     slot,
     things_named,
+    things_said,
     with_its_kind,
 )
 from sift.kernel.access.sentences_who import pressed_act, today_words
@@ -370,7 +373,7 @@ def feed_line(
     payload: Mapping[str, object] | None = None,
     sures: Sequence[float | None] | None = None,
     named: Sequence[FilledField] | None = None,
-    failed: Failures | None = None,
+    ran: RunFiles | None = None,
 ) -> Said:
     """ONE ledger event as a line in the feed, which names everything: the same builder the pages
     use, with every slot a name. `subjects` are (the ledger's kind, the thing as a piece), already
@@ -392,7 +395,7 @@ def feed_line(
     kept = others or chosen
     pieces = [one for _kind, one in kept]
     if verb == "ran":
-        return _ran(by, pieces, payload, failed)
+        return _ran(by, pieces, payload, ran or RunFiles())
     said_early = _feed_own_words(
         verb=verb,
         by=by,
@@ -439,17 +442,28 @@ def feed_line(
     )
 
 
-def _ran(
-    by: str, pieces: Sequence[Piece], payload: Mapping[str, object], failed: Failures | None
-) -> Said:
+def _ran(by: str, pieces: Sequence[Piece], payload: Mapping[str, object], ran: RunFiles) -> Said:
     """A run, whose count of failures always opens to something: `failed_groups` says so where the
     reader handed over no reason."""
-    failed = failed or Failures(int(str(payload.get("jobs_failed") or 0)))
+    failed = ran.failed or Failures(int(str(payload.get("jobs_failed") or 0)))
     run = subject_line_of(pieces) or said("a task")
     return Said(
-        _ran_line(by, run, payload, failed_said(failed)),
+        _ran_line(by, run, payload, failed_said(failed, ran.only), ran.only),
         groups=failed_groups(failed),
     )
+
+
+def _files_renamed(by: str, files: Sequence[Piece], payload: Mapping[str, object]) -> Said:
+    """A batch rename: the one file by both its names, or how many, opening to each by both."""
+    was = names_before(payload)
+    each = tuple(
+        replace(one, text=f"{was[one.id]} to {one.text}") if one.id in was else one for one in files
+    )
+    if len(each) > 1:
+        line = said(by, " renamed ", things_said("asset", each), " together")
+        return Said(line, groups=(group_of("asset", each, len(each)),))
+    before = was.get(files[0].id or "")
+    return Said(said(by, " renamed ", f"{before} to " if before else "", files[0]))
 
 
 def _feed_own_words(
@@ -488,6 +502,8 @@ def _feed_own_words(
     # One file's empty read only: a run folded into a count says the run, by the count.
     if verb == "scanned" and payload.get(FINGERPRINTS_EMPTY) is True and count is None and pieces:
         return Said(nothing_to_fingerprint(by, listed([(one,) for one in pieces])))
+    if verb == "renamed" and object_piece is None and pieces and kept[0][0] == "asset":
+        return _files_renamed(by, pieces, payload)
     if verb == "pressed":
         file = listed([(one,) for one in pieces]) or said(A_THING["asset"])
         return Said(said(by, " had Sift ", pressed_act(passes_of(payload), file)))

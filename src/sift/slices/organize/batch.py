@@ -37,6 +37,7 @@ from pathlib import Path
 from typing import Literal, Protocol
 
 from sift.kernel.access import Repository, Viewer
+from sift.kernel.access.sentences import names_before
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, telling
 from sift.kernel.db import Database
@@ -48,6 +49,7 @@ from sift.kernel.naming import MOST_COLLISIONS, Facts, fill, numbered, without_u
 from sift.kernel.vocabulary import Subject
 from sift.kernel.workbench import (
     DOER,
+    Named,
     Preview,
     Recorded,
     Recorder,
@@ -187,6 +189,8 @@ class Done:
 
     moves: list[str] = field(default_factory=list)
     renamed: list[tuple[str, str]] = field(default_factory=list)
+    #: What each renamed file was called before, by its id.
+    was: dict[str, str] = field(default_factory=dict)
     skipped: int = 0
     reason: str | None = None
     #: The plan's rows from this one on were not reached; None when the batch ran to its end.
@@ -473,6 +477,7 @@ class BatchRenamer:
                     done.reason = done.reason or str(refused)
                     done.kept.append(Kept(row.asset_id, row.before, str(refused)))
                 else:
+                    done.was[organized.asset_id] = row.before
                     await self._noted(
                         done, organized.move_id, (organized.asset_id, organized.filename),
                         template, actor,
@@ -546,7 +551,9 @@ def _said(done: Done, template: str) -> tuple[str, str]:
     """The open receipt's sentence and payload, over the moves written onto it so far."""
     moves = done.moves[done.receipt_from :]
     files = "file" if len(moves) == 1 else "files"
-    return f"Renamed {len(moves):,} {files}", json.dumps({"moves": moves, "template": template})
+    was = {one: done.was[one] for one, _ in done.renamed[done.receipt_from :] if one in done.was}
+    payload = {"moves": moves, "template": template, "was": was}
+    return f"Renamed {len(moves):,} {files}", json.dumps(payload)
 
 
 # --- taking a batch back ----------------------------------------------------------------------------
@@ -612,14 +619,25 @@ class BatchRenameReceipts:
         )
 
     def worded(self, recorded: Recorded) -> Worded | None:
-        """The batch's line: who renamed how many files. None for a receipt with no moves."""
+        """The batch's line: the one file by both its names, or how many. None for a receipt with
+        no moves."""
         count = len(_moves(recorded.payload))
         if count == 0:
             return None
-        # "Together" only says something about a batch; one file was simply renamed.
         if count == 1:
-            return Worded(said=(DOER, " renamed 1 file"))
+            return _one_said(recorded)
         return Worded(said=(DOER, f" renamed {count:,} files together"))
+
+
+def _one_said(recorded: Recorded) -> Worded:
+    """A rename of one file: "You renamed IMG_1.mp4 to beach.mp4", without the old name on a
+    receipt from before it was kept."""
+    subject = next((one for one in recorded.subjects if one.kind == "asset"), None)
+    if subject is None:
+        return Worded(said=(DOER, " renamed ", Named(kind="asset", id="")))
+    file = Named(kind="asset", id=subject.id, recorded=subject.name, name_then=True)
+    was = names_before(recorded.held()).get(subject.id)
+    return Worded(said=(DOER, " renamed ", *((f"{was} to ",) if was else ()), file))
 
 
 def _moves(payload: str) -> list[str]:
@@ -716,6 +734,7 @@ def _done_of(payload: dict[str, object]) -> Done:
             for pair in (renamed if isinstance(renamed, list) else [])
             if isinstance(pair, list) and len(pair) == 2
         ],
+        was=names_before(payload),
         skipped=_counted(payload.get("skipped"), 0),
         reason=reason if isinstance(reason, str) else None,
     )
@@ -734,6 +753,7 @@ def _carried(
         "first": first + placed_before,
         "moves": done.moves,
         "renamed": [[asset_id, name] for asset_id, name in done.renamed],
+        "was": done.was,
         "skipped": done.skipped,
         "reason": done.reason,
         "receipt_id": done.receipt_id,

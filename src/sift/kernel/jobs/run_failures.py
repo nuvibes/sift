@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Which files a run gave up on and why, as its History line keeps them.
+"""The files a run's History line keeps by name: those it gave up on and why, and the one it was
+about where it was about one.
 
 They are written into the run's own `ran` event as it ends, so "6 failed" opens to the six for as
 long as the line is there; the jobs themselves are cleared away long before.
@@ -15,6 +16,57 @@ from sift.kernel.ledger import NAME_NOW
 
 #: The most files, and the most reasons without a file, one line keeps by name.
 FAILED_KEPT = 100
+
+
+#: Whose Hidden each file is in. A line keeps it beside the name, since a file deleted later has
+#: no row left to ask.
+_HIDDEN_FOR = "SELECT asset_id, user_id FROM viewer_assets WHERE concealed = 1 AND asset_id IN (?*)"
+
+
+async def _named(connection: Connection, ids: list[str]) -> dict[str, str | None]:
+    """What each of these files is called now, by id; one that has gone is not in it."""
+    if not ids:
+        return {}
+    asked, values = in_clause(NAME_NOW["asset"], ids)
+    return {
+        str(row["id"]): None if row["name"] is None else str(row["name"])
+        for row in await connection.execute_fetchall(asked, values)
+    }
+
+
+async def _hidden_for(connection: Connection, ids: list[str]) -> dict[str, list[str]]:
+    """The users each of these files is hidden for as the run ends, by the file's id."""
+    if not ids:
+        return {}
+    asked, values = in_clause(_HIDDEN_FOR, ids)
+    found: dict[str, list[str]] = {}
+    for row in await connection.execute_fetchall(asked, values):
+        found.setdefault(str(row["asset_id"]), []).append(str(row["user_id"]))
+    return found
+
+
+@dataclass
+class OnlyFile:
+    """The one file all of a run's finished work was about, and nothing once any was not."""
+
+    asset_id: str | None = None
+    several: bool = False
+
+    def add(self, asset_id: str | None, units: int) -> None:
+        """A job finished `units` files; one that names no file may have been about any."""
+        if units < 1:
+            return
+        self.several |= asset_id is None or units > 1 or self.asset_id not in (None, asset_id)
+        self.asset_id = asset_id
+
+    async def kept(self, connection: Connection) -> dict[str, object]:
+        """What the line keeps: the file's id, its name as the run ended and whose Hidden it
+        was in."""
+        if self.asset_id is None or self.several:
+            return {}
+        names = await _named(connection, [self.asset_id])
+        hidden = await _hidden_for(connection, [self.asset_id])
+        return {"only": [self.asset_id, names.get(self.asset_id), hidden.get(self.asset_id, [])]}
 
 
 @dataclass
@@ -37,15 +89,15 @@ class RunFailures:
         """What the line keeps: how many in all, the newest files by name under each reason, and
         the reasons no file was behind."""
         newest = list(self.files.items())[: -FAILED_KEPT - 1 : -1]
-        names: dict[str, str | None] = {}
-        if newest:
-            asked, values = in_clause(NAME_NOW["asset"], [one for one, _why in newest])
-            for row in await connection.execute_fetchall(asked, values):
-                names[str(row["id"])] = None if row["name"] is None else str(row["name"])
+        ids = [one for one, _why in newest]
+        names = await _named(connection, ids)
+        hidden = await _hidden_for(connection, ids)
         of_each = Counter(self.files.values())
-        listed: dict[str, list[list[str | None]]] = {}
+        listed: dict[str, list[list[object]]] = {}
         for asset_id, why in newest:
-            listed.setdefault(why, []).append([asset_id, names.get(asset_id)])
+            listed.setdefault(why, []).append(
+                [asset_id, names.get(asset_id), hidden.get(asset_id, [])]
+            )
         return {
             "total": len(self.files) + self.others.total(),
             "files": [

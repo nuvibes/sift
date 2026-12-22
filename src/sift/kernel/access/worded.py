@@ -431,7 +431,7 @@ def _is_here(piece: Named, now: _Now) -> bool:
     page does not become "You kept the name them"."""
     return (
         now.here is not None
-        and not piece.as_recorded
+        and not (piece.as_recorded or piece.name_then)
         and (piece.kind, piece.id) == (now.here[0], now.here[1])
     )
 
@@ -467,6 +467,8 @@ def _named_now(
 ) -> tuple[str, HistoryLink | None, say.Line]:
     called = now.names.get(key)
     words = called or piece.recorded or A_THING.get(kind, NOT_NAMED)
+    if piece.name_then and piece.recorded:
+        words = piece.recorded
     if piece.as_recorded and piece.recorded and called and called != piece.recorded:
         # The recorded name is the fact; the name it has now follows it, and is the link.
         if key in now.present and linked is not None:

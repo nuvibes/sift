@@ -107,6 +107,15 @@ def renamed(
     return _active(by, f"renamed this file {change}{tail}", f"this file was renamed {change}{tail}")
 
 
+def names_before(payload: Mapping[str, object]) -> dict[str, str]:
+    """What each file a batch renamed was called before, by its id, as the batch's receipt keeps
+    it; empty on a receipt from before the names were kept."""
+    kept = payload.get("was")
+    if not isinstance(kept, Mapping):
+        return {}
+    return {str(key): name for key, name in kept.items() if isinstance(name, str) and name}
+
+
 #: What was put back, by the kind of thing it was. The reverser is never recorded, so these are
 #: passive: carrying the original actor across would name somebody for an act they may not have
 #: taken.

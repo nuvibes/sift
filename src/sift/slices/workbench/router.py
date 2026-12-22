@@ -58,7 +58,7 @@ from sift.kernel.workbench import (
     Workbench,
 )
 from sift.slices.auth import csrf_protect, require_admin
-from sift.slices.workbench.ledger_failures import failures_among
+from sift.slices.workbench.ledger_failures import files_among
 from sift.slices.workbench.models import (
     AsideView,
     BoardView,
@@ -345,7 +345,7 @@ def _said(
     viewer: Viewer,
     sures: Mapping[tuple[str, str], list[float | None]],
     named: Sequence[say.FilledField] | None = None,
-    failed: say.Failures | None = None,
+    ran: say.RunFiles | None = None,
 ) -> say.Said:
     """The one line for one event, built by the History builders with every slot a name."""
     object_kind = None if event.object is None else event.object.kind
@@ -371,7 +371,7 @@ def _said(
         payload=say.payload_of(event.payload),
         sures=[sure for one in files for sure in sures.get((one, person or ""), [])],
         named=named,
-        failed=failed,
+        ran=ran,
     )
 
 
@@ -393,10 +393,10 @@ def _with_line(
     viewer: Viewer,
     sures: Mapping[tuple[str, str], list[float | None]],
     named: Sequence[say.FilledField] | None = None,
-    failed: say.Failures | None = None,
+    ran: say.RunFiles | None = None,
 ) -> LedgerEventView:
     """The view with its line: the pieces and what its "Show each" opens to."""
-    said = _said(event, view, viewer, sures, named, failed)
+    said = _said(event, view, viewer, sures, named, ran)
     return view.model_copy(update={"pieces": pieces_of(said.pieces), "detail": _detail(said)})
 
 
@@ -701,7 +701,7 @@ async def ledger(
     named = await named_of_events(database, [*found, *fills.values()])
     boxed = await _removals_boxed(database, presses)
     reported = await _reports_among(runs, found)
-    failed = await failures_among(database, access, viewer, found, reported)
+    ran = await files_among(database, access, viewer, found, reported)
     draw = partial(_with_line, viewer=viewer, sures=await face_sures(database, _face_pairs(found)))
     items: list[LedgerEventView] = []
     for press in presses:
@@ -735,7 +735,7 @@ async def ledger(
             items.append(draw(told, fill, named=named.get(fill.id)))
             continue
         items.append(
-            draw(view, boxed.get(key, event), named=named.get(key), failed=failed.get(key))
+            draw(view, boxed.get(key, event), named=named.get(key), ran=ran.get(key))
             if press.folded == 1 and press.files is None
             else _with_fold(press, view, viewer, present, called, usernames)
         )

@@ -204,10 +204,44 @@ def test_a_count_of_failures_always_opens_to_something(
         by="Sift",
         subjects=[("run", Piece("Generate"))],
         payload={"seconds": 120, "files": 8, "jobs_failed": 6, **ended},
-        failed=failed,
+        ran=say.RunFiles(failed),
     )
     assert "6 failed" in text_of(line.pieces)
     assert line.groups and all(one.kind == FAILED and one.words for one in line.groups)
+
+
+@pytest.mark.parametrize("new", [{}, {"new": 0}, {"new": 1}])
+@pytest.mark.parametrize("ended", [{}, {"stopped": True}])
+def test_a_run_over_one_file_names_it_and_counts_nothing(
+    new: dict[str, object], ended: dict[str, object]
+) -> None:
+    file = named("asset", "a")
+    failed = say.Failures(1, (say.Failure("It couldn't be read.", files=(file,), of_files=1),))
+    for one in (None, failed):
+        line = say.feed_line(
+            "ran",
+            by="You",
+            subjects=[("run", Piece("Scan"))],
+            payload={"seconds": 20, "files": 1, **new, **ended},
+            ran=say.RunFiles(one, file),
+        )
+        assert list(faults(line, [("asset", file)])) == []
+        assert [piece for piece in line.pieces if piece.id] == [file]
+        assert not re.search(r"\b1 (?:file|new|failed)\b", text_of(line.pieces))
+
+
+def test_a_rename_of_files_names_one_and_opens_several_to_both_names() -> None:
+    files = [("asset", named("asset", which)) for which in "ab"]
+    was = {piece.id: f"old-{piece.id}" for _kind, piece in files}
+    one = say.feed_line("renamed", by="You", subjects=files[:1], payload={"was": was})
+    assert list(faults(one, files[:1])) == []
+    assert f"old-{files[0][1].id} to {files[0][1].text}" in text_of(one.pieces)
+    several = say.feed_line("renamed", by="You", subjects=files, payload={"was": was})
+    assert "2 files" in text_of(several.pieces)
+    (group,) = several.groups
+    assert [thing.text for thing in group.things] == [
+        f"old-{piece.id} to {piece.text}" for _kind, piece in files
+    ]
 
 
 def test_the_kinds_with_no_count_are_the_only_ones_with_no_words() -> None:

@@ -211,6 +211,8 @@ class Named:
     recorded: str | None = None
     #: Said by the recorded name where that name is the fact, with its current name after it.
     as_recorded: bool = False
+    #: Said by the recorded name alone, where the act gave the thing that name.
+    name_then: bool = False
     #: Said with its kind before a name, where a name alone can mislead.
     kind_said: bool = False
 

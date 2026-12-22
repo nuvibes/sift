@@ -25,7 +25,8 @@ from sift.kernel.db import Database
 from sift.kernel.ledger import Actor, record_event
 from sift.kernel.ledger import Reversal as LedgerReversal
 from sift.kernel.naming import TOKENS, fill
-from sift.kernel.workbench import Recorded, Reversal
+from sift.kernel.vocabulary import Subject
+from sift.kernel.workbench import DOER, Named, Recorded, Reversal
 from sift.slices.organize.batch import (
     KEPT_SINCE,
     QUEUE,
@@ -251,6 +252,11 @@ async def test_a_batch_renames_every_file_and_writes_one_receipt_that_undoes_it_
     (receipt,) = await recorder.kept(temp_db)
     assert len(json.loads(receipt["payload"])["moves"]) == 3
     assert (receipt["title"], receipt["subjects"]) == ("Renamed 3 files", 3)
+    assert json.loads(receipt["payload"])["was"] == {
+        one.asset.id: "one.mp4",
+        two.asset.id: "two.mkv",
+        three.asset.id: "three.webm",
+    }
 
     # One of them renamed again since: it keeps its newer name, and the other two go back.
     await organizer.rename(two.asset.id, new_name="kept.mkv", actor=admin)
@@ -339,25 +345,30 @@ def test_an_undo_says_nothing_extra_when_every_name_went_back() -> None:
     assert "1,200 of 1,500 files" in (undone_in_part(1_200, 1_500) or "")
 
 
-def test_the_line_says_at_once_only_for_more_than_one_file() -> None:
-    """One file renamed is not a batch, so its line leaves "together" out."""
+def test_a_line_names_the_one_file_by_both_names_and_counts_several() -> None:
     receipts = BatchRenameReceipts(None, touched=_nothing)  # type: ignore[arg-type]
 
-    def line(moves: list[str]) -> str:
+    def line(moves: list[str], was: dict[str, str], *subjects: Subject) -> tuple[object, ...]:
         recorded = Recorded(
             id="r",
             queue="batch-rename",
-            payload=json.dumps({"moves": moves}),
+            payload=json.dumps({"moves": moves, "was": was}),
             title="",
             detail="",
             decided_at=0,
+            subjects=subjects,
         )
         worded = receipts.worded(recorded)
         assert worded is not None
-        return "".join(part for part in worded.said if isinstance(part, str))
+        return worded.said
 
-    assert line(["m1"]).endswith("renamed 1 file")
-    assert line(["m1", "m2", "m3"]).endswith("renamed 3 files together")
+    beach = Subject(kind="asset", id="a1", name="beach.mp4")
+    named = Named(kind="asset", id="a1", recorded="beach.mp4", name_then=True)
+    assert line(["m1"], {"a1": "IMG_1.mp4"}, beach) == (DOER, " renamed ", "IMG_1.mp4 to ", named)
+    # From before the old name was kept, and from before a receipt named its files.
+    assert line(["m1"], {}, beach) == (DOER, " renamed ", named)
+    assert line(["m1"], {}) == (DOER, " renamed ", Named(kind="asset", id=""))
+    assert line(["m1", "m2", "m3"], {}) == (DOER, " renamed 3 files together")
 
 
 # --- the plan's own refusals and clashes ----------------------------------------------------------

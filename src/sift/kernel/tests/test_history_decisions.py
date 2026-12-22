@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+import json
+
 import pytest
 
 # Imported for their side effect: registering the tables a feature owns, so a kernel database has
@@ -29,6 +31,8 @@ from sift.kernel.access.history import (
 )
 from sift.kernel.access.history_folds import _receipt_of_object
 from sift.kernel.db import Database
+from sift.kernel.ledger import Actor as LedgerActor
+from sift.kernel.ledger import Reversal, record_event
 from sift.kernel.tests.history_helpers import (
     ADDED_AT,
     ASSET,
@@ -36,6 +40,7 @@ from sift.kernel.tests.history_helpers import (
     DECISION,
     FILED_LINE,
     FILENAME_TITLE,
+    MOVE,
     NAMED_AT,
     PERSON,
     REVERSED_AT,
@@ -55,6 +60,7 @@ from sift.kernel.tests.history_helpers import (
     scan_faces,
     tag_it,
 )
+from sift.kernel.vocabulary import Subject
 from sift.testing.fixtures import Actors
 
 pytestmark = pytest.mark.anyio
@@ -588,6 +594,28 @@ async def test_a_move_to_the_top_of_the_library_names_a_phrase_and_not_a_folder(
     )
 
     assert moved.links == ()
+
+
+@pytest.mark.parametrize(("moves", "lines"), [([MOVE], 1), ([MOVE, "another"], 2)])
+async def test_a_rename_of_this_file_alone_is_said_once(
+    temp_db: Database, access: Repository, actors: Actors, moves: list[str], lines: int
+) -> None:
+    """Its move says both names; the receipt of a batch says how many it was renamed with."""
+    await make_file(temp_db)
+    await move_it(temp_db, to="new.mp4", kind="rename")
+    async with temp_db.write() as connection:
+        await record_event(
+            connection,
+            actor=LedgerActor.user(actors.admin.id),
+            verb="renamed",
+            subject=[Subject(kind="asset", id=ASSET, name="new.mp4")],
+            payload=json.dumps({"moves": moves}),
+            receipt=Reversal(queue="batch-rename", title="Renamed", detail=""),
+        )
+
+    events = await history_of_asset(temp_db, access, actors.admin, ASSET)
+
+    assert len([one for one in events if one.what.lower().find("renamed") >= 0]) == lines
 
 
 async def test_a_rename_names_nothing_because_the_only_thing_it_names_is_this_file(
