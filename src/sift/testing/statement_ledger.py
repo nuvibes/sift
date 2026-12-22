@@ -505,7 +505,8 @@ def walk(
             asyncio.run(_ask_the_probe(where, lib))
         seen = _tallied(heard.by_request)
         for one in seen.values():
-            one.scans = scanned(plan_of(db_path, one.sql, one.params), one.sql)
+            asked = (db_path, one.sql, one.params)
+            one.scans = scanned(plan_of(*asked), one.sql, rewound(*asked))
         return Walk(seen, statuses, lib)
 
 
@@ -644,34 +645,55 @@ def _tables_by_alias(sql: str) -> dict[str, set[str]]:
     return tables
 
 
-def scanned(plan: list[str], sql: str) -> list[str]:
-    """Which library-sized tables a plan walks end to end. A SEARCH is a seek, and an automatic
-    index is named too: it is a walk to build one. A virtual table's walk is no table's."""
+def scanned(plan: list[str], sql: str, walked_from: set[str]) -> list[str]:
+    """Which library-sized tables a plan walks end to end. A SEARCH is a seek, unless it builds an
+    automatic index, which is a walk. A virtual table's walk is no table's. A plan names a step by
+    its alias alone, which a list the statement built may share, so a table counts only where its
+    program starts from an end of it (`rewound`)."""
     tables = _tables_by_alias(sql)
     found: set[str] = set()
     for step in plan:
-        walked = step.split()[1:] if step.startswith("SCAN ") else []
+        walks = step.startswith("SCAN ") or " USING AUTOMATIC " in step
+        walked = step.split()[1:] if walks else []
         if not walked or " VIRTUAL TABLE " in step:
             continue
         named = tables.get(walked[0].lower(), {walked[0].lower()})
-        found |= named & LIBRARY_SIZED_TABLES
+        found |= named & walked_from & LIBRARY_SIZED_TABLES
     return sorted(found)
 
 
-def plan_of(db_path: Path, sql: str, params: Any) -> list[str]:
-    """The plan SQLite chooses for this statement with the values it bound, read-only."""
+def _explained(db_path: Path, asked: str, sql: str, params: Any) -> tuple[list[Any], list[Any]]:
+    """What `asked` (one form of EXPLAIN) says of a statement with the values it bound, and each
+    page a table or its index starts at with the table's name, read-only."""
     connection = sqlite3.connect(f"file:{db_path.as_posix()}?mode=ro", uri=True)
     try:
         connection.execute("PRAGMA trusted_schema=OFF")
         rows = connection.execute(
-            "EXPLAIN QUERY PLAN " + sql,  # nosemgrep: sift-no-string-built-sql
+            asked + sql,  # nosemgrep: sift-no-string-built-sql
             params,
         ).fetchall()
+        return rows, connection.execute("SELECT rootpage, tbl_name FROM sqlite_schema").fetchall()
     except sqlite3.Error:
-        return []
+        return [], []
     finally:
         connection.close()
-    return [str(row[3]) for row in rows]
+
+
+def plan_of(db_path: Path, sql: str, params: Any) -> list[str]:
+    """The plan SQLite chooses for this statement with the values it bound."""
+    return [str(row[3]) for row in _explained(db_path, "EXPLAIN QUERY PLAN ", sql, params)[0]]
+
+
+def rewound(db_path: Path, sql: str, params: Any) -> set[str]:
+    """The tables this statement's program starts from an end of, themselves or by an index."""
+    program, pages = _explained(db_path, "EXPLAIN ", sql, params)
+    starts = {int(page): str(table).lower() for page, table in pages}
+    cursors: dict[int, set[str]] = {}
+    for _at, op, cursor, page, *_rest in program:
+        if op in ("OpenRead", "OpenWrite", "ReopenIdx") and page in starts:
+            cursors.setdefault(cursor, set()).add(starts[page])
+    ends = [cursors.get(row[2], set()) for row in program if row[1] in ("Rewind", "Last")]
+    return set().union(*ends)
 
 
 # --- the record and the rules -------------------------------------------------------------------

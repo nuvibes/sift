@@ -13,6 +13,7 @@ import pytest
 
 from sift.kernel.access import AllOf, AssetFilter, Concealment, Repository, Viewer, Where
 from sift.kernel.access.repository.asset_facets import SEARCHED_NAMES
+from sift.kernel.access.repository.read_facet_search import NAMES_FILES
 from sift.kernel.access.repository.views import FacetCount
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
@@ -145,7 +146,7 @@ async def test_a_search_cuts_to_the_limit_after_matching(
 
 async def test_a_names_list_starts_from_the_names(temp_db: Database, access: Repository) -> None:
     """Each name is tested once and its files are sought by it, not every file's name tested."""
-    for facet, key in (("tags", "tag_id"), ("photo_sets", "photo_set_id")):
+    for facet in SEARCHED_NAMES:
         plan = [
             str(row[3])
             for row in await temp_db.fetch_all(
@@ -153,10 +154,60 @@ async def test_a_names_list_starts_from_the_names(temp_db: Database, access: Rep
                 "EXPLAIN QUERY PLAN SELECT fxm.asset_id FROM " + SEARCHED_NAMES[facet][1],  # noqa: S608
             )
         ]
-        assert plan[0].startswith("SCAN fxn") and f"({key}=?)" in plan[1], (facet, plan)
+        # A network's names are walked down from each root under the inner alias.
+        led = "SCAN fxr" if facet == "network" else "SCAN fxn"
+        names = next(at for at, step in enumerate(plan) if step.startswith(led))
+        files = next(at for at, step in enumerate(plan) if " fxm " in step)
+        assert names < files and plan[files].startswith("SEARCH fxm"), (facet, plan)
 
 
+def test_every_searched_column_says_what_its_names_hold() -> None:
+    """Off the kept counts alone, never the rows that tie a thing to each of its files."""
+    assert set(NAMES_FILES) == set(SEARCHED_NAMES)
+    for facet, counted in NAMES_FILES.items():
+        assert " fxm " not in counted, facet
+
+
+#: A thing of each searched column called 'reef' holding one file; `:id` the thing's.
+_REEF = {
+    "photo_sets": (
+        "INSERT INTO photo_sets (id, name, created_at) VALUES (:id, 'reef', 0)",
+        "INSERT INTO photo_set_items (photo_set_id, asset_id) VALUES (:id, :file)",
+    ),
+    "collections": (
+        "INSERT INTO collections (id, name, created_at) VALUES (:id, 'reef', 0)",
+        "INSERT INTO collection_items (collection_id, asset_id, added_at) VALUES (:id, :file, 0)",
+    ),
+    "tags": (
+        "INSERT INTO tags (id, name, created_at) VALUES (:id, 'reef', 0)",
+        "INSERT INTO asset_tags (asset_id, tag_id) VALUES (:file, :id)",
+    ),
+    "songs": (
+        "INSERT INTO songs (id, name, created_at) VALUES (:id, 'reef', 0)",
+        "INSERT INTO song_files (asset_id, song_id) VALUES (:file, :id)",
+    ),
+    "artists": (
+        "INSERT INTO artists (id, name, created_at) VALUES (:id, 'reef', 0)",
+        "INSERT INTO songs (id, name, created_at) VALUES (:id, 'shore', 0)",
+        "INSERT INTO song_artists (song_id, artist_id, position) VALUES (:id, :id, 0)",
+        "INSERT INTO song_files (asset_id, song_id) VALUES (:file, :id)",
+    ),
+    "usernames": (
+        "INSERT INTO usernames (id, site_id, name, created_at) VALUES (:id, :site, 'reef', 0)",
+        "INSERT INTO asset_usernames (asset_id, username_id) VALUES (:file, :id)",
+    ),
+    "network": (
+        "INSERT INTO sites (id, name) VALUES (:id, 'reef')",
+        "INSERT INTO sites (id, name, parent_id) VALUES (:other, 'cove', :id)",
+        "INSERT INTO usernames (id, site_id, name, created_at) VALUES (:id, :other, 'tern', 0)",
+        "INSERT INTO asset_usernames (asset_id, username_id) VALUES (:file, :id)",
+    ),
+}
+
+
+@pytest.mark.parametrize("facet", sorted(_REEF))
 async def test_under_a_filter_the_walk_starts_from_whichever_side_holds_fewer_files(
+    facet: str,
     access: Repository,
     actors: Actors,
     world: World,
@@ -164,15 +215,12 @@ async def test_under_a_filter_the_walk_starts_from_whichever_side_holds_fewer_fi
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A name holding fewer files than the kind kept is walked from its files, each asked its kind
-    rather than the kind's every file listed; a kind holding none is walked from the kind. The
-    answer is the same either way (above)."""
-    reef = new_id()
-    await temp_db.execute(
-        "INSERT INTO photo_sets (id, name, created_at) VALUES (?, 'reef', 0)", (reef,)
-    )
-    await temp_db.execute(
-        "INSERT INTO photo_set_items (photo_set_id, asset_id) VALUES (?, ?)", (reef, world.solo)
-    )
+    rather than the kind's every file listed; a kind holding none, or fewer than the name, is
+    walked from the kind. The answer is the same either way (above)."""
+    bound = {"id": new_id(), "other": new_id(), "file": world.solo, "site": world.site}
+    for made in _REEF[facet]:
+        names = {name: value for name, value in bound.items() if f":{name}" in made}
+        await temp_db.execute(made, names)
     asked: list[str] = []
     fetch_all = temp_db.fetch_all
 
@@ -181,14 +229,22 @@ async def test_under_a_filter_the_walk_starts_from_whichever_side_holds_fewer_fi
         return await fetch_all(sql, *params)  # type: ignore[arg-type]
 
     monkeypatch.setattr(temp_db, "fetch_all", heard)
-    for kind, from_names in (("video", True), ("image", False)):
+    for kind, everywhere, from_names in (
+        ("video", False, True),
+        ("image", False, False),
+        ("video", True, False),
+    ):
+        if everywhere:
+            for row in await fetch_all("SELECT id FROM assets WHERE id <> ?", (world.solo,)):
+                names = {"id": bound["id"], "file": str(row["id"])}
+                await temp_db.execute(_REEF[facet][-1], names)
         asked.clear()
         await access.facet_names_matched(
             actors.admin,
-            "photo_sets",
+            facet,
             "reef",
             asset_filter=AssetFilter(where=Where("media_type", (kind,))),
         )
-        walked = [sql for sql in asked if "fx.name AS facet_value" in sql]
+        walked = [sql for sql in asked if "AS facet_value" in sql]
         assert walked and ("fxn.name" in walked[-1]) is from_names, kind
         assert ("SELECT k.rowid FROM assets k" in walked[-1]) is not from_names, kind

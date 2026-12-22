@@ -84,6 +84,11 @@ def test_a_new_library_walk_is_caught_and_a_recorded_one_is_not() -> None:
     assert ledger.scans(_recorded(10, 10, scans=["assets"]), walked) == []
 
 
+def _scanned(path: Path, sql: str, params: tuple[object, ...]) -> list[str]:
+    asked = (path, sql, params)
+    return ledger.scanned(ledger.plan_of(*asked), sql, ledger.rewound(*asked))
+
+
 def test_a_plan_names_the_library_tables_it_walks(tmp_path: Path) -> None:
     path = tmp_path / "plan.sqlite3"
     connection = sqlite3.connect(path)
@@ -91,11 +96,11 @@ def test_a_plan_names_the_library_tables_it_walks(tmp_path: Path) -> None:
     connection.execute("CREATE TABLE notes (id TEXT PRIMARY KEY, size INTEGER)")
     connection.close()
     walking = "SELECT a.id FROM assets a WHERE a.size > ?"
-    assert ledger.scanned(ledger.plan_of(path, walking, (1,)), walking) == ["assets"]
+    assert _scanned(path, walking, (1,)) == ["assets"]
     seeking = "SELECT id FROM assets WHERE id = ?"
-    assert ledger.scanned(ledger.plan_of(path, seeking, ("x",)), seeking) == []
+    assert _scanned(path, seeking, ("x",)) == []
     small = "SELECT id FROM notes WHERE size > ?"
-    assert ledger.scanned(ledger.plan_of(path, small, (1,)), small) == []
+    assert _scanned(path, small, (1,)) == []
     assert ledger.plan_of(path, "SELECT nothing FROM nowhere", ()) == []
 
 
@@ -113,17 +118,39 @@ def test_an_alias_is_read_from_the_clause_that_names_it(tmp_path: Path) -> None:
         "SELECT v.value FROM json_each(?) AS v WHERE EXISTS"
         " (SELECT 1 FROM viewer_assets v WHERE v.user_id = 'u' AND v.asset_id = 'a')"
     )
-    assert ledger.scanned(ledger.plan_of(path, beside, ("[1]",)), beside) == []
+    assert _scanned(path, beside, ("[1]",)) == []
     walked = (
         "SELECT v.value FROM json_each(?) v WHERE EXISTS"
         " (SELECT 1 FROM viewer_assets v WHERE v.seen > 1)"
     )
-    assert ledger.scanned(ledger.plan_of(path, walked, ("[1]",)), walked) == ["viewer_assets"]
+    assert _scanned(path, walked, ("[1]",)) == ["viewer_assets"]
     comma = "SELECT g.key, v.value FROM json_each(?) g, json_each(g.value) v"
-    assert ledger.scanned(ledger.plan_of(path, comma, ("[[1]]",)), comma + beside) == []
+    assert _scanned(path, comma, ("[[1]]",)) == []
     # One alias for two tables: either may be the one walked.
     both = "SELECT 1 FROM viewer_assets x UNION ALL SELECT 1 FROM folders x"
-    assert ledger.scanned(["SCAN x"], both) == ["folders", "viewer_assets"]
+    either = {"folders", "viewer_assets"}
+    assert ledger.scanned(["SCAN x"], both, either) == sorted(either)
+
+
+def test_a_list_the_statement_built_is_not_the_table_sharing_its_alias(tmp_path: Path) -> None:
+    """A walk of a kept list under an alias a library table has elsewhere is the list's; the
+    table's own walk is caught beside it, and so is a walk that builds an automatic index."""
+    path = tmp_path / "plan.sqlite3"
+    connection = sqlite3.connect(path)
+    connection.execute("CREATE TABLE assets (id TEXT PRIMARY KEY, size INTEGER)")
+    connection.execute("CREATE TABLE notes (size INTEGER)")
+    connection.close()
+    listed = (
+        "WITH kept(id) AS MATERIALIZED (SELECT value FROM json_each(?))"
+        " SELECT a.id FROM kept a WHERE EXISTS (SELECT 1 FROM assets a WHERE a.id = {})"
+    )
+    sought = listed.format("'x'")
+    assert any(step.startswith("SCAN a") for step in ledger.plan_of(path, sought, ("[1]",)))
+    assert _scanned(path, sought, ("[1]",)) == []
+    assert _scanned(path, listed.format("'x' OR a.size > 1"), ("[1]",)) == ["assets"]
+    indexed = "SELECT 1 FROM notes n CROSS JOIN assets a ON a.size = n.size"
+    assert any("AUTOMATIC" in step for step in ledger.plan_of(path, indexed, ()))
+    assert _scanned(path, indexed, ()) == ["assets"]
 
 
 def test_a_running_steps_own_writes_are_priced(tmp_path: Path) -> None:

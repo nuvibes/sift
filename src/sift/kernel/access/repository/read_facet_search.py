@@ -45,21 +45,43 @@ from sift.kernel.paging import MAX_PAGE_SIZE
 # Whether this user hides any folder, which a shut vault's placeholders leave its name out for.
 HIDES_A_FOLDER = "SELECT 1 FROM folder_user_state WHERE user_id = ? AND hidden = 1 LIMIT 1"
 
-# The files the viewer's kept counts hold under the names holding `:match`, each name once: a
+# The files the viewer's kept counts hold under the things the names holding `:match` lead to: a
 # searched column's walk from those names costs about this many (`_from_names`).
 _NAMES_FILES = """
 SELECT COALESCE(SUM(c.permitted), 0) AS files
-  FROM <<TABLE>> fxn
+  FROM <<NAMES>>
   CROSS JOIN viewer_entity_counts c
-    ON c.user_id = :viewer AND c.kind = '<<KIND>>' AND c.object_id = fxn.id
+    ON c.user_id = :viewer AND c.kind = '<<KIND>>' AND c.object_id = <<THING>>
  WHERE instr(LOWER(fxn.name), LOWER(:match)) > 0
 """
 # A walked column kept to the codes asked.
 _AMONG = "\n   AND {value} IN (SELECT value FROM json_each(:among))"
 
+
+def _names_files(facet: str, kind: str, link: str, thing: str) -> str:
+    """That sum for one searched column: its own names (`SEARCHED_NAMES`) up to `link`, the join
+    to a file's row, each by the kept count of the `thing` it reaches."""
+    names, _, _ = SEARCHED_NAMES[facet][1].partition(f" CROSS JOIN {link} ")
+    return (
+        _NAMES_FILES.replace("<<NAMES>>", names)
+        .replace("<<KIND>>", kind)
+        .replace("<<THING>>", thing)
+    )
+
+
 NAMES_FILES = {
-    facet: _NAMES_FILES.replace("<<TABLE>>", table).replace("<<KIND>>", kind)
-    for facet, table, kind in (("tags", "tags", "tag"), ("photo_sets", "photo_sets", "photo_set"))
+    facet: _names_files(facet, kind, link, thing)
+    for facet, kind, link, thing in (
+        ("tags", "tag", "asset_tags fxm", "fxn.id"),
+        ("photo_sets", "photo_set", "photo_set_items fxm", "fxn.id"),
+        ("collections", "collection", "collection_items fxm", "fxn.id"),
+        ("songs", "song", "song_files fxm", "fxn.id"),
+        ("artists", "song", "song_files fxm", "fxj.song_id"),
+        ("people", "person", "asset_people fxm", "fxn.id"),
+        ("usernames", "username", "asset_usernames fxm", "fxn.id"),
+        ("sites", "username", "asset_usernames fxm", "fxu.id"),
+        ("network", "username", "asset_usernames fxm", "fxu.id"),
+    )
 }
 
 
@@ -201,11 +223,10 @@ class FacetSearch(FileCounts):
         it starts from; the answer is the same either way."""
         if not _constrains(asset_filter.where):
             return True
-        counted = NAMES_FILES.get(facet)
         bounds = [0 if row is None else int(row["permitted"]) for row in stored]
-        if counted is None or not bounds:
+        if not bounds:
             return False
-        named = await self._db.fetch_one(counted, {"viewer": viewer.id, "match": match})
+        named = await self._db.fetch_one(NAMES_FILES[facet], {"viewer": viewer.id, "match": match})
         return named is not None and int(named["files"]) < min(bounds)
 
     async def _stored_column(

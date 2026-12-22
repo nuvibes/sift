@@ -641,16 +641,16 @@ SEARCHED_NAMES: dict[str, tuple[str, str]] = {
     ),
     "people": (
         "fx.name",
-        "asset_people fxm CROSS JOIN people fxn ON fxn.id = fxm.person_id",
+        "people fxn CROSS JOIN asset_people fxm ON fxm.person_id = fxn.id",
     ),
     "sites": (
         "fx.name",
-        "asset_usernames fxm CROSS JOIN usernames fxu ON fxu.id = fxm.username_id"
-        " CROSS JOIN sites fxn ON fxn.id = fxu.site_id",
+        "sites fxn CROSS JOIN usernames fxu ON fxu.site_id = fxn.id"
+        " CROSS JOIN asset_usernames fxm ON fxm.username_id = fxu.id",
     ),
     "collections": (
         "fx.name",
-        "collection_items fxm CROSS JOIN collections fxn ON fxn.id = fxm.collection_id",
+        "collections fxn CROSS JOIN collection_items fxm ON fxm.collection_id = fxn.id",
     ),
     "photo_sets": (
         "fx.name",
@@ -658,7 +658,7 @@ SEARCHED_NAMES: dict[str, tuple[str, str]] = {
     ),
     "songs": (
         "fx.name",
-        "song_files fxm CROSS JOIN songs fxn ON fxn.id = fxm.song_id",
+        "songs fxn CROSS JOIN song_files fxm ON fxm.song_id = fxn.id",
     ),
     "usernames": (
         "fx.name",
@@ -672,12 +672,12 @@ SEARCHED_NAMES: dict[str, tuple[str, str]] = {
     # A network is named by its root, which each Site within it is walked to, as the column's own.
     "network": (
         "fx.root_name",
-        "asset_usernames fxm CROSS JOIN usernames fxu ON fxu.id = fxm.username_id"
-        " CROSS JOIN (WITH RECURSIVE fxr(id, name) AS ("
+        "(WITH RECURSIVE fxr(id, name) AS ("
         "SELECT id, name FROM sites WHERE parent_id IS NULL"
         " AND EXISTS (SELECT 1 FROM sites fxj WHERE fxj.parent_id = sites.id)"
         " UNION SELECT p.id, r.name FROM sites p JOIN fxr r ON p.parent_id = r.id)"
-        " SELECT id, name FROM fxr) fxn ON fxn.id = fxu.site_id",
+        " SELECT id, name FROM fxr) fxn CROSS JOIN usernames fxu ON fxu.site_id = fxn.id"
+        " CROSS JOIN asset_usernames fxm ON fxm.username_id = fxu.id",
     ),
 }
 
