@@ -1,7 +1,7 @@
 <script lang="ts">
 	/* The vault's settings: how it hides, and when it shuts by itself. */
 	import { onMount } from 'svelte';
-	import { ConfirmDialog, MoreAbout, Problem } from '$lib/components/common';
+	import { ConfirmDialog, Problem } from '$lib/components/common';
 	import { api } from '$lib/api/client';
 	import ActionRow from './ActionRow.svelte';
 	import { saveSettings } from '$lib/settings-ui/settings';
@@ -214,7 +214,7 @@
 		     group above for an admin, and stands under its own heading for anybody else. -->
 		<NetworkSharing continues={session.isAdmin} />
 
-		<SettingGroup heading="Hidden" help={COPY.hidden.help}>
+		<SettingGroup heading="Hidden" help={COPY.hidden.help} more={COPY.hidden.more}>
 			{@const entry = declarations.entry(CONCEALMENT_KEY)}
 			{#if entry}
 				<SettingRow
@@ -223,7 +223,6 @@
 					onchange={(next: unknown) => save(CONCEALMENT_KEY, next as Concealment)}
 				/>
 			{/if}
-			<MoreAbout text={COPY.hidden.more} />
 		</SettingGroup>
 
 		<!-- Four answers to one question (when should this shut by itself?), so they are a table
@@ -231,6 +230,7 @@
 		<SettingGroup
 			heading="Auto-lock"
 			help="Press Ctrl + H to lock Hidden right away, or Ctrl + L to lock Sift."
+			more="Both keys work from anywhere in Sift. Restarting Sift always locks Hidden, whatever these settings say."
 		>
 			{#each [LOCK_AFTER_IDLE_KEY, LOCK_ON_BLUR_KEY, LOCK_ON_LAUNCH_KEY, LOCK_ON_CLOSE_KEY] as key (key)}
 				{@const entry = declarations.entry(key)}
@@ -245,12 +245,9 @@
 					/>
 				{/if}
 			{/each}
-			<MoreAbout
-				text="Both keys work from anywhere in Sift. Restarting Sift always locks Hidden, whatever these settings say."
-			/>
 		</SettingGroup>
 
-		<SettingGroup heading="Sift lock" help={COPY.siftLock.help}>
+		<SettingGroup heading="Sift lock" help={COPY.siftLock.help} more={COPY.siftLock.more}>
 			{@const enabledEntry = declarations.entry(APP_LOCK_ENABLED_KEY)}
 			{#if enabledEntry}
 				<SettingRow
@@ -269,7 +266,6 @@
 					onchange={(next: unknown) => saveAppLockMinutes(Number(next))}
 				/>
 			{/if}
-			<MoreAbout text={COPY.siftLock.more} />
 		</SettingGroup>
 
 		<!-- Everybody's own: whether Sift keeps the record of what they watch, open and search

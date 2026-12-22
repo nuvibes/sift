@@ -2,6 +2,7 @@
 	/* A block of rows under one heading, and one sentence for all of them where they repeat. */
 	import type { Snippet } from 'svelte';
 
+	import MoreAbout from '$lib/components/common/MoreAbout.svelte';
 	import SectionHeading from '$lib/components/common/SectionHeading.svelte';
 	import { groupPlace } from './settings-path';
 
@@ -9,6 +10,8 @@
 		heading?: string;
 		/** One sentence for the whole block. Rows inside are then drawn without their own help. */
 		help?: string;
+		/** More about the whole block, folded under its sentence and not under its last row. */
+		more?: string;
 		/** The rows; optional, for a block that holds no rows. */
 		children?: Snippet;
 		/** An anchor to jump to, for a page index or a settings search result. */
@@ -17,7 +20,7 @@
 		choices?: boolean;
 	}
 
-	let { heading, help, children, id, choices = false }: Props = $props();
+	let { heading, help, more, children, id, choices = false }: Props = $props();
 
 	/* The heading is a crumb of every settings path under it. */
 	groupPlace(() => heading);
@@ -26,6 +29,7 @@
 <section class="group" class:continues={!heading} id={heading ? undefined : id}>
 	{#if heading}<SectionHeading {id}>{heading}</SectionHeading>{/if}
 	{#if help}<p class="lede">{help}</p>{/if}
+	{#if more}<div class="more"><MoreAbout text={more} /></div>{/if}
 	{#if children}
 		<!-- DRESSED BY: .choices (LabelledRow draws no line between the rows of a group of choices) -->
 		<div class="rows" class:choices>
@@ -50,6 +54,11 @@
 		margin: 0 0 var(--space-2);
 		max-width: var(--reading-measure);
 		line-height: 1.5;
+	}
+
+	/* The block's fold stands apart from the first row, which has a fold of its own. */
+	.more {
+		margin-block-end: var(--space-3);
 	}
 
 	/* The rows keep their own last margin. */
