@@ -227,8 +227,8 @@ FOLD_READ, FOLD_ANSWERS = "fold_read", "fold_answers"
 TOUCH_THINGS, FOLD_READ_THINGS = "touch_things", "fold_read_things"
 FOLD_ANSWERS_THINGS, FOLD_BEFORE = "fold_answers_things", "fold_before"
 
-#: From this many settled pairs a grant's counts are owed past its press: about 1,240 steps a pair
-#: at one million files, so at most about 100 ms counted while the press waits.
+#: From this many pairs a write's counts are left to the pages after it (`_settled`): about 1,240
+#: steps a pair at one million files, so at most about 100 ms counted while a press waits.
 OWED_FROM = 1_000
 
 ASSETS = "<<ASSETS>>"
@@ -350,11 +350,6 @@ _DUE_NOW = (
     " WHERE owed = 1 AND asset_id IN (SELECT asset_id FROM visibility_pending)"
 )
 
-#: The `owe` call: the settled pairs are many, so their files are owed past this write.
-OWE_IF_MANY = (
-    "INSERT INTO visibility_step_owe (user_id) SELECT NULL"
-    " WHERE (SELECT COUNT(*) FROM (SELECT 1 FROM visibility_pending LIMIT <<N>>)) >= <<N>>"
-).replace("<<N>>", str(OWED_FROM))
 _OWE = (
     "UPDATE visibility_owed SET owed = 1"
     " WHERE asset_id IN (SELECT asset_id FROM visibility_pending)"
@@ -385,14 +380,24 @@ _MANY_TOUCHED = (
     "SELECT 1 WHERE (SELECT COUNT(*) FROM (SELECT 1 FROM visibility_owed WHERE owed = 0"
     " LIMIT :most)) >= :most"
 )
-# A file some User lost, or now has held back, is counted in the write: a count never reads above
-# the rows it counts, so only the files nobody lost are owed.
-_OWE_TOUCHED = (
-    "UPDATE visibility_owed SET owed = 1 WHERE owed = 0 AND asset_id NOT IN ("
-    "SELECT o.asset_id FROM visibility_owed o"
+# The pairs of this write whose User lost the file, or now has it held back.
+_LOST = (
+    " FROM visibility_owed o"
     " LEFT JOIN viewer_assets v ON v.user_id = o.user_id AND v.asset_id = o.asset_id"
     " WHERE o.owed = 0 AND o.concealed IS NOT NULL"
-    " AND (v.asset_id IS NULL OR v.concealed > o.concealed))"
+    " AND (v.asset_id IS NULL OR v.concealed > o.concealed)"
+)
+# A count never reads above the rows it counts, whatever wrote this. A User who lost many files has
+# their counts dropped here and refilled after the write, so they read low until the last page...
+_REFILL_WHO_LOST_MANY = (
+    "INSERT INTO visibility_step_refill (user_id) SELECT o.user_id"
+    + _LOST
+    + " GROUP BY o.user_id HAVING COUNT(*) >= :many"
+)
+# ...and a file lost by anybody else is counted in the write, so only the files nobody lost are owed.
+_OWE_TOUCHED = (
+    "UPDATE visibility_owed SET owed = 1 WHERE owed = 0 AND asset_id NOT IN ("  # noqa: S608
+    "SELECT o.asset_id" + _LOST + ")"
 )
 
 #: A page of owed files made due, for the fold after a large share and at boot.
@@ -873,6 +878,9 @@ async def _settled(connection: Connection) -> frozenset[str]:
         return frozenset()
     moved = (await shown_to.moved_so_far(connection)).users
     if await connection.execute_fetchall(_MANY_TOUCHED, {"most": OWED_FROM}):
+        # nosemgrep: sift-no-string-built-sql (module constants)
+        await connection.execute(_REFILL_WHO_LOST_MANY, {"many": OWED_FROM})
+        # nosemgrep: sift-no-string-built-sql (module constants)
         await connection.execute(_OWE_TOUCHED)
         if not await connection.execute_fetchall(ANY_TOUCHED):
             return moved
@@ -977,16 +985,13 @@ def owing(
     narrowing: str | None = None,
     withdrawn: str | None = None,
 ) -> list[str]:
-    """`whole` for a grant: from `OWED_FROM` settled pairs its counts are owed past the write,
-    so the press answers once its rows are written. A `widening` or a `narrowing` of `DEFER_FROM`
-    pairs or more decides none in its press: the grant row `row` is filed after it (`file_page`),
-    a narrowing's rows of the files it reaches (of `withdrawn`, where narrower) taken away first."""
+    """`whole` for a grant, its counts moved as any write's are (`_settled`). A `widening` or a
+    `narrowing` of `DEFER_FROM` pairs or more decides none in its press: the grant row `row` is
+    filed after it (`file_page`), a narrowing's rows of the files it reaches (of `withdrawn`, where
+    narrower) taken away first."""
     made = halves.whole(pairs)
-    if halves.version_13:
+    if halves.version_13 or (widening is None and narrowing is None):
         return made
-    owed = [*made[:4], OWE_IF_MANY, *made[4:]]
-    if widening is None and narrowing is None:
-        return owed
     either = " OR ".join(f"({one})" for one in (widening, narrowing) if one is not None)
     deferred = (
         _DEFERRED.replace("<<WIDENING>>", f"({either})")
@@ -995,14 +1000,14 @@ def owing(
     )
     # Counted once, by the filing: the pairs are staged unless it was just kept to start over.
     obj = "COALESCE(" + row + ".object_id, '')"
-    owed[1] = owed[1] + _NOT_FILED_LATER.replace("<<OBJECT>>", obj).replace("<<ROW>>", row)
+    made[1] = made[1] + _NOT_FILED_LATER.replace("<<OBJECT>>", obj).replace("<<ROW>>", row)
     later = (
         _FILED_LATER.replace("<<DEFERRED>>", deferred)
         .replace("<<OBJECT>>", obj)
         .replace("<<ROW>>", row)
     )
     if narrowing is None:
-        return [later, *owed]
+        return [later, *made]
     taken = (
         vt._CLEAR_PENDING,
         _WITHDRAWN_STAGE.replace("<<PAIRS>>", withdrawn or pairs),
@@ -1017,7 +1022,7 @@ def owing(
             .replace("<<ROW>>", row)
             for one in taken
         ),
-        *owed,
+        *made,
     ]
 
 

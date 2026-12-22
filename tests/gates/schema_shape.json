@@ -17,7 +17,7 @@
     "importing": 1,
     "user_state": 9,
     "music": 6,
-    "visibility": 38,
+    "visibility": 39,
     "player": 7,
     "theater": 8,
     "ledger": 8,
@@ -43,7 +43,7 @@
     "swap": 13,
     "tidy": 1,
     "tunnels": 1,
-    "viewer_words": 1,
+    "viewer_words": 2,
     "watermarks": 9
   },
   "tables": {
@@ -4415,7 +4415,39 @@
     "vis_recompute_moved_username": "visibility_step_moved_username",
     "vis_recompute_was": "visibility_step_was",
     "vis_recompute_was_things": "visibility_step_was_things",
-    "vis_recompute_moved_person": "visibility_step_moved_person"
+    "vis_recompute_moved_person": "visibility_step_moved_person",
+    "viewer_words_step_shown_1": "viewer_words_step_shown",
+    "viewer_words_step_shown_10": "viewer_words_step_shown",
+    "viewer_words_step_shown_11": "viewer_words_step_shown",
+    "viewer_words_step_shown_12": "viewer_words_step_shown",
+    "viewer_words_step_shown_13": "viewer_words_step_shown",
+    "viewer_words_step_shown_14": "viewer_words_step_shown",
+    "viewer_words_step_shown_15": "viewer_words_step_shown",
+    "viewer_words_step_shown_16": "viewer_words_step_shown",
+    "viewer_words_step_shown_2": "viewer_words_step_shown",
+    "viewer_words_step_shown_3": "viewer_words_step_shown",
+    "viewer_words_step_shown_4": "viewer_words_step_shown",
+    "viewer_words_step_shown_5": "viewer_words_step_shown",
+    "viewer_words_step_shown_6": "viewer_words_step_shown",
+    "viewer_words_step_shown_7": "viewer_words_step_shown",
+    "viewer_words_step_shown_8": "viewer_words_step_shown",
+    "viewer_words_step_shown_9": "viewer_words_step_shown",
+    "viewer_words_step_unshown_1": "viewer_words_step_unshown",
+    "viewer_words_step_unshown_10": "viewer_words_step_unshown",
+    "viewer_words_step_unshown_11": "viewer_words_step_unshown",
+    "viewer_words_step_unshown_12": "viewer_words_step_unshown",
+    "viewer_words_step_unshown_13": "viewer_words_step_unshown",
+    "viewer_words_step_unshown_14": "viewer_words_step_unshown",
+    "viewer_words_step_unshown_15": "viewer_words_step_unshown",
+    "viewer_words_step_unshown_16": "viewer_words_step_unshown",
+    "viewer_words_step_unshown_2": "viewer_words_step_unshown",
+    "viewer_words_step_unshown_3": "viewer_words_step_unshown",
+    "viewer_words_step_unshown_4": "viewer_words_step_unshown",
+    "viewer_words_step_unshown_5": "viewer_words_step_unshown",
+    "viewer_words_step_unshown_6": "viewer_words_step_unshown",
+    "viewer_words_step_unshown_7": "viewer_words_step_unshown",
+    "viewer_words_step_unshown_8": "viewer_words_step_unshown",
+    "viewer_words_step_unshown_9": "viewer_words_step_unshown"
   },
   "views": {
     "visibility_step_answers": "create view visibility_step_answers ( user_id ) as select null where 0",
@@ -4448,7 +4480,9 @@
     "visibility_step_moved_username": "create view visibility_step_moved_username ( id , was , now , kept ) as select null , null , null , null where 0",
     "visibility_step_was": "create view visibility_step_was ( user_id ) as select null where 0",
     "visibility_step_was_things": "create view visibility_step_was_things ( user_id ) as select null where 0",
-    "visibility_step_moved_person": "create view visibility_step_moved_person ( id , was , now , kept ) as select null , null , null , null where 0"
+    "visibility_step_moved_person": "create view visibility_step_moved_person ( id , was , now , kept ) as select null , null , null , null where 0",
+    "viewer_words_step_shown": "create view viewer_words_step_shown ( slot , asset_id ) as select null , null where 0",
+    "viewer_words_step_unshown": "create view viewer_words_step_unshown ( slot , asset_id ) as select null , null where 0"
   },
   "rows": {
     "backlog_clock": [
@@ -4558,7 +4592,7 @@
     "visibility_triggers_made": [
       {
         "id": 1,
-        "digest": "213936eae8841cfd4778866c8a149a21ecb1e8045f5d8e3d79cf96bf28330f7c"
+        "digest": "fcf03a45e27f961a09b5310e702bf5bea7dfe9ad3e28b0b485065256d7243fea"
       }
     ],
     "stash_waiting_run": [

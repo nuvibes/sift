@@ -4,8 +4,12 @@ is lent a freed index never follows the clock."""
 
 from __future__ import annotations
 
+from typing import Any, cast
+
+import structlog
+
 from sift.kernel.access import Effect, ObjectType, Repository, Role, index_assets, viewer_words
-from sift.kernel.db import Database
+from sift.kernel.db import Connection, Database
 from sift.kernel.forgetting import forget_everywhere
 from sift.kernel.ids import new_id
 from sift.kernel.tests.access_helpers import _EPOCH
@@ -117,3 +121,78 @@ async def test_indexes_written_again_are_lent_by_id_whatever_the_clock_said(
 
     lent = [str(row["user_id"]) for row in await temp_db.fetch_all(_HOLDERS)]
     assert lent == sorted([*before, first, second])[: viewer_words.SLOTS]
+
+
+async def _shared(access: Repository, db: Database, viewer: str, count: int) -> list[str]:
+    """That many files, their words not indexed yet, each shared with the viewer."""
+    root_id = new_id()
+    await db.execute(
+        "INSERT INTO library_roots (id, name, abs_path, created_at) VALUES (?, ?, ?, ?)",
+        (root_id, "root", "/library", _EPOCH),
+    )
+    files = [await _file(db, root_id, f"zqxw {n}.mp4") for n in range(count)]
+    for asset_id in files:
+        await access.grant(ObjectType.ITEM, asset_id, viewer, Effect.SHARE)
+    return files
+
+
+async def _steps_a_row_taken(connection: Connection, viewer: str, rows: int) -> float:
+    """Every row of a viewer taken, and undone; counted the second time, once it is prepared."""
+    steps = 0
+
+    def step() -> int:
+        nonlocal steps
+        steps += 1
+        return 0
+
+    for _ in range(2):
+        steps = 0
+        await connection.execute("SAVEPOINT taken")
+        await connection.set_progress_handler(step, 1)
+        try:
+            await connection.execute("DELETE FROM viewer_assets WHERE user_id = ?", (viewer,))
+        finally:
+            await connection.set_progress_handler(cast(Any, None), 1)
+        await connection.execute("ROLLBACK TO taken")
+        await connection.execute("RELEASE taken")
+    return steps / rows
+
+
+async def test_a_row_taken_opens_its_own_viewers_index_alone(
+    access: Repository, actors: Actors, temp_db: Database
+) -> None:
+    """What the index adds to taking a row, against the same rows once the viewer holds none: a
+    statement for each of the sixteen indexes adds over 350 steps a row."""
+    guest = actors.guest.id
+    files = await _shared(access, temp_db, guest, 40)
+    async with temp_db.write() as connection:
+        lent = await _steps_a_row_taken(connection, guest, len(files))
+        await connection.execute("DELETE FROM viewer_word_slots")
+        bare = await _steps_a_row_taken(connection, guest, len(files))
+        await viewer_words.rebuild(connection)
+    assert lent - bare < 200
+
+
+async def test_an_index_kept_by_the_triggers_of_version_1_is_not_written_again(
+    access: Repository, actors: Actors, temp_db: Database
+) -> None:
+    files = await _shared(access, temp_db, actors.guest.id, 2)
+    await index_assets(temp_db, rebuild=True)
+    async with temp_db.write() as connection:
+        await connection.execute("DROP VIEW viewer_words_step_shown")
+        await connection.execute("DROP VIEW viewer_words_step_unshown")
+        await connection.execute("DROP TRIGGER viewer_words_unshown")
+        await connection.execute(
+            "CREATE TRIGGER viewer_words_unshown AFTER DELETE ON viewer_assets BEGIN"
+            " DELETE FROM viewer_words_1 WHERE asset_id = OLD.asset_id; END"
+        )
+    with structlog.testing.capture_logs() as logged:
+        async with temp_db.write() as connection:
+            await viewer_words.initialize(connection, 1)
+            await viewer_words.keep_true(connection)
+    assert [line for line in logged if line["event"].startswith("viewer_words.")] == []
+    await access.revoke(ObjectType.ITEM, files[0], actors.guest.id, Effect.SHARE)
+    assert sum(await _held(temp_db, files[0])) == 0
+    assert sum(await _held(temp_db, files[1])) == 1
+    async with temp_db.write() as connection:
+        assert await viewer_words.differences(connection) == []

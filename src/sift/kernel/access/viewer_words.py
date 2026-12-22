@@ -19,7 +19,7 @@ from sift.kernel.sql_splice import splice
 log = get_logger(__name__)
 
 COMPONENT = "viewer_words"
-VERSION = 1
+VERSION = 2
 
 #: The indexes there are, by number: how many viewers hold one at once.
 _EVERY_SLOT = range(1, 17)
@@ -74,6 +74,24 @@ _ROWS = (
     " CROSS JOIN assets_fts f ON f.rowid = r.fts_rowid"
     " WHERE s.slot = <<N>>"
 )
+#: Where a verdict's row is handed to its viewer's own index: a view no row ever sits in, with an
+#: INSTEAD OF trigger per slot. Only the one the slot names runs a statement; a statement per slot
+#: in the row's own trigger opened every index for every row.
+_STEPS = {
+    "shown": "viewer_words_step_shown",
+    "unshown": "viewer_words_step_unshown",
+}
+_CREATE_STEPS = tuple(
+    f"CREATE VIEW IF NOT EXISTS {view} (slot, asset_id) AS SELECT NULL, NULL WHERE 0"
+    for view in _STEPS.values()
+)
+_STEP_BODIES = {
+    "shown": f"INSERT INTO <<T>> (rowid, asset_id, {_LISTED})"  # noqa: S608
+    f" SELECT r.fts_rowid, r.asset_id, {_READ} FROM assets_fts_rows r"
+    " CROSS JOIN assets_fts f ON f.rowid = r.fts_rowid WHERE r.asset_id = NEW.asset_id",
+    "unshown": "DELETE FROM <<T>> WHERE rowid ="
+    " (SELECT r.fts_rowid FROM assets_fts_rows r WHERE r.asset_id = NEW.asset_id)",
+}
 _HOLDS_A_SLOT = "EXISTS (SELECT 1 FROM viewer_word_slots s WHERE s.user_id = {})"
 _FREE = (
     f"(SELECT free.value FROM json_each('{_SLOT_NUMBERS}') free"  # noqa: S608
@@ -99,31 +117,32 @@ _RETURN = (
     + _each(_ROWS + " AND NOT EXISTS (SELECT 1 FROM <<T>>_docsize)")  # noqa: S608
 )
 
+
+def _row_trigger(step: str, event: str, row: str) -> tuple[str, str, str]:
+    """A verdict's row handed with its viewer's slot to the step; no slot, nothing done."""
+    return (
+        "viewer_words_" + step,
+        "viewer_assets",
+        f"AFTER {event} ON viewer_assets WHEN {_HOLDS_A_SLOT.format(row + '.user_id')} BEGIN"  # noqa: S608
+        f" INSERT INTO {_STEPS[step]} (slot, asset_id) VALUES"
+        f" ((SELECT s.slot FROM viewer_word_slots s WHERE s.user_id = {row}.user_id),"
+        f" {row}.asset_id); END",
+    )
+
+
+def _step_triggers(step: str) -> tuple[tuple[str, str, str], ...]:
+    view = _STEPS[step]
+    text = f"INSTEAD OF INSERT ON {view} WHEN NEW.slot = <<N>> BEGIN {_STEP_BODIES[step]}; END"
+    return tuple((f"{view}_{slot}", view, _of(text, slot)) for slot in _EVERY_SLOT)
+
+
 #: Name, table and text of each trigger. A verdict row or a map row carries its own words in and
 #: out; a user is lent a slot on becoming somebody who is not an admin and returns it emptied.
 TRIGGERS: tuple[tuple[str, str, str], ...] = (
-    (
-        "viewer_words_shown",
-        "viewer_assets",
-        "AFTER INSERT ON viewer_assets WHEN "
-        + _HOLDS_A_SLOT.format("NEW.user_id")
-        + " BEGIN "
-        + _each(_ROWS + " AND s.user_id = NEW.user_id AND v.asset_id = NEW.asset_id")
-        + " END",
-    ),
-    (
-        "viewer_words_unshown",
-        "viewer_assets",
-        "AFTER DELETE ON viewer_assets WHEN "  # noqa: S608
-        + _HOLDS_A_SLOT.format("OLD.user_id")
-        + " BEGIN "
-        + _each(
-            "DELETE FROM <<T>> WHERE rowid IN (SELECT r.fts_rowid FROM viewer_word_slots s"
-            " CROSS JOIN assets_fts_rows r ON r.asset_id = OLD.asset_id"
-            " WHERE s.slot = <<N>> AND s.user_id = OLD.user_id)"
-        )
-        + " END",
-    ),
+    _row_trigger("shown", "INSERT", "NEW"),
+    *_step_triggers("shown"),
+    _row_trigger("unshown", "DELETE", "OLD"),
+    *_step_triggers("unshown"),
     (
         "viewer_words_written",
         "assets_fts_rows",
@@ -295,6 +314,8 @@ async def _write_triggers(connection: Connection) -> None:
         # A name read from the schema under this module's own prefix; no value reaches the text.
         # nosemgrep: sift-no-string-built-sql
         await connection.execute('DROP TRIGGER IF EXISTS "' + str(row[0]).replace('"', '""') + '"')
+    for view in _CREATE_STEPS:
+        await connection.execute(view)  # nosemgrep: sift-no-string-built-sql (module constants)
     for name, _table, body in TRIGGERS:
         await connection.execute(_create_trigger(name, body))
 
@@ -329,6 +350,9 @@ async def initialize(connection: Connection, on_disk: int) -> None:
         await connection.execute(_CREATE_SLOTS)
         rows = await rebuild(connection)
         log.info("viewer_words.built", rows=rows)
+    if 0 < on_disk < 2:
+        # The same answers kept by other triggers: no index is written again.
+        await _write_triggers(connection)
 
 
 async def _out_of_step(connection: Connection) -> str:

@@ -124,7 +124,7 @@ log = get_logger(__name__)
 
 
 COMPONENT = "visibility"
-VERSION = 38
+VERSION = 39
 
 
 def register_counted(new: Counted, *, component: str) -> None:
@@ -577,7 +577,17 @@ def _steps() -> tuple[tuple[int, int, _Step], ...]:
         (35, 36, _alone(fold_on_the_key)),
         (36, 37, _alone(record_quiet_moves)),
         (37, 38, _alone(record_told_moves)),
+        (38, 39, _alone(refill_who_lost_many)),
     )
+
+
+async def refill_who_lost_many(connection: Connection) -> None:
+    """The version 39 step, safe to run again: the triggers rewritten so a grant leaves its counts
+    to the rule every write ends with. The rules are the same, so nothing stored is read or
+    moved."""
+    await _drop_triggers(connection)
+    await _create_triggers(connection)
+    log.info("visibility.lost_files_refilled")
 
 
 async def record_told_moves(connection: Connection) -> None:

@@ -203,15 +203,21 @@ async def test_a_stop_part_way_leaves_less_and_the_next_press_takes_up_the_rest(
 async def test_only_a_press_that_files_defers_and_a_stop_is_filed_at_boot(
     library: Library, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """A grant written by anything else is decided in its own write. One that takes many files
+    leaves the guest's counts to the pages all the same: a count above their rows would tell them
+    of files they may not see."""
     lib, database, service, guest, root = library
-    # Written by anything but the sharing press: decided in its own write.
     await database.execute(
         "INSERT INTO acl_grants (id, object_type, object_id, subject_user_id, effect, created_at)"
         " VALUES (?, 'root', ?, ?, 'share', 0)",
         (new_id(), root, guest),
     )
     assert await _rows_wrong(database) == set()
+    await _every_page(database)
     await database.execute("DELETE FROM acl_grants WHERE object_id = ?", (root,))
+    assert await _rows_wrong(database) == set() and await _filing(database) == 0
+    marked = await database.fetch_all("SELECT user_id, after FROM visibility_refill")
+    assert [(row["user_id"], row["after"]) for row in marked] == [(guest, "")]
 
     # Pressed and stopped before a page: the boot files it whole and leaves nobody deferring.
     _held_back(service, monkeypatch)
