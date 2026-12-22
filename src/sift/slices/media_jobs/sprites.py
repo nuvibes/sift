@@ -46,6 +46,7 @@ def sprite_request(duration_ms: int) -> media.FrameFiles:
         filters=ffmpeg.still_filter(width=tuning.SPRITE_TILE_WIDTH),
         suffix=".jpg",
         output=ffmpeg.still_output(tuning.SPRITE_QUALITY),
+        shown=True,
     )
 
 
@@ -262,6 +263,7 @@ async def _seek_sprite_tiles(
         suffix=".jpg",
         filters=ffmpeg.still_filter(width=tuning.SPRITE_TILE_WIDTH),
         output=ffmpeg.still_output(tuning.SPRITE_QUALITY),
+        shown=True,
         settings=settings,
         time_limit=tuning.SUBPROCESS_TIMEOUT_SECONDS,
     )

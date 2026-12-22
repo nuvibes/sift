@@ -393,7 +393,7 @@ class GifFormat:
 
 #: Two-stage palette in one command. `[0:v]` is required: -filter_complex is not fed by -map.
 _GIF_GRAPH = (
-    "[0:v]fps={fps},{scale}:flags=lanczos,split[a][b];"
+    "[0:v]fps={fps},{square}{scale}:flags=lanczos,split[a][b];"
     "[a]palettegen=stats_mode=full[p];[b][p]paletteuse=dither=sierra2_4a[out]"
 )
 
@@ -446,14 +446,21 @@ def gif_args(
     duration_ms: int,
     fmt: GifFormat,
     landscape: bool,
+    square: str = "",
     settings: Settings,
 ) -> list[str]:
-    """A stretch of a video as a looping GIF, rebuilt at its own rate and size, without sound."""
+    """A stretch of a video as a looping GIF, rebuilt at its own rate and size, without sound.
+    `square` is the video's own step (`media.square_pixels`): a browser ignores a GIF's ratio."""
     scale = scale_filter(GIF_SHORT_EDGE, landscape=landscape)
     picture: list[str] = (
-        ["-filter_complex", _GIF_GRAPH.format(fps=GIF_FPS, scale=scale), "-map", "[out]"]
+        [
+            "-filter_complex",
+            _GIF_GRAPH.format(fps=GIF_FPS, square=square, scale=scale),
+            "-map",
+            "[out]",
+        ]
         if not fmt.codec
-        else ["-vf", f"fps={GIF_FPS},{scale}:flags=lanczos", *fmt.codec]
+        else ["-vf", f"fps={GIF_FPS},{square}{scale}:flags=lanczos", *fmt.codec]
     )
     return [
         settings.ffmpeg_path,

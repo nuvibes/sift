@@ -21,10 +21,15 @@ log = get_logger(__name__)
 
 
 def seek_once_graph(
-    moments: Sequence[media.Moment], requests: Sequence[media.RawFrames], *, stream: int = 0
+    moments: Sequence[media.Moment],
+    requests: Sequence[media.RawFrames],
+    *,
+    stream: int = 0,
+    shape: media.Shape | None = None,
 ) -> str:
     """Per seeked input, its first frame split once, each branch through its consumer's filters."""
     picked = media._picked(stream)
+    asked = [media._step_for(request, shape) + request.filters for request in requests]
     chains: list[str] = []
     for i, moment in enumerate(moments):
         takers = [
@@ -34,7 +39,7 @@ def seek_once_graph(
         ]
         split = "".join(f"[s{i}_{r}]" for r, _ in takers)
         chains.append(f"[{i}:{picked}]{media._FIRST_FRAME},split={len(takers)}{split}")
-        chains += [f"[s{i}_{r}]{requests[r].filters}[o{r}_{m}]" for r, m in takers]
+        chains += [f"[s{i}_{r}]{asked[r]}[o{r}_{m}]" for r, m in takers]
     return ";\n".join(chains) + "\n"
 
 
@@ -90,11 +95,11 @@ async def seek_once(
     they would have. `FFmpegError` where a process would not run or its line is too long."""
     wanted = list(dict.fromkeys(moment for request in requests for moment in request.moments))
     size = await media.moments_per_process(source, wanted, settings=settings, priority=priority)
-    stream = await media.moving_stream_of(source, settings=settings, priority=priority)
+    reading = await media._reading_of(source, settings=settings, priority=priority)
     script = workspace / "graph.txt"
     for start in range(0, len(wanted), size):
         chunk = wanted[start : start + size]
-        graph = seek_once_graph(chunk, requests, stream=stream)
+        graph = seek_once_graph(chunk, requests, stream=reading.stream, shape=reading.shape)
         await asyncio.to_thread(script.write_text, graph, encoding="ascii")
         argv = seek_once_args(
             source, chunk, requests, script=script, workspace=workspace, settings=settings

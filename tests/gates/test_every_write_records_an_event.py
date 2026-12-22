@@ -146,6 +146,7 @@ NOT_AN_ACT: dict[str, str] = {
     "kernel.content.identity_fields.set_download_url": "one field of one Save; browse.set_record writes the event for the whole save",
     # What Sift READ off a file.
     "kernel.content.identity_probes.record_probe": "what the decoder read off the file; nobody decided it",
+    "kernel.content.identity_probes.take_shown_size": "the size a video is shown at, worked out from the reading kept of it; nobody decided it",
     "kernel.content.hashing.record_whole_digest": "the digest of every byte of a file, read while it was still in staging; nobody decided it",
     "kernel.content.identity_probes.reclassify": "a correction to what a file IS, read off the bytes again",
     "kernel.content.identity_probes.send_to_classifier": "a row sent back to the classifier because its bytes refute its kind; the reclassify pass records the correction",

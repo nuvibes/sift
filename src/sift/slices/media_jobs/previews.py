@@ -26,6 +26,7 @@ from sift.kernel.log import get_logger, timing_hook
 from sift.kernel.media import (
     Accelerator,
     resolve_decodable,
+    square_pixels,
 )
 from sift.slices.media_jobs import ffmpeg, tuning
 from sift.slices.media_jobs.job_types import _GIF, PREVIEW, ChosenShape
@@ -297,6 +298,8 @@ async def _encode_preview(
     small for the card to the processor first.
     """
 
+    square = await square_pixels(source, settings=settings)
+
     async def render_with(encoder: ffmpeg.Encoder, decode: tuple[str, ...]) -> None:
         await _render(
             ffmpeg.preview_args(
@@ -307,6 +310,7 @@ async def _encode_preview(
                 device=ffmpeg.render_node() if encoder is ffmpeg.Encoder.VAAPI else None,
                 decode=decode,
                 stream=stream,
+                square=square,
                 settings=settings,
             ),
             destination,

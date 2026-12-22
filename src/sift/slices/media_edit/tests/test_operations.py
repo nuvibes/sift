@@ -518,6 +518,27 @@ def _animate(
     )
 
 
+@pytest.mark.parametrize("fmt", sorted(operations.GIF_FORMATS))
+def test_the_step_for_square_pixels_goes_before_the_size_and_nowhere_else(
+    fmt: str, settings: Settings
+) -> None:
+    """A browser ignores the ratio a GIF states, so its pixels are made square."""
+    step = "scale=1024:576,setsar=1,"
+    plain = _animate(fmt, settings)
+    stepped = operations.gif_args(
+        SOURCE,
+        SCRATCH,
+        start_ms=0,
+        duration_ms=3_000,
+        fmt=operations.GIF_FORMATS[fmt],
+        landscape=True,
+        square=step,
+        settings=settings,
+    )
+    assert f",{step}scale=" in " ".join(stepped)
+    assert [one.replace(step, "") for one in stepped] == plain
+
+
 def test_the_graph_names_its_own_input_and_its_own_output(settings: Settings) -> None:
     """The one whose absence makes this fail outright.
 

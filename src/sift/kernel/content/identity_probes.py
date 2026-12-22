@@ -6,7 +6,10 @@ from __future__ import annotations
 import json
 from collections.abc import Sequence
 
+from sift.kernel.changes import About, announce, announce_picture, who_may_see_these_files
+from sift.kernel.content import backlog
 from sift.kernel.content.identity_models import (
+    PICTURE_KINDS,
     PROBE_VERSION,
     PROBE_VERSION_NOT_A_JPEG,
     Asset,
@@ -17,10 +20,11 @@ from sift.kernel.content.identity_models import (
 from sift.kernel.content.identity_store import StoreCore
 from sift.kernel.content.perceptual import FINGERPRINT_VERSION
 from sift.kernel.content.presence import HAS_A_PRESENT_COPY
-from sift.kernel.db import in_clause
+from sift.kernel.db import Connection, in_clause
 from sift.kernel.ingress import CLASSIFIER_VERSION, MediaType
 from sift.kernel.ledger import Actor, record_event
 from sift.kernel.log import get_logger
+from sift.kernel.media_shape import Shape, unequal_shape
 from sift.kernel.sql_splice import splice
 from sift.kernel.vocabulary import (
     FINGERPRINTS_EMPTY,
@@ -73,6 +77,37 @@ ON CONFLICT(asset_id) DO UPDATE SET
 """
 
 _KEPT_PROBE = "SELECT body FROM asset_probes WHERE asset_id = ?"
+
+#: A video stored at the size of its pixels, which are not square, by the reading kept of it: its
+#: pictures were made squeezed and are owed again. A term over the row `a`; it is false once
+#: `take_shown_size` or a new reading has put the size right, and where no reading can be read.
+SHOWN_APART = (
+    "(a.media_type = 'video' AND EXISTS (SELECT 1 FROM asset_probes p"
+    " WHERE p.asset_id = a.id AND shown_apart(p.body, a.width, a.height)))"
+)
+
+# No trigger marks this table, and none is needed: the term can turn only when the stored size
+# does, which `assets` marks. A kept reading is written with the size it gives.
+backlog.WATCHED["asset_probes"] = frozenset({"asset_id", "body"})
+
+_SHOWN_APART_BODY = splice(
+    """
+SELECT p.body FROM assets a JOIN asset_probes p ON p.asset_id = a.id
+ WHERE a.id = ? AND {{APART}}
+""",
+    APART=SHOWN_APART,
+)
+
+_TAKE_SHOWN_SIZE = "UPDATE assets SET width = ?, height = ? WHERE id = ?"
+
+#: A picture made at a size the file is not shown at reads as an older recipe's.
+_OWE_PICTURES = """
+UPDATE derivatives SET recipe_version = 0
+ WHERE asset_id = ? AND kind IN (SELECT value FROM json_each(?))
+   AND EXISTS (SELECT 1 FROM assets a
+                WHERE a.id = derivatives.asset_id AND a.media_type = 'video'
+                  AND (a.width IS NOT ? OR a.height IS NOT ?))
+"""
 
 _PROBE_CURRENT = (
     "UPDATE asset_probes SET probe_version = ? WHERE asset_id = ? AND probe_version >= ?"
@@ -266,6 +301,13 @@ def _kept(keep: ProbeKeep | None, asset_id: str, now: int) -> tuple[str, tuple[o
     )
 
 
+async def _owe_pictures(connection: Connection, asset_id: str, shape: Shape) -> None:
+    """Before the size is written: every picture made at another one is owed again."""
+    kinds = json.dumps(sorted(kind.value for kind in PICTURE_KINDS))
+    await connection.execute(_OWE_PICTURES, (asset_id, kinds, *shape.shown))
+    announce_picture(await who_may_see_these_files(connection, [asset_id]))
+
+
 def _said_probed(asset: Asset) -> None:
     log.info(
         "content.probed",
@@ -325,17 +367,8 @@ class Probes(StoreCore):
                 "record_probe was given a fingerprint and asked to keep the existing ones"
             )
         now = self._now()
-        common = (
-            width,
-            height,
-            duration_ms,
-            fps,
-            container,
-            vcodec,
-            acodec,
-            bit_depth,
-            color_transfer,
-        )
+        picture = (width, height, duration_ms, fps)
+        common = (*picture, container, vcodec, acodec, bit_depth, color_transfer)
         sound = (audio_channels, audio_sample_rate, video_duration_ms)
         statement, values = (
             (
@@ -361,6 +394,8 @@ class Probes(StoreCore):
             )
         )
         kept = _kept(keep, asset_id, now)
+        if keep is not None and (shape := unequal_shape(keep.body)) is not None:
+            await self._owe_pictures(asset_id, shape)
         # Announced as an arrival: a player waiting on an unread file asks again when it hears it.
         rows = await self._write_moving_files(statement, values, then=kept)
         if not rows:
@@ -480,7 +515,10 @@ class Probes(StoreCore):
         from elsewhere), with the sound's shape, the picture's length and, where given, its drawn
         size (`PROBE_VERSION` 2), all in one transaction.
         """
+        shape = unequal_shape(keep.body)
         async with self._db.write() as connection:
+            if shape is not None:
+                await _owe_pictures(connection, asset_id, shape)
             await connection.execute(
                 _RECORD_AUDIO_SHAPE,
                 (audio_channels, audio_sample_rate, video_duration_ms, width, height, asset_id),
@@ -493,6 +531,26 @@ class Probes(StoreCore):
         """The tool's whole answer as the probe kept it (`ProbeKeep.body`), or None where none is."""
         rows = await self._db.fetch_all(_KEPT_PROBE, (asset_id,))
         return bytes(rows[0]["body"]) if rows and rows[0]["body"] is not None else None
+
+    async def _owe_pictures(self, asset_id: str, shape: Shape) -> None:
+        async with self._db.write() as connection:
+            await _owe_pictures(connection, asset_id, shape)
+            announce(await who_may_see_these_files(connection, [asset_id]), About.LIBRARY)
+
+    async def take_shown_size(self, asset_id: str) -> bool:
+        """Store the size a video is shown at where the size of its pixels is stored, by the
+        reading kept of it, and owe every picture made at the old one. False where nothing was
+        wrong, which is one keyed read."""
+        rows = await self._db.fetch_all(_SHOWN_APART_BODY, (asset_id,))
+        shape = unequal_shape(bytes(rows[0]["body"])) if rows else None
+        if shape is None:
+            return False
+        async with self._db.write() as connection:
+            await _owe_pictures(connection, asset_id, shape)
+            await connection.execute(_TAKE_SHOWN_SIZE, (*shape.shown, asset_id))
+            announce(await who_may_see_these_files(connection, [asset_id]), About.LIBRARY)
+        log.info("content.shown_size", asset_id=asset_id, width=shape.shown[0])
+        return True
 
     async def probe_still_current(self, asset_id: str) -> bool:
         """Mark a file's kept reading current where it was kept at all: for a file this version

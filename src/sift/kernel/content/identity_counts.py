@@ -11,6 +11,7 @@ from typing import Any, TypeVar, cast
 
 from sift.kernel.changes import About, mark_of
 from sift.kernel.content.backlog import StoredCounts, Term, Totals
+from sift.kernel.content.identity_derivatives import owed_again
 from sift.kernel.content.identity_models import (
     _EVERY_READ_FILE,
     RECIPE_VERSIONS,
@@ -299,7 +300,10 @@ LACKS_DERIVATIVE = (
 
 _LACKS_DERIVATIVE_OF = {
     kind: splice(
-        "({{MADE_FOR}} AND {{LACKS}})", MADE_FOR=_made_for_sql(kind), LACKS=LACKS_DERIVATIVE
+        "({{MADE_FOR}} AND ({{LACKS}} OR {{OWED_AGAIN}}))",
+        MADE_FOR=_made_for_sql(kind),
+        LACKS=LACKS_DERIVATIVE,
+        OWED_AGAIN=owed_again(kind),
     )
     for kind in DerivativeKind
 }

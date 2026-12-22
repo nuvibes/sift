@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import subprocess
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -10,7 +11,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from sift.kernel import lanes
+from sift.kernel import lanes, media
 from sift.kernel.config import Settings
 from sift.slices.watermarks import frames, read, signatures, spoken
 
@@ -549,3 +550,30 @@ def test_the_readers_strips_arrive_with_their_colours_reversed() -> None:
     batch = read.for_reader([strip])
     assert float(batch[0, 2, 0, 0]) == 1.0
     assert float(batch[0, 0, 0, 0]) == -1.0
+
+
+# --- the frame itself ------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(("ratio", "width"), [("64/45", 1024), ("64/45", 720), ("1/1", 720)])
+async def test_a_frame_is_cut_in_the_stored_size_whatever_its_pixels_are(
+    ratio: str, width: int, tmp_path: Path, settings: Settings
+) -> None:
+    """A widescreen clip of 720 by 576 pixels, stored as it is shown and as it once was: the crops
+    are counted in the stored size, so the frame is brought to that size first."""
+    clip = tmp_path / "clip.mp4"
+    subprocess.run(
+        [
+            settings.ffmpeg_path, "-hide_banner", "-loglevel", "error", "-y",
+            "-f", "lavfi", "-i", "testsrc=size=720x576:rate=25", "-t", "1",
+            "-vf", f"setsar={ratio}", "-pix_fmt", "yuv420p", str(clip),
+        ],
+        check=True,
+    )  # fmt: skip
+    asked = frames.request("video", width, 576, 1000)
+    step = "scale=1024:576,setsar=1," if width == 1024 else ""
+    assert await media.filters_for(clip, asked, settings=settings) == step + asked.filters
+    stacked = await frames.read(
+        clip, media_type="video", width=width, height=576, duration_ms=1000, settings=settings
+    )
+    assert stacked is not None

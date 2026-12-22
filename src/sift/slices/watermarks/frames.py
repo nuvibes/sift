@@ -115,6 +115,7 @@ def request(media_type: str, width: int, height: int, duration_ms: int | None) -
         pixel_format=PIXELS,
         frame_bytes=across * down * 3,
         size=(across, down),
+        cut_in=(width, height),
     )
 
 
@@ -144,8 +145,11 @@ async def read(
     )
     if held is not None:
         return unstack(held, width, height)
+    filters = asked.filters
+    if media_type == "video":
+        filters = await media.filters_for(path, asked, settings=settings, priority=priority)
     argv = media.raw_frame_args(
-        path, asked.moments[0], filters=asked.filters, pixel_format=PIXELS, settings=settings
+        path, asked.moments[0], filters=filters, pixel_format=PIXELS, settings=settings
     )
     try:
         # Through the storage lane, like every library read, so a share is not overloaded.

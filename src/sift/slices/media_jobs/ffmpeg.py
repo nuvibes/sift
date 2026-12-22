@@ -33,6 +33,7 @@ from sift.kernel.media import (
 from sift.kernel.media import (
     run_json as _run_json,
 )
+from sift.kernel.media_shape import shape_of
 from sift.kernel.numbers import as_int
 from sift.kernel.places import strip_places
 from sift.kernel.sampling import Piece
@@ -164,10 +165,12 @@ def parse_probe(payload: dict[str, Any]) -> Probed:
     fmt = payload.get("format")
     container = fmt if isinstance(fmt, dict) else {}
 
+    # The size it is shown at: every reader of the stored size draws or names the file by it.
+    shape = shape_of(video, container, _first_frame_of(payload, video)) if video else None
     width = _int(video.get("width")) if video else None
     height = _int(video.get("height")) if video else None
-    if video and _quarter_turned(video, _first_frame_of(payload, video)):
-        width, height = height, width
+    if shape is not None:
+        width, height = shape.shown
 
     picture = _duration_seconds(video.get("duration")) if video else None
     seconds = _duration_seconds(container.get("duration"))
@@ -241,16 +244,6 @@ def _first_frame_of(payload: dict[str, Any], video: dict[str, Any]) -> dict[str,
         if isinstance(frame, dict) and frame.get("stream_index") == video.get("index"):
             return frame
     return None
-
-
-def _quarter_turned(video: dict[str, Any], frame: dict[str, Any] | None) -> bool:
-    """Whether the picture is drawn a quarter turn from how it is stored, by ffmpeg's own turn."""
-    for holder in (frame, video):
-        for side in (holder or {}).get("side_data_list") or []:
-            angle = side.get("rotation") if isinstance(side, dict) else None
-            if isinstance(angle, int | float) and not isinstance(angle, bool):
-                return round(abs(angle)) % 180 == 90
-    return False
 
 
 def _transfer(video: dict[str, Any]) -> str | None:
@@ -434,11 +427,13 @@ def still_args(
     height: int | None = None,
     width: int | None = None,
     quality: int,
+    square: str = "",
     settings: Settings,
 ) -> list[str]:
     """One frame, written to an image file: a thumbnail or a sprite tile.
 
     Exactly one of `height` and `width` is given; `-2` keeps it even, `min(N,ih)` never upscales.
+    `square` is the file's own step (`media.square_pixels`), as in every builder that takes one.
     """
     return [
         settings.ffmpeg_path,
@@ -449,7 +444,7 @@ def still_args(
         "-frames:v",
         "1",
         "-vf",
-        still_filter(height=height, width=width),
+        square + still_filter(height=height, width=width),
         *still_output(quality),
         str(destination),
     ]
@@ -494,6 +489,7 @@ def thumbnail_args(
     destination: Path,
     *,
     timestamp_ms: int,
+    square: str = "",
     settings: Settings,
 ) -> list[str]:
     """The still the grid draws. A still at the tile's size."""
@@ -503,6 +499,7 @@ def thumbnail_args(
         timestamp_ms=timestamp_ms,
         height=tuning.THUMBNAIL_HEIGHT,
         quality=tuning.THUMBNAIL_QUALITY,
+        square=square,
         settings=settings,
     )
 
@@ -534,6 +531,7 @@ def preview_args(
     device: str | None = None,
     decode: Sequence[str] = (),
     stream: int = 0,
+    square: str = "",
     settings: Settings,
 ) -> list[str]:
     """The hover clip: moments from across the file, joined into one small silent loop.
@@ -547,7 +545,7 @@ def preview_args(
         raise ValueError("a video stream is counted from zero")
     picked = f"v:{stream}" if stream else "v"
     hardware, video = _preview_encoder(encoder, device)
-    graph, last = _preview_graph(pieces, picked, _preview_shape(encoder), encoder)
+    graph, last = _preview_graph(pieces, picked, _preview_shape(encoder, square), encoder)
 
     return [
         settings.ffmpeg_path,
@@ -569,7 +567,7 @@ def preview_args(
     ]
 
 
-def _preview_shape(encoder: Encoder) -> str:
+def _preview_shape(encoder: Encoder, square: str = "") -> str:
     """The filters every piece passes through: its rate, its size, its pixel aspect and format."""
     # Both axes even, which x264 requires.
     height = f"trunc(min({tuning.PREVIEW_HEIGHT}\\,ih)/2)*2"
@@ -577,7 +575,7 @@ def _preview_shape(encoder: Encoder) -> str:
     # 4:2:0 eight-bit for every encoder taking an ordinary frame (Safari, NVENC); VAAPI's nv12 is.
     pixels_stage = "" if encoder is Encoder.VAAPI else ",format=yuv420p"
     # `setsar` because concat refuses inputs whose pixel aspect disagrees.
-    return f"fps={tuning.PREVIEW_FPS},scale=-2:{height},setsar=1{pixels_stage}"
+    return f"fps={tuning.PREVIEW_FPS},{square}scale=-2:{height},setsar=1{pixels_stage}"
 
 
 def _preview_encoder(encoder: Encoder, device: str | None) -> tuple[list[str], list[str]]:

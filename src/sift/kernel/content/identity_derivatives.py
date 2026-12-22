@@ -26,6 +26,7 @@ from sift.kernel.content.identity_paths import (
     derivative_relpath,
     params_key,
 )
+from sift.kernel.content.identity_probes import SHOWN_APART
 from sift.kernel.content.identity_store import StoreCore
 from sift.kernel.db import Row, in_clause
 from sift.kernel.ids import new_id
@@ -84,12 +85,26 @@ SELECT a.id FROM assets a
 WHERE a.id IN (?*)
   AND a.probed_at IS NOT NULL
   AND {{MADE_FOR}}
-  AND NOT EXISTS (SELECT 1 FROM derivatives d
-                   WHERE d.asset_id = a.id AND d.kind = ? AND d.recipe_version >= ?)
+  AND (NOT EXISTS (SELECT 1 FROM derivatives d
+                    WHERE d.asset_id = a.id AND d.kind = ? AND d.recipe_version >= ?)
+       OR {{OWED_AGAIN}})
 """
 
+_STILLS_OWED_AGAIN = """
+SELECT json_extract(params, '$.at_ms') AS at_ms FROM derivatives
+ WHERE asset_id = ? AND kind = ? AND recipe_version < ?
+   AND json_extract(params, '$.at_ms') IS NOT NULL
+"""
+
+
+def owed_again(kind: DerivativeKind) -> str:
+    """The condition on `a` that a derivative of this kind it has is to be made again."""
+    return SHOWN_APART if kind in PICTURE_KINDS else "(1 = 0)"
+
+
 _LACKING_DERIVATIVE_OF = {
-    kind: splice(_LACKING_DERIVATIVE, MADE_FOR=_made_for_sql(kind)) for kind in DerivativeKind
+    kind: splice(_LACKING_DERIVATIVE, MADE_FOR=_made_for_sql(kind), OWED_AGAIN=owed_again(kind))
+    for kind in DerivativeKind
 }
 
 # Files whose hover clip was built with other settings. A file with NO clip is not here: this
@@ -327,6 +342,14 @@ class Derivatives(StoreCore):
             kinds.setdefault(str(row["id"]), str(row["media_type"]))
         stills = [asset_id for asset_id, kind in kinds.items() if kind in _STILL_TYPES]
         return FolderMedia(still_ids=stills, moving=len(kinds) - len(stills))
+
+    async def stills_owed_again(self, asset_id: str) -> list[int]:
+        """The moments of this file whose own still, a loop's, an older recipe made."""
+        kind = DerivativeKind.THUMB
+        rows = await self._db.fetch_all(
+            _STILLS_OWED_AGAIN, (asset_id, kind.value, RECIPE_VERSIONS[kind])
+        )
+        return [int(row["at_ms"]) for row in rows]
 
     async def derivatives(self, asset_id: str) -> list[Derivative]:
         rows = await self._db.fetch_all(_DERIVATIVES_OF_ASSET, (asset_id,))

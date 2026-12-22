@@ -60,6 +60,8 @@ from sift.kernel.media_frames import position_among_pictures as position_among_p
 from sift.kernel.media_frames import seconds as seconds
 from sift.kernel.media_frames import select_expression as select_expression
 from sift.kernel.media_frames import the_moving_picture as the_moving_picture
+from sift.kernel.media_shape import Shape as Shape
+from sift.kernel.media_shape import shape_in as shape_in
 from sift.kernel.media_share import _PREPARED as _PREPARED
 from sift.kernel.media_share import BASE_FLAGS as BASE_FLAGS
 from sift.kernel.media_share import MAX_ALLOC_BYTES as MAX_ALLOC_BYTES
@@ -259,6 +261,7 @@ class _Reading:
     picture: Picture | None
     stream: int
     clock: FrameClock | None = None
+    shape: Shape | None = None
 
 
 #: Readings already asked of a file, by where it is, its size and when it was written.
@@ -287,8 +290,9 @@ async def _reading_of(
         "-select_streams",
         "v",
         "-show_entries",
-        "stream=codec_type,width,height,pix_fmt,nb_frames,duration,time_base"
-        ":stream_disposition=attached_pic:format=start_time",
+        "stream=codec_type,width,height,pix_fmt,nb_frames,duration,time_base,sample_aspect_ratio"
+        ":stream_side_data=rotation:stream_disposition=attached_pic"
+        ":format=start_time,format_name:format_tags=major_brand",
         "-of",
         "json",
         str(source),
@@ -319,6 +323,7 @@ def _reading_from(said: dict[str, Any]) -> _Reading:
         clock=clock_from(
             video, container.get("start_time") if isinstance(container, dict) else None
         ),
+        shape=shape_in(streams, container),
     )
 
 
@@ -350,6 +355,39 @@ async def moving_stream_of(
 ) -> int:
     """Which of this file's video streams its moments are read from: the one that moves."""
     return (await _reading_of(source, settings=settings, priority=priority)).stream
+
+
+async def square_pixels(
+    source: Path,
+    *,
+    settings: Settings,
+    priority: subprocess.Priority = subprocess.Priority.BACKGROUND,
+) -> str:
+    """The step that goes before the filters of any picture made of this video to be looked at,
+    so it is not squeezed; nothing for a file whose pixels are square, or that cannot be read."""
+    shape = (await _reading_of(source, settings=settings, priority=priority)).shape
+    return "" if shape is None else shape.drawn_at()
+
+
+def _step_for(request: FrameRequest, shape: Shape | None) -> str:
+    """What goes before one ask's filters for a file of this shape."""
+    if shape is None:
+        return ""
+    if isinstance(request, RawFrames):
+        return "" if request.cut_in is None else shape.drawn_at(request.cut_in)
+    return shape.drawn_at() if request.shown else ""
+
+
+async def filters_for(
+    source: Path,
+    request: FrameRequest,
+    *,
+    settings: Settings,
+    priority: subprocess.Priority = subprocess.Priority.BACKGROUND,
+) -> str:
+    """One ask's filters as this file needs them, for a command that reads that ask alone."""
+    shape = (await _reading_of(source, settings=settings, priority=priority)).shape
+    return f"{_step_for(request, shape)}{request.filters}"
 
 
 def _picked(stream: int) -> str:
@@ -599,9 +637,11 @@ async def moments_to_files(
     output: Sequence[str],
     settings: Settings,
     time_limit: float,
+    shown: bool = False,
     priority: subprocess.Priority = subprocess.Priority.BACKGROUND,
 ) -> list[Path | None]:
-    """Every moment of `source` written as `into/NNNN{suffix}`, in order; None where none came."""
+    """Every moment of `source` written as `into/NNNN{suffix}`, in order; None where none came.
+    `shown` as `FrameFiles` has it."""
     if not moments:
         return []
     destinations = [into / f"{index:04d}{suffix}" for index in range(len(moments))]
@@ -610,6 +650,8 @@ async def moments_to_files(
         prepared = ready.files(source, moments, filters=filters, suffix=suffix, output=output)
         if prepared is not None:
             return await asyncio.to_thread(_moved, prepared, destinations)
+    if shown:
+        filters = await square_pixels(source, settings=settings, priority=priority) + filters
     size = await moments_per_process(source, moments, settings=settings, priority=priority)
     stream = await moving_stream_of(source, settings=settings, priority=priority)
     for start in range(0, len(moments), size):
@@ -700,8 +742,8 @@ async def moments_to_stills(
     time_limit: float,
     priority: subprocess.Priority = subprocess.Priority.BACKGROUND,
 ) -> list[CutStill | None]:
-    """Every moment of `source` cut as a still and read as grey pixels, in order; None where nothing
-    came out. A refused chunk is read a moment at a time."""
+    """Every moment of `source` cut as a still, its pixels square, and read as grey pixels, in
+    order; None where nothing came out. A refused chunk is read a moment at a time."""
     if not moments:
         return []
     stills = [into / f"{index:04d}.jpg" for index in range(len(moments))]
@@ -717,13 +759,14 @@ async def moments_to_stills(
         )
         if prepared is not None:
             return await asyncio.to_thread(_cut_from, prepared, stills, level_bytes)
+    square = await square_pixels(source, settings=settings, priority=priority)
     stream = await moving_stream_of(source, settings=settings, priority=priority)
 
     def argv_for(start: int, end: int) -> list[str]:
         return moment_stills_args(
             source,
             moments[start:end],
-            still_filters=still_filters,
+            still_filters=square + still_filters,
             still_output=still_output,
             level_filters=level_filters,
             stills=stills[start:end],
@@ -797,9 +840,14 @@ def _moved(prepared: Sequence[Path | None], destinations: Sequence[Path]) -> lis
 
 
 def decode_once_graph(
-    requests: Sequence[FrameRequest], *, clock: FrameClock, stream: int = 0
+    requests: Sequence[FrameRequest],
+    *,
+    clock: FrameClock,
+    stream: int = 0,
+    shape: Shape | None = None,
 ) -> str:
     """The filter graph: one split of the moving stream, a select-and-filter chain per moment."""
+    steps = [_step_for(request, shape) for request in requests]
     chains: list[str] = []
     picks = [
         (r, m, select_expression(moment, clock))
@@ -812,7 +860,7 @@ def decode_once_graph(
     split = "".join(f"[s{i}]" for i in range(len(kept)))
     chains.append(f"[0:{_picked(stream)}]split={len(kept)}{split}")
     for index, (r, m, one) in enumerate(kept):
-        chains.append(f"[s{index}]select='{one}',{requests[r].filters}[o{r}_{m}]")
+        chains.append(f"[s{index}]select='{one}',{steps[r]}{requests[r].filters}[o{r}_{m}]")
     return ";\n".join(chains) + "\n"
 
 
@@ -896,7 +944,9 @@ async def decode_once(
         # Without ticks the exact frame cannot be named; the consumers seek.
         log.info("media.decode_once.no_clock", source=str(source))
         return PreparedFrames()
-    graph = decode_once_graph(requests, clock=reading.clock, stream=reading.stream)
+    graph = decode_once_graph(
+        requests, clock=reading.clock, stream=reading.stream, shape=reading.shape
+    )
     if not graph:
         return PreparedFrames()
     await asyncio.to_thread(script.write_text, graph, encoding="ascii")

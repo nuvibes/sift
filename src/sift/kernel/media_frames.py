@@ -167,6 +167,9 @@ class RawFrames:
     #: Where more than nothing, a still read for this ask alone may be opened reduced in the
     #: decoder (a JPEG's `-lowres`) as long as both its sides stay at least this many pixels.
     least_side: int = 0
+    #: The picture size `filters` cut in, where they count pixels: a frame decoded at another size
+    #: is scaled to it first.
+    cut_in: tuple[int, int] | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -177,6 +180,8 @@ class FrameFiles:
     filters: str
     suffix: str
     output: tuple[str, ...]
+    #: Whether the picture is for looking at, so its pixels are made square before `filters`.
+    shown: bool = False
 
 
 FrameRequest = RawFrames | FrameFiles

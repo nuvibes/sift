@@ -13,6 +13,8 @@ from typing import Any
 
 import aiosqlite
 
+from sift.kernel.media_shape import shown_apart
+
 
 def fold_case(text: str) -> str:
     """Text with case removed in every alphabet, as a search compares it."""
@@ -24,7 +26,10 @@ def _fold_case_sql(value: Any) -> str | None:
 
 
 #: (name, arguments, function): each registered deterministic, so the planner may reuse a result.
-FUNCTIONS: tuple[tuple[str, int, Callable[..., Any]], ...] = (("casefold", 1, _fold_case_sql),)
+FUNCTIONS: tuple[tuple[str, int, Callable[..., Any]], ...] = (
+    ("casefold", 1, _fold_case_sql),
+    ("shown_apart", 3, shown_apart),
+)
 
 
 def register(connection: sqlite3.Connection) -> None:

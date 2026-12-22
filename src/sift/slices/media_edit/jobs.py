@@ -21,7 +21,7 @@ from sift.kernel.ingress import IngressRejected, Origin, verify_ingress
 from sift.kernel.jobs import JobContext, register_handler
 from sift.kernel.library_write import Placed, Staged
 from sift.kernel.log import get_logger, timing_hook
-from sift.kernel.media import FFmpegError, Source, resolve_decodable
+from sift.kernel.media import FFmpegError, Source, resolve_decodable, square_pixels
 from sift.kernel.media import run as run_tool
 from sift.kernel.seams import DuplicatePairSeam, LibraryWriteSeam, ReindexSeam
 from sift.kernel.subprocess import Priority
@@ -427,7 +427,11 @@ async def edit(
         # An edit's output is never meaningfully bigger than its source.
         await _require_room(staged.working.parent, facts=source_facts(source.asset), target=None)
         with timing_hook("edit.encode", asset_id=request.asset_id, steps=len(request.steps)):
-            await _run(_edit_args(source, staged, request=request, settings=settings))
+            making_gif = any(step.operation is Operation.GIF for step in request.steps)
+            square = await square_pixels(source.path, settings=settings) if making_gif else ""
+            await _run(
+                _edit_args(source, staged, request=request, square=square, settings=settings)
+            )
         if not await asyncio.to_thread(staged.working.exists):
             # ffmpeg can exit 0 having written nothing.
             raise ProductionFailed(
@@ -501,7 +505,9 @@ def _read_edit(context: JobContext) -> _Edit:
     )
 
 
-def _edit_args(source: Source, staged: Staged, *, request: _Edit, settings: Settings) -> list[str]:
+def _edit_args(
+    source: Source, staged: Staged, *, request: _Edit, square: str = "", settings: Settings
+) -> list[str]:
     """The one command this edit is: a cut by its container, stills as one chain over one decoded
     frame."""
     if any(step.operation in ON_MOVING for step in request.steps):
@@ -520,6 +526,7 @@ def _edit_args(source: Source, staged: Staged, *, request: _Edit, settings: Sett
                 duration_ms=cut.duration_ms or 0,
                 fmt=operations.GIF_FORMATS[request.gif_format],
                 landscape=width >= height,
+                square=square,
                 settings=settings,
             )
         # A clip is re-encoded to start exactly where marked; a trim is copied.

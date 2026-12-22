@@ -109,6 +109,7 @@ def still_requests(span_ms: int) -> list[media.FrameRequest]:
             filters=ffmpeg.still_filter(height=tuning.THUMBNAIL_HEIGHT),
             suffix=media.STILL_SUFFIX,
             output=ffmpeg.still_output(tuning.THUMBNAIL_QUALITY),
+            shown=True,
         ),
         media.RawFrames(
             moments=moments,
@@ -198,8 +199,9 @@ async def thumbnail(
             if fingerprinted:
                 frame = await _render_with_frame(source.path, destination, settings=settings)
             elif asset.media_type == _IMAGE or span <= 0:
+                square = await _square(source, settings=settings)
                 args = ffmpeg.thumbnail_args(
-                    source.path, destination, timestamp_ms=0, settings=settings
+                    source.path, destination, timestamp_ms=0, square=square, settings=settings
                 )
                 await _render(args, destination, reads=source.path)
             else:
@@ -224,6 +226,13 @@ async def thumbnail(
         await context.queue.enqueue(PREVIEW, {"asset_id": asset_id}, dedupe=True)
     if frame is not None and await _record_fingerprint(context, source, frame, settings=settings):
         await context.queue.settle_into(fingerprints_settle_into)
+
+
+async def _square(source: media.Source, *, settings: Settings) -> str:
+    """`media.square_pixels` of a video; a photograph is drawn as it is stored, and not asked."""
+    if source.asset.media_type == _IMAGE:
+        return ""
+    return await media.square_pixels(source.path, settings=settings)
 
 
 async def _fingerprint_wanted(
@@ -331,8 +340,11 @@ async def loop_thumbnail(
         asset_id, DerivativeKind.THUMB, extension="jpg", params=params
     )
     with timing_hook("loop_thumbnail.render", asset_id=asset_id):
+        square = await _square(source, settings=settings)
         await _render(
-            ffmpeg.thumbnail_args(source.path, destination, timestamp_ms=at_ms, settings=settings),
+            ffmpeg.thumbnail_args(
+                source.path, destination, timestamp_ms=at_ms, square=square, settings=settings
+            ),
             destination,
             reads=source.path,
         )

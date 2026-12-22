@@ -24,6 +24,7 @@ from sift.kernel.media import (
     Accelerator,
 )
 from sift.slices.media_jobs.job_types import (
+    LOOP_THUMBNAIL,
     PREVIEW,
     SPRITE,
     THUMBNAIL,
@@ -112,6 +113,14 @@ async def picture_switched_on(*, picture: Picture, allowed: ShouldGenerate) -> b
     return await allowed(picture.job_type, None)
 
 
+async def _loop_stills_again(context: JobContext, asset_id: str) -> None:
+    """Ask for each loop's still an older recipe made: the count is of a file's tile alone."""
+    for at_ms in await context.content.stills_owed_again(asset_id):
+        await context.queue.enqueue(
+            LOOP_THUMBNAIL, {"asset_id": asset_id, "at_ms": at_ms}, dedupe=True
+        )
+
+
 async def build_picture(
     context: JobContext,
     *,
@@ -128,6 +137,9 @@ async def build_picture(
     of these on one task read the file once. A file whose folder answers a switch differently is
     honoured here by the file's own id, exactly as on the way in.
 
+    A video stored at the size of pixels that are not square is given the size it is shown at
+    first, which owes its other pictures too.
+
     A file that already has the picture is left alone, unless the task says `AGAIN`, which only
     a person's "Run now" on that file sets: somebody looked at the picture and wants it made again,
     and skipping it would be the press doing nothing while it said it had.
@@ -138,6 +150,9 @@ async def build_picture(
     async def one(context: JobContext) -> None:
         if not await allowed(picture.job_type, asset_id):
             return
+        await context.content.take_shown_size(asset_id)
+        if picture.job_type == THUMBNAIL:
+            await _loop_stills_again(context, asset_id)
         if not again and not await context.content.lacking_derivative(picture.kind, [asset_id]):
             return
         if picture.job_type == THUMBNAIL:
