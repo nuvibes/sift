@@ -3,7 +3,14 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { copyIn, readRowsOf, submenuCalls } from '../../../scripts/lib/copy.js';
+import {
+	copyIn,
+	NOUN_KEYS,
+	readRowsOf,
+	submenuCalls,
+	WORD_ARGUMENTS,
+	WORD_RETURNS
+} from '../../../scripts/lib/copy.js';
 import {
 	compilePattern,
 	everyExample,
@@ -501,6 +508,61 @@ const other = { mode: 'Tonight' };`;
 				'lib/x.ts'
 			)
 		).toEqual([]);
+	});
+
+	describe('one word under a name that says nothing, declared by name', () => {
+		const caught = (source: string) =>
+			copyIn(source, 'lib/x.ts').flatMap((one: { text: string }) =>
+				offences('wrong_words', one.text, 'lib/x.ts').map((hit: { found: string }) => hit.found)
+			);
+
+		it('catches a wrong word under every key of a noun table', () => {
+			for (const key of NOUN_KEYS) {
+				expect(caught(`const KINDS = { person: { ${key}: 'Performer' } };`), key).toEqual([
+					'Performer'
+				]);
+			}
+			// The same word under a key that holds a wire value is not on screen.
+			expect(caught(`const KINDS = { person: { wire: 'Performer' } };`)).toEqual([]);
+		});
+
+		it('catches a wrong word handed to every helper, and only where its words go', () => {
+			for (const [helper, places] of WORD_ARGUMENTS) {
+				for (const place of places) {
+					const handed = ['n', 'n', 'n'].map((other, at) => (at === place ? `'Performer'` : other));
+					const call = `${helper}(${handed.join(', ')});`;
+					if (!helper.startsWith('#')) expect(caught(call), call).toEqual(['Performer']);
+					expect(caught(`paging.${call}`), `paging.${call}`).toEqual(['Performer']);
+				}
+			}
+			expect(caught(`place('Activity', 'performer');`)).toEqual([]);
+			// Another function of the name, handed the states it counts.
+			expect(caught(`many('blocked', 'performer');`)).toEqual([]);
+			expect(caught(`lookUp(n, 'performer');`)).toEqual([]);
+		});
+
+		it('catches a wrong word every declared function returns', () => {
+			for (const name of [...WORD_RETURNS, 'cellSaid']) {
+				expect(caught(`function ${name}(n) { return 'performer'; }`), name).toEqual(['performer']);
+				expect(
+					caught(`const ${name} = (n) => \`\${n} \${n === 1 ? 'file' : 'performers'}\`;`),
+					name
+				).toEqual(['performers']);
+			}
+			expect(caught(`function stageOf(n) { return 'performer'; }`)).toEqual([]);
+		});
+
+		it('declares no name the client has stopped writing', () => {
+			const client = filesUnder(SOURCE)
+				.map((path) => readFileSync(path, 'utf8'))
+				.join('\n');
+			const gone = [
+				...[...NOUN_KEYS].filter((key) => !new RegExp(`\\b${key}: ['"]`).test(client)),
+				...[...WORD_ARGUMENTS.keys()].filter((name) => !client.includes(`${name}(`)),
+				...[...WORD_RETURNS].filter((name) => !new RegExp(`\\b${name}(?:\\(|:| = )`).test(client))
+			];
+			expect(gone).toEqual([]);
+		});
 	});
 
 	it('reports a file it cannot parse, rather than reading it as a file with nothing to say', () => {

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 
+from sift.kernel.access.sentences_downloads import A_FILE
 from sift.kernel.access.sentences_pieces import Line, Part, Piece, and_then, many, said
 from sift.kernel.text import non_empty_str
 
@@ -77,9 +78,9 @@ def deleted_on(by: str, kind: str, file: Piece | None, payload: Mapping[str, obj
     where = deleted_where(payload)
     if kind == "person":
         if file is None:
-            return said(by, " deleted a file of theirs", where)
+            return said(by, f" deleted {A_FILE} of theirs", where)
         return said(by, " deleted their file ", file, where)
-    what: Part = file if file is not None else "a file"
+    what: Part = file if file is not None else A_FILE
     clause = DELETED_ON.get(kind, "")
     return said(by, " deleted ", what, clause, "," if clause and where else "", where)
 

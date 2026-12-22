@@ -32,6 +32,7 @@ from sift.kernel.db import Connection, Database, Row, in_clause
 from sift.kernel.ids import new_id
 from sift.kernel.log import get_logger
 from sift.kernel.memo import MarkedMemo
+from sift.kernel.sizes import size_said
 from sift.kernel.sql_splice import splice
 from sift.kernel.vocabulary import Subject
 from sift.kernel.wiring import Part
@@ -704,7 +705,7 @@ class DedupService(CarryingMixin):
         """Write down which copy was let go of, by its path, and what it freed."""
         if self._recorder is None:
             return
-        freed = f" That freed {copy.size_bytes} bytes." if copy.size_bytes else ""
+        freed = f" That freed {size_said(copy.size_bytes)}." if copy.size_bytes else ""
         remaining = len(entry.copies) - 1
         async with telling(self._db, EVERY_ADMIN, About.LIBRARY) as connection:
             await self._recorder.record_on(

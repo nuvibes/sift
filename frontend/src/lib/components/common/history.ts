@@ -135,7 +135,7 @@ export function markWords(
 	if (event.via && facetValueIcon('enriched', event.via) !== undefined) {
 		return madeLabel(event.via, event.how);
 	}
-	return event.means || 'Something happened';
+	return event.means || 'An act this version of Sift has no words for';
 }
 
 /** Everything this build knows how to draw one kind of named thing as. See `DRAWN`. */

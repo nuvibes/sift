@@ -53,6 +53,7 @@ from sift.kernel.access.history_events import (
 )
 from sift.kernel.access.history_names import names_now
 from sift.kernel.access.sentences import A_GONE, A_THING, LINKED_KINDS, SIFT
+from sift.kernel.access.sentences_ledger import NOT_NAMED
 from sift.kernel.db import Database, Row, in_clause
 from sift.kernel.ledger import ACTOR_BOX, ACTOR_SIFT, ACTOR_USER
 from sift.kernel.log import get_logger
@@ -447,7 +448,7 @@ def _named(piece: Named, now: _Now) -> tuple[str, HistoryLink | None, say.Line]:
         return words, None, say.said(words)
     linked = LINKED_KINDS.get(kind)
     if not piece.id:
-        words = piece.recorded or A_THING.get(kind, "something")
+        words = piece.recorded or A_THING.get(kind, NOT_NAMED)
         return words, None, say.said(words)
     if key in now.present or not can_be_found(kind):
         return _named_now(piece, now, kind, key, linked)
@@ -457,7 +458,7 @@ def _named(piece: Named, now: _Now) -> tuple[str, HistoryLink | None, say.Line]:
     if piece.recorded:
         words = say.since_deleted(piece.recorded)
         return words, None, say.said(words)
-    words = A_GONE.get(kind, "something that is gone")
+    words = A_GONE.get(kind, f"{NOT_NAMED} that is gone")
     return words, None, say.said(words)
 
 
@@ -465,7 +466,7 @@ def _named_now(
     piece: Named, now: _Now, kind: str, key: tuple[str, str], linked: str | None
 ) -> tuple[str, HistoryLink | None, say.Line]:
     called = now.names.get(key)
-    words = called or piece.recorded or A_THING.get(kind, "something")
+    words = called or piece.recorded or A_THING.get(kind, NOT_NAMED)
     if piece.as_recorded and piece.recorded and called and called != piece.recorded:
         # The recorded name is the fact; the name it has now follows it, and is the link.
         if key in now.present and linked is not None:
@@ -490,7 +491,7 @@ def _named_merged(
 ) -> tuple[str, HistoryLink | None, say.Line]:
     into_kind, into_id, into_name = merged
     into = now.names.get((into_kind, into_id)) or into_name or A_THING.get(into_kind, "")
-    was = piece.recorded or A_THING.get(kind, "something")
+    was = piece.recorded or A_THING.get(kind, NOT_NAMED)
     if linked is not None and into and (into_kind, into_id) in now.present:
         return (
             f"{was} (since merged into {into})",

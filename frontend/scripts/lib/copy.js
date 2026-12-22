@@ -14,7 +14,8 @@
 //
 // - **Copy by position**: text between tags; an attribute or object field whose name is a copy
 //   name (`COPY_NAMES`); a toast's message; what a function named for words returns
-//   (`labelFor`, `sayWhen` ...); the arms of a ternary or `??` that ends in one of those. Read
+//   (`labelFor`, `sayWhen` ...); a bare word in a place declared by name (`NOUN_KEYS`,
+//   `WORD_ARGUMENTS`, `WORD_RETURNS`); the arms of a ternary or `??` that ends in one of those. Read
 //   whatever it looks like: `label: 'Faces'` is copy.
 // - **Copy by shape**: any other string in a value position (a table's value, an argument, an
 //   array element), read only when it is sentence-shaped: a capital then a lowercase letter or a
@@ -170,6 +171,89 @@ export const NOT_COPY_NAMES = new Set([
 /** A function or variable whose name says it holds words: what it returns is copy by position. */
 const WORDY_NAME =
 	/(label|title|heading|word|say|sentence|text|message|caption|noun|verb|hint|help|tooltip|summary|phrase|toast|reason|explain|describe)/i;
+
+// A bare word looks like a wire value, so the places that hold one are declared by name.
+
+/** The keys a noun table holds its words under: `{ one: 'Site', many: 'Sites' }`. */
+export const NOUN_KEYS = new Set(['one', 'many', 'plural']);
+
+/** The helpers handed bare words, each with the places of its arguments that are words. */
+export const WORD_ARGUMENTS = new Map([
+	['#done', [1]],
+	['announceSkipped', [1]],
+	['asPager', [2]],
+	['countOf', [1]],
+	['emptyWallSays', [0]],
+	['many', [1, 2]],
+	['place', [0]],
+	['plural', [1, 2]],
+	['undoneLine', [1, 2]]
+]);
+
+/** The functions that return bare words, beside every one whose name ends in `Said`. */
+export const WORD_RETURNS = new Set([
+	'askConsequence',
+	'copies',
+	'count',
+	'envelope',
+	'faceCount',
+	'faces',
+	'fileHolds',
+	'files',
+	'formatBytes',
+	'held',
+	'heldFaces',
+	'hourMark',
+	'includesSitesWithin',
+	'lastRun',
+	'libraryName',
+	'matching',
+	'outcome',
+	'playingAs',
+	'short',
+	'stateOf',
+	'switchClearing',
+	'switchHeldBack',
+	'tables',
+	'unattached',
+	'wornDifferently'
+]);
+
+/** @param {string} name @param {string} tableName */
+const holdsWords = (name, tableName) =>
+	COPY_NAMES.has(name) ||
+	NOUN_KEYS.has(name) ||
+	WORDY_NAME.test(name) ||
+	WORDY_NAME.test(tableName);
+
+/** Whether what a function returns is words. @param {string} name */
+const returnsWords = (name) =>
+	WORDY_NAME.test(name) || WORD_RETURNS.has(name) || /Said$/.test(name);
+
+/**
+ * Whether an argument is one a helper in `WORD_ARGUMENTS` puts on screen. A count comes first, so a
+ * call that opens with a string is another function of the same name.
+ *
+ * @param {ts.CallExpression | ts.NewExpression} call
+ * @param {ts.Node} argument
+ * @returns {boolean}
+ */
+function isAWordArgument(call, argument) {
+	const callee = call.expression;
+	const name = ts.isIdentifier(callee)
+		? callee.text
+		: ts.isPropertyAccessExpression(callee)
+			? callee.name.text
+			: '';
+	const given = /** @type {readonly ts.Node[]} */ (call.arguments ?? []);
+	const at = given.indexOf(argument);
+	if (!WORD_ARGUMENTS.get(name)?.includes(at)) return false;
+	return at === 0 || textOf(given[0]) === null;
+}
+
+/** @param {ts.CallExpression | ts.NewExpression} call @param {ts.Node} argument */
+const argumentStrength = (call, argument) =>
+	isAWordArgument(call, argument) ? 'position' : 'shape';
 
 /** Calls whose first argument is a message a person reads. */
 const TOAST_CALL =
@@ -522,7 +606,7 @@ function classify(literal, top) {
 			table && (ts.isVariableDeclaration(table) || ts.isPropertyAssignment(table))
 				? nameOf(table)
 				: '';
-		if (COPY_NAMES.has(name) || WORDY_NAME.test(name) || WORDY_NAME.test(tableName)) {
+		if (holdsWords(name, tableName)) {
 			const control =
 				name === 'confirmLabel' ||
 				name === 'cancelLabel' ||
@@ -542,12 +626,15 @@ function classify(literal, top) {
 		const callee = (ts.isNewExpression(at) ? 'new ' : '') + at.expression.getText();
 		if (TOAST_CALL.test(callee)) return { strength: 'position', kind: 'toast', control: false };
 		if (NOT_COPY_CALL.test(callee)) return null;
-		return { strength: 'shape', kind: `argument:${callee.slice(0, 40)}`, control: false };
+		return {
+			strength: argumentStrength(at, child),
+			kind: `argument:${callee.slice(0, 40)}`,
+			control: false
+		};
 	}
 	if (ts.isReturnStatement(at) || (ts.isArrowFunction(at) && child === at.body)) {
 		const name = enclosingFunctionName(at);
-		if (WORDY_NAME.test(name))
-			return { strength: 'position', kind: `return:${name}`, control: false };
+		if (returnsWords(name)) return { strength: 'position', kind: `return:${name}`, control: false };
 		return { strength: 'shape', kind: `return:${name}`, control: false };
 	}
 	if (ts.isVariableDeclaration(at) || ts.isPropertyDeclaration(at)) {

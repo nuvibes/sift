@@ -205,7 +205,7 @@ async def test_the_report_is_plain_text_a_person_can_paste(ledger: Ledger) -> No
     assert "Scan run" in text and "took 10.0 min" in text
     assert "Machine: a box" in text
     assert "Settings: jobs together 8, network share reads 2" in text
-    assert "1 image (3 MB)" in text and "1 video (2.0 GB)" in text
+    assert "1 image (3.0 MB)" in text and "1 video (2.0 GB)" in text
     assert "Tasks: 2 done, 0 failed" in text
     assert "probe.fingerprint: 4 s over 1, 4.00 s each" in text
 
@@ -280,7 +280,7 @@ async def test_a_run_still_going_has_no_length_and_no_pace(ledger: Ledger) -> No
 
     text = report_text(record)
     assert "took still going" in text
-    assert "0 image (7 bytes)" in text
+    assert "0 image (7 B)" in text
     assert "Settings:" not in text and "Pace:" not in text
     assert "Per image" not in text and "Stages" not in text and "Built" not in text
 
@@ -313,7 +313,7 @@ async def test_the_report_says_how_long_in_the_unit_a_person_would(
     (record,) = await ledger.recent()
     text = report_text(record)
     assert said in text
-    assert "1 unknown (2.00 TB)" in text
+    assert "1 unknown (2.0 TB)" in text
 
 
 async def test_a_build_run_records_what_it_made_per_product(ledger: Ledger) -> None:
@@ -1030,8 +1030,8 @@ async def test_a_walks_report_says_no_kind_or_size_it_never_learned(ledger: Ledg
     (run,) = await ledger.recent(limit=1)
     said = report_text(run)
 
-    assert "Files: 1 image (1 MB)" in said
-    assert "unknown" not in said and "0 bytes" not in said
+    assert "Files: 1 image (1.0 MB)" in said
+    assert "unknown" not in said and "0 B" not in said
 
 
 async def test_a_done_scan_that_left_a_folder_unread_says_so_in_its_report(
@@ -1056,7 +1056,7 @@ async def test_a_done_scan_that_left_a_folder_unread_says_so_in_its_report(
         "Pace: 2.0 tasks/min",
     ]
     assert not any("files to read" in line for line in said)
-    assert "Files:" not in "\n".join(said) and "bytes/min" not in "\n".join(said)
+    assert "Files:" not in "\n".join(said) and "B/min" not in "\n".join(said)
 
 
 @pytest.mark.integration

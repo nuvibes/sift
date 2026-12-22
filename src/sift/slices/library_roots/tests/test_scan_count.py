@@ -14,7 +14,7 @@ from sift.kernel.content import LibraryStore, Root
 from sift.kernel.ids import new_id
 from sift.kernel.jobs import JobContext, JobQueue, JobState, SystemCapabilities
 from sift.kernel.jobs.tuning import WAITED_ON_PRIORITY
-from sift.slices.library_roots import jobs, scan_plan, taking_in
+from sift.slices.library_roots import jobs, taking_in
 from sift.slices.library_roots.service import LibraryService
 from sift.slices.library_roots.tests.conftest import RecordingReindexer, draw
 from sift.testing.logs import uncached_log
@@ -291,17 +291,3 @@ async def test_every_part_of_a_whole_library_pass_is_counted(
     parts = {child.id for child in await job_queue.children(pass_id)}
     counts = await _counts(job_queue)
     assert {scan_id for scan_id, _priority in counts} == parts and len(parts) == 2
-
-
-@pytest.mark.parametrize(
-    ("size", "said"),
-    [
-        (0, "0 B"),
-        (999, "999 B"),
-        (5_900_000, "5.9 MB"),
-        (23_400_000_000, "23 GB"),
-        (10**16, "10000 TB"),
-    ],
-)
-def test_a_count_says_its_bytes_as_the_screen_writes_a_size(size: int, said: str) -> None:
-    assert scan_plan.size_said(size) == said

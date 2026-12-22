@@ -473,4 +473,4 @@ def test_a_save_that_named_no_file_says_the_file_is_gone() -> None:
     a save naming none is a file that went before it could be named, and says so rather than "You
     saved something to your device"."""
     line = say.feed_line("saved", by=say.YOU)
-    assert line.what == "You saved a file that is gone to your device"
+    assert line.what == "You saved 1 file that is gone to your device"

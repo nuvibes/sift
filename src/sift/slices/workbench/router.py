@@ -33,6 +33,7 @@ from sift.kernel.access.history_events import (
 from sift.kernel.access.history_feed import Press, acts_under, press_of, presses_recent
 from sift.kernel.access.history_removals import removals_named
 from sift.kernel.access.sentences import today_words, username_opens
+from sift.kernel.access.sentences_ledger import NOT_NAMED
 from sift.kernel.access.worded import StoredRow, worded_or_stored
 from sift.kernel.covers import covered_lines
 from sift.kernel.db import Database, in_clause
@@ -308,7 +309,7 @@ _USERNAME_PEOPLE = "SELECT id AS id, person_id AS person_id FROM usernames WHERE
 def _piece(view: LedgerThingView, *, ended_here: bool = False) -> say.Piece:
     """One named thing as a line's piece: a link, struck-through words if gone, or plain words."""
     kind = say.LINKED_KINDS.get(view.kind)
-    words = view.name or (say.A_GONE if view.gone else say.A_THING).get(view.kind, "something")
+    words = view.name or (say.A_GONE if view.gone else say.A_THING).get(view.kind, NOT_NAMED)
     if view.kind == "setting":
         # A setting's way there is its row (`setting_href`).
         return (

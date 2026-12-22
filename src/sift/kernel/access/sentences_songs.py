@@ -5,7 +5,13 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 
-from sift.kernel.access.sentences_ledger import BROUGHT_OVER, Said, brought_over
+from sift.kernel.access.sentences_ledger import (
+    A_THING,
+    BROUGHT_OVER,
+    NOT_NAMED,
+    Said,
+    brought_over,
+)
 from sift.kernel.access.sentences_pieces import (
     VANTAGE_PERSON,
     Line,
@@ -147,7 +153,7 @@ def merged_line(
     each"; a merge that brought nothing says so in words, and an older merge that recorded nothing
     says only that it happened.
     """
-    who = listed([(one,) for one in others]) or said("something")
+    who = listed([(one,) for one in others]) or said(A_THING.get(kind or "", NOT_NAMED))
     if here is not None and into is None:
         line = said(by, " merged ", who, " into ", here)
         if not brought:
@@ -156,7 +162,7 @@ def merged_line(
         if not members:
             return Said(said(line, ", and nothing came over"))
         return Said(line, folded=(BROUGHT_OVER, members))
-    target: Part = into if into is not None else "something"
+    target: Part = into if into is not None else NOT_NAMED
     return Said(
         said(
             by,

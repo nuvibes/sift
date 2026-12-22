@@ -149,7 +149,7 @@ def test_an_event_carries_its_links_its_groups_and_its_receipt() -> None:
         ("Ada Lumen", "person", "p1"),
         (" here", None, None),
     ]
-    assert crossed.means == "A person named in a file"
+    assert crossed.means == "A person was named"
     assert [group.words for group in crossed.detail] == ["2 people"]
     assert [one.href for one in crossed.detail[0].entries] == [None, "/organize/known-people/p2"]
     assert crossed.receipt == "01ARZ3NDEKTSV4RRFFQ69G5FAX"

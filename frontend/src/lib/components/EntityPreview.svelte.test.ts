@@ -414,9 +414,9 @@ describe('the same card about a photo set', () => {
 		});
 
 		const line = document.querySelector('.preview .made-by');
-		expect(line?.textContent).toContain('Created by Sift, from a file it compressed');
+		expect(line?.textContent).toContain('Created by Sift, from a copy it compressed');
 		expect(line?.querySelector('.mark')?.getAttribute('aria-label')).toBe(
-			'Created by Sift: from a file it compressed'
+			'Created by Sift: from a copy it compressed'
 		);
 	});
 

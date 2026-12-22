@@ -44,6 +44,7 @@ from sift.kernel.jobs.families import Family
 from sift.kernel.library_write import Room
 from sift.kernel.log import get_logger
 from sift.kernel.paths import same_filesystem
+from sift.kernel.sizes import size_said
 from sift.kernel.wiring import Part
 from sift.slices.organize import transfer
 from sift.slices.organize.flight import Flight, Held, Pace, pace_for
@@ -129,14 +130,6 @@ class Ready:
 
 #: The target cannot take files now, said in a sentence.
 _Wait = Held
-
-
-def size_said(size: int) -> str:
-    """A size in the unit a person reads it in."""
-    for unit, scale in (("GB", 1_000_000_000), ("MB", 1_000_000)):
-        if size >= scale:
-            return f"{size / scale:.1f} {unit}"
-    return f"{max(size, 0) // 1000} kB"
 
 
 def waited(waits: int) -> int:

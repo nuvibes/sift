@@ -6,6 +6,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
+from sift.kernel.access.sentences_downloads import A_FILE
 from sift.kernel.access.sentences_pieces import (
     FEED_MOST,
     Line,
@@ -77,7 +78,7 @@ def filled_fields(fields: Sequence[FilledField]) -> Line:
 #: rows have no snapshot, and the reader looks the current name up first
 #: (`history_names.names_now`); these words are for what is left.
 A_THING: Mapping[str, str] = {
-    "asset": "a file",
+    "asset": A_FILE,
     "person": "a person",
     "folder": "a folder",
     "pile": "a group of faces",
@@ -102,6 +103,9 @@ A_THING: Mapping[str, str] = {
     "saved_filter": "a saved filter",
     "recap": "a recap",
 }
+
+#: The same where not even its kind was recorded.
+NOT_NAMED = "an unnamed thing"
 
 #: THE SAME, FOR SOMETHING THAT IS NOT THERE ANY MORE and never had its name written down. Only
 #: reached where Sift can ask (`history_events.can_be_found`).
@@ -128,7 +132,7 @@ LINKED_KINDS: Mapping[str, str] = {
 
 def name_of(kind: str, name: str | None) -> str:
     """What one thing is called in a line: its name, or what kind of thing it was."""
-    return name or A_THING.get(kind, "something")
+    return name or A_THING.get(kind, NOT_NAMED)
 
 
 #: The acts that END the thing they name: a line about the delete or the merge is the one place a

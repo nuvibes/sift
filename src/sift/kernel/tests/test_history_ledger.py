@@ -517,7 +517,7 @@ async def test_a_site_says_a_file_was_downloaded_from_it(
 
     events = await history_of_site(temp_db, actors.admin, world.site)
 
-    assert "Sift downloaded a file from it" in said(events)
+    assert "Sift downloaded 1 file from it" in said(events)
 
 
 async def downloaded_at(database: Database, world: World, asset_id: str, name: str, at: int) -> str:
@@ -546,9 +546,8 @@ async def downloaded_at(database: Database, world: World, asset_id: str, name: s
 async def test_a_day_of_downloads_is_one_line_that_opens_to_its_files(
     temp_db: Database, access: Repository, world: World, actors: Actors
 ) -> None:
-    """Nine "A file was downloaded from it" in a row say nothing the first does not. A day is one
-    line counting them, with the day's span and the files under it; a day
-    with one download keeps the single sentence and still opens to its one file."""
+    """A day is one line counting its downloads, with the day's span and the files under it; a day
+    with one download counts one and opens to it."""
     day = (ADDED_AT // 86400) * 86400
     await downloaded_at(temp_db, world, world.solo, A_FILE, day + 100)
     await downloaded_at(temp_db, world, world.twin, "twin.mp4", day + 200)
@@ -562,7 +561,7 @@ async def test_a_day_of_downloads_is_one_line_that_opens_to_its_files(
 
     assert [(one.what, one.since, one.at) for one in events] == [
         ("Sift downloaded 2 files from it", day + 100, day + 200),
-        ("Sift downloaded a file from it", None, day + 86400 + 50),
+        ("Sift downloaded 1 file from it", None, day + 86400 + 50),
     ]
     assert [
         (group.words, [(link.kind, link.id, link.name) for link in group.links])
@@ -570,21 +569,23 @@ async def test_a_day_of_downloads_is_one_line_that_opens_to_its_files(
         for group in one.detail
     ] == [
         ("2 files", [("asset", world.solo, A_FILE), ("asset", world.twin, "twin.mp4")]),
-        ("a file", [("asset", world.loose, "loose.mp4")]),
+        ("1 file", [("asset", world.loose, "loose.mp4")]),
     ]
 
 
 async def test_a_site_says_a_download_from_it_failed(
     temp_db: Database, access: Repository, world: World, actors: Actors
 ) -> None:
-    """A failure produces no file, so this page and the feed are the only places it can appear."""
+    """A failure produces no file, so this page and the feed are the only places it can appear. The
+    page is a guest's to read too, so the line never holds the address somebody asked for."""
     await a_download_event(temp_db, world, verb="download_failed")
 
     events = await history_of_site(temp_db, actors.admin, world.site)
 
-    assert "Sift could not download a file from it because it answered 404 Not Found" in said(
+    assert "Sift could not finish a download from it because it answered 404 Not Found" in said(
         events
     )
+    assert not any(A_LINK in one for one in said(events))
     assert [one.kind for one in events if one.kind == "download_failed"] == ["download_failed"]
 
 

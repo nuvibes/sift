@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 
-from sift.kernel.access.sentences_downloads import KIND_BEFORE, download_line
+from sift.kernel.access.sentences_downloads import A_FILE, KIND_BEFORE, download_line
 from sift.kernel.access.sentences_edited import (
     _edited_line,
     _ran_line,
@@ -28,6 +28,7 @@ from sift.kernel.access.sentences_gone import deleted_here, deleted_on, deleted_
 from sift.kernel.access.sentences_ledger import (
     A_GONE,
     A_THING,
+    NOT_NAMED,
     FilledField,
     Said,
     _filled_in,
@@ -197,7 +198,7 @@ def _said_by_its_own(
                 _song_line(
                     by,
                     song,
-                    listed([(one,) for one in others]) or "a file",
+                    listed([(one,) for one in others]) or A_FILE,
                     None,
                     True,
                     source,
@@ -241,7 +242,8 @@ def _said_built(
         file = None if gone is None else mention(gone, gone=True)
         return Said(_with_task(deleted_on(by, about_kind, file, payload), by, verb, task))
     if verb in ("downloaded", "download_failed"):
-        return Said(download_line(by, verb, here, obj, payload=payload))
+        file = next((mention(one) for one in subjects if one.kind == "asset"), None)
+        return Said(download_line(by, verb, here, obj, file, payload=payload))
     if verb == "merged":
         if from_object:
             return merged_line(
@@ -306,7 +308,7 @@ def _said_from_template(
             counted_line(count, counted, others[0] if others else None)
             if count is not None
             else listed([(one,) for one in others])
-        ) or said("something")
+        ) or said(NOT_NAMED)
         slots = {"subjects": subject_line, "object": said(word)}
         has_object = True
     elif count is not None:
@@ -342,7 +344,7 @@ def _said_from_template(
 #: WHAT AN ACT THAT NAMED NOTHING WAS ABOUT, where the act itself says. A save names its file; the
 #: only save that names none is one the workbench's v13 backfill wrote from the save log after the
 #: file had gone (`_BACKFILLED_SAVED_FILE` is written only while the log still names it), so it is a
-#: file that is gone: "You saved something to your device" said less than the record knows.
+#: file that is gone.
 RECORDED_NOTHING: Mapping[str, str] = {"saved": A_GONE["asset"]}
 
 
@@ -542,7 +544,7 @@ def _feed_built_lines(
         about = counted_line(count, "files") if count is not None else listed(gone_ones)
         return Said(
             _with_task(
-                said(by, " deleted ", about or "something", deleted_where(payload)), by, verb, task
+                said(by, " deleted ", about or NOT_NAMED, deleted_where(payload)), by, verb, task
             )
         )
     if verb in ("downloaded", "download_failed"):
@@ -584,7 +586,7 @@ def _feed_template_line(
         counted_line(count, act.counted if act else "files", where_counted)
         if count is not None
         else listed([(one,) for one in pieces])
-    ) or said(RECORDED_NOTHING.get(verb, "something"))
+    ) or said(RECORDED_NOTHING.get(verb, NOT_NAMED))
     backfilled = verb == "added" and kept and kept[0][0] == "username" and payload.get("backfilled")
     if backfilled and by == SIFT and task is None:
         # A username from before arrivals were recorded, backfilled with no task that could be

@@ -257,20 +257,6 @@ async def count_to_read(
     return ToRead(files=sum(kinds.values()), kinds=kinds, size=size)
 
 
-_SIZE_UNITS = ("B", "kB", "MB", "GB", "TB")
-
-
-def size_said(size: int) -> str:
-    """A byte count as the screen writes one (`facts.ts` `size`): 5.9 MB, 23 GB."""
-    amount, step = float(max(0, size)), 0
-    while amount >= 1000 and step < len(_SIZE_UNITS) - 1:
-        amount /= 1000
-        step += 1
-    if step == 0 or amount >= 10:
-        return f"{round(amount)} {_SIZE_UNITS[step]}"
-    return f"{amount:.1f} {_SIZE_UNITS[step]}"
-
-
 def _claimed_inside(item: Walked) -> set[str]:
     """The pictures a take-in of this archive would claim. Blocking: it reads the archive's index.
 

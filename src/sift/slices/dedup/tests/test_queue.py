@@ -20,6 +20,7 @@ from sift.kernel.access import Repository, Viewer
 from sift.kernel.content.duplicates import DuplicateReads
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
+from sift.kernel.sizes import size_said
 from sift.slices.dedup.grouping import Group
 from sift.slices.dedup.queue import (
     NAME,
@@ -638,6 +639,7 @@ async def test_letting_a_copy_go_is_written_into_the_record(
     assert doomed.rel_path in written.detail
     assert "can't be undone" in written.detail
     assert "1 other place" in written.detail
+    assert f"That freed {size_said(doomed.size_bytes or 0)}." in written.detail
 
 
 async def test_the_record_points_at_a_file_that_is_still_here(

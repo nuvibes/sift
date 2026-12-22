@@ -21,6 +21,7 @@ from sift.kernel.access import Repository, Viewer
 from sift.kernel.content import ContentStore, LibraryStore
 from sift.kernel.db import Database
 from sift.kernel.jobs import JobContext, JobHeld, JobPaused, JobQueue
+from sift.kernel.sizes import size_said
 from sift.slices.organize import moving, transfer
 from sift.slices.organize import service as organize_service
 from sift.slices.organize.moving import (
@@ -30,7 +31,6 @@ from sift.slices.organize.moving import (
     Mover,
     pace_of,
     register_mover,
-    size_said,
     waited,
 )
 from sift.slices.organize.rules import Rule, RuleStore, Timing
@@ -485,7 +485,7 @@ async def test_a_file_the_target_refuses_stays_and_the_rule_says_why(
     said = await mover.rules.get(rule.id)
     assert said is not None and said.said is not None
     assert said.said.startswith("1 file stayed where they were: There's already something")
-    assert task.notes == [f"Moved 0 files (0 kB). {said.said}"]
+    assert task.notes == [f"Moved 0 files (0 B). {said.said}"]
 
 
 async def test_a_pause_between_two_files_loses_no_file(
@@ -687,15 +687,6 @@ async def test_a_pressed_move_for_somebody_gone_or_a_folder_gone_moves_nothing(
 
     assert nobody.notes == [moving.NOBODY] and nowhere.notes == [moving.FOLDER_GONE]
     assert _files(managed.path) == ["a.mp4"]
-
-
-def test_a_size_is_said_in_the_unit_a_person_reads() -> None:
-    assert [size_said(n) for n in (0, 4_500, 2_300_000, 4_000_000_000)] == [
-        "0 kB",
-        "4 kB",
-        "2.3 MB",
-        "4.0 GB",
-    ]
 
 
 # --- the edges -----------------------------------------------------------------------------------

@@ -72,13 +72,13 @@ it("draws each act in its own verb's glyph: Compress, and the editor's Modify", 
 });
 
 it('says each act in the Enriched by grammar, and keeps the general row with no act', () => {
-	expect(madeLabel('produced', 'compress')).toBe('Sift: from a file it compressed');
-	expect(madeLabel('produced', 'edit')).toBe('Sift: from a file it edited');
-	expect(madeLabel('produced', null)).toBe('Sift: from a file it made');
+	expect(madeLabel('produced', 'compress')).toBe('Sift: from a copy it compressed');
+	expect(madeLabel('produced', 'edit')).toBe('Sift: from a copy it edited');
+	expect(madeLabel('produced', null)).toBe('Sift: from a copy it created');
 	expect(madeIcon('produced', null)).toBe('auto_fix_high');
 	// A word this build has no act for is the general row, never a hole.
 	expect(madeIcon('produced', 'later')).toBe('auto_fix_high');
-	expect(madeLabel('produced', 'later')).toBe('Sift: from a file it made');
+	expect(madeLabel('produced', 'later')).toBe('Sift: from a copy it created');
 });
 
 /* Every word a row's `created_by_via` may hold, read from the server's closed list, has a Created by

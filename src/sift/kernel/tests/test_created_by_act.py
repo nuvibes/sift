@@ -138,7 +138,7 @@ async def test_the_step_reads_each_tag_s_act_off_the_files_it_was_put_on(
 async def test_a_made_tags_history_says_the_act_and_wears_its_mark(
     temp_db: Database, world: World, actors: Actors, access: Repository
 ) -> None:
-    """The tag's own History does not say "from a file it created" for both tags under one mark:
+    """The tag's own History does not say "from a copy it created" for both tags under one mark:
     its first line names the act the way the tag's page does, and carries the act for its glyph."""
     viewer = await access.load_viewer(actors.admin.id)
     assert viewer is not None
@@ -152,7 +152,7 @@ async def test_a_made_tags_history_says_the_act_and_wears_its_mark(
             new_id=new_id(),
         )
         (made, *_) = await history_of_tag(temp_db, viewer, tag_id)
-        assert text_of(made.pieces).endswith(f"to the library from a file it {words}")
+        assert text_of(made.pieces).endswith(f"to the library from a copy it {words}")
         assert (made.kind, made.via, made.how) == ("added", "produced", act)
 
     # A tag with no act kept says the pass's own words and carries no act.
@@ -160,5 +160,5 @@ async def test_a_made_tags_history_says_the_act_and_wears_its_mark(
     row = await temp_db.fetch_one("SELECT id FROM tags WHERE name = 'Made by edit'")
     assert row is not None
     (made, *_) = await history_of_tag(temp_db, viewer, str(row["id"]))
-    assert text_of(made.pieces).endswith("from a file it created")
+    assert text_of(made.pieces).endswith("from a copy it created")
     assert (made.via, made.how) == ("produced", None)

@@ -18,8 +18,8 @@ MEANS: Mapping[str, str] = {
     "renamed": "Renamed",
     "undone": "Undone",
     "decided": "Decided in Organize. You can undo it.",
-    "named": "A person named in a file",
-    "tagged": "A tag added to a file",
+    "named": "A person was named",
+    "tagged": "A tag was added",
     "filed": "Sift filed it under a username or a Site",
     "enriched": "A stash-box recognized this and filled in details",
     # A stash-box that matched nothing or holds a match still waiting, and AcoustID: each a service
@@ -40,7 +40,7 @@ MEANS: Mapping[str, str] = {
     "ready": "Thumbnails and previews generated",
     "left_out": "Sift could not do this for the file",
     "face_off": "A face was removed or discarded",
-    "ruled_out": "A person marked as not in a file",
+    "ruled_out": "A person was marked as not in files",
     "hidden": "Hidden",
     "kept_mine": "Your answer kept over a stash-box's",
     "taught": "Faces Sift recognizes this person by",
@@ -100,4 +100,6 @@ def means(kind: str, how: str | None = None, actor: str | None = None) -> str:
     colour is spent on, and a ring nobody has been told about is a ring nobody reads."""
     if actor == "you":
         return "You did this"
-    return (_COPY_MEANS.get(how or "") if how else None) or MEANS.get(kind, "Something happened")
+    return (_COPY_MEANS.get(how or "") if how else None) or MEANS.get(
+        kind, "An act this version of Sift has no words for"
+    )

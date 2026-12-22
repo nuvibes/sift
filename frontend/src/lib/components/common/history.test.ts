@@ -119,15 +119,15 @@ describe('the mark', () => {
 		expect(markOf('added', 'produced', 'compress')).toBe('compress');
 		expect(markOf('added', 'produced', 'edit')).toBe('design_services');
 		expect(markWords({ via: 'produced', how: 'compress', means: 'x', actor: 'sift' })).toBe(
-			'Sift: from a file it compressed'
+			'Sift: from a copy it compressed'
 		);
 		expect(markWords({ via: 'produced', how: 'edit', means: 'x', actor: 'sift' })).toBe(
-			'Sift: from a file it edited'
+			'Sift: from a copy it edited'
 		);
 		// No act kept: the pass's general mark and words.
 		expect(markOf('added', 'produced', null)).toBe('auto_fix_high');
 		expect(markWords({ via: 'produced', means: 'x', actor: 'sift' })).toBe(
-			'Sift: from a file it made'
+			'Sift: from a copy it created'
 		);
 	});
 
@@ -187,7 +187,9 @@ describe('what a mark means, in words', () => {
 	});
 
 	it('says something rather than nothing for a reply that sent no words', () => {
-		expect(markWords({ via: null, means: '', actor: 'sift' })).toBe('Something happened');
+		expect(markWords({ via: null, means: '', actor: 'sift' })).toBe(
+			'An act this version of Sift has no words for'
+		);
 		expect(markWords({ via: null, means: '', actor: 'you' })).toBe('You did this');
 	});
 });

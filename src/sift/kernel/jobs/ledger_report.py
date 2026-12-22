@@ -8,6 +8,7 @@ from collections.abc import Mapping
 from sift.kernel.jobs.failure_words import KINDS, OTHERWISE
 from sift.kernel.jobs.families import FAMILY_LABELS, Family
 from sift.kernel.jobs.run_records import RunRecord
+from sift.kernel.sizes import size_said
 from sift.kernel.when import stamp as machine_stamp
 
 
@@ -19,16 +20,6 @@ def _took(seconds: int | None) -> str:
     if seconds < 5400:
         return f"{seconds / 60:.1f} min"
     return f"{seconds / 3600:.1f} hr"
-
-
-def _size(count: int) -> str:
-    if count >= 1_000_000_000_000:
-        return f"{count / 1_000_000_000_000:.2f} TB"
-    if count >= 1_000_000_000:
-        return f"{count / 1_000_000_000:.1f} GB"
-    if count >= 1_000_000:
-        return f"{count / 1_000_000:.0f} MB"
-    return f"{count} bytes"
 
 
 _FAILED = {one.words for one in KINDS} | {OTHERWISE}
@@ -68,7 +59,7 @@ def report_text(run: RunRecord) -> str:
     # A kind nobody named with no bytes is a job about no file (a walk): nothing to say of it.
     known = {k: one for k, one in run.files.items() if k != "unknown" or one.get("bytes")}
     kinds = ", ".join(
-        f"{int(one.get('n', 0)):,} {kind} ({_size(int(one.get('bytes', 0)))})"
+        f"{int(one.get('n', 0)):,} {kind} ({size_said(int(one.get('bytes', 0)))})"
         for kind, one in sorted(known.items())
     )
     if kinds or not run.files:
@@ -84,7 +75,7 @@ def report_text(run: RunRecord) -> str:
     ]
     took = run.seconds
     if took and took > 0 and run.jobs_done:
-        moved = f", {_size(int(run.bytes_total * 60 / took))}/min" if run.bytes_total else ""
+        moved = f", {size_said(int(run.bytes_total * 60 / took))}/min" if run.bytes_total else ""
         lines.append(f"Pace: {run.jobs_done * 60 / took:.1f} tasks/min{moved}")
     for kind, one in sorted(known.items()):
         n = int(one.get("n", 0))

@@ -689,6 +689,8 @@ NO_LINK_BECAUSE: Mapping[str, str] = {
     ),
     "file: a box recognized it": "what the box wrote opens under the line, grouped (its detail)",
     "entity: a day of downloads": "the day's files open under the line (`downloads_folded`)",
+    "person: a download of theirs": "the file opens under the line (`downloads_folded`)",
+    "ledger: downloaded, on the Site": "the record named no file, so there is none to open",
     "entity: files a task put in it": "the day's files open under the line (`_addition_events`)",
     "ledger: many fields edited": "the fields open under the line (`edited_folded`)",
     "ledger: a decision": "what the decision was about opens under Show each (its groups)",

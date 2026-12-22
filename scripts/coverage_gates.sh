@@ -831,6 +831,8 @@ _cov_mounts() { _cov src/sift/kernel/tests/test_mounts.py --cov=sift.kernel.cont
 # Reading a number out of text from a request or from somebody else's server. The whole module is
 # one trap (`isdigit()` admits characters `int()` refuses), and a caller can reach it.
 _cov_numbers() { _cov src/sift/kernel/tests/test_numbers.py --cov=sift.kernel.numbers; }
+# The one server-side writer of a size: wrong here is one file read as two sizes on two screens.
+_cov_sizes() { _cov src/sift/kernel/tests/test_sizes.py --cov=sift.kernel.sizes; }
 # What a face pass tells a reader of folder names. Two absences that must stay different: a folder
 # nobody has looked at, and one that was looked at and holds nobody.
 _cov_attribution() { _cov src/sift/kernel/tests/test_attribution.py --cov=sift.kernel.attribution; }
@@ -985,6 +987,7 @@ COV_LABELS=(
   "coverage: kernel where gate"
   "coverage: mount kind gate"
   "coverage: number parsing gate"
+  "coverage: size wording gate"
   "coverage: folder attribution gate"
   "coverage: ffmpeg seam gate"
   "coverage: library write shapes gate"
@@ -1126,6 +1129,7 @@ COV_FNS=(
   _cov_kernel_where
   _cov_mounts
   _cov_numbers
+  _cov_sizes
   _cov_attribution
   _cov_media
   _cov_library_write

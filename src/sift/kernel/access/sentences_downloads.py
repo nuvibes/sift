@@ -30,32 +30,28 @@ KIND_BEFORE: Mapping[str, str] = {
     "saved_filter": "the saved filter ",
 }
 
-#: What a download says on a page away from its file.
+#: A download on a page away from its file. A failed one names nothing: a guest may read it.
 _DOWNLOAD_AWAY: Mapping[str, Mapping[str, str]] = {
     "downloaded": {
-        VANTAGE_PERSON: "{by} downloaded a file of theirs",
-        VANTAGE_ENTITY: "{by} downloaded a file from it",
+        VANTAGE_PERSON: "{by} downloaded {file} of theirs",
+        VANTAGE_ENTITY: "{by} downloaded {file} from it",
     },
     "download_failed": {
-        VANTAGE_PERSON: "{by} could not download a file of theirs",
-        VANTAGE_ENTITY: "{by} could not download a file from it",
+        VANTAGE_PERSON: "{by} could not finish a download of theirs",
+        VANTAGE_ENTITY: "{by} could not finish a download from it",
     },
 }
 
-#: What a single download's file is called in the list it opens to.
-A_FILE = "a file"
+#: A file with no name recorded, or one not the reader's to see.
+A_FILE = files(1)
 
 
 def downloads_folded(by: str, count: int, vantage: str) -> tuple[Line, str]:
     """A day's downloads as one line, and the phrase in it that heads the files it opens to. A
     file's own page never folds, so a vantage with no folded wording is a KeyError."""
-    away = _DOWNLOAD_AWAY["downloaded"][vantage]
-    if count == 1:
-        return _fill(away, {"by": said(by)}), A_FILE
     counted = files(count)
-    if vantage == VANTAGE_PERSON:
-        return said(by, f" downloaded {counted} of theirs"), counted
-    return said(by, f" downloaded {counted} from it"), counted
+    away = _DOWNLOAD_AWAY["downloaded"][vantage]
+    return _fill(away, {"by": said(by), "file": said(counted)}), counted
 
 
 #: WHY A DOWNLOAD GAVE UP, after "because", by the code its writer records. `{it}` is the Site where
@@ -107,7 +103,8 @@ def download_line(
         else ""
     )
     if vantage in (VANTAGE_PERSON, VANTAGE_ENTITY):
-        return said(_fill(_DOWNLOAD_AWAY[verb][vantage], {"by": said(by)}), why)
+        away = _DOWNLOAD_AWAY[verb][vantage]
+        return said(_fill(away, {"by": said(by), "file": said(subject or A_FILE)}), why)
     what: Part = subject if vantage is None and subject is not None else "this file"
     if verb == "downloaded":
         return said(by, " downloaded ", what, " from ", site or "the web")

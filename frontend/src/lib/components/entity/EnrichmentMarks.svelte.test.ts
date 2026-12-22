@@ -71,9 +71,9 @@ it('draws the Created by mark in the glyph and words of the act that made the ro
 	// A tag Sift put on a file it compressed wears Compress; one on a file it edited wears Modify's
 	// drafting tools. With no act stored the pass's own general mark and words stay.
 	for (const [act, glyph, said] of [
-		['compress', 'compress', 'Created by Sift: from a file it compressed'],
-		['edit', 'design_services', 'Created by Sift: from a file it edited'],
-		[null, 'auto_fix_high', 'Created by Sift: from a file it made']
+		['compress', 'compress', 'Created by Sift: from a copy it compressed'],
+		['edit', 'design_services', 'Created by Sift: from a copy it edited'],
+		[null, 'auto_fix_high', 'Created by Sift: from a copy it created']
 	] as const) {
 		drawn = mount(EnrichmentMarks, {
 			target: host,

@@ -185,6 +185,19 @@ async def test_a_thing_gone_with_no_name_recorded_is_said_as_gone(
     assert line.links == ()
 
 
+async def test_a_thing_of_a_kind_with_no_words_is_said_to_have_no_name(
+    store: Store, workbench: Workbench, admin: Viewer
+) -> None:
+    words = Worded(said=(DOER, " kept ", Named(kind="lantern", id="")))
+    workbench.register(WordingQueue(words=lambda _r: words))
+    await _decide(store, admin.id)
+
+    line = (await _rows(store, workbench, admin))[0].line
+
+    assert line is not None
+    assert line.said == "You kept an unnamed thing"
+
+
 def _created(photo_set_id: str, *, recorded: str | None = None) -> Worded:
     set_named = Named(kind="photo_set", id=photo_set_id, recorded=recorded, kind_said=True)
     return Worded(said=(DOER, " created ", set_named, " from 3 photos posted together"))

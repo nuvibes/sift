@@ -14,7 +14,7 @@ from sift.kernel.vocabulary import Subject
 
 pytestmark = pytest.mark.unit
 
-_TWICE = re.compile(r"\bthe (\w[\w -]*?) an? \1\b")
+_TWICE = re.compile(r"\bthe (\w[\w -]*?) (?:an?|1) \1\b")
 _VERBS = sorted({*FEED, "linked", "unlinked", "added", "removed", "deleted"})
 _ID = "01HX0000000000000000000901"
 

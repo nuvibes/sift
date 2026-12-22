@@ -12,6 +12,7 @@ from dataclasses import dataclass
 
 from sift.kernel.access.history_events import names_now
 from sift.kernel.access.sentences import A_THING, Line, Piece, said
+from sift.kernel.access.sentences_ledger import NOT_NAMED
 from sift.kernel.db import Database
 from sift.kernel.messages import WHOLE_LIBRARY, Kind, Stored
 
@@ -43,7 +44,7 @@ def _thing(message: Stored, name: str | None) -> Piece:
     if about.kind == "library":
         words = "the whole library" if about.id == WHOLE_LIBRARY else "a library folder"
         return Piece(words, href=EVERYTHING)
-    return Piece(name or A_THING.get(about.kind, "something"), kind=about.kind, id=about.id)
+    return Piece(name or A_THING.get(about.kind, NOT_NAMED), kind=about.kind, id=about.id)
 
 
 def _shared(message: Stored, name: str | None) -> Line:
@@ -109,4 +110,8 @@ async def names_of(database: Database, messages: tuple[Stored, ...]) -> Mapping[
 def sentence_of(message: Stored, name: str | None) -> Line:
     """The message in words; a kind this build has no words for says so plainly."""
     build = SENTENCES.get(message.kind)
-    return said("Something happened") if build is None else build(message, name)
+    return (
+        said("An act this version of Sift has no words for")
+        if build is None
+        else build(message, name)
+    )

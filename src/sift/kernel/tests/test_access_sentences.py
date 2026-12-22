@@ -367,8 +367,84 @@ def test_an_act_under_an_older_name_says_what_the_thing_was_called() -> None:
     )
 
 
-def test_a_delete_on_a_persons_page_with_no_file_named_says_a_file_of_theirs() -> None:
-    assert text_of(say.deleted_on("You", "person", None, {})) == "You deleted a file of theirs"
+def test_a_delete_that_recorded_no_file_counts_it() -> None:
+    assert text_of(say.deleted_on("You", "person", None, {})) == "You deleted 1 file of theirs"
+    assert text_of(say.deleted_on("You", "tag", None, {})) == (
+        "You deleted 1 file, which had this tag"
+    )
+
+
+def test_an_act_that_recorded_nothing_it_was_about_says_the_thing_has_no_name() -> None:
+    assert say.feed_line("deleted", by="You").what == "You deleted an unnamed thing"
+    assert say.feed_line("paused", by="You").what == "You paused an unnamed thing"
+    onto = say.event_said(
+        "linked",
+        by="You",
+        here=say.VANTAGE_ENTITY,
+        object_kind="collection",
+        object_id="c",
+        object_name="tidewater reel",
+        from_object=True,
+    )
+    assert onto.what == "You added an unnamed thing to it"
+
+
+def test_a_merge_that_named_nobody_says_what_kind_was_merged() -> None:
+    kept = say.merged_line("You", others=(), here="them", into=None, brought=None, kind="person")
+    assert text_of(kept.pieces) == "You merged a person into them"
+    gone = say.merged_line("You", others=(), here=None, into=None, brought=None, kind=None)
+    assert text_of(gone.pieces) == "You merged an unnamed thing into an unnamed thing"
+
+
+def test_a_song_named_on_a_file_the_record_kept_no_name_for() -> None:
+    line = say.event_said(
+        "song_named",
+        by="Sift",
+        here=say.VANTAGE_ENTITY,
+        object_kind="site",
+        object_id="s",
+        object_name="Another Studio",
+        from_object=True,
+        payload={"song": "Blue"},
+    )
+    assert line.what == "Sift named the song Blue on 1 file from this Site's page"
+
+
+def test_a_download_away_from_its_file_names_and_links_it() -> None:
+    file = Subject(kind="asset", id="01HX0000000000000000000303", name="clip.mp4")
+    lines = {
+        here: say.event_said(
+            "downloaded",
+            by="Sift",
+            here=here,
+            object_kind="site",
+            object_id="s",
+            object_name="Another Studio",
+            subjects=[file],
+        )
+        for here in (say.VANTAGE_PERSON, say.VANTAGE_ENTITY)
+    }
+    assert [one.what for one in lines.values()] == [
+        "Sift downloaded clip.mp4 of theirs",
+        "Sift downloaded clip.mp4 from it",
+    ]
+    assert all(FILE in one.pieces for one in lines.values())
+
+
+def test_a_failed_download_away_from_its_file_never_says_what_was_asked_for() -> None:
+    asked = Subject(kind="download", id="d", name="https://example.test/clip.mp4")
+    line = say.event_said(
+        "download_failed",
+        by="Sift",
+        here=say.VANTAGE_ENTITY,
+        subjects=[asked],
+        payload={"code": "http-410"},
+    )
+    assert line.what == ("Sift could not finish a download from it because it answered 410 Gone")
+
+
+def test_the_mark_of_an_act_from_a_newer_version_says_it_has_no_words() -> None:
+    assert say.means("a kind from later") == "An act this version of Sift has no words for"
 
 
 def test_a_days_downloads_on_a_persons_page_are_counted_as_theirs() -> None:

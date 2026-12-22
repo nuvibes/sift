@@ -53,7 +53,7 @@ FROM_PASS: Mapping[str, str] = {
     "download": "from a download",
     "faces": "from a face",
     "stash": "from a stash-box answer",
-    "produced": "from a file it created",
+    "produced": "from a copy it created",
     "archive": "from an archive",
     # Reads old rows: proposing shoots is retired.
     "shoot": "from a shoot",
@@ -112,8 +112,8 @@ def from_pass(via: object, count: int = 1) -> str:
 
 #: WHICH ACT made the file a `produced` row came from, said as the row's own page says it.
 FROM_ACT: Mapping[str, str] = {
-    "compress": "from a file it compressed",
-    "edit": "from a file it edited",
+    "compress": "from a copy it compressed",
+    "edit": "from a copy it edited",
 }
 
 

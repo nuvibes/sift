@@ -87,7 +87,7 @@ const LABELS: Record<string, Record<string, string>> = {
 		/* A file Sift added from a library folder, as its History says (see `FILE_MAKERS`). */
 		library: 'Sift: from a library folder',
 		mirror: 'Sift: from a mirror folder',
-		produced: 'Sift: from a file it made',
+		produced: 'Sift: from a copy it created',
 		archive: 'Sift: from an archive',
 		/* Retired: a Photo Set Sift created from a proposed shoot carries it still. */
 		shoot: 'Sift: from a shoot',
@@ -274,8 +274,8 @@ const FILE_MAKERS: Readonly<Record<string, { readonly via: string; readonly act?
 export const MADE_ACTS: Readonly<
 	Record<string, { readonly icon: IconName; readonly label: string }>
 > = {
-	compress: { icon: 'compress', label: 'Sift: from a file it compressed' },
-	edit: { icon: 'design_services', label: 'Sift: from a file it edited' }
+	compress: { icon: 'compress', label: 'Sift: from a copy it compressed' },
+	edit: { icon: 'design_services', label: 'Sift: from a copy it edited' }
 };
 
 /** The glyph for the pass that made a row, the act's own where the act is stored. */

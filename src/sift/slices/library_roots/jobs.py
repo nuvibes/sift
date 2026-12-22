@@ -35,6 +35,7 @@ from sift.kernel.jobs.quiet_hours import AT_NOW
 from sift.kernel.jobs.tuning import CATCH_UP_PRIORITY
 from sift.kernel.log import get_logger, timing_hook
 from sift.kernel.seams import ReindexSeam, SettingsSeam
+from sift.kernel.sizes import size_said
 from sift.slices.library_roots import quarantine
 from sift.slices.library_roots.canceling import (
     owed_after_a_cancel,
@@ -46,7 +47,7 @@ from sift.slices.library_roots.catch_up import (
     how_far_apart,
 )
 from sift.slices.library_roots.scan_pass import _ScanPass
-from sift.slices.library_roots.scan_plan import count_to_read, size_said
+from sift.slices.library_roots.scan_plan import count_to_read
 from sift.slices.library_roots.service import LibraryService
 from sift.slices.library_roots.sweeping import (
     _record_what_was_seen,
