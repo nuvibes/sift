@@ -23,7 +23,7 @@ from sift.slices.faces.models import Attribution, PileStatus, ToCheckKind, Vecto
 from sift.slices.faces.receipts import IDENTIFIED_QUEUE, NAMED_GROUPS, REFUSED_GROUPS
 from sift.slices.faces.search import searched_page
 from sift.slices.faces.service_base import _face_answered
-from sift.slices.faces.service_decisions import DecisionsMixin, RunAnswered, Taught
+from sift.slices.faces.service_decisions import DecisionsMixin, RunAnswered, Taken, Taught
 from sift.slices.faces.service_grouping import GroupingMixin
 from sift.slices.faces.service_visibility import Sighting, VisibilityMixin
 from sift.slices.faces.store import Ruling, StoredTrack
@@ -552,13 +552,16 @@ class MayBeMixin(DecisionsMixin, GroupingMixin, VisibilityMixin):
         actionable = await self.touchable_faces(viewer, [track.id for track in faces])
         allowed = set(actionable.allowed)
         refusing = [track for track in faces if track.id in allowed]
+        taken = Taken()
         for track in refusing:
-            await self.reject(track.id, person_id)
+            await self.reject(track.id, person_id, taken=taken)
         if not refusing:
             return RunAnswered(changed=0)
         for pile_id in chosen:
             await self._store.settle_pile_proposal(pile_id, person_id, state="refused")
-        receipt = await self._record_refused_groups(viewer, person_id, refusing, groups=len(chosen))
+        receipt = await self._record_refused_groups(
+            viewer, person_id, refusing, groups=len(chosen), taken=taken
+        )
         log.info(
             "faces.groups_refused", person_id=person_id, groups=len(chosen), refused=len(refusing)
         )
@@ -602,8 +605,13 @@ class MayBeMixin(DecisionsMixin, GroupingMixin, VisibilityMixin):
         log.info("faces.groups_unnamed", person_id=person_id, faces=len(landed))
         return len(landed)
 
-    async def unrefuse_groups(self, person_id: str, track_ids: Sequence[str]) -> int:
-        """Take back a No on a may-be card, reopening any folder proposal it settled. How many."""
+    async def unrefuse_groups(
+        self, person_id: str, track_ids: Sequence[str], *, reopen: bool = True
+    ) -> int:
+        """Take back a No on a may-be card, reopening any folder proposal it settled. How many.
+
+        A No about one face settled none, and its Undo leaves them (`reopen` False).
+        """
         await self._require_enabled()
         found = await self._store.tracks(list(dict.fromkeys(track_ids)))
         back: list[str] = []
@@ -614,7 +622,7 @@ class MayBeMixin(DecisionsMixin, GroupingMixin, VisibilityMixin):
                 continue
             await self._store.forget_rejection(track_id, person_id)
             back.append(track.asset_id)
-            if track.pile_id is not None:
+            if reopen and track.pile_id is not None:
                 piles.add(track.pile_id)
         for pile_id in sorted(piles):
             await self._store.settle_pile_proposal(pile_id, person_id, state="pending")
@@ -686,7 +694,13 @@ class MayBeMixin(DecisionsMixin, GroupingMixin, VisibilityMixin):
             )
 
     async def _record_refused_groups(
-        self, viewer: Viewer, person_id: str, refusing: Sequence[StoredTrack], *, groups: int
+        self,
+        viewer: Viewer,
+        person_id: str,
+        refusing: Sequence[StoredTrack],
+        *,
+        groups: int,
+        taken: Taken,
     ) -> str:
         """The receipt for a No on a "these groups may be her" card. See `unrefuse_groups`."""
         if self._recorder is None:
@@ -695,37 +709,25 @@ class MayBeMixin(DecisionsMixin, GroupingMixin, VisibilityMixin):
         if name is None:  # pragma: no cover (the person was resolved a moment ago)
             return ""
         grouped = "1 group" if groups == 1 else f"{groups} groups"
-        subjects: list[Subject] = [Subject(kind="person", id=person_id)]
-        subjects += [
-            Subject(kind="asset", id=asset_id)
-            for asset_id in dict.fromkeys(track.asset_id for track in refusing)
-        ]
-        async with self._store.database.write() as connection:
-            # Rung on the receipt's own commit, so a re-read tab finds it.
-            announce(EVERY_ADMIN, About.LIBRARY)
-            return await self._recorder.record_on(
-                connection,
-                queue=IDENTIFIED_QUEUE,
-                user_id=viewer.id,
-                title=f"You said {grouped} {'is' if groups == 1 else 'are'} not {name}",
-                detail=(
-                    f"Sift won't offer the {counted_faces(len(refusing))} in "
-                    f"{'it' if groups == 1 else 'them'} as {name} again. Taking this back lets "
-                    "Sift ask again. No file is touched and nothing is deleted."
-                ),
-                payload=json.dumps(
-                    {
-                        "act": REFUSED_GROUPS,
-                        "person_id": person_id,
-                        "track_ids": [track.id for track in refusing],
-                        RECEIPT_FACES: [
-                            _face_answered(person_id, track.asset_id, FACE_SAID_NO)
-                            for track in refusing
-                        ],
-                    }
-                ),
-                subjects=subjects,
-            )
+        return await self._record_no(
+            viewer,
+            person_id,
+            title=f"You said {grouped} {'is' if groups == 1 else 'are'} not {name}",
+            detail=(
+                f"Sift won't offer the {counted_faces(len(refusing))} in "
+                f"{'it' if groups == 1 else 'them'} as {name} again. Taking this back lets "
+                "Sift ask again. No file is touched and nothing is deleted."
+            ),
+            assets=[track.asset_id for track in refusing],
+            payload={
+                "act": REFUSED_GROUPS,
+                "track_ids": [track.id for track in refusing],
+                RECEIPT_FACES: [
+                    _face_answered(person_id, track.asset_id, FACE_SAID_NO) for track in refusing
+                ],
+            },
+            taken=taken,
+        )
 
     async def proposals_for(
         self, viewer: Viewer, pile_ids: Sequence[str]

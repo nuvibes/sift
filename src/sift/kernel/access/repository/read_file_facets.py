@@ -45,7 +45,6 @@ from sift.kernel.access.repository.assets import (
 )
 from sift.kernel.access.repository.facet_column import (
     _EVERY_VALUE,
-    _MARKED_REST,
     _absent_term,
     _asks_presence,
     _carrying,
@@ -53,9 +52,13 @@ from sift.kernel.access.repository.facet_column import (
     _counts_below,
     _counts_total,
     _files_of,
+    _from_its_links,
+    _has_is_kept,
     _Kept,
+    _marked_files,
     _marked_rest,
     _only_opened,
+    _part_way,
     _read_as,
     _read_size,
     _shown_folders,
@@ -106,6 +109,15 @@ _CONCEALED_LACKING: dict[tuple[str, str], str] = {
     for dimension in PRESENCE_LINKS
 }
 
+#: Behind those placeholders, the concealed files of some kinds (NULL: any) whose every name of a
+#: dimension is hidden: what a kept count of the files carrying it holds and its Has row does not.
+_CONCEALED_UNNAMED: dict[str, str] = {
+    dimension: _CONCEALED_LACKING[dimension, dimension]  # noqa: S608 (module constants only)
+    + " AND (:kinds IS NULL OR EXISTS (SELECT 1 FROM assets pa WHERE pa.id = pc.asset_id"
+    " AND pa.media_type IN (SELECT value FROM json_each(:kinds))))"
+    for dimension in PRESENCE_LINKS
+}
+
 #: The stored columns a column of kinds may be read from as the whole less the other kinds: valued
 #: by text in binary order, so a tie sorts here as the column's own statement sorts it.
 _COMPLEMENTED = frozenset({"people"})
@@ -149,6 +161,8 @@ class FileFacets(FacetSearch, FolderNameCounts):
         statement that decides what those files are, or for a question that narrows nothing from
         the stored counts kept by the same rules; a concealed value is absent, never a zero."""
         column = await self._column(viewer, facet, asset_filter, hidden_only, limit, words)
+        if column.links_first:
+            column = _from_its_links(column)
         return await self._answered(viewer, column, {})
 
     async def facet_columns(
@@ -179,9 +193,13 @@ class FileFacets(FacetSearch, FolderNameCounts):
                     groups.setdefault(key, []).append(column)
         # A column read from its own links joins a walk of the same files the panel makes anyway:
         # an arm over the files already kept, not a statement that keeps them again.
+        alone: set[str] = set()
         for key, column in riders:
             if key in groups:
                 groups[key].append(column)
+            else:
+                alone.add(column.facet)
+        columns = [_from_its_links(one) if one.facet in alone else one for one in columns]
         for (where, _), together in groups.items():
             walked |= await self._walked_together(where, together)
         # The columns read as the stored ones less the files carrying a dimension share one walk.
@@ -262,10 +280,9 @@ class FileFacets(FacetSearch, FolderNameCounts):
         label = FACET_LABELS.get(facet, "")
         size = max(1, min(limit, MAX_PAGE_SIZE))
         rest = _marked_rest(facet, label, kept, asset_filter, stored, whole, words, theirs)
-        grouped = asset_filter.also(Where(_MARKED_REST[facet][0])) if rest is not None else None
+        grouped = _marked_files(facet, rest, asset_filter)
         # A list of every file of a kind is the library's, so only an admin's read takes one.
-        listed = not links_first and not theirs
-        where, _, bound = _narrowed(viewer, grouped or asset_filter, words, whole=listed)
+        where, _, bound = _narrowed(viewer, grouped, words, whole=not (links_first or theirs))
         # The folder column reads every name, each then counted as choosing it filters.
         every = rest is not None or facet == "in"
         folders, shown = await self._folder_binds(viewer, facet)
@@ -298,6 +315,7 @@ class FileFacets(FacetSearch, FolderNameCounts):
             others=kept.others,
             less=kept.less,
             rest=rest,
+            has_kept=_has_is_kept(facet, locked, stored_column, kept),
             by_kind=kept.by_kind,
             by_viewed=kept.by_viewed,
             by_thing=kept.by_thing,
@@ -491,6 +509,8 @@ class FileFacets(FacetSearch, FolderNameCounts):
         carried = walked.get(_HAS + facet)
         if has is None and carried is not None:
             has = _files_of(carried)
+        if column.has_kept:
+            has = await self._has_kept(viewer, column)
         totalled = walked.get(_TOTAL) if _counts_total(column) else None
         if column.by_viewed and facet in FACET_PRESENCE:
             totalled = await self._db.fetch_all(BY_VIEWED_TOTAL, params)
@@ -512,6 +532,21 @@ class FileFacets(FacetSearch, FolderNameCounts):
             total=None if totalled is None else int(totalled[0]["files"]),
         )
 
+    async def _has_kept(self, viewer: Viewer, column: _Column) -> int:
+        """A Has row behind a shut vault's placeholders, off the count kept for the question less
+        the files whose every name is hidden (`_CONCEALED_UNNAMED`), looked for only where the
+        viewer hides one: it costs the concealed files at most, never the library."""
+        facet, kinds = column.facet, column.by_kind
+        params = column.params | {
+            "presence": "has_" + facet,
+            "kinds": None if kinds is None else json.dumps(sorted(kinds)),
+        }
+        kept = STORED_PRESENCE if kinds is None else BY_KIND_PRESENCE[facet]
+        some = _files_of(await self._db.fetch_all(kept, params))
+        if await self._db.fetch_one(_HIDES_ONE[facet], (viewer.id,)) is None:
+            return some
+        return some - _files_of(await self._db.fetch_all(_CONCEALED_UNNAMED[facet], params))
+
     async def _with_rest(
         self, viewer: Viewer, column: _Column, rows: Sequence[Any]
     ) -> list[dict[str, Any]]:
@@ -522,6 +557,9 @@ class FileFacets(FacetSearch, FolderNameCounts):
             for row in rows
             if str(row["facet_value"]) != column.rest
         ]
+        if _part_way(column.facet, column.asset_filter):
+            opened = _files_of(await self._db.fetch_all(BY_VIEWED_TOTAL, column.params))
+            marked.append((opened - sum(files for files, _ in marked), "done"))
         stats = await self._db.fetch_one(_VIEWER_STATS, (viewer.id,))
         total, _ = await self._page_total(
             viewer,
@@ -694,7 +732,7 @@ class FileFacets(FacetSearch, FolderNameCounts):
                 where, joins=joins, value=value, extra=concealed_value(facet), theirs=theirs
             )
             for row in given[0] if given else await self._db.fetch_all(column, binds):
-                left[str(row["facet_value"])] = int(row["files"])
+                left[_tie_order(facet, str(row["facet_value"]))] = int(row["files"])
         if facet in FACET_PRESENCE:
             link, _ = FACET_PRESENCE[facet]
             asked = params | {"presence": "has_" + facet}
@@ -710,8 +748,9 @@ class FileFacets(FacetSearch, FolderNameCounts):
             )
             has = _files_of(some) - _files_of(gone)
         less = [
-            (int(row["files"]) - left.get(str(row["facet_value"]), 0), str(row["facet_value"]), row)
+            (int(row["files"]) - left.get(_tie_order(facet, value), 0), value, row)
             for row in every
+            for value in (str(row["facet_value"]),)
         ]
         less = sorted(
             (one for one in less if one[0] > 0),
@@ -743,6 +782,8 @@ class FileFacets(FacetSearch, FolderNameCounts):
         from their own files."""
         if facet not in _ONLY_LINKED or not whole or len(stored) > 1 or not viewer.is_admin:
             return asset_filter
+        if await self._stored_column(viewer, facet, asset_filter, None, False):
+            return asset_filter
         count = stored[0] if stored else await self._db.fetch_one(_VIEWER_STATS, (viewer.id,))
         reveal = self._reveal_existence(viewer)
         kept, _ = _shown(count, reveal=reveal, named=1, hidden_only=asked.hidden_only)
@@ -757,8 +798,9 @@ class FileFacets(FacetSearch, FolderNameCounts):
     ) -> bool:
         """Whether a column is read from its own links rather than from the files the filter keeps
         (`AssetFilter.predicate`): when fewer files carry the dimension at all than the one stored
-        term the question is, as a handful of tags against every video."""
-        if facet not in FACET_PRESENCE or len(stored) != 1:
+        term the question is, as a handful of tags against every video. An admin's alone: anybody
+        else's columns read their own files either way, so one walk reads them all."""
+        if facet not in FACET_PRESENCE or len(stored) != 1 or not viewer.is_admin:
             return False
         reveal = self._reveal_existence(viewer)
         kept, _ = _shown(stored[0], reveal=reveal, named=1, hidden_only=asked.hidden_only)

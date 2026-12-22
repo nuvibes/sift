@@ -177,16 +177,19 @@
 		busy = face.track_id;
 		const about = { personId, pileId, name };
 		try {
-			await rejectFace(face.track_id, about.personId);
-			toasts.show(
+			const answer = await rejectFace(face.track_id, about.personId);
+			const here = () => about.personId === personId && about.pileId === pileId;
+			decided(
 				[
 					"That face won't be suggested for ",
 					about.name ? thing('person', about.personId, about.name) : 'them',
 					' again'
 				],
-				{ tone: 'success' }
+				answer.decision_id ?? null,
+				/* Read again rather than put back here: the server says where the face stands. */
+				{ after: () => (here() ? load() : undefined) }
 			);
-			if (about.personId !== personId || about.pileId !== pileId) return;
+			if (!here()) return;
 			refused.add(face.track_id);
 			if (faces.length === 0 && left > 0) loading = true;
 			if (left > 0) void load();

@@ -20,7 +20,7 @@ from sift.kernel.access.repository.read_files import FileReads
 from sift.kernel.access.viewer import Concealment
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
-from sift.testing.fixtures import Actors, hide
+from sift.testing.fixtures import Actors, hide, plain_files
 from sift.testing.steps import Counted
 
 pytestmark = pytest.mark.integration
@@ -173,13 +173,12 @@ def _panel_steps(path: Path, viewer: Viewer, dimension: str) -> int:
 async def test_the_locked_panel_with_a_name_hidden_costs_the_carrying_files(
     access: Repository, actors: Actors, temp_db: Database, tmp_path: Path, dimension: str
 ) -> None:
-    """Each file added that lacks the dimension costs the panel a few steps, not a read of it."""
+    """Flat: five times the files that lack the dimension cost the panel nothing more."""
     ids = await _library(temp_db, plain=100)
     await hide(temp_db, "tag", ids["tag_a"], actors.admin.id)
     await hide(temp_db, "site", ids["site_b"], actors.admin.id)
     path = tmp_path / "test.sqlite3"
     small = await asyncio.to_thread(_panel_steps, path, _locked(actors), dimension)
-    await _library(temp_db, plain=400, tag="more")
+    await plain_files(temp_db, ids["f1"], 400)
     large = await asyncio.to_thread(_panel_steps, path, _locked(actors), dimension)
-    # Counted without the schema read, which once padded both sides of a ratio here.
-    assert (large - small) / 412 < 13, f"{small} steps with 112 files, {large} with 524"
+    assert large == small, f"{small} steps with 112 files, {large} with 512"

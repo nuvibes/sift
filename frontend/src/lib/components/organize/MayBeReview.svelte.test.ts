@@ -76,7 +76,7 @@ beforeEach(() => {
 		total: 3
 	});
 	mocks.confirmGroups.mockResolvedValue({ changed: 1, offered: 2, decision_id: 'receipt-1' });
-	mocks.rejectFace.mockResolvedValue(undefined);
+	mocks.rejectFace.mockResolvedValue({ changed: 1, decision_id: 'receipt-3' });
 	mocks.rejectGroups.mockResolvedValue({ changed: 3, decision_id: 'receipt-2' });
 });
 

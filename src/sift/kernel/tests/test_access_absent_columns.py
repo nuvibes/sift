@@ -19,7 +19,7 @@ from sift.kernel.access.repository.read_files import FileReads
 from sift.kernel.access.viewer import Concealment
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
-from sift.testing.fixtures import Actors, hide
+from sift.testing.fixtures import Actors, hide, plain_files
 from sift.testing.steps import Counted
 
 pytestmark = pytest.mark.integration
@@ -169,11 +169,10 @@ def _panel_steps(path: Path, viewer: Viewer) -> int:
 async def test_the_panel_under_no_tags_costs_the_tagged_files_not_the_library(
     access: Repository, actors: Actors, temp_db: Database, tmp_path: Path
 ) -> None:
-    """Each untagged file added costs the panel under No tags a few steps, not a read of it."""
-    await _library(temp_db, actors, plain=100)
+    """The panel under No tags is flat: four times the untagged files cost it nothing more."""
+    ids = await _library(temp_db, actors, plain=100)
     path = tmp_path / "test.sqlite3"
     small = await asyncio.to_thread(_panel_steps, path, actors.admin)
-    await _library(temp_db, actors, plain=300)
+    await plain_files(temp_db, ids["f1"], 300)
     large = await asyncio.to_thread(_panel_steps, path, actors.admin)
-    # Counted without the schema read, which once padded both sides of a ratio here.
-    assert (large - small) / 306 < 18, f"{small} steps with 106 files, {large} with 412"
+    assert large == small, f"{small} steps with 106 files, {large} with 406"

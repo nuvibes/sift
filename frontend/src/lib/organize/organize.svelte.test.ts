@@ -3,7 +3,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { api } from '$lib/api/client';
-import { Held, undoneLine, type Board } from '$lib/organize/organize.svelte';
+import { Held, decided, undoneLine, type Board } from '$lib/organize/organize.svelte';
+import { toasts } from '$lib/shell/toasts.svelte';
 
 vi.mock('$lib/api/client', () => ({
 	api: { get: vi.fn(), post: vi.fn(), put: vi.fn(), del: vi.fn() }
@@ -271,5 +272,36 @@ describe('what an undo toast says', () => {
 	it("says the server's line, counts and reason, when a batch went back only in part", () => {
 		const said = 'Put back 7 of 10 names. The others keep the names they have now.';
 		expect(undoneLine({ undone: true, put_back: 7, of: 10, said }, whole, none)).toBe(said);
+	});
+});
+
+describe('Undo on a press that wrote several decisions', () => {
+	const show = vi.spyOn(toasts, 'show');
+	const press = async () => {
+		show.mock.calls[0][1]?.action?.run?.();
+		await vi.waitFor(() => expect(show).toHaveBeenCalledTimes(2));
+		return show.mock.calls[1][0];
+	};
+
+	it('is not offered where none was written', () => {
+		decided('2 names cleared', []);
+		expect(show.mock.calls[0][1]?.action).toBeUndefined();
+	});
+
+	it('says it is put back when any of them went back', async () => {
+		mocked.post
+			.mockResolvedValueOnce({ undone: false, put_back: 0, of: 1 })
+			.mockResolvedValueOnce({ undone: true, put_back: 1, of: 1 });
+		decided('2 names cleared', ['a', 'b']);
+		expect(await press()).toBe("That's put back");
+	});
+
+	it('tries every one, and says so when one was refused', async () => {
+		mocked.post
+			.mockRejectedValueOnce(new Error('gone'))
+			.mockResolvedValueOnce({ undone: true, put_back: 1, of: 1 });
+		decided('2 names cleared', ['a', 'b']);
+		expect(await press()).toBe("That couldn't be put back");
+		expect(mocked.post).toHaveBeenCalledTimes(2);
 	});
 });

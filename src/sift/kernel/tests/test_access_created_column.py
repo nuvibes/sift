@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Who made a file (`created`) asks the swaps' own decisions once, not every decision of every
-file: a library whose files carry four times the decisions costs the column almost nothing more."""
+file, and lists the files Sift made rather than testing every file: a library whose files carry four
+times the decisions costs the column almost nothing more, and one with more files nothing."""
 
 from __future__ import annotations
 
@@ -18,7 +19,7 @@ from sift.kernel.access.repository.read_files import FileReads
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
 from sift.kernel.tests.test_access_marked_columns import _library
-from sift.testing.fixtures import Actors
+from sift.testing.fixtures import Actors, plain_files
 from sift.testing.steps import Counted
 
 pytestmark = pytest.mark.integration
@@ -99,4 +100,8 @@ async def test_who_made_a_file_costs_the_swaps_not_every_decision(
     await _decide(temp_db, files, 3)
     many, again = await asyncio.to_thread(_steps, path, actors)
     assert again == answer
-    assert many < 1.2 * few, f"{few} steps with one decision a file, {many} with four"
+    assert many < 1.01 * few, f"{few} steps with one decision a file, {many} with four"
+    await plain_files(temp_db, ids["f1"], 400)
+    larger, grown = await asyncio.to_thread(_steps, path, actors)
+    assert {one.value: one.count for one in grown["created"]}["library"] == len(files) + 399
+    assert larger == many, f"flat: {many} steps with {len(files)} files, {larger} with 400 more"

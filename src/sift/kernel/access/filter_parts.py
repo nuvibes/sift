@@ -127,6 +127,17 @@ FILE_MADE_BY = (
     " ELSE 'library' END"
 )
 
+#: Every file `FILE_MADE_BY` may give a value other than `library`, listed from the few records
+#: of making one.
+FILES_MADE_HERE = (
+    "SELECT mb.asset_id FROM produced_files mb"
+    " UNION SELECT ms.subject_id FROM workbench_decisions md"
+    " CROSS JOIN workbench_decision_subjects ms ON ms.decision_id = md.id AND ms.kind = 'asset'"
+    " WHERE md.actor_id = 'swap' AND md.verb = 'added' AND md.actor_kind = 'sift'"
+    " UNION SELECT mdl.asset_id FROM downloads mdl"
+    " WHERE mdl.state = 'done' AND mdl.asset_id IS NOT NULL"
+)
+
 #: `KEPT_LOCAL_FILES` over `keep_from_swaps`.
 KEPT_FROM_SWAPS_FILES = (
     "SELECT ap.asset_id FROM asset_people ap"  # noqa: S608

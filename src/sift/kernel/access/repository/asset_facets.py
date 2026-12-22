@@ -490,16 +490,17 @@ _STORED_NAMED: dict[str, tuple[str, str, str, str, str]] = {
         "photo_set_items",
     ),
     "songs": ("song", "songs", "song_user_state", "song_id", "song_files"),
+    # Hidden by its Site, not by a row of its own.
+    "usernames": ("username", "usernames", "", "username_id", "asset_usernames"),
 }
 
 # A column grouped by NAME: each name one count row answers is read off it; a name two rows share
 # (two photo sets of one name) counts its files once, from those rows' memberships alone.
 _NAMED_COLUMN = """
 WITH named(facet_value, object_id, files) AS (
-  SELECT fx.name, c.object_id, <<SHOWN>>
+  SELECT <<NAME>>, c.object_id, <<SHOWN>>
     FROM viewer_entity_counts c
-    JOIN <<TABLE>> fx ON fx.id = c.object_id
-    LEFT JOIN <<HIDING>> fxh ON fxh.<<KEY>> = fx.id AND fxh.user_id = :viewer
+    JOIN <<TABLE>> fx ON fx.id = c.object_id<<HIDING>>
    WHERE c.user_id = :viewer AND c.kind = '<<KIND>>'<<CONCEALED>>
 ),
 counted(facet_value, object_id, files) AS (
@@ -702,10 +703,15 @@ def _stored(facet: str, also: str = "") -> str:
         kind, table, hiding, key, members = _STORED_NAMED[facet]
         return _column(
             _NAMED_COLUMN,
+            NAME=FACETS[facet][1],
             SHOWN=_SHOWN,
             KIND=kind,
             TABLE=table,
-            HIDING=hiding,
+            HIDING=(
+                f"\n    LEFT JOIN {hiding} fxh ON fxh.{key} = fx.id AND fxh.user_id = :viewer"
+                if hiding
+                else ""
+            ),
             KEY=key,
             MEMBERS=members,
             CONCEALED=concealed_value(facet) + also,

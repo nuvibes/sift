@@ -38,6 +38,7 @@
 	import { faceVerbs, ONE_FACE_SAYS, oneFaceSays } from '$lib/components/faces/verbs';
 	import { reloadOnLibraryChange } from '$lib/library/changes.svelte';
 	import { pileHref } from '$lib/organize/addresses';
+	import { decided } from '$lib/organize/organize.svelte';
 	import { pageOf } from '$lib/entity/related.svelte';
 	import { session } from '$lib/shell/session.svelte';
 	import { announceSkipped } from '$lib/library/bulk';
@@ -256,8 +257,8 @@
 		if (!face?.person_id || busy) return;
 		busy = true;
 		try {
-			await rejectFace(face.track_id, face.person_id);
-			toasts.show('That name has been taken off', { tone: 'success' });
+			const answer = await rejectFace(face.track_id, face.person_id);
+			decided('That name has been taken off', answer.decision_id ?? null, { after: reload });
 			await reload();
 		} catch {
 			toasts.show("That name couldn't be taken off", { tone: 'error' });

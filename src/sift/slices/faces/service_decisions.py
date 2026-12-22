@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from sift.kernel.access import Viewer
+from sift.kernel.access.catalog import forget_kept_on, keep_for_undo_on, kept_for_undo_on
 from sift.kernel.access.sentences import counted_faces
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, announce
@@ -41,6 +42,9 @@ log = get_logger(__name__)
 #: under the 250 ms a write may hold it.
 _AGREED_PER_WRITE = 64
 
+#: Set on a `REFUSED_GROUPS` receipt about one face of a group, which settled no proposal.
+ONE_FACE = "one_face"
+
 
 @dataclass(frozen=True, slots=True)
 class RunAnswered:
@@ -62,6 +66,16 @@ class Taught:
     references: dict[str, list[str]] = field(default_factory=dict)
     starters: dict[str, list[str]] = field(default_factory=dict)
     named_before: dict[str, tuple[str, str | None, float | None]] = field(default_factory=dict)
+
+
+@dataclass(slots=True)
+class Taken:
+    """What a No took from the person besides the name, for its receipt to keep."""
+
+    #: The reference rows that went, as `Store.put_references_back_on` reads them.
+    references: list[dict[str, object]] = field(default_factory=list)
+    #: The starters in use before the first face was refused.
+    starters: list[str] | None = None
 
 
 class DecisionsMixin(PicturesMixin):
@@ -87,13 +101,67 @@ class DecisionsMixin(PicturesMixin):
         }
         if named:
             out["named_before"] = named
-        before = taught.starters.get(person_id)
-        if before:
-            still = set(await self._store.starters_in_use(person_id))
-            retired = [one for one in before if one not in still]
-            if retired:
-                out["starters"] = retired
-        return out
+        return {**out, **await self._starters_payload(person_id, taught.starters.get(person_id))}
+
+    async def _starters_payload(
+        self, person_id: str, before: Sequence[str] | None
+    ) -> dict[str, list[str]]:
+        """Which of the starters in use `before` a press retired, as its receipt says it."""
+        if not before:
+            return {}
+        still = set(await self._store.starters_in_use(person_id))
+        retired = [one for one in before if one not in still]
+        return {"starters": retired} if retired else {}
+
+    async def _record_no(
+        self,
+        viewer: Viewer,
+        person_id: str,
+        *,
+        title: str,
+        detail: str,
+        assets: Sequence[str],
+        payload: Mapping[str, Any],
+        taken: Taken,
+    ) -> str:
+        """The receipt of any No about faces, with what it took kept for its Undo."""
+        if self._recorder is None:  # pragma: no cover (each caller asks before it words the line)
+            return ""
+        starters = await self._starters_payload(person_id, taken.starters)
+        subjects: list[Subject] = [Subject(kind="person", id=person_id)]
+        subjects += [Subject(kind="asset", id=asset_id) for asset_id in dict.fromkeys(assets)]
+        async with self._store.database.write() as connection:
+            # Rung on the receipt's own commit, so a re-read tab finds it.
+            announce(EVERY_ADMIN, About.LIBRARY)
+            receipt = await self._recorder.record_on(
+                connection,
+                queue=IDENTIFIED_QUEUE,
+                user_id=viewer.id,
+                title=title,
+                detail=detail,
+                payload=json.dumps({**payload, "person_id": person_id, **starters}),
+                subjects=subjects,
+            )
+            await keep_for_undo_on(connection, receipt, taken.references)
+        return receipt
+
+    async def put_back_what_a_no_took(
+        self, receipt_id: str, person_id: str, track_ids: Sequence[str]
+    ) -> int:
+        """Put back the pictures a No's receipt kept, for its faces no longer refused as her. How
+        many. A face somebody answered since keeps that answer, and its pictures stay out."""
+        live = await self._store.live_ids(track_ids)
+        refused = await self._store.rejections_of(list(live.values()))
+        faces = {was: now for was, now in live.items() if person_id not in refused.get(now, ())}
+        async with self._store.database.write() as connection:
+            kept = await kept_for_undo_on(connection, receipt_id)
+            back = await self._store.put_references_back_on(connection, person_id, kept, faces)
+            await forget_kept_on(connection, receipt_id)
+            if back:
+                announce(EVERY_ADMIN, About.LIBRARY)
+        if back:
+            log.info("faces.reference.put_back", person_id=person_id, pictures=back)
+        return back
 
     async def _take_references_back(
         self, person_id: str, track_id: str, made: Mapping[str, Sequence[str]] | None
@@ -214,14 +282,21 @@ class DecisionsMixin(PicturesMixin):
         if gathered is not None:
             gathered.references.setdefault(track_id, [])
 
-    async def reject(self, track_id: str, person_id: str) -> None:
-        """Say an appearance is not somebody, remembered so the next scan does not name it again."""
+    async def reject(self, track_id: str, person_id: str, *, taken: Taken | None = None) -> None:
+        """Say an appearance is not somebody, remembered so the next scan does not name it again.
+
+        `taken` gathers what goes with it, where a receipt is written.
+        """
         await self._require_enabled()
+        if taken is not None and taken.starters is None:
+            taken.starters = await self._store.starters_in_use(person_id)
         await self._store.forget_confirmation(track_id, person_id)
         # And the reference photos this face gave them, or a mistake goes on being recognized.
-        taken = await self._store.remove_references_from_track(person_id, track_id)
-        if taken:
-            log.info("faces.reference.withdrawn", person_id=person_id, pictures=taken)
+        gone = await self._store.remove_references_from_track(
+            person_id, track_id, kept=None if taken is None else taken.references
+        )
+        if gone:
+            log.info("faces.reference.withdrawn", person_id=person_id, pictures=gone)
         await self._store.reject(track_id, person_id)
         track = await self._store.track(track_id)
         if track is not None:

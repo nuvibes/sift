@@ -103,6 +103,7 @@ ALIASES: dict[str, Field] = {
     # The name the panel shows; `left_out:` stays the spelling it is written in.
     "failed": Field.LEFT_OUT,
     "file_type": Field.FILETYPE,
+    "media_type": Field.MEDIA,
     "favorites": Field.FAV,
     "sharing_status": Field.SHARING,
     "file_size": Field.SIZE,

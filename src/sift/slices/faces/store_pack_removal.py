@@ -94,12 +94,14 @@ _PUT_ENTRY_FACE = (
     "INSERT INTO pack_entry_faces (id, entry_id, crop_path, crop_digest, embedding, quality,"
     " recognizer, turned) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
 )
-#: Only to a person still here, and never over the same picture given to her since.
+#: Only to a person still here, never over the same picture given to her since, and never from a
+#: file taken out since.
 _PUT_REFERENCE = (
     "INSERT OR IGNORE INTO face_references (id, person_id, crop_path, crop_digest, embedding,"
     " quality, origin, pack_id, recognizer, pixels, track_id, asset_id, created_at, source,"
     " retired_at) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?"
     " WHERE EXISTS (SELECT 1 FROM people WHERE id = ?)"
+    " AND (? IS NULL OR EXISTS (SELECT 1 FROM face_packs WHERE id = ?))"
 )
 _RELINK = (
     "UPDATE face_references SET pack_id = ? WHERE pack_id IS NULL"
@@ -220,6 +222,30 @@ def _kept(table: str, row: Row, columns: Sequence[str]) -> dict[str, object]:
     return held
 
 
+def kept_reference(row: Row) -> dict[str, object]:
+    """One reference as `undo_rows` holds it, for `put_back_references_on`."""
+    return _kept("face_references", row, _REFERENCE_COLUMNS)
+
+
+async def put_back_references_on(
+    connection: Connection, rows: Sequence[Mapping[str, object]]
+) -> int:
+    """Write kept references back as they were, inside the caller's write. How many."""
+    cursor = await connection.executemany(
+        _PUT_REFERENCE,
+        [
+            (
+                *(_value(row.get(column)) for column in _REFERENCE_COLUMNS),
+                row.get("person_id"),
+                row.get("pack_id"),
+                row.get("pack_id"),
+            )
+            for row in rows
+        ],
+    )
+    return max(0, int(cursor.rowcount or 0))
+
+
 async def remove_pack_on(
     connection: Connection, pack_id: str, *, folders: str, swapped: str
 ) -> RemovedPack | None:
@@ -269,14 +295,11 @@ async def _put(
     columns: Sequence[str],
     statement: str,
 ) -> None:
-    """Write back every kept row of one table; a reference also names its person for the guard."""
+    """Write back every kept row of one table."""
     for kind, row in rows:
         if kind != table:
             continue
-        values = tuple(_value(row.get(column)) for column in columns)
-        if table == "face_references":
-            values = (*values, row.get("person_id"))
-        await connection.execute(statement, values)
+        await connection.execute(statement, tuple(_value(row.get(column)) for column in columns))
 
 
 async def put_back_pack_on(connection: Connection, kept: Sequence[Mapping[str, object]]) -> bool:
@@ -298,7 +321,9 @@ async def put_back_pack_on(connection: Connection, kept: Sequence[Mapping[str, o
     await _put(connection, rows, "face_packs", _PACK_COLUMNS, _PUT_PACK)
     await _put(connection, rows, "pack_entries", _ENTRY_COLUMNS, _PUT_ENTRY)
     await _put(connection, rows, "pack_entry_faces", _FACE_COLUMNS, _PUT_ENTRY_FACE)
-    await _put(connection, rows, "face_references", _REFERENCE_COLUMNS, _PUT_REFERENCE)
+    await put_back_references_on(
+        connection, [row for table, row in rows if table == "face_references"]
+    )
     for kind, row in rows:
         if kind == "unlinked":
             ids = row.get("ids")

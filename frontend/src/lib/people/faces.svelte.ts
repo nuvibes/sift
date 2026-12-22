@@ -348,8 +348,8 @@ export async function confirmFace(trackId: string, personId: string): Promise<vo
 	});
 }
 
-export async function rejectFace(trackId: string, personId: string): Promise<void> {
-	await api.post(`/faces/${encodeURIComponent(trackId)}/reject`, {
+export async function rejectFace(trackId: string, personId: string): Promise<FacesRefused> {
+	return api.post<FacesRefused>(`/faces/${encodeURIComponent(trackId)}/reject`, {
 		body: { person_id: personId }
 	});
 }

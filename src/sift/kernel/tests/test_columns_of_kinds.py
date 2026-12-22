@@ -242,10 +242,10 @@ async def test_a_column_of_kinds_reads_the_counts_kept_per_kind_and_no_file(
             assert not any("asset_people" in one or "asset_locations" in one for one in sent)
     sent = await _sent(temp_db, actors.admin, "people", ("image",))
     assert BY_KIND_PRESENCE["people"] in sent
-    # Behind placeholders the Has row leaves out a file whose only names are hidden: walked.
+    # Behind placeholders too, less the files whose only names are hidden.
     locked = replace(actors.admin, concealment=Concealment.PLACEHOLDER)
     sent = await _sent(temp_db, locked, "people", ("image",))
-    assert BY_KIND_PRESENCE["people"] not in sent
+    assert BY_KIND_PRESENCE["people"] in sent
     await _refill(temp_db)
     sent = await _sent(temp_db, actors.admin, "people", ("image",))
     assert BY_KIND_COLUMNS["people"] not in sent
@@ -444,8 +444,9 @@ async def test_a_column_read_from_its_links_starts_no_walk_of_its_own(
     temp_db: Database,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A column read from its own links rides on a walk the other columns make, and makes none
-    for itself where none of them walks the same files."""
+    """An admin's column read from its own links rides on a walk the other columns make, and makes
+    none for itself where none of them walks the same files. Anybody else is read from their own
+    files either way."""
     from sift.kernel.access.repository import read_file_facets
 
     await library(temp_db, access, world, actors)
@@ -459,7 +460,7 @@ async def test_a_column_read_from_its_links_starts_no_walk_of_its_own(
 
     monkeypatch.setattr(read_file_facets.FileFacets, "_walked_together", recorded)
     reads = FileReads(cast(Any, temp_db), cast(Any, None))
-    for viewer in _ways(actors):
+    for viewer in (one for one in _ways(actors) if one.is_admin):
         together = await reads.facet_columns(
             viewer, ("tags", "rating", "people"), asset_filter=images
         )

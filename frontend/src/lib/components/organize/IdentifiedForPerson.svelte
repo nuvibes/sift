@@ -376,12 +376,14 @@
 		if (undoing.length === 0) return;
 		busy = true;
 		try {
+			const receipts: string[] = [];
 			for (const face of undoing) {
-				await rejectFace(face.track_id, face.person_id as string);
+				const answer = await rejectFace(face.track_id, face.person_id as string);
+				if (answer.decision_id) receipts.push(answer.decision_id);
 			}
 			selection.clear();
-			toasts.show(undoing.length === 1 ? 'Name cleared' : `${undoing.length} names cleared`, {
-				tone: 'success'
+			decided(undoing.length === 1 ? 'Name cleared' : `${undoing.length} names cleared`, receipts, {
+				after: load
 			});
 			await load();
 		} catch {

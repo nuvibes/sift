@@ -37,7 +37,7 @@ export const ROW_KINDS: Readonly<Record<string, RowKind>> = {
 	songs: { name: 'Song' },
 	in: { name: 'Folder' },
 	music: { name: 'Music' },
-	media: { name: 'Media' },
+	media: { name: 'Media type' },
 	filetype: { name: 'File type' },
 	loops: { name: 'Loops' },
 	rating: { name: 'Rating' },

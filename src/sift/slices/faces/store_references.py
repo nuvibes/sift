@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import asyncio
 import time
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 from sift.kernel.access import Viewer
@@ -24,6 +24,7 @@ from sift.slices.faces.models import (
     Vector,
 )
 from sift.slices.faces.receipts import IDENTIFIED_QUEUE
+from sift.slices.faces.store_pack_removal import kept_reference, put_back_references_on
 from sift.slices.faces.store_pictures import (
     _digest,
     _read_pictures,
@@ -41,6 +42,14 @@ _REFERENCES_SEEN = splice(
     "SELECT COUNT(*) AS n FROM face_references WHERE person_id = :person AND origin != 'seed'"
     " AND (asset_id IS NULL OR asset_id IN ({{VIEWER_FILES}}))",
     VIEWER_FILES=VIEWER_FILES,
+)
+
+#: A person's starters stand down beside a picture of her own, as `_RETIRE_STARTERS` has it.
+_STARTERS_STAND_DOWN = (
+    "UPDATE face_references SET retired_at = ? "
+    "WHERE person_id = ? AND origin = 'seed' AND retired_at IS NULL "
+    "AND EXISTS (SELECT 1 FROM face_references AS own "
+    "WHERE own.person_id = ? AND own.origin != 'seed')"
 )
 
 
@@ -692,13 +701,16 @@ class ReferencesStore(StrengthStore):
                 "DELETE FROM face_starter_refusals WHERE person_id = ?", (person_id,)
             )
 
-    async def remove_references_from_track(self, person_id: str, track_id: str) -> int:
+    async def remove_references_from_track(
+        self, person_id: str, track_id: str, *, kept: list[dict[str, object]] | None = None
+    ) -> int:
         """Take back the reference photos one appearance gave a person, as taking a name off must.
 
         Matched on the picture, recomputing the identity from this track's crops, since a
         reference is keyed by its picture: a row filed by hand from the same picture is the same
         row and goes too. An Undo whose receipt names the rows its press created uses
-        `remove_references_by_id` instead.
+        `remove_references_by_id` instead. Each row removed is added to `kept` with the face it
+        went with, for `put_references_back_on`.
         """
         rows = await self._db.fetch_all(
             "SELECT crop_path FROM face_detections WHERE track_id = ?", (track_id,)
@@ -720,12 +732,37 @@ class ReferencesStore(StrengthStore):
                 removed = list(
                     await connection.execute_fetchall(
                         "DELETE FROM face_references WHERE person_id = ? AND crop_digest = ? "
-                        "RETURNING id",
+                        "RETURNING *",
                         (person_id, digest),
                     )
                 )
                 gone += len(removed)
+                if kept is not None:
+                    kept += [{**kept_reference(row), "face": track_id} for row in removed]
         return gone
+
+    async def put_references_back_on(
+        self,
+        connection: Connection,
+        person_id: str,
+        kept: Sequence[Mapping[str, object]],
+        faces: Mapping[str, str],
+    ) -> int:
+        """Put back what `remove_references_from_track` kept, inside the caller's write. How many.
+
+        `faces` is the faces whose pictures go back, by the id each had then, with the id it goes by
+        now: a reference that face had filed is claimed by it again.
+        """
+        rows: list[Mapping[str, object]] = []
+        for one in kept:
+            row, face = one.get("row"), str(one.get("face"))
+            if face not in faces or not isinstance(row, dict):
+                continue
+            rows.append({**row, "track_id": faces[face]} if row.get("track_id") == face else row)
+        back = await put_back_references_on(connection, rows)
+        if back:
+            await connection.execute(_STARTERS_STAND_DOWN, (now_ms(), person_id, person_id))
+        return back
 
     async def remove_references_by_id(self, person_id: str, reference_ids: Sequence[str]) -> int:
         """Delete these references of one person, by the ids the decision that filed them kept.

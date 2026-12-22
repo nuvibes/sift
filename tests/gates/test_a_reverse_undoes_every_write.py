@@ -206,6 +206,7 @@ DECISIONS: dict[str, Decision] = {
             "slices.faces.service_runs:RunsMixin.confirm_look_alikes",
             "slices.faces.service_runs:RunsMixin.confirm_matches",
             "slices.faces.service_runs:RunsMixin._refuse_run",
+            "slices.faces.service_runs:RunsMixin.refuse_face",
             "slices.faces.service_matching:MatchingMixin.rematch",
         ),
         reverse=("slices.faces.queue:IdentifiedRecords.reverse",),

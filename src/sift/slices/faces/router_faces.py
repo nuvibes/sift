@@ -24,6 +24,7 @@ from sift.slices.faces.jobs import (
 )
 from sift.slices.faces.models_http import (
     ConfirmWrite,
+    FacesRefused,
     GroupSetAside,
     PileTracks,
     RejectWrite,
@@ -141,21 +142,21 @@ async def reject_face(
     service: Annotated[FaceService, Depends(_service)],
     access: Annotated[Repository, Depends(wiring.access)],
     viewer: Annotated[Viewer, Depends(require_admin)],
-) -> Response:
+) -> FacesRefused:
     """Say an appearance is not somebody. Remembered, so the same suggestion is not offered again.
 
-    Rejects that FACE. Everybody else in the same file is untouched and stays attributed, which is
-    the property the whole review loop rests on.
+    Rejects that FACE: everybody else in the same file stays attributed. `decision_id` is what an
+    Undo takes back.
     """
     if await access.visible_person(viewer, body.person_id) is None:
         raise _missing()
     if not await service.may_see_crop(viewer, track_id):
         raise _missing()
     try:
-        await service.reject(track_id, body.person_id)
+        done = await service.refuse_face(viewer, track_id, body.person_id)
     except FacesDisabled:
         raise _off() from None
-    return Response(status_code=status.HTTP_204_NO_CONTENT)
+    return FacesRefused(changed=done.changed, decision_id=done.decision_id or None)
 
 
 # ADMIN, like every way of reading the review queue (a comment, since a route's docstring is its

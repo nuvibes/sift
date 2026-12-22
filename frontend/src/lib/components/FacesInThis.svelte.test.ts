@@ -38,7 +38,7 @@ vi.mock('$lib/people/faces.svelte', () => ({
 	formatRange: () => '0:00 to 0:02',
 	cropUrl: () => '/api/faces/track-1/crop',
 	nameFaces: vi.fn(async () => ({ changed: 1, skipped: 0, offered: 0 })),
-	rejectFace: vi.fn(async () => ({})),
+	rejectFace: vi.fn(async () => ({ changed: 1, decision_id: 'receipt-1' })),
 	removeFaces: (...args: unknown[]) => removeFaces(...(args as [])),
 	setAsideFaces: (...args: unknown[]) => setAsideFaces(...(args as []))
 }));

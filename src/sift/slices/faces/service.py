@@ -41,7 +41,7 @@ from sift.slices.faces.service_base import (
     SettingsReader,
     status_of,
 )
-from sift.slices.faces.service_decisions import RunAnswered
+from sift.slices.faces.service_decisions import ONE_FACE, RunAnswered
 from sift.slices.faces.service_disagreements import DisagreeingPerson, DisagreementsMixin
 from sift.slices.faces.service_fingerprints import FingerprintsMixin
 from sift.slices.faces.service_identified import AppearancesView, IdentifiedView, _attention_first
@@ -93,6 +93,7 @@ __all__ = [
     "MODELS_MISSING_REFUSAL",
     "MODELS_NOT_INSTALLED",
     "NAMED_GROUPS",
+    "ONE_FACE",
     "REFUSED_FACES",
     "REFUSED_GROUPS",
     "REMEASURE_GROWTH",

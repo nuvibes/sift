@@ -134,7 +134,9 @@ def test_the_client_declarations_are_read() -> None:
 
 def test_every_menu_source_still_yields_its_labels() -> None:
     wanted = docs_menus.declared()
-    assert {"Don't swap", "Newest first", "Media", "Save as Loop"} <= set(wanted["library/browse"])
+    assert {"Don't swap", "Newest first", "Media type", "Save as Loop"} <= set(
+        wanted["library/browse"]
+    )
     assert "Merge" in wanted["library/people"] and "Merge" not in wanted["library/tags"]
     assert "All cells" in wanted["library/theater"] and "Artist A-Z" in wanted["library/music"]
     missing = docs_menus.missing(

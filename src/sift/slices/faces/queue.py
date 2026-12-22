@@ -36,6 +36,7 @@ from sift.slices.faces.service import (
     FACE_QUEUE,
     IDENTIFIED_QUEUE,
     NAMED_GROUPS,
+    ONE_FACE,
     REFUSED_FACES,
     REFUSED_GROUPS,
     STOPPED_ASKING,
@@ -446,11 +447,16 @@ class IdentifiedRecords(_FaceQueue):
             track_ids = [str(one) for one in recorded["track_ids"]]
         except (ValueError, KeyError, TypeError):
             return False
+        named = track_ids
         # Every face by the id it goes by now, so an Undo after a rescan still reaches it.
         recorded = await _as_found_now(self._service, recorded)
         track_ids = [str(one) for one in recorded["track_ids"]]
         pictures = set(await self._service.own_reference_ids(person_id))
         moved = await self._reverse_act(recorded, person_id, track_ids)
+        # A No's pictures, before the starters: those come back only where she has none of her own.
+        put_back = 0
+        if moved and recorded.get("act") in (REFUSED_FACES, REFUSED_GROUPS):
+            put_back = await self._service.put_back_what_a_no_took(receipt_id, person_id, named)
         # What the press did beyond its faces, after them (`take_back_what_it_taught`).
         cover = recorded.get("cover")
         starters = recorded.get("starters")
@@ -475,8 +481,8 @@ class IdentifiedRecords(_FaceQueue):
         )
         if removed and await self._service.return_questions(person_id, leaving=own):
             moved = True
-        # A gallery that lost pictures matches differently.
-        if self._queue is not None and removed:
+        # A gallery that lost or gained pictures matches differently.
+        if self._queue is not None and (removed or put_back):
             await ask_for_rematching(self._queue)
         if along:
             return Reversal(put_back=1, of=1, along=tuple(along))
@@ -527,7 +533,8 @@ class IdentifiedRecords(_FaceQueue):
                 back += await self._service.unreject(other, sure, was)
             return back > 0
         if act == REFUSED_GROUPS:
-            return await self._service.unrefuse_groups(person_id, track_ids) > 0
+            reopen = not recorded.get(ONE_FACE)
+            return await self._service.unrefuse_groups(person_id, track_ids, reopen=reopen) > 0
         if act == STOPPED_ASKING:
             # Withdrawn questions are asked again at their old confidence, or none.
             kept = recorded.get("confidence")

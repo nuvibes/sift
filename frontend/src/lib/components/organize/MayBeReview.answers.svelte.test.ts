@@ -73,7 +73,18 @@ const group = (count: number, total = count, first = 0) => ({
 /* The server's own pages of a group of `count`, without the faces answered No as this person. */
 function serve(count: number): void {
 	const no = new Set<string>();
-	mocks.rejectFace.mockImplementation(async (id: string) => void no.add(id));
+	mocks.rejectFace.mockImplementation(async (id: string) => {
+		no.add(id);
+		return { changed: 1, decision_id: `no-${id}` };
+	});
+	/* What the shared message does with a press on its Undo. */
+	mocks.decided.mockImplementation((_said, id: string | null, options) => {
+		undo = async () => {
+			no.delete(String(id).slice('no-'.length));
+			await options?.after?.();
+			await settle();
+		};
+	});
 	mocks.faceGroup.mockImplementation(async (_id: string, page: { offset: number }) => {
 		const left = faces(count).filter((one) => !no.has(one.track_id));
 		return {
@@ -89,6 +100,7 @@ function serve(count: number): void {
 	});
 }
 
+let undo: () => Promise<void> = async () => {};
 let host: HTMLElement;
 let drawn: Record<string, unknown> | null = null;
 
@@ -163,6 +175,54 @@ it('takes a face off the page when it is not them, leaving the rest to answer', 
 	await settle();
 	expect(mocks.rejectFace).toHaveBeenCalledWith('f0', 'person-1');
 	expect(host.querySelectorAll('.faces li')).toHaveLength(2);
+});
+
+describe('Undo on a No', () => {
+	const no = async () => {
+		named("No, this face isn't Wren Halloway")!.click();
+		await settle();
+		await settle();
+	};
+	const heading = () => words(host.querySelector('.page-header h1'));
+	const drawnIds = () => {
+		for (const one of host.querySelectorAll<HTMLButtonElement>('.faces .face')) one.click();
+		return mocks.opened.mock.calls.splice(0).map(([asset]: unknown[]) => String(asset));
+	};
+
+	it('offers the face again in its place, and counts it again', async () => {
+		serve(3);
+		await render();
+		await no();
+		const [said, receipt] = mocks.decided.mock.calls[0];
+		expect(said).toEqual([
+			"That face won't be suggested for ",
+			expect.objectContaining({ kind: 'person', id: 'person-1' }),
+			' again'
+		]);
+		expect(receipt).toBe('no-f0');
+		expect(heading()).toBe('2 faces that may be Wren Halloway');
+
+		await undo();
+
+		expect(drawnIds()).toEqual(['asset-f0', 'asset-f1', 'asset-f2']);
+		expect(heading()).toBe('3 faces that may be Wren Halloway');
+	});
+
+	it('brings back the last face of a group with nothing left to review', async () => {
+		serve(1);
+		await render();
+		await no();
+		expect(words(host)).toContain('Nothing left to review');
+		await undo();
+		expect(drawnIds()).toEqual(['asset-f0']);
+	});
+
+	it('is not offered where the server wrote nothing to take back', async () => {
+		mocks.rejectFace.mockResolvedValue({ changed: 0, decision_id: null });
+		await render();
+		await no();
+		expect(mocks.decided.mock.calls[0][1]).toBeNull();
+	});
 });
 
 describe('an answer that did not land', () => {

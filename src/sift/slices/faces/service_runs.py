@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Collection, Mapping, Sequence
+from typing import NamedTuple
 
 from sift.kernel.access import Viewer
 from sift.kernel.access.sentences import counted_faces
@@ -19,13 +20,43 @@ from sift.slices.faces.receipts import (
     AGREED_WITH_PROPOSALS,
     IDENTIFIED_QUEUE,
     REFUSED_FACES,
+    REFUSED_GROUPS,
 )
 from sift.slices.faces.service_base import _face_answered
-from sift.slices.faces.service_decisions import DecisionsMixin, RunAnswered, Taught
+from sift.slices.faces.service_decisions import (
+    ONE_FACE,
+    DecisionsMixin,
+    RunAnswered,
+    Taken,
+    Taught,
+)
 from sift.slices.faces.service_identified import IdentifiedMixin
 from sift.slices.faces.service_visibility import Sighting
 
 log = get_logger(__name__)
+
+#: Where a refused face stood, as its line in History says it.
+_STOOD = {
+    Attribution.CONFIRMED: "Confirmed",
+    Attribution.MATCHED: "Recognized by Sift",
+    Attribution.SUGGESTED: "waiting under Needs your input",
+}
+
+_WORDS = {one.value: one for one in Attribution}
+
+
+class _Refused(NamedTuple):
+    """One refused face as it stood before, which is what its receipt keeps."""
+
+    track_id: str
+    asset_id: str
+    confidence: float | None
+    attribution: Attribution | None
+
+
+def _said_no(faces: int, name: str) -> str:
+    """The title of a No about faces, which `worded.identified_said` reads back."""
+    return f"You said {counted_faces(faces)} {'is' if faces == 1 else 'are'} not {name}"
 
 
 def _narrowed(theirs: list[Sighting], only: Collection[str] | None) -> list[Sighting]:
@@ -124,6 +155,54 @@ class RunsMixin(DecisionsMixin, IdentifiedMixin):
         """Refuse every match Sift made for one person: how many were written, and the receipt."""
         return await self._refuse_run(viewer, person_id, Attribution.MATCHED, only)
 
+    async def refuse_face(self, viewer: Viewer, track_id: str, person_id: str) -> RunAnswered:
+        """No, this one face is not her, whoever it carried: refused through `reject`, and the
+        receipt that undoes it. A face already refused as her changes nothing and writes none."""
+        await self._require_enabled()
+        track = await self._store.track(track_id)
+        if track is None:
+            return RunAnswered(changed=0)
+        hers = track.person_id == person_id
+        already = person_id in (await self._store.rejections_of([track_id])).get(track_id, ())
+        taken = Taken()
+        await self.reject(track_id, person_id, taken=taken)
+        if already and not hers:
+            return RunAnswered(changed=0)
+        face = _Refused(track.id, track.asset_id, track.confidence, track.attribution)
+        if hers:
+            stood = track.attribution or Attribution.SUGGESTED
+            receipt = await self._record_refusal(viewer, person_id, [face], stood, taken)
+        else:
+            receipt = await self._record_unnamed_refusal(viewer, person_id, face, taken)
+        log.info("faces.face_refused", person_id=person_id, named=hers)
+        return RunAnswered(changed=1, decision_id=receipt)
+
+    async def _record_unnamed_refusal(
+        self, viewer: Viewer, person_id: str, face: _Refused, taken: Taken
+    ) -> str:
+        """The receipt for a No on one face of a group nobody has named: the group's No
+        (`REFUSED_GROUPS`) for one face."""
+        name = await self.name_of(viewer, person_id)
+        if self._recorder is None or name is None:
+            return ""
+        return await self._record_no(
+            viewer,
+            person_id,
+            title=_said_no(1, name),
+            detail=(
+                f"Sift won't offer it as {name} again. Taking this back lets Sift ask again. "
+                "No file is touched and nothing is deleted."
+            ),
+            assets=[face.asset_id],
+            payload={
+                "act": REFUSED_GROUPS,
+                ONE_FACE: True,
+                "track_ids": [face.track_id],
+                RECEIPT_FACES: [_face_answered(person_id, face.asset_id, FACE_SAID_NO)],
+            },
+            taken=taken,
+        )
+
     async def _refuse_run(
         self,
         viewer: Viewer,
@@ -140,14 +219,18 @@ class RunsMixin(DecisionsMixin, IdentifiedMixin):
         )
         # Asked again: a file that moved into the vault since is skipped.
         actionable = await self.touchable_faces(viewer, [face.track_id for face in theirs])
-        refusing = [face for face in theirs if face.track_id in actionable.allowed]
-        refused = 0
+        refusing = [
+            _Refused(face.track_id, face.asset_id, face.confidence, face.attribution)
+            for face in theirs
+            if face.track_id in actionable.allowed
+        ]
+        refused = len(refusing)
+        taken = Taken()
         for face in refusing:
-            await self.reject(face.track_id, person_id)
-            refused += 1
+            await self.reject(face.track_id, person_id, taken=taken)
         receipt = ""
         if refused:
-            receipt = await self._record_refusal(viewer, person_id, refusing, attribution)
+            receipt = await self._record_refusal(viewer, person_id, refusing, attribution, taken)
             log.info(
                 "faces.run_refused",
                 person_id=person_id,
@@ -160,8 +243,9 @@ class RunsMixin(DecisionsMixin, IdentifiedMixin):
         self,
         viewer: Viewer,
         person_id: str,
-        refusing: Sequence[Sighting],
+        refusing: Sequence[_Refused],
         attribution: Attribution,
+        taken: Taken,
     ) -> str:
         """Write down that somebody refused a run of faces, each face's state per face."""
         if self._recorder is None:
@@ -170,51 +254,31 @@ class RunsMixin(DecisionsMixin, IdentifiedMixin):
         if name is None:  # pragma: no cover (the person was resolved a moment ago)
             return ""
         one = len(refusing) == 1
-        many = counted_faces(len(refusing))
-        was = (
-            "waiting under Needs your input"
-            if attribution is Attribution.SUGGESTED
-            else "Recognized by Sift"
-        )
         # The verb and pronouns agree with the count (`worded.identified_said` words older ones).
-        subjects: list[Subject] = [Subject(kind="person", id=person_id)]
-        subjects += [
-            Subject(kind="asset", id=asset_id)
-            for asset_id in dict.fromkeys(face.asset_id for face in refusing)
-        ]
-        async with self._store.database.write() as connection:
-            # Rung on the receipt's own commit, so a re-read tab finds it.
-            announce(EVERY_ADMIN, About.LIBRARY)
-            return await self._recorder.record_on(
-                connection,
-                queue=IDENTIFIED_QUEUE,
-                user_id=viewer.id,
-                title=f"You said {many} {'is' if one else 'are'} not {name}",
-                detail=(
-                    f"{'It was' if one else 'They were'} {was}. Taking this back puts the name on "
-                    f"{'it' if one else 'them'} again, as it was, and lets Sift offer it there in "
-                    "future. No file is touched and nothing is deleted."
-                ),
-                payload=json.dumps(
-                    {
-                        "act": REFUSED_FACES,
-                        "person_id": person_id,
-                        RECEIPT_FACES: [
-                            _face_answered(person_id, face.asset_id, FACE_SAID_NO)
-                            for face in refusing
-                        ],
-                        "track_ids": [face.track_id for face in refusing],
-                        "confidence": {face.track_id: face.confidence for face in refusing},
-                        "attribution": {
-                            face.track_id: (
-                                face.attribution.value if face.attribution is not None else None
-                            )
-                            for face in refusing
-                        },
-                    }
-                ),
-                subjects=subjects,
-            )
+        return await self._record_no(
+            viewer,
+            person_id,
+            title=_said_no(len(refusing), name),
+            detail=(
+                f"{'It was' if one else 'They were'} {_STOOD[attribution]}. Taking this back puts "
+                f"the name on {'it' if one else 'them'} again, as it was, and lets Sift offer it "
+                "there in future. No file is touched and nothing is deleted."
+            ),
+            assets=[face.asset_id for face in refusing],
+            payload={
+                "act": REFUSED_FACES,
+                RECEIPT_FACES: [
+                    _face_answered(person_id, face.asset_id, FACE_SAID_NO) for face in refusing
+                ],
+                "track_ids": [face.track_id for face in refusing],
+                "confidence": {face.track_id: face.confidence for face in refusing},
+                "attribution": {
+                    face.track_id: None if face.attribution is None else face.attribution.value
+                    for face in refusing
+                },
+            },
+            taken=taken,
+        )
 
     async def confirm_matches(
         self, viewer: Viewer, person_id: str, *, only: Collection[str] | None = None
@@ -362,7 +426,8 @@ class RunsMixin(DecisionsMixin, IdentifiedMixin):
     ) -> int:
         """Put a refused run of faces back where it was. Returns how many went back.
 
-        Each to its recorded state and confidence; the refusal is forgotten, nothing re-filed.
+        Each to its recorded state and confidence; the refusal is forgotten. The pictures it had
+        filed are `put_back_what_a_no_took`'s.
         """
         await self._require_enabled()
         taken: list[str] = []
@@ -372,10 +437,10 @@ class RunsMixin(DecisionsMixin, IdentifiedMixin):
             if track is None or track.person_id is not None:
                 continue
             word = attribution.get(track_id)
-            back = (
-                Attribution.MATCHED if word == Attribution.MATCHED.value else Attribution.SUGGESTED
-            )
+            back = _WORDS.get(word or "", Attribution.SUGGESTED)
             await self._store.forget_rejection(track_id, person_id)
+            if back is Attribution.CONFIRMED:
+                await self._store.remember_confirmation(track_id, person_id)
             await self._store.attribute(
                 track_id, person_id, confidence=confidence[track_id], attribution=back
             )

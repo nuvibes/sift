@@ -8,6 +8,7 @@ import { flushSync, mount, unmount } from 'svelte';
 
 const who = vi.hoisted(() => ({ isAdmin: true }));
 const said = vi.hoisted(() => [] as unknown[]);
+let offered: { label: string; run: () => void } | undefined;
 const faces = vi.hoisted(() => ({
 	list: [] as Record<string, unknown>[],
 	named: { changed: 1, skipped: 0, offered: 0 } as Record<string, number>,
@@ -18,7 +19,12 @@ vi.mock('$lib/shell/session.svelte', () => ({ session: who }));
 vi.mock('$app/navigation', () => ({ goto: vi.fn(), beforeNavigate: vi.fn() }));
 vi.mock('$app/paths', () => ({ resolve: (path: string) => path }));
 vi.mock('$lib/shell/toasts.svelte', () => ({
-	toasts: { show: (words: unknown) => said.push(words) }
+	toasts: {
+		show: (words: unknown, options?: { action?: { label: string; run: () => void } }) => {
+			said.push(words);
+			offered = options?.action;
+		}
+	}
 }));
 
 const refusing = async <T>(answer: T): Promise<T> => {
@@ -31,7 +37,7 @@ vi.mock('$lib/people/faces.svelte', () => ({
 	formatRange: () => '0:00 to 0:02',
 	cropUrl: () => '/api/faces/t1/crop',
 	nameFaces: vi.fn(async () => refusing(faces.named)),
-	rejectFace: vi.fn(async () => refusing({})),
+	rejectFace: vi.fn(async () => refusing({ changed: 1, decision_id: 'receipt-1' })),
 	removeFaces: vi.fn(async () => refusing({ changed: 1, skipped: 0, offered: 0 })),
 	setAsideFaces: vi.fn(async () => refusing({ changed: 1, skipped: 0, offered: 0 }))
 }));
@@ -60,7 +66,8 @@ vi.mock('$lib/api/client', () => ({
 
 import FacesInThis from './FacesInThis.svelte';
 import { goto } from '$app/navigation';
-import { nameFaces, rejectFace } from '$lib/people/faces.svelte';
+import { api } from '$lib/api/client';
+import { facesOf, nameFaces, rejectFace } from '$lib/people/faces.svelte';
 import { pileHref } from '$lib/organize/addresses';
 import { rereadInterfaceState } from '$lib/shell/interface-state.svelte';
 
@@ -206,6 +213,14 @@ describe('taking a name off', () => {
 
 		expect(rejectFace).toHaveBeenCalledWith('t1', 'p1');
 		expect(said.map(text)).toContain('That name has been taken off');
+
+		vi.mocked(api.post).mockResolvedValueOnce({ undone: true, put_back: 1, of: 1 });
+		const reads = vi.mocked(facesOf).mock.calls.length;
+		expect(offered?.label).toBe('Undo');
+		offered?.run();
+		await settle();
+		expect(api.post).toHaveBeenCalledWith('/workbench/decisions/receipt-1/undo', {});
+		expect(vi.mocked(facesOf).mock.calls).toHaveLength(reads + 1);
 	});
 
 	it('says so when the name could not be taken off', async () => {

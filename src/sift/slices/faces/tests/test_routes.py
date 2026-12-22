@@ -1071,7 +1071,7 @@ def test_rejecting_a_face_takes_the_person_back_off_the_file(
 
     answer = client.post(f"/api/faces/{scene.track}/reject", json={"person_id": scene.person})
 
-    assert answer.status_code == 204
+    assert answer.status_code == 200
     assert client.get(f"/api/assets/{scene.asset}/people").json() == []
 
 

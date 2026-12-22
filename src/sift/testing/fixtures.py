@@ -624,3 +624,28 @@ def png_bytes(pixel: bytes = b"\x00\xff\x00\x00") -> bytes:
     idat = chunk(b"IDAT", zlib.compress(pixel))
     iend = chunk(b"IEND", b"")
     return signature + ihdr + idat + iend
+
+
+async def plain_files(database: Database, folder_id: str, count: int) -> None:
+    """`count` more videos and images in a folder that is there, with nothing on them: a library
+    grown by its files alone."""
+    async with database.write() as c:
+        for index in range(count):
+            asset_id = new_id()
+            await c.execute(
+                "INSERT INTO assets (id, identity, media_type, original_filename, filename_sort,"
+                " added_at, size_bytes, duration_ms) VALUES (?, ?, ?, 'f', ?, ?, 9, 600000)",
+                (
+                    asset_id,
+                    f"plain-{asset_id}",
+                    ("video", "image")[index % 2],
+                    sort_key("f"),
+                    index,
+                ),
+            )
+            await c.execute(
+                "INSERT INTO asset_locations (id, asset_id, root_id, folder_id, rel_path,"
+                " filename, first_seen_at, last_seen_at)"
+                " SELECT ?, ?, root_id, id, ?, 'f', 0, 0 FROM folders WHERE id = ?",
+                (new_id(), asset_id, f"{asset_id}.mp4", folder_id),
+            )

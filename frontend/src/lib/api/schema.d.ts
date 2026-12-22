@@ -4530,8 +4530,8 @@ export interface paths {
          * Reject Face
          * @description Say an appearance is not somebody. Remembered, so the same suggestion is not offered again.
          *
-         *     Rejects that FACE. Everybody else in the same file is untouched and stays attributed, which is
-         *     the property the whole review loop rests on.
+         *     Rejects that FACE: everybody else in the same file stays attributed. `decision_id` is what an
+         *     Undo takes back.
          */
         post: operations["reject_face_api_faces__track_id__reject_post"];
         delete?: never;
@@ -33607,7 +33607,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["FacesRefused"];
                 };
             };
             /** @description Validation Error */

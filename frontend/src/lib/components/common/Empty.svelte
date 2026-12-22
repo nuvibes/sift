@@ -22,6 +22,8 @@
 	import Spinner from '$lib/components/common/Spinner.svelte';
 	import type { IconName } from '$lib/design/icons';
 
+	import { centred } from './centred';
+
 	interface Props {
 		/** What is missing, in the screen's own words. A sentence, not a label. */
 		children: Snippet;
@@ -55,7 +57,13 @@
 	const block = $derived((scope ?? (quiet ? 'block' : 'page')) === 'block');
 </script>
 
-<div class="empty" class:block role="status" aria-busy={busy || undefined}>
+<div
+	class="empty"
+	class:block
+	role="status"
+	aria-busy={busy || undefined}
+	{@attach block ? null : centred}
+>
 	{#if !block}
 		<span class="glyph" aria-hidden="true">
 			{#if busy}<Spinner size={20} />{:else}<Icon name={icon} size={28} />{/if}
@@ -80,6 +88,14 @@
 		gap: var(--space-2);
 		padding: var(--space-8) var(--space-4);
 		text-align: center;
+	}
+
+	/* The screen's: in the middle of the box that scrolls it (`centred` measures the room). */
+	.empty:not(.block) {
+		box-sizing: border-box;
+		justify-content: center;
+		min-block-size: var(--empty-room, 0);
+		padding-block-end: var(--empty-foot, var(--space-8));
 	}
 
 	/* A filled disc, not an outline, which would look like a disabled button. */

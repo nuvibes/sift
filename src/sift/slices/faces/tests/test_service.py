@@ -18,7 +18,7 @@ import numpy as np
 import pytest
 
 from sift.kernel import media
-from sift.kernel.access import Role
+from sift.kernel.access import Role, Viewer
 from sift.kernel.config import Settings
 from sift.kernel.content import ContentStore, Ingested, LibraryStore, Root, VerdictProduct
 from sift.kernel.db import Database
@@ -183,6 +183,7 @@ async def test_with_the_feature_off_nothing_runs_nothing_is_written_and_no_model
         service.regroup(),
         service.confirm("t", "p"),
         service.reject("t", "p"),
+        service.refuse_face(Viewer(id="v", role=Role.ADMIN), "t", "p"),
         service.ignore("pile"),
         service.restore("pile"),
         service.import_person_folder(Path("/nowhere"), source=None),

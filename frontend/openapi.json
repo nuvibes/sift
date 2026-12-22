@@ -45447,7 +45447,7 @@
     },
     "/api/faces/{track_id}/reject": {
       "post": {
-        "description": "Say an appearance is not somebody. Remembered, so the same suggestion is not offered again.\n\nRejects that FACE. Everybody else in the same file is untouched and stays attributed, which is\nthe property the whole review loop rests on.",
+        "description": "Say an appearance is not somebody. Remembered, so the same suggestion is not offered again.\n\nRejects that FACE: everybody else in the same file stays attributed. `decision_id` is what an\nUndo takes back.",
         "operationId": "reject_face_api_faces__track_id__reject_post",
         "parameters": [
           {
@@ -45474,7 +45474,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/FacesRefused"
+                }
               }
             },
             "description": "Successful Response"

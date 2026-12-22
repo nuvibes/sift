@@ -28,7 +28,13 @@ from sift.kernel.access.entity_facets import is_refusal as is_refusal
 from sift.kernel.access.entity_facets import read_pick as read_pick
 from sift.kernel.access.filter_parts import AGE_WITHIN as AGE_WITHIN
 from sift.kernel.access.filter_parts import AGE_YEARS as AGE_YEARS
-from sift.kernel.access.filter_parts import ASKED_BANDS, NOT_LEAVING, by_its_id, guest_owner
+from sift.kernel.access.filter_parts import (
+    ASKED_BANDS,
+    FILES_MADE_HERE,
+    NOT_LEAVING,
+    by_its_id,
+    guest_owner,
+)
 from sift.kernel.access.filter_parts import FILE_MADE_BY as FILE_MADE_BY
 from sift.kernel.access.filter_parts import FILES_LEAVING_TASK as FILES_LEAVING_TASK
 from sift.kernel.access.filter_parts import HEIGHT_BAND as HEIGHT_BAND
@@ -476,6 +482,8 @@ PREDICATES: dict[str, str] = {
         + ") = {}"
     ),
     "created": "(" + FILE_MADE_BY + ") = {}",
+    # Every file with a value but `library` is among these, a list read once.
+    "made_here": "a.id IN (" + FILES_MADE_HERE + ")",
     # WHAT THE PEOPLE ON A FILE ARE LIKE: an entry per column, as none binds; UPPER on both sides.
     "gender": _person("UPPER(p.gender) = UPPER({})"),
     "hair": _person("UPPER(p.hair_color) = UPPER({})"),

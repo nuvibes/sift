@@ -17,6 +17,8 @@ const server = vi.hoisted(() => ({
 	post: null as null | ((path: string) => unknown)
 }));
 
+let offered: { run: () => void } | undefined;
+
 vi.mock('$app/state', () => ({
 	page: {
 		get url() {
@@ -35,7 +37,12 @@ vi.mock('$lib/library/changes.svelte', async () => ({
 	reloadOnLibraryChange: () => {}
 }));
 vi.mock('$lib/shell/toasts.svelte', () => ({
-	toasts: { show: (words: unknown) => said.push(words) }
+	toasts: {
+		show: (words: unknown, options?: { action?: { run: () => void } }) => {
+			said.push(words);
+			offered = options?.action;
+		}
+	}
 }));
 vi.mock('$lib/player/asset-view', () => ({
 	openAsset: (...args: unknown[]) => opened.push(args)
@@ -320,6 +327,31 @@ describe('the menu on one face', () => {
 			{ path: '/faces/f2/reject', body: expect.objectContaining({ person_id: 'person-1' }) }
 		]);
 		expect(said).toContain('Name cleared');
+	});
+
+	it('takes back every name one press cleared, the last first, and reads the tab again', async () => {
+		server.post = (path: string) =>
+			path.endsWith('/undo')
+				? { undone: true, put_back: 1, of: 1 }
+				: { changed: 1, decision_id: `no-${path.split('/')[2]}` };
+		await open();
+		await pick('f1');
+		await pick('f2');
+		await inMenuOf('f2', 'Remove the name from this');
+		dialogButton('Remove Wren Halloway from this').click();
+		await settle();
+		expect(said).toContain('2 names cleared');
+		server.posted.length = 0;
+		const reads = server.reads;
+
+		offered?.run();
+		await settle();
+
+		expect(server.posted.map((one) => one.path)).toEqual([
+			'/workbench/decisions/no-f2/undo',
+			'/workbench/decisions/no-f1/undo'
+		]);
+		expect(server.reads).toBe(reads + 1);
 	});
 
 	it('titles the question for the one face the menu was opened on', async () => {

@@ -140,7 +140,7 @@ FILTERS: tuple[FilterHelp, ...] = (
         "loops:any",
     ),
     FilterHelp(Field.IN, "Folder", "A folder in your library", "in:videos"),
-    FilterHelp(Field.MEDIA, "Media", "Video, image or GIF", "media:video"),
+    FilterHelp(Field.MEDIA, "Media type", "Video, image or GIF", "media:video"),
     FilterHelp(Field.FILETYPE, "File type", "The container on disk", "filetype:mp4"),
     FilterHelp(Field.RATING, "Rating", "Your stars, exactly or upwards", "rating:4+"),
     # The label is two words so that it reads, and `_spelling` turns it back into the token, which

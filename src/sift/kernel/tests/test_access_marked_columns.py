@@ -20,7 +20,7 @@ from sift.kernel.access.repository.read_files import FileReads
 from sift.kernel.access.viewer import Concealment
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
-from sift.testing.fixtures import Actors, hide
+from sift.testing.fixtures import Actors, hide, plain_files
 from sift.testing.steps import Counted
 
 pytestmark = pytest.mark.integration
@@ -132,7 +132,6 @@ async def test_the_marked_columns_answer_as_the_walk_for_every_viewer(
             patched.setattr(read_file_facets.FileFacets, "_with_rest", counted)
             marked = await _both(access, viewer, asked, hidden)
         with monkeypatch.context() as walked:
-            walked.setattr(read_file_facets, "_MARKED_REST", {})
             walked.setattr(facet_column, "_MARKED_REST", {})
             assert marked == await _both(access, viewer, asked, hidden), (label, named, hidden)
         # A wall of hidden files alone is empty where nothing is hidden, and reads no column.
@@ -176,13 +175,12 @@ def _panel_steps(path: Path, viewer: Viewer) -> int:
 async def test_the_marked_columns_cost_the_marks_not_the_library(
     actors: Actors, temp_db: Database, tmp_path: Path, concealment: Concealment
 ) -> None:
-    """Each unmarked file added costs the four columns a few steps, not a read of it."""
+    """Flat: five times the unmarked files cost the four columns nothing more."""
     ids = await _library(temp_db, actors, plain=100)
     await hide(temp_db, "tag", ids["tag"], actors.admin.id)
     viewer = replace(actors.admin, concealment=concealment)
     path = tmp_path / "test.sqlite3"
     small = await asyncio.to_thread(_panel_steps, path, viewer)
-    await _library(temp_db, actors, plain=400, tag="more")
+    await plain_files(temp_db, ids["f1"], 400)
     large = await asyncio.to_thread(_panel_steps, path, viewer)
-    # Counted without the schema read, which once padded both sides of a ratio here.
-    assert (large - small) / 412 < 6, f"{small} steps with 112 files, {large} with 524"
+    assert large == small, f"{small} steps with 112 files, {large} with 512"

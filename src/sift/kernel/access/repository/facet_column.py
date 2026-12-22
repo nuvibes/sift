@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from sift.kernel.access.constraints import (
@@ -17,6 +17,7 @@ from sift.kernel.access.constraints import (
     Where,
 )
 from sift.kernel.access.repository.asset_facets import (
+    BY_KIND_PRESENCE,
     FACET_PRESENCE,
     FOLDERS_SHOWN,
     STORED_COLUMNS,
@@ -49,6 +50,7 @@ _MARKED_REST = {
     "pmv": ("pmv_creator", "no"),
     # Kept local or asked at least once is every file with another value.
     "enrichment": ("asked_or_local", "never"),
+    "created": ("made_here", "library"),
 }
 
 #: Every value of a column, read whole where one column is taken from another.
@@ -56,7 +58,7 @@ _EVERY_VALUE = 1_000_000
 
 #: The columns valued by a name that sorts without regard to ASCII case (`COLLATE NOCASE`), so a
 #: column taken from another breaks a tie as the column's own statement does.
-_NOCASE = frozenset({"tags", "sites"})
+_NOCASE = frozenset({"tags", "sites", "usernames"})
 
 _ASCII_LOWER = str.maketrans("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz")
 
@@ -148,6 +150,8 @@ class _Column:
     #: The value the files outside `_MARKED_REST`'s condition hold, where the column groups only
     #: the marked files and counts the rest from the stored total (`_with_rest`), or None.
     rest: str | None = None
+    #: Behind placeholders, its Has row is a kept count less the concealed files it leaves out.
+    has_kept: bool = False
     #: The folder column under nothing narrowing: each name counted with everything below it, as
     #: choosing one filters (`folder_names_counted`), not the files directly in folders so named.
     subtree: bool = False
@@ -180,6 +184,7 @@ def _asks_presence(column: _Column) -> bool:
         and column.others is None
         and column.less is None
         and not column.has_by_thing
+        and not column.has_kept
         and (
             column.locked
             or (
@@ -234,6 +239,37 @@ def _marked_rest(
     if _constrains(asset_filter.where) and not (whole and len(stored) == 1):
         return None
     return _MARKED_REST[facet][1]
+
+
+def _part_way(facet: str, asset_filter: AssetFilter) -> bool:
+    """Whether the View status column's opened files are counted, not grouped: under nothing that
+    narrows, where the count kept of what the viewer opened holds exactly them."""
+    return facet == "viewed" and not _constrains(asset_filter.where) and not asset_filter.leaving
+
+
+def _marked_files(facet: str, rest: str | None, asset_filter: AssetFilter) -> AssetFilter:
+    """The files a column groups: with a `rest`, the marked ones alone."""
+    if rest is None:
+        return asset_filter
+    part_way = _part_way(facet, asset_filter)
+    return asset_filter.also(Where("resuming" if part_way else _MARKED_REST[facet][0]))
+
+
+def _has_is_kept(facet: str, locked: bool, stored: bool, kept: _Kept) -> bool:
+    """Whether a Has row behind placeholders is read off a kept count (`_has_kept`)."""
+    by_kind = kept.by_kind is not None and facet in BY_KIND_PRESENCE
+    return locked and facet in FACET_PRESENCE and (stored or by_kind)
+
+
+def _from_its_links(column: _Column) -> _Column:
+    """A `links_first` column no other shares a walk with: its files listed from its links, which
+    SQLite left to itself may instead look for in every file the filter keeps."""
+    link, _ = PRESENCE_LINKS[column.facet]
+    where = f"a.id IN (SELECT pl.asset_id FROM {link}) AND ({column.where})"  # noqa: S608
+    if not column.walks:
+        return replace(column, where=where)
+    query = _read_as(column.facet, where, column.label, False, column.theirs)
+    return replace(column, where=where, query=query)
 
 
 def _read_size(viewer: Viewer, column: _Column) -> int:

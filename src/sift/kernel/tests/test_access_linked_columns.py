@@ -22,7 +22,7 @@ from sift.kernel.access.repository.read_files import FileReads
 from sift.kernel.access.viewer import Concealment
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
-from sift.testing.fixtures import Actors, hide
+from sift.testing.fixtures import Actors, hide, plain_files
 from sift.testing.steps import Counted
 
 pytestmark = pytest.mark.integration
@@ -171,7 +171,6 @@ async def test_the_linked_columns_answer_as_the_walk_for_every_viewer(
             linked = await _columns(access, viewer, asked, hidden)
         with monkeypatch.context() as walked:
             walked.setattr(read_file_facets, "_ONLY_LINKED", {})
-            walked.setattr(read_file_facets, "_MARKED_REST", rest)
             walked.setattr(facet_column, "_MARKED_REST", rest)
             assert linked == await _columns(access, viewer, asked, hidden), (label, named, hidden)
     # Listed first wherever the wall's total is stored: not one of these went to the walk alone.
@@ -202,11 +201,10 @@ def _panel_steps(path: Path, viewer: Viewer) -> int:
 async def test_the_linked_columns_cost_the_links_not_the_library(
     actors: Actors, temp_db: Database, tmp_path: Path
 ) -> None:
-    """Each file added with no link costs these columns a few steps, not a read of it."""
-    await _library(temp_db, actors, plain=100)
+    """Flat: five times the files with no link cost these columns nothing more."""
+    ids = await _library(temp_db, actors, plain=100)
     path = tmp_path / "test.sqlite3"
     small = await asyncio.to_thread(_panel_steps, path, actors.admin)
-    await _library(temp_db, actors, plain=400, run="more")
+    await plain_files(temp_db, ids["folder"], 400)
     large = await asyncio.to_thread(_panel_steps, path, actors.admin)
-    # Counted without the schema read, which once padded both sides of a ratio here.
-    assert (large - small) / 412 < 15, f"{small} steps with 112 files, {large} with 524"
+    assert large == small, f"{small} steps with 112 files, {large} with 512"

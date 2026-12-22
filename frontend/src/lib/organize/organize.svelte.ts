@@ -130,22 +130,37 @@ class Answered {
 
 export const answered = new Answered();
 
-/** Say what a decision did, and offer to take it back. */
+/** Take back one press's decisions, the newest first. Every one is tried; one refused fails all. */
+async function undoAll(ids: readonly string[]): Promise<Undone> {
+	const each: Undone[] = [];
+	const refused: unknown[] = [];
+	for (const id of [...ids].reverse()) {
+		await undo(id).then(
+			(one) => each.push(one),
+			(error: unknown) => refused.push(error)
+		);
+	}
+	if (refused.length > 0) throw refused[0];
+	return each.find((one) => one.undone) ?? each[0];
+}
+
+/** Say what a decision did, and offer to take it back: one, or every one a press wrote. */
 export function decided(
 	message: ToastWords,
-	decisionId: string | null,
+	decision: string | readonly string[] | null,
 	options: { after?: () => void | Promise<void> } = {}
 ): void {
+	const ids = (typeof decision === 'string' ? [decision] : (decision ?? [])).filter(Boolean);
 	answered.changed();
 	toasts.show(message, {
 		tone: 'success',
-		action: decisionId
+		action: ids.length
 			? {
 					label: 'Undo',
 					run: () => {
 						void (async () => {
 							try {
-								const put = await undo(decisionId);
+								const put = await undoAll(ids);
 								toasts.show(
 									undoneLine(put, "That's put back", 'There was nothing left to put back')
 								);

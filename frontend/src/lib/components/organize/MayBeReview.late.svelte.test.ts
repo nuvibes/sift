@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
 	at: null as unknown as { params: { person: string; pile: string } },
 	faceGroup: vi.fn(),
 	rejectFace: vi.fn(),
+	post: vi.fn(),
 	show: vi.fn()
 }));
 
@@ -29,6 +30,10 @@ vi.mock('$app/state', async () => {
 	};
 });
 vi.mock('$app/navigation', () => ({ goto: vi.fn(), replaceState: vi.fn(), pushState: vi.fn() }));
+vi.mock('$lib/api/client', async (original) => {
+	const actual = await original<{ api: object }>();
+	return { ...actual, api: { ...actual.api, post: mocks.post } };
+});
 vi.mock('$lib/people/faces.svelte', async (original) => ({
 	...(await original<Record<string, unknown>>()),
 	faceGroup: mocks.faceGroup,
@@ -89,8 +94,8 @@ async function settle(): Promise<void> {
 
 it('counts a No that lands late against nothing in the group now open', async () => {
 	await settle();
-	let land: () => void = () => {};
-	mocks.rejectFace.mockReturnValue(new Promise<void>((done: () => void) => (land = done)));
+	let land: (answer: unknown) => void = () => {};
+	mocks.rejectFace.mockReturnValue(new Promise((done: (answer: unknown) => void) => (land = done)));
 	host
 		.querySelector<HTMLButtonElement>(`button[aria-label="No, this face isn't Ada Byron"]`)!
 		.click();
@@ -101,7 +106,7 @@ it('counts a No that lands late against nothing in the group now open', async ()
 	/* No later read may put the count right for it. */
 	mocks.faceGroup.mockRejectedValue(new Error('dropped'));
 
-	land();
+	land({ changed: 1, decision_id: 'receipt-1' });
 	await settle();
 
 	expect(mocks.rejectFace).toHaveBeenCalledWith('one-1', 'ada');
@@ -109,4 +114,13 @@ it('counts a No that lands late against nothing in the group now open', async ()
 	expect(host.querySelectorAll('.faces li')).toHaveLength(3);
 	expect(JSON.stringify(mocks.show.mock.calls)).toContain('Ada Byron');
 	expect(JSON.stringify(mocks.show.mock.calls)).not.toContain('Bryn Calloway');
+
+	/* Its Undo is about that group too: this one is not read again for it. */
+	mocks.post.mockResolvedValue({ undone: true, put_back: 1, of: 1 });
+	const reads = mocks.faceGroup.mock.calls.length;
+	mocks.show.mock.calls[0][1].action.run();
+	await settle();
+	expect(mocks.post).toHaveBeenCalledWith('/workbench/decisions/receipt-1/undo', {});
+	expect(mocks.show).toHaveBeenLastCalledWith("That's put back");
+	expect(mocks.faceGroup.mock.calls).toHaveLength(reads);
 });
