@@ -582,6 +582,8 @@ class _MeasuresOne(Protocol):
         notify: Callable[[set[str]], Awaitable[None]],
     ) -> None: ...
 
+    def left_out(self) -> str | None: ...
+
 
 async def run_benchmark(
     context: JobContext,
@@ -640,13 +642,18 @@ async def run_benchmark(
         and (not quiet or one.current == left.get(one.key, 0))
         and one.key not in runner.unsure
     ]
+    # A first folder's storage that cannot be measured is said here, as nothing asks again.
+    left_out = storages.left_out() if storages and context.payload.get("root_id") else None
     if not changes:
         measured = runner.state.measurement
         ended = UNSURE if measured is not None and not measured.sure else AGREED
+        ended = f"{ended} {left_out}" if left_out else ended
         first.now(AutomaticRun(job_id=job_id, state="agreed", said=ended, holds=not quiet))
         await context.set_note(" ".join([ended, *drained.said()]))
         return
-    await _set(context, first, saves, notify, changes, quiet=quiet, drained=drained)
+    await _set(
+        context, first, saves, notify, changes, quiet=quiet, drained=drained, left_out=left_out
+    )
 
 
 async def _set(
@@ -658,6 +665,7 @@ async def _set(
     *,
     quiet: bool,
     drained: Drain,
+    left_out: str | None = None,
 ) -> None:
     """Set what was found through the one door, and say so on Activity and to the toasts."""
     job_id = context.job.id
@@ -669,7 +677,7 @@ async def _set(
         detail=QUIET_RECEIPT_DETAIL if quiet else RECEIPT_DETAIL,
     )
     await notify({one.key for one in changes})
-    said = set_sentence(len(changes))
+    said = " ".join([set_sentence(len(changes)), *([left_out] if left_out else [])])
     first.now(
         AutomaticRun(
             job_id=job_id,

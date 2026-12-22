@@ -234,6 +234,8 @@ class StorageCurve:
     levels: tuple[StorageLevel, ...] = ()
     failed: str | None = None
     """Why nothing was measured here, so a storage that could not be measured is not a slow one."""
+    lasting: bool = False
+    """Whether `failed` stands until a folder is added here, so trying again gives the same."""
     unmeasured: str | None = None
     """What the ladder did not try and why, where it stopped short of the widest level."""
     small: StorageLevel | None = None

@@ -7,7 +7,8 @@ A device never measured has none of this: its first folder's whole run measures 
 folder added on a new storage is held for a run of it alone (`benchmark.FirstFolder`); where that
 could not measure, this tries again, each try waiting longer than the one before
 (`RETRY_SECONDS`), never beside a whole run. After the last, the benchmark a person runs is the
-way. Settings > Performance says which, and why (`runner.unmeasured`)."""
+way. One whose files cannot be measured at all (`StorageCurve.lasting`) is not tried again until a
+folder is added there. Settings > Performance says which, and why (`runner.unmeasured`)."""
 
 from __future__ import annotations
 
@@ -65,10 +66,21 @@ WAITING: Final = "Sift measures it by itself once nothing else is reading it"
 READ_BY_OTHERS: Final = "something else was reading it while Sift measured"
 TRIES_AGAIN: Final = "Sift tries again by itself once nothing else is reading it"
 RUN_IT: Final = "Run the benchmark to measure it"
+#: After a reason that stands until a folder is added there (`StorageCurve.lasting`).
+NOT_AGAIN: Final = (
+    "Your files there are read with the usual settings, and Sift tries again when you add a folder "
+    "there or run the benchmark"
+)
+
+
+def lasting_said(failed: str) -> str:
+    return f"{failed}. {NOT_AGAIN}"
 
 
 def why_said(curve: selftest.StorageCurve, *, again: bool) -> str:
     """Why a run of one storage could not measure it, and what comes next."""
+    if curve.lasting and curve.failed:
+        return lasting_said(curve.failed)
     told = curve.why
     why = curve.failed or (
         READ_BY_OTHERS if told is None or told == choosing.BUSY else CANT_TELL.get(told, told)
@@ -146,7 +158,7 @@ class OneStorage:
     ) -> None:
         """Say why, and hand the storage to the next try (`missed`); a waiting folder is read."""
         said = f"{NOT_MEASURED} {self._missed(storage, curve)}."
-        if self._holds:
+        if self._holds and not curve.lasting:
             said = f"{said} {READ_NOW}"
         self._now("gave_way", said, holds=False)
         await self._context.set_note(" ".join([said, *drained.said()]))
@@ -252,13 +264,18 @@ class StorageWatch:
             if one.storage in rates.storages:
                 self._forget(one.storage)
                 continue
-            runner.unmeasured.setdefault(one.storage, WAITING)
+            failed = await runner.cannot_measure(one)
+            if failed is not None:
+                runner.unmeasured[one.storage] = lasting_said(failed)
+                continue
+            tries = self._tries.setdefault(one.storage, _Tries())
+            if not tries.count:
+                runner.unmeasured[one.storage] = WAITING
             judge = self._judges.get(one.storage)
             if judge is None:
                 # Its first look starts the span the next look judges.
                 self._judges[one.storage] = self._quiet(one.storage)
                 continue
-            tries = self._tries.setdefault(one.storage, _Tries())
             quiet = not judge()
             if due is None and quiet and self._left(tries) and self._clock() >= tries.after:
                 due = one
@@ -286,9 +303,24 @@ class StorageWatch:
         one = OneStorage(context, self._runner, self._first, self.missed)
         await one.run(storage, saves=saves, current=current, notify=notify)
 
+    def left_out(self) -> str | None:
+        """What a whole run says of a storage it could not measure and nothing asks for again."""
+        measured = self._runner.state.measurement
+        for one in () if measured is None else measured.storages:
+            if one.lasting:
+                return f"{NOT_MEASURED} {self.missed(one.storage, one)}."
+        return None
+
     def missed(self, storage: str, curve: StorageCurve) -> str:
         """A run of `storage` alone could not measure it: the try is counted, the next one waits
-        longer, and why, with what comes next, is kept for Settings > Performance and said."""
+        longer, and why, with what comes next, is kept for Settings > Performance and said. A
+        lasting failure is no try: a folder added there starts them over."""
+        if curve.lasting:
+            self._tries.pop(storage, None)
+            why = why_said(curve, again=False)
+            self._runner.unmeasured[storage] = why
+            log.info("performance.storage_watch.cannot_measure", storage=storage, why=curve.failed)
+            return why
         tries = self._tries.setdefault(storage, _Tries())
         tries.count += 1
         again = self._left(tries)

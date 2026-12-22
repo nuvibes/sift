@@ -61,6 +61,19 @@ class Seen:
     folder: str
 
 
+def _entry(entry: os.DirEntry[str], folder: Path) -> Seen | Path | None:
+    """A listed file, or a folder to list next; None for a link or what cannot be read."""
+    try:
+        if entry.is_dir(follow_symlinks=False):
+            return Path(entry.path)
+        if not entry.is_file(follow_symlinks=False):
+            return None
+        size = entry.stat(follow_symlinks=False).st_size
+    except OSError:
+        return None
+    return Seen(Path(entry.path), size, Path(entry.name).suffix.lower(), str(folder))
+
+
 def walk_folders(
     roots: Sequence[Path],
     *,
@@ -68,31 +81,39 @@ def walk_folders(
     per_folder: int = ENTRIES_PER_FOLDER,
     seconds: float = WALK_SECONDS,
     clock: Callable[[], float] = time.monotonic,
+    missed: list[Path] | None = None,
 ) -> tuple[list[Seen], int]:
-    """The files a bounded walk lists, and how many entries it looked at. Blocking."""
+    """The files a bounded walk lists, and how many entries it looked at. `missed` is handed each
+    folder another walk may read: one that did not answer or that time ran out before, and an
+    empty root, which is how an unmounted drive looks. Blocking."""
+    unread: list[Path] = [] if missed is None else missed
     seen: list[Seen] = []
     pending: deque[Path] = deque(roots)
     looked = 0
     ends = clock() + seconds
     while pending and looked < entries and clock() < ends:
         folder = pending.popleft()
+        before = looked
         try:
             with os.scandir(folder) as listing:
                 for taken, entry in enumerate(listing):
                     if taken >= per_folder or looked >= entries:
                         break
                     looked += 1
-                    try:
-                        if entry.is_dir(follow_symlinks=False):
-                            pending.append(Path(entry.path))
-                        elif entry.is_file(follow_symlinks=False):
-                            size = entry.stat(follow_symlinks=False).st_size
-                            suffix = Path(entry.name).suffix.lower()
-                            seen.append(Seen(Path(entry.path), size, suffix, str(folder)))
-                    except OSError:
-                        continue
-        except OSError:
+                    found = _entry(entry, folder)
+                    if isinstance(found, Seen):
+                        seen.append(found)
+                    elif found is not None:
+                        pending.append(found)
+        except OSError as error:
+            # Under a root, a folder closed to Sift is closed to every walk.
+            if folder in roots or not isinstance(error, PermissionError):
+                unread.append(folder)
             continue
+        if looked == before and folder in roots:
+            unread.append(folder)
+    if looked < entries:
+        unread.extend(pending)
     return seen, looked
 
 
@@ -301,6 +322,8 @@ class Walked:
     archived_share: float | None = None
     """About what share of the photos are inside archives, from the archives looked into; None
     where the walk found no archive."""
+    whole: bool = True
+    """Whether nothing was `missed`, so another walk of the same folders finds the same."""
 
     @property
     def listed_per_second(self) -> float | None:

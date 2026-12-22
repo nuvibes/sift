@@ -18,6 +18,7 @@ from sift.kernel.archives import is_archive
 from sift.kernel.config import Settings
 from sift.kernel.lanes import MAX_READS_AT_ONCE
 from sift.kernel.log import get_logger
+from sift.kernel.sizes import size_said
 from sift.kernel.subprocess import Priority
 from sift.kernel.wiring import Part
 from sift.slices.performance import choosing, uncached
@@ -261,6 +262,14 @@ SAMPLE_WALK_LIMIT = 4000
 SAMPLE_FILES = 2 * MAX_READS_AT_ONCE
 SMALL_FILES = MAX_READS_AT_ONCE
 
+#: The fewest large files measuring a storage takes, and what one with fewer is told.
+FEWEST_LARGE = 2
+TOO_FEW_LARGE = (
+    f"measuring it takes at least {FEWEST_LARGE} files of {size_said(SAMPLE_FLOOR_BYTES)} or more"
+)
+#: Why it was not measured where the walk `missed` a folder, which another walk may read.
+TOO_FEW_FOUND = "Sift didn't find enough files to measure it with"
+
 
 def sample_files(roots: Sequence[Path], *, wanted: int = SAMPLE_FILES) -> list[Path]:
     """The largest files under these folders, within a walk bounded on entries. Blocking."""
@@ -274,13 +283,14 @@ def walk_sample(
     and spread across the folders (`selftest_reads.mirrored`), from a bounded walk, timed. The
     files on disk, so a library with nothing imported yet is sampled the same. Blocking."""
     started = time.monotonic()
-    seen, looked = walk_folders(roots, entries=SAMPLE_WALK_LIMIT)
+    missed: list[Path] = []
+    seen, looked = walk_folders(roots, entries=SAMPLE_WALK_LIMIT, missed=missed)
     seconds = time.monotonic() - started
     large = [one for one in seen if one.size >= SAMPLE_FLOOR_BYTES]
     photos = [one for one in seen if one.suffix in PHOTO_SUFFIXES and one.size >= SMALL_FLOOR_BYTES]
     zipped = [one for one in seen if is_archive(one.path)]
     small, share = photo_sample(photos, zipped, small_wanted)
-    return Walked(mirrored(large, wanted), small, looked, seconds, share)
+    return Walked(mirrored(large, wanted), small, looked, seconds, share, whole=not missed)
 
 
 async def _read_level(
@@ -362,17 +372,18 @@ async def measure_storage(
     deadline = deadline or Deadline(STORAGE, clock=clock)
     curve = StorageCurve(storage=one.storage, label=one.label, remote=one.remote)
     if not one.remote and not uncached.AVAILABLE:
-        return replace(curve, failed=NO_UNCACHED)
+        return replace(curve, failed=NO_UNCACHED, lasting=True)
     walked = await _walked(one, files)
     sample = _mixed(walked.large)
     # Past the system's cache on a share too where the system can, so no width reads another's.
     run_level = read_level or partial(_read_level, uncached=not one.remote or UNCACHED_ON_SHARES)
     curve = replace(curve, listed_per_second=walked.listed_per_second)
-    if len(sample) < 2:
+    if len(sample) < FEWEST_LARGE:
         small = await small_read(walked.small, 1, run_level, one, deadline)
         return replace(
             curve,
-            failed="too few large files to seek into",
+            failed=TOO_FEW_LARGE if walked.whole else TOO_FEW_FOUND,
+            lasting=walked.whole,
             small=small,
             archived_share=walked.archived_share,
         )

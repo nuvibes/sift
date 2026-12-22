@@ -1029,7 +1029,7 @@ async def test_a_local_disk_is_not_measured_where_the_cache_cannot_be_passed(
     monkeypatch.setattr(uncached, "AVAILABLE", False)
     one = selftest.StorageToMeasure(storage="C:\\", label="Local", remote=False, roots=())
     curve = await selftest.measure_storage(one, files=[Path("a"), Path("b")])
-    assert curve.failed == selftest.NO_UNCACHED and curve.levels == ()
+    assert curve.failed == selftest.NO_UNCACHED and curve.lasting and curve.levels == ()
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="the unbuffered open is the Windows one")
@@ -1161,7 +1161,7 @@ async def test_a_share_of_pictures_alone_still_gives_its_small_files_and_its_lis
 
     curve = await selftest.measure_storage(one)
 
-    assert curve.failed == "too few large files to seek into" and curve.levels == ()
+    assert curve.failed == selftest.TOO_FEW_LARGE and curve.lasting and curve.levels == ()
     assert curve.small is not None and curve.small.at_once == 1
     assert curve.small.seeks == 3 and curve.small.bytes_read == sum(sizes)
     assert curve.small.files_per_second > 0

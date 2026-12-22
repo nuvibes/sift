@@ -1,89 +1,315 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A benchmark that failed for a lasting reason is remembered with the library's folders: a Build
-does not ask again until a folder is added, and a press of Run now still runs it."""
+"""What cannot be measured for a lasting reason is remembered with the library's folders: neither a
+Build nor the storage watch asks again until a folder is added, it is said once, and a press of Run
+now still runs it."""
 
 from __future__ import annotations
 
+import errno
+import os
 from pathlib import Path
+from typing import Any
 
 import pytest
 
+import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.db import Database
-from sift.slices.performance import rates, selftest
+from sift.kernel.jobs import JobQueue
+from sift.slices.performance import choosing, rates, selftest, selftest_reads
+from sift.slices.performance import runner as running
+from sift.slices.performance.budget import STORAGE, Budget
 from sift.slices.performance.rates import FailedRun, RatesStore
-from sift.slices.performance.selftest import OUT_OF_TIME, Measurement, StorageToMeasure
-from sift.slices.performance.tests.test_runner import a_machine, a_measurement, a_runner, a_store
+from sift.slices.performance.selftest import OUT_OF_TIME, TOO_FEW_LARGE, StorageCurve
+from sift.slices.performance.storage_watch import (
+    NOT_AGAIN,
+    NOT_MEASURED,
+    READ_NOW,
+    RETRY_SECONDS,
+    TRIES_AGAIN,
+    WAITING,
+)
+from sift.slices.performance.tests.a_small_library import Folder, Library, a_library
+from sift.slices.performance.tests.test_runner import a_machine
 
-TOO_FEW = "too few large files to seek into"
+pytestmark = [pytest.mark.integration, pytest.mark.usefixtures("first_folder_benchmarks")]
+
+#: The whole sentence a storage of small files is told about with.
+SAID = f"{NOT_MEASURED} {TOO_FEW_LARGE}. {NOT_AGAIN}."
 
 
-def _on(*roots: str) -> tuple[StorageToMeasure, ...]:
-    return (StorageToMeasure("C:\\", "Local disk", False, tuple(Path(one) for one in roots)),)
+@pytest.fixture
+async def library(tmp_path: Path, job_queue: JobQueue, monkeypatch: pytest.MonkeyPatch) -> Library:
+    return await a_library(tmp_path, job_queue, monkeypatch)
 
 
-async def test_a_build_asks_once_until_a_folder_is_added(
+async def _remembered(library: Library) -> FailedRun | None:
+    (one,) = await library.runner.storages()
+    return await library.runner._rates.failed_run(a_machine().profile, one.storage)
+
+
+def _told(library: Library) -> int:
+    return sum(NOT_MEASURED in said for said in library.first.ends)
+
+
+# --- a storage of small files --------------------------------------------------------------------
+
+
+async def test_three_small_files_are_measured_once_and_said_once(library: Library) -> None:
+    clips = library.folder("clips")
+    await library.add(clips)
+
+    assert [(one.failed, one.lasting) for one in library.measured] == [(TOO_FEW_LARGE, True)]
+    assert len(library.first.ends) == 1 and library.first.ends[0].endswith(f" {SAID}")
+    kept = await _remembered(library)
+    assert kept is not None and kept.folders == (str(clips),)
+    assert await library.runner.answered(), "a Build asks for nothing"
+
+    await library.hours_pass()
+    await library.started()
+    await library.hours_pass()
+
+    assert (len(library.measured), library.pauses, len(library.first.ends)) == (1, 1, 1)
+    assert list(library.runner.unmeasured.values()) == [f"{TOO_FEW_LARGE}. {NOT_AGAIN}"]
+
+
+async def test_the_watch_s_own_run_of_it_is_said_once(library: Library) -> None:
+    """A device measured by a version that kept no storage's failure: one more run, and no more."""
+    await library.add(library.folder("clips"))
+    (one,) = await library.runner.storages()
+    await library.runner._rates.remember_failed(a_machine().profile, None, one.storage)
+    before = len(library.first.ends)
+
+    await library.hours_pass()
+
+    assert (len(library.measured), library.pauses) == (2, 2)
+    assert library.first.ends[before:] == [SAID]
+
+
+async def test_a_folder_added_asks_again_once(library: Library) -> None:
+    await library.add(library.folder("clips"))
+    await library.add(library.folder("more"))
+
+    assert (len(library.measured), library.pauses) == (2, 2), "a run of the storage alone"
+    assert library.first.ends[1:] == [SAID], "what comes next is said once, not twice"
+    assert READ_NOW not in SAID
+    await library.hours_pass()
+    assert (len(library.measured), _told(library)) == (2, 2)
+
+
+async def test_a_folder_added_beside_another_run_is_asked_for_by_the_watch(
+    library: Library,
+) -> None:
+    await library.add(library.folder("clips"))
+    await library.hours_pass(1)
+    more = library.folder("more")
+    library.folders.append(Folder(more.name, str(more)))
+
+    await library.watch.look()
+    assert list(library.runner.unmeasured.values()) == [WAITING]
+    await library.hours_pass()
+
+    assert (len(library.measured), _told(library)) == (2, 2)
+
+
+async def test_a_folder_taken_away_asks_for_nothing(library: Library) -> None:
+    await library.add(library.folder("clips"))
+    await library.add(library.folder("more"))
+    library.folders.pop()
+
+    await library.hours_pass()
+
+    assert len(library.measured) == 2
+
+
+async def test_run_now_asks_again_and_a_number_forgets_the_failure(library: Library) -> None:
+    clips = library.folder("clips")
+    await library.add(clips)
+    await library.press_run()
+    assert len(library.measured) == 2 and await _remembered(library) is not None
+
+    for index in range(2):
+        with open(clips / f"{index}.mp4", "wb") as video:
+            video.truncate(selftest.SAMPLE_FLOOR_BYTES)
+    await library.press_run()
+
+    assert len(library.measured) == 3 and library.measured[2].failed is None
+    assert await _remembered(library) is None
+
+
+# --- a passing failure ---------------------------------------------------------------------------
+
+
+async def test_a_storage_that_did_not_answer_is_tried_again(library: Library) -> None:
+    clips = library.folder("clips")
+    away = clips.rename(library.tmp_path / "away")
+    await library.add(clips)
+    assert library.measured[0].failed == selftest.TOO_FEW_FOUND
+    assert await _remembered(library) is None
+
+    await library.hours_pass()
+
+    assert len(library.measured) == 1 + len(RETRY_SECONDS) + 1
+    assert library.first.ends[1] == f"{NOT_MEASURED} {selftest.TOO_FEW_FOUND}. {TRIES_AGAIN}."
+    away.rename(clips)
+
+
+async def test_a_storage_with_no_time_left_fails_in_passing() -> None:
+    """The stage's own answer where its time was used before a storage's turn."""
+    one = selftest.StorageToMeasure("C:\\", "Clips", False, ())
+    spent = Budget(0.0, {STORAGE: 1.0})
+    curves = await selftest._read_storages(
+        (one,), selftest.measure_storage, 1, spent, lambda _read: None
+    )
+    assert [(curve.failed, curve.lasting) for curve in curves] == [(OUT_OF_TIME, False)]
+
+
+@pytest.mark.parametrize(
+    "passing",
+    [{"failed": OUT_OF_TIME}, {"why": choosing.BUSY, "sure": False}],
+    ids=["out of time", "read by something else"],
+)
+async def test_a_passing_failure_is_never_remembered(
+    library: Library, monkeypatch: pytest.MonkeyPatch, passing: dict[str, Any]
+) -> None:
+    await library.add(library.folder("clips"))
+
+    async def failed(one: selftest.StorageToMeasure, **_how: object) -> StorageCurve:
+        return StorageCurve(one.storage, one.label, one.remote, **passing)
+
+    monkeypatch.setattr(selftest, "measure_storage", failed)
+    (one,) = await library.runner.storages()
+    await library.runner.measure_storage(one.storage)
+
+    assert await _remembered(library) is None, "nor does an older one stand after it"
+
+
+# --- which walks another walk would only repeat --------------------------------------------------
+
+
+def _missed(roots: list[Path], **how: Any) -> list[Path]:
+    missed: list[Path] = []
+    selftest_reads.walk_folders(roots, missed=missed, **how)
+    return missed
+
+
+def test_a_walk_says_which_folders_another_walk_may_read(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    async def too_few(**_kwargs: object) -> Measurement:
-        return Measurement(cores=8, failed=TOO_FEW)
+    full, empty, gone = (tmp_path / name for name in ("full", "empty", "gone"))
+    for folder in (full, empty, full / "a", full / "b"):
+        folder.mkdir()
+    (full / "a" / "1.jpg").write_bytes(b"x")
 
-    monkeypatch.setattr(selftest, "measure", too_few)
-    store = await a_store(tmp_path)
-    runner = a_runner(tmp_path, store, on=_on("C:\\clips"))
-    assert not await runner.answered(), "never measured: a Build asks first"
+    assert _missed([full]) == [], "an empty folder under a root is only empty"
+    assert _missed([full, empty, gone]) == [empty, gone], "an unmounted drive's root looks empty"
+    ticks = iter(range(100))
+    assert _missed([full], seconds=1.5, clock=lambda: next(ticks)) == [full / "a", full / "b"]
+    assert _missed([full], entries=2) == [], "a walk that reached its size reaches it again"
 
-    await runner.run()
+    listing = os.scandir
 
-    assert await runner.rates() is None, "a failure is never kept as rates"
-    assert await runner.answered(), "the same folders would fail the same way"
-    assert await a_runner(tmp_path, store, on=_on("C:\\clips")).answered(), "and after a restart"
-    assert not await a_runner(tmp_path, store, on=_on("C:\\clips", "C:\\more")).answered()
+    def refused(error: OSError) -> None:
+        def scandir(folder: Any) -> Any:
+            if Path(folder).name == "a":
+                raise error
+            return listing(folder)
+
+        monkeypatch.setattr(os, "scandir", scandir)
+
+    refused(PermissionError(errno.EACCES, "closed"))
+    assert _missed([full]) == [], "a closed folder is closed to every walk"
+    assert _missed([full / "a"]) == [full / "a"], "a root that is closed may be a lost sign-in"
+    refused(OSError(errno.EIO, "gone away"))
+    assert _missed([full]) == [full / "a"]
 
 
-async def test_a_run_that_ran_out_of_time_is_asked_again(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+# --- the whole run -------------------------------------------------------------------------------
+
+
+async def test_a_device_with_no_encoder_is_asked_about_once_until_a_folder_is_added(
+    library: Library, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    async def out_of_time(**_kwargs: object) -> Measurement:
-        return Measurement(cores=8, failed=OUT_OF_TIME)
+    async def no_encoder(*_args: object) -> Path:
+        raise OSError("no encoder")
 
-    monkeypatch.setattr(selftest, "measure", out_of_time)
-    store = await a_store(tmp_path)
-    runner = a_runner(tmp_path, store, on=_on("C:\\clips"))
+    works = selftest.build_clip
+    monkeypatch.setattr(selftest, "build_clip", no_encoder)
+    for name in ("clips", "more"):
+        path = library.folder(name)
+        library.folders.append(Folder(name, str(path)))
+    assert not await library.runner.answered(), "never measured: a Build asks first"
 
-    await runner.run()
+    await library.runner.run()
 
-    assert not await runner.answered()
+    assert await library.runner.rates() is None, "a failure is never kept as rates"
+    assert await library.runner.answered(), "the same folders would fail the same way"
+    await library.started()
+    assert await library.runner.answered(), "and after a restart"
+    taken = library.folders.pop()
+    assert await library.runner.answered(), "a folder taken away changes nothing"
+    library.folders += [taken, Folder("third", str(library.folder("third")))]
+    assert not await library.runner.answered()
+
+    monkeypatch.setattr(selftest, "build_clip", works)
+    await library.runner.run()
+    assert await library.runner._rates.failed_run(a_machine().profile) is None
 
 
-async def test_a_run_that_measures_forgets_the_failure(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+async def test_a_whole_run_that_ran_out_of_time_is_asked_again(
+    library: Library, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    outcomes = [Measurement(cores=8, failed=TOO_FEW), a_measurement()]
+    monkeypatch.setattr(running, "WHOLE_SECONDS", 0.0)
+    library.folders.append(Folder("clips", str(library.folder("clips"))))
 
-    async def measure(**_kwargs: object) -> Measurement:
-        return outcomes.pop(0)
+    await library.runner.run()
 
-    monkeypatch.setattr(selftest, "measure", measure)
-    store = await a_store(tmp_path)
-    runner = a_runner(tmp_path, store, on=_on("C:\\clips"))
-    await runner.run()
-    assert await store.failed_run(a_machine().profile) is not None
-
-    await runner.run()
-
-    assert await store.failed_run(a_machine().profile) is None
+    measured = library.runner.state.measurement
+    assert measured is not None and measured.failed == OUT_OF_TIME
+    assert not await library.runner.answered()
 
 
-async def test_a_library_from_before_gains_the_table(tmp_path: Path) -> None:
+# --- the table -----------------------------------------------------------------------------------
+
+#: The table as version 3 made it: whole runs alone, one row a profile.
+_AT_VERSION_3 = """
+CREATE TABLE benchmark_failed (
+  profile   TEXT PRIMARY KEY,
+  failed    TEXT NOT NULL,
+  folders   TEXT NOT NULL,
+  failed_at INTEGER NOT NULL
+)
+"""
+
+
+@pytest.mark.parametrize("on_disk", [2, 3])
+async def test_a_library_from_before_keeps_both_kinds_of_failure(
+    tmp_path: Path, on_disk: int
+) -> None:
+    whole, storage = FailedRun("whole", ("C:\\clips",), 5), FailedRun("one", ("C:\\clips",), 6)
     database = Database(tmp_path / "older.sqlite3")
     await database.connect()
     try:
         async with database.write() as connection:
-            await rates.initialize(connection, 0)
-            await connection.execute("DROP TABLE benchmark_failed")
-            await rates.initialize(connection, 2)
+            await connection.execute(rates._CREATE_MACHINE_RATES)
+            if on_disk == 3:
+                await connection.execute(_AT_VERSION_3)
+                await connection.execute(
+                    "INSERT INTO benchmark_failed VALUES ('abc', 'whole', '[\"C:\\\\clips\"]', 5)"
+                )
+            await rates.initialize(connection, on_disk)
         store = RatesStore(database)
-        await store.remember_failed("abc", FailedRun(TOO_FEW, ("C:\\clips",), 5))
-        assert await store.failed_run("abc") == FailedRun(TOO_FEW, ("C:\\clips",), 5)
+        assert await store.failed_run("abc") == (whole if on_disk == 3 else None)
+        await store.remember_failed("abc", storage, "C:\\")
+        await store.remember_failed("abc", None)
+        assert await store.failed_run("abc") is None
+        assert await store.failed_run("abc", "C:\\") == storage, "each forgotten by itself"
     finally:
         await database.close()
+
+
+def test_the_sentence_says_what_a_storage_needs_and_what_sift_does() -> None:
+    assert SAID == (
+        "Sift couldn't measure the storage your new folder is on: measuring it takes at least 2 "
+        "files of 17 MB or more. Your files there are read with the usual settings, and Sift tries "
+        "again when you add a folder there or run the benchmark."
+    )

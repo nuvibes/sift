@@ -933,7 +933,7 @@ async def test_every_run_is_the_whole_one_and_replaces_a_first_part_kept_from_be
 async def test_a_whole_run_that_could_not_measure_is_not_asked_for_again(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A first part kept from before, the whole run fails (too few large files): the whole is
+    """A first part kept from before, the whole run fails (no encoder): the whole is
     held, so the quiet-moment look stops asking, and the person's own Run now still runs it."""
     calls: list[int] = []
 
@@ -941,7 +941,7 @@ async def test_a_whole_run_that_could_not_measure_is_not_asked_for_again(
         calls.append(1)
         if len(calls) == 1:
             return a_measurement()
-        return Measurement(cores=8, failed="too few large files to seek into")
+        return Measurement(cores=8, failed="the video encoder couldn't be run")
 
     monkeypatch.setattr(selftest, "measure", measure)
     store = await a_store(tmp_path)

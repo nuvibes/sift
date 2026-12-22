@@ -643,8 +643,8 @@ async def test_a_storage_run_of_a_local_disk_ends_done_with_nothing_suggested(
             storage_watch.READ_BY_OTHERS,
         ),
         (
-            StorageCurve(NEW_SHARE, "Clips", True, failed="too few large files to seek into"),
-            "too few large files to seek into",
+            StorageCurve(NEW_SHARE, "Clips", True, failed=selftest.TOO_FEW_FOUND),
+            selftest.TOO_FEW_FOUND,
         ),
     ],
     ids=["read by something else", "could not read it"],

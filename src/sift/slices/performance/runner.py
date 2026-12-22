@@ -319,7 +319,20 @@ class SelfTestRunner:
         if await self.measured():
             return True
         failed = await self._rates.failed_run(self._hardware.profile)
-        return failed is not None and failed.folders == _folders_of(await self._storages())
+        return failed is not None and failed.stands_for(_folders_of(await self._storages()))
+
+    async def cannot_measure(self, one: StorageToMeasure) -> str | None:
+        """Why measuring this storage again would fail as it last did; None where it may not."""
+        failed = await self._rates.failed_run(self._hardware.profile, one.storage)
+        if failed is None or not failed.stands_for(_folders_of((one,))):
+            return None
+        return failed.failed
+
+    async def _remember(self, one: StorageToMeasure, curve: StorageCurve) -> None:
+        """Keep a storage's lasting failure with its folders; any other answer forgets it."""
+        lasting = curve.failed if curve.lasting else None
+        run = None if lasting is None else FailedRun(lasting, _folders_of((one,)), now())
+        await self._rates.remember_failed(self._hardware.profile, run, one.storage)
 
     async def whole_to_come(self) -> bool:
         """Whether the kept result is short of a full run (`again`)."""
@@ -448,10 +461,10 @@ class SelfTestRunner:
                         advice = self.recommend(measurement, current=current, run=found)
                 except Exception:
                     # The combined run broke, not the run: the separate results stand.
-                    await self._keep(measurement, found)
+                    await self._keep(measurement, found, storages)
                     self._show(measurement, advice, found)
                     raise
-                await self._keep(measurement, found)
+                await self._keep(measurement, found, storages)
             self.unsure = frozenset(
                 {key for one in budget.cut() for key in MOVES.get(one, ())}
                 | not_sure(measurement, found.card)
@@ -528,7 +541,9 @@ class SelfTestRunner:
         if kept is not None:
             await self._rates.save(replace(kept, lengths={**kept.lengths, kind: round(seconds, 1)}))
 
-    async def _keep(self, measurement: Measurement, found: Found) -> None:
+    async def _keep(
+        self, measurement: Measurement, found: Found, storages: Sequence[StorageToMeasure]
+    ) -> None:
         # What was held part way is saved first, so the finished run replaces it.
         await asyncio.gather(*self._holding, return_exceptions=True)
         self._holding.clear()
@@ -547,6 +562,10 @@ class SelfTestRunner:
         if kept is not None:
             rates = replace(rates, storages={**kept.storages, **rates.storages})
         await self._rates.save(rates)
+        curves = {curve.storage: curve for curve in measurement.storages}
+        for one in storages:
+            if one.storage in curves:
+                await self._remember(one, curves[one.storage])
         log.info(
             "performance.selftest.rates_kept",
             profile=rates.profile,
@@ -739,6 +758,7 @@ class SelfTestRunner:
                 found.notes = found.said()
             current = await self._current()
             self._show(merged, self.recommend(merged, current=current, run=found), found)
+            await self._remember(one, curve)
             best = curve.best
             # Never a first row: one holding only a share would make the device read as measured.
             if kept is not None and best is not None:
