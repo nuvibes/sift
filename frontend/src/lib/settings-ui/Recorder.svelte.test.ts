@@ -91,6 +91,7 @@ beforeEach(() => {
 	session.viewer = { role: 'admin' } as never;
 	recorder.mine = null;
 	recorder.failed = false;
+	recorder.unread = false;
 	vi.spyOn(recorder, 'load').mockResolvedValue(undefined);
 	vi.spyOn(recorder, 'start').mockResolvedValue(undefined);
 	vi.spyOn(recorder, 'stop').mockResolvedValue(undefined);
@@ -133,6 +134,14 @@ describe('starting and stopping', () => {
 		recorder.failed = true;
 		open();
 		expect(words(host)).toContain(COPY.cannotStart);
+		expect(words(host)).not.toContain(COPY.cannotLoad);
+	});
+
+	it('says when the recorder could not be read, in its own words', () => {
+		recorder.unread = true;
+		open();
+		expect(words(host)).toContain(COPY.cannotLoad);
+		expect(words(host)).not.toContain(COPY.cannotStart);
 	});
 
 	it('is not drawn for anybody but an admin', () => {

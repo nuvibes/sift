@@ -125,6 +125,8 @@
 		{/if}
 		{#if recorder.failed}
 			<Note tone="caution">{COPY.cannotStart}</Note>
+		{:else if recorder.unread}
+			<Note tone="caution">{COPY.cannotLoad}</Note>
 		{/if}
 	</SettingGroup>
 

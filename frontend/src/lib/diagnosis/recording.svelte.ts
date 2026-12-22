@@ -72,7 +72,10 @@ class RecorderStore {
 	state = $state<RecorderState | null>(null);
 	shown = $state<Recording | null>(null);
 	busy = $state(false);
+	/** A Start or a Stop that did not work; the next press clears it. */
 	failed = $state(false);
+	/** A read that did not work; the next read that works clears it. */
+	unread = $state(false);
 	/** The recording this browser started, while it runs. */
 	mine = $state<string | null>(null);
 	private collector: Collector | null = null;
@@ -87,14 +90,15 @@ class RecorderStore {
 	async load(): Promise<void> {
 		try {
 			this.state = await api.get<RecorderState>('/diagnosis');
-			this.failed = false;
+			this.unread = false;
 		} catch {
-			this.failed = true;
+			this.unread = true;
 		}
 	}
 
 	async start(collector: Collector = new Collector()): Promise<void> {
 		this.busy = true;
+		this.failed = false;
 		try {
 			const started = await api.post<Started>('/diagnosis/start');
 			collector.start(started.routes);
@@ -136,6 +140,7 @@ class RecorderStore {
 		const id = this.state?.running?.id ?? this.mine;
 		if (!id || this.busy) return;
 		this.busy = true;
+		this.failed = false;
 		keep(null);
 		if (this.ends !== null) clearTimeout(this.ends);
 		this.ends = null;
@@ -164,7 +169,7 @@ class RecorderStore {
 			const found = await api.get<Recording>(`/diagnosis/${id}`);
 			if (ask === this.asked) this.shown = found;
 		} catch {
-			if (ask === this.asked) this.failed = true;
+			if (ask === this.asked) this.unread = true;
 		}
 	}
 

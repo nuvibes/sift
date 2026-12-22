@@ -28,6 +28,7 @@ beforeEach(() => {
 	recorder.state = null;
 	recorder.shown = null;
 	recorder.failed = false;
+	recorder.unread = false;
 	recorder.mine = null;
 	held.fetch.mockResolvedValue(answered(2_000_000));
 	held.get.mockResolvedValue({ running: { id: 'rec1' }, kept: [] });
@@ -120,12 +121,23 @@ describe('a request that fails', () => {
 		expect(one.fake.start).not.toHaveBeenCalled();
 	});
 
+	it('stays said after a Stop that failed, through the read that follows it', async () => {
+		await recorder.start(collector().as);
+		held.post.mockRejectedValueOnce(new Error('no'));
+		await recorder.stop();
+		expect(recorder.failed).toBe(true);
+		expect(recorder.unread).toBe(false);
+		await recorder.stop();
+		expect(recorder.failed).toBe(false);
+	});
+
 	it('is said when one kept cannot be opened, and cleared by a read that works', async () => {
 		held.get.mockRejectedValueOnce(new Error('no'));
 		await recorder.open('old1');
-		expect(recorder.failed).toBe(true);
-		await recorder.load();
+		expect(recorder.unread).toBe(true);
 		expect(recorder.failed).toBe(false);
+		await recorder.load();
+		expect(recorder.unread).toBe(false);
 
 		held.get.mockResolvedValueOnce({ id: 'old1' });
 		await recorder.open('old1');

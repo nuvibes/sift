@@ -1,12 +1,25 @@
 <script lang="ts">
 	/* "Recording — Stop" in the top bar while a recording runs, so it can be stopped from any page.
 	 * NOT ON THE GALLERY: a singleton the top bar draws only while a recording runs. */
+	import { page } from '$app/state';
 	import { Button } from '$lib/components/common';
-	import { COPY } from '$lib/settings-ui/Recorder.search';
+	import { COPY, SEARCHABLE } from '$lib/settings-ui/Recorder.search';
+	import { openSettings, showSettingsSection } from '$lib/settings-ui/settings-view';
+	import { toasts } from '$lib/shell/toasts.svelte';
 	import { onMount } from 'svelte';
 	import { recorder } from './recording.svelte';
 
 	onMount(() => void recorder.resume());
+
+	/* Stop is pressed to read the verdict, so the press ends on it, whatever page it was made on. */
+	async function stop() {
+		await recorder.stop();
+		if (recorder.failed) return void toasts.show(COPY.cannotStart, { tone: 'error' });
+		if (recorder.shown === null) return;
+		const [{ section, key, show }] = SEARCHABLE;
+		if (page.state.settings) showSettingsSection(section, key, show);
+		else openSettings(section, key, show);
+	}
 </script>
 
 {#if recorder.running}
@@ -17,7 +30,7 @@
 			tone="secondary"
 			aria-label={COPY.markLabel}
 			busy={recorder.busy}
-			onclick={() => void recorder.stop()}
+			onclick={() => void stop()}
 		>
 			{COPY.stop}
 		</Button>
