@@ -62,6 +62,14 @@ describe('taking one apart', () => {
 		expect(taken('Alice').all).toBe(false);
 	});
 
+	it('is all-of on a single value that kept its comma', () => {
+		/* What an all-of list is left as when one of its values is refused: the value that comes
+		   back joins "all of these", not "any of these". */
+		expect(taken('Alice,')).toEqual({ excluded: false, all: true, values: ['Alice'] });
+		expect(taken('Alice|').all).toBe(false);
+		expect(taken('"Alice,"').all).toBe(false);
+	});
+
 	it('drops empty pieces rather than keeping a value with no name', () => {
 		expect(taken('Alice||').values).toEqual(['Alice']);
 		expect(taken('').values).toEqual([]);
@@ -70,7 +78,15 @@ describe('taking one apart', () => {
 
 describe('writing one back', () => {
 	it('is the inverse of reading it, for every shape', () => {
-		for (const value of ['Alice', '-Alice', 'Alice|Bea', 'Alice,Bea', '-Alice|Bea', '-Alice,Bea']) {
+		for (const value of [
+			'Alice',
+			'Alice,',
+			'-Alice',
+			'Alice|Bea',
+			'Alice,Bea',
+			'-Alice|Bea',
+			'-Alice,Bea'
+		]) {
 			expect(written(taken(value)), value).toBe(value);
 		}
 	});

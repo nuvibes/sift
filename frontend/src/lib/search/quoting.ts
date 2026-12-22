@@ -25,11 +25,13 @@ export function parameterValue(value: string): string {
  * (all). Quote-aware as the server's splitter is: inside quotes a pipe, a comma or a leading minus
  * belongs to the value, a doubled quote is one quote, and the quoting itself is dropped.
  */
-export function valuesIn(body: string): { values: string[]; any: boolean } {
+export function valuesIn(body: string): { values: string[]; any: boolean; every: boolean } {
 	const values: string[] = [];
 	let current = '';
 	let inside = false;
 	let any = false;
+	// A comma was written, even after a single value: `a,` is an all-of list of one.
+	let every = false;
 	for (let at = 0; at < body.length; at += 1) {
 		const character = body[at];
 		if (character === '"' && inside && body[at + 1] === '"') {
@@ -38,10 +40,11 @@ export function valuesIn(body: string): { values: string[]; any: boolean } {
 		} else if (character === '"') inside = !inside;
 		else if (!inside && (character === '|' || character === ',')) {
 			any ||= character === '|';
+			every ||= character === ',';
 			values.push(current);
 			current = '';
 		} else current += character;
 	}
 	values.push(current);
-	return { values: values.map((one) => one.trim()).filter(Boolean), any };
+	return { values: values.map((one) => one.trim()).filter(Boolean), any, every: every && !any };
 }

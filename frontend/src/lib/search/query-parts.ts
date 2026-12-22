@@ -20,14 +20,16 @@ export function taken(value: string): Named {
 	// Only a minus outside the quotes refuses: `"-a"` is a value that begins with one.
 	const excluded = value.startsWith('-') && value.length > 1;
 	// Split on both separators; which one was used is remembered separately.
-	const { values, any } = valuesIn(excluded ? value.slice(1) : value);
-	return { excluded, all: !any && values.length > 1, values };
+	const { values, any, every } = valuesIn(excluded ? value.slice(1) : value);
+	return { excluded, all: !any && (values.length > 1 || every), values };
 }
 
 /** The inverse of `taken`, and the only place that spells the separators. */
 export function written(held: Named): string {
 	const values = held.values.map(parameterValue);
-	return `${held.excluded ? '-' : ''}${values.join(held.all ? ',' : '|')}`;
+	// One value of an all-of list keeps its comma, so a value that rejoins it is still "all of".
+	const alone = held.all && !held.excluded && values.length === 1 ? ',' : '';
+	return `${held.excluded ? '-' : ''}${values.join(held.all ? ',' : '|')}${alone}`;
 }
 
 /** Every named filter in a query string; the vocabulary depends on the wall. `q` is left out. */
@@ -66,7 +68,12 @@ function asParameter(clause: ParsedClause): [string, string] | null {
 	if (clause.values.some((one) => /["|,]/.test(one))) return null;
 	return [
 		field,
-		written({ excluded: clause.negated, all: clause.match !== 'any', values: clause.values })
+		written({
+			excluded: clause.negated,
+			// One typed value is no list: only a list the bar holds keeps a comma after one value.
+			all: clause.match !== 'any' && clause.values.length > 1,
+			values: clause.values
+		})
 	];
 }
 

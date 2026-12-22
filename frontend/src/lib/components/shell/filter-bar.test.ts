@@ -50,6 +50,21 @@ describe('a press on a chip', () => {
 		expect(where.now).toBe('tags=b&tags=-a&people=c');
 	});
 
+	it('gives back the same filter when a refusal is taken back', () => {
+		/* "All of a and b" must not come back as "any of a and b", which is far more files. */
+		const both = held('tags=a%2Cb&people=c');
+		flip('asset', 'tags', 'b', both);
+		expect(both.now).toBe('tags=a%2C&tags=-b&people=c');
+		flip('asset', 'tags', 'b', both);
+		expect(both.now).toBe('tags=a%2Cb&people=c');
+
+		const either = held('tags=a%7Cb&people=c');
+		flip('asset', 'tags', 'b', either);
+		expect(either.now).toBe('tags=a&tags=-b&people=c');
+		flip('asset', 'tags', 'b', either);
+		expect(either.now).toBe('tags=a%7Cb&people=c');
+	});
+
 	it('swaps Has for No rather than refusing it', () => {
 		const where = held('tags=any&people=c');
 		flip('asset', 'tags', 'any', where);
