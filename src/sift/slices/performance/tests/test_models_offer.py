@@ -455,6 +455,10 @@ def test_a_press_queues_one_job_and_a_second_press_joins_it(
     second = admin.post("/api/performance/models").json()
     assert first["job_id"] is not None
     assert second["job_id"] == first["job_id"]
+    from sift.testing.auth import signed_in_id
+
+    job = client.portal.call(client.app.state.queue.get, first["job_id"])
+    assert job.requested_by == signed_in_id(admin), "the task is the press of whoever pressed it"
 
 
 @pytest.mark.integration

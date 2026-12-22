@@ -576,7 +576,9 @@ async def fetch_every_model(
                 f"keeps its data on, and there's {free / 1_000_000_000:.1f} GB. Free some room "
                 "and try again.",
             )
-        job_id = await queue.enqueue(models_offer.MODELS_ALL, {"by": admin.id}, dedupe=True)
+        job_id = await queue.enqueue(
+            models_offer.MODELS_ALL, {"by": admin.id}, dedupe=True, requested_by=admin.id
+        )
         log.info("performance.models.requested", job_id=job_id)
     return await _models_offer(request)
 
