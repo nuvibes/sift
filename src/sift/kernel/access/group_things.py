@@ -8,7 +8,7 @@ Admin-only at the route.
 from __future__ import annotations
 
 import json
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, replace
 
 from sift.kernel.access import groups
@@ -180,7 +180,9 @@ async def _named(
     names = await names_now(database, asked) if asked else {}
     roots = await _roots(database, [one.id for one in things if one.kind is ObjectType.ROOT])
     placed = [_with_name(one, names, roots) for one in things]
-    held = set() if viewer.show_hidden else await _held(database, viewer.id, placed)
+    wanted = {(one.kind.value, one.id) for one in placed if one.id is not None}
+    wanted |= {("folder", one.place) for one in placed if one.place is not None}
+    held = await held_from(database, viewer, wanted)
     return [
         replace(one, id=None, name=None, place=None)
         if (one.kind.value, one.id) in held or ("folder", one.place) in held
@@ -216,14 +218,13 @@ async def _roots(
     }
 
 
-async def _held(
-    database: Database, viewer_id: str, things: Sequence[GroupThing]
+async def held_from(
+    database: Database, viewer: Viewer, things: Iterable[tuple[str, str]]
 ) -> set[tuple[str, str]]:
-    wanted = {(one.kind.value, one.id) for one in things if one.id is not None}
-    wanted |= {("folder", one.place) for one in things if one.place is not None}
-    if not wanted:
+    """Which of these, as `(kind, id)`, this viewer's Hidden holds while it is shut; none once it
+    is open. The one rule for a list an admin reads about somebody else's grants."""
+    wanted = sorted(set(things))
+    if viewer.show_hidden or not wanted:
         return set()
-    rows = await database.fetch_all(
-        _HELD, {"wanted": json.dumps(sorted(wanted)), "viewer": viewer_id}
-    )
+    rows = await database.fetch_all(_HELD, {"wanted": json.dumps(wanted), "viewer": viewer.id})
     return {(str(row["kind"]), str(row["id"])) for row in rows}

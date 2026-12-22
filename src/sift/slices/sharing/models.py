@@ -174,9 +174,10 @@ class GrantedReport(Wire):
 
 
 class GrantedThingResponse(Wire):
-    """One thing shared with, or restricted for, one User, and what they can see of it."""
+    """One thing shared with, or restricted for, one User, and what they can see of it. No id,
+    name, `within` or `place` where the admin asking has it in a locked Hidden."""
 
-    id: str
+    id: str | None
     name: str | None
     within: str | None
     place: str | None

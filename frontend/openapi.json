@@ -10727,7 +10727,7 @@
         "type": "object"
       },
       "GrantedThingResponse": {
-        "description": "One thing shared with, or restricted for, one User, and what they can see of it.",
+        "description": "One thing shared with, or restricted for, one User, and what they can see of it. No id,\nname, `within` or `place` where the admin asking has it in a locked Hidden.",
         "properties": {
           "created_at": {
             "title": "Created At",
@@ -10750,8 +10750,15 @@
             "type": "integer"
           },
           "id": {
-            "title": "Id",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
           },
           "name": {
             "anyOf": [
@@ -57919,7 +57926,7 @@
     },
     "/api/sharing/granted/things": {
       "get": {
-        "description": "One page of the things of one kind shared with, or restricted for, one User.",
+        "description": "One page of the things of one kind shared with, or restricted for, one User. A thing the\nadmin asking has in a locked Hidden is listed with no id, name or place.",
         "operationId": "granted_page_api_sharing_granted_things_get",
         "parameters": [
           {

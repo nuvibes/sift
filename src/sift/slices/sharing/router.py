@@ -171,9 +171,9 @@ async def granted_page(
     offset: Annotated[int, Query(ge=0)] = 0,
     limit: Annotated[int, Query(ge=1, le=MOST_PER_PAGE)] = 50,
 ) -> GrantedThings:
-    """One page of the things of one kind shared with, or restricted for, one User."""
-    del admin
-    things = await granted_things(database, user, kind, effect, limit=limit, offset=offset)
+    """One page of the things of one kind shared with, or restricted for, one User. A thing the
+    admin asking has in a locked Hidden is listed with no id, name or place."""
+    things = await granted_things(database, admin, user, kind, effect, limit=limit, offset=offset)
     return GrantedThings(
         items=[
             GrantedThingResponse(

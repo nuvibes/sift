@@ -10,6 +10,7 @@
 	import {
 		GrantedList,
 		grantedHref,
+		groupThingName,
 		type GrantEffect,
 		type GrantedThing
 	} from './user-grants.svelte';
@@ -32,8 +33,15 @@
 	const list = new GrantedList(user, kind, effect, () => total, noun);
 	onMount(() => void list.read(0));
 
+	/* A thing with no id is in the reading admin's locked Hidden: said by its kind, with no way
+	   to it. */
 	function labelOf(thing: GrantedThing): string {
+		if (thing.id === null) return groupThingName({ kind, name: null });
 		return thing.name ?? 'Deleted';
+	}
+
+	function keyOf(thing: GrantedThing): string {
+		return thing.id ?? `held:${list.things.indexOf(thing)}`;
 	}
 
 	/* Whether it was given to them directly, and by which groups. */
@@ -62,7 +70,7 @@
 {#if list.failed}
 	<Problem message="This list couldn't be loaded. Reload the page to try again." />
 {:else if list.loaded}
-	<DataRows items={list.things} key={(thing: GrantedThing) => thing.id} label={noun[1]} edges>
+	<DataRows items={list.things} key={keyOf} label={noun[1]} edges>
 		{#snippet row(thing: GrantedThing)}
 			{@const href = grantedHref(kind, thing)}
 			<DataRow>
@@ -71,17 +79,21 @@
 							{labelOf(thing)}
 						</span>{/if}
 					{#if thing.within}<span class="detail">In {thing.within}</span>{/if}
+					{#if thing.id === null}<span class="detail">In your Hidden</span>{/if}
 					<span class="detail">{detailOf(thing)}</span>
 				</span>
 				{#snippet trailing()}
-					<Button
-						tone="ghost"
-						icon="edit"
-						aria-label="Edit sharing for {labelOf(thing)}"
-						onclick={() => onedit({ type: kind, id: thing.id, label: labelOf(thing) })}
-					>
-						Edit sharing
-					</Button>
+					{@const id = thing.id}
+					{#if id !== null}
+						<Button
+							tone="ghost"
+							icon="edit"
+							aria-label="Edit sharing for {labelOf(thing)}"
+							onclick={() => onedit({ type: kind, id, label: labelOf(thing) })}
+						>
+							Edit sharing
+						</Button>
+					{/if}
 				{/snippet}
 			</DataRow>
 		{/snippet}

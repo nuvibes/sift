@@ -29,7 +29,7 @@ const GUEST = {
 	]
 };
 
-function thing(id: string, extra: Record<string, unknown> = {}) {
+function thing(id: string | null, extra: Record<string, unknown> = {}) {
 	return {
 		id,
 		name: `name ${id}`,
@@ -134,6 +134,22 @@ describe('what a guest can see', () => {
 		);
 		expect(edits.map((one) => one.getAttribute('aria-label'))).toEqual([
 			'Edit sharing for name p1',
+			'Edit sharing for name p2'
+		]);
+	});
+
+	it("says a thing in the reading admin's locked Hidden by its kind, with no way to it", async () => {
+		answer(GUEST, {
+			'share:person:0': [thing(null, { name: null }), thing(null, { name: null }), thing('p2')]
+		});
+		await show();
+		await open('People');
+		expect(text()).toContain('A person In your Hidden 7 files');
+		expect(host.querySelectorAll('a[href^="/people/"]').length).toBe(1);
+		const edits = [...host.querySelectorAll('button')].filter((one) =>
+			(one.getAttribute('aria-label') ?? '').startsWith('Edit sharing for')
+		);
+		expect(edits.map((one) => one.getAttribute('aria-label'))).toEqual([
 			'Edit sharing for name p2'
 		]);
 	});

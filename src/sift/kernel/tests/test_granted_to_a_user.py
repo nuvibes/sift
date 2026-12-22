@@ -167,6 +167,10 @@ async def granted(temp_db: Database, access: Repository, actors: Actors) -> Gran
     )
 
 
+#: An admin with Hidden open: what is read here is the User's grants, not the reader's Hidden.
+_READER = Viewer(id="reader", role=Role.ADMIN, show_hidden=True)
+
+
 async def _sees(access: Repository, user: Viewer, asset_ids: tuple[str, ...]) -> int:
     """How many of these files the User can see with their Hidden shut, by the real read."""
     loaded = await access.load_viewer(user.id)
@@ -177,7 +181,7 @@ async def _sees(access: Repository, user: Viewer, asset_ids: tuple[str, ...]) ->
 async def _one(
     db: Database, user: str, kind: ObjectType, effect: Effect = Effect.SHARE
 ) -> list[GrantedThing]:
-    return await granted_things(db, user, kind, effect, limit=100, offset=0)
+    return await granted_things(db, _READER, user, kind, effect, limit=100, offset=0)
 
 
 async def test_the_total_is_what_the_guest_can_actually_see(
@@ -269,7 +273,7 @@ async def test_a_kind_pages_newest_first_without_repeating(
 ) -> None:
     pages = [
         await granted_things(
-            temp_db, actors.guest.id, ObjectType.PERSON, Effect.SHARE, limit=1, offset=at
+            temp_db, _READER, actors.guest.id, ObjectType.PERSON, Effect.SHARE, limit=1, offset=at
         )
         for at in (0, 1, 2)
     ]

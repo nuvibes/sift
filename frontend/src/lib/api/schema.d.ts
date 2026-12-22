@@ -8353,7 +8353,8 @@ export interface paths {
         };
         /**
          * Granted Page
-         * @description One page of the things of one kind shared with, or restricted for, one User.
+         * @description One page of the things of one kind shared with, or restricted for, one User. A thing the
+         *     admin asking has in a locked Hidden is listed with no id, name or place.
          */
         get: operations["granted_page_api_sharing_granted_things_get"];
         put?: never;
@@ -16726,7 +16727,8 @@ export interface components {
         };
         /**
          * GrantedThingResponse
-         * @description One thing shared with, or restricted for, one User, and what they can see of it.
+         * @description One thing shared with, or restricted for, one User, and what they can see of it. No id,
+         *     name, `within` or `place` where the admin asking has it in a locked Hidden.
          */
         GrantedThingResponse: {
             /** Created At */
@@ -16740,7 +16742,7 @@ export interface components {
             /** Hidden Files */
             hidden_files: number;
             /** Id */
-            id: string;
+            id: string | null;
             /** Name */
             name: string | null;
             /** Place */

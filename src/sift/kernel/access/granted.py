@@ -9,9 +9,10 @@ Read from what the visibility triggers already keep (`viewer_stats`, `viewer_ent
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
-from sift.kernel.access.viewer import Effect, ObjectType, Role
+from sift.kernel.access.group_things import held_from
+from sift.kernel.access.viewer import Effect, ObjectType, Role, Viewer
 from sift.kernel.db import Database
 from sift.kernel.paging import MAX_PAGE_SIZE
 from sift.kernel.sql_splice import splice
@@ -195,9 +196,10 @@ class Granted:
 
 @dataclass(frozen=True, slots=True)
 class GrantedThing:
-    """One thing shared with, or restricted for, one User, and what they can see of it."""
+    """One thing shared with, or restricted for, one User, and what they can see of it. No id,
+    name or place where the reader's own Hidden holds it."""
 
-    id: str
+    id: str | None
     name: str | None
     #: The library folder a folder is in.
     within: str | None
@@ -244,6 +246,7 @@ async def granted_to(database: Database, user_id: str) -> Granted | None:
 
 async def granted_things(
     database: Database,
+    reader: Viewer,
     user_id: str,
     kind: ObjectType,
     effect: Effect,
@@ -251,7 +254,8 @@ async def granted_things(
     limit: int,
     offset: int,
 ) -> list[GrantedThing]:
-    """One page of the things of one kind granted to one User, newest grant first."""
+    """One page of the things of one kind granted to one User, newest grant first, as `reader`
+    may be told of them."""
     statement = _PAGES.get(kind)
     if statement is None:
         return []
@@ -265,7 +269,7 @@ async def granted_things(
             "offset": max(0, offset),
         },
     )
-    return [
+    things = [
         GrantedThing(
             id=str(row["id"]),
             name=None if row["name"] is None else str(row["name"]),
@@ -280,4 +284,14 @@ async def granted_things(
             through=tuple(str(name) for name in json.loads(row["through"])),
         )
         for row in rows
+    ]
+    # The counts are the User's own and stay said; what the thing is does not.
+    wanted = {(kind.value, str(one.id)) for one in things}
+    wanted |= {("folder", one.place) for one in things if one.place is not None}
+    held = await held_from(database, reader, wanted)
+    return [
+        replace(one, id=None, name=None, within=None, place=None)
+        if (kind.value, one.id) in held or ("folder", one.place) in held
+        else one
+        for one in things
     ]
