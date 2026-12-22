@@ -97,7 +97,8 @@
 						{:else if one.id === null}
 							{one.name}
 						{:else if kind === 'asset'}
-							<AssetLink id={one.id}>{one.name}</AssetLink>
+							{@const id = one.id}
+							<AssetLink {id}>{one.name}</AssetLink>
 						{:else}
 							<a class="folder" href={hrefOfPiece(pieceOf(thing(kind, one.id, one.name)))}>
 								{one.name}

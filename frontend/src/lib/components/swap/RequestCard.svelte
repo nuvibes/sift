@@ -7,6 +7,7 @@
 	 */
 	import AssetLink from '$lib/components/common/AssetLink.svelte';
 	import { Button, Panel, ShowMore, Tooltip } from '$lib/components/common';
+	import Fold from '$lib/components/common/Fold.svelte';
 	import { FirstFew } from '$lib/components/common/show-more.svelte';
 	import Thumb from '$lib/components/organize/Thumb.svelte';
 	import { openAssetInstead } from '$lib/player/asset-view';
@@ -158,8 +159,7 @@
 		</div>
 
 		{#if total > 1}
-			<details class="each">
-				<summary>{REQUEST_WORDS.each}</summary>
+			<Fold summary={REQUEST_WORDS.each}>
 				<ul class="files">
 					{#each steps.of(files) as file (file.id)}
 						<li>
@@ -172,7 +172,7 @@
 					{/each}
 				</ul>
 				<ShowMore of={steps} noun="files" />
-			</details>
+			</Fold>
 		{/if}
 
 		{#if mine?.token}
@@ -253,19 +253,6 @@
 	.note {
 		font: var(--text-body-sm);
 		color: var(--sift-ink-3);
-	}
-
-	.each summary {
-		cursor: pointer;
-		border-radius: var(--radius-sm);
-		font: var(--text-label);
-		color: var(--sift-ink-2);
-		transition: color var(--dur-instant) var(--ease);
-	}
-
-	.each summary:hover {
-		color: var(--hover-ink);
-		text-decoration: underline;
 	}
 
 	.files {

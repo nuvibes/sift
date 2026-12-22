@@ -127,8 +127,8 @@ FEED: Mapping[str, Act] = {
         "{by} declined a swap that {the subjects} asked for",
     ),
     "swap_put_back": Act(
-        "{by} put back to waiting a swap of {the subjects} that {the object} asked for",
-        "{by} put back to waiting a swap that {the subjects} asked for",
+        "{by} undid the decline of a swap of {the subjects} that {the object} asked for",
+        "{by} undid the decline of a swap that {the subjects} asked for",
     ),
     # A BACKUP RESTORED as this library: the subject is the backup file, named by its day.
     "restored": Act("{by} restored this library from {subjects}"),

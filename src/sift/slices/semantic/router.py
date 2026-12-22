@@ -20,6 +20,7 @@ from sift.kernel.jobs.families import Family
 from sift.kernel.jobs.ledger import Ledger
 from sift.kernel.jobs.switchboard import one_reading
 from sift.kernel.log import get_logger
+from sift.kernel.paging import MAX_PAGE_SIZE
 from sift.kernel.wiring import part_of
 from sift.slices.auth import csrf_protect, current_viewer, require_admin
 from sift.slices.semantic import weights
@@ -184,7 +185,7 @@ async def _held_back(
 async def read_held_back(
     service: Annotated[SemanticService, Depends(_service)],
     viewer: Annotated[Viewer, Depends(require_admin)],
-    limit: Annotated[int, Query(ge=1, le=HELD_BACK_PAGE)] = HELD_BACK_PAGE,
+    limit: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = HELD_BACK_PAGE,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> HeldBackFiles:
     """The files the switch to the new models waits for, a page at a time."""

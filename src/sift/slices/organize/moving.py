@@ -584,7 +584,7 @@ async def _between(context: JobContext) -> None:
 
 
 class MoveReceipts:
-    """How App History says one file's move and takes it back, as the file's own Undo does."""
+    """One file's move as App History says it and takes it back, as the file's own Undo does."""
 
     name = MOVE_QUEUE
     reversible = True

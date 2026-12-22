@@ -160,6 +160,7 @@ vi.mock('$lib/jobs/tasks.svelte', () => ({
 import Faces from './Faces.svelte';
 
 /** The list of People Sift can recognize, by the name it is read out by. */
+const CASS = 'Cass Ivory';
 const KNOWN = 'ul.rows[aria-label="People Sift can recognize"]';
 import DrilldownPage from './DrilldownPage.svelte';
 import { drilldown } from './drilldown.svelte';
@@ -809,7 +810,7 @@ it('exports everyone with one press, or everyone but the people left out', async
 	ada.click();
 	flushSync();
 	const confirm = [...sheet.querySelectorAll('button')].find(
-		(one) => one.textContent?.trim() === 'Export Cass Ivory'
+		(one) => one.textContent?.trim() === `Export ${CASS}`
 	)!;
 	confirm.click();
 	await vi.waitFor(() => expect(exportPack).toHaveBeenCalledTimes(2), { interval: 1 });
@@ -864,7 +865,7 @@ it('exports only the people picked, the other way round, and remembers the way',
 	cass.click();
 	flushSync();
 	[...sheet.querySelectorAll<HTMLButtonElement>('button')]
-		.find((one) => one.textContent?.trim() === 'Export Cass Ivory')!
+		.find((one) => one.textContent?.trim() === `Export ${CASS}`)!
 		.click();
 	await vi.waitFor(() => expect(exportPack).toHaveBeenCalledTimes(1), { interval: 1 });
 	expect(vi.mocked(exportPack).mock.calls[0][1]).toEqual({

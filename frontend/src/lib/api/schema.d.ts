@@ -39606,7 +39606,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description That screen can't do that. */
+            /** @description The screen can't use that control. */
             409: {
                 headers: {
                     [name: string]: unknown;

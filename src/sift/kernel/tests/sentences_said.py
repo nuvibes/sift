@@ -1203,7 +1203,7 @@ SAID: tuple[tuple[str, str | None, say.Line], ...] = (
         ),
     ),
     (
-        "feed: a declined request put back to waiting",
+        "feed: the decline of a request undone",
         "You",
         _feed(
             "swap_put_back",

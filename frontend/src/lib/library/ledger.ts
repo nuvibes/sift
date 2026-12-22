@@ -136,7 +136,7 @@ export const VERBS: Record<string, { label: string }> = {
 	swap_ended: { label: 'Swap ended' },
 	swap_undone: { label: 'Swap undone' },
 	swap_declined: { label: 'Declined a request for a swap' },
-	swap_put_back: { label: 'Put a declined request back to waiting' },
+	swap_put_back: { label: 'Undid the decline of a request' },
 	restored: { label: 'Restored from a backup' },
 	adopted: { label: 'Created from a database file' },
 	sharing_turned_on: { label: 'Network sharing turned on' },
