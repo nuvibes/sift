@@ -26,6 +26,8 @@ class SemanticSwitch(Wire):
     running_jobs: int = 0
     clearing: int = 0
     held_back: int = 0
+    #: Its tasks were canceled: nothing walks until Describe again or Run now is pressed.
+    on_hold: bool = False
 
 
 class SwitchStarted(Wire):

@@ -26057,6 +26057,11 @@
             "title": "Held Back",
             "type": "integer"
           },
+          "on_hold": {
+            "default": false,
+            "title": "On Hold",
+            "type": "boolean"
+          },
           "reading": {
             "title": "Reading",
             "type": "string"
@@ -26123,7 +26128,8 @@
           "seconds_high",
           "running_jobs",
           "clearing",
-          "held_back"
+          "held_back",
+          "on_hold"
         ],
         "title": "SemanticSwitch",
         "type": "object"

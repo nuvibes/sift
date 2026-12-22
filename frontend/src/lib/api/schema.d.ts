@@ -23237,6 +23237,11 @@ export interface components {
              * @default 0
              */
             held_back: number;
+            /**
+             * On Hold
+             * @default false
+             */
+            on_hold: boolean;
             /** Reading */
             reading: string;
             /**

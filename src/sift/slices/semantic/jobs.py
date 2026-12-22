@@ -7,10 +7,11 @@ import asyncio
 from collections.abc import Sequence
 from contextlib import suppress
 
-from sift.kernel.jobs import JobContext, backs_off, register_handler
+from sift.kernel.jobs import JobContext, JobQueue, backs_off, register_handler
 from sift.kernel.jobs.families import Family
 from sift.kernel.ledger import Actor
 from sift.kernel.log import get_logger
+from sift.slices.semantic import weights
 from sift.slices.semantic.service import SemanticService
 from sift.slices.semantic.whole_picture import WholePicture
 
@@ -48,6 +49,40 @@ SWITCH_ON_HOLD = (
 _PROGRESS_TICK = 1.0
 
 
+async def on_hold(queue: JobQueue, service: SemanticService, *, asking: int = 0) -> bool:
+    """Whether a cancel holds the switch-over: one is under way, nothing of it is outstanding but
+    the `asking` walk, and a task of it was canceled since its newest walk was asked for."""
+    if (await service.library_set()).beside is None:
+        return False
+    if await queue.outstanding(SEMANTIC_DESCRIBE_BESIDE, SEMANTIC_SWITCH) > asking:
+        return False
+    return await queue.canceled_since_newest(
+        SEMANTIC_SWITCH, [SEMANTIC_SWITCH, SEMANTIC_DESCRIBE_BESIDE]
+    )
+
+
+async def ask_for_walk(
+    queue: JobQueue, service: SemanticService, *, requested_by: str, at: str | None = None
+) -> str:
+    """Queue a walk of the switch-over, and the new models' download where any is missing."""
+    if await asyncio.to_thread(weights.download_bytes, weights.STANDARD, service.settings):
+        await queue.enqueue(
+            SEMANTIC_FETCH_MODELS, {}, dedupe=True, requested_by=requested_by, at=at
+        )
+    return await queue.enqueue(SEMANTIC_SWITCH, {}, dedupe=True, requested_by=requested_by, at=at)
+
+
+async def carry_on(
+    queue: JobQueue, service: SemanticService, *, requested_by: str, at: str | None = None
+) -> list[str]:
+    """Queue the walk of a switch-over on hold, which Smart Search's Run now adds; else nothing."""
+    if not await service.enabled() or not await on_hold(queue, service):
+        return []
+    job_id = await ask_for_walk(queue, service, requested_by=requested_by, at=at)
+    log.info("semantic.switch.carried_on", job_id=job_id)
+    return [job_id]
+
+
 async def switch_walk(context: JobContext, *, service: SemanticService) -> None:
     """Hand out one job per file the set written beside has still to describe, a page a write."""
     walk = service.walked()
@@ -69,7 +104,7 @@ async def switch_walk(context: JobContext, *, service: SemanticService) -> None:
     log.info("semantic.switch.walked", files=handed, walk=walk)
     if not handed:
         # Nothing to hand out: decided here, as no file's job will ask.
-        await _conclude(context, service=service)
+        await _conclude(context, service=service, asking=1)
         return
     await context.set_note(f"{handed:,} files handed out to describe with the new models.")
     # Asked once the files stop landing; each file's job asks again as it finishes.
@@ -96,7 +131,7 @@ async def switch_check(context: JobContext, *, service: SemanticService) -> None
     await _conclude(context, service=service)
 
 
-async def _conclude(context: JobContext, *, service: SemanticService) -> None:
+async def _conclude(context: JobContext, *, service: SemanticService, asking: int = 0) -> None:
     if (await service.library_set()).beside is None:
         return
     if not await service.held_back():
@@ -104,9 +139,7 @@ async def _conclude(context: JobContext, *, service: SemanticService) -> None:
         await context.queue.enqueue_when_settled(SEMANTIC_CLEAR, delay=0)
         await context.set_note("Every file was described with the new models, so Sift switched.")
         return
-    if await context.queue.canceled_since_newest(
-        SEMANTIC_SWITCH, [SEMANTIC_SWITCH, SEMANTIC_DESCRIBE_BESIDE]
-    ):
+    if await on_hold(context.queue, service, asking=asking):
         await context.set_note(SWITCH_ON_HOLD)
         log.info("semantic.switch.held")
         return

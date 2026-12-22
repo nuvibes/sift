@@ -591,6 +591,31 @@ async def test_a_cancel_of_its_tasks_holds_the_switch_over_until_somebody_asks(
     assert queue.queued == [jobs.SEMANTIC_SWITCH]
 
 
+async def test_a_walk_with_nothing_to_hand_out_does_not_count_itself_as_work_left(
+    wired: Wired, content_store: ContentStore, settings: Settings, tmp_path: Path
+) -> None:
+    from sift.kernel.content import VerdictProduct
+    from sift.slices.semantic import jobs
+
+    service = wired.service
+    (only,) = await files(content_store, settings, tmp_path, 1)
+    await service.describe_asset(only)
+    await service.begin_switch()
+    await content_store.record_verdict(
+        only, VerdictProduct.MEANING, code="unreadable", reason="away", transient=False
+    )
+    queue = Queue()
+    # The walk itself is the one task outstanding.
+    queue.busy = queue.canceled = True
+    walk = Context(queue)
+
+    await jobs.switch_walk(walk, service=service)  # type: ignore[arg-type]
+
+    assert walk.note == jobs.SWITCH_ON_HOLD
+    assert queue.queued == []
+    assert not await jobs.on_hold(queue, service)  # type: ignore[arg-type]
+
+
 async def test_past_the_last_walk_the_pass_leaves_it_to_switch_now(
     wired: Wired, content_store: ContentStore, settings: Settings, tmp_path: Path
 ) -> None:

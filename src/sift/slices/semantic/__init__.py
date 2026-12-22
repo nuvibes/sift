@@ -15,6 +15,7 @@ from sift.slices.semantic.jobs import (
     SEMANTIC_DESCRIBE,
     SEMANTIC_DESCRIBE_BESIDE,
     SEMANTIC_WHOLE_PICTURE,
+    carry_on,
     register_handlers,
 )
 from sift.slices.semantic.jobs import (
@@ -32,12 +33,18 @@ from sift.slices.semantic.whole_picture import WHOLE_PICTURE, WholePicture
 # The switch the task names has to be registered before the task is.
 settings.register()
 
+_DESCRIBES = "Describes new files, so Smart Search can find them by what they show."
+
 #: Describing files for Smart Search, as a task; the feature switch is the consent.
 register_schedule(
     ScheduledTask(
         id="smart-search",
         title="Describe files for Smart Search",
-        explain="Describes new files, so Smart Search can find them by what they show.",
+        explain=(
+            f"{_DESCRIBES} While new models describe your files again, "
+            "Stop and delete is in Settings > Smart Search."
+        ),
+        when_help=_DESCRIBES,
         job_type=SEMANTIC_DESCRIBE,
         needs_starter=True,
         when_default=WHEN_WORK,
@@ -69,6 +76,7 @@ __all__ = [
     "Tier",
     "VectorStore",
     "WholePicture",
+    "carry_on",
     "describe_file",
     "describes_together",
     "frame_requests",

@@ -56,6 +56,9 @@ export const COPY = {
 		label: 'New Smart Search models',
 		start: 'Describe again',
 		now: 'Switch now',
+		more: 'More for the new models',
+		onHold:
+			'Describing with the new models is on hold because its tasks were canceled \u2014 press Describe again to carry on.',
 		nowHelp:
 			"Smart Search uses the new models from now on. Files they haven't described yet wait to be described, like new files.",
 		nowSays:
@@ -133,7 +136,8 @@ export function switchProgress(going: SemanticSwitch): { fraction: number | null
 	const total = going.described + going.waiting;
 	const fraction = total > 0 ? going.described / total : 1;
 	const time = sayWindow(going.seconds_low, going.seconds_high);
-	const left = going.waiting > 0 && time !== NOT_ENOUGH_TO_SAY ? ` \u00b7 ${time} left` : '';
+	const timed = !going.on_hold && going.waiting > 0 && time !== NOT_ENOUGH_TO_SAY;
+	const left = timed ? ` \u00b7 ${time} left` : '';
 	return {
 		fraction,
 		line: `${going.described.toLocaleString()} of ${total.toLocaleString()} \u00b7 ${Math.round(fraction * 100)}%${left}`

@@ -28,6 +28,7 @@ from sift.slices import (
     faces,
     importing,
     search,
+    semantic,
     stash_boxes,
     swap,
     tasks,
@@ -166,6 +167,7 @@ async def _built_tasks(
         importing.PRODUCTS.name: products,
         update_notify.SERVICE.name: None,
         stash_boxes.SERVICE.name: boxes or _Boxes(),
+        semantic.SERVICE.name: None,
     }
     if book is not None:
         state[wiring.LEDGER.name] = book
@@ -216,6 +218,11 @@ async def test_run_now_builds_only_the_products_that_can_run_and_says_why_when_n
     )
     starters = handed["starters"]
 
+    async def nothing_held(*_a: object, **_kw: object) -> list[str]:
+        return []
+
+    monkeypatch.setattr(semantic, "carry_on", nothing_held)
+
     assert await starters["generate"](AT_NOW, _PRESSER) == ["run-thumbnails"]
     assert await starters["smart-search"](AT_NOW, _PRESSER) == ["run-meaning"]
     with pytest.raises(tasks.TaskRefused, match=re.escape("Recognition needs its models.")):
@@ -223,6 +230,32 @@ async def test_run_now_builds_only_the_products_that_can_run_and_says_why_when_n
     # Nothing registered for watermarks: no refusal to give, and nothing to build.
     assert await starters["watermarks"](AT_NOW, _PRESSER) == []
     assert started == [["thumbnails"], ["meaning"], []]
+
+
+async def test_run_now_for_smart_search_also_carries_on_a_switch_over_on_hold(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from sift.kernel.jobs.quiet_hours import AT_QUIET
+
+    _runs_started(monkeypatch)
+    asked: list[tuple[object, str, str | None]] = []
+
+    async def carry_on(
+        _queue: object, service: object, *, requested_by: str, at: str | None = None
+    ) -> list[str]:
+        asked.append((service, requested_by, at))
+        return ["walk"]
+
+    monkeypatch.setattr(semantic, "carry_on", carry_on)
+    handed, _queue = await _built_tasks(
+        monkeypatch,
+        _Hub(),
+        products=_Products(_Product("meaning", Family.IDENTIFY)),
+        parts={semantic.SERVICE.name: "meaning"},
+    )
+
+    assert await handed["starters"]["smart-search"](AT_QUIET, _PRESSER) == ["run-meaning", "walk"]
+    assert asked == [("meaning", "u1", AT_QUIET)]
 
 
 async def test_run_now_for_enrichment_is_refused_while_off_or_with_nobody_to_ask(

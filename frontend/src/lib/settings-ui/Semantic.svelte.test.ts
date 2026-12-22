@@ -608,6 +608,7 @@ function offer(over: Record<string, unknown> = {}) {
 		running_jobs: 0,
 		clearing: 0,
 		held_back: 0,
+		on_hold: false,
 		...over
 	};
 }
@@ -712,4 +713,44 @@ it('says which files hold the switch back once the pass has walked its last, and
 		"10 files Smart Search finds now couldn't be described with the new models \u2014 they may be on a drive that isn't connected."
 	);
 	expect(button('Switch now')).toBeDefined();
+});
+
+it('says a canceled pass is on hold, and Describe again carries it on', async () => {
+	await render(
+		status({
+			enabled: true,
+			ready: true,
+			indexed_frames: 40,
+			switch: offer({
+				under_way: true,
+				described: 300,
+				waiting: 900,
+				held_back: 900,
+				seconds_low: 3000,
+				seconds_high: 3600,
+				on_hold: true
+			})
+		} as never),
+		true
+	);
+
+	const words = switchRow()?.querySelector('.foot')?.textContent ?? '';
+	expect(words).toContain(
+		'Describing with the new models is on hold because its tasks were canceled \u2014 press Describe again to carry on.'
+	);
+	expect(words).not.toContain("isn't connected");
+	expect(words).not.toContain('This runs in the background');
+	expect(words).not.toContain(' left');
+	expect(button('Stop and delete')).toBeDefined();
+
+	switchRow()?.querySelector<HTMLButtonElement>('[aria-label="More for the new models"]')?.click();
+	flushSync();
+	const now = [...document.body.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
+		(each) => wordsOn(each) === 'Switch now'
+	);
+	expect(now).toBeDefined();
+
+	button('Describe again')?.click();
+	await vi.waitFor(() => expect(startSemanticSwitch).toHaveBeenCalledTimes(1), { interval: 1 });
+	expect(switchSemanticNow).not.toHaveBeenCalled();
 });

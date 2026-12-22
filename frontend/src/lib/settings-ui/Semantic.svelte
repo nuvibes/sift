@@ -12,6 +12,8 @@
 	} from '$lib/settings-ui/settings';
 	import { settingChanges, whenChanged } from '$lib/library/changes.svelte';
 	import SettingRow from './SettingRow.svelte';
+	import ContextMenuGroup from '$lib/components/common/ContextMenuGroup.svelte';
+	import ContextMenuItem from '$lib/components/common/ContextMenuItem.svelte';
 	import FeatureSwitch, { namesOf } from './FeatureSwitch.svelte';
 	import { explainAbsentRows, NOTHING_TO_DELETE } from '$lib/settings-ui/settings-anchor.svelte';
 	import {
@@ -204,6 +206,17 @@
 	void runsOn.read();
 </script>
 
+<!-- Beside Describe again while a cancel holds the switch-over. -->
+{#snippet heldMenu()}
+	<ContextMenuGroup>
+		<ContextMenuItem
+			label={COPY.switchOver.now}
+			icon="swap_horiz"
+			onselect={() => (switchingNow = true)}
+		/>
+	</ContextMenuGroup>
+{/snippet}
+
 <!-- More settings: what the models run on, and downloading them again. -->
 {#snippet moreSettings()}
 	<SettingGroup>
@@ -325,24 +338,31 @@
 		{/snippet}
 		{#snippet rows()}
 			{#if switchOver && switchOver.reading !== switchOver.target}
-				<!-- The offer, or the pass under way: one row, the same place either way. -->
+				<!-- The offer, or the pass under way: one row, the same place either way. A pass a
+				     cancel holds is asked for again by the press that began it. -->
+				{@const going = switchOver.under_way && !switchOver.on_hold}
 				<ActionRow
 					id="semantic.switch"
 					label={COPY.switchOver.label}
 					help={switchOffer(switchOver)}
-					action={switchOver.under_way ? COPY.switchOver.now : COPY.switchOver.start}
+					action={going ? COPY.switchOver.now : COPY.switchOver.start}
 					busy={switchBusy}
 					onclick={() =>
-						switchOver?.under_way
+						going
 							? (switchingNow = true)
 							: void pressSwitch(startSemanticSwitch, COPY.switchOver.couldNotStart)}
+					trailingIcon={switchOver.on_hold ? 'expand_more' : undefined}
+					trailingLabel={switchOver.on_hold ? COPY.switchOver.more : undefined}
+					trailingMenu={switchOver.on_hold ? heldMenu : undefined}
 				>
 					{#if switchGoing}
 						{#if switchGoing.fraction !== null}
 							<ProgressBar value={switchGoing.fraction * 100} label={COPY.switchOver.bar} />
 						{/if}
 						<p class="status">{switchGoing.line}</p>
-						{#if switchOver.running_jobs === 0 && switchOver.held_back > 0}
+						{#if switchOver.on_hold}
+							<p>{COPY.switchOver.onHold}</p>
+						{:else if switchOver.running_jobs === 0 && switchOver.held_back > 0}
 							<p>{switchHeldBack(switchOver.held_back)}</p>
 						{:else}
 							<p>{COPY.leave}</p>

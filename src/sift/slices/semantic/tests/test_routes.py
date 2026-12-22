@@ -591,6 +591,62 @@ def test_a_library_on_compact_is_offered_the_switch_and_it_begins_only_on_a_pres
     assert client.delete("/api/semantic/switch").status_code == 409
 
 
+def switch_figures(client: TestClient) -> dict[str, object]:
+    figures = client.get("/api/semantic/status").json()["switch"]
+    assert isinstance(figures, dict)
+    return figures
+
+
+def test_a_cancel_holds_the_switch_over_until_describe_again(client: TestClient) -> None:
+    """Told from the queue: no check has run, so no note says it."""
+    sign_in(client, "admin")
+    switch_on(client)
+    on_compact(client)
+    assert switch_figures(client)["on_hold"] is False
+    first = client.post("/api/semantic/switch").json()["job_id"]
+    assert switch_figures(client)["on_hold"] is False
+
+    canceled = client.post("/api/jobs/cancel-work", json={"family": "semantic"})
+    assert canceled.status_code == 200 and canceled.json()["stopped"] >= 1
+    held = switch_figures(client)
+    assert held["on_hold"] is True and held["under_way"] is True
+
+    assert client.post("/api/semantic/switch").json()["job_id"] != first
+    going = switch_figures(client)
+    assert going["on_hold"] is False and going["running_jobs"] == 1
+
+
+def test_run_now_carries_on_a_switch_over_on_hold_and_only_that(client: TestClient) -> None:
+    from functools import partial
+
+    from sift.kernel import wiring
+    from sift.kernel.jobs import JobQueue
+    from sift.kernel.wiring import part_of_app
+    from sift.slices import semantic
+
+    admin = sign_in(client, "admin")
+    on_compact(client)
+    queue: JobQueue = part_of_app(client.app, wiring.QUEUE)  # type: ignore[arg-type]
+    service = part_of_app(client.app, semantic.SERVICE)  # type: ignore[arg-type]
+    press = partial(semantic.carry_on, queue, service, requested_by=admin, at="now")
+    assert client.portal is not None
+
+    switch_on(client)
+    assert client.portal.call(press) == [], "none under way"
+    client.post("/api/semantic/switch")
+    assert client.portal.call(press) == [], "walking already"
+    client.post("/api/jobs/cancel-work", json={"family": "semantic"})
+
+    (walk,) = client.portal.call(press)
+    queued = client.portal.call(queue.get, walk)
+    assert queued is not None and queued.type == "semantic_switch"
+    assert switch_figures(client)["on_hold"] is False
+
+    client.post("/api/jobs/cancel-work", json={"family": "semantic"})
+    set_app_setting(db_path(client), semantic_settings.ENABLED_KEY, "false")
+    assert client.portal.call(press) == [], "Smart Search is off"
+
+
 def test_the_switch_over_is_not_begun_while_the_feature_is_off(client: TestClient) -> None:
     sign_in(client, "admin")
     on_compact(client)
@@ -664,6 +720,9 @@ async def test_the_switch_over_is_timed_from_the_pace_and_the_workers() -> None:
 
         async def switch_lack(self) -> object:
             return object()
+
+        async def library_set(self) -> object:
+            return SimpleNamespace(beside=None)
 
     class Queue:
         async def outstanding(self, *types: str) -> int:

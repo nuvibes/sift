@@ -3,7 +3,6 @@
 
 from __future__ import annotations
 
-import asyncio
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
@@ -32,6 +31,8 @@ from sift.slices.semantic.jobs import (
     SEMANTIC_FORGET,
     SEMANTIC_SWITCH,
     SEMANTIC_SWITCH_CHECK,
+    ask_for_walk,
+    on_hold,
 )
 from sift.slices.semantic.models import (
     IndexRemoved,
@@ -155,6 +156,7 @@ async def _switch(
         running_jobs=await queue.outstanding(SEMANTIC_DESCRIBE_BESIDE, SEMANTIC_SWITCH),
         clearing=state.clearing,
         held_back=state.held_back,
+        on_hold=await on_hold(queue, service),
     )
 
 
@@ -177,9 +179,7 @@ async def start_switch(
     chosen = await service.library_set()
     if chosen.beside is None and not await service.begin_switch():
         raise _no_switch()
-    if await asyncio.to_thread(weights.download_bytes, weights.STANDARD, service.settings):
-        await queue.enqueue(SEMANTIC_FETCH_MODELS, {}, dedupe=True, requested_by=viewer.id)
-    job_id = await queue.enqueue(SEMANTIC_SWITCH, {}, dedupe=True, requested_by=viewer.id)
+    job_id = await ask_for_walk(queue, service, requested_by=viewer.id)
     log.info("semantic.switch.requested", job_id=job_id)
     return SwitchStarted(job_id=job_id)
 

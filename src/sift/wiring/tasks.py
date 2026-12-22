@@ -336,6 +336,17 @@ class _Builds:
         return plan
 
 
+def _carrying_on(app: FastAPI, queue: JobQueue, build: tasks.Starter) -> tasks.Starter:
+    """Smart Search's press: its Build, and the walk of a switch-over a cancel holds."""
+
+    async def start(at: str, viewer: Viewer, only: tasks.Selection = tasks.EVERYTHING) -> list[str]:
+        meaning = wiring.part_of_app(app, semantic.SERVICE)
+        ids = await build(at, viewer, only)
+        return [*ids, *await semantic.carry_on(queue, meaning, requested_by=viewer.id, at=at)]
+
+    return start
+
+
 def _library_starters(
     app: FastAPI, queue: JobQueue, hub: settings_hub.SettingsService
 ) -> dict[str, tasks.Starter]:
@@ -468,6 +479,7 @@ def _tasks_service(
         "identify": builds.by_products(*identify_products),
         **_library_starters(app, queue, hub),
     }
+    starters["smart-search"] = _carrying_on(app, queue, starters["smart-search"])
     # AND WHICH TASKS HAVE A DRY RUN: every task whose work is a Build, since its plan (what each
     # file lacks) is a step of its own that the press starts from (see `plan_of`), and every task
     # whose run is split the same way in its own feature (see `dry_runs`).
