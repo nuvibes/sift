@@ -45,6 +45,8 @@ _FIELD = re.compile(r"\b(key|section):\s*'([^']+)'")
 
 
 def _loaded() -> tuple[dict[str, Any], dict[str, Any], dict[str, str]]:
+    # This tree's own package, also where the environment has another copy installed.
+    sys.path.insert(0, str(ROOT / "src"))
     sys.path.insert(0, str(ROOT))
     from tests.gates.test_every_setting_reaches_a_screen import DRAWN_NOWHERE_ON_PURPOSE
 
