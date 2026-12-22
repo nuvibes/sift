@@ -57,7 +57,7 @@
 	const files = $derived.by(() => {
 		const press = event.press;
 		if (!press || !event.files || !pressFiles) return null;
-		return { total: event.files, more: (offset: number) => pressFiles(press, offset) };
+		return { of: press, total: event.files, more: (offset: number) => pressFiles(press, offset) };
 	});
 
 	/* Offered, not taken, and somebody listening: any one alone is a button doing nothing. */

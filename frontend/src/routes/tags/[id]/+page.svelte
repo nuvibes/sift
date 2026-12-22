@@ -8,7 +8,7 @@
 		sayKeptLocal,
 		setKeptLocal
 	} from '$lib/entity/enrichment.svelte';
-	import type { Frame } from '$lib/entity/cover-frame';
+	import type { CoverMore, Frame } from '$lib/entity/cover-frame';
 	import { filesSized, sizeOf } from '$lib/entity/entity-counts';
 	import type { Crumb } from '$lib/components/common';
 	import { leaveFor } from '$lib/shell/navigation.svelte';
@@ -93,12 +93,19 @@
 	/* Deleting the tag. The files it was on are untouched: what goes is the tag, its other
 	 * names, and the rows joining it to files, so those files simply stop carrying it. */
 	async function removeTag() {
-		await tags.remove(tagId);
+		const one = tagId;
+		await tags.remove(one);
 		toasts.show('Deleted. The files it was on are still here.', { tone: 'success' });
-		await leaveFor('/tags');
+		if (one === tagId) await leaveFor('/tags');
 	}
 
 	/* Set the still this tag is drawn as, from one of its own files. */
+	/* Bound to its own id: the header's Undo may be pressed once another tag is on screen. */
+	const coverOf =
+		(one: string) => async (assetId: string | null, atMs: number | null, more?: CoverMore) => {
+			subject.value = await tags.setCover(one, assetId, atMs, more);
+		};
+
 	async function makeCover(
 		assetId: string,
 		atMs: number | null = null,
@@ -175,8 +182,9 @@
 	async function renameTag() {
 		const to = renameTo.trim();
 		if (!tag || !to || to === tag.name) return;
+		const { id, asset_count } = tag;
 		try {
-			subject.value = { ...(await tags.rename(tag.id, to)), asset_count: tag.asset_count };
+			subject.value = { ...(await tags.rename(id, to)), asset_count };
 			toasts.show('Renamed', { tone: 'success' });
 		} catch (error) {
 			toasts.show(renameRefusal('tag', to, error), { tone: 'error' });
@@ -279,7 +287,7 @@
 	let sources = $state<StashBoxLink[]>([]);
 	/* Which box MADE this thing, read in the same answer the links come in (see `sourcesOf`). */
 	let madeBy = $state<Maker | null>(null);
-	let sourcesFor = $state('');
+	let sourcesAsked = 0;
 	let lookUpOpen = $state(false);
 
 	/* Opened by the address, so the wall's Enrich verb can hand a tag straight to the chooser. */
@@ -297,17 +305,10 @@
 	});
 
 	$effect(() => {
-		const id = tagId;
-		if (!id || sourcesFor === id) return;
-		sourcesFor = id;
-		void (async () => {
-			const held = await sourcesOf('tag', id);
-			// A slower answer for a tag navigated away from must not land under this heading.
-			if (sourcesFor === id) {
-				sources = held.links;
-				madeBy = held.madeBy;
-			}
-		})();
+		void tagId;
+		sources = [];
+		madeBy = null;
+		untrack(() => void reloadSources());
 	});
 
 	/** After the chooser links and takes fields: the link list AND the record, because the take
@@ -325,7 +326,10 @@
 
 	async function reloadSources() {
 		if (!tagId) return;
+		const ask = (sourcesAsked += 1);
 		const held = await sourcesOf('tag', tagId);
+		// Asked again since, or somebody else is on screen.
+		if (ask !== sourcesAsked) return;
 		sources = held.links;
 		madeBy = held.madeBy;
 	}
@@ -334,8 +338,9 @@
 	 * single write rather than the diff a person's page has to do across three tables. */
 	async function saveRecord(draft: Record<string, unknown>) {
 		if (!tag) return;
+		const one = tag.id;
 		/* A tag filed under its own branch is refused in a sentence the form shows as it came. */
-		subject.value = await tags.update(tag.id, {
+		subject.value = await tags.update(one, {
 			name: String(draft.name ?? '').trim() || tag.name,
 			description: String(draft.description ?? '').trim(),
 			category: String(draft.category ?? '').trim(),
@@ -343,7 +348,7 @@
 			/* "Part of": the tag this one is filed under, by name. Empty takes it back to the top. */
 			parent: String(draft.parent ?? '').trim()
 		});
-		editing = false;
+		if (one === tagId) editing = false;
 		toasts.show('Saved', { tone: 'success' });
 	}
 	/* The trail, handed to whichever grid is showing and drawn by the frame's band above the
@@ -396,9 +401,7 @@
 			ondelete={session.isAdmin ? removeTag : undefined}
 			name={tag.name}
 			onpicture={() => (pickingPicture = true)}
-			oncover={async (assetId, atMs, more) => {
-				subject.value = await tags.setCover(tagId, assetId, atMs, more);
-			}}
+			oncover={coverOf(tag.id)}
 			coverHref={`/tags/${tag.id}`}
 			coverAssetId={tag.cover_asset_id}
 			coverUploadId={tag.cover_upload_id}
@@ -412,12 +415,14 @@
 			enrichedBy={sources.map((one) => ({ name: one.box_name, box: one.box_slug }))}
 			{madeBy}
 			onfavorite={async (next) => {
-				await tags.setFavorite(tag.id, next);
-				subject.value = subject.value ? { ...subject.value, favorite: next } : subject.value;
+				const one = tag.id;
+				await tags.setFavorite(one, next);
+				subject.amend(one, { favorite: next });
 			}}
 			onrate={async (next) => {
-				await tags.setRating(tag.id, next);
-				subject.value = subject.value ? { ...subject.value, rating: next } : subject.value;
+				const one = tag.id;
+				await tags.setRating(one, next);
+				subject.amend(one, { rating: next });
 			}}
 		>
 			{#snippet summary()}

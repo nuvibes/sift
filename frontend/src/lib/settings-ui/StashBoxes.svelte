@@ -94,7 +94,10 @@
 	async function replaceKey(event: SubmitEvent) {
 		event.preventDefault();
 		if (!replacing || !replacement.trim()) return;
-		await boxes.replaceKey(replacing.id, replacement.trim());
+		const { id } = replacing;
+		await boxes.replaceKey(id, replacement.trim());
+		// Another box's form may be open since, with its own key half typed.
+		if (replacing?.id !== id) return;
 		replacement = '';
 		replacing = null;
 	}

@@ -9,6 +9,7 @@ vi.mock('$lib/shell/toasts.svelte', () => ({ toasts: { show } }));
 
 import { api, ApiError } from '$lib/api/client';
 import { words } from '$lib/design/testing.svelte';
+import { libraryChanges } from '$lib/library/changes.svelte';
 import GuestGroups from './GuestGroups.svelte';
 import { GROUPS } from './Users.search';
 
@@ -147,4 +148,65 @@ it('says a name was refused in a toast once its group is shut, not under the ope
 	await settle();
 	expect(show).toHaveBeenCalledWith(GROUPS.nameTaken, { tone: 'error' });
 	expect(words(document.body)).not.toContain(GROUPS.nameTaken);
+});
+
+async function type(name: string): Promise<void> {
+	nameBox().value = name;
+	nameBox().dispatchEvent(new Event('input', { bubbles: true }));
+	await settle();
+}
+
+async function bell(): Promise<void> {
+	libraryChanges.changed();
+	await settle();
+}
+
+it('keeps a half-typed new name when the open group is read again', async () => {
+	await draw();
+	await press('Show more: Friends');
+	await land('/sharing/groups/g1', FRIENDS);
+	await type('Pal');
+	await bell();
+	await land('/sharing/groups/g1', FRIENDS);
+	expect(nameBox().value).toBe('Pal');
+	await bell();
+	await land('/sharing/groups/g1', { ...FRIENDS, name: 'Old friends' });
+	expect(nameBox().value).toBe('Pal');
+});
+
+it('follows a name changed elsewhere while nothing is typed', async () => {
+	await draw();
+	await press('Show more: Friends');
+	await land('/sharing/groups/g1', FRIENDS);
+	await bell();
+	await land('/sharing/groups/g1', { ...FRIENDS, name: 'Old friends' });
+	expect(nameBox().value).toBe('Old friends');
+});
+
+it('follows a new name saved here, and keeps what is typed while it is being saved', async () => {
+	await draw();
+	await press('Show more: Friends');
+	await land('/sharing/groups/g1', FRIENDS);
+	await renameTo(' Pals ');
+	await land('put /sharing/groups/g1', { ...FRIENDS, name: 'Pals' });
+	expect(nameBox().value).toBe('Pals');
+
+	await renameTo('Best pals');
+	await type('Best pals ever');
+	await land('put /sharing/groups/g1', { ...FRIENDS, name: 'Best pals' });
+	expect(nameBox().value).toBe('Best pals ever');
+});
+
+it("does not draw the last group's guests under one just created", async () => {
+	await draw();
+	await press('Show more: Friends');
+	await land('/sharing/groups/g1', FRIENDS);
+	const [creating] = document.querySelectorAll<HTMLInputElement>('input[type="text"]');
+	creating.value = 'Family';
+	creating.dispatchEvent(new Event('input', { bubbles: true }));
+	await press(GROUPS.create);
+	await land('post /sharing/groups', row('g2', 'Family'));
+	expect(inside()).toEqual([]);
+	await land('/sharing/groups/g2', FAMILY);
+	expect(inside()).toEqual(['Remove odo from Family']);
 });

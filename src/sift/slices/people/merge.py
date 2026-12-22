@@ -535,9 +535,12 @@ async def merge_many(
 
     Folded in the order given, so the first one named wins a blank. The counts come back added up.
     """
-    ready = await prepare(database, access, losing=losing, keeping=keeping)
+    ready = await prepare(database, losing=losing, keeping=keeping)
     if ready is None:
         return None
+    # Before the transaction: forgetting a grant only removes access.
+    for one in ready.going:
+        await access.forget_object(ObjectType.PERSON, one)
     async with database.write() as connection:
         for one in ready.going:
             name = ready.names[one]
@@ -563,21 +566,14 @@ class Prepared:
     brought: dict[str, str]
 
 
-async def prepare(
-    database: Database, access: Repository, *, losing: Sequence[str], keeping: str
-) -> Prepared | None:
-    """Weigh a merge and forget the grants of those going; None where an id names nobody."""
+async def prepare(database: Database, *, losing: Sequence[str], keeping: str) -> Prepared | None:
+    """Weigh a merge; None where an id names nobody."""
     going = [one for one in dict.fromkeys(losing) if one != keeping]
     if not going:
         return None
     weighed = await weigh_many(database, losing=going, keeping=keeping)
     if weighed is None:
         return None
-
-    # Before the transaction: forgetting a grant only removes access.
-    for one in going:
-        await access.forget_object(ObjectType.PERSON, one)
-
     names = {}
     for one in going:
         row = await database.fetch_one(_NAME, (one,))

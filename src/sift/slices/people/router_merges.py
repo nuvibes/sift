@@ -85,7 +85,7 @@ async def merge_several(
     rows = sum([await merge_paged.rows_of(database, PERSON, one) for one in going])
     if rows > merge_paged.MOST_WHILE_WAITING:
         begun = await merge_paged.begin_people(
-            database, access, losing=going, keeping=body.into, actor=actor
+            database, losing=going, keeping=body.into, actor=actor
         )
         if begun is None:  # pragma: no cover (every id was resolved a line ago)
             raise _missing()
@@ -186,7 +186,7 @@ async def merge_several_sites(
     try:
         if large:
             begun = await merge_paged.begin_sites(
-                database, access, losing=going, keeping=body.into, actor=actor
+                database, losing=going, keeping=body.into, actor=actor
             )
             if begun is None:  # pragma: no cover (every id was resolved a line ago)
                 raise _missing()

@@ -9,6 +9,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import HistorySentence from './HistorySentence.svelte';
+import { reactiveProps } from '$lib/design/testing.svelte';
 import type { HistoryLink, HistoryPiece } from './history';
 
 const opened = vi.hoisted(() => vi.fn((event: MouseEvent) => event.preventDefault()));
@@ -125,7 +126,7 @@ describe('a press on many files under "Show each"', () => {
 			props: {
 				pieces: [words(`You tagged ${total} files with Dusk`)],
 				detail: [{ kind: 'asset', words: `${first} of ${total} files`, entries }],
-				files: { total, more }
+				files: { of: 'e1', total, more }
 			}
 		});
 		flushSync();
@@ -164,5 +165,74 @@ describe('a press on many files under "Show each"', () => {
 		expect(rows()).toHaveLength(12);
 		expect(more, 'the last two were read with the page').toHaveBeenCalledTimes(1);
 		expect(button()?.textContent?.trim()).toBe('Show fewer');
+	});
+});
+
+describe('a row drawn again for another press', () => {
+	const link = (id: string): HistoryLink => ({
+		kind: 'asset',
+		id,
+		name: `${id}.jpg`,
+		href: null,
+		gone: false
+	});
+	const press = (of: string, more: () => Promise<HistoryLink[]>) => ({
+		pieces: [words(`Tagged 9 files (${of})`)],
+		detail: [
+			{ kind: 'asset', words: '9 files', entries: Array.from({ length: 5 }, () => link(of)) }
+		],
+		files: { of, total: 9, more }
+	});
+	const settle = async () => {
+		for (let turn = 0; turn < 6; turn += 1) {
+			await Promise.resolve();
+			flushSync();
+		}
+	};
+
+	function open(first: ReturnType<typeof press>) {
+		const props = reactiveProps(first);
+		host = document.createElement('div');
+		document.body.append(host);
+		drawn = mount(HistorySentence, { target: host, props });
+		flushSync();
+		return props;
+	}
+	const showMore = async () => {
+		[...host.querySelectorAll('button')]
+			.find((one) => one.textContent?.trim().startsWith('Show '))!
+			.click();
+		await settle();
+	};
+
+	it('draws none of the files read for the last one', async () => {
+		const props = open(press('e1', async () => [link('late')]));
+		await showMore();
+		expect(host.textContent).toContain('late.jpg');
+		Object.assign(
+			props,
+			press('e2', async () => [link('own')])
+		);
+		await settle();
+		expect(host.textContent).toContain('e2.jpg');
+		await showMore();
+		expect(host.textContent).toContain('own.jpg');
+		expect(host.textContent).not.toContain('late.jpg');
+	});
+
+	it('nor a page that lands since, which does not hold up its own', async () => {
+		let land: (page: HistoryLink[]) => void = () => {};
+		const props = open(press('e1', () => new Promise((done: typeof land) => (land = done))));
+		await showMore();
+		Object.assign(
+			props,
+			press('e2', async () => [link('own')])
+		);
+		await settle();
+		await showMore();
+		land([link('late')]);
+		await settle();
+		expect(host.textContent).toContain('own.jpg');
+		expect(host.textContent).not.toContain('late.jpg');
 	});
 });

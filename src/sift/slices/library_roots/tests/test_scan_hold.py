@@ -33,7 +33,7 @@ class HoldWatcher(RecordingReindexer):
         self.batches: list[int] = []
         self.claimed: list[str | None] = []
 
-    async def touched_many(self, asset_ids: Sequence[str]) -> None:
+    async def index_now(self, asset_ids: Sequence[str]) -> None:
         if not self.batches:
             (scan,) = (await self.queue.list(job_type=jobs.SCAN)).jobs
             probe = (await self.queue.list(parent_id=scan.id, job_type=taking_in.PROBE)).jobs[0]
@@ -41,7 +41,7 @@ class HoldWatcher(RecordingReindexer):
         self.batches.append(len(asset_ids))
         job = await self.queue.claim("another worker", limits={taking_in.PROBE: 0})
         self.claimed.append(None if job is None else job.type)
-        await super().touched_many(asset_ids)
+        await super().index_now(asset_ids)
 
 
 @pytest.fixture

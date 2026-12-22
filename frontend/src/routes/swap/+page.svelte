@@ -57,6 +57,7 @@
 	import SwapAgainList from '$lib/components/swap/SwapAgainList.svelte';
 	import SwapAgainStart from '$lib/components/swap/SwapAgainStart.svelte';
 	import { REQUESTS_HREF } from '$lib/swap/requests';
+	import { toasts } from '$lib/shell/toasts.svelte';
 
 	/** How often a running session is read between bells. */
 	const POLL_MS = 2000;
@@ -96,7 +97,7 @@
 			const read = await readSession(id);
 			if (id === sessionId) session = read;
 		} catch (error) {
-			if (isMissing(error)) {
+			if (id === sessionId && isMissing(error)) {
 				session = null;
 				problem = "There's no such swap. It may have ended when Sift last restarted.";
 			}
@@ -111,6 +112,7 @@
 		compared = false;
 		took = false;
 		problem = null;
+		busy = false;
 		pickedBefore = id ? takeExchangePicks(id) : [];
 		if (id) void refresh();
 	});
@@ -138,6 +140,30 @@
 		void goto(`/swap?${new URLSearchParams(params)}`);
 	}
 
+	/* One write about the swap on screen, and whether its answer was drawn. Once another swap is
+	   open the answer is dropped, and a refusal is said in a toast. */
+	async function wrote(
+		write: (id: string) => Promise<SwapSession>,
+		otherwise: string
+	): Promise<boolean> {
+		if (!session) return false;
+		const { id } = session;
+		busy = true;
+		try {
+			const answered = await write(id);
+			if (id !== sessionId) return false;
+			session = answered;
+			return true;
+		} catch (error) {
+			const why = sayError(error, otherwise);
+			if (id === sessionId) problem = why;
+			else toasts.show(why, { tone: 'error' });
+			return false;
+		} finally {
+			if (id === sessionId) busy = false;
+		}
+	}
+
 	async function answer(match: boolean): Promise<void> {
 		if (!session) return;
 		const sends = match && picksHere;
@@ -145,20 +171,10 @@
 			problem = 'Choose what to send them first.';
 			return;
 		}
-		busy = true;
 		problem = null;
-		try {
-			session = await answerCode(
-				session.id,
-				match,
-				sends ? { chosen: offering, shareBoxes: offeringBoxes } : undefined
-			);
+		const offered = sends ? { chosen: offering, shareBoxes: offeringBoxes } : undefined;
+		if (await wrote((id) => answerCode(id, match, offered), "That answer couldn't be sent."))
 			compared = match;
-		} catch (error) {
-			problem = sayError(error, "That answer couldn't be sent.");
-		} finally {
-			busy = false;
-		}
 	}
 
 	async function take(
@@ -167,30 +183,17 @@
 		skippedGroups: string[] = [],
 		ticked: string[] = []
 	): Promise<void> {
-		if (!session) return;
-		busy = true;
-		try {
-			session = await takeOffer(session.id, skipped, unticked, skippedGroups, ticked);
-			took = true;
-		} catch (error) {
-			problem = sayError(error, "That answer couldn't be sent.");
-		} finally {
-			busy = false;
-		}
+		const answered = await wrote(
+			(id) => takeOffer(id, skipped, unticked, skippedGroups, ticked),
+			"That answer couldn't be sent."
+		);
+		if (answered) took = true;
 	}
 
 	/* The guest cut off: dial now rather than at the next try. */
 	async function retry(): Promise<void> {
-		if (!session) return;
-		busy = true;
 		problem = null;
-		try {
-			session = await retrySwap(session.id);
-		} catch (error) {
-			problem = sayError(error, "They couldn't be reached. Sift keeps trying.");
-		} finally {
-			busy = false;
-		}
+		await wrote(retrySwap, "They couldn't be reached. Sift keeps trying.");
 	}
 
 	/* The other device as the screens name it: its name where there is one, its id grouped. */
@@ -213,15 +216,7 @@
 	const retryIn = $derived(secondsTo(session?.retry_at, now));
 
 	async function end(): Promise<void> {
-		if (!session) return;
-		busy = true;
-		try {
-			session = await endSwap(session.id);
-		} catch (error) {
-			problem = sayError(error, "The swap couldn't be ended.");
-		} finally {
-			busy = false;
-		}
+		await wrote(endSwap, "The swap couldn't be ended.");
 	}
 </script>
 

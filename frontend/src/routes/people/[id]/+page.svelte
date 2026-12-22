@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { Crumb } from '$lib/components/common';
-	import type { Frame } from '$lib/entity/cover-frame';
+	import type { CoverMore, Frame } from '$lib/entity/cover-frame';
 	import { filesSized, sizeOf } from '$lib/entity/entity-counts';
 	import { untrack } from 'svelte';
 	/* One person: their name, the vault flag, and the editor for the other names they go by. */
@@ -151,7 +151,10 @@
 	/* The whole record, saved once. */
 	async function saveRecord(draft: Record<string, unknown>) {
 		if (!person) return;
-		const wantedName = String(draft.name ?? '').trim() || person.name;
+		/* Held from the press: the page may be on somebody else before the last write goes. */
+		const one = person;
+		const had = tags;
+		const wantedName = String(draft.name ?? '').trim() || one.name;
 		const wantedNotes = String(draft.details ?? '').trim();
 		/* The row is written every time, even when the name and the details are unchanged: the
 		 * record is on that row, so skipping the write when the name is the same would throw
@@ -160,9 +163,9 @@
 		const wantedAliases = ((draft.aliases as string[]) ?? []).map((one) => one.trim());
 		const wantedLinks = ((draft.links as string[]) ?? []).map((one) => one.trim());
 		subject.value = await people.update(
-			person.id,
+			one.id,
 			wantedName,
-			person.vault,
+			one.vault,
 			wantedNotes || null,
 			recordFrom(draft),
 			{
@@ -170,19 +173,21 @@
 				links: wantedLinks.filter(Boolean)
 			}
 		);
-		notes = wantedNotes;
+		if (one.id === personId) notes = wantedNotes;
 
 		/* Tags, which the form edits into its draft rather than writing as they are pressed. */
 		const wantedTags = (draft.tags as { id: string }[] | undefined) ?? [];
-		for (const gone of tags.filter((one) => !wantedTags.some((held) => held.id === one.id))) {
-			await entityTags.set('people', person.id, gone.id, false);
+		for (const gone of had.filter((tag) => !wantedTags.some((held) => held.id === tag.id))) {
+			await entityTags.set('people', one.id, gone.id, false);
 		}
-		for (const added of wantedTags.filter((one) => !tags.some((held) => held.id === one.id))) {
-			await entityTags.set('people', person.id, added.id, true);
+		for (const added of wantedTags.filter((tag) => !had.some((held) => held.id === tag.id))) {
+			await entityTags.set('people', one.id, added.id, true);
 		}
 
-		await refreshLists(person.id);
-		editing = false;
+		if (one.id === personId) {
+			await refreshLists(one.id);
+			if (one.id === personId) editing = false;
+		}
 		toasts.show('Saved', { tone: 'success' });
 	}
 
@@ -241,8 +246,9 @@
 	/* The store puts a failed write back on its own, so all these have to do is say so. */
 	async function heart(favorite: boolean) {
 		try {
-			await people.setFavorite(personId, favorite);
-			subject.value = person ? { ...person, favorite } : person;
+			const one = personId;
+			await people.setFavorite(one, favorite);
+			subject.amend(one, { favorite });
 		} catch {
 			toasts.show("That couldn't be saved", { tone: 'error' });
 		}
@@ -250,8 +256,9 @@
 
 	async function rate(rating: number | null) {
 		try {
-			await people.setRating(personId, rating);
-			subject.value = person ? { ...person, rating } : person;
+			const one = personId;
+			await people.setRating(one, rating);
+			subject.amend(one, { rating });
 		} catch {
 			toasts.show("That couldn't be saved", { tone: 'error' });
 		}
@@ -315,7 +322,7 @@
 	let sources = $state<StashBoxLink[]>([]);
 	/* Which box MADE this thing, read in the same answer the links come in (see `sourcesOf`). */
 	let madeBy = $state<Maker | null>(null);
-	let sourcesFor = $state('');
+	let sourcesAsked = 0;
 	let lookUpOpen = $state(false);
 	let mergeOpen = $state(false);
 
@@ -438,17 +445,10 @@
 	});
 
 	$effect(() => {
-		const id = personId;
-		if (!id || sourcesFor === id) return;
-		sourcesFor = id;
-		void (async () => {
-			const held = await sourcesOf('person', id);
-			// A slower answer for somebody navigated away from must not land under this heading.
-			if (sourcesFor === id) {
-				sources = held.links;
-				madeBy = held.madeBy;
-			}
-		})();
+		void personId;
+		sources = [];
+		madeBy = null;
+		untrack(() => void reloadSources());
 	});
 
 	/** After the chooser links and takes fields: the link list AND the record, because the take
@@ -466,7 +466,10 @@
 
 	async function reloadSources() {
 		if (!personId) return;
+		const ask = (sourcesAsked += 1);
 		const held = await sourcesOf('person', personId);
+		// Asked again since, or somebody else is on screen.
+		if (ask !== sourcesAsked) return;
 		sources = held.links;
 		madeBy = held.madeBy;
 	}
@@ -521,9 +524,10 @@
 	/* Deleting the person. */
 	async function removePerson() {
 		if (!person) return;
-		await people.remove(person.id);
+		const one = person.id;
+		await people.remove(one);
 		toasts.show('Deleted. Their files are still here.', { tone: 'success' });
-		await leaveFor('/people');
+		if (one === personId) await leaveFor('/people');
 	}
 
 	/* What the two below are about, in one place: the noun the sentence uses, the plural it
@@ -538,16 +542,23 @@
 	/* Hiding somebody, and bringing them back, through the ONE mechanism that does it. */
 	async function conceal() {
 		if (!person) return;
-		const moved = await setHidden([person.id], true, hiddenAs);
+		const one = person.id;
+		const moved = await setHidden([one], true, hiddenAs);
 		// Back to the list, because this page is about to stop answering: with the vault shut they
 		// are concealed from every route that names them, this one included.
-		if (moved.length > 0) await leaveFor('/people');
+		if (moved.length > 0 && one === personId) await leaveFor('/people');
 	}
 
 	/** Whether the picture chooser is open. Opened by the pencil on the cover, while editing. */
 	let pickingPicture = $state(false);
 
 	/* Set the still this person is drawn as, from one of their own files. */
+	/* Bound to its own id: the header's Undo may be pressed once another person is on screen. */
+	const coverOf =
+		(one: string) => async (assetId: string | null, atMs: number | null, more?: CoverMore) => {
+			subject.value = await people.setCover(one, assetId, atMs, more);
+		};
+
 	async function makeCover(
 		assetId: string,
 		atMs: number | null = null,
@@ -625,9 +636,7 @@
 			mayEdit={session.isAdmin}
 			name={person.name}
 			onpicture={() => (pickingPicture = true)}
-			oncover={async (assetId, atMs, more) => {
-				subject.value = await people.setCover(personId, assetId, atMs, more);
-			}}
+			oncover={coverOf(person.id)}
 			coverHref={`/people/${person.id}`}
 			coverAssetId={person.cover_asset_id}
 			coverUploadId={person.cover_upload_id}

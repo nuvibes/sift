@@ -468,6 +468,7 @@
 								quiet={undone(one)}
 								files={one.files
 									? {
+											of: one.id,
 											total: one.files,
 											more: async (offset) => (await pressFiles(one.id, offset)).items
 										}

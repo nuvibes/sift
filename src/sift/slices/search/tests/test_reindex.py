@@ -279,6 +279,34 @@ def test_the_job_refuses_named_assets_that_are_not_ids(
 
 
 @pytest.mark.anyio
+async def test_a_press_waits_for_a_few_files_and_queues_a_large_set(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from sift.slices.search import reindex as module
+
+    waited: list[list[str]] = []
+    queued: list[list[object]] = []
+
+    async def index_assets(_database: object, *, asset_ids: list[str]) -> None:
+        waited.append(asset_ids)
+
+    class Queue:
+        async def enqueue_many(
+            self, _job_type: str, payloads: list[object], **_how: object
+        ) -> None:
+            queued.append(payloads)
+
+    monkeypatch.setattr(module, "index_assets", index_assets)
+    seam = module.Reindexer(database=None, queue=Queue())  # type: ignore[arg-type]
+    few = [f"a{index}" for index in range(module.WAITED_FOR_MOST)]
+    await seam.touched_many(few)
+    assert (waited, queued) == ([few], [])
+    await seam.touched_many([*few, "one-more"])
+    assert waited == [few], "a large set is not waited for"
+    assert queued == [[{"asset_ids": [*few, "one-more"]}]]
+
+
+@pytest.mark.anyio
 async def test_queue_many_queues_jobs_of_named_files_and_nothing_for_none() -> None:
     from sift.kernel.jobs.quiet_hours import AT_NOW
     from sift.slices.search import jobs

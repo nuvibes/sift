@@ -77,7 +77,7 @@ async def test_a_large_merge_moves_a_page_a_write_and_a_run_cut_short_is_finishe
         return None
 
     weighed = await merge_paged.begin_people(
-        temp_db, access, losing=[going], keeping=kept, actor=Actor.user(admin.id)
+        temp_db, losing=[going], keeping=kept, actor=Actor.user(admin.id)
     )
 
     # The press: weighed, marked and recorded, with nothing moved yet.
@@ -90,14 +90,14 @@ async def test_a_large_merge_moves_a_page_a_write_and_a_run_cut_short_is_finishe
     writes = Writes(temp_db, monkeypatch)
     writes.fail_at = 3
     with pytest.raises(RuntimeError):
-        await merge_paged.carry_out(temp_db, PERSON, kept, moved=moved)
+        await merge_paged.carry_out(temp_db, access, PERSON, kept, moved=moved)
     # Two pages landed, each its own write; the one going is still there, and still marked.
     assert await count_of(temp_db, _ON, (going,)) == FILES - 2 * PAGE
     assert await count_of(temp_db, _PEOPLE, (going,)) == 1
     assert await count_of(temp_db, _MARKS) == 1
 
     writes.fail_at = 0
-    assert await merge_paged.carry_out(temp_db, PERSON, kept, moved=moved) == 1
+    assert await merge_paged.carry_out(temp_db, access, PERSON, kept, moved=moved) == 1
 
     assert await count_of(temp_db, _PEOPLE, (going,)) == 0
     assert await count_of(temp_db, _ON, (kept,)) == FILES
@@ -106,7 +106,7 @@ async def test_a_large_merge_moves_a_page_a_write_and_a_run_cut_short_is_finishe
     # Recorded once, at the press, however many runs it took.
     assert await count_of(temp_db, _MERGED) == 1
     # Nothing is left under way, so a run after the end does nothing.
-    assert await merge_paged.carry_out(temp_db, PERSON, kept, moved=moved) == 0
+    assert await merge_paged.carry_out(temp_db, access, PERSON, kept, moved=moved) == 0
 
 
 @pytest.mark.integration
@@ -119,9 +119,14 @@ async def test_the_task_reads_the_mark_says_how_far_it_is_and_is_found_again_aft
 ) -> None:
     service, admin, going, kept = await _two_people(temp_db, access)
     reindexed = _Reindexed()
-    merge_task.register(database=temp_db, service=service, reindexer=reindexed)  # type: ignore[arg-type]
+    merge_task.register(
+        database=temp_db,
+        access=access,
+        service=service,
+        reindexer=reindexed,  # type: ignore[arg-type]
+    )
     await merge_paged.begin_people(
-        temp_db, access, losing=[going], keeping=kept, actor=Actor.user(admin.id)
+        temp_db, losing=[going], keeping=kept, actor=Actor.user(admin.id)
     )
 
     # No task holds the merge: a start, or a press that finds it, hands it to one, once.
@@ -151,9 +156,14 @@ async def test_sift_stopping_hands_the_merge_back_between_two_pages(
 ) -> None:
     service, admin, going, kept = await _two_people(temp_db, access)
     reindexed = _Reindexed()
-    merge_task.register(database=temp_db, service=service, reindexer=reindexed)  # type: ignore[arg-type]
+    merge_task.register(
+        database=temp_db,
+        access=access,
+        service=service,
+        reindexer=reindexed,  # type: ignore[arg-type]
+    )
     await merge_paged.begin_people(
-        temp_db, access, losing=[going], keeping=kept, actor=Actor.user(admin.id)
+        temp_db, losing=[going], keeping=kept, actor=Actor.user(admin.id)
     )
     await merge_task.start(job_queue, PERSON, kept, actor_id=admin.id)
     job = await job_queue.claim("worker")
@@ -166,6 +176,7 @@ async def test_sift_stopping_hands_the_merge_back_between_two_pages(
             context,
             PERSON,
             database=temp_db,
+            access=access,
             service=service,
             reindexer=reindexed,  # type: ignore[arg-type]
         )
@@ -212,7 +223,7 @@ async def test_a_large_merge_of_sites_folds_a_twin_and_moves_the_rest_a_page_a_w
         return None
 
     weighed = await merge_paged.begin_sites(
-        temp_db, access, losing=[going], keeping=kept, actor=Actor.user(admin.id)
+        temp_db, losing=[going], keeping=kept, actor=Actor.user(admin.id)
     )
     assert weighed is not None and weighed.files == FILES
     assert await merging.touching(temp_db, SITE, [going])
@@ -220,7 +231,7 @@ async def test_a_large_merge_of_sites_folds_a_twin_and_moves_the_rest_a_page_a_w
     writes = Writes(temp_db, monkeypatch)
     writes.fail_at = 2
     with pytest.raises(RuntimeError):
-        await merge_paged.carry_out(temp_db, SITE, kept, moved=moved)
+        await merge_paged.carry_out(temp_db, access, SITE, kept, moved=moved)
     # One page of the twin's files moved onto the username that survives.
     assert await count_of(temp_db, _FILED_UNDER, (twin,)) == 5 - PAGE
     assert await count_of(temp_db, _SITES, (going,)) == 1
@@ -229,12 +240,12 @@ async def test_a_large_merge_of_sites_folds_a_twin_and_moves_the_rest_a_page_a_w
     # usernames with no twin, the first in a write of its own.
     writes.opened, writes.fail_at = 0, 5
     with pytest.raises(RuntimeError):
-        await merge_paged.carry_out(temp_db, SITE, kept, moved=moved)
+        await merge_paged.carry_out(temp_db, access, SITE, kept, moved=moved)
     assert await count_of(temp_db, _USERNAMES_ON, (kept,)) == 2
     assert await count_of(temp_db, _SITES, (going,)) == 1
 
     writes.fail_at = 0
-    assert await merge_paged.carry_out(temp_db, SITE, kept, moved=moved) == 1
+    assert await merge_paged.carry_out(temp_db, access, SITE, kept, moved=moved) == 1
 
     assert await count_of(temp_db, _SITES, (going,)) == 0
     assert await count_of(temp_db, _USERNAMES_ON, (kept,)) == 3
@@ -281,7 +292,12 @@ async def test_the_sites_task_merges_and_names_the_files_whose_text_changed(
     admin = await create_user(temp_db, Role.ADMIN)
     service = PeopleService(temp_db, access)
     reindexed = _Reindexed()
-    merge_task.register(database=temp_db, service=service, reindexer=reindexed)  # type: ignore[arg-type]
+    merge_task.register(
+        database=temp_db,
+        access=access,
+        service=service,
+        reindexer=reindexed,  # type: ignore[arg-type]
+    )
     going, kept, username = new_id(), new_id(), new_id()
     files = await some_files(temp_db, 3)
     async with temp_db.write() as connection:
@@ -289,9 +305,7 @@ async def test_the_sites_task_merges_and_names_the_files_whose_text_changed(
         await connection.execute(_SITE, (kept, "betasite"))
         await connection.execute(_USERNAME, (username, going, "bryn"))
         await connection.executemany(_FILED, [(one, username) for one in files])
-    await merge_paged.begin_sites(
-        temp_db, access, losing=[going], keeping=kept, actor=Actor.user(admin.id)
-    )
+    await merge_paged.begin_sites(temp_db, losing=[going], keeping=kept, actor=Actor.user(admin.id))
     await merge_task.start(job_queue, SITE, kept, actor_id=admin.id)
     job = await job_queue.claim("worker")
     assert job is not None and job.type == merge_task.MERGE_SITES
@@ -310,14 +324,14 @@ async def test_a_survivor_removed_part_way_frees_the_ones_going(
 ) -> None:
     _service, admin, going, kept = await _two_people(temp_db, access)
     await merge_paged.begin_people(
-        temp_db, access, losing=[going], keeping=kept, actor=Actor.user(admin.id)
+        temp_db, losing=[going], keeping=kept, actor=Actor.user(admin.id)
     )
     await temp_db.execute("DELETE FROM people WHERE id = ?", (kept,))
 
     async def moved(_rows: int) -> None:
         return None
 
-    assert await merge_paged.carry_out(temp_db, PERSON, kept, moved=moved) == 0
+    assert await merge_paged.carry_out(temp_db, access, PERSON, kept, moved=moved) == 0
 
     # Nothing is merged into nobody: the mark comes off and the one going is as she was.
     assert await count_of(temp_db, _MARKS) == 0

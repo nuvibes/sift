@@ -5,7 +5,7 @@
 	import type { Crumb } from '$lib/components/common';
 	import ShareDialog from '$lib/components/ShareDialog.svelte';
 	import type { ShareTarget } from '$lib/library/sharing';
-	import type { Frame } from '$lib/entity/cover-frame';
+	import type { CoverMore, Frame } from '$lib/entity/cover-frame';
 	import { onDestroy, untrack } from 'svelte';
 	import { page } from '$app/state';
 	import {
@@ -339,6 +339,12 @@
 		const ask = (asking += 1);
 		const picksOnly = searched && narrowed ? narrowing : null;
 		rowFailed = false;
+		// The last one's name, picture and verbs do not stand over the next one.
+		untrack(() => {
+			if (!collection || collection.id === collectionId) return;
+			collection = null;
+			pickedTotal = null;
+		});
 		try {
 			const row = await collections.one(collectionId);
 			const picked = picksOnly && (await collections.contents(collectionId, 1, 0, picksOnly));
@@ -358,8 +364,19 @@
 		await Promise.all([refresh(id), grid.loadAt(query, { at: grid.offset }, { quiet: true })]);
 	}
 
+	/** A write's answer, kept only where it is about the collection still on screen. */
+	function keep(row: Collection) {
+		if (row.id === id) collection = row;
+	}
+
 	/** Whether the picture chooser is open. Opened by the pencil on the cover. */
 	let pickingPicture = $state(false);
+
+	/* Bound to its own id: the header's Undo may be pressed once another collection is on screen. */
+	const coverOf =
+		(one: string) => async (assetId: string | null, atMs: number | null, more?: CoverMore) => {
+			keep(await collections.setCover(one, assetId, atMs, more));
+		};
 
 	async function makeCover(
 		assetId: string,
@@ -367,7 +384,7 @@
 		frame: Frame | null = null
 	) {
 		try {
-			collection = await collections.setCover(id, assetId, atMs, { frame });
+			keep(await collections.setCover(id, assetId, atMs, { frame }));
 			toasts.show('Cover set', { tone: 'success' });
 		} catch {
 			toasts.show("That couldn't be used as the cover", { tone: 'error' });
@@ -375,7 +392,7 @@
 	}
 
 	async function uploadCover(file: File) {
-		collection = await collections.uploadCover(id, file);
+		keep(await collections.uploadCover(id, file));
 		toasts.show('Cover set', { tone: 'success' });
 	}
 
@@ -419,19 +436,20 @@
 	async function removeItem() {
 		const taken = confirming;
 		if (taken.length === 0) return;
+		const one = id;
 		try {
 			const done = await collections.removeItems(
-				id,
-				taken.map((one) => one.id)
+				one,
+				taken.map((item) => item.id)
 			);
-			if (done.skipped === 0) selection.clear();
+			if (done.skipped === 0 && one === id) selection.clear();
 			await reread();
 			/* A refused write comes back counted as skipped, not thrown. */
 			if (done.skipped > 0) toasts.show("Couldn't remove that", { tone: 'error' });
 		} catch {
 			toasts.show("Couldn't remove that", { tone: 'error' });
 		} finally {
-			confirming = [];
+			if (confirming === taken) confirming = [];
 		}
 	}
 
@@ -454,9 +472,10 @@
 	/* Deleting the collection. The files in it are untouched: a collection is a grouping, so
 	 * what goes is the grouping and its membership rows. */
 	async function removeCollection() {
-		await collections.remove(id);
+		const one = id;
+		await collections.remove(one);
 		toasts.show('Deleted. The files in it are still here.', { tone: 'success' });
-		await leaveFor('/collections');
+		if (one === id) await leaveFor('/collections');
 	}
 
 	/* What the two below are about, in one place: the noun the sentence uses, its plural being
@@ -469,21 +488,27 @@
 
 	/* Hiding a collection, and bringing it back, through the ONE mechanism that does it. */
 	async function conceal() {
-		const moved = await setHidden([id], true, hiddenAs);
+		const one = id;
+		const moved = await setHidden([one], true, hiddenAs);
 		// Away from a page that is about to stop answering: hidden, it is a 404 for you.
-		if (moved.length > 0) await leaveFor('/collections');
+		if (moved.length > 0 && one === id) await leaveFor('/collections');
 	}
 
 	/* The tags on this collection, as every other kind of thing carries them. */
 	let chips = $state<Tag[]>([]);
+	/* Raised by each read and by each tag put on or off, so a slower read cannot undo either. */
+	let chipsAsked = 0;
 
 	$effect(() => {
 		const wanted = id;
+		const ask = (chipsAsked += 1);
+		chips = [];
 		void (async () => {
 			try {
-				chips = await api.get<Tag[]>(`/collections/${wanted}/tags`);
+				const held = await api.get<Tag[]>(`/collections/${wanted}/tags`);
+				if (ask === chipsAsked) chips = held;
 			} catch {
-				chips = [];
+				// No chips: the page is readable without them.
 			}
 		})();
 	});
@@ -491,8 +516,9 @@
 	/* This account's own opinion of the collection. */
 	async function heart(favorite: boolean) {
 		try {
-			await collections.setFavorite(id, favorite);
-			collection = collection ? { ...collection, favorite } : collection;
+			const one = id;
+			await collections.setFavorite(one, favorite);
+			if (collection?.id === one) collection = { ...collection, favorite };
 		} catch {
 			toasts.show("That couldn't be saved", { tone: 'error' });
 		}
@@ -500,8 +526,9 @@
 
 	async function rate(rating: number | null) {
 		try {
-			await collections.setRating(id, rating);
-			collection = collection ? { ...collection, rating } : collection;
+			const one = id;
+			await collections.setRating(one, rating);
+			if (collection?.id === one) collection = { ...collection, rating };
 		} catch {
 			toasts.show("That couldn't be saved", { tone: 'error' });
 		}
@@ -512,10 +539,14 @@
 	const chipsForHeader = $derived(chips.map((tag) => ({ id: tag.id, name: tag.name })));
 
 	async function setTag(tagId: string, add: boolean) {
+		const one = id;
 		try {
-			chips = await api.post<Tag[]>(`/collections/${id}/tags`, {
+			const held = await api.post<Tag[]>(`/collections/${one}/tags`, {
 				body: { tag_id: tagId, add }
 			});
+			if (one !== id) return;
+			chipsAsked += 1;
+			chips = held;
 		} catch {
 			toasts.show(add ? "That tag couldn't be added" : "That tag couldn't be removed", {
 				tone: 'error'
@@ -596,9 +627,7 @@
 		ondelete={session.isAdmin ? removeCollection : undefined}
 		name={collection?.name ?? ''}
 		onpicture={() => (pickingPicture = true)}
-		oncover={async (assetId, atMs, more) => {
-			collection = await collections.setCover(id, assetId, atMs, more);
-		}}
+		oncover={coverOf(id)}
 		coverHref={`/collections/${id}`}
 		coverAssetId={collection?.cover_asset_id ?? null}
 		coverUploadId={collection?.cover_upload_id ?? null}

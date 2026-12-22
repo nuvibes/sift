@@ -115,7 +115,8 @@
 	/* The groups folded open, and the files read for each past its sample. */
 	let open = $state<string | null>(null);
 	let pages = $state<Record<string, { files: ManifestFile[]; total: number }>>({});
-	let reading = $state(false);
+	/* The groups with a page on its way: one group's read does not hold up another's. */
+	const reading = new Set<string>();
 
 	function filesOf(group: ManifestGroup): ManifestFile[] {
 		return pages[group.key]?.files ?? group.sample;
@@ -127,8 +128,8 @@
 	}
 
 	async function readMore(group: ManifestGroup): Promise<void> {
-		if (!sessionId || reading) return;
-		reading = true;
+		if (!sessionId || reading.has(group.key)) return;
+		reading.add(group.key);
 		const have = filesOf(group);
 		try {
 			const page = await groupFiles(sessionId, group.key, have.length, GROUP_PAGE);
@@ -136,7 +137,7 @@
 		} catch {
 			// Out of reach for now: the sample stays, and the press asks again.
 		} finally {
-			reading = false;
+			reading.delete(group.key);
 		}
 	}
 

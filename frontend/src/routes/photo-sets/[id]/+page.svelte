@@ -1,7 +1,7 @@
 <script lang="ts">
 	/* One photo set: its cover and name, the pictures in it, and what else those pictures reach. */
 	import type { Crumb } from '$lib/components/common';
-	import { coverBody, type Frame } from '$lib/entity/cover-frame';
+	import { coverBody, type Frame, type CoverMore } from '$lib/entity/cover-frame';
 	import { leaveFor } from '$lib/shell/navigation.svelte';
 	import { page } from '$app/state';
 	import {
@@ -157,15 +157,17 @@
 	 *  routes; what changed is what is sent. */
 	async function saveRecord(draft: Record<string, unknown>) {
 		if (!set) return;
-		const wanted = String(draft.name ?? '').trim() || set.name;
-		if (wanted !== set.name) {
-			subject.value = await api.put<PhotoSet>(`/photo-sets/${set.id}`, { body: { name: wanted } });
+		/* Held from the press: the page may be on another Photo Set before the last write goes. */
+		const one = set;
+		const wanted = String(draft.name ?? '').trim() || one.name;
+		if (wanted !== one.name) {
+			subject.value = await api.put<PhotoSet>(`/photo-sets/${one.id}`, { body: { name: wanted } });
 		}
 		const notes = String(draft.details ?? '').trim() || null;
-		if (notes !== (set.notes ?? null)) {
-			subject.value = await api.put<PhotoSet>(`/photo-sets/${set.id}/notes`, { body: { notes } });
+		if (notes !== (one.notes ?? null)) {
+			subject.value = await api.put<PhotoSet>(`/photo-sets/${one.id}/notes`, { body: { notes } });
 		}
-		editing = false;
+		if (one.id === setId) editing = false;
 		toasts.show('Saved', { tone: 'success' });
 	}
 
@@ -210,8 +212,9 @@
 	async function heart(favorite: boolean) {
 		if (!set) return;
 		try {
-			await api.put(`/photo-sets/${set.id}/favorite`, { body: { favorite } });
-			subject.value = { ...set, favorite };
+			const one = set.id;
+			await api.put(`/photo-sets/${one}/favorite`, { body: { favorite } });
+			subject.amend(one, { favorite });
 		} catch {
 			toasts.show("That couldn't be saved", { tone: 'error' });
 		}
@@ -220,8 +223,9 @@
 	async function rate(rating: number | null) {
 		if (!set) return;
 		try {
-			await api.put(`/photo-sets/${set.id}/rating`, { body: { rating } });
-			subject.value = { ...set, rating };
+			const one = set.id;
+			await api.put(`/photo-sets/${one}/rating`, { body: { rating } });
+			subject.amend(one, { rating });
 		} catch {
 			toasts.show("That couldn't be saved", { tone: 'error' });
 		}
@@ -263,6 +267,14 @@
 
 	/* The cover, chosen from the set itself, which is the only place it can honestly be chosen
 	   from, since a cover is a picture of what is inside. */
+	/* Bound to its own id: the header's Undo may be pressed once another Photo Set is on screen. */
+	const coverOf =
+		(one: string) => async (assetId: string | null, atMs: number | null, more?: CoverMore) => {
+			subject.value = await api.put<PhotoSet>(`/photo-sets/${one}/cover`, {
+				body: coverBody(assetId, atMs, more)
+			});
+		};
+
 	async function useAsCover(
 		assetId: string,
 		atMs: number | null = null,
@@ -293,8 +305,9 @@
 	   disk, which is what the wording has to say. */
 	async function takeOut(assetId: string, forget: (id: string) => void) {
 		if (!set) return;
+		const { id } = set;
 		try {
-			await api.post(`/photo-sets/${set.id}/items`, {
+			await api.post(`/photo-sets/${id}/items`, {
 				query: { remove: true },
 				body: { asset_ids: [assetId] }
 			});
@@ -302,7 +315,7 @@
 			// The set's History thread records this, so it is told immediately, as every other
 			// write in this tab that a history shows does.
 			recorded.changed();
-			subject.value = { ...set, item_count: Math.max(0, set.item_count - 1) };
+			if (set) subject.amend(id, { item_count: Math.max(0, set.item_count - 1) });
 			toasts.show('Out of the set. The file is where it was.', { tone: 'success' });
 		} catch {
 			toasts.show("Couldn't remove that", { tone: 'error' });
@@ -312,9 +325,10 @@
 	async function remove() {
 		if (!set) return;
 		try {
-			await api.del(`/photo-sets/${set.id}`);
+			const one = set.id;
+			await api.del(`/photo-sets/${one}`);
 			toasts.show('The set is gone. The pictures are where they were.', { tone: 'success' });
-			await leaveFor('/photo-sets');
+			if (one === setId) await leaveFor('/photo-sets');
 		} catch {
 			toasts.show("That couldn't be deleted", { tone: 'error' });
 		}
@@ -370,11 +384,7 @@
 			mayEdit={session.isAdmin}
 			name={shot.name}
 			onpicture={() => (pickingPicture = true)}
-			oncover={async (assetId, atMs, more) => {
-				subject.value = await api.put<PhotoSet>(`/photo-sets/${setId}/cover`, {
-					body: coverBody(assetId, atMs, more)
-				});
-			}}
+			oncover={coverOf(setId)}
 			coverHref={`/photo-sets/${setId}`}
 			coverAssetId={shot.cover_asset_id}
 			coverUploadId={shot.cover_upload_id}

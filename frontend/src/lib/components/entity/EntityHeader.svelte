@@ -193,9 +193,11 @@
 	async function removeCover(): Promise<void> {
 		if (!oncover || removing) return;
 		const was = { assetId: coverAssetId, atMs: coverAtMs, frame: coverFrame };
+		/* This one's own, for an Undo pressed after the page has moved on. */
+		const write = oncover;
 		removing = true;
 		try {
-			await oncover(null, null);
+			await write(null, null);
 		} catch {
 			toasts.show("The cover couldn't be removed", { tone: 'error' });
 			return;
@@ -212,7 +214,7 @@
 						action: {
 							label: 'Undo',
 							run: () => {
-								oncover(assetId, was.atMs, { frame: was.frame }).catch(() =>
+								write(assetId, was.atMs, { frame: was.frame }).catch(() =>
 									toasts.show("The cover couldn't be put back", { tone: 'error' })
 								);
 							}

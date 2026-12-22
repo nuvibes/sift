@@ -230,6 +230,10 @@ class RecordingReindexer:
         self.touched_ids.append(asset_id)
 
     async def touched_many(self, asset_ids: Sequence[str]) -> None:
+
+        await self.index_now(asset_ids)
+
+    async def index_now(self, asset_ids: Sequence[str]) -> None:
         self.touched_ids.extend(asset_ids)
 
     async def queue_many(self, asset_ids: Sequence[str]) -> None:  # pragma: no cover (no rename)

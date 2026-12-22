@@ -64,24 +64,31 @@
 	let missing = $state(false);
 	let failed = $state(false);
 
+	/* Raised by each read, so a slower one for a chain since left is dropped. */
+	let asked = 0;
+
 	async function load() {
 		if (!method || !first) return;
+		const ask = (asked += 1);
 		loading = true;
 		failed = false;
 		missing = false;
 		try {
-			group = await fetchGroup(method, first);
+			const found = await fetchGroup(method, first);
+			if (ask === asked) group = found;
 		} catch (error) {
+			if (ask !== asked) return;
 			missing = isMissing(error);
 			failed = !missing;
 			group = null;
 		} finally {
-			loading = false;
+			if (ask === asked) loading = false;
 		}
 	}
 
 	$effect(() => {
 		void key;
+		group = null;
 		void load();
 	});
 

@@ -483,9 +483,12 @@ async def merge_many(
     """Fold several sites into one, in one transaction; `BothHaveALogin` is checked for the whole set
     first.
     """
-    ready = await prepare(database, access, losing=losing, keeping=keeping)
+    ready = await prepare(database, losing=losing, keeping=keeping)
     if ready is None:
         return None
+    # Before the transaction: forgetting a grant only removes access.
+    for one in ready.going:
+        await access.forget_object(ObjectType.SITE, one)
     async with telling(database, whoever_sees("site", keeping), About.LIBRARY) as connection:
         for one in ready.going:
             name = ready.names[one]
@@ -508,11 +511,8 @@ class Prepared:
     brought: dict[str, str]
 
 
-async def prepare(
-    database: Database, access: Repository, *, losing: Sequence[str], keeping: str
-) -> Prepared | None:
-    """Weigh a merge, refuse two logins, and forget the grants of the Sites going; None where an
-    id names nothing."""
+async def prepare(database: Database, *, losing: Sequence[str], keeping: str) -> Prepared | None:
+    """Weigh a merge and refuse two logins; None where an id names nothing."""
     going = [one for one in dict.fromkeys(losing) if one != keeping]
     if not going:
         return None
@@ -525,10 +525,6 @@ async def prepare(
     for one in going:
         if survivor_has_a_login and await database.fetch_one(_HAS_CONNECTION, (one,)) is not None:
             raise BothHaveALogin(one, keeping)
-
-    # Before the transaction: forgetting a grant only removes access.
-    for one in going:
-        await access.forget_object(ObjectType.SITE, one)
 
     names = await _names_of(database, going)
     if names is None:  # pragma: no cover (weighed above resolved every one of them)

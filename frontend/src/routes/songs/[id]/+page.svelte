@@ -2,7 +2,7 @@
 	/* One song: its cover and name, who it credits, the files that carry it, and what else those
 	 * files reach. */
 	import type { Crumb } from '$lib/components/common';
-	import { coverBody, type Frame } from '$lib/entity/cover-frame';
+	import { coverBody, type Frame, type CoverMore } from '$lib/entity/cover-frame';
 	import { leaveFor } from '$lib/shell/navigation.svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
@@ -172,15 +172,17 @@
 
 	async function conceal() {
 		if (!song) return;
-		const moved = await setHidden([song.id], true, hiddenAs);
+		const one = song.id;
+		const moved = await setHidden([one], true, hiddenAs);
 		// Away from a page that is about to stop answering: hidden, it is not here for you.
-		if (moved.length > 0) await leaveFor('/songs');
+		if (moved.length > 0 && one === songId) await leaveFor('/songs');
 	}
 
 	async function reveal() {
 		if (!song) return;
-		const moved = await setHidden([song.id], false, hiddenAs);
-		if (moved.length > 0) subject.value = { ...song, vault: false };
+		const one = song.id;
+		const moved = await setHidden([one], false, hiddenAs);
+		if (moved.length > 0) subject.amend(one, { vault: false });
 	}
 	/** Whether the picture chooser is open. Opened by the pencil on the cover. */
 	let pickingPicture = $state(false);
@@ -202,19 +204,21 @@
 	 * changed is what is sent. */
 	async function saveRecord(draft: Record<string, unknown>) {
 		if (!song) return;
-		const wanted = String(draft.name ?? '').trim() || song.name;
-		if (wanted !== song.name) {
-			subject.value = await api.put<Song>(`/songs/${song.id}`, { body: { name: wanted } });
+		/* Held from the press: the page may be on another song before the last write goes. */
+		const one = song;
+		const wanted = String(draft.name ?? '').trim() || one.name;
+		if (wanted !== one.name) {
+			subject.value = await api.put<Song>(`/songs/${one.id}`, { body: { name: wanted } });
 		}
 		const notes = String(draft.details ?? '').trim() || null;
-		if (notes !== (song.notes ?? null)) {
-			subject.value = await api.put<Song>(`/songs/${song.id}/notes`, { body: { notes } });
+		if (notes !== (one.notes ?? null)) {
+			subject.value = await api.put<Song>(`/songs/${one.id}/notes`, { body: { notes } });
 		}
 		const names = artistsOf(draft.artists);
-		if (names.join('\n') !== (song.artists ?? []).map((one) => one.name).join('\n')) {
-			subject.value = await api.put<Song>(`/songs/${song.id}/artists`, { body: { names } });
+		if (names.join('\n') !== (one.artists ?? []).map((artist) => artist.name).join('\n')) {
+			subject.value = await api.put<Song>(`/songs/${one.id}/artists`, { body: { names } });
 		}
-		editing = false;
+		if (one.id === songId) editing = false;
 		toasts.show('Saved', { tone: 'success' });
 	}
 
@@ -269,8 +273,9 @@
 	async function heart(favorite: boolean) {
 		if (!song) return;
 		try {
-			await api.put(`/songs/${song.id}/favorite`, { body: { favorite } });
-			subject.value = { ...song, favorite };
+			const one = song.id;
+			await api.put(`/songs/${one}/favorite`, { body: { favorite } });
+			subject.amend(one, { favorite });
 		} catch {
 			toasts.show("That couldn't be saved", { tone: 'error' });
 		}
@@ -279,14 +284,23 @@
 	async function rate(rating: number | null) {
 		if (!song) return;
 		try {
-			await api.put(`/songs/${song.id}/rating`, { body: { rating } });
-			subject.value = { ...song, rating };
+			const one = song.id;
+			await api.put(`/songs/${one}/rating`, { body: { rating } });
+			subject.amend(one, { rating });
 		} catch {
 			toasts.show("That couldn't be saved", { tone: 'error' });
 		}
 	}
 
 	/* The cover, chosen from the song's own files: a still of a video set to this music. */
+	/* Bound to its own id: the header's Undo may be pressed once another song is on screen. */
+	const coverOf =
+		(one: string) => async (assetId: string | null, atMs: number | null, more?: CoverMore) => {
+			subject.value = await api.put<Song>(`/songs/${one}/cover`, {
+				body: coverBody(assetId, atMs, more)
+			});
+		};
+
 	async function useAsCover(
 		assetId: string,
 		atMs: number | null = null,
@@ -316,11 +330,12 @@
 	   fingerprints; only its Music field is emptied, which the wording says. */
 	async function takeOff(assetId: string, forget: (id: string) => void) {
 		if (!song) return;
+		const { id } = song;
 		try {
-			await songs.remove(song.id, [assetId]);
+			await songs.remove(id, [assetId]);
 			forget(assetId);
 			recorded.changed();
-			subject.value = { ...song, item_count: Math.max(0, song.item_count - 1) };
+			if (song) subject.amend(id, { item_count: Math.max(0, song.item_count - 1) });
 			toasts.show('Off the song. The file is where it was.', { tone: 'success' });
 		} catch {
 			toasts.show("Couldn't remove that", { tone: 'error' });
@@ -330,9 +345,10 @@
 	async function remove() {
 		if (!song) return;
 		try {
-			await api.del(`/songs/${song.id}`);
+			const one = song.id;
+			await api.del(`/songs/${one}`);
 			toasts.show('The song is gone. Its files are where they were.', { tone: 'success' });
-			await leaveFor('/songs');
+			if (one === songId) await leaveFor('/songs');
 		} catch {
 			toasts.show("That couldn't be deleted", { tone: 'error' });
 		}
@@ -386,11 +402,7 @@
 			mayEdit={session.isAdmin}
 			name={held.name}
 			onpicture={() => (pickingPicture = true)}
-			oncover={async (assetId, atMs, more) => {
-				subject.value = await api.put<Song>(`/songs/${songId}/cover`, {
-					body: coverBody(assetId, atMs, more)
-				});
-			}}
+			oncover={coverOf(songId)}
 			coverHref={`/songs/${songId}`}
 			coverAssetId={held.cover_asset_id}
 			coverUploadId={held.cover_upload_id}

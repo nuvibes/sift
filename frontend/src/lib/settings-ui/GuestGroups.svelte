@@ -88,13 +88,19 @@
 		}
 	}
 
+	/* Draws a group as the server holds it. A new name being typed is kept: only a box still
+	   saying the old one follows it. */
+	function draw(answer: GroupDetail) {
+		if (detail === null || renameTo === detail.name) renameTo = answer.name;
+		detail = answer;
+	}
+
 	async function read(id: string) {
 		try {
 			const answer = await fetchGroup(id);
 			// Another group may have been opened since.
 			if (open !== id) return;
-			detail = answer;
-			renameTo = answer.name;
+			draw(answer);
 		} catch {
 			if (open !== id) return;
 			detail = null;
@@ -137,7 +143,7 @@
 		busy = true;
 		try {
 			const answered = await write();
-			if (answered && answered.id === open) detail = answered;
+			if (answered && answered.id === open) draw(answered);
 			await load();
 			libraryChanges.changed();
 			rang = libraryChanges.generation;
@@ -162,6 +168,7 @@
 			newName = '';
 			await load();
 			open = made.id;
+			detail = null;
 			await read(made.id);
 		} catch (error) {
 			newError = taken(error) ?? GROUPS.notCreated;
@@ -182,7 +189,11 @@
 		const { id } = detail;
 		try {
 			const answered = await renameGroup(id, name);
-			if (open === id) detail = answered;
+			if (open === id) {
+				// Typed on since: that is the next name, not this one.
+				if (renameTo.trim() === name) renameTo = answered.name;
+				detail = answered;
+			}
 			await load();
 		} catch (error) {
 			const why = taken(error) ?? GROUPS.notRenamed;

@@ -19,6 +19,11 @@ export class EntitySubject<T extends { id: string }> {
 		this.#value = next;
 	}
 
+	/** What a write changed about `id`, merged into the row only while that is the one on screen. */
+	amend(id: string, part: Partial<T>): void {
+		if (this.#value?.id === id) this.#value = { ...this.#value, ...part };
+	}
+
 	/** Which id the screen is on, whether or not its answer has come. */
 	#asked: string | null = null;
 

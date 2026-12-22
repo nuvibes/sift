@@ -20,6 +20,9 @@ from sift.slices.search.jobs import (
 
 logger = get_logger(__name__)
 
+#: The most files a press waits for. A Site of 38,928 files held its request 33 s reindexing them.
+WAITED_FOR_MOST = 200
+
 
 class Reindexer:
     """The reindex seam, one per application, at `app.state.reindexer`."""
@@ -36,7 +39,14 @@ class Reindexer:
             logger.exception("could not refresh the search index for an asset")
 
     async def touched_many(self, asset_ids: Sequence[str]) -> None:
-        """A set of assets whose text changed, in one pass rather than one each."""
+        """A set a press changed: a few are reindexed before it answers, a large set by a job."""
+        if len(asset_ids) > WAITED_FOR_MOST:
+            await self.queue_many(asset_ids)
+            return
+        await self.index_now(asset_ids)
+
+    async def index_now(self, asset_ids: Sequence[str]) -> None:
+        """A set a pass took in or changed, reindexed here: nobody is waiting on the pass."""
         if not asset_ids:
             return
         try:

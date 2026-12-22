@@ -298,12 +298,14 @@
 
 	async function leave(): Promise<void> {
 		if (!recap || !leaving) return;
+		const of = recap.id;
 		const shown = new Set(leaving.map((one) => one.id));
 		const ids = [...takenOut.filter((one) => !shown.has(one)), ...leaveTicks];
 		try {
-			await api.put(`/insights/recaps/${encodeURIComponent(recap.id)}/left-out`, {
+			await api.put(`/insights/recaps/${encodeURIComponent(of)}/left-out`, {
 				body: { ids }
 			});
+			if (recap?.id !== of) return;
 			takenOut = ids;
 			leaving = null;
 			await read(id);
@@ -327,10 +329,13 @@
 
 	async function openKeep(): Promise<void> {
 		if (!recap) return;
+		const of = recap.id;
 		try {
-			sheet = await readKeep(recap.id);
+			const lists = await readKeep(of);
+			if (recap?.id !== of) return;
+			sheet = lists;
 			keepTicks = new Set(
-				sheet.lists.filter((one) => one.ticked && !one.kept).map((one) => one.key)
+				lists.lists.filter((one) => one.ticked && !one.kept).map((one) => one.key)
 			);
 		} catch {
 			toasts.show("Keep as Collections couldn't be opened", { tone: 'error' });
@@ -346,10 +351,11 @@
 
 	async function keep(): Promise<void> {
 		if (!sheet || keeping) return;
+		const from = sheet;
 		keeping = true;
 		try {
-			const kept = await keepAsCollections(sheet.lists.filter((one) => keepTicks.has(one.key)));
-			sheet = null;
+			const kept = await keepAsCollections(from.lists.filter((one) => keepTicks.has(one.key)));
+			if (sheet === from) sheet = null;
 			const named = kept.flatMap((one, n) => [
 				n ? ', ' : '',
 				thing('collection', one.id, one.name)
@@ -408,11 +414,12 @@
 			recap = got;
 			takenOut = (got as Recap & { left_out?: string[] }).left_out ?? takenOut;
 			at = Math.min(at, Math.max(0, got.cards.length - 1));
-			sessionPath = got.cards.some((card) => card.kind === 'session' && !card.hidden)
-				? await readSession(got.id).catch(() => null)
-				: null;
 			missing = false;
 			failed = false;
+			const path = got.cards.some((card) => card.kind === 'session' && !card.hidden)
+				? await readSession(got.id).catch(() => null)
+				: null;
+			if (mine === asked) sessionPath = path;
 		} catch (error) {
 			if (mine !== asked) return;
 			if (isMissing(error)) {
@@ -428,6 +435,11 @@
 		const which = id;
 		untrack(() => {
 			recap = null;
+			sessionPath = null;
+			sheet = null;
+			leaving = null;
+			takenOut = [];
+			untick = new Set();
 			at = 0;
 			missing = false;
 			failed = false;

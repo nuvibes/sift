@@ -84,8 +84,13 @@
 		 * A press on many files recorded as one act: how many of its files there are, and how to read
 		 * the next page of them from where the list has got to. The first page is the files group of
 		 * `detail`; the rest is asked for a page at a time under "Show each". Absent on other lines.
+		 * `of` is the press itself: pages read for one are never drawn under another.
 		 */
-		files?: { total: number; more: (offset: number) => Promise<readonly HistoryLink[]> } | null;
+		files?: {
+			of: string;
+			total: number;
+			more: (offset: number) => Promise<readonly HistoryLink[]>;
+		} | null;
 	}
 
 	let {
@@ -97,28 +102,34 @@
 		files = null
 	}: Props = $props();
 
-	/* The files read past the first page, in order, and whether a page is on its way. */
-	let fetched = $state<HistoryLink[]>([]);
-	let reading = $state(false);
+	/* The files read past the first page, in order, and the presses with a page on its way. */
+	let pages = $state<{ of: string; links: HistoryLink[] } | null>(null);
+	const reading = new Set<string>();
+	const fetched = $derived(files && pages?.of === files.of ? pages.links : []);
 	const listed = $derived(
 		(detail.find((group) => group.kind === 'asset')?.entries.length ?? 0) + fetched.length
 	);
 
 	async function readMore(): Promise<void> {
-		if (!files || reading) return;
-		reading = true;
+		if (!files || reading.has(files.of)) return;
+		const { of } = files;
+		reading.add(of);
 		try {
 			const page = await files.more(listed);
-			fetched = [...fetched, ...page];
+			if (files?.of === of) pages = { of, links: [...fetched, ...page] };
 		} finally {
-			reading = false;
+			reading.delete(of);
 		}
 	}
 
 	/* Each group a first few at a time; the files' next page is read when a step reaches past it. */
-	const fileSteps = new FirstFew(() => (files ? files.total : listed), {
-		held: () => listed,
-		fetch: readMore
+	const press = $derived(files?.of);
+	const fileSteps = $derived.by(() => {
+		void press;
+		return new FirstFew(() => (files ? files.total : listed), {
+			held: () => listed,
+			fetch: readMore
+		});
 	});
 	const groupSteps = new FirstFewEach();
 
@@ -200,7 +211,7 @@
 						<li>{@render entry(one)}</li>
 					{/each}
 				</ul>
-				<ShowMore of={steps} />
+				{#key group.kind === 'asset' && press}<ShowMore of={steps} />{/key}
 			</div>
 		{/each}
 	</details>

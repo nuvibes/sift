@@ -43,6 +43,10 @@ export class Inbox implements InboxLike {
 
 	#open = false;
 	#started = false;
+	/** How many rows the panel is open to, the ones on their way included. */
+	#wanted = FIRST_FEW;
+	/** Raised by each read, so one overtaken by a newer is dropped. */
+	#asked = 0;
 
 	/** Start following for this tab: the count now, and again on every bell. */
 	follow(): void {
@@ -57,7 +61,7 @@ export class Inbox implements InboxLike {
 
 	/** Read the count, and the shown rows too while the panel is open. */
 	async again(): Promise<void> {
-		if (this.#open) await this.#read(0, Math.max(FIRST_FEW, this.messages.length), true);
+		if (this.#open) await this.#read(0, this.#wanted, true);
 		else await this.count();
 	}
 
@@ -72,33 +76,40 @@ export class Inbox implements InboxLike {
 	async open(): Promise<void> {
 		this.#open = true;
 		if (this.state !== 'read') this.state = 'reading';
+		this.#wanted = FIRST_FEW;
 		await this.#read(0, FIRST_FEW, true);
 	}
 
 	close(): void {
 		this.#open = false;
-		this.messages = this.messages.slice(0, FIRST_FEW);
+		this.fewer();
 	}
 
 	/** The next few, after the ones shown. */
 	async more(): Promise<void> {
+		this.#wanted = this.messages.length + FIRST_FEW;
 		await this.#read(this.messages.length, FIRST_FEW, false);
 	}
 
 	/** Back to the first few. */
 	fewer(): void {
+		this.#wanted = FIRST_FEW;
 		this.messages = this.messages.slice(0, FIRST_FEW);
 	}
 
 	async #read(offset: number, limit: number, replace: boolean): Promise<void> {
+		const ask = (this.#asked += 1);
 		try {
 			const page = await api.get<MessagesPage>('/messages', { query: { offset, limit } });
-			this.messages = replace ? page.messages : [...this.messages, ...page.messages];
+			if (ask !== this.#asked) return;
+			const rows = replace ? page.messages : [...this.messages, ...page.messages];
+			// Folded back since it was asked for: no more than the panel is open to.
+			this.messages = rows.slice(0, this.#wanted);
 			this.total = page.total;
 			this.unread = page.unread;
 			this.state = 'read';
 		} catch {
-			if (replace) this.state = 'failed';
+			if (replace && ask === this.#asked) this.state = 'failed';
 		}
 	}
 

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { Crumb } from '$lib/components/common';
-	import type { Frame } from '$lib/entity/cover-frame';
+	import type { CoverMore, Frame } from '$lib/entity/cover-frame';
 	import {
 		filesSaid,
 		filesSized,
@@ -98,6 +98,9 @@
 	 *  a refused parent or a taken name leaves the Site as it was rather than half saved. */
 	async function saveRecord(draft: Record<string, unknown>) {
 		if (!site) return;
+		/* Held from the press: the page may be on another Site before the last write goes. */
+		const one = site.id;
+		const had = tags;
 		const name = String(draft.name ?? '').trim() || site.name;
 		/* The site's whole list of addresses; its first IS the site's address. */
 		const links = ((draft.links as string[]) ?? []).map((one) => one.trim()).filter(Boolean);
@@ -106,19 +109,19 @@
 		const parent = String(draft.parent ?? '').trim() || null;
 		/* The reply carries the record with the parent's id, which only the server knows (saving
 		   a network nobody has typed before creates it). */
-		const saved = await sites.save(site.id, name, { notes, aliases, parent, links });
+		const saved = await sites.save(one, name, { notes, aliases, parent, links });
 		subject.value = { ...saved, o_count: subject.value?.o_count ?? saved.o_count };
 
 		/* Tags, which the form edits into its draft rather than writing as they are pressed. */
 		const wantedTags = (draft.tags as { id: string }[] | undefined) ?? [];
-		for (const gone of tags.filter((one) => !wantedTags.some((held) => held.id === one.id))) {
-			await entityTags.set('sites', site.id, gone.id, false);
+		for (const gone of had.filter((tag) => !wantedTags.some((held) => held.id === tag.id))) {
+			await entityTags.set('sites', one, gone.id, false);
 		}
-		for (const added of wantedTags.filter((one) => !tags.some((held) => held.id === one.id))) {
-			await entityTags.set('sites', site.id, added.id, true);
+		for (const added of wantedTags.filter((tag) => !had.some((held) => held.id === tag.id))) {
+			await entityTags.set('sites', one, added.id, true);
 		}
 
-		editing = false;
+		if (one === siteId) editing = false;
 		toasts.show('Saved', { tone: 'success' });
 	}
 
@@ -219,7 +222,7 @@
 	let sources = $state<StashBoxLink[]>([]);
 	/* Which box MADE this thing, read in the same answer the links come in (see `sourcesOf`). */
 	let madeBy = $state<Maker | null>(null);
-	let sourcesFor = $state('');
+	let sourcesAsked = 0;
 	let lookUpOpen = $state(false);
 	let mergeOpen = $state(false);
 
@@ -334,16 +337,10 @@
 	});
 
 	$effect(() => {
-		const id = siteId;
-		if (!id || sourcesFor === id) return;
-		sourcesFor = id;
-		void (async () => {
-			const held = await sourcesOf('site', id);
-			if (sourcesFor === id) {
-				sources = held.links;
-				madeBy = held.madeBy;
-			}
-		})();
+		void siteId;
+		sources = [];
+		madeBy = null;
+		untrack(() => void reloadSources());
 	});
 
 	/** After the chooser links and takes fields: the link list AND the record, because the take
@@ -361,7 +358,10 @@
 
 	async function reloadSources() {
 		if (!siteId) return;
+		const ask = (sourcesAsked += 1);
 		const held = await sourcesOf('site', siteId);
+		// Asked again since, or somebody else is on screen.
+		if (ask !== sourcesAsked) return;
 		sources = held.links;
 		madeBy = held.madeBy;
 	}
@@ -375,6 +375,12 @@
 	/* Set the still the site is drawn as, from one of its own files. */
 	/** Whether the picture chooser is open. Opened by the pencil on the cover, while editing. */
 	let pickingPicture = $state(false);
+
+	/* Bound to its own id: the header's Undo may be pressed once another Site is on screen. */
+	const coverOf =
+		(one: string) => async (assetId: string | null, atMs: number | null, more?: CoverMore) => {
+			subject.value = await sites.setCover(one, assetId, atMs, more);
+		};
 
 	async function makeCover(
 		assetId: string,
@@ -401,15 +407,17 @@
 	/* Deleting the site. The FILES that came from it are untouched: what goes is the site, what
 	 * was recorded about it, and the rows joining it to files. */
 	async function removeSite() {
-		await sites.remove(siteId);
+		const one = siteId;
+		await sites.remove(one);
 		toasts.show('Deleted. The files that came from it are still here.', { tone: 'success' });
-		await leaveFor('/sites');
+		if (one === siteId) await leaveFor('/sites');
 	}
 
 	async function heart(favorite: boolean) {
 		try {
-			await sites.setFavorite(siteId, favorite);
-			subject.value = subject.value ? { ...subject.value, favorite } : subject.value;
+			const one = siteId;
+			await sites.setFavorite(one, favorite);
+			subject.amend(one, { favorite });
 		} catch {
 			toasts.show("That couldn't be saved", { tone: 'error' });
 		}
@@ -417,8 +425,9 @@
 
 	async function rate(rating: number | null) {
 		try {
-			await sites.setRating(siteId, rating);
-			subject.value = subject.value ? { ...subject.value, rating } : subject.value;
+			const one = siteId;
+			await sites.setRating(one, rating);
+			subject.amend(one, { rating });
 		} catch {
 			toasts.show("That couldn't be saved", { tone: 'error' });
 		}
@@ -496,9 +505,7 @@
 			siteName={site.name}
 			siteIcon={site.icon}
 			onpicture={() => (pickingPicture = true)}
-			oncover={async (assetId, atMs, more) => {
-				subject.value = await sites.setCover(siteId, assetId, atMs, more);
-			}}
+			oncover={coverOf(site.id)}
 			coverHref={`/sites/${site.id}`}
 			coverAssetId={site.cover_asset_id}
 			coverUploadId={site.cover_upload_id}

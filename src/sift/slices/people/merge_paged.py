@@ -5,13 +5,15 @@ The press marks the ones going and records the merge; a task then moves their fi
 survivor a paced page per write, and one last write per thing going folds in the rest and removes
 it. A page only moves rows early: the last write is the whole merge as a small one makes it, so a
 row filed under the one going meanwhile is still carried, and a stop between pages loses nothing.
+The grants naming one going are forgotten once its files have moved, never in the press: a grant
+costs by the files it reaches.
 """
 
 from __future__ import annotations
 
 import time
 
-from sift.kernel.access import Repository, merge_pages, merging
+from sift.kernel.access import ObjectType, Repository, merge_pages, merging
 from sift.kernel.access.merge_pages import Moved, Paged, paced
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, announce, telling, who_may_see_this_thing
@@ -92,6 +94,7 @@ UPDATE usernames SET site_id = :keeping
 RETURNING id
 """
 _USERNAMES_OF = "SELECT COUNT(*) AS n FROM usernames WHERE site_id = ?"
+_GRANTED_AS = {PERSON: ObjectType.PERSON, SITE: ObjectType.SITE}
 _STILL_THERE = {
     PERSON: "SELECT 1 FROM people WHERE id = ?",
     SITE: "SELECT 1 FROM sites WHERE id = ?",
@@ -168,7 +171,9 @@ async def _finish(database: Database, kind: str, one: merging.Going, *, keeping:
         announce(await who_may_see_this_thing(connection, kind, keeping), About.LIBRARY)
 
 
-async def carry_out(database: Database, kind: str, keeping: str, *, moved: Moved) -> int:
+async def carry_out(
+    database: Database, access: Repository, kind: str, keeping: str, *, moved: Moved
+) -> int:
     """Finish every merge into `keeping` that is under way, in fold order; how many went.
 
     Safe to run again after a stop: a page moves only what is still there, and a thing whose last
@@ -186,16 +191,18 @@ async def carry_out(database: Database, kind: str, keeping: str, *, moved: Moved
     pages = _person_pages if kind == PERSON else _site_pages
     for one in going:
         await pages(database, pacer, losing=one.id, keeping=keeping, moved=moved)
+        # While the mark stands, so a stop here is taken up again; it only removes access.
+        await access.forget_object(_GRANTED_AS[kind], one.id)
         await _finish(database, kind, one, keeping=keeping)
     log.info("people.merge_carried_out", kind=kind, merged=len(going))
     return len(going)
 
 
 async def begin_people(
-    database: Database, access: Repository, *, losing: list[str], keeping: str, actor: Actor
+    database: Database, *, losing: list[str], keeping: str, actor: Actor
 ) -> merge.Weighed | None:
     """The press of a large merge of people: weighed, marked and recorded in one short write."""
-    ready = await merge.prepare(database, access, losing=losing, keeping=keeping)
+    ready = await merge.prepare(database, losing=losing, keeping=keeping)
     if ready is None:  # pragma: no cover (the route resolved every id a line before)
         return None
     going = [
@@ -210,10 +217,10 @@ async def begin_people(
 
 
 async def begin_sites(
-    database: Database, access: Repository, *, losing: list[str], keeping: str, actor: Actor
+    database: Database, *, losing: list[str], keeping: str, actor: Actor
 ) -> site_merge.Weighed | None:
     """The press of a large merge of Sites; `BothHaveALogin` is raised before anything is marked."""
-    ready = await site_merge.prepare(database, access, losing=losing, keeping=keeping)
+    ready = await site_merge.prepare(database, losing=losing, keeping=keeping)
     if ready is None:  # pragma: no cover (the route resolved every id a line before)
         return None
     going = [

@@ -73,8 +73,8 @@ NOT_FOLLOWED: Mapping[str, str] = {
     ),
     "acl_grants": (
         "a grant is a decision about one specific thing, so both merges forget the grants of the "
-        "one going before they start (`Repository.forget_object`): losing access is the safe way "
-        "to be wrong"
+        "one going (`Repository.forget_object`), a small merge before its write and a large one "
+        "once its files have moved: losing access is the safe way to be wrong"
     ),
     "acl_group_grants": (
         "what a group was given is a grant too: forgotten with the one going, by the same call"
@@ -84,6 +84,11 @@ NOT_FOLLOWED: Mapping[str, str] = {
         "change hands: a cache of the rows above, not a fact of its own"
     ),
     "viewer_partner_counts": "the same derived counts, per pair of things",
+    "visibility_move": (
+        "a move of a Username, a Site or a folder whose files are still being settled, a page at a "
+        "time from the facts as they stand; a thing that goes takes its move with it, and a merge "
+        "that moves a Username records that move itself"
+    ),
     "visibility_filing": (
         "a share's files still being decided, a page at a time from the facts as they stand; the "
         "grant it names is forgotten with the thing going, so its pages then decide nothing"

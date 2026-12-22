@@ -70,7 +70,7 @@ async def _owed_from_the_rows(
         return
     root_id = str(job.payload.get("root_id"))
     past_the_mark = await _taken_past_the_mark(queue, content, job_id, root_id)
-    await reindexer.touched_many(past_the_mark)
+    await reindexer.index_now(past_the_mark)
     owed = set(past_the_mark)
     offset = 0
     # Every probe the walk handed out, whatever its state: the cancel lands in chunks, so a page of
@@ -95,7 +95,7 @@ async def owed_by_an_earlier_claim(
     """What the claim a restart cut short took in past its last checkpoint, for a walk that ends
     before it can decide again: their probes asked for and the search told."""
     owed = await _taken_past_the_mark(context.queue, context.content, context.job.id, root_id)
-    await reindexer.touched_many(owed)
+    await reindexer.index_now(owed)
     asked = await _probes_asked_again(context.queue, context.content, sorted(set(owed)))
     log.info("library.scan_owed_handed_out", root_id=root_id, probes_asked=asked)
 

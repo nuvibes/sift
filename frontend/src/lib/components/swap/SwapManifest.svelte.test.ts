@@ -419,3 +419,50 @@ describe('the Manifest in a narrow box on a wide window', () => {
 		expect(root.querySelector('.figure')).not.toBeNull();
 	});
 });
+
+describe('two groups opened one after the other', () => {
+	it("reads the second one's files while the first one's are still on their way", async () => {
+		const pages: Record<string, (page: unknown) => void> = {};
+		api.groupFiles.mockImplementation(
+			(_session: string, key: string) =>
+				new Promise((land: (page: unknown) => void) => {
+					pages[key] = land;
+				})
+		);
+		const groups = [
+			group({ key: 'person:0', name: 'Ava Example', more: 9 }),
+			group({ key: 'person:1', index: 1, name: 'Bryn Calloway', more: 9 })
+		];
+		const where = draw(SwapManifest, { groups, label: 'What they offered', sessionId: 'S1' });
+		const settle = async () => {
+			for (let turn = 0; turn < 6; turn += 1) {
+				await tick();
+				flushSync();
+			}
+		};
+		const open = async (name: string) => {
+			where
+				.querySelector<HTMLElement>(`button[aria-label$="the files of ${name}"]`)!
+				.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+			await settle();
+		};
+		const more = async () => {
+			[...where.querySelectorAll('button')]
+				.find((one) => words(one).startsWith('Show ') && words(one).includes('more'))!
+				.click();
+			await settle();
+		};
+		await open('Ava Example');
+		await more();
+		await open('Bryn Calloway');
+		await more();
+		expect(Object.keys(pages)).toEqual(['person:0', 'person:1']);
+
+		pages['person:1']({ files: [file('b1')], total: 9 });
+		await settle();
+		pages['person:0']({ files: [file('a1')], total: 9 });
+		await settle();
+		expect(words(where)).toContain('b1.mp4');
+		expect(words(where)).not.toContain('a1.mp4');
+	});
+});

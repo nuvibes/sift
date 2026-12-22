@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from typing import Final
 
-from sift.kernel.access import merging
+from sift.kernel.access import Repository, merging
 from sift.kernel.db import Database
 from sift.kernel.jobs import STOP_TO_HAND_BACK, JobContext, JobQueue, register_handler
 from sift.kernel.jobs.families import Family
@@ -71,6 +71,7 @@ async def carry_out(
     kind: str,
     *,
     database: Database,
+    access: Repository,
     service: PeopleService,
     reindexer: ReindexSeam,
 ) -> None:
@@ -89,7 +90,7 @@ async def carry_out(
         if context.stopping() == STOP_TO_HAND_BACK:
             await context.carry_forward(context.payload)
 
-    merged = await merge_paged.carry_out(database, kind, keeping, moved=moved)
+    merged = await merge_paged.carry_out(database, access, kind, keeping, moved=moved)
     row = await database.fetch_one(_NAME[kind], (keeping,))
     if merged and row is not None:
         # The survivor's files are exactly the files whose indexed names changed.
@@ -102,14 +103,21 @@ async def carry_out(
     await context.set_note(note_of(kind, merged, None if row is None else str(row["name"])))
 
 
-def register(*, database: Database, service: PeopleService, reindexer: ReindexSeam) -> None:
+def register(
+    *, database: Database, access: Repository, service: PeopleService, reindexer: ReindexSeam
+) -> None:
     """Claim the two merge tasks. Called once, at boot."""
 
+    async def carry(context: JobContext, kind: str) -> None:
+        await carry_out(
+            context, kind, database=database, access=access, service=service, reindexer=reindexer
+        )
+
     async def people(context: JobContext) -> None:
-        await carry_out(context, PERSON, database=database, service=service, reindexer=reindexer)
+        await carry(context, PERSON)
 
     async def sites(context: JobContext) -> None:
-        await carry_out(context, SITE, database=database, service=service, reindexer=reindexer)
+        await carry(context, SITE)
 
     register_handler(MERGE_PEOPLE, people, name="Merging people", family=Family.OTHER)
     register_handler(MERGE_SITES, sites, name="Merging Sites", family=Family.OTHER)

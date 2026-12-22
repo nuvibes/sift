@@ -218,7 +218,7 @@ describe('taking an entry', () => {
 });
 
 describe('opened for another record while the first is still being asked about', () => {
-	const PIER = { ...RECORD, remote_id: 'r9', name: 'Pier Marlowe' };
+	const PIER = { ...RECORD, remote_id: 'r9', name: 'Mira Vance' };
 
 	it("draws the open record's answers and links, whichever come last", async () => {
 		const landing: Record<string, (answer: unknown) => void> = {};
@@ -235,19 +235,19 @@ describe('opened for another record while the first is still being asked about',
 		props.open = false;
 		await settle();
 		props.id = 'p2';
-		props.name = 'Pier Marlowe';
+		props.name = 'Mira Vance';
 		props.open = true;
 		await settle();
 
 		const said = (record: object) => ({
 			answers: [{ box_id: 'b1', box_name: 'StashDB', problem: null, records: [record] }]
 		});
-		landing['/stash-boxes/search/person Pier Marlowe'](said(PIER));
+		landing['/stash-boxes/search/person Mira Vance'](said(PIER));
 		await settle();
 		landing['/stash-boxes/search/person Wren Halloway'](said(RECORD));
 		landing['/stash-boxes/links/person/p1']({ links: [LINK], items: [LINK] });
 		await settle();
-		expect(words(document.querySelector('.found button'))).toContain('Pier Marlowe');
+		expect(words(document.querySelector('.found button'))).toContain('Mira Vance');
 		expect(document.querySelector('.linked')).toBeNull();
 	});
 });

@@ -305,3 +305,26 @@ describe('how a box files its creators', () => {
 		);
 	});
 });
+
+it("keeps another stash-box's half-typed key when the last one's is saved", async () => {
+	await shown([A_BOX, { ...A_BOX, id: 'b2', name: 'Box Two' }]);
+	let saved: (answer: unknown) => void = () => {};
+	const waiting = () => new Promise((land: (answer: unknown) => void) => (saved = land));
+	vi.spyOn(api, 'put').mockImplementation(waiting as never);
+	vi.spyOn(api, 'post').mockImplementation(waiting as never);
+	await pressInMenu('Edit key');
+	await type(form('New key for Box One').querySelector('input')!, 'first-key');
+	await submit(form('New key for Box One'));
+
+	host.querySelector<HTMLButtonElement>('button[aria-label="More for Box Two"]')!.click();
+	await settle();
+	[...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+		.filter((one) => words(one) === 'Edit key')
+		.at(-1)!
+		.click();
+	await settle();
+	await type(form('New key for Box Two').querySelector('input')!, 'half-typed');
+	saved({});
+	await settle(12);
+	expect(form('New key for Box Two').querySelector('input')!.value).toBe('half-typed');
+});

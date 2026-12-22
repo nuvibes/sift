@@ -192,9 +192,10 @@
 
 	/* The whole pile past the page: the ids read once, the verb run over them. */
 	async function overTheWholePile(verb: Verb) {
+		const of = pileId;
 		try {
-			const ids = await pileTrackIds(pileId);
-			if (ids.length === 0) return;
+			const ids = await pileTrackIds(of);
+			if (ids.length === 0 || of !== pileId) return;
 			verb.run?.(ids);
 		} catch {
 			toasts.show("The group couldn't be read. Try again in a moment.", { tone: 'error' });
@@ -268,28 +269,40 @@
 	let offer = $state<FingerprintOffer | null>(null);
 	let made = $state<{ id: string; name: string } | null>(null);
 
+	/* Raised by each read, so a slower one cannot bring back an offer already answered. */
+	let offersAsked = 0;
+
 	async function readOffer() {
-		offer = (await fingerprintOffers()).get(pileId) ?? null;
+		const ask = (offersAsked += 1);
+		const offers = await fingerprintOffers();
+		if (ask === offersAsked) offer = offers.get(pileId) ?? null;
 	}
 
+	/* Another group starts from nothing: no face, question, bar or dialog of the last one's. */
 	$effect(() => {
 		void pileId;
 		made = null;
+		offer = null;
+		faces = [];
+		total = 0;
+		acting = [];
+		naming = moving = confirmAside = confirmRemove = busy = false;
 		untrack(() => void readOffer());
 	});
 
 	reloadOnLibraryChange(() => void readOffer());
 
 	async function makeFromFingerprints(asked: FingerprintOffer) {
+		const of = pileId;
 		busy = true;
 		try {
 			const id = await makePersonFromFingerprints(asked.entry_id);
-			made = { id, name: asked.name };
+			if (of === pileId) made = { id, name: asked.name };
 			toasts.show([thing('person', id, asked.name), ' is a person now'], { tone: 'success' });
 		} catch {
 			toasts.show("That person couldn't be made", { tone: 'error' });
 		} finally {
-			busy = false;
+			if (of === pileId) busy = false;
 		}
 	}
 
@@ -361,38 +374,44 @@
 		nameThese();
 	});
 
-	/** Re-read, never patched; what was LEFT OUT (vaulted faces) is said here once. */
-	async function afterDeciding(message: ToastWords, done: BulkWriteDone) {
-		selection.clear();
-		naming = false;
+	/** Re-read, never patched; what was LEFT OUT (vaulted faces) is said here once. A group other
+	 * than the one decided about (`of`) is left as it stands. */
+	async function afterDeciding(of: string, message: ToastWords, done: BulkWriteDone) {
 		toasts.show(message, { tone: 'success' });
 		announceSkipped(done, 'face');
+		if (of !== pileId) return;
+		selection.clear();
+		naming = false;
 		await load();
-		if (total === 0) await leaveFor(home);
+		if (of === pileId && total === 0) await leaveFor(home);
 	}
 
 	async function name(who: { personId: string } | { name: string }) {
 		if (acting.length === 0) return;
+		const of = pileId;
 		busy = true;
 		try {
 			const done = await nameFaces(acting, who);
 			await afterDeciding(
+				of,
 				namedSaid(done.changed, { id: done.person_id, name: done.person_name }),
 				done
 			);
 		} catch {
 			toasts.show("Those faces couldn't be named", { tone: 'error' });
 		} finally {
-			busy = false;
+			if (of === pileId) busy = false;
 		}
 	}
 
 	async function remove() {
 		if (acting.length === 0) return;
+		const of = pileId;
 		busy = true;
 		try {
 			const done = await removeFaces(acting);
 			await afterDeciding(
+				of,
 				done.changed === 1
 					? 'That face has been deleted'
 					: `${counted(done.changed)} faces have been deleted`,
@@ -401,7 +420,7 @@
 		} catch {
 			toasts.show("Those faces couldn't be deleted", { tone: 'error' });
 		} finally {
-			busy = false;
+			if (of === pileId) busy = false;
 		}
 	}
 
@@ -411,10 +430,12 @@
 	 */
 	async function move(target: string | null) {
 		if (acting.length === 0) return;
+		const of = pileId;
 		busy = true;
 		try {
 			const done = await moveFaces(acting, target);
 			await afterDeciding(
+				of,
 				target === null
 					? `${done.changed === 1 ? 'That face is' : `${counted(done.changed)} faces are`} a group of their own now`
 					: `${done.changed === 1 ? 'That face has' : `${counted(done.changed)} faces have`} joined the other group`,
@@ -423,30 +444,33 @@
 		} catch {
 			toasts.show("Those faces couldn't be moved", { tone: 'error' });
 		} finally {
-			busy = false;
+			if (of === pileId) busy = false;
 		}
 	}
 
 	/* No confirmation: this is the undo. */
 	async function bringBack() {
+		const of = pileId;
 		busy = true;
 		try {
-			await restoreGroup(pileId);
+			await restoreGroup(of);
 			toasts.show('That group is back', { tone: 'success' });
-			await leaveFor(home);
+			if (of === pileId) await leaveFor(home);
 		} catch {
 			toasts.show("That group couldn't be restored", { tone: 'error' });
 		} finally {
-			busy = false;
+			if (of === pileId) busy = false;
 		}
 	}
 
 	async function setAside() {
 		if (acting.length === 0) return;
+		const of = pileId;
 		busy = true;
 		try {
 			const done = await setAsideFaces(acting);
 			await afterDeciding(
+				of,
 				acting.length === 1
 					? 'That face has been discarded'
 					: `${counted(acting.length)} faces have been discarded`,
@@ -455,7 +479,7 @@
 		} catch {
 			toasts.show("Those faces couldn't be discarded", { tone: 'error' });
 		} finally {
-			busy = false;
+			if (of === pileId) busy = false;
 		}
 	}
 

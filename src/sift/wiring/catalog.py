@@ -75,6 +75,7 @@ async def build_merges(app: FastAPI, store: Storage, queue: JobQueue) -> None:
     reindexer = wiring.part_of_app(app, wiring.REINDEXER)
     people.register_handlers(
         database=store.database,
+        access=store.access,
         service=wiring.part_of_app(app, people.SERVICE),
         reindexer=reindexer,
     )

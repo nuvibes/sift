@@ -57,8 +57,9 @@ SELECT p.*, COALESCE(h.hidden, 0) AS vault
 
 
 #: Of the people on one file, the ones a pass put there rather than a person, and WHICH pass.
+# Somebody being merged away is read as the one kept, whose own row on the file wins.
 _AUTOMATIC_ON_ASSET = """
-SELECT ap.person_id AS person_id,
+SELECT COALESCE(mg.keeping_id, ap.person_id) AS person_id,
        ap.source    AS source,
        (SELECT u.name
           FROM asset_usernames au
@@ -69,16 +70,24 @@ SELECT ap.person_id AS person_id,
          ORDER BY COALESCE(u.name_sort, u.name), u.id
          LIMIT 1) AS username
   FROM asset_people ap
+  LEFT JOIN merging mg ON mg.kind = 'person' AND mg.losing_id = ap.person_id
  WHERE ap.asset_id = ? AND ap.source IS NOT NULL
+   AND (mg.keeping_id IS NULL
+        OR NOT EXISTS (SELECT 1 FROM asset_people own
+                        WHERE own.asset_id = ap.asset_id AND own.person_id = mg.keeping_id))
 """
 
 
+# A file whose page of a merge has not landed names the one kept, once: nobody reads the one going.
 _PEOPLE_OF_ASSET = """
 SELECT p.*, COALESCE(h.hidden, 0) AS vault
   FROM people p
-  JOIN asset_people ap ON ap.person_id = p.id
   LEFT JOIN person_user_state h ON h.person_id = p.id AND h.user_id = ?
- WHERE ap.asset_id = ?
+ WHERE p.id IN (
+       SELECT COALESCE(mg.keeping_id, ap.person_id)
+         FROM asset_people ap
+         LEFT JOIN merging mg ON mg.kind = 'person' AND mg.losing_id = ap.person_id
+        WHERE ap.asset_id = ?)
  ORDER BY COALESCE(p.name_sort, p.name) ASC, p.id ASC
 """
 
@@ -429,17 +438,19 @@ DELETE FROM asset_people
 """
 
 
-#: Every filing one file holds: which username it is under, and on which site.
+#: Every filing one file holds: which username it is under, and on which site. A Site being
+#: merged away is read as the one kept.
 _FILINGS_OF_ASSET = """
 SELECT au.username_id AS username_id,
        au.source      AS source,
        u.name         AS username,
        u.person_id    AS person_id,
-       u.site_id      AS site_id,
+       p.id           AS site_id,
        p.name         AS site_name
   FROM asset_usernames au
   JOIN usernames u ON u.id = au.username_id
-  LEFT JOIN sites p ON p.id = u.site_id
+  LEFT JOIN merging mg ON mg.kind = 'site' AND mg.losing_id = u.site_id
+  LEFT JOIN sites p ON p.id = COALESCE(mg.keeping_id, u.site_id)
  WHERE au.asset_id = ?
  ORDER BY COALESCE(p.name_sort, p.name), COALESCE(u.name_sort, u.name), u.id
 """

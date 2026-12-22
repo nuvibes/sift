@@ -84,12 +84,12 @@ async def test_a_guest_shown_only_the_person_kept_is_told_as_a_large_merge_ends(
         return None
 
     weighed = await merge_paged.begin_people(
-        temp_db, access, losing=[going], keeping=world.person, actor=Actor.user(actors.admin.id)
+        temp_db, losing=[going], keeping=world.person, actor=Actor.user(actors.admin.id)
     )
     assert weighed is not None
     assert guest.take(as_admin=False).about == ()
 
-    assert await merge_paged.carry_out(temp_db, PERSON, world.person, moved=moved) == 1
+    assert await merge_paged.carry_out(temp_db, access, PERSON, world.person, moved=moved) == 1
 
     assert guest.take(as_admin=False).about == (About.LIBRARY,)
     assert other.take(as_admin=False).about == ()

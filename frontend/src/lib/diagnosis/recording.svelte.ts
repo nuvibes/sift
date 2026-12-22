@@ -76,6 +76,8 @@ class RecorderStore {
 	/** The recording this browser started, while it runs. */
 	mine = $state<string | null>(null);
 	private collector: Collector | null = null;
+	/** Raised by whatever says what is shown, so a slower read of an earlier press is dropped. */
+	private asked = 0;
 	private ends: ReturnType<typeof setTimeout> | null = null;
 
 	get running(): boolean {
@@ -98,6 +100,7 @@ class RecorderStore {
 			collector.start(started.routes);
 			this.collector = collector;
 			this.mine = started.id;
+			this.asked += 1;
 			this.shown = null;
 			keep({
 				id: started.id,
@@ -144,7 +147,9 @@ class RecorderStore {
 		this.collector = null;
 		this.mine = null;
 		try {
-			this.shown = await api.post<Recording>(`/diagnosis/${id}/stop`, { body: { browser } });
+			const verdict = await api.post<Recording>(`/diagnosis/${id}/stop`, { body: { browser } });
+			this.asked += 1;
+			this.shown = verdict;
 		} catch {
 			this.failed = true;
 		} finally {
@@ -154,10 +159,12 @@ class RecorderStore {
 	}
 
 	async open(id: string): Promise<void> {
+		const ask = (this.asked += 1);
 		try {
-			this.shown = await api.get<Recording>(`/diagnosis/${id}`);
+			const found = await api.get<Recording>(`/diagnosis/${id}`);
+			if (ask === this.asked) this.shown = found;
 		} catch {
-			this.failed = true;
+			if (ask === this.asked) this.failed = true;
 		}
 	}
 

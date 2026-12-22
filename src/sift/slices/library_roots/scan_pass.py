@@ -337,7 +337,7 @@ class _ScanPass:
         """Tell the search index about the files taken in since it was last told."""
         batch = self.taken_in[self.indexed :]
         self.indexed = len(self.taken_in)
-        await self.reindexer.touched_many(batch)
+        await self.reindexer.index_now(batch)
 
     async def take(
         self, gate: asyncio.Semaphore, seq: int, item: Walked, rel_path: str, verdict: Verdict
