@@ -14,6 +14,8 @@
 	 */
 	import type { Snippet } from 'svelte';
 
+	import Panel from '$lib/components/common/Panel.svelte';
+
 	interface Props {
 		children: Snippet;
 	}
@@ -21,30 +23,29 @@
 	let { children }: Props = $props();
 </script>
 
-<div class="bar">
-	{@render children()}
+<div class="strip">
+	<Panel tone="recessed" inset="md" corner="md">
+		<div class="bar">
+			{@render children()}
+		</div>
+	</Panel>
 </div>
 
 <style>
+	.strip {
+		margin-block-end: var(--space-4);
+	}
+
 	.bar {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--space-2) var(--space-4);
-		margin-block-end: var(--space-4);
-		padding: var(--space-3);
-		border: 1px solid var(--sift-line);
-		border-radius: var(--radius-md);
-		background: var(--sift-surface-1);
+		min-inline-size: 0;
 	}
 
-	/*
-	 * The sentence about the whole queue reads at the one reading measure, and what that leaves
-	 * goes after it, so the presses still end at the bar's far edge. Said here once for every wall
-	 * that wears the bar: left to each wall, a sentence runs the width of a wide window, or is
-	 * capped by a count of characters and leaves its press stranded mid-bar. Bounded by the bar this
-	 * file draws.
-	 */
+	/* The queue's sentence keeps the reading measure; the room left goes after it, so the presses
+	   end at the bar's far edge. */
 	.bar > :global(p) {
 		max-inline-size: var(--reading-measure);
 		margin-inline-end: auto;

@@ -106,6 +106,8 @@ class Setting:
     #: The release whose update last changed `default`, so its first start says so on History.
     default_since: str | None = None
     names_a_tunnel: bool = False
+    #: A personal setting that acts only for an admin: a guest is not shown it and may not set it.
+    admins_only: bool = False
 
     def metadata(self) -> dict[str, Any]:
         """The parts the settings screen renders from; the validator never crosses the wire."""
@@ -273,6 +275,7 @@ def register_setting(
     changes_visibility: bool = False,
     default_since: str | None = None,
     names_a_tunnel: bool = False,
+    admins_only: bool = False,
 ) -> None:
     """Declare a preference, once, at import, by the feature that owns it."""
     _check_unclaimed(key)
@@ -323,6 +326,7 @@ def register_setting(
         changes_visibility=changes_visibility,
         default_since=_a_release(key, default_since),
         names_a_tunnel=names_a_tunnel,
+        admins_only=admins_only,
     )
 
 

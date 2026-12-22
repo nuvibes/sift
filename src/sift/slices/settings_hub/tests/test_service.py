@@ -23,6 +23,7 @@ from sift.slices.settings_hub.service import (
     UnknownSetting,
 )
 from sift.slices.settings_hub.tests.conftest import (
+    ADMINS_OWN_KEY,
     CONCEALMENT_KEY,
     GUEST_SAVE_KEY,
     LOOP_KEY,
@@ -579,3 +580,26 @@ def test_both_settings_that_hold_a_tunnel_say_so() -> None:
     for key in (LOOKUP_ROUTE_KEY, GUEST_TUNNEL_KEY):
         declared = get_registered(key)
         assert declared is not None and declared.names_a_tunnel
+
+
+# --- a personal setting that acts only for an admin -----------------------------------------
+
+
+def _keys(view: dict[str, Any]) -> set[str]:
+    return {entry["key"] for section in view["sections"] for entry in section["settings"]}
+
+
+async def test_a_guest_is_not_shown_a_setting_that_acts_only_for_an_admin(
+    service: SettingsService, users: Users
+) -> None:
+    assert ADMINS_OWN_KEY in _keys(await service.effective(users.admin))
+    assert ADMINS_OWN_KEY not in _keys(await service.effective(users.guest_a))
+
+
+async def test_a_guest_may_not_set_a_setting_that_acts_only_for_an_admin(
+    service: SettingsService, users: Users
+) -> None:
+    with pytest.raises(ScopeForbidden):
+        await service.apply(users.guest_a, {ADMINS_OWN_KEY: True})
+    await service.apply(users.admin, {ADMINS_OWN_KEY: True})
+    assert await service.get_user(users.admin.id, ADMINS_OWN_KEY) is True

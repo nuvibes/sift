@@ -19,3 +19,19 @@ The pane draws these groups, in this order:
 - **Required**: nothing downloads until cookies are added.
 - **Partial**: public content downloads without cookies, and some needs them.
 - **Not required**: everything downloads without cookies.
+
+## Which providers work
+
+Sift needs a WireGuard configuration, the `.conf` file your VPN provider gives you.
+
+- **Proton VPN**: works with Sift. Each configuration is for one VPN server, so import one for each country you want.
+- **Other providers**: untested, but one that gives you a WireGuard configuration may work.
+- **A provider that works only through its own app**: doesn't work with Sift.
+
+## Split tunneling
+
+Proton VPN's app can put only the apps you choose through the VPN, which it calls split tunneling. It works on a whole app, so you can't choose for one Site.
+
+Many downloads run in a separate program, and Proton VPN's app may not cover it. Sift can't see that VPN, so it doesn't stop a download when the VPN is off.
+
+A tunnel you import here avoids both problems. A Site set to a tunnel that isn't connected doesn't download at all.

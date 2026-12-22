@@ -40,7 +40,7 @@
 	.key-panel {
 		display: grid;
 		grid-template-rows: minmax(0, 1fr);
-		max-block-size: calc(100dvh - var(--key-panel-top, 0px) - var(--space-4));
+		max-block-size: calc(100dvh - var(--key-panel-top) - var(--space-4));
 		margin-inline: var(--space-4);
 		margin-block-end: var(--space-2);
 	}

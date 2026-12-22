@@ -539,8 +539,8 @@
 
 	.dot {
 		flex: none;
-		inline-size: 14px;
-		block-size: 14px;
+		inline-size: var(--colour-marker);
+		block-size: var(--colour-marker);
 		border-radius: var(--radius-full);
 		background: var(--sift-accent);
 	}

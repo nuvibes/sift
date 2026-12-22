@@ -30,6 +30,8 @@ GUEST_SAVE_KEY = "guests.can_save_to_device"
 #: `vault.concealment` is the real one; this stands in for it so the rule can be tested without
 #: the vault feature's whole setup. See `Setting.changes_visibility`.
 CONCEALMENT_KEY = "vault.concealment"
+#: A personal setting that acts only for an admin, standing in for the real one.
+ADMINS_OWN_KEY = "paths.acts_for_an_admin"
 
 
 @pytest.fixture
@@ -62,6 +64,15 @@ def registered(clean_settings_registry: None) -> Iterator[None]:
         section="Privacy and Security",
         label="How hidden files disappear",
         help="Leave nothing and hidden files are absent from every list, count and search.",
+    )
+    register_setting(
+        key=ADMINS_OWN_KEY,
+        scope="user",
+        default=False,
+        admins_only=True,
+        section="Privacy and Security",
+        label="Hide a folder name in paths",
+        help="Blur a folder name wherever a full path is shown.",
     )
     yield
 

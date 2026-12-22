@@ -594,3 +594,22 @@ Remove Videos
 Remove Wren Halloway
 Site Marram
 Deleting Photo Sets
+Cache Rules
+Cloudflare Tunnel
+Descriptions Smart Search
+Give Sift
+Hugging Face
+Layout Presets
+Merging People
+Open Folders
+Open Font License
+Performance Improvements
+Port Forwarding
+Restarting Sift
+Saved Cookies
+Supported Sites
+Uninstalling Sift
+Unlock Sift
+Unlocking Hidden
+Videos Sift
+While Hidden

@@ -186,7 +186,7 @@
 		background: var(--sift-card);
 		border: 1px solid transparent;
 		border-radius: var(--radius-lg);
-		max-inline-size: 34rem;
+		max-inline-size: var(--reading-measure);
 		flex: 1;
 		min-block-size: 0;
 	}

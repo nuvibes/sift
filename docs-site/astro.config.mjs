@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The docs site. Its menu follows the screen's order (generated/sidebar.json, written from the
 // client's rail and settings panes); a link to a place in Sift lands on the page describing it.
-import { copyFileSync, readFileSync, readdirSync } from 'node:fs';
+import { copyFileSync, existsSync, readFileSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -16,6 +16,10 @@ const menu = JSON.parse(
 // GitHub Pages serves a project site under the repository's name; the workflow says where.
 const site = process.env.SIFT_DOCS_SITE ?? 'https://nuvibes.github.io';
 const base = process.env.SIFT_DOCS_BASE ?? '/sift';
+
+// The picture a shared link shows (public/og-image.png). Its address is absolute, as the
+// services that draw the preview read no other kind.
+const PREVIEW = new URL(`${base.replace(/\/$/, '')}/og-image.png`, site).href;
 
 // Sift's Discord invite, written here once: a page links to it as [words]({{discord}}).
 const DISCORD = 'https://discord.gg/VjHQDA3kSw';
@@ -101,6 +105,22 @@ const anchorLinks = {
 	}
 };
 
+// A link preview draws nothing, and says nothing, when its picture is missing.
+const linkPreview = {
+	name: 'sift-link-preview',
+	hooks: {
+		'astro:build:done': ({ dir }) => {
+			const page = readFileSync(new URL('index.html', dir), 'utf-8');
+			if (!page.includes(`property="og:image" content="${PREVIEW}"`)) {
+				throw new Error('the pages no longer name their link preview picture');
+			}
+			if (!existsSync(new URL('og-image.png', dir))) {
+				throw new Error('og-image.png, the link preview picture, was not built');
+			}
+		}
+	}
+};
+
 const pages = (items) => items.map((slug) => ({ slug }));
 
 export default defineConfig({
@@ -113,6 +133,13 @@ export default defineConfig({
 			title: 'Sift',
 			description:
 				'Sift is a feature-rich, intelligent media manager that lets you browse, download, watch, and organize your content.',
+			head: [
+				{ tag: 'meta', attrs: { property: 'og:image', content: PREVIEW } },
+				{
+					tag: 'meta',
+					attrs: { property: 'og:image:alt', content: 'Sift. Browse. Download. Watch. Organize.' }
+				}
+			],
 			customCss: ['@fontsource-variable/archivo/wght.css', './src/styles/sift.css'],
 			components: {
 				Hero: './src/components/Hero.astro',
@@ -140,6 +167,7 @@ export default defineConfig({
 			]
 		}),
 		fontLicences,
-		anchorLinks
+		anchorLinks,
+		linkPreview
 	]
 });

@@ -374,6 +374,8 @@ class SettingsService:
                 raise ScopeForbidden(f"{key!r} is a personal setting, and only its user sets it")
             if viewer is not None and setting.scope is Scope.APP and not viewer.is_admin:
                 raise ScopeForbidden(f"{key!r} is a global setting; only an admin may change it")
+            if viewer is not None and setting.admins_only and not viewer.is_admin:
+                raise ScopeForbidden(f"{key!r} acts only for an admin; only an admin may change it")
             normalized = setting.validate(value)
             # Only on the way in, and on a thread: in `_decode` it would rewrite a stored choice.
             refused = (
@@ -428,7 +430,7 @@ class SettingsService:
 
         sections: dict[str, list[dict[str, Any]]] = {name: [] for name in SECTIONS}
         for setting in registry.values():
-            if setting.scope is Scope.APP and not viewer.is_admin:
+            if (setting.scope is Scope.APP or setting.admins_only) and not viewer.is_admin:
                 continue
             overrides = app_overrides if setting.scope is Scope.APP else user_overrides
             raw = overrides.get(setting.key)

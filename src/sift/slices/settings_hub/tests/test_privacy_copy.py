@@ -39,3 +39,10 @@ def test_the_guest_switch_says_it_is_not_a_lock() -> None:
     assert "isn't a lock" in setting.disclosure
     # Off hides the press, and the stream still carries every byte of the file.
     assert "sent to them whole" in setting.disclosure
+
+
+def test_hiding_the_profile_folder_is_an_admins_setting() -> None:
+    """Only an admin is told a full path, so only an admin has the name to hide."""
+    setting = get_registered(HIDE_ACCOUNT_NAME_KEY)
+    assert setting is not None
+    assert setting.admins_only

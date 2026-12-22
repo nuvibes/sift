@@ -3,6 +3,7 @@
 		Button,
 		ConfirmDialog,
 		Empty,
+		Panel,
 		SectionHeading,
 		Skeleton,
 		Switch
@@ -326,33 +327,35 @@
 			<section class="notes" aria-labelledby="notes-heading">
 				<SectionHeading id="notes-heading">{COPY.notes}</SectionHeading>
 				<Scroller>
-					<div class="notes-body">
-						{#each blocks as block, index (index)}
-							{#if block.kind === 'heading'}
-								<!-- A release's own headings are content, not the pane's: drawn as bold lines so
-								     the pane keeps one heading style, the frame's. -->
-								<p class="note-heading" data-level={Math.min(block.level, 3)}>
-									{@render runs(block.inline)}
-								</p>
-							{:else if block.kind === 'paragraph'}
-								<p>{@render runs(block.inline)}</p>
-							{:else if block.kind === 'list' && block.ordered}
-								<ol>
-									{#each block.items as item, at (at)}
-										<li>{@render runs(item)}</li>
-									{/each}
-								</ol>
-							{:else if block.kind === 'list'}
-								<ul>
-									{#each block.items as item, at (at)}
-										<li>{@render runs(item)}</li>
-									{/each}
-								</ul>
-							{:else if block.kind === 'code'}
-								<pre><code>{block.text}</code></pre>
-							{/if}
-						{/each}
-					</div>
+					<Panel inset="md" corner="md" floating>
+						<div class="notes-body">
+							{#each blocks as block, index (index)}
+								{#if block.kind === 'heading'}
+									<!-- A release's own headings are content, not the pane's: drawn as bold lines so
+									     the pane keeps one heading style, the frame's. -->
+									<p class="note-heading" data-level={Math.min(block.level, 3)}>
+										{@render runs(block.inline)}
+									</p>
+								{:else if block.kind === 'paragraph'}
+									<p>{@render runs(block.inline)}</p>
+								{:else if block.kind === 'list' && block.ordered}
+									<ol>
+										{#each block.items as item, at (at)}
+											<li>{@render runs(item)}</li>
+										{/each}
+									</ol>
+								{:else if block.kind === 'list'}
+									<ul>
+										{#each block.items as item, at (at)}
+											<li>{@render runs(item)}</li>
+										{/each}
+									</ul>
+								{:else if block.kind === 'code'}
+									<pre><code>{block.text}</code></pre>
+								{/if}
+							{/each}
+						</div>
+					</Panel>
 				</Scroller>
 			</section>
 		{/if}
@@ -486,11 +489,8 @@
 	}
 
 	.notes-body {
+		min-inline-size: 0;
 		overflow-wrap: anywhere;
-		padding: var(--space-3);
-		border: 1px solid var(--sift-line);
-		border-radius: var(--radius-md);
-		background: var(--sift-surface-2);
 		color: var(--sift-ink-2);
 	}
 

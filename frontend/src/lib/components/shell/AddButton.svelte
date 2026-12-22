@@ -221,7 +221,7 @@
 	/* The accent ring the rail's rows and entity cards draw for the same gesture. */
 	.add.taking {
 		border-radius: var(--radius-md);
-		box-shadow: 0 0 0 2px var(--sift-accent);
+		box-shadow: 0 0 0 var(--focus-width) var(--sift-accent);
 	}
 
 	.hint {
@@ -270,8 +270,8 @@
 
 		.add :global(button.btn .label) {
 			position: absolute;
-			inline-size: 1px;
-			block-size: 1px;
+			inline-size: var(--hairline);
+			block-size: var(--hairline);
 			overflow: hidden;
 			clip-path: inset(50%);
 			white-space: nowrap;

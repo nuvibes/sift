@@ -53,13 +53,15 @@ vi.mock('./ServerSharing.svelte', async () => ({
 }));
 
 const BLUR = 'vault.lock_on_blur';
+const HIDE_PROFILE = 'Hide your profile folder in paths';
 
 const SECTIONS = [
 	{
 		name: 'privacy',
 		settings: [
 			{ key: BLUR, value: false, label: 'Lock when Sift is in the background' },
-			{ key: 'sessions.stay_signed_in_days', value: 30, label: 'Stay signed in for' }
+			{ key: 'sessions.stay_signed_in_days', value: 30, label: 'Stay signed in for' },
+			{ key: 'paths.hide_account_name', value: false, label: HIDE_PROFILE }
 		]
 	}
 ];
@@ -221,5 +223,30 @@ describe('signing everyone out', () => {
 
 		expect(buttonNamed(COPY.everyone.label)).toBeUndefined();
 		expect(buttonNamed(COPY.yourHistory.clear.link)).toBeDefined();
+	});
+});
+
+/* The server blurs the name for an admin alone: a guest is never sent a full path. */
+describe('File locations', () => {
+	it('is drawn for an admin, and saves', async () => {
+		await show();
+
+		const tag = [...host.querySelectorAll('label')].find((one) =>
+			words(one).startsWith(HIDE_PROFILE)
+		);
+		document.getElementById(tag?.htmlFor ?? '')?.click();
+		await settle();
+
+		expect(host.textContent).toContain(COPY.locations.heading);
+		expect(mocks.saveSettings).toHaveBeenCalledWith({ 'paths.hide_account_name': true });
+	});
+
+	it('is not offered to a guest, for whom it would change nothing', async () => {
+		mocks.session.isAdmin = false;
+		await show();
+
+		expect(host.textContent).not.toContain(COPY.locations.heading);
+		expect(host.textContent).not.toContain(HIDE_PROFILE);
+		expect(host.textContent).toContain(COPY.yourHistory.heading);
 	});
 });

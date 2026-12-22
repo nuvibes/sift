@@ -57,11 +57,11 @@
 	},
 	"design-fence": {
 		"svg": 2,
-		"literal-length": 11,
-		"box": 43,
+		"literal-length": 10,
+		"box": 40,
 		"inline-style": 0,
 		"unframed-routes": 0,
-		"literal-size": 78
+		"literal-size": 72
 	},
 	"one-time-format": {
 		"written": 0

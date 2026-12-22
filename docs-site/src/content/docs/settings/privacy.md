@@ -64,7 +64,7 @@ Your Windows sign-in name is often that folder's name. Sift removes it before a 
 
 - **Path**: [Settings > Privacy and Security > Hide your profile folder in paths](/settings/privacy#paths.hide_account_name)
 - **Default**: Off
-- **Who sets it**: each User, for themselves
+- **Who sets it**: each admin, for themselves
 
 <a id="sessions.stay_signed_in_days"></a>
 

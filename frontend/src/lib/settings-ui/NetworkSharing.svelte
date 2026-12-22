@@ -2,7 +2,7 @@
 	/* Whether this library answers the rest of the network, and what Windows has to allow for
 	 * it. */
 	import { onMount } from 'svelte';
-	import { Button, Empty, Modal, MoreAbout, Note, Switch } from '$lib/components/common';
+	import { Button, Empty, Modal, MoreAbout, Note, Panel, Switch } from '$lib/components/common';
 	import LabelledRow from '$lib/components/common/LabelledRow.svelte';
 	import { bridge, type FirewallReport, type FirewallScope, type Sharing } from '$lib/bridge';
 	import { copyText } from '$lib/shell/clipboard';
@@ -232,7 +232,11 @@
 						To do it yourself, open <strong>Windows PowerShell as administrator</strong> on the computer
 						running Sift and run this once:
 					</p>
-					<pre class="command">{firewallCommand}</pre>
+					<div class="to-copy">
+						<Panel inset="md" corner="md" floating>
+							<pre class="command">{firewallCommand}</pre>
+						</Panel>
+					</div>
 					<p class="note">
 						This lets other devices on your own network reach Sift, and nothing else. Remove it with <code>
 							Remove-NetFirewallRule -DisplayName "Sift"
@@ -280,14 +284,15 @@
 		font: var(--text-body-sm);
 	}
 
+	.to-copy {
+		margin-block-start: var(--space-2);
+	}
+
 	/* A command somebody copies. The data face, so it cannot be mistaken for prose, and it wraps
 	   rather than scrolls: a line you have to drag sideways to read is a line you mistype. */
 	.command {
-		margin: var(--space-2) 0 0;
-		padding: var(--space-3);
-		border: 1px solid var(--sift-line);
-		border-radius: var(--radius-md);
-		background: var(--sift-surface-2);
+		margin: 0;
+		min-inline-size: 0;
 		font: var(--text-data);
 		color: var(--sift-ink);
 		white-space: pre-wrap;

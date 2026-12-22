@@ -79,6 +79,7 @@ register_setting(
     default=False,
     section="Privacy and Security",
     label="Hide your profile folder in paths",
+    admins_only=True,
     help=("Blur the name of your Windows profile folder wherever a file's full location is shown."),
     disclosure=(
         "Your Windows sign-in name is often that folder's name. Sift removes it before a path "
