@@ -480,6 +480,10 @@ class DedupService(CarryingMixin):
         """How many videos nothing has fingerprinted yet, so cannot be in the queue at all."""
         return await self._reads.awaiting_fingerprint()
 
+    async def awaiting_one(self) -> str | None:
+        """One of those videos, for a screen that names the only one."""
+        return await self._reads.awaiting_one()
+
     async def cannot_fingerprint(self) -> int:
         """How many files can never be in the queue, because the decoder refused their frames."""
         return await self._reads.cannot_fingerprint()

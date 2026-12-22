@@ -64,6 +64,7 @@ const shared = vi.hoisted(() => {
 			pendingTotal: 0,
 			concealed: 0,
 			awaitingFingerprint: 0,
+			awaitingOne: null as { id: string; name: string } | null,
 			cannotFingerprint: 0,
 			level: 'medium',
 			maxDurationGapMs: null as number | null,
@@ -290,6 +291,19 @@ describe('what an empty list means', () => {
 
 		expect(shown.textContent).toContain('video has');
 		expect(shown.textContent).not.toContain('videos have');
+	});
+
+	it('names the one waiting video, as the way to it', () => {
+		const shown = draw((one) => {
+			one.summary.awaitingFingerprint = 1;
+			one.summary.awaitingOne = { id: 'f7', name: 'dunes.mp4' };
+		});
+
+		expect(shown.textContent?.replace(/\s+/g, ' ')).toContain(
+			"dunes.mp4 hasn't been fingerprinted yet, so the video is not in this list."
+		);
+		const link = [...shown.querySelectorAll('a')].find((one) => one.textContent === 'dunes.mp4');
+		expect(link?.getAttribute('href')).toContain('f7');
 	});
 
 	/* Work that will NOT happen, said apart from work in flight. Folded into the count above, an

@@ -1363,6 +1363,31 @@ def test_videos_nothing_has_fingerprinted_are_counted(client: TestClient) -> Non
     assert body["cannot_fingerprint"] == 1
 
 
+def test_the_one_waiting_video_is_named_unless_it_is_in_the_admins_hidden(
+    client: TestClient,
+) -> None:
+    """One is said by its name; two are a count; one in this admin's shut Hidden is a count too."""
+    first, second = seed_near_duplicate(client)
+    sign_in(client, "admin")
+    waiting = "UPDATE assets SET media_type = 'video', fingerprint_version = 0 WHERE id = ?"
+    write(db_path(client), [(waiting, (first,))])
+
+    body = client.get("/api/dedup/groups").json()
+    assert body["awaiting_fingerprint"] == 1
+    assert body["awaiting_one"] == {"id": first, "name": "first.jpg"}
+
+    hide_for_caller(client, "asset", first)
+    hidden = client.get("/api/dedup/groups").json()
+    assert hidden["awaiting_fingerprint"] == 1
+    assert hidden["awaiting_one"] is None
+
+    hide_for_caller(client, "asset", first, hidden=False)
+    write(db_path(client), [(waiting, (second,))])
+    both = client.get("/api/dedup/groups").json()
+    assert both["awaiting_fingerprint"] == 2
+    assert both["awaiting_one"] is None
+
+
 def test_both_queues_open_where_the_page_was_for_a_row_that_is_gone(client: TestClient) -> None:
     """The two tabs keep their page in their address (`from`, and `near` beside it). A group or a file that
     has been decided away names nothing, and the answer is the page it was on, never the top."""

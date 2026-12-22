@@ -13,6 +13,7 @@ from sift.kernel import wiring
 from sift.kernel.access import Viewer
 from sift.kernel.log import get_logger
 from sift.kernel.paging import MAX_PAGE_SIZE, resume_at
+from sift.kernel.reach import FileNamed, files_left
 from sift.kernel.seams import SettingsSeam
 from sift.kernel.settings_registry import get_registered
 from sift.kernel.wiring import part_of
@@ -118,6 +119,15 @@ async def _facts_of(
     return found
 
 
+async def _awaiting_one(request: Request, admin: Viewer) -> FileNamed | None:
+    """The one video still to be fingerprinted, by a name this admin may read."""
+    one = await _service(request).awaiting_one()
+    if one is None:
+        return None
+    named = await files_left(wiring.access(request), wiring.database(request), admin, [one])
+    return FileNamed(id=one, name=named[0].name) if named else None
+
+
 def _group_view(group: Group, facts: dict[str, FileView]) -> GroupView:
     """One group as the screen reads it, with no keeper where a file is hidden from this session."""
     hidden = any(facts[one].concealed for one in group.ids if one in facts)
@@ -156,6 +166,7 @@ async def list_groups(
     shown = [one for one in window if all(id_ in facts for id_ in one.ids)]
 
     matching, waiting = await service.pending_counts(dials)
+    awaiting = await service.awaiting_fingerprint()
     return GroupList(
         groups=[_group_view(one, facts) for one in shown],
         total=len(wanted),
@@ -164,7 +175,8 @@ async def list_groups(
         matching=matching,
         pending_total=waiting,
         concealed=len(window) - len(shown),
-        awaiting_fingerprint=await service.awaiting_fingerprint(),
+        awaiting_fingerprint=awaiting,
+        awaiting_one=await _awaiting_one(request, admin) if awaiting == 1 else None,
         cannot_fingerprint=await service.cannot_fingerprint(),
         level=dials.level.value,
         max_duration_gap_ms=dials.max_duration_gap_ms,

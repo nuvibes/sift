@@ -11073,6 +11073,17 @@
             "title": "Awaiting Fingerprint",
             "type": "integer"
           },
+          "awaiting_one": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FileNamed"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The video, where exactly one waits and this admin may read its name."
+          },
           "cannot_fingerprint": {
             "default": 0,
             "description": "Files nothing can ever compare, because the decoder refused their frames. Work that will not happen, as against `awaiting_fingerprint`, which is work in flight.",
@@ -11183,6 +11194,7 @@
           "pending_total",
           "concealed",
           "awaiting_fingerprint",
+          "awaiting_one",
           "cannot_fingerprint",
           "level",
           "max_duration_gap_ms",

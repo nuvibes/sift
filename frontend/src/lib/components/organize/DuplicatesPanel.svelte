@@ -441,11 +441,16 @@
 	<div class="standing-facts">
 		{#if view.summary.awaitingFingerprint > 0}
 			<Note>
-				<strong class="data">{counted(view.summary.awaitingFingerprint)}</strong>
-				{view.summary.awaitingFingerprint === 1 ? 'video has' : 'videos have'} not been fingerprinted
-				yet, so
-				{view.summary.awaitingFingerprint === 1 ? 'it is' : 'they are'} not in this list. Sift fingerprints
-				files in the background, and you can follow the task in Activity.
+				{#if view.summary.awaitingOne}
+					<AssetLink id={view.summary.awaitingOne.id}>{view.summary.awaitingOne.name}</AssetLink>
+					hasn't been fingerprinted yet, so the video is
+				{:else}
+					<strong class="data">{counted(view.summary.awaitingFingerprint)}</strong>
+					{view.summary.awaitingFingerprint === 1 ? 'video has' : 'videos have'} not been fingerprinted
+					yet, so
+					{view.summary.awaitingFingerprint === 1 ? 'the video is' : 'the videos are'}
+				{/if}
+				not in this list. Sift fingerprints files in the background, and you can follow the task in Activity.
 			</Note>
 		{/if}
 		<!--

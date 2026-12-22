@@ -117,8 +117,7 @@ FINGERPRINTS_WITHIN = _FINGERPRINTS.replace(
 # a standing verdict leaves it, and an older algorithm's fingerprint is still waiting. Each arm
 # walks the index of the files waiting, never every video: the planner left alone takes the media
 # index, which holds them all.
-_AWAITING_FINGERPRINT = """
-SELECT COUNT(*) AS total FROM assets a
+_AWAITING = """ FROM assets a
  WHERE a.id IN (SELECT id FROM assets INDEXED BY ix_assets_video_unhashed
                  WHERE media_type = 'video' AND oshash IS NULL
                 UNION
@@ -127,6 +126,9 @@ SELECT COUNT(*) AS total FROM assets a
    AND NOT EXISTS (SELECT 1 FROM file_verdicts v
                     WHERE v.asset_id = a.id AND v.product = ? AND v.transient = 0)
 """
+_AWAITING_FINGERPRINT = "\nSELECT COUNT(*) AS total" + _AWAITING
+#: One of them: the screen names the video where exactly one waits.
+_AWAITING_ONE = "SELECT a.id AS id" + _AWAITING + " LIMIT 1"
 
 # Files the decoder refused, of every kind; a transient verdict clears at the next scan.
 _CANNOT_FINGERPRINT = """
@@ -259,9 +261,20 @@ class DuplicateReads:
         """How many videos nothing has fingerprinted yet, so an empty queue can be read."""
         # Unpacked: a bare aggregate always answers with exactly one row.
         (row,) = await self._db.fetch_all(
-            _AWAITING_FINGERPRINT, (FINGERPRINT_VERSION, VerdictProduct.FINGERPRINTS.value)
+            # nosemgrep: sift-no-string-built-sql (module constants; every value is bound)
+            _AWAITING_FINGERPRINT,
+            (FINGERPRINT_VERSION, VerdictProduct.FINGERPRINTS.value),
         )
         return int(row["total"])
+
+    async def awaiting_one(self) -> str | None:
+        """One video nothing has fingerprinted yet, or None where every video has been."""
+        rows = await self._db.fetch_all(
+            # nosemgrep: sift-no-string-built-sql (module constants; every value is bound)
+            _AWAITING_ONE,
+            (FINGERPRINT_VERSION, VerdictProduct.FINGERPRINTS.value),
+        )
+        return str(rows[0]["id"]) if rows else None
 
     async def cannot_fingerprint(self) -> int:
         """How many files can never be compared, because the decoder refused their frames."""

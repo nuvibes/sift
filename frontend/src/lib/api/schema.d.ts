@@ -16884,6 +16884,8 @@ export interface components {
              * @default 0
              */
             awaiting_fingerprint: number;
+            /** @description The video, where exactly one waits and this admin may read its name. */
+            awaiting_one: components["schemas"]["FileNamed"] | null;
             /**
              * Cannot Fingerprint
              * @description Files nothing can ever compare, because the decoder refused their frames. Work that will not happen, as against `awaiting_fingerprint`, which is work in flight.

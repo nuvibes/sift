@@ -51,6 +51,8 @@ export interface QueueSummary {
 	concealed: number;
 	/** Videos nothing has fingerprinted yet, so they cannot be in the queue at all. */
 	awaitingFingerprint: number;
+	/** That video, where exactly one waits and its name may be read. */
+	awaitingOne: { id: string; name: string } | null;
 	/** Files nothing can ever compare, because the decoder refused their frames. */
 	cannotFingerprint: number;
 	/** The named closeness the list was read at. */
@@ -77,6 +79,7 @@ const NOTHING_KNOWN: QueueSummary = {
 	pendingTotal: 0,
 	concealed: 0,
 	awaitingFingerprint: 0,
+	awaitingOne: null,
 	cannotFingerprint: 0,
 	level: 'medium',
 	maxDurationGapMs: null,
@@ -271,6 +274,7 @@ export class Maintenance {
 			pendingTotal: queue.pending_total ?? 0,
 			concealed: queue.concealed ?? 0,
 			awaitingFingerprint: queue.awaiting_fingerprint ?? 0,
+			awaitingOne: queue.awaiting_one ?? null,
 			cannotFingerprint: queue.cannot_fingerprint ?? 0,
 			level: queue.level ?? NOTHING_KNOWN.level,
 			maxDurationGapMs: queue.max_duration_gap_ms ?? null,

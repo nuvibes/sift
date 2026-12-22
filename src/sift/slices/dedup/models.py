@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from pydantic import Field
 
+from sift.kernel.reach import FileNamed
 from sift.kernel.wire import Wire
 
 
@@ -98,6 +99,10 @@ class GroupList(Wire):
             "Videos nothing has fingerprinted yet, so they cannot be in the queue at all. The "
             "number that tells an empty queue apart from an unfinished one."
         ),
+    )
+    awaiting_one: FileNamed | None = Field(
+        default=None,
+        description="The video, where exactly one waits and this admin may read its name.",
     )
     cannot_fingerprint: int = Field(
         default=0,
