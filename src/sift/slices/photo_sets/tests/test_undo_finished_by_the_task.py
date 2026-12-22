@@ -41,6 +41,10 @@ class _Context:
         self.units: list[int] = []
         self.progress: list[float] = []
         self.note: str | None = None
+        self.said: dict[str, Any] = {}
+
+    async def keep(self, more: dict[str, Any]) -> None:
+        self.said = more
 
     async def set_units(self, units: int) -> None:
         self.units.append(units)
@@ -145,6 +149,10 @@ def test_an_undo_past_the_press_answers_with_its_set_off_the_walls(
     assert context.units == [2]
     assert context.progress == [0.99]
     assert context.note == "Finished deleting 1 Photo Set."
+    # The row names the one set to a reader who may be shown it: its id is kept, never its name.
+    assert context.said == {
+        "said": {"note": ["Finished deleting ", ["photo_set", gone, "1 Photo Set"], "."]}
+    }
     # The receipt, drawn as undone, says it; and the pictures are files, and stay.
     lines = "SELECT id FROM workbench_decisions WHERE verb = 'deleted'"
     assert read(db_path(client), lines) == []
@@ -259,6 +267,9 @@ def test_the_task_takes_a_delete_begun_while_it_runs(client: TestClient, shoot: 
 
     assert _tables(client) == (0, 0)
     assert context.note == "Finished deleting 2 Photo Sets."
+    # Several are counted, and "Show which" opens to them.
+    listed = context.said["said"]["which"]
+    assert (listed["kind"], len(listed["ids"]), listed["total"]) == ("photo_set", 2, 2)
 
 
 def test_a_stop_hands_the_task_back_between_two_sets(client: TestClient) -> None:

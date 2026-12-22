@@ -9,9 +9,10 @@ delete, so a set deleted writes the line it owed, once."""
 
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
 from typing import Final
 
+from sift.kernel.access.job_lines import MOST_KEPT, Kept, Run, kept, plain
 from sift.kernel.jobs import STOP_TO_HAND_BACK, JobContext, JobQueue, register_handler
 from sift.kernel.jobs.families import Family
 from sift.kernel.ledger import Actor
@@ -26,21 +27,33 @@ FINISH_DELETING: Final = "photo_sets_finish_deleting"
 
 async def finish_deleting(
     service: PhotoSetService, after_each: Callable[[], Awaitable[None]]
-) -> int:
-    """Finish every delete begun, as first asked, one begun meanwhile too; how many sets went."""
-    finished = 0
+) -> list[str]:
+    """Finish every delete begun, as first asked, one begun meanwhile too; the sets that went."""
+    finished: list[str] = []
     while left := await service.deleting_left():
         for row in left:
             under_floor = row["under_floor"]
+            photo_set_id = str(row["photo_set_id"])
             await service.delete(
-                str(row["photo_set_id"]),
+                photo_set_id,
                 actor=Actor(str(row["actor_kind"]), row["actor_id"]),
                 under_floor=None if under_floor is None else int(under_floor),
                 recorded=bool(row["recorded"]),
             )
-            finished += 1
+            finished.append(photo_set_id)
             await after_each()
     return finished
+
+
+def note_of(finished: Sequence[str]) -> list[Run]:
+    """What the task says it did: the one set by name, several counted."""
+    if not finished:
+        return ["This task is up to date."]
+    one = len(finished) == 1
+    sets: Run = (
+        Kept("photo_set", finished[0], "1 Photo Set") if one else f"{len(finished):,} Photo Sets"
+    )
+    return ["Finished deleting ", sets, "."]
 
 
 async def start(queue: JobQueue, *, by: str | None) -> None:
@@ -70,11 +83,12 @@ async def run(context: JobContext, service: PhotoSetService) -> None:
             await context.carry_forward(context.payload)
 
     finished = await finish_deleting(service, after_each)
-    sets = "1 Photo Set" if finished == 1 else f"{finished:,} Photo Sets"
-    await context.set_note(
-        "This task is up to date." if finished == 0 else f"Finished deleting {sets}."
-    )
-    log.info("photo_sets.deleting_finished", sets=finished)
+    note = note_of(finished)
+    # Gone from the library, each goes by the name its History line kept.
+    which = ("photo_set", finished[:MOST_KEPT] if len(finished) > 1 else ())
+    await context.keep(kept(note=note, which=which, total=len(finished)))
+    await context.set_note(plain(note))
+    log.info("photo_sets.deleting_finished", sets=len(finished))
 
 
 def register(service: PhotoSetService) -> None:
