@@ -21,6 +21,7 @@ from sift.kernel.jobs.queue_rows import (
     LiveProducts,
     LiveWork,
     PressedWork,
+    PutOff,
     WorkKind,
     WorkSummary,
     _check_payload,
@@ -47,7 +48,8 @@ _NEXT_DUE = (
 #: The rows put off to later with the words each was put off with, a handful at most
 #: (`ix_jobs_queued_later`): a pass whose every waiting row is one of them is not running.
 _PUT_OFF = (
-    "SELECT type, error FROM jobs INDEXED BY ix_jobs_queued_later"
+    "SELECT type, error, json_extract(payload, '$.root_id') AS root"
+    " FROM jobs INDEXED BY ix_jobs_queued_later"
     " WHERE state = 'queued' AND run_after IS NOT NULL AND run_after > ? LIMIT ?"
 )
 
@@ -644,13 +646,13 @@ class Reads(QueueCore):
         (row,) = await self._db.fetch_all(_NEXT_DUE, (int(now),))
         return None if row["due"] is None else max(0.0, int(row["due"]) - now)
 
-    async def put_off(self, *, most: int = PUT_OFF_READ) -> dict[str, list[str]]:
-        """The rows put off to later by type, each as the words it was put off with ("" for
-        none), up to `most` of them."""
+    async def put_off(self, *, most: int = PUT_OFF_READ) -> dict[str, list[PutOff]]:
+        """The rows put off to later by type, up to `most` of them."""
         rows = await self._db.fetch_all(_PUT_OFF, (int(self._clock()), most))
-        found: dict[str, list[str]] = {}
+        found: dict[str, list[PutOff]] = {}
         for row in rows:
-            found.setdefault(str(row["type"]), []).append(str(row["error"] or ""))
+            root = row["root"] if isinstance(row["root"], str) else None
+            found.setdefault(str(row["type"]), []).append(PutOff(str(row["error"] or ""), root))
         return found
 
     async def next_scheduled_of(self, job_types: Sequence[str]) -> dict[str, int]:

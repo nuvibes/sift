@@ -45,6 +45,10 @@ export const COPY = {
 		fold: (n: number) => (n < 2 ? 'Show the queue' : `Show the queue of ${counted(n)} runs`),
 		/* Said over the queue whether it is open or shut: a failure is never folded away. */
 		failed: (n: number) => (n === 1 ? 'One run failed.' : `${counted(n)} runs failed.`),
+		/* The one failed run by its task, with the file or folder it was on between the two. */
+		failedOne: (task: string) => `\u201c${task}\u201d`,
+		failedOn: ' on ',
+		failedEnd: ' failed.',
 		showFailed: 'Show the failed runs',
 		type: { label: 'Type', help: 'Show only one type of run.' },
 		everything: 'Everything',
@@ -61,6 +65,9 @@ export const COPY = {
 		if (n > 0) return starts ? `${counted(n)} queued: ${starts}` : `${counted(n)} queued`;
 		return starts ? starts.charAt(0).toUpperCase() + starts.slice(1) : null;
 	},
+	/* The folders a pass waits for, on a page the press on its state opens. */
+	waitingFolders: "Library folders that don't answer",
+	waitingFoldersDoor: 'Folders',
 	/* The files a pass's products gave up on, on the Failed chip beside its state. */
 	failedFiles: (n: number) => `${filesSaid(n)} failed`,
 	failedFilesWhy: (n: number) =>

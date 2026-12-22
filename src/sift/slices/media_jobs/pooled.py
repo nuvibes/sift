@@ -608,6 +608,13 @@ def _shown(
     )
 
 
+def _logged(row: FamilyOfWork) -> str | None:
+    """A row's reason for the log, which counts the library folders the row names."""
+    if not row.waiting_for:
+        return row.reason
+    return f"Waiting for library folders to answer: {len(row.waiting_for)}"
+
+
 async def say(
     answer: Mapping[str, FamilyOfWork], ledger: Ledger, figures: Mapping[str, Priced]
 ) -> None:
@@ -618,7 +625,7 @@ async def say(
         if key not in figures and key in _FAMILY_KEYS:
             ledger.row(
                 Family(key),
-                reason=row.reason,
+                reason=_logged(row),
                 unknown=row.time_unknown,
                 quick=row.quick_seconds,
                 slow=row.slow_seconds,

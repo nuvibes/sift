@@ -130,8 +130,9 @@ describe('what a failure says', () => {
 		 * jobs dashboard wants. */
 		mocked.get.mockImplementation((path: string, init?: { query?: Record<string, unknown> }) => {
 			const query = init?.query ?? {};
-			if (query.state === 'failed' && query.limit === 1 && query.parent_id === undefined) {
+			if (query.state === 'failed' && query.parent_id === 'page-1') {
 				return Promise.resolve({
+					total: 3,
 					jobs: [{ error: 'DeviceUnavailable: Recognition was set to use a graphics card.' }]
 				});
 			}

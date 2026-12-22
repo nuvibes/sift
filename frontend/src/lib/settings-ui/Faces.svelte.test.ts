@@ -809,7 +809,7 @@ it('exports everyone with one press, or everyone but the people left out', async
 	ada.click();
 	flushSync();
 	const confirm = [...sheet.querySelectorAll('button')].find(
-		(one) => one.textContent?.trim() === 'Export 1 person'
+		(one) => one.textContent?.trim() === 'Export Cass Ivory'
 	)!;
 	confirm.click();
 	await vi.waitFor(() => expect(exportPack).toHaveBeenCalledTimes(2), { interval: 1 });
@@ -864,7 +864,7 @@ it('exports only the people picked, the other way round, and remembers the way',
 	cass.click();
 	flushSync();
 	[...sheet.querySelectorAll<HTMLButtonElement>('button')]
-		.find((one) => one.textContent?.trim() === 'Export 1 person')!
+		.find((one) => one.textContent?.trim() === 'Export Cass Ivory')!
 		.click();
 	await vi.waitFor(() => expect(exportPack).toHaveBeenCalledTimes(1), { interval: 1 });
 	expect(vi.mocked(exportPack).mock.calls[0][1]).toEqual({

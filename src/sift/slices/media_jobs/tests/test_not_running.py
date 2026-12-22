@@ -12,6 +12,7 @@ import pytest
 from structlog.testing import capture_logs
 
 from sift.kernel.db import Database
+from sift.kernel.jobs import PutOff
 from sift.kernel.jobs.families import Family
 from sift.kernel.jobs.ledger import Ledger
 from sift.slices.media_jobs import pooled
@@ -19,14 +20,21 @@ from sift.slices.media_jobs.activity_families import (
     WAITING_FOR_FOLDER,
     WAITING_FOR_FOLDERS,
     WAITING_FOR_PASSES,
+    Away,
     not_running,
+    over_folders,
 )
-from sift.slices.media_jobs.activity_wire import FamilyOfWork
+from sift.slices.media_jobs.activity_wire import FamilyOfWork, NamedFolder
 
-UNREACHABLE = (
+UNREACHABLE = Away(
     "Waiting for the library folder to answer (The system cannot find the file specified)."
     " Nothing was changed."
 )
+
+
+def _over(*names: str) -> list[Away]:
+    """One waiting scan over each of these library folders."""
+    return [Away(UNREACHABLE.words, NamedFolder(id=f"root-{one}", name=one)) for one in names]
 
 
 def _row(
@@ -124,12 +132,46 @@ def test_a_pass_whose_every_task_is_put_off_says_its_folders_do_not_answer() -> 
     assert not_running(one, None, {"scan": [UNREACHABLE]})["scan"].reason == WAITING_FOR_FOLDER
     # Some due now: it is not all put off. Put off with other words: those words.
     assert not_running(_rows(), None, {"scan": [UNREACHABLE] * 10})["scan"].reason is None
-    failed = {"scan": ["The folder stopped answering partway through the scan."] * 11}
+    failed = {"scan": [Away("The folder stopped answering partway through the scan.")] * 11}
     assert not_running(_rows(), None, failed)["scan"].reason == (
         "A folder stopped answering partway through the scan. Scan it again once it's back."
     )
     # A start somebody set for later has no words: it is not a hold.
-    assert not_running(_rows(), None, {"scan": [""] * 11})["scan"].reason is None
+    assert not_running(_rows(), None, {"scan": [Away("")] * 11})["scan"].reason is None
+
+
+def test_the_folders_that_do_not_answer_are_named_and_handed_over_for_their_links() -> None:
+    def said(*names: str) -> FamilyOfWork:
+        row = {"scan": _row("Scan", ["scan"], outstanding=len(names), running=0)}
+        return not_running(row, None, {"scan": _over(*names)})["scan"]
+
+    assert said("Films").reason == "Waiting for Films to answer."
+    assert said("Films").waiting_for == [NamedFolder(id="root-Films", name="Films")]
+    # Two scans of one folder are one folder.
+    assert said("Films", "Films").reason == "Waiting for Films to answer."
+    assert said("Stills", "Films").reason == "Waiting for Films and Stills to answer."
+    many = said("Clips", "Films", "Stills", "Trips")
+    assert many.reason == "Waiting for Clips, Films and 2 more to answer."
+    assert [one.name for one in many.waiting_for] == ["Clips", "Films", "Stills", "Trips"]
+
+
+def test_a_row_put_off_carries_its_folder_only_while_sift_has_it() -> None:
+    rows = [PutOff("a", "R1"), PutOff("b", "gone"), PutOff("c")]
+    films = NamedFolder(id="F1", name="Films")
+    assert over_folders({"scan": rows}, {"R1": films}) == {
+        "scan": [Away("a", films), Away("b"), Away("c")]
+    }
+
+
+async def test_the_log_counts_the_folders_the_row_names(temp_db: Database) -> None:
+    await temp_db.initialize_schema()
+    ledger = Ledger(temp_db)
+    await ledger.start()
+    row = {"scan": _row("Scan", ["scan"], outstanding=1, running=0)}
+    with capture_logs() as logs:
+        await pooled.say(not_running(row, None, {"scan": _over("Films")}), ledger, {})
+    (line,) = [one for one in logs if one["event"] == "ledger.row"]
+    assert line["reason"] == "Waiting for library folders to answer: 1"
 
 
 def test_a_pass_already_said_switched_off_or_held_keeps_its_own_words() -> None:

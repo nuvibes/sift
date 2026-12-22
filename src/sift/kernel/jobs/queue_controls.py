@@ -9,7 +9,7 @@ from collections.abc import Callable, Collection, Sequence
 from sift.kernel.db import Row, in_clause
 from sift.kernel.jobs.holding import Pause
 from sift.kernel.jobs.queue_handoffs import HandOffs
-from sift.kernel.jobs.queue_rows import _fetch, _for_the_record
+from sift.kernel.jobs.queue_rows import Acted, _fetch, _for_the_record, _to_job
 from sift.kernel.jobs.tuning import (
     PARKED_RETENTION_SECONDS,
     PRUNE_BATCH,
@@ -146,7 +146,7 @@ DELETE FROM jobs
  WHERE id IN (?*)
    AND state = 'failed'
    AND NOT EXISTS (SELECT 1 FROM jobs child WHERE child.parent_id = jobs.id)
-RETURNING id
+RETURNING *
 """
 
 # Throwing away stopped work, childless rows only (the cascade rule) and batched (one writer).
@@ -161,7 +161,7 @@ DELETE FROM jobs WHERE id IN (
      AND NOT EXISTS (SELECT 1 FROM jobs child WHERE child.parent_id = jobs.id)
    LIMIT ?
 )
-RETURNING id, parent_id
+RETURNING *
 """
 
 # Stopping the whole queue. Every cancellable state, `running` included: work is produced by work,
@@ -201,6 +201,9 @@ _HEADS_PER_ASK = 400
 _HOLDS = "SELECT kind, name FROM job_holds"
 _FORGET_HOLDS = "DELETE FROM job_holds"
 _KEEP_HOLD = "INSERT INTO job_holds (kind, name) VALUES (?, ?)"
+
+
+_ONE_ROW = "SELECT * FROM jobs WHERE id = ?"
 
 
 def _stop_order(rows: Sequence[Row]) -> list[str]:
@@ -281,15 +284,22 @@ class Controls(HandOffs):
             _stop_order(found), named=named, said=said, on_canceled=on_canceled, settled=settled
         )
 
-    async def _retry_rows(self, read: str, state: str) -> int:
+    async def _acted(self, ids: Sequence[str]) -> Acted:
+        """What a press took, by the rows that are still there."""
+        if len(ids) != 1:
+            return Acted(len(ids))
+        row = await self._db.fetch_one(_ONE_ROW, (ids[0],))
+        return Acted(1, None if row is None else _to_job(row))
+
+    async def _retry_rows(self, read: str, state: str) -> list[str]:
         """Queue again every row the read finds, a chunk at a time, while it is still `state`."""
         ids = [str(row["id"]) for row in await self._db.fetch_all(read)]
-        retried = 0
+        retried: list[str] = []
         for start in range(0, len(ids), _STOP_CHUNK):
             sql, params = in_clause(_RETRY_ROWS, ids[start : start + _STOP_CHUNK])
             async with self._writing() as connection:
                 rows = await _fetch(connection, sql, (self._now(), *params, state))
-            retried += len(rows)
+            retried.extend(str(row["id"]) for row in rows)
         return retried
 
     async def cancel(
@@ -323,14 +333,15 @@ class Controls(HandOffs):
         log.info("job.canceled", job_id=job_id, job_count=len(canceled))
         return canceled
 
-    async def clear_canceled(self, *, batch: int = _STOP_CHUNK) -> int:
-        """Forget everything that was stopped. Returns how many rows went.
+    async def clear_canceled(self, *, batch: int = _STOP_CHUNK) -> Acted:
+        """Forget everything that was stopped. Returns what went.
 
         Loops because a tree comes apart leaf by leaf: only rows nothing hangs off are removed, so
         the cascade cannot take a running child, and a cancelled parent of FINISHED children stays.
         The writer is given back between batches.
         """
         removed = 0
+        one: Row | None = None
         # A stop that guarantees an end (`_MOST_CLEAR_PASSES`).
         for _ in range(_MOST_CLEAR_PASSES):
             async with self._writing() as connection:
@@ -338,12 +349,13 @@ class Controls(HandOffs):
                 if not rows:
                     break
             removed += len(rows)
+            one = rows[0]
 
         log.info("job.cleared_all_canceled", job_count=removed)
-        return removed
+        return Acted(removed, _to_job(one) if one is not None and removed == 1 else None)
 
-    async def cancel_everything(self) -> int:
-        """Stop every job that has not finished. Returns how many were stopped.
+    async def cancel_everything(self) -> Acted:
+        """Stop every job that has not finished. Returns what was stopped.
 
         Running and blocked work go too: work produces work, so stopping only what waits leaves the
         producer refilling the queue (`_CANCEL_EVERYTHING`). Nothing is deleted; what it costs is
@@ -351,7 +363,7 @@ class Controls(HandOffs):
         """
         rows = await self._stop([(_CANCEL_EVERYTHING, ())])
         if not rows:
-            return 0
+            return Acted(0)
         heads = sorted({str(row["root_id"]) for row in rows if row["root_id"] is not None})
         for start in range(0, len(heads), _HEADS_PER_ASK):
             sql, params = in_clause(_CALL_OFF_THE_HEADS, heads[start : start + _HEADS_PER_ASK])
@@ -359,7 +371,7 @@ class Controls(HandOffs):
                 await connection.execute(sql, (self._now(), *params))
 
         log.info("job.canceled_everything", job_count=len(rows))
-        return len(rows)
+        return await self._acted([str(row["id"]) for row in rows])
 
     async def cancel_types(self, job_types: Collection[str], products: Collection[str] = ()) -> int:
         """Stop every unfinished job of these types, and every step making only these products:
@@ -386,20 +398,20 @@ class Controls(HandOffs):
         self._work_arrived_unknown()
         return True
 
-    async def retry_failed(self) -> int:
-        """Put everything that failed back in the queue. Returns how many there were.
+    async def retry_failed(self) -> Acted:
+        """Put everything that failed back in the queue. Returns what went back.
 
         Failures arrive in batches (a reader fixed, a drive back, a codec installed), so one button.
         Cancelled work is left alone (see the statement).
         """
         retried = await self._retry_rows(_RETRY_ALL_FAILED, "failed")
         if retried:
-            log.info("job.retried_all", job_count=retried)
+            log.info("job.retried_all", job_count=len(retried))
             self._work_arrived_unknown()
-        return retried
+        return await self._acted(retried)
 
-    async def retry_canceled(self) -> int:
-        """Put everything that was stopped back in the queue. Returns how many there were.
+    async def retry_canceled(self) -> Acted:
+        """Put everything that was stopped back in the queue. Returns what went back.
 
         The other half of `cancel_everything`: what was stopped already has its row and payload, so
         it is offered again without re-reading the folders. Cancelled only: a decision taken back is
@@ -407,25 +419,25 @@ class Controls(HandOffs):
         """
         retried = await self._retry_rows(_RETRY_ALL_CANCELED, "canceled")
         if retried:
-            log.info("job.retried_all_canceled", job_count=retried)
+            log.info("job.retried_all_canceled", job_count=len(retried))
             self._work_arrived_unknown()
-        return retried
+        return await self._acted(retried)
 
-    async def clear_failed(self) -> int:
-        """Forget everything that failed. Returns how many rows went.
+    async def clear_failed(self) -> Acted:
+        """Forget everything that failed. Returns what went.
 
         For failures that cannot succeed (a card that was not there, a share gone): `failed` is the
         one terminal state nothing ages out. The rows go rather than being marked.
         """
         ids = [str(row["id"]) for row in await self._db.fetch_all(_CLEAR_ALL_FAILED)]
-        cleared = 0
+        cleared: list[Row] = []
         for start in range(0, len(ids), _STOP_CHUNK):
             sql, params = in_clause(_CLEAR_FAILED_ROWS, ids[start : start + _STOP_CHUNK])
             async with self._writing() as connection:
-                cleared += len(await _fetch(connection, sql, params))
+                cleared.extend(await _fetch(connection, sql, params))
         if cleared:
-            log.info("job.cleared_all_failed", job_count=cleared)
-        return cleared
+            log.info("job.cleared_all_failed", job_count=len(cleared))
+        return Acted(len(cleared), _to_job(cleared[0]) if len(cleared) == 1 else None)
 
     async def prune_settled(
         self,

@@ -25,7 +25,7 @@ function page(failed: number): JobsPage {
 		...{ jobs, total: 575, counts: { failed }, tallies: { failed, done: 574, all: 575 } },
 		...{ by_type: {}, names: {}, older: [], work: {}, families: {}, housekeeping: [] },
 		...{ stepping_back: false, step_back_share: 25, step_back_for: null, step_back_over: [] },
-		...{ turbo_mode: false, working: 0, password_wanted: 0, paused: false }
+		...{ turbo_mode: false, working: 0, password_wanted: 0, failed_task: null, paused: false }
 	};
 }
 
@@ -99,6 +99,22 @@ describe('the Task Queue', () => {
 		show.click();
 		await vi.waitFor(() => expect(asked.some((one) => one.includes('state=failed'))).toBe(true));
 		expect(fold.open).toBe(true);
+	});
+
+	it('names the one failed run and links the file it was on', async () => {
+		answer = {
+			...page(1),
+			failed_task: {
+				name: 'Reading file',
+				subject: 'kestrel-vane.mp4',
+				subject_kind: 'asset',
+				subject_id: 'A1'
+			}
+		} as typeof answer;
+		await open();
+		const glance = host.querySelector('[data-glance]')!;
+		expect(glance.textContent).toContain('\u201cReading file\u201d on kestrel-vane.mp4 failed.');
+		expect(glance.querySelector('a')?.getAttribute('href')).toBe('/asset/A1');
 	});
 
 	it('says nothing over the fold when nothing failed and nothing folds', async () => {

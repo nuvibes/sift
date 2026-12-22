@@ -48,6 +48,7 @@ function family(over: Partial<Family>): Family {
 		at_least: false,
 		sample: 200,
 		at_once: 12,
+		waiting_for: [],
 		outstanding: 23,
 		waiting: 270,
 		done: 9000,
@@ -138,6 +139,7 @@ function page(paused: boolean): JobsPage {
 		turbo_mode: false,
 		working: 0,
 		password_wanted: 0,
+		failed_task: null,
 		paused
 	} as JobsPage;
 }

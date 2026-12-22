@@ -112,7 +112,8 @@
 	placeholder="Type a name"
 	already={tickedAtFirst}
 	restart={way}
-	confirmLabel={(on: number, off: number) => COPY.pack.pickConfirm(going(on, off))}
+	confirmLabel={(on: number, off: number, ticked: readonly Choice[]) =>
+		COPY.pack.pickConfirm(going(on, off), ticked[0]?.name)}
 	onpick={(picked: Choice[]) => {
 		if (way === 'only') send(picked.map((one) => one.id));
 	}}

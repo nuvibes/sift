@@ -598,6 +598,92 @@ def switch_figures(client: TestClient) -> dict[str, object]:
     return figures
 
 
+def _held_back(client: TestClient, tmp_path: Path, *names: str) -> list[str]:
+    """A switch-over whose tasks are done, and these files described by the old models only."""
+    from sift.slices.semantic import weights
+    from sift.testing.library import write_rows
+
+    root = tmp_path / "library"
+    folder = {"root_id": "01HX00000000000000000000R1", "folder_id": "01HX00000000000000000000F1"}
+    seed_root(db_path(client), folder["root_id"], folder_id=folder["folder_id"], path=root)
+    ids = [f"01HX0000000000000000000{index}A1" for index in range(1, len(names) + 1)]
+    for asset_id, name in zip(ids, names, strict=True):
+        seed_asset(
+            db_path(client),
+            asset_id,
+            **folder,
+            root_path=root,
+            cache_dir=tmp_path / "cache",
+            filename=name,
+        )
+    on_compact(client)
+    compact = weights.revision_of(weights.COMPACT)
+    write_rows(
+        db_path(client),
+        [("UPDATE semantic_set SET beside = ?", (weights.STANDARD,))]
+        + [
+            (
+                "INSERT INTO semantic_indexed (asset_id, revision, frames, indexed_at)"
+                " VALUES (?, ?, 1, 1)",
+                (asset_id, compact),
+            )
+            for asset_id in ids
+        ],
+    )
+    return ids
+
+
+def test_one_file_that_holds_the_switch_back_is_named(client: TestClient, tmp_path: Path) -> None:
+    sign_in(client, "admin")
+    switch_on(client)
+    (held,) = _held_back(client, tmp_path, "a.mp4")
+
+    figures = switch_figures(client)
+    assert (figures["held_back"], figures["held_back_unseen"]) == (1, False)
+    assert figures["held_back_file"] == {"id": held, "name": "a.mp4"}
+
+
+def test_the_files_that_hold_the_switch_back_are_listed_a_page_at_a_time(
+    client: TestClient, tmp_path: Path
+) -> None:
+    sign_in(client, "admin")
+    switch_on(client)
+    ids = _held_back(client, tmp_path, "a.mp4", "b.mp4", "c.mp4")
+
+    figures = switch_figures(client)
+    assert (figures["held_back"], figures["held_back_file"]) == (3, None)
+    first = client.get("/api/semantic/switch/held-back", params={"limit": 2}).json()
+    rest = client.get("/api/semantic/switch/held-back", params={"limit": 2, "offset": 2}).json()
+    assert first["total"] == rest["total"] == 3
+    assert [one["id"] for one in first["files"] + rest["files"]] == ids
+    assert [one["name"] for one in first["files"]] == ["a.mp4", "b.mp4"]
+
+
+def test_a_file_in_hidden_that_holds_the_switch_back_is_neither_counted_nor_named(
+    client: TestClient, tmp_path: Path
+) -> None:
+    from sift.testing.auth import hide_for_caller
+
+    sign_in(client, "admin")
+    switch_on(client)
+    secret, shown = _held_back(client, tmp_path, "a.mp4", "b.mp4")
+    hide_for_caller(client, "asset", secret)
+
+    listed = client.get("/api/semantic/switch/held-back").json()
+    assert listed == {"total": 1, "files": [{"id": shown, "name": "b.mp4"}]}
+    assert switch_figures(client)["held_back"] == 1
+
+    hide_for_caller(client, "asset", shown)
+    figures = switch_figures(client)
+    assert (figures["held_back"], figures["held_back_file"]) == (0, None)
+    assert figures["held_back_unseen"] is True
+
+
+def test_nothing_holds_a_library_back_that_is_not_being_moved(client: TestClient) -> None:
+    sign_in(client, "admin")
+    assert client.get("/api/semantic/switch/held-back").json() == {"total": 0, "files": []}
+
+
 def test_a_cancel_holds_the_switch_over_until_describe_again(client: TestClient) -> None:
     """Told from the queue: no check has run, so no note says it."""
     sign_in(client, "admin")

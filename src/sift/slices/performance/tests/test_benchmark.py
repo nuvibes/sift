@@ -480,16 +480,26 @@ async def test_the_automatic_run_sets_what_it_found_as_one_receipt_sift_took(
     assert [one.after for one in first.run.changes] == [one.suggested for one in expected]
 
 
-def test_a_run_that_set_one_number_names_the_setting_and_its_values() -> None:
-    one, two = (
+def test_a_run_names_each_setting_it_set_and_the_values_of_one() -> None:
+    one, two, three = (
         Recommendation(key="a", label=label, reason="Measured.", current=4, suggested=value)
-        for label, value in (("How many tasks run", 6), ("How many scans run", 2))
+        for label, value in (
+            ("How many tasks run", 6),
+            ("How many scans run", 2),
+            ("How many files are read", 3),
+        )
     )
     assert (
         benchmark.set_sentence([one])
         == "Sift set how many tasks run to 6 (it was 4) from the benchmark."
     )
-    assert benchmark.set_sentence([one, two]) == "Sift set 2 settings from the benchmark."
+    assert benchmark.set_sentence([one, two]) == (
+        "Sift set how many tasks run and how many scans run from the benchmark."
+    )
+    assert benchmark.set_sentence([one, two, three]) == (
+        "Sift set how many tasks run, how many scans run and how many files are read "
+        "from the benchmark."
+    )
 
 
 async def test_the_receipt_is_worded_from_what_it_recorded(

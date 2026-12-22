@@ -637,7 +637,7 @@ async def test_past_the_last_walk_the_pass_leaves_it_to_switch_now(
     assert queue.queued == []
     assert checked.note == (
         "1 file Smart Search finds now couldn't be described with the new models."
-        " They may be on a drive that isn't connected."
+        " They may be on a drive that isn't connected. Settings > Smart Search shows the file."
     )
     assert (await service.library_set()).beside == weights.STANDARD
 

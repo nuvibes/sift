@@ -217,7 +217,7 @@ async def test_everything_that_failed_can_be_put_back_in_one_go(job_queue: JobQu
         await job_queue.fail(job_id, WORKER, "it broke")
         failed.append(job_id)
 
-    assert await job_queue.retry_failed() == 3
+    assert (await job_queue.retry_failed()).rows == 3
 
     for job_id in failed:
         job = await job_queue.get(job_id)
@@ -243,7 +243,7 @@ async def test_putting_the_failures_back_leaves_everything_else_alone(job_queue:
     await job_queue.claim(WORKER)
     await job_queue.fail(broken, WORKER, "it broke")
 
-    assert await job_queue.retry_failed() == 1
+    assert (await job_queue.retry_failed()).rows == 1
 
     async def state_of(job_id: str) -> JobState:
         job = await job_queue.get(job_id)
@@ -265,9 +265,9 @@ async def test_everything_that_was_stopped_can_be_started_again(job_queue: JobQu
     """
     handler = noop_handler()
     stopped = [await job_queue.enqueue(handler) for _ in range(3)]
-    assert await job_queue.cancel_everything() == 3
+    assert (await job_queue.cancel_everything()).rows == 3
 
-    assert await job_queue.retry_canceled() == 3
+    assert (await job_queue.retry_canceled()).rows == 3
 
     for job_id in stopped:
         job = await job_queue.get(job_id)
@@ -295,7 +295,7 @@ async def test_starting_what_was_stopped_leaves_the_failures_where_they_are(
     await job_queue.claim(WORKER)
     await job_queue.fail(broken, WORKER, "it broke")
 
-    assert await job_queue.retry_canceled() == 1
+    assert (await job_queue.retry_canceled()).rows == 1
 
     async def state_of(job_id: str) -> JobState:
         job = await job_queue.get(job_id)
@@ -311,7 +311,7 @@ async def test_starting_what_was_stopped_when_nothing_was_is_not_an_error(
     job_queue: JobQueue,
 ) -> None:
     """Nothing is stopped, which is what the caller wanted. Zero, not a refusal."""
-    assert await job_queue.retry_canceled() == 0
+    assert (await job_queue.retry_canceled()).rows == 0
 
 
 @pytest.mark.integration
@@ -440,7 +440,7 @@ async def test_clearing_the_stopped_ones_takes_a_whole_tree(job_queue: JobQueue)
     await job_queue.enqueue("probe", parent_id=child)
     await job_queue.cancel(parent)
 
-    assert await job_queue.clear_canceled() == 3
+    assert (await job_queue.clear_canceled()).rows == 3
 
     assert await job_queue.counts() == {}
     assert await job_queue.get(parent) is None
@@ -474,7 +474,7 @@ async def test_clearing_the_stopped_ones_leaves_the_other_piles_alone(job_queue:
     await job_queue.complete(finished, WORKER)
     await job_queue.cancel(kept)
 
-    assert await job_queue.clear_canceled() == 1
+    assert (await job_queue.clear_canceled()).rows == 1
 
     assert await job_queue.get(stopped) is None
     assert await job_queue.get(broken) is not None
@@ -487,7 +487,7 @@ async def test_clearing_the_stopped_ones_when_there_are_none_is_not_an_error(
     job_queue: JobQueue,
 ) -> None:
     """Nothing is stopped, which is what the caller wanted. Zero, not a refusal."""
-    assert await job_queue.clear_canceled() == 0
+    assert (await job_queue.clear_canceled()).rows == 0
 
 
 @pytest.mark.integration
@@ -495,7 +495,7 @@ async def test_putting_the_failures_back_when_there_are_none_is_not_an_error(
     job_queue: JobQueue,
 ) -> None:
     """The queue holds no failures, which is what the caller wanted. Zero, not a refusal."""
-    assert await job_queue.retry_failed() == 0
+    assert (await job_queue.retry_failed()).rows == 0
 
 
 # --- the fence --------------------------------------------------------------------------

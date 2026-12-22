@@ -15,6 +15,9 @@
 	import SectionHeading from '$lib/components/common/SectionHeading.svelte';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import TasksLeftOut from '$lib/settings-ui/TasksLeftOut.svelte';
+	import ListedOnes, { type ListedPage } from '$lib/settings-ui/ListedOnes.svelte';
+	import { hrefOfPiece } from '$lib/components/common/history';
+	import { pieceOf, thing } from '$lib/components/common/toast-pieces';
 	import {
 		ACTIVITY_ACTIONS,
 		ACTIVITY_CARD,
@@ -49,6 +52,20 @@
 		onpause: doPause,
 		oncancelpass: askCancelPass
 	}: Props = $props();
+
+	/* The way to a library folder a pass waits for, or null before its first scan. */
+	function wayTo(folder: Pass['waitingFor'][number]): string | null {
+		return folder.id ? hrefOfPiece(pieceOf(thing('folder', folder.id, folder.name))) : null;
+	}
+
+	function foldersPage(folders: Pass['waitingFor'], limit: number, offset: number): ListedPage {
+		const items = folders.map((one) => ({
+			key: one.id ?? one.name,
+			id: one.id ?? null,
+			name: one.name
+		}));
+		return { total: items.length, items: items.slice(offset, offset + limit) };
+	}
 
 	/* The one list above the queue: a group heading, the group's rows, and under a pass of
 	   several kinds one row per kind. */
@@ -271,6 +288,28 @@
 									<Badge state={nowState(one.tone)} label={one.now} />
 								</Button>
 							</Hint>
+						{:else if line.kind === 'pass' && line.pass.waitingFor.length > 0}
+							{@const folders = line.pass.waitingFor}
+							{@const way = folders.length === 1 ? wayTo(folders[0]) : null}
+							<Hint heading={one.now} sentence={COPY.stateHint[one.tone]} shrinks>
+								{#if way}
+									<a class="waiting-for" href={way}>
+										<Badge state={nowState(one.tone)} label={one.now} />
+									</a>
+								{:else if folders.length === 1}
+									<Badge state={nowState(one.tone)} label={one.now} />
+								{:else}
+									<ListedOnes
+										title={COPY.waitingFolders}
+										door={COPY.waitingFoldersDoor}
+										kind="folder"
+										load={async (limit, offset) => foldersPage(folders, limit, offset)}
+										tone="quiet"
+									>
+										<Badge state={nowState(one.tone)} label={one.now} />
+									</ListedOnes>
+								{/if}
+							</Hint>
 						{:else}
 							<Hint
 								heading={one.now}
@@ -410,6 +449,12 @@
 
 	/* Words, so left: right-aligned sentences of different lengths have a ragged left edge. */
 	/* The state's chip, and beside it the quieter one for what was left out. */
+	.waiting-for {
+		min-inline-size: 0;
+		color: inherit;
+		text-decoration: none;
+	}
+
 	.now-cell {
 		display: flex;
 		flex-wrap: wrap;

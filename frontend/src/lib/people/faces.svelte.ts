@@ -451,20 +451,63 @@ async function filesThisRunQueued(pages: string[]): Promise<number | null> {
 	return countThisRun(pages);
 }
 
-/* What this run could not read, and why. */
+/** A file a scan could not read, and why: no name and no id for one this user may not see. */
+export interface Unread {
+	key: string;
+	id: string | null;
+	name: string | null;
+	why: string | null;
+}
+
+/* What this run could not read, why, and which file where it was one. */
 export async function troubleThisRun(
 	pages: string[]
-): Promise<{ failed: number; reason: string | null }> {
-	const failed = (await countThisRun(pages, 'failed')) ?? 0;
-	if (failed === 0) return { failed: 0, reason: null };
+): Promise<{ failed: number; reason: string | null; file: Unread | null }> {
+	const read = await readThisRun(pages, 'failed');
+	const failed = read?.total ?? 0;
+	if (!read || failed === 0) return { failed: 0, reason: null, file: null };
 	// One reason, not a list. Failures in a run overwhelmingly share a cause (the card is absent,
 	// the drive is unplugged), and hundreds of copies of one sentence is not more informative than one.
-	const page = await api
-		.get<components['schemas']['JobsPage']>('/jobs', {
-			query: { type: 'face_scan', state: 'failed', limit: 1 }
-		})
-		.catch(() => null);
-	return { failed, reason: plainly(page?.jobs[0]?.error ?? null) };
+	const first = read.jobs[0];
+	return {
+		failed,
+		reason: plainly(first?.error ?? null),
+		file: failed === 1 && first ? unreadOf(first) : null
+	};
+}
+
+function unreadOf(job: components['schemas']['JobView']): Unread {
+	return {
+		key: job.id,
+		id: job.subject_id ?? null,
+		name: job.subject ?? null,
+		why: plainly(job.error ?? null)
+	};
+}
+
+/** The files this run could not read, a page at a time over every page of the run in turn. */
+export async function unreadThisRun(
+	pages: string[],
+	limit: number,
+	offset: number
+): Promise<{ total: number; items: Unread[] }> {
+	const items: Unread[] = [];
+	let total = 0;
+	for (const parent of pages) {
+		const page = await api.get<components['schemas']['JobsPage']>('/jobs', {
+			query: {
+				type: 'face_scan',
+				parent_id: parent,
+				state: 'failed',
+				limit: Math.max(1, limit - items.length),
+				offset: Math.max(0, offset - total)
+			}
+		});
+		const wanted = Math.min(limit - items.length, Math.max(0, total + page.total - offset));
+		items.push(...page.jobs.slice(0, Math.max(0, wanted)).map(unreadOf));
+		total += page.total;
+	}
+	return { total, items };
 }
 
 /* A job's error as a sentence rather than as a stack trace's opening line. */
@@ -473,18 +516,28 @@ function plainly(error: string | null): string | null {
 }
 
 async function countThisRun(pages: string[], state?: string): Promise<number | null> {
+	return (await readThisRun(pages, state))?.total ?? null;
+}
+
+/* How many files this run's pages hold in this state, and the first of each page's. */
+async function readThisRun(
+	pages: string[],
+	state?: string
+): Promise<Pick<components['schemas']['JobsPage'], 'total' | 'jobs'> | null> {
 	if (pages.length === 0 || pages.length > MOST_PAGES_COUNTED) return null;
-	const totals = await Promise.all(
+	const read = await Promise.all(
 		pages.map((parent) =>
 			api
 				.get<components['schemas']['JobsPage']>('/jobs', {
 					query: { type: 'face_scan', parent_id: parent, limit: 1, ...(state ? { state } : {}) }
 				})
-				.then((one) => one.total)
-				.catch(() => 0)
+				.catch(() => null)
 		)
 	);
-	return totals.reduce((all, one) => all + one, 0);
+	return {
+		total: read.reduce((all, one) => all + (one?.total ?? 0), 0),
+		jobs: read.flatMap((one) => one?.jobs ?? [])
+	};
 }
 
 /* How many files are still waiting to be looked at, or being looked at right now. */
@@ -528,6 +581,15 @@ class Sweep {
 	/** Files this run could not read at all, and the reason the first of them gave. */
 	failed = $state(0);
 	problem = $state<string | null>(null);
+	/** Which file it was, where this run could not read exactly one. */
+	unread = $state.raw<Unread | null>(null);
+	/* The run's own pages, which hold a row for each file. */
+	#pages: string[] = [];
+
+	/** The files this run could not read, a page of them at a time. */
+	readUnread(limit: number, offset: number): Promise<{ total: number; items: Unread[] }> {
+		return unreadThisRun(this.#pages, limit, offset);
+	}
 
 	/** Files got through so far (scanned or failed), never outside the total however they race. */
 	get done(): number {
@@ -573,6 +635,8 @@ class Sweep {
 		this.queueing = true;
 		this.failed = 0;
 		this.problem = null;
+		this.unread = null;
+		this.#pages = [];
 		this.#askedAt = 0;
 		this.#generation += 1;
 		void this.#watch(this.#generation, jobId);
@@ -622,6 +686,7 @@ class Sweep {
 			}
 			this.queueing = state.queueing;
 			this.left = state.left;
+			this.#pages = state.pages;
 			// Asked for once, on the first tick after queueing ends.
 			if (!state.queueing && this.total === null) {
 				this.total = await filesThisRunQueued(state.pages).catch(() => null);
@@ -631,6 +696,7 @@ class Sweep {
 			if (trouble) {
 				this.failed = trouble.failed;
 				this.problem = trouble.reason;
+				this.unread = trouble.file;
 			}
 			if (state.queueing || state.left > 0) continue;
 			this.jobId = null;

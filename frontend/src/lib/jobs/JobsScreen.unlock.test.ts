@@ -60,6 +60,7 @@ const PAGE: JobsPage = {
 	turbo_mode: false,
 	working: 0,
 	password_wanted: 1,
+	failed_task: null,
 	paused: false
 };
 

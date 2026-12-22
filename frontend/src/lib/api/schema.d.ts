@@ -8212,6 +8212,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/semantic/switch/held-back": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Held Back
+         * @description The files the switch to the new models waits for, a page at a time.
+         */
+        get: operations["read_held_back_api_semantic_switch_held_back_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/semantic/switch/now": {
         parameters: {
             query?: never;
@@ -13584,11 +13604,12 @@ export interface components {
         };
         /**
          * Cleared
-         * @description How many failures were thrown away.
+         * @description How many settled jobs were thrown away, and which where it was one.
          */
         Cleared: {
             /** Cleared */
             cleared: number;
+            task: components["schemas"]["NamedTask"] | null;
         };
         /**
          * CodeAnswer
@@ -15372,6 +15393,11 @@ export interface components {
              */
             waiting_files: number;
             /**
+             * Waiting For
+             * @description The library folders that do not answer, where `reason` is that every waiting task of this pass is about one of them.
+             */
+            waiting_for: components["schemas"]["NamedFolder"][];
+            /**
              * Waiting For Task
              * @description Of `waiting`, the files nothing queued or on its way is about: none starts until its task is run (Run now), whatever the task's When. A pass with nothing outstanding and every waiting file among these starts nothing by itself.
              * @default 0
@@ -16938,6 +16964,26 @@ export interface components {
             types: string[];
         };
         /**
+         * HeldBackFile
+         * @description A file the new models haven't described, which holds the switch back.
+         */
+        HeldBackFile: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string | null;
+        };
+        /**
+         * HeldBackFiles
+         * @description The files that hold the switch back, a page at a time, of those this viewer may see.
+         */
+        HeldBackFiles: {
+            /** Files */
+            files: components["schemas"]["HeldBackFile"][];
+            /** Total */
+            total: number;
+        };
+        /**
          * HeldFaces
          * @description Face descriptions swaps brought for somebody this library already had, held until added,
          *     and the devices they came from where that is known (none for a swap History no longer has).
@@ -17363,6 +17409,8 @@ export interface components {
             counts: {
                 [key: string]: number;
             };
+            /** @description The one failed run, where `tallies` counts exactly one, whichever page or state is asked for. */
+            failed_task: components["schemas"]["NamedTask"] | null;
             /**
              * Families
              * @default {}
@@ -19562,6 +19610,19 @@ export interface components {
             items: components["schemas"]["SuggestionOut"][];
         };
         /**
+         * NamedFolder
+         * @description A library folder a row names.
+         */
+        NamedFolder: {
+            /**
+             * Id
+             * @description The folder's id for the link to it, null before its first scan.
+             */
+            id: string | null;
+            /** Name */
+            name: string;
+        };
+        /**
          * NamedList
          * @description A short list of named things under a heading: the top people, Sites, tags, files.
          */
@@ -19591,6 +19652,29 @@ export interface components {
             unit: "ms" | "count" | "bytes" | "minute_of_day" | "views" | "times" | "presses" | "files";
             /** Value */
             value: number;
+        };
+        /**
+         * NamedTask
+         * @description One task by what it does and what it was about, for a sentence about one.
+         */
+        NamedTask: {
+            /**
+             * Name
+             * @description What the task does, in its handler's words.
+             */
+            name: string;
+            /**
+             * Subject
+             * @description The file or library folder it was about, by name, or null for a task about neither and for a file this user may not see.
+             */
+            subject: string | null;
+            /**
+             * Subject Id
+             * @description Its id for the link to it, null for a folder not scanned yet.
+             */
+            subject_id: string | null;
+            /** Subject Kind */
+            subject_kind: ("asset" | "folder") | null;
         };
         /**
          * NamesNow
@@ -22375,11 +22459,12 @@ export interface components {
         };
         /**
          * Retried
-         * @description How many jobs went back in the queue.
+         * @description How many jobs went back in the queue, and which where it was one.
          */
         Retried: {
             /** Retried */
             retried: number;
+            task: components["schemas"]["NamedTask"] | null;
         };
         /**
          * RetryRequest
@@ -23397,6 +23482,12 @@ export interface components {
              * @default 0
              */
             held_back: number;
+            held_back_file: components["schemas"]["HeldBackFile"] | null;
+            /**
+             * Held Back Unseen
+             * @default false
+             */
+            held_back_unseen: boolean;
             /**
              * On Hold
              * @default false
@@ -24452,11 +24543,12 @@ export interface components {
         };
         /**
          * Stopped
-         * @description How many jobs were stopped.
+         * @description How many jobs were stopped, and which where it was one.
          */
         Stopped: {
             /** Stopped */
             stopped: number;
+            task: components["schemas"]["NamedTask"] | null;
         };
         /**
          * StorageCurveView
@@ -40069,6 +40161,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SwitchStarted"];
+                };
+            };
+        };
+    };
+    read_held_back_api_semantic_switch_held_back_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HeldBackFiles"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

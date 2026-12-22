@@ -10,7 +10,7 @@ from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from functools import partial
 from pathlib import Path
-from typing import cast
+from typing import NamedTuple, cast
 
 from sift.kernel import lanes
 from sift.kernel.content.identity_counts import UNREAD_KINDS
@@ -19,6 +19,7 @@ from sift.kernel.jobs import (
     CANCELABLE_STATES,
     JobQueue,
     JobState,
+    PutOff,
     WorkerPool,
     counted_as,
     registered_families,
@@ -38,7 +39,12 @@ from sift.kernel.jobs.queue import LiveProducts, LiveWork
 from sift.kernel.jobs.queue_rows import FilesToRead
 from sift.kernel.jobs.room import ROOM_FLOOR_BYTES
 from sift.kernel.jobs.switchboard import Readiness, Switch, Switchboard
-from sift.slices.media_jobs.activity_wire import FamilyOfWork, KindOfWork, PartOfWork
+from sift.slices.media_jobs.activity_wire import (
+    FamilyOfWork,
+    KindOfWork,
+    NamedFolder,
+    PartOfWork,
+)
 from sift.slices.media_jobs.jobs import PROBE
 from sift.slices.media_jobs.pooled import LAST_RAN as _RAN
 from sift.slices.media_jobs.pooled import RAN_WITHIN, Priced, priced_together, say
@@ -83,6 +89,8 @@ WAITING_FOR_PASSES = "Waiting for {tasks}."
 #: A pass whose every waiting task is put off until its library folder answers again.
 WAITING_FOR_FOLDER = "Waiting for the library folder."
 WAITING_FOR_FOLDERS = "Waiting for {folders:,} library folders."
+#: The same with the folders named: those Sift still has, as `_joined` writes them.
+WAITING_FOR_NAMED = "Waiting for {folders} to answer."
 #: Work nobody pressed that waits for space on the disk Sift works on (`kernel/jobs/room.py`).
 NO_ROOM = f"Blocked: less than {ROOM_FLOOR_BYTES // 1024**3} GB free on the disk Sift works on."
 
@@ -210,11 +218,11 @@ async def _families(
     benchmark: bool = False,
     pool_bound: bool = True,
     known: bool = True,
-    put_off: Mapping[str, Sequence[str]] | None = None,
+    put_off: Mapping[str, Sequence[Away]] | None = None,
 ) -> dict[str, FamilyOfWork]:
     """The long passes, each with its estimate, its reason and what it may do. `presses` alone
     describe a family whose live work is theirs; `unread` is what the walks have still to read;
-    `put_off` the words of each type's rows put off to later. Until `known`, the first count of
+    `put_off` each type's rows put off to later. Until `known`, the first count of
     what each has left is under way: no row is priced, each says it is calculating, and nothing
     is scored."""
     grouped = _job_types_by_family()
@@ -634,7 +642,7 @@ _NOT_RUNNING: dict[str, object] = {
 def not_running(
     answer: dict[str, FamilyOfWork],
     pool: WorkerPool | None,
-    put_off: Mapping[str, Sequence[str]],
+    put_off: Mapping[str, Sequence[Away]],
     ledger: Ledger | None = None,
 ) -> dict[str, FamilyOfWork]:
     """A pass with work waiting and none of it running says why in place of a time: every task
@@ -657,10 +665,11 @@ def not_running(
             continue
         if not row.on or not row.ready:
             continue
-        words = [one for job_type in row.types for one in put_off.get(job_type, ())]
+        away = [one for job_type in row.types for one in put_off.get(job_type, ())]
         # A row put off with no words of its own is a start somebody set, not a hold.
-        if words and len(words) >= row.outstanding and all(words):
-            said = _put_off_words(words)
+        waiting_for: list[NamedFolder] = []
+        if away and len(away) >= row.outstanding and all(one.words for one in away):
+            said, waiting_for = _put_off_words(away)
         elif (
             pool is not None
             and holders
@@ -671,20 +680,42 @@ def not_running(
             said = WAITING_FOR_PASSES.format(tasks=_joined(holders))
         else:
             continue
-        answer[key] = row.model_copy(update={**_NOT_RUNNING, "reason": said})
+        answer[key] = row.model_copy(
+            update={**_NOT_RUNNING, "reason": said, "waiting_for": waiting_for}
+        )
     return answer
 
 
-def _put_off_words(words: Sequence[str]) -> str:
-    """What a pass whose every waiting task is put off says: its folders that do not answer,
-    counted, or the plain words of the first."""
-    if all(getattr(kind_of(one), "name", None) == "library-unreachable" for one in words):
-        return (
-            WAITING_FOR_FOLDER
-            if len(words) == 1
-            else WAITING_FOR_FOLDERS.format(folders=len(words))
-        )
-    return in_plain_words(words[0])
+class Away(NamedTuple):
+    """A row put off to later: the words it was put off with, and its library folder, where it is
+    over one Sift still has."""
+
+    words: str
+    folder: NamedFolder | None = None
+
+
+def over_folders(
+    put_off: Mapping[str, Sequence[PutOff]], folders: Mapping[str, NamedFolder]
+) -> dict[str, list[Away]]:
+    """The rows put off to later by type, each with its library folder, of `folders` by root."""
+    return {
+        job_type: [Away(one.words, folders.get(one.root_id or "")) for one in rows]
+        for job_type, rows in put_off.items()
+    }
+
+
+def _put_off_words(away: Sequence[Away]) -> tuple[str, list[NamedFolder]]:
+    """What a pass whose every waiting task is put off says: its folders that do not answer, by
+    name (counted where Sift has none of them any more), or the plain words of the first."""
+    if any(getattr(kind_of(one.words), "name", None) != "library-unreachable" for one in away):
+        return in_plain_words(away[0].words), []
+    named = {(one.folder.id, one.folder.name): one.folder for one in away if one.folder is not None}
+    if named:
+        folders = sorted(named.values(), key=lambda one: one.name)
+        return WAITING_FOR_NAMED.format(folders=_joined([one.name for one in folders])), folders
+    if len(away) == 1:
+        return WAITING_FOR_FOLDER, []
+    return WAITING_FOR_FOLDERS.format(folders=len(away)), []
 
 
 #: The passes made from the files the read takes in: none can finish before the read does.

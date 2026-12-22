@@ -149,7 +149,8 @@ async def _conclude(context: JobContext, *, service: SemanticService, asking: in
     held = await service.held_back()
     await context.set_note(
         f"{held:,} {'file' if held == 1 else 'files'} Smart Search finds now couldn't be "
-        "described with the new models. They may be on a drive that isn't connected."
+        "described with the new models. They may be on a drive that isn't connected. "
+        f"Settings > Smart Search shows {'the file' if held == 1 else 'each one'}."
     )
 
 

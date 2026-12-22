@@ -1,4 +1,6 @@
-import { stepsLeft, type Job } from './family';
+import type { components } from '$lib/api/schema';
+import type { ToastPiece } from '$lib/components/common/toast-pieces';
+import { stepsLeft, subjectPiece, type Job } from './family';
 
 /* The words on a row of the queue. */
 
@@ -47,4 +49,15 @@ export function consequenceFor(job: Job): string {
 	return kids > 0
 		? `This also cancels the ${work} this task started and hasn't finished. Work already done is kept, and you can run the task again afterwards.`
 		: 'Work already done is kept, and you can run the task again afterwards.';
+}
+
+/** One task by what it does and what it was about, that a link to it: "The failed task "Reading
+ * file" on clip.mp4". The file is left out where it is in Hidden, or there is none. */
+export function oneTask(
+	task: components['schemas']['NamedTask'] | null | undefined,
+	was = ''
+): (string | ToastPiece)[] {
+	if (!task) return [`One ${was}task`];
+	const named = `The ${was}task \u201c${task.name}\u201d`;
+	return task.subject ? [`${named} on `, subjectPiece(task, task.subject)] : [named];
 }

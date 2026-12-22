@@ -569,7 +569,7 @@ def test_an_admin_can_retry_everything_that_failed_in_one_go(client: TestClient)
     answer = client.post("/api/jobs/retry-failed")
 
     assert answer.status_code == 200
-    assert answer.json() == {"retried": 2}
+    assert answer.json() == {"retried": 2, "task": None}
     # By type: a waiting probe nobody pressed heads its own row, and so is quiet on the list.
     page = client.get("/api/jobs", params={"limit": 100, "type": "probe"}).json()["jobs"]
     states = {job["id"]: job["state"] for job in page}
@@ -585,7 +585,7 @@ def test_retrying_the_failures_when_there_are_none_is_a_zero_not_a_refusal(
     sign_in(client, "admin")
     answer = client.post("/api/jobs/retry-failed")
     assert answer.status_code == 200
-    assert answer.json() == {"retried": 0}
+    assert answer.json() == {"retried": 0, "task": None}
 
 
 def test_a_guest_cannot_retry_the_failures(client: TestClient) -> None:
@@ -641,7 +641,7 @@ def test_stopping_the_queue_when_it_is_empty_is_a_zero_not_a_refusal(client: Tes
     answer = client.post("/api/jobs/cancel-all")
 
     assert answer.status_code == 200
-    assert answer.json() == {"stopped": 0}
+    assert answer.json() == {"stopped": 0, "task": None}
 
 
 def test_a_guest_cannot_stop_the_queue(client: TestClient) -> None:

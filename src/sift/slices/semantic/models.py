@@ -8,6 +8,20 @@ from pydantic import Field
 from sift.kernel.wire import Wire
 
 
+class HeldBackFile(Wire):
+    """A file the new models haven't described, which holds the switch back."""
+
+    id: str
+    name: str | None = None
+
+
+class HeldBackFiles(Wire):
+    """The files that hold the switch back, a page at a time, of those this viewer may see."""
+
+    total: int
+    files: list[HeldBackFile]
+
+
 class SemanticSwitch(Wire):
     """Moving a library to the set every device runs: offered, under way, or switched with the
     old descriptions still being cleared. Percentages are `weights.FOUND_FIRST`; the seconds come from this device's own pace, None with none yet."""
@@ -25,7 +39,12 @@ class SemanticSwitch(Wire):
     seconds_high: int | None = None
     running_jobs: int = 0
     clearing: int = 0
+    #: Files the switch waits for once its tasks are done, of those this viewer may see; 0 before.
     held_back: int = 0
+    #: The file, where it is one.
+    held_back_file: HeldBackFile | None = None
+    #: Whether the switch waits, and for no file this viewer may see.
+    held_back_unseen: bool = False
     #: Its tasks were canceled: nothing walks until Describe again or Run now is pressed.
     on_hold: bool = False
 

@@ -3410,15 +3410,26 @@
         "type": "object"
       },
       "Cleared": {
-        "description": "How many failures were thrown away.",
+        "description": "How many settled jobs were thrown away, and which where it was one.",
         "properties": {
           "cleared": {
             "title": "Cleared",
             "type": "integer"
+          },
+          "task": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NamedTask"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
-          "cleared"
+          "cleared",
+          "task"
         ],
         "title": "Cleared",
         "type": "object"
@@ -7837,6 +7848,14 @@
             "title": "Waiting Files",
             "type": "integer"
           },
+          "waiting_for": {
+            "description": "The library folders that do not answer, where `reason` is that every waiting task of this pass is about one of them.",
+            "items": {
+              "$ref": "#/components/schemas/NamedFolder"
+            },
+            "title": "Waiting For",
+            "type": "array"
+          },
           "waiting_for_task": {
             "default": 0,
             "description": "Of `waiting`, the files nothing queued or on its way is about: none starts until its task is run (Run now), whatever the task's When. A pass with nothing outstanding and every waiting file among these starts nothing by itself.",
@@ -7861,6 +7880,7 @@
           "total",
           "parts",
           "reason",
+          "waiting_for",
           "task",
           "time_unknown",
           "pace",
@@ -11486,6 +11506,54 @@
         "title": "Held",
         "type": "object"
       },
+      "HeldBackFile": {
+        "description": "A file the new models haven't described, which holds the switch back.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "HeldBackFile",
+        "type": "object"
+      },
+      "HeldBackFiles": {
+        "description": "The files that hold the switch back, a page at a time, of those this viewer may see.",
+        "properties": {
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/HeldBackFile"
+            },
+            "title": "Files",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "files"
+        ],
+        "title": "HeldBackFiles",
+        "type": "object"
+      },
       "HeldFaces": {
         "description": "Face descriptions swaps brought for somebody this library already had, held until added,\nand the devices they came from where that is known (none for a swap History no longer has).",
         "properties": {
@@ -12448,6 +12516,17 @@
             "title": "Counts",
             "type": "object"
           },
+          "failed_task": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NamedTask"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The one failed run, where `tallies` counts exactly one, whichever page or state is asked for."
+          },
           "families": {
             "additionalProperties": {
               "$ref": "#/components/schemas/FamilyOfWork"
@@ -12580,6 +12659,7 @@
           "total",
           "counts",
           "tallies",
+          "failed_task",
           "by_type",
           "names",
           "older",
@@ -17397,6 +17477,33 @@
         "title": "Named",
         "type": "object"
       },
+      "NamedFolder": {
+        "description": "A library folder a row names.",
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The folder's id for the link to it, null before its first scan.",
+            "title": "Id"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "NamedFolder",
+        "type": "object"
+      },
       "NamedList": {
         "description": "A short list of named things under a heading: the top people, Sites, tags, files.",
         "properties": {
@@ -17469,6 +17576,63 @@
           "said"
         ],
         "title": "NamedRow",
+        "type": "object"
+      },
+      "NamedTask": {
+        "description": "One task by what it does and what it was about, for a sentence about one.",
+        "properties": {
+          "name": {
+            "description": "What the task does, in its handler's words.",
+            "title": "Name",
+            "type": "string"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The file or library folder it was about, by name, or null for a task about neither and for a file this user may not see.",
+            "title": "Subject"
+          },
+          "subject_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its id for the link to it, null for a folder not scanned yet.",
+            "title": "Subject Id"
+          },
+          "subject_kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "asset",
+                  "folder"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject Kind"
+          }
+        },
+        "required": [
+          "name",
+          "subject",
+          "subject_kind",
+          "subject_id"
+        ],
+        "title": "NamedTask",
         "type": "object"
       },
       "NamesNow": {
@@ -24044,15 +24208,26 @@
         "type": "object"
       },
       "Retried": {
-        "description": "How many jobs went back in the queue.",
+        "description": "How many jobs went back in the queue, and which where it was one.",
         "properties": {
           "retried": {
             "title": "Retried",
             "type": "integer"
+          },
+          "task": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NamedTask"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
-          "retried"
+          "retried",
+          "task"
         ],
         "title": "Retried",
         "type": "object"
@@ -26428,6 +26603,21 @@
             "title": "Held Back",
             "type": "integer"
           },
+          "held_back_file": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HeldBackFile"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "held_back_unseen": {
+            "default": false,
+            "title": "Held Back Unseen",
+            "type": "boolean"
+          },
           "on_hold": {
             "default": false,
             "title": "On Hold",
@@ -26500,6 +26690,8 @@
           "running_jobs",
           "clearing",
           "held_back",
+          "held_back_file",
+          "held_back_unseen",
           "on_hold"
         ],
         "title": "SemanticSwitch",
@@ -28879,15 +29071,26 @@
         "type": "object"
       },
       "Stopped": {
-        "description": "How many jobs were stopped.",
+        "description": "How many jobs were stopped, and which where it was one.",
         "properties": {
           "stopped": {
             "title": "Stopped",
             "type": "integer"
+          },
+          "task": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NamedTask"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
-          "stopped"
+          "stopped",
+          "task"
         ],
         "title": "Stopped",
         "type": "object"
@@ -56504,6 +56707,63 @@
           }
         },
         "summary": "Start Switch",
+        "tags": [
+          "semantic"
+        ]
+      }
+    },
+    "/api/semantic/switch/held-back": {
+      "get": {
+        "description": "The files the switch to the new models waits for, a page at a time.",
+        "operationId": "read_held_back_api_semantic_switch_held_back_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HeldBackFiles"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Held Back",
         "tags": [
           "semantic"
         ]

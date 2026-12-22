@@ -44,6 +44,7 @@
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import SectionHeading from '$lib/components/common/SectionHeading.svelte';
 	import Note from '$lib/components/common/Note.svelte';
+	import HistorySentence from '$lib/components/common/HistorySentence.svelte';
 	import { QUEUE_PAGE, Queue, type JobState, type Which } from './queue.svelte';
 	import { taskList } from './tasks.svelte';
 	import { leftOut } from './left-out.svelte';
@@ -51,7 +52,7 @@
 	import Pager from '$lib/components/common/Pager.svelte';
 	import ActivitySummary from './ActivitySummary.svelte';
 	import JobRow from './JobRow.svelte';
-	import { consequenceFor, fileOf, subjectOf } from './row-words';
+	import { consequenceFor, fileOf, oneTask, subjectOf } from './row-words';
 	import { momentary } from '$lib/tips/greyed';
 
 	/* Settings > Tasks and Activity: when each task runs, what Sift is doing, what happened and
@@ -304,14 +305,12 @@
 	async function doRetryAll() {
 		retryingAll = true;
 		try {
-			const count = await queue.retryFailed();
+			const { count, task } = await queue.retryFailed();
 			toasts.show(
 				count === 1
-					? 'One task is running again'
+					? [...oneTask(task), ' is queued to run again']
 					: `${counted(count)} tasks are queued to run again`,
-				{
-					tone: 'success'
-				}
+				{ tone: 'success' }
 			);
 		} catch {
 			toasts.show("Couldn't run the failed tasks again", { tone: 'error' });
@@ -364,10 +363,10 @@
 	async function doClearCanceled() {
 		clearingCanceled = true;
 		try {
-			const count = await queue.clearCanceled();
+			const { count, task } = await queue.clearCanceled();
 			toasts.show(
 				count === 1
-					? 'One canceled task was cleared'
+					? [...oneTask(task, 'canceled '), ' was cleared']
 					: `${count.toLocaleString()} canceled tasks were cleared`,
 				{ tone: 'success' }
 			);
@@ -381,10 +380,10 @@
 	async function doStartCanceled() {
 		startingCanceled = true;
 		try {
-			const count = await queue.retryCanceled();
+			const { count, task } = await queue.retryCanceled();
 			toasts.show(
 				count === 1
-					? 'One canceled task resumed'
+					? [...oneTask(task, 'canceled '), ' resumed']
 					: `${count.toLocaleString()} canceled tasks resumed`,
 				{ tone: 'success' }
 			);
@@ -398,10 +397,11 @@
 	async function doCancelAll() {
 		cancelingAll = true;
 		try {
-			const count = await queue.cancelAll();
-			toasts.show(count === 1 ? 'One task was canceled' : `${counted(count)} tasks were canceled`, {
-				tone: 'success'
-			});
+			const { count, task } = await queue.cancelAll();
+			toasts.show(
+				count === 1 ? [...oneTask(task), ' was canceled'] : `${counted(count)} tasks were canceled`,
+				{ tone: 'success' }
+			);
 		} catch {
 			toasts.show("Couldn't cancel the tasks", { tone: 'error' });
 		} finally {
@@ -412,12 +412,12 @@
 	async function doClearAll() {
 		clearingAll = true;
 		try {
-			const count = await queue.clearFailed();
+			const { count, task } = await queue.clearFailed();
 			toasts.show(
-				count === 1 ? 'One failed task was cleared' : `${count} failed tasks were cleared`,
-				{
-					tone: 'success'
-				}
+				count === 1
+					? [...oneTask(task, 'failed '), ' was cleared']
+					: `${counted(count)} failed tasks were cleared`,
+				{ tone: 'success' }
 			);
 		} catch {
 			toasts.show("Couldn't clear the tasks", { tone: 'error' });
@@ -472,10 +472,10 @@
 		<SectionHeading>{COPY.list.heading}</SectionHeading>
 	</div>
 	<!-- The tabs count tasks; one task can fold thousands of steps, so the work behind them is said. -->
-	{#if glance}
+	{#if glance.length > 0}
 		<div class="folding" data-glance data-live="sometimes">
 			<Note>
-				{glance}
+				<HistorySentence pieces={glance} />
 				{#if failedTasks > 0}<Button tone="link" onclick={showFailed}>
 						{COPY.list.showFailed}
 					</Button>{/if}

@@ -139,6 +139,7 @@ ROWS: dict[tuple[str, str], Case] = {
     # Answers with the feature off: clearing up is what somebody does after switching it off.
     ("DELETE", "/api/semantic/index"): Case(Policy.ADMIN),
     # Moving the library to the new Smart Search models: the admin's press, never Sift's own.
+    ("GET", "/api/semantic/switch/held-back"): Case(Policy.ADMIN),
     ("POST", "/api/semantic/switch"): Case(Policy.ADMIN),
     ("POST", "/api/semantic/switch/now"): Case(Policy.ADMIN),
     ("DELETE", "/api/semantic/switch"): Case(Policy.ADMIN),

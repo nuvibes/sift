@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 
 from sift.kernel import wiring
 from sift.kernel.access import (
@@ -35,6 +35,8 @@ from sift.slices.semantic.jobs import (
     on_hold,
 )
 from sift.slices.semantic.models import (
+    HeldBackFile,
+    HeldBackFiles,
     IndexRemoved,
     ModelsFetchStarted,
     SemanticAvailable,
@@ -51,6 +53,9 @@ from sift.slices.semantic.similar import Tier
 log = get_logger(__name__)
 
 router = APIRouter(tags=["semantic"])
+
+#: The most files one page of what holds the switch back names.
+HELD_BACK_PAGE = 100
 
 
 def _service(request: Request) -> SemanticService:
@@ -141,6 +146,10 @@ async def _switch(
         workers = 1 if pool is None else pool.limits.get(SEMANTIC_DESCRIBE, 1)
         rate = ledger.realized(Family.SEMANTIC, prices, time_left.PACE_AT_LEAST)
         low, high = time_left.measured(work, rate, workers)
+    running = await queue.outstanding(SEMANTIC_DESCRIBE_BESIDE, SEMANTIC_SWITCH)
+    held_off = await on_hold(queue, service)
+    stuck = state.held_back > 0 and not running and not held_off
+    held = await _held_back(service, viewer, limit=1) if stuck else HeldBackFiles(total=0, files=[])
     return SemanticSwitch(
         reading=state.reading,
         target=state.target,
@@ -153,11 +162,33 @@ async def _switch(
         disk_bytes=state.disk_bytes,
         seconds_low=low,
         seconds_high=high,
-        running_jobs=await queue.outstanding(SEMANTIC_DESCRIBE_BESIDE, SEMANTIC_SWITCH),
+        running_jobs=running,
         clearing=state.clearing,
-        held_back=state.held_back,
-        on_hold=await on_hold(queue, service),
+        held_back=held.total,
+        held_back_file=held.files[0] if held.total == 1 else None,
+        held_back_unseen=stuck and held.total == 0,
+        on_hold=held_off,
     )
+
+
+async def _held_back(
+    service: SemanticService, viewer: Viewer, *, limit: int, offset: int = 0
+) -> HeldBackFiles:
+    total, files = await service.held_back_files(viewer, limit=limit, offset=offset)
+    return HeldBackFiles(
+        total=total, files=[HeldBackFile(id=one, name=name) for one, name in files]
+    )
+
+
+@router.get("/semantic/switch/held-back")
+async def read_held_back(
+    service: Annotated[SemanticService, Depends(_service)],
+    viewer: Annotated[Viewer, Depends(require_admin)],
+    limit: Annotated[int, Query(ge=1, le=HELD_BACK_PAGE)] = HELD_BACK_PAGE,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> HeldBackFiles:
+    """The files the switch to the new models waits for, a page at a time."""
+    return await _held_back(service, viewer, limit=limit, offset=offset)
 
 
 def _no_switch() -> HTTPException:

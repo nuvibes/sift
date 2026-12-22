@@ -573,6 +573,7 @@ This reference lists every route Sift answers, grouped by what it's about. The f
 - `GET /api/semantic/status`: Read Status
 - `POST /api/semantic/switch`: Start Switch
 - `DELETE /api/semantic/switch`: Stop Switch
+- `GET /api/semantic/switch/held-back`: Read Held Back
 - `POST /api/semantic/switch/now`: Switch Now
 
 ## Settings

@@ -169,10 +169,18 @@ def storage_said(*, last: float | None) -> str:
 
 
 def set_sentence(changes: Sequence[Recommendation]) -> str:
-    """The end of a run that set something: the one setting by name, or how many."""
+    """The end of a run that set something: one setting with its values, or each by name."""
     if len(changes) == 1:
         return f"{receipt_title(changes)}."
-    return f"Sift set {len(changes)} settings from the benchmark."
+    return f"Sift set {_listed([_in_a_sentence(one.label) for one in changes])} from the benchmark."
+
+
+def _in_a_sentence(label: str) -> str:
+    return f"{label[:1].lower()}{label[1:]}"
+
+
+def _listed(parts: Sequence[str]) -> str:
+    return parts[0] if len(parts) == 1 else f"{', '.join(parts[:-1])} and {parts[-1]}"
 
 
 def failed_sentence(why: str) -> str:
@@ -191,12 +199,11 @@ def value_said(value: int) -> str:
 def receipt_title(changes: Sequence[Recommendation]) -> str:
     """The History line: each setting, the value Sift set and the value it had."""
     parts = [
-        f"{one.label[:1].lower()}{one.label[1:]} to {value_said(one.suggested)} "
+        f"{_in_a_sentence(one.label)} to {value_said(one.suggested)} "
         f"(it was {value_said(one.current)})"
         for one in changes
     ]
-    listed = parts[0] if len(parts) == 1 else f"{', '.join(parts[:-1])} and {parts[-1]}"
-    return f"Sift set {listed} from the benchmark"
+    return f"Sift set {_listed(parts)} from the benchmark"
 
 
 RECEIPT_DETAIL: Final = (

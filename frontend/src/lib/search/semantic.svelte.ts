@@ -34,6 +34,14 @@ export function removeSemanticIndex(): Promise<IndexRemoved> {
 export type SemanticSwitch = components['schemas']['SemanticSwitch'];
 export type SwitchStarted = components['schemas']['SwitchStarted'];
 
+/** The files the switch waits for, a page at a time, of those this user may see. */
+export function semanticHeldBack(
+	limit: number,
+	offset: number
+): Promise<components['schemas']['HeldBackFiles']> {
+	return api.get('/semantic/switch/held-back', { query: { limit, offset } });
+}
+
 /** The switch-over's three presses: begin, switch now, and stop and delete. */
 export function startSemanticSwitch(): Promise<SwitchStarted> {
 	return api.post<SwitchStarted>('/semantic/switch');

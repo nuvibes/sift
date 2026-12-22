@@ -3,7 +3,13 @@
 	import { runsOn } from './runs-on.svelte';
 	import { filesSaid } from '$lib/entity/entity-counts';
 	import { onMount } from 'svelte';
-	import { ConfirmDialog, MoreAbout, Problem, ProgressBar } from '$lib/components/common';
+	import {
+		AssetLink,
+		ConfirmDialog,
+		MoreAbout,
+		Problem,
+		ProgressBar
+	} from '$lib/components/common';
 	import {
 		fetchSettings,
 		refusalOf,
@@ -24,6 +30,7 @@
 		type SubPage
 	} from './RecognitionPane.svelte';
 	import { filedUnder } from './drilldown.svelte';
+	import ListedOnes from './ListedOnes.svelte';
 	import { explainAbsentRows } from '$lib/settings-ui/settings-anchor.svelte';
 	import { COPY, DELETE_FACE_DATA, SEARCHABLE, facesStatus } from './Faces.search';
 	import {
@@ -449,9 +456,23 @@
 					     because it is the only part anybody can act on. -->
 					{#if sweep.failed > 0}
 						<p class="status">
-							{sweep.failed}
-							{sweep.failed === 1 ? 'file' : 'files'} couldn't be read.
+							{#if sweep.failed === 1}
+								{#if sweep.unread?.id && sweep.unread.name}
+									<AssetLink id={sweep.unread.id}>{sweep.unread.name}</AssetLink>
+								{:else}{COPY.sweep.aFile}{/if}
+								{COPY.sweep.couldNotRead}
+							{:else}{COPY.sweep.couldNotReadMany(sweep.failed)}{/if}
 							{#if sweep.problem}{sweep.problem}{/if}
+							{#if sweep.failed > 1}
+								<ListedOnes
+									title={COPY.sweep.unreadPage}
+									door={COPY.sweep.showWhich}
+									kind="asset"
+									load={(limit, offset) => sweep.readUnread(limit, offset)}
+								>
+									{COPY.sweep.showWhich}
+								</ListedOnes>
+							{/if}
 						</p>
 					{/if}
 				</ActionRow>

@@ -6,14 +6,16 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
-from collections.abc import Awaitable, Collection, Mapping, Sequence
-from typing import Annotated, NamedTuple, TypeVar
+from collections.abc import Awaitable, Callable, Collection, Mapping, Sequence
+from functools import partial
+from typing import Annotated, Any, Literal, NamedTuple, TypeVar
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from pydantic import Field
 
 from sift.kernel import attention, device_load, wiring
 from sift.kernel.access import Repository, Viewer
+from sift.kernel.access.granted import folder_of_root
 from sift.kernel.attention import stepping_back, turbo_mode
 from sift.kernel.content import ContentStore
 from sift.kernel.content.dashboard_names import names_for_assets, names_for_roots
@@ -23,8 +25,10 @@ from sift.kernel.jobs import (
     DEFAULT_PAGE_SIZE,
     MAX_PAGE_SIZE,
     Job,
+    JobPage,
     JobQueue,
     JobState,
+    PutOff,
     WorkAhead,
     WorkerPool,
     WorkKind,
@@ -61,6 +65,7 @@ from sift.slices.media_jobs.activity_families import (
     _joined,
     _paced_by,
     _pool_bound,
+    over_folders,
 )
 from sift.slices.media_jobs.activity_families import (
     PAUSED_FOR_THE_BENCHMARK as PAUSED_FOR_THE_BENCHMARK,
@@ -72,6 +77,8 @@ from sift.slices.media_jobs.activity_wire import FamilyOfWork as FamilyOfWork
 from sift.slices.media_jobs.activity_wire import JobsPage as JobsPage
 from sift.slices.media_jobs.activity_wire import JobView as JobView
 from sift.slices.media_jobs.activity_wire import KindOfWork as KindOfWork
+from sift.slices.media_jobs.activity_wire import NamedFolder as NamedFolder
+from sift.slices.media_jobs.activity_wire import NamedTask as NamedTask
 from sift.slices.media_jobs.activity_wire import PartOfWork as PartOfWork
 from sift.slices.media_jobs.activity_wire import StepsOfJob as StepsOfJob
 from sift.slices.media_jobs.activity_wire import StepSummary as StepSummary
@@ -138,6 +145,12 @@ def _named(job_type: str) -> str:
     return registered_job_names().get(job_type, OLDER_TASK)
 
 
+def _name_of(job: Job) -> str:
+    """What this row is called. A press over some files is named in the press's own words
+    (`enqueue_many`'s title)."""
+    return str(job.payload.get("title") or _named(job.type))
+
+
 def _view(
     job: Job,
     subject: str | None,
@@ -149,8 +162,7 @@ def _view(
         id=job.id,
         parent_id=job.parent_id,
         type=job.type,
-        # A press over some files is named in the press's own words (`enqueue_many`'s title).
-        name=str(job.payload.get("title") or _named(job.type)),
+        name=_name_of(job),
         subject=subject,
         subject_id=subject_id,
         state=job.state,
@@ -214,12 +226,43 @@ async def _subjects(
     return named
 
 
+async def _task_named(
+    database: Database | None, job: Job | None, shown: _Shown
+) -> NamedTask | None:
+    """The one task a press or a count was about, naming its file only where the viewer sees it."""
+    if job is None:
+        return None
+    subject = (await _subjects(database, [job], shown)).get(job.id)
+    if subject is None:
+        return NamedTask(name=_name_of(job))
+    kind: Literal["asset", "folder"] = "asset"
+    subject_id = _subject_assets([job]).get(job.id)
+    if subject_id is None and database is not None:
+        folder = await folder_of_root(database, str(job.payload[_ROOT_KEY]))
+        kind, subject_id = "folder", None if folder is None else folder[0]
+    return NamedTask(name=_name_of(job), subject=subject, subject_kind=kind, subject_id=subject_id)
+
+
 class _Holds(NamedTuple):
     """What quiet hours hold, what waits for the password, and whether the disk has room."""
 
     held: Mapping[str, int]
     sealed: dict[str, int]
     room: bool
+
+
+async def _folders_of(
+    library: LibraryStore | None, away: Mapping[str, Sequence[PutOff]], names: Mapping[str, str]
+) -> dict[str, NamedFolder]:
+    """Each library folder a row put off is about, by its root, of those Sift still has."""
+    if library is None:
+        return {}
+    roots = {one.root_id for rows in away.values() for one in rows if one.root_id in names}
+    found = {}
+    for root_id in filter(None, roots):
+        row = await library.root_folder(root_id)
+        found[root_id] = NamedFolder(id=None if row is None else row.id, name=names[root_id])
+    return found
 
 
 async def _families_and_holds(
@@ -238,6 +281,8 @@ async def _families_and_holds(
     presses, live = await read_presses(
         queue, {kind for kind, one in work.items() if one.waiting is not None}
     )
+    away = await queue.put_off()
+    names = {} if library is None else {root.id: root.name for root in await library.roots()}
     families = await _families(
         work,
         ledger,
@@ -257,10 +302,10 @@ async def _families_and_holds(
         pace=await _paced_by(library),
         pool_bound=_pool_bound(),
         benchmark=await queue.held_by_exclusive(),
-        put_off=await queue.put_off(),
+        put_off=over_folders(away, await _folders_of(library, away, names)),
     )
     families = await after_the_read_first(families, library, _AFTER_THE_READ, _joined)
-    roots = None if library is None else {root.id for root in await library.roots()}
+    roots = None if library is None else names.keys()
     for key, (failed, why) in (await _failed_runs(queue, roots)).items():
         families[key] = families[key].model_copy(update={"failed": failed, "last_error": why})
     return families, _Holds(held, sealed, await queue.switchboard.room())
@@ -418,6 +463,35 @@ PAGE_PART_SLOW_MS = 250.0
 _T = TypeVar("_T")
 
 
+async def _listed(queue: JobQueue, fold: bool, state: JobState | None, **narrowed: Any) -> JobPage:
+    """The queue's rows in this state, or with `fold` the families whose row shows it."""
+    if fold:
+        return await queue.list(folded=state, tops_only=True, **narrowed)
+    return await queue.list(state=state, **narrowed)
+
+
+def _shows(job: Job, folded: Mapping[str, StepSummary]) -> JobState:
+    """The state a listed row shows: its family's, where it is folded."""
+    steps = folded.get(job.id)
+    return job.state if steps is None else steps.state
+
+
+async def _one_failed(
+    listing: Callable[..., Awaitable[JobPage]],
+    page: JobPage,
+    folded: Mapping[str, StepSummary],
+    tallies: Mapping[str, int],
+) -> Job | None:
+    """The one failed row where the list holds exactly one, read only where the page lacks it."""
+    if tallies.get(JobState.FAILED.value) != 1:
+        return None
+    here = next((job for job in page.jobs if _shows(job, folded) is JobState.FAILED), None)
+    if here is not None:
+        return here
+    elsewhere = await listing(JobState.FAILED, limit=1, counted=False)
+    return next(iter(elsewhere.jobs), None)
+
+
 async def _page(
     queue: JobQueue,
     work_ahead: WorkAhead,
@@ -444,19 +518,17 @@ async def _page(
     claimed = registered_job_names()
     gone = sorted(kind for kind in summary.states if kind not in {*claimed, *upkeep, PRESS})
     # On a page of families a state is the one a family's row shows (`folded`), never a row's own.
-    listing = queue.list(
-        state=None if fold else state,
-        folded=state if fold else None,
+    listing = partial(
+        _listed,
+        queue,
+        fold,
         job_type=job_type,
         parent_id=parent_id,
-        tops_only=fold,
         leaving_out=sorted(upkeep) if unnamed else (),
         quiet=quiet,
         among=gone if older else None,
-        limit=limit,
-        offset=offset,
     )
-    page = await _timed("list", listing)
+    page = await _timed("list", listing(state, limit=limit, offset=offset))
     about = _about_the_rows(queue, database, page.jobs, shown, fold=fold)
     subjects, assets, folded = await _timed("rows", about)
     # What is still to come, so a bar's total does not climb as a pass queues a page at a time.
@@ -471,6 +543,7 @@ async def _page(
         older=gone if older else None,
         parent_id=parent_id,
     )
+    one_failed = await _timed("failed", _one_failed(listing, page, folded, tallies))
     places = await _timed("places", queue.positions_of(_in_line(page.jobs)))
     unread = await _timed("unread", work_ahead.unread_now(counted))
     families, holds = await _timed(
@@ -482,6 +555,7 @@ async def _page(
         total=page.total,
         counts=counts,
         tallies=tallies,
+        failed_task=await _task_named(database, one_failed, shown),
         by_type=listed,
         names={kind: claimed[kind] for kind in listed if kind in claimed},
         older=[kind for kind in gone if kind in listed],
@@ -694,69 +768,92 @@ async def retry_job(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "no task to retry")
 
 
+_NamesIt = Callable[[Job | None], Awaitable[NamedTask | None]]
+
+
+def _names_it(
+    database: Annotated[Database | None, Depends(_database)],
+    access: Annotated[Repository | None, Depends(_access)],
+    viewer: Annotated[Viewer, Depends(require_admin)],
+) -> _NamesIt:
+    """How a press on a whole pile names the one task it took, for this viewer."""
+    return lambda job: _task_named(database, job, _Shown(access, viewer))
+
+
 class Retried(Wire):
-    """How many jobs went back in the queue."""
+    """How many jobs went back in the queue, and which where it was one."""
 
     retried: int
+    task: NamedTask | None = None
 
 
 @router.post("/retry-failed", dependencies=[Depends(csrf_protect)])
 async def retry_failed_jobs(
     queue: Annotated[JobQueue, Depends(wiring.queue)],
+    name_it: Annotated[_NamesIt, Depends(_names_it)],
     viewer: Annotated[Viewer, Depends(require_admin)],
 ) -> Retried:
     """Put everything that failed back in the queue; canceled work is left alone.
 
     Nothing to retry is a success with a zero, not a 404.
     """
-    return Retried(retried=await queue.retry_failed())
+    took = await queue.retry_failed()
+    return Retried(retried=took.rows, task=await name_it(took.one))
 
 
 @router.post("/retry-canceled", dependencies=[Depends(csrf_protect)])
 async def retry_canceled_jobs(
     queue: Annotated[JobQueue, Depends(wiring.queue)],
+    name_it: Annotated[_NamesIt, Depends(_names_it)],
     viewer: Annotated[Viewer, Depends(require_admin)],
 ) -> Retried:
     """Start everything that was stopped, again: the other half of `cancel-all`.
 
     Failures are left alone; `retry-failed` is for them. Nothing to start is a success with a zero.
     """
-    return Retried(retried=await queue.retry_canceled())
+    took = await queue.retry_canceled()
+    return Retried(retried=took.rows, task=await name_it(took.one))
 
 
 class Cleared(Wire):
-    """How many failures were thrown away."""
+    """How many settled jobs were thrown away, and which where it was one."""
 
     cleared: int
+    task: NamedTask | None = None
 
 
 @router.post("/clear-failed", dependencies=[Depends(csrf_protect)])
 async def clear_failed_jobs(
     queue: Annotated[JobQueue, Depends(wiring.queue)],
+    name_it: Annotated[_NamesIt, Depends(_names_it)],
     viewer: Annotated[Viewer, Depends(require_admin)],
 ) -> Cleared:
     """Throw away everything that failed, for the failures no retry can fix.
 
     Canceled and finished work is left alone. Nothing to clear is a success with a zero.
     """
-    return Cleared(cleared=await queue.clear_failed())
+    took = await queue.clear_failed()
+    return Cleared(cleared=took.rows, task=await name_it(took.one))
 
 
 @router.post("/clear-canceled", dependencies=[Depends(csrf_protect)])
 async def clear_canceled_jobs(
     queue: Annotated[JobQueue, Depends(wiring.queue)],
+    name_it: Annotated[_NamesIt, Depends(_names_it)],
     viewer: Annotated[Viewer, Depends(require_admin)],
 ) -> Cleared:
     """Throw away everything that was stopped, the pile a stopped import leaves behind.
 
     Finished work is left alone. Nothing to clear is a success with a zero.
     """
-    return Cleared(cleared=await queue.clear_canceled())
+    took = await queue.clear_canceled()
+    return Cleared(cleared=took.rows, task=await name_it(took.one))
 
 
 @router.post("/cancel-all", dependencies=[Depends(csrf_protect)])
 async def cancel_everything(
     queue: Annotated[JobQueue, Depends(wiring.queue)],
+    name_it: Annotated[_NamesIt, Depends(_names_it)],
     ledger: Annotated[Ledger, Depends(wiring.ledger)],
     viewer: Annotated[Viewer, Depends(require_admin)],
 ) -> Stopped:
@@ -768,7 +865,8 @@ async def cancel_everything(
     """
     # Told first, so the runs this press ends are recorded as stopped by hand.
     ledger.stopped_by_hand()
-    return Stopped(stopped=await queue.cancel_everything())
+    took = await queue.cancel_everything()
+    return Stopped(stopped=took.rows, task=await name_it(took.one))
 
 
 class TurboModeAsked(Wire):

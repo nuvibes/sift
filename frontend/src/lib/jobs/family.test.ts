@@ -218,6 +218,7 @@ function page(
 		turbo_mode: false,
 		working: 0,
 		password_wanted: 0,
+		failed_task: null,
 		paused: false,
 		families: Object.fromEntries(
 			Object.entries(families).map(([key, one]) => {
@@ -249,6 +250,7 @@ function page(
 						at_least: false,
 						sample: 0,
 						at_once: 12,
+						waiting_for: [],
 						outstanding,
 						waiting,
 						done: 0,
@@ -682,6 +684,7 @@ describe('the bar, which is done over what wants doing', () => {
 						done: 18262,
 						total: 100000,
 						at_once: 1,
+						waiting_for: [],
 						outstanding: 12,
 						waiting: 83000
 					}

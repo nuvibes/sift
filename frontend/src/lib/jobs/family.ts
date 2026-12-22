@@ -8,6 +8,8 @@ import {
 	MEASURING
 } from './calculating';
 import { sayAgo } from '$lib/shell/when';
+import type { HistoryPiece } from '$lib/components/common/history';
+import { pieceOf, thing, type ToastPiece } from '$lib/components/common/toast-pieces';
 import type { Column } from '$lib/components/common/DataRows.svelte';
 import { LABELS, type BadgeState } from '$lib/components/common/Badge.svelte';
 import { COPY } from './JobsScreen.search';
@@ -101,14 +103,31 @@ function stepsToFinish(page: JobsPage | null, folded: boolean): string | null {
 	return pile(rows, tasks, tasks === 1 ? 'run still to finish' : 'runs still to finish');
 }
 
-/** Said over the Task Queue whether it is open or shut: the steps still to finish, and how many
- * failed, so a failure is never folded away. Empty when there is neither. */
-export function queueGlance(page: JobsPage | null, folded: boolean): string {
+/** Said over the Task Queue whether it is open or shut: the steps still to finish, and what
+ * failed (one run by its task and what it was on, more counted), so a failure is never folded
+ * away. Empty when there is neither. */
+export function queueGlance(page: JobsPage | null, folded: boolean): HistoryPiece[] {
 	const steps = stepsToFinish(page, folded);
 	const failed = page?.tallies?.failed ?? 0;
-	return [steps ? `${steps}.` : null, failed > 0 ? COPY.list.failed(failed) : null]
-		.filter(Boolean)
-		.join(' ');
+	const said: ToastPiece[] = steps ? [{ text: `${steps}.${failed > 0 ? ' ' : ''}` }] : [];
+	if (failed > 0) said.push(...failedRuns(failed, page?.failed_task));
+	return said.map(pieceOf);
+}
+
+function failedRuns(failed: number, task: JobsPage['failed_task'] | undefined): ToastPiece[] {
+	if (failed !== 1 || !task) return [{ text: COPY.list.failed(failed) }];
+	const on = task.subject ? [{ text: COPY.list.failedOn }, subjectPiece(task, task.subject)] : [];
+	return [{ text: COPY.list.failedOne(task.name) }, ...on, { text: COPY.list.failedEnd }];
+}
+
+/** What a named task was about, as the way to it. */
+export function subjectPiece(
+	task: components['schemas']['NamedTask'],
+	subject: string
+): ToastPiece {
+	return task.subject_kind && task.subject_id
+		? thing(task.subject_kind, task.subject_id, subject)
+		: { text: subject };
 }
 
 /* ---------------------------------------------------------------------------------------------
@@ -180,6 +199,8 @@ export interface Pass {
 	/** Files its products gave up on, and those products: the Now column's "1 left out". */
 	leftOut: number;
 	leftOutOf: string[];
+	/** The library folders that do not answer, where the Now column says every task waits for one. */
+	waitingFor: components['schemas']['NamedFolder'][];
 }
 
 /** What the page does not carry: each task's When by task id, and each product's left-out files. */
@@ -271,10 +292,19 @@ export function passes(page: JobsPage | null, around: Around = {}): Pass[] {
 				allowed: on && ready,
 				why,
 				leftOut,
-				leftOutOf
+				leftOutOf,
+				waitingFor: foldersOf(declared, on && ready)
 			}
 		];
 	});
+}
+
+/** The library folders a pass that is allowed to run waits for. */
+function foldersOf(
+	declared: NonNullable<JobsPage['families']>[string],
+	allowed: boolean
+): Pass['waitingFor'] {
+	return allowed ? (declared.waiting_for ?? []) : [];
 }
 
 /** A pass's work outstanding and waiting: the server's own attribution where it gives one. */

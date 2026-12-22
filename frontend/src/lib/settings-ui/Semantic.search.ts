@@ -145,10 +145,23 @@ export function switchProgress(going: SemanticSwitch): { fraction: number | null
 }
 
 /** The pass has walked its last and files Smart Search finds now are still not described with
- * the new models: Sift never switches past them by itself. */
+ * the new models: Sift never switches past them by itself. One file is named in front of it. */
+export const HELD_BACK_ONE =
+	"couldn't be described with the new models, and may be on a drive that isn't connected. Switch now to use the new models anyway, and this file is described once Sift can open the file.";
+
 export function switchHeldBack(files: number): string {
-	return `${counted(files)} ${files === 1 ? 'file' : 'files'} Smart Search finds now couldn't be described with the new models, and may be on a drive that isn't connected. Switch now to use the new models anyway, and those files are described once Sift can open them.`;
+	return `${filesSaid(files)} Smart Search finds now couldn't be described with the new models, and may be on a drive that isn't connected. Switch now to use the new models anyway, and those files are described once Sift can open them.`;
 }
+
+/** The same where no file it waits for can be shown to this user: no count and no name. */
+export const HELD_BACK_UNSEEN =
+	"Sift couldn't describe every file with the new models. Switch now to use the new models anyway, and the rest are described once Sift can open them.";
+
+export const HELD_BACK_PAGE = {
+	title: "Files the new models couldn't describe",
+	press: 'Show which',
+	aFile: 'A file'
+} as const;
 
 /** After the switch, while the old descriptions are cleared a little at a time. */
 export function switchClearing(files: number): string {

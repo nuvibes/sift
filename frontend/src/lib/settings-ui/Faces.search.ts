@@ -104,6 +104,12 @@ export const COPY = {
 			'The scan continues if you leave this screen, and you can follow or cancel it in Activity. Canceling keeps every face already found.',
 		/* Said when a search or a link lands on the row while no such scan runs: the row is
 		   drawn only during one, and the press that starts one is rung in its place. */
+		/* The files the scan couldn't read: one named between the two, more counted, then why. */
+		couldNotRead: "couldn't be read.",
+		couldNotReadMany: (count: number) => `${filesSaid(count)} couldn't be read.`,
+		aFile: 'A file',
+		showWhich: 'Show which',
+		unreadPage: "Files that couldn't be read",
 		notRunning:
 			'\u201cIdentifying all files again\u201d is shown only while every file is being identified again. \u201cIdentify all files again\u201d starts one.'
 	},
@@ -165,9 +171,9 @@ export const COPY = {
 			way === 'except'
 				? `All ${everyone.toLocaleString()} ${everyone === 1 ? 'person is' : 'people are'} in the file. Untick anyone you want to leave out.`
 				: 'Nobody is in the file yet. Tick everyone you want to include.',
-		/** The sheet's own press, saying how many the file will carry. */
-		pickConfirm: (going: number) =>
-			going === 1 ? 'Export 1 person' : `Export ${going.toLocaleString()} people`,
+		/** The sheet's own press, saying who the file will carry: one person by name, more counted. */
+		pickConfirm: (going: number, only = '1 person') =>
+			going === 1 ? `Export ${only}` : `Export ${going.toLocaleString()} people`,
 		pictures: 'Include their face pictures',
 		picturesHelp:
 			'Let a Sift with a different face model use the file, by measuring the faces again from the pictures.',

@@ -55,10 +55,10 @@
 		createLabel?: string;
 		placeholder?: string;
 		/**
-		 * The finishing button's words for how many go on and come off, so it never misstates the
-		 * act.
+		 * The finishing button's words for how many go on and come off, and the rows ticked as it
+		 * stands, so it never misstates the act.
 		 */
-		confirmLabel: (on: number, off: number) => string;
+		confirmLabel: (on: number, off: number, ticked: readonly Choice[]) => string;
 		/** Everything being put on, once. Never called with an empty list. */
 		onpick: (choices: Choice[]) => void;
 		/** Which record of past picks orders this list and is written as rows are pressed. */
@@ -235,17 +235,20 @@
 		wanted.set(choice.id, next);
 	}
 
-	/* How many would go on and come off now, from `everything`, as `finish` sends. */
+	/* How many would go on and come off now, and who is ticked, from `everything` as `finish`
+	   sends. */
 	const changing = $derived.by(() => {
 		let on = 0;
 		let off = 0;
+		const ticked: Choice[] = [];
 		for (const choice of everything) {
 			const was = marks[choice.id] ?? 'none';
 			const now = stateOf(choice.id);
+			if (now === 'all') ticked.push(choice);
 			if (now === 'all' && was !== 'all') on += 1;
 			else if (now === 'none' && was !== 'none') off += 1;
 		}
-		return { on, off };
+		return { on, off, ticked };
 	});
 
 	function finish(justMade?: Choice) {
@@ -451,7 +454,7 @@
 			disabled={changing.on + changing.off === 0}
 			onclick={() => finish()}
 		>
-			{confirmLabel(changing.on, changing.off)}
+			{confirmLabel(changing.on, changing.off, changing.ticked)}
 		</button>
 	</div>
 </Modal>

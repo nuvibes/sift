@@ -2,7 +2,14 @@
 	/* Search by meaning: the switch, what it runs on, and the two jobs it can be asked to do. */
 	import { runsOn } from './runs-on.svelte';
 	import { onMount, onDestroy } from 'svelte';
-	import { Button, ConfirmDialog, Problem, ProgressBar, SettingLink } from '$lib/components/common';
+	import {
+		AssetLink,
+		Button,
+		ConfirmDialog,
+		Problem,
+		ProgressBar,
+		SettingLink
+	} from '$lib/components/common';
 	import { ApiError } from '$lib/api/client';
 	import {
 		fetchSettings,
@@ -21,6 +28,7 @@
 		SEMANTIC_DEVICE_KEY as DEVICE_KEY,
 		fetchSemanticModels,
 		removeSemanticIndex,
+		semanticHeldBack,
 		semanticStatus,
 		startSemanticSwitch,
 		stopSemanticSwitch,
@@ -43,9 +51,13 @@
 		type SubPage
 	} from './RecognitionPane.svelte';
 	import { filedUnder } from './drilldown.svelte';
+	import ListedOnes, { type ListedPage } from './ListedOnes.svelte';
 	import {
 		COPY,
 		DELETE_INDEX,
+		HELD_BACK_ONE,
+		HELD_BACK_PAGE,
+		HELD_BACK_UNSEEN,
 		SEARCHABLE,
 		semanticStatusLine,
 		switchClearing,
@@ -53,6 +65,12 @@
 		switchOffer,
 		switchProgress
 	} from './Semantic.search';
+
+	async function heldBackPage(limit: number, offset: number): Promise<ListedPage> {
+		const { total, files } = await semanticHeldBack(limit, offset);
+		const items = files.map((one) => ({ key: one.id, id: one.id, name: one.name ?? null }));
+		return { total, items };
+	}
 
 	/* Which settings belong on the More settings page, and the order they read in. */
 	const FIELDS = [DEVICE_KEY];
@@ -363,7 +381,26 @@
 						{#if switchOver.on_hold}
 							<p>{COPY.switchOver.onHold}</p>
 						{:else if switchOver.running_jobs === 0 && switchOver.held_back > 0}
-							<p>{switchHeldBack(switchOver.held_back)}</p>
+							{@const only = switchOver.held_back_file}
+							<p>
+								{#if only}
+									{#if only.name}<AssetLink id={only.id}>{only.name}</AssetLink>
+									{:else}{HELD_BACK_PAGE.aFile}{/if}
+									{HELD_BACK_ONE}
+								{:else}
+									{switchHeldBack(switchOver.held_back)}
+									<ListedOnes
+										title={HELD_BACK_PAGE.title}
+										door={HELD_BACK_PAGE.press}
+										kind="asset"
+										load={heldBackPage}
+									>
+										{HELD_BACK_PAGE.press}
+									</ListedOnes>
+								{/if}
+							</p>
+						{:else if switchOver.held_back_unseen}
+							<p>{HELD_BACK_UNSEEN}</p>
 						{:else}
 							<p>{COPY.leave}</p>
 						{/if}

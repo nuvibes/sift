@@ -19,6 +19,7 @@ import { settingChanges } from '$lib/library/changes.svelte';
 const fetchSettings = vi.fn<() => Promise<SettingSection[]>>();
 const saveSettings = vi.fn<(values: Record<string, unknown>) => Promise<void>>();
 const semanticStatus = vi.fn<() => Promise<SemanticStatus>>();
+const semanticHeldBack = vi.fn();
 const startSemanticSwitch = vi.fn(() => Promise.resolve({ job_id: 'walk' }));
 const switchSemanticNow = vi.fn(() => Promise.resolve({ job_id: 'clear' }));
 const stopSemanticSwitch = vi.fn(() => Promise.resolve({ job_id: 'clear' }));
@@ -70,6 +71,7 @@ vi.mock('$lib/search/semantic.svelte', () => ({
 	semanticStatus: () => semanticStatus(),
 	fetchSemanticModels: (again?: boolean) => fetchSemanticModels(again),
 	removeSemanticIndex: () => removeSemanticIndex(),
+	semanticHeldBack: (...asked: unknown[]) => semanticHeldBack(...asked),
 	startSemanticSwitch: () => startSemanticSwitch(),
 	switchSemanticNow: () => switchSemanticNow(),
 	stopSemanticSwitch: () => stopSemanticSwitch(),
@@ -713,6 +715,64 @@ it('says which files hold the switch back once the pass has walked its last, and
 		"10 files Smart Search finds now couldn't be described with the new models, and may be on a drive that isn't connected."
 	);
 	expect(button('Switch now')).toBeDefined();
+});
+
+it('opens the files that hold the switch back from their count', async () => {
+	semanticHeldBack.mockResolvedValue({ total: 1, files: [{ id: 'A1', name: 'clip.mp4' }] });
+	await render(
+		status({
+			enabled: true,
+			ready: true,
+			indexed_frames: 40,
+			switch: offer({ under_way: true, described: 1190, waiting: 0, held_back: 10 })
+		} as never),
+		true
+	);
+
+	button('Show which')?.click();
+	await vi.waitFor(() => expect(semanticHeldBack).toHaveBeenCalledWith(50, 0), { interval: 1 });
+	expect(drilldown.title).toBe("Files the new models couldn't describe");
+	drilldown.close();
+});
+
+it('names and links the one file that holds the switch back', async () => {
+	await render(
+		status({
+			enabled: true,
+			ready: true,
+			indexed_frames: 40,
+			switch: offer({
+				under_way: true,
+				waiting: 0,
+				held_back: 1,
+				held_back_file: { id: 'A1', name: 'clip.mp4' }
+			})
+		} as never),
+		true
+	);
+
+	expect(switchRow()?.textContent?.replace(/\s+/g, ' ')).toContain(
+		"clip.mp4 couldn't be described with the new models"
+	);
+	expect(switchRow()?.querySelector('a')?.getAttribute('href')).toBe('/asset/A1');
+	expect(button('Show which')).toBeUndefined();
+});
+
+it('counts and names nothing where no file that holds the switch back may be shown', async () => {
+	await render(
+		status({
+			enabled: true,
+			ready: true,
+			indexed_frames: 40,
+			switch: offer({ under_way: true, waiting: 0, held_back: 0, held_back_unseen: true })
+		} as never),
+		true
+	);
+
+	expect(switchRow()?.textContent).toContain(
+		"Sift couldn't describe every file with the new models."
+	);
+	expect(switchRow()?.textContent).not.toMatch(/\d+ files?/);
 });
 
 it('says a canceled pass is on hold, and Describe again carries it on', async () => {

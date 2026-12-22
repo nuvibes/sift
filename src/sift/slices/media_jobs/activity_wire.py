@@ -15,10 +15,35 @@ from sift.kernel.jobs import (
 from sift.kernel.wire import Wire
 
 
+class NamedTask(Wire):
+    """One task by what it does and what it was about, for a sentence about one."""
+
+    name: str = Field(description="What the task does, in its handler's words.")
+    subject: str | None = Field(
+        default=None,
+        description="The file or library folder it was about, by name, or null for a task about "
+        "neither and for a file this user may not see.",
+    )
+    subject_kind: Literal["asset", "folder"] | None = None
+    subject_id: str | None = Field(
+        default=None, description="Its id for the link to it, null for a folder not scanned yet."
+    )
+
+
+class NamedFolder(Wire):
+    """A library folder a row names."""
+
+    id: str | None = Field(
+        default=None, description="The folder's id for the link to it, null before its first scan."
+    )
+    name: str
+
+
 class Stopped(Wire):
-    """How many jobs were stopped."""
+    """How many jobs were stopped, and which where it was one."""
 
     stopped: int
+    task: NamedTask | None = None
 
 
 class FailureLine(Wire):
@@ -289,6 +314,11 @@ class FamilyOfWork(Wire):
         "here rather than worked out on the screen: only the server knows whether a family's "
         "types are capped to nothing for the night or held behind another pass.",
     )
+    waiting_for: list[NamedFolder] = Field(
+        default_factory=list,
+        description="The library folders that do not answer, where `reason` is that every waiting "
+        "task of this pass is about one of them.",
+    )
     task: str | None = Field(
         description="The task this pass IS on the Tasks screen, by its id (where it is run and "
         "when it runs is chosen), or null for a pass that is more than one task (Identify is "
@@ -412,6 +442,11 @@ class JobsPage(Wire):
         "`older`) or of every kind. Never narrowed by `state`, so every tab reads one answer, and "
         "`all` is the states added together, so All is always their sum. Empty beside "
         "`parent_id`, whose rows no tally is drawn over.",
+    )
+    failed_task: NamedTask | None = Field(
+        default=None,
+        description="The one failed run, where `tallies` counts exactly one, whichever page or "
+        "state is asked for.",
     )
     #: The same tally split by kind of work, for the summary bars above the table.
     #:

@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { imports } from '$lib/library/imports.svelte';
 import { toasts } from '$lib/shell/toasts.svelte';
+import { wordsOf } from '$lib/components/common/toast-pieces';
 import type { Job, JobsPage } from './family';
 import JobsScreen from './JobsScreen.svelte';
 
@@ -48,6 +49,7 @@ function family(over: Partial<Family>): Family {
 		at_least: false,
 		sample: 200,
 		at_once: 12,
+		waiting_for: [],
 		outstanding: 23,
 		waiting: 270,
 		done: 9000,
@@ -141,6 +143,7 @@ function page(paused: boolean): JobsPage {
 		turbo_mode: false,
 		working: 0,
 		password_wanted: 0,
+		failed_task: null,
 		paused
 	} as JobsPage;
 }
@@ -150,12 +153,19 @@ let refuse = false;
 let host: HTMLElement;
 let screen: Record<string, unknown> | null = null;
 
+const TASK = {
+	name: 'Reading file',
+	subject: 'kestrel-vane.mp4',
+	subject_kind: 'asset',
+	subject_id: 'A1'
+};
+
 const ANSWERS: Record<string, unknown> = {
-	'/api/jobs/cancel-all': { stopped: 1 },
+	'/api/jobs/cancel-all': { stopped: 1, task: TASK },
 	'/api/jobs/retry-canceled': { retried: 12717 },
-	'/api/jobs/clear-canceled': { cleared: 1 },
+	'/api/jobs/clear-canceled': { cleared: 1, task: TASK },
 	'/api/jobs/retry-failed': { retried: 101 },
-	'/api/jobs/clear-failed': { cleared: 1 }
+	'/api/jobs/clear-failed': { cleared: 1, task: TASK }
 };
 
 beforeEach(() => {
@@ -235,7 +245,7 @@ async function confirm(label: string): Promise<void> {
 	flushSync();
 }
 
-const said = () => vi.mocked(toasts.show).mock.calls.map(([message]) => message);
+const said = () => vi.mocked(toasts.show).mock.calls.map(([message]) => wordsOf(message));
 
 it('names the pass that could not be paused', async () => {
 	await open();
@@ -253,7 +263,9 @@ describe('the piles behind Options', () => {
 		await fromOptions('Cancel the');
 		await confirm('Cancel all tasks');
 
-		await vi.waitFor(() => expect(said()).toContain('One task was canceled'));
+		await vi.waitFor(() =>
+			expect(said()).toContain('The task \u201cReading file\u201d on kestrel-vane.mp4 was canceled')
+		);
 		expect(posted).toContain('/api/jobs/cancel-all');
 	});
 
@@ -284,7 +296,11 @@ describe('the piles behind Options', () => {
 		await fromOptions('Clear the');
 		await confirm('Clear tasks');
 
-		await vi.waitFor(() => expect(said()).toContain('One canceled task was cleared'));
+		await vi.waitFor(() =>
+			expect(said()).toContain(
+				'The canceled task \u201cReading file\u201d on kestrel-vane.mp4 was cleared'
+			)
+		);
 		expect(posted).toContain('/api/jobs/clear-canceled');
 	});
 
@@ -294,6 +310,32 @@ describe('the piles behind Options', () => {
 		await fromOptions('Try again');
 
 		await vi.waitFor(() => expect(said()).toContain('101 tasks are queued to run again'));
+	});
+
+	it('names and links the one task any press took, and leaves out a file it was not told', async () => {
+		await open();
+		const before = { ...ANSWERS };
+		Object.assign(ANSWERS, {
+			'/api/jobs/retry-failed': { retried: 1, task: TASK },
+			'/api/jobs/clear-canceled': { cleared: 1, task: { name: 'Reading file', subject: null } }
+		});
+		await fromOptions('Try again');
+		await vi.waitFor(() =>
+			expect(said()).toContain(
+				'The task \u201cReading file\u201d on kestrel-vane.mp4 is queued to run again'
+			)
+		);
+		expect(vi.mocked(toasts.show).mock.calls[0][0]).toContainEqual({
+			kind: 'asset',
+			id: 'A1',
+			text: 'kestrel-vane.mp4'
+		});
+		await fromOptions('Clear the');
+		await confirm('Clear tasks');
+		await vi.waitFor(() =>
+			expect(said()).toContain('The canceled task \u201cReading file\u201d was cleared')
+		);
+		Object.assign(ANSWERS, before);
 	});
 
 	it('says so when a pile could not be canceled, resumed or cleared', async () => {

@@ -8,7 +8,7 @@ import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from enum import StrEnum
-from typing import Any
+from typing import Any, NamedTuple
 
 from sift.kernel.db import Connection, Row
 from sift.kernel.jobs.tuning import MAX_ERROR_CHARACTERS
@@ -217,6 +217,21 @@ class JobPage:
     #: On a page of families, how many are in each state their folded row shows; the page's
     #: `total` is these added up, or the one state it was narrowed to. Empty on a page of rows.
     by_state: dict[str, int] = field(default_factory=dict)
+
+
+class PutOff(NamedTuple):
+    """A row put off to later: the words it was put off with ("" for none), and the library folder
+    it is over, by id, where it is over one."""
+
+    words: str
+    root_id: str | None = None
+
+
+class Acted(NamedTuple):
+    """How many rows a press on a whole pile took, and the row itself where it took one."""
+
+    rows: int
+    one: Job | None = None
 
 
 @dataclass(frozen=True, slots=True)

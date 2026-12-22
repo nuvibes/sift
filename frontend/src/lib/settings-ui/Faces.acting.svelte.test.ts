@@ -33,6 +33,8 @@ const mocks = vi.hoisted(() => ({
 		left: 0,
 		failed: 0,
 		problem: null as string | null,
+		unread: null as unknown,
+		readUnread: vi.fn(),
 		timeLeft: 'About a minute left',
 		announceWith: () => {},
 		resume: async () => {},
@@ -196,7 +198,8 @@ afterEach(() => {
 		scanned: 0,
 		left: 0,
 		failed: 0,
-		problem: null
+		problem: null,
+		unread: null
 	});
 	Object.assign(mocks.modelFetch, { running: false, fraction: 0, status: '', outcome: null });
 	mocks.removal.running = false;
@@ -396,6 +399,53 @@ describe('a scan of every file, followed on the pane', () => {
 		expect(text).toContain('4 of 10 files scanned. About a minute left.');
 		expect(text).toContain("couldn't be read.");
 		expect(text).toContain('The disk was busy.');
+	});
+
+	it('names and links the one file a scan could not read', async () => {
+		Object.assign(mocks.sweep, {
+			jobId: 'job-1',
+			total: 10,
+			failed: 1,
+			problem: 'The disk was busy.',
+			unread: { key: 'j1', id: 'A1', name: 'kestrel-vane.mp4', why: null }
+		});
+		await draw(true);
+
+		const row = host.querySelector('[id="faces.sweep"]')!;
+		expect(row.textContent?.replace(/\s+/g, ' ')).toContain(
+			"kestrel-vane.mp4 couldn't be read. The disk was busy."
+		);
+		expect(row.querySelector('a')?.getAttribute('href')).toBe('/asset/A1');
+	});
+
+	it('names no file it was not told, and links nothing', async () => {
+		Object.assign(mocks.sweep, {
+			jobId: 'job-1',
+			total: 10,
+			failed: 1,
+			unread: { key: 'j1', id: null, name: null, why: null }
+		});
+		await draw(true);
+
+		const row = host.querySelector('[id="faces.sweep"]')!;
+		expect(row.textContent?.replace(/\s+/g, ' ')).toContain("A file couldn't be read.");
+		expect(row.querySelector('a')).toBeNull();
+	});
+
+	it('opens the files a scan could not read from their count', async () => {
+		mocks.sweep.readUnread.mockResolvedValue({ total: 0, items: [] });
+		Object.assign(mocks.sweep, { jobId: 'job-1', total: 10, failed: 4 });
+		await draw(true);
+
+		const which = [...host.querySelectorAll('button')].find((one) =>
+			one.textContent?.includes('Show which')
+		)!;
+		which.click();
+		await settle();
+
+		expect(drilldown.title).toBe("Files that couldn't be read");
+		expect(mocks.sweep.readUnread).toHaveBeenCalledWith(50, 0);
+		drilldown.close();
 	});
 
 	it('cancels the scan it follows', async () => {

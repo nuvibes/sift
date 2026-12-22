@@ -23,6 +23,7 @@ const EMPTY: JobsPage = {
 	turbo_mode: false,
 	working: 0,
 	password_wanted: 0,
+	failed_task: null,
 	paused: false
 };
 

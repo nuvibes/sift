@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, telling
 from sift.kernel.content import Lack
+from sift.kernel.content.dashboard_names import names_for_assets
 from sift.kernel.db import Database, in_clause
 from sift.kernel.ledger import Actor, record_event
 from sift.kernel.vocabulary import Subject
@@ -71,6 +72,12 @@ _HELD_BACK = (
     "SELECT COUNT(*) AS total FROM semantic_indexed r WHERE r.revision = ?"
     " AND NOT EXISTS (SELECT 1 FROM semantic_indexed t WHERE t.asset_id = r.asset_id"
     " AND t.revision = ?)"
+)
+#: The files `_HELD_BACK` counts, in an order a page can be cut from.
+_HELD_BACK_IDS = (
+    "SELECT r.asset_id FROM semantic_indexed r WHERE r.revision = ?"
+    " AND NOT EXISTS (SELECT 1 FROM semantic_indexed t WHERE t.asset_id = r.asset_id"
+    " AND t.revision = ?) ORDER BY r.asset_id"
 )
 
 #: Not described by this model since the file was last read: `describe_asset`'s own rule,
@@ -225,6 +232,15 @@ class Records:
         a file on a share that is away must not leave search by a switch nobody pressed."""
         row = await self._database.fetch_one(_HELD_BACK, (reading, target))
         return int(row["total"]) if row is not None else 0
+
+    async def held_back_ids(self, reading: str, target: str) -> list[str]:
+        """The files `held_back` counts, by id."""
+        rows = await self._database.fetch_all(_HELD_BACK_IDS, (reading, target))
+        return [str(row["asset_id"]) for row in rows]
+
+    async def names_of(self, asset_ids: Sequence[str]) -> dict[str, str]:
+        """What each of these files is called now, for the ids that still exist."""
+        return await names_for_assets(self._database, asset_ids)
 
     async def described_by_others(self, kept: Sequence[str]) -> int:
         """How many files another model than `kept`'s described, held but out of every search."""

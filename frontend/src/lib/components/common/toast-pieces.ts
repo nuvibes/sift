@@ -20,6 +20,18 @@ export function place(text: string, href: string): ToastPiece {
 	return { text, kind: 'place', id: null, href };
 }
 
+export function pieceOf(one: ToastPiece): HistoryPiece {
+	return {
+		text: one.text,
+		kind: one.kind ?? null,
+		id: one.id ?? null,
+		href: one.href ?? null,
+		gone: false,
+		rest: (one.rest ?? []).map(pieceOf),
+		lead: one.lead ?? ''
+	};
+}
+
 /** The most names the press after the first one opens onto: a toast is small. */
 const MOST_OPENED = 20;
 

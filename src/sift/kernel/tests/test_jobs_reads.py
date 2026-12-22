@@ -14,6 +14,7 @@ from sift.kernel.jobs import (
     MAX_PAGE_SIZE,
     JobQueue,
     JobState,
+    PutOff,
     WorkAhead,
     families,
     folded_state,
@@ -822,7 +823,7 @@ async def test_clearing_cancelled_jobs_when_there_are_none_removes_nothing(
 ) -> None:
     """The loop's own exit. It runs up to fifty thousand batches so a request cannot become one
     that never returns, and the first empty batch is what ends it."""
-    assert await job_queue.clear_canceled() == 0
+    assert (await job_queue.clear_canceled()).rows == 0
 
 
 async def test_clearing_stops_at_its_ceiling_rather_than_becoming_a_request_that_never_returns(
@@ -843,8 +844,8 @@ async def test_clearing_stops_at_its_ceiling_rather_than_becoming_a_request_that
     removed = await job_queue.clear_canceled(batch=1)
 
     # One pass, one row, and it returned rather than going round until the heap was gone.
-    assert removed == 1
-    assert await job_queue.clear_canceled() == 2
+    assert removed.rows == 1
+    assert (await job_queue.clear_canceled()).rows == 2
 
 
 async def test_the_tally_by_kind_splits_the_same_counts_one_way_further(
@@ -1495,7 +1496,7 @@ async def test_a_read_of_a_long_queue_is_kept_by_its_cost_and_a_cheap_one_never(
     assert await job_queue._kept_read(("cheap",), cheap) == 3, "a cheap read is read again"
 
 
-async def test_the_rows_put_off_are_read_with_the_words_each_was_put_off_with(
+async def test_the_rows_put_off_are_read_with_their_words_and_their_folder(
     job_queue: JobQueue,
 ) -> None:
     """A walk whose folder does not answer is put back for a while with that sentence; a run
@@ -1509,8 +1510,9 @@ async def test_the_rows_put_off_are_read_with_the_words_each_was_put_off_with(
     later = int(job_queue._now()) + 3600
     await job_queue.enqueue("backup_run", {}, require_handler=False, run_after=later)
 
-    assert await job_queue.put_off() == {"scan": [said], "backup_run": [""]}
-    assert await job_queue.put_off(most=1) in ({"scan": [said]}, {"backup_run": [""]})
+    scan, backup = {"scan": [PutOff(said, "R1")]}, {"backup_run": [PutOff("")]}
+    assert await job_queue.put_off() == {**scan, **backup}
+    assert await job_queue.put_off(most=1) in (scan, backup)
 
 
 async def test_the_live_rows_for_some_files_say_which_are_of_the_asking_run(

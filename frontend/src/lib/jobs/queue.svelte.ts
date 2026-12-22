@@ -41,6 +41,12 @@ export type Which = components['schemas']['WhichWork'];
  * their stored ids. */
 export const OLDER_KINDS = ':older';
 
+/** What a press on a whole pile took: how many tasks, and which where it was one. */
+export interface Took {
+	count: number;
+	task?: components['schemas']['NamedTask'] | null;
+}
+
 export class Queue {
 	filter = $state<JobState | null>(null);
 	/** The one kind of task shown, by its type, or null for every kind. The list's Type narrowing. */
@@ -179,32 +185,36 @@ export class Queue {
 		await this.refresh();
 	}
 
-	/** Everything that failed, back in the queue. Answers how many there were. */
-	async retryFailed(): Promise<number> {
-		const { retried } = await api.post<components['schemas']['Retried']>('/jobs/retry-failed');
+	/** Everything that failed, back in the queue. Answers how many there were, and which one. */
+	async retryFailed(): Promise<Took> {
+		const { retried, task } =
+			await api.post<components['schemas']['Retried']>('/jobs/retry-failed');
 		await this.refresh();
-		return retried;
+		return { count: retried, task };
 	}
 
 	/* Everything that failed, thrown away. Answers how many went. */
-	async clearFailed(): Promise<number> {
-		const { cleared } = await api.post<components['schemas']['Cleared']>('/jobs/clear-failed');
+	async clearFailed(): Promise<Took> {
+		const { cleared, task } =
+			await api.post<components['schemas']['Cleared']>('/jobs/clear-failed');
 		await this.refresh();
-		return cleared;
+		return { count: cleared, task };
 	}
 
 	/* Everything that was stopped, started again. Answers how many there were. */
-	async retryCanceled(): Promise<number> {
-		const { retried } = await api.post<components['schemas']['Retried']>('/jobs/retry-canceled');
+	async retryCanceled(): Promise<Took> {
+		const { retried, task } =
+			await api.post<components['schemas']['Retried']>('/jobs/retry-canceled');
 		await this.refresh();
-		return retried;
+		return { count: retried, task };
 	}
 
 	/* Everything that was stopped, thrown away. Answers how many rows went. */
-	async clearCanceled(): Promise<number> {
-		const { cleared } = await api.post<components['schemas']['Cleared']>('/jobs/clear-canceled');
+	async clearCanceled(): Promise<Took> {
+		const { cleared, task } =
+			await api.post<components['schemas']['Cleared']>('/jobs/clear-canceled');
 		await this.refresh();
-		return cleared;
+		return { count: cleared, task };
 	}
 
 	/* Drawn canceled on the press, over any read that left before it, and put back on a refusal. */
@@ -241,10 +251,10 @@ export class Queue {
 	}
 
 	/* Everything that has not finished, called off. */
-	async cancelAll(): Promise<number> {
-		const { stopped } = await api.post<components['schemas']['Stopped']>('/jobs/cancel-all');
+	async cancelAll(): Promise<Took> {
+		const { stopped, task } = await api.post<components['schemas']['Stopped']>('/jobs/cancel-all');
 		await this.refresh();
-		return stopped;
+		return { count: stopped, task };
 	}
 
 	/* A pass, one of its sub-tasks, or with neither the whole queue: what a pause, a resume or a

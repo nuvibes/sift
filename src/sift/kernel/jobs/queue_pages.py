@@ -371,6 +371,7 @@ class Pages(QueueCore):
         folded: JobState | None = None,
         limit: int = DEFAULT_PAGE_SIZE,
         offset: int = 0,
+        counted: bool = True,
     ) -> JobPage:
         """A page of the queue, newest first (`id` breaks ties), optionally filtered.
 
@@ -379,7 +380,7 @@ class Pages(QueueCore):
         names types the page and its total leave out (the upkeep Activity does not list); `quiet`
         the work that runs by itself as files arrive, left out where it heads its own family, nobody
         pressed it and it is waiting, running or done; `among` keeps only the types it names (an
-        empty list keeps none). Every filter is optional and an omitted one matches everything,
+        empty list keeps none). Not `counted`, the total is the rows on the page. Every filter is optional and an omitted one matches everything,
         which is right for a list and would be a bug on a single-object read.
         """
         if limit < 1:
@@ -412,6 +413,8 @@ class Pages(QueueCore):
             "folded": folded.value if folded else None,
         }
         rows = await self._db.fetch_all(_list_page(paged), paged)
+        if not counted:
+            return JobPage(jobs=[_to_job(row) for row in rows], total=len(rows))
         if tops_only and state is None:
             # The families counted by the state their row shows, the page's total out of the same
             # answer: every family is in exactly one state.

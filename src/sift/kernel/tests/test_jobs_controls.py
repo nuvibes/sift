@@ -319,7 +319,7 @@ async def test_clearing_the_failures_removes_them(job_queue: JobQueue) -> None:
         await job_queue.fail(job_id, WORKER, "it broke")
         failed.append(job_id)
 
-    assert await job_queue.clear_failed() == 3
+    assert (await job_queue.clear_failed()).rows == 3
 
     for job_id in failed:
         assert await job_queue.get(job_id) is None
@@ -340,7 +340,7 @@ async def test_clearing_the_failures_leaves_everything_else_alone(job_queue: Job
     await job_queue.claim(WORKER)
     await job_queue.fail(broken, WORKER, "it broke")
 
-    assert await job_queue.clear_failed() == 1
+    assert (await job_queue.clear_failed()).rows == 1
 
     assert await job_queue.get(broken) is None
     assert (await job_queue.get(stopped)) is not None
@@ -358,7 +358,7 @@ async def test_a_failure_with_work_still_under_it_is_left_where_it_is(job_queue:
     child = await job_queue.enqueue(handler, parent_id=parent)
     await job_queue.fail(parent, WORKER, "it broke")
 
-    assert await job_queue.clear_failed() == 0
+    assert (await job_queue.clear_failed()).rows == 0
 
     assert (await job_queue.get(parent)) is not None
     assert (await job_queue.get(child)) is not None
@@ -366,7 +366,7 @@ async def test_a_failure_with_work_still_under_it_is_left_where_it_is(job_queue:
 
 @pytest.mark.integration
 async def test_nothing_to_clear_is_a_zero_rather_than_a_fuss(job_queue: JobQueue) -> None:
-    assert await job_queue.clear_failed() == 0
+    assert (await job_queue.clear_failed()).rows == 0
 
 
 # --- stopping the whole queue --------------------------------------------------------------------
@@ -388,7 +388,7 @@ async def test_stopping_everything_takes_running_work_as_well(job_queue: JobQueu
     await job_queue.claim(WORKER)
     await job_queue.block(blocked, WORKER, "nobody is logged in")
 
-    assert await job_queue.cancel_everything() == 3
+    assert (await job_queue.cancel_everything()).rows == 3
 
     for job_id in (waiting, running, blocked):
         job = await job_queue.get(job_id)
@@ -414,7 +414,7 @@ async def test_stopping_everything_calls_off_a_pass_whose_head_had_finished(
     await job_queue.enqueue("probe", parent_id=going)
     await job_queue.complete(going, WORKER)
 
-    assert await job_queue.cancel_everything() == 1
+    assert (await job_queue.cancel_everything()).rows == 1
 
     stopped = await job_queue.get(going)
     untouched = await job_queue.get(over)
@@ -435,7 +435,7 @@ async def test_stopping_everything_leaves_what_is_already_over_alone(job_queue: 
     await job_queue.claim(WORKER)
     await job_queue.fail(broken, WORKER, "it broke")
 
-    assert await job_queue.cancel_everything() == 0
+    assert (await job_queue.cancel_everything()).rows == 0
 
     finished = await job_queue.get(done)
     failure = await job_queue.get(broken)
@@ -460,7 +460,7 @@ async def test_a_finished_parent_reads_finished_whatever_its_children_do(
     assert before is not None
     assert before.progress == 1.0
 
-    assert await job_queue.cancel_everything() == 4
+    assert (await job_queue.cancel_everything()).rows == 4
 
     after = await job_queue.get(parent)
     assert after is not None
@@ -469,7 +469,7 @@ async def test_a_finished_parent_reads_finished_whatever_its_children_do(
 
 @pytest.mark.integration
 async def test_nothing_to_stop_is_a_zero_rather_than_a_fuss(job_queue: JobQueue) -> None:
-    assert await job_queue.cancel_everything() == 0
+    assert (await job_queue.cancel_everything()).rows == 0
 
 
 # --- pausing, and starting again ----------------------------------------------------------
@@ -1430,7 +1430,7 @@ async def test_retrying_more_failures_than_a_chunk_retries_every_one(
         await job_queue.fail(job_id, WORKER, "it broke")
         failed.append(job_id)
 
-    assert await job_queue.retry_failed() == 5
+    assert (await job_queue.retry_failed()).rows == 5
     for job_id in failed:
         job = await job_queue.get(job_id)
         assert job is not None and job.state is JobState.QUEUED
@@ -1451,7 +1451,7 @@ async def test_clearing_the_failures_takes_only_what_was_childless_when_pressed(
     await job_queue.fail(child, WORKER, "it broke")
     await job_queue.fail(parent, WORKER, "it broke")
 
-    assert await job_queue.clear_failed() == 1
+    assert (await job_queue.clear_failed()).rows == 1
 
     assert await job_queue.get(child) is None
     assert await job_queue.get(parent) is not None

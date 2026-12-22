@@ -45,19 +45,21 @@ const SHEET = {
 };
 
 let asked: string[] = [];
+let shown = PAGE;
 let host: HTMLElement;
 let screen: Record<string, unknown> | null = null;
 
 beforeEach(() => {
 	history.replaceState(null, '', '/settings/tasks');
 	asked = [];
+	shown = PAGE;
 	vi.stubGlobal(
 		'fetch',
 		vi.fn(async (url: URL) => {
 			const address = url.toString();
 			asked.push(address);
 			const answer = address.includes('/api/jobs')
-				? PAGE
+				? shown
 				: address.includes('/api/importing/build')
 					? SHEET
 					: address.includes('/api/assets')
@@ -98,4 +100,43 @@ it("says a finished pass's left-out files, and the words open them", async () =>
 			true
 		)
 	);
+});
+
+/* A Scan whose every task waits for a library folder that does not answer. */
+async function waitingFor(reason: string, folders: { id: string | null; name: string }[]) {
+	const scan = { label: 'Scan', types: ['scan'], outstanding: 3, waiting: 0, done: 0, total: 3 };
+	shown = {
+		...PAGE,
+		families: { scan: { ...scan, task: 'scan', reason, waiting_for: folders } }
+	} as unknown as JobsPage;
+	host = document.createElement('div');
+	document.body.append(host);
+	screen = mount(JobsScreen, { target: host });
+	return vi.waitFor(() => {
+		const cell = [...host.querySelectorAll('.now-cell')].find((one) =>
+			one.textContent?.includes(reason.replace(/\.$/, ''))
+		);
+		expect(cell).toBeDefined();
+		return cell!;
+	});
+}
+
+it('links the library folder a pass waits for', async () => {
+	const cell = await waitingFor('Waiting for Films to answer.', [{ id: 'F1', name: 'Films' }]);
+	expect(cell.querySelector('a')?.getAttribute('href')).toBe('/browse?in=F1');
+});
+
+it('links nothing for a library folder that was never scanned', async () => {
+	const cell = await waitingFor('Waiting for Films to answer.', [{ id: null, name: 'Films' }]);
+	expect(cell.querySelector('a')).toBeNull();
+});
+
+it('opens the library folders a pass waits for where there are several', async () => {
+	const cell = await waitingFor('Waiting for Clips and Films to answer.', [
+		{ id: 'F2', name: 'Clips' },
+		{ id: 'F1', name: 'Films' }
+	]);
+	cell.querySelector('button')!.click();
+	flushSync();
+	expect(drilldown.title).toBe("Library folders that don't answer");
 });

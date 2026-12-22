@@ -1,7 +1,7 @@
 /* The app saying something happened: the quiet half; never how a question is asked. */
 
 import type { HistoryPiece } from '$lib/components/common/history';
-import type { ToastPiece, ToastWords } from '$lib/components/common/toast-pieces';
+import { pieceOf, type ToastPiece, type ToastWords } from '$lib/components/common/toast-pieces';
 import type { IconName } from '$lib/design/icons';
 
 const DISMISS_AFTER_MS = 4000;
@@ -28,18 +28,6 @@ function tidy(message: string): string {
 	if (!oneSentence(message)) return message;
 	if (message.endsWith('...')) return message;
 	return message.endsWith('.') ? message.slice(0, -1) : message;
-}
-
-function pieceOf(one: ToastPiece): HistoryPiece {
-	return {
-		text: one.text,
-		kind: one.kind ?? null,
-		id: one.id ?? null,
-		href: one.href ?? null,
-		gone: false,
-		rest: (one.rest ?? []).map(pieceOf),
-		lead: one.lead ?? ''
-	};
 }
 
 function piecesOf(words: ToastWords): { message: string; pieces: HistoryPiece[] } {

@@ -67,10 +67,10 @@ async def test_a_recorded_failure_is_never_put_back_in_the_line(job_queue: JobQu
     job_id = await _recorded(job_queue, failed=True)
 
     assert await job_queue.retry(job_id) is False
-    assert await job_queue.retry_failed() == 0
+    assert (await job_queue.retry_failed()).rows == 0
     job = await job_queue.get(job_id)
     assert job is not None and job.state is JobState.FAILED
-    assert await job_queue.clear_failed() == 1
+    assert (await job_queue.clear_failed()).rows == 1
 
 
 @pytest.mark.integration
