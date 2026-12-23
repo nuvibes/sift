@@ -14,6 +14,7 @@ from sift.kernel.access.constraints import ENTITY_FACETS, EntityFacet
 from sift.kernel.access.filter_parts import foreign_shelf
 from sift.kernel.access.kept_counts import FILES, CountsOf, kept_counts
 from sift.kernel.access.loop_reach import loop_id_shown
+from sift.kernel.access.merging import going, not_going
 from sift.kernel.access.photo_sets_deleting import not_being_deleted
 from sift.kernel.access.repository.wall_collections import _COLLECTIONS, _COLLECTIONS_STORED
 from sift.kernel.access.repository.wall_collections import (
@@ -516,6 +517,8 @@ counted(id, kind, n) AS (
      AND (r.kind != 'collection' OR NOT {{FOREIGN_REACHED}})
      -- Nor a Photo Set being deleted.
      AND (r.kind != 'photo_set' OR {{REACHED_SET_STANDS}})
+     -- Nor anything being merged away.
+     AND {{REACHED_NOT_GOING}}
    GROUP BY r.id, r.kind
 ),
 -- The partners READ OFF ONE ROW: every other cell of every card but a site's.
@@ -572,6 +575,7 @@ stored(id, kind, n) AS (
   SELECT s.id, s.kind, COUNT(*)
     FROM own s
    WHERE s.kind != 'site'
+     AND {{OWN_NOT_GOING}}
      AND (:reveal_named = 1 OR NOT (CASE s.kind
      WHEN 'person' THEN EXISTS (SELECT 1 FROM person_user_state h
                                  WHERE h.person_id = s.partner AND h.user_id = :viewer
@@ -628,6 +632,28 @@ taken(id, kind, n) AS (
                                             WHERE h.collection_id = p.id_a AND h.user_id = :viewer
                                               AND h.hidden = 1))
    GROUP BY s.id
+  UNION ALL
+  -- ...and a person or song being merged away, which the walls leave out from the press on. One
+  -- this viewer hid is already off above.
+  SELECT s.id, 'person', -COUNT(*)
+    FROM ({{GOING_PERSON}}) g
+    CROSS JOIN page s
+   WHERE :kind != 'site'
+     AND (:reveal_named = 1 OR NOT EXISTS (SELECT 1 FROM person_user_state h
+                                            WHERE h.person_id = g.id AND h.user_id = :viewer
+                                              AND h.hidden = 1))
+     AND {{ALIVE_GOING_PERSON}}
+   GROUP BY s.id
+  UNION ALL
+  SELECT s.id, 'song', -COUNT(*)
+    FROM ({{GOING_SONG}}) g
+    CROSS JOIN page s
+   WHERE :kind != 'site'
+     AND (:reveal_named = 1 OR NOT EXISTS (SELECT 1 FROM song_user_state h
+                                            WHERE h.song_id = g.id AND h.user_id = :viewer
+                                              AND h.hidden = 1))
+     AND {{ALIVE_GOING_SONG}}
+   GROUP BY s.id
 ),
 -- THE SITES THAT ARE PART OF A SITE CARD: its network mark, and the number its Sites tab carries.
 --
@@ -641,6 +667,7 @@ within(id, kind, n) AS (
     FROM page s
     CROSS JOIN sites ch ON ch.parent_id = s.id
    WHERE :kind = 'site'
+     AND {{CHILD_NOT_GOING}}
      AND (:reveal_named = 1 OR NOT {{SITE_CONCEALED_CHILD}})
      AND (:is_admin = 1 OR EXISTS (
            SELECT 1 FROM {{KEPT_CHILD}} ec
@@ -701,6 +728,13 @@ SELECT id, kind, SUM(n) AS n
     ALIVE_OWN_PERSON=_ALIVE_PAIR.format(partner_kind="'person'", partner="s.partner"),
     ALIVE_OWN_COLLECTION=_ALIVE_PAIR.format(partner_kind="'collection'", partner="s.partner"),
     ALIVE_OWN_PHOTO_SET=_ALIVE_PAIR.format(partner_kind="'photo_set'", partner="s.partner"),
+    REACHED_NOT_GOING=not_going("r.kind", "r.partner"),
+    OWN_NOT_GOING=not_going("s.kind", "s.partner"),
+    CHILD_NOT_GOING=not_going("'site'", "ch.id"),
+    GOING_PERSON=going("'person'"),
+    GOING_SONG=going("'song'"),
+    ALIVE_GOING_PERSON=_ALIVE_PAIR.format(partner_kind="'person'", partner="g.id"),
+    ALIVE_GOING_SONG=_ALIVE_PAIR.format(partner_kind="'song'", partner="g.id"),
 )
 
 

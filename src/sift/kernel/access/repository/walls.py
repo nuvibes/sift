@@ -9,6 +9,7 @@ from dataclasses import dataclass
 
 from sift.kernel.access.constraints import PREDICATES, AllOf, AssetFilter, Where
 from sift.kernel.access.kept_counts import BYTES, FILES, LENGTHS, CountsOf, kept_counts
+from sift.kernel.access.merging import going
 from sift.kernel.access.sites import SITE_REACH
 from sift.kernel.db import PointRead, point_read
 from sift.kernel.sql_splice import splice
@@ -401,6 +402,24 @@ HIDDEN_SITES = (
     " JOIN (" + SITE_REACH + ") reach ON reach.ancestor_id = hl.site_id"
     " WHERE hl.user_id = :viewer AND hl.hidden = 1"
 )
+
+
+#: What a wall's stored total counts and the wall leaves out while a merge runs: the ones going,
+#: less any this viewer hid, which `_STORED_TOTAL` has taken off.
+_LESS_GOING = splice(
+    """
+     - (SELECT COUNT(*) FROM ({going}) gx JOIN {table} ge ON ge.id = gx.id
+         WHERE (:reveal_named = 1 OR gx.id NOT IN ({hidden}))
+           AND (:list_empty = 1 OR EXISTS (SELECT 1 FROM {{KEPT}} gn
+             WHERE gn.user_id = :viewer AND gn.kind = '{kind}' AND gn.object_id = gx.id
+               AND gn.permitted - CASE WHEN :reveal = 1 THEN 0 ELSE gn.concealed END > 0)))""",
+    KEPT=kept_counts(CountsOf.THING, *FILES, reader=":viewer", kind="'{kind}'", object_id="gx.id"),
+)
+
+
+def less_going(kind: str, table: str, hidden: str) -> str:
+    """The `adjust` of a wall whose things can be merged away; `hidden` as `plain_total` has it."""
+    return _LESS_GOING.format(going=going(f"'{kind}'"), table=table, kind=kind, hidden=hidden)
 
 
 def plain_total(

@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 from sift.kernel.access.kept_counts import BYTES, FILES, LENGTHS, CountsOf, kept_counts
+from sift.kernel.access.merging import not_going
 from sift.kernel.access.repository.walls import (
     _NOTHING,
     _cut,
@@ -15,6 +16,7 @@ from sift.kernel.access.repository.walls import (
     _with_stored_counts,
     carries_own_tag,
     hidden_by,
+    less_going,
     locked_tile,
     one_row,
     ordered,
@@ -286,7 +288,7 @@ SELECT p.id, CASE WHEN {{LOCKED}} THEN '' ELSE p.name END AS name,
        ))
    AND (:reveal_named = 1 OR COALESCE(st.hidden, 0) = 0)
    -- Somebody being merged away is on no wall and behind no id from the press on.
-   AND NOT EXISTS (SELECT 1 FROM merging mg WHERE mg.kind = 'person' AND mg.losing_id = p.id)
+   AND {{NOT_GOING}}
    -- ...or, on a wall narrowed to one Site and nothing else, a USERNAME there. `:username_sites`
    -- is that Site as a one-element array, bound by the repository off the file filter itself (see
    -- `username_sites_of`), and NULL on every other wall, where this adds nobody. The Site reaches
@@ -372,6 +374,7 @@ SELECT p.id, CASE WHEN {{LOCKED}} THEN '' ELSE p.name END AS name,
     OWN_TAG=carries_own_tag("person_tags", "person_id", "person", "p.id"),
     LOCKED=locked_tile("person", "p"),
     SHOWN=shown("person", "p"),
+    NOT_GOING=not_going("'person'", "p.id"),
 )
 
 
@@ -409,6 +412,7 @@ _PEOPLE_PLAIN = ordered(
         "people",
         hidden_by("person_user_state", "person_id"),
         "person_user_state",
+        adjust=less_going("person", "people", hidden_by("person_user_state", "person_id")),
     ),
     "_PEOPLE_PLAIN",
 )

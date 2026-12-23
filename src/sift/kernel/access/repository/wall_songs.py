@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 from sift.kernel.access.kept_counts import BYTES, FILES, LENGTHS, CountsOf, kept_counts
+from sift.kernel.access.merging import not_going
 from sift.kernel.access.repository.walls import (
     _NOTHING,
     _cut,
@@ -15,6 +16,7 @@ from sift.kernel.access.repository.walls import (
     _wall,
     _with_stored_counts,
     hidden_by,
+    less_going,
     locked_tile,
     one_row,
     ordered,
@@ -168,7 +170,7 @@ SELECT sg.id, CASE WHEN {{LOCKED}} THEN '' ELSE sg.name END AS name,
                     WHERE pa.song_id = sg.id AND par.name LIKE :like ESCAPE '\\')) ELSE 0 END))
    AND (:reveal_named = 1 OR COALESCE(h.hidden, 0) = 0)
    -- A song being merged away is on no wall and behind no id from the press on.
-   AND NOT EXISTS (SELECT 1 FROM merging mg WHERE mg.kind = 'song' AND mg.losing_id = sg.id)
+   AND {{NOT_GOING}}
    AND (:list_empty = 1 OR COALESCE(n.item_count, 0) > 0)
    -- A LOCKED TILE matches no typed word: a box that finds a padlock has said the name. See
    -- `_LOCKED_TILE`, where the rule is written out.
@@ -230,6 +232,7 @@ SELECT sg.id, CASE WHEN {{LOCKED}} THEN '' ELSE sg.name END AS name,
     KEPT=kept_counts(CountsOf.THING, *FILES, *BYTES, *LENGTHS, reader=":viewer", kind="'song'"),
     LOCKED=locked_tile("song", "sg"),
     SHOWN=shown("song", "sg"),
+    NOT_GOING=not_going("'song'", "sg.id"),
 )
 
 #: The songs wall in pieces, cut once. The facet counts read it and so does the position lookup.
@@ -248,6 +251,7 @@ _SONGS_PLAIN = ordered(
         "songs",
         hidden_by("song_user_state", "song_id"),
         "song_user_state",
+        adjust=less_going("song", "songs", hidden_by("song_user_state", "song_id")),
     ),
     "_SONGS_PLAIN",
 )

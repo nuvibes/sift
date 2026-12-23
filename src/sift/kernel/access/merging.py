@@ -47,6 +47,24 @@ _DONE = "DELETE FROM merging WHERE kind = ? AND losing_id = ?"
 _LET_GO = "DELETE FROM merging WHERE kind = ? AND keeping_id = ?"
 _SURVIVORS = "SELECT DISTINCT keeping_id FROM merging WHERE kind = ? ORDER BY keeping_id"
 
+
+def going(kind: str) -> str:
+    """The ids of that kind being merged away, as a subquery's text. `kind` is SQL."""
+    return f"SELECT mg.losing_id AS id FROM merging mg WHERE mg.kind = {kind}"  # noqa: S608
+
+
+def not_going(kind: str, column: str) -> str:
+    """The clause that leaves out a thing being merged away: on no wall, in no column, in no count.
+
+    `kind` and `column`, its id, are SQL: a quoted kind, or the column holding it. Whether anything
+    is being merged is asked first and once a statement, so a row costs two steps while nothing is.
+    """
+    return (
+        "(NOT EXISTS (SELECT 1 FROM merging)"  # noqa: S608
+        f" OR ({kind}, {column}) NOT IN (SELECT mg.kind, mg.losing_id FROM merging mg))"
+    )
+
+
 #: Said to a press that names something a merge under way is still moving.
 STILL_MERGING = "One of these is still being merged. Try again once that merge is done."
 

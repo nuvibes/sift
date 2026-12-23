@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 from sift.kernel.access.kept_counts import BYTES, FILES, LENGTHS, CountsOf, kept_counts
+from sift.kernel.access.merging import not_going
 from sift.kernel.access.repository.walls import (
     _NOTHING,
     HIDDEN_SITES,
@@ -16,6 +17,7 @@ from sift.kernel.access.repository.walls import (
     _wall,
     _with_stored_counts,
     carries_own_tag,
+    less_going,
     locked_tile,
     one_row,
     ordered,
@@ -217,7 +219,7 @@ SELECT pl.id, CASE WHEN {{LOCKED}} THEN '' ELSE pl.name END AS name,
    -- that is also narrowed by a person or a tag rather than competing with one.
    AND (:parent_id IS NULL OR pl.parent_id = :parent_id)
    -- A Site being merged away is on no wall and behind no id from the press on.
-   AND NOT EXISTS (SELECT 1 FROM merging mg WHERE mg.kind = 'site' AND mg.losing_id = pl.id)
+   AND {{NOT_GOING}}
    -- The name OR one of its other names, exactly as a person and a tag are matched: a site filed
    -- as one spelling is found under another, as its FILES are, which is what the site's own record
    -- promises ("any of them finds it").
@@ -300,6 +302,7 @@ SELECT pl.id, CASE WHEN {{LOCKED}} THEN '' ELSE pl.name END AS name,
     SITE_ADDRESS=site_address("pl"),
     LOCKED=locked_tile("site", "pl"),
     SHOWN=shown("site", "pl"),
+    NOT_GOING=not_going("'site'", "pl.id"),
     OWN_TAG=carries_own_tag("site_tags", "site_id", "site", "pl.id"),
 )
 _SITES_HEAD, _SITES_ACCESS = _cut(_VISIBLE_SITES, "_VISIBLE_SITES")
@@ -316,6 +319,7 @@ _SITES_PLAIN = ordered(
         "sites",
         HIDDEN_SITES,
         "site_user_state",
+        adjust=less_going("site", "sites", HIDDEN_SITES),
     ),
     "_SITES_PLAIN",
 )

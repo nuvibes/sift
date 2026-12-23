@@ -22,6 +22,7 @@ from sift.kernel.access.filter_parts import (
     guest_shelf,
 )
 from sift.kernel.access.kept_counts import FILES, CountsOf, kept_counts
+from sift.kernel.access.merging import not_going
 from sift.kernel.access.sites import SITE_CONCEALED
 from sift.kernel.access.viewer import Viewer, reveals_existence
 from sift.kernel.content.library import MAX_NAME_LENGTH
@@ -376,9 +377,11 @@ ENTITY_FACETS: dict[str, dict[str, EntityFacet]] = {
             value="fxp.id",
             label="fxp.name",
             joins=(
-                # A network concealed anywhere up its chain is no value (`sites.py`).
+                # A network concealed anywhere up its chain is no value (`sites.py`), nor is one
+                # being merged away.
                 "\n  JOIN sites fxp ON fxp.id = pl.parent_id"
                 " AND (:reveal_named = 1 OR NOT " + SITE_CONCEALED.format(site="fxp.id") + ")"
+                " AND " + not_going("'site'", "fxp.id")
             ),
             narrow="pl.parent_id IN (SELECT value FROM json_each({}))",
         ),

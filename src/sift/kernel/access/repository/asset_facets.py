@@ -19,6 +19,7 @@ from sift.kernel.access.constraints import (
 from sift.kernel.access.filter_parts import ASKED_BANDS, foreign_owner, guest_owner
 from sift.kernel.access.kept_counts import FILES, CountsOf, kept_counts
 from sift.kernel.access.loop_reach import loop_shown
+from sift.kernel.access.merging import not_going
 from sift.kernel.access.photo_sets_deleting import not_being_deleted
 from sift.kernel.access.sites import SITE_CONCEALED, SITE_REACH
 from sift.kernel.access.visibility_by_link import SET_NAME, duration_band, release_year
@@ -463,21 +464,12 @@ _CONCEALED_BY_FACET: dict[str, str] = {
 }
 
 
-def not_going(kind: str, column: str) -> str:
-    """The clause that leaves out a `kind` of thing being merged away, `column` its id: the walls'
-    rule, as a list read once, since a column asks it of every link it walks."""
-    return (
-        f"{column} NOT IN (SELECT mg.losing_id FROM merging mg"  # noqa: S608
-        f" WHERE mg.kind = '{kind}')"
-    )
-
-
 #: The columns naming a kind of thing that can be merged away. A network goes with its root Site.
 _NOT_GOING: dict[str, str] = {
-    "people": not_going("person", "fx.id"),
-    "sites": not_going("site", "fx.id"),
-    "network": not_going("site", "fx.root_id"),
-    "songs": not_going("song", "fx.id"),
+    "people": not_going("'person'", "fx.id"),
+    "sites": not_going("'site'", "fx.id"),
+    "network": not_going("'site'", "fx.root_id"),
+    "songs": not_going("'song'", "fx.id"),
 }
 
 
