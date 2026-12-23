@@ -104,7 +104,7 @@
 		},
 		"test_file_lines": {},
 		"comment_share": {
-			"desktop/scripts/check_audit.mjs": 29.4,
+			"desktop/scripts/check_audit.mjs": 31.9,
 			"desktop/scripts/check_desktop_coverage.mjs": 27.1,
 			"frontend/e2e/serve.mjs": 55.3,
 			"frontend/scripts/build_if_stale.js": 36.7,

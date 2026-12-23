@@ -34,6 +34,7 @@ from sift.kernel.content import (
 from sift.kernel.content.mounts import is_remote
 from sift.kernel.db import Database, Row
 from sift.kernel.ids import new_id
+from sift.kernel.jobs import JobFailedPermanently
 from sift.kernel.lanes import StoppedAnswering
 from sift.kernel.library_write import (
     LibraryWriteRefused,
@@ -67,6 +68,10 @@ class OrganizeRefused(LibraryWriteRefused):
 
     It extends the kernel's refusal, so a feature reaching this through the write seam can catch it.
     """
+
+
+class NameTaken(OrganizeRefused, JobFailedPermanently):
+    """Something else holds the name: a task that meets it fails once, as no retry frees a name."""
 
 
 class NotFound(OrganizeRefused):
@@ -135,7 +140,7 @@ def claim_and_move(source: Path, destination: Path) -> None:
     try:
         handle = os.open(destination, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
     except FileExistsError as exists:
-        raise OrganizeRefused(
+        raise NameTaken(
             f"There's already something called '{destination.name}' in that folder. "
             "Choose a different name."
         ) from exists
@@ -690,7 +695,7 @@ class Organizer:
         await self._check_writable(destination.parent)
 
         if await ask(destination.parent, destination.exists):
-            raise OrganizeRefused(
+            raise NameTaken(
                 f"There's already something called '{name}' in that folder. Sift won't write "
                 "over it."
             )

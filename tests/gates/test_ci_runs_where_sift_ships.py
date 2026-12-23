@@ -204,6 +204,40 @@ def test_the_shipping_interpreter_is_declared_only_once(rel: str) -> None:
     )
 
 
+def test_the_hosted_interpreter_is_the_pinned_build() -> None:
+    """Another build of the same version can carry another SQLite, which plans queries its own way."""
+    pinned = (REPO / ".python-build").read_text(encoding="utf-8").strip()
+    for path in [*workflow_files(), *composite_actions()]:
+        assert pinned not in path.read_text(encoding="utf-8"), (
+            f"{path.name} writes the build out; `.python-build` is the declaration"
+        )
+
+    action = workflow(ACTIONS / "python" / "action.yml")["runs"]
+    lines = [line for step in steps(action) for line in str(step.get("run", "")).splitlines()]
+    in_order = [
+        'build="$(cat .python-build)"',
+        'export UV_PYTHON_CPYTHON_BUILD="$build"',
+        'echo "UV_PYTHON_CPYTHON_BUILD=$build" >> "$GITHUB_ENV"',
+        "uv python install",
+    ]
+    assert [line for line in lines if line in in_order] == in_order
+    assert any("sqlite3.sqlite_version" in line for line in lines), "the log names no SQLite"
+
+
+def test_the_hosted_uv_is_one_that_offers_the_pinned_build() -> None:
+    """A uv release offers one build of each Python version, so a newer uv can refuse the pin."""
+    found = 0
+    for path in [*workflow_files(), *composite_actions()]:
+        body = workflow(path)
+        jobs = body["jobs"].values() if "jobs" in body else [body["runs"]]
+        for step in (step for job in jobs for step in steps(job)):
+            if str(step.get("uses", "")).startswith("astral-sh/setup-uv@"):
+                found += 1
+                version = str((step.get("with") or {}).get("version", ""))
+                assert re.fullmatch(r"\d+\.\d+\.\d+", version), f"{path}: uv {version or 'latest'}"
+    assert found, "nothing installs uv, so this reads nothing"
+
+
 def test_node_is_declared_once() -> None:
     version = declared_node()
     assert re.fullmatch(r"\d+\.\d+\.\d+", version), f".nvmrc reads {version!r}, not a full version"

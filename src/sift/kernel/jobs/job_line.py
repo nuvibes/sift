@@ -5,16 +5,16 @@ from __future__ import annotations
 
 from typing import Any
 
-from sift.kernel.jobs.queue_rows import Job, JobFailedPermanently
+from sift.kernel.jobs.queue_rows import Job
 from sift.kernel.jobs.retrying import written_for_a_person
 from sift.kernel.jobs.rollup import Pace, where_raised
 from sift.kernel.log import JobCost
 
 
 def stored(error: BaseException) -> str:
-    """How a failure is written down: a handler's own sentence as written, anything else under its
-    kind's name, so a screen can tell the two apart (`failure_words.in_plain_words`)."""
-    if isinstance(error, JobFailedPermanently) or written_for_a_person(error):
+    """How a failure is written down, retried or not: a sentence for a person as written, anything
+    else under its kind's name, so a screen can tell them apart (`failure_words.in_plain_words`)."""
+    if written_for_a_person(error):
         return str(error)
     return f"{type(error).__name__}: {error}"
 

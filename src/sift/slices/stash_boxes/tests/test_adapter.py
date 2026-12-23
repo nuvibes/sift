@@ -1755,5 +1755,5 @@ async def test_an_answer_past_the_cap_is_refused_and_not_held(
 
 async def test_an_answer_that_is_not_json_is_said_to_be_no_answer() -> None:
     adapter, _ = _adapter(_Answer(b"<html>"))
-    with pytest.raises(StashBoxUnreachable, match="not an answer"):
+    with pytest.raises(StashBoxUnreachable, match="sent an answer Sift couldn't read"):
         await adapter.search(A_BOX, "Neve")

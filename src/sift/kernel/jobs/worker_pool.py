@@ -760,9 +760,8 @@ class WorkerPool:
             landed = state is not None
         else:
             # A pause asked since the last heartbeat makes `fail` answer `paused`.
-            failed = f"{type(error).__name__}: {error}"
             wait = backoff(job.type, job.attempts, error)
-            state = await self._queue.fail(job.id, worker_id, failed, retry_in=wait)
+            state = await self._queue.fail(job.id, worker_id, stored(error), retry_in=wait)
             landed = state is not None
             paused = state is JobState.PAUSED
         return landed, paused, held, state, outcome

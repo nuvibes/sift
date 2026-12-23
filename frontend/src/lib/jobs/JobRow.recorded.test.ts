@@ -59,7 +59,8 @@ it('titles a finished delete in its confirm words and says what it did', () => {
 
 it('says how many files failed on a delete that kept some, with no Try again', () => {
 	const row = draw(deleted('failed', '2 files failed.', 0));
-	expect(said(row)).toBe('Delete 3 files from disk 2 files failed.');
+	expect(said(row)).toBe('Delete 3 files from disk');
+	expect(row.querySelector('.expansion .why')?.textContent).toBe('2 files failed.');
 	expect(row.querySelector('[aria-label^="Try again"]')).toBeNull();
 });
 

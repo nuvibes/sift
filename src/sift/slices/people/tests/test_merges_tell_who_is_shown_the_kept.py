@@ -66,7 +66,7 @@ async def test_a_guest_shown_only_the_site_kept_is_told_of_a_merge_into_it(
 async def test_a_guest_shown_only_the_person_kept_is_told_as_a_large_merge_ends(
     temp_db: Database, access: Repository, actors: Actors, world: World, bus: ChangeBus
 ) -> None:
-    """The press marks and records, which is the admins' to read; the last write changes her."""
+    """The press takes the one going out of her panel, so she is told then and as it ends."""
     await access.grant(ObjectType.ITEM, world.solo, actors.guest.id, Effect.SHARE)
     stranger = (await create_user(temp_db, Role.GUEST)).id
     going = await attribute_to_person(
@@ -87,7 +87,7 @@ async def test_a_guest_shown_only_the_person_kept_is_told_as_a_large_merge_ends(
         temp_db, losing=[going], keeping=world.person, actor=Actor.user(actors.admin.id)
     )
     assert weighed is not None
-    assert guest.take(as_admin=False).about == ()
+    assert guest.take(as_admin=False).about == (About.LIBRARY,)
 
     assert await merge_paged.carry_out(temp_db, access, PERSON, world.person, moved=moved) == 1
 

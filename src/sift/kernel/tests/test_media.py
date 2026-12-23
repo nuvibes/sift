@@ -590,7 +590,7 @@ async def test_a_copy_gone_from_a_folder_that_answers_is_not_retried(tmp_path: P
 async def test_an_asset_with_no_copies_at_all_is_not_retried() -> None:
     store = _store(asset=_asset(), locations=[], paths={})
 
-    with pytest.raises(media_sources.CopiesGone, match="none of the 0"):
+    with pytest.raises(media_sources.CopiesGone, match="None of the 0"):
         await media.resolve(store, "01HX0000000000000000000A01")
 
 

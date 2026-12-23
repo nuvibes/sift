@@ -27,6 +27,7 @@ from sift.kernel.config import Settings
 from sift.kernel.content import ContentStore
 from sift.kernel.db import Database
 from sift.kernel.jobs import Job, JobContext, JobQueue, SystemCapabilities
+from sift.kernel.jobs.retrying import WaitingForSpace
 from sift.kernel.library_write import LibraryWriteRefused
 from sift.slices.media_edit import jobs as job_module
 from sift.slices.media_edit import plan, tuning
@@ -814,7 +815,7 @@ async def test_no_room_on_the_disk_stops_it_before_it_starts(
         free = 1
 
     monkeypatch.setattr(shutil, "disk_usage", lambda _path: NoRoom)
-    with pytest.raises(ProductionFailed, match="free space"):
+    with pytest.raises(WaitingForSpace, match=r"^Waiting for space, .* has less than \d"):
         await run_compress(
             asset_id=original.asset.id,
             filename="clip-10MB.mp4",
@@ -854,7 +855,7 @@ async def test_an_encoder_that_writes_nothing_is_reported_as_such(
         return b""
 
     monkeypatch.setattr(job_module, "run_tool", writes_nothing)
-    with pytest.raises(ProductionFailed, match="produced nothing"):
+    with pytest.raises(ProductionFailed, match=r"^Sift couldn't create the new file"):
         await run_compress(
             asset_id=original.asset.id,
             filename="clip-10MB.mp4",
@@ -888,7 +889,7 @@ async def test_an_account_that_has_gone_stops_the_job(
     """A job carries who asked for it, and the write is made as them. If they are gone, it stops."""
     original = await add_file(managed, "clip.mp4")
     await temp_db.execute("DELETE FROM users WHERE id = ?", (admin.id,))
-    with pytest.raises(ProductionFailed, match="no longer exists"):
+    with pytest.raises(ProductionFailed, match="no longer a user"):
         await run_compress(
             asset_id=original.asset.id,
             filename="clip-10MB.mp4",
@@ -1155,7 +1156,7 @@ async def test_the_follow_on_work_is_started_on_the_copy(
     assert [child.type for child in children] == ["probe"]
 
 
-async def test_an_ffmpeg_failure_is_reported_as_a_sentence(
+async def test_an_ffmpeg_failure_keeps_the_tools_own_words(
     managed: Library,
     add_file: Callable[..., Any],
     admin: Viewer,
@@ -1179,7 +1180,7 @@ async def test_an_ffmpeg_failure_is_reported_as_a_sentence(
         raise FFmpegError("ffmpeg failed: no such filter")
 
     monkeypatch.setattr(job_module, "run_tool", refuses)
-    with pytest.raises(ProductionFailed, match="no such filter"):
+    with pytest.raises(FFmpegError, match="no such filter"):
         await run_compress(
             asset_id=original.asset.id,
             filename="clip-10MB.mp4",
@@ -1311,7 +1312,7 @@ async def test_a_sample_that_produces_nothing_is_reported(
         return b""
 
     monkeypatch.setattr(job_module, "run_tool", writes_nothing)
-    with pytest.raises(ProductionFailed, match="no sample"):
+    with pytest.raises(ProductionFailed, match=r"^Sift couldn't create a sample"):
         await _run_sample(
             asset_id=original.asset.id,
             actor_id=admin.id,
@@ -1334,7 +1335,7 @@ async def test_a_sample_asked_for_by_an_account_that_has_gone_stops(
 ) -> None:
     original = await add_file(managed, "clip.mp4")
     await temp_db.execute("DELETE FROM users WHERE id = ?", (admin.id,))
-    with pytest.raises(ProductionFailed, match="no longer exists"):
+    with pytest.raises(ProductionFailed, match="no longer a user"):
         await _run_sample(
             asset_id=original.asset.id,
             actor_id=admin.id,

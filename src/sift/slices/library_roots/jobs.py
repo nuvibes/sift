@@ -131,7 +131,9 @@ async def count_scan(context: JobContext, *, service: LibraryService) -> None:
 
     The scan lists the folder again when it runs, so this only ever sets the number sooner."""
     await context.set_units(0)
-    scan_id = context.require_str("scan_id", "a count needs the id of the scan it is for")
+    scan_id = context.require_str(
+        "scan_id", "This task needs to know which scan to count files for."
+    )
     waiting = await context.queue.get(scan_id)
     if waiting is None or waiting.state is not JobState.QUEUED:
         log.info("library.count_not_needed", scan_id=scan_id)
@@ -539,7 +541,7 @@ async def _scope(context: JobContext, root_id: str, payload: Mapping[str, object
 
 
 def _root_id(context: JobContext) -> str:
-    return context.require_str("root_id", "a scan needs the id of the root to walk")
+    return context.require_str("root_id", "This task needs to know which folder to scan.")
 
 
 async def prune_quarantine(

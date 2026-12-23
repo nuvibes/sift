@@ -21,8 +21,9 @@ dependencies = [
     # A file's identity. Every asset is keyed by the BLAKE3 of its bytes, so the digest this
     # produces is baked into the database: a version that computed a different one would orphan
     # every row in the library. A checked-in golden digest is the alarm on that.
-    # Below 1.0.12: built for a newer C++ runtime than Windows itself carries. PyYAML and
-    # pydantic-core below are held for the same reason.
+    # Below 1.0.12: linked with a newer toolset than the C++ runtime a release carries. PyYAML and
+    # pydantic-core below are held for the same reason; `scripts/check_wheel_toolset.py` says when
+    # a moved pin admits them.
     "blake3~=1.0,<1.0.12",
     "pydantic-core<2.50.5",
     # Password and PIN hashing. Argon2id, not bcrypt: bcrypt silently truncates a password at 72

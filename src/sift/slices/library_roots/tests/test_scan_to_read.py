@@ -58,11 +58,11 @@ async def test_a_scans_progress_is_files_read_and_a_finished_read_leaves_nothing
     looked most of the way done with its one file unread, and ended with a tenth left over."""
     for n in range(3):
         draw(root_path / f"still-{n}.png", f"testsrc2=size={32 + 8 * n}x32:rate=1")
-    first = await jobs.queue_scan(job_queue, jobs.scan_shape(root.id), requested_by="someone")
+    first = await jobs.queue_scan(job_queue, jobs.scan_shape(root.id), requested_by=None)
     await _run_count(job_queue, capabilities, service)
     await _run_scan(job_queue, capabilities, settings, service, reindexer, first)
     draw(root_path / "new.png", "testsrc2=size=64x32:rate=1")
-    again = await jobs.queue_scan(job_queue, jobs.scan_shape(root.id), requested_by="someone")
+    again = await jobs.queue_scan(job_queue, jobs.scan_shape(root.id), requested_by=None)
     await _run_count(job_queue, capabilities, service)
     reported: list[float] = []
     told = JobContext.report_progress

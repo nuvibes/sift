@@ -300,8 +300,8 @@ async def _cut_by_content(source: Path, destination: Path, span: int, *, setting
         chosen = _choose(cut)
         if chosen is None:
             raise Unusable(
-                "ffmpeg read the file but found no frame it could decode. The file may be cut "
-                "short, or may not be the kind of media its name says"
+                "Sift couldn't decode any frame of the file. The file may be cut short, or may "
+                "not be the kind of media its name says."
             )
         at, still = chosen
         if at != 0:

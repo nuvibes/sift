@@ -116,6 +116,33 @@ async def test_a_handler_that_raises_is_retried_until_its_attempts_run_out(
 
 
 @pytest.mark.integration
+async def test_a_retried_failure_written_for_a_person_is_stored_as_its_sentence(
+    job_queue: JobQueue,
+) -> None:
+    from sift.kernel.library_write import LibraryWriteRefused
+
+    said = "Sift isn't allowed to write in that folder."
+    attempts: list[int] = []
+
+    async def refuse(context: JobContext) -> None:
+        attempts.append(context.attempt)
+        raise LibraryWriteRefused(said)
+
+    register_handler("probe", refuse, name="Test job")
+    job_id = await job_queue.enqueue("probe", max_attempts=2)
+    pool = WorkerPool(job_queue, concurrency=1, poll_interval=0.01)
+    await pool.start()
+    try:
+        await drain(job_queue)
+    finally:
+        await pool.stop()
+
+    job = await job_queue.get(job_id)
+    assert job is not None and job.state is JobState.FAILED
+    assert (attempts, job.error) == ([1, 2], said)
+
+
+@pytest.mark.integration
 async def test_a_handler_that_needs_a_login_parks_its_job(job_queue: JobQueue) -> None:
     async def needs_cookies(context: JobContext) -> None:
         raise JobBlocked("this site needs a login")

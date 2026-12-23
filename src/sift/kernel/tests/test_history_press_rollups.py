@@ -193,7 +193,7 @@ async def _walk_of(record: Database, viewer: Viewer) -> list[tuple[object, ...]]
     """The lines as the walk of each press's acts gives them, read with no stored totals."""
     with pytest.MonkeyPatch.context() as patch:
 
-        async def none(*_args: object) -> dict[str, object]:
+        async def none(*_args: object, **_named: object) -> dict[str, object]:
             return {}
 
         patch.setattr(history_feed, "_stored", none)

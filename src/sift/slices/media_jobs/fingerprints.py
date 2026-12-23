@@ -601,7 +601,7 @@ async def fingerprint_arrival(
     asset_id = _asset_id(context)
     asset = await context.content.get(asset_id)
     if asset is None:
-        raise MissingAsset(f"asset {asset_id} is gone")
+        raise MissingAsset
     if _has_its_fingerprints(asset):
         log.info("probe.fingerprints_already_kept", asset_id=asset_id)
         return

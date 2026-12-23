@@ -35,6 +35,7 @@ from sift.kernel.jobs import (
     JobSwitchedOff,
     in_claim_order,
 )
+from sift.kernel.jobs.failure_words import why_left_out
 from sift.kernel.log import get_logger, timing_hook
 from sift.kernel.media import (
     MissingAsset,
@@ -292,7 +293,7 @@ async def _record_reading(
         keep=keep,
     )
     if updated is None:
-        raise MissingAsset(f"asset {asset_id} was removed while it was being probed")
+        raise MissingAsset
     return updated
 
 
@@ -470,10 +471,7 @@ async def _verified(
             else:
                 await verify_decodable(checked, settings=settings)
     except IngressRejected as exc:
-        raise Unusable(
-            f"this file couldn't be read as {source.asset.media_type} ({exc.reason})",
-            reason=exc.reason,
-        ) from exc
+        raise Unusable(why_left_out(exc.reason.value, str(exc)), reason=exc.reason) from exc
     return checked, answer
 
 

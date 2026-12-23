@@ -87,6 +87,8 @@ class JobFailedPermanently(Exception):
     #: An outcome the library already explains (its file is gone), not a fault: said at info.
     expected = False
 
+    for_a_person = True
+
 
 class JobLacksWhatItNeeds(JobFailedPermanently, ValueError):
     """Queued without something it needs: fails once, in its own words."""

@@ -21,11 +21,13 @@ from sift.kernel.db import Database
 from sift.kernel.ids import new_id
 from sift.kernel.ingress import IngressRejected, IngressResult, Origin, verify_ingress
 from sift.kernel.jobs import JobContext, register_handler
+from sift.kernel.jobs.retrying import WaitingForSpace, is_disk_full
 from sift.kernel.library_write import Placed, Staged
 from sift.kernel.log import get_logger, timing_hook
 from sift.kernel.media import FFmpegError, Source, resolve_decodable, square_pixels
 from sift.kernel.media import run as run_tool
 from sift.kernel.seams import DuplicatePairSeam, LibraryWriteSeam, ReindexSeam
+from sift.kernel.sizes import size_said
 from sift.kernel.storage_waits import Abandoned, Waited, heard
 from sift.kernel.subprocess import Priority
 from sift.kernel.vocabulary import ACT_COMPRESS, ACT_EDIT
@@ -49,6 +51,16 @@ log = get_logger(__name__)
 
 #: Sift's own cache, never a library folder: a sample is thrown away.
 SAMPLES_DIRECTORY = "compress-samples"
+
+REFUSED_BY_THE_CHECK = (
+    "Sift's own check refused the file Sift created, so the file is in its folder but not in your "
+    "library. The original wasn't changed."
+)
+
+#: ffmpeg exited 0 and wrote no file, which the same bytes do every time.
+NOTHING_WRITTEN = (
+    "Sift couldn't create the new file. The original file may be cut short or damaged."
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -129,7 +141,9 @@ async def _actor(access: Repository, actor_id: str) -> Viewer:
     their own flag."""
     viewer = await access.load_viewer(actor_id, show_hidden=True)
     if viewer is None:
-        raise ProductionFailed("this task's user no longer exists, so nothing was saved")
+        raise ProductionFailed(
+            "The person who asked for this task is no longer a user of Sift, so nothing was saved."
+        )
     return viewer
 
 
@@ -203,7 +217,9 @@ async def _climb(
     assert target is not None  # noqa: S101 (the caller branches on this above)
     rungs = plan.allowed_rungs(facts)
     if not rungs:  # pragma: no cover - a source always has at least the floor rung available
-        raise ProductionFailed("there's no quality setting Sift can use for this file")
+        raise ProductionFailed(
+            "Sift has no quality setting for this file, so the file wasn't compressed."
+        )
 
     attempts: tuple[plan.Attempt, ...] = ()
     last_encoded: int | None = None
@@ -274,24 +290,24 @@ async def _encode_rung(
         )
     if not await lanes.ask(staged.working, staged.working.exists):
         # ffmpeg can exit 0 and write nothing.
-        raise ProductionFailed(
-            "ffmpeg, the tool Sift edits with, produced nothing from this file, which usually "
-            "means the file is cut short or damaged"
-        )
+        raise ProductionFailed(NOTHING_WRITTEN)
 
 
 async def _require_room(directory: Path, *, facts: plan.SourceFacts, target: int | None) -> None:
-    """Refuse before starting if the disk has no room; the estimate errs high."""
+    """Wait before starting if the disk has no room; the estimate errs high."""
     expected = target or facts.size_bytes or 0
     free = (await lanes.ask(directory / "any", partial(shutil.disk_usage, directory))).free
-    if free < expected + tuning.FREE_SPACE_HEADROOM_BYTES:
-        raise ProductionFailed(
-            "there isn't enough free space on that disk to write the compressed copy"
+    needed = expected + tuning.FREE_SPACE_HEADROOM_BYTES
+    if free < needed:
+        raise WaitingForSpace(
+            "Waiting for space, because the disk the new file goes on has less than "
+            f"{size_said(needed)} free. Free some space and the task continues."
         )
 
 
 async def _run(argv: list[str]) -> None:
-    """Run ffmpeg at background priority, with this feature's own time limit."""
+    """Run ffmpeg at background priority, with this feature's own time limit. Its own words are
+    the tool's, not a person's, so they go on as they are; a full disk is waited out."""
     try:
         await run_tool(
             argv,
@@ -299,7 +315,12 @@ async def _run(argv: list[str]) -> None:
             priority=Priority.BACKGROUND,
         )
     except FFmpegError as failure:
-        raise ProductionFailed(str(failure)) from failure
+        if is_disk_full(failure):
+            raise WaitingForSpace(
+                "Waiting for space, because the disk Sift was writing the new file to is full. "
+                "Free some space and the task continues."
+            ) from failure
+        raise
 
 
 async def _size_of(path: Path) -> int:
@@ -342,9 +363,9 @@ async def _index(
     try:
         checked = await heard(placed.path, partial(_checked, placed.path, settings))
     except IngressRejected as rejection:
-        raise ProductionFailed(
-            f"the file Sift created failed Sift's own check ({rejection.reason})"
-        ) from rejection
+        # Kept in its folder, so a second run would only find the name taken.
+        log.warning("produced.refused", asset_id=source_asset_id, reason=rejection.reason.value)
+        raise ProductionFailed(REFUSED_BY_THE_CHECK) from rejection
 
     ingested = await context.content.ingest(
         checked,
@@ -454,10 +475,7 @@ async def edit(
             )
         if not await lanes.ask(staged.working, staged.working.exists):
             # ffmpeg can exit 0 having written nothing.
-            raise ProductionFailed(
-                "ffmpeg, the tool Sift edits with, produced nothing from this file, which "
-                "usually means the file is cut short or damaged"
-            )
+            raise ProductionFailed(NOTHING_WRITTEN)
         placed = await writer.keep(staged)
     finally:
         await writer.discard(staged)
@@ -502,12 +520,14 @@ def _read_edit(context: JobContext) -> _Edit:
     payload = context.payload
     raw = payload.get("steps")
     if not isinstance(raw, list) or not raw:
-        raise ProductionFailed("this task needs to know which edits to apply")
+        raise ProductionFailed("This task needs to know which edits to apply.")
     try:
         steps = tuple(EditStep.model_validate(each) for each in raw)
     except ValidationError as broken:
         # A payload from a version that meant something else by it.
-        raise ProductionFailed("this task's edits aren't in a form Sift understands") from broken
+        raise ProductionFailed(
+            "This task's edits aren't in a form Sift understands. Edit the file again."
+        ) from broken
 
     return _Edit(
         asset_id=context.require_str("asset_id", "This task needs to know which file to work on."),
@@ -533,7 +553,7 @@ def _edit_args(
     if any(step.operation in ON_MOVING for step in request.steps):
         moving = operations.moving_format_for(source.asset.mime)
         if moving is None:  # pragma: no cover - the service refuses this before anything is queued
-            raise ProductionFailed("Sift can't cut a file in that format")
+            raise ProductionFailed("Sift can't cut a file in that format.")
         cut = next(step for step in request.steps if step.operation in ON_MOVING)
         # A GIF rebuilds the picture and drops the sound, so it is not a cut.
         if cut.operation is Operation.GIF:
@@ -562,7 +582,7 @@ def _edit_args(
 
     still = operations.still_format_for(source.asset.mime)
     if still is None:  # pragma: no cover - the service refuses this before anything is queued
-        raise ProductionFailed("Sift can't save a picture in that format")
+        raise ProductionFailed("Sift can't save a picture in that format.")
     return operations.still_args(
         source.path,
         staged.working,
@@ -585,7 +605,7 @@ def _filter_for(step: EditStep) -> str:
     if step.operation is Operation.RESIZE:
         return operations.resize_filter(width=step.width or 0)
     if step.turn is None:  # pragma: no cover - a rotation without a direction is refused
-        raise ProductionFailed("this task needs to know which way to turn the picture")
+        raise ProductionFailed("This task needs to know which way to turn the picture.")
     return operations.turn_filter(step.turn)
 
 
@@ -621,7 +641,10 @@ async def compress_sample(
             encode.sample_args(source.path, destination, rung=rung, at_ms=at_ms, settings=settings)
         )
     if not await asyncio.to_thread(destination.exists):
-        raise ProductionFailed("ffmpeg produced no sample from that part of the file")
+        raise ProductionFailed(
+            "Sift couldn't create a sample from that part of the file. The file may be cut short or "
+            "damaged."
+        )
 
 
 def samples_directory(settings: Settings) -> Path:

@@ -177,6 +177,21 @@ describe("a row's name", () => {
 	});
 });
 
+it('says why a row failed whole, under its cells rather than in the narrow Task column', () => {
+	const said = 'This task needs to know which moment of the file to picture.';
+	draw(job('one', { state: 'failed', error: said, reason: said }));
+	const why = host.querySelector('.why')!;
+	expect(why.textContent).toBe(said);
+	expect(why.classList.contains('whole')).toBe(true);
+	expect(why.closest('.cell')).toBeNull();
+	expect(why.closest('.expansion')).not.toBeNull();
+});
+
+it('keeps why a row waits beside its name', () => {
+	draw(job('one', { state: 'queued', error: 'Waiting for space.' }));
+	expect(host.querySelector('.why')!.closest('.cell')).not.toBeNull();
+});
+
 it('says why a row failed with the file it names as a link', () => {
 	const said = { href: null, gone: false, rest: [], lead: '' };
 	draw(

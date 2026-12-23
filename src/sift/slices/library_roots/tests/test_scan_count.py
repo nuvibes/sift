@@ -95,13 +95,13 @@ async def test_the_count_ahead_is_the_count_the_scan_then_makes(
     """Counted as the scan decides: a file read before is not counted, a new path to it is."""
     draw(root_path / "kept.png", "testsrc2=size=32x32:rate=1")
     draw(root_path / "album/one.png", "testsrc2=size=48x32:rate=1")
-    first = await jobs.queue_scan(job_queue, jobs.scan_shape(root.id), requested_by="someone")
+    first = await jobs.queue_scan(job_queue, jobs.scan_shape(root.id), requested_by=None)
     await _run_count(job_queue, capabilities, service)
     await _run_scan(job_queue, capabilities, settings, service, reindexer, first)
     draw(root_path / "album/two.png", "testsrc2=size=40x32:rate=1")
     shutil.copy(root_path / "kept.png", root_path / "album/copy.png")
 
-    again = await jobs.queue_scan(job_queue, jobs.scan_shape(root.id), requested_by="someone")
+    again = await jobs.queue_scan(job_queue, jobs.scan_shape(root.id), requested_by=None)
     await _run_count(job_queue, capabilities, service)
     ahead = await job_queue.get(again)
     assert ahead is not None and ahead.units == 2

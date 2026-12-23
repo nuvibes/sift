@@ -257,7 +257,7 @@ async def test_a_disguised_staged_file_is_refused_and_the_scratch_space_is_clear
     ctx = await context_for(
         IMPORT, {"staging_id": staging_id, "origin": "upload", "dest_folder_id": default_folder}
     )
-    with pytest.raises(ImportRefused):
+    with pytest.raises(ImportRefused, match=r"^Sift didn't import the file\. The [^_]+\.$"):
         await run_import(ctx, settings=settings, reindexer=reindexer)
 
     assert await content_store.location_at(root.id, "disguised_exe.mp4") is None

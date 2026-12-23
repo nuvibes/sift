@@ -27,15 +27,7 @@ const ACCOUNTED_FOR = {
 };
 
 /** Packages with an advisory under the threshold that no release fixes, judged and said. */
-const JUDGED_BELOW = {
-	'sprintf-js': {
-		reason:
-			'reached only when ELECTRON_GET_USE_PROXY is set as Electron is fetched for a build: ' +
-			'global-agent logs through roarr, which formats with it, and every format is a string ' +
-			'written in global-agent. A development package, so not in the installer.',
-		until: 'sprintf-js publishes a fix, or electron-builder moves off global-agent.'
-	}
-};
+const JUDGED_BELOW = {};
 
 // One string with `shell: true`, because `npm` on Windows is `npm.cmd` and Node refuses to spawn a
 // `.cmd` without a shell (CVE-2024-27980). An args array would answer EINVAL through `.error`, and

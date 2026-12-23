@@ -14,6 +14,7 @@ from sift.kernel.content import LocationStatus
 from sift.kernel.ids import is_id
 from sift.kernel.ingress import IngressRejected, Origin
 from sift.kernel.jobs import JobContext, JobFailedPermanently, register_handler
+from sift.kernel.jobs.failure_words import why_left_out
 from sift.kernel.jobs.families import Family
 from sift.kernel.jobs.tuning import SETTLED_RETENTION_SECONDS
 from sift.kernel.log import get_logger
@@ -71,7 +72,8 @@ async def run_import(context: JobContext, *, settings: Settings, reindexer: Rein
             await context.set_note(f"Already in your library: {outcome.already_at}")
     except IngressRejected as refused:
         await _remove(staging_dir)
-        raise ImportRefused(str(refused)) from refused
+        why = why_left_out(refused.reason.value, str(refused))
+        raise ImportRefused(f"Sift didn't import the file. {why}") from refused
     except JobFailedPermanently:
         await _remove(staging_dir)
         raise

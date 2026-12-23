@@ -42,6 +42,9 @@
 
 	const state = $derived(shownState(job));
 	const line = $derived(step ? null : stepsLine(job.steps));
+	/* A failed row says why under its cells, whole: the Task column is far too narrow for a sentence.
+	   A phone's card is one column wide already, and compact keeps every row to one line. */
+	const beneath = $derived(state === 'failed' && !compact && !phoneWidth.yes);
 	const folds = $derived(queue.folded && !step && (job.steps?.count ?? 0) > 0);
 
 	/* A row of a dense table: its presses are the small ones (`press-size`); on a phone the row is
@@ -80,6 +83,9 @@
 		{/if}
 	{/snippet}
 	{#snippet expansion()}
+		{#if beneath}
+			<div class="beneath" class:step>{@render why()}</div>
+		{/if}
 		{#if folds && queue.isOpen(job.id)}
 			{@const opened = queue.stepsOf(job.id)}
 			{#if opened === null}
@@ -138,16 +144,7 @@
 				<HistorySentence pieces={doingPieces(job, line)} what={doingOf(job, line) ?? ''} />
 			</span>
 		{/if}
-		{#if job.names?.reason.length && !job.steps?.failure}
-			<span class="why"><HistorySentence pieces={job.names.reason} /></span>
-		{:else if whyOf(job)}
-			<!-- Already redacted on the way into the queue. This is the screen a screenshot in a
-			     bug report is most likely to be of, and a raw path would ride out on it. -->
-			<!-- The tool's own words whole on the hover; the line itself wraps to at most three. -->
-			<Tooltip label={job.error ?? whyOf(job) ?? ''}>
-				<span class="why">{whyOf(job)}</span>
-			</Tooltip>
-		{/if}
+		{#if !beneath}{@render why()}{/if}
 		{#if job.names?.which.length}
 			<span class="which"><HistorySentence pieces={[]} detail={job.names.which} /></span>
 		{/if}
@@ -163,6 +160,20 @@
 			{/if}
 		{/if}
 	</span>
+{/snippet}
+{#snippet why()}
+	{#if job.names?.reason.length && !job.steps?.failure}
+		<span class="why" class:whole={state === 'failed'}>
+			<HistorySentence pieces={job.names.reason} />
+		</span>
+	{:else if whyOf(job)}
+		<!-- Already redacted on the way into the queue. This is the screen a screenshot in a
+		     bug report is most likely to be of, and a raw path would ride out on it. -->
+		<!-- The tool's own words whole on the hover; a row that has not failed wraps to three lines. -->
+		<Tooltip label={job.error ?? whyOf(job) ?? ''}>
+			<span class="why" class:whole={state === 'failed'}>{whyOf(job)}</span>
+		</Tooltip>
+	{/if}
 {/snippet}
 {#snippet badge()}<Badge state={state as BadgeState} />{/snippet}
 <!-- EACH COLUMN HOLDS WHAT ITS HEAD SAYS. -->
@@ -305,6 +316,24 @@
 		color: var(--sift-ink-3);
 		font: var(--text-body-sm);
 		overflow-wrap: anywhere;
+	}
+
+	.why.whole {
+		display: block;
+		-webkit-line-clamp: none;
+		line-clamp: none;
+	}
+
+	/* From the row's own edge, which the list pulls out a step from what opens under it. */
+	.beneath {
+		min-inline-size: 0;
+		margin-inline-start: calc(var(--space-2) - var(--space-3));
+		padding-block-end: var(--space-2);
+	}
+
+	.beneath.step {
+		margin-inline-start: 0;
+		padding-inline-start: var(--space-4);
 	}
 
 	/* A finished row's time and its tries, under Done, ending on the column's edge as its head does. */

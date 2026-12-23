@@ -191,6 +191,25 @@ def test_how_a_failure_is_stored_tells_a_handler_s_sentence_from_an_exception() 
     assert in_plain_words(stored(RuntimeError("the handler broke"))) == OTHERWISE
 
 
+def test_a_sentence_for_a_person_is_stored_alone_whether_or_not_it_is_retried() -> None:
+    from sift.kernel.jobs import JobFailedPermanently
+    from sift.kernel.jobs.job_line import stored
+    from sift.kernel.jobs.retrying import cannot_change
+    from sift.kernel.library_write import LibraryWriteRefused
+    from sift.slices.media_edit.refusals import ProductionFailed
+
+    said = "That folder is read-only, so Sift can't write in the folder."
+    refused = LibraryWriteRefused(said)
+    assert (
+        stored(refused) == in_one_line(stored(refused)) == in_plain_words(stored(refused)) == said
+    )
+    assert not cannot_change(refused) and not isinstance(refused, JobFailedPermanently)
+
+    failed = ProductionFailed("Sift can't cut a file in that format.")
+    assert stored(failed) == in_plain_words(stored(failed)) == str(failed)
+    assert isinstance(failed, JobFailedPermanently)
+
+
 def test_a_tool_refused_as_a_launcher_is_said_whole_and_never_retried() -> None:
     """Whatever error a feature wrapped it in, the row says the sentence and no retry is spent."""
     from sift.kernel import media, subprocess

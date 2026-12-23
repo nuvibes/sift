@@ -32,7 +32,7 @@ async def test_halfway_through_a_read_no_file_is_counted_twice(
 ) -> None:
     for n in range(6):
         draw(root_path / f"still-{n}.png", f"testsrc2=size={32 + 8 * n}x32:rate=1")
-    scan_id = await jobs.queue_scan(job_queue, jobs.scan_shape(root.id), requested_by="someone")
+    scan_id = await jobs.queue_scan(job_queue, jobs.scan_shape(root.id), requested_by=None)
     await _run_count(job_queue, capabilities, service)
     seen: list[tuple[int, int]] = []
 

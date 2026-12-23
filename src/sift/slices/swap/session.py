@@ -835,7 +835,7 @@ class SwapSessions(GuestTunnelMixin):
     async def run(self, context: JobContext) -> str | None:
         """The session, held for its life. The device key is opened here and dropped at the end.
         The reason it ended with, or None when it had ended before the task ran."""
-        session_id = context.require_str("session_id", "a swap task needs its session's id")
+        session_id = context.require_str("session_id", "This task needs to know which swap to run.")
         row = await self.store.get(session_id)
         if row is None or not row.live:
             return None

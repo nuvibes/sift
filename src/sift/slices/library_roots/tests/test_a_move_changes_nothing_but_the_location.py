@@ -23,6 +23,7 @@ import pytest
 import sift.main  # noqa: F401 (every component registers its tables)
 from sift.kernel.access import Repository, Role
 from sift.kernel.content import LibraryStore, Root
+from sift.kernel.content.transfers import Step
 from sift.kernel.db import Database
 from sift.slices.library_roots import taking_in
 from sift.slices.library_roots.tests.test_archive_scan import gallery
@@ -107,6 +108,10 @@ SCRATCH = (
     "visibility_undecided",
     "visibility_was_list",
 )
+
+#: Columns read back as one of a few words the table does not list, each given one of them: a move
+#: left part way by a stop, whose disks are not here, stays as it is while other files move.
+ONE_OF_A_FEW = {"file_transfers.step": Step.INTENT.value}
 
 
 #: A table's columns and its foreign keys, the table named as a parameter.
@@ -213,6 +218,8 @@ def _value(table: str, column: tuple[Any, ...], sql: str, asset_id: str) -> obje
     position, name, kind, not_null, _default, primary = column
     if name in NAMES_A_FILE:
         return asset_id
+    if f"{table}.{name}" in ONE_OF_A_FEW:
+        return ONE_OF_A_FEW[f"{table}.{name}"]
     if not not_null and not primary:
         return None
     allowed = re.search(rf"\b{name}\b[^,]*?CHECK\s*\(\s*{name}\s+IN\s*\(\s*'([^']*)'", sql, re.I)
@@ -373,6 +380,7 @@ async def test_a_move_changes_nothing_but_the_location(
         "download_items",
         "swap_landed_as",
         "face_references",
+        "file_transfers",
     ):
         assert kind in seeded, (kind, REFUSED.get(kind))
     _every_exclusion_is_real(path)

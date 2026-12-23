@@ -17,6 +17,7 @@ import pytest
 
 from sift.kernel.access import Effect, ObjectType, Repository, Viewer
 from sift.kernel.ingress import ALLOWED_EXTENSIONS
+from sift.kernel.jobs import JobFailedPermanently
 from sift.slices.organize.service import (
     WORKING_SUFFIX,
     NotFound,
@@ -117,8 +118,9 @@ async def test_staging_refuses_a_name_that_is_already_taken(
     ingested = await add_file(managed, "clip.mp4")
     (managed.path / "clip-10MB.mp4").write_bytes(b"somebody else's file")
 
-    with pytest.raises(OrganizeRefused, match="already something called"):
+    with pytest.raises(OrganizeRefused, match="already something called") as refused:
         await organizer.stage_beside(ingested.asset.id, filename="clip-10MB.mp4", actor=admin)
+    assert isinstance(refused.value, JobFailedPermanently), "no retry frees a name"
 
 
 async def test_asking_whether_a_name_is_taken_answers_without_staging_anything(

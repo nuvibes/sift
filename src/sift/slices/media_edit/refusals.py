@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from sift.kernel.jobs import JobFailedPermanently
 from sift.kernel.reach import ConcealedByVault
 
 
@@ -22,5 +23,6 @@ class VaultLocked(NotFound, ConcealedByVault):
     """The user's own vault is concealing it: still a `NotFound`, marked so they are told."""
 
 
-class ProductionFailed(Exception):
-    """The copy could not be produced once started; the message is for whoever reads the job."""
+class ProductionFailed(JobFailedPermanently):
+    """The copy could not be produced once started, and no retry of the same file and the same
+    request changes that; the message is a whole sentence, for whoever reads the Failed list."""

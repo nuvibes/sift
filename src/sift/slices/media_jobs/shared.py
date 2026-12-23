@@ -127,8 +127,8 @@ async def _render(argv: list[str], destination: Path, *, reads: Path | None = No
         # reads as zero, or whose only frames are unreadable, leaves no frame to save.
         if not await asyncio.to_thread(staging.exists):
             raise Unusable(
-                "ffmpeg read the file but found no frame it could decode at that point. The file "
-                "may be cut short, or may not be the kind of media its name says"
+                "Sift couldn't decode a frame at that moment of the file. The file may be cut "
+                "short, or may not be the kind of media its name says."
             )
         await asyncio.to_thread(shutil.move, staging, destination)
     except (OSError, FFmpegError) as error:

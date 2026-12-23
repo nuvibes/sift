@@ -4,15 +4,23 @@ description: uv, the declared interpreter, and the locked dependency set.
 # One interpreter, declared once in `.python-version`, which uv reads by itself here, in a checkout
 # and in a worktree. No version is named in this file, because a second declaration drifts;
 # tests/gates/test_ci_runs_where_sift_ships.py refuses one in any workflow or action.
+#
+# The build of that version comes from `.python-build`, because another build can carry another
+# SQLite. A uv release offers one build of each version, so uv is pinned to one that offers it.
 
 runs:
   using: composite
   steps:
     - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
       with:
+        version: "0.13.14"
         enable-cache: true
 
     - shell: bash
       run: |
+        build="$(cat .python-build)"
+        export UV_PYTHON_CPYTHON_BUILD="$build"
+        echo "UV_PYTHON_CPYTHON_BUILD=$build" >> "$GITHUB_ENV"
         uv python install
         uv sync --locked --extra dev
+        uv run --no-sync python -c "import sqlite3; print('SQLite', sqlite3.sqlite_version)"

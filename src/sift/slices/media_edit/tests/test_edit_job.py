@@ -24,6 +24,7 @@ from sift.kernel.config import Settings
 from sift.kernel.content import ContentStore
 from sift.kernel.db import Database
 from sift.kernel.jobs import Job, JobContext, JobQueue, SystemCapabilities
+from sift.kernel.jobs.retrying import WaitingForSpace
 from sift.slices.media_edit import jobs as job_module
 from sift.slices.media_edit.editor import EDITED_TAG, EditService
 from sift.slices.media_edit.jobs import edit
@@ -570,7 +571,7 @@ async def test_an_encoder_that_writes_nothing_says_so_rather_than_failing_later(
         return b""
 
     monkeypatch.setattr(job_module, "run_tool", writes_nothing)
-    with pytest.raises(ProductionFailed, match="produced nothing"):
+    with pytest.raises(ProductionFailed, match=r"^Sift couldn't create the new file"):
         await run_edit(
             asset_id=original.asset.id,
             steps=[step(operation="rotate", turn="right")],
@@ -605,7 +606,7 @@ async def test_an_account_deleted_while_its_job_waited_is_said_plainly(
 ) -> None:
     original = await add_file(managed, "photo.jpg", source="accepted.jpg")
     await temp_db.execute("DELETE FROM users WHERE id = ?", (admin.id,))
-    with pytest.raises(ProductionFailed, match="no longer exists"):
+    with pytest.raises(ProductionFailed, match="no longer a user"):
         await run_edit(
             asset_id=original.asset.id,
             steps=[step(operation="rotate", turn="right")],
@@ -645,7 +646,7 @@ async def test_a_disk_with_no_room_is_refused_before_anything_is_written(
     monkeypatch.setattr(
         shutil, "disk_usage", lambda _: type("Usage", (), {"free": 0, "total": 0, "used": 0})()
     )
-    with pytest.raises(ProductionFailed, match="free space"):
+    with pytest.raises(WaitingForSpace, match=r"^Waiting for space, .* has less than \d"):
         await run_edit(
             asset_id=original.asset.id,
             steps=[step(operation="rotate", turn="right")],

@@ -62,16 +62,18 @@ def cannot_change(error: BaseException) -> bool:
     or the tool itself cannot be run."""
     # Here, not at the top: the media module is heavy and the queue never needs it otherwise.
     from sift.kernel.media import is_broken_data
+    from sift.kernel.subprocess import says_launcher
 
-    return is_broken_data(str(error)) or written_for_a_person(error)
+    return is_broken_data(str(error)) or says_launcher(error)
 
 
 def written_for_a_person(error: BaseException) -> bool:
-    """Whether this failure is already a sentence for a person: a media tool refused as a
-    launcher, which fails the same way until somebody changes the tool."""
+    """Whether this failure's message is a sentence for a person, stored and shown as written: its
+    class says so (`for_a_person = True`), or it is a media tool refused as a launcher. Says
+    nothing of a retry; `JobFailedPermanently` and `cannot_change` do."""
     from sift.kernel.subprocess import says_launcher
 
-    return says_launcher(error)
+    return getattr(error, "for_a_person", False) is True or says_launcher(error)
 
 
 def is_database_busy(error: BaseException) -> bool:

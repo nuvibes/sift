@@ -27,10 +27,17 @@ log = get_logger("sift.kernel.media")
 AWAY_WAIT = 600.0
 
 
+#: What a task about a file that has left the library says.
+NOT_IN_THE_LIBRARY = "The file is no longer in your library, so this task had nothing to work on."
+
+
 class MissingAsset(JobFailedPermanently):
     """The asset is not there any more: permanent, so not retried."""
 
     expected = True
+
+    def __init__(self, message: str = NOT_IN_THE_LIBRARY) -> None:
+        super().__init__(message)
 
 
 class NoReadableCopy(Exception):
@@ -63,6 +70,12 @@ class Source:
     original: Path
 
 
+#: What a task says of a picture its archive will not give up.
+UNREAD_ARCHIVE = (
+    "Sift couldn't read the picture out of the archive the picture is in. The archive may be "
+    "damaged or only partly downloaded."
+)
+
 _AWAY = "away"
 _GONE = "gone"
 
@@ -71,7 +84,7 @@ async def resolve(store: ContentStore, asset_id: str) -> Source:
     """Find an asset and the first copy that opens; a location known to be missing is not tried."""
     asset = await store.get(asset_id)
     if asset is None:
-        raise MissingAsset(f"asset {asset_id} no longer exists")
+        raise MissingAsset
 
     locations = await store.locations(asset_id)
     present = [one for one in locations if one.status is LocationStatus.PRESENT]
@@ -94,12 +107,12 @@ async def resolve(store: ContentStore, asset_id: str) -> Source:
 
     if away:
         raise CopiesAway(
-            f"none of the {len(locations)} known copies of this file could be opened. The drive "
+            f"None of the {len(locations)} known copies of this file could be opened. The drive "
             "or network share the file is on may not be connected, so the task waits for the "
             "drive or share."
         )
     raise CopiesGone(
-        f"none of the {len(locations)} known copies of this file is where it was. The file may "
+        f"None of the {len(locations)} known copies of this file is where it was. The file may "
         "have been moved or deleted, and scanning its folder brings the library up to date."
     )
 
@@ -157,7 +170,8 @@ async def _opened(store: ContentStore, location: Location, container: Path) -> P
             refused.__cause__, (KeyError, BadZipFile)
         ):
             raise
-        raise JobFailedPermanently(str(refused)) from refused
+        log.warning("media.archive_refused", location_id=location.id, reason=str(refused))
+        raise JobFailedPermanently(UNREAD_ARCHIVE) from refused
 
 
 #: How many seeked moments a video's products ask for, at the fewest, when a whole read is weighed

@@ -133,6 +133,12 @@ def over_the_caps(listing: FolderListing) -> str | None:
     return None
 
 
+def _sentence(error: WeightError) -> str:
+    """A model's refusal, written to stand inside another sentence, as one of its own."""
+    said = str(error).rstrip(".")
+    return f"{said[:1].upper()}{said[1:]}."
+
+
 async def _listing_of(root: Path) -> FolderListing:
     """The folder's listing, or the import refused where it cannot be read or is past a cap."""
     try:
@@ -295,7 +301,7 @@ async def import_folder(
             try:
                 report = await service.import_person_folder(folder, source=source)
             except WeightError as error:
-                raise JobFailedPermanently(str(error)) from error
+                raise JobFailedPermanently(_sentence(error)) from error
             tally.add(report)
             if left_out is not None:
                 rows = left_out_files(report, root)
@@ -335,7 +341,7 @@ async def _folder_of(context: JobContext, service: FaceService) -> Path:
                 "Sift doesn't have the folder for this import. Choose the folder again."
             )
         return service.scratch_root() / staged
-    grant_id = context.require_str("grant", "a folder import names no folder")
+    grant_id = context.require_str("grant", "This task needs to know which folder to import.")
     within = str(context.payload.get("within") or "")
     grants = {grant.id: Path(grant.abs_path) for grant in await context.library.grants()}
     granted = grants.get(grant_id)

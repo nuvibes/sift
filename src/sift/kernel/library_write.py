@@ -23,6 +23,8 @@ from sift.kernel.filenames import InvalidFilename, check_folder_name
 class LibraryWriteRefused(Exception):
     """A write into a library folder will not be carried out; the message is for the person."""
 
+    for_a_person = True
+
 
 @dataclass(frozen=True, slots=True)
 class Staged:
